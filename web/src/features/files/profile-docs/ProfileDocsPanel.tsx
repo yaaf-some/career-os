@@ -1,23 +1,93 @@
-import { ExternalLink, FolderSync } from 'lucide-react';
+import { FileUp, RefreshCw, X } from 'lucide-react';
+import { useState } from 'react';
 import { describeGoogleError } from '@/api/client';
+import { useGoogleAuthStatusQuery, useProfileStatusQuery } from '@/api/queries';
+import { Badge, Button, Meter, Notice, PaperSheet, Skeleton, useToast } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import {
-  useGoogleAuthStatusQuery,
-  useProfileStatusQuery,
-  useSyncProjectDocsMutation,
-} from '@/api/queries';
-import { Badge, Button, PaperSheet, useToast } from '@/components/ui';
+  useMoveDocsMutation,
+  useProfileDocsQuery,
+  useSyncDocsMutation,
+  type MoveResult,
+  type ProfileDocItem,
+} from './api';
+import { MoveDialog, UnlinkDialog } from './dialogs';
+import { docLabel, DocumentCard } from './DocumentCard';
+import { describeSync } from './format';
+import { ProjectReports } from './ProjectReports';
+import { RulesCard } from './RulesCard';
+
+const OUTCOMES: Record<MoveResult['outcome'], { tone: 'success' | 'warning' | 'danger'; text: string }> =
+  {
+    created: { tone: 'success', text: 'Google Doc created and linked.' },
+    already_linked: { tone: 'success', text: 'Already linked, so nothing new was created.' },
+    skipped: { tone: 'warning', text: 'Skipped.' },
+    failed: { tone: 'danger', text: 'Could not create the Doc. The file is still in use.' },
+    created_not_linked: { tone: 'danger', text: 'Created but not linked.' },
+    not_attempted: { tone: 'warning', text: 'Not attempted after the error above.' },
+  };
+
+function MoveResults({
+  results,
+  documents,
+  onDismiss,
+}: {
+  results: MoveResult[];
+  documents: ProfileDocItem[];
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="space-y-1.5" data-testid="move-results">
+      {results.map((r) => {
+        const doc = documents.find((d) => d.key === r.key);
+        const outcome = OUTCOMES[r.outcome];
+        return (
+          <Notice key={r.key} tone={outcome.tone}>
+            <span className="font-semibold">{docLabel(doc ?? { key: r.key, name: r.key })}: </span>
+            {outcome.text}
+            {r.message ? <span className="mt-1 block break-words">{r.message}</span> : null}
+            {r.driveUrl ? (
+              <a
+                href={r.driveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 block font-medium underline"
+              >
+                Open the Doc
+              </a>
+            ) : null}
+          </Notice>
+        );
+      })}
+      <Button size="sm" variant="ghost" onClick={onDismiss}>
+        <X className="h-3.5 w-3.5" />
+        Dismiss
+      </Button>
+    </div>
+  );
+}
 
 export function ProfileDocsPanel() {
   const profileStatus = useProfileStatusQuery().data;
-  const googleStatus = useGoogleAuthStatusQuery().data;
-  const syncDocsMutation = useSyncProjectDocsMutation();
+  const googleConnected = Boolean(useGoogleAuthStatusQuery().data?.connected);
+  const docsQuery = useProfileDocsQuery();
+  const move = useMoveDocsMutation();
+  const syncAll = useSyncDocsMutation();
   const { showToast } = useToast();
+  const [moveKeys, setMoveKeys] = useState<string[]>([]);
+  const [unlinkKey, setUnlinkKey] = useState<string | null>(null);
+
+  const data = docsQuery.data;
+  const documents = data?.documents ?? [];
+  const linked = documents.filter((d) => d.source === 'google_doc').length;
+  const movable = documents.filter((d) => d.moveTitle);
+  const unlinking = documents.find((d) => d.key === unlinkKey && d.source === 'google_doc');
 
   return (
-    <section className="space-y-2" data-testid="profile-status-card">
-      <div className="flex items-center justify-between px-1 text-xs font-medium text-[var(--wp-muted)]">
+    <section className="space-y-3" data-testid="profile-status-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-[var(--wp-muted)]">
         <span>Candidate profile &amp; project docs</span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={profileStatus?.loaded ? 'success' : 'warning'}>
             {profileStatus?.loaded ? 'Profile Loaded' : 'Fallback Summary'}
           </Badge>
@@ -28,123 +98,132 @@ export function ProfileDocsPanel() {
           </Badge>
         </div>
       </div>
-      <PaperSheet className="divide-y divide-[var(--wp-hairline)] overflow-hidden">
-        <div className="space-y-3 px-4 py-4">
-          <p className="text-xs text-[var(--wp-muted)]">
-            Profile files are read from{' '}
-            <code className="font-mono-meta rounded bg-[var(--wp-raised)] px-1.5 py-0.5">
-              {profileStatus?.dataDir ?? '/data'}
-            </code>
-            .
-          </p>
-          {profileStatus && profileStatus.files.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {profileStatus.files.map((f) => (
-                <Badge
-                  key={f.path}
-                  variant={
-                    f.status === 'verified'
-                      ? 'success'
-                      : f.status === 'draft'
-                        ? 'warning'
-                        : 'neutral'
-                  }
-                >
-                  <span>{f.path}</span>
-                  <span className="opacity-75">({f.status})</span>
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-        </div>
-        <div className="space-y-3 px-4 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--wp-secondary)]">
-              Synced Google Drive Project Docs ({profileStatus?.projectDocs.length ?? 0})
-            </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={
-                !googleStatus?.connected ||
-                !profileStatus?.driveProjectsFolderConfigured ||
-                syncDocsMutation.isPending
-              }
-              onClick={() =>
-                syncDocsMutation.mutate(undefined, {
-                  onSuccess: (res) =>
-                    showToast({
-                      tone: 'success',
-                      message: `Synced ${res.docsSynced} · Digested ${res.docsDigested}`,
-                    }),
-                })
-              }
-            >
-              <FolderSync
-                className={
-                  syncDocsMutation.isPending ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'
-                }
-              />
-              <span>{syncDocsMutation.isPending ? 'Syncing Docs…' : 'Sync Project Docs'}</span>
-            </Button>
+
+      {docsQuery.isError ? (
+        <Notice tone="danger">
+          Your profile documents could not be loaded: {describeGoogleError(docsQuery.error)}
+        </Notice>
+      ) : null}
+      {docsQuery.isLoading ? (
+        <>
+          <Skeleton className="h-28 w-full" />
+          <Skeleton className="h-40 w-full" />
+        </>
+      ) : null}
+
+      {documents.length > 0 ? (
+        <PaperSheet className="space-y-3 bg-[var(--wp-accent-soft)] px-4 py-4">
+          <div>
+            <p className="font-serif-title text-xl leading-snug">
+              {linked} of {documents.length} in Google Docs
+            </p>
+            <Meter
+              value={linked}
+              max={documents.length}
+              label="Moved to Google Docs"
+              className="mt-2"
+            />
           </div>
-
-          {profileStatus && profileStatus.projectDocs.length > 0 ? (
-            <ul className="space-y-1.5 text-xs">
-              {profileStatus.projectDocs.map((doc) => (
-                <li
-                  key={doc.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--wp-hairline)] px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    {doc.driveUrl ? (
-                      <a
-                        href={doc.driveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-medium hover:text-[var(--wp-accent)]"
-                      >
-                        <span className="truncate">{doc.title}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0" />
-                      </a>
-                    ) : (
-                      <span className="font-medium">{doc.title}</span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={doc.digested ? 'success' : 'neutral'}>
-                      {doc.digested ? 'Digested' : 'Raw cached'}
-                    </Badge>
-                    {doc.modifiedTime ? (
-                      <span className="font-mono-meta text-[var(--wp-muted)]">
-                        {new Date(doc.modifiedTime).toLocaleDateString()}
-                      </span>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-[var(--wp-muted)]">
-              No Google Docs synced yet. Add Docs to your Project Reports folder and click Sync
-              Project Docs.
-            </p>
-          )}
-
-          {syncDocsMutation.data ? (
-            <p className="text-xs text-[var(--wp-good)]">
-              Synced {syncDocsMutation.data.docsSynced} · Digested{' '}
-              {syncDocsMutation.data.docsDigested} · Unchanged{' '}
-              {syncDocsMutation.data.skippedUnchanged}
-            </p>
+          <p className="text-xs text-[var(--wp-secondary)]">
+            Edit linked documents in Google Docs, then sync. Career OS keeps the last copy it could
+            read, and never changes the files on your Mac.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {linked > 0 ? (
+              <Button
+                size="sm"
+                disabled={!googleConnected || syncAll.isPending}
+                onClick={() =>
+                  syncAll.mutate(
+                    {},
+                    {
+                      onSuccess: (res) =>
+                        showToast({
+                          tone: res.failed ? 'danger' : 'success',
+                          message: describeSync(res),
+                        }),
+                    },
+                  )
+                }
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', syncAll.isPending && 'animate-spin')} />
+                Sync now
+              </Button>
+            ) : null}
+            {movable.length > 0 ? (
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!googleConnected}
+                onClick={() => setMoveKeys(movable.map((d) => d.key))}
+              >
+                <FileUp className="h-3.5 w-3.5" />
+                Move all to Google Docs
+              </Button>
+            ) : null}
+          </div>
+          {!googleConnected ? (
+            <Notice tone="warning">
+              <a href="/settings" className="font-medium underline">
+                Connect Google in Settings
+              </a>{' '}
+              to move or sync documents.
+            </Notice>
           ) : null}
-          {syncDocsMutation.isError ? (
-            <p role="alert" className="text-xs text-[var(--wp-bad)]">
-              {describeGoogleError(syncDocsMutation.error)}
-            </p>
+          {syncAll.error ? (
+            <Notice tone="danger">{describeGoogleError(syncAll.error)}</Notice>
           ) : null}
-        </div>
-      </PaperSheet>
+        </PaperSheet>
+      ) : data ? (
+        <Notice tone="warning">No profile documents were found on your Mac.</Notice>
+      ) : null}
+
+      {move.error ? <Notice tone="danger">{describeGoogleError(move.error)}</Notice> : null}
+      {move.data ? (
+        <MoveResults results={move.data.results} documents={documents} onDismiss={move.reset} />
+      ) : null}
+
+      {documents.map((doc) => (
+        <DocumentCard
+          key={doc.key}
+          doc={doc}
+          googleConnected={googleConnected}
+          onMove={() => setMoveKeys([doc.key])}
+          onUnlink={() => setUnlinkKey(doc.key)}
+        />
+      ))}
+
+      {data && data.warnings.length > 0 ? (
+        <Notice tone="warning">
+          <ul className="space-y-1">
+            {data.warnings.map((w) => (
+              <li key={w} className="break-words">
+                {w}
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
+
+      <RulesCard rules={data?.rules ?? []} />
+      <ProjectReports profileStatus={profileStatus} googleConnected={googleConnected} />
+
+      {data ? (
+        <MoveDialog
+          docs={movable.filter((d) => moveKeys.includes(d.key))}
+          destination={data.destination}
+          busy={move.isPending}
+          onCancel={() => setMoveKeys([])}
+          onConfirm={() =>
+            // Exactly the documents the dialog listed.
+            move.mutate(
+              movable.filter((d) => moveKeys.includes(d.key)).map((d) => d.key),
+              { onSettled: () => setMoveKeys([]) },
+            )
+          }
+        />
+      ) : null}
+      {unlinking ? <UnlinkDialog doc={unlinking} onClose={() => setUnlinkKey(null)} /> : null}
     </section>
   );
 }

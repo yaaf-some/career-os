@@ -80,6 +80,14 @@ describe('Candidate profile on Files and Settings', () => {
             warnings: [],
           });
         }
+        if (url === '/api/profile/docs') {
+          return json({
+            documents: [],
+            rules: [{ kind: 'targeting', source: 'file', data: { status: 'verified' } }],
+            destination: { label: 'the top level of My Drive', folderUrl: null },
+            warnings: [],
+          });
+        }
         if (url === '/api/profile/sync-docs') {
           return json({ docsSynced: 1, docsDigested: 1, skippedUnchanged: 0 });
         }
