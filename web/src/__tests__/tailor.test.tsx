@@ -27,6 +27,37 @@ const emptyDetail = {
   latest_tailor: null,
 };
 
+const version = {
+  id: 'tr-1',
+  number: 1,
+  tier: 'deep',
+  provider: 'claude',
+  model: 'opus',
+  created_at: '2026-11-28T20:00:00Z',
+  label: null,
+  instructions: null,
+  standing_instructions: null,
+  resume_title: 'Resume',
+  resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
+  cover_letter_title: 'Cover Letter',
+  cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
+};
+
+const versionDetail = {
+  ...version,
+  resume_markdown: '# Candidate Resume\n<img src=x onerror=alert(1)> [site](javascript:alert(1))',
+  cover_letter_markdown: 'Dear Hiring Team,',
+  grounded_bullets: [
+    {
+      id: 'b1',
+      source_file: 'profile/experience.md',
+      section: 'Experience',
+      text: 'Cut p99 API latency by 40%.',
+      relevance_note: 'Directly matches reliability goal.',
+    },
+  ],
+};
+
 beforeEach(() => {
   vi.stubEnv('VITE_DEMO_MODE', 'false');
 });
@@ -111,6 +142,10 @@ describe('JOB-12 tailor API & job page', () => {
               : emptyDetail,
           );
         }
+        if (url === '/api/jobs/job-1/tailor/runs') {
+          return json({ versions: tailored ? [version] : [], leftovers: [] });
+        }
+        if (url === '/api/jobs/job-1/tailor/runs/tr-1') return json(versionDetail);
         if (url === '/api/jobs/job-1/tailor' && init.method === 'POST') {
           tailored = true;
           return json({
@@ -149,8 +184,16 @@ describe('JOB-12 tailor API & job page', () => {
       expect(screen.getByRole('link', { name: /Open Tailored Resume Doc/ })).toBeTruthy(),
     );
     expect(screen.getByRole('link', { name: /Open Tailored Cover Letter Doc/ })).toBeTruthy();
-    expect(screen.getByText('Cut p99 API latency by 40%.')).toBeTruthy();
+    expect(await screen.findByText('Cut p99 API latency by 40%.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Regenerate Docs/ })).toBeTruthy();
+
+    // The preview is text only: nothing generated becomes markup or a link.
+    const preview = screen.getByTestId('doc-preview');
+    expect(preview.querySelector('img, a')).toBeNull();
+    expect(preview.textContent).toContain('<img src=x onerror=alert(1)>');
+    expect(screen.getByText(/Edits you make in Google Docs are not shown here/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Cover letter' }));
+    expect(preview.textContent).toContain('Dear Hiring Team,');
   });
 
   it('shows inline error alert when tailor returns 409 GOOGLE_NOT_CONNECTED', async () => {
@@ -171,5 +214,117 @@ describe('JOB-12 tailor API & job page', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Connect Google in Settings first/i);
+  });
+
+  it('sends tier and instructions, saves standing ones, and manages versions', async () => {
+    const older = { ...version, id: 'tr-0', instructions: 'Shorter letter.', model: 'sonnet' };
+    let leftovers = [
+      {
+        artifact_id: 'orphan-1',
+        kind: 'resume_doc',
+        title: 'Resume left behind',
+        url: 'https://docs.google.com/document/d/orphan/edit',
+        created_at: '2026-11-28T19:00:00Z',
+      },
+    ];
+    let label: string | null = null;
+    const sent: { method: string; url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        const method = init.method ?? 'GET';
+        if (method !== 'GET') {
+          sent.push({ method, url, body: init.body ? JSON.parse(String(init.body)) : null });
+        }
+        if (url === '/api/jobs/job-1') return json(emptyDetail);
+        if (url === '/api/jobs/job-1/tailor/runs') {
+          return json({
+            versions: [{ ...version, number: 2 }, { ...older, label }],
+            leftovers,
+          });
+        }
+        if (url.startsWith('/api/jobs/job-1/tailor/runs/') && method === 'PATCH') {
+          label = 'Sent copy';
+          return json({ ...older, label });
+        }
+        if (url.startsWith('/api/jobs/job-1/tailor/runs/')) return json(versionDetail);
+        if (url === '/api/jobs/job-1/tailor/leftovers/orphan-1') {
+          leftovers = [];
+          return json({ versions: [], leftovers });
+        }
+        if (url === '/api/tailor/preferences') {
+          return json({
+            standing_instructions: method === 'PUT' ? 'Plain language.' : '',
+            updated_at: null,
+          });
+        }
+        if (url === '/api/jobs/job-1/tailor') {
+          return json(
+            {
+              error: 'No version was saved: delete the Doc \u201cResume\u201d in Drive.',
+              code: 'TAILOR_INCOMPLETE',
+            },
+            409,
+          );
+        }
+        return json({ error: 'not found' }, 404);
+      }),
+    );
+
+    renderWithQuery(<JobPageHarness jobId="job-1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
+
+    // Older version: its instructions can be reused.
+    fireEvent.click(await screen.findByRole('button', { name: /Version 1/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reuse these instructions' }));
+    const box = screen.getByRole('textbox', { name: 'Instructions for this version' });
+    expect((box as HTMLTextAreaElement).value).toBe('Shorter letter.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Name this version' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Version name' }), {
+      target: { value: 'Sent copy' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await screen.findByRole('heading', { name: 'Sent copy' });
+
+    fireEvent.click(screen.getByText('Standing instructions'));
+    const standing = screen.getByRole('textbox', { name: 'Standing instructions' });
+    await waitFor(() => expect((standing as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(standing, { target: { value: 'Plain language.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save standing instructions' }));
+    await screen.findByText('On for every job');
+
+    // Over the limit blocks generating.
+    fireEvent.change(box, { target: { value: 'x'.repeat(2001) } });
+    const generate = screen.getByRole('button', { name: /Regenerate Docs/ });
+    expect((generate as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(box, { target: { value: 'Warmer.' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Fast' }));
+    fireEvent.click(generate);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'No version was saved: delete the Doc \u201cResume\u201d in Drive.',
+    );
+
+    expect(screen.getByRole('link', { name: /Resume left behind/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from this list' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /Resume left behind/ })).toBeNull(),
+    );
+
+    expect(sent).toEqual([
+      { method: 'PATCH', url: '/api/jobs/job-1/tailor/runs/tr-0', body: { label: 'Sent copy' } },
+      {
+        method: 'PUT',
+        url: '/api/tailor/preferences',
+        body: { standing_instructions: 'Plain language.' },
+      },
+      {
+        method: 'POST',
+        url: '/api/jobs/job-1/tailor',
+        body: { tier: 'fast', instructions: 'Warmer.' },
+      },
+      { method: 'DELETE', url: '/api/jobs/job-1/tailor/leftovers/orphan-1', body: null },
+    ]);
   });
 });

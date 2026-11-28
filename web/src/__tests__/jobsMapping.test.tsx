@@ -18,6 +18,17 @@ import fixture from './fixtures/jobs.json';
 
 const apiList = fixture.list as ApiListJobsResponse;
 const apiDetail = fixture.detail as ApiJobDetailResponse;
+const tailorVersion = {
+  ...apiDetail.latest_tailor!,
+  number: 1,
+  label: null,
+  instructions: null,
+  standing_instructions: null,
+  resume_title: 'Resume',
+  resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
+  cover_letter_title: 'Cover Letter',
+  cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
+};
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -28,6 +39,18 @@ function mockApi() {
     vi.fn(async (url: string) => {
       if (url.startsWith('/api/jobs?')) return json(apiList);
       if (url === '/api/jobs/job-1') return json(apiDetail);
+      // The Documents tab reads its versions separately.
+      if (url === '/api/jobs/job-1/tailor/runs') {
+        return json({ versions: [tailorVersion], leftovers: [] });
+      }
+      if (url === `/api/jobs/job-1/tailor/runs/${tailorVersion.id}`) {
+        return json({
+          ...tailorVersion,
+          resume_markdown: '# Resume',
+          cover_letter_markdown: 'Dear team,',
+          grounded_bullets: apiDetail.latest_tailor?.grounded_bullets ?? [],
+        });
+      }
       return json({ error: 'not found', code: 'NOT_FOUND' }, 404);
     }),
   );
@@ -278,7 +301,7 @@ describe('live API job routes', () => {
     const tailor = await screen.findByRole('button', { name: /Regenerate Docs/ });
     expect((tailor as HTMLButtonElement).disabled).toBe(false);
     expect(
-      screen.getByText('Owned multi-cluster Kubernetes reliability and CI/CD pipelines.'),
+      await screen.findByText('Owned multi-cluster Kubernetes reliability and CI/CD pipelines.'),
     ).toBeTruthy();
   });
 });
