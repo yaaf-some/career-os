@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { processRawJobs, resolveFilterOptions } from '../src/pipeline.mjs';
 import {
+  FILTER_DEFAULTS,
+  TARGET_TITLE_PATTERN_COUNT,
   FILTER_REASON_CODES,
   evaluateTitle,
   evaluateLocation,
@@ -126,4 +130,100 @@ test('filterJob rejects aerospace/hardware Systems Engineer and applies custom s
     },
   );
   assert.equal(customAccepted.accepted, true);
+});
+
+test('a location policy that is unset or empty keeps the default behaviour', () => {
+  for (const locationPolicy of [undefined, null, {}, { metro_areas: [] }, { metro_areas: ['  '] }]) {
+    assert.equal(evaluateLocation('Remote - US', { locationPolicy }).ok, true);
+    assert.equal(evaluateLocation('Santa Monica, CA', { locationPolicy }).ok, true);
+    assert.equal(evaluateLocation('Austin, TX', { locationPolicy }).ok, false);
+  }
+});
+
+test('naming a built-in region still covers its cities', () => {
+  for (const metro_areas of [
+    ['Los Angeles', 'Orange County'],
+    ['Greater Los Angeles Area', 'Orange County, CA'],
+    ['LA/OC'],
+    ['LA metro (hybrid ok)', 'OC'],
+    ['SoCal'],
+  ]) {
+    const locationPolicy = { metro_areas };
+    for (const loc of ['Santa Monica, CA', 'Irvine, CA', 'LA, CA', 'Southern California']) {
+      assert.equal(evaluateLocation(loc, { locationPolicy }).ok, true, `${metro_areas}: ${loc}`);
+    }
+    assert.equal(evaluateLocation('New Orleans, LA', { locationPolicy }).ok, false, `${metro_areas}`);
+  }
+});
+
+test('a custom metro list replaces the built-in one', () => {
+  const locationPolicy = { metro_areas: ['Austin Metro Area', 'Round Rock'] };
+  for (const loc of ['Austin, TX (Hybrid)', 'Round Rock, TX', 'Remote - US']) {
+    assert.equal(evaluateLocation(loc, { locationPolicy }).ok, true, loc);
+  }
+  const rejected = evaluateLocation('Irvine, CA', { locationPolicy });
+  assert.equal(rejected.reasonCode, FILTER_REASON_CODES.LOCATION_NOT_REMOTE_OR_LA_OC);
+  assert.match(rejected.reasonDetail, /Remote US or Austin Metro Area, Round Rock/);
+  assert.doesNotMatch(rejected.reasonDetail, /LA\/OC/);
+  assert.equal(
+    evaluateLocation('London, UK', { locationPolicy }).reasonCode,
+    FILTER_REASON_CODES.LOCATION_NON_US,
+  );
+  // Metro names are text, never patterns.
+  assert.equal(evaluateLocation('Austin', { locationPolicy: { metro_areas: ['.*'] } }).ok, false);
+});
+
+test('turning remote off keeps only the metro areas', () => {
+  const locationPolicy = { remote_us: false };
+  for (const [loc, workplaceType] of [
+    ['Remote - US', null],
+    ['New York, NY', 'remote'],
+    ['', 'remote'],
+  ]) {
+    for (const strict of [true, false]) {
+      const result = evaluateLocation(loc, { locationPolicy, workplaceType, strict });
+      assert.equal(result.ok, false, `${loc} strict=${strict}`);
+    }
+  }
+  assert.equal(evaluateLocation('Remote - Los Angeles, CA', { locationPolicy }).ok, true);
+  assert.equal(evaluateLocation('Irvine, CA (Hybrid)', { locationPolicy }).ok, true);
+});
+
+test('the location policy reaches the pipeline from portalsConfig', () => {
+  const options = resolveFilterOptions({
+    location_policy: { remote_us: false, metro_areas: ['Austin'] },
+  });
+  const { accepted, rejected } = processRawJobs(
+    ['Austin, TX', 'Remote - US', 'Irvine, CA'].map((location, i) => ({
+      title: 'Platform Engineer',
+      company: 'Example Co',
+      location,
+      url: `https://jobs.example.com/${i}`,
+    })),
+    options,
+  );
+  assert.deepEqual(accepted.map((job) => job.location), ['Austin, TX']);
+  assert.equal(rejected.length, 2);
+  assert.equal(resolveFilterOptions({}).locationPolicy, undefined);
+});
+
+test('title rejections do not assume a particular field of work', () => {
+  const custom = evaluateTitle('Platform Engineer', { targetTitleKeywords: ['Product Designer'] });
+  assert.match(custom.reasonDetail, /your target keywords/);
+  const builtIn = evaluateTitle('Product Designer');
+  assert.match(builtIn.reasonDetail, /built-in target keywords/);
+  for (const { reasonDetail } of [custom, builtIn]) {
+    assert.doesNotMatch(reasonDetail, /DevOps/);
+  }
+});
+
+test('the defaults the app shows match the scanner', () => {
+  const shown = JSON.parse(
+    readFileSync(
+      new URL('../../crates/api/src/profile/scanner_defaults.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(shown, { ...FILTER_DEFAULTS });
+  assert.equal(FILTER_DEFAULTS.targetTitleKeywords.length, TARGET_TITLE_PATTERN_COUNT);
 });

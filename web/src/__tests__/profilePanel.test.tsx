@@ -91,6 +91,9 @@ describe('Candidate profile on Files and Settings', () => {
         if (url === '/api/profile/sync-docs') {
           return json({ docsSynced: 1, docsDigested: 1, skippedUnchanged: 0 });
         }
+        if (url === '/api/rules/rescore-impact') {
+          return json({ awaitingReview: 12, aiSkipped: 3, userSkipped: 2, waiting: 0 });
+        }
         if (url === '/api/ai/rescore') {
           return json({ resetCount: 12, scored: 10, provider: 'claude', model: 'haiku' });
         }
@@ -115,7 +118,8 @@ describe('Candidate profile on Files and Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: /sync project docs/i }));
     await waitFor(() => expect(screen.getByText(/Synced 1 · Digested 1/)).toBeTruthy());
 
-    fireEvent.click(await screen.findByRole('button', { name: /rescore pending jobs/i }));
+    // The button says how many jobs it affects. A failed rules load leaves it usable.
+    fireEvent.click(await screen.findByRole('button', { name: /rescore 12 jobs/i }));
     await waitFor(() => expect(screen.getByText(/Reset 12 unapplied jobs · Scored 10/)).toBeTruthy());
 
     expect(calls).toContain('POST /api/profile/sync-docs');

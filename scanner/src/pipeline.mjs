@@ -111,6 +111,7 @@ export function sanitizePostingWithGuard(raw) {
  *   targetTitleKeywords?: string[],
  *   excludedSeniority?: string[],
  *   excludedDomains?: string[],
+ *   locationPolicy?: Record<string, unknown>,
  * }}
  */
 export function resolveFilterOptions(portalsConfig) {
@@ -143,6 +144,10 @@ export function resolveFilterOptions(portalsConfig) {
     targetTitleKeywords: strArray(sf.target_title_keywords ?? cfg.target_title_keywords),
     excludedSeniority: strArray(sf.excluded_seniority ?? cfg.excluded_seniority),
     excludedDomains: strArray(sf.excluded_domains ?? cfg.excluded_domains),
+    locationPolicy:
+      cfg.location_policy && typeof cfg.location_policy === 'object'
+        ? cfg.location_policy
+        : undefined,
   };
 }
 
@@ -235,6 +240,7 @@ export function processRawJobs(rawJobs, opts = {}) {
         targetTitleKeywords: opts.targetTitleKeywords,
         excludedSeniority: opts.excludedSeniority,
         excludedDomains: opts.excludedDomains,
+        locationPolicy: opts.locationPolicy,
       },
     );
 

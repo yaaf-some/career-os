@@ -1,0 +1,57 @@
+{
+  "maxYoe": 4,
+  "strictLocation": true,
+  "remoteUs": true,
+  "targetTitleKeywords": [
+    "Platform Engineer",
+    "DevOps",
+    "DevSecOps",
+    "Site Reliability",
+    "SRE",
+    "Cloud (engineer, infrastructure, operations, platform, systems)",
+    "Infrastructure (engineer, specialist, developer, SRE)",
+    "Kubernetes",
+    "K8s",
+    "Build and Release",
+    "Release Engineer",
+    "CI/CD",
+    "Cloud Reliability",
+    "Production Engineer",
+    "Systems Engineer",
+    "Developer (infrastructure, platform, productivity)"
+  ],
+  "excludedSeniority": [
+    "Staff",
+    "Principal",
+    "Distinguished",
+    "Fellow",
+    "Manager",
+    "Director",
+    "Head of",
+    "VP",
+    "Vice President",
+    "Executive",
+    "Lead",
+    "Intern"
+  ],
+  "excludedDomains": [
+    "Mechanical",
+    "Electrical",
+    "Physical Infrastructure",
+    "Network Infrastructure",
+    "Data Center Infrastructure",
+    "Facilities",
+    "Documentation",
+    "Sales/Recruiting",
+    "Embedded/Hardware",
+    "Mobile",
+    "Web3/Crypto",
+    "Legacy ERP/Mainframe",
+    "Aerospace/Defense Hardware",
+    "IT Support/NOC"
+  ],
+  "metroAreas": [
+    "Los Angeles",
+    "Orange County"
+  ]
+}

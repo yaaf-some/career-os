@@ -29,7 +29,7 @@ impl Default for ScoringWeights {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct CandidateProfileMeta {
     #[serde(default)]
     pub years_of_experience: Option<f64>,
@@ -43,7 +43,7 @@ pub struct CandidateProfileMeta {
     pub timezone: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct LevelBandConfig {
     #[serde(default)]
     pub label: Option<String>,
@@ -53,7 +53,7 @@ pub struct LevelBandConfig {
     pub max_yoe: Option<u32>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct RolesTargetConfig {
     #[serde(default)]
     pub primary: Vec<String>,
@@ -63,7 +63,7 @@ pub struct RolesTargetConfig {
     pub level_band: LevelBandConfig,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct CompensationConfig {
     #[serde(default)]
     pub currency: Option<String>,
@@ -75,7 +75,7 @@ pub struct CompensationConfig {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct LocationPolicyConfig {
     #[serde(default)]
     pub remote_us: Option<bool>,
@@ -87,7 +87,7 @@ pub struct LocationPolicyConfig {
     pub max_commute_minutes: Option<u32>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct ScannerFiltersConfig {
     #[serde(default)]
     pub max_yoe: Option<u32>,
@@ -103,7 +103,7 @@ pub struct ScannerFiltersConfig {
     pub excluded_domains: Vec<String>,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
 pub struct TargetingConfig {
     #[serde(default)]
     pub schema_version: Option<u32>,
@@ -328,7 +328,7 @@ fn read_yaml_file<T: for<'de> Deserialize<'de>>(
         }
     };
 
-    let json = match parse_yaml_to_json(&raw) {
+    let mut json = match parse_yaml_to_json(&raw) {
         Ok(v) => v,
         Err(err) => {
             warnings.push(format!("invalid YAML in {rel_path}: {err}"));
@@ -363,6 +363,7 @@ fn read_yaml_file<T: for<'de> Deserialize<'de>>(
         use_in,
     });
 
+    rules::strip_null_members(&mut json);
     match serde_json::from_value::<T>(json) {
         Ok(parsed) => Some(parsed),
         Err(err) => {
@@ -608,7 +609,7 @@ impl LoadedProfile {
         })
     }
 
-    /// Converts `targeting.yml` `scanner_filters` into the `portalsConfig` JSON sent to `scanner`.
+    /// The targeting search filters and location policy as the `portalsConfig` JSON sent to `scanner`.
     pub fn to_portals_config(&self, default_max_posting_age_days: u32) -> serde_json::Value {
         let Some(t) = &self.targeting else {
             return serde_json::json!({
@@ -644,10 +645,25 @@ impl LoadedProfile {
                 serde_json::json!(sf.excluded_domains),
             );
         }
-        serde_json::json!({
+        let mut config = serde_json::json!({
             "max_posting_age_days": max_age,
             "scanner_filters": serde_json::Value::Object(scanner_filters),
-        })
+        });
+        // Only what is set is sent, so the scanner keeps its defaults otherwise.
+        let mut location_policy = serde_json::Map::new();
+        if let Some(remote_us) = t.location_policy.remote_us {
+            location_policy.insert("remote_us".into(), remote_us.into());
+        }
+        if !t.location_policy.metro_hybrid_or_onsite.is_empty() {
+            location_policy.insert(
+                "metro_areas".into(),
+                t.location_policy.metro_hybrid_or_onsite.clone().into(),
+            );
+        }
+        if !location_policy.is_empty() {
+            config["location_policy"] = location_policy.into();
+        }
+        config
     }
 
     /// Builds a compact digest (~2,500–4,500 chars) for fast batch triage scoring.
@@ -670,31 +686,46 @@ impl LoadedProfile {
                     t.roles.secondary.join(", ")
                 ));
             }
-            if let Some(label) = &t.roles.level_band.label {
+            let band = &t.roles.level_band;
+            let yoe = t.candidate.years_of_experience;
+            if band.label.is_some()
+                || band.min_yoe.is_some()
+                || band.max_yoe.is_some()
+                || yoe.is_some()
+            {
                 lines.push(format!(
-                    "- Target level: {label} (YOE candidate: {}, band {}-{})",
-                    t.candidate
-                        .years_of_experience
-                        .map(|y| y.to_string())
+                    "- Target level: {} (YOE candidate: {}, band {}-{})",
+                    band.label.as_deref().unwrap_or("unlabelled"),
+                    yoe.map(|y| y.to_string())
                         .unwrap_or_else(|| "unspecified".into()),
-                    t.roles.level_band.min_yoe.unwrap_or(0),
-                    t.roles.level_band.max_yoe.unwrap_or(4),
+                    band.min_yoe.unwrap_or(0),
+                    band.max_yoe.unwrap_or(4),
                 ));
             }
-            if let Some(home) = &t.candidate.home_location {
+            let home = t.candidate.home_location.as_deref();
+            let metro = &t.location_policy.metro_hybrid_or_onsite;
+            let authorized = &t.candidate.authorized_in;
+            if home.is_some()
+                || !metro.is_empty()
+                || !authorized.is_empty()
+                || t.location_policy.remote_us.is_some()
+                || t.candidate.needs_sponsorship.is_some()
+            {
                 lines.push(format!(
-                    "- Location & auth: home {home}; remote_us={}; metro={}; needs_sponsorship={}",
+                    "- Location & auth: home {}; remote_us={}; metro={}; authorized_in={}; needs_sponsorship={}",
+                    home.unwrap_or("unspecified"),
                     t.location_policy.remote_us.unwrap_or(true),
-                    t.location_policy.metro_hybrid_or_onsite.join("/"),
+                    metro.join("/"),
+                    authorized.join("/"),
                     t.candidate.needs_sponsorship.unwrap_or(false),
                 ));
             }
+            let currency = t.compensation.currency.as_deref().unwrap_or("USD");
             if let Some(range) = &t.compensation.target_range {
-                lines.push(format!(
-                    "- Compensation target ({}): {}",
-                    t.compensation.currency.as_deref().unwrap_or("USD"),
-                    range
-                ));
+                lines.push(format!("- Compensation target ({currency}): {range}"));
+            }
+            if let Some(minimum) = t.compensation.minimum {
+                lines.push(format!("- Compensation minimum ({currency}): {minimum}"));
             }
             if !t.hard_dealbreakers.is_empty() {
                 lines.push("- HARD DEALBREAKERS (cap score <=35, recommend skipped):".into());
@@ -1099,6 +1130,15 @@ not_my_lane:
 
         let portals = loaded.to_portals_config(45);
         assert_eq!(portals["max_posting_age_days"], 30);
+        assert!(portals.get("location_policy").is_none());
+        let mut located = loaded.clone();
+        let policy = &mut located.targeting.as_mut().unwrap().location_policy;
+        policy.remote_us = Some(false);
+        policy.metro_hybrid_or_onsite = vec!["Example City".into()];
+        assert_eq!(
+            located.to_portals_config(45)["location_policy"],
+            serde_json::json!({ "remote_us": false, "metro_areas": ["Example City"] })
+        );
         assert_eq!(
             portals["scanner_filters"]["excluded_domains"][0],
             "Aerospace"
@@ -1107,6 +1147,7 @@ not_my_lane:
         let h_digest = loaded
             .build_triage_digest(&["Doc Card: Migration notes".to_string()])
             .unwrap();
+        assert!(h_digest.contains("authorized_in=United States"));
         assert!(h_digest.contains("Platform Engineer"));
         assert!(h_digest.contains("Aerospace hardware Systems Engineer"));
         assert!(h_digest.contains("Project Alpha [WIP]"));

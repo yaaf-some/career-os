@@ -1,376 +1,127 @@
+//! YAML for `profile/*.yml`, Markdown frontmatter and the "copy as YAML" export,
+//! on top of `yaml-rust2`.
+
 use serde_json::{Map, Number, Value};
+use yaml_rust2::{
+    parser::{Event, Parser},
+    yaml::Hash,
+    Yaml, YamlEmitter, YamlLoader,
+};
 
-#[derive(Debug, Clone)]
-struct Line {
-    indent: usize,
-    text: String,
-    line_no: usize,
-}
+const MAX_INPUT_BYTES: usize = 256 * 1024;
+const MAX_DEPTH: usize = 32;
 
-/// Parses the YAML subset used in `profile/*.yml` and Markdown frontmatter into `serde_json::Value`.
-///
-/// Supports nested mappings, block sequences (`- item`), inline sequences (`[a, b]`),
-/// `#` comments, single/double quoted strings, booleans, numbers, and `null` / `~`.
+/// Parses one YAML document into a `serde_json::Value`. Anything that cannot be
+/// read in full is an error, so no part of a profile file is silently dropped.
 pub fn parse_yaml_to_json(input: &str) -> Result<Value, String> {
-    let mut lines = Vec::new();
-    for (idx, raw) in input.lines().enumerate() {
-        let no_cr = raw.strip_suffix('\r').unwrap_or(raw);
-        let uncommented = strip_comment(no_cr);
-        let trimmed_end = uncommented.trim_end();
-        if trimmed_end.trim().is_empty() {
-            continue;
-        }
-        let trimmed_start = trimmed_end.trim_start_matches(' ');
-        if trimmed_start.starts_with('\t') {
-            return Err(format!(
-                "line {}: tabs are not supported for indentation",
-                idx + 1
-            ));
-        }
-        let indent = trimmed_end.len() - trimmed_start.len();
-        lines.push(Line {
-            indent,
-            text: trimmed_start.to_string(),
-            line_no: idx + 1,
-        });
+    let input = input.strip_prefix('\u{feff}').unwrap_or(input);
+    if input.len() > MAX_INPUT_BYTES {
+        return Err("the file is larger than 256 KB".into());
     }
-
-    if lines.is_empty() {
-        return Ok(Value::Object(Map::new()));
+    check_shape(input)?;
+    let mut docs = YamlLoader::load_from_str(input).map_err(|err| err.to_string())?;
+    if docs.len() > 1 {
+        return Err("more than one YAML document in the file".into());
     }
-
-    let mut cursor = 0usize;
-    let val = parse_block(&lines, &mut cursor, lines[0].indent)?;
-    // A leftover line means the parser stopped early; returning `val` would
-    // silently drop everything after it.
-    if let Some(line) = lines.get(cursor) {
-        return Err(format!(
-            "line {}: unexpected indentation or unsupported YAML",
-            line.line_no
-        ));
+    match docs.pop() {
+        None | Some(Yaml::Null) => Ok(Value::Object(Map::new())),
+        Some(doc) => to_json(doc),
     }
-    Ok(val)
 }
 
-fn strip_comment(line: &str) -> &str {
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut escape = false;
-    let bytes = line.as_bytes();
-    for (i, ch) in line.char_indices() {
-        if escape {
-            escape = false;
-            continue;
-        }
-        if in_double {
-            if ch == '\\' {
-                escape = true;
-            } else if ch == '"' {
-                in_double = false;
+/// Rejects aliases (they can expand without bound) and very deep nesting before
+/// the document tree is built.
+fn check_shape(input: &str) -> Result<(), String> {
+    let mut parser = Parser::new_from_str(input);
+    let mut depth = 0usize;
+    loop {
+        let (event, mark) = parser.next_token().map_err(|err| err.to_string())?;
+        match event {
+            Event::StreamEnd => return Ok(()),
+            Event::Alias(_) => {
+                return Err(format!(
+                    "line {}: YAML aliases are not supported",
+                    mark.line()
+                ))
             }
-            continue;
-        }
-        if in_single {
-            if ch == '\'' {
-                in_single = false;
+            Event::SequenceStart(..) | Event::MappingStart(..) => {
+                depth += 1;
+                if depth > MAX_DEPTH {
+                    return Err(format!("line {}: nested too deeply", mark.line()));
+                }
             }
-            continue;
-        }
-        match ch {
-            '\'' => in_single = true,
-            '"' => in_double = true,
-            '#' if i == 0 || bytes[i - 1] == b' ' || bytes[i - 1] == b'\t' => {
-                return &line[..i];
-            }
+            Event::SequenceEnd | Event::MappingEnd => depth = depth.saturating_sub(1),
             _ => {}
         }
     }
-    line
 }
 
-fn is_seq_item(text: &str) -> bool {
-    text == "-" || text.starts_with("- ")
-}
-
-fn parse_block(lines: &[Line], cursor: &mut usize, min_indent: usize) -> Result<Value, String> {
-    if *cursor >= lines.len() || lines[*cursor].indent < min_indent {
-        return Ok(Value::Null);
-    }
-    let block_indent = lines[*cursor].indent;
-    if is_seq_item(&lines[*cursor].text) {
-        parse_sequence(lines, cursor, block_indent)
-    } else {
-        parse_mapping(lines, cursor, block_indent)
-    }
-}
-
-fn parse_sequence(lines: &[Line], cursor: &mut usize, seq_indent: usize) -> Result<Value, String> {
-    let mut items = Vec::new();
-    while *cursor < lines.len() {
-        let line = &lines[*cursor];
-        if line.indent < seq_indent || line.indent != seq_indent || !is_seq_item(&line.text) {
-            break;
+fn to_json(yaml: Yaml) -> Result<Value, String> {
+    Ok(match yaml {
+        Yaml::Null => Value::Null,
+        Yaml::Boolean(b) => Value::Bool(b),
+        Yaml::Integer(i) => Value::Number(i.into()),
+        Yaml::Real(raw) => raw
+            .parse::<f64>()
+            .ok()
+            .and_then(Number::from_f64)
+            .map_or(Value::String(raw), Value::Number),
+        Yaml::String(s) => Value::String(s),
+        Yaml::Array(items) => {
+            Value::Array(items.into_iter().map(to_json).collect::<Result<_, _>>()?)
         }
-        let rest = line.text.strip_prefix('-').unwrap_or("").trim_start();
-        let line_no = line.line_no;
-        *cursor += 1;
-
-        if rest.is_empty() {
-            if *cursor < lines.len() && lines[*cursor].indent > seq_indent {
-                items.push(parse_block(lines, cursor, lines[*cursor].indent)?);
-            } else {
-                items.push(Value::Null);
-            }
-        } else if rest.starts_with('[') && rest.ends_with(']') {
-            items.push(parse_inline_array(rest, line_no)?);
-        } else if let Some((k, v)) = split_key_value(rest) {
+        Yaml::Hash(hash) => {
             let mut map = Map::new();
-            let key = unquote_key(k, line_no)?;
-            let val = if v.is_empty() {
-                if *cursor < lines.len() && lines[*cursor].indent > seq_indent {
-                    parse_block(lines, cursor, lines[*cursor].indent)?
-                } else {
-                    Value::Null
-                }
-            } else {
-                parse_value_str(v, line_no)?
-            };
-            map.insert(key, val);
-
-            if *cursor < lines.len()
-                && lines[*cursor].indent > seq_indent
-                && !is_seq_item(&lines[*cursor].text)
-            {
-                let child_indent = lines[*cursor].indent;
-                let extra = parse_mapping(lines, cursor, child_indent)?;
-                if let Value::Object(extra_map) = extra {
-                    for (ek, ev) in extra_map {
-                        map.insert(ek, ev);
-                    }
+            for (key, value) in hash {
+                let key = match key {
+                    Yaml::String(s) | Yaml::Real(s) => s,
+                    Yaml::Integer(i) => i.to_string(),
+                    Yaml::Boolean(b) => b.to_string(),
+                    _ => return Err("only plain text keys are supported".into()),
+                };
+                if map.insert(key.clone(), to_json(value)?).is_some() {
+                    return Err(format!("duplicate key `{key}`"));
                 }
             }
-            items.push(Value::Object(map));
-        } else {
-            items.push(parse_value_str(rest, line_no)?);
+            Value::Object(map)
         }
-    }
-    Ok(Value::Array(items))
+        Yaml::Alias(_) | Yaml::BadValue => return Err("unsupported YAML value".into()),
+    })
 }
 
-fn parse_mapping(lines: &[Line], cursor: &mut usize, map_indent: usize) -> Result<Value, String> {
-    let mut map = Map::new();
-    while *cursor < lines.len() {
-        let line = &lines[*cursor];
-        if line.indent < map_indent || line.indent != map_indent || is_seq_item(&line.text) {
-            break;
-        }
-        let line_no = line.line_no;
-        let Some((raw_key, val_rest)) = split_key_value(&line.text) else {
-            return Err(format!(
-                "line {line_no}: expected 'key: value', got '{}'",
-                line.text
-            ));
-        };
-        let key = unquote_key(raw_key, line_no)?;
-        *cursor += 1;
-
-        let val = if val_rest.is_empty() {
-            if *cursor < lines.len() && lines[*cursor].indent > map_indent {
-                parse_block(lines, cursor, lines[*cursor].indent)?
-            } else if *cursor < lines.len()
-                && lines[*cursor].indent == map_indent
-                && is_seq_item(&lines[*cursor].text)
-            {
-                parse_sequence(lines, cursor, map_indent)?
-            } else {
-                Value::Null
+fn from_json(value: &Value) -> Yaml {
+    match value {
+        Value::Null => Yaml::Null,
+        Value::Bool(b) => Yaml::Boolean(*b),
+        Value::Number(n) => n
+            .as_i64()
+            .map_or_else(|| Yaml::Real(n.to_string()), Yaml::Integer),
+        Value::String(s) => Yaml::String(s.clone()),
+        Value::Array(items) => Yaml::Array(items.iter().map(from_json).collect()),
+        Value::Object(map) => {
+            let mut hash = Hash::new();
+            for (key, value) in map {
+                hash.insert(Yaml::String(key.clone()), from_json(value));
             }
-        } else {
-            parse_value_str(val_rest, line_no)?
-        };
-        map.insert(key, val);
-    }
-    Ok(Value::Object(map))
-}
-
-fn split_key_value(text: &str) -> Option<(&str, &str)> {
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut escape = false;
-    let bytes = text.as_bytes();
-    for (i, ch) in text.char_indices() {
-        if escape {
-            escape = false;
-            continue;
-        }
-        if in_double {
-            if ch == '\\' {
-                escape = true;
-            } else if ch == '"' {
-                in_double = false;
-            }
-            continue;
-        }
-        if in_single {
-            if ch == '\'' {
-                in_single = false;
-            }
-            continue;
-        }
-        match ch {
-            '\'' => in_single = true,
-            '"' => in_double = true,
-            ':' => {
-                let next_is_boundary =
-                    i + 1 == bytes.len() || bytes[i + 1] == b' ' || bytes[i + 1] == b'\t';
-                if next_is_boundary {
-                    let key = text[..i].trim();
-                    let val = text[i + 1..].trim();
-                    return Some((key, val));
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-fn unquote_key(raw: &str, line_no: usize) -> Result<String, String> {
-    if (raw.starts_with('"') && raw.ends_with('"'))
-        || (raw.starts_with('\'') && raw.ends_with('\''))
-    {
-        parse_quoted_string(raw, line_no)
-    } else {
-        Ok(raw.to_string())
-    }
-}
-
-fn parse_value_str(raw: &str, line_no: usize) -> Result<Value, String> {
-    let s = raw.trim();
-    if matches!(s, "|" | "|-" | "|+" | ">" | ">-" | ">+") {
-        return Err(format!("line {line_no}: block scalars are not supported"));
-    }
-    if s == "{}" {
-        return Ok(Value::Object(Map::new()));
-    }
-    if s.starts_with('{') {
-        return Err(format!("line {line_no}: inline maps are not supported"));
-    }
-    if s.starts_with('[') && s.ends_with(']') {
-        return parse_inline_array(s, line_no);
-    }
-    if (s.starts_with('"') && s.ends_with('"') && s.len() >= 2)
-        || (s.starts_with('\'') && s.ends_with('\'') && s.len() >= 2)
-    {
-        return Ok(Value::String(parse_quoted_string(s, line_no)?));
-    }
-    match s {
-        "null" | "~" => Ok(Value::Null),
-        "true" | "True" | "TRUE" => Ok(Value::Bool(true)),
-        "false" | "False" | "FALSE" => Ok(Value::Bool(false)),
-        _ => {
-            if let Ok(i) = s.parse::<i64>() {
-                return Ok(Value::Number(Number::from(i)));
-            }
-            if let Ok(f) = s.parse::<f64>() {
-                if let Some(n) = Number::from_f64(f) {
-                    return Ok(Value::Number(n));
-                }
-            }
-            Ok(Value::String(s.to_string()))
+            Yaml::Hash(hash)
         }
     }
 }
 
-fn parse_quoted_string(raw: &str, line_no: usize) -> Result<String, String> {
-    if raw.starts_with('\'') && raw.ends_with('\'') && raw.len() >= 2 {
-        return Ok(raw[1..raw.len() - 1].replace("''", "'"));
-    }
-    if raw.starts_with('"') && raw.ends_with('"') && raw.len() >= 2 {
-        let inner = &raw[1..raw.len() - 1];
-        let mut out = String::with_capacity(inner.len());
-        let mut chars = inner.chars();
-        while let Some(ch) = chars.next() {
-            if ch == '\\' {
-                match chars.next() {
-                    Some('n') => out.push('\n'),
-                    Some('r') => out.push('\r'),
-                    Some('t') => out.push('\t'),
-                    Some('"') => out.push('"'),
-                    Some('\\') => out.push('\\'),
-                    Some(other) => {
-                        out.push('\\');
-                        out.push(other);
-                    }
-                    None => out.push('\\'),
-                }
-            } else {
-                out.push(ch);
-            }
-        }
-        return Ok(out);
-    }
-    Err(format!("line {line_no}: unterminated quoted string"))
-}
-
-fn parse_inline_array(raw: &str, line_no: usize) -> Result<Value, String> {
-    let inner = raw[1..raw.len() - 1].trim();
-    if inner.is_empty() {
-        return Ok(Value::Array(Vec::new()));
-    }
-    let mut parts = Vec::new();
-    let mut current = String::new();
-    let mut in_single = false;
-    let mut in_double = false;
-    let mut escape = false;
-
-    for ch in inner.chars() {
-        if escape {
-            current.push(ch);
-            escape = false;
-            continue;
-        }
-        if in_double {
-            if ch == '\\' {
-                escape = true;
-            } else if ch == '"' {
-                in_double = false;
-            }
-            current.push(ch);
-            continue;
-        }
-        if in_single {
-            if ch == '\'' {
-                in_single = false;
-            }
-            current.push(ch);
-            continue;
-        }
-        match ch {
-            '\'' => {
-                in_single = true;
-                current.push(ch);
-            }
-            '"' => {
-                in_double = true;
-                current.push(ch);
-            }
-            ',' => {
-                parts.push(parse_value_str(current.trim(), line_no)?);
-                current.clear();
-            }
-            _ => current.push(ch),
-        }
-    }
-    if !current.trim().is_empty() {
-        parts.push(parse_value_str(current.trim(), line_no)?);
-    }
-    Ok(Value::Array(parts))
+/// Writes a value as a YAML document, without the leading `---`.
+pub fn json_to_yaml(value: &Value) -> Result<String, String> {
+    let mut out = String::new();
+    YamlEmitter::new(&mut out)
+        .dump(&from_json(value))
+        .map_err(|err| err.to_string())?;
+    let body = out.strip_prefix("---\n").unwrap_or(&out);
+    Ok(format!("{}\n", body.trim_end()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     #[test]
     fn parses_nested_yaml_maps_lists_scalars_and_comments() {
@@ -379,63 +130,63 @@ mod tests {
 schema_version: 1
 status: verified
 candidate:
-  years_of_experience: 2
+  years_of_experience: 2.5
   authorized_in:
     - "United States"
   needs_sponsorship: false
 compensation:
   minimum: null # tbd
   target_range: "90000-120000+"
-scoring_weights:
-  role_stack: 35
-  level_reachability: 25
-  vibe_culture: 25
-  logistics_comp: 15
+updated_at: 2026-11-28
 use_in: [hydrogen, neon, "cover_letter"]
+inline: {years: 2}
+note: |
+  long text
 url_note: "https://example.com/a#b"
 "#;
         let json = parse_yaml_to_json(yaml).expect("parse yaml");
         assert_eq!(json["schema_version"], 1);
-        assert_eq!(json["status"], "verified");
-        assert_eq!(json["candidate"]["years_of_experience"], 2);
+        assert_eq!(json["candidate"]["years_of_experience"], 2.5);
         assert_eq!(json["candidate"]["authorized_in"][0], "United States");
         assert_eq!(json["candidate"]["needs_sponsorship"], false);
         assert!(json["compensation"]["minimum"].is_null());
         assert_eq!(json["compensation"]["target_range"], "90000-120000+");
-        assert_eq!(json["scoring_weights"]["vibe_culture"], 25);
+        assert_eq!(json["updated_at"], "2026-11-28");
         assert_eq!(json["use_in"][2], "cover_letter");
+        assert_eq!(json["inline"]["years"], 2);
+        assert_eq!(json["note"], "long text\n");
         assert_eq!(json["url_note"], "https://example.com/a#b");
+        assert_eq!(parse_yaml_to_json("\n# nothing\n").unwrap(), json!({}));
     }
 
     #[test]
-    fn rejects_input_it_would_otherwise_silently_drop() {
+    fn rejects_input_it_would_otherwise_drop_or_expand() {
         for yaml in [
             "a: 1\n   b: 2\nc: 3",
-            "note: |\n  long text\nafter: 1",
-            "candidate: {years: 2}",
             "- one\nkey: value",
+            "a: 1\na: 2",
+            "a: 1\n---\nb: 2",
+            "a: &x [1]\nb: *x",
+            "label: Platform: junior",
+            "candidate:\n\tyears: 2",
         ] {
             assert!(parse_yaml_to_json(yaml).is_err(), "{yaml:?}");
         }
+        assert!(parse_yaml_to_json(&"[".repeat(5_000)).is_err());
     }
 
     #[test]
-    fn parses_sequence_of_maps_and_unindented_sequences() {
-        let yaml = r#"
-roles:
-- "Platform Engineer"
-- "DevOps Engineer"
-items:
-  - name: "Lab 00"
-    active: true
-  - name: "Lab 01"
-    active: false
-"#;
-        let json = parse_yaml_to_json(yaml).expect("parse sequences");
-        assert_eq!(json["roles"][0], "Platform Engineer");
-        assert_eq!(json["roles"][1], "DevOps Engineer");
-        assert_eq!(json["items"][0]["name"], "Lab 00");
-        assert_eq!(json["items"][0]["active"], true);
-        assert_eq!(json["items"][1]["active"], false);
+    fn written_yaml_reads_back_unchanged() {
+        let value = json!({
+            "status": "verified",
+            "weights": { "role_stack": 35 },
+            "yoe": 2.5,
+            "flags": [true, false, null],
+            "strings": ["true", "5", "a: b", "# not a comment", "two\nlines", "", "- dash", "naïve"],
+            "empty": [],
+        });
+        let text = json_to_yaml(&value).unwrap();
+        assert!(!text.starts_with("---"));
+        assert_eq!(parse_yaml_to_json(&text).unwrap(), value);
     }
 }
