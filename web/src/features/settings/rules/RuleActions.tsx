@@ -61,10 +61,12 @@ function RulesDialog({
 export function RuleActions({
   kind,
   status,
+  unsaved,
   onReplaced,
 }: {
   kind: RuleKind;
   status: RuleStatus;
+  unsaved: boolean;
   /** The rules in charge changed, so unsaved edits no longer apply. */
   onReplaced: () => void;
 }) {
@@ -84,6 +86,9 @@ export function RuleActions({
   const close = (open: boolean) => {
     if (!open) setDialog(null);
   };
+  const discards = unsaved ? (
+    <Notice tone="warning">This also discards your unsaved {kind} edits.</Notice>
+  ) : null;
 
   const copy = async (text: string) => {
     try {
@@ -125,6 +130,7 @@ export function RuleActions({
       >
         {revisions.isError ? <Notice tone="danger">{revisions.error.message}</Notice> : null}
         {restore.isError ? <Notice tone="danger">{restore.error.message}</Notice> : null}
+        {discards}
         {revisions.data?.length === 0 ? (
           <p className="text-sm text-[var(--wp-muted)]">Nothing saved in the app yet.</p>
         ) : null}
@@ -193,6 +199,7 @@ export function RuleActions({
         }
       >
         {revert.isError ? <Notice tone="danger">{revert.error.message}</Notice> : null}
+        {discards}
         <Button
           variant="danger"
           disabled={revert.isPending}

@@ -38,10 +38,13 @@ function contents(kind: RuleKind, preview: ImportPreview): string {
 
 export function ImportPanel({
   rules,
+  unsaved,
   onImported,
   onEdit,
 }: {
   rules: RulesResponse;
+  /** Kinds with unsaved edits, which an import would discard. */
+  unsaved: readonly RuleKind[];
   onImported: (kinds: RuleKind[]) => void;
   /** Open an import the app can't save as it is, as unsaved edits. */
   onEdit: (kind: RuleKind, rules: Targeting | Skills) => void;
@@ -57,6 +60,7 @@ export function ImportPanel({
     : [];
   const chosen = importable.filter((k) => !skipped.has(k));
   const replaces = chosen.filter((k) => rules[k].status.source === 'app');
+  const discards = chosen.filter((k) => unsaved.includes(k));
 
   const close = () => {
     preview.reset();
@@ -160,6 +164,11 @@ export function ImportPanel({
             <Notice tone="warning">
               This replaces the {replaces.join(' and ')} rules saved in the app. The current version
               stays in History.
+            </Notice>
+          ) : null}
+          {discards.length > 0 ? (
+            <Notice tone="warning">
+              Importing also discards your unsaved {discards.join(' and ')} edits.
             </Notice>
           ) : null}
           {importer.isError ? <Notice tone="danger">{importer.error.message}</Notice> : null}

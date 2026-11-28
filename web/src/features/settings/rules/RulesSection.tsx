@@ -36,7 +36,7 @@ function SourceBadge({ status, file }: { status: RuleStatus; file: string }) {
     status.source === 'app'
       ? ['Saved in the app', 'bg-[var(--wp-good-soft)] text-[var(--wp-good)]']
       : status.source === 'files'
-        ? [`From ${file}`, 'bg-[var(--wp-accent-soft)] text-[var(--wp-accent-ink)]']
+        ? [`From ${file}`, 'bg-[var(--wp-accent-soft)] text-[var(--wp-accent)]']
         : ['Not set up', 'bg-[var(--wp-raised)] text-[var(--wp-muted)]'];
   return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}>{text}</span>;
 }
@@ -50,7 +50,7 @@ function Overview({ rules }: { rules: RulesResponse }) {
           {t.roles.primary.join(', ') || 'No target roles yet'}
         </div>
         <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
-          {t.hard_dealbreakers.length} dealbreakers · {t.positive_boosts.length} boosts · what
+          Dealbreakers: {t.hard_dealbreakers.length} · Boosts: {t.positive_boosts.length}. What
           each part of a score is worth:
         </p>
       </div>
@@ -75,8 +75,6 @@ function Editor({ rules }: { rules: RulesResponse }) {
   const { showToast } = useToast();
   const [tab, setTab] = useState<RuleKind>('targeting');
   const [drafts, setDrafts] = useState<Drafts>({});
-  /** Bumped when the rules are replaced, to reset half-typed fields. */
-  const [versions, setVersions] = useState({ targeting: 0, skills: 0 });
   const [justSaved, setJustSaved] = useState(false);
   const save = useRulesMutation((input: { kind: RuleKind; rules: Targeting | Skills }) =>
     rulesApi.save(input.kind, input.rules),
@@ -99,10 +97,6 @@ function Editor({ rules }: { rules: RulesResponse }) {
       for (const kind of kinds) delete next[kind];
       return next;
     });
-    setVersions((v) => ({
-      targeting: v.targeting + (kinds.includes('targeting') ? 1 : 0),
-      skills: v.skills + (kinds.includes('skills') ? 1 : 0),
-    }));
     save.reset();
   };
 
@@ -154,22 +148,22 @@ function Editor({ rules }: { rules: RulesResponse }) {
         ) : null}
       </div>
 
-      {/* Both stay mounted so switching tabs keeps what is half typed. */}
-      <div hidden={tab !== 'targeting'}>
+      {/* Both stay mounted so switching tabs keeps what is half typed. They are
+          inert during a save: it ends by dropping the draft. */}
+      <div hidden={tab !== 'targeting'} inert={save.isPending}>
         <TargetingForm
-          key={versions.targeting}
           value={targeting}
           onChange={(next) => edit('targeting', next)}
           defaults={rules.scannerDefaults}
           defaultWeights={rules.defaultWeights}
         />
       </div>
-      <div hidden={tab !== 'skills'} className="border-t border-[var(--wp-hairline)] pt-3">
-        <SkillsForm
-          key={versions.skills}
-          value={skills}
-          onChange={(next) => edit('skills', next)}
-        />
+      <div
+        hidden={tab !== 'skills'}
+        inert={save.isPending}
+        className="border-t border-[var(--wp-hairline)] pt-3"
+      >
+        <SkillsForm value={skills} onChange={(next) => edit('skills', next)} />
       </div>
 
       {isDirty(tab) ? (
@@ -185,7 +179,12 @@ function Editor({ rules }: { rules: RulesResponse }) {
               {blocked ? `Score weights total ${total}; they must total 100` : 'Unsaved changes'}
             </span>
             <div className="flex gap-2">
-              <Button size="sm" variant="ghost" onClick={() => drop([tab])}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={save.isPending}
+                onClick={() => drop([tab])}
+              >
                 Discard
               </Button>
               <Button
@@ -223,10 +222,17 @@ function Editor({ rules }: { rules: RulesResponse }) {
       ) : null}
 
       <div className="border-t border-[var(--wp-hairline)]">
-        <RuleActions key={tab} kind={tab} status={status} onReplaced={() => drop([tab])} />
+        <RuleActions
+          key={tab}
+          kind={tab}
+          status={status}
+          unsaved={isDirty(tab)}
+          onReplaced={() => drop([tab])}
+        />
       </div>
       <ImportPanel
         rules={rules}
+        unsaved={(['targeting', 'skills'] as const).filter(isDirty)}
         onImported={drop}
         onEdit={(kind, found) => {
           setTab(kind);

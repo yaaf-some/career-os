@@ -5,6 +5,7 @@ import type { SkillGroup, Skills } from './api';
 import { ChipsInput, Group } from './fields';
 
 const skillCount = (groups: SkillGroup[]) => groups.reduce((n, g) => n + g.skills.length, 0);
+const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 function Categories({
   title,
@@ -91,7 +92,7 @@ export function SkillsForm({
         title="Strong production"
         color="var(--wp-good)"
         defaultOpen
-        summary={`${skillCount(value.strong_production)} skills`}
+        summary={count(skillCount(value.strong_production), 'skill')}
         hint="Used for real, in production. Can appear in your documents."
       >
         <Categories
@@ -104,7 +105,7 @@ export function SkillsForm({
       <Group
         title="Hands-on"
         color="var(--hue-1)"
-        summary={`${skillCount(value.working_hands_on)} skills`}
+        summary={count(skillCount(value.working_hands_on), 'skill')}
         hint="Worked with directly. Can appear in your documents."
       >
         <Categories
@@ -117,7 +118,7 @@ export function SkillsForm({
       <Group
         title="Still learning"
         color="var(--wp-warn)"
-        summary={`${value.active_learning_wip.length} topics`}
+        summary={count(value.active_learning_wip.length, 'topic')}
         hint="Used for scoring only, never claimed."
       >
         <ChipsInput
@@ -131,7 +132,7 @@ export function SkillsForm({
       <Group
         title="Not my lane"
         color="var(--wp-bad)"
-        summary={`${value.not_my_lane.length} areas`}
+        summary={count(value.not_my_lane.length, 'area')}
         hint="Jobs built on these score lower. Never claimed."
       >
         <ChipsInput

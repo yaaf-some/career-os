@@ -875,7 +875,7 @@ mod tests {
     #[tokio::test]
     async fn rescoring_one_old_user_skip_keeps_it_a_user_skip() {
         let state = state_with_jobs(&[("old-user-skip", "skipped")]).await;
-        score_job(State(state.clone()), Path("old-user-skip".into()))
+        let _ = score_job(State(state.clone()), Path("old-user-skip".into()))
             .await
             .unwrap();
         // Whatever the new verdict says, the skip is still the user's.
