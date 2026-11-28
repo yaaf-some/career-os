@@ -68,6 +68,7 @@ pub async fn get_profile_status(
                (digest_json IS NOT NULL) AS digested,
                synced_at
         FROM project_docs
+        WHERE drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs)
         ORDER BY title ASC
         "#,
     )

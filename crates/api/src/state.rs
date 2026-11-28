@@ -644,6 +644,15 @@ impl AppState {
 
         crate::sync::link::relink_all(&self.pool).await?;
 
+        if let Err(err) =
+            crate::profile::drive_docs::sync_linked(self, &access_token, None, false).await
+        {
+            tracing::warn!(
+                error = %err,
+                "profile docs sync failed during google workspace sync"
+            );
+        }
+
         if self
             .config
             .google_drive_projects_folder_id
@@ -677,19 +686,30 @@ impl AppState {
             return Ok(ProjectDocsSyncOutcome::default());
         };
 
-        let files = self
+        let mut files = self
             .drive
             .list_files_in_folder(access_token, folder_id)
             .await?;
+
+        // A linked profile doc has its own rules (psych-and-vibe never reaches a
+        // resume), so it is not also a project report if it sits in this folder.
+        let profile_doc_ids: Vec<String> =
+            sqlx::query_scalar("SELECT drive_file_id FROM profile_docs")
+                .fetch_all(&self.pool)
+                .await?;
+        files.retain(|f| {
+            f.mime_type.as_deref() == Some("application/vnd.google-apps.document")
+                && !profile_doc_ids.contains(&f.id)
+        });
+        // The listing above is complete (it errors otherwise), so anything not
+        // in it has left the folder and must stop feeding scoring and tailoring.
+        let keep: Vec<String> = files.iter().map(|f| f.id.clone()).collect();
+        crate::profile::drive_docs::prune_project_docs(&self.pool, &keep).await?;
 
         let mut outcome = ProjectDocsSyncOutcome::default();
         let routing = self.ai_routing().await;
 
         for file in files {
-            if file.mime_type.as_deref() != Some("application/vnd.google-apps.document") {
-                continue;
-            }
-
             let existing: Option<(Option<String>, Option<String>)> = sqlx::query_as(
                 "SELECT modified_time, digest_json FROM project_docs WHERE drive_file_id = ?1",
             )
@@ -814,7 +834,8 @@ impl AppState {
 
     pub async fn load_project_doc_digests(&self) -> Vec<String> {
         let rows: Vec<(String, String)> = match sqlx::query_as(
-            "SELECT title, digest_json FROM project_docs WHERE digest_json IS NOT NULL ORDER BY title ASC",
+            "SELECT title, digest_json FROM project_docs WHERE digest_json IS NOT NULL
+             AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
         )
         .fetch_all(&self.pool)
         .await
@@ -842,13 +863,21 @@ impl AppState {
     }
 
     pub async fn load_project_docs_raw(&self) -> Vec<(String, String)> {
-        match sqlx::query_as(
-            "SELECT title, raw_markdown FROM project_docs WHERE length(trim(raw_markdown)) > 0 ORDER BY title ASC",
+        match sqlx::query_as::<_, (String, String)>(
+            "SELECT title, raw_markdown FROM project_docs WHERE length(trim(raw_markdown)) > 0
+             AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
         )
         .fetch_all(&self.pool)
         .await
         {
-            Ok(r) => r,
+            // Google's export escapes punctuation, which would hide `tbd:` lines.
+            Ok(r) => r
+                .into_iter()
+                .map(|(title, raw)| {
+                    let clean = crate::profile::drive_docs::normalize_google_markdown(&raw);
+                    (title, clean)
+                })
+                .collect(),
             Err(err) => {
                 tracing::warn!(error = %err, "failed loading raw project docs");
                 Vec::new()

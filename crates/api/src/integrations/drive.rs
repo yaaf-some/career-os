@@ -25,9 +25,29 @@ pub struct DriveFileRecord {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct DriveListResponse {
     #[serde(default)]
     files: Vec<DriveFileRecord>,
+    #[serde(default)]
+    next_page_token: Option<String>,
+    #[serde(default)]
+    incomplete_search: bool,
+}
+
+/// Guards against a server that keeps handing out page tokens.
+const MAX_LIST_PAGES: usize = 100;
+
+/// What Drive says about one file the app is linked to.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveFileMetadata {
+    #[serde(default)]
+    pub web_view_link: Option<String>,
+    #[serde(default)]
+    pub modified_time: Option<String>,
+    #[serde(default)]
+    pub trashed: bool,
 }
 
 impl Default for DriveClient {
@@ -51,6 +71,8 @@ impl DriveClient {
         self
     }
 
+    /// Every file in a folder, following all result pages. An error means the
+    /// listing is not complete, so callers must not treat missing files as gone.
     pub async fn list_files_in_folder(
         &self,
         access_token: &str,
@@ -58,31 +80,115 @@ impl DriveClient {
     ) -> Result<Vec<DriveFileRecord>, AppError> {
         let url = format!("{}/files", self.api_base);
         let q = format!("'{folder_id}' in parents and trashed = false");
+        let mut files = Vec::new();
+        let mut page_token: Option<String> = None;
+
+        for _ in 0..MAX_LIST_PAGES {
+            let mut query = vec![
+                ("q", q.as_str()),
+                (
+                    "fields",
+                    "nextPageToken,incompleteSearch,files(id,name,webViewLink,mimeType,modifiedTime)",
+                ),
+                ("pageSize", "100"),
+            ];
+            if let Some(token) = page_token.as_deref() {
+                query.push(("pageToken", token));
+            }
+            let resp = self
+                .http
+                .get(url.as_str())
+                .bearer_auth(access_token)
+                .query(&query)
+                .send()
+                .await
+                .map_err(|e| AppError::Upstream(format!("drive list failed: {e}")))?;
+
+            if !resp.status().is_success() {
+                let status = resp.status();
+                let body = resp.text().await.unwrap_or_default();
+                return Err(AppError::Upstream(format!(
+                    "drive list returned {status}: {body}"
+                )));
+            }
+
+            let parsed: DriveListResponse = resp
+                .json()
+                .await
+                .map_err(|e| AppError::Upstream(format!("invalid drive list JSON: {e}")))?;
+            if parsed.incomplete_search {
+                return Err(AppError::Upstream(
+                    "drive list was incomplete; try again".to_string(),
+                ));
+            }
+            files.extend(parsed.files);
+            page_token = parsed.next_page_token.filter(|t| !t.is_empty());
+            if page_token.is_none() {
+                return Ok(files);
+            }
+        }
+
+        Err(AppError::Upstream(
+            "drive list had too many pages".to_string(),
+        ))
+    }
+
+    /// `None` when the file no longer exists or the app can no longer see it.
+    pub async fn get_file_metadata(
+        &self,
+        access_token: &str,
+        file_id: &str,
+    ) -> Result<Option<DriveFileMetadata>, AppError> {
+        let url = format!("{}/files/{file_id}", self.api_base);
         let resp = self
             .http
             .get(url.as_str())
             .bearer_auth(access_token)
-            .query(&[
-                ("q", q.as_str()),
-                ("fields", "files(id,name,webViewLink,mimeType,modifiedTime)"),
-            ])
+            .query(&[("fields", "webViewLink,modifiedTime,trashed")])
             .send()
             .await
-            .map_err(|e| AppError::Upstream(format!("drive list failed: {e}")))?;
+            .map_err(|e| AppError::Upstream(format!("drive lookup failed: {e}")))?;
 
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let body = resp.text().await.unwrap_or_default();
+        let status = resp.status();
+        if status.as_u16() == 404 {
+            return Ok(None);
+        }
+        if !status.is_success() {
             return Err(AppError::Upstream(format!(
-                "drive list returned {status}: {body}"
+                "drive lookup returned {status}"
             )));
         }
-
-        let parsed: DriveListResponse = resp
-            .json()
+        resp.json::<DriveFileMetadata>()
             .await
-            .map_err(|e| AppError::Upstream(format!("invalid drive list JSON: {e}")))?;
-        Ok(parsed.files)
+            .map(Some)
+            .map_err(|e| AppError::Upstream(format!("invalid drive lookup JSON: {e}")))
+    }
+
+    /// Markdown export with no plain-text fallback, for callers that depend on
+    /// headings surviving (profile docs use them to hold back TBD sections).
+    pub async fn export_doc_markdown_only(
+        &self,
+        access_token: &str,
+        file_id: &str,
+    ) -> Result<String, AppError> {
+        let url = format!("{}/files/{file_id}/export", self.api_base);
+        let resp = self
+            .http
+            .get(url.as_str())
+            .bearer_auth(access_token)
+            .query(&[("mimeType", "text/markdown")])
+            .send()
+            .await
+            .map_err(|e| AppError::Upstream(format!("drive export failed: {e}")))?;
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(AppError::Upstream(format!(
+                "drive export returned {status}"
+            )));
+        }
+        resp.text()
+            .await
+            .map_err(|e| AppError::Upstream(format!("drive export read failed: {e}")))
     }
 
     pub async fn upload_multipart_file(
@@ -277,6 +383,17 @@ fn render_inline_markdown(raw: &str) -> String {
 /// Converts simple ATS-friendly Markdown to self-contained, HTML-escaped markup
 /// suitable for Drive's HTML -> Google Doc import.
 pub fn markdown_to_doc_html(title: &str, markdown: &str) -> String {
+    render_doc_html(title, markdown, true)
+}
+
+/// Like [`markdown_to_doc_html`], but every source line stays its own paragraph.
+/// Profile docs need this: TBD lines are held back line by line, and a `tbd:`
+/// line joined onto the one above would come back from Drive as a plain fact.
+pub fn profile_markdown_to_doc_html(title: &str, markdown: &str) -> String {
+    render_doc_html(title, markdown, false)
+}
+
+fn render_doc_html(title: &str, markdown: &str, join_lines: bool) -> String {
     let mut body = String::new();
     let mut in_list = false;
     let mut para_lines: Vec<String> = Vec::new();
@@ -311,9 +428,16 @@ pub fn markdown_to_doc_html(title: &str, markdown: &str) -> String {
             continue;
         }
 
-        let heading = [("h4", "#### "), ("h3", "### "), ("h2", "## "), ("h1", "# ")]
-            .into_iter()
-            .find_map(|(tag, prefix)| trimmed.strip_prefix(prefix).map(|text| (tag, text)));
+        let heading = [
+            ("h6", "###### "),
+            ("h5", "##### "),
+            ("h4", "#### "),
+            ("h3", "### "),
+            ("h2", "## "),
+            ("h1", "# "),
+        ]
+        .into_iter()
+        .find_map(|(tag, prefix)| trimmed.strip_prefix(prefix).map(|text| (tag, text)));
 
         if let Some((tag, text)) = heading {
             flush_para(&mut para_lines, &mut body);
@@ -343,6 +467,9 @@ pub fn markdown_to_doc_html(title: &str, markdown: &str) -> String {
 
         close_list(&mut in_list, &mut body);
         para_lines.push(render_inline_markdown(trimmed));
+        if !join_lines {
+            flush_para(&mut para_lines, &mut body);
+        }
     }
 
     flush_para(&mut para_lines, &mut body);
@@ -469,6 +596,50 @@ mod tests {
             client.export_doc_markdown("tok", "doc-2").await.unwrap(),
             "Plain text fallback"
         );
+    }
+
+    #[tokio::test]
+    async fn folder_listing_follows_every_page_and_fails_when_incomplete() {
+        use axum::{extract::Query, routing::get};
+        use std::collections::HashMap;
+
+        let app = Router::new().route(
+            "/files",
+            get(|Query(q): Query<HashMap<String, String>>| async move {
+                let file = |id: &str| serde_json::json!({ "id": id, "name": id });
+                if q["q"].contains("partial") {
+                    return Json(serde_json::json!({ "files": [], "incompleteSearch": true }));
+                }
+                Json(match q.get("pageToken").map(String::as_str) {
+                    None => serde_json::json!({ "files": [file("a")], "nextPageToken": "p2" }),
+                    _ => serde_json::json!({ "files": [file("b")] }),
+                })
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client =
+            DriveClient::new().with_bases(format!("http://{addr}"), format!("http://{addr}"));
+
+        let ids: Vec<String> = client
+            .list_files_in_folder("tok", "folder")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|f| f.id)
+            .collect();
+        assert_eq!(ids, ["a", "b"]);
+        assert!(client.list_files_in_folder("tok", "partial").await.is_err());
+    }
+
+    #[test]
+    fn profile_html_keeps_each_line_separate() {
+        let md = "A fact.\ntbd: undecided\n##### Deep";
+        let joined = markdown_to_doc_html("t", md);
+        assert!(joined.contains("<p>A fact. tbd: undecided</p>"));
+        let split = profile_markdown_to_doc_html("t", md);
+        assert!(split.contains("<p>A fact.</p>\n<p>tbd: undecided</p>\n<h5>Deep</h5>"));
     }
 
     #[test]
