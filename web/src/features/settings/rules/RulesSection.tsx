@@ -1,135 +1,272 @@
-import { RefreshCw } from 'lucide-react';
-import { useState } from 'react';
-import { describeAiError } from '@/api/client';
+/**
+ * Scoring and search rules: forms for targeting and skills, the one-time YAML
+ * import, version history and rescoring.
+ */
+import { useEffect, useState } from 'react';
+import { Button, Notice, PaperSheet, SegmentedControl, Skeleton, useToast } from '@/components/ui';
 import {
-  useBackfillDescriptionsMutation,
-  useProfileStatusQuery,
-  useRescoreJobsMutation,
-} from '@/api/queries';
-import { Button, PaperSheet, Switch, useToast } from '@/components/ui';
+  rulesApi,
+  useRulesMutation,
+  useRulesQuery,
+  type RuleKind,
+  type RulesResponse,
+  type RuleStatus,
+  type Skills,
+  type Targeting,
+} from './api';
+import { ImportPanel } from './ImportPanel';
+import { RescorePanel } from './RescorePanel';
+import { RuleActions } from './RuleActions';
+import { SkillsForm } from './SkillsForm';
+import { TargetingForm } from './TargetingForm';
+import { WEIGHT_FIELDS, WeightBar, weightTotal } from './weights';
 
-export function RulesSection() {
-  const profileStatus = useProfileStatusQuery().data;
-  const rescoreMutation = useRescoreJobsMutation();
-  const backfillMutation = useBackfillDescriptionsMutation();
+interface Drafts {
+  targeting?: Targeting;
+  skills?: Skills;
+}
+
+const TABS = [
+  { value: 'targeting', label: 'Targeting' },
+  { value: 'skills', label: 'Skills' },
+] as const;
+
+function SourceBadge({ status, file }: { status: RuleStatus; file: string }) {
+  const [text, tone] =
+    status.source === 'app'
+      ? ['Saved in the app', 'bg-[var(--wp-good-soft)] text-[var(--wp-good)]']
+      : status.source === 'files'
+        ? [`From ${file}`, 'bg-[var(--wp-accent-soft)] text-[var(--wp-accent-ink)]']
+        : ['Not set up', 'bg-[var(--wp-raised)] text-[var(--wp-muted)]'];
+  return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}>{text}</span>;
+}
+
+function Overview({ rules }: { rules: RulesResponse }) {
+  const t = rules.targeting.rules;
+  return (
+    <div className="space-y-3 px-4 py-4">
+      <div>
+        <div className="font-serif-title text-xl leading-snug text-[var(--wp-ink)]">
+          {t.roles.primary.join(', ') || 'No target roles yet'}
+        </div>
+        <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
+          {t.hard_dealbreakers.length} dealbreakers · {t.positive_boosts.length} boosts · what
+          each part of a score is worth:
+        </p>
+      </div>
+      <WeightBar weights={t.scoring_weights} />
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--wp-secondary)]">
+        {WEIGHT_FIELDS.map((f) => (
+          <li key={f.key} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ background: f.color }}
+            />
+            {f.label} {t.scoring_weights[f.key]}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Editor({ rules }: { rules: RulesResponse }) {
   const { showToast } = useToast();
-  const [includeSkippedRescore, setIncludeSkippedRescore] = useState(false);
+  const [tab, setTab] = useState<RuleKind>('targeting');
+  const [drafts, setDrafts] = useState<Drafts>({});
+  /** Bumped when the rules are replaced, to reset half-typed fields. */
+  const [versions, setVersions] = useState({ targeting: 0, skills: 0 });
+  const [justSaved, setJustSaved] = useState(false);
+  const save = useRulesMutation((input: { kind: RuleKind; rules: Targeting | Skills }) =>
+    rulesApi.save(input.kind, input.rules),
+  );
+
+  const isDirty = (kind: RuleKind) =>
+    drafts[kind] !== undefined && JSON.stringify(drafts[kind]) !== JSON.stringify(rules[kind].rules);
+  const unsaved = isDirty('targeting') || isDirty('skills');
+
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  const drop = (kinds: readonly RuleKind[]) => {
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const kind of kinds) delete next[kind];
+      return next;
+    });
+    setVersions((v) => ({
+      targeting: v.targeting + (kinds.includes('targeting') ? 1 : 0),
+      skills: v.skills + (kinds.includes('skills') ? 1 : 0),
+    }));
+    save.reset();
+  };
+
+  const edit = <K extends RuleKind>(kind: K, value: Drafts[K]) => {
+    setJustSaved(false);
+    setDrafts((current) => ({ ...current, [kind]: value }));
+  };
+
+  const targeting = drafts.targeting ?? rules.targeting.rules;
+  const skills = drafts.skills ?? rules.skills.rules;
+  const status = rules[tab].status;
+  const file = `${tab}.yml`;
+  const total = weightTotal(targeting.scoring_weights);
+  const blocked = tab === 'targeting' && total !== 100;
 
   return (
-    <section className="space-y-2" data-testid="scoring-rules-card">
-      <div className="px-1 text-xs font-medium text-[var(--wp-muted)]">Scoring &amp; search rules</div>
-      <PaperSheet className="divide-y divide-[var(--wp-hairline)] overflow-hidden">
-        {profileStatus?.targeting ? (
-          <div className="px-4 py-4">
-            <div className="grid gap-3 rounded-[12px] bg-[var(--wp-raised)]/60 p-3 text-xs sm:grid-cols-3">
-              <div>
-                <div className="text-[var(--wp-muted)]">Target Roles</div>
-                <div className="mt-0.5 font-medium text-[var(--wp-ink)]">
-                  {profileStatus.targeting.primaryRoles.join(', ') || 'Unspecified'}
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--wp-muted)]">Scoring Weights</div>
-                <div className="font-mono-meta mt-0.5 font-medium text-[var(--wp-ink)]">
-                  Role {profileStatus.targeting.weights.role_stack} · Lvl{' '}
-                  {profileStatus.targeting.weights.level_reachability} · Vibe{' '}
-                  {profileStatus.targeting.weights.vibe_culture} · Log{' '}
-                  {profileStatus.targeting.weights.logistics_comp}
-                </div>
-              </div>
-              <div>
-                <div className="text-[var(--wp-muted)]">Guardrails</div>
-                <div className="mt-0.5 font-medium text-[var(--wp-ink)]">
-                  Max {profileStatus.targeting.maxYoe ?? '–'} YOE ·{' '}
-                  {profileStatus.targeting.dealbreakerCount} dealbreakers ·{' '}
-                  {profileStatus.targeting.boostCount} boosts
-                </div>
-              </div>
+    <>
+      <Overview rules={rules} />
+
+      <div className="space-y-3 border-t border-[var(--wp-hairline)] px-4 py-4">
+        <SegmentedControl
+          fullWidth
+          ariaLabel="Which rules to edit"
+          value={tab}
+          onValueChange={(next: RuleKind) => {
+            setTab(next);
+            save.reset();
+          }}
+          options={TABS.map((t) => ({
+            value: t.value,
+            label: isDirty(t.value) ? `${t.label} •` : t.label,
+          }))}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <SourceBadge status={status} file={file} />
+          {status.updatedAt ? (
+            <span className="text-xs text-[var(--wp-muted)]">
+              {new Date(status.updatedAt).toLocaleString()}
+            </span>
+          ) : null}
+        </div>
+        {status.problem ? <Notice tone="danger">{status.problem}</Notice> : null}
+        {status.source === 'files' ? (
+          <p className="text-xs text-[var(--wp-secondary)]">
+            Career OS is reading {file}. Saving here keeps these rules in the app from then on; the
+            file is never changed. Use the import preview below to see anything in the file the app
+            would leave behind.
+          </p>
+        ) : null}
+      </div>
+
+      {/* Both stay mounted so switching tabs keeps what is half typed. */}
+      <div hidden={tab !== 'targeting'}>
+        <TargetingForm
+          key={versions.targeting}
+          value={targeting}
+          onChange={(next) => edit('targeting', next)}
+          defaults={rules.scannerDefaults}
+          defaultWeights={rules.defaultWeights}
+        />
+      </div>
+      <div hidden={tab !== 'skills'} className="border-t border-[var(--wp-hairline)] pt-3">
+        <SkillsForm
+          key={versions.skills}
+          value={skills}
+          onChange={(next) => edit('skills', next)}
+        />
+      </div>
+
+      {isDirty(tab) ? (
+        <div
+          data-testid="rules-save-bar"
+          className="paper-floating sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-2 my-2 space-y-2 rounded-[14px] p-3 md:bottom-3"
+        >
+          {save.isError ? <Notice tone="danger">{save.error.message}</Notice> : null}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`text-xs font-medium ${blocked ? 'text-[var(--wp-bad)]' : 'text-[var(--wp-ink)]'}`}
+            >
+              {blocked ? `Score weights total ${total}; they must total 100` : 'Unsaved changes'}
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="ghost" onClick={() => drop([tab])}>
+                Discard
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={blocked || save.isPending}
+                onClick={() =>
+                  save.mutate(
+                    { kind: tab, rules: tab === 'targeting' ? targeting : skills },
+                    {
+                      onSuccess: () => {
+                        drop([tab]);
+                        setJustSaved(true);
+                        showToast({ tone: 'success', message: `Saved ${tab}` });
+                      },
+                    },
+                  )
+                }
+              >
+                {save.isPending ? 'Saving…' : `Save ${tab}`}
+              </Button>
             </div>
           </div>
-        ) : null}
-        <div className="space-y-2 px-4 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <label className="inline-flex items-center gap-2.5 text-[var(--wp-secondary)]">
-              <Switch
-                checked={includeSkippedRescore}
-                onCheckedChange={setIncludeSkippedRescore}
-                ariaLabel="Include previously skipped jobs when rescoring"
-              />
-              <span>Include previously skipped jobs when rescoring</span>
-            </label>
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={rescoreMutation.isPending}
-              onClick={() =>
-                rescoreMutation.mutate(
-                  { includeSkipped: includeSkippedRescore, scoreLimit: 10 },
-                  {
-                    onSuccess: (res) =>
-                      showToast({
-                        tone: 'success',
-                        message: `Reset ${res.resetCount} · Scored ${res.scored}`,
-                      }),
-                  },
-                )
-              }
-            >
-              <RefreshCw
-                className={
-                  rescoreMutation.isPending ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'
-                }
-              />
-              <span>
-                {rescoreMutation.isPending ? 'Rescoring…' : 'Rescore Pending Jobs'}
-              </span>
-            </Button>
-          </div>
-          {rescoreMutation.data ? (
-            <p className="text-xs text-[var(--wp-good)]">
-              Reset {rescoreMutation.data.resetCount} unapplied jobs · Scored{' '}
-              {rescoreMutation.data.scored} immediately (hourly scheduler finishes any
-              remainder).
-            </p>
-          ) : null}
-          {rescoreMutation.isError ? (
-            <p role="alert" className="text-xs text-[var(--wp-bad)]">
-              {describeAiError(rescoreMutation.error)}
-            </p>
-          ) : null}
         </div>
+      ) : null}
+      {justSaved && !unsaved ? (
+        <div className="px-4 py-3">
+          <Notice tone="success">
+            Saved. New scans and scoring use these rules.{' '}
+            <a href="#rules-rescore" className="font-medium underline">
+              Rescore to apply them to jobs you already have.
+            </a>
+          </Notice>
+        </div>
+      ) : null}
 
-        <div className="space-y-2 px-4 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <span className="text-[var(--wp-secondary)]">
-              Fill in jobs that have no description
-            </span>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={backfillMutation.isPending}
-              onClick={() => backfillMutation.mutate()}
-            >
-              {backfillMutation.isPending ? 'Fetching…' : 'Fetch missing descriptions'}
-            </Button>
+      <div className="border-t border-[var(--wp-hairline)]">
+        <RuleActions key={tab} kind={tab} status={status} onReplaced={() => drop([tab])} />
+      </div>
+      <ImportPanel
+        rules={rules}
+        onImported={drop}
+        onEdit={(kind, found) => {
+          setTab(kind);
+          edit(kind, found as Drafts[typeof kind]);
+        }}
+      />
+      <div className="border-t border-[var(--wp-hairline)]">
+        <RescorePanel unsaved={unsaved} />
+      </div>
+    </>
+  );
+}
+
+export function RulesSection() {
+  const query = useRulesQuery();
+  return (
+    <section className="space-y-2" data-testid="scoring-rules-card">
+      <h2 className="px-1 text-xs font-medium text-[var(--wp-muted)]">
+        Scoring &amp; search rules
+      </h2>
+      <PaperSheet>
+        {query.data ? (
+          <Editor rules={query.data} />
+        ) : query.isError ? (
+          <>
+            <div className="space-y-2 px-4 py-4">
+              <Notice tone="danger">Your rules could not be loaded: {query.error.message}</Notice>
+              <Button size="sm" onClick={() => void query.refetch()}>
+                Try again
+              </Button>
+            </div>
+            <div className="border-t border-[var(--wp-hairline)]">
+              <RescorePanel unsaved={false} />
+            </div>
+          </>
+        ) : (
+          <div className="p-4">
+            <Skeleton className="h-40 w-full" />
           </div>
-          {backfillMutation.data ? (
-            <p role="status" className="text-xs text-[var(--wp-secondary)]">
-              Filled {backfillMutation.data.filled} of {backfillMutation.data.checked}.
-              Already complete: {backfillMutation.data.unchanged}. No longer posted:{' '}
-              {backfillMutation.data.gone}. Not available:{' '}
-              {backfillMutation.data.unavailable}. Failed: {backfillMutation.data.failed}.
-              {backfillMutation.data.aiSkippedWithoutDescription > 0
-                ? ` ${backfillMutation.data.aiSkippedWithoutDescription} jobs were skipped by AI before they had a description. Rescore with skipped jobs included to review them.`
-                : ''}
-            </p>
-          ) : null}
-          {backfillMutation.isError ? (
-            <p role="alert" className="text-xs text-[var(--wp-bad)]">
-              {backfillMutation.error.message}
-            </p>
-          ) : null}
-        </div>
+        )}
       </PaperSheet>
     </section>
   );

@@ -686,31 +686,46 @@ impl LoadedProfile {
                     t.roles.secondary.join(", ")
                 ));
             }
-            if let Some(label) = &t.roles.level_band.label {
+            let band = &t.roles.level_band;
+            let yoe = t.candidate.years_of_experience;
+            if band.label.is_some()
+                || band.min_yoe.is_some()
+                || band.max_yoe.is_some()
+                || yoe.is_some()
+            {
                 lines.push(format!(
-                    "- Target level: {label} (YOE candidate: {}, band {}-{})",
-                    t.candidate
-                        .years_of_experience
-                        .map(|y| y.to_string())
+                    "- Target level: {} (YOE candidate: {}, band {}-{})",
+                    band.label.as_deref().unwrap_or("unlabelled"),
+                    yoe.map(|y| y.to_string())
                         .unwrap_or_else(|| "unspecified".into()),
-                    t.roles.level_band.min_yoe.unwrap_or(0),
-                    t.roles.level_band.max_yoe.unwrap_or(4),
+                    band.min_yoe.unwrap_or(0),
+                    band.max_yoe.unwrap_or(4),
                 ));
             }
-            if let Some(home) = &t.candidate.home_location {
+            let home = t.candidate.home_location.as_deref();
+            let metro = &t.location_policy.metro_hybrid_or_onsite;
+            let authorized = &t.candidate.authorized_in;
+            if home.is_some()
+                || !metro.is_empty()
+                || !authorized.is_empty()
+                || t.location_policy.remote_us.is_some()
+                || t.candidate.needs_sponsorship.is_some()
+            {
                 lines.push(format!(
-                    "- Location & auth: home {home}; remote_us={}; metro={}; needs_sponsorship={}",
+                    "- Location & auth: home {}; remote_us={}; metro={}; authorized_in={}; needs_sponsorship={}",
+                    home.unwrap_or("unspecified"),
                     t.location_policy.remote_us.unwrap_or(true),
-                    t.location_policy.metro_hybrid_or_onsite.join("/"),
+                    metro.join("/"),
+                    authorized.join("/"),
                     t.candidate.needs_sponsorship.unwrap_or(false),
                 ));
             }
+            let currency = t.compensation.currency.as_deref().unwrap_or("USD");
             if let Some(range) = &t.compensation.target_range {
-                lines.push(format!(
-                    "- Compensation target ({}): {}",
-                    t.compensation.currency.as_deref().unwrap_or("USD"),
-                    range
-                ));
+                lines.push(format!("- Compensation target ({currency}): {range}"));
+            }
+            if let Some(minimum) = t.compensation.minimum {
+                lines.push(format!("- Compensation minimum ({currency}): {minimum}"));
             }
             if !t.hard_dealbreakers.is_empty() {
                 lines.push("- HARD DEALBREAKERS (cap score <=35, recommend skipped):".into());
@@ -1132,6 +1147,7 @@ not_my_lane:
         let h_digest = loaded
             .build_triage_digest(&["Doc Card: Migration notes".to_string()])
             .unwrap();
+        assert!(h_digest.contains("authorized_in=United States"));
         assert!(h_digest.contains("Platform Engineer"));
         assert!(h_digest.contains("Aerospace hardware Systems Engineer"));
         assert!(h_digest.contains("Project Alpha [WIP]"));
