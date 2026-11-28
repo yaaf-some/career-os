@@ -1,7 +1,11 @@
 /**
- * filter.mjs — Strict US-Remote / LA-OC + Junior-Mid (0-4 YOE) filter.
+ * filter.mjs — Title, location and experience filter.
  *
- * Enforces:
+ * The built-in defaults below (Platform/DevOps titles, US-Remote or LA/OC,
+ * 0-4 YOE) apply to every setting the caller leaves empty. A custom list or
+ * location policy from the app's search rules replaces the matching default.
+ *
+ * Enforces by default:
  *   1. Target role match (Platform / DevOps / SRE / Cloud / Infrastructure / Kubernetes / CI/CD / Release / DevSecOps)
  *      and rejects out-of-band seniority titles (Staff / Principal / Manager / Director / VP / Head of / Intern)
  *      plus irrelevant engineering/facilities domains.
@@ -87,6 +91,40 @@ const EXPLICIT_SW_INFRA_TITLE_RE =
 const JD_NON_SOFTWARE_SYSTEMS_RE =
   /\b(?:aerospace|avionics|propulsion|spacecraft|satellite|mbse|sysml|matlab|simulink|flight\s+hardware|missile|radar\s+hardware|mechanical\s+systems|hardware\s+integration)\b/i;
 
+/**
+ * The built-in rules in words, for the app to show. A copy lives in
+ * `crates/api/src/profile/scanner_defaults.json`; a test keeps them equal.
+ */
+export const FILTER_DEFAULTS = Object.freeze({
+  maxYoe: DEFAULT_MAX_YOE,
+  strictLocation: true,
+  remoteUs: true,
+  // One per entry of TARGET_TITLE_PATTERNS, in order.
+  targetTitleKeywords: [
+    'Platform Engineer',
+    'DevOps',
+    'DevSecOps',
+    'Site Reliability',
+    'SRE',
+    'Cloud (engineer, infrastructure, operations, platform, systems)',
+    'Infrastructure (engineer, specialist, developer, SRE)',
+    'Kubernetes',
+    'K8s',
+    'Build and Release',
+    'Release Engineer',
+    'CI/CD',
+    'Cloud Reliability',
+    'Production Engineer',
+    'Systems Engineer',
+    'Developer (infrastructure, platform, productivity)',
+  ],
+  excludedSeniority: EXCLUDED_SENIORITY_PATTERNS.map((p) => p.label),
+  excludedDomains: EXCLUDED_DOMAIN_PATTERNS.map((p) => p.label),
+  metroAreas: ['Los Angeles', 'Orange County'],
+});
+
+export const TARGET_TITLE_PATTERN_COUNT = TARGET_TITLE_PATTERNS.length;
+
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -114,7 +152,7 @@ export function compileKeywordPatterns(list) {
 }
 
 // Los Angeles & Orange County metro cities/regions
-const LA_OC_PATTERNS = [
+const LA_PATTERNS = [
   /\blos\s+angeles\b/i,
   /\bla,\s*ca\b/i,
   /\bsanta\s+monica\b/i,
@@ -138,6 +176,9 @@ const LA_OC_PATTERNS = [
   /\bwoodland\s+hills\b/i,
   /\bcalabasas\b/i,
   /\bthousand\s+oaks\b/i,
+];
+
+const OC_PATTERNS = [
   /\borange\s+county\b/i,
   /\birvine\b/i,
   /\bcosta\s+mesa\b/i,
@@ -151,8 +192,77 @@ const LA_OC_PATTERNS = [
   /\blaguna\b/i,
   /\blake\s+forest,\s*ca\b/i,
   /\bmission\s+viejo\b/i,
-  /\bsocal\b|\bsouthern\s+california\b/i,
 ];
+
+const SOCAL_PATTERN = /\bsocal\b|\bsouthern\s+california\b/i;
+const LA_OC_PATTERNS = [...LA_PATTERNS, ...OC_PATTERNS, SOCAL_PATTERN];
+
+// Names a user may give a metro area that stand for a whole built-in region, so
+// "Los Angeles" still covers Santa Monica or Burbank.
+const REGION_ALIASES = new Map([
+  ...['los angeles', 'los angeles county', 'la', 'l.a.'].map((name) => [
+    name,
+    [...LA_PATTERNS, SOCAL_PATTERN],
+  ]),
+  ...['orange county', 'oc', 'o.c.'].map((name) => [name, [...OC_PATTERNS, SOCAL_PATTERN]]),
+  ...['socal', 'southern california'].map((name) => [name, LA_OC_PATTERNS]),
+]);
+
+/** "Greater Los Angeles Area (hybrid), CA" -> "los angeles". */
+function regionName(entry) {
+  return entry
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/,\s*(?:ca|california)\b/g, ' ')
+    .replace(/\bgreater\b|\bmetro(?:politan)?\b|\barea\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Matchers for one metro entry: a built-in region, or the words as written. */
+function metroEntryPatterns(entry) {
+  const whole = REGION_ALIASES.get(regionName(entry));
+  if (whole) return whole;
+  // "LA/OC" and "Los Angeles & Orange County" name two regions at once.
+  const parts = entry.split(/\s*(?:\/|&|\band\b)\s*/i).filter(Boolean);
+  if (parts.length > 1 && parts.every((part) => REGION_ALIASES.has(regionName(part)))) {
+    return parts.flatMap((part) => REGION_ALIASES.get(regionName(part)));
+  }
+  const literal = entry
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/^\s*greater\s+/i, '')
+    .replace(/\s+metro(?:politan)?(?:\s+area)?\s*$/i, '')
+    .trim();
+  return compileKeywordPatterns([literal]).map((p) => p.re);
+}
+
+/**
+ * Turn a `location_policy` ({ remote_us, metro_areas }) into matchers. Anything
+ * left unset keeps the default: US-remote or the LA/OC metro.
+ *
+ * @param {unknown} policy
+ * @returns {{ remoteUs: boolean, metroPatterns: RegExp[], label: string }}
+ */
+export function resolveLocationPolicy(policy) {
+  const cfg = policy && typeof policy === 'object' ? policy : {};
+  const remoteUs = (cfg.remote_us ?? cfg.remoteUs) !== false;
+  const list = cfg.metro_areas ?? cfg.metroAreas;
+  const entries = Array.isArray(list)
+    ? list.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim())
+    : [];
+  const custom = entries.flatMap(metroEntryPatterns);
+  const metroPatterns = custom.length > 0 ? [...new Set(custom)] : LA_OC_PATTERNS;
+  let metros = 'LA/OC metro';
+  if (custom.length > 0) {
+    const shown = entries.slice(0, 4).join(', ');
+    metros = entries.length > 4 ? `${shown} and ${entries.length - 4} more` : shown;
+  }
+  return {
+    remoteUs,
+    metroPatterns,
+    label: remoteUs ? `Remote US or ${metros}` : `${metros} only, no remote-only roles`,
+  };
+}
 
 // Explicit US markers
 const US_PATTERNS = [
@@ -197,8 +307,8 @@ const NON_US_PATTERNS = [
 const REMOTE_SIGNAL_RE = /\b(?:remote|work\s+from\s+home|wfh|distributed|telecommute|anywhere\s+in\s+(?:the\s+)?(?:us|usa|united\s+states))\b/i;
 
 /**
- * Evaluate job title against target Platform/DevOps/SRE/Cloud keywords and
- * seniority/domain exclusion rules (with optional overrides from `portalsConfig`).
+ * Evaluate a job title against the target keywords and the seniority/domain
+ * exclusion rules (built-in unless `portalsConfig` replaces them).
  *
  * @param {string} title
  * @param {{
@@ -250,7 +360,10 @@ export function evaluateTitle(title, opts = {}) {
     return {
       ok: false,
       reasonCode: FILTER_REASON_CODES.TITLE_NOT_TARGET,
-      reasonDetail: `Title outside Platform/DevOps/SRE/Cloud target: "${raw}"`,
+      reasonDetail:
+        customTargets.length > 0
+          ? `Title matches none of your target keywords: "${raw}"`
+          : `Title matches none of the built-in target keywords: "${raw}"`,
     };
   }
 
@@ -290,10 +403,11 @@ export function inferWorkplaceType({ location, title, workplaceType } = {}) {
 }
 
 /**
- * Evaluate location against strict policy: (Remote US OR Los Angeles / OC metro).
+ * Evaluate a location against the policy: Remote US (unless turned off) or one
+ * of the metro areas.
  *
  * @param {string | null | undefined} location
- * @param {{ title?: string, workplaceType?: string | null, jdText?: string | null, strict?: boolean }} [opts]
+ * @param {{ title?: string, workplaceType?: string | null, jdText?: string | null, strict?: boolean, locationPolicy?: Record<string, unknown> | null }} [opts]
  * @returns {{ ok: boolean, reasonCode: string | null, reasonDetail: string | null, workplaceType: 'remote' | 'hybrid' | 'onsite' | 'unknown' }}
  */
 export function evaluateLocation(location, opts = {}) {
@@ -306,14 +420,25 @@ export function evaluateLocation(location, opts = {}) {
     workplaceType: opts.workplaceType,
   });
 
-  const isLaOc = LA_OC_PATTERNS.some((re) => re.test(loc) || re.test(title));
+  const policy = resolveLocationPolicy(opts.locationPolicy);
+  const inMetro = policy.metroPatterns.some((re) => re.test(loc) || re.test(title));
   const isRemote = workplaceType === 'remote' || REMOTE_SIGNAL_RE.test(loc) || REMOTE_SIGNAL_RE.test(title);
   const mentionsUs = US_PATTERNS.some((re) => re.test(loc) || re.test(title));
   const nonUsMatch = NON_US_PATTERNS.find((re) => re.test(loc));
 
+  const remoteOff = () => ({
+    ok: false,
+    reasonCode: FILTER_REASON_CODES.LOCATION_NOT_REMOTE_OR_LA_OC,
+    reasonDetail: `Remote role outside your metro areas (${policy.label}): "${loc || title}"`,
+    workplaceType: 'remote',
+  });
+
   if (!loc) {
-    if (isLaOc) {
+    if (inMetro) {
       return { ok: true, reasonCode: null, reasonDetail: null, workplaceType };
+    }
+    if (isRemote && !policy.remoteUs) {
+      return remoteOff();
     }
     if (isRemote && mentionsUs) {
       return { ok: true, reasonCode: null, reasonDetail: null, workplaceType: 'remote' };
@@ -322,14 +447,14 @@ export function evaluateLocation(location, opts = {}) {
       return {
         ok: false,
         reasonCode: FILTER_REASON_CODES.LOCATION_MISSING_STRICT,
-        reasonDetail: 'Location missing under strict US-Remote/LA-OC policy',
+        reasonDetail: `Location missing under strict location rules (${policy.label})`,
         workplaceType,
       };
     }
     return { ok: true, reasonCode: null, reasonDetail: null, workplaceType };
   }
 
-  if (isLaOc) {
+  if (inMetro) {
     return { ok: true, reasonCode: null, reasonDetail: null, workplaceType };
   }
 
@@ -343,6 +468,9 @@ export function evaluateLocation(location, opts = {}) {
   }
 
   if (isRemote) {
+    if (!policy.remoteUs) {
+      return remoteOff();
+    }
     if (mentionsUs || !nonUsMatch) {
       return { ok: true, reasonCode: null, reasonDetail: null, workplaceType: 'remote' };
     }
@@ -357,7 +485,7 @@ export function evaluateLocation(location, opts = {}) {
   return {
     ok: false,
     reasonCode: FILTER_REASON_CODES.LOCATION_NOT_REMOTE_OR_LA_OC,
-    reasonDetail: `Location is neither Remote US nor LA/OC metro: "${loc}"`,
+    reasonDetail: `Location does not match your rules (${policy.label}): "${loc}"`,
     workplaceType,
   };
 }
@@ -475,6 +603,7 @@ export function evaluateYoe(jdText, opts = {}) {
  *   targetTitleKeywords?: string[],
  *   excludedSeniority?: string[],
  *   excludedDomains?: string[],
+ *   locationPolicy?: Record<string, unknown> | null,
  * }} [opts]
  * @returns {{
  *   accepted: boolean,
@@ -518,6 +647,7 @@ export function filterJob(job, opts = {}) {
     workplaceType: job.workplaceType,
     jdText,
     strict: opts.strictLocation !== false,
+    locationPolicy: opts.locationPolicy,
   });
   if (!locResult.ok) {
     return {

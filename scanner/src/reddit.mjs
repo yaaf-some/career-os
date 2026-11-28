@@ -226,6 +226,10 @@ export async function scanReddit(opts = {}) {
     sinceDays: filterOpts.sinceDays,
     maxYoe: filterOpts.maxYoe,
     strictLocation: filterOpts.strictLocation,
+    targetTitleKeywords: filterOpts.targetTitleKeywords,
+    excludedSeniority: filterOpts.excludedSeniority,
+    excludedDomains: filterOpts.excludedDomains,
+    locationPolicy: filterOpts.locationPolicy,
     now: opts.now,
   });
 

@@ -51,6 +51,52 @@ pub struct RescoreResponse {
     pub model: Option<String>,
 }
 
+/// True for a job the AI moved to skipped, as opposed to one the user skipped.
+/// A user skip leaves a `triage` event; when the latest one says skipped, the
+/// verdict is theirs. User skips made before events existed are the ones whose
+/// AI verdict did not say skipped.
+pub(crate) const AI_SKIPPED_SQL: &str = r#"(
+    jobs.triage_status = 'skipped'
+    AND CASE WHEN json_valid(jobs.tier1_json)
+        THEN COALESCE(json_extract(jobs.tier1_json, '$.recommended_status'), '') = 'skipped'
+        ELSE 0 END
+    AND (SELECT to_value FROM job_events
+         WHERE job_events.job_id = jobs.id AND job_events.kind = 'triage'
+         ORDER BY job_events.created_at DESC, job_events.rowid DESC
+         LIMIT 1) IS NOT 'skipped'
+)"#;
+
+/// Jobs a rescore may touch: not in the pipeline and not archived.
+const RESCORABLE_SQL: &str =
+    "jobs.id NOT IN (SELECT job_id FROM applications) AND jobs.archived_at IS NULL";
+
+#[derive(Debug, Serialize, FromRow, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct RescoreImpact {
+    /// Scored jobs waiting for your Save or Skip.
+    pub awaiting_review: i64,
+    /// Jobs the AI skipped. Rescored only when skipped jobs are included.
+    pub ai_skipped: i64,
+    /// Jobs you skipped. A rescore never brings these back.
+    pub user_skipped: i64,
+    /// Jobs already in the scoring queue.
+    pub waiting: i64,
+}
+
+pub(crate) async fn rescore_impact(pool: &sqlx::SqlitePool) -> Result<RescoreImpact, sqlx::Error> {
+    sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT \
+           COUNT(*) FILTER (WHERE jobs.triage_status = 'pending_triage') AS awaiting_review, \
+           COUNT(*) FILTER (WHERE {AI_SKIPPED_SQL}) AS ai_skipped, \
+           COUNT(*) FILTER (WHERE jobs.triage_status = 'skipped' \
+                            AND NOT {AI_SKIPPED_SQL}) AS user_skipped, \
+           COUNT(*) FILTER (WHERE jobs.triage_status = 'pending_scoring') AS waiting \
+         FROM jobs WHERE {RESCORABLE_SQL}"
+    )))
+    .fetch_one(pool)
+    .await
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ScoreJobResponse {
@@ -213,7 +259,7 @@ pub async fn score_pending_jobs(
     path = "/api/ai/rescore",
     request_body = RescoreRequest,
     responses(
-        (status = 200, description = "Reset unapplied triage scores and optionally run a fresh fast scoring batch", body = RescoreResponse)
+        (status = 200, description = "Put jobs waiting for review (and, optionally, jobs the AI skipped) back in the scoring queue, and optionally score a batch. Jobs the user skipped are never requeued.", body = RescoreResponse)
     ),
     tag = "ai"
 )]
@@ -228,32 +274,21 @@ pub async fn rescore_jobs(
         ));
     }
 
-    let now = now_iso();
-    let sql = if req.include_skipped {
+    let res = sqlx::query(sqlx::AssertSqlSafe(format!(
         r#"
         UPDATE jobs
         SET triage_status = 'pending_scoring',
             tier1_score = NULL,
             tier1_json = NULL,
             updated_at = ?1
-        WHERE triage_status IN ('pending_triage', 'skipped')
-          AND id NOT IN (SELECT job_id FROM applications)
-          AND archived_at IS NULL
+        WHERE (jobs.triage_status = 'pending_triage' OR (?2 AND {AI_SKIPPED_SQL}))
+          AND {RESCORABLE_SQL}
         "#
-    } else {
-        r#"
-        UPDATE jobs
-        SET triage_status = 'pending_scoring',
-            tier1_score = NULL,
-            tier1_json = NULL,
-            updated_at = ?1
-        WHERE triage_status = 'pending_triage'
-          AND id NOT IN (SELECT job_id FROM applications)
-          AND archived_at IS NULL
-        "#
-    };
-
-    let res = sqlx::query(sql).bind(&now).execute(&state.pool).await?;
+    )))
+    .bind(now_iso())
+    .bind(req.include_skipped)
+    .execute(&state.pool)
+    .await?;
     let reset_count = res.rows_affected();
 
     if score_limit > 0 {
@@ -372,6 +407,27 @@ pub async fn score_job(
     };
     let tier1_json =
         serde_json::to_string(&item).map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
+
+    // A skip made before events existed only shows in the old AI verdict, which
+    // is about to be replaced: write the event it never got.
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        r#"
+        INSERT INTO job_events (id, job_id, kind, from_value, to_value, created_at)
+        SELECT ?1, jobs.id, 'triage', NULL, 'skipped', jobs.updated_at
+        FROM jobs
+        WHERE jobs.id = ?2
+          AND jobs.triage_status = 'skipped'
+          AND NOT {AI_SKIPPED_SQL}
+          AND (SELECT to_value FROM job_events
+               WHERE job_events.job_id = jobs.id AND job_events.kind = 'triage'
+               ORDER BY job_events.created_at DESC, job_events.rowid DESC
+               LIMIT 1) IS NOT 'skipped'
+        "#
+    )))
+    .bind(new_id())
+    .bind(&job_id)
+    .execute(&state.pool)
+    .await?;
 
     // The status is decided in SQL so a verdict given while the model was
     // thinking is never overwritten.
@@ -736,6 +792,99 @@ mod tests {
             .unwrap();
         }
         state
+    }
+
+    #[tokio::test]
+    async fn rescoring_never_brings_back_a_job_the_user_skipped() {
+        let state = state_with_jobs(&[
+            ("ai-skip", "skipped"),
+            ("ai-skip-restored-then-ai", "skipped"),
+            ("user-skip-of-ai-skip", "skipped"),
+            ("user-skip", "skipped"),
+            ("old-user-skip", "skipped"),
+            ("old-unscored-user-skip", "skipped"),
+            ("waiting-review", "pending_triage"),
+            ("queued", "pending_scoring"),
+        ])
+        .await;
+        for (id, verdict) in [
+            ("ai-skip", "skipped"),
+            ("ai-skip-restored-then-ai", "skipped"),
+            ("user-skip-of-ai-skip", "skipped"),
+            ("user-skip", "pending_triage"),
+            ("old-user-skip", "pending_triage"),
+        ] {
+            sqlx::query("UPDATE jobs SET tier1_json = ?1 WHERE id = ?2")
+                .bind(format!(r#"{{"recommended_status":"{verdict}"}}"#))
+                .bind(id)
+                .execute(&state.pool)
+                .await
+                .unwrap();
+        }
+        for (id, to) in [
+            ("ai-skip-restored-then-ai", "skipped"),
+            ("ai-skip-restored-then-ai", "pending_triage"),
+            ("user-skip-of-ai-skip", "pending_triage"),
+            ("user-skip-of-ai-skip", "skipped"),
+            ("user-skip", "skipped"),
+        ] {
+            state
+                .record_job_event(id, "triage", None, to)
+                .await
+                .unwrap();
+        }
+
+        let impact = rescore_impact(&state.pool).await.unwrap();
+        assert_eq!(
+            (
+                impact.awaiting_review,
+                impact.ai_skipped,
+                impact.user_skipped,
+                impact.waiting
+            ),
+            (1, 2, 4, 1)
+        );
+
+        let rescore = |include_skipped| {
+            rescore_jobs(
+                State(state.clone()),
+                Json(RescoreRequest {
+                    include_skipped,
+                    score_limit: None,
+                }),
+            )
+        };
+        assert_eq!(rescore(false).await.unwrap().0.reset_count, 1);
+        assert_eq!(rescore(true).await.unwrap().0.reset_count, 2);
+        let skipped: Vec<String> =
+            sqlx::query_scalar("SELECT id FROM jobs WHERE triage_status = 'skipped' ORDER BY id")
+                .fetch_all(&state.pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            skipped,
+            [
+                "old-unscored-user-skip",
+                "old-user-skip",
+                "user-skip",
+                "user-skip-of-ai-skip"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn rescoring_one_old_user_skip_keeps_it_a_user_skip() {
+        let state = state_with_jobs(&[("old-user-skip", "skipped")]).await;
+        score_job(State(state.clone()), Path("old-user-skip".into()))
+            .await
+            .unwrap();
+        // Whatever the new verdict says, the skip is still the user's.
+        sqlx::query(r#"UPDATE jobs SET tier1_json = '{"recommended_status":"skipped"}'"#)
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        let impact = rescore_impact(&state.pool).await.unwrap();
+        assert_eq!((impact.ai_skipped, impact.user_skipped), (0, 1));
     }
 
     #[tokio::test]

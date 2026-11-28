@@ -16,6 +16,7 @@ use crate::{
         fetch_postings_via_sidecar, sanitize_via_sidecar, PostingRequest, PostingResult,
         MAX_POSTINGS_PER_REQUEST,
     },
+    routes::ai::AI_SKIPPED_SQL,
     state::AppState,
 };
 
@@ -246,21 +247,21 @@ pub async fn backfill_descriptions(
         }
     }
 
-    const AI_SKIPPED_STALE: &str = r#"
-        triage_status = 'skipped'
-        AND json_valid(tier1_json)
-        AND json_extract(tier1_json, '$.recommended_status') = 'skipped'
-        AND json_extract(tier1_json, '$.scored_without_description') = 1
-        AND id NOT IN (SELECT job_id FROM applications)
-    "#;
+    // `AI_SKIPPED_SQL` comes first: it checks that the JSON is valid and leaves
+    // out jobs the user skipped.
+    let stale = format!(
+        "{AI_SKIPPED_SQL} \
+         AND json_extract(tier1_json, '$.scored_without_description') = 1 \
+         AND id NOT IN (SELECT job_id FROM applications)"
+    );
     out.ai_skipped_without_description = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM jobs WHERE {AI_SKIPPED_STALE}"
+        "SELECT COUNT(*) FROM jobs WHERE {stale}"
     )))
     .fetch_one(&state.pool)
     .await?;
     if req.rescore_ai_skipped {
         out.requeued_ai_skipped = sqlx::query(sqlx::AssertSqlSafe(format!(
-            "UPDATE jobs SET triage_status = 'pending_scoring', tier1_score = NULL, tier1_json = NULL, updated_at = ?1 WHERE {AI_SKIPPED_STALE}"
+            "UPDATE jobs SET triage_status = 'pending_scoring', tier1_score = NULL, tier1_json = NULL, updated_at = ?1 WHERE {stale}"
         )))
         .bind(now_iso())
         .execute(&state.pool)

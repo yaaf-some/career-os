@@ -193,6 +193,7 @@ export async function scanAts(opts = {}) {
     targetTitleKeywords: filterOpts.targetTitleKeywords,
     excludedSeniority: filterOpts.excludedSeniority,
     excludedDomains: filterOpts.excludedDomains,
+    locationPolicy: filterOpts.locationPolicy,
     now: opts.now,
   });
 
