@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ProfileDocsPanel } from './ProfileDocsPanel';
-import { SafeMarkdown } from './SafeMarkdown';
+import { ProfileDocsPanel } from '@/features/files/profile-docs/ProfileDocsPanel';
+import { SafeMarkdown } from '@/features/files/profile-docs/SafeMarkdown';
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });

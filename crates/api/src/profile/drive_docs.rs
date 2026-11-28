@@ -4,6 +4,8 @@
 //! the moment the Doc was created, then each good export. A failed or suspicious
 //! export only records `last_error`. Document bodies are never logged.
 
+use std::collections::HashSet;
+
 use sqlx::{FromRow, SqlitePool};
 use tokio::sync::Mutex;
 
@@ -358,6 +360,21 @@ pub fn held_back_lines(markdown: &str) -> usize {
     non_empty_lines(markdown).saturating_sub(non_empty_lines(&strip_tbd_sections(markdown)))
 }
 
+/// Lines that mention TBD yet survive filtering, with formatting ignored so the
+/// file's Markdown and Google's compare equal.
+fn used_tbd_mentions(markdown: &str) -> HashSet<String> {
+    strip_tbd_sections(markdown)
+        .lines()
+        .map(|line| {
+            line.chars()
+                .filter(|c| c.is_alphanumeric())
+                .collect::<String>()
+                .to_lowercase()
+        })
+        .filter(|line| line.contains("tbd"))
+        .collect()
+}
+
 /// Decides whether an export may replace the last good copy. `accept` is the
 /// user saying a held-back version really is what they wrote.
 fn check_export(raw: &str, next: &str, previous: &str, accept: bool) -> Result<(), String> {
@@ -377,12 +394,13 @@ fn check_export(raw: &str, next: &str, previous: &str, accept: bool) -> Result<(
             "{HELD_BACK_PREFIX}the new version has no headings, so TBD sections can't be told apart. Use Heading styles in the Doc."
         ));
     }
-    if held_back_lines(previous) > 0
-        && held_back_lines(next) == 0
-        && next.to_ascii_lowercase().contains("tbd")
+    let already_used = used_tbd_mentions(previous);
+    if used_tbd_mentions(next)
+        .iter()
+        .any(|line| !already_used.contains(line))
     {
         return Err(format!(
-            "{HELD_BACK_PREFIX}the new version mentions TBD but nothing is marked as TBD any more. Check that TBD titles still use a Heading style."
+            "{HELD_BACK_PREFIX}a line that mentions TBD is not marked as TBD, so the text around it would count as fact. Check that TBD titles still use a Heading style."
         ));
     }
     let (old_len, new_len) = (previous.trim().chars().count(), next.chars().count());
@@ -618,6 +636,11 @@ mod tests {
         let before = "## Facts\nok\n## TBD ideas\nmaybe";
         let after = "## Facts\nok\nTBD ideas\nmaybe";
         assert!(check_export(after, after, before, false).is_err());
+        // Another section still being marked must not hide the one that isn't.
+        let before = "## A (tbd)\nfirst\n## B (tbd)\nsecond\n## Facts\ntbd: third";
+        let after = "## A (tbd)\nfirst\n## Facts\nB (tbd)\nsecond\ntbd: third";
+        assert!(check_export(after, after, before, false).is_err());
+        assert!(check_export(before, before, before, false).is_ok());
     }
 
     #[test]

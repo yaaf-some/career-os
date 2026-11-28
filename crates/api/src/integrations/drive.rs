@@ -59,7 +59,11 @@ impl Default for DriveClient {
 impl DriveClient {
     pub fn new() -> Self {
         Self {
-            http: reqwest::Client::new(),
+            // A request that hangs would hold the profile docs write lock.
+            http: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(60))
+                .build()
+                .unwrap_or_default(),
             api_base: DRIVE_API_BASE.to_string(),
             upload_base: DRIVE_UPLOAD_BASE.to_string(),
         }
