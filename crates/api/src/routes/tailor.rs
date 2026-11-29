@@ -1,18 +1,25 @@
-//! Tailored Resume & Cover Letter Google Docs (`POST /api/jobs/{id}/tailor`, JOB-12).
+//! Resume and cover letter studio: each tailor run (`POST /api/jobs/{id}/tailor`,
+//! JOB-12) is a kept version with two new Google Docs. Existing Docs are never
+//! updated.
 
-use std::time::Instant;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{LazyLock, Mutex, MutexGuard},
+    time::Instant,
+};
 
 use axum::{
     extract::{Path, State},
     Json,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
 
 use crate::{
     ai::{
         build_tailor_prompt, parse_tailor_response, AiRequest, AiTier, TailorEvidenceBullet,
-        TailorJobInput, AI_DISABLED_MESSAGE,
+        TailorInstructions, TailorJobInput, AI_DISABLED_MESSAGE,
     },
     db::{new_id, now_iso},
     error::AppError,
@@ -21,9 +28,15 @@ use crate::{
     state::{AiUsageRecord, AppState},
 };
 
+/// Longest standing or one-off instructions, in characters.
+pub const MAX_INSTRUCTION_CHARS: usize = 2_000;
+const MAX_LABEL_CHARS: usize = 80;
+
 #[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct TailorJobRequest {
     pub tier: Option<AiTier>,
+    /// Style requests for this version only: tone, emphasis, length, ordering.
+    pub instructions: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -39,17 +52,177 @@ pub struct TailorJobResponse {
     pub grounded_bullets: Vec<TailorEvidenceBullet>,
 }
 
+/// One saved tailor run.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct TailorVersion {
+    pub id: String,
+    /// 1 for the oldest run of this job.
+    pub number: i64,
+    pub tier: String,
+    pub provider: String,
+    pub model: String,
+    pub created_at: String,
+    pub label: Option<String>,
+    /// One-off instructions used for this run.
+    pub instructions: Option<String>,
+    /// Standing instructions as they were when this run was made.
+    pub standing_instructions: Option<String>,
+    pub resume_title: String,
+    pub resume_doc_url: String,
+    pub cover_letter_title: String,
+    pub cover_letter_doc_url: String,
+}
+
+/// A generated Doc that belongs to no version, usually from a failed run.
+#[derive(Debug, Serialize, FromRow, ToSchema)]
+pub struct TailorLeftoverDoc {
+    pub artifact_id: String,
+    /// `resume_doc` or `cover_doc`.
+    pub kind: String,
+    pub title: String,
+    pub url: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TailorVersionsResponse {
+    /// Newest first.
+    pub versions: Vec<TailorVersion>,
+    pub leftovers: Vec<TailorLeftoverDoc>,
+    /// A run for this job is still working, even if its request was dropped.
+    pub generating: bool,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TailorVersionDetail {
+    #[serde(flatten)]
+    pub version: TailorVersion,
+    /// The text as generated. Later edits in Google Docs are not included.
+    pub resume_markdown: String,
+    pub cover_letter_markdown: String,
+    pub grounded_bullets: Vec<TailorEvidenceBullet>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct RenameTailorVersionRequest {
+    /// Empty or null clears the label.
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TailorPreferences {
+    pub standing_instructions: String,
+    pub updated_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateTailorPreferencesRequest {
+    pub standing_instructions: String,
+}
+
+/// Runs still working, by a per-run key: the job and the Docs recorded so far.
+/// Those Docs have no version yet but are not leftovers. A restart empties this,
+/// which is right, because no run survives one.
+static IN_FLIGHT: LazyLock<Mutex<Runs>> = LazyLock::new(Default::default);
+
+type Runs = HashMap<String, (String, Vec<String>)>;
+
+fn in_flight() -> MutexGuard<'static, Runs> {
+    IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Registers a run until dropped, however the run ends.
+struct RunGuard(String);
+
+impl RunGuard {
+    fn start(job_id: &str) -> Self {
+        let key = new_id();
+        in_flight().insert(key.clone(), (job_id.to_string(), Vec::new()));
+        Self(key)
+    }
+
+    fn holds(&self, artifact_id: &str) {
+        if let Some((_, docs)) = in_flight().get_mut(&self.0) {
+            docs.push(artifact_id.to_string());
+        }
+    }
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        in_flight().remove(&self.0);
+    }
+}
+
+fn is_generating(job_id: &str) -> bool {
+    in_flight().values().any(|(job, _)| job == job_id)
+}
+
+fn held_artifacts() -> HashSet<String> {
+    in_flight()
+        .values()
+        .flat_map(|(_, docs)| docs.iter().cloned())
+        .collect()
+}
+
+/// How `tailor_runs.instructions` stores what a run was asked to do.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct RunInstructions {
+    #[serde(default)]
+    one_off: String,
+    #[serde(default)]
+    standing: String,
+}
+
+fn non_empty(text: String) -> Option<String> {
+    (!text.is_empty()).then_some(text)
+}
+
+fn clean_instructions(raw: &str) -> Result<String, AppError> {
+    let clean: String = raw
+        .replace("\r\n", "\n")
+        .chars()
+        .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+        .collect();
+    let clean = clean.trim().to_string();
+    if clean.chars().count() > MAX_INSTRUCTION_CHARS {
+        return Err(AppError::BadRequest(format!(
+            "instructions must be {MAX_INSTRUCTION_CHARS} characters or fewer"
+        )));
+    }
+    Ok(clean)
+}
+
+async fn standing_preferences(pool: &SqlitePool) -> Result<TailorPreferences, AppError> {
+    let row: Option<(String, String)> = sqlx::query_as(
+        "SELECT standing_instructions, updated_at FROM tailor_preferences WHERE id = 1",
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(match row {
+        Some((standing_instructions, updated_at)) => TailorPreferences {
+            standing_instructions,
+            updated_at: Some(updated_at),
+        },
+        None => TailorPreferences {
+            standing_instructions: String::new(),
+            updated_at: None,
+        },
+    })
+}
+
 #[utoipa::path(
     post,
     path = "/api/jobs/{id}/tailor",
     params(
         ("id" = String, Path, description = "Job UUID")
     ),
-    request_body(content = Option<TailorJobRequest>, description = "Optional AI tier override (defaults to deep)"),
+    request_body(content = Option<TailorJobRequest>, description = "Optional AI tier (defaults to deep) and style instructions"),
     responses(
-        (status = 200, description = "Generated tailored Resume and Cover Letter Google Docs", body = TailorJobResponse),
+        (status = 200, description = "Generated a new version as two new Google Docs", body = TailorJobResponse),
+        (status = 400, description = "Instructions too long", body = crate::error::ErrorResponse),
         (status = 404, description = "Job not found", body = crate::error::ErrorResponse),
-        (status = 409, description = "PROFILE_NOT_LOADED or GOOGLE_NOT_CONNECTED / GOOGLE_RECONNECT_REQUIRED", body = crate::error::ErrorResponse),
+        (status = 409, description = "PROFILE_NOT_LOADED, GOOGLE_NOT_CONNECTED, GOOGLE_RECONNECT_REQUIRED, or TAILOR_INCOMPLETE (the message names any Doc left in Drive)", body = crate::error::ErrorResponse),
         (status = 503, description = "AI bridge unavailable or not configured", body = crate::error::ErrorResponse)
     ),
     tag = "jobs"
@@ -64,6 +237,9 @@ pub async fn tailor_job(
             AI_DISABLED_MESSAGE.to_string(),
         ));
     }
+
+    let req = body.map(|Json(r)| r).unwrap_or_default();
+    let one_off = clean_instructions(req.instructions.as_deref().unwrap_or_default())?;
 
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
         r#"SELECT {JOB_COLUMNS} FROM jobs WHERE id = ?1"#
@@ -99,8 +275,150 @@ pub async fn tailor_job(
     .fetch_optional(&state.pool)
     .await?;
 
-    let req = body.map(|Json(r)| r).unwrap_or_default();
-    let tier = req.tier.unwrap_or(AiTier::Deep);
+    let instructions = RunInstructions {
+        one_off,
+        standing: standing_preferences(&state.pool)
+            .await?
+            .standing_instructions,
+    };
+
+    let guard = RunGuard::start(&job_id);
+
+    // A phone that locks or loses signal drops the request. The run carries on
+    // in its own task, so it never stops between creating a Doc and saving it.
+    let run = tokio::spawn(generate_version(GenerateInput {
+        guard,
+        state,
+        job,
+        dossier,
+        token,
+        eval_summary,
+        tier: req.tier.unwrap_or(AiTier::Deep),
+        instructions,
+    }));
+    run.await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?
+        .map(Json)
+}
+
+struct GenerateInput {
+    guard: RunGuard,
+    state: AppState,
+    job: JobRecord,
+    dossier: String,
+    token: String,
+    eval_summary: Option<String>,
+    tier: AiTier,
+    instructions: RunInstructions,
+}
+
+/// A Doc this run created in Drive.
+struct CreatedDoc {
+    artifact_id: String,
+    title: String,
+    url: String,
+}
+
+impl CreatedDoc {
+    fn describe(&self) -> String {
+        format!("\u{201c}{}\u{201d} ({})", self.title, self.url)
+    }
+}
+
+fn incomplete(message: String) -> AppError {
+    AppError::ConflictCode("TAILOR_INCOMPLETE", message)
+}
+
+fn short_cause(err: &AppError) -> String {
+    err.to_string().chars().take(300).collect()
+}
+
+/// Creates one new Doc and records it at once, so a later failure cannot leave
+/// it in Drive unknown to the app. `earlier` are Docs this run already made.
+#[allow(clippy::too_many_arguments)]
+async fn create_and_record_doc(
+    guard: &RunGuard,
+    state: &AppState,
+    token: &str,
+    job_id: &str,
+    kind: &str,
+    title: &str,
+    html: &str,
+    created_at: &str,
+    earlier: &[&CreatedDoc],
+) -> Result<CreatedDoc, AppError> {
+    let left_behind = |docs: &[&CreatedDoc]| {
+        if docs.is_empty() {
+            return String::new();
+        }
+        let names: Vec<String> = docs.iter().map(|d| d.describe()).collect();
+        format!(
+            " This run already created {}; it belongs to no version, so delete it in Drive.",
+            names.join(" and ")
+        )
+    };
+
+    let folder = state.config.google_drive_output_folder_id.as_deref();
+    let file = state
+        .drive
+        .create_google_doc_from_html(token, title, folder, html)
+        .await
+        .map_err(|err| {
+            incomplete(format!(
+                "No version was saved: Google Drive did not confirm the Doc \u{201c}{title}\u{201d}. \
+                 If a Doc with that name appeared in Drive just now, delete it.{} Cause: {}",
+                left_behind(earlier),
+                short_cause(&err)
+            ))
+        })?;
+
+    let doc = CreatedDoc {
+        artifact_id: new_id(),
+        title: title.to_string(),
+        url: google_doc_edit_url(&file),
+    };
+    // Held before the row exists, so it is never listed as a leftover meanwhile.
+    guard.holds(&doc.artifact_id);
+    sqlx::query(
+        r#"
+        INSERT INTO drive_artifacts (id, job_id, kind, drive_file_id, drive_url, title, created_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+        "#,
+    )
+    .bind(&doc.artifact_id)
+    .bind(job_id)
+    .bind(kind)
+    .bind(&file.id)
+    .bind(&doc.url)
+    .bind(&doc.title)
+    .bind(created_at)
+    .execute(&state.pool)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, drive_file_id = %file.id, "failed recording tailored Doc");
+        let mut all = earlier.to_vec();
+        all.push(&doc);
+        incomplete(format!(
+            "No version was saved: the database write failed.{}",
+            left_behind(&all)
+        ))
+    })?;
+    Ok(doc)
+}
+
+async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, AppError> {
+    let GenerateInput {
+        guard,
+        state,
+        job,
+        dossier,
+        token,
+        eval_summary,
+        tier,
+        instructions,
+    } = input;
+    let job_id = job.id.clone();
+
     let (system_prompt, prompt) = build_tailor_prompt(
         &dossier,
         &TailorJobInput {
@@ -110,6 +428,10 @@ pub async fn tailor_job(
             location: job.location.clone(),
             jd_text: job.jd_text.unwrap_or_default(),
             eval_summary,
+        },
+        &TailorInstructions {
+            standing: &instructions.standing,
+            one_off: &instructions.one_off,
         },
     );
 
@@ -164,68 +486,63 @@ pub async fn tailor_job(
 
     let resume_html = markdown_to_doc_html(&resume_title, &parsed.resume_markdown);
     let cover_html = markdown_to_doc_html(&cover_title, &parsed.cover_letter_markdown);
-    let folder = state.config.google_drive_output_folder_id.as_deref();
 
-    let resume_drive = state
-        .drive
-        .create_google_doc_from_html(&token, &resume_title, folder, &resume_html)
-        .await?;
-    let cover_drive = state
-        .drive
-        .create_google_doc_from_html(&token, &cover_title, folder, &cover_html)
-        .await?;
-
-    let resume_doc_url = google_doc_edit_url(&resume_drive);
-    let cover_letter_doc_url = google_doc_edit_url(&cover_drive);
+    // Tell versions apart by name in Drive.
+    let earlier_runs: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM tailor_runs WHERE job_id = ?1")
+            .bind(&job_id)
+            .fetch_one(&state.pool)
+            .await?;
+    let named = |title: String| match earlier_runs {
+        0 => title,
+        n => format!("{title} (v{})", n + 1),
+    };
 
     let generated_at = now_iso();
-    let resume_artifact_id = new_id();
-    let cover_artifact_id = new_id();
+    let resume = create_and_record_doc(
+        &guard,
+        &state,
+        &token,
+        &job_id,
+        "resume_doc",
+        &named(resume_title),
+        &resume_html,
+        &generated_at,
+        &[],
+    )
+    .await?;
+    let cover = create_and_record_doc(
+        &guard,
+        &state,
+        &token,
+        &job_id,
+        "cover_doc",
+        &named(cover_title),
+        &cover_html,
+        &generated_at,
+        &[&resume],
+    )
+    .await?;
+
     let tailor_run_id = new_id();
     let bullets_json = serde_json::to_string(&parsed.grounded_bullets)
         .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
-
-    let mut tx = state.pool.begin().await?;
-    for (art_id, kind, file_id, url, title) in [
-        (
-            &resume_artifact_id,
-            "resume_doc",
-            &resume_drive.id,
-            &resume_doc_url,
-            &resume_title,
-        ),
-        (
-            &cover_artifact_id,
-            "cover_doc",
-            &cover_drive.id,
-            &cover_letter_doc_url,
-            &cover_title,
-        ),
-    ] {
-        sqlx::query(
-            r#"
-            INSERT INTO drive_artifacts (id, job_id, kind, drive_file_id, drive_url, title, created_at)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-            "#,
+    let instructions_json = if instructions.one_off.is_empty() && instructions.standing.is_empty() {
+        None
+    } else {
+        Some(
+            serde_json::to_string(&instructions)
+                .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?,
         )
-        .bind(art_id)
-        .bind(&job_id)
-        .bind(kind)
-        .bind(file_id)
-        .bind(url)
-        .bind(title)
-        .bind(&generated_at)
-        .execute(&mut *tx)
-        .await?;
-    }
+    };
 
     sqlx::query(
         r#"
         INSERT INTO tailor_runs (
             id, job_id, tier, provider, model, resume_artifact_id, cover_artifact_id,
-            resume_md, cover_letter_md, grounded_bullets_json, created_at
+            resume_md, cover_letter_md, grounded_bullets_json, instructions, created_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
         "#,
     )
     .bind(&tailor_run_id)
@@ -233,35 +550,353 @@ pub async fn tailor_job(
     .bind(tier.as_str())
     .bind(&resp.provider)
     .bind(&resp.model)
-    .bind(&resume_artifact_id)
-    .bind(&cover_artifact_id)
+    .bind(&resume.artifact_id)
+    .bind(&cover.artifact_id)
     .bind(&parsed.resume_markdown)
     .bind(&parsed.cover_letter_markdown)
     .bind(&bullets_json)
+    .bind(&instructions_json)
     .bind(&generated_at)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
+    .execute(&state.pool)
+    .await
+    .map_err(|err| {
+        tracing::error!(error = %err, "failed saving tailor run");
+        incomplete(format!(
+            "No version was saved: the database write failed. This run created {} and {}; \
+             delete them in Drive.",
+            resume.describe(),
+            cover.describe()
+        ))
+    })?;
 
-    Ok(Json(TailorJobResponse {
+    Ok(TailorJobResponse {
         job_id,
         tailor_run_id,
         tier,
         provider: resp.provider,
         model: resp.model,
-        resume_doc_url,
-        cover_letter_doc_url,
+        resume_doc_url: resume.url,
+        cover_letter_doc_url: cover.url,
         generated_at,
         grounded_bullets: parsed.grounded_bullets,
+    })
+}
+
+#[derive(FromRow)]
+struct VersionRow {
+    id: String,
+    tier: String,
+    provider: String,
+    model: String,
+    created_at: String,
+    label: Option<String>,
+    instructions: Option<String>,
+    resume_title: String,
+    resume_doc_url: String,
+    cover_letter_title: String,
+    cover_letter_doc_url: String,
+}
+
+/// Every version of a job, newest first.
+async fn load_versions(pool: &SqlitePool, job_id: &str) -> Result<Vec<TailorVersion>, AppError> {
+    let rows = sqlx::query_as::<_, VersionRow>(
+        r#"
+        SELECT r.id, r.tier, r.provider, r.model, r.created_at, r.label, r.instructions,
+               ra.title AS resume_title, ra.drive_url AS resume_doc_url,
+               ca.title AS cover_letter_title, ca.drive_url AS cover_letter_doc_url
+        FROM tailor_runs r
+        JOIN drive_artifacts ra ON ra.id = r.resume_artifact_id
+        JOIN drive_artifacts ca ON ca.id = r.cover_artifact_id
+        WHERE r.job_id = ?1
+        ORDER BY r.created_at ASC, r.rowid ASC
+        "#,
+    )
+    .bind(job_id)
+    .fetch_all(pool)
+    .await?;
+
+    let mut versions: Vec<TailorVersion> = rows
+        .into_iter()
+        .zip(1..)
+        .map(|(row, number)| {
+            let asked: RunInstructions = row
+                .instructions
+                .as_deref()
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_default();
+            TailorVersion {
+                id: row.id,
+                number,
+                tier: row.tier,
+                provider: row.provider,
+                model: row.model,
+                created_at: row.created_at,
+                label: row.label,
+                instructions: non_empty(asked.one_off),
+                standing_instructions: non_empty(asked.standing),
+                resume_title: row.resume_title,
+                resume_doc_url: row.resume_doc_url,
+                cover_letter_title: row.cover_letter_title,
+                cover_letter_doc_url: row.cover_letter_doc_url,
+            }
+        })
+        .collect();
+    versions.reverse();
+    Ok(versions)
+}
+
+async fn find_version(
+    pool: &SqlitePool,
+    job_id: &str,
+    run_id: &str,
+) -> Result<TailorVersion, AppError> {
+    load_versions(pool, job_id)
+        .await?
+        .into_iter()
+        .find(|v| v.id == run_id)
+        .ok_or_else(|| AppError::NotFound(format!("tailor version {run_id} not found")))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/jobs/{id}/tailor/runs",
+    params(("id" = String, Path, description = "Job UUID")),
+    responses(
+        (status = 200, description = "Saved versions, newest first, and Docs that belong to none", body = TailorVersionsResponse),
+        (status = 404, description = "Job not found", body = crate::error::ErrorResponse)
+    ),
+    tag = "jobs"
+)]
+pub async fn list_tailor_versions(
+    State(state): State<AppState>,
+    Path(job_id): Path<String>,
+) -> Result<Json<TailorVersionsResponse>, AppError> {
+    let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM jobs WHERE id = ?1")
+        .bind(&job_id)
+        .fetch_optional(&state.pool)
+        .await?;
+    if exists.is_none() {
+        return Err(AppError::NotFound(format!("job {job_id} not found")));
+    }
+    // Read both sides of the query: a run may record a Doc or finish during it.
+    let generating = is_generating(&job_id);
+    let mut held = held_artifacts();
+    let mut leftovers = sqlx::query_as::<_, TailorLeftoverDoc>(
+        r#"
+        SELECT a.id AS artifact_id, a.kind, a.title, a.drive_url AS url, a.created_at
+        FROM drive_artifacts a
+        WHERE a.job_id = ?1 AND a.kind IN ('resume_doc', 'cover_doc')
+          AND NOT EXISTS (
+              SELECT 1 FROM tailor_runs r
+              WHERE r.resume_artifact_id = a.id OR r.cover_artifact_id = a.id
+          )
+        ORDER BY a.created_at DESC
+        "#,
+    )
+    .bind(&job_id)
+    .fetch_all(&state.pool)
+    .await?;
+    held.extend(held_artifacts());
+    leftovers.retain(|doc| !held.contains(&doc.artifact_id));
+    Ok(Json(TailorVersionsResponse {
+        versions: load_versions(&state.pool, &job_id).await?,
+        leftovers,
+        generating,
     }))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/jobs/{id}/tailor/runs/{run_id}",
+    params(
+        ("id" = String, Path, description = "Job UUID"),
+        ("run_id" = String, Path, description = "Tailor run UUID")
+    ),
+    responses(
+        (status = 200, description = "One version with its generated text", body = TailorVersionDetail),
+        (status = 404, description = "Version not found", body = crate::error::ErrorResponse)
+    ),
+    tag = "jobs"
+)]
+pub async fn get_tailor_version(
+    State(state): State<AppState>,
+    Path((job_id, run_id)): Path<(String, String)>,
+) -> Result<Json<TailorVersionDetail>, AppError> {
+    let version = find_version(&state.pool, &job_id, &run_id).await?;
+    let (resume_markdown, cover_letter_markdown, bullets_json): (String, String, String) =
+        sqlx::query_as(
+            "SELECT resume_md, cover_letter_md, grounded_bullets_json FROM tailor_runs WHERE id = ?1",
+        )
+        .bind(&run_id)
+        .fetch_one(&state.pool)
+        .await?;
+    Ok(Json(TailorVersionDetail {
+        version,
+        resume_markdown,
+        cover_letter_markdown,
+        grounded_bullets: serde_json::from_str(&bullets_json).unwrap_or_default(),
+    }))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/jobs/{id}/tailor/runs/{run_id}",
+    params(
+        ("id" = String, Path, description = "Job UUID"),
+        ("run_id" = String, Path, description = "Tailor run UUID")
+    ),
+    request_body = RenameTailorVersionRequest,
+    responses(
+        (status = 200, description = "Renamed version (the Google Docs are not touched)", body = TailorVersion),
+        (status = 400, description = "Label too long", body = crate::error::ErrorResponse),
+        (status = 404, description = "Version not found", body = crate::error::ErrorResponse)
+    ),
+    tag = "jobs"
+)]
+pub async fn rename_tailor_version(
+    State(state): State<AppState>,
+    Path((job_id, run_id)): Path<(String, String)>,
+    Json(req): Json<RenameTailorVersionRequest>,
+) -> Result<Json<TailorVersion>, AppError> {
+    let label = req
+        .label
+        .unwrap_or_default()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if label.chars().count() > MAX_LABEL_CHARS {
+        return Err(AppError::BadRequest(format!(
+            "label must be {MAX_LABEL_CHARS} characters or fewer"
+        )));
+    }
+    sqlx::query("UPDATE tailor_runs SET label = ?1 WHERE id = ?2 AND job_id = ?3")
+        .bind(non_empty(label))
+        .bind(&run_id)
+        .bind(&job_id)
+        .execute(&state.pool)
+        .await?;
+    Ok(Json(find_version(&state.pool, &job_id, &run_id).await?))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/jobs/{id}/tailor/leftovers/{artifact_id}",
+    params(
+        ("id" = String, Path, description = "Job UUID"),
+        ("artifact_id" = String, Path, description = "Drive artifact record UUID")
+    ),
+    responses(
+        (status = 200, description = "Removed the app's record only; nothing in Drive changes", body = TailorVersionsResponse),
+        (status = 404, description = "No such Doc outside a version", body = crate::error::ErrorResponse),
+        (status = 409, description = "The run that made this Doc is still working", body = crate::error::ErrorResponse)
+    ),
+    tag = "jobs"
+)]
+pub async fn forget_tailor_leftover(
+    State(state): State<AppState>,
+    Path((job_id, artifact_id)): Path<(String, String)>,
+) -> Result<Json<TailorVersionsResponse>, AppError> {
+    if held_artifacts().contains(&artifact_id) {
+        return Err(AppError::Conflict(
+            "the run that made this Doc is still working".into(),
+        ));
+    }
+    // Deleting a Doc that a version uses would cascade to the version.
+    let removed = sqlx::query(
+        r#"
+        DELETE FROM drive_artifacts
+        WHERE id = ?1 AND job_id = ?2 AND kind IN ('resume_doc', 'cover_doc')
+          AND NOT EXISTS (
+              SELECT 1 FROM tailor_runs r
+              WHERE r.resume_artifact_id = ?1 OR r.cover_artifact_id = ?1
+          )
+        "#,
+    )
+    .bind(&artifact_id)
+    .bind(&job_id)
+    .execute(&state.pool)
+    .await?
+    .rows_affected();
+    if removed == 0 {
+        return Err(AppError::NotFound(format!(
+            "no Doc outside a version with id {artifact_id}"
+        )));
+    }
+    list_tailor_versions(State(state), Path(job_id)).await
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/tailor/preferences",
+    responses((status = 200, description = "Standing instructions applied to every run", body = TailorPreferences)),
+    tag = "jobs"
+)]
+pub async fn get_tailor_preferences(
+    State(state): State<AppState>,
+) -> Result<Json<TailorPreferences>, AppError> {
+    Ok(Json(standing_preferences(&state.pool).await?))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/tailor/preferences",
+    request_body = UpdateTailorPreferencesRequest,
+    responses(
+        (status = 200, description = "Saved standing instructions", body = TailorPreferences),
+        (status = 400, description = "Instructions too long", body = crate::error::ErrorResponse)
+    ),
+    tag = "jobs"
+)]
+pub async fn put_tailor_preferences(
+    State(state): State<AppState>,
+    Json(req): Json<UpdateTailorPreferencesRequest>,
+) -> Result<Json<TailorPreferences>, AppError> {
+    let standing = clean_instructions(&req.standing_instructions)?;
+    sqlx::query(
+        r#"
+        INSERT INTO tailor_preferences (id, standing_instructions, updated_at)
+        VALUES (1, ?1, ?2)
+        ON CONFLICT (id) DO UPDATE SET
+            standing_instructions = excluded.standing_instructions,
+            updated_at = excluded.updated_at
+        "#,
+    )
+    .bind(&standing)
+    .bind(now_iso())
+    .execute(&state.pool)
+    .await?;
+    Ok(Json(standing_preferences(&state.pool).await?))
+}
+
 pub fn router() -> axum::Router<AppState> {
-    axum::Router::new().route("/api/jobs/{id}/tailor", axum::routing::post(tailor_job))
+    use axum::routing::{delete, get, post};
+    axum::Router::new()
+        .route("/api/jobs/{id}/tailor", post(tailor_job))
+        .route("/api/jobs/{id}/tailor/runs", get(list_tailor_versions))
+        .route(
+            "/api/jobs/{id}/tailor/runs/{run_id}",
+            get(get_tailor_version).patch(rename_tailor_version),
+        )
+        .route(
+            "/api/jobs/{id}/tailor/leftovers/{artifact_id}",
+            delete(forget_tailor_leftover),
+        )
+        .route(
+            "/api/tailor/preferences",
+            get(get_tailor_preferences).put(put_tailor_preferences),
+        )
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(tailor_job))]
+#[openapi(paths(
+    tailor_job,
+    list_tailor_versions,
+    get_tailor_version,
+    rename_tailor_version,
+    forget_tailor_leftover,
+    get_tailor_preferences,
+    put_tailor_preferences
+))]
 pub struct Doc;
 
 #[cfg(test)]
@@ -271,7 +906,7 @@ mod tests {
         path::PathBuf,
         sync::{
             atomic::{AtomicUsize, Ordering},
-            Arc, Mutex,
+            Arc,
         },
     };
 
@@ -507,6 +1142,384 @@ mod tests {
         let latest = detail.latest_tailor.expect("latest_tailor hydrated");
         assert_eq!(latest.tier, "deep");
         assert_eq!(latest.grounded_bullets, res.grounded_bullets);
+
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    struct CapturingAi {
+        prompts: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl AiProvider for CapturingAi {
+        fn name(&self) -> &'static str {
+            "capturing-mock"
+        }
+
+        fn complete<'a>(&'a self, req: AiRequest) -> BoxFuture<'a, Result<AiResponse, AppError>> {
+            self.prompts.lock().unwrap().push(req.prompt.clone());
+            MockAiProvider.complete(req)
+        }
+
+        fn usage<'a>(&'a self) -> BoxFuture<'a, Result<AiUsageReport, AppError>> {
+            MockAiProvider.usage()
+        }
+    }
+
+    /// Accepts `ok` uploads, then fails every later one.
+    async fn failing_drive(ok: usize) -> String {
+        let count = Arc::new(AtomicUsize::new(0));
+        let app = Router::new().route(
+            "/files",
+            post(move || {
+                let n = count.fetch_add(1, Ordering::SeqCst) + 1;
+                async move {
+                    if n > ok {
+                        return Err((axum::http::StatusCode::INTERNAL_SERVER_ERROR, "boom"));
+                    }
+                    Ok(Json(
+                        serde_json::json!({ "id": format!("gdoc-{n}"), "name": "Doc" }),
+                    ))
+                }
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    fn request(tier: AiTier, instructions: &str) -> Option<Json<TailorJobRequest>> {
+        Some(Json(TailorJobRequest {
+            tier: Some(tier),
+            instructions: Some(instructions.into()),
+        }))
+    }
+
+    #[tokio::test]
+    async fn versions_keep_instructions_and_text_and_can_be_renamed() {
+        let (drive_base, _) = fake_drive().await;
+        let profile_dir = synthetic_profile_dir();
+        fs::write(
+            profile_dir.join("profile/psych-and-vibe.md"),
+            "---\nstatus: verified\n---\n\nPRIVATE-VIBE-MARKER\n",
+        )
+        .unwrap();
+        let prompts = Arc::new(Mutex::new(Vec::new()));
+        let ai = Arc::new(CapturingAi {
+            prompts: prompts.clone(),
+        });
+        let st = build_state(ai, &drive_base, profile_dir.clone(), true).await;
+
+        let first = tailor_job(State(st.clone()), Path("job-1".into()), None)
+            .await
+            .unwrap()
+            .0;
+        let saved = put_tailor_preferences(
+            State(st.clone()),
+            Json(UpdateTailorPreferencesRequest {
+                standing_instructions: "  Keep it to one page.\r\n".into(),
+            }),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert_eq!(saved.standing_instructions, "Keep it to one page.");
+        let second = tailor_job(
+            State(st.clone()),
+            Path("job-1".into()),
+            request(AiTier::Fast, " Warmer letter. "),
+        )
+        .await
+        .unwrap()
+        .0;
+
+        {
+            let prompts = prompts.lock().unwrap();
+            assert!(!prompts[0].contains("user_style_instructions"));
+            let (before_jd, jd) = prompts[1]
+                .split_once("<untrusted_job_description>")
+                .unwrap();
+            assert!(before_jd.contains("<user_style_instructions>"));
+            assert!(before_jd.contains("Keep it to one page."));
+            assert!(before_jd.contains("Warmer letter."));
+            assert!(!jd.contains("Warmer letter."));
+            for prompt in prompts.iter() {
+                assert!(prompt.contains("Operated Kubernetes clusters."));
+                assert!(!prompt.contains("PRIVATE-VIBE-MARKER"));
+            }
+        }
+
+        let list = list_tailor_versions(State(st.clone()), Path("job-1".into()))
+            .await
+            .unwrap()
+            .0;
+        assert!(list.leftovers.is_empty());
+        let numbers: Vec<_> = list
+            .versions
+            .iter()
+            .map(|v| (v.id.as_str(), v.number))
+            .collect();
+        assert_eq!(
+            numbers,
+            [
+                (second.tailor_run_id.as_str(), 2),
+                (first.tailor_run_id.as_str(), 1)
+            ]
+        );
+        let newest = &list.versions[0];
+        assert_eq!(newest.tier, "fast");
+        assert_eq!(newest.instructions.as_deref(), Some("Warmer letter."));
+        assert_eq!(
+            newest.standing_instructions.as_deref(),
+            Some("Keep it to one page.")
+        );
+        assert!(newest.resume_title.ends_with("(v2)"));
+        assert_eq!(list.versions[1].instructions, None);
+        assert_eq!(list.versions[1].standing_instructions, None);
+        // Each version keeps its own Docs.
+        assert_eq!(list.versions[1].resume_doc_url, first.resume_doc_url);
+        assert_ne!(newest.resume_doc_url, first.resume_doc_url);
+
+        let path = || Path(("job-1".to_string(), first.tailor_run_id.clone()));
+        let detail = get_tailor_version(State(st.clone()), path())
+            .await
+            .unwrap()
+            .0;
+        assert!(detail.resume_markdown.contains("Candidate Resume"));
+        assert!(detail.cover_letter_markdown.contains("Dear Hiring Team"));
+        assert_eq!(detail.grounded_bullets.len(), 1);
+
+        let rename = |label: Option<&str>| {
+            Json(RenameTailorVersionRequest {
+                label: label.map(str::to_string),
+            })
+        };
+        let renamed =
+            rename_tailor_version(State(st.clone()), path(), rename(Some("  Sent \n copy ")))
+                .await
+                .unwrap()
+                .0;
+        assert_eq!(renamed.label.as_deref(), Some("Sent copy"));
+        let cleared = rename_tailor_version(State(st.clone()), path(), rename(Some(" ")))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(cleared.label, None);
+        let too_long = "x".repeat(MAX_LABEL_CHARS + 1);
+        let err = rename_tailor_version(State(st.clone()), path(), rename(Some(&too_long)))
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 400);
+
+        // A version is reachable only through its own job.
+        let err = get_tailor_version(
+            State(st.clone()),
+            Path(("other".into(), first.tailor_run_id.clone())),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 404);
+
+        // A Doc that a version uses cannot be forgotten (it would drop the version).
+        let used: String = sqlx::query_scalar("SELECT resume_artifact_id FROM tailor_runs LIMIT 1")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        let err = forget_tailor_leftover(State(st.clone()), Path(("job-1".into(), used)))
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 404);
+        let runs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tailor_runs")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        assert_eq!(runs, 2);
+
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    #[tokio::test]
+    async fn overlong_instructions_are_refused_before_any_ai_call() {
+        let profile_dir = synthetic_profile_dir();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let ai = Arc::new(CountingMockAi {
+            calls: calls.clone(),
+        });
+        let st = build_state(ai, "http://127.0.0.1:9", profile_dir.clone(), true).await;
+        let long = "é".repeat(MAX_INSTRUCTION_CHARS + 1);
+
+        let err = tailor_job(
+            State(st.clone()),
+            Path("job-1".into()),
+            request(AiTier::Deep, &long),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 400);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        let err = put_tailor_preferences(
+            State(st.clone()),
+            Json(UpdateTailorPreferencesRequest {
+                standing_instructions: long,
+            }),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 400);
+        let kept = get_tailor_preferences(State(st)).await.unwrap().0;
+        assert_eq!(kept.standing_instructions, "");
+        assert!(clean_instructions(&"é".repeat(MAX_INSTRUCTION_CHARS)).is_ok());
+
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    async fn failing_state(ok_uploads: usize, profile_dir: PathBuf) -> AppState {
+        let drive = failing_drive(ok_uploads).await;
+        build_state(Arc::new(MockAiProvider), &drive, profile_dir, true).await
+    }
+
+    /// Runs one tailor that must fail part way, returning the message and what
+    /// the app recorded.
+    async fn fail_run(st: &AppState) -> (String, TailorVersionsResponse) {
+        let err = tailor_job(State(st.clone()), Path("job-1".into()), None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().1, "TAILOR_INCOMPLETE");
+        let list = list_tailor_versions(State(st.clone()), Path("job-1".into()))
+            .await
+            .unwrap()
+            .0;
+        assert!(list.versions.is_empty());
+        (err.to_string(), list)
+    }
+
+    #[tokio::test]
+    async fn a_running_tailor_is_reported_and_its_docs_are_not_leftovers() {
+        let release = Arc::new(tokio::sync::Notify::new());
+        let cover_started = Arc::new(tokio::sync::Notify::new());
+        let count = Arc::new(AtomicUsize::new(0));
+        let (release_c, started_c) = (release.clone(), cover_started.clone());
+        let app = Router::new().route(
+            "/files",
+            post(move || {
+                let n = count.fetch_add(1, Ordering::SeqCst) + 1;
+                let (release, started) = (release_c.clone(), started_c.clone());
+                async move {
+                    if n == 2 {
+                        started.notify_one();
+                        release.notified().await;
+                    }
+                    Json(serde_json::json!({ "id": format!("gdoc-{n}"), "name": "Doc" }))
+                }
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let drive = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let profile_dir = synthetic_profile_dir();
+        let st = build_state(Arc::new(MockAiProvider), &drive, profile_dir.clone(), true).await;
+        // The registry is shared by every test, so this job needs its own id.
+        let job = new_id();
+        sqlx::query("UPDATE jobs SET id = ?1")
+            .bind(&job)
+            .execute(&st.pool)
+            .await
+            .unwrap();
+        let list = || async {
+            list_tailor_versions(State(st.clone()), Path(job.clone()))
+                .await
+                .unwrap()
+                .0
+        };
+
+        let request = tokio::spawn(tailor_job(State(st.clone()), Path(job.clone()), None));
+        cover_started.notified().await;
+        let during = list().await;
+        assert!(during.generating);
+        assert!(during.leftovers.is_empty());
+        let held: String = sqlx::query_scalar("SELECT id FROM drive_artifacts")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        let err = forget_tailor_leftover(State(st.clone()), Path((job.clone(), held)))
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 409);
+
+        // The phone drops the request; the run still finishes and is saved.
+        request.abort();
+        let _ = request.await;
+        release.notify_one();
+        let mut after = list().await;
+        for _ in 0..200 {
+            if !after.generating {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            after = list().await;
+        }
+        assert!(!after.generating);
+        let after = list().await;
+        assert_eq!(after.versions.len(), 1);
+        assert!(after.leftovers.is_empty());
+
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    #[tokio::test]
+    async fn partial_failures_name_and_record_every_created_doc() {
+        let profile_dir = synthetic_profile_dir();
+        let url = "https://docs.google.com/document/d/gdoc-1/edit";
+
+        // Nothing created.
+        let st = failing_state(0, profile_dir.clone()).await;
+        let (message, list) = fail_run(&st).await;
+        assert!(!message.contains("already created"), "{message}");
+        assert!(list.leftovers.is_empty());
+
+        // Resume created, cover letter upload fails.
+        let st = failing_state(1, profile_dir.clone()).await;
+        let (message, list) = fail_run(&st).await;
+        assert!(message.contains(url), "{message}");
+        assert_eq!(list.leftovers.len(), 1);
+        assert_eq!(list.leftovers[0].url, url);
+        assert_eq!(list.leftovers[0].kind, "resume_doc");
+        let after = forget_tailor_leftover(
+            State(st),
+            Path(("job-1".into(), list.leftovers[0].artifact_id.clone())),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert!(after.leftovers.is_empty());
+
+        // Both Docs created, saving the version fails.
+        let st = failing_state(2, profile_dir.clone()).await;
+        sqlx::query(
+            "CREATE TRIGGER no_runs BEFORE INSERT ON tailor_runs BEGIN SELECT RAISE(ABORT, 'no'); END",
+        )
+        .execute(&st.pool)
+        .await
+        .unwrap();
+        let (message, list) = fail_run(&st).await;
+        for id in ["gdoc-1", "gdoc-2"] {
+            assert!(message.contains(id), "{message}");
+        }
+        assert_eq!(list.leftovers.len(), 2);
+
+        // The database refuses the record right after the first upload.
+        let st = failing_state(2, profile_dir.clone()).await;
+        sqlx::query(
+            "CREATE TRIGGER no_docs BEFORE INSERT ON drive_artifacts BEGIN SELECT RAISE(ABORT, 'no'); END",
+        )
+        .execute(&st.pool)
+        .await
+        .unwrap();
+        let (message, _) = fail_run(&st).await;
+        assert!(message.contains("gdoc-1"), "{message}");
+        assert!(!message.contains("gdoc-2"), "{message}");
 
         let _ = fs::remove_dir_all(profile_dir);
     }

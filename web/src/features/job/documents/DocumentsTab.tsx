@@ -1,122 +1,166 @@
-import { ExternalLink, FileText, ShieldCheck } from 'lucide-react';
+import { FileText } from 'lucide-react';
+import { useState } from 'react';
 import { describeTailorError } from '@/api/client';
-import { useTailorJobMutation } from '@/api/queries';
+import { ApiError } from '@/api/core';
 import type { JobDetail } from '@/api/types';
-import { Button, PaperSheet, useToast } from '@/components/ui';
+import {
+  Button,
+  Confetti,
+  Notice,
+  PaperSheet,
+  SegmentedControl,
+  Skeleton,
+  useToast,
+} from '@/components/ui';
+import { OneOffInstructions, StandingInstructions } from './InstructionFields';
+import { LeftoverDocs, VersionList } from './VersionList';
+import { VersionPanel } from './VersionPanel';
+import {
+  MAX_INSTRUCTION_CHARS,
+  TAILOR_TIERS,
+  charCount,
+  useGenerateVersionMutation,
+  useTailorVersionsQuery,
+  type TailorTier,
+} from './api';
+
+function describeGenerateError(err: Error): string {
+  if (err instanceof ApiError) {
+    // The server's message already names any Doc it left in Drive.
+    if (err.code === 'TAILOR_INCOMPLETE') return err.message;
+    if (err.code === 'NETWORK_ERROR') {
+      return 'Lost the connection. If generation had started, it carries on and the new version appears here. Check the versions before trying again.';
+    }
+  }
+  return describeTailorError(err);
+}
 
 export function DocumentsTab({ job }: { job: JobDetail }) {
-  const tailorMutation = useTailorJobMutation();
+  const generate = useGenerateVersionMutation(job.id);
+  const connectionLost =
+    generate.error instanceof ApiError && generate.error.code === 'NETWORK_ERROR';
+  const versionsQuery = useTailorVersionsQuery(job.id, connectionLost);
+  const generating = generate.isPending || Boolean(versionsQuery.data?.generating);
   const { showToast } = useToast();
+  const [tier, setTier] = useState<TailorTier>('deep');
+  const [instructions, setInstructions] = useState('');
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [newId, setNewId] = useState<string | null>(null);
+
+  const versions = versionsQuery.data?.versions ?? [];
+  const selected = versions.find((v) => v.id === pickedId) ?? versions[0] ?? null;
+  const hasDocs = versionsQuery.data
+    ? versions.length > 0
+    : Boolean(job.tailor.resumeDocUrl || job.tailor.coverLetterDocUrl);
+
+  const run = () =>
+    generate.mutate(
+      { tier, instructions },
+      {
+        onSuccess: (res) => {
+          setPickedId(res.tailor_run_id);
+          setNewId(res.tailor_run_id);
+          showToast({
+            tone: 'success',
+            message: `Tailored Google Docs ready for ${job.company}`,
+          });
+        },
+      },
+    );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="relative space-y-4" data-testid="documents-tab">
+      {newId ? <Confetti key={newId} /> : null}
+
+      <PaperSheet className="space-y-4 p-4">
         <div>
           <h3 className="text-sm font-medium">Tailor Resume &amp; Cover Letter</h3>
           <p className="text-xs text-[var(--wp-muted)]">
-            Strictly grounded in <code className="font-mono-meta">profile/</code> &amp;
-            synced project docs.
+            Strictly grounded in <code className="font-mono-meta">profile/</code> &amp; synced
+            project docs.
           </p>
         </div>
+
+        <OneOffInstructions value={instructions} onChange={setInstructions} />
+        <StandingInstructions />
+
+        <div className="space-y-1.5">
+          <div className="text-xs font-medium">AI tier</div>
+          <SegmentedControl
+            ariaLabel="AI tier"
+            fullWidth
+            value={tier}
+            onValueChange={setTier}
+            options={TAILOR_TIERS}
+          />
+          <p className="text-xs text-[var(--wp-muted)]">
+            Deep writes the most carefully and uses the most quota.
+          </p>
+        </div>
+
         <Button
-          size="sm"
           variant="primary"
-          disabled={tailorMutation.isPending}
-          onClick={() =>
-            tailorMutation.mutate(job.id, {
-              onSuccess: () =>
-                showToast({
-                  tone: 'success',
-                  message: `Tailored Google Docs ready for ${job.company}`,
-                }),
-            })
-          }
+          className="w-full"
+          disabled={generating || charCount(instructions) > MAX_INSTRUCTION_CHARS}
+          onClick={run}
         >
-          <FileText className="h-3.5 w-3.5" />
+          <FileText className="h-4 w-4" />
           <span>
-            {tailorMutation.isPending
+            {generating
               ? 'Generating Docs…'
-              : job.tailor.resumeDocUrl || job.tailor.coverLetterDocUrl
+              : hasDocs
                 ? 'Regenerate Docs'
                 : 'Tailor to Google Docs'}
           </span>
         </Button>
-      </div>
-
-      {tailorMutation.isError ? (
-        <p
-          role="alert"
-          className="rounded-[10px] bg-[var(--wp-bad-soft)] px-3 py-2 text-xs text-[var(--wp-bad)]"
-        >
-          {describeTailorError(tailorMutation.error)}
+        <p role="status" className="text-xs text-[var(--wp-muted)]">
+          {generating
+            ? 'Writing your resume and cover letter. This can take a few minutes.'
+            : 'Each run creates two new Google Docs. Earlier Docs are never changed.'}
         </p>
-      ) : null}
 
-      <PaperSheet className="space-y-2 p-4">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--wp-muted)]">
-          <ShieldCheck className="h-4 w-4 text-[var(--wp-good)]" />
-          <span>Google Docs Artifacts</span>
-        </div>
-        {job.tailor.resumeDocUrl || job.tailor.coverLetterDocUrl ? (
-          <div className="flex flex-wrap gap-2">
-            {job.tailor.resumeDocUrl ? (
-              <a
-                href={job.tailor.resumeDocUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-raised)] px-3 py-1.5 text-xs font-medium hover:opacity-90"
-              >
-                <FileText className="h-3.5 w-3.5 text-[var(--wp-accent)]" />
-                <span>Open Tailored Resume Doc</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            ) : null}
-            {job.tailor.coverLetterDocUrl ? (
-              <a
-                href={job.tailor.coverLetterDocUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-raised)] px-3 py-1.5 text-xs font-medium hover:opacity-90"
-              >
-                <FileText className="h-3.5 w-3.5 text-[var(--wp-good)]" />
-                <span>Open Tailored Cover Letter Doc</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-sm text-[var(--wp-muted)]">
-            Not yet tailored. Generate Google Docs drafts grounded in your profile &amp;
-            synced project docs.
+        {generate.isError ? (
+          <p
+            role="alert"
+            className="break-words rounded-[10px] bg-[var(--wp-bad-soft)] px-3 py-2 text-xs text-[var(--wp-bad)]"
+          >
+            {describeGenerateError(generate.error)}
           </p>
-        )}
+        ) : null}
       </PaperSheet>
 
-      <PaperSheet className="space-y-2.5 p-4">
-        <div className="text-xs font-medium text-[var(--wp-muted)]">
-          Grounded Evidence
-        </div>
-        {job.tailor.groundedBullets.length === 0 ? (
+      {versionsQuery.isLoading ? (
+        <Skeleton className="h-20 w-full rounded-[16px]" />
+      ) : versionsQuery.isError && !versionsQuery.data ? (
+        <PaperSheet className="space-y-2 p-4">
+          <Notice tone="warning">Could not load versions: {versionsQuery.error.message}</Notice>
+          <Button size="sm" onClick={() => void versionsQuery.refetch()}>
+            Try again
+          </Button>
+        </PaperSheet>
+      ) : selected ? (
+        <>
+          <VersionList versions={versions} selectedId={selected.id} onSelect={setPickedId} />
+          <VersionPanel
+            key={selected.id}
+            jobId={job.id}
+            version={selected}
+            onReuse={(text) => {
+              setInstructions(text);
+              showToast({ message: 'Instructions copied to the box above' });
+            }}
+          />
+        </>
+      ) : (
+        <PaperSheet className="p-4">
           <p className="text-sm text-[var(--wp-muted)]">
-            Tailor to map matching bullets from your profile &amp; synced project docs.
+            Not yet tailored. Your drafts will appear here to preview, with the evidence from your
+            profile behind them.
           </p>
-        ) : (
-          job.tailor.groundedBullets.map((b) => (
-            <div
-              key={b.id}
-              className="rounded-[12px] border border-[var(--wp-hairline)] p-3 text-sm"
-            >
-              <div className="text-xs text-[var(--wp-muted)]">
-                {b.sourceFile} → {b.section}
-              </div>
-              <p className="mt-1 font-medium text-[var(--wp-ink)]">{b.text}</p>
-              <p className="mt-1 text-xs text-[var(--wp-secondary)]">
-                {b.relevanceNote}
-              </p>
-            </div>
-          ))
-        )}
-      </PaperSheet>
+        </PaperSheet>
+      )}
+
+      <LeftoverDocs jobId={job.id} docs={versionsQuery.data?.leftovers ?? []} />
     </div>
   );
 }
