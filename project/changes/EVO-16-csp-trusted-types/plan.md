@@ -8,7 +8,7 @@ Rust checks on each Rust step: `cargo fmt --check && cargo clippy --all-targets 
 
 1. [ ] **One renderer for untrusted text** (new `web/src/lib/untrusted/UntrustedMarkdown.tsx`, `web/src/lib/untrusted/safeHttpUrl.ts`; delete `features/files/profile-docs/SafeMarkdown.tsx`, `features/job/fit/ReportMarkdown.tsx`; callers `FitTab.tsx`, `VersionPanel.tsx`, `DocumentCard.tsx`)
    - Move `ReportMarkdown` to `UntrustedMarkdown`, add `headingBase` so profile Docs keep h4/h5, keep `data-testid="report-markdown"`.
-   - Verify: existing `profileDocs.test.tsx` and `jobOverviewFit.test.tsx` pass; new unit tests show `<script>`, `<img onerror>`, `[x](javascript:…)` as text; `cd e2e && npx playwright test unit-2 unit-7` passes.
+   - Verify: existing `profileDocs.test.tsx` and `jobOverviewFit.test.tsx` pass; new unit tests show `<script>`, `<img onerror>`, `[x](javascript:…)` as text; profile Docs keep h4/h5 headings (unit test).
 2. [ ] **One link check** (`safeHttpUrl` callers: `triage/queue.ts`, `job/activity/format.ts`, `job/overview/DetailsCard.tsx`, `job/overview/form.ts`, `sources/describe.ts`, `files/generated/GeneratedDocsPanel.tsx`, `today/links.ts`)
    - Replace each regex/`startsWith` with `safeHttpUrl(raw)` or `safeHttpUrl(raw, { httpsOnly: true })`.
    - Verify: unit tests for `javascript:`, `data:`, `//host`, padded and mixed-case schemes; `grep -rnE "https\?:|startsWith\('http" web/src --include='*.ts*'` shows only `lib/untrusted` and tests.
@@ -18,24 +18,24 @@ Rust checks on each Rust step: `cargo fmt --check && cargo clippy --all-targets 
 4. [ ] **No inline script or style** (`web/index.html`, new `web/public/boot.js`, `web/src/main.tsx`, `web/src/index.css`)
    - Move the boot IIFE to `boot.js` unchanged, loaded by `<script src="/boot.js"></script>` in `<head>`.
    - Wrap the root in `<CSPProvider disableStyleElements>` from `@base-ui/react/csp-provider`; add the `.base-ui-disable-scrollbar` rules.
-   - Verify: `grep -c "<script>" web/dist/index.html` is `0` after build; theme, accent and density still apply before first paint (e2e reload with a stored dark theme); Select popup still hides its scrollbar (e2e screenshot or manual).
+   - Verify: `grep -c "<script>" web/dist/index.html` is `0` after build; a vitest test fails if `web/index.html` has a `<script>` without `src` or any `<style>`; manual check that a stored dark theme applies before first paint and the Select popup still hides its scrollbar.
 5. [ ] **Security headers middleware** (new `crates/api/src/middleware/security_headers.rs`, `middleware/mod.rs`, `lib.rs`)
    - `from_fn` middleware, outermost layer. App policy and `/docs` policy as `const`s. In PR A: full policy as `Content-Security-Policy-Report-Only`, minimal policy enforced, companion headers enforced.
-   - Verify: TCP tests assert headers on `/`, an SPA deep link (fallback), `/api/me`, a `401` (unknown login), a `404` API route, and the `/docs` policy on `/docs/` only (a path like `/docsx` gets the app policy).
+   - Verify: TCP tests assert headers on `/`, an SPA deep link (fallback), `/api/me`, a `401` (unknown login), a `404` API route, and `/assets/*`, each compared to the exact policy `const`; the `/docs` policy on `/docs/` only (`/docsx` gets the app policy).
 6. [ ] **Report endpoint** (new `crates/api/src/routes/csp_report.rs`, `routes/mod.rs`, `middleware/csrf.rs`)
    - `POST /api/csp-report`: 16 KB cap, both content types, one `warn!` (directive, blocked origin/keyword, path without query, sample), `204`. Exempt this one path from the client-header check.
    - Verify: tests for both payload shapes, oversize body `413`, query stripped from the log, and another write without `X-CareerOS-Client` still refused.
-7. [ ] **e2e CSP checks** (new `e2e/fixtures/csp.ts`, new `e2e/specs/csp.spec.ts`, `e2e/playwright.config.ts`, existing specs import the fixture)
-   - Init script records `securitypolicyviolation`; `afterEach` fails on any. Add a `webkit` project limited to `csp.spec.ts` (routes, a Select, a dialog, theme switch, `/docs/` Swagger UI).
-   - Verify: `cd e2e && npx playwright install webkit && npm test` passes on desktop, mobile, webkit with zero violations.
+7. [ ] **Note the EVO-17 follow-up** (`project/STATE.md` open thread only)
+   - A Lightpanda smoke test that loads `/` and asserts no `securitypolicyviolation` event, if Lightpanda reports them. Not required for EVO-16. No Playwright fixture or WebKit project is added (Playwright is being replaced in EVO-17).
+   - Verify: the line is in `project/STATE.md`.
 
-**Owner window (between PRs):** deploy PR A, use the app on the Mac and the iPhone (Safari 26+) for about a week, and check `docker compose -p career-os logs app | grep csp-report`. Fix any report in PR A follow-ups. Move on only with zero real reports.
+**Owner window (between PRs):** deploy PR A, use the app on the Mac and the iPhone (Safari 26+) for about a week (main routes, a Select, a dialog, theme switch, triage swipe, `/docs/`), and check `docker compose -p career-os logs app | grep csp-report`. Fix any report in PR A follow-ups. Move on only with zero real reports.
 
 ## Steps — PR B (enforce)
 
 8. [ ] **Enforce** (`middleware/security_headers.rs`; remove `routes/csp_report.rs`, its route and the `csrf.rs` exemption)
    - Full policy moves to `Content-Security-Policy`; drop the report-only header, `report-uri`, `report-to`, `Reporting-Endpoints`.
-   - Verify: header tests updated; `grep -rn "csp-report\|Report-Only" crates/` is empty; an e2e `page.evaluate` that sets `document.body.innerHTML` throws `TypeError` in Chromium (nothing added to `web/src`).
+   - Verify: header tests updated; `grep -rn "csp-report\|Report-Only" crates/` is empty; after deploy, `document.body.innerHTML = '<b>x</b>'` in the desktop browser console throws a Trusted Types `TypeError` (manual, nothing added to `web/src`).
 9. [ ] **Docs** (`docs/trust.md` §3, `docs/architecture.md`, `project/STATE.md` gotcha)
    - CSP/Trusted Types rule, `lib/untrusted` as the only renderer, sink ban, future HTML = `setHTML()` or plain text; middleware in the layer order.
    - Verify: PII scan of tracked and untracked files (`git status --porcelain`, grep for emails, tailnet host names, personal domains) is clean.
@@ -44,7 +44,7 @@ Rust checks on each Rust step: `cargo fmt --check && cargo clippy --all-targets 
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - `cd web && npm run typecheck && npm test && npm run build`
-- `cd e2e && npm test` (needs `web` built; ports 18100+)
+- No Playwright run is added or required (EVO-17 replaces it). If the old `e2e/` suite still runs in CI when PR A lands, it must stay green.
 - Scanner untouched: `cd scanner && npm test` not needed.
 - `curl -sI -H 'Tailscale-User-Login: you@example.com' http://127.0.0.1:<port>/` on a local run shows the headers.
 

@@ -12,7 +12,7 @@ Job postings, emails and AI output are untrusted (`docs/trust.md` §3). The web 
 2. **One inline script.** `web/index.html` has an inline theme/accent/density boot script. A strict `script-src` blocks it.
 3. **One inline `<style>`.** Base UI 1.9 `Select.Popup` renders a `<style>` element (hides the scrollbar, class `base-ui-disable-scrollbar`) unless `CSPProvider disableStyleElements` is set. A strict `style-src` blocks it.
 4. **Two copies of the "safe Markdown" renderer.** `features/files/profile-docs/SafeMarkdown.tsx` and `features/job/fit/ReportMarkdown.tsx` each turn untrusted Markdown into React text nodes. About seven files check `http(s)` links with their own regex (`triage/queue.ts`, `job/activity/format.ts`, `job/overview/DetailsCard.tsx`, `job/overview/form.ts`, `sources/describe.ts`, `files/generated/GeneratedDocsPanel.tsx`, `today/links.ts`). Nothing stops a third copy, or a raw-HTML path, from appearing.
-5. **Nothing tests Safari.** e2e runs Desktop Chrome and Pixel 7 only. The PWA's main device is an iPhone.
+5. **No browser check runs on Safari.** The PWA's main device is an iPhone, and Playwright is being replaced (EVO-17). So the policy is checked by header tests, a sink ban and a report-only week on the real devices.
 
 ## Already covered (no work)
 
@@ -25,7 +25,7 @@ Job postings, emails and AI output are untrusted (`docs/trust.md` §3). The web 
 | No inline styles in markup | React `style={{}}` (about 50 uses) and Floating UI positioning write through CSSOM, which CSP does not block. CSS bundle has no `url(...)` or `@font-face`. |
 | Outside links | `rel="noopener noreferrer"` on every `target="_blank"`; OAuth leaves in the same window (`location.assign`). |
 | Cross-site writes | `middleware/csrf.rs`: `X-CareerOS-Client` on every write, `Sec-Fetch-Site`/`Origin` check (EVO-2). |
-| SSR-only script paths | TanStack Router scroll restoration uses `sessionStorage` only on the client; Base UI `PrehydrationScript` (Tabs indicator) is a stub in browser builds. The e2e violation check (Design) is the proof. |
+| SSR-only script paths | TanStack Router scroll restoration uses `sessionStorage` only on the client; Base UI `PrehydrationScript` (Tabs indicator) is a stub in browser builds. The report-only week (Question 2) is the proof. |
 
 ## Goals
 
@@ -33,7 +33,7 @@ Job postings, emails and AI output are untrusted (`docs/trust.md` §3). The web 
 - **Strict CSP for the app:** scripts and styles from `'self'` only, no inline, no `eval`, no plugins, no framing, no workers.
 - **Trusted Types enforced with no policies** (`require-trusted-types-for 'script'; trusted-types 'none'`). Any string write to `innerHTML` and friends throws in Chrome, Edge, Firefox 148+ and Safari 26+.
 - **One module for untrusted rich text:** `web/src/lib/untrusted/` with `UntrustedMarkdown` (the merged renderer) and `safeHttpUrl()` (the one link check). A vitest test bans HTML sinks in `web/src`.
-- **Report-only first, then enforce**, with automated checks in Chromium and WebKit.
+- **Report-only first, then enforce.** Rust tests pin the exact headers per route; the report-only week on Mac and iPhone catches what tests can't.
 
 ## Non-Goals
 
@@ -71,24 +71,28 @@ require-trusted-types-for 'script'; trusted-types 'none'
 - **Trusted Types and old Safari:** Safari 26+ enforces it (Baseline Newly Available since 2026-02-24, per `trusted-types`). Older Safari ignores the two directives but still gets `script-src`. No tinyfill or polyfill is needed because the app creates no policies. Adding a service worker or `Worker` later needs a named `TrustedScriptURL` policy (both are sinks) and a `worker-src` change.
 - **Untrusted text module** (`web/src/lib/untrusted/`): `UntrustedMarkdown.tsx` is `ReportMarkdown` (the superset: tables, code, quotes) plus a `headingBase` prop, so profile Docs keep their h4/h5 levels. It keeps `data-testid="report-markdown"`. `safeHttpUrl(raw): string | null` parses with `new URL` and allows only `http:`/`https:` (`https:` only where callers need it). `SafeMarkdown.tsx`, `ReportMarkdown.tsx` and the regex checks are replaced by these.
 - **Sink ban:** `web/src/__tests__/no-html-sinks.test.ts` reads every `web/src/**/*.{ts,tsx}` and fails on `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `setHTMLUnsafe`, `parseHTMLUnsafe`, `eval(`, `new Function`, `srcdoc`. There is no ESLint in `web/`, so a test is the cheapest gate.
-- **e2e:** a shared fixture (`e2e/fixtures/csp.ts`) adds `page.addInitScript` that records `securitypolicyviolation` events, and fails the test in `afterEach` if any fired. `bypassCSP` stays off. The event fires for report-only too, so it works in PR A. A new `webkit` project runs a CSP smoke spec (`e2e/specs/csp.spec.ts`: load each main route, open a Select and a dialog, switch theme, load `/docs/`).
-- **Dev server** (`npm run dev`): Vite serves its own HTML without these headers, so HMR's inline scripts keep working. The policy is tested against `vite build` output served by Axum (e2e).
+- **Verification (no Playwright; EVO-17 replaces it):**
+  - Rust TCP tests assert the **exact** header set and policy string per route: `/`, an SPA deep link, `/assets/*`, `/api/me`, a `401`, a `404`, `/docs/` (Swagger policy) and `/docsx` (app policy).
+  - Vitest: the sink ban, plus `web/index.html` has no inline `<script>` or `<style>` (every `<script>` has `src`).
+  - Report-only week (Question 2): the owner uses the app on the Mac and the iPhone, including a Select, a dialog, a theme switch and `/docs/`. `csp-report` log lines are the signal.
+  - Follow-up for EVO-17, not required here: a Lightpanda smoke test that loads `/` and asserts no `securitypolicyviolation` event, if Lightpanda reports CSP events.
+- **Dev server** (`npm run dev`): Vite serves its own HTML without these headers, so HMR's inline scripts keep working. The policy applies to `vite build` output served by Axum.
 
 ## Acceptance Criteria
 
-- [ ] Every response from Axum (`/`, an SPA deep link, `/assets/*`, `/api/me`, a `401`, a `404`) carries the companion headers and the app CSP. `/docs` carries the Swagger policy.
+- [ ] Rust tests show every response from Axum (`/`, an SPA deep link, `/assets/*`, `/api/me`, a `401`, a `404`) carries the companion headers and the exact app CSP. `/docs/` carries the Swagger policy, `/docsx` the app policy.
 - [ ] PR A: the full policy is in `Content-Security-Policy-Report-Only`, the minimal one is enforced, and `/api/csp-report` logs a capped line and returns `204` without `X-CareerOS-Client`. Other writes still need it.
 - [ ] PR B: the full policy is in `Content-Security-Policy`, the report-only header and `/api/csp-report` (and its CSRF exemption) are gone.
 - [ ] Built `web/dist/index.html` has no inline `<script>` or `<style>`. The theme still applies before first paint.
 - [ ] `Select` popups look the same with `disableStyleElements` (no scrollbar).
-- [ ] e2e passes on desktop, mobile and webkit with zero `securitypolicyviolation` events.
-- [ ] Under the enforced policy, an e2e `page.evaluate(() => { document.body.innerHTML = '<b>x</b>' })` throws `TypeError` in Chromium (PR B). Nothing is added to `web/src` for this.
+- [ ] Zero real `csp-report` lines after about a week of Mac and iPhone use (gate for PR B).
+- [ ] After PR B is deployed, the owner runs `document.body.innerHTML = '<b>x</b>'` in the desktop browser console and sees a Trusted Types `TypeError` (one manual check; nothing added to `web/src`).
 - [ ] `SafeMarkdown.tsx` and `ReportMarkdown.tsx` are gone; profile Docs, fit reports and document previews render through `UntrustedMarkdown`; XSS payloads (`<script>`, `<img onerror>`, `javascript:` links) show as text in unit tests.
 - [ ] `no-html-sinks.test.ts` fails on a planted `innerHTML` and passes on `main`.
-- [ ] Owner check on the iPhone (Safari 26+) before PR B: install, theme switch, triage swipe, a Select, zero reports logged.
+- [ ] Owner check on the iPhone (Safari 26+) during the report-only week: install, theme switch, triage swipe, a Select, zero reports logged.
 
 ## Docs Impact
 
 - `docs/trust.md` §3 "Rendering": the CSP and Trusted Types rule, the single `lib/untrusted` module, the sink ban, and how to show HTML later (`setHTML()` or plain text).
 - `docs/architecture.md`: the security-headers middleware in the layer order.
-- `AGENTS.md` or `project/STATE.md` gotcha: no inline scripts or styles; new libraries must pass the e2e CSP check.
+- `AGENTS.md` or `project/STATE.md` gotcha: no inline scripts or styles; a new library that injects scripts or styles needs a report-only check first.
