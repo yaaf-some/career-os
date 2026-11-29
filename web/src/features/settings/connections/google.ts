@@ -4,9 +4,15 @@
  */
 export function withGoogleAccount(url: string, email: string | null): string {
   if (!email) return url;
-  const parsed = new URL(url);
-  parsed.searchParams.set('authuser', email);
-  return parsed.toString();
+  try {
+    const parsed = new URL(url);
+    // The address only ever goes to Google.
+    if (!parsed.hostname.endsWith('.google.com')) return url;
+    parsed.searchParams.set('authuser', email);
+    return parsed.toString();
+  } catch {
+    return url;
+  }
 }
 
 /** Time left in the weekly sign-in window of an OAuth app in Testing mode. */

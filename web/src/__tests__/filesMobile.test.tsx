@@ -23,6 +23,12 @@ describe('Google links', () => {
     );
   });
 
+  it('never sends the address anywhere but Google', () => {
+    for (const url of ['https://example.com/doc', 'https://google.com.example.com/x', 'https://']) {
+      expect(withGoogleAccount(url, 'you@example.com')).toBe(url);
+    }
+  });
+
   it('names the time left in the weekly sign-in window', () => {
     expect(testingWindowLabel(null)).toBe('Unknown');
     expect(testingWindowLabel(0)).toBe('Expired or about to');

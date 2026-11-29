@@ -19,7 +19,8 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
   const [modeDraft, setModeDraft] = useState<TravelMode | null>(null);
   const [destination, setDestination] = useState('');
 
-  const savedHome = settings.homeLocationArea || status?.home_location_area || '';
+  // The status is re-read before the drafts reset, so it comes first.
+  const savedHome = status?.home_location_area || settings.homeLocationArea;
   const savedMode = status?.travel_mode ?? settings.defaultTravelMode;
   const home = homeDraft ?? savedHome;
   const mode = modeDraft ?? savedMode;
