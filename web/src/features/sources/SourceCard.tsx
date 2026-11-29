@@ -143,19 +143,20 @@ export function SourceCard({
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           ) : null}
-          <span className="flex-1" />
-          <Button size="sm" variant="ghost" aria-label={`Edit ${source.company}`} onClick={onEdit}>
-            <Pencil className="h-3.5 w-3.5" />
-            <span>Edit</span>
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Delete ${source.company}`}
-            onClick={onDelete}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          <div className="ml-auto flex items-center">
+            <Button size="sm" variant="ghost" aria-label={`Edit ${source.company}`} onClick={onEdit}>
+              <Pencil className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={`Delete ${source.company}`}
+              onClick={onDelete}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
         {scanning ? (
           <p role="status" className="text-xs text-[var(--wp-muted)]">

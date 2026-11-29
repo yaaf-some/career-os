@@ -35,7 +35,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
         title="Sources"
         subtitle={
           query.isSuccess
-            ? `${sources.length} job ${sources.length === 1 ? 'board' : 'boards'} · ${enabled} in scans${failing ? ` · ${failing} need attention` : ''}`
+            ? `${sources.length} job ${sources.length === 1 ? 'board' : 'boards'} · ${enabled} in scans${failing ? ` · ${failing} ${failing === 1 ? 'needs' : 'need'} attention` : ''}`
             : 'The job boards Career OS scans'
         }
         actions={
