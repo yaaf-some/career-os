@@ -66,7 +66,7 @@ pub struct TrackerStatsResponse {
     pub pending_followups: i64,
 }
 
-const VALID_STAGES: &[&str] = &[
+pub(crate) const VALID_STAGES: &[&str] = &[
     "shortlisted",
     "applied",
     "recruiter",
@@ -92,7 +92,8 @@ pub async fn list_applications(
     let offset = query.offset.unwrap_or(0).max(0);
 
     let total = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM applications WHERE (?1 IS NULL OR stage = ?1)",
+        "SELECT COUNT(*) FROM applications a INNER JOIN jobs j ON j.id = a.job_id \
+         WHERE (?1 IS NULL OR a.stage = ?1) AND j.archived_at IS NULL",
     )
     .bind(&query.stage)
     .fetch_one(&state.pool)
@@ -105,7 +106,7 @@ pub async fn list_applications(
                a.updated_at, j.company, j.title, j.url, j.location, j.tier1_score
         FROM applications a
         INNER JOIN jobs j ON j.id = a.job_id
-        WHERE (?1 IS NULL OR a.stage = ?1)
+        WHERE (?1 IS NULL OR a.stage = ?1) AND j.archived_at IS NULL
         ORDER BY a.updated_at DESC
         LIMIT ?2 OFFSET ?3
         "#,
@@ -229,25 +230,33 @@ pub async fn tracker_stats(
     }
 
     let triage_rows = sqlx::query_as::<_, GroupRow>(
-        "SELECT triage_status AS key, COUNT(*) AS count FROM jobs GROUP BY triage_status",
+        "SELECT triage_status AS key, COUNT(*) AS count FROM jobs \
+         WHERE archived_at IS NULL GROUP BY triage_status",
     )
     .fetch_all(&state.pool)
     .await?;
 
     let stage_rows = sqlx::query_as::<_, GroupRow>(
-        "SELECT stage AS key, COUNT(*) AS count FROM applications GROUP BY stage",
+        "SELECT a.stage AS key, COUNT(*) AS count FROM applications a \
+         INNER JOIN jobs j ON j.id = a.job_id WHERE j.archived_at IS NULL GROUP BY a.stage",
     )
     .fetch_all(&state.pool)
     .await?;
 
-    let gmail_needs_reply =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM gmail_threads WHERE needs_reply = 1")
-            .fetch_one(&state.pool)
-            .await?;
+    // A thread with no application still counts; one for an archived job does not.
+    let gmail_needs_reply = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM gmail_threads t WHERE t.needs_reply = 1 AND NOT EXISTS \
+         (SELECT 1 FROM applications a INNER JOIN jobs j ON j.id = a.job_id \
+          WHERE a.id = t.application_id AND j.archived_at IS NOT NULL)",
+    )
+    .fetch_one(&state.pool)
+    .await?;
 
     let now = now_iso();
     let pending_followups = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM applications WHERE next_followup_at IS NOT NULL AND next_followup_at <= ?1 AND stage != 'closed'",
+        "SELECT COUNT(*) FROM applications a INNER JOIN jobs j ON j.id = a.job_id \
+         WHERE a.next_followup_at IS NOT NULL AND a.next_followup_at <= ?1 \
+           AND a.stage != 'closed' AND j.archived_at IS NULL",
     )
     .bind(now)
     .fetch_one(&state.pool)
@@ -334,6 +343,7 @@ pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<Tracker
                a.next_followup_at AS next_follow_up_at,
                COALESCE(a.notes, '') AS notes
         FROM applications a JOIN jobs j ON j.id = a.job_id
+        WHERE j.archived_at IS NULL
         ORDER BY last_activity_at DESC
         "#,
     )
@@ -650,6 +660,45 @@ mod linear_tests {
         assert_eq!(res.0.entries[0].stage, "applied");
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert_eq!(issue_id(&st).await, None); // claim released
+    }
+
+    #[tokio::test]
+    async fn archived_jobs_leave_the_tracker_and_its_stats() {
+        let st = state(None).await;
+        let _ = patch_tracker(State(st.clone()), patch("applied"))
+            .await
+            .unwrap();
+        for sql in [
+            "UPDATE applications SET next_followup_at = '2020-01-01T00:00:00Z'",
+            "INSERT INTO gmail_threads (id, thread_id, application_id, needs_reply) \
+             SELECT 't1', 'g1', id, 1 FROM applications",
+            "INSERT INTO gmail_threads (id, thread_id, application_id, needs_reply) \
+             VALUES ('t2', 'g2', NULL, 1)",
+        ] {
+            sqlx::query(sql).execute(&st.pool).await.unwrap();
+        }
+        let before = tracker_stats(State(st.clone())).await.unwrap().0;
+        assert_eq!((before.gmail_needs_reply, before.pending_followups), (2, 1));
+
+        sqlx::query("UPDATE jobs SET archived_at = '2026-11-01T00:00:00Z'")
+            .execute(&st.pool)
+            .await
+            .unwrap();
+        assert!(list_tracker_entries(&st.pool).await.unwrap().is_empty());
+        let query = ListApplicationsQuery {
+            stage: None,
+            limit: None,
+            offset: None,
+        };
+        let listed = list_applications(State(st.clone()), Query(query))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!((listed.total, listed.applications.len()), (0, 0));
+        let after = tracker_stats(State(st.clone())).await.unwrap().0;
+        assert!(after.by_triage_status.is_empty());
+        assert!(after.by_application_stage.is_empty());
+        assert_eq!((after.gmail_needs_reply, after.pending_followups), (1, 0));
     }
 
     #[tokio::test]

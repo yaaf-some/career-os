@@ -39,22 +39,15 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'true');
   });
 
-  it('groups Tracker entries by stage and opens Stage Picker sheet', async () => {
-    const onSelectRole = vi.fn();
-    renderWithProviders(<TrackerView onSelectRole={onSelectRole} />);
+  it('shows a board column per stage and moves a card from its stage menu', async () => {
+    renderWithProviders(<TrackerView onSelectRole={vi.fn()} />);
 
-    await waitFor(() => {
-      expect(screen.getByTestId('tracker-view')).toBeTruthy();
-      expect(screen.getByText('Screen')).toBeTruthy();
-      expect(screen.getByText('Example Cloud')).toBeTruthy();
-    });
+    const menu = await screen.findByRole('combobox', { name: /Change stage for .* at Example Cloud/ });
+    expect(screen.getByRole('region', { name: 'Recruiter screen column' }).contains(menu)).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change stage for Example Cloud' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Interview' }));
+    fireEvent.change(menu, { target: { value: 'interview' } });
     await waitFor(() => {
-      expect(screen.getByText('Moved Example Cloud to Interview')).toBeTruthy();
+      expect(screen.getByText('Moved Example Cloud to Interviewing')).toBeTruthy();
     });
   });
 

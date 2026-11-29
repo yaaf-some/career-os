@@ -19,9 +19,9 @@ use crate::{
     state::AppState,
 };
 
-const MAX_TITLE_CHARS: usize = 300;
-const MAX_COMPANY_CHARS: usize = 200;
-const MAX_LOCATION_CHARS: usize = 300;
+pub(crate) const MAX_TITLE_CHARS: usize = 300;
+pub(crate) const MAX_COMPANY_CHARS: usize = 200;
+pub(crate) const MAX_LOCATION_CHARS: usize = 300;
 const MAX_YOE_LABEL_CHARS: usize = 100;
 const MAX_URL_BYTES: usize = 2048;
 const MAX_SALARY: i64 = 1_000_000_000;
@@ -150,7 +150,11 @@ fn required_line(field: &str, value: &str, max: usize) -> Result<String, AppErro
 }
 
 /// Blank text clears the field.
-fn optional_line(field: &str, value: Option<&str>, max: usize) -> Result<Option<String>, AppError> {
+pub(crate) fn optional_line(
+    field: &str,
+    value: Option<&str>,
+    max: usize,
+) -> Result<Option<String>, AppError> {
     match value {
         Some(value) => Ok(Some(line(field, value, max)?).filter(|v| !v.is_empty())),
         None => Ok(None),
@@ -561,7 +565,7 @@ pub async fn delete_note(
 }
 
 /// Collapses inner whitespace so tags that look the same are the same.
-fn tag_name(raw: &str) -> Result<String, AppError> {
+pub(crate) fn tag_name(raw: &str) -> Result<String, AppError> {
     let collapsed = raw.split_whitespace().collect::<Vec<_>>().join(" ");
     required_line("tag", &collapsed, MAX_TAG_CHARS)
 }
