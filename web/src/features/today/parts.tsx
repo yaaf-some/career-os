@@ -19,23 +19,23 @@ export function RowTitle({
     <button
       type="button"
       onClick={onOpen}
-      className="tap-control flex min-h-11 w-full items-center gap-3 rounded-[10px] text-left hover:bg-[var(--wp-raised)]"
+      className="tap-control flex min-h-11 w-full items-center gap-3 rounded-md text-left hover:bg-raised"
     >
       <Monogram company={company} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-[var(--wp-ink)]">{role}</span>
-        <span className="block truncate text-xs text-[var(--wp-muted)]">{company}</span>
+        <span className="block truncate text-sm font-medium text-primary">{role}</span>
+        <span className="block truncate text-xs text-muted">{company}</span>
       </span>
       {children}
-      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--wp-muted)]" />
+      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
     </button>
   );
 }
 
 export function Rows({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-[var(--wp-hairline)]">{children}</ul>;
+  return <ul className="divide-y divide-hairline">{children}</ul>;
 }
 
 export function Quiet({ children }: { children: ReactNode }) {
-  return <p className="text-xs text-[var(--wp-muted)]">{children}</p>;
+  return <p className="text-xs text-muted">{children}</p>;
 }

@@ -37,27 +37,27 @@ export function Select<T extends string>({
       <BaseSelect.Trigger
         aria-label={ariaLabel}
         className={cn(
-          'tap-control inline-flex h-9 items-center justify-between gap-2 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-3 text-xs font-medium text-[var(--wp-ink)] shadow-[var(--wp-shadow-sm)] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wp-accent)] disabled:opacity-50',
+          'tap-control inline-flex h-9 items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50',
           className,
         )}
       >
         <BaseSelect.Value placeholder={placeholder} />
-        <BaseSelect.Icon className="text-[var(--wp-muted)]">
+        <BaseSelect.Icon className="text-muted">
           <ChevronDown className="h-3.5 w-3.5" />
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
         <BaseSelect.Positioner sideOffset={6} align="start" className="z-50">
-          <BaseSelect.Popup className="paper-floating min-w-[160px] rounded-[12px] p-1 text-xs outline-none">
-            <BaseSelect.List className="space-y-0.5">
+          <BaseSelect.Popup className="paper-floating min-w-[160px] rounded-lg p-1 text-xs outline-none">
+            <BaseSelect.List className="space-y-1">
               {options.map((opt) => (
                 <BaseSelect.Item
                   key={opt.value}
                   value={opt.value}
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2.5 py-2 text-[var(--wp-ink)] outline-none select-none data-[highlighted]:bg-[var(--wp-raised)] data-[selected]:font-medium"
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-primary outline-none select-none data-[highlighted]:bg-raised data-[selected]:font-medium"
                 >
                   <BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
-                  <BaseSelect.ItemIndicator className="text-[var(--wp-accent)]">
+                  <BaseSelect.ItemIndicator className="text-accent-strong">
                     <Check className="h-3.5 w-3.5" />
                   </BaseSelect.ItemIndicator>
                 </BaseSelect.Item>

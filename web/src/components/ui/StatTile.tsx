@@ -6,7 +6,7 @@ import { tint } from '@/lib/stages';
 export function StatTile({
   label,
   value,
-  color = 'var(--wp-accent)',
+  color = 'var(--accent)',
   active = false,
   onClick,
 }: {
@@ -22,7 +22,7 @@ export function StatTile({
       type={onClick ? 'button' : undefined}
       aria-pressed={onClick ? active : undefined}
       onClick={onClick}
-      className={cn('rounded-[14px] border px-3 py-2.5 text-left', onClick && 'tap-control')}
+      className={cn('rounded-lg border px-3 py-3 text-left', onClick && 'tap-control')}
       style={{
         backgroundColor: tint(color, active ? 24 : 11),
         borderColor: active ? color : 'transparent',
@@ -31,7 +31,7 @@ export function StatTile({
       <div className="font-mono-meta text-2xl font-semibold leading-none" style={{ color }}>
         {value}
       </div>
-      <div className="mt-1.5 text-xs font-medium text-[var(--wp-secondary)]">{label}</div>
+      <div className="mt-2 text-xs font-medium text-secondary">{label}</div>
     </Tag>
   );
 }

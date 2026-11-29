@@ -39,7 +39,7 @@ function RulesDialog({
       <DialogContent className="max-h-[85dvh] space-y-4 overflow-y-auto">
         <div className="space-y-1">
           <DialogTitle className="text-base font-medium">{title}</DialogTitle>
-          <DialogDescription className="text-xs text-[var(--wp-secondary)]">
+          <DialogDescription className="text-xs text-secondary">
             {description}
           </DialogDescription>
         </div>
@@ -132,19 +132,19 @@ export function RuleActions({
         {restore.isError ? <Notice tone="danger">{restore.error.message}</Notice> : null}
         {discards}
         {revisions.data?.length === 0 ? (
-          <p className="text-sm text-[var(--wp-muted)]">Nothing saved in the app yet.</p>
+          <p className="text-sm text-muted">Nothing saved in the app yet.</p>
         ) : null}
-        <ul className="divide-y divide-[var(--wp-hairline)]">
+        <ul className="divide-y divide-hairline">
           {revisions.data?.map((revision) => (
-            <li key={revision.id} className="flex items-center justify-between gap-3 py-2.5">
+            <li key={revision.id} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
-                <div className="text-sm text-[var(--wp-ink)]">
+                <div className="text-sm text-primary">
                   {new Date(revision.createdAt).toLocaleString()}
                 </div>
-                <div className="break-words text-xs text-[var(--wp-muted)]">{revision.summary}</div>
+                <div className="break-words text-xs text-muted">{revision.summary}</div>
               </div>
               {revision.current ? (
-                <span className="shrink-0 rounded-full bg-[var(--wp-good-soft)] px-2.5 py-1 text-xs text-[var(--wp-good)]">
+                <span className="shrink-0 rounded-full bg-good-soft px-3 py-1 text-xs text-good">
                   In use
                 </span>
               ) : (

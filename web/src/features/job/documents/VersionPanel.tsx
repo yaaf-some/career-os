@@ -22,11 +22,11 @@ function DocLink({ href, label, tone }: { href: string; label: string; tone: str
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="tap-control inline-flex min-h-10 items-center gap-2 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-raised)] px-3 py-2 text-sm font-medium hover:opacity-90"
+      className="tap-control inline-flex min-h-10 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-2 text-sm font-medium hover:opacity-90"
     >
       <FileText className={`h-4 w-4 shrink-0 ${tone}`} />
       <span className="min-w-0 flex-1">{label}</span>
-      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-[var(--wp-muted)]" />
+      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted" />
     </a>
   );
 }
@@ -79,7 +79,7 @@ function Preview({ resume, cover }: { resume: string; cover: string }) {
   const folds = text.length > FOLD_AFTER_CHARS;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       <SegmentedControl
         ariaLabel="Preview"
         fullWidth
@@ -99,7 +99,7 @@ function Preview({ resume, cover }: { resume: string; cover: string }) {
       </Notice>
       <div
         data-testid="doc-preview"
-        className="rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-4"
+        className="rounded-lg border border-hairline bg-canvas p-4"
       >
         <div
           className={folds && !open ? 'max-h-80 overflow-hidden' : undefined}
@@ -139,7 +139,7 @@ export function VersionPanel({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h3 className="font-serif-title break-words text-lg">{versionName(version)}</h3>
-            <p className="text-xs text-[var(--wp-muted)]">
+            <p className="text-xs text-muted">
               {formatWhen(version.created_at)} · {version.tier} · {version.provider}{' '}
               {version.model}
             </p>
@@ -151,29 +151,29 @@ export function VersionPanel({
           <DocLink
             href={version.resume_doc_url}
             label="Open Tailored Resume Doc"
-            tone="text-[var(--wp-accent)]"
+            tone="text-accent-strong"
           />
           <DocLink
             href={version.cover_letter_doc_url}
             label="Open Tailored Cover Letter Doc"
-            tone="text-[var(--wp-good)]"
+            tone="text-good"
           />
         </div>
 
         {version.instructions || version.standing_instructions ? (
-          <div className="space-y-2 rounded-[12px] bg-[var(--wp-accent-soft)] p-3 text-xs">
+          <div className="space-y-2 rounded-lg bg-accent-soft p-3 text-xs">
             {version.instructions ? (
               <div>
-                <div className="font-medium text-[var(--wp-accent)]">Asked for this version</div>
-                <p className="mt-0.5 whitespace-pre-wrap break-words">{version.instructions}</p>
+                <div className="font-medium text-accent-strong">Asked for this version</div>
+                <p className="mt-1 whitespace-pre-wrap break-words">{version.instructions}</p>
               </div>
             ) : null}
             {version.standing_instructions ? (
               <div>
-                <div className="font-medium text-[var(--wp-accent)]">
+                <div className="font-medium text-accent-strong">
                   Standing instructions at the time
                 </div>
-                <p className="mt-0.5 whitespace-pre-wrap break-words">
+                <p className="mt-1 whitespace-pre-wrap break-words">
                   {version.standing_instructions}
                 </p>
               </div>
@@ -193,25 +193,24 @@ export function VersionPanel({
             <Preview resume={detail.data.resume_markdown} cover={detail.data.cover_letter_markdown} />
           </PaperSheet>
 
-          <PaperSheet className="space-y-2.5 p-4">
-            <div className="text-xs font-medium text-[var(--wp-muted)]">Grounded Evidence</div>
-            {detail.data.grounded_bullets.map((b) => (
-              <div
-                key={b.id}
-                className="rounded-[12px] border border-[var(--wp-hairline)] p-3 text-sm"
-              >
-                <div className="break-words text-xs text-[var(--wp-muted)]">
-                  {b.source_file} → {b.section}
+          <PaperSheet className="space-y-2 p-4">
+            <div className="text-xs font-medium text-muted">Grounded Evidence</div>
+            <div className="divide-y divide-hairline">
+              {detail.data.grounded_bullets.map((b) => (
+                <div key={b.id} className="py-3 text-sm">
+                  <div className="break-words text-xs text-muted">
+                    {b.source_file} → {b.section}
+                  </div>
+                  <p className="mt-1 break-words font-medium text-primary">{b.text}</p>
+                  <p className="mt-1 text-xs text-secondary">{b.relevance_note}</p>
                 </div>
-                <p className="mt-1 break-words font-medium text-[var(--wp-ink)]">{b.text}</p>
-                <p className="mt-1 text-xs text-[var(--wp-secondary)]">{b.relevance_note}</p>
-              </div>
-            ))}
+              ))}
+            </div>
           </PaperSheet>
         </>
       ) : detail.isError ? (
         <PaperSheet className="space-y-2 p-4">
-          <p className="text-sm text-[var(--wp-bad)]">
+          <p className="text-sm text-bad">
             Could not load this version: {detail.error.message}
           </p>
           <Button size="sm" onClick={() => void detail.refetch()}>
@@ -219,7 +218,7 @@ export function VersionPanel({
           </Button>
         </PaperSheet>
       ) : (
-        <Skeleton className="h-48 w-full rounded-[16px]" />
+        <Skeleton className="h-48 w-full rounded-lg" />
       )}
     </div>
   );

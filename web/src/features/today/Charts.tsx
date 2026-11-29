@@ -13,7 +13,7 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
   const total = weeks.reduce((sum, w) => sum + w.count, 0);
   return (
     <Section id="today-weeks" title="Applications per week" icon={BarChart3} color="var(--stage-applied)">
-      <ol aria-label="Applications per week" className="flex items-end gap-1.5">
+      <ol aria-label="Applications per week" className="flex items-end gap-2">
         {weeks.map((week, i) => {
           const current = i === weeks.length - 1;
           return (
@@ -23,23 +23,23 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
                 {current ? ' (this week)' : ''}
               </span>
               <span aria-hidden="true" className="block">
-                <span className="font-mono-meta block text-xs font-semibold text-[var(--wp-ink)]">
+                <span className="font-mono-meta block text-xs font-semibold text-primary">
                   {week.count}
                 </span>
                 <span className="mt-1 flex h-24 items-end">
                   <span
-                    className="w-full rounded-t-[6px]"
+                    className="w-full rounded-t-md"
                     style={{
                       height: `${(week.count / top) * 100}%`,
                       minHeight: 3,
-                      backgroundColor: current ? 'var(--wp-accent)' : 'var(--stage-applied)',
+                      backgroundColor: current ? 'var(--accent)' : 'var(--stage-applied)',
                     }}
                   />
                 </span>
                 <span
                   className={cn(
-                    'mt-1 block truncate text-[10px] text-[var(--wp-muted)]',
-                    current && 'font-semibold text-[var(--wp-ink)]',
+                    'mt-1 block truncate text-2xs text-muted',
+                    current && 'font-semibold text-primary',
                   )}
                 >
                   {current ? 'Now' : SHORT_DATE.format(week.start)}
@@ -49,7 +49,7 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
           );
         })}
       </ol>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <p className="text-xs text-muted">
         {total === 0 ? 'No applications in the last 8 weeks. ' : ''}
         {goal !== null ? `Goal: ${goal} a week. ` : ''}
         Weeks start Monday. A job counts once, in the week it was first marked Applied (or moved
@@ -73,20 +73,20 @@ export function Funnel({ steps }: { steps: { stage: string; count: number }[] })
   return (
     <Section id="today-funnel" title="Your funnel" icon={Filter} color="var(--stage-interview)">
       {all === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           No jobs yet. The funnel fills in as you add and move them.
         </p>
       ) : null}
-      <ol aria-label="Funnel" className="space-y-2.5">
+      <ol aria-label="Funnel" className="space-y-3">
         {steps.map((step, i) => {
-          const style = STEPS[step.stage] ?? { label: step.stage, color: 'var(--wp-muted)' };
+          const style = STEPS[step.stage] ?? { label: step.stage, color: 'var(--text-muted)' };
           const previous = i > 0 ? steps[i - 1] : null;
           return (
             <li key={step.stage} className="space-y-1">
               <div className="flex items-baseline justify-between gap-3 text-xs">
-                <span className="font-medium text-[var(--wp-ink)]">{style.label}</span>
-                <span className="text-right text-[var(--wp-muted)]">
-                  <span className="font-mono-meta text-sm font-semibold text-[var(--wp-ink)]">
+                <span className="font-medium text-primary">{style.label}</span>
+                <span className="text-right text-muted">
+                  <span className="font-mono-meta text-sm font-semibold text-primary">
                     {step.count}
                   </span>
                   {previous && previous.count > 0
@@ -96,7 +96,7 @@ export function Funnel({ steps }: { steps: { stage: string; count: number }[] })
                     : ''}
                 </span>
               </div>
-              <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-[var(--wp-raised)]">
+              <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-raised">
                 <div
                   className="h-full rounded-full"
                   style={{
@@ -109,9 +109,9 @@ export function Funnel({ steps }: { steps: { stage: string; count: number }[] })
           );
         })}
       </ol>
-      <details className="text-xs text-[var(--wp-muted)]">
+      <details className="text-xs text-muted">
         <summary className="flex min-h-10 cursor-pointer items-center">What each step counts</summary>
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <p>Each step counts the jobs that reached it or a later one. Archived jobs are left out.</p>
           <p>Found is every job in your list. Saved is shortlisted or in your pipeline.</p>
           <p>

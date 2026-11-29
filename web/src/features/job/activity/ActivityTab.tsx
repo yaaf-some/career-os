@@ -24,7 +24,7 @@ export function ActivityTab({ job }: { job: JobDetail }) {
           <button
             key={jump.id}
             type="button"
-            className="tap-control min-h-10 rounded-full px-2.5 text-xs font-semibold"
+            className="tap-control min-h-10 rounded-full px-3 text-xs font-semibold"
             style={{ color: jump.color, backgroundColor: tint(jump.color, 14) }}
             onClick={() =>
               document.getElementById(jump.id)?.scrollIntoView({ behavior: 'smooth' })

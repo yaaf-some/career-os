@@ -15,7 +15,7 @@ export function Tooltip({
       <BaseTooltip.Trigger render={<span className="inline-flex">{children}</span>} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner sideOffset={6} className="z-50">
-          <BaseTooltip.Popup className="paper-floating rounded-[8px] px-2.5 py-1 text-xs text-[var(--wp-ink)] outline-none">
+          <BaseTooltip.Popup className="paper-floating rounded-md px-3 py-1 text-xs text-primary outline-none">
             {content}
           </BaseTooltip.Popup>
         </BaseTooltip.Positioner>

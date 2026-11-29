@@ -10,7 +10,7 @@ export function KindIcon({ icon: Icon, color }: { icon: LucideIcon; color: strin
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
       style={{ color, backgroundColor: tint(color, 17) }}
     >
       <Icon className="h-4 w-4" />
@@ -40,9 +40,9 @@ export function Section({
         className="-mx-4 -mt-4 flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-3"
         style={{ backgroundImage: `linear-gradient(100deg, ${tint(color, 14)}, transparent 70%)` }}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-3">
           <KindIcon icon={icon} color={color} />
-          <h3 className="text-sm font-semibold text-[var(--wp-ink)]">{title}</h3>
+          <h3 className="text-sm font-semibold text-primary">{title}</h3>
         </div>
         {trailing}
       </div>
@@ -52,7 +52,7 @@ export function Section({
 }
 
 const LINK_CLASS =
-  'tap-control inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-3 text-xs font-medium text-[var(--wp-ink)] hover:bg-[var(--wp-raised)]';
+  'tap-control inline-flex min-h-10 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
 
 export function OutsideLink({
   href,
@@ -96,8 +96,8 @@ export function SaveJobPrompt({ job, reason }: { job: JobDetail; reason: string 
   const triage = useTriageMutation();
   const { showToast } = useToast();
   return (
-    <div className="space-y-2 rounded-[12px] bg-[var(--wp-warn-soft)] p-3">
-      <p className="text-xs text-[var(--wp-ink)]">{reason}</p>
+    <div className="space-y-2 rounded-lg bg-warn-soft p-3">
+      <p className="text-xs text-primary">{reason}</p>
       <Button
         variant="primary"
         className="min-h-11"

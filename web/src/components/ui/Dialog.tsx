@@ -19,11 +19,11 @@ export function DialogContent({
 }) {
   return (
     <BaseDialog.Portal>
-      <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[2px]" />
+      <BaseDialog.Backdrop className="backdrop-motion fixed inset-0 z-50 bg-backdrop backdrop-blur-[2px]" />
       <BaseDialog.Popup
         aria-label={ariaLabel}
         className={cn(
-          'paper-floating drawer-rise fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-[20px] p-6 text-[var(--wp-ink)] outline-none',
+          'paper-floating overlay-motion fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg p-6 text-primary outline-none',
           className,
         )}
       >

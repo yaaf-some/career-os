@@ -25,7 +25,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        'rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-1 text-xs',
+        'rounded-md border border-hairline bg-canvas p-1 text-xs',
         fullWidth ? 'grid' : 'inline-flex items-center',
         className,
       )}
@@ -45,10 +45,10 @@ export function SegmentedControl<T extends string>({
             aria-checked={selected}
             onClick={() => onValueChange(opt.value)}
             className={cn(
-              'tap-control rounded-[7px] px-3 py-1.5 font-medium outline-none focus-visible:outline-2 focus-visible:outline-[var(--wp-accent)]',
+              'tap-control rounded-md px-3 py-2 font-medium outline-none focus-visible:outline-2 focus-visible:outline-accent',
               selected
-                ? 'bg-[var(--wp-surface)] text-[var(--wp-ink)] shadow-[var(--wp-shadow-sm)]'
-                : 'text-[var(--wp-muted)] hover:text-[var(--wp-ink)]',
+                ? 'bg-surface text-primary'
+                : 'text-muted hover:text-primary',
             )}
           >
             {opt.label}

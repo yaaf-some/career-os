@@ -26,8 +26,8 @@ export function AiRoutingSection({ settings }: { settings: SettingsState }) {
     <InsetGroup label="AI routing">
       <div className="space-y-3 px-4 py-4">
         <div>
-          <div className="text-sm font-medium text-[var(--wp-ink)]">Provider balance</div>
-          <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
+          <div className="text-sm font-medium text-primary">Provider balance</div>
+          <p className="mt-1 text-xs text-muted">
             Fast scores batches · Balanced runs A–G · matches &ge; 75 escalate to Deep.
           </p>
         </div>

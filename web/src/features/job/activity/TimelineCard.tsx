@@ -56,9 +56,9 @@ function EntryForm({
     <form
       onSubmit={submit}
       aria-label={initial ? 'Edit entry' : 'New entry'}
-      className="space-y-2.5 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3"
+      className="space-y-3 rounded-lg bg-canvas p-3"
     >
-      <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-2">
         {ACTIVITY_KINDS.map((id) => {
           const { label, color, icon: Icon } = ACTIVITY_STYLES[id];
           const selected = id === kind;
@@ -68,11 +68,11 @@ function EntryForm({
               type="button"
               role="radio"
               aria-checked={selected}
-              className="tap-control inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
+              className="tap-control inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-xs font-medium"
               style={{
-                color: selected ? color : 'var(--wp-secondary)',
+                color: selected ? color : 'var(--text-secondary)',
                 backgroundColor: selected ? tint(color, 18) : 'transparent',
-                borderColor: selected ? color : 'var(--wp-hairline)',
+                borderColor: selected ? color : 'var(--border-hairline)',
               }}
               onClick={() => setKind(id)}
             >
@@ -91,7 +91,7 @@ function EntryForm({
         onChange={(e) => setTitle(e.target.value)}
       />
       <label className="block space-y-1">
-        <span className="text-xs text-[var(--wp-muted)]">
+        <span className="text-xs text-muted">
           When{!initial && when === null ? ' (now unless you change it)' : ''}
         </span>
         <Input
@@ -140,7 +140,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
       {last ? null : (
         <span
           aria-hidden="true"
-          className="absolute bottom-0 left-4 top-9 w-px bg-[var(--wp-hairline)]"
+          className="absolute bottom-0 left-4 top-9 w-px bg-hairline"
         />
       )}
       <KindIcon icon={icon} color={color} />
@@ -160,7 +160,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--wp-muted)]">
+            <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
               <span className="font-medium" style={{ color }}>
                 {label}
               </span>
@@ -168,13 +168,13 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
               {isAfterNow(item.occurredAt) ? <Badge variant="brand">Upcoming</Badge> : null}
               {item.needsReply ? <Badge variant="warning">Reply waiting</Badge> : null}
             </div>
-            <p className="break-words text-sm font-medium text-[var(--wp-ink)]">{title}</p>
+            <p className="break-words text-sm font-medium text-primary">{title}</p>
             {item.sender ? (
-              <p className="truncate text-xs text-[var(--wp-muted)]">{item.sender}</p>
+              <p className="truncate text-xs text-muted">{item.sender}</p>
             ) : null}
             {detail ? (
               <p
-                className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--wp-secondary)] ${item.source === 'activity' ? '' : 'line-clamp-3'}`}
+                className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-secondary ${item.source === 'activity' ? '' : 'line-clamp-3'}`}
               >
                 {detail}
               </p>
@@ -186,7 +186,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
               <OutsideLink href={calendarUrl}>Open in Calendar</OutsideLink>
             ) : null}
             {item.source === 'activity' ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {confirming ? (
                   <>
                     <Button
@@ -290,7 +290,7 @@ export function TimelineCard({ job }: { job: JobDetail }) {
         />
       ) : null}
       {query.data && timeline.length === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           Nothing yet. Log a call or a note; stage changes, reminders and linked email show up here
           on their own.
         </p>

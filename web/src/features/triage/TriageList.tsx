@@ -7,8 +7,8 @@ import { scoreColor, tint } from '@/lib/stages';
 import type { VerdictAction } from './api';
 import { relativeAge } from './queue';
 
-const rowButton = 'tap-control flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px]';
-const checkboxClass = 'h-5 w-5 accent-[var(--wp-accent)]';
+const rowButton = 'tap-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg';
+const checkboxClass = 'h-5 w-5 accent-accent';
 
 function SelectAll({
   total,
@@ -66,7 +66,7 @@ export function TriageList({
 
   return (
     <div className="space-y-2" data-testid="triage-list">
-      <div className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] py-1 pl-1 pr-2 shadow-[var(--wp-shadow-sm)]">
+      <div className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface py-1 pl-1 pr-2">
         <SelectAll
           total={jobs.length}
           selected={chosen.length}
@@ -77,14 +77,14 @@ export function TriageList({
             <button
               type="button"
               onClick={() => onBulk('skip', chosen)}
-              className="tap-control min-h-11 rounded-[12px] bg-[var(--wp-bad-soft)] px-3 text-sm font-semibold text-[var(--wp-bad)]"
+              className="tap-control min-h-11 rounded-lg bg-bad-soft px-3 text-sm font-semibold text-bad"
             >
               Skip {chosen.length}
             </button>
             <button
               type="button"
               onClick={() => onBulk('shortlist', chosen)}
-              className="tap-control min-h-11 rounded-[12px] bg-[var(--wp-good)] px-3 text-sm font-semibold text-[var(--wp-surface)]"
+              className="tap-control min-h-11 rounded-lg bg-good px-3 text-sm font-semibold text-surface"
             >
               Save {chosen.length}
             </button>
@@ -92,7 +92,7 @@ export function TriageList({
         ) : null}
       </div>
 
-      <PaperSheet className="divide-y divide-[var(--wp-hairline)] overflow-hidden">
+      <PaperSheet className="divide-y divide-hairline overflow-hidden">
         {jobs.map((job) => {
           const age = relativeAge(job.postedAt ?? job.discoveredAt);
           const color = scoreColor(job.matchScore);
@@ -117,23 +117,23 @@ export function TriageList({
                 </span>
                 <span className="block min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{job.title}</span>
-                  <span className="block truncate text-xs text-[var(--wp-muted)]">
+                  <span className="block truncate text-xs text-muted">
                     {[job.company, job.location].filter(Boolean).join(' · ')}
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                     <span
-                      className="font-mono-meta rounded-full px-2 py-0.5 font-semibold"
+                      className="font-mono-meta rounded-full px-2 py-1 font-semibold"
                       style={{ color, backgroundColor: tint(color, 14) }}
                     >
                       {formatMatchScore(job.matchScore)}
                     </span>
                     {job.dealbreakerReason ? (
-                      <span className="font-medium text-[var(--wp-bad)]">Dealbreaker</span>
+                      <span className="font-medium text-bad">Dealbreaker</span>
                     ) : null}
                     {job.compensation ? (
-                      <span className="text-[var(--wp-secondary)]">{job.compensation}</span>
+                      <span className="text-secondary">{job.compensation}</span>
                     ) : null}
-                    {age ? <span className="text-[var(--wp-muted)]">{age}</span> : null}
+                    {age ? <span className="text-muted">{age}</span> : null}
                   </span>
                 </span>
               </button>
@@ -141,7 +141,7 @@ export function TriageList({
                 type="button"
                 onClick={() => onVerdict('skip', job.id)}
                 aria-label={`Skip ${job.title} at ${job.company}`}
-                className={`${rowButton} bg-[var(--wp-bad-soft)] text-[var(--wp-bad)]`}
+                className={`${rowButton} bg-bad-soft text-bad`}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -149,7 +149,7 @@ export function TriageList({
                 type="button"
                 onClick={() => onVerdict('shortlist', job.id)}
                 aria-label={`Save ${job.title} at ${job.company}`}
-                className={`${rowButton} bg-[var(--wp-good-soft)] text-[var(--wp-good)]`}
+                className={`${rowButton} bg-good-soft text-good`}
               >
                 <Bookmark className="h-5 w-5" />
               </button>

@@ -118,10 +118,10 @@ export function BulkBar({
     <div
       role="region"
       aria-label="Bulk actions"
-      className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 space-y-2 rounded-[16px] p-3 md:bottom-4"
+      className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 space-y-2 rounded-lg p-3 md:bottom-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-[var(--wp-ink)]" aria-live="polite">
+        <span className="text-sm font-semibold text-primary" aria-live="polite">
           {busy ? 'Working…' : `${selected.length} selected`}
         </span>
         <span className="flex gap-1">
@@ -136,7 +136,7 @@ export function BulkBar({
           </Button>
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {archived ? (
           <Button
             size="sm"
@@ -175,7 +175,7 @@ export function BulkBar({
               onChange={(e) =>
                 choose({ type: 'stage', stage: e.target.value as PipelineStage })
               }
-              className="h-8 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-2 text-xs font-medium text-[var(--wp-ink)] disabled:opacity-45"
+              className="h-8 rounded-md border border-hairline bg-surface px-2 text-xs font-medium text-primary disabled:opacity-45"
             >
               <option value="" disabled>
                 Set stage…

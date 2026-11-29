@@ -18,13 +18,13 @@ function LinkedThread({ thread }: { thread: GmailThreadSummary }) {
   const link = useLinkThreadMutation();
   const { showToast } = useToast();
   return (
-    <li className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-2">
         <a
           href={gmailThreadUrl(thread.threadId)}
           target="_blank"
           rel="noopener noreferrer"
-          className="min-w-0 break-words text-sm font-medium text-[var(--wp-ink)] hover:text-[var(--wp-accent)]"
+          className="min-w-0 break-words text-sm font-medium text-primary hover:text-accent-strong"
         >
           {thread.subject}
         </a>
@@ -34,12 +34,12 @@ function LinkedThread({ thread }: { thread: GmailThreadSummary }) {
           </Badge>
         ) : null}
       </div>
-      <div className="truncate text-xs text-[var(--wp-muted)]">
+      <div className="truncate text-xs text-muted">
         {thread.from}
         {thread.lastMessageAt ? ` · ${formatWhen(thread.lastMessageAt)}` : ''}
       </div>
       {thread.snippet ? (
-        <p className="line-clamp-2 break-words text-xs text-[var(--wp-secondary)]">
+        <p className="line-clamp-2 break-words text-xs text-secondary">
           {decodeEntities(thread.snippet)}
         </p>
       ) : null}
@@ -80,7 +80,7 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
   const total = query.data?.total ?? 0;
 
   return (
-    <div className="space-y-2 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3">
+    <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
       <Input
         aria-label="Search unlinked threads"
         className="min-h-11"
@@ -93,7 +93,7 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
         <LoadFailure what="threads" error={query.error} retry={() => void query.refetch()} />
       ) : null}
       {query.data && threads.length === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           {search.trim() ? 'No unlinked thread matches.' : 'No unlinked threads.'} Only mail that
           Career OS has synced can be linked.
         </p>
@@ -104,8 +104,8 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
           return (
             <li key={thread.id} className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-[var(--wp-ink)]">{subject}</p>
-                <p className="truncate text-xs text-[var(--wp-muted)]">
+                <p className="truncate text-sm text-primary">{subject}</p>
+                <p className="truncate text-xs text-muted">
                   {[
                     thread.from_email,
                     thread.last_message_at ? formatWhen(thread.last_message_at) : null,
@@ -114,7 +114,7 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
                     .join(' · ')}
                 </p>
                 {thread.snippet ? (
-                  <p className="truncate text-xs text-[var(--wp-secondary)]">
+                  <p className="truncate text-xs text-secondary">
                     {decodeEntities(thread.snippet)}
                   </p>
                 ) : null}
@@ -141,7 +141,7 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
         })}
       </ul>
       {total > threads.length ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           Showing {threads.length} of {total}. Search to narrow it down.
         </p>
       ) : null}
@@ -161,11 +161,11 @@ export function ThreadsCard({ job }: { job: JobDetail }) {
   return (
     <Section id="activity-email" title="Linked Gmail threads" icon={Inbox} color="var(--hue-5)">
       {job.gmailThreads.length === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           No Gmail threads linked yet. Sync runs twice daily or via Settings.
         </p>
       ) : (
-        <ul className="divide-y divide-[var(--wp-hairline)]">
+        <ul className="divide-y divide-hairline">
           {job.gmailThreads.map((thread) => (
             <LinkedThread key={thread.id} thread={thread} />
           ))}

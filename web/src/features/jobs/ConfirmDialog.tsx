@@ -42,7 +42,7 @@ export function ConfirmDialog({
           <div>
             <DialogTitle className="font-serif-title text-xl">{title}</DialogTitle>
             {description ? (
-              <DialogDescription className="mt-1.5 text-sm text-[var(--wp-secondary)]">
+              <DialogDescription className="mt-2 text-sm text-secondary">
                 {description}
               </DialogDescription>
             ) : null}

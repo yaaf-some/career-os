@@ -74,7 +74,7 @@ function ViewRow({ view, current }: { view: SavedView; current: JobsSearch }) {
         )}
       </div>
       {change.isError ? (
-        <p role="alert" className="text-xs text-[var(--wp-bad)]">
+        <p role="alert" className="text-xs text-bad">
           {change.error.message}
         </p>
       ) : null}
@@ -100,7 +100,7 @@ export function SavedViews({
   const alreadySaved = views.some((v) => searchKey(v.query) === current);
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Saved views">
+    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Saved views">
       {views.map((view) => {
         const active = searchKey(view.query) === current;
         return (
@@ -109,10 +109,10 @@ export function SavedViews({
             type="button"
             aria-pressed={active}
             onClick={() => onApply(active ? {} : view.query)}
-            className="tap-control max-w-full truncate rounded-full border px-3 py-1.5 text-xs font-medium text-[var(--wp-ink)]"
+            className="tap-control max-w-full truncate rounded-full border px-3 py-2 text-xs font-medium text-primary"
             style={{
-              borderColor: active ? 'var(--wp-accent)' : 'var(--wp-hairline)',
-              backgroundColor: tint('var(--wp-accent)', active ? 18 : 6),
+              borderColor: active ? 'var(--accent)' : 'var(--border-hairline)',
+              backgroundColor: tint('var(--accent)', active ? 18 : 6),
             }}
           >
             {view.name}
@@ -139,7 +139,7 @@ export function SavedViews({
         </Button>
       ) : null}
       {viewsQuery.isError ? (
-        <span role="alert" className="text-xs text-[var(--wp-bad)]">
+        <span role="alert" className="text-xs text-bad">
           Saved views could not load.
         </span>
       ) : null}
@@ -167,7 +167,7 @@ export function SavedViews({
           onChange={(e) => setName(e.target.value)}
         />
         {create.isError ? (
-          <p role="alert" className="text-xs text-[var(--wp-bad)]">
+          <p role="alert" className="text-xs text-bad">
             {create.error.message}
           </p>
         ) : null}
@@ -182,11 +182,11 @@ export function SavedViews({
         <div className="min-h-0 overflow-y-auto p-5">
           <div className="flex items-center justify-between gap-3">
             <SheetTitle className="font-serif-title text-xl">Saved views</SheetTitle>
-            <SheetClose className="tap-control rounded-[10px] bg-[var(--wp-raised)] px-3 py-1.5 text-xs font-medium">
+            <SheetClose className="tap-control rounded-md bg-raised px-3 py-2 text-xs font-medium">
               Done
             </SheetClose>
           </div>
-          <ul className="mt-2 divide-y divide-[var(--wp-hairline)]">
+          <ul className="mt-2 divide-y divide-hairline">
             {views.map((view) => (
               <ViewRow key={`${view.id}:${view.name}`} view={view} current={search} />
             ))}

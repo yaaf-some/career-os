@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { Kbd } from '@/components/ui';
 
 const arrowClass =
-  'tap-control flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)] disabled:opacity-30';
+  'tap-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-secondary hover:bg-raised disabled:opacity-30';
 
 const verdictClass =
-  'tap-control flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-[16px] text-base font-semibold';
+  'tap-control flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg text-base font-semibold';
 
 function Key({ children, solid = false }: { children: string; solid?: boolean }) {
   return (
@@ -43,7 +43,7 @@ export function ActionDock({
   onUndo: () => void;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -56,7 +56,7 @@ export function ActionDock({
         </button>
         <div className="flex min-w-0 flex-col items-center">
           {status}
-          <span className="font-mono-meta text-xs text-[var(--wp-muted)]">
+          <span className="font-mono-meta text-xs text-muted">
             {position} of {total}
           </span>
         </div>
@@ -76,7 +76,7 @@ export function ActionDock({
           type="button"
           onClick={onSkip}
           aria-keyshortcuts="X"
-          className={`${verdictClass} border-2 border-[var(--wp-bad)] bg-[var(--wp-bad-soft)] text-[var(--wp-bad)]`}
+          className={`${verdictClass} border-2 border-bad bg-bad-soft text-bad`}
         >
           <X className="h-5 w-5" strokeWidth={2.5} />
           <span>Skip</span>
@@ -89,7 +89,7 @@ export function ActionDock({
           aria-label="Undo"
           aria-keyshortcuts="Z"
           title="Undo (Z)"
-          className="tap-control paper-sheet flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[var(--wp-warn)] disabled:opacity-35"
+          className="tap-control paper-sheet flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-warn disabled:opacity-35"
         >
           <Undo2 className="h-5 w-5" />
         </button>
@@ -97,7 +97,7 @@ export function ActionDock({
           type="button"
           onClick={onSave}
           aria-keyshortcuts="S"
-          className={`${verdictClass} border-2 border-[var(--wp-good)] bg-[var(--wp-good)] text-[var(--wp-surface)]`}
+          className={`${verdictClass} border-2 border-good bg-good text-surface`}
         >
           <Bookmark className="h-5 w-5" strokeWidth={2.5} />
           <span>Save</span>

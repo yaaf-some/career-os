@@ -1,0 +1,107 @@
+/**
+ * EVO-12 UI design contract (see AGENTS.md "UI design contract"). Walks
+ * `web/src` and fails on raw colors, inline token classes, off-grid spacing,
+ * stray shadows and nested bordered cards.
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const SRC = join(process.cwd(), 'src');
+
+function walk(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === '__tests__' ? [] : walk(path);
+    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const FILES = walk(SRC).map((path) => ({
+  rel: relative(SRC, path),
+  lines: readFileSync(path, 'utf8').split('\n'),
+}));
+
+const SPACING =
+  '(?:p|px|py|pt|pb|pl|pr|ps|pe|m|mx|my|mt|mb|ml|mr|ms|me|gap|gap-x|gap-y|space-x|space-y)';
+const PALETTE =
+  'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone|white|black';
+
+interface Rule {
+  name: string;
+  pattern: RegExp;
+  /** Files (relative to src) where the rule doesn't apply. */
+  allow?: (rel: string, line: string) => boolean;
+}
+
+const RULES: Rule[] = [
+  { name: 'raw hex color', pattern: /(?<![\w&/])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?![\w-])/ },
+  { name: 'rgb()/hsl() color', pattern: /\b(?:rgba?|hsla?)\(/ },
+  {
+    name: 'Tailwind palette color',
+    pattern: new RegExp(
+      `(?<![\\w-])(?:bg|text|border|ring|fill|stroke|from|via|to|outline|divide|decoration|accent|caret|shadow)-(?:${PALETTE})(?:-\\d{2,3})?(?:/\\d+)?(?![\\w-])`,
+    ),
+  },
+  {
+    name: 'inline token class -[var(--…)]',
+    pattern: /-\[var\(--(?!fit-)/,
+  },
+  { name: 'half-step spacing', pattern: new RegExp(`(?<![\\w-])-?${SPACING}-\\d+\\.5(?![\\d\\w])`) },
+  { name: 'pixel spacing', pattern: new RegExp(`(?<![\\w-])-?${SPACING}-\\[\\d+(?:\\.\\d+)?px\\]`) },
+  { name: 'arbitrary radius', pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-\[\d+(?:\.\d+)?px\]/ },
+  { name: 'radius outside sm/md/lg/full', pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|xl|2xl|3xl|4xl)(?![\w-])/ },
+  { name: 'arbitrary font size', pattern: /(?<![\w-])text-\[\d+(?:\.\d+)?(?:px|rem)\]/ },
+  {
+    name: 'shadow outside components/ui',
+    pattern: /(?<![\w-])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|inner|none|overlay)|-\[[^\]]+\])?(?=["'`\s]|$)/,
+    allow: (rel) => rel.startsWith('components/ui/'),
+  },
+];
+
+function violations(rule: Rule): string[] {
+  const out: string[] = [];
+  for (const { rel, lines } of FILES) {
+    lines.forEach((line, i) => {
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      if (rule.pattern.test(line) && !rule.allow?.(rel, line)) out.push(`${rel}:${i + 1}: ${line.trim()}`);
+    });
+  }
+  return out;
+}
+
+describe('UI design contract', () => {
+  it.each(RULES.map((r) => [r.name, r] as const))('no %s', (_name, rule) => {
+    expect(violations(rule)).toEqual([]);
+  });
+
+  it('has no bordered card nested inside another card in the same file', () => {
+    const nested: string[] = [];
+    const tag = /<(\/?)([A-Za-z][\w.]*)((?:[^<>]|=>|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*?)(\/?)>/gs;
+    const isCard = (name: string, attrs: string) => {
+      if (/^(PaperSheet|InsetGroup)$/.test(name)) return true;
+      const cls = attrs.match(/className=(?:"[^"]*"|\{[^}]*\})/s)?.[0] ?? '';
+      if (/paper-sheet|paper-floating/.test(cls)) return true;
+      // Pills and chips (`rounded-full`) are not cards.
+      return /(^|[\s"'`])border([\s"'`]|$)/.test(cls) && /rounded-(?!full)/.test(cls);
+    };
+    for (const { rel, lines } of FILES) {
+      if (!rel.endsWith('.tsx')) continue;
+      const src = lines.join('\n');
+      const stack: { name: string; card: boolean }[] = [];
+      for (const m of src.matchAll(tag)) {
+        const [, close, name, attrs, self] = m;
+        if (close) {
+          while (stack.length && stack.pop()!.name !== name);
+          continue;
+        }
+        const card = isCard(name, attrs);
+        if (card && stack.some((s) => s.card)) {
+          nested.push(`${rel}:${src.slice(0, m.index).split('\n').length}: <${name}>`);
+        }
+        if (!self) stack.push({ name, card });
+      }
+    }
+    expect(nested).toEqual([]);
+  });
+});

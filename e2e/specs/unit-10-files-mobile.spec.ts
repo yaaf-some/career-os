@@ -179,37 +179,32 @@ test('commute settings save with a button, and Maps status is reported', async (
   await expect(home).toHaveValue(area);
 });
 
-test('accent and density stick to the device and apply before the app loads', async ({
+test('density sticks to the device and applies before the app loads', async ({
   page,
 }, info) => {
   await page.goto('/settings');
   const button = page.getByTestId('google-card').getByRole('button').first();
   await expect(button).toBeVisible();
-  const accent = () =>
-    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--wp-accent'));
-  const before = await accent();
   const height = () =>
     page
       .getByRole('button', { name: 'Save commute settings' })
       .evaluate((el) => el.getBoundingClientRect().height);
   const roomy = await height();
 
-  await page.getByTitle('Ocean').click();
+  // EVO-12 removed the accent picker.
+  await expect(page.getByRole('radiogroup', { name: 'Accent color' })).toHaveCount(0);
   await page.getByRole('radiogroup', { name: 'Layout density' }).or(page.getByLabel('Layout density')).getByText('Compact').click();
-  await expect.poll(accent).not.toBe(before);
   await expect.poll(height).toBeLessThan(roomy);
 
-  // With scripts for the app blocked, only the inline script can set these.
+  // With scripts for the app blocked, only the inline script can set this.
   await page.route('**/assets/*.js', (route) => route.abort());
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-accent', 'ocean');
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
   await page.unroute('**/assets/*.js');
 
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/settings');
-    await expect(page.getByRole('radio', { name: 'Ocean' })).toBeChecked();
     await page.waitForTimeout(450);
     await noSidewaysScroll(page, `appearance ${scheme}`);
     await page.screenshot({ path: `artifacts/unit10-appearance-${info.project.name}-${scheme}.png` });

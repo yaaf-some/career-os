@@ -39,7 +39,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <h3 className="text-sm font-medium text-[var(--wp-ink)]">Tags</h3>
+      <h3 className="text-sm font-medium text-primary">Tags</h3>
       {query.isError && !query.data ? (
         <LoadFailure what="tags" error={query.error} retry={() => void query.refetch()} />
       ) : null}
@@ -48,13 +48,13 @@ export function TagsCard({ jobId }: { jobId: string }) {
           {tags.map((tag) => (
             <li
               key={tag}
-              className="flex min-w-0 max-w-full items-center rounded-full border border-[var(--wp-hairline)] text-sm text-[var(--wp-ink)]"
+              className="flex min-w-0 max-w-full items-center rounded-full border border-hairline text-sm text-primary"
               style={{ backgroundColor: tint(companyHue(tag), 16) }}
             >
               <button
                 type="button"
                 aria-label={`Rename tag ${tag}`}
-                className="tap-control min-h-10 min-w-0 truncate rounded-l-full pl-3.5 pr-1"
+                className="tap-control min-h-10 min-w-0 truncate rounded-l-full pl-4 pr-1"
                 onClick={() => {
                   setRenaming(tag);
                   setDraft(tag);
@@ -66,7 +66,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
                 type="button"
                 aria-label={`Remove tag ${tag}`}
                 disabled={mutation.isPending}
-                className="tap-control flex h-10 w-9 shrink-0 items-center justify-center rounded-r-full text-[var(--wp-muted)] hover:text-[var(--wp-bad)]"
+                className="tap-control flex h-10 w-9 shrink-0 items-center justify-center rounded-r-full text-muted hover:text-bad"
                 onClick={() => {
                   if (renaming === tag) reset();
                   mutation.mutate({ type: 'removeTag', tag });
@@ -78,7 +78,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
           ))}
         </ul>
       ) : query.data ? (
-        <p className="text-xs text-[var(--wp-muted)]">No tags yet. Tags also show in the job list.</p>
+        <p className="text-xs text-muted">No tags yet. Tags also show in the job list.</p>
       ) : null}
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
         <Input
@@ -112,9 +112,9 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
   const edited = note.updatedAt !== note.createdAt;
 
   return (
-    <li className="space-y-2 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3">
+    <li className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
       {draft === null ? (
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--wp-ink)]">
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-primary">
           {note.body}
         </p>
       ) : (
@@ -127,11 +127,11 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-[var(--wp-muted)]">
+        <span className="text-xs text-muted">
           {NOTE_DATE.format(new Date(note.createdAt))}
           {edited ? ' · edited' : ''}
         </span>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           {draft !== null ? (
             <>
               <Button
@@ -192,7 +192,7 @@ export function NotesCard({ jobId }: { jobId: string }) {
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <h3 className="text-sm font-medium text-[var(--wp-ink)]">Notes</h3>
+      <h3 className="text-sm font-medium text-primary">Notes</h3>
       {query.isError && !query.data ? (
         <LoadFailure what="notes" error={query.error} retry={() => void query.refetch()} />
       ) : null}

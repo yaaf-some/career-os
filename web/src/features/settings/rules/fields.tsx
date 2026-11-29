@@ -21,13 +21,13 @@ export function Group({
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
   return (
-    <div className="border-t border-[var(--wp-hairline)]">
+    <div className="border-t border-hairline">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="tap-control flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--wp-raised)]/45"
+        className="tap-control flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-raised/45"
       >
         <span
           aria-hidden="true"
@@ -35,19 +35,19 @@ export function Group({
           style={{ background: color }}
         />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-[var(--wp-ink)]">{title}</span>
+          <span className="block text-sm font-medium text-primary">{title}</span>
           {summary ? (
-            <span className="block truncate text-xs text-[var(--wp-muted)]">{summary}</span>
+            <span className="block truncate text-xs text-muted">{summary}</span>
           ) : null}
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-[var(--wp-muted)] transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
         />
       </button>
       {/* Hidden, not removed, so half-typed entries survive closing the group. */}
       <div id={id} hidden={!open}>
         <div className="space-y-5 px-4 pb-5 pt-1">
-          {hint ? <p className="text-xs text-[var(--wp-secondary)]">{hint}</p> : null}
+          {hint ? <p className="text-xs text-secondary">{hint}</p> : null}
           {children}
         </div>
       </div>
@@ -58,13 +58,13 @@ export function Group({
 /** What applies while a field is empty. */
 function DefaultNote({ label, items }: { label: string; items?: readonly string[] }) {
   return (
-    <div className="rounded-[10px] border border-dashed border-[var(--wp-hairline)] px-3 py-2 text-xs text-[var(--wp-muted)]">
-      <span className="font-medium text-[var(--wp-secondary)]">Empty: </span>
+    <div className="rounded-md border border-dashed border-hairline px-3 py-2 text-xs text-muted">
+      <span className="font-medium text-secondary">Empty: </span>
       {label}
       {items ? (
-        <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Built-in defaults">
+        <ul className="mt-2 flex flex-wrap gap-1" aria-label="Built-in defaults">
           {items.map((item) => (
-            <li key={item} className="rounded-full bg-[var(--wp-raised)] px-2 py-0.5">
+            <li key={item} className="rounded-full bg-raised px-2 py-1">
               {item}
             </li>
           ))}
@@ -82,7 +82,7 @@ export function ChipsInput({
   hint,
   emptyNote,
   defaults,
-  color = 'var(--wp-accent)',
+  color = 'var(--accent)',
   replacesDefaults = false,
 }: {
   label: string;
@@ -109,16 +109,16 @@ export function ChipsInput({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="block text-xs font-medium text-[var(--wp-ink)]">
+      <label htmlFor={id} className="block text-xs font-medium text-primary">
         {label}
       </label>
-      {hint ? <p className="text-xs text-[var(--wp-muted)]">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
       {values.length > 0 ? (
-        <ul className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap gap-2">
           {values.map((value) => (
             <li
               key={value}
-              className="flex max-w-full items-center gap-1 rounded-full border py-0.5 pl-3 pr-0.5 text-xs text-[var(--wp-ink)]"
+              className="flex max-w-full items-center gap-1 rounded-full border py-1 pl-3 pr-1 text-xs text-primary"
               style={{
                 borderColor: color,
                 background: `color-mix(in srgb, ${color} 12%, transparent)`,
@@ -129,7 +129,7 @@ export function ChipsInput({
                 type="button"
                 aria-label={`Remove ${value} from ${label}`}
                 onClick={() => onChange(values.filter((v) => v !== value))}
-                className="tap-control grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)]"
+                className="tap-control grid h-8 w-8 shrink-0 place-items-center rounded-full text-secondary hover:bg-raised"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -161,7 +161,7 @@ export function ChipsInput({
         <DefaultNote label={emptyNote} items={defaults} />
       ) : null}
       {values.length > 0 && replacesDefaults ? (
-        <p className="text-xs text-[var(--wp-warn)]">
+        <p className="text-xs text-warn">
           Your list replaces all the built-in ones. Remove every entry to bring them back.
         </p>
       ) : null}
@@ -184,8 +184,8 @@ export function TextField({
 }) {
   const id = useId();
   return (
-    <div className="min-w-0 space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-[var(--wp-ink)]">
+    <div className="min-w-0 space-y-2">
+      <label htmlFor={id} className="block text-xs font-medium text-primary">
         {label}
       </label>
       <Input
@@ -194,7 +194,7 @@ export function TextField({
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
       />
-      {hint ? <p className="text-xs text-[var(--wp-muted)]">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -225,8 +225,8 @@ export function NumberField({
     }
   }
   return (
-    <div className="min-w-0 space-y-1.5">
-      <label htmlFor={id} className="block text-xs font-medium text-[var(--wp-ink)]">
+    <div className="min-w-0 space-y-2">
+      <label htmlFor={id} className="block text-xs font-medium text-primary">
         {label}
       </label>
       <Input
@@ -243,7 +243,7 @@ export function NumberField({
           onChange(parsed);
         }}
       />
-      {hint ? <p className="text-xs text-[var(--wp-muted)]">{hint}</p> : null}
+      {hint ? <p className="text-xs text-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -262,8 +262,8 @@ export function ToggleField({
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0">
-        <div className="text-xs font-medium text-[var(--wp-ink)]">{label}</div>
-        {hint ? <p className="text-xs text-[var(--wp-muted)]">{hint}</p> : null}
+        <div className="text-xs font-medium text-primary">{label}</div>
+        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
       </div>
       <Switch checked={checked} onCheckedChange={onChange} ariaLabel={label} />
     </div>

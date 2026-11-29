@@ -73,12 +73,12 @@ function ContactForm({
       noValidate
       onSubmit={submit}
       aria-label={label}
-      className="space-y-2.5 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3"
+      className="space-y-3 rounded-lg border border-hairline bg-canvas p-3"
     >
-      <div className="grid gap-2.5 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {FIELDS.map((field) => (
           <label key={field.id} className="block min-w-0 space-y-1">
-            <span className="text-xs text-[var(--wp-muted)]">{field.label}</span>
+            <span className="text-xs text-muted">{field.label}</span>
             <Input
               {...field.props}
               className="min-h-11"
@@ -90,7 +90,7 @@ function ContactForm({
         ))}
       </div>
       <label className="block space-y-1">
-        <span className="text-xs text-[var(--wp-muted)]">About them</span>
+        <span className="text-xs text-muted">About them</span>
         <Textarea
           rows={2}
           maxLength={5000}
@@ -116,7 +116,7 @@ function ContactForm({
 }
 
 const CONTACT_LINK =
-  'tap-control inline-flex min-h-10 min-w-0 max-w-full items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-3 text-xs font-medium text-[var(--wp-ink)] hover:bg-[var(--wp-raised)]';
+  'tap-control inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
 
 type Mode = 'view' | 'edit' | 'remove' | 'delete';
 
@@ -131,7 +131,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
   };
 
   return (
-    <li className="space-y-2 rounded-[14px] border border-[var(--wp-hairline)] p-3">
+    <li className="space-y-2 rounded-lg border border-hairline p-3">
       {mode === 'edit' ? (
         <ContactForm
           label={`Edit ${contact.name}`}
@@ -151,21 +151,21 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
           <div className="flex items-start gap-3">
             <Monogram company={contact.name} />
             <div className="min-w-0 flex-1">
-              <p className="break-words text-sm font-semibold text-[var(--wp-ink)]">
+              <p className="break-words text-sm font-semibold text-primary">
                 {contact.name}
               </p>
-              <p className="break-words text-xs text-[var(--wp-secondary)]">
+              <p className="break-words text-xs text-secondary">
                 {[contact.role, contact.company].filter(Boolean).join(' · ')}
               </p>
               {others.length > 0 ? (
-                <p className="break-words text-xs text-[var(--wp-muted)]">
+                <p className="break-words text-xs text-muted">
                   Also on {others.map((j) => `${j.company} (${j.title})`).join(', ')}
                 </p>
               ) : null}
             </div>
           </div>
           {contact.notes ? (
-            <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--wp-secondary)]">
+            <p className="whitespace-pre-wrap break-words text-xs leading-relaxed text-secondary">
               {contact.notes}
             </p>
           ) : null}
@@ -188,7 +188,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
               </OutsideLink>
             ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {mode === 'view' ? (
               <>
                 <Button
@@ -221,7 +221,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
               </>
             ) : (
               <>
-                <p className="w-full text-xs text-[var(--wp-secondary)]">
+                <p className="w-full text-xs text-secondary">
                   {mode === 'remove'
                     ? 'The contact is kept; you can add them to a job again.'
                     : others.length > 0
@@ -262,7 +262,7 @@ function ExistingContacts({ jobId, onDone }: { jobId: string; onDone: () => void
   const found = query.data ?? [];
 
   return (
-    <div className="space-y-2 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3">
+    <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
       <Input
         aria-label="Search saved contacts"
         className="min-h-11"
@@ -279,7 +279,7 @@ function ExistingContacts({ jobId, onDone }: { jobId: string; onDone: () => void
         />
       ) : null}
       {query.data && found.length === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           {search.trim() ? 'No saved contact matches.' : 'No other saved contacts yet.'}
         </p>
       ) : null}
@@ -288,8 +288,8 @@ function ExistingContacts({ jobId, onDone }: { jobId: string; onDone: () => void
           <li key={contact.id} className="flex items-center gap-2">
             <Monogram company={contact.name} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-[var(--wp-ink)]">{contact.name}</p>
-              <p className="truncate text-xs text-[var(--wp-muted)]">
+              <p className="truncate text-sm text-primary">{contact.name}</p>
+              <p className="truncate text-xs text-muted">
                 {[contact.role, contact.company, contact.email].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -327,7 +327,7 @@ export function ContactsCard({ job }: { job: JobDetail }) {
         <LoadFailure what="contacts" error={query.error} retry={() => void query.refetch()} />
       ) : null}
       {query.data && contacts.length === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           No one yet. Add the recruiter, hiring manager or the person who referred you.
         </p>
       ) : null}

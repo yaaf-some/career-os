@@ -12,7 +12,7 @@ function inline(text: string): ReactNode[] {
     }
     if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
       return (
-        <code key={i} className="font-mono-meta rounded bg-[var(--wp-raised)] px-1">
+        <code key={i} className="font-mono-meta rounded bg-raised px-1">
           {part.slice(1, -1)}
         </code>
       );
@@ -29,7 +29,7 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
     const trimmed = line.trim();
     if (!trimmed) return null;
     if (trimmed === '---' || trimmed === '***') {
-      return <hr key={i} className="border-[var(--wp-hairline)]" />;
+      return <hr key={i} className="border-hairline" />;
     }
     const heading = HEADING.exec(trimmed);
     if (heading) {
@@ -56,7 +56,7 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
           className="flex gap-2"
           style={{ paddingLeft: `${Math.min(item[1].length, 12) * 0.35}rem` }}
         >
-          <span aria-hidden="true" className="shrink-0 text-[var(--wp-accent)]">
+          <span aria-hidden="true" className="shrink-0 text-accent-strong">
             {/\d/.test(item[2]) ? item[2] : '•'}
           </span>
           <span className="min-w-0">{inline(item[3])}</span>
@@ -68,7 +68,7 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
   });
 
   return (
-    <div className="space-y-1.5 text-sm leading-relaxed break-words text-[var(--wp-ink)]">
+    <div className="space-y-2 text-sm leading-relaxed break-words text-primary">
       {blocks}
     </div>
   );

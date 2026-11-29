@@ -69,9 +69,9 @@ export function ImportPanel({
   };
 
   return (
-    <div className="space-y-3 border-t border-[var(--wp-hairline)] px-4 py-4">
+    <div className="space-y-3 border-t border-hairline px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 basis-56 text-xs text-[var(--wp-secondary)]">
+        <p className="min-w-0 flex-1 basis-56 text-xs text-secondary">
           Bring in targeting.yml and skills.yml once. You see what comes across before anything is
           saved, and the files are never changed.
         </p>
@@ -92,12 +92,12 @@ export function ImportPanel({
               <section
                 key={kind}
                 aria-label={`Import ${kind}.yml`}
-                className="space-y-2 rounded-[14px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)]/50 p-3"
+                className="space-y-2 rounded-lg border border-hairline bg-canvas/50 p-3"
               >
-                <label className="flex items-center gap-2.5 text-sm font-medium">
+                <label className="flex items-center gap-3 text-sm font-medium">
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-[var(--wp-accent)]"
+                    className="h-5 w-5 accent-accent"
                     disabled={!importable.includes(kind)}
                     checked={chosen.includes(kind)}
                     onChange={(e) => {
@@ -110,14 +110,14 @@ export function ImportPanel({
                   <span>{kind}.yml</span>
                 </label>
                 {!file.found ? (
-                  <p className="text-xs text-[var(--wp-muted)]">Not found in your data folder.</p>
+                  <p className="text-xs text-muted">Not found in your data folder.</p>
                 ) : null}
                 {file.error ? <Notice tone="danger">{file.error}</Notice> : null}
                 {found ? (
-                  <p className="text-xs text-[var(--wp-secondary)]">{contents(kind, data)}</p>
+                  <p className="text-xs text-secondary">{contents(kind, data)}</p>
                 ) : null}
                 {lost.length > 0 ? (
-                  <div className="rounded-[10px] bg-[var(--wp-bad-soft)] px-3 py-2 text-xs text-[var(--wp-bad)]">
+                  <div className="rounded-md bg-bad-soft px-3 py-2 text-xs text-bad">
                     <p className="font-medium">Would be left behind ({lost.length})</p>
                     <ul className="mt-1 space-y-1">
                       {lost.map((issue) => (
@@ -129,7 +129,7 @@ export function ImportPanel({
                   </div>
                 ) : null}
                 {changed.length > 0 ? (
-                  <div className="rounded-[10px] bg-[var(--wp-warn-soft)] px-3 py-2 text-xs text-[var(--wp-warn)]">
+                  <div className="rounded-md bg-warn-soft px-3 py-2 text-xs text-warn">
                     <p className="font-medium">Kept in another form ({changed.length})</p>
                     <ul className="mt-1 space-y-1">
                       {changed.map((issue) => (
@@ -141,7 +141,7 @@ export function ImportPanel({
                   </div>
                 ) : null}
                 {found && lost.length === 0 && !file.error ? (
-                  <p className="text-xs text-[var(--wp-good)]">Every setting was understood.</p>
+                  <p className="text-xs text-good">Every setting was understood.</p>
                 ) : null}
                 {found && file.invalid.length > 0 ? (
                   <div className="space-y-2">

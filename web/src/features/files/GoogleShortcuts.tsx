@@ -63,7 +63,7 @@ export function GoogleShortcuts() {
 
   return (
     <section className="space-y-2" aria-label="Open in Google" data-testid="google-shortcuts">
-      <h2 className="px-1 text-xs font-medium text-[var(--wp-muted)]">Open in Google</h2>
+      <h2 className="px-1 text-xs font-medium text-muted">Open in Google</h2>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {shortcuts.map(({ label, hint, url, icon: Icon, color }) =>
           url ? (
@@ -72,26 +72,26 @@ export function GoogleShortcuts() {
                 href={withGoogleAccount(url, email)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="paper-sheet tap-control flex h-full flex-col gap-2 rounded-[14px] p-3 hover:bg-[var(--wp-raised)]/45"
+                className="paper-sheet tap-control flex h-full flex-col gap-2 rounded-lg p-3 hover:bg-raised/45"
               >
                 <span className="flex items-center justify-between">
                   <span
-                    className="flex h-9 w-9 items-center justify-center rounded-[11px]"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg"
                     style={{ color, backgroundColor: tint(color, 17) }}
                   >
                     <Icon className="h-[18px] w-[18px]" />
                   </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-[var(--wp-muted)]" />
+                  <ExternalLink className="h-3.5 w-3.5 text-muted" />
                 </span>
-                <span className="text-sm font-medium text-[var(--wp-ink)]">{label}</span>
-                <span className="text-[11px] leading-snug text-[var(--wp-muted)]">{hint}</span>
+                <span className="text-sm font-medium text-primary">{label}</span>
+                <span className="text-2xs leading-snug text-muted">{hint}</span>
               </a>
             </li>
           ) : null,
         )}
       </ul>
       {unset.length > 0 ? (
-        <p className="break-words px-1 text-[11px] text-[var(--wp-muted)]">
+        <p className="break-words px-1 text-2xs text-muted">
           To link more folders here, set {unset.join(' and ')} in .env.
         </p>
       ) : null}

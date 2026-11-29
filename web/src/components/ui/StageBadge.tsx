@@ -6,7 +6,7 @@ export function StageBadge({ stage, className }: { stage: PipelineStage; classNa
   const { label, color } = stageStyle(stage);
   return (
     <span
-      className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium', className)}
+      className={cn('inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium', className)}
       style={{ color, backgroundColor: tint(color) }}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />

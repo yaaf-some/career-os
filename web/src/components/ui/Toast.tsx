@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
@@ -26,10 +27,10 @@ const ToastContext = createContext<ToastContextValue>({
 });
 
 const TONE_DOT: Record<ToastTone, string> = {
-  neutral: 'bg-[var(--wp-muted)]',
-  success: 'bg-[var(--wp-good)]',
-  warning: 'bg-[var(--wp-warn)]',
-  danger: 'bg-[var(--wp-bad)]',
+  neutral: 'bg-muted',
+  success: 'bg-good',
+  warning: 'bg-warn',
+  danger: 'bg-bad',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -75,35 +76,46 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      {toast ? (
-        <div
-          className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-50 flex justify-center md:bottom-6"
-          aria-live="polite"
-          role="status"
-          data-testid="toast-viewport"
-        >
-          <div className="paper-floating drawer-rise pointer-events-auto flex items-center gap-3 rounded-[12px] px-4 py-2.5 text-xs text-[var(--wp-ink)]">
-            <span
-              className={cn('h-2 w-2 shrink-0 rounded-full', TONE_DOT[toast.tone ?? 'neutral'])}
-              aria-hidden="true"
-            />
-            <span>{toast.message}</span>
-            {toast.actionLabel && toast.onAction ? (
+      {/* One labelled region that always exists, so screen readers can find
+          notifications in the same place (persistent-toast-notifications). */}
+      <div
+        role="region"
+        aria-label="Notifications"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-50 flex justify-center md:bottom-6"
+      >
+        {toast ? (
+          <div aria-live="polite" role="status" data-testid="toast-viewport">
+            <div className="paper-floating drawer-rise pointer-events-auto flex items-center gap-3 rounded-lg py-2 pl-4 pr-2 text-xs text-primary">
+              <span
+                className={cn('h-2 w-2 shrink-0 rounded-full', TONE_DOT[toast.tone ?? 'neutral'])}
+                aria-hidden="true"
+              />
+              <span>{toast.message}</span>
+              {toast.actionLabel && toast.onAction ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const action = toast.onAction;
+                    dismissToast(toast.id);
+                    action?.();
+                  }}
+                  className="tap-control font-medium text-accent-strong hover:underline"
+                >
+                  {toast.actionLabel}
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={() => {
-                  const action = toast.onAction;
-                  dismissToast(toast.id);
-                  action?.();
-                }}
-                className="tap-control font-medium text-[var(--wp-accent)] hover:underline"
+                aria-label="Dismiss notification"
+                onClick={() => dismissToast(toast.id)}
+                className="tap-control grid min-h-8 min-w-8 place-items-center rounded-md text-muted hover:bg-raised hover:text-primary"
               >
-                {toast.actionLabel}
+                <X aria-hidden="true" className="h-4 w-4" />
               </button>
-            ) : null}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </ToastContext.Provider>
   );
 }

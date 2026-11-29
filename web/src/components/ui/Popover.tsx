@@ -23,7 +23,7 @@ export function PopoverContent({
       <BasePopover.Positioner side={side} align={align} sideOffset={sideOffset} className="z-50">
         <BasePopover.Popup
           className={cn(
-            'paper-floating calm-rise w-72 rounded-[16px] p-4 text-xs text-[var(--wp-ink)] outline-none',
+            'paper-floating calm-rise w-72 rounded-lg p-4 text-xs text-primary outline-none',
             className,
           )}
         >

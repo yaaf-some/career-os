@@ -19,7 +19,7 @@ export function ProjectReports({
   return (
     <PaperSheet className="space-y-3 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium text-[var(--wp-secondary)]">
+        <span className="text-xs font-medium text-secondary">
           Synced Google Drive Project Docs ({profileStatus?.projectDocs.length ?? 0})
         </span>
         <Button
@@ -48,11 +48,11 @@ export function ProjectReports({
       </div>
 
       {profileStatus && profileStatus.projectDocs.length > 0 ? (
-        <ul className="space-y-1.5 text-xs">
+        <ul className="divide-y divide-hairline text-xs">
           {profileStatus.projectDocs.map((doc) => (
             <li
               key={doc.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--wp-hairline)] px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 py-2"
             >
               <div className="min-w-0">
                 {doc.driveUrl ? (
@@ -60,7 +60,7 @@ export function ProjectReports({
                     href={doc.driveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex max-w-full items-center gap-1 font-medium hover:text-[var(--wp-accent)]"
+                    className="inline-flex max-w-full items-center gap-1 font-medium hover:text-accent-strong"
                   >
                     <span className="truncate">{doc.title}</span>
                     <ExternalLink className="h-3 w-3 shrink-0" />
@@ -74,7 +74,7 @@ export function ProjectReports({
                   {doc.digested ? 'Digested' : 'Raw cached'}
                 </Badge>
                 {doc.modifiedTime ? (
-                  <span className="font-mono-meta text-[var(--wp-muted)]">
+                  <span className="font-mono-meta text-muted">
                     {new Date(doc.modifiedTime).toLocaleDateString()}
                   </span>
                 ) : null}
@@ -83,24 +83,24 @@ export function ProjectReports({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           No Google Docs synced yet. Add Docs to your Project Reports folder and click Sync Project
           Docs.
         </p>
       )}
-      <p className="text-xs text-[var(--wp-muted)]">
+      <p className="text-xs text-muted">
         The folder is only read. A Doc you take out of it is dropped here at the next sync.
       </p>
 
       {syncDocsMutation.data ? (
-        <p className="text-xs text-[var(--wp-good)]">
+        <p className="text-xs text-good">
           Synced {syncDocsMutation.data.docsSynced} · Digested{' '}
           {syncDocsMutation.data.docsDigested} · Unchanged{' '}
           {syncDocsMutation.data.skippedUnchanged}
         </p>
       ) : null}
       {syncDocsMutation.isError ? (
-        <p role="alert" className="text-xs text-[var(--wp-bad)]">
+        <p role="alert" className="text-xs text-bad">
           {describeGoogleError(syncDocsMutation.error)}
         </p>
       ) : null}

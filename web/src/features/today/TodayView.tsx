@@ -133,18 +133,18 @@ function Board({
               const href = gmailLink(reply.gmailThreadId, email);
               const subject = reply.subject || '(no subject)';
               return (
-                <li key={reply.threadId} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+                <li key={reply.threadId} className="space-y-2 py-3 first:pt-0 last:pb-0">
                   <RowTitle
                     company={reply.company}
                     role={reply.role}
                     onOpen={() => onOpenJob(reply.jobId, 'activity')}
                   />
-                  <p className="break-words text-sm text-[var(--wp-ink)]">{subject}</p>
-                  <p className="truncate text-xs text-[var(--wp-muted)]">
+                  <p className="break-words text-sm text-primary">{subject}</p>
+                  <p className="truncate text-xs text-muted">
                     {reply.sender} · {formatWhen(reply.receivedAt)}
                   </p>
                   {reply.snippet ? (
-                    <p className="line-clamp-2 break-words text-xs text-[var(--wp-secondary)]">
+                    <p className="line-clamp-2 break-words text-xs text-secondary">
                       {decodeEntities(reply.snippet)}
                     </p>
                   ) : null}
@@ -193,7 +193,7 @@ function Board({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm text-[var(--wp-ink)]">
+              <p className="text-sm text-primary">
                 {data.triageWaiting} {data.triageWaiting === 1 ? 'job' : 'jobs'} to decide on
               </p>
               {onOpenTriage ? (
@@ -204,7 +204,7 @@ function Board({
             </div>
             {data.topMatches.length > 0 ? (
               <>
-                <h4 className="text-xs font-semibold text-[var(--wp-secondary)]">Best scored</h4>
+                <h4 className="text-xs font-semibold text-secondary">Best scored</h4>
                 <Rows>
                   {data.topMatches.slice(0, 3).map((job) => (
                     <li key={job.id} className="py-2">
@@ -233,13 +233,13 @@ function Board({
         >
           <Rows>
             {data.recentMoves.map((move) => (
-              <li key={move.jobId} className="space-y-1 py-2.5 first:pt-0 last:pb-0">
+              <li key={move.jobId} className="space-y-1 py-3 first:pt-0 last:pb-0">
                 <RowTitle
                   company={move.company}
                   role={move.role}
                   onOpen={() => onOpenJob(move.jobId, 'activity')}
                 />
-                <div className="flex flex-wrap items-center gap-1.5 pl-[52px] text-xs text-[var(--wp-muted)]">
+                <div className="flex flex-wrap items-center gap-2 pl-13 text-xs text-muted">
                   {move.fromStage ? (
                     <span>{stageStyle(stageFromApi(move.fromStage)).label} to</span>
                   ) : null}
@@ -256,13 +256,13 @@ function Board({
         <Section id="today-upcoming" title="Coming up" icon={CalendarDays} color="var(--hue-6)">
           <Rows>
             {data.followUpsUpcoming.map((item) => (
-              <li key={`fu-${item.jobId}`} className="space-y-1 py-2.5 first:pt-0 last:pb-0">
+              <li key={`fu-${item.jobId}`} className="space-y-1 py-3 first:pt-0 last:pb-0">
                 <RowTitle
                   company={item.company}
                   role={item.role}
                   onOpen={() => onOpenJob(item.jobId, 'activity')}
                 />
-                <p className="pl-[52px] text-xs text-[var(--wp-muted)]">
+                <p className="pl-13 text-xs text-muted">
                   Follow-up {formatWhen(item.dueAt)}
                 </p>
               </li>
@@ -271,11 +271,11 @@ function Board({
               const href = calendarLink(item.htmlLink, email);
               const jobId = item.jobId;
               return (
-                <li key={item.id} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
-                  <p className="break-words text-sm font-medium text-[var(--wp-ink)]">
+                <li key={item.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                  <p className="break-words text-sm font-medium text-primary">
                     {item.title}
                   </p>
-                  <p className="text-xs text-[var(--wp-muted)]">{agendaTime(item)}</p>
+                  <p className="text-xs text-muted">{agendaTime(item)}</p>
                   <div className="flex flex-wrap gap-2">
                     {jobId ? (
                       <Button

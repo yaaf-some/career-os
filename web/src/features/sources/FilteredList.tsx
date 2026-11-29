@@ -32,13 +32,13 @@ export function FilteredList({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--wp-raised)]"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised"
       >
         <span className="flex items-center gap-2">
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <span>
             <span className="block text-sm font-semibold">Filtered out by scans</span>
-            <span className="block text-xs text-[var(--wp-muted)]">
+            <span className="block text-xs text-muted">
               See why, and keep the ones the filters got wrong
             </span>
           </span>
@@ -47,9 +47,9 @@ export function FilteredList({
       </button>
 
       {open ? (
-        <div className="border-t border-[var(--wp-hairline)]">
+        <div className="border-t border-hairline">
           {postings.length === 0 ? (
-            <p className="px-4 py-4 text-xs text-[var(--wp-muted)]">
+            <p className="px-4 py-4 text-xs text-muted">
               Nothing has been filtered out yet.
             </p>
           ) : (
@@ -66,16 +66,16 @@ export function FilteredList({
                   aria-label="Search filtered postings"
                 />
               </div>
-              <ul className="divide-y divide-[var(--wp-hairline)]">
+              <ul className="divide-y divide-hairline">
                 {matches.slice(0, shown).map((posting) => (
                   <FilteredItem key={posting.id} posting={posting} onOpenJob={onOpenJob} />
                 ))}
               </ul>
               {matches.length === 0 ? (
-                <p className="px-4 py-4 text-xs text-[var(--wp-muted)]">Nothing matches.</p>
+                <p className="px-4 py-4 text-xs text-muted">Nothing matches.</p>
               ) : null}
               {matches.length > shown ? (
-                <div className="border-t border-[var(--wp-hairline)] px-4 py-3">
+                <div className="border-t border-hairline px-4 py-3">
                   <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + PAGE)}>
                     Show more ({matches.length - shown} left)
                   </Button>
@@ -102,9 +102,9 @@ function FilteredItem({
   const jobId = posting.job_id ?? add.data?.job_id;
 
   return (
-    <li className="space-y-1.5 px-4 py-3" data-testid="filtered-posting">
+    <li className="space-y-2 px-4 py-3" data-testid="filtered-posting">
       <div className="break-words text-sm font-medium">{posting.title}</div>
-      <div className="break-words text-xs text-[var(--wp-muted)]">
+      <div className="break-words text-xs text-muted">
         {[posting.company, posting.location, timeAgo(posting.created_at)]
           .filter(Boolean)
           .join(' · ')}
@@ -112,7 +112,7 @@ function FilteredItem({
       <div className="text-xs">
         <Badge variant="warning">{filterReason(posting.reason_code)}</Badge>
         {posting.reason_detail ? (
-          <p className="mt-1 break-words text-[var(--wp-secondary)]">{posting.reason_detail}</p>
+          <p className="mt-1 break-words text-secondary">{posting.reason_detail}</p>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -150,7 +150,7 @@ function FilteredItem({
             href={link}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="tap-control inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2 text-xs font-medium text-[var(--wp-accent)]"
+            className="tap-control inline-flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-accent-strong"
           >
             <span>View posting</span>
             <ExternalLink className="h-3.5 w-3.5" />

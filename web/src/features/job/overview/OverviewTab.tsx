@@ -13,7 +13,7 @@ export function OverviewTab({ job, onDeleted }: { job: JobDetail; onDeleted: () 
 
       <PaperSheet className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[var(--wp-muted)]">
+          <span className="text-xs font-medium text-muted">
             Fit breakdown
           </span>
           {job.dealbreakerReason ? (
@@ -27,7 +27,7 @@ export function OverviewTab({ job, onDeleted }: { job: JobDetail; onDeleted: () 
           compact
         />
         {job.matchSummary ? (
-          <p className="text-sm leading-relaxed text-[var(--wp-secondary)]">
+          <p className="text-sm leading-relaxed text-secondary">
             {job.matchSummary}
           </p>
         ) : null}
@@ -37,8 +37,8 @@ export function OverviewTab({ job, onDeleted }: { job: JobDetail; onDeleted: () 
 
       {job.requirements.length > 0 ? (
         <PaperSheet className="space-y-2 p-4">
-          <h4 className="text-xs font-medium text-[var(--wp-muted)]">Key requirements</h4>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--wp-secondary)]">
+          <h4 className="text-xs font-medium text-muted">Key requirements</h4>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-secondary">
             {job.requirements.map((req) => (
               <li key={req}>{req}</li>
             ))}

@@ -33,7 +33,7 @@ function Categories({
         return (
           <div
             key={keys.current[index]}
-            className="space-y-3 rounded-[14px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)]/50 p-3"
+            className="space-y-3 rounded-lg border border-hairline bg-canvas/50 p-3"
           >
             <div className="flex gap-2">
               <Input
@@ -90,7 +90,7 @@ export function SkillsForm({
       </div>
       <Group
         title="Strong production"
-        color="var(--wp-good)"
+        color="var(--status-good)"
         defaultOpen
         summary={count(skillCount(value.strong_production), 'skill')}
         hint="Used for real, in production. Can appear in your documents."
@@ -99,7 +99,7 @@ export function SkillsForm({
           title="Strong production"
           groups={value.strong_production}
           onChange={(strong_production) => set({ strong_production })}
-          color="var(--wp-good)"
+          color="var(--status-good)"
         />
       </Group>
       <Group
@@ -117,7 +117,7 @@ export function SkillsForm({
       </Group>
       <Group
         title="Still learning"
-        color="var(--wp-warn)"
+        color="var(--status-warn)"
         summary={count(value.active_learning_wip.length, 'topic')}
         hint="Used for scoring only, never claimed."
       >
@@ -126,12 +126,12 @@ export function SkillsForm({
           values={value.active_learning_wip}
           onChange={(active_learning_wip) => set({ active_learning_wip })}
           placeholder="Add a topic"
-          color="var(--wp-warn)"
+          color="var(--status-warn)"
         />
       </Group>
       <Group
         title="Not my lane"
-        color="var(--wp-bad)"
+        color="var(--status-bad)"
         summary={count(value.not_my_lane.length, 'area')}
         hint="Jobs built on these score lower. Never claimed."
       >
@@ -140,7 +140,7 @@ export function SkillsForm({
           values={value.not_my_lane}
           onChange={(not_my_lane) => set({ not_my_lane })}
           placeholder="Add an area"
-          color="var(--wp-bad)"
+          color="var(--status-bad)"
         />
       </Group>
     </div>

@@ -47,7 +47,7 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
 
   return (
     <section className="space-y-2" data-testid="la-commute-card">
-      <div className="flex items-center justify-between px-1 text-xs font-medium text-[var(--wp-muted)]">
+      <div className="flex items-center justify-between px-1 text-xs font-medium text-muted">
         <span>Commute &amp; Maps</span>
         {status ? (
           <Badge variant={status.maps_configured ? 'success' : 'neutral'}>
@@ -57,14 +57,14 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
       </div>
       <PaperSheet className="space-y-3 p-4">
         {status && !status.maps_configured ? (
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs text-muted">
             Set GOOGLE_MAPS_API_KEY in .env on the server to get distances and travel times.
           </p>
         ) : null}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs">
-            <span className="font-medium text-[var(--wp-secondary)]">Home area</span>
+            <span className="font-medium text-secondary">Home area</span>
             <Input
               type="text"
               value={home}
@@ -75,7 +75,7 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
           </label>
 
           <div className="space-y-1 text-xs">
-            <span className="block font-medium text-[var(--wp-secondary)]">Travel mode</span>
+            <span className="block font-medium text-secondary">Travel mode</span>
             <SegmentedControl
               ariaLabel="Default travel mode"
               fullWidth
@@ -93,7 +93,7 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
           <Button size="sm" disabled={!dirty || save.isPending} onClick={handleSave}>
             {save.isPending ? 'Saving…' : 'Save commute settings'}
           </Button>
-          <span className="text-xs text-[var(--wp-muted)]">
+          <span className="text-xs text-muted">
             {clearedHome ? 'Home area cannot be empty.' : dirty ? 'Not saved yet.' : null}
           </span>
         </div>
@@ -104,7 +104,7 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
         ) : null}
 
         <form
-          className="space-y-1 border-t border-[var(--wp-hairline)] pt-3 text-xs"
+          className="space-y-1 border-t border-hairline pt-3 text-xs"
           onSubmit={(e) => {
             e.preventDefault();
             if (!destination.trim() || preview.isPending) return;
@@ -115,7 +115,7 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
             });
           }}
         >
-          <label htmlFor="commute-destination" className="font-medium text-[var(--wp-secondary)]">
+          <label htmlFor="commute-destination" className="font-medium text-secondary">
             Try a destination (saves nothing)
           </label>
           <div className="flex gap-2">
@@ -140,10 +140,10 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
           <Notice tone="danger">Commute preview failed: {describeAiError(preview.error)}</Notice>
         ) : null}
         {preview.data ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[var(--wp-raised)]/60 p-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-raised/60 p-3 text-xs">
             <CommuteBadgeDisplay commute={preview.data} />
             {preview.data.resolvedAddress ? (
-              <span className="text-[var(--wp-muted)]">
+              <span className="text-muted">
                 Resolved: {preview.data.resolvedAddress}
               </span>
             ) : null}

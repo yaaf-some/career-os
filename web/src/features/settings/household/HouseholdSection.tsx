@@ -40,7 +40,7 @@ function OutsideLink({ href, children }: { href: string; children: string }) {
 function Checklist({ user }: { user: HouseholdUser }) {
   return (
     <ol
-      className="list-decimal space-y-1 pl-5 text-xs text-[var(--wp-secondary)]"
+      className="list-decimal space-y-1 pl-5 text-xs text-secondary"
       data-testid="household-checklist"
     >
       <li>
@@ -69,13 +69,13 @@ function UserRow({ user }: { user: HouseholdUser }) {
     <li className="space-y-2 px-4 py-3" data-testid="household-user">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-sm font-medium text-[var(--wp-ink)]">
+          <div className="text-sm font-medium text-primary">
             {user.display_name}
             {user.role === 'admin' ? (
-              <span className="text-[var(--wp-muted)]"> (you, admin)</span>
+              <span className="text-muted"> (you, admin)</span>
             ) : null}
           </div>
-          <div className="truncate text-xs text-[var(--wp-muted)]">{user.tailscale_login}</div>
+          <div className="truncate text-xs text-muted">{user.tailscale_login}</div>
         </div>
         <div className="flex items-center gap-2">
           <Badge>{STATUS_LABEL[user.status]}</Badge>
@@ -172,7 +172,7 @@ export function HouseholdSection() {
   return (
     <InsetGroup label="Household">
       <div data-testid="household-section">
-        <p className="px-4 pt-3 text-xs text-[var(--wp-muted)]">
+        <p className="px-4 pt-3 text-xs text-muted">
           Each person gets their own data and connects their own Google account. Adding someone
           takes two steps outside the app first, shown under their name.
         </p>
@@ -181,7 +181,7 @@ export function HouseholdSection() {
             <Notice tone="danger">People could not be loaded: {errorText(query.error)}</Notice>
           </div>
         ) : query.data ? (
-          <ul className="divide-y divide-[var(--wp-hairline)]">
+          <ul className="divide-y divide-hairline">
             {query.data.users.map((u) => (
               <UserRow key={u.id} user={u} />
             ))}
@@ -191,7 +191,7 @@ export function HouseholdSection() {
             <Skeleton className="h-16 w-full" />
           </div>
         )}
-        <div className="border-t border-[var(--wp-hairline)]">
+        <div className="border-t border-hairline">
           <AddUserForm />
         </div>
       </div>

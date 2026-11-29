@@ -15,22 +15,22 @@ export function QueueComplete({
   const total = saved + skipped;
   return (
     <PaperSheet
-      className="relative space-y-5 overflow-hidden rounded-[22px] px-5 py-10 text-center"
+      className="relative space-y-5 overflow-hidden rounded-lg px-5 py-10 text-center"
       data-testid="queue-complete"
     >
       {total > 0 ? <Confetti /> : null}
       <span
         aria-hidden="true"
-        className="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-[var(--wp-accent)]"
-        style={{ backgroundColor: tint('var(--wp-accent)', 15) }}
+        className="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-accent-strong"
+        style={{ backgroundColor: tint('var(--accent)', 15) }}
       >
         <PartyPopper className="h-8 w-8" />
       </span>
-      <div className="space-y-1.5">
+      <div className="space-y-2">
         <h2 className="font-serif-title text-2xl">
           {total > 0 ? 'Queue complete' : 'Nothing to review'}
         </h2>
-        <p className="text-sm text-[var(--wp-secondary)]">
+        <p className="text-sm text-secondary">
           {total > 0
             ? `You decided ${total} ${total === 1 ? 'job' : 'jobs'} this session. Nice work.`
             : 'No jobs are waiting. New ones appear after a scan.'}

@@ -28,3 +28,20 @@ Self-hosted single-user job-search operating system (`crates/`, `web/`, `scanner
 4. **Change discipline:** Non-trivial changes require a `spec.md` + `plan.md` under `project/changes/<id>-<slug>/` and human approval before implementation (`project-propose` -> `project-execute` -> `project-verify-archive`).
 
 5. **Git & PR Discipline (CRITICAL):** NEVER push directly to `main` and NEVER force-push (`--force` / `--force-with-lease`). Always branch, open a PR, keep `CI Gate` green (add follow-up commits rather than amending pushed history), and never auto-merge without explicit owner approval or the `automerge` workflow.
+
+## UI Design Contract (web/, EVO-12)
+
+1. **Tokens only.** Colors, radii and type come from the semantic tokens in `web/src/index.css` (`--bg-canvas`, `--bg-surface`, `--bg-raised`, `--border-hairline`, `--border-control`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent`, `--accent-strong`, status, stage and hue tokens), used through their Tailwind utilities (`bg-surface`, `text-muted`, `border-hairline`). No raw hex, `rgb()`, Tailwind palette colors (`bg-red-500`, `text-white`) or `-[var(--…)]` classes in `.ts`/`.tsx`. Inline `style` may reference a token with `var(--…)`.
+2. **Light is Refined Warm Paper, dark is Linear Monochrome.** Light and dark come from `light-dark()` in one place. Accent text and the primary button use `--accent-strong`; `--accent` is for fills, focus rings and icons.
+3. **Primitives live in `web/src/components/ui/`**, built on `@base-ui/react` where Base UI has the part. Feature code never imports `@base-ui/react` directly.
+4. **4/8px grid.** Whole spacing steps only (no `.5` steps, no `[Npx]` spacing). Three radii (`rounded-sm`/`md`/`lg`) plus `rounded-full`. Font sizes in `rem`, at most 3 per view. Text containers use `min-h-*`, not fixed heights.
+5. **Flat surfaces.** One hairline per sheet, no nested bordered cards (use `divide-y divide-hairline` rows inside a sheet), no shadows except on top-layer UI (`shadow-overlay`, inside `components/ui/`). At most one primary CTA per viewport.
+6. **Accessible by default.** Every core action has a keyboard path and icon-only controls have an `aria-label`. Text tokens keep 4.5:1, control borders and accent fills 3:1. Motion respects `prefers-reduced-motion` per rule (no global kill switch).
+7. **Enforced by tests.** `web/src/__tests__/uiContract.test.ts` and `tokenContrast.test.ts` run in `npm test`. For visual changes, also walk the manual checklist in the change's plan: the touched pages in light and dark, on desktop and on a real iPhone (installed PWA).
+8. **Modern Web Guidance.** Web tickets start with `npx -y modern-web-guidance@latest search "<task>"`, retrieve the matching guides, and end the PR with a `### Modern Web Guidance` section.
+
+## Browser Policy
+
+- Baseline **Newly Available** features are allowed when they are feature-detected (`@supports`, `CSS.supports`, `'x' in window`) and degrade gracefully.
+- No polyfills.
+- Everything must work on **current iOS Safari**, including the installed PWA.

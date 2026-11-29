@@ -19,7 +19,7 @@ export function VersionList({
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="px-1 text-xs font-medium text-[var(--wp-muted)]">
+      <h3 className="px-1 text-xs font-medium text-muted">
         Versions · every run is kept
       </h3>
       <ul className="space-y-2">
@@ -31,34 +31,34 @@ export function VersionList({
                 type="button"
                 aria-pressed={selected}
                 onClick={() => onSelect(version.id)}
-                className={`tap-control flex w-full items-start gap-3 rounded-[14px] border p-3 text-left ${
+                className={`tap-control flex w-full items-start gap-3 rounded-lg border p-3 text-left ${
                   selected
-                    ? 'border-[var(--wp-accent)] bg-[var(--wp-accent-soft)]'
-                    : 'border-[var(--wp-hairline)] bg-[var(--wp-surface)]'
+                    ? 'border-accent bg-accent-soft'
+                    : 'border-hairline bg-surface'
                 }`}
               >
                 <span
                   aria-hidden="true"
                   className={`font-mono-meta grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${
                     selected
-                      ? 'bg-[var(--wp-accent)] text-[var(--wp-accent-ink)]'
-                      : 'bg-[var(--wp-raised)] text-[var(--wp-secondary)]'
+                      ? 'bg-accent-strong text-accent-ink'
+                      : 'bg-raised text-secondary'
                   }`}
                 >
                   v{version.number}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <span className="break-words text-sm font-medium text-[var(--wp-ink)]">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="break-words text-sm font-medium text-primary">
                       {versionName(version)}
                     </span>
                     <Badge>{version.tier}</Badge>
                   </span>
-                  <span className="mt-0.5 block break-words text-xs text-[var(--wp-muted)]">
+                  <span className="mt-1 block break-words text-xs text-muted">
                     {formatWhen(version.created_at)} · {version.model}
                   </span>
                   {version.instructions ? (
-                    <span className="mt-0.5 block truncate text-xs text-[var(--wp-secondary)]">
+                    <span className="mt-1 block truncate text-xs text-secondary">
                       {version.instructions}
                     </span>
                   ) : null}
@@ -76,29 +76,29 @@ export function LeftoverDocs({ jobId, docs }: { jobId: string; docs: TailorLefto
   const forget = useForgetLeftoverMutation(jobId);
   if (docs.length === 0) return null;
   return (
-    <PaperSheet className="space-y-2.5 p-4">
+    <PaperSheet className="space-y-3 p-4">
       <h3 className="text-sm font-medium">Docs not in any version</h3>
       <Notice tone="warning">
         Usually left by a run that stopped part way. Open one to check it, delete it in Drive if you
         do not need it, then remove it from this list.
       </Notice>
-      <ul className="space-y-2">
+      <ul className="divide-y divide-hairline">
         {docs.map((doc) => (
           <li
             key={doc.artifact_id}
-            className="space-y-1.5 rounded-[12px] border border-[var(--wp-hairline)] p-3"
+            className="space-y-2 py-3"
           >
             <a
               href={doc.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-start gap-2 text-sm font-medium text-[var(--wp-accent)]"
+              className="flex items-start gap-2 text-sm font-medium text-accent-strong"
             >
               <span className="min-w-0 break-words">{doc.title}</span>
-              <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0" />
             </a>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs text-[var(--wp-muted)]">{formatWhen(doc.created_at)}</span>
+              <span className="text-xs text-muted">{formatWhen(doc.created_at)}</span>
               <Button
                 size="sm"
                 variant="ghost"

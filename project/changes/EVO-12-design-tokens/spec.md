@@ -1,6 +1,6 @@
 # EVO-12: Design tokens, `ui/` cleanup, UI contract (Track E, step 1)
 
-**Status:** Proposed
+**Status:** Approved (2026-11-29; owner accepted every proposed answer)
 **Linear:** JOB-19 (EVO-12 in `project/evolution.md`)
 **Source blueprint:** `docs/specs/03-ux-frontend-redesign.md` sections 1, 3, 4 and 6 (Prompt A); mockups `docs/specs/mockups/03`–`05`. Where they disagree, `project/evolution.md` wins.
 
@@ -100,6 +100,17 @@ The web app already has a token layer, but it doesn't match the locked visual di
 - [ ] `AGENTS.md` contains the UI design contract and the browser policy.
 - [ ] The PR ends with a `### Modern Web Guidance` section listing the guides below.
 - [ ] Full web checks pass (and the existing `cd e2e && npm test` while it still exists, until EVO-17 removes it); `CI Gate` is green.
+
+## Changes made during implementation (2026-11-29)
+
+- **Tests came after the token swap, not before.** All rules except nested cards passed once the codemod ran. A throwaway probe file confirmed that every rule catches its case.
+- **Compact density** now changes only rows (`py-row`) and controls (`min-h-control`, `min-h-control-sm`), not the whole `--spacing` scale. That keeps it on the 4px grid.
+- **Chips and pills (`rounded-full`) are not cards**, so the nested-card check ignores them. The 5 real nested cards became `divide-y divide-hairline` rows.
+- **Half-steps were rounded up** to the next 4px step (`px-2.5` → `px-3`). Radii mapped ≤5px → `sm`, ≤10px → `md`, larger → `lg` (sheets lose their 20–22px corners).
+- **Top-layer motion** uses Base UI's `data-starting-style`/`data-ending-style` (`.overlay-motion`, `.backdrop-motion`). These do the job of `@starting-style` plus `allow-discrete` for portalled popups.
+- **Every dialog and sheet already had a visible close or Cancel**, so none was added. The toast now sits in a permanent `role="region" aria-label="Notifications"` with a dismiss button.
+- **`theme-color`** follows the OS scheme through the `media` metas. If someone picks Dark in the app while the OS is light, the iOS status bar stays light. Accepted: fixing it would need hex values in TypeScript.
+- **The `unit-10` e2e case** was updated for the removed picker. CI doesn't run e2e, and EVO-17 replaces it.
 
 ## Docs Impact
 

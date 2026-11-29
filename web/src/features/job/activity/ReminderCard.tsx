@@ -73,7 +73,7 @@ export function ReminderCard({ job }: { job: JobDetail }) {
       icon={CalendarPlus}
       color="var(--hue-3)"
     >
-      <form onSubmit={submit} className="space-y-2.5">
+      <form onSubmit={submit} className="space-y-3">
         <SegmentedControl
           ariaLabel="Reminder kind"
           fullWidth
@@ -82,13 +82,13 @@ export function ReminderCard({ job }: { job: JobDetail }) {
           onValueChange={setKind}
           options={KIND_OPTIONS}
         />
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           {EXPLAIN[kind]}
           {job.inPipeline ? '' : ' Adding it also saves this job to your pipeline.'}
         </p>
         <label className="block space-y-1">
           {/* Not "Title": the job editor on the overview tab stays mounted. */}
-          <span className="text-xs text-[var(--wp-muted)]">Event name</span>
+          <span className="text-xs text-muted">Event name</span>
           <Input
             type="text"
             className="min-h-11"
@@ -98,7 +98,7 @@ export function ReminderCard({ job }: { job: JobDetail }) {
           />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">Starts (your time, 30 minutes)</span>
+          <span className="text-xs text-muted">Starts (your time, 30 minutes)</span>
           <Input
             type="datetime-local"
             className="block min-h-11 min-w-0 max-w-full appearance-none"
@@ -140,20 +140,20 @@ export function ReminderCard({ job }: { job: JobDetail }) {
             return (
               <li
                 key={event.id}
-                className="flex gap-3 rounded-[12px] bg-[var(--wp-raised)] p-3"
+                className="flex gap-3 rounded-lg bg-raised p-3"
               >
                 <KindIcon icon={style.icon} color={style.color} />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="break-words text-sm font-medium text-[var(--wp-ink)]">
+                  <p className="break-words text-sm font-medium text-primary">
                     {event.title}
                   </p>
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--wp-muted)]">
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
                     <span style={{ color: style.color }}>{style.label}</span>
                     <span>{formatWhen(event.startsAt)}</span>
                     {isAfterNow(event.startsAt) ? <Badge variant="brand">Upcoming</Badge> : null}
                   </p>
                   {event.notes ? (
-                    <p className="whitespace-pre-wrap break-words text-xs text-[var(--wp-secondary)]">
+                    <p className="whitespace-pre-wrap break-words text-xs text-secondary">
                       {event.notes}
                     </p>
                   ) : null}

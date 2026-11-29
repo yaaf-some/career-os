@@ -27,7 +27,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
   return (
     <PaperSheet className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-medium text-[var(--wp-muted)]">Job description</h3>
+        <h3 className="text-xs font-medium text-muted">Job description</h3>
         <div className="flex gap-2">
           <Button
             size="sm"
@@ -51,12 +51,12 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
       </div>
 
       {status && status !== 'ok' ? (
-        <p role="status" className="text-xs text-[var(--wp-warn)]">
+        <p role="status" className="text-xs text-warn">
           {FETCH_RESULT[status] ?? FETCH_RESULT.error}
         </p>
       ) : null}
       {failure ? (
-        <p role="alert" className="text-xs text-[var(--wp-bad)]">
+        <p role="alert" className="text-xs text-bad">
           {failure.message}
         </p>
       ) : null}
@@ -68,7 +68,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={12}
-            className="w-full rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] p-3 text-base text-[var(--wp-ink)] sm:text-sm"
+            className="w-full rounded-md border border-hairline bg-surface p-3 text-base text-primary sm:text-sm"
           />
           <Button
             size="sm"
@@ -87,7 +87,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
       ) : (
         <>
           <p
-            className={`whitespace-pre-line break-words text-[15px] leading-relaxed text-[var(--wp-secondary)] sm:text-sm ${
+            className={`whitespace-pre-line break-words text-sm leading-relaxed text-secondary sm:text-sm ${
               foldable && !expanded
                 ? 'max-h-96 overflow-hidden [mask-image:linear-gradient(to_bottom,black_75%,transparent)]'
                 : ''

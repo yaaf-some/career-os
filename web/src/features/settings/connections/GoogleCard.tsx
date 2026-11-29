@@ -30,17 +30,17 @@ function DisconnectDialog({
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
         <DialogTitle className="font-serif-title text-xl">Disconnect Google?</DialogTitle>
-        <DialogDescription className="text-sm text-[var(--wp-secondary)]">
+        <DialogDescription className="text-sm text-secondary">
           Career OS deletes its saved Google sign-in. Gmail and Calendar sync, drafts, reminders and
           Google Docs stop until you connect again. Nothing in your Google account is deleted.
         </DialogDescription>
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           To also withdraw the permission, remove the app under{' '}
           <a
             href={PERMISSIONS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-[var(--wp-accent)] underline"
+            className="font-medium text-accent-strong underline"
           >
             your Google Account permissions
           </a>
@@ -99,22 +99,22 @@ export function GoogleCard() {
         }
       >
         <div className="space-y-3 px-4 py-4">
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs text-muted">
             Powers Gmail drafts, Calendar reminders and Google Docs. The app stays in Google&apos;s
             Testing mode for privacy, so you sign in again every 7 days.
           </p>
 
           {connected && status ? (
-            <dl className="space-y-1.5 rounded-[10px] bg-[var(--wp-raised)]/60 px-3 py-2 text-xs">
+            <dl className="space-y-2 rounded-md bg-raised/60 px-3 py-2 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-x-3">
-                <dt className="text-[var(--wp-secondary)]">Account</dt>
+                <dt className="text-secondary">Account</dt>
                 <dd className="min-w-0 break-all font-medium">{email ?? 'Address not available'}</dd>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-3">
-                <dt className="text-[var(--wp-secondary)]">Sign-in window</dt>
+                <dt className="text-secondary">Sign-in window</dt>
                 <dd
                   className={
-                    status.needsReconnect ? 'font-medium text-[var(--wp-warn)]' : 'font-medium'
+                    status.needsReconnect ? 'font-medium text-warn' : 'font-medium'
                   }
                 >
                   {testingWindowLabel(status.hoursRemaining)}
@@ -160,7 +160,7 @@ export function GoogleCard() {
               </Button>
             ) : null}
             {signIn.data?.authUrl ? (
-              <a href={signIn.data.authUrl} className="text-xs font-medium text-[var(--wp-accent)] underline">
+              <a href={signIn.data.authUrl} className="text-xs font-medium text-accent-strong underline">
                 Continue to Google
               </a>
             ) : null}

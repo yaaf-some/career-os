@@ -39,7 +39,7 @@ function GoalForm({ goal, onClose }: { goal: number | null; onClose?: () => void
     <form onSubmit={submit} className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1">
-          <span className="block text-xs text-[var(--wp-muted)]">Applications each week</span>
+          <span className="block text-xs text-muted">Applications each week</span>
           <Input
             type="number"
             inputMode="numeric"
@@ -76,16 +76,16 @@ function StreakLine({ streak }: { streak: Streak }) {
       ? 'No streak yet. One step today starts one.'
       : `${days}-day streak${activeToday ? '' : '. Do one thing today to keep it.'}`;
   return (
-    <div className="space-y-0.5">
-      <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--wp-ink)]">
+    <div className="space-y-1">
+      <p className="flex items-center gap-2 text-sm font-medium text-primary">
         <Flame
           aria-hidden="true"
           className="h-4 w-4 shrink-0"
-          style={{ color: days > 0 ? 'var(--hue-1)' : 'var(--wp-muted)' }}
+          style={{ color: days > 0 ? 'var(--hue-1)' : 'var(--text-muted)' }}
         />
         <span>{text}</span>
       </p>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <p className="text-xs text-muted">
         A day counts when you triage a job, move a stage, finish a follow-up or log activity.
       </p>
     </div>
@@ -114,7 +114,7 @@ export function GoalCard({
       <Section id="today-goal" title="This week" icon={Target} color="var(--hue-3)">
         {goal === null ? (
           <>
-            <p className="text-sm text-[var(--wp-secondary)]">
+            <p className="text-sm text-secondary">
               {applied} {noun(applied)} so far. Set a weekly goal to track your pace.
             </p>
             <GoalForm goal={null} />
@@ -122,7 +122,7 @@ export function GoalCard({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-[var(--wp-ink)]">
+              <p className="text-sm font-medium text-primary">
                 {applied} of {goal} {noun(goal)}
               </p>
               {!editing ? (
@@ -138,17 +138,17 @@ export function GoalCard({
               aria-valuemax={goal}
               aria-valuenow={Math.min(applied, goal)}
               aria-valuetext={`${applied} of ${goal} ${noun(goal)}`}
-              className="h-3 overflow-hidden rounded-full bg-[var(--wp-raised)]"
+              className="h-3 overflow-hidden rounded-full bg-raised"
             >
               <div
                 className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
                 style={{
                   width: `${Math.min(100, (applied / goal) * 100)}%`,
-                  backgroundColor: reached ? 'var(--wp-good)' : 'var(--hue-3)',
+                  backgroundColor: reached ? 'var(--status-good)' : 'var(--hue-3)',
                 }}
               />
             </div>
-            <p className="text-xs text-[var(--wp-secondary)]">
+            <p className="text-xs text-secondary">
               {reached
                 ? 'Goal reached. Nice work.'
                 : `${goal - applied} to go before Monday.`}

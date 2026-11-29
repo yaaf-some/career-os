@@ -54,7 +54,7 @@ export function DriveFoldersCard() {
               note={SOURCE_NOTE[query.data.projects_source]}
               link={folderUrl(query.data.projects_folder_id)}
             />
-            <p className="text-xs text-[var(--wp-muted)]">
+            <p className="text-xs text-muted">
               Paste a folder link from Google Drive. New Docs need an output folder; they are
               never created at the top of My Drive. The two folders must be different.
             </p>
@@ -84,7 +84,7 @@ function FolderField({
 }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-[var(--wp-muted)]">{label}</span>
+      <span className="text-xs text-muted">{label}</span>
       <Input
         type="text"
         className="min-h-11"
@@ -92,7 +92,7 @@ function FolderField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      <span className="flex gap-2 text-xs text-[var(--wp-muted)]">
+      <span className="flex gap-2 text-xs text-muted">
         {note}
         {link ? (
           <a className="underline" href={link} target="_blank" rel="noopener noreferrer">

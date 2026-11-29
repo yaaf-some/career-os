@@ -42,10 +42,16 @@ function resolveTheme(pref: ThemePreference): ResolvedTheme {
   return getSystemDark() ? 'dark' : 'light';
 }
 
-function applyThemeToDocument(resolved: ResolvedTheme) {
+/**
+ * Only an explicit choice pins `data-theme` (and so `color-scheme`). "System"
+ * removes it, so the root stays `color-scheme: light dark` and the OS decides
+ * (modern-web-guidance `dark-mode-toggle`).
+ */
+function applyThemeToDocument(pref: ThemePreference) {
   if (typeof document === 'undefined') return;
-  document.documentElement.dataset.theme = resolved;
-  document.documentElement.classList.toggle('dark', resolved === 'dark');
+  const root = document.documentElement;
+  if (pref === 'system') delete root.dataset.theme;
+  else root.dataset.theme = pref;
 }
 
 export function prefersReducedMotion(): boolean {
@@ -62,7 +68,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const applyAndSync = useCallback((pref: ThemePreference) => {
     const nextResolved = resolveTheme(pref);
     setResolved(nextResolved);
-    applyThemeToDocument(nextResolved);
+    applyThemeToDocument(pref);
   }, []);
 
   const setPreference = useCallback(

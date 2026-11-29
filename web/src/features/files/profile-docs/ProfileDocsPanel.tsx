@@ -37,7 +37,7 @@ function MoveResults({
   onDismiss: () => void;
 }) {
   return (
-    <div className="space-y-1.5" data-testid="move-results">
+    <div className="space-y-2" data-testid="move-results">
       {results.map((r) => {
         const doc = documents.find((d) => d.key === r.key);
         const outcome = OUTCOMES[r.outcome];
@@ -85,9 +85,9 @@ export function ProfileDocsPanel() {
 
   return (
     <section className="space-y-3" data-testid="profile-status-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-[var(--wp-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-muted">
         <span>Candidate profile &amp; project docs</span>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={profileStatus?.loaded ? 'success' : 'warning'}>
             {profileStatus?.loaded ? 'Profile Loaded' : 'Fallback Summary'}
           </Badge>
@@ -112,7 +112,7 @@ export function ProfileDocsPanel() {
       ) : null}
 
       {documents.length > 0 ? (
-        <PaperSheet className="space-y-3 bg-[var(--wp-accent-soft)] px-4 py-4">
+        <PaperSheet className="space-y-3 bg-accent-soft px-4 py-4">
           <div>
             <p className="font-serif-title text-xl leading-snug">
               {linked} of {documents.length} in Google Docs
@@ -124,7 +124,7 @@ export function ProfileDocsPanel() {
               className="mt-2"
             />
           </div>
-          <p className="text-xs text-[var(--wp-secondary)]">
+          <p className="text-xs text-secondary">
             Edit linked documents in Google Docs, then sync. Career OS keeps the last copy it could
             read, and never changes the files on your Mac.
           </p>

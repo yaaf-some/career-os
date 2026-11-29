@@ -23,7 +23,7 @@ export function ScoreRing({
       style={{ width: size, height: size }}
     >
       <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
-        <circle cx="20" cy="20" r={radius} fill="none" stroke="var(--wp-raised)" strokeWidth="4" />
+        <circle cx="20" cy="20" r={radius} fill="none" stroke="var(--bg-raised)" strokeWidth="4" />
         {filled > 0 ? (
           <circle
             cx="20"

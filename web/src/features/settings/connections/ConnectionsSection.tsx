@@ -50,7 +50,7 @@ export function GoogleCallbackNotice() {
       <Notice tone={googleCallback.tone}>{googleCallback.message}</Notice>
       <button
         type="button"
-        className="px-1 text-xs text-[var(--wp-muted)] underline"
+        className="px-1 text-xs text-muted underline"
         onClick={() => setGoogleCallback(null)}
       >
         Dismiss

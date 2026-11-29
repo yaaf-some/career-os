@@ -57,7 +57,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
       />
 
       {allRunning ? (
-        <p role="status" className="text-xs text-[var(--wp-muted)]">
+        <p role="status" className="text-xs text-muted">
           Scanning every enabled board. This can take a few minutes.
         </p>
       ) : null}
@@ -103,7 +103,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
             ))}
           </ul>
           {visible.length === 0 ? (
-            <p className="text-center text-xs text-[var(--wp-muted)]">No board matches.</p>
+            <p className="text-center text-xs text-muted">No board matches.</p>
           ) : null}
         </section>
       ) : null}

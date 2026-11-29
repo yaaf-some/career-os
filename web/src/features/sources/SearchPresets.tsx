@@ -33,7 +33,7 @@ export function SearchPresets() {
           <h2 id="saved-searches-title" className="font-serif-title text-xl">
             Saved searches
           </h2>
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs text-muted">
             Open a search on another site. Scans don&apos;t use these.
           </p>
         </div>
@@ -46,7 +46,7 @@ export function SearchPresets() {
       {query.isPending ? <Skeleton className="h-20" /> : null}
       {query.isError ? <Notice tone="danger">{query.error.message}</Notice> : null}
       {query.isSuccess && presets.length === 0 ? (
-        <PaperSheet className="space-y-2 p-4 text-sm text-[var(--wp-secondary)]">
+        <PaperSheet className="space-y-2 p-4 text-sm text-secondary">
           <p>No saved searches yet.</p>
           <Button
             size="sm"
@@ -70,7 +70,7 @@ export function SearchPresets() {
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <h3 className="break-words text-sm font-semibold">{preset.label}</h3>
-                    <p className="font-mono-meta line-clamp-2 break-all text-xs text-[var(--wp-muted)]">
+                    <p className="font-mono-meta line-clamp-2 break-all text-xs text-muted">
                       {preset.query}
                     </p>
                   </div>
@@ -91,7 +91,7 @@ export function SearchPresets() {
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {searchLinks(preset.query).map((link) => (
                     <a
                       key={link.label}
@@ -99,7 +99,7 @@ export function SearchPresets() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Search ${link.label} for ${preset.label}`}
-                      className="tap-control inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-[var(--wp-accent-soft)] px-3 text-xs font-medium text-[var(--wp-accent)]"
+                      className="tap-control inline-flex h-8 items-center gap-2 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent-strong"
                     >
                       <span>{link.label}</span>
                       <ExternalLink className="h-3 w-3" />
@@ -123,7 +123,7 @@ export function SearchPresets() {
         <DialogRoot open onOpenChange={(open) => !open && setDeleting(null)}>
           <DialogContent className="p-5">
             <DialogTitle className="font-serif-title text-2xl">Delete this search?</DialogTitle>
-            <DialogDescription className="mt-2 break-words text-sm text-[var(--wp-secondary)]">
+            <DialogDescription className="mt-2 break-words text-sm text-secondary">
               “{deleting.label}” is removed. Your jobs and sources aren&apos;t affected.
             </DialogDescription>
             <div className="mt-5 flex justify-end gap-2">
@@ -170,15 +170,15 @@ function PresetDialog({ preset, onClose }: { preset?: SearchPreset; onClose: () 
         <DialogTitle className="font-serif-title text-2xl">
           {preset ? 'Edit search' : 'New search'}
         </DialogTitle>
-        <DialogDescription className="mt-1 text-xs text-[var(--wp-muted)]">
+        <DialogDescription className="mt-1 text-xs text-muted">
           Words as you would type them into a search box. Quotes and OR work on most sites.
         </DialogDescription>
         <form onSubmit={submit} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Name</span>
             <Input required maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
           </label>
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Search</span>
             <Textarea
               required

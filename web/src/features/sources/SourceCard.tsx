@@ -11,7 +11,7 @@ import {
 } from './describe';
 
 const LINK_CLASS =
-  'tap-control inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-xs font-medium text-[var(--wp-accent)] hover:bg-[var(--wp-accent-soft)]';
+  'tap-control inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-accent-soft';
 
 export function SourceCard({
   source,
@@ -48,7 +48,7 @@ export function SourceCard({
               {source.ashby_embed ? <Badge>Embedded board</Badge> : null}
               {!source.enabled ? <Badge variant="warning">Paused</Badge> : null}
             </div>
-            <div className="mt-0.5 truncate text-xs text-[var(--wp-muted)]">
+            <div className="mt-1 truncate text-xs text-muted">
               {source.careers_url}
             </div>
           </div>
@@ -71,7 +71,7 @@ export function SourceCard({
           />
         </div>
 
-        <div className="text-xs text-[var(--wp-secondary)]">
+        <div className="text-xs text-secondary">
           <div>
             {source.last_scanned_at ? (
               <span title={new Date(source.last_scanned_at).toLocaleString()}>
@@ -83,7 +83,7 @@ export function SourceCard({
             {` · ${source.matched_count} saved ${source.matched_count === 1 ? 'job' : 'jobs'}`}
           </div>
           {source.last_result ? (
-            <div className="font-mono-meta mt-0.5 text-[var(--wp-muted)]">
+            <div className="font-mono-meta mt-1 text-muted">
               {countsLine(source.last_result)}
             </div>
           ) : null}
@@ -106,12 +106,12 @@ export function SourceCard({
         ) : null}
 
         {source.notes ? (
-          <p className="whitespace-pre-wrap break-words text-xs text-[var(--wp-muted)]">
+          <p className="whitespace-pre-wrap break-words text-xs text-muted">
             {source.notes}
           </p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             disabled={scanning || scanBlocked}
@@ -159,7 +159,7 @@ export function SourceCard({
           </div>
         </div>
         {scanning ? (
-          <p role="status" className="text-xs text-[var(--wp-muted)]">
+          <p role="status" className="text-xs text-muted">
             Reading the board. Large boards can take a minute.
           </p>
         ) : null}

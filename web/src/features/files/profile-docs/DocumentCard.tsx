@@ -63,7 +63,7 @@ const STATUS_OPTIONS: { value: EditableStatus | 'unspecified'; label: string }[]
 ];
 
 const LINK_BUTTON =
-  'tap-control inline-flex h-8 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--wp-btn-bg)] px-3 text-xs font-medium text-[var(--wp-btn-ink)] hover:opacity-92';
+  'tap-control inline-flex h-8 items-center justify-center gap-2 rounded-md bg-accent-strong px-3 text-xs font-medium text-accent-ink hover:opacity-92';
 
 export function DocumentCard({
   doc,
@@ -105,20 +105,20 @@ export function DocumentCard({
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
             style={{ color: look.color, backgroundColor: tint(look.color, 17) }}
           >
             <Icon className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="font-serif-title text-xl leading-tight break-words">{label}</h3>
-            <p className="font-mono-meta mt-0.5 text-xs break-all text-[var(--wp-muted)]">
+            <p className="font-mono-meta mt-1 text-xs break-all text-muted">
               {doc.path}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           <Badge variant={linked ? 'brand' : 'neutral'}>
             {linked ? 'Google Doc' : 'File on your Mac'}
           </Badge>
@@ -127,7 +127,7 @@ export function DocumentCard({
         </div>
 
         {linked && doc.syncedAt ? (
-          <p className="text-xs text-[var(--wp-muted)]">Last synced {formatWhen(doc.syncedAt)}</p>
+          <p className="text-xs text-muted">Last synced {formatWhen(doc.syncedAt)}</p>
         ) : null}
 
         {doc.lastError ? (
@@ -197,32 +197,32 @@ export function DocumentCard({
               Move to Google Docs
             </Button>
           ) : (
-            <p className="text-xs text-[var(--wp-muted)]">This file is empty.</p>
+            <p className="text-xs text-muted">This file is empty.</p>
           )}
         </div>
       </article>
 
-      <div className="border-t border-[var(--wp-hairline)]">
+      <div className="border-t border-hairline">
         <button
           type="button"
           aria-expanded={open}
           aria-label={`${open ? 'Hide' : 'Show'} text in use for ${label}`}
           onClick={() => setOpen((v) => !v)}
-          className="tap-control flex w-full items-center justify-between px-4 py-2.5 text-xs font-medium text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)]"
+          className="tap-control flex w-full items-center justify-between px-4 py-3 text-xs font-medium text-secondary hover:bg-raised"
         >
           <span>{open ? 'Hide' : 'Show'} text in use</span>
           <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
         </button>
         {open ? (
-          <div className="space-y-3 border-t border-[var(--wp-hairline)] px-4 py-3">
+          <div className="space-y-3 border-t border-hairline px-4 py-3">
             {excluded ? (
-              <p className="text-sm text-[var(--wp-secondary)]">
+              <p className="text-sm text-secondary">
                 Marked TBD, so Career OS leaves this whole document out.
               </p>
             ) : (
               <>
                 {doc.neverInResumes ? (
-                  <p className="text-xs text-[var(--wp-muted)]">
+                  <p className="text-xs text-muted">
                     Used for scoring and evaluation tone only. Never in resumes or cover letters.
                   </p>
                 ) : null}
@@ -241,7 +241,7 @@ export function DocumentCard({
                   {doc.content ? (
                     <SafeMarkdown markdown={doc.content} />
                   ) : (
-                    <p className="text-sm text-[var(--wp-secondary)]">Nothing is in use.</p>
+                    <p className="text-sm text-secondary">Nothing is in use.</p>
                   )}
                 </div>
               </>

@@ -17,10 +17,10 @@ export function StatusFooter({
   const bridgeHealthy = !usage || !usage.configured || usage.bridgeReachable;
   const googleHealthy = !googleStatus || (googleStatus.connected && !googleStatus.needsReconnect);
   const dotTone = demoActive
-    ? 'bg-[var(--wp-warn)]'
+    ? 'bg-warn'
     : bridgeHealthy && googleHealthy
-      ? 'bg-[var(--wp-good)]'
-      : 'bg-[var(--wp-warn)]';
+      ? 'bg-good'
+      : 'bg-warn';
 
   const agStatus = usage ? formatAntigravityStatus(usage.antigravity) : null;
 
@@ -29,7 +29,7 @@ export function StatusFooter({
       <PopoverTrigger
         type="button"
         data-testid="status-footer-trigger"
-        className="tap-control flex w-full items-center justify-between rounded-[10px] px-2.5 py-2 text-left text-xs text-[var(--wp-muted)] hover:bg-[var(--wp-surface)] hover:text-[var(--wp-ink)] focus-visible:outline-2 focus-visible:outline-[var(--wp-accent)]"
+        className="tap-control flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs text-muted hover:bg-surface hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
       >
         <span className="flex items-center gap-2">
           <span className={cn('h-2 w-2 rounded-full', dotTone)} aria-hidden="true" />
@@ -39,8 +39,8 @@ export function StatusFooter({
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="font-medium text-[var(--wp-ink)]">System Status</span>
-          <span className="font-mono-meta text-[11px] text-[var(--wp-muted)]">
+          <span className="font-medium text-primary">System Status</span>
+          <span className="font-mono-meta text-2xs text-muted">
             {demoActive ? 'Demo' : 'Live'}
           </span>
         </div>
@@ -49,28 +49,28 @@ export function StatusFooter({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[var(--wp-secondary)]">Claude (5h / 7d)</span>
-            <span className="font-mono-meta text-[var(--wp-ink)]">
+            <span className="text-secondary">Claude (5h / 7d)</span>
+            <span className="font-mono-meta text-primary">
               {usage?.configured
                 ? `${formatUsagePercent(usage.claude5h?.percentUsed)} / ${formatUsagePercent(usage.claude7d?.percentUsed)}`
                 : 'Unconfigured'}
             </span>
           </div>
           {usage?.claude5h?.resetAt ? (
-            <div className="flex items-center justify-between text-[11px] text-[var(--wp-muted)]">
+            <div className="flex items-center justify-between text-2xs text-muted">
               <span>5h resets</span>
               <span className="font-mono-meta">{formatResetCountdown(usage.claude5h.resetAt)}</span>
             </div>
           ) : null}
           <div className="flex items-center justify-between">
-            <span className="text-[var(--wp-secondary)]">Gemini (agy)</span>
-            <span className="font-mono-meta text-[var(--wp-ink)]">
+            <span className="text-secondary">Gemini (agy)</span>
+            <span className="font-mono-meta text-primary">
               {agStatus ? `${agStatus.label} · ${agStatus.callsLabel}` : 'Checking…'}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[var(--wp-secondary)]">Google Workspace</span>
-            <span className="font-mono-meta text-[var(--wp-ink)]">
+            <span className="text-secondary">Google Workspace</span>
+            <span className="font-mono-meta text-primary">
               {googleStatus
                 ? googleStatus.connected
                   ? googleStatus.needsReconnect
@@ -86,7 +86,7 @@ export function StatusFooter({
 
         <Link
           to="/settings"
-          className="inline-flex items-center gap-1 font-medium text-[var(--wp-accent)] hover:underline"
+          className="inline-flex items-center gap-1 font-medium text-accent-strong hover:underline"
         >
           <span>Open Settings</span>
           <ChevronRight className="h-3 w-3" />

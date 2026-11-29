@@ -27,9 +27,9 @@ export function tint(color: string, percent = 15): string {
 }
 
 export function scoreColor(score: number | null): string {
-  if (score === null) return 'var(--wp-muted)';
-  if (score >= 75) return 'var(--wp-good)';
-  if (score >= 60) return 'var(--wp-warn)';
+  if (score === null) return 'var(--text-muted)';
+  if (score >= 75) return 'var(--status-good)';
+  if (score >= 60) return 'var(--status-warn)';
   return 'var(--stage-archived)';
 }
 

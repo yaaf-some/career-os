@@ -63,15 +63,15 @@ export function SourceFormDialog({ source, onClose }: { source?: Source; onClose
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={DIALOG_CLASS}>
         <DialogTitle className="font-serif-title text-2xl">{title}</DialogTitle>
-        <DialogDescription className="mt-1 text-xs text-[var(--wp-muted)]">
+        <DialogDescription className="mt-1 text-xs text-muted">
           A company&apos;s job board. Scans keep only the postings that pass your search rules.
         </DialogDescription>
         <form onSubmit={submit} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Company</span>
             <Input required value={company} onChange={(e) => setCompany(e.target.value)} />
           </label>
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Job board address</span>
             <Input
               type="url"
@@ -81,7 +81,7 @@ export function SourceFormDialog({ source, onClose }: { source?: Source; onClose
               placeholder="https://jobs.lever.co/example"
             />
           </label>
-          <div className="space-y-1 text-xs text-[var(--wp-secondary)]">
+          <div className="space-y-1 text-xs text-secondary">
             <div>Provider</div>
             <Select
               ariaLabel="Provider"
@@ -92,17 +92,17 @@ export function SourceFormDialog({ source, onClose }: { source?: Source; onClose
             />
           </div>
           {embedAllowed ? (
-            <div className="space-y-2 rounded-[12px] bg-[var(--wp-raised)] p-3">
+            <div className="space-y-2 rounded-lg bg-raised p-3">
               <div className="flex items-center justify-between gap-3">
                 <span className="text-sm font-medium">Read the embedded board</span>
                 <Switch checked={embed} onCheckedChange={setEmbed} ariaLabel="Read the embedded board" />
               </div>
-              <p className="text-xs text-[var(--wp-muted)]">
+              <p className="text-xs text-muted">
                 Off by default. For a company that turned off Ashby&apos;s job feed while its board
                 is still public. Posting dates and descriptions may be missing.
               </p>
               {needsBoardName ? (
-                <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+                <label className="block space-y-1 text-xs text-secondary">
                   <span>Ashby board name (the part after jobs.ashbyhq.com/)</span>
                   <Input
                     required
@@ -115,7 +115,7 @@ export function SourceFormDialog({ source, onClose }: { source?: Source; onClose
               ) : null}
             </div>
           ) : null}
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Notes</span>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
@@ -142,7 +142,7 @@ export function DeleteSourceDialog({ source, onClose }: { source: Source; onClos
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={DIALOG_CLASS}>
         <DialogTitle className="font-serif-title text-2xl">Delete {source.company}?</DialogTitle>
-        <DialogDescription className="mt-2 text-sm text-[var(--wp-secondary)]">
+        <DialogDescription className="mt-2 text-sm text-secondary">
           {jobs === 0
             ? 'No saved jobs are linked to this source. '
             : `${jobs === 1 ? 'Its 1 saved job stays' : `Its ${jobs} saved jobs stay`} in your jobs, with scores, stages and notes. ${jobs === 1 ? 'It' : 'They'} will no longer be linked to a source. `}

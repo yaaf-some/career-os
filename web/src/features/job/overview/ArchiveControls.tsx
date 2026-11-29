@@ -64,8 +64,8 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <h3 className="text-sm font-medium text-[var(--wp-ink)]">Manage this job</h3>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <h3 className="text-sm font-medium text-primary">Manage this job</h3>
+      <p className="text-xs text-muted">
         Archiving hides the job but keeps everything, and a later scan will not bring it back as new.
       </p>
       <div className="flex flex-wrap gap-2">
@@ -93,16 +93,16 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
       <DialogRoot open={confirming} onOpenChange={setConfirming}>
         <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
           <DialogTitle className="font-serif-title text-xl">Delete this job for good?</DialogTitle>
-          <DialogDescription className="break-words text-sm text-[var(--wp-secondary)]">
+          <DialogDescription className="break-words text-sm text-secondary">
             {job.title} at {job.company} will be removed along with its notes, tags, contact links,
             activity history, fit evaluations, application stage and follow-up, email draft,
             tailoring history and links to its documents.
           </DialogDescription>
-          <p className="text-sm text-[var(--wp-secondary)]">
+          <p className="text-sm text-secondary">
             Google Docs, Gmail messages and calendar events stay in your Google account. If a source
             still lists this posting, a later scan can add it again; archive it to keep it hidden.
           </p>
-          <p className="text-sm font-medium text-[var(--wp-bad)]">This cannot be undone.</p>
+          <p className="text-sm font-medium text-bad">This cannot be undone.</p>
           {remove.isError ? <Notice tone="danger">{errorText(remove.error)}</Notice> : null}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
             <Button className="min-h-11" onClick={() => setConfirming(false)}>

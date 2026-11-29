@@ -10,15 +10,15 @@ import {
 } from '@/lib/usage';
 
 const SEVERITY_TEXT: Record<UsageSeverity, string> = {
-  ok: 'text-[var(--wp-good)]',
-  warn: 'text-[var(--wp-warn)]',
-  critical: 'text-[var(--wp-bad)]',
+  ok: 'text-good',
+  warn: 'text-warn',
+  critical: 'text-bad',
 };
 
 const SEVERITY_BAR: Record<UsageSeverity, string> = {
-  ok: 'bg-[var(--wp-good)]',
-  warn: 'bg-[var(--wp-warn)]',
-  critical: 'bg-[var(--wp-bad)]',
+  ok: 'bg-good',
+  warn: 'bg-warn',
+  critical: 'bg-bad',
 };
 
 function WindowMeter({
@@ -36,9 +36,9 @@ function WindowMeter({
   const countdown = formatResetCountdown(window?.resetAt, nowMs);
 
   return (
-    <div className="paper-sheet flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-xs">
-      <span className="font-medium text-[var(--wp-muted)]">{label}</span>
-      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-[var(--wp-raised)]" aria-hidden="true">
+    <div className="paper-sheet flex items-center gap-2 rounded-md px-3 py-2 text-xs">
+      <span className="font-medium text-muted">{label}</span>
+      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-raised" aria-hidden="true">
         <div
           className={cn('h-full rounded-full transition-all', SEVERITY_BAR[severity])}
           style={{ width: `${clamped}%` }}
@@ -47,12 +47,12 @@ function WindowMeter({
       <span
         className={cn(
           'font-mono-meta font-semibold',
-          percent == null ? 'text-[var(--wp-muted)]' : SEVERITY_TEXT[severity],
+          percent == null ? 'text-muted' : SEVERITY_TEXT[severity],
         )}
       >
         {formatUsagePercent(percent)}
       </span>
-      <span className="font-mono-meta text-[11px] text-[var(--wp-muted)]">
+      <span className="font-mono-meta text-2xs text-muted">
         resets {countdown}
       </span>
     </div>
@@ -71,7 +71,7 @@ export function UsageBar({
   if (isLoading && !usage) {
     return (
       <div
-        className="flex items-center gap-2 text-xs text-[var(--wp-muted)]"
+        className="flex items-center gap-2 text-xs text-muted"
         data-testid="usage-bar-loading"
       >
         <Cpu className="h-3.5 w-3.5 animate-pulse" />
@@ -87,7 +87,7 @@ export function UsageBar({
   if (!usage.configured) {
     return (
       <div
-        className="flex items-center gap-2 text-xs text-[var(--wp-muted)]"
+        className="flex items-center gap-2 text-xs text-muted"
         aria-label="AI Quota Usage Bar"
         data-testid="usage-bar-unconfigured"
       >
@@ -100,10 +100,10 @@ export function UsageBar({
   const ag = formatAntigravityStatus(usage.antigravity, nowMs);
   const agToneClass =
     ag.tone === 'ready'
-      ? 'text-[var(--wp-good)]'
+      ? 'text-good'
       : ag.tone === 'cooldown'
-        ? 'text-[var(--wp-warn)]'
-        : 'text-[var(--wp-bad)]';
+        ? 'text-warn'
+        : 'text-bad';
 
   return (
     <div
@@ -111,16 +111,16 @@ export function UsageBar({
       aria-label="AI Quota Usage Bar"
       data-testid="usage-bar"
     >
-      <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--wp-muted)]">
-        <Cpu className="h-3.5 w-3.5 text-[var(--wp-accent)]" />
+      <div className="flex items-center gap-2 text-xs font-medium text-muted">
+        <Cpu className="h-3.5 w-3.5 text-accent-strong" />
         <span>Claude</span>
         {!usage.bridgeReachable ? (
-          <span className="text-[var(--wp-bad)]" data-testid="usage-bridge-offline">
+          <span className="text-bad" data-testid="usage-bridge-offline">
             bridge offline
           </span>
         ) : usage.claudeStale ? (
           <span
-            className="text-[var(--wp-warn)]"
+            className="text-warn"
             data-testid="usage-claude-stale"
             title={usage.updatedAt ? `Last update ${usage.updatedAt}` : 'No Claude usage data yet'}
           >
@@ -132,9 +132,9 @@ export function UsageBar({
       <WindowMeter label="5h" window={usage.claude5h} nowMs={nowMs} />
       <WindowMeter label="7d" window={usage.claude7d} nowMs={nowMs} />
 
-      <div className="paper-sheet flex items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-xs">
-        <Sparkles className="h-3.5 w-3.5 text-[var(--wp-accent)]" />
-        <span className="font-medium text-[var(--wp-muted)]">Antigravity</span>
+      <div className="paper-sheet flex items-center gap-2 rounded-md px-3 py-2 text-xs">
+        <Sparkles className="h-3.5 w-3.5 text-accent-strong" />
+        <span className="font-medium text-muted">Antigravity</span>
         <span className="font-mono-meta font-semibold">{ag.callsLabel}</span>
         <span className={cn('font-medium', agToneClass)}>{ag.label}</span>
       </div>

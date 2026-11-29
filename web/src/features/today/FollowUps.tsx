@@ -70,7 +70,7 @@ export function FollowUpRow({
       <RowTitle company={item.company} role={item.role} onOpen={onOpen}>
         {item.overdue ? <Badge variant="danger">Overdue</Badge> : null}
       </RowTitle>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--wp-muted)]">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <StageBadge stage={stageFromApi(item.stage)} />
         <span>
           {item.overdue ? 'Was due' : 'Due'} {formatWhen(item.dueAt)}
@@ -78,7 +78,7 @@ export function FollowUpRow({
         {item.followupCount > 0 ? <span>· {item.followupCount} done before</span> : null}
       </div>
       {item.calendarStartsAt ? (
-        <div className="space-y-1.5 rounded-[10px] bg-[var(--wp-raised)] px-3 py-2 text-xs text-[var(--wp-secondary)]">
+        <div className="space-y-2 rounded-md bg-raised px-3 py-2 text-xs text-secondary">
           <p>
             Calendar reminder: {formatWhen(item.calendarStartsAt)}. Done and Snooze don’t change
             it; move or delete it in Google Calendar.
@@ -113,7 +113,7 @@ export function FollowUpRow({
         </Button>
       </div>
       {choosing ? (
-        <div className="space-y-2 rounded-[12px] border border-[var(--wp-hairline)] p-3">
+        <div className="space-y-2 rounded-lg border border-hairline p-3">
           <div className="flex flex-wrap gap-2">
             {SNOOZE.map((option) => (
               <Button
@@ -127,10 +127,10 @@ export function FollowUpRow({
               </Button>
             ))}
           </div>
-          <p className="text-xs text-[var(--wp-muted)]">These are 9:00 in the morning, your time.</p>
+          <p className="text-xs text-muted">These are 9:00 in the morning, your time.</p>
           <form onSubmit={submitCustom} className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 space-y-1">
-              <span className="text-xs text-[var(--wp-muted)]">Or pick a time</span>
+              <span className="text-xs text-muted">Or pick a time</span>
               <Input
                 type="datetime-local"
                 className="block min-h-11 min-w-0 max-w-full appearance-none"
@@ -143,7 +143,7 @@ export function FollowUpRow({
             </Button>
           </form>
           {custom && !customOk ? (
-            <p className="text-xs text-[var(--wp-bad)]">Pick a time that is still ahead.</p>
+            <p className="text-xs text-bad">Pick a time that is still ahead.</p>
           ) : null}
         </div>
       ) : null}

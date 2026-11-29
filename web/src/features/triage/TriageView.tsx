@@ -33,7 +33,7 @@ import { TriageList } from './TriageList';
 import { UndoHistory } from './UndoHistory';
 import { describeEntry, useVerdicts, type BulkFailure } from './verdictStore';
 
-const headerButton = 'tap-control paper-sheet relative flex h-11 w-11 items-center justify-center rounded-[12px] text-[var(--wp-ink)]';
+const headerButton = 'tap-control paper-sheet relative flex h-11 w-11 items-center justify-center rounded-lg text-primary';
 
 /** True while a keystroke belongs to a field, a dialog or the browser. */
 function shortcutBlocked(e: KeyboardEvent): boolean {
@@ -199,7 +199,7 @@ export function TriageView({
   const left =
     jobs.length === queue.length ? `${queue.length} left` : `${jobs.length} of ${queue.length} shown`;
   const lastVerdict = latest ? (
-    <p role="status" className="min-w-0 truncate text-sm text-[var(--wp-secondary)]">
+    <p role="status" className="min-w-0 truncate text-sm text-secondary">
       {describeEntry(latest)}
     </p>
   ) : null;
@@ -226,15 +226,15 @@ export function TriageView({
       />
 
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-xs text-[var(--wp-secondary)]" data-testid="triage-counts">
+        <p className="min-w-0 text-xs text-secondary" data-testid="triage-counts">
           {jobsQuery.data ? (
             <>
-              <span className="block font-medium text-[var(--wp-ink)]">{left}</span>
+              <span className="block font-medium text-primary">{left}</span>
               <span className="block">{decidedCount} decided this session</span>
             </>
           ) : null}
         </p>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={openQuickAdd} aria-label="Add job URL" className={headerButton}>
             <Plus className="h-5 w-5" />
           </button>
@@ -263,14 +263,14 @@ export function TriageView({
           >
             <SlidersHorizontal className="h-5 w-5" />
             {filtering || prefs.sort !== 'score' ? (
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--wp-accent)]" />
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent" />
             ) : null}
           </button>
         </div>
       </div>
 
       {filtersOpen ? (
-        <div className="paper-sheet space-y-3 rounded-[14px] p-3" data-testid="triage-filters">
+        <div className="paper-sheet space-y-3 rounded-lg p-3" data-testid="triage-filters">
           <Input
             type="search"
             aria-label="Search the queue"
@@ -310,7 +310,7 @@ export function TriageView({
       ) : null}
 
       <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--wp-raised)]"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
         role="progressbar"
         aria-label="Share of the queue decided"
         aria-valuemin={0}
@@ -318,7 +318,7 @@ export function TriageView({
         aria-valuenow={Math.round(progress)}
       >
         <div
-          className="h-full rounded-full bg-[var(--wp-good)] [transition:width_300ms_var(--ease-calm)]"
+          className="h-full rounded-full bg-good [transition:width_300ms_var(--ease-calm)]"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -340,7 +340,7 @@ export function TriageView({
       ) : null}
 
       {jobsQuery.isLoading ? (
-        <Skeleton className="h-96 w-full rounded-[22px]" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       ) : jobsQuery.isError && !jobsQuery.data ? (
         <Empty
           title="Could not load your jobs"
@@ -392,7 +392,7 @@ export function TriageView({
             onOpen={onSelectRole}
           />
           {latest ? (
-            <div className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[14px] py-1.5 pl-4 pr-2 md:bottom-3">
+            <div className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg py-2 pl-4 pr-2 md:bottom-3">
               {lastVerdict}
               <Button className="min-h-11 shrink-0" onClick={undoLatest} aria-label="Undo">
                 <Undo2 className="h-4 w-4" />
@@ -418,7 +418,7 @@ export function TriageView({
           {current ? (
             <div
               ref={dockRef}
-              className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-2 bg-[var(--wp-canvas)] px-2 pb-1 md:bottom-0"
+              className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-2 bg-canvas px-2 pb-1 md:bottom-0"
             >
               <ActionDock
                 status={lastVerdict}
@@ -452,13 +452,13 @@ export function TriageView({
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
           <div className="flex items-center justify-between">
             <SheetTitle className="text-base font-medium">Queue browser</SheetTitle>
-            <SheetClose className="tap-control min-h-11 rounded-[10px] bg-[var(--wp-raised)] px-4 text-xs font-medium">
+            <SheetClose className="tap-control min-h-11 rounded-md bg-raised px-4 text-xs font-medium">
               Done
             </SheetClose>
           </div>
-          <div className="paper-sheet min-h-0 flex-1 divide-y divide-[var(--wp-hairline)] overflow-y-auto rounded-[14px]">
+          <div className="paper-sheet min-h-0 flex-1 divide-y divide-hairline overflow-y-auto rounded-lg">
             {jobs.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[var(--wp-muted)]">
+              <div className="p-6 text-center text-xs text-muted">
                 No jobs waiting for review
               </div>
             ) : (
@@ -471,11 +471,11 @@ export function TriageView({
                     changePrefs({ mode: 'deck' });
                     setBrowserOpen(false);
                   }}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--wp-raised)]/45"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised/45"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{j.title}</span>
-                    <span className="block truncate text-xs text-[var(--wp-muted)]">
+                    <span className="block truncate text-xs text-muted">
                       {[j.company, j.location].filter(Boolean).join(' · ')}
                     </span>
                   </span>

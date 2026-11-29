@@ -46,7 +46,7 @@ const TRIAGE_TITLES: Record<string, string> = {
   pending_scoring: 'Sent back to triage',
 };
 
-const UNKNOWN: KindStyle = { label: 'Update', color: 'var(--wp-muted)', icon: Sparkles };
+const UNKNOWN: KindStyle = { label: 'Update', color: 'var(--text-muted)', icon: Sparkles };
 
 /** How one timeline line looks and reads. */
 export function describeItem(item: TimelineItem): KindStyle & { title: string } {
@@ -73,11 +73,11 @@ export function describeItem(item: TimelineItem): KindStyle & { title: string } 
         };
       }
       if (item.kind === 'followup') {
-        return { label: 'Follow-up', color: 'var(--wp-good)', icon: Check, title: 'Follow-up done' };
+        return { label: 'Follow-up', color: 'var(--status-good)', icon: Check, title: 'Follow-up done' };
       }
       return {
         label: 'Triage',
-        color: 'var(--wp-accent)',
+        color: 'var(--accent)',
         icon: Bookmark,
         title: TRIAGE_TITLES[to] ?? `Triage: ${to.replaceAll('_', ' ')}`,
       };

@@ -12,7 +12,7 @@ export { Empty } from './Empty';
 export { Input, Textarea } from './Input';
 export { Kbd } from './Kbd';
 export { Meter } from './Meter';
-export { Card, InsetGroup, InsetRow, PaperSheet, SectionHeader } from './PaperSheet';
+export { InsetGroup, InsetRow, PaperSheet, SectionHeader } from './PaperSheet';
 export { PopoverContent, PopoverRoot, PopoverTrigger } from './Popover';
 export { SegmentedControl, type SegmentedOption } from './SegmentedControl';
 export { Select, type SelectOption } from './Select';

@@ -86,7 +86,7 @@ function JobActions({ job }: { job: JobDetail }) {
         href={job.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="tap-control inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-3 text-xs font-medium text-[var(--wp-ink)] hover:bg-[var(--wp-raised)]"
+        className="tap-control inline-flex h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised"
       >
         <span>Posting</span>
         <ExternalLink className="h-3.5 w-3.5" />
@@ -99,17 +99,17 @@ function JobHeader({ job }: { job: JobDetail }) {
   const hue = companyHue(job.company);
   return (
     <header
-      className="paper-sheet space-y-4 rounded-[20px] p-5"
+      className="paper-sheet space-y-4 rounded-lg p-5"
       style={{ backgroundImage: `linear-gradient(150deg, ${tint(hue, 14)}, transparent 55%)` }}
     >
       <div className="flex items-start gap-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-[var(--wp-secondary)]">{job.company}</div>
-          <div className="text-xs text-[var(--wp-muted)]">
+          <div className="text-sm font-semibold text-secondary">{job.company}</div>
+          <div className="text-xs text-muted">
             {[job.location, job.compensation].filter(Boolean).join(' · ')}
           </div>
-          <h1 className="font-serif-title mt-1 text-2xl leading-tight text-[var(--wp-ink)]">
+          <h1 className="font-serif-title mt-1 text-2xl leading-tight text-primary">
             {job.title}
           </h1>
         </div>
@@ -150,14 +150,14 @@ export function JobPage({
       <button
         type="button"
         onClick={onBack}
-        className="tap-control inline-flex h-9 items-center gap-1.5 rounded-[10px] pr-3 text-sm font-medium text-[var(--wp-secondary)] hover:text-[var(--wp-ink)]"
+        className="tap-control inline-flex h-9 items-center gap-2 rounded-md pr-3 text-sm font-medium text-secondary hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
         <span>Back</span>
       </button>
 
       {detailQuery.isLoading ? (
-        <Skeleton className="h-56 w-full rounded-[20px]" />
+        <Skeleton className="h-56 w-full rounded-lg" />
       ) : !job ? (
         <Empty
           title="Unable to load this job"
