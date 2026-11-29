@@ -130,7 +130,9 @@ const filesRoute = createRoute({
 const sourcesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sources',
-  component: SourcesView,
+  component: function SourcesRoute() {
+    return <SourcesView onOpenJob={useOpenJob()} />;
+  },
 });
 
 const settingsRoute = createRoute({

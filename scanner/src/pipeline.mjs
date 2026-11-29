@@ -209,6 +209,7 @@ export function processRawJobs(rawJobs, opts = {}) {
 
     const sanitized = sanitizePostingWithGuard(raw);
     const sourceType = raw.sourceType ?? defaultSourceType;
+    const ref = raw.sourceRef ? { sourceRef: raw.sourceRef } : {};
 
     if (raw.preFilterReasonCode) {
       rejected.push({
@@ -221,6 +222,7 @@ export function processRawJobs(rawJobs, opts = {}) {
         reasonDetail: raw.preFilterReasonDetail ?? null,
         sourceType,
         guard: sanitized.guard,
+        ...ref,
       });
       continue;
     }
@@ -255,6 +257,7 @@ export function processRawJobs(rawJobs, opts = {}) {
         reasonDetail: decision.reasonDetail,
         sourceType,
         guard: sanitized.guard,
+        ...ref,
       });
       continue;
     }
@@ -277,6 +280,7 @@ export function processRawJobs(rawJobs, opts = {}) {
       sourceId: typeof raw.sourceId === 'string' && raw.sourceId.trim() ? raw.sourceId.trim() : null,
       jdText: sanitized.jdText,
       guard: sanitized.guard,
+      ...ref,
     });
   }
 

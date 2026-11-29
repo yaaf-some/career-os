@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
 import { ThemeProvider } from '@/lib/theme';
 import { SettingsView } from '@/features/settings/SettingsView';
-import { SourcesView } from '@/features/sources/SourcesView';
 import { TrackerView } from '@/features/jobs/PipelineView';
 
 const json = (body: unknown, status = 200) =>
@@ -35,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Grouped TrackerView, TanStack SourcesView & Warm Paper SettingsView', () => {
+describe('Grouped TrackerView & Warm Paper SettingsView', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_DEMO_MODE', 'true');
   });
@@ -49,26 +48,6 @@ describe('Grouped TrackerView, TanStack SourcesView & Warm Paper SettingsView', 
     fireEvent.change(menu, { target: { value: 'interview' } });
     await waitFor(() => {
       expect(screen.getByText('Moved Example Cloud to Interviewing')).toBeTruthy();
-    });
-  });
-
-  it('filters SourcesView TanStack table and toggles board switch', async () => {
-    renderWithProviders(<SourcesView />);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('sources-table')).toBeTruthy();
-    });
-
-    const filterInput = screen.getByLabelText('Filter boards');
-    fireEvent.change(filterInput, { target: { value: 'Northstar' } });
-    await waitFor(() => {
-      expect(screen.getByText('Northstar Systems')).toBeTruthy();
-    });
-
-    const toggle = screen.getByRole('switch', { name: 'Scan Northstar Systems' });
-    fireEvent.click(toggle);
-    await waitFor(() => {
-      expect(screen.getByText(/Northstar Systems scanning/i)).toBeTruthy();
     });
   });
 

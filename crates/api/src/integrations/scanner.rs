@@ -428,6 +428,20 @@ pub struct SidecarSource {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
     pub enabled: bool,
+    /// Echoed back on every item and error from this source.
+    #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub source_ref: Option<String>,
+    /// Only sent for a source that opted in to Ashby's embed page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ashby: Option<SidecarAshby>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SidecarAshby {
+    pub embed: bool,
+    /// Needed when `careers_url` is not on jobs.ashbyhq.com.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub board: Option<String>,
 }
 
 const SIDECAR_PROVIDERS: &[&str] = &[
@@ -450,7 +464,14 @@ impl SidecarSource {
             careers_url: careers_url.to_string(),
             provider: SIDECAR_PROVIDERS.contains(&p.as_str()).then_some(p),
             enabled: true,
+            source_ref: None,
+            ashby: None,
         }
+    }
+
+    pub fn with_ref(mut self, source_ref: &str) -> Self {
+        self.source_ref = Some(source_ref.to_string());
+        self
     }
 }
 
@@ -465,6 +486,7 @@ pub struct SidecarAccepted {
     pub posted_at: Option<String>,
     pub source_type: Option<String>,
     pub jd_text: Option<String>,
+    pub source_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -477,12 +499,15 @@ pub struct SidecarRejected {
     pub reason_code: String,
     pub reason_detail: Option<String>,
     pub source_type: Option<String>,
+    pub source_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct SidecarError {
     pub target: String,
     pub error: String,
+    #[serde(rename = "sourceRef")]
+    pub source_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
