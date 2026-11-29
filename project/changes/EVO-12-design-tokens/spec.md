@@ -36,7 +36,6 @@ The web app already has a token layer, but it doesn't match the locked visual di
 | No raw hex in JSX | measured above |
 | Base UI wrappers in `components/ui/` | `Dialog`, `Popover`, `Tooltip`, `Select`, `Sheet`, `Tabs`, `Switch` use `@base-ui/react` 1.9.0. No feature file imports Base UI directly |
 | Theme preference (light/dark/system), pre-paint script, follows OS changes | `index.html`, `lib/theme.ts` |
-| Playwright light/dark × desktop/390×844 projects | `e2e/playwright.config.ts` (`desktop`, `mobile` = Pixel 7 at 390×844); a few `emulateMedia` screenshots in `unit-3`, `unit-10` |
 | Reduced-motion handling, iOS input zoom guard, safe areas | `index.css` (reworked below) |
 
 ## Goals
@@ -64,7 +63,7 @@ The web app already has a token layer, but it doesn't match the locked visual di
 - **Theme:** the "system" preference leaves `data-theme` unset, so the root `color-scheme` stays `light dark`. Command palette labels say "Warm Paper Light" / "Monochrome Dark".
 - **Motion:** remove the global `0.01ms` reduced-motion rule; each animation nests its own `prefers-reduced-motion` block that drops movement but keeps color fades. The iOS input rule uses `1rem`, not `16px !important`.
 - **Enforcement:** a vitest `uiContract.test.ts` fails on raw hex, `rgb(`, palette color classes, `-[var(--`, `.5` spacing, `[Npx]` spacing/radius/font size, `rounded-xl`+, and `shadow-*` outside `components/ui/`. A second test parses `index.css` and checks contrast pairs (text ≥4.5:1, controls and `--accent` on surfaces ≥3:1) in both schemes.
-- **Screenshots:** `e2e/specs/ui-contract.spec.ts` saves Today, Jobs, Triage, a job detail, and Settings in light and dark to `e2e/artifacts/` (gitignored) for desktop, Pixel 7 390×844, and a new WebKit iPhone project at 390×844. It also asserts `getComputedStyle(document.body).backgroundColor` per scheme. CI doesn't run e2e today, so the WebKit project only runs locally (`npx playwright install webkit`).
+- **Visual check is manual.** Playwright is being replaced (EVO-17: Rust API tests + Vitest/happy-dom + a few Lightpanda smoke tests; Lightpanda can't take screenshots), so there is no screenshot spec. The automated guard is the two Vitest tests above. Before merge, a short checklist is walked by hand: Today, Jobs, Triage, a job detail and Settings, in light and dark, on desktop and on a real iPhone (installed PWA).
 - **`AGENTS.md`:** append the UI design contract (blueprint section 4, adjusted as above) and the browser policy: Baseline Newly Available allowed when feature-detected and degrading gracefully, no polyfills, must work on current iOS Safari (PWA).
 
 ## Non-Goals
@@ -79,14 +78,14 @@ The web app already has a token layer, but it doesn't match the locked visual di
 1. **Accent contrast:** `#C85A32` fails 4.5:1 for text. Split it into `--accent` (`#C85A32`, fills, focus rings, icons, 3:1 is enough) and `--accent-strong` (`#B0492A`, 5.17:1 on canvas) for accent text and the primary button? (Proposed: yes. Dark `#60A5FA` passes as is.)
 2. **Accent picker:** Settings offers five accents (terracotta, ocean, forest, plum, berry). Remove it? The locked palette has different light and dark accents, and each swatch doubles the contrast pairs to keep passing. (Proposed: remove it; the theme toggle stays.)
 3. **Density:** keep "compact", rebuilt on the grid? Compact would redefine a few semantic tokens (`--row-py`, `--control-min-h`) with `:root[data-density="compact"]` selectors instead of scaling `--spacing` (`design-token-reactivity`, selector approach; no style queries needed). (Proposed: yes.)
-4. **iOS check:** add a WebKit iPhone project used only by the screenshot spec? The current `mobile` project is Chromium. (Proposed: yes, plus the owner's real-iPhone look before merge.)
-5. **Screenshots:** artifacts attached to the PR, no committed pixel baselines? (Proposed: yes. Baselines differ across machines and fonts.)
+4. **iOS check:** with no screenshot tooling, is a manual pass on a real iPhone (installed PWA, light and dark, the 5 pages) enough to cover the iOS Safari policy? (Proposed: yes; the checklist result goes in the PR body.)
+5. **Screenshots in the PR:** attach a few hand-taken screenshots (desktop and iPhone, light and dark) to the PR, nothing committed and no pixel baselines? (Proposed: yes, optional but encouraged.)
 
 ## Design
 
 - **`index.css` layout:** `:root` literal + semantic tokens (two tiers, per `css`) → `@theme inline` mapping → `[data-theme]` overrides only for explicit light or dark → `@layer base` (canvas, text, `accent-color`, `scrollbar-color`, `::selection`, iOS `1rem` rule) → `@layer components` (flat `.paper-sheet`, `.paper-floating` with `--shadow-overlay`, keycap, animations each with nested reduced-motion).
 - **Codemod** (`web/scripts/tokens-codemod.mjs`, committed, kept for later tickets): a fixed map of `--wp-x` → utility suffix (e.g. `text-[var(--wp-muted)]` → `text-muted`, `divide-[var(--wp-hairline)]` → `divide-hairline`). It rewrites only exact matches and prints anything left over. A second pass maps `.5` steps and `rounded-[Npx]` to the nearest on-grid value and lists each change for review.
-- **Nested cards:** each flagged spot (`ProjectReports`, `TimelineCard`, `VersionList`, `VersionPanel`, `TagsNotesCards`, plus any found by eye in the screenshots) keeps the outer sheet and turns inner boxes into `divide-y divide-hairline` rows or plain headings.
+- **Nested cards:** each flagged spot (`ProjectReports`, `TimelineCard`, `VersionList`, `VersionPanel`, `TagsNotesCards`, plus any found in the manual check) keeps the outer sheet and turns inner boxes into `divide-y divide-hairline` rows or plain headings.
 - **Contract test:** walks `web/src` with `node:fs` (no new dependency), with a short allow-list (`components/ui/` may use the overlay shadow; `Confetti` uses `var(--hue-n)` in `style`; the 4 `--fit-*` arbitrary classes until EVO-11).
 
 ## Acceptance Criteria
@@ -97,10 +96,10 @@ The web app already has a token layer, but it doesn't match the locked visual di
 - [ ] `.paper-sheet` has no `box-shadow`; the nested-card script reports 0 nested cards.
 - [ ] `Button` and `Input` render Base UI components; existing component tests still pass.
 - [ ] With "system", `<html>` has no `data-theme` and switching the OS scheme repaints without reload. `theme-color` and manifest colors match `--bg-canvas`.
-- [ ] `ui-contract.spec.ts` writes 30 screenshots (5 pages × 2 schemes × 3 projects) and asserts the body background is `rgb(250, 248, 245)` in light and `rgb(15, 16, 18)` in dark.
+- [ ] The manual checklist (5 pages × light/dark × desktop and real iPhone) is done and recorded in the PR body: canvas is `#FAF8F5` / `#0F1012`, no nested cards, no clipped text at larger text sizes.
 - [ ] `AGENTS.md` contains the UI design contract and the browser policy.
 - [ ] The PR ends with a `### Modern Web Guidance` section listing the guides below.
-- [ ] Full web checks and `cd e2e && npm test` pass; `CI Gate` is green.
+- [ ] Full web checks pass (and the existing `cd e2e && npm test` while it still exists, until EVO-17 removes it); `CI Gate` is green.
 
 ## Docs Impact
 

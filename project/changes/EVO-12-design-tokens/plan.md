@@ -1,6 +1,6 @@
 # EVO-12 plan: design tokens, `ui/` cleanup, UI contract
 
-One PR on a branch from `main` (`feat/EVO-12-design-tokens`). Web only: no Rust or scanner change. Every step ends with the web checks (`cd web && npm run typecheck && npm test && npm run build`). Steps that change what renders also run `cd e2e && npm test`.
+One PR on a branch from `main` (`feat/EVO-12-design-tokens`). Web only: no Rust or scanner change. Every step ends with the web checks (`cd web && npm run typecheck && npm test && npm run build`). Steps that change what renders also run the existing `cd e2e && npm test` while it exists (EVO-17 replaces Playwright; no new Playwright specs are added here).
 
 Guides were retrieved with `npx -y modern-web-guidance@latest retrieve <id>` (2026-11-29). Each step names the guides that shape it.
 
@@ -48,24 +48,25 @@ Guides were retrieved with `npx -y modern-web-guidance@latest retrieve <id>` (20
 7. [ ] **Motion** (`index.css`, components that use the animation classes)
    - Remove the global `*` reduced-motion rule. Each animation class nests its own `@media (prefers-reduced-motion: reduce)` that drops movement and scaling but keeps color and opacity fades.
    - Guides: `motion`.
-   - Verify: web checks; a jsdom test or a manual check with reduced motion in the screenshot spec.
-8. [ ] **Screenshot spec and WebKit project** (new `e2e/specs/ui-contract.spec.ts`, `e2e/playwright.config.ts`, `e2e/README.md`)
-   - Add a `webkit-iphone` project (`devices['iPhone 15']`, viewport 390×844, `testMatch: /ui-contract/`). README notes `npx playwright install webkit`.
-   - For Today, Jobs, Triage, a seeded job detail and Settings, in light and dark (`emulateMedia`), save `artifacts/ui-<page>-<project>-<scheme>.png`. Assert `getComputedStyle(document.body).backgroundColor` per scheme (`rgb(250, 248, 245)` / `rgb(15, 16, 18)`); reading `--bg-canvas` would return the `light-dark()` text. CI doesn't run e2e, so no workflow change; WebKit runs locally.
-   - Guides: `dark-mode`, `respect-os-text-scale` (check one page at 200% text zoom for clipping).
-   - Verify: `cd e2e && npm test` passes. 30 PNGs exist in `e2e/artifacts/`. Attach a light/dark × desktop/390×844 set to the PR.
+   - Verify: web checks; a Vitest check that the global `*` rule is gone; reduced motion is part of the manual checklist.
+8. [ ] **Manual visual checklist** (no files; result goes in the PR body)
+   - Open Today, Jobs, Triage, a job detail and Settings in light and dark, on desktop and on a real iPhone (installed PWA).
+   - Check: canvas and surfaces match the token table; no nested bordered cards; no heavy shadows; one primary CTA per view; text doesn't clip with iOS Larger Text / 200% browser zoom; reduced motion removes movement; `theme-color` matches the canvas in the iOS status bar.
+   - Optionally attach hand-taken screenshots (nothing committed).
+   - Guides: `dark-mode`, `respect-os-text-scale`, `browser-ui-theming`, `motion`.
+   - Verify: every item ticked in the PR body.
 9. [ ] **Contract in `AGENTS.md`, docs** (`AGENTS.md`, `docs/architecture.md`)
-   - Append "UI design contract": semantic tokens only from `index.css` via Tailwind utilities; interactive primitives only from `components/ui/` on Base UI; 4/8px grid, 3 radii, at most 3 font sizes per view; no nested bordered cards; one primary CTA per viewport; shadows only on top-layer UI; `aria-label` on icon-only controls; run `ui-contract.spec.ts` for visual changes; web tickets start with `modern-web-guidance`.
+   - Append "UI design contract": semantic tokens only from `index.css` via Tailwind utilities; interactive primitives only from `components/ui/` on Base UI; 4/8px grid, 3 radii, at most 3 font sizes per view; no nested bordered cards; one primary CTA per viewport; shadows only on top-layer UI; `aria-label` on icon-only controls; walk the manual light/dark × desktop/iPhone checklist for visual changes; web tickets start with `modern-web-guidance`.
    - Append "Browser policy": Baseline Newly Available allowed when feature-detected and degrading gracefully; no polyfills; must work on current iOS Safari (PWA).
    - Add one line on the token layer and the contract test to `docs/architecture.md`.
    - Verify: both sections are present; PII scan of tracked and untracked files is clean.
 10. [ ] **PR**
-    - Commit with the noreply identity. The PR body ends with `### Modern Web Guidance`, listing every guide named above with what it changed, and attaches the screenshots. Do not merge without the owner.
+    - Commit with the noreply identity. The PR body ends with `### Modern Web Guidance`, listing every guide named above with what it changed, and includes the manual checklist result. Do not merge without the owner.
 
 ## Verification (report exact output)
 
 - Rust (not touched; run only if CI asks): `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - Web: `cd web && npm run typecheck && npm test && npm run build`
 - Scanner: not touched (`cd scanner && npm test` only if CI asks)
-- E2E: `cd e2e && npm test` (needs `web` built; ports 18100+)
-- Owner: a quick look on a real iPhone (installed PWA, light and dark) before merge
+- E2E: existing `cd e2e && npm test` only while it exists (needs `web` built; ports 18100+); EVO-17 replaces it
+- Manual: the step 8 checklist (desktop + real iPhone, light and dark)
