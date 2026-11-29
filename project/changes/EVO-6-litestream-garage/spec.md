@@ -1,6 +1,6 @@
 # EVO-6: Litestream to a local Garage S3 for every database
 
-**Status:** Proposed
+**Status:** Approved (2026-11-29; owner accepted every proposed answer)
 **Linear:** JOB-13 (the Linear issue; not related to the old local folder `project/changes/JOB-13-fix-basics`)
 **Track:** B (backups). Depends on EVO-2.
 **Source blueprint:** `docs/specs/01-architecture-edge.md` (Database DR row, phase 2, `litestream.yml` skeleton). `project/evolution.md` overrides it: the target is a self-hosted Garage in compose, not Cloudflare R2.
@@ -79,16 +79,28 @@ The pre-restore nightly snapshot is the fallback.
 
 ## Acceptance Criteria
 
-- [ ] `ALLOWED_TAILSCALE_USER=you@example.com docker compose config -q` passes. `garage` and `litestream` publish no host ports. `app` has no `depends_on` on either.
-- [ ] `scripts/garage-init.sh` run twice succeeds both times and leaves one bucket and one key, with access to that bucket only.
-- [ ] After a write in the app, the drill restores the admin, control and every user database with `integrity_check` = `ok` and a lag under the limit.
-- [ ] Inviting a new household user while the stack runs: within 1 minute, with no restart, the drill lists and restores that user's database. (Or, on the fallback path, after `litestream-config.sh`.)
-- [ ] The drill fails (non-zero exit, names the database) when a replica is missing or the lag is over the limit.
-- [ ] `--list-dbs` output is unchanged. `--list-dbs --paths` adds the relative path. `scripts/backup-db.sh` still runs and produces the same files.
-- [ ] Stopping `garage` leaves the app healthy and writable. Litestream catches up when Garage returns.
-- [ ] A point-in-time restore following the written procedure brings back a row deleted after the chosen timestamp (manual, on a test copy of the stack with `-p career-os-drill`).
-- [ ] (If question 3 is yes) the third-party Trivy job runs on compose changes and is in the `CI Gate` loop. `ci.yml` has a note that the Caddy image joins it in EVO-4.
+- [x] `ALLOWED_TAILSCALE_USER=you@example.com docker compose config -q` passes. `garage` and `litestream` publish no host ports. `app` has no `depends_on` on either.
+- [x] `scripts/garage-init.sh` run twice succeeds both times and leaves one bucket and one key, with access to that bucket only.
+- [x] After a write in the app, the drill restores the admin, control and every user database with `integrity_check` = `ok` and a lag under the limit.
+- [x] Inviting a new household user while the stack runs: within 1 minute, with no restart, the drill lists and restores that user's database. (Or, on the fallback path, after `litestream-config.sh`.)
+- [x] The drill fails (non-zero exit, names the database) when a replica is missing or the lag is over the limit.
+- [x] `--list-dbs` output is unchanged. `--list-dbs --paths` adds the relative path. `scripts/backup-db.sh` still runs and produces the same files.
+- [x] Stopping `garage` leaves the app healthy and writable. Litestream catches up when Garage returns.
+- [x] A point-in-time restore following the written procedure brings back a row deleted after the chosen timestamp (manual, on a test copy of the stack with `-p career-os-drill`).
+- [x] (If question 3 is yes) the third-party Trivy job runs on compose changes and is in the `CI Gate` loop. `ci.yml` has a note that the Caddy image joins it in EVO-4.
 - [ ] Full Rust checks pass, and `CI Gate` is green.
+
+## Changes made during implementation (2026-11-29)
+
+- **Pins:** Litestream `0.5.18-scratch` (newest release) and Garage `v2.5.0` (v2.6.0 was 5 days old), each by tag and multi-arch digest.
+- **The watcher works as hoped.** With `recursive` and `watch` together, a household user invited while the stack ran was replicating 0.3 s later, with no restart. No fallback script was needed. In directory mode the replica path is the path under `users/`, so every replica sits at the database's path inside the volume.
+- **`users/` is created at start-up** (`Registry::open`). Litestream refuses to start when a watched directory is missing, and it was missing until the first invite. `litestream` also waits for `app` to be healthy on a fresh deploy.
+- **Freshness is checked by transaction id, not age.** An idle database has old files, so a lag in minutes would fail falsely. The drill asks the running sidecar to sync (`litestream sync -wait` over a control socket on its tmpfs) and checks that Garage holds that transaction. `CAREER_OS_DRILL_MAX_LAG_MIN` was dropped.
+- **The drill restores by replica URL** (`s3://career-os-litestream/<path>?endpoint=...`). A one-off container without the volume can't resolve directory databases from the config. The one-off sees only Garage and the scratch directory.
+- **No Garage admin token.** The admin API isn't enabled; the CLI works over RPC. So there are three secrets, not four.
+- **Garage runs as root, with `cap_drop: [ALL]`,** as its image ships (its volumes are root-owned). Only Litestream needs the app's UID.
+- **Real restore:** `restore -force` replaces the file and its `-wal`/`-shm`, then `litestream reset` drops the stale local state. Rehearsed: a job deleted after the timestamp came back.
+- **Litestream has 2 fixable HIGH CVEs** in Go dependencies: go-jose JWK DoS and x/net/html DoS. Neither code path is used here. `deploy/trivy/litestream.trivyignore` ignores them until 2027-01-31, so the gate fails again after that unless the digest is bumped. Trivy finds no packages in the static Garage binary.
 
 ## Docs Impact
 

@@ -1,0 +1,52 @@
+# EVO-6: continuous replication of every career-os database to Garage.
+#
+# Two named files plus the users/ directory. The watcher starts replicating a
+# new household user's users/<id>/data.db within seconds, with no restart.
+# Only data.db files under users/ match: Litestream switches what it
+# replicates to WAL mode, so nothing else in the volume may match.
+#
+# Credentials: LITESTREAM_ACCESS_KEY_ID / LITESTREAM_SECRET_ACCESS_KEY from
+# .env (read automatically). The nightly snapshots (scripts/backup-db.sh)
+# stay; this file adds point-in-time history on top.
+
+# 14 days of history (matches CAREER_OS_BACKUP_KEEP_DAYS), one snapshot a day.
+snapshot:
+  interval: 24h
+  retention: 336h
+
+# Control socket on the sidecar's tmpfs, so scripts/restore-drill.sh can ask
+# the running daemon for each database's position (`docker compose exec`).
+socket:
+  enabled: true
+  path: /tmp/litestream.sock
+
+dbs:
+  - path: /var/lib/career-os/career-os.db
+    replica:
+      type: s3
+      bucket: career-os-litestream
+      path: career-os.db
+      endpoint: http://garage:3900
+      region: garage
+      force-path-style: true
+
+  - path: /var/lib/career-os/career-os-control.db
+    replica:
+      type: s3
+      bucket: career-os-litestream
+      path: career-os-control.db
+      endpoint: http://garage:3900
+      region: garage
+      force-path-style: true
+
+  - dir: /var/lib/career-os/users
+    pattern: data.db
+    recursive: true
+    watch: true
+    replica:
+      type: s3
+      bucket: career-os-litestream
+      path: users
+      endpoint: http://garage:3900
+      region: garage
+      force-path-style: true

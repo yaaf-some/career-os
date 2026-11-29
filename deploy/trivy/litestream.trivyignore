@@ -1,0 +1,10 @@
+# Trivy ignores for the pinned Litestream image only (EVO-6, ci.yml
+# docker-thirdparty). Each entry expires, so the gate fails again once a fixed
+# Litestream release is out: bump the digest in docker-compose.yml and drop
+# the entry. Litestream here only talks to the local Garage on the compose
+# network and reads local SQLite files.
+
+# go-jose JWK DoS: Litestream parses no JWKs from untrusted sources.
+CVE-2026-116587 exp:2027-01-31
+# x/net/html DoS: Litestream parses no HTML.
+CVE-2026-78661 exp:2027-01-31

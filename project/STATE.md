@@ -9,6 +9,7 @@
 - **EVO-1** (roadmap, scrubbed blueprints/mockups, skill): PR #58, branch `docs/EVO-1-evolution-blueprints` (worktree `.claude/worktrees/evo-1`).
 - **EVO-2** (= JOB-16 + rework: `X-CareerOS-Client` on every write, folder name in dialogs): branch `feat/JOB-16-google-write-guard`, PR pending/open. Checks: Rust 225+68, clippy/fmt clean, web 170 + typecheck + build, e2e 79+2 pass.
   - **Deploy:** set `GOOGLE_WRITES_ENABLED=true` in the live `.env` (via `env_file`; no compose default) and confirm the admin has an output folder. Local `curl` writes now need `-H 'X-CareerOS-Client: cli'`.
+- **EVO-6** (Litestream → Garage, Linear JOB-13): branch `yaaf-some/evo-6`, PR pending. **Deploy:** add `GARAGE_RPC_SECRET`, `LITESTREAM_ACCESS_KEY_ID`, `LITESTREAM_SECRET_ACCESS_KEY` to the live `.env` (see `.env.example`), `up -d garage`, `scripts/garage-init.sh`, `up -d`, `scripts/restore-drill.sh`; install `com.career-os.restore-drill`. Litestream Trivy ignores expire 2027-01-31.
 - **Next:** owner merges #58 and EVO-2 → create EVO issues in Linear → propose the track tickets (EVO-3, 6, 7, 10, 12, 16 can start in parallel) → Orca workers.
 - **Live:** `main` `ce3136c` (JOB-15). Backup `career-os-*-pre-job15.db`; image `career-os-app:pre-job15`.
 - **Waiting on the owner (not verified):** iPhone swipe/drag/safe areas/install; first real profile Doc move; real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.

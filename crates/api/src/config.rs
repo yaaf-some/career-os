@@ -280,6 +280,38 @@ pub fn sibling_database_url(database_url: &str, file_name: &str) -> String {
     }
 }
 
+/// The file path of a `sqlite:` URL (no scheme, no query). `None` for memory.
+pub fn database_file_path(database_url: &str) -> Option<std::path::PathBuf> {
+    if database_url.contains(":memory:") {
+        return None;
+    }
+    let rest = database_url
+        .strip_prefix("sqlite://")
+        .or_else(|| database_url.strip_prefix("sqlite:"))
+        .unwrap_or(database_url);
+    let path = rest.split('?').next().unwrap_or(rest);
+    (!path.is_empty()).then(|| std::path::PathBuf::from(path))
+}
+
+/// EVO-6: `database_url`'s file relative to the directory holding the admin
+/// database (the data volume), e.g. `users/<id>/data.db`. `None` when the
+/// file is outside that directory, so backups never name a path elsewhere.
+pub fn database_relative_path(admin_database_url: &str, database_url: &str) -> Option<String> {
+    let root = database_file_path(admin_database_url)?
+        .parent()?
+        .to_path_buf();
+    let file = database_file_path(database_url)?;
+    let rel = file.strip_prefix(&root).ok()?;
+    let parts: Vec<String> = rel
+        .components()
+        .map(|c| match c {
+            std::path::Component::Normal(s) => Some(s.to_string_lossy().to_string()),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
 pub const DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS: u64 = 12;
 
 /// Twice daily by default; invalid values fall back to the default, out-of-range values clamp.
@@ -310,6 +342,37 @@ fn env_bool(key: &str, default: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn database_relative_path_is_inside_the_volume() {
+        let admin = "sqlite:///var/lib/career-os/career-os.db?mode=rwc";
+        let control = sibling_database_url(admin, "career-os-control.db");
+        assert_eq!(
+            database_relative_path(admin, admin).as_deref(),
+            Some("career-os.db")
+        );
+        assert_eq!(
+            database_relative_path(admin, &control).as_deref(),
+            Some("career-os-control.db")
+        );
+        assert_eq!(
+            database_relative_path(
+                admin,
+                "sqlite:///var/lib/career-os/users/abc-1/data.db?mode=rwc"
+            )
+            .as_deref(),
+            Some("users/abc-1/data.db")
+        );
+        assert_eq!(
+            database_relative_path(admin, "sqlite:///elsewhere/data.db"),
+            None
+        );
+        assert_eq!(
+            database_relative_path(admin, "sqlite:///var/lib/career-os/../x.db"),
+            None
+        );
+        assert_eq!(database_relative_path(admin, "sqlite::memory:"), None);
+    }
 
     #[test]
     fn sync_interval_defaults_to_twice_daily_and_clamps() {
