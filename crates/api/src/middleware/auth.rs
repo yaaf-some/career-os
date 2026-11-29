@@ -12,7 +12,8 @@ use crate::{
     users::{User, UserCtx, ROLE_ADMIN, STATUS_ACTIVE, STATUS_DISABLED, STATUS_INVITED},
 };
 
-pub const TAILSCALE_USER_HEADER: &str = "Tailscale-User-Login";
+/// The default identity header (`AUTH_USER_HEADER` unset).
+pub const TAILSCALE_USER_HEADER: &str = crate::config::DEFAULT_AUTH_USER_HEADER;
 pub const GOOGLE_CALLBACK_PATH: &str = "/api/auth/google/callback";
 
 /// Placeholder caller for tests and open mode without a user registry.
@@ -57,12 +58,19 @@ fn allowed_before_onboarding(path: &str) -> bool {
         || ONBOARDING_REUSED_PREFIXES.iter().any(|p| under(path, p))
 }
 
-/// Login check and user context (JOB-15). Every request except `/healthz`
-/// must come from a user in the control database; the request then carries
+/// Paths that need no login: liveness and readiness probes.
+fn is_probe(path: &str) -> bool {
+    path == "/healthz" || path == "/readyz"
+}
+
+/// Login check and user context (JOB-15). The login comes from the
+/// configured `AUTH_USER_HEADER` (EVO-3, default `Tailscale-User-Login`).
+/// Every request except `/healthz` and `/readyz` must come from a user in
+/// the control database; the request then carries
 /// that user's own state (`UserCtx`). The Google callback is checked here
 /// only for a known login (or loopback); its handler finds the user from the
 /// OAuth state.
-pub async fn tailscale_auth_middleware(
+pub async fn auth_user_middleware(
     State(base): State<AppState>,
     mut req: Request,
     next: Next,
@@ -75,7 +83,7 @@ pub async fn tailscale_auth_middleware(
         .unwrap_or(false);
     let login = req
         .headers()
-        .get(TAILSCALE_USER_HEADER)
+        .get(&base.config.auth_user_header)
         .and_then(|v| v.to_str().ok())
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
@@ -100,7 +108,7 @@ async fn resolve(
     login: Option<&str>,
     remote_loopback: bool,
 ) -> Result<Option<UserCtx>, AppError> {
-    if path == "/healthz" {
+    if is_probe(path) {
         return Ok(None);
     }
     let registry = base.users.as_ref();
@@ -131,13 +139,14 @@ async fn resolve(
     }
 
     let Some(login) = login else {
-        return Err(AppError::Unauthorized(
-            "missing Tailscale-User-Login header".into(),
-        ));
+        return Err(AppError::Unauthorized(format!(
+            "missing {} header",
+            base.config.auth_user_header
+        )));
     };
     let Some(registry) = registry else {
         // Without a registry only the configured admin login gets in.
-        let expected = base.config.allowed_tailscale_user.as_deref().unwrap_or("");
+        let expected = base.config.allowed_auth_user.as_deref().unwrap_or("");
         if !expected.is_empty() && login.eq_ignore_ascii_case(expected) {
             return Ok(Some(UserCtx {
                 user: open_mode_user(),

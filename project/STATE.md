@@ -27,7 +27,7 @@
 ## Standing Gotchas
 
 - **Writes need `X-CareerOS-Client`** (web sends it; Rust tests use `crate::test_client()`; e2e via `extraHTTPHeaders`, so a "no header" e2e test must use plain `fetch`). Google writes also need `X-CareerOS-Confirm: true` (`confirmedWrite()`; tests `Confirm::yes()`).
-- **Live instance:** `docker compose -p career-os ...`; localhost calls need `Tailscale-User-Login`.
+- **Live instance:** `docker compose -p career-os ...`; localhost calls need the `AUTH_USER_HEADER` header (default `Tailscale-User-Login`). `/readyz` checks the DBs are writable.
 - **Stacked PRs + squash:** retarget the child to `main` *before* merging the parent with `--delete-branch`; never force-push.
 - **Fixtures:** changing `JobDetailResponse` needs `UPDATE_FIXTURES=1 cargo test -p career-os-api jobs_fixture`. `CHECK` changes need table recreation (`0006` pattern).
 - `gh pr edit` fails → `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`. Auto mode blocks `~/.claude/settings.json` and the `automerge` label.

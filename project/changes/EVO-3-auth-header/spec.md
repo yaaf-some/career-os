@@ -1,6 +1,6 @@
 # EVO-3: configurable auth header + `/readyz`
 
-**Status:** Proposed
+**Status:** Approved (2026-11-29; owner accepted every proposed answer)
 **Linear:** JOB-10 (roadmap id `EVO-3`, Track A: edge and auth)
 **Source blueprint:** `docs/specs/01-architecture-edge.md` §2 "Auth", §4.A, §4.C. `project/evolution.md` wins where they differ (no break-glass port).
 
@@ -76,6 +76,15 @@ The variable name `ALLOWED_TAILSCALE_USER` also ties config to one vendor. The b
 - [ ] `/readyz` is in the OpenAPI document. Its body has no paths or error strings.
 - [ ] `docker compose config -q` passes with only `ALLOWED_AUTH_USER` set in the environment, and with only `ALLOWED_TAILSCALE_USER`.
 - [ ] Full Rust, web (if touched) and e2e checks pass, and `CI Gate` is green.
+
+## Changes made during implementation (2026-11-29)
+
+- **No e2e changes.** The project dropped Playwright (EVO-17), so `e2e/` is untouched. Rust TCP tests cover the custom header and `/readyz`.
+- **The probe runs as its own task** with `PRAGMA busy_timeout = 250` around `BEGIN IMMEDIATE`/`ROLLBACK`, then restores 5000. The 1 s timeout only stops waiting; it never cancels a query, so a connection can't go back to the pool inside a transaction. A connection whose rollback fails is detached.
+- **The env config keeps one `env_error`.** `from_env` records an invalid header or conflicting admin names, and `validate_startup` refuses with it.
+- **`/readyz` reads the base state** (it needs the control pool), so `routes_use_the_callers_state` lists `health.rs` twice.
+- **Closed-pool coverage:** the TCP test closes the control pool (`503`, `control_db: false`); a unit test covers a closed base pool.
+- **Compose:** without the `:?` line, the admin login reaches the app only through `.env` (`env_file`). A value set only in the shell is no longer passed.
 
 ## Docs Impact
 
