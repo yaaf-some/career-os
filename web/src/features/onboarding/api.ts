@@ -3,7 +3,7 @@
  * users. Live API only: there is no demo data for these.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, request } from '@/api/core';
+import { ApiError, confirmedWrite, request } from '@/api/core';
 import { outsideWritesKey } from '@/features/settings/connections/outsideWrites';
 
 export interface Me {
@@ -83,9 +83,10 @@ export function useCreateFolderMutation() {
   const refresh = useRefreshOnboarding();
   return useMutation({
     mutationFn: () =>
-      request<{ output_folder_id: string; folder_url: string }>('/api/onboarding/folder', {
-        method: 'POST',
-      }),
+      request<{ output_folder_id: string; folder_url: string }>(
+        '/api/onboarding/folder',
+        confirmedWrite({ method: 'POST' }),
+      ),
     onSuccess: refresh,
   });
 }
@@ -103,10 +104,10 @@ export function useCreateProfileDocsMutation() {
   const refresh = useRefreshOnboarding();
   return useMutation({
     mutationFn: (keys: string[]) =>
-      request<{ results: MoveResult[] }>('/api/profile/docs/move', {
-        method: 'POST',
-        body: JSON.stringify({ keys }),
-      }),
+      request<{ results: MoveResult[] }>(
+        '/api/profile/docs/move',
+        confirmedWrite({ method: 'POST', body: JSON.stringify({ keys }) }),
+      ),
     onSettled: refresh,
   });
 }

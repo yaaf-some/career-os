@@ -24,6 +24,23 @@ use utoipa_swagger_ui::SwaggerUi;
 
 use crate::{middleware::auth::tailscale_auth_middleware, state::AppState};
 
+/// HTTP client for tests that call the full router: it sends the client header
+/// every write needs (EVO-2), as the web app does.
+#[cfg(test)]
+pub(crate) fn test_client() -> reqwest::Client {
+    test_client_builder().build().unwrap()
+}
+
+#[cfg(test)]
+pub(crate) fn test_client_builder() -> reqwest::ClientBuilder {
+    let mut headers = reqwest::header::HeaderMap::new();
+    headers.insert(
+        middleware::csrf::CLIENT_HEADER,
+        reqwest::header::HeaderValue::from_static("test"),
+    );
+    reqwest::Client::builder().default_headers(headers)
+}
+
 pub fn build_router(state: AppState) -> Router {
     let api_router = routes::api_router()
         .merge(SwaggerUi::new("/docs").url("/api/openapi.json", openapi::spec()));
@@ -112,7 +129,7 @@ mod tests {
             .unwrap();
         });
 
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         let base = format!("http://{addr}");
 
         // 1. Health check
@@ -281,7 +298,7 @@ mod tests {
     #[tokio::test]
     async fn disabled_ai_returns_503_and_writes_nothing() {
         let (base, pool, state) = serve_with(Arc::new(crate::ai::DisabledAiProvider)).await;
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         let job_id = ingest_one(&client, &base).await;
 
         for (path, body) in [
@@ -353,7 +370,7 @@ mod tests {
             fake_bridge::TOKEN.into(),
         ));
         let (base, pool, _) = serve_with(provider).await;
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         let job_id = ingest_one(&client, &base).await;
 
         // Invalid routing is rejected; valid routing and auto >= 75 escalation work cleanly.
@@ -491,7 +508,7 @@ mod tests {
     #[tokio::test]
     async fn quick_add_tracker_patch_sync_and_link() {
         let (base, pool, state) = serve_with(Arc::new(MockAiProvider)).await;
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
 
         // AC4: quick-add derives title/company, dedupes by canonical URL.
         let added: serde_json::Value = client
@@ -686,7 +703,7 @@ mod tests {
             },
         )
         .await;
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
 
         // 1. Profile status reports loaded profile metadata.
         let status: serde_json::Value = client
@@ -901,7 +918,7 @@ mod tests {
             .unwrap();
         });
         let base = format!("http://{addr}");
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
 
         // First sync exports and runs Hydrogen digest once.
         let s1: serde_json::Value = client
@@ -1055,7 +1072,7 @@ mod workspace_foundation_tests {
             .await
             .unwrap();
         });
-        let client = reqwest::Client::new();
+        let client = crate::test_client();
         client
             .post(format!("{base}/api/triage/{id}"))
             .json(&serde_json::json!({ "action": "shortlist" }))

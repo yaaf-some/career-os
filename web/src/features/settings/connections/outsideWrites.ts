@@ -36,6 +36,8 @@ export function useOutsideWritesQuery() {
 
 export interface DriveFolders {
   output_folder_id: string | null;
+  /** EVO-2: the folder's name in Drive, when Google could tell us. */
+  output_folder_name?: string | null;
   projects_folder_id: string | null;
   output_source: 'settings' | 'env' | 'none';
   projects_source: 'settings' | 'env' | 'none';

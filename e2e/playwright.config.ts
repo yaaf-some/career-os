@@ -10,7 +10,12 @@ export default defineConfig({
   // Every spec shares one throwaway database.
   workers: 1,
   timeout: 60_000,
-  use: { baseURL: `http://127.0.0.1:${port}`, screenshot: 'only-on-failure' },
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    screenshot: 'only-on-failure',
+    // EVO-2: the API refuses writes without the client header (the web app sends it).
+    extraHTTPHeaders: { 'X-CareerOS-Client': 'e2e' },
+  },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },

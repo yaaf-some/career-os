@@ -2,6 +2,7 @@
 //! Gmail is **drafts only**: this module never sends mail; the user reviews and
 //! sends from Gmail.
 
+use crate::middleware::confirm::Confirm;
 use crate::outside_writes;
 use crate::users::UserState;
 use axum::{extract::Path, Json};
@@ -94,6 +95,7 @@ async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, Ap
 pub async fn save_email_draft(
     UserState(state): UserState,
     Path(job_id): Path<String>,
+    confirm: Confirm,
     Json(req): Json<EmailDraftRequest>,
 ) -> Result<Json<JobDetailResponse>, AppError> {
     if req.subject.len() > 998 || req.body.len() > 100_000 || req.to.len() > 320 {
@@ -130,7 +132,10 @@ pub async fn save_email_draft(
     .await?;
 
     if req.confirmed {
-        // Saved locally first, so a 409 here never loses the text.
+        // Saved locally first, so a refusal here never loses the text. JOB-16:
+        // only the Gmail step needs the confirm header and the kill switch.
+        let idempotency_key = confirm.require()?;
+        outside_writes::ensure_google_writes(&state)?;
         let token = state.require_google_access_token().await?;
         let existing: Option<String> =
             sqlx::query_scalar("SELECT gmail_draft_id FROM email_drafts WHERE application_id = ?1")
@@ -143,12 +148,13 @@ pub async fn save_email_draft(
             body: &req.body,
         };
         // JOB-15: counts against the daily draft limit.
-        let writes = outside_writes::reserve(
+        let writes = outside_writes::reserve_keyed(
             &state,
             outside_writes::Kind::Draft,
             1,
             Some(&job_id),
             &format!("Draft: {}", req.subject),
+            idempotency_key,
         )
         .await?;
         let sent = match existing {
@@ -195,8 +201,11 @@ pub async fn save_email_draft(
 pub async fn create_calendar_reminder(
     UserState(state): UserState,
     Path(job_id): Path<String>,
+    confirm: Confirm,
     Json(req): Json<CalendarReminderRequest>,
 ) -> Result<Json<JobDetailResponse>, AppError> {
+    let idempotency_key = confirm.require()?;
+    outside_writes::ensure_google_writes(&state)?;
     let title = req.title.trim();
     if title.is_empty() || title.len() > 200 || req.notes.len() > 8_000 {
         return Err(AppError::BadRequest(
@@ -218,12 +227,13 @@ pub async fn create_calendar_reminder(
     let token = state.require_google_access_token().await?;
     let notes = (!req.notes.trim().is_empty()).then_some(req.notes.as_str());
     // JOB-15: counts against the daily Calendar limit.
-    let writes = outside_writes::reserve(
+    let writes = outside_writes::reserve_keyed(
         &state,
         outside_writes::Kind::Event,
         1,
         Some(&job_id),
         &format!("Reminder: {title}"),
+        idempotency_key,
     )
     .await?;
     let event = match state
@@ -429,6 +439,7 @@ mod tests {
         let d = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(draft(false, "v1")),
         )
         .await
@@ -442,6 +453,7 @@ mod tests {
         let d = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(draft(true, "v2")),
         )
         .await
@@ -454,6 +466,7 @@ mod tests {
         let _ = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(draft(true, "v3")),
         )
         .await
@@ -468,13 +481,23 @@ mod tests {
         // Bad recipient rejected when sending to Gmail; unknown job is 404.
         let mut bad = draft(true, "x");
         bad.to = "not an email".into();
-        let err = save_email_draft(UserState(st.clone()), Path("job-1".into()), Json(bad))
-            .await
-            .unwrap_err();
+        let err = save_email_draft(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            Json(bad),
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().1, "BAD_REQUEST");
-        let err = save_email_draft(UserState(st), Path("nope".into()), Json(draft(false, "x")))
-            .await
-            .unwrap_err();
+        let err = save_email_draft(
+            UserState(st),
+            Path("nope".into()),
+            Confirm::yes(),
+            Json(draft(false, "x")),
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().1, "NOT_FOUND");
     }
 
@@ -485,6 +508,7 @@ mod tests {
         let err = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(draft(true, "keep me")),
         )
         .await
@@ -503,6 +527,49 @@ mod tests {
         assert!(seen.lock().unwrap().is_empty());
     }
 
+    /// JOB-16: the kill switch and a missing confirm stop only the Gmail step;
+    /// the text is still saved locally.
+    #[tokio::test]
+    async fn a_refused_gmail_step_still_keeps_the_draft_text() {
+        let (base, seen) = fake_google().await;
+        let st = state(&base, true).await;
+        let mut off = st.clone();
+        let mut config = (*off.config).clone();
+        config.google_writes_enabled = false;
+        off.config = Arc::new(config);
+        let err = save_email_draft(
+            UserState(off),
+            Path("job-1".into()),
+            Confirm::yes(),
+            Json(draft(true, "kept while off")),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().1, "GOOGLE_WRITES_DISABLED");
+        let err = save_email_draft(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::default(),
+            Json(draft(true, "kept without confirm")),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().1, "CONFIRM_REQUIRED");
+        let (body, confirmed): (String, bool) =
+            sqlx::query_as("SELECT body, confirmed FROM email_drafts")
+                .fetch_one(&st.pool)
+                .await
+                .unwrap();
+        assert_eq!(body, "kept without confirm");
+        assert!(!confirmed, "Gmail never got it");
+        assert!(seen.lock().unwrap().is_empty());
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM outside_writes")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        assert_eq!(rows, 0);
+    }
+
     #[tokio::test]
     async fn calendar_reminder_creates_linked_event_and_sets_follow_up() {
         let (base, seen) = fake_google().await;
@@ -510,6 +577,7 @@ mod tests {
         let d = create_calendar_reminder(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(CalendarReminderRequest {
                 title: "Follow up with Example Co".into(),
                 starts_at: "2026-12-01T09:00:00-08:00".into(),
@@ -542,6 +610,7 @@ mod tests {
             let err = create_calendar_reminder(
                 UserState(st.clone()),
                 Path("job-1".into()),
+                Confirm::yes(),
                 Json(CalendarReminderRequest {
                     title: "x".into(),
                     starts_at: starts_at.into(),
@@ -557,6 +626,7 @@ mod tests {
         let err = create_calendar_reminder(
             UserState(not_connected),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(CalendarReminderRequest {
                 title: "x".into(),
                 starts_at: "2026-12-02T09:00:00Z".into(),
@@ -588,6 +658,7 @@ mod tests {
         let _ = create_calendar_reminder(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(reminder()),
         )
         .await
@@ -595,6 +666,7 @@ mod tests {
         let err = create_calendar_reminder(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(reminder()),
         )
         .await
@@ -604,6 +676,7 @@ mod tests {
         let _ = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(draft(true, "Hi")),
         )
         .await
@@ -611,6 +684,7 @@ mod tests {
         let err = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(draft(true, "Hi again")),
         )
         .await
@@ -664,6 +738,7 @@ mod tests {
         create_calendar_reminder(
             UserState(offline.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(reminder()),
         )
         .await
@@ -678,6 +753,7 @@ mod tests {
         let d = create_calendar_reminder(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             Json(reminder()),
         )
         .await

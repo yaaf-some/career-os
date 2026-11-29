@@ -6,6 +6,7 @@
 //! onboards, and these routes refuse them, so nothing here can touch the
 //! admin's own profile folder.
 
+use crate::middleware::confirm::Confirm;
 use std::sync::Arc;
 
 use axum::{Extension, Json};
@@ -147,8 +148,12 @@ pub async fn create_folder(
     Caller(caller): Caller,
     UserState(state): UserState,
     registry: Option<Extension<Arc<Registry>>>,
+    confirm: Confirm,
 ) -> Result<Json<CreateFolderResponse>, AppError> {
     require_member(&caller)?;
+    // JOB-16: folders aren't counted, but they are still writes to Google.
+    confirm.require()?;
+    crate::outside_writes::ensure_google_writes(&state)?;
     let _guard = FOLDER_LOCK.lock().await;
     // The cached state may predate a folder saved by the other tap.
     let state = match &registry {
@@ -162,7 +167,17 @@ pub async fn create_folder(
         ));
     }
     let token = state.require_google_access_token().await?;
-    let folder = state.drive.create_folder(&token, FOLDER_NAME).await?;
+    let folder = state
+        .drive
+        .create_folder(
+            &token,
+            FOLDER_NAME,
+            crate::integrations::drive::AppTags {
+                doc_type: "folder",
+                job_id: None,
+            },
+        )
+        .await?;
     tracing::info!(user_id = %caller.id, "created the onboarding Drive folder");
     let _saved = put_drive_folders(
         UserState(state),

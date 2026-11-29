@@ -2,6 +2,8 @@
 //! JOB-12) is a kept version with two new Google Docs. Existing Docs are never
 //! updated.
 
+use crate::integrations::drive::AppTags;
+use crate::middleware::confirm::Confirm;
 use crate::outside_writes;
 use crate::users::UserState;
 use std::{
@@ -229,8 +231,12 @@ async fn standing_preferences(pool: &SqlitePool) -> Result<TailorPreferences, Ap
 pub async fn tailor_job(
     UserState(state): UserState,
     Path(job_id): Path<String>,
+    confirm: Confirm,
     body: Option<Json<TailorJobRequest>>,
 ) -> Result<Json<TailorJobResponse>, AppError> {
+    // JOB-16: before any AI or Google call.
+    let idempotency_key = confirm.require()?;
+    outside_writes::ensure_google_writes(&state)?;
     if !state.ai.is_enabled() {
         return Err(AppError::ServiceUnavailable(
             AI_DISABLED_MESSAGE.to_string(),
@@ -266,14 +272,17 @@ pub async fn tailor_job(
 
     // Check Google auth before spending AI quota.
     let token = state.require_google_access_token().await?;
+    // JOB-16: after Google (the first setup step), still before the AI.
+    let folder = outside_writes::require_output_folder(&state)?;
     // JOB-15: both Docs are reserved before the AI runs, so a run never stops
     // halfway on the daily limit.
-    let writes = outside_writes::reserve(
+    let writes = outside_writes::reserve_keyed(
         &state,
         outside_writes::Kind::Doc,
         2,
         Some(&job_id),
         &format!("Tailor: {} \u{2014} {}", job.company, job.title),
+        idempotency_key,
     )
     .await?;
 
@@ -302,6 +311,7 @@ pub async fn tailor_job(
             job,
             dossier,
             token,
+            folder,
             eval_summary,
             tier: req.tier.unwrap_or(AiTier::Deep),
             instructions,
@@ -322,6 +332,8 @@ struct GenerateInput<'a> {
     job: JobRecord,
     dossier: String,
     token: String,
+    /// JOB-16: the output folder, checked before the AI ran.
+    folder: String,
     eval_summary: Option<String>,
     tier: AiTier,
     instructions: RunInstructions,
@@ -356,7 +368,7 @@ async fn create_and_record_doc(
     guard: &RunGuard,
     writes: (&outside_writes::Reservation, usize),
     state: &AppState,
-    token: &str,
+    (token, folder): (&str, &str),
     job_id: &str,
     kind: &str,
     title: &str,
@@ -375,10 +387,13 @@ async fn create_and_record_doc(
         )
     };
 
-    let folder = state.config.google_drive_output_folder_id.as_deref();
+    let tags = AppTags {
+        doc_type: kind.strip_suffix("_doc").unwrap_or(kind),
+        job_id: Some(job_id),
+    };
     let file = state
         .drive
-        .create_google_doc_from_html(token, title, folder, html)
+        .create_google_doc_from_html(token, title, folder, tags, html)
         .await;
     match &file {
         Ok(created) => {
@@ -445,6 +460,7 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
         job,
         dossier,
         token,
+        folder,
         eval_summary,
         tier,
         instructions,
@@ -535,7 +551,7 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
         &guard,
         (writes, 0),
         &state,
-        &token,
+        (&token, &folder),
         &job_id,
         "resume_doc",
         &named(resume_title),
@@ -548,7 +564,7 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
         &guard,
         (writes, 1),
         &state,
-        &token,
+        (&token, &folder),
         &job_id,
         "cover_doc",
         &named(cover_title),
@@ -1099,9 +1115,14 @@ mod tests {
             true,
         )
         .await;
-        let err = tailor_job(UserState(st_disabled), Path("job-1".into()), None)
-            .await
-            .unwrap_err();
+        let err = tailor_job(
+            UserState(st_disabled),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 503);
 
         // 2. Missing job -> 404 (0 AI calls)
@@ -1110,26 +1131,73 @@ mod tests {
             calls: calls.clone(),
         });
         let st_ok = build_state(ai.clone(), &drive_base, profile_dir.clone(), true).await;
-        let err = tailor_job(UserState(st_ok), Path("missing".into()), None)
-            .await
-            .unwrap_err();
+        let err = tailor_job(
+            UserState(st_ok),
+            Path("missing".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 404);
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        // JOB-16: no confirm -> 428; no output folder -> 409 (0 AI calls).
+        let st = build_state(ai.clone(), &drive_base, profile_dir.clone(), true).await;
+        let err = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::default(),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(
+            err.status_and_code(),
+            (
+                axum::http::StatusCode::PRECONDITION_REQUIRED,
+                "CONFIRM_REQUIRED"
+            )
+        );
+        let mut no_folder = st.clone();
+        let mut config = (*no_folder.config).clone();
+        config.google_drive_output_folder_id = None;
+        no_folder.config = Arc::new(config);
+        let err = tailor_job(
+            UserState(no_folder),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().1, "OUTPUT_FOLDER_REQUIRED");
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
         // 3. Profile not loaded -> 409 PROFILE_NOT_LOADED (0 AI calls)
         let missing_profile = std::env::temp_dir().join(format!("missing-profile-{}", new_id()));
         let st_no_profile = build_state(ai.clone(), &drive_base, missing_profile, true).await;
-        let err = tailor_job(UserState(st_no_profile), Path("job-1".into()), None)
-            .await
-            .unwrap_err();
+        let err = tailor_job(
+            UserState(st_no_profile),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().1, "PROFILE_NOT_LOADED");
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
         // 4. Google not connected -> 409 GOOGLE_NOT_CONNECTED (0 AI calls)
         let st_no_google = build_state(ai, &drive_base, profile_dir.clone(), false).await;
-        let err = tailor_job(UserState(st_no_google), Path("job-1".into()), None)
-            .await
-            .unwrap_err();
+        let err = tailor_job(
+            UserState(st_no_google),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().1, "GOOGLE_NOT_CONNECTED");
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
@@ -1146,10 +1214,15 @@ mod tests {
         });
         let st = build_state(ai, &drive_base, profile_dir.clone(), true).await;
 
-        let res = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
-            .await
-            .unwrap()
-            .0;
+        let res = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap()
+        .0;
 
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert_eq!(res.tier, AiTier::Deep);
@@ -1199,9 +1272,14 @@ mod tests {
         cfg.outside_write_limits.docs = 3;
         st.config = Arc::new(cfg);
 
-        let _ = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
-            .await
-            .unwrap();
+        let _ = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap();
         let rows: Vec<(String, Option<String>)> = sqlx::query_as(
             "SELECT status, target_id FROM outside_writes WHERE kind = 'doc' ORDER BY created_at",
         )
@@ -1216,9 +1294,14 @@ mod tests {
             ]
         );
 
-        let err = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
-            .await
-            .unwrap_err();
+        let err = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
         assert!(err.to_string().contains("This needs 2; 1 left"), "{err}");
         assert_eq!(calls.load(Ordering::SeqCst), 1);
@@ -1301,10 +1384,15 @@ mod tests {
         });
         let st = build_state(ai, &drive_base, profile_dir.clone(), true).await;
 
-        let first = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
-            .await
-            .unwrap()
-            .0;
+        let first = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap()
+        .0;
         let saved = put_tailor_preferences(
             UserState(st.clone()),
             Json(UpdateTailorPreferencesRequest {
@@ -1318,6 +1406,7 @@ mod tests {
         let second = tailor_job(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             request(AiTier::Fast, " Warmer letter. "),
         )
         .await
@@ -1445,6 +1534,7 @@ mod tests {
         let err = tailor_job(
             UserState(st.clone()),
             Path("job-1".into()),
+            Confirm::yes(),
             request(AiTier::Deep, &long),
         )
         .await
@@ -1476,9 +1566,14 @@ mod tests {
     /// Runs one tailor that must fail part way, returning the message and what
     /// the app recorded.
     async fn fail_run(st: &AppState) -> (String, TailorVersionsResponse) {
-        let err = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
-            .await
-            .unwrap_err();
+        let err = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap_err();
         assert_eq!(err.status_and_code().1, "TAILOR_INCOMPLETE");
         let list = list_tailor_versions(UserState(st.clone()), Path("job-1".into()))
             .await
@@ -1528,7 +1623,12 @@ mod tests {
                 .0
         };
 
-        let request = tokio::spawn(tailor_job(UserState(st.clone()), Path(job.clone()), None));
+        let request = tokio::spawn(tailor_job(
+            UserState(st.clone()),
+            Path(job.clone()),
+            Confirm::yes(),
+            None,
+        ));
         cover_started.notified().await;
         let during = list().await;
         assert!(during.generating);

@@ -53,6 +53,7 @@ SCANNER_PID=$!
   STATIC_DIR="$ROOT/web/dist" \
   SCANNER_URL="http://127.0.0.1:$SCANNER_PORT" \
   AI_DEMO_MODE=true \
+  GOOGLE_WRITES_ENABLED=true \
   "${auth_env[@]}" \
   CAREER_OS_SCHEDULER_ENABLED=false \
   "${CARGO_TARGET_DIR:-$ROOT/target}/debug/career-os-api" &

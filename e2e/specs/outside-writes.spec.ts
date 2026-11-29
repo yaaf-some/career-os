@@ -66,3 +66,37 @@ test('settings show daily limits and refuse the same folder twice', async ({ pag
   await folders.getByRole('button', { name: 'Save folders' }).click();
   await expect(folders).not.toContainText('Set here.');
 });
+
+// JOB-16: Google writes need the confirm header and an output folder.
+test('a Google write without the confirm header is refused', async ({ request }) => {
+  const id = await addJob(request, `noconfirm-${Date.now()}`);
+  const res = await request.post(`/api/jobs/${id}/calendar-reminder`, {
+    data: { title: 'Follow up', startsAt: '2030-01-01T17:00:00Z', notes: '' },
+  });
+  expect(res.status()).toBe(428);
+  expect((await res.json()).code).toBe('CONFIRM_REQUIRED');
+  const writes = await (await request.get('/api/outside-writes')).json();
+  expect(writes.writes).toEqual([]);
+});
+
+test('confirming a Google write sends the confirm header and a key', async ({
+  page,
+  request,
+}) => {
+  const id = await addJob(request, `confirm-${Date.now()}`);
+  const headers: Record<string, string>[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && /\/tailor$/.test(req.url())) headers.push(req.headers());
+  });
+
+  await page.goto(`/jobs/${id}`);
+  await page.getByRole('tab', { name: 'Documents' }).click();
+  await page.getByRole('button', { name: 'Tailor to Google Docs' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create Docs' }).click();
+
+  // No Google here, so the run stops at that check (the folder check comes next).
+  await expect(page.getByText('Connect Google in Settings first').first()).toBeVisible();
+  expect(headers).toHaveLength(1);
+  expect(headers[0]['x-careeros-confirm']).toBe('true');
+  expect(headers[0]['idempotency-key']).toBeTruthy();
+});
