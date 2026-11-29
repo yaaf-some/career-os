@@ -1,13 +1,11 @@
+use crate::users::UserState;
 mod board_link;
 pub mod filtered;
 pub mod presets;
 
 use std::collections::HashMap;
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
@@ -291,7 +289,7 @@ const NOT_AN_ASHBY_BOARD: &str = "the embedded board option needs an Ashby sourc
     tag = "sources"
 )]
 pub async fn list_sources(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<ListSourcesResponse>, AppError> {
     Ok(Json(ListSourcesResponse {
         sources: load_sources(&state.pool, "ORDER BY s.company COLLATE NOCASE ASC").await?,
@@ -310,7 +308,7 @@ pub async fn list_sources(
     tag = "sources"
 )]
 pub async fn create_source(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<CreateSourceRequest>,
 ) -> Result<Json<SourceRecord>, AppError> {
     let company = clean_company(&req.company)?;
@@ -364,7 +362,7 @@ pub async fn create_source(
     tag = "sources"
 )]
 pub async fn update_source(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<UpdateSourceRequest>,
 ) -> Result<Json<SourceRecord>, AppError> {
@@ -467,7 +465,7 @@ pub struct DeleteSourceResponse {
     tag = "sources"
 )]
 pub async fn delete_source(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<DeleteSourceResponse>, AppError> {
     let jobs_kept = load_source(&state.pool, &id).await?.matched_count;
@@ -495,7 +493,7 @@ pub async fn delete_source(
     tag = "sources"
 )]
 pub async fn trigger_scan(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<TriggerScanRequest>,
 ) -> Result<Json<TriggerScanResponse>, AppError> {
     let outcome = run_ats_scan(&state, req.source_id.as_deref()).await?;
@@ -864,6 +862,7 @@ mod sidecar_tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         }
     }
@@ -918,7 +917,7 @@ mod sidecar_tests {
             .unwrap();
         assert_eq!(status, "partial");
 
-        let list = list_sources(State(st.clone())).await.unwrap().0;
+        let list = list_sources(UserState(st.clone())).await.unwrap().0;
         let acme = list.sources.iter().find(|s| s.id == "s1").unwrap();
         assert_eq!(acme.matched_count, 1);
         assert_eq!(list.filtered_audit.len(), 1);

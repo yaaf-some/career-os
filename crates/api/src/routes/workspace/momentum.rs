@@ -3,9 +3,10 @@
 //! and weeks, because only it knows the user's time zone. Archived jobs are left
 //! out of everything here.
 
+use crate::users::UserState;
 use std::collections::HashMap;
 
-use axum::{extract::State, Json};
+use axum::Json;
 use chrono::{DateTime, Duration, NaiveDate, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqlitePool};
@@ -260,9 +261,7 @@ pub async fn build_momentum(
     responses((status = 200, description = "Weekly goal, applications, actions, milestones and funnel", body = MomentumResponse)),
     tag = "tracker"
 )]
-pub async fn get_momentum(
-    State(state): State<AppState>,
-) -> Result<Json<MomentumResponse>, AppError> {
+pub async fn get_momentum(UserState(state): UserState) -> Result<Json<MomentumResponse>, AppError> {
     Ok(Json(build_momentum(&state.pool, Utc::now()).await?))
 }
 
@@ -289,7 +288,7 @@ pub struct WeeklyGoalResponse {
     tag = "tracker"
 )]
 pub async fn set_weekly_goal(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<WeeklyGoalRequest>,
 ) -> Result<Json<WeeklyGoalResponse>, AppError> {
     if !(0..=MAX_WEEKLY_GOAL).contains(&req.value) {
@@ -464,7 +463,8 @@ mod tests {
     #[tokio::test]
     async fn weekly_goal_is_set_changed_removed_and_bounded() {
         let state = test_state(seeded_pool().await);
-        let set = |value| set_weekly_goal(State(state.clone()), Json(WeeklyGoalRequest { value }));
+        let set =
+            |value| set_weekly_goal(UserState(state.clone()), Json(WeeklyGoalRequest { value }));
         for (value, want) in [(5, Some(5)), (3, Some(3)), (0, None)] {
             assert_eq!(set(value).await.unwrap().0.weekly_goal, want);
         }

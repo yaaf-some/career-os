@@ -1,0 +1,469 @@
+//! JOB-15: login checks and per-user isolation over real TCP, with real
+//! SQLite files (one per user) in a throwaway folder.
+
+use std::{net::SocketAddr, sync::Arc};
+
+use reqwest::{Client, StatusCode};
+use serde_json::{json, Value};
+use tokio::net::TcpListener;
+
+use super::*;
+use crate::{
+    ai::MockAiProvider, build_router, config::AppConfig, middleware::auth::TAILSCALE_USER_HEADER,
+};
+
+const ADMIN: &str = "admin@household.invalid";
+const MEMBER: &str = "member@household.invalid";
+
+struct TestApp {
+    base: String,
+    registry: Arc<Registry>,
+    dir: PathBuf,
+}
+
+impl Drop for TestApp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn temp_dir() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("career-os-users-test-{}", new_id()));
+    std::fs::create_dir_all(dir.join("profile")).unwrap();
+    dir
+}
+
+fn config(dir: &std::path::Path, admin: Option<&str>, open: bool) -> AppConfig {
+    AppConfig {
+        database_url: format!("sqlite://{}/admin.db?mode=rwc", dir.display()),
+        data_dir: dir.join("profile"),
+        allowed_tailscale_user: admin.map(str::to_string),
+        auth_open: open,
+        scheduler_enabled: false,
+        google_drive_output_folder_id: Some("admin-out".into()),
+        home_location_area: Some("Admin Town".into()),
+        profile_summary: Some("admin summary".into()),
+        ..AppConfig::default()
+    }
+}
+
+async fn registry_for(config: AppConfig) -> Arc<Registry> {
+    let pool = init_pool(&config.database_url).await.unwrap();
+    let template = AppState::for_test(pool, config, Arc::new(MockAiProvider));
+    Registry::open(template).await.unwrap()
+}
+
+async fn start(admin: &str) -> TestApp {
+    let dir = temp_dir();
+    let cfg = config(&dir, Some(admin), false);
+    let registry = registry_for(cfg.clone()).await;
+    registry.bootstrap().await.unwrap();
+    let pool = init_pool(&cfg.database_url).await.unwrap();
+    let state = AppState {
+        users: Some(registry.clone()),
+        ..AppState::for_test(pool, cfg, Arc::new(MockAiProvider))
+    };
+    let app = build_router(state);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(
+            listener,
+            app.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .await
+        .unwrap();
+    });
+    TestApp {
+        base: format!("http://{addr}"),
+        registry,
+        dir,
+    }
+}
+
+async fn send(
+    app: &TestApp,
+    method: &str,
+    path: &str,
+    login: Option<&str>,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let client = Client::new();
+    let url = format!("{}{path}", app.base);
+    let mut req = match method {
+        "POST" => client.post(url),
+        "PUT" => client.put(url),
+        _ => client.get(url),
+    };
+    if let Some(login) = login {
+        req = req.header(TAILSCALE_USER_HEADER, login);
+    }
+    if let Some(body) = body {
+        req = req.json(&body);
+    }
+    let res = req.send().await.unwrap();
+    let status = res.status();
+    let text = res.text().await.unwrap();
+    (status, serde_json::from_str(&text).unwrap_or(Value::Null))
+}
+
+fn job(url: &str, company: &str) -> Value {
+    json!({ "jobs": [{
+        "url": url,
+        "company": company,
+        "title": "Rust Engineer",
+        "location": "Remote",
+        "workplace_type": "remote",
+        "jd_text": "Build services."
+    }]})
+}
+
+fn companies(list: &Value) -> Vec<String> {
+    list["jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|j| j["company"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn bootstrap_creates_one_admin_and_refuses_a_different_login() {
+    let dir = temp_dir();
+    let registry = registry_for(config(&dir, Some("Admin@Household.invalid"), false)).await;
+    let admin = registry.bootstrap().await.unwrap();
+    assert!(admin.is_admin());
+    assert_eq!(admin.tailscale_login, ADMIN);
+    assert_eq!(admin.status, STATUS_ACTIVE);
+    // Same login again: same admin.
+    assert_eq!(registry.bootstrap().await.unwrap().id, admin.id);
+
+    // A different env login can't take over the existing data.
+    let other = registry_for(config(&dir, Some("someone@household.invalid"), false)).await;
+    assert!(other.bootstrap().await.is_err());
+
+    // Open mode keeps the existing admin.
+    let open = registry_for(config(&dir, None, true)).await;
+    assert_eq!(open.bootstrap().await.unwrap().id, admin.id);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn login_checks_fail_closed() {
+    let app = start(ADMIN).await;
+
+    let (status, _) = send(&app, "GET", "/healthz", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _) = send(&app, "GET", "/api/jobs", None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (status, body) = send(
+        &app,
+        "GET",
+        "/api/jobs",
+        Some("intruder@household.invalid"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "NOT_A_USER");
+
+    // Unknown logins can't reach the Google sign-in either.
+    let (status, _) = send(
+        &app,
+        "GET",
+        "/api/auth/google/url",
+        Some("intruder@household.invalid"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, me) = send(
+        &app,
+        "GET",
+        "/api/me",
+        Some("ADMIN@household.invalid"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me["role"], "admin");
+    assert_eq!(me["status"], "active");
+    assert_eq!(me["google_connected"], false);
+}
+
+#[tokio::test]
+async fn invited_disabled_and_non_admin_users_are_limited() {
+    let app = start(ADMIN).await;
+    let member = app
+        .registry
+        .create_user(MEMBER, "Member", Some("member@gmail.invalid"))
+        .await
+        .unwrap();
+    assert_eq!(member.status, STATUS_INVITED);
+
+    let (status, body) = send(&app, "GET", "/api/jobs", Some(MEMBER), None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(body["code"], "ONBOARDING_REQUIRED");
+    let (status, me) = send(&app, "GET", "/api/me", Some(MEMBER), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me["status"], "invited");
+
+    app.registry
+        .set_status(&member.id, STATUS_ACTIVE)
+        .await
+        .unwrap();
+    let (status, body) = send(&app, "GET", "/api/household/users", Some(MEMBER), None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "ADMIN_ONLY");
+
+    app.registry
+        .set_status(&member.id, STATUS_DISABLED)
+        .await
+        .unwrap();
+    let (status, body) = send(&app, "GET", "/api/me", Some(MEMBER), None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "USER_DISABLED");
+
+    let admin = app.registry.admin().await.unwrap().unwrap();
+    assert!(app
+        .registry
+        .set_status(&admin.id, STATUS_DISABLED)
+        .await
+        .is_err());
+    assert!(app
+        .registry
+        .create_user(MEMBER, "Again", None)
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn each_user_sees_only_their_own_data() {
+    let app = start(ADMIN).await;
+    let member = app
+        .registry
+        .create_user(MEMBER, "Member", None)
+        .await
+        .unwrap();
+    app.registry
+        .set_status(&member.id, STATUS_ACTIVE)
+        .await
+        .unwrap();
+
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/jobs/ingest",
+        Some(ADMIN),
+        Some(job("https://example.com/jobs/1", "Admin Co")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/jobs/ingest",
+        Some(MEMBER),
+        Some(job("https://example.com/jobs/2", "Member Co")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    // The same posting can exist once per user.
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/jobs/ingest",
+        Some(MEMBER),
+        Some(job("https://example.com/jobs/1", "Admin Co")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (_, admin_jobs) = send(&app, "GET", "/api/jobs", Some(ADMIN), None).await;
+    assert_eq!(companies(&admin_jobs), vec!["Admin Co"]);
+    let (_, member_jobs) = send(&app, "GET", "/api/jobs", Some(MEMBER), None).await;
+    let mut names = companies(&member_jobs);
+    names.sort();
+    assert_eq!(names, vec!["Admin Co", "Member Co"]);
+
+    // A job id from one user is not found for the other.
+    let admin_job_id = admin_jobs["jobs"][0]["id"].as_str().unwrap().to_string();
+    let (status, _) = send(
+        &app,
+        "GET",
+        &format!("/api/jobs/{admin_job_id}"),
+        Some(MEMBER),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // The member's requests never touched the admin's file.
+    let admin_pool = init_pool(&format!("sqlite://{}/admin.db", app.dir.display()))
+        .await
+        .unwrap();
+    let admin_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
+        .fetch_one(&admin_pool)
+        .await
+        .unwrap();
+    assert_eq!(admin_count, 1);
+
+    // Personal env values stay with the admin.
+    let member_state = app.registry.state_for(&member).await.unwrap();
+    assert!(member_state.config.google_drive_output_folder_id.is_none());
+    assert!(member_state.config.home_location_area.is_none());
+    assert!(member_state.config.profile_summary.is_none());
+    assert!(member_state.linear.is_none());
+    assert_ne!(member_state.config.data_dir, app.dir.join("profile"));
+    let admin = app.registry.admin().await.unwrap().unwrap();
+    let admin_state = app.registry.state_for(&admin).await.unwrap();
+    assert_eq!(
+        admin_state.config.google_drive_output_folder_id.as_deref(),
+        Some("admin-out")
+    );
+
+    // The scheduler runs once per active user.
+    let base = AppState {
+        users: Some(app.registry.clone()),
+        ..admin_state.clone()
+    };
+    assert_eq!(crate::scheduler::scheduled_states(&base).await.len(), 2);
+
+    // Backups cover the control database and both users.
+    let targets = app.registry.backup_targets().await.unwrap();
+    assert_eq!(targets.len(), 3);
+    assert_eq!(targets[0].0, "control");
+}
+
+#[tokio::test]
+async fn drive_folders_come_from_each_users_settings_and_never_match() {
+    let app = start(ADMIN).await;
+    let member = app
+        .registry
+        .create_user(MEMBER, "Member", None)
+        .await
+        .unwrap();
+    let state = app.registry.state_for(&member).await.unwrap();
+    for (key, value) in [
+        (DRIVE_OUTPUT_FOLDER_KEY, "same"),
+        (DRIVE_PROJECTS_FOLDER_KEY, "same"),
+    ] {
+        sqlx::query("INSERT INTO settings (key, value_json) VALUES (?1, ?2)")
+            .bind(key)
+            .bind(serde_json::to_string(value).unwrap())
+            .execute(&state.pool)
+            .await
+            .unwrap();
+    }
+    app.registry.invalidate(&member.id).await;
+    let state = app.registry.state_for(&member).await.unwrap();
+    assert_eq!(
+        state.config.google_drive_projects_folder_id.as_deref(),
+        Some("same")
+    );
+    assert!(state.config.google_drive_output_folder_id.is_none());
+}
+
+#[tokio::test]
+async fn oauth_states_belong_to_one_user_and_are_single_use() {
+    let app = start(ADMIN).await;
+    let member = app
+        .registry
+        .create_user(MEMBER, "Member", None)
+        .await
+        .unwrap();
+
+    app.registry
+        .save_oauth_state(&member.id, "state-1")
+        .await
+        .unwrap();
+    let user = app
+        .registry
+        .take_oauth_state("state-1")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(user.id, member.id);
+    assert!(app
+        .registry
+        .take_oauth_state("state-1")
+        .await
+        .unwrap()
+        .is_none());
+    assert!(app
+        .registry
+        .take_oauth_state("forged")
+        .await
+        .unwrap()
+        .is_none());
+
+    sqlx::query("INSERT INTO oauth_states (state, user_id, created_at) VALUES ('old', ?1, '2020-01-01T00:00:00.000Z')")
+        .bind(&member.id)
+        .execute(app.registry.control())
+        .await
+        .unwrap();
+    assert!(app
+        .registry
+        .take_oauth_state("old")
+        .await
+        .unwrap()
+        .is_none());
+
+    // A callback with a forged state saves nothing and lands on the error page.
+    let client = Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .unwrap();
+    let res = client
+        .get(format!(
+            "{}/api/auth/google/callback?state=forged&code=abc",
+            app.base
+        ))
+        .header(TAILSCALE_USER_HEADER, ADMIN)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::SEE_OTHER);
+    let location = res.headers()["location"].to_str().unwrap();
+    assert!(location.contains("reason=invalid_state"), "{location}");
+}
+
+/// Handlers must use `UserState` (the caller's database). Only these may see
+/// the router's base state: the health probe (no user), the Google connect
+/// URL (to tie its state to the caller) and the callback (finds the user from
+/// the OAuth state).
+#[test]
+fn routes_use_the_callers_state() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/routes");
+    let mut files = Vec::new();
+    walk(&root, &mut files);
+    let mut found = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file).unwrap();
+        // Only non-test code counts.
+        let code = text.split("#[cfg(test)]").next().unwrap_or("");
+        let name = file.strip_prefix(&root).unwrap().display().to_string();
+        for _ in code.matches("State<AppState>") {
+            found.push(name.clone());
+        }
+    }
+    found.sort();
+    assert_eq!(
+        found,
+        vec!["auth.rs", "auth.rs", "health.rs"],
+        "a route reads the base state"
+    );
+}

@@ -1,4 +1,4 @@
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 
 use axum::{
     extract::{ConnectInfo, Request, State},
@@ -6,241 +6,152 @@ use axum::{
     response::{IntoResponse, Response},
 };
 
-use crate::error::AppError;
+use crate::{
+    error::AppError,
+    state::AppState,
+    users::{User, UserCtx, ROLE_ADMIN, STATUS_ACTIVE, STATUS_DISABLED, STATUS_INVITED},
+};
 
 pub const TAILSCALE_USER_HEADER: &str = "Tailscale-User-Login";
 pub const GOOGLE_CALLBACK_PATH: &str = "/api/auth/google/callback";
 
-#[derive(Debug, Clone)]
-pub struct AuthPolicy {
-    pub allowed_tailscale_user: Option<String>,
-    pub exempt_local_google_callback: bool,
-}
-
-impl AuthPolicy {
-    pub fn new(allowed_tailscale_user: Option<String>, exempt_local_google_callback: bool) -> Self {
-        let normalized = allowed_tailscale_user
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty());
-        Self {
-            allowed_tailscale_user: normalized,
-            exempt_local_google_callback,
-        }
+/// Placeholder caller for tests and open mode without a user registry.
+fn open_mode_user() -> User {
+    User {
+        id: "open-mode".into(),
+        tailscale_login: crate::users::OPEN_MODE_LOGIN.into(),
+        display_name: "Admin".into(),
+        google_email: None,
+        role: ROLE_ADMIN.into(),
+        status: STATUS_ACTIVE.into(),
+        created_at: String::new(),
+        onboarded_at: None,
+        db_url: None,
+        data_dir: None,
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum AuthDecision {
-    Allow,
-    Unauthorized(&'static str),
-    Forbidden(&'static str),
+/// Paths an invited user can reach before finishing onboarding.
+fn allowed_before_onboarding(path: &str) -> bool {
+    !path.starts_with("/api/")
+        || path == "/api/me"
+        || path.starts_with("/api/auth/google/")
+        || path.starts_with("/api/onboarding")
 }
 
-pub fn evaluate_auth(
-    policy: &AuthPolicy,
-    path: &str,
-    remote_ip: Option<IpAddr>,
-    tailscale_header: Option<&str>,
-) -> AuthDecision {
-    if path == "/healthz" {
-        return AuthDecision::Allow;
-    }
-
-    if policy.exempt_local_google_callback
-        && path == GOOGLE_CALLBACK_PATH
-        && remote_ip.map(|ip| ip.is_loopback()).unwrap_or(false)
-    {
-        return AuthDecision::Allow;
-    }
-
-    let Some(expected_user) = policy.allowed_tailscale_user.as_deref() else {
-        return AuthDecision::Allow;
-    };
-
-    let Some(actual_user) = tailscale_header.map(str::trim).filter(|s| !s.is_empty()) else {
-        return AuthDecision::Unauthorized("missing Tailscale-User-Login header");
-    };
-
-    if actual_user.eq_ignore_ascii_case(expected_user) {
-        AuthDecision::Allow
-    } else {
-        AuthDecision::Forbidden("Tailscale-User-Login does not match ALLOWED_TAILSCALE_USER")
-    }
-}
-
+/// Login check and user context (JOB-15). Every request except `/healthz`
+/// must come from a user in the control database; the request then carries
+/// that user's own state (`UserCtx`). The Google callback is checked here
+/// only for a known login (or loopback); its handler finds the user from the
+/// OAuth state.
 pub async fn tailscale_auth_middleware(
-    State(policy): State<AuthPolicy>,
-    req: Request,
+    State(base): State<AppState>,
+    mut req: Request,
     next: Next,
 ) -> Response {
     let path = req.uri().path().to_string();
-    let remote_ip = req
+    let remote_loopback = req
         .extensions()
         .get::<ConnectInfo<SocketAddr>>()
-        .map(|ci| ci.0.ip());
-    let tailscale_header = req
+        .map(|ci| ci.0.ip().is_loopback())
+        .unwrap_or(false);
+    let login = req
         .headers()
         .get(TAILSCALE_USER_HEADER)
-        .and_then(|v| v.to_str().ok());
-
-    match evaluate_auth(&policy, &path, remote_ip, tailscale_header) {
-        AuthDecision::Allow => next.run(req).await,
-        AuthDecision::Unauthorized(msg) => AppError::Unauthorized(msg.to_string()).into_response(),
-        AuthDecision::Forbidden(msg) => AppError::Forbidden(msg.to_string()).into_response(),
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    match resolve(&base, &path, login.as_deref(), remote_loopback).await {
+        Ok(Some(ctx)) => {
+            req.extensions_mut().insert(ctx);
+            next.run(req).await
+        }
+        Ok(None) => next.run(req).await,
+        Err(err) => err.into_response(),
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::net::{Ipv4Addr, Ipv6Addr};
+async fn resolve(
+    base: &AppState,
+    path: &str,
+    login: Option<&str>,
+    remote_loopback: bool,
+) -> Result<Option<UserCtx>, AppError> {
+    if path == "/healthz" {
+        return Ok(None);
+    }
+    let registry = base.users.as_ref();
 
-    use axum::{routing::get, Router};
-    use tokio::net::TcpListener;
-
-    #[test]
-    fn unit_auth_decisions_fail_closed() {
-        let policy = AuthPolicy::new(Some("alice@example.ts.net".to_string()), true);
-
-        // /healthz always exempt
-        assert_eq!(
-            evaluate_auth(&policy, "/healthz", None, None),
-            AuthDecision::Allow
-        );
-
-        // Missing header fails closed with Unauthorized
-        assert!(matches!(
-            evaluate_auth(&policy, "/api/jobs", None, None),
-            AuthDecision::Unauthorized(_)
-        ));
-
-        // Empty header fails closed with Unauthorized
-        assert!(matches!(
-            evaluate_auth(&policy, "/api/jobs", None, Some("   ")),
-            AuthDecision::Unauthorized(_)
-        ));
-
-        // Wrong user fails closed with Forbidden
-        assert!(matches!(
-            evaluate_auth(&policy, "/api/jobs", None, Some("bob@example.ts.net")),
-            AuthDecision::Forbidden(_)
-        ));
-
-        // Case-insensitive match succeeds
-        assert_eq!(
-            evaluate_auth(&policy, "/api/jobs", None, Some("Alice@Example.ts.net")),
-            AuthDecision::Allow
-        );
-
-        // Local 127.0.0.1 / ::1 callback exempt when configured
-        assert_eq!(
-            evaluate_auth(
-                &policy,
-                GOOGLE_CALLBACK_PATH,
-                Some(IpAddr::V4(Ipv4Addr::LOCALHOST)),
-                None
-            ),
-            AuthDecision::Allow
-        );
-        assert_eq!(
-            evaluate_auth(
-                &policy,
-                GOOGLE_CALLBACK_PATH,
-                Some(IpAddr::V6(Ipv6Addr::LOCALHOST)),
-                None
-            ),
-            AuthDecision::Allow
-        );
-
-        // Non-loopback callback still requires Tailscale header
-        assert!(matches!(
-            evaluate_auth(
-                &policy,
-                GOOGLE_CALLBACK_PATH,
-                Some(IpAddr::V4(Ipv4Addr::new(100, 64, 0, 5))),
-                None
-            ),
-            AuthDecision::Unauthorized(_)
-        ));
-
-        // Loopback callback fails closed if exemption disabled
-        let strict_policy = AuthPolicy::new(Some("alice@example.ts.net".to_string()), false);
-        assert!(matches!(
-            evaluate_auth(
-                &strict_policy,
-                GOOGLE_CALLBACK_PATH,
-                Some(IpAddr::V4(Ipv4Addr::LOCALHOST)),
-                None
-            ),
-            AuthDecision::Unauthorized(_)
-        ));
-
-        // Unconfigured ALLOWED_TAILSCALE_USER allows local dev
-        let open_policy = AuthPolicy::new(None, true);
-        assert_eq!(
-            evaluate_auth(&open_policy, "/api/jobs", None, None),
-            AuthDecision::Allow
-        );
+    if base.config.auth_open {
+        return Ok(Some(match registry {
+            Some(reg) => {
+                let admin = reg
+                    .admin()
+                    .await?
+                    .ok_or_else(|| AppError::Internal(anyhow::anyhow!("no admin user")))?;
+                let state = reg.state_for(&admin).await?;
+                UserCtx { user: admin, state }
+            }
+            None => UserCtx {
+                user: open_mode_user(),
+                state: base.clone(),
+            },
+        }));
     }
 
-    #[tokio::test]
-    async fn integration_tailscale_middleware_over_tcp() {
-        let policy = AuthPolicy::new(Some("candidate@example.ts.net".to_string()), true);
-        let app = Router::new()
-            .route("/healthz", get(|| async { "ok" }))
-            .route("/api/jobs", get(|| async { "jobs" }))
-            .route("/api/auth/google/callback", get(|| async { "callback" }))
-            .layer(axum::middleware::from_fn_with_state(
-                policy,
-                tailscale_auth_middleware,
-            ));
-
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            axum::serve(
-                listener,
-                app.into_make_service_with_connect_info::<SocketAddr>(),
-            )
-            .await
-            .unwrap();
-        });
-
-        let client = reqwest::Client::new();
-        let base = format!("http://{addr}");
-
-        // /healthz exempt
-        let res = client.get(format!("{base}/healthz")).send().await.unwrap();
-        assert_eq!(res.status(), reqwest::StatusCode::OK);
-
-        // /api/auth/google/callback exempt from 127.0.0.1
-        let res = client
-            .get(format!("{base}/api/auth/google/callback"))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), reqwest::StatusCode::OK);
-
-        // /api/jobs missing header -> 401
-        let res = client.get(format!("{base}/api/jobs")).send().await.unwrap();
-        assert_eq!(res.status(), reqwest::StatusCode::UNAUTHORIZED);
-
-        // /api/jobs wrong user -> 403
-        let res = client
-            .get(format!("{base}/api/jobs"))
-            .header(TAILSCALE_USER_HEADER, "intruder@example.ts.net")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), reqwest::StatusCode::FORBIDDEN);
-
-        // /api/jobs valid user -> 200
-        let res = client
-            .get(format!("{base}/api/jobs"))
-            .header(TAILSCALE_USER_HEADER, "candidate@example.ts.net")
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(res.status(), reqwest::StatusCode::OK);
+    if path == GOOGLE_CALLBACK_PATH
+        && login.is_none()
+        && base.config.exempt_local_google_callback
+        && remote_loopback
+    {
+        return Ok(None);
     }
+
+    let Some(login) = login else {
+        return Err(AppError::Unauthorized(
+            "missing Tailscale-User-Login header".into(),
+        ));
+    };
+    let Some(registry) = registry else {
+        // Without a registry only the configured admin login gets in.
+        let expected = base.config.allowed_tailscale_user.as_deref().unwrap_or("");
+        if !expected.is_empty() && login.eq_ignore_ascii_case(expected) {
+            return Ok(Some(UserCtx {
+                user: open_mode_user(),
+                state: base.clone(),
+            }));
+        }
+        return Err(not_a_user());
+    };
+
+    let Some(user) = registry.find_by_login(login).await? else {
+        return Err(not_a_user());
+    };
+    if user.status == STATUS_DISABLED {
+        return Err(AppError::ForbiddenCode(
+            "USER_DISABLED",
+            "Your access to Career OS is turned off. Ask the admin.".into(),
+        ));
+    }
+    if user.status == STATUS_INVITED && !allowed_before_onboarding(path) {
+        return Err(AppError::ConflictCode(
+            "ONBOARDING_REQUIRED",
+            "Finish setting up your account first.".into(),
+        ));
+    }
+    if path.starts_with("/api/household") && !user.is_admin() {
+        return Err(AppError::ForbiddenCode(
+            "ADMIN_ONLY",
+            "Only the admin can manage household users.".into(),
+        ));
+    }
+    let state = registry.state_for(&user).await?;
+    Ok(Some(UserCtx { user, state }))
+}
+
+fn not_a_user() -> AppError {
+    AppError::ForbiddenCode(
+        "NOT_A_USER",
+        "This Tailscale login isn't set up in Career OS. Ask the admin to add you.".into(),
+    )
 }

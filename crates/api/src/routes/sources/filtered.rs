@@ -1,10 +1,8 @@
 //! Postings the scanner's filters rejected, and keeping one anyway. Every field
 //! here came from a job board: it is data to show, never instructions.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqlitePool};
@@ -13,7 +11,6 @@ use utoipa::ToSchema;
 use crate::{
     error::AppError,
     integrations::scanner::{canonicalize_url_key, ScannedJob},
-    state::AppState,
 };
 
 const MAX_LISTED: i64 = 100;
@@ -83,7 +80,7 @@ struct AuditRow {
     tag = "sources"
 )]
 pub async fn add_filtered(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<AddFilteredResponse>, AppError> {
     let row = sqlx::query_as::<_, AuditRow>(

@@ -1,4 +1,5 @@
-use axum::{extract::State, Json};
+use crate::users::UserState;
+use axum::Json;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -49,7 +50,7 @@ pub struct SyncProjectDocsResponse {
     tag = "profile"
 )]
 pub async fn get_profile_status(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<ProfileStatusResponse>, AppError> {
     let profile = load_effective_profile(&state.pool, &state.config.data_dir).await;
     let targeting = profile.targeting_summary();
@@ -96,7 +97,7 @@ pub async fn get_profile_status(
     tag = "profile"
 )]
 pub async fn sync_project_docs_now(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<SyncProjectDocsResponse>, AppError> {
     if state
         .config

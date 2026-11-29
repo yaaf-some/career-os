@@ -1,9 +1,7 @@
+use crate::users::UserState;
 use std::time::Instant;
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -242,7 +240,7 @@ pub fn build_usage_response(
     tag = "ai"
 )]
 pub async fn score_pending_jobs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<ScorePendingRequest>,
 ) -> Result<Json<ScorePendingResponse>, AppError> {
     let outcome = state.score_pending_batch(req.limit.unwrap_or(10)).await?;
@@ -264,7 +262,7 @@ pub async fn score_pending_jobs(
     tag = "ai"
 )]
 pub async fn rescore_jobs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<RescoreRequest>,
 ) -> Result<Json<RescoreResponse>, AppError> {
     let score_limit = req.score_limit.unwrap_or(0);
@@ -322,7 +320,7 @@ pub async fn rescore_jobs(
     tag = "ai"
 )]
 pub async fn score_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
 ) -> Result<Json<ScoreJobResponse>, AppError> {
     if !state.ai.is_enabled() {
@@ -486,7 +484,7 @@ pub async fn score_job(
     tag = "ai"
 )]
 pub async fn evaluate_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     Json(req): Json<EvaluateJobRequest>,
 ) -> Result<Json<EvaluateJobResponse>, AppError> {
@@ -604,9 +602,7 @@ pub async fn evaluate_job(
     ),
     tag = "ai"
 )]
-pub async fn get_ai_usage(
-    State(state): State<AppState>,
-) -> Result<Json<AiUsageResponse>, AppError> {
+pub async fn get_ai_usage(UserState(state): UserState) -> Result<Json<AiUsageResponse>, AppError> {
     let report = state.ai.usage().await?;
     let db_stats_by_tier = sqlx::query_as::<_, AiUsageTierStat>(
         r#"
@@ -847,7 +843,7 @@ mod tests {
 
         let rescore = |include_skipped| {
             rescore_jobs(
-                State(state.clone()),
+                UserState(state.clone()),
                 Json(RescoreRequest {
                     include_skipped,
                     score_limit: None,
@@ -875,7 +871,7 @@ mod tests {
     #[tokio::test]
     async fn rescoring_one_old_user_skip_keeps_it_a_user_skip() {
         let state = state_with_jobs(&[("old-user-skip", "skipped")]).await;
-        let _ = score_job(State(state.clone()), Path("old-user-skip".into()))
+        let _ = score_job(UserState(state.clone()), Path("old-user-skip".into()))
             .await
             .unwrap();
         // Whatever the new verdict says, the skip is still the user's.
@@ -895,7 +891,7 @@ mod tests {
             ("job-c", "skipped"),
         ])
         .await;
-        let score = |id: &str| score_job(State(state.clone()), Path(id.to_string()));
+        let score = |id: &str| score_job(UserState(state.clone()), Path(id.to_string()));
 
         assert_eq!(
             score("job-a").await.unwrap().0.triage_status,
@@ -942,7 +938,7 @@ mod tests {
     async fn a_score_for_an_outdated_description_is_dropped() {
         let mut state = state_with_jobs(&[("job-a", "pending_scoring")]).await;
         state.ai = std::sync::Arc::new(EditsWhileThinking(state.pool.clone()));
-        let res = score_job(State(state.clone()), Path("job-a".into())).await;
+        let res = score_job(UserState(state.clone()), Path("job-a".into())).await;
         assert!(matches!(res, Err(AppError::Conflict(_))));
         let job: (String, Option<f64>) =
             sqlx::query_as("SELECT triage_status, tier1_score FROM jobs WHERE id = 'job-a'")
@@ -958,7 +954,7 @@ mod tests {
         let state = state_with_jobs(&[("job-a", "pending_triage")]).await;
         for tier in [AiTier::Fast, AiTier::Balanced, AiTier::Deep] {
             let res = evaluate_job(
-                State(state.clone()),
+                UserState(state.clone()),
                 Path("job-a".into()),
                 Json(EvaluateJobRequest { tier: Some(tier) }),
             )

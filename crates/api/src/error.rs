@@ -23,6 +23,10 @@ pub enum AppError {
     #[error("forbidden: {0}")]
     Forbidden(String),
 
+    /// 403 with a specific machine-readable code (e.g. `NOT_A_USER`).
+    #[error("{1}")]
+    ForbiddenCode(&'static str, String),
+
     #[error("not found: {0}")]
     NotFound(String),
 
@@ -61,6 +65,7 @@ impl AppError {
             Self::BadRequest(_) => (StatusCode::BAD_REQUEST, "BAD_REQUEST"),
             Self::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"),
             Self::Forbidden(_) => (StatusCode::FORBIDDEN, "FORBIDDEN"),
+            Self::ForbiddenCode(code, _) => (StatusCode::FORBIDDEN, code),
             Self::NotFound(_) => (StatusCode::NOT_FOUND, "NOT_FOUND"),
             Self::Conflict(_) => (StatusCode::CONFLICT, "CONFLICT"),
             Self::ConflictCode(code, _) => (StatusCode::CONFLICT, code),

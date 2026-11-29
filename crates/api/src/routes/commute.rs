@@ -1,7 +1,5 @@
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -71,7 +69,7 @@ struct CommuteCacheRow {
     tag = "commute"
 )]
 pub async fn get_job_commute(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<CommuteInfoResponse>, AppError> {
     let job = sqlx::query_as::<_, JobLocationRow>(
@@ -143,7 +141,7 @@ pub struct CommuteStatusResponse {
     tag = "commute"
 )]
 pub async fn commute_status(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<CommuteStatusResponse>, AppError> {
     let (home_location_area, travel_mode) = load_commute_prefs(&state).await?;
     Ok(Json(CommuteStatusResponse {
@@ -164,7 +162,7 @@ pub async fn commute_status(
     tag = "commute"
 )]
 pub async fn preview_commute(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<CommutePreviewRequest>,
 ) -> Result<Json<CommuteInfoResponse>, AppError> {
     let dest = req.destination.trim();
@@ -488,17 +486,18 @@ mod tests {
                 format!("http://{addr}/routes"),
             ),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         };
 
-        let remote_res = get_job_commute(State(state.clone()), Path("j-rem".to_string()))
+        let remote_res = get_job_commute(UserState(state.clone()), Path("j-rem".to_string()))
             .await
             .unwrap()
             .0;
         assert!(remote_res.is_remote);
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
-        let first = get_job_commute(State(state.clone()), Path("j-la".to_string()))
+        let first = get_job_commute(UserState(state.clone()), Path("j-la".to_string()))
             .await
             .unwrap()
             .0;
@@ -508,7 +507,7 @@ mod tests {
         assert_eq!(first.duration_minutes, Some(19));
         assert_eq!(calls.load(Ordering::SeqCst), 1);
 
-        let second = get_job_commute(State(state.clone()), Path("j-la".to_string()))
+        let second = get_job_commute(UserState(state.clone()), Path("j-la".to_string()))
             .await
             .unwrap()
             .0;
@@ -537,6 +536,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         };
 
@@ -549,7 +549,7 @@ mod tests {
             (TRAVEL_MODE_KEY, "transit"),
         ] {
             let _saved = upsert_setting(
-                State(state.clone()),
+                UserState(state.clone()),
                 Path(key.to_string()),
                 Json(UpsertSettingRequest {
                     value: serde_json::json!(value),

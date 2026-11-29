@@ -1,10 +1,8 @@
 //! Saved job list views: a name and the filter state the web app encodes in the
 //! URL. The server stores the filters as an opaque, size-limited JSON object.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::FromRow;
@@ -100,7 +98,7 @@ async fn all_views(state: &AppState) -> Result<Json<SavedViewsResponse>, AppErro
     tag = "jobs"
 )]
 pub async fn list_saved_views(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<SavedViewsResponse>, AppError> {
     all_views(&state).await
 }
@@ -117,7 +115,7 @@ pub async fn list_saved_views(
     tag = "jobs"
 )]
 pub async fn create_saved_view(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<CreateSavedViewRequest>,
 ) -> Result<Json<SavedViewsResponse>, AppError> {
     let name = view_name(&req.name)?;
@@ -163,7 +161,7 @@ pub async fn create_saved_view(
     tag = "jobs"
 )]
 pub async fn update_saved_view(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<UpdateSavedViewRequest>,
 ) -> Result<Json<SavedViewsResponse>, AppError> {
@@ -203,7 +201,7 @@ pub async fn update_saved_view(
     tag = "jobs"
 )]
 pub async fn delete_saved_view(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<SavedViewsResponse>, AppError> {
     let res = sqlx::query("DELETE FROM saved_views WHERE id = ?1")
@@ -239,7 +237,7 @@ mod tests {
             name: name.into(),
             query,
         };
-        create_saved_view(State(state.clone()), Json(req))
+        create_saved_view(UserState(state.clone()), Json(req))
             .await
             .map(|j| j.0.views)
     }
@@ -249,7 +247,7 @@ mod tests {
             name: Some(name.into()),
             query: None,
         };
-        update_saved_view(State(state.clone()), Path(id.into()), Json(req))
+        update_saved_view(UserState(state.clone()), Path(id.into()), Json(req))
             .await
             .map(|j| j.0.views)
     }
@@ -281,11 +279,11 @@ mod tests {
             rename(&state, "missing", "New").await,
             Err(AppError::NotFound(_))
         ));
-        let left = delete_saved_view(State(state.clone()), Path(views[0].id.clone()))
+        let left = delete_saved_view(UserState(state.clone()), Path(views[0].id.clone()))
             .await
             .unwrap();
         assert_eq!(left.0.views.len(), 1);
-        assert!(delete_saved_view(State(state), Path("missing".into()))
+        assert!(delete_saved_view(UserState(state), Path("missing".into()))
             .await
             .is_err());
     }

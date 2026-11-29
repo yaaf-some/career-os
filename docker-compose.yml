@@ -33,7 +33,7 @@ services:
       LINEAR_API_KEY: ${LINEAR_API_KEY:-}
       LINEAR_TEAM_ID: ${LINEAR_TEAM_ID:-}
       GOOGLE_SYNC_INTERVAL_HOURS: ${GOOGLE_SYNC_INTERVAL_HOURS:-12}
-      ALLOWED_TAILSCALE_USER: ${ALLOWED_TAILSCALE_USER:-you@example.com}
+      ALLOWED_TAILSCALE_USER: ${ALLOWED_TAILSCALE_USER:?set ALLOWED_TAILSCALE_USER in .env to your Tailscale login}
       STATIC_DIR: /app/static
     volumes:
       - career_os_db:/var/lib/career-os

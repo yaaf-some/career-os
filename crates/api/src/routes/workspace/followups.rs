@@ -1,10 +1,8 @@
 //! Marking a follow-up done. Snoozing is `PATCH /api/tracker` with a new date.
 //! Neither one changes a Google Calendar reminder.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -40,7 +38,7 @@ pub struct CompleteFollowUpResponse {
     tag = "tracker"
 )]
 pub async fn complete_follow_up(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     Json(req): Json<CompleteFollowUpRequest>,
 ) -> Result<Json<CompleteFollowUpResponse>, AppError> {
@@ -96,7 +94,7 @@ mod tests {
 
     async fn done(state: &AppState, due_at: &str) -> Result<i64, AppError> {
         complete_follow_up(
-            State(state.clone()),
+            UserState(state.clone()),
             Path("job-1".into()),
             Json(CompleteFollowUpRequest {
                 due_at: due_at.into(),

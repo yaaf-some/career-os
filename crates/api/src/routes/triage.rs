@@ -1,7 +1,5 @@
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -212,7 +210,7 @@ fn batch_failure(job_id: &str, err: AppError) -> TriageBatchFailure {
     tag = "triage"
 )]
 pub async fn triage_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<TriageRequest>,
 ) -> Result<Json<TriageResponse>, AppError> {
@@ -231,7 +229,7 @@ pub async fn triage_job(
     tag = "triage"
 )]
 pub async fn triage_batch(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<TriageBatchRequest>,
 ) -> Result<Json<TriageBatchResponse>, AppError> {
     if req.job_ids.len() > 100 {
@@ -405,7 +403,7 @@ mod tests {
     async fn batch_reports_the_jobs_it_could_not_update() {
         let state = state_with_jobs().await;
         let Json(out) = triage_batch(
-            State(state),
+            UserState(state),
             Json(TriageBatchRequest {
                 job_ids: vec!["scored".into(), "missing".into()],
                 action: TriageAction::Skip,

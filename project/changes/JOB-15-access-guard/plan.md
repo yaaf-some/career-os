@@ -4,34 +4,36 @@ There are three PRs, merged in order. Each leaves the app working for the admin 
 
 ## PR A: lock down, plus a database per user (admin only, same behavior)
 
-1. [ ] **Control database** (`crates/api/migrations-control/0001_users.sql`, `db.rs`)
+1. [x] **Control database** (`crates/api/migrations-control/0001_users.sql`, `db.rs`)
    - Create `users` and `oauth_states`, with a pool opener for each.
    - Verify: migration tests.
-2. [ ] **Bootstrap and fail-closed start** (`config.rs`, `main.rs`)
+2. [x] **Bootstrap and fail-closed start** (`config.rs`, `main.rs`)
    - Create the admin from env on an empty control database, pointing at the existing database and `DATA_DIR`, and copy the Drive folder IDs into the admin's settings.
    - Add the start-up refusals and open mode.
    - Verify: unit tests for each refusal; run the bootstrap on a copy of the latest backup in the scratchpad and print counts only.
-3. [ ] **`UserCtx` and middleware** (`user_ctx.rs`, `middleware/auth.rs`, `lib.rs`), together with `e2e/run-local.sh` setting `CAREER_OS_AUTH_OPEN=true`
+3. [x] **`UserCtx` and middleware** (`user_ctx.rs`, `middleware/auth.rs`, `lib.rs`), together with `e2e/run-local.sh` setting `CAREER_OS_AUTH_OPEN=true`
    - Look up the user, add the status gates and an admin-only guard, and cache pools.
    - Verify: TCP tests for `401`, `403 NOT_A_USER`, `USER_DISABLED`, `409 ONBOARDING_REQUIRED` and the admin guard; `cd e2e && npm test`.
-4. [ ] **Handlers use the caller's database and folder** (all `routes/**`, `state.rs`, `profile/**`)
+4. [x] **Handlers use the caller's database and folder** (all `routes/**`, `state.rs`, `profile/**`)
    - Replace `state.pool` with `ctx.pool` (252 uses) and `config.data_dir` with `ctx.data_dir`.
    - Read Drive folder IDs and the home location from the user's settings.
    - Verify: the full Rust suite; `grep -rn "state.pool" crates/api/src/routes` finds only control-database uses.
-5. [ ] **Google per user** (`routes/auth.rs`, token loader)
+5. [x] **Google per user** (`routes/auth.rs`, token loader)
    - Store state in `oauth_states`; the callback finds the user from the state; disconnect affects only the caller.
    - Add `GET /api/me`.
    - Verify: fake-Google tests for the right user, a forged, expired or reused state, and disconnect.
-6. [ ] **Scheduler per user** (`scheduler.rs`)
+6. [x] **Scheduler per user** (`scheduler.rs`)
    - Run each job once per active user, keeping each user's failures to that user.
    - Verify: a two-user test with fake upstreams.
-7. [ ] **Backups for every database** (`main.rs` `--backup-stdout --db`, `--list-dbs`, `scripts/backup-db.sh`)
+7. [x] **Backups for every database** (`main.rs` `--backup-stdout --db`, `--list-dbs`, `scripts/backup-db.sh`)
    - Verify: a script test against an e2e instance with two users; each file opens and holds the right counts.
-8. [ ] **Isolation test** (`crates/api/tests/household_isolation.rs`)
+8. [x] **Isolation test** (`crates/api/tests/household_isolation.rs`)
    - With two users, each sees only their own jobs, sources, settings, Today, tracker, files and tokens.
-9. [ ] **Docs for A**
+9. [x] **Docs for A**
    - `docs/trust.md` §1–2, `ADR-005`, `docs/architecture.md` storage and context sections, `.env.example`, and `docker-compose.yml` without the placeholder default.
    - Then PII-scan, commit with the noreply identity, and open PR A.
+
+PR A notes: bootstrap checked on a copy of the 2026-11-29 backup (counts unchanged: 194 jobs, 3 applications, 1 Google token, 57 sources; Google still connected; copy deleted). Login, isolation, OAuth-state, scheduler and backup-target tests are in `crates/api/src/users_tests.rs`; `routes_use_the_callers_state` keeps routes off the base state. E2E: 69 passed, 1 skipped. Not yet run: `scripts/backup-db.sh` against a container with two users (needs the new image; done at deploy).
 
 ## PR B: outside-write guard and confirms
 

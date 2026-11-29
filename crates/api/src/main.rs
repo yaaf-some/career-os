@@ -16,6 +16,7 @@ use career_os_api::{
     openapi::export_openapi_to_file,
     scheduler::spawn_scheduler,
     state::AppState,
+    users::Registry,
 };
 
 #[tokio::main]
@@ -27,7 +28,11 @@ async fn main() -> anyhow::Result<()> {
     // Nightly backup (scripts/backup-db.sh): snapshot the DB and stream it to
     // stdout, since the distroless image has no shell and /tmp is tmpfs.
     if std::env::args().skip(1).any(|a| a == "--backup-stdout") {
-        return backup_to_stdout().await;
+        return backup_to_stdout(arg_value("--db")).await;
+    }
+    // JOB-15: "<id>\t<control|admin|user>" per line, for backups.
+    if std::env::args().skip(1).any(|a| a == "--list-dbs") {
+        return list_dbs().await;
     }
 
     if let Some(export_path) = parse_export_openapi_arg() {
@@ -37,6 +42,14 @@ async fn main() -> anyhow::Result<()> {
 
     init_tracing();
     let config = Arc::new(AppConfig::from_env());
+    // JOB-15: fail closed. A missing or placeholder admin login, open mode on
+    // a public bind, or output folder == projects folder stops the app.
+    if let Err(reason) = config.validate_startup() {
+        anyhow::bail!("refusing to start: {reason}");
+    }
+    if config.auth_open {
+        tracing::warn!("CAREER_OS_AUTH_OPEN=true: no login check, every request acts as the admin (local tests only)");
+    }
 
     let pool = init_pool(&config.database_url).await?;
     let cipher = match &config.token_encryption_key {
@@ -64,10 +77,17 @@ async fn main() -> anyhow::Result<()> {
         calendar: CalendarClient::new(),
         maps: MapsClient::new(config.google_maps_api_key.clone()),
         sync_lock: Default::default(),
+        users: None,
         linear: match (&config.linear_api_key, &config.linear_team_id) {
             (Some(key), Some(_)) => Some(LinearClient::new(key.clone())),
             _ => None,
         },
+    };
+    let registry = Registry::open(state.clone()).await?;
+    registry.bootstrap().await?;
+    let state = AppState {
+        users: Some(registry),
+        ..state
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -87,12 +107,68 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn backup_to_stdout() -> anyhow::Result<()> {
+fn arg_value(name: &str) -> Option<String> {
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == name {
+            return args.next();
+        }
+        if let Some(v) = arg.strip_prefix(&format!("{name}=")) {
+            return Some(v.to_string());
+        }
+    }
+    None
+}
+
+/// Database URLs by backup id: `control`, then each user's id.
+async fn backup_urls(config: &AppConfig) -> anyhow::Result<Vec<(String, String, String)>> {
+    let control_url = config.control_database_url();
+    let control = career_os_api::db::init_control_pool(&control_url).await?;
+    let rows: Vec<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT id, role, db_url FROM users ORDER BY created_at")
+            .fetch_all(&control)
+            .await?;
+    control.close().await;
+    let mut out = vec![("control".to_string(), "control".to_string(), control_url)];
+    for (id, role, db_url) in rows {
+        let url = if role == career_os_api::users::ROLE_ADMIN {
+            config.database_url.clone()
+        } else {
+            match db_url {
+                Some(url) => url,
+                None => continue,
+            }
+        };
+        out.push((id, role, url));
+    }
+    Ok(out)
+}
+
+async fn list_dbs() -> anyhow::Result<()> {
+    let config = AppConfig::from_env();
+    for (id, kind, _) in backup_urls(&config).await? {
+        println!("{id}\t{kind}");
+    }
+    Ok(())
+}
+
+/// Streams a snapshot to stdout: the admin's database by default, or the one
+/// named by `--db control|<user id>`.
+async fn backup_to_stdout(db: Option<String>) -> anyhow::Result<()> {
     use std::io::Write;
     let config = AppConfig::from_env();
+    let url = match db.as_deref() {
+        None => config.database_url.clone(),
+        Some(id) => backup_urls(&config)
+            .await?
+            .into_iter()
+            .find(|(k, _, _)| k == id)
+            .map(|(_, _, url)| url)
+            .ok_or_else(|| anyhow::anyhow!("no database with id {id}"))?,
+    };
     let tmp = std::env::temp_dir().join(format!("career-os-backup-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&tmp);
-    career_os_api::db::backup_into(&config.database_url, &tmp).await?;
+    career_os_api::db::backup_into(&url, &tmp).await?;
     let bytes = std::fs::read(&tmp);
     let _ = std::fs::remove_file(&tmp);
     let mut out = std::io::stdout().lock();
