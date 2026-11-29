@@ -1,41 +1,75 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { describeAiError } from '@/api/client';
 import { useCommutePreviewMutation, useUpdateSettingsMutation } from '@/api/queries';
 import type { SettingsState } from '@/api/types';
 import { CommuteBadgeDisplay } from '@/components/CommuteBadge';
-import { Badge, Button, Input, Notice, PaperSheet, SegmentedControl } from '@/components/ui';
+import { Badge, Button, Input, Notice, PaperSheet, SegmentedControl, useToast } from '@/components/ui';
+import { useCommuteStatusQuery, useRefreshCommute } from './api';
+
+type TravelMode = 'drive' | 'transit';
 
 export function CommuteCard({ settings }: { settings: SettingsState }) {
-  const updateMutation = useUpdateSettingsMutation();
-  const commutePreviewMutation = useCommutePreviewMutation();
-  const [homeArea, setHomeArea] = useState(settings.homeLocationArea || 'West Los Angeles, CA');
-  const [travelMode, setTravelMode] = useState<'drive' | 'transit'>(
-    settings.defaultTravelMode ?? 'drive',
-  );
-  const [previewDestination, setPreviewDestination] = useState('Santa Monica, CA');
+  const status = useCommuteStatusQuery().data;
+  const refreshCommute = useRefreshCommute();
+  const save = useUpdateSettingsMutation();
+  const preview = useCommutePreviewMutation();
+  const { showToast } = useToast();
+  // Null until edited, so the saved values show as soon as they load.
+  const [homeDraft, setHomeDraft] = useState<string | null>(null);
+  const [modeDraft, setModeDraft] = useState<TravelMode | null>(null);
+  const [destination, setDestination] = useState('');
 
-  useEffect(() => {
-    if (settings.homeLocationArea) setHomeArea(settings.homeLocationArea);
-    if (settings.defaultTravelMode) setTravelMode(settings.defaultTravelMode);
-  }, [settings.homeLocationArea, settings.defaultTravelMode]);
+  const savedHome = settings.homeLocationArea || status?.home_location_area || '';
+  const savedMode = status?.travel_mode ?? settings.defaultTravelMode;
+  const home = homeDraft ?? savedHome;
+  const mode = modeDraft ?? savedMode;
+  const homeChanged = home.trim() !== savedHome;
+  // The server rejects an empty home area, so clearing it cannot be saved.
+  const clearedHome = homeChanged && !home.trim();
+  const dirty = (homeChanged || mode !== savedMode) && !clearedHome;
+
+  const handleSave = () =>
+    save.mutate(
+      {
+        ...(homeChanged ? { homeLocationArea: home.trim() } : {}),
+        defaultTravelMode: mode,
+      },
+      {
+        onSuccess: async () => {
+          await refreshCommute();
+          setHomeDraft(null);
+          setModeDraft(null);
+          showToast({ tone: 'success', message: 'Commute settings saved' });
+        },
+      },
+    );
 
   return (
     <section className="space-y-2" data-testid="la-commute-card">
       <div className="flex items-center justify-between px-1 text-xs font-medium text-[var(--wp-muted)]">
-        <span>LA commute &amp; Maps</span>
-        <Badge variant={settings.mapsConfigured ? 'success' : 'neutral'}>
-          {settings.mapsConfigured ? 'Maps + Places Ready' : 'Configure API Key'}
-        </Badge>
+        <span>Commute &amp; Maps</span>
+        {status ? (
+          <Badge variant={status.maps_configured ? 'success' : 'neutral'}>
+            {status.maps_configured ? 'Maps connected' : 'Maps not configured'}
+          </Badge>
+        ) : null}
       </div>
       <PaperSheet className="space-y-3 p-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        {status && !status.maps_configured ? (
+          <p className="text-xs text-[var(--wp-muted)]">
+            Set GOOGLE_MAPS_API_KEY in .env on the server to get distances and travel times.
+          </p>
+        ) : null}
+
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs">
             <span className="font-medium text-[var(--wp-secondary)]">Home area</span>
             <Input
               type="text"
-              value={homeArea}
-              onChange={(e) => setHomeArea(e.target.value)}
-              placeholder="West Los Angeles, CA"
+              value={home}
+              maxLength={120}
+              onChange={(e) => setHomeDraft(e.target.value)}
+              placeholder="Neighborhood or city"
             />
           </label>
 
@@ -44,62 +78,72 @@ export function CommuteCard({ settings }: { settings: SettingsState }) {
             <SegmentedControl
               ariaLabel="Default travel mode"
               fullWidth
-              value={travelMode}
-              onValueChange={setTravelMode}
+              value={mode}
+              onValueChange={setModeDraft}
               options={[
                 { value: 'drive', label: 'Drive' },
                 { value: 'transit', label: 'Transit' },
               ]}
             />
           </div>
-
-          <label className="space-y-1 text-xs">
-            <span className="font-medium text-[var(--wp-secondary)]">Preview</span>
-            <div className="flex gap-2">
-              <Input
-                type="text"
-                value={previewDestination}
-                onChange={(e) => setPreviewDestination(e.target.value)}
-                placeholder="Santa Monica, CA"
-              />
-              <Button
-                variant="secondary"
-                disabled={commutePreviewMutation.isPending || !previewDestination.trim()}
-                onClick={() => {
-                  updateMutation.mutate({
-                    homeLocationArea: homeArea,
-                    defaultTravelMode: travelMode,
-                  });
-                  commutePreviewMutation.mutate({
-                    originArea: homeArea,
-                    destination: previewDestination,
-                    travelMode,
-                  });
-                }}
-              >
-                {commutePreviewMutation.isPending ? '…' : 'Preview'}
-              </Button>
-            </div>
-          </label>
         </div>
 
-        {commutePreviewMutation.isError ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" disabled={!dirty || save.isPending} onClick={handleSave}>
+            {save.isPending ? 'Saving…' : 'Save commute settings'}
+          </Button>
+          <span className="text-xs text-[var(--wp-muted)]">
+            {clearedHome ? 'Home area cannot be empty.' : dirty ? 'Not saved yet.' : null}
+          </span>
+        </div>
+        {save.isError ? (
           <Notice tone="danger">
-            Commute preview failed: {describeAiError(commutePreviewMutation.error)}
-          </Notice>
-        ) : null}
-        {updateMutation.isError ? (
-          <Notice tone="danger">
-            Commute settings were not saved: {describeAiError(updateMutation.error)}
+            Commute settings were not saved: {describeAiError(save.error)}
           </Notice>
         ) : null}
 
-        {commutePreviewMutation.data ? (
+        <form
+          className="space-y-1 border-t border-[var(--wp-hairline)] pt-3 text-xs"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!destination.trim() || preview.isPending) return;
+            preview.mutate({
+              originArea: home.trim() || undefined,
+              destination: destination.trim(),
+              travelMode: mode,
+            });
+          }}
+        >
+          <label htmlFor="commute-destination" className="font-medium text-[var(--wp-secondary)]">
+            Try a destination (saves nothing)
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="commute-destination"
+              type="text"
+              value={destination}
+              onChange={(e) => setDestination(e.target.value)}
+              placeholder="Address, place or city"
+            />
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={preview.isPending || !destination.trim()}
+            >
+              {preview.isPending ? '…' : 'Preview'}
+            </Button>
+          </div>
+        </form>
+
+        {preview.isError ? (
+          <Notice tone="danger">Commute preview failed: {describeAiError(preview.error)}</Notice>
+        ) : null}
+        {preview.data ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-[var(--wp-raised)]/60 p-3 text-xs">
-            <CommuteBadgeDisplay commute={commutePreviewMutation.data} />
-            {commutePreviewMutation.data.resolvedAddress ? (
+            <CommuteBadgeDisplay commute={preview.data} />
+            {preview.data.resolvedAddress ? (
               <span className="text-[var(--wp-muted)]">
-                Resolved: {commutePreviewMutation.data.resolvedAddress}
+                Resolved: {preview.data.resolvedAddress}
               </span>
             ) : null}
           </div>

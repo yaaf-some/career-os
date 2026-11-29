@@ -67,6 +67,51 @@
   --wp-btn-ink: var(--wp-accent-ink);
 }
 
+/*
+ * Accent choices and density, set on <html> before paint (see index.html) and
+ * from Settings. The swatch selectors let Settings preview each color; the
+ * terracotta one repeats the default above.
+ */
+[data-accent-swatch="terracotta"] {
+  --wp-accent: light-dark(#b0492a, #ee8f68);
+  --wp-accent-ink: light-dark(#fffaf5, #1c110c);
+  --wp-accent-soft: light-dark(rgb(196 82 46 / 0.12), rgb(238 143 104 / 0.17));
+}
+:root[data-accent="ocean"],
+[data-accent-swatch="ocean"] {
+  --wp-accent: light-dark(#1c609f, #7ab6f6);
+  --wp-accent-ink: light-dark(#f7fbff, #0b1622);
+  --wp-accent-soft: light-dark(rgb(37 99 176 / 0.12), rgb(122 182 246 / 0.17));
+}
+:root[data-accent="forest"],
+[data-accent-swatch="forest"] {
+  --wp-accent: light-dark(#1d6e48, #5fcd98);
+  --wp-accent-ink: light-dark(#f6fdf9, #0a1a12);
+  --wp-accent-soft: light-dark(rgb(31 122 80 / 0.12), rgb(95 205 152 / 0.17));
+}
+:root[data-accent="plum"],
+[data-accent-swatch="plum"] {
+  --wp-accent: light-dark(#74429f, #c29bf3);
+  --wp-accent-ink: light-dark(#fcf8ff, #180e24);
+  --wp-accent-soft: light-dark(rgb(122 67 168 / 0.12), rgb(194 155 243 / 0.17));
+}
+:root[data-accent="berry"],
+[data-accent-swatch="berry"] {
+  --wp-accent: light-dark(#a3305a, #f38bab);
+  --wp-accent-ink: light-dark(#fff8fa, #240d15);
+  --wp-accent-soft: light-dark(rgb(168 50 92 / 0.12), rgb(243 139 171 / 0.17));
+}
+
+/* A swatch's button color must follow its own accent. */
+[data-accent-swatch] {
+  --wp-btn-bg: var(--wp-accent);
+}
+
+/* Every padding, gap and size utility is a multiple of --spacing. */
+:root[data-density="compact"] {
+  --spacing: 0.22rem;
+}
+
 :root[data-theme="light"] {
   color-scheme: light;
 }

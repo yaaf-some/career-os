@@ -158,7 +158,7 @@ fn is_generating(job_id: &str) -> bool {
     in_flight().values().any(|(job, _)| job == job_id)
 }
 
-fn held_artifacts() -> HashSet<String> {
+pub(crate) fn held_artifacts() -> HashSet<String> {
     in_flight()
         .values()
         .flat_map(|(_, docs)| docs.iter().cloned())

@@ -75,6 +75,42 @@ impl DriveClient {
         self
     }
 
+    /// The signed-in account's address, readable with the Drive scopes already granted.
+    pub async fn account_email(&self, access_token: &str) -> Result<Option<String>, AppError> {
+        #[derive(Deserialize)]
+        struct About {
+            user: Option<AboutUser>,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct AboutUser {
+            email_address: Option<String>,
+        }
+        let resp = self
+            .http
+            .get(format!("{}/about", self.api_base))
+            .bearer_auth(access_token)
+            .query(&[("fields", "user(emailAddress)")])
+            .timeout(std::time::Duration::from_secs(10))
+            .send()
+            .await
+            .map_err(|e| AppError::Upstream(format!("drive about failed: {e}")))?;
+        if !resp.status().is_success() {
+            return Err(AppError::Upstream(format!(
+                "drive about returned {}",
+                resp.status()
+            )));
+        }
+        let about: About = resp
+            .json()
+            .await
+            .map_err(|e| AppError::Upstream(format!("invalid drive about JSON: {e}")))?;
+        Ok(about
+            .user
+            .and_then(|u| u.email_address)
+            .filter(|e| !e.trim().is_empty()))
+    }
+
     /// Every file in a folder, following all result pages. An error means the
     /// listing is not complete, so callers must not treat missing files as gone.
     pub async fn list_files_in_folder(

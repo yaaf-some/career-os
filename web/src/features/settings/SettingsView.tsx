@@ -20,7 +20,9 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
     <div className="mx-auto max-w-[680px] space-y-6" data-testid="settings-view">
       <PageHeader title="Settings" subtitle="Look, scoring rules, AI and connections" />
       <GoogleCallbackNotice />
-      <AppearanceSection />
+      <div id="settings-appearance" className="scroll-mt-4">
+        <AppearanceSection />
+      </div>
 
       {settingsQuery.isError ? (
         <Notice tone="danger">
@@ -33,8 +35,12 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
         </div>
       ) : (
         <div className="space-y-6">
-          <RulesSection />
-          <AiRoutingSection settings={settings} />
+          <div id="settings-rules" className="scroll-mt-4">
+            <RulesSection />
+          </div>
+          <div id="settings-ai" className="scroll-mt-4">
+            <AiRoutingSection settings={settings} />
+          </div>
                     <InsetGroup label="Job boards">
             {onOpenSources ? (
               <button
@@ -70,9 +76,15 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
             )}
           </InsetGroup>
 
-          <GoogleCard settings={settings} />
-          <CommuteCard settings={settings} />
-          <LinearCard />
+          <div id="settings-google" className="scroll-mt-4">
+            <GoogleCard />
+          </div>
+          <div id="settings-commute" className="scroll-mt-4">
+            <CommuteCard settings={settings} />
+          </div>
+          <div id="settings-linear" className="scroll-mt-4">
+            <LinearCard />
+          </div>
         </div>
       )}
     </div>

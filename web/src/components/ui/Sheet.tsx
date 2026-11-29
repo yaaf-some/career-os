@@ -25,6 +25,7 @@ export function Sheet({
           aria-label={ariaLabel}
           className={cn(
             'paper-floating drawer-rise fixed inset-x-0 bottom-0 z-50 flex max-h-[86dvh] w-full flex-col rounded-t-[22px] text-[var(--wp-ink)] outline-none',
+            'pb-[env(safe-area-inset-bottom,0px)] md:pt-[env(safe-area-inset-top,0px)]',
             'md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:rounded-t-none md:rounded-l-[20px]',
             maxWidthClass,
             className,
