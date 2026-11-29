@@ -155,11 +155,14 @@ export async function scanAts(opts = {}) {
 
   await mapWithConcurrency(activeTargets, opts.concurrency ?? DEFAULT_CONCURRENCY, async (entry) => {
     const targetName = entry.name || entry.careers_url || entry.api || 'unknown';
+    // The caller's own id for this target, echoed on its postings and errors.
+    const sourceRef = typeof entry.ref === 'string' && entry.ref ? entry.ref : undefined;
     const resolved = resolveProvider(entry, providers, { skipIds: ['local-parser'] });
     if (!resolved || resolved.error) {
       errors.push({
         target: targetName,
         error: resolved?.error ?? 'no provider matched',
+        ...(sourceRef ? { sourceRef } : {}),
       });
       return;
     }
@@ -173,6 +176,8 @@ export async function scanAts(opts = {}) {
             company: job.company || entry.name,
             sourceType: entry._kind === 'board' ? 'discovery' : 'ats_board',
             sourceId: resolved.provider.id,
+            // Always overwritten: a posting cannot name its own source.
+            sourceRef,
           });
         }
       }
@@ -180,6 +185,7 @@ export async function scanAts(opts = {}) {
       errors.push({
         target: targetName,
         error: err instanceof Error ? err.message : String(err),
+        ...(sourceRef ? { sourceRef } : {}),
       });
     }
   });
