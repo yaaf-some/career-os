@@ -10,12 +10,19 @@
 - **Disabled AI mode:** API state when no bridge URL + token is set and demo mode is off: AI routes return 503 and the scheduler skips scoring (no silent mock).
 - **Elephant / Goldfish workflow:** Cross-session project discipline where `project/STATE.md` holds compact handoff context (Elephant) while implementation tasks execute in focused, bounded contexts (Goldfish).
 - **Failover:** The bridge retrying on the other CLI after the primary is rate-limited, times out, is missing, or attempts a tool. Generic CLI errors do not fail over.
-- **fast / balanced / deep tiers:** Automatic task-based capability tiers inside Career OS: `fast` = batch triage scoring & Project Card digests, `balanced` = A–G deep job analysis (default) & drafts, `deep` = high-conviction A–G deep analysis (auto-escalated at score &ge; 75) & future tailoring.
+- **fast / balanced / deep tiers:** Automatic task-based capability tiers inside Career OS: `fast` = batch triage scoring & Project Card digests, `balanced` = A–G deep job analysis (default) & drafts, `deep` = high-conviction A–G deep analysis (auto-escalated at score &ge; 75) & tailoring.
 - **Linking:** Matching a synced Gmail thread or Calendar event to an application by company name and sender domain (`crates/api/src/sync/link.rs`). `link_source` is `auto` (recomputed each sync) or `manual` (set via `PUT /api/gmail-threads/{id}/application`, never overwritten).
 - **project_docs:** SQLite cache of user-authored Google Docs exported from `GOOGLE_DRIVE_PROJECTS_FOLDER_ID` along with `fast`-tier compiled Project Card digests (`digest_json`) refreshed only when `modifiedTime` changes.
 - **scanner:** The isolated `node:26-alpine` sidecar container (`scanner.Dockerfile`, port `8081`) dedicated to deterministic job-portal fetching and liveness checks.
 - **Statusline file:** JSON that Claude Code's `statusLine` command writes to `CLAUDE_STATUSLINE_PATH`; the bridge reads its `rate_limits` for the 5 h / 7 d Usage Bar windows.
 - **Sync now / sync interval:** Google sync runs every `GOOGLE_SYNC_INTERVAL_HOURS` (default 12); Settings → Sync now calls `POST /api/sync/google`.
-- **targeting.yml:** Candidate targeting configuration in `${CAREER_OS_DATA_DIR}/profile/targeting.yml` defining target roles, YOE band, 4-dimension scoring weights, hard dealbreakers, boosts, and `scanner_filters` forwarded to `scanner`.
+- **targeting.yml:** Candidate targeting configuration in `${CAREER_OS_DATA_DIR}/profile/targeting.yml` defining target roles, YOE band, 4-dimension scoring weights, hard dealbreakers, boosts, and `scanner_filters` forwarded to `scanner`. Rules saved in the app replace it.
+- **App rules:** Targeting or skills saved from the app's forms (`profile_rules`, with revisions). They replace the matching YAML file.
+- **Linked Doc:** A Google Doc the app created from a profile file and now reads in its place (`profile_docs`).
+- **canonical_key:** A job's identity for deduplication, normally derived from its posting URL.
+- **Save / Skip:** The two triage verdicts. Applied is a pipeline stage set later.
+- **Version:** One tailoring run: two Google Docs, the generated text, evidence, tier, model, instructions and an optional label.
+- **Standing instructions:** Saved style preferences applied to every new version.
+- **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
 - **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt Google OAuth refresh/access tokens at rest in SQLite.

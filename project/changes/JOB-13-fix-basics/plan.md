@@ -7,7 +7,8 @@ Single PR (`fix/job-13-basics`).
 - [x] Web: Save/Skip triage and gesture fixes, all-pages job list, description UI, trust-bug fixes, demo data only in demo builds.
 - [x] `e2e/` harness (`@playwright/test` 1.65.1) and specs.
 - [x] Docs and full checks.
-- [ ] Merge (owner), back up, deploy, run backfill, owner check.
+- [x] Merge, back up, deploy, run backfill (177 of 179 filled; 2 postings closed).
+- [ ] Owner confirms descriptions and triage on their phone.
 
 ## Execution Notes / Deviations
 

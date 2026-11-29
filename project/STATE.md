@@ -1,17 +1,19 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-11-28 · **Linear:** team `JOB` (`Mac Mini Rebuild (v1)`)
+**Last updated:** 2026-11-29 · **Linear:** team `JOB` (`Mac Mini Rebuild (v1)`)
 **Host:** **M2 Mac mini** (arm64). Installed: `claude`, `agy`, Rust 1.100, Docker Desktop. **ai-bridge live under launchd** (`~/.local/bin/career-os-ai-bridge`, `~/Library/LaunchAgents/com.career-os.ai-bridge.plist`).
 
 ## Current Focus
 
-- **Rethink approved (2026-11-28):** job-workspace redesign in 3 stages: `JOB-13` fix basics -> `JOB-14` groundwork (owner approves the look) -> 10 parallel units. Decisions: job workspace home, swipe rebuilt as optional mode, prose files in Google Docs, targeting/skills as app forms, warm + colorful.
-- **`JOB-13` shipped & deployed:** PR `#39` (`e68520c`). Live backfill filled 177/179 (2 closed); 191/194 jobs have descriptions; waiting jobs rescored; profile status unchanged. Pending: owner phone check, archive.
-- **`JOB-12` live, not archived:** owner has not yet confirmed a real tailor run.
+- **APP IS OFFLINE on purpose (owner's request, 2026-11-29):** both containers stopped. Do not start or deploy until the owner asks. Restart: `docker compose -p career-os start`. Nightly backup fails while stopped (it needs the app container).
+- **Job-workspace redesign is merged:** `JOB-13` (`#39`, `#40`) and `JOB-14` (groundwork `#41`, units `#42`–`#51`, fixes `#52`). `#52` is merged but not deployed. `JOB-14` is archived.
+- **`JOB-15` approved, in progress:** access guard plus household users, with one SQLite database per user (fully separate), a control database, onboarding and outside-write limits. Three PRs (A, B, C). See `project/changes/JOB-15-access-guard/`.
+- **Waiting on the owner (not verified):** iPhone swipe, board drag, safe areas and install; first real profile Doc move/sync (open "Show text in use": headings present, TBD parts absent); real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.
+- **Open question:** set this repo's commit email to the GitHub noreply address, or leave Git settings alone? `user.email` is unset; history was not rewritten (hostname email is in older co-author trailers).
 
 ## Active Branches / In-Flight Work
 
-- `main` (`e68520c`): `JOB-9`–`JOB-13` live on M2 (`tailscale serve` port `8080`; Google OAuth connected, Testing token expires weekly).
+- `main` (`f4c3cc3`) last deployed on M2, now stopped (`tailscale serve` port `8080` still configured; Google OAuth connected, Testing token expires weekly).
 
 ## Container Baseline
 
@@ -19,12 +21,12 @@
 
 ## Upcoming Priorities
 
-1. `fix/job-13-triage-excerpt` (scorer reads 6,000 chars): after merge + deploy, `POST /api/jobs/backfill-descriptions` with `{"rescore_ai_skipped":true}`, then score pending (owner approved the rescore 2026-11-28). Then `JOB-14` (all new migrations land there).
-2. Wave of 10 units (table in `project/changes/JOB-14-job-workspace/` once written); owner invoked `/batch`, so subagents are allowed for this job.
-3. Optional: Linear backfill `JOB-8`–`JOB-14`; Ashby `embed: true` is in unit 8.
+1. `JOB-15` PRs A → B → C; deploy only when the owner brings the app back online.
+2. After the owner's checks, archive `JOB-12` and `JOB-13`; fix what they find. Small cleanups: unused `useTodayQuery`/`careerApi.getToday`/`todayFromApi`; remove merged worktrees under `.claude/worktrees/`.
 
 ## Recent Decisions
 
+- `JOB-14` (ADR-004): the job workspace is the center; app rules and linked Google Docs layer over `DATA_DIR`; each route module registers its own routes and API docs.
 - ADR-001 split-plane; ADR-002 tool-less bridge (`agy` custom agent + deny hook + deny settings + watchdog; stdin prompts; re-run `cli_smoke -- --ignored` after CLI upgrades).
 - `JOB-9` capability tiers (`fast`/`balanced`/`deep`, `>= 75.0` escalation) & `auto` equal Claude/Gemini balancing live.
 - `JOB-10` Warm Paper + Terracotta mobile-first PWA (`@base-ui/react`, `@tanstack/react-table` v9, Fit Horizon, Focus Triage + Undo, `⌘K` Quick Capture) synced to `docs/architecture.md` & `README.md`.
@@ -41,5 +43,7 @@
 - `gh pr edit` fails (Projects classic GraphQL) -> use `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`; auto mode blocks `~/.claude/settings.json` and `automerge` label.
 - Dependabot: pin Docker tags numerically (`26.13 > 26.9`); Node 26 LTS; Rust `cargo` on `/opt/homebrew/opt/rustup/bin`.
 - `agy -p` ignores plain stdin; `permissions.deny` skips `search_web` (PreToolUse hook blocks it); Rust loopback TCP tests need unsandboxed run.
+- Parallel builds: two at most (Pro 5-hour limit, disk); `CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,b}`.
 - E2E: `cd e2e && npm test` (Playwright, synthetic data, ports 18100+; needs `web` built). Never point it at 8080/8787.
+- Commit metadata is public too: use the GitHub noreply author (per command if `user.email` is unset) and squash with explicit `--subject`/`--body`, or GitHub adds co-author trailers with the local-hostname email.
 - Zero PII/secrets in this public repo. Keep replies short (ADHD-friendly): answer/action first, clickable links.

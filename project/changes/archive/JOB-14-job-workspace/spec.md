@@ -1,6 +1,6 @@
 # JOB-14 — Job workspace
 
-**Status:** In Progress · **Approval:** owner approved the staged plan on 2026-11-28, then asked on the same day to finish every stage without stopping for further go-aheads.
+**Status:** Verified (checks that need the owner are listed below) · **Approval:** owner approved the staged plan on 2026-11-28, then asked on the same day to finish every stage without stopping for further go-aheads.
 
 ## Problem
 
@@ -32,8 +32,14 @@ Groundwork:
 - [x] Every screen renders in light and dark at desktop and 390px without sideways scrolling; each job has an address and tabs (`e2e/`).
 
 Units:
-- [ ] Each unit's row in `units.md` is delivered with tests and an e2e spec.
-- [ ] Deployed live and smoke-checked.
+- [x] Each unit's row in `units.md` is delivered with tests and an e2e spec (`e2e/specs/unit-*.spec.ts`).
+- [x] Deployed live and smoke-checked.
+
+## Not Verified (needs the owner or real services)
+
+- A real iPhone: card swipe, board drag, safe areas, home-screen install.
+- Real Google: moving and syncing a profile Doc, tailoring (tracked by JOB-12), Gmail and Calendar actions.
+- A real job board scan from the new Sources screen.
 
 ## Docs Impact
 
