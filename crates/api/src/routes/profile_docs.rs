@@ -3,6 +3,7 @@
 //! Only `POST /api/profile/docs/move` creates Docs, and only for the keys the
 //! user confirmed. Requests name profile files by key, never by Drive id.
 
+use crate::outside_writes;
 use crate::users::UserState;
 use std::collections::HashSet;
 
@@ -327,11 +328,40 @@ async fn move_docs(
 
         let title = drive_docs::doc_title(key, record);
         let html = profile_markdown_to_doc_html(&title, &record.body);
-        let created = match state
+        // JOB-15: each Doc counts against the daily limit; at the limit the
+        // rest are not attempted.
+        let writes = match outside_writes::reserve(
+            &state,
+            outside_writes::Kind::Doc,
+            1,
+            None,
+            &format!("Profile: {title}"),
+        )
+        .await
+        {
+            Ok(writes) => writes,
+            Err(err) => {
+                results.push(result(key, MoveOutcome::Failed, Some(&err.to_string())));
+                stopped = true;
+                continue;
+            }
+        };
+        let created = state
             .drive
             .create_google_doc_from_html(&token, &title, folder, &html)
-            .await
-        {
+            .await;
+        match &created {
+            Ok(file) => {
+                writes
+                    .done(0, &title, Some(&file.id), Some(&google_doc_edit_url(file)))
+                    .await
+            }
+            Err(err) => {
+                let cause: String = err.to_string().chars().take(300).collect();
+                writes.failed(0, &cause).await
+            }
+        }
+        let created = match created {
             Ok(created) => created,
             Err(err) => {
                 tracing::warn!(key = %key, error = %err, "creating a profile doc failed");

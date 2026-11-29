@@ -21,7 +21,7 @@ pub mod workspace;
 
 use utoipa::OpenApi;
 
-use crate::state::AppState;
+use crate::{outside_writes, state::AppState};
 
 /// Declares every route module once for both the router and the API spec.
 macro_rules! route_modules {
@@ -48,6 +48,7 @@ route_modules!(
     integrations,
     job_edit,
     jobs,
+    outside_writes,
     profile,
     profile_docs,
     rules,

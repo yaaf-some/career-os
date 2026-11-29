@@ -179,6 +179,8 @@ describe('JOB-12 tailor API & job page', () => {
     const btn = await screen.findByRole('button', { name: /Tailor to Google Docs/ });
     expect((btn as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(btn);
+    // JOB-15: Docs are created only after confirming.
+    fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
 
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /Open Tailored Resume Doc/ })).toBeTruthy(),
@@ -230,6 +232,7 @@ describe('JOB-12 tailor API & job page', () => {
     renderWithQuery(<JobPageHarness jobId="job-1" />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
     fireEvent.click(await screen.findByRole('button', { name: /Tailor to Google Docs/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Connect Google in Settings first/i);
@@ -320,6 +323,7 @@ describe('JOB-12 tailor API & job page', () => {
     fireEvent.change(box, { target: { value: 'Warmer.' } });
     fireEvent.click(screen.getByRole('radio', { name: 'Fast' }));
     fireEvent.click(generate);
+    fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(
       'No version was saved: delete the Doc \u201cResume\u201d in Drive.',

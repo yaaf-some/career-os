@@ -37,18 +37,20 @@ PR A notes: bootstrap checked on a copy of the 2026-11-29 backup (counts unchang
 
 ## PR B: outside-write guard and confirms
 
-10. [ ] **`outside_writes` table** (`crates/api/migrations/0009_outside_writes.sql`) **and guard** (`outside_writes.rs`)
+10. [x] **`outside_writes` table** (`crates/api/migrations/0009_outside_writes.sql`) **and guard** (`outside_writes.rs`)
     - Verify: unit tests for counting, the limit, `0` turning a kind off, failures counting, and the 2-of-1 refusal.
-11. [ ] **Wire the 5 writes**
+11. [x] **Wire the 5 writes**
     - `routes/tailor.rs`, `routes/profile_docs.rs`, `routes/comms.rs` and `routes/tracker.rs`.
     - Add `GET /api/outside-writes`.
     - Verify: tests that each write saves a row, and that a write at the limit gets `429` with zero upstream calls.
-12. [ ] **Web**
+12. [x] **Web**
     - Confirm dialogs, the outside-writes list and usage, Drive folder settings with the identical-folder refusal, and the `429` message.
     - Verify: the web checks, plus `e2e/specs/outside-writes.spec.ts` (cancelling sends no request).
-13. [ ] **Docs for B**
+13. [x] **Docs for B**
     - `docs/trust.md` outside writes, plus the route table.
     - Then PII-scan, commit, and open PR B.
+
+PR B notes: Move to Google Docs already had a confirm dialog listing each Doc, so it is unchanged. Gmail drafts get no confirm (they never send). E2E: 73 passed, 1 skipped.
 
 ## PR C: household admin and onboarding
 

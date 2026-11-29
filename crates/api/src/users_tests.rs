@@ -467,3 +467,105 @@ fn routes_use_the_callers_state() {
         "a route reads the base state"
     );
 }
+
+#[tokio::test]
+async fn drive_folder_settings_validate_and_take_effect() {
+    let app = start(ADMIN).await;
+    let member = app
+        .registry
+        .create_user(MEMBER, "Member", None)
+        .await
+        .unwrap();
+    app.registry
+        .set_status(&member.id, STATUS_ACTIVE)
+        .await
+        .unwrap();
+
+    let (_, before) = send(
+        &app,
+        "GET",
+        "/api/settings/drive-folders",
+        Some(MEMBER),
+        None,
+    )
+    .await;
+    assert_eq!(before["output_source"], "none");
+    let (_, admin) = send(
+        &app,
+        "GET",
+        "/api/settings/drive-folders",
+        Some(ADMIN),
+        None,
+    )
+    .await;
+    assert_eq!(admin["output_folder_id"], "admin-out");
+    assert_eq!(admin["output_source"], "env");
+
+    let link = "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp?usp=sharing";
+    let (status, saved) = send(
+        &app,
+        "PUT",
+        "/api/settings/drive-folders",
+        Some(MEMBER),
+        Some(json!({ "output_folder": link })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    assert_eq!(saved["output_folder_id"], "1AbCdEfGhIjKlMnOp");
+    assert_eq!(saved["output_source"], "settings");
+    // The cached state was rebuilt.
+    let state = app.registry.state_for(&member).await.unwrap();
+    assert_eq!(
+        state.config.google_drive_output_folder_id.as_deref(),
+        Some("1AbCdEfGhIjKlMnOp")
+    );
+
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/api/settings/drive-folders",
+        Some(MEMBER),
+        Some(json!({ "projects_folder": "1AbCdEfGhIjKlMnOp" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/api/settings/drive-folders",
+        Some(MEMBER),
+        Some(json!({ "projects_folder": "not a folder!" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // The generic settings route can't bypass the check.
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/api/settings/drive_projects_folder_id",
+        Some(MEMBER),
+        Some(json!({ "value": "1AbCdEfGhIjKlMnOp" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Clearing works, and other users are untouched.
+    let (_, cleared) = send(
+        &app,
+        "PUT",
+        "/api/settings/drive-folders",
+        Some(MEMBER),
+        Some(json!({ "output_folder": "" })),
+    )
+    .await;
+    assert_eq!(cleared["output_source"], "none");
+    let (_, admin) = send(
+        &app,
+        "GET",
+        "/api/settings/drive-folders",
+        Some(ADMIN),
+        None,
+    )
+    .await;
+    assert_eq!(admin["output_folder_id"], "admin-out");
+}

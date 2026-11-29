@@ -6,6 +6,7 @@ import { REMINDER_KINDS, errorText, useReminderMutation, type ReminderKind } fro
 import { formatWhen, inputToIso, isAfterNow, morningIn, webUrl } from './format';
 import { REMINDER_STYLES } from './kinds';
 import { KindIcon, OutsideLink, Section } from './parts';
+import { ConfirmDialog } from '@/features/jobs/ConfirmDialog';
 
 const KIND_OPTIONS = REMINDER_KINDS.map((id) => ({ value: id, label: REMINDER_STYLES[id].label }));
 
@@ -31,10 +32,18 @@ export function ReminderCard({ job }: { job: JobDetail }) {
   const [notes, setNotes] = useState('');
   const title = titleDraft ?? `${job.company}: ${DEFAULT_TITLE[kind]}`;
   const startsAtIso = inputToIso(startsAt);
+  const [confirming, setConfirming] = useState(false);
 
+  // JOB-15: a Calendar event is created only after you confirm it.
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim() || !startsAtIso || mutation.isPending) return;
+    setConfirming(true);
+  };
+
+  const create = () => {
+    setConfirming(false);
+    if (!startsAtIso) return;
     mutation.mutate(
       { kind, title: title.trim(), startsAt: startsAtIso, notes },
       {
@@ -104,6 +113,14 @@ export function ReminderCard({ job }: { job: JobDetail }) {
         </Button>
         {mutation.isError ? <Notice tone="danger">{errorText(mutation.error)}</Notice> : null}
       </form>
+      <ConfirmDialog
+        open={confirming}
+        title="Add this to your Google Calendar?"
+        description={`This creates 1 event, “${title.trim()}”, on ${startsAtIso ? formatWhen(startsAtIso) : 'the chosen time'}, in your Google Calendar.`}
+        confirmLabel="Add to Calendar"
+        onConfirm={create}
+        onCancel={() => setConfirming(false)}
+      />
 
       {job.calendarReminders.length > 0 ? (
         <ul aria-label="Calendar events" className="space-y-2">

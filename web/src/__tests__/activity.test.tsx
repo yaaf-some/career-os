@@ -176,6 +176,7 @@ describe('ActivityTab', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Prep' }));
     expect(screen.getByText(/leaves the follow-up date as it is/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add Calendar Reminder' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to Calendar' }));
     await waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/calendar-reminder'))?.body).toMatchObject({
         kind: 'prep',

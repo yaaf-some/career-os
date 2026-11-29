@@ -6,7 +6,9 @@ import { AiRoutingSection } from './ai/AiRoutingSection';
 import { AppearanceSection } from './appearance/AppearanceSection';
 import { CommuteCard } from './connections/CommuteCard';
 import { GoogleCallbackNotice } from './connections/ConnectionsSection';
+import { DriveFoldersCard } from './connections/DriveFoldersCard';
 import { GoogleCard } from './connections/GoogleCard';
+import { OutsideWritesCard } from './connections/OutsideWritesCard';
 import { LinearCard } from './connections/LinearCard';
 import { RulesSection } from './rules/RulesSection';
 
@@ -78,6 +80,12 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
 
           <div id="settings-google" className="scroll-mt-4">
             <GoogleCard />
+          </div>
+          <div id="settings-drive-folders" className="scroll-mt-4">
+            <DriveFoldersCard />
+          </div>
+          <div id="settings-outside-writes" className="scroll-mt-4">
+            <OutsideWritesCard />
           </div>
           <div id="settings-commute" className="scroll-mt-4">
             <CommuteCard settings={settings} />

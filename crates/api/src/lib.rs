@@ -6,6 +6,7 @@ pub mod error;
 pub mod integrations;
 pub mod middleware;
 pub mod openapi;
+pub mod outside_writes;
 pub mod profile;
 pub mod routes;
 pub mod scheduler;

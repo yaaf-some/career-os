@@ -249,6 +249,7 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
   await expect(tab.getByText('also sets this job’s follow-up date')).toBeVisible();
   await tab.getByRole('radio', { name: 'Prep' }).click();
   await tab.getByRole('button', { name: 'Add Calendar Reminder' }).click();
+  await page.getByRole('button', { name: 'Add to Calendar' }).click();
   await expect.poll(() => reminders.map((r) => r.kind)).toEqual(['prep']);
 
   await remove(request, [id]);
