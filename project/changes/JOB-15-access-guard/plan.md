@@ -79,13 +79,18 @@ PR C notes:
 
 ## Deploy (only when the owner says to bring the app back online)
 
-19. [ ] Start the old containers, back up, then deploy PR A.
+19. [x] Start the old containers, back up, then deploy PR A.
     - Smoke checks: `/healthz`, `/api/me`, job and source counts the same as before, Google still connected.
     - With the owner present, run the forged-header check through the `tailscale serve` URL and record the result in `docs/trust.md`.
-20. [ ] Deploy B and then C, each after a backup with the new multi-database script and a smoke check.
+20. [x] Deploy B and then C, each after a backup with the new multi-database script and a smoke check.
+
+Deploy record (2026-11-29):
+- Differences from the plan: the backup came from a one-off container of the old image with no network, so the old app never went live; A, B and C went out in one deploy with that one backup.
+- Passed: `/healthz`; `401` without a login; `403 NOT_A_USER` for an unknown one; admin `active` with Google connected; 194 jobs, 4 applications, 57 sources, 3 settings, 1 token and 14 threads unchanged; forged header through `tailscale serve` replaced (sent from the host); `scripts/backup-db.sh` wrote the admin and control databases; no warnings or errors in the log.
+- Not covered: real Google onboarding steps and a per-user backup file (there is only the admin so far).
 
 ## Notes
 
-- The app is offline at the owner's request. Nothing touches the live instance before step 19. The bootstrap is tested on a backup copy in the scratchpad only.
+- Nothing touched the live instance before step 19. The bootstrap is tested on a backup copy in the scratchpad only.
 - PR A's step 4 is the big one: mechanical, but wide. If it fails review, the isolation test (step 8) is the backstop.
 - Usage: this is roughly three of the earlier units in size. I'll do it inline, in this session.

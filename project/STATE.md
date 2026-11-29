@@ -5,15 +5,15 @@
 
 ## Current Focus
 
-- **APP IS OFFLINE on purpose (owner's request, 2026-11-29):** both containers stopped. Do not start or deploy until the owner asks. Restart: `docker compose -p career-os start`. Nightly backup fails while stopped (it needs the app container).
+- **App is back online (2026-11-29):** deployed from `main` `ce3136c`. Smoke checks passed: 194 jobs and 57 sources unchanged, Google connected, unknown logins refused. Pre-deploy backup: `career-os-*-pre-job15.db`; old image tagged `career-os-app:pre-job15` (rolling back also needs that backup restored).
 - **Job-workspace redesign is merged:** `JOB-13` (`#39`, `#40`) and `JOB-14` (groundwork `#41`, units `#42`–`#51`, fixes `#52`). `#52` is merged but not deployed. `JOB-14` is archived.
-- **`JOB-15` approved, in progress:** access guard plus household users, with one SQLite database per user (fully separate), a control database, onboarding and outside-write limits. Three PRs: A (#54) merged, B (#55) and C open. Not deployed; the app stays offline until the owner says. See `project/changes/JOB-15-access-guard/`.
+- **`JOB-15` merged and deployed** (`#54`–`#56`): household users with one database each, onboarding, outside-write limits. All three went out in one deploy. Not yet archived. See `project/changes/JOB-15-access-guard/`.
 - **Waiting on the owner (not verified):** iPhone swipe, board drag, safe areas and install; first real profile Doc move/sync (open "Show text in use": headings present, TBD parts absent); real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.
 - **Open question:** set this repo's commit email to the GitHub noreply address, or leave Git settings alone? `user.email` is unset; history was not rewritten (hostname email is in older co-author trailers).
 
 ## Active Branches / In-Flight Work
 
-- `main` (`f4c3cc3`) last deployed on M2, now stopped (`tailscale serve` port `8080` still configured; Google OAuth connected, Testing token expires weekly).
+- None. `main` (`ce3136c`) is live (`tailscale serve` port `8080`; Google OAuth connected, Testing token expires weekly).
 
 ## Container Baseline
 
@@ -21,7 +21,7 @@
 
 ## Upcoming Priorities
 
-1. `JOB-15` PRs A → B → C; deploy only when the owner brings the app back online.
+1. Owner checks on the phone, then verify and archive `JOB-15`; first real household user tests onboarding against real Google.
 2. After the owner's checks, archive `JOB-12` and `JOB-13`; fix what they find. Small cleanups: unused `useTodayQuery`/`careerApi.getToday`/`todayFromApi`; remove merged worktrees under `.claude/worktrees/`.
 
 ## Recent Decisions
