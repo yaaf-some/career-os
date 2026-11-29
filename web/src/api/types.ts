@@ -134,6 +134,9 @@ export interface CalendarReminder {
   title: string;
   startsAt: string;
   notes: string;
+  /** Live API only. */
+  kind?: 'followup' | 'prep' | 'interview';
+  htmlLink?: string | null;
 }
 
 /** A Gmail thread linked to the job's application (live API only). */

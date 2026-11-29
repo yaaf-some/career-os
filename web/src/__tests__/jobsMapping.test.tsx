@@ -152,7 +152,14 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
     ]);
     expect(d.gmailDraft).toMatchObject({ to: 'recruiting@example.com', confirmed: false });
     expect(d.calendarReminders).toEqual([
-      { id: 'evt-1', title: 'Example Co interview', startsAt: '2026-11-26T17:00:00Z', notes: '' },
+      {
+        id: 'evt-1',
+        title: 'Example Co interview',
+        startsAt: '2026-11-26T17:00:00Z',
+        notes: '',
+        kind: 'interview',
+        htmlLink: 'https://calendar.example.com/event/1',
+      },
     ]);
   });
 

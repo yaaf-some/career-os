@@ -426,7 +426,9 @@ pub async fn patch_tracker(
     .await?;
     tx.commit().await?;
 
-    if let Some(stage) = req.stage.as_deref() {
+    // A patch with no stage can still add the job to the pipeline.
+    let added = previous.is_none().then_some("shortlisted");
+    if let Some(stage) = req.stage.as_deref().or(added) {
         if previous.as_deref() != Some(stage) {
             state
                 .record_job_event(&req.job_id, "stage", previous.as_deref(), stage)

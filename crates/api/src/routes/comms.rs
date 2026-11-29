@@ -14,7 +14,10 @@ use crate::{
     db::{new_id, now_iso},
     error::AppError,
     integrations::gmail::DraftMessage,
-    routes::jobs::{get_job, JobDetailResponse},
+    routes::{
+        contacts::is_email,
+        jobs::{get_job, JobDetailResponse},
+    },
     state::AppState,
 };
 
@@ -40,8 +43,7 @@ pub struct CalendarReminderRequest {
     pub kind: Option<String>,
 }
 
-/// The application for a job, created at `shortlisted` if missing.
-async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, AppError> {
+async fn ensure_job(state: &AppState, job_id: &str) -> Result<(), AppError> {
     let exists: Option<String> = sqlx::query_scalar("SELECT id FROM jobs WHERE id = ?1")
         .bind(job_id)
         .fetch_optional(&state.pool)
@@ -49,7 +51,13 @@ async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, Ap
     if exists.is_none() {
         return Err(AppError::NotFound(format!("job {job_id} not found")));
     }
-    sqlx::query(
+    Ok(())
+}
+
+/// The application for a job, created at `shortlisted` if missing.
+async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, AppError> {
+    ensure_job(state, job_id).await?;
+    let inserted = sqlx::query(
         "INSERT INTO applications (id, job_id, stage, updated_at) VALUES (?1, ?2, 'shortlisted', ?3)
          ON CONFLICT(job_id) DO NOTHING",
     )
@@ -58,21 +66,17 @@ async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, Ap
     .bind(now_iso())
     .execute(&state.pool)
     .await?;
+    if inserted.rows_affected() > 0 {
+        state
+            .record_job_event(job_id, "stage", None, "shortlisted")
+            .await?;
+    }
     Ok(
         sqlx::query_scalar("SELECT id FROM applications WHERE job_id = ?1")
             .bind(job_id)
             .fetch_one(&state.pool)
             .await?,
     )
-}
-
-fn looks_like_email(to: &str) -> bool {
-    let to = to.trim();
-    to.len() <= 320
-        && !to.contains(char::is_whitespace)
-        && to
-            .split_once('@')
-            .is_some_and(|(u, d)| !u.is_empty() && d.contains('.'))
 }
 
 #[utoipa::path(
@@ -96,7 +100,7 @@ pub async fn save_email_draft(
     if req.subject.len() > 998 || req.body.len() > 100_000 || req.to.len() > 320 {
         return Err(AppError::BadRequest("draft is too long".into()));
     }
-    if req.confirmed && !looks_like_email(&req.to) {
+    if req.confirmed && !is_email(req.to.trim()) {
         return Err(AppError::BadRequest(
             "recipient must be one email address".into(),
         ));
@@ -120,7 +124,8 @@ pub async fn save_email_draft(
     .bind(req.to.trim())
     .bind(&req.subject)
     .bind(&req.body)
-    .bind(req.confirmed)
+    // Only becomes true once Gmail has this exact text.
+    .bind(false)
     .bind(now_iso())
     .execute(&state.pool)
     .await?;
@@ -142,11 +147,13 @@ pub async fn save_email_draft(
             Some(id) => state.gmail.update_draft(&token, &id, &msg).await?,
             None => state.gmail.create_draft(&token, &msg).await?,
         };
-        sqlx::query("UPDATE email_drafts SET gmail_draft_id = ?1 WHERE application_id = ?2")
-            .bind(&draft_id)
-            .bind(&app_id)
-            .execute(&state.pool)
-            .await?;
+        sqlx::query(
+            "UPDATE email_drafts SET gmail_draft_id = ?1, confirmed = 1 WHERE application_id = ?2",
+        )
+        .bind(&draft_id)
+        .bind(&app_id)
+        .execute(&state.pool)
+        .await?;
     }
 
     get_job(State(state), Path(job_id)).await
@@ -186,13 +193,15 @@ pub async fn create_calendar_reminder(
     let starts_at = start.to_rfc3339_opts(SecondsFormat::Secs, true);
     let ends_at = (start + Duration::minutes(30)).to_rfc3339_opts(SecondsFormat::Secs, true);
 
-    let app_id = ensure_application(&state, &job_id).await?;
+    // Google first: a reminder that can't be made must not change the pipeline.
+    ensure_job(&state, &job_id).await?;
     let token = state.require_google_access_token().await?;
     let notes = (!req.notes.trim().is_empty()).then_some(req.notes.as_str());
     let event = state
         .calendar
         .create_event(&token, title, notes, &starts_at, &ends_at)
         .await?;
+    let app_id = ensure_application(&state, &job_id).await?;
 
     sqlx::query(
         r#"
@@ -344,7 +353,10 @@ mod tests {
             cipher: Some(cipher),
             scanner: ScannerClient::new(),
             gmail: GmailClient::new().with_base_url(google_base.to_string()),
-            drive: DriveClient::new(),
+            drive: DriveClient::new().with_bases(
+                format!("{google_base}/drive"),
+                format!("{google_base}/upload"),
+            ),
             calendar: CalendarClient::new().with_base_url(google_base.to_string()),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
@@ -436,6 +448,11 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(body, "keep me");
+        let confirmed: bool = sqlx::query_scalar("SELECT confirmed FROM email_drafts")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        assert!(!confirmed, "Gmail never got it");
         assert!(seen.lock().unwrap().is_empty());
     }
 
@@ -503,6 +520,43 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(err.status_and_code().1, "GOOGLE_NOT_CONNECTED");
+    }
+
+    #[tokio::test]
+    async fn only_a_created_reminder_adds_the_job_to_the_pipeline() {
+        let (base, _seen) = fake_google().await;
+        let reminder = || CalendarReminderRequest {
+            title: "Prep".into(),
+            starts_at: "2026-12-02T09:00:00Z".into(),
+            notes: String::new(),
+            kind: Some("prep".into()),
+        };
+        let offline = state(&base, false).await;
+        create_calendar_reminder(
+            State(offline.clone()),
+            Path("job-1".into()),
+            Json(reminder()),
+        )
+        .await
+        .unwrap_err();
+        let applications: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM applications")
+            .fetch_one(&offline.pool)
+            .await
+            .unwrap();
+        assert_eq!(applications, 0);
+
+        let st = state(&base, true).await;
+        let d = create_calendar_reminder(State(st.clone()), Path("job-1".into()), Json(reminder()))
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(d.calendar_events[0].kind, "prep");
+        assert_eq!(d.application.unwrap().next_followup_at, None);
+        let events: Vec<(String, String)> = sqlx::query_as("SELECT kind, to_value FROM job_events")
+            .fetch_all(&st.pool)
+            .await
+            .unwrap();
+        assert_eq!(events, [("stage".into(), "shortlisted".into())]);
     }
 
     #[tokio::test]
