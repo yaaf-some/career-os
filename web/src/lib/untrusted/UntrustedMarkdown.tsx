@@ -1,7 +1,8 @@
 /**
- * Renders a model-written report. The text is untrusted (the model read a job
- * posting), so it only ever becomes React text nodes: no raw HTML, and links are
- * shown as text with their address, never made clickable.
+ * The only way the app renders untrusted rich text (EVO-16): model-written
+ * reports, generated drafts and profile Docs. Everything becomes React text
+ * nodes: no raw HTML, and links are shown as text with their address, never
+ * made clickable. The page enforces Trusted Types, so an HTML sink would throw.
  */
 import type { ReactNode } from 'react';
 
@@ -27,7 +28,13 @@ const cells = (line: string) =>
     .split('|')
     .map((cell) => cell.trim());
 
-export function parseMarkdown(source: string): Block[] {
+export type MarkdownVariant = 'report' | 'document';
+
+/**
+ * `document` keeps each line as its own paragraph (profile Docs are written line
+ * by line) and reads `\#` at the start of a line as a literal hash.
+ */
+export function parseMarkdown(source: string, variant: MarkdownVariant = 'report'): Block[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let paragraph: string[] = [];
@@ -74,6 +81,9 @@ export function parseMarkdown(source: string): Block[] {
     } else if (line.startsWith('>')) {
       flush();
       blocks.push({ type: 'quote', text: line.replace(/^>\s?/, '') });
+    } else if (variant === 'document') {
+      flush();
+      blocks.push({ type: 'paragraph', text: line.trim().replace(/^\\(?=#)/, '') });
     } else {
       paragraph.push(line.trim());
     }
@@ -108,11 +118,13 @@ function inline(text: string): ReactNode[] {
   });
 }
 
-function renderBlock(block: Block, key: number): ReactNode {
+function renderBlock(block: Block, key: number, variant: MarkdownVariant): ReactNode {
   switch (block.type) {
-    case 'heading':
+    case 'heading': {
+      // The page already has its own headings, so these start at level 4.
+      const Tag = variant === 'document' && block.level > 2 ? 'h5' : 'h4';
       return (
-        <h4
+        <Tag
           key={key}
           className={
             block.level <= 2
@@ -121,8 +133,9 @@ function renderBlock(block: Block, key: number): ReactNode {
           }
         >
           {inline(block.text)}
-        </h4>
+        </Tag>
       );
+    }
     case 'list': {
       const List = block.ordered ? 'ol' : 'ul';
       return (
@@ -178,13 +191,23 @@ function renderBlock(block: Block, key: number): ReactNode {
   }
 }
 
-export function ReportMarkdown({ source }: { source: string }) {
+export function UntrustedMarkdown({
+  source,
+  variant = 'report',
+}: {
+  source: string;
+  variant?: MarkdownVariant;
+}) {
   return (
     <div
       data-testid="report-markdown"
-      className="min-w-0 space-y-2.5 break-words text-sm leading-relaxed text-[var(--wp-secondary)]"
+      className={
+        variant === 'document'
+          ? 'min-w-0 space-y-1.5 break-words text-sm leading-relaxed text-[var(--wp-ink)]'
+          : 'min-w-0 space-y-2.5 break-words text-sm leading-relaxed text-[var(--wp-secondary)]'
+      }
     >
-      {parseMarkdown(source).map(renderBlock)}
+      {parseMarkdown(source, variant).map((block, key) => renderBlock(block, key, variant))}
     </div>
   );
 }

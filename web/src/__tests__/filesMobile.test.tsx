@@ -82,6 +82,7 @@ describe('shortcut label', () => {
 describe('appearance preferences', () => {
   const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8');
   const html = readFileSync(`${process.cwd()}/index.html`, 'utf8');
+  const boot = readFileSync(`${process.cwd()}/public/boot.js`, 'utf8');
 
   it('survives blocked storage', () => {
     vi.stubGlobal('localStorage', undefined);
@@ -95,8 +96,9 @@ describe('appearance preferences', () => {
   });
 
   it('is applied before paint with the same storage keys', () => {
-    expect(html).toContain(`localStorage.getItem('${ACCENT_KEY}')`);
-    expect(html).toContain(`localStorage.getItem('${DENSITY_KEY}')`);
+    expect(html).toContain('<script src="/boot.js"></script>');
+    expect(boot).toContain(`localStorage.getItem('${ACCENT_KEY}')`);
+    expect(boot).toContain(`localStorage.getItem('${DENSITY_KEY}')`);
   });
 
   const luminance = (hex: string) => {

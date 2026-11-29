@@ -1,5 +1,6 @@
 /** What is in the queue, in what order, and how it is remembered. */
 import type { JobSummary } from '@/api/types';
+import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
 export type TriageMode = 'deck' | 'list';
 export type SortKey = 'score' | 'newest';
@@ -75,5 +76,5 @@ export function relativeAge(iso: string | null, now = Date.now()): string | null
 
 /** Only web links may be opened: the address comes from an untrusted posting. */
 export function safeExternalUrl(url: string): string | null {
-  return /^https?:\/\//i.test(url.trim()) ? url.trim() : null;
+  return safeHttpUrl(url);
 }

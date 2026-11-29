@@ -1,6 +1,6 @@
 # EVO-16: Strict CSP, Trusted Types, one way to render untrusted text
 
-**Status:** Proposed
+**Status:** Approved (2026-11-29; owner accepted every proposed answer). In progress: PR A (report-only).
 **Linear:** JOB-20 (EVO-16, Track F: web security). Depends on EVO-2.
 **Source:** `project/evolution.md` (no track blueprint). Guides: `security`, `trusted-types`, `sanitize-untrusted-html`, `secure-external-subresources`, `privacy` (`npx -y modern-web-guidance@latest retrieve <id>`).
 

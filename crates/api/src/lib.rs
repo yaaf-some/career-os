@@ -73,6 +73,10 @@ pub fn build_router(state: AppState) -> Router {
             tailscale_auth_middleware,
         ))
         .layer(TraceLayer::new_for_http())
+        // Outermost (EVO-16): refusals and the SPA fallback carry the headers too.
+        .layer(axum::middleware::from_fn(
+            middleware::security_headers::security_headers,
+        ))
         .with_state(state)
 }
 
@@ -1012,6 +1016,115 @@ mod tests {
             .contains("Reduced latency by 55%."));
 
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// EVO-16: every response carries the security headers, with the exact
+    /// policy for its path, including refusals and the SPA fallback.
+    #[tokio::test]
+    async fn security_headers_on_every_response() {
+        use crate::middleware::security_headers::{
+            APP_CSP, DOCS_CSP, MINIMAL_CSP, PERMISSIONS_POLICY, REPORT_DIRECTIVES,
+        };
+
+        let dir = std::env::temp_dir().join(format!("api-static-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(dir.join("assets")).unwrap();
+        std::fs::write(dir.join("index.html"), "<!doctype html><title>t</title>").unwrap();
+        std::fs::write(dir.join("assets/app.js"), "export {};").unwrap();
+        let (base, _pool, _state) = serve_with_config(
+            Arc::new(MockAiProvider),
+            AppConfig {
+                scheduler_enabled: false,
+                static_dir: Some(dir.to_string_lossy().into_owned()),
+                allowed_tailscale_user: Some("owner@example.test".into()),
+                auth_open: false,
+                ..AppConfig::default()
+            },
+        )
+        .await;
+        let client = crate::test_client();
+        let login = ("Tailscale-User-Login", "owner@example.test");
+
+        let check = |res: &reqwest::Response, policy: &str| {
+            let h = res.headers();
+            let get = |name: &str| h.get(name).and_then(|v| v.to_str().ok()).unwrap_or("");
+            let path = res.url().path().to_owned();
+            assert_eq!(get("content-security-policy"), MINIMAL_CSP, "{path}");
+            assert_eq!(
+                get("content-security-policy-report-only"),
+                format!("{policy}{REPORT_DIRECTIVES}"),
+                "{path}"
+            );
+            assert_eq!(
+                get("reporting-endpoints"),
+                "csp=\"/api/csp-report\"",
+                "{path}"
+            );
+            assert_eq!(get("x-content-type-options"), "nosniff", "{path}");
+            assert_eq!(get("x-frame-options"), "DENY", "{path}");
+            assert_eq!(get("referrer-policy"), "no-referrer", "{path}");
+            assert_eq!(
+                get("cross-origin-opener-policy"),
+                "same-origin-allow-popups"
+            );
+            assert_eq!(get("cross-origin-resource-policy"), "same-origin");
+            assert_eq!(get("permissions-policy"), PERMISSIONS_POLICY);
+        };
+
+        for (path, status, policy, with_login) in [
+            ("/", 200, APP_CSP, true),
+            ("/jobs/some-id", 200, APP_CSP, true),
+            ("/assets/app.js", 200, APP_CSP, true),
+            ("/api/me", 200, APP_CSP, true),
+            ("/api/me", 401, APP_CSP, false),
+            ("/api/jobs/no-such-job", 404, APP_CSP, true),
+            ("/docs/", 200, DOCS_CSP, true),
+            ("/docsx", 200, APP_CSP, true),
+            ("/healthz", 200, APP_CSP, false),
+        ] {
+            let mut req = client.get(format!("{base}{path}"));
+            if with_login {
+                req = req.header(login.0, login.1);
+            }
+            let res = req.send().await.unwrap();
+            assert_eq!(res.status().as_u16(), status, "{path}");
+            check(&res, policy);
+        }
+
+        // The report endpoint takes a browser report without the client header.
+        let report = reqwest::Client::new()
+            .post(format!("{base}/api/csp-report"))
+            .header(login.0, login.1)
+            .header("content-type", "application/csp-report")
+            .header("origin", base.as_str())
+            .body(r#"{"csp-report":{"document-uri":"http://x/?q=1","blocked-uri":"inline"}}"#)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(report.status().as_u16(), 204);
+        check(&report, APP_CSP);
+
+        // Oversize reports are refused.
+        let big = reqwest::Client::new()
+            .post(format!("{base}/api/csp-report"))
+            .header(login.0, login.1)
+            .body("x".repeat(20 * 1024))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(big.status().as_u16(), 413);
+
+        // Any other write still needs the client header.
+        let other = reqwest::Client::new()
+            .post(format!("{base}/api/jobs/ingest"))
+            .header(login.0, login.1)
+            .json(&serde_json::json!({ "jobs": [] }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(other.status().as_u16(), 403);
+        check(&other, APP_CSP);
+
+        std::fs::remove_dir_all(dir).ok();
     }
 }
 

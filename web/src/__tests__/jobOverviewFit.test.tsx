@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { evaluationViews, guardFlagLines, triageDetail } from '@/features/job/fit/api';
-import { ReportMarkdown, parseMarkdown } from '@/features/job/fit/ReportMarkdown';
+import { UntrustedMarkdown as ReportMarkdown, parseMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import { annotationRequest, errorText, type JobRow } from '@/features/job/overview/api';
 import { buildPatch, parseSalary, toForm } from '@/features/job/overview/form';
 import { ApiError } from '@/api/core';
