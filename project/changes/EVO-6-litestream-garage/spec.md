@@ -88,7 +88,7 @@ The pre-restore nightly snapshot is the fallback.
 - [x] Stopping `garage` leaves the app healthy and writable. Litestream catches up when Garage returns.
 - [x] A point-in-time restore following the written procedure brings back a row deleted after the chosen timestamp (manual, on a test copy of the stack with `-p career-os-drill`).
 - [x] (If question 3 is yes) the third-party Trivy job runs on compose changes and is in the `CI Gate` loop. `ci.yml` has a note that the Caddy image joins it in EVO-4.
-- [ ] Full Rust checks pass, and `CI Gate` is green.
+- [x] Full Rust checks pass, and `CI Gate` is green (PR #63).
 
 ## Changes made during implementation (2026-11-29)
 
