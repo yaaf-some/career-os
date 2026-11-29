@@ -11,8 +11,8 @@ use crate::{
     db::now_iso,
     error::AppError,
     integrations::google_auth::{
-        compute_testing_status, load_google_token_row, missing_scopes, store_google_tokens,
-        DEFAULT_GOOGLE_SCOPES, GOOGLE_PROVIDER_NAME,
+        compute_testing_status, get_valid_google_access_token, load_google_token_row,
+        missing_scopes, store_google_tokens, DEFAULT_GOOGLE_SCOPES, GOOGLE_PROVIDER_NAME,
     },
     state::AppState,
 };
@@ -219,7 +219,72 @@ async fn complete_google_callback(
 
     let tokens = client.exchange_code(code).await?;
     store_google_tokens(&state.pool, cipher, None, &tokens).await?;
+    // This sign-in may be a different account, so the address is read again.
+    sqlx::query("UPDATE oauth_tokens SET account_email = NULL WHERE provider = ?1")
+        .bind(GOOGLE_PROVIDER_NAME)
+        .execute(&state.pool)
+        .await
+        .map_err(AppError::from)?;
     Ok(())
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct GoogleAccountResponse {
+    /// Null when not connected, or when Google could not be asked.
+    pub account_email: Option<String>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/auth/google/account",
+    responses(
+        (status = 200, description = "Connected account address, asked once through Drive and then stored", body = GoogleAccountResponse)
+    ),
+    tag = "auth"
+)]
+pub async fn google_account(
+    State(state): State<AppState>,
+) -> Result<Json<GoogleAccountResponse>, AppError> {
+    let account_email = match load_google_token_row(&state.pool).await? {
+        None => None,
+        Some(row) => match row.account_email {
+            Some(email) => Some(email),
+            None => fetch_account_email(&state, row.connected_at.as_deref())
+                .await
+                .unwrap_or_else(|err| {
+                    tracing::warn!(error = %err, "google account lookup failed");
+                    None
+                }),
+        },
+    };
+    Ok(Json(GoogleAccountResponse { account_email }))
+}
+
+async fn fetch_account_email(
+    state: &AppState,
+    connected_at: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    let Some(cipher) = state.cipher.as_ref() else {
+        return Ok(None);
+    };
+    let client = state.build_google_oauth_client();
+    let Some(token) = get_valid_google_access_token(&state.pool, cipher, client.as_ref()).await?
+    else {
+        return Ok(None);
+    };
+    let email = state.drive.account_email(&token).await?;
+    if let Some(email) = email.as_deref() {
+        // Skipped if the connection changed while Google was answering.
+        sqlx::query(
+            "UPDATE oauth_tokens SET account_email = ?1 WHERE provider = ?2 AND connected_at IS ?3",
+        )
+        .bind(email)
+        .bind(GOOGLE_PROVIDER_NAME)
+        .bind(connected_at)
+        .execute(&state.pool)
+        .await?;
+    }
+    Ok(email)
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -253,6 +318,10 @@ pub fn router() -> axum::Router<AppState> {
         )
         .route("/api/auth/google/url", axum::routing::get(google_auth_url))
         .route(
+            "/api/auth/google/account",
+            axum::routing::get(google_account),
+        )
+        .route(
             "/api/auth/google/callback",
             axum::routing::get(google_auth_callback),
         )
@@ -267,13 +336,17 @@ pub fn router() -> axum::Router<AppState> {
     google_auth_status,
     google_auth_url,
     google_auth_callback,
-    google_auth_disconnect
+    google_auth_disconnect,
+    google_account
 ))]
 pub struct Doc;
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
 
     use axum::{http::header::LOCATION, response::IntoResponse};
 
@@ -281,6 +354,7 @@ mod tests {
     use crate::{
         ai::MockAiProvider,
         config::AppConfig,
+        crypto::TokenCipher,
         db::init_pool,
         integrations::{
             calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, maps::MapsClient,
@@ -334,6 +408,71 @@ mod tests {
             state: state.map(str::to_string),
             error: error.map(str::to_string),
         }
+    }
+
+    async fn fake_drive_about(status: axum::http::StatusCode) -> (String, Arc<AtomicUsize>) {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = hits.clone();
+        let app = axum::Router::new().route(
+            "/about",
+            axum::routing::get(move || {
+                counter.fetch_add(1, Ordering::SeqCst);
+                async move {
+                    (
+                        status,
+                        Json(serde_json::json!({"user": {"emailAddress": "you@example.com"}})),
+                    )
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (format!("http://{addr}"), hits)
+    }
+
+    async fn connected_state(drive_base: String) -> AppState {
+        let mut state = state_with_oauth_state(None).await;
+        let cipher =
+            TokenCipher::from_encoded_key(&TokenCipher::generate_random_key_b64()).unwrap();
+        let tokens = serde_json::from_value(serde_json::json!({
+            "access_token": "test-access", "refresh_token": "test-refresh", "expires_in": 3600
+        }))
+        .unwrap();
+        store_google_tokens(&state.pool, &cipher, None, &tokens)
+            .await
+            .unwrap();
+        state.cipher = Some(cipher);
+        state.drive = DriveClient::new().with_bases(drive_base.clone(), drive_base);
+        state
+    }
+
+    #[tokio::test]
+    async fn account_email_is_asked_once_then_stored() {
+        let (base, hits) = fake_drive_about(axum::http::StatusCode::OK).await;
+        let state = connected_state(base).await;
+        for _ in 0..2 {
+            let res = google_account(State(state.clone())).await.unwrap().0;
+            assert_eq!(res.account_email.as_deref(), Some("you@example.com"));
+        }
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+        let row = load_google_token_row(&state.pool).await.unwrap().unwrap();
+        assert_eq!(row.account_email.as_deref(), Some("you@example.com"));
+
+        let _ = google_auth_disconnect(State(state.clone())).await.unwrap();
+        let res = google_account(State(state)).await.unwrap().0;
+        assert!(res.account_email.is_none());
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn account_lookup_failure_is_not_an_error() {
+        let (base, _) = fake_drive_about(axum::http::StatusCode::FORBIDDEN).await;
+        let res = google_account(State(connected_state(base).await))
+            .await
+            .unwrap()
+            .0;
+        assert!(res.account_email.is_none());
     }
 
     #[test]

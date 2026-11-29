@@ -1,100 +1,178 @@
-import { Clock, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
+import { describeAiError } from '@/api/client';
 import { useGoogleAuthMutation, useGoogleAuthStatusQuery } from '@/api/queries';
-import type { SettingsState } from '@/api/types';
 import { GoogleSyncPanel } from '@/components/GoogleSyncPanel';
-import { Badge, Button, InsetGroup } from '@/components/ui';
+import {
+  Button,
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  InsetGroup,
+  Notice,
+  useToast,
+} from '@/components/ui';
+import { useGoogleAccountEmail, useGoogleDisconnectMutation } from './api';
+import { goToGoogleSignIn, testingWindowLabel } from './google';
 
-export function GoogleCard({ settings }: { settings: SettingsState }) {
-  const googleStatusQuery = useGoogleAuthStatusQuery();
-  const googleAuthMutation = useGoogleAuthMutation();
-  const googleStatus = googleStatusQuery.data;
+const PERMISSIONS_URL = 'https://myaccount.google.com/permissions';
 
+function DisconnectDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const disconnect = useGoogleDisconnectMutation();
+  const { showToast } = useToast();
   return (
-    <InsetGroup
-      label="Google Workspace OAuth"
-      trailing={
-        googleStatus?.connected
-          ? googleStatus.needsReconnect
-            ? 'Reconnect soon'
-            : 'Connected'
-          : 'Not connected'
-      }
-    >
-      <div className="space-y-3 px-4 py-4">
+    <DialogRoot open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
+        <DialogTitle className="font-serif-title text-xl">Disconnect Google?</DialogTitle>
+        <DialogDescription className="text-sm text-[var(--wp-secondary)]">
+          Career OS deletes its saved Google sign-in. Gmail and Calendar sync, drafts, reminders and
+          Google Docs stop until you connect again. Nothing in your Google account is deleted.
+        </DialogDescription>
         <p className="text-xs text-[var(--wp-muted)]">
-          Kept in GCP Testing mode for privacy — weekly sign-in powers Gmail drafts, Calendar
-          reminders, and Google Docs export.
-        </p>
-
-        {googleStatus ? (
-          <div className="flex items-center justify-between rounded-[10px] bg-[var(--wp-raised)]/60 px-3 py-2 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-[var(--wp-secondary)]">
-              <Clock className="h-3.5 w-3.5" />
-              <span>7-day window remaining</span>
-            </span>
-            <span className="font-mono-meta font-medium text-[var(--wp-ink)]">
-              {googleStatus.hoursRemaining !== null
-                ? `${googleStatus.hoursRemaining.toFixed(1)}h`
-                : 'Not connected'}
-            </span>
-          </div>
-        ) : null}
-
-        {googleStatus?.connected && googleStatus.missingScopes.length > 0 ? (
-          <p
-            role="status"
-            className="rounded-[10px] bg-[var(--wp-warn-soft)] px-3 py-2 text-xs text-[var(--wp-warn)]"
+          To also withdraw the permission, remove the app under{' '}
+          <a
+            href={PERMISSIONS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-[var(--wp-accent)] underline"
           >
-            Reconnect Google to grant new access:{' '}
-            {googleStatus.missingScopes.map((s) => s.split('/').pop()).join(', ')}.
-          </p>
+            your Google Account permissions
+          </a>
+          .
+        </p>
+        {disconnect.isError ? (
+          <Notice tone="danger">Could not disconnect: {describeAiError(disconnect.error)}</Notice>
         ) : null}
-
-        <GoogleSyncPanel connected={Boolean(googleStatus?.connected)} />
-
-        <div className="flex flex-wrap gap-1.5">
-          {settings.googleScopes.map((scope) => (
-            <Badge key={scope} variant="neutral">
-              <ShieldCheck className="h-3 w-3 text-[var(--wp-good)]" />
-              <span>{scope}</span>
-            </Badge>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>
+            Keep connected
+          </Button>
           <Button
-            variant="primary"
+            variant="danger"
             size="sm"
-            disabled={googleAuthMutation.isPending}
+            disabled={disconnect.isPending}
             onClick={() =>
-              googleAuthMutation.mutate(undefined, {
-                onSuccess: (res) => {
-                  if (res.authUrl && typeof window !== 'undefined') {
-                    window.open(res.authUrl, '_blank', 'noopener,noreferrer');
-                  }
+              disconnect.mutate(undefined, {
+                onSuccess: () => {
+                  onOpenChange(false);
+                  showToast({ message: 'Google disconnected' });
                 },
               })
             }
           >
-            {googleAuthMutation.isPending
-              ? 'Starting OAuth…'
-              : googleStatus?.connected
-                ? 'Reconnect Google OAuth'
-                : 'Connect Google OAuth'}
+            {disconnect.isPending ? 'Disconnecting…' : 'Yes, disconnect'}
           </Button>
-          {googleAuthMutation.data ? (
-            <a
-              href={googleAuthMutation.data.authUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--wp-accent)] underline"
+        </div>
+      </DialogContent>
+    </DialogRoot>
+  );
+}
+
+export function GoogleCard() {
+  const status = useGoogleAuthStatusQuery().data;
+  const signIn = useGoogleAuthMutation();
+  const email = useGoogleAccountEmail();
+  const [confirming, setConfirming] = useState(false);
+  const connected = Boolean(status?.connected);
+  const setupMissing = status
+    ? !status.oauthConfigured || !status.encryptionConfigured
+    : false;
+
+  return (
+    <div data-testid="google-card">
+      <InsetGroup
+        label="Google"
+        trailing={
+          !status
+            ? undefined
+            : connected
+              ? status.needsReconnect
+                ? 'Reconnect soon'
+                : 'Connected'
+              : 'Not connected'
+        }
+      >
+        <div className="space-y-3 px-4 py-4">
+          <p className="text-xs text-[var(--wp-muted)]">
+            Powers Gmail drafts, Calendar reminders and Google Docs. The app stays in Google&apos;s
+            Testing mode for privacy, so you sign in again every 7 days.
+          </p>
+
+          {connected && status ? (
+            <dl className="space-y-1.5 rounded-[10px] bg-[var(--wp-raised)]/60 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <dt className="text-[var(--wp-secondary)]">Account</dt>
+                <dd className="min-w-0 break-all font-medium">{email ?? 'Address not available'}</dd>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <dt className="text-[var(--wp-secondary)]">Sign-in window</dt>
+                <dd
+                  className={
+                    status.needsReconnect ? 'font-medium text-[var(--wp-warn)]' : 'font-medium'
+                  }
+                >
+                  {testingWindowLabel(status.hoursRemaining)}
+                </dd>
+              </div>
+            </dl>
+          ) : null}
+
+          {connected && status && status.missingScopes.length > 0 ? (
+            <Notice tone="warning">
+              Reconnect Google to grant new access:{' '}
+              {status.missingScopes.map((s) => s.split('/').pop()).join(', ')}.
+            </Notice>
+          ) : null}
+
+          {setupMissing ? (
+            <Notice tone="warning">
+              Google sign-in is not set up on the server yet. Add the Google OAuth client and token
+              key to .env.
+            </Notice>
+          ) : null}
+
+          <GoogleSyncPanel connected={connected} />
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={!connected || status?.needsReconnect ? 'primary' : 'secondary'}
+              size="sm"
+              disabled={signIn.isPending || setupMissing}
+              onClick={() =>
+                signIn.mutate(undefined, { onSuccess: (res) => goToGoogleSignIn(res.authUrl) })
+              }
             >
-              <span>Open OAuth Consent Window</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
+              {signIn.isPending
+                ? 'Opening Google…'
+                : connected
+                  ? 'Reconnect Google'
+                  : 'Connect Google'}
+            </Button>
+            {connected ? (
+              <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
+                Disconnect
+              </Button>
+            ) : null}
+            {signIn.data?.authUrl ? (
+              <a href={signIn.data.authUrl} className="text-xs font-medium text-[var(--wp-accent)] underline">
+                Continue to Google
+              </a>
+            ) : null}
+          </div>
+          {signIn.isError ? (
+            <Notice tone="danger">
+              Google sign-in could not start: {describeAiError(signIn.error)}
+            </Notice>
           ) : null}
         </div>
-      </div>
-    </InsetGroup>
+      </InsetGroup>
+      <DisconnectDialog open={confirming} onOpenChange={setConfirming} />
+    </div>
   );
 }

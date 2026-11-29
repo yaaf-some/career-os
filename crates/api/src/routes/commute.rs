@@ -125,6 +125,34 @@ pub async fn get_job_commute(
     Ok(Json(res))
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CommuteStatusResponse {
+    /// A Maps API key is set on the server. The key itself is never returned.
+    pub maps_configured: bool,
+    /// The origin in effect: the saved setting, else `HOME_LOCATION_AREA`.
+    pub home_location_area: Option<String>,
+    pub travel_mode: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/commute/status",
+    responses(
+        (status = 200, description = "Whether Maps is configured and the commute settings in effect", body = CommuteStatusResponse)
+    ),
+    tag = "commute"
+)]
+pub async fn commute_status(
+    State(state): State<AppState>,
+) -> Result<Json<CommuteStatusResponse>, AppError> {
+    let (home_location_area, travel_mode) = load_commute_prefs(&state).await?;
+    Ok(Json(CommuteStatusResponse {
+        maps_configured: state.maps.is_configured(),
+        home_location_area,
+        travel_mode,
+    }))
+}
+
 #[utoipa::path(
     post,
     path = "/api/commute/preview",
@@ -364,10 +392,11 @@ pub fn router() -> axum::Router<AppState> {
             axum::routing::get(get_job_commute),
         )
         .route("/api/commute/preview", axum::routing::post(preview_commute))
+        .route("/api/commute/status", axum::routing::get(commute_status))
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(get_job_commute, preview_commute))]
+#[openapi(paths(get_job_commute, preview_commute, commute_status))]
 pub struct Doc;
 
 #[cfg(test)]

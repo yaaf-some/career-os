@@ -28,9 +28,11 @@ import {
 } from '@/api/queries';
 import { AlertBanner } from '@/components/AlertBanner';
 import { CommandPalette } from '@/components/CommandPalette';
+import { shortcutLabel } from '@/components/shortcutLabel';
 import { QuickAddDialog } from '@/components/QuickAddDialog';
 import { StatusFooter } from '@/components/StatusFooter';
 import { Kbd } from '@/components/ui';
+import { goToGoogleSignIn } from '@/features/settings/connections/google';
 import { cn } from '@/lib/cn';
 
 export type NavPath = '/' | '/triage' | '/today' | '/files' | '/sources' | '/settings';
@@ -51,6 +53,9 @@ const DESKTOP_NAV_ITEMS: readonly NavItem[] = [
 ];
 
 const MOBILE_NAV_ITEMS: readonly NavItem[] = DESKTOP_NAV_ITEMS.filter((i) => i.to !== '/sources');
+
+const MOBILE_HEADER_BUTTON =
+  'tap-control flex h-11 w-11 items-center justify-center rounded-[12px] text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)]';
 
 /** Job pages belong to the Jobs tab. */
 const isActive = (to: NavPath, pathname: string) =>
@@ -97,11 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const handleQuickReconnect = () => {
     googleAuthMutation.mutate(undefined, {
-      onSuccess: (res) => {
-        if (res.authUrl && typeof window !== 'undefined') {
-          window.open(res.authUrl, '_blank', 'noopener,noreferrer');
-        }
-      },
+      onSuccess: (res) => goToGoogleSignIn(res.authUrl),
     });
   };
 
@@ -114,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <AppActionsContext.Provider value={actionsValue}>
-      <div className="flex min-h-dvh flex-col bg-[var(--wp-canvas)] text-[var(--wp-ink)] md:flex-row">
+      <div className="flex min-h-dvh flex-col bg-[var(--wp-canvas)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] text-[var(--wp-ink)] md:flex-row">
         {/* Quiet Desktop Sidebar */}
         <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:justify-between border-r border-[var(--wp-hairline)] bg-[var(--wp-sidebar)] p-4">
           <div className="space-y-5">
@@ -127,11 +128,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={openCommandPalette}
                   aria-label="Open command palette"
-                  title="Command palette (⌘K)"
+                  title={`Command palette (${shortcutLabel()})`}
                   className="tap-control flex h-8 items-center gap-1 rounded-[9px] bg-[var(--wp-raised)] px-2 text-xs text-[var(--wp-muted)] hover:text-[var(--wp-ink)]"
                 >
                   <Search className="h-3.5 w-3.5" />
-                  <Kbd className="border-0 bg-transparent px-0">⌘K</Kbd>
+                  <Kbd className="border-0 bg-transparent px-0">{shortcutLabel()}</Kbd>
                 </button>
                 <button
                   type="button"
@@ -181,7 +182,35 @@ export function AppShell({ children }: { children: ReactNode }) {
         </aside>
 
         {/* Main Content Area */}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top,0px)]">
+          {/* Phones have no sidebar: search, boards and adding a job live here. */}
+          <header className="flex items-center justify-between gap-2 px-5 pt-2 md:hidden">
+            <span className="text-sm font-medium tracking-tight text-[var(--wp-secondary)]">
+              Career OS
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={openCommandPalette}
+                aria-label="Search jobs and commands"
+                className={MOBILE_HEADER_BUTTON}
+              >
+                <Search className="h-[18px] w-[18px]" />
+              </button>
+              <Link to="/sources" aria-label="Job boards and sources" className={MOBILE_HEADER_BUTTON}>
+                <Radio className="h-[18px] w-[18px]" />
+              </Link>
+              <button
+                type="button"
+                onClick={openQuickAdd}
+                aria-label="Quick add a job"
+                className={MOBILE_HEADER_BUTTON}
+              >
+                <Plus className="h-[18px] w-[18px]" />
+              </button>
+            </div>
+          </header>
+
           <AlertBanner
             googleStatus={googleStatusQuery.data}
             usage={usageQuery.data}
@@ -189,12 +218,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             onReconnect={handleQuickReconnect}
           />
 
-          <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-5 pb-24 md:px-8 md:py-6 md:pb-8">
+          <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-3 md:px-8 md:py-6 md:pb-8">
             {children}
           </main>
         </div>
 
-        {/* Mobile Bottom Navigation (4-Tab Safe Area) */}
+        {/* Mobile bottom navigation, above the home indicator */}
         <nav
           className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--wp-hairline)] bg-[var(--wp-surface)]/95 px-2 backdrop-blur-md md:hidden"
           aria-label="Mobile navigation"

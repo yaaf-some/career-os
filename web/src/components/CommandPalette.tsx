@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
   Briefcase,
   CalendarCheck2,
+  CornerDownRight,
   FolderOpen,
   Inbox,
   Moon,
@@ -13,8 +15,10 @@ import {
   Settings,
   Sun,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
-import { useScanSourcesMutation, useSyncGoogleMutation } from '@/api/queries';
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { careerApi } from '@/api/client';
+import { queryKeys, useScanSourcesMutation, useSyncGoogleMutation } from '@/api/queries';
+import { SECTIONS, scrollToSection, searchJobs } from '@/components/paletteTargets';
 import {
   DialogContent,
   DialogRoot,
@@ -29,7 +33,8 @@ import { useTheme } from '@/lib/theme';
 interface CommandItem {
   id: string;
   label: string;
-  group: 'Navigate' | 'Actions';
+  group: 'Navigate' | 'Actions' | 'Sections' | 'Jobs';
+  detail?: string;
   keywords: string;
   icon: ComponentType<{ className?: string }>;
   run: () => void;
@@ -52,6 +57,12 @@ export function CommandPalette({
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const activeRef = useRef<HTMLButtonElement>(null);
+  const jobsQuery = useQuery({
+    queryKey: queryKeys.jobs,
+    queryFn: () => careerApi.listJobs(),
+    enabled: open,
+  });
 
   useEffect(() => {
     if (!open) {
@@ -192,20 +203,54 @@ export function CommandPalette({
     [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncGoogleMutation, toggleLightDark],
   );
 
+  const sectionItems = useMemo<CommandItem[]>(
+    () =>
+      SECTIONS.map((section) => ({
+        id: section.id,
+        label: section.label,
+        group: 'Sections',
+        keywords: section.keywords,
+        icon: CornerDownRight,
+        run: () => {
+          onOpenChange(false);
+          void navigate({ to: section.page }).then(() => scrollToSection(section.id));
+        },
+      })),
+    [navigate, onOpenChange],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    // Sections and jobs only show once something is typed.
     if (!q) return items;
-    return items.filter(
+    const commands = [...items, ...sectionItems].filter(
       (item) =>
         item.label.toLowerCase().includes(q) ||
         item.keywords.toLowerCase().includes(q) ||
         item.group.toLowerCase().includes(q),
     );
-  }, [items, query]);
+    const jobs = searchJobs(jobsQuery.data?.jobs ?? [], q).map<CommandItem>((job) => ({
+      id: `job-${job.id}`,
+      label: job.title,
+      detail: job.company,
+      group: 'Jobs',
+      keywords: '',
+      icon: Briefcase,
+      run: () => {
+        onOpenChange(false);
+        void navigate({ to: '/jobs/$jobId', params: { jobId: job.id } });
+      },
+    }));
+    return [...commands, ...jobs];
+  }, [items, sectionItems, jobsQuery.data, navigate, onOpenChange, query]);
 
   useEffect(() => {
     setActiveIndex(0);
-  }, [filtered.length]);
+  }, [query, filtered.length]);
+
+  useEffect(() => {
+    activeRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIndex]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (filtered.length === 0) return;
@@ -223,7 +268,11 @@ export function CommandPalette({
 
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
-      <DialogContent ariaLabel="Command palette" className="max-w-md p-0 overflow-hidden">
+      <DialogContent
+        ariaLabel="Command palette"
+        // Near the top on phones, so the keyboard does not cover it.
+        className="max-w-md overflow-hidden p-0 max-md:top-[calc(env(safe-area-inset-top,0px)+0.75rem)] max-md:translate-y-0"
+      >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <div
           className="flex items-center gap-2 border-b border-[var(--wp-hairline)] px-4 py-3"
@@ -235,14 +284,16 @@ export function CommandPalette({
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to view or run action…"
+            placeholder="Find a job, page or action…"
             aria-label="Search commands"
             className="h-8 border-0 bg-transparent px-0 focus-visible:ring-0"
           />
-          <Kbd>Esc</Kbd>
+          <span className="max-md:hidden">
+            <Kbd>Esc</Kbd>
+          </span>
         </div>
 
-        <div className="max-h-72 overflow-y-auto p-2" role="listbox" aria-label="Commands">
+        <div className="max-h-[min(18rem,40dvh)] overflow-y-auto p-2" role="listbox" aria-label="Commands">
           {filtered.length === 0 ? (
             <div className="px-3 py-6 text-center text-xs text-[var(--wp-muted)]">
               No matching commands
@@ -254,6 +305,7 @@ export function CommandPalette({
               return (
                 <button
                   key={item.id}
+                  ref={selected ? activeRef : undefined}
                   type="button"
                   role="option"
                   aria-selected={selected}
@@ -266,14 +318,21 @@ export function CommandPalette({
                       : 'text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)]/60',
                   )}
                 >
-                  <span className="flex items-center gap-2.5">
+                  <span className="flex min-w-0 items-center gap-2.5">
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0',
                         selected ? 'text-[var(--wp-accent)]' : 'text-[var(--wp-muted)]',
                       )}
                     />
-                    <span className="font-medium">{item.label}</span>
+                    <span className="min-w-0">
+                      <span className="block font-medium">{item.label}</span>
+                      {item.detail ? (
+                        <span className="block truncate text-xs text-[var(--wp-muted)]">
+                          {item.detail}
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
                   <span className="text-[11px] text-[var(--wp-muted)]">{item.group}</span>
                 </button>
