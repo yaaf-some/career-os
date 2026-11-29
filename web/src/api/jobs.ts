@@ -468,6 +468,8 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
       title: e.title,
       startsAt: e.starts_at,
       notes: e.notes ?? '',
+      kind: e.kind === 'prep' || e.kind === 'interview' ? e.kind : 'followup',
+      htmlLink: e.html_link ?? null,
     })),
     gmailThreads: res.gmail_threads.map((t) => ({
       id: t.id,

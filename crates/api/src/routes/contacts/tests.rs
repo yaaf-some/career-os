@@ -179,7 +179,7 @@ async fn contacts_are_shared_between_jobs_until_deleted() {
     let again = detach_contact(State(st.clone()), Path(("job-1".into(), id.clone()))).await;
     assert_eq!(code(again), "NOT_FOUND");
 
-    delete_contact(State(st.clone()), Path(id.clone()))
+    let _ = delete_contact(State(st.clone()), Path(id.clone()))
         .await
         .unwrap();
     let links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM job_contacts")
@@ -424,7 +424,7 @@ async fn manual_links_and_unlinks_survive_a_sync() {
     .await
     .unwrap();
     for (thread, app) in [("t-free", Some("app-2")), ("t-linked", None)] {
-        link_thread(
+        let _ = link_thread(
             State(st.clone()),
             Path(thread.into()),
             Json(LinkThreadRequest {
