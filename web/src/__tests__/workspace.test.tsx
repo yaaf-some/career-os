@@ -12,7 +12,6 @@ import {
   type ApiTrackerEntry,
 } from '@/api/jobs';
 import { GoogleSyncPanel } from '@/components/GoogleSyncPanel';
-import { SourcesView } from '@/features/sources/SourcesView';
 import { TodayView } from '@/features/today/TodayView';
 import { TrackerView } from '@/features/jobs/PipelineView';
 // Written by the API's `workspace_fixtures_match_web` test.
@@ -250,7 +249,7 @@ describe('live Today / Tracker / quick-add / sync', () => {
     expect(calls[0].url).toBe('/healthz');
   });
 
-  it('Sources page maps the live API and toggles scanning', async () => {
+  it('the shared client maps the live sources API', async () => {
     const calls = mockFetch((url, init) => {
       if (url === '/api/sources' && (init.method ?? 'GET') === 'GET')
         return json({
@@ -278,15 +277,11 @@ describe('live Today / Tracker / quick-add / sync', () => {
         return json({ sync_run_id: 'r', sources_scanned: 1, items_fetched: 9, items_ingested: 2, items_filtered: 7, items_errored: 0 });
       return json({ error: 'not found', code: 'NOT_FOUND' }, 404);
     });
-    renderWithQuery(<SourcesView />);
-    await waitFor(() => expect(screen.getByText('Acme')).toBeTruthy());
-    expect(screen.getByText('3 matched')).toBeTruthy();
-    expect(screen.getByText('Last scan failed: HTTP 404')).toBeTruthy();
-    expect(screen.getByText('TITLE_NOT_TARGET')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Scan Acme'));
-    await waitFor(() =>
-      expect(calls.some((c) => c.url === '/api/sources/s1' && c.method === 'PATCH')).toBe(true),
-    );
+    expect(await careerApi.getSources()).toMatchObject({
+      sources: [{ name: 'Acme', matchedCount: 3, lastError: 'HTTP 404', enabled: false }],
+      filteredAudit: [{ rule: 'TITLE_NOT_TARGET' }],
+    });
+    await careerApi.setSourceEnabled('s1', true);
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({ enabled: true });
     expect(await careerApi.scanSources()).toMatchObject({ scannedSources: 1, newMatches: 2, filteredOut: 7 });
   });

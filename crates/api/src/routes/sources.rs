@@ -1,21 +1,60 @@
+mod board_link;
+pub mod filtered;
+pub mod presets;
+
+use std::collections::HashMap;
+
 use axum::{
     extract::{Path, State},
     Json,
 };
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
+use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
 
 use crate::{
     db::{new_id, now_iso},
     error::AppError,
-    integrations::scanner::{canonicalize_url_key, scan_via_sidecar, ScannedJob, SidecarSource},
+    integrations::scanner::{
+        canonicalize_url_key, scan_via_sidecar, ScannedJob, SidecarAshby, SidecarScanResponse,
+        SidecarSource,
+    },
     state::AppState,
 };
+
+pub use filtered::FilteredAuditRecord;
 
 /// Postings older than this are dropped by the scanner (same as the old
 /// career-ops `max_posting_age_days`).
 const MAX_POSTING_AGE_DAYS: u32 = 45;
+/// Scan errors can quote a whole upstream response.
+const MAX_ERROR_CHARS: usize = 500;
+
+/// What one source's last scan found.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ScanCounts {
+    /// Recent postings the board listed.
+    pub fetched: i64,
+    /// Saved as new jobs.
+    pub ingested: i64,
+    /// Passed the filters but were already saved.
+    pub duplicates: i64,
+    /// Rejected by the filters.
+    pub filtered: i64,
+}
+
+/// `sources.options_json`.
+#[derive(Debug, Default, Deserialize)]
+struct SourceOptions {
+    #[serde(default)]
+    ashby_embed: bool,
+    #[serde(default)]
+    last_result: Option<ScanCounts>,
+}
+
+/// Writes keys one at a time with `json_set`, so a scan finishing while the
+/// source is being edited does not undo the edit.
+const OPTIONS_OBJECT: &str = "CASE WHEN json_valid(options_json) THEN options_json ELSE '{}' END";
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct SourceRecord {
@@ -29,29 +68,107 @@ pub struct SourceRecord {
     pub last_scanned_at: Option<String>,
     pub last_error: Option<String>,
     pub created_at: String,
-    /// Jobs ingested from this source (only filled by `GET /api/sources`).
-    #[sqlx(default)]
+    /// Saved jobs linked to this source.
     pub matched_count: i64,
+    #[serde(skip)]
+    options_json: Option<String>,
+    /// Read the board from Ashby's embed page instead of its posting API.
+    /// Off unless turned on for this source.
+    #[sqlx(skip)]
+    pub ashby_embed: bool,
+    /// Counts from the last scan; none if it failed.
+    #[sqlx(skip)]
+    pub last_result: Option<ScanCounts>,
+    /// The public job board, rebuilt on a known ATS host.
+    #[sqlx(skip)]
+    pub board_url: Option<String>,
 }
 
-/// A posting the scanner's filters rejected.
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
-pub struct FilteredAuditRecord {
-    pub id: String,
-    pub url: String,
-    pub company: String,
-    pub title: String,
-    pub location: Option<String>,
-    pub reason_code: String,
-    pub reason_detail: Option<String>,
-    pub source_type: String,
-    pub created_at: String,
+impl SourceRecord {
+    fn with_derived(mut self) -> Self {
+        let options: SourceOptions = self
+            .options_json
+            .as_deref()
+            .and_then(|json| serde_json::from_str(json).ok())
+            .unwrap_or_default();
+        self.ashby_embed = options.ashby_embed;
+        self.last_result = options.last_result;
+        self.board_url =
+            board_link::board_url(&self.provider, &self.careers_url, self.board_id.as_deref());
+        self
+    }
+
+    fn sidecar_entry(&self) -> SidecarSource {
+        let mut entry =
+            SidecarSource::new(&self.company, &self.careers_url, &self.provider).with_ref(&self.id);
+        if self.ashby_embed {
+            if let Some(ashby) =
+                ashby_embed_options(&self.provider, &self.careers_url, self.board_id.as_deref())
+            {
+                entry.provider = Some("ashby".into());
+                entry.ashby = Some(ashby);
+            }
+        }
+        entry
+    }
+}
+
+/// The embed settings for a source, or `None` when it is not an Ashby board the
+/// scanner could name.
+fn ashby_embed_options(
+    provider: &str,
+    careers_url: &str,
+    board_id: Option<&str>,
+) -> Option<SidecarAshby> {
+    let is_ashby = provider.eq_ignore_ascii_case("ashby");
+    if board_link::ashby_slug_from_url(careers_url).is_some() {
+        // The scanner reads the board name from the address itself.
+        let auto = provider.eq_ignore_ascii_case("auto") || provider.eq_ignore_ascii_case("custom");
+        return (is_ashby || auto).then_some(SidecarAshby {
+            embed: true,
+            board: None,
+        });
+    }
+    let board = board_id.map(str::trim).filter(|b| board_link::is_slug(b))?;
+    is_ashby.then(|| SidecarAshby {
+        embed: true,
+        board: Some(board.to_string()),
+    })
+}
+
+const SOURCE_SELECT: &str = r#"
+    SELECT s.id, s.company, s.provider, s.careers_url, s.board_id, s.enabled, s.notes,
+           s.last_scanned_at, s.last_error, s.created_at, s.options_json,
+           (SELECT COUNT(*) FROM jobs j WHERE j.source_id = s.id) AS matched_count
+    FROM sources s
+"#;
+
+async fn load_sources(pool: &SqlitePool, filter: &str) -> Result<Vec<SourceRecord>, AppError> {
+    Ok(
+        sqlx::query_as::<_, SourceRecord>(sqlx::AssertSqlSafe(format!("{SOURCE_SELECT} {filter}")))
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(SourceRecord::with_derived)
+            .collect(),
+    )
+}
+
+async fn load_source(pool: &SqlitePool, id: &str) -> Result<SourceRecord, AppError> {
+    sqlx::query_as::<_, SourceRecord>(sqlx::AssertSqlSafe(format!(
+        "{SOURCE_SELECT} WHERE s.id = ?1"
+    )))
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .map(SourceRecord::with_derived)
+    .ok_or_else(|| AppError::NotFound(format!("source {id} not found")))
 }
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ListSourcesResponse {
     pub sources: Vec<SourceRecord>,
-    /// Most recent 100 postings rejected by the scanner's filters.
+    /// The 100 postings rejected most recently, one row per posting.
     pub filtered_audit: Vec<FilteredAuditRecord>,
 }
 
@@ -63,9 +180,11 @@ pub struct CreateSourceRequest {
     pub board_id: Option<String>,
     pub enabled: Option<bool>,
     pub notes: Option<String>,
+    pub ashby_embed: Option<bool>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+/// Missing fields are left alone. An empty `board_id` or `notes` clears it.
+#[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct UpdateSourceRequest {
     pub company: Option<String>,
     pub provider: Option<String>,
@@ -73,11 +192,21 @@ pub struct UpdateSourceRequest {
     pub board_id: Option<String>,
     pub enabled: Option<bool>,
     pub notes: Option<String>,
+    pub ashby_embed: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct TriggerScanRequest {
+    /// Scan only this source, even if it is paused.
     pub source_id: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SourceScanResult {
+    pub source_id: String,
+    pub company: String,
+    pub counts: ScanCounts,
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -89,7 +218,69 @@ pub struct TriggerScanResponse {
     /// Postings the scanner's filters rejected (see `filtered_audit`).
     pub items_filtered: i64,
     pub items_errored: i64,
+    pub results: Vec<SourceScanResult>,
 }
+
+fn clean_company(raw: &str) -> Result<String, AppError> {
+    let value = raw.trim();
+    if value.is_empty() || value.chars().count() > 200 || value.chars().any(char::is_control) {
+        return Err(AppError::BadRequest(
+            "company must be one line of 1 to 200 characters".into(),
+        ));
+    }
+    Ok(value.to_string())
+}
+
+fn clean_provider(raw: &str) -> Result<String, AppError> {
+    let value = raw.trim().to_ascii_lowercase();
+    let ok = (1..=40).contains(&value.len())
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+    ok.then_some(value)
+        .ok_or_else(|| AppError::BadRequest("unknown provider".into()))
+}
+
+fn clean_careers_url(raw: &str) -> Result<String, AppError> {
+    let value = raw.trim();
+    let ok = value.len() <= 2048
+        && reqwest::Url::parse(value).is_ok_and(|u| {
+            matches!(u.scheme(), "https" | "http")
+                && u.host_str().is_some()
+                && u.username().is_empty()
+                && u.password().is_none()
+        });
+    ok.then(|| value.to_string()).ok_or_else(|| {
+        AppError::BadRequest("the board address must be a web (http or https) address".into())
+    })
+}
+
+/// An empty name clears it.
+fn clean_board_id(raw: &str) -> Result<Option<String>, AppError> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    if !board_link::is_slug(value) {
+        return Err(AppError::BadRequest(
+            "the board name may only use letters, numbers, dots, dashes and underscores".into(),
+        ));
+    }
+    Ok(Some(value.to_string()))
+}
+
+fn clean_notes(raw: &str) -> Result<Option<String>, AppError> {
+    let value = raw.trim();
+    if value.chars().count() > 2000 {
+        return Err(AppError::BadRequest(
+            "notes can be up to 2000 characters".into(),
+        ));
+    }
+    Ok((!value.is_empty()).then(|| value.to_string()))
+}
+
+const NOT_AN_ASHBY_BOARD: &str = "the embedded board option needs an Ashby source with a \
+     jobs.ashbyhq.com address or an Ashby board name";
 
 #[utoipa::path(
     get,
@@ -102,32 +293,9 @@ pub struct TriggerScanResponse {
 pub async fn list_sources(
     State(state): State<AppState>,
 ) -> Result<Json<ListSourcesResponse>, AppError> {
-    let sources = sqlx::query_as::<_, SourceRecord>(
-        r#"
-        SELECT s.id, s.company, s.provider, s.careers_url, s.board_id, s.enabled, s.notes,
-               s.last_scanned_at, s.last_error, s.created_at,
-               (SELECT COUNT(*) FROM jobs j WHERE j.source_id = s.id) AS matched_count
-        FROM sources s
-        ORDER BY s.company ASC
-        "#,
-    )
-    .fetch_all(&state.pool)
-    .await?;
-
-    let filtered_audit = sqlx::query_as::<_, FilteredAuditRecord>(
-        r#"
-        SELECT id, url, company, title, location, reason_code, reason_detail, source_type, created_at
-        FROM filtered_audit
-        ORDER BY created_at DESC
-        LIMIT 100
-        "#,
-    )
-    .fetch_all(&state.pool)
-    .await?;
-
     Ok(Json(ListSourcesResponse {
-        sources,
-        filtered_audit,
+        sources: load_sources(&state.pool, "ORDER BY s.company COLLATE NOCASE ASC").await?,
+        filtered_audit: filtered::recent(&state.pool).await?,
     }))
 }
 
@@ -136,7 +304,8 @@ pub async fn list_sources(
     path = "/api/sources",
     request_body = CreateSourceRequest,
     responses(
-        (status = 200, description = "Source created", body = SourceRecord)
+        (status = 200, description = "Source created", body = SourceRecord),
+        (status = 400, description = "Invalid field", body = crate::error::ErrorResponse)
     ),
     tag = "sources"
 )]
@@ -144,39 +313,40 @@ pub async fn create_source(
     State(state): State<AppState>,
     Json(req): Json<CreateSourceRequest>,
 ) -> Result<Json<SourceRecord>, AppError> {
-    let id = new_id();
-    let now = now_iso();
-    let enabled = req.enabled.unwrap_or(true);
+    let company = clean_company(&req.company)?;
+    let provider = clean_provider(&req.provider)?;
+    let careers_url = clean_careers_url(&req.careers_url)?;
+    // The YAML importer sends whatever path segment it found; keep only usable names.
+    let board_id = req
+        .board_id
+        .as_deref()
+        .and_then(|b| clean_board_id(b).ok().flatten());
+    let notes = req.notes.as_deref().map(clean_notes).transpose()?.flatten();
+    let ashby_embed = req.ashby_embed.unwrap_or(false);
+    if ashby_embed && ashby_embed_options(&provider, &careers_url, board_id.as_deref()).is_none() {
+        return Err(AppError::BadRequest(NOT_AN_ASHBY_BOARD.into()));
+    }
 
+    let id = new_id();
     sqlx::query(
         r#"
-        INSERT INTO sources (id, company, provider, careers_url, board_id, enabled, notes, created_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+        INSERT INTO sources (id, company, provider, careers_url, board_id, enabled, notes, options_json, created_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
         "#,
     )
     .bind(&id)
-    .bind(&req.company)
-    .bind(&req.provider)
-    .bind(&req.careers_url)
-    .bind(&req.board_id)
-    .bind(enabled)
-    .bind(&req.notes)
-    .bind(&now)
+    .bind(&company)
+    .bind(&provider)
+    .bind(&careers_url)
+    .bind(&board_id)
+    .bind(req.enabled.unwrap_or(true))
+    .bind(&notes)
+    .bind(ashby_embed.then(|| serde_json::json!({ "ashby_embed": true }).to_string()))
+    .bind(now_iso())
     .execute(&state.pool)
     .await?;
 
-    let created = sqlx::query_as::<_, SourceRecord>(
-        r#"
-        SELECT id, company, provider, careers_url, board_id, enabled, notes,
-               last_scanned_at, last_error, created_at
-        FROM sources WHERE id = ?1
-        "#,
-    )
-    .bind(&id)
-    .fetch_one(&state.pool)
-    .await?;
-
-    Ok(Json(created))
+    Ok(Json(load_source(&state.pool, &id).await?))
 }
 
 #[utoipa::path(
@@ -188,6 +358,7 @@ pub async fn create_source(
     request_body = UpdateSourceRequest,
     responses(
         (status = 200, description = "Source updated", body = SourceRecord),
+        (status = 400, description = "Invalid field", body = crate::error::ErrorResponse),
         (status = 404, description = "Source not found", body = crate::error::ErrorResponse)
     ),
     tag = "sources"
@@ -197,50 +368,90 @@ pub async fn update_source(
     Path(id): Path<String>,
     Json(req): Json<UpdateSourceRequest>,
 ) -> Result<Json<SourceRecord>, AppError> {
-    let res = sqlx::query(
+    let current = load_source(&state.pool, &id).await?;
+
+    // Only changed values are validated, so an older source with an unusual
+    // value can still be paused or renamed.
+    let changed = |new: &Option<String>, old: &str| new.clone().filter(|v| v != old);
+    let company = changed(&req.company, &current.company)
+        .map(|v| clean_company(&v))
+        .transpose()?;
+    let provider = changed(&req.provider, &current.provider)
+        .map(|v| clean_provider(&v))
+        .transpose()?;
+    let careers_url = changed(&req.careers_url, &current.careers_url)
+        .map(|v| clean_careers_url(&v))
+        .transpose()?;
+    let new_board = req
+        .board_id
+        .as_deref()
+        .filter(|b| *b != current.board_id.as_deref().unwrap_or(""))
+        .map(clean_board_id)
+        .transpose()?;
+    let notes = req.notes.as_deref().map(clean_notes).transpose()?;
+
+    // A new address, provider or board name is a different board: forget the
+    // old results and the embed opt-in unless it is given again.
+    let rebound = careers_url.is_some() || provider.is_some() || new_board.is_some();
+    let board_id = match new_board {
+        Some(board) => board,
+        None if careers_url.is_some() && req.board_id.is_none() => None,
+        None => current.board_id.clone(),
+    };
+    let ashby_embed = req.ashby_embed.unwrap_or(current.ashby_embed && !rebound);
+    if ashby_embed
+        && ashby_embed_options(
+            provider.as_deref().unwrap_or(&current.provider),
+            careers_url.as_deref().unwrap_or(&current.careers_url),
+            board_id.as_deref(),
+        )
+        .is_none()
+    {
+        return Err(AppError::BadRequest(NOT_AN_ASHBY_BOARD.into()));
+    }
+    let forget_results = rebound || ashby_embed != current.ashby_embed;
+
+    let sql = format!(
         r#"
         UPDATE sources
         SET company = COALESCE(?1, company),
             provider = COALESCE(?2, provider),
             careers_url = COALESCE(?3, careers_url),
-            board_id = COALESCE(?4, board_id),
+            board_id = ?4,
             enabled = COALESCE(?5, enabled),
-            notes = COALESCE(?6, notes)
-        WHERE id = ?7
-        "#,
-    )
-    .bind(&req.company)
-    .bind(&req.provider)
-    .bind(&req.careers_url)
-    .bind(&req.board_id)
-    .bind(req.enabled)
-    .bind(&req.notes)
-    .bind(&id)
-    .execute(&state.pool)
-    .await?;
+            notes = CASE WHEN ?6 THEN ?7 ELSE notes END,
+            options_json = json_set(
+                CASE WHEN ?9 THEN json_remove({OPTIONS_OBJECT}, '$.last_result')
+                     ELSE {OPTIONS_OBJECT} END,
+                '$.ashby_embed', json(CASE WHEN ?8 THEN 'true' ELSE 'false' END)),
+            last_error = CASE WHEN ?9 THEN NULL ELSE last_error END,
+            last_scanned_at = CASE WHEN ?9 THEN NULL ELSE last_scanned_at END
+        WHERE id = ?10
+        "#
+    );
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&company)
+        .bind(&provider)
+        .bind(&careers_url)
+        .bind(&board_id)
+        .bind(req.enabled)
+        .bind(notes.is_some())
+        .bind(notes.flatten())
+        .bind(ashby_embed)
+        .bind(forget_results)
+        .bind(&id)
+        .execute(&state.pool)
+        .await?;
 
-    if res.rows_affected() == 0 {
-        return Err(AppError::NotFound(format!("source {id} not found")));
-    }
-
-    let updated = sqlx::query_as::<_, SourceRecord>(
-        r#"
-        SELECT id, company, provider, careers_url, board_id, enabled, notes,
-               last_scanned_at, last_error, created_at
-        FROM sources WHERE id = ?1
-        "#,
-    )
-    .bind(&id)
-    .fetch_one(&state.pool)
-    .await?;
-
-    Ok(Json(updated))
+    Ok(Json(load_source(&state.pool, &id).await?))
 }
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DeleteSourceResponse {
     pub deleted: bool,
     pub id: String,
+    /// Saved jobs that were linked to the source. They are all kept.
+    pub jobs_kept: i64,
 }
 
 #[utoipa::path(
@@ -250,7 +461,7 @@ pub struct DeleteSourceResponse {
         ("id" = String, Path, description = "Source UUID")
     ),
     responses(
-        (status = 200, description = "Source deleted", body = DeleteSourceResponse),
+        (status = 200, description = "Source deleted; its jobs are kept without a source link", body = DeleteSourceResponse),
         (status = 404, description = "Source not found", body = crate::error::ErrorResponse)
     ),
     tag = "sources"
@@ -259,16 +470,18 @@ pub async fn delete_source(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<DeleteSourceResponse>, AppError> {
-    let res = sqlx::query("DELETE FROM sources WHERE id = ?1")
+    let jobs_kept = load_source(&state.pool, &id).await?.matched_count;
+    // `jobs.source_id` is ON DELETE SET NULL.
+    sqlx::query("DELETE FROM sources WHERE id = ?1")
         .bind(&id)
         .execute(&state.pool)
         .await?;
 
-    if res.rows_affected() == 0 {
-        return Err(AppError::NotFound(format!("source {id} not found")));
-    }
-
-    Ok(Json(DeleteSourceResponse { deleted: true, id }))
+    Ok(Json(DeleteSourceResponse {
+        deleted: true,
+        id,
+        jobs_kept,
+    }))
 }
 
 #[utoipa::path(
@@ -276,7 +489,8 @@ pub async fn delete_source(
     path = "/api/sources/scan",
     request_body = TriggerScanRequest,
     responses(
-        (status = 200, description = "ATS scan executed", body = TriggerScanResponse)
+        (status = 200, description = "ATS scan executed", body = TriggerScanResponse),
+        (status = 404, description = "Source not found", body = crate::error::ErrorResponse)
     ),
     tag = "sources"
 )]
@@ -292,46 +506,42 @@ pub async fn run_ats_scan(
     state: &AppState,
     only_source_id: Option<&str>,
 ) -> Result<TriggerScanResponse, AppError> {
+    let sources = match only_source_id {
+        // Asking for one source scans it even while it is paused.
+        Some(id) => vec![load_source(&state.pool, id).await?],
+        None => load_sources(&state.pool, "WHERE s.enabled = 1").await?,
+    };
+
     let sync_run_id = new_id();
-    let started_at = now_iso();
     sqlx::query(
         "INSERT INTO sync_runs (id, run_type, status, started_at) VALUES (?1, 'ats_scan', 'running', ?2)",
     )
     .bind(&sync_run_id)
-    .bind(&started_at)
+    .bind(now_iso())
     .execute(&state.pool)
-    .await?;
-
-    let sources = sqlx::query_as::<_, SourceRecord>(
-        r#"
-        SELECT id, company, provider, careers_url, board_id, enabled, notes,
-               last_scanned_at, last_error, created_at
-        FROM sources
-        WHERE enabled = 1 AND (?1 IS NULL OR id = ?1)
-        "#,
-    )
-    .bind(only_source_id)
-    .fetch_all(&state.pool)
     .await?;
 
     let Some(sidecar_url) = state.config.scanner_url.as_deref() else {
         let msg = "SCANNER_URL is not set; ATS scans need the scanner sidecar's filters";
-        sqlx::query(
-            "UPDATE sync_runs SET status = 'failed', error_message = ?1, finished_at = ?2 WHERE id = ?3",
-        )
-        .bind(msg)
-        .bind(now_iso())
-        .bind(&sync_run_id)
-        .execute(&state.pool)
-        .await?;
+        fail_run(state, &sync_run_id, msg).await?;
         return Err(AppError::ServiceUnavailable(msg.into()));
     };
-    let (items_fetched, items_ingested, items_filtered, items_errored) =
-        scan_sources_filtered(state, &sources, sidecar_url).await?;
+    let totals = match scan_sources_filtered(state, &sources, sidecar_url).await {
+        Ok(totals) => totals,
+        Err(err) => {
+            // The run and each source say what happened instead of staying "running".
+            let msg = short_error(&err.to_string());
+            fail_run(state, &sync_run_id, &msg).await?;
+            for src in &sources {
+                record_scan(&state.pool, &src.id, Some(&msg), None).await?;
+            }
+            return Err(err);
+        }
+    };
 
-    let status = if items_errored == 0 {
+    let status = if totals.errored == 0 {
         "succeeded"
-    } else if items_ingested > 0 {
+    } else if totals.ingested > 0 {
         "partial"
     } else {
         "failed"
@@ -346,69 +556,150 @@ pub async fn run_ats_scan(
         "#,
     )
     .bind(status)
-    .bind(items_fetched)
-    .bind(items_ingested)
-    .bind(items_errored)
+    .bind(totals.fetched)
+    .bind(totals.ingested)
+    .bind(totals.errored)
     .bind(now_iso())
     .bind(&sync_run_id)
-    .bind(items_filtered)
+    .bind(totals.filtered)
     .execute(&state.pool)
     .await?;
 
     Ok(TriggerScanResponse {
         sync_run_id,
         sources_scanned: sources.len(),
-        items_fetched,
-        items_ingested,
-        items_filtered,
-        items_errored,
+        items_fetched: totals.fetched,
+        items_ingested: totals.ingested,
+        items_filtered: totals.filtered,
+        items_errored: totals.errored,
+        results: totals.by_source,
     })
+}
+
+async fn fail_run(state: &AppState, sync_run_id: &str, message: &str) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE sync_runs SET status = 'failed', error_message = ?1, finished_at = ?2 WHERE id = ?3",
+    )
+    .bind(message)
+    .bind(now_iso())
+    .bind(sync_run_id)
+    .execute(&state.pool)
+    .await?;
+    Ok(())
+}
+
+fn short_error(message: &str) -> String {
+    message.chars().take(MAX_ERROR_CHARS).collect()
+}
+
+async fn record_scan(
+    pool: &SqlitePool,
+    source_id: &str,
+    error: Option<&str>,
+    counts: Option<ScanCounts>,
+) -> Result<(), AppError> {
+    let counts = counts.and_then(|c| serde_json::to_string(&c).ok());
+    let sql = format!(
+        r#"
+        UPDATE sources SET last_scanned_at = ?1, last_error = ?2,
+            options_json = CASE WHEN ?3 IS NULL
+                THEN json_remove({OPTIONS_OBJECT}, '$.last_result')
+                ELSE json_set({OPTIONS_OBJECT}, '$.last_result', json(?3)) END
+        WHERE id = ?4
+        "#
+    );
+    sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(now_iso())
+        .bind(error)
+        .bind(counts)
+        .bind(source_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+struct ScanTotals {
+    by_source: Vec<SourceScanResult>,
+    fetched: i64,
+    ingested: i64,
+    filtered: i64,
+    errored: i64,
+}
+
+/// The source an item came from: the reference the scanner echoes back, else
+/// the company name.
+struct Attribution<'a> {
+    by_id: HashMap<&'a str, usize>,
+    by_company: HashMap<String, usize>,
+}
+
+impl<'a> Attribution<'a> {
+    fn new(sources: &'a [SourceRecord]) -> Self {
+        let indexed = || sources.iter().enumerate();
+        Self {
+            by_id: indexed().map(|(i, s)| (s.id.as_str(), i)).collect(),
+            by_company: indexed()
+                .map(|(i, s)| (s.company.to_lowercase(), i))
+                .collect(),
+        }
+    }
+
+    fn find(&self, source_ref: Option<&str>, company: &str) -> Option<usize> {
+        match source_ref {
+            Some(r) => self.by_id.get(r).copied(),
+            None => self.by_company.get(&company.to_lowercase()).copied(),
+        }
+    }
 }
 
 /// Scans all given sources through the scanner sidecar in one request.
 /// Accepted postings are ingested; rejected ones are recorded in
-/// `filtered_audit` with the filter's reason; per-source fetch errors are
-/// stored on the source. Returns (fetched, ingested, filtered, errored).
+/// `filtered_audit` with the filter's reason; each source keeps its counts or
+/// its fetch error.
 async fn scan_sources_filtered(
     state: &AppState,
     sources: &[SourceRecord],
     sidecar_url: &str,
-) -> Result<(i64, i64, i64, i64), AppError> {
-    let entries: Vec<SidecarSource> = sources
-        .iter()
-        .map(|s| SidecarSource::new(&s.company, &s.careers_url, &s.provider))
-        .collect();
+) -> Result<ScanTotals, AppError> {
+    let entries: Vec<SidecarSource> = sources.iter().map(SourceRecord::sidecar_entry).collect();
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
     let portals_config = profile.to_portals_config(MAX_POSTING_AGE_DAYS);
-    let result =
-        scan_via_sidecar(state.scanner.http(), sidecar_url, &entries, portals_config).await?;
+    let SidecarScanResponse {
+        accepted,
+        rejected,
+        errors,
+    } = scan_via_sidecar(state.scanner.http(), sidecar_url, &entries, portals_config).await?;
 
-    let by_company: std::collections::HashMap<String, &SourceRecord> = sources
-        .iter()
-        .map(|s| (s.company.to_lowercase(), s))
-        .collect();
-    let fetched = (result.accepted.len() + result.rejected.len()) as i64;
-    let filtered = result.rejected.len() as i64;
-    let errored = result.errors.len() as i64;
+    let attribution = Attribution::new(sources);
+    let fetched = (accepted.len() + rejected.len()) as i64;
+    let filtered = rejected.len() as i64;
+    let errored = errors.len() as i64;
+    let mut counts = vec![ScanCounts::default(); sources.len()];
 
-    // Ingest per source so jobs keep their source_id.
-    let mut grouped: std::collections::HashMap<Option<String>, Vec<ScannedJob>> =
-        Default::default();
-    for job in result.accepted {
-        let src = by_company
-            .get(&job.company.to_lowercase())
-            .map(|s| s.id.clone());
-        grouped.entry(src).or_default().push(job.into_scanned());
+    // Ingest per source so jobs keep their source_id. Job boards that report
+    // the employer's name may match no source.
+    let mut grouped: HashMap<Option<usize>, Vec<ScannedJob>> = Default::default();
+    for job in accepted {
+        let at = attribution.find(job.source_ref.as_deref(), &job.company);
+        grouped.entry(at).or_default().push(job.into_scanned());
     }
     let mut ingested = 0_i64;
-    for (source_id, jobs) in &grouped {
-        ingested += state
-            .ingest_scanned_jobs(jobs, source_id.as_deref())
-            .await?
-            .ingested;
+    for (at, jobs) in &grouped {
+        let source_id = at.map(|i| sources[i].id.as_str());
+        let outcome = state.ingest_scanned_jobs(jobs, source_id).await?;
+        ingested += outcome.ingested;
+        if let Some(i) = at {
+            counts[*i].fetched += jobs.len() as i64;
+            counts[*i].ingested += outcome.ingested;
+            counts[*i].duplicates += outcome.duplicates;
+        }
     }
 
-    for r in &result.rejected {
+    for r in &rejected {
+        if let Some(i) = attribution.find(r.source_ref.as_deref(), &r.company) {
+            counts[i].fetched += 1;
+            counts[i].filtered += 1;
+        }
         sqlx::query(
             r#"
             INSERT INTO filtered_audit (id, canonical_key, url, company, title, location, reason_code, reason_detail, source_type)
@@ -428,21 +719,31 @@ async fn scan_sources_filtered(
         .await?;
     }
 
-    let now = now_iso();
-    let errors: std::collections::HashMap<String, String> = result
-        .errors
-        .into_iter()
-        .map(|e| (e.target.to_lowercase(), e.error))
-        .collect();
-    for src in sources {
-        sqlx::query("UPDATE sources SET last_scanned_at = ?1, last_error = ?2 WHERE id = ?3")
-            .bind(&now)
-            .bind(errors.get(&src.company.to_lowercase()))
-            .bind(&src.id)
-            .execute(&state.pool)
-            .await?;
+    let mut failed: HashMap<usize, String> = HashMap::new();
+    for e in errors {
+        if let Some(i) = attribution.find(e.source_ref.as_deref(), &e.target) {
+            failed.insert(i, short_error(&e.error));
+        }
     }
-    Ok((fetched, ingested, filtered, errored))
+    let mut by_source = Vec::with_capacity(sources.len());
+    for (i, src) in sources.iter().enumerate() {
+        let error = failed.remove(&i);
+        let result = error.is_none().then_some(counts[i]);
+        record_scan(&state.pool, &src.id, error.as_deref(), result).await?;
+        by_source.push(SourceScanResult {
+            source_id: src.id.clone(),
+            company: src.company.clone(),
+            counts: counts[i],
+            error,
+        });
+    }
+    Ok(ScanTotals {
+        by_source,
+        fetched,
+        ingested,
+        filtered,
+        errored,
+    })
 }
 
 pub fn router() -> axum::Router<AppState> {
@@ -456,6 +757,18 @@ pub fn router() -> axum::Router<AppState> {
             axum::routing::patch(update_source).delete(delete_source),
         )
         .route("/api/sources/scan", axum::routing::post(trigger_scan))
+        .route(
+            "/api/sources/filtered/{id}/add",
+            axum::routing::post(filtered::add_filtered),
+        )
+        .route(
+            "/api/search-presets",
+            axum::routing::get(presets::list_presets).post(presets::create_preset),
+        )
+        .route(
+            "/api/search-presets/{id}",
+            axum::routing::patch(presets::update_preset).delete(presets::delete_preset),
+        )
 }
 
 #[derive(utoipa::OpenApi)]
@@ -464,7 +777,12 @@ pub fn router() -> axum::Router<AppState> {
     create_source,
     update_source,
     delete_source,
-    trigger_scan
+    trigger_scan,
+    filtered::add_filtered,
+    presets::list_presets,
+    presets::create_preset,
+    presets::update_preset,
+    presets::delete_preset
 ))]
 pub struct Doc;
 
@@ -649,3 +967,6 @@ mod sidecar_tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+#[cfg(test)]
+mod tests;
