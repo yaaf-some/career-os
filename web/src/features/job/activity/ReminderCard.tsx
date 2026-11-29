@@ -68,7 +68,8 @@ export function ReminderCard({ job }: { job: JobDetail }) {
           {job.inPipeline ? '' : ' Adding it also saves this job to your pipeline.'}
         </p>
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">Title</span>
+          {/* Not "Title": the job editor on the overview tab stays mounted. */}
+          <span className="text-xs text-[var(--wp-muted)]">Event name</span>
           <Input
             type="text"
             className="min-h-11"

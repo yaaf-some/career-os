@@ -321,6 +321,25 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
     .0;
     assert_eq!(bare.application_id, None);
     assert_eq!(bare.timeline.len(), 1);
+
+    // Saving only notes adds the job to the pipeline, once, and says so.
+    for notes in ["first", "second"] {
+        let patch = serde_json::from_value(json!({"jobId": "job-2", "notes": notes})).unwrap();
+        let _ = crate::routes::tracker::patch_tracker(State(st.clone()), Json(patch))
+            .await
+            .unwrap();
+    }
+    let saved = get_job_activity(State(st.clone()), Path("job-2".into()))
+        .await
+        .unwrap()
+        .0;
+    let added: Vec<_> = saved
+        .timeline
+        .iter()
+        .filter(|i| i.source == "event")
+        .map(|i| (i.from_value.as_deref(), i.to_value.as_deref()))
+        .collect();
+    assert_eq!(added, [(None, Some("shortlisted"))]);
     let missing = get_job_activity(State(st), Path("nope".into())).await;
     assert_eq!(code(missing), "NOT_FOUND");
 }

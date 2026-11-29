@@ -19,12 +19,12 @@ const JUMPS = [
 export function ActivityTab({ job }: { job: JobDetail }) {
   return (
     <div className="space-y-4">
-      <nav aria-label="Activity sections" className="flex flex-wrap gap-1.5">
+      <nav aria-label="Activity sections" className="flex flex-wrap gap-1">
         {JUMPS.map((jump) => (
           <button
             key={jump.id}
             type="button"
-            className="tap-control min-h-10 rounded-full px-3 text-xs font-semibold"
+            className="tap-control min-h-10 rounded-full px-2.5 text-xs font-semibold"
             style={{ color: jump.color, backgroundColor: tint(jump.color, 14) }}
             onClick={() =>
               document.getElementById(jump.id)?.scrollIntoView({ behavior: 'smooth' })

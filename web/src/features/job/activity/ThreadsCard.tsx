@@ -28,7 +28,11 @@ function LinkedThread({ thread }: { thread: GmailThreadSummary }) {
         >
           {thread.subject}
         </a>
-        {thread.needsReply ? <Badge variant="warning">Needs reply</Badge> : null}
+        {thread.needsReply ? (
+          <Badge variant="warning" className="shrink-0 whitespace-nowrap">
+            Needs reply
+          </Badge>
+        ) : null}
       </div>
       <div className="truncate text-xs text-[var(--wp-muted)]">
         {thread.from}
