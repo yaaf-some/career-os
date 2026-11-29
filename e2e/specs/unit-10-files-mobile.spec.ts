@@ -245,7 +245,7 @@ test('phones reach every screen, and the installed app has its icons', async ({
   }
   const manifest = JSON.parse(await (await request.get('/manifest.webmanifest')).text());
   expect(manifest.orientation).toBeUndefined();
-  expect(manifest.theme_color).toBe('#fbf6ee');
+  expect(manifest.theme_color).toBe('#faf8f5');
 
   await page.goto('/');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
