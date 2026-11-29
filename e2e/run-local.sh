@@ -2,12 +2,17 @@
 # Throwaway Career OS for end-to-end tests: scanner sidecar + API serving the
 # built web app, with mock AI, synthetic profile data and a temporary database.
 #
-#   e2e/run-local.sh [port]     # default 18100; the scanner uses port + 1000
+#   e2e/run-local.sh [port] [household]
+#
+# Port defaults to 18100; the scanner uses port + 1000. With `household`, logins
+# are checked (JOB-15): `admin@example.com` is the admin, and other users are
+# sent as the `Tailscale-User-Login` header. Without it, everyone is the admin.
 #
 # Build the web app first: (cd web && npm ci && npm run build)
 set -euo pipefail
 
 PORT="${1:-18100}"
+MODE="${2:-open}"
 SCANNER_PORT=$((PORT + 1000))
 # 8080 is the live app and 8787 the live AI bridge.
 for p in "$PORT" "$SCANNER_PORT"; do
@@ -32,6 +37,12 @@ clean_env=(env -i PATH="$PATH" HOME="$HOME")
 
 (cd "$ROOT" && "${clean_env[@]}" cargo build -q -p career-os-api)
 
+if [[ "$MODE" == household ]]; then
+  auth_env=(ALLOWED_TAILSCALE_USER=admin@example.com CAREER_OS_TEST_LOGINS=true)
+else
+  auth_env=(CAREER_OS_AUTH_OPEN=true)
+fi
+
 "${clean_env[@]}" PORT="$SCANNER_PORT" node "$ROOT/scanner/src/server.mjs" &
 SCANNER_PID=$!
 
@@ -42,7 +53,7 @@ SCANNER_PID=$!
   STATIC_DIR="$ROOT/web/dist" \
   SCANNER_URL="http://127.0.0.1:$SCANNER_PORT" \
   AI_DEMO_MODE=true \
-  CAREER_OS_AUTH_OPEN=true \
+  "${auth_env[@]}" \
   CAREER_OS_SCHEDULER_ENABLED=false \
   "${CARGO_TARGET_DIR:-$ROOT/target}/debug/career-os-api" &
 API_PID=$!

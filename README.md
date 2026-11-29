@@ -146,6 +146,16 @@ docker compose -p career-os start app
 
 Restores need the same `TOKEN_ENCRYPTION_KEY` to read stored Google tokens (otherwise reconnect Google).
 
+### 6. Add a household user
+
+Each person gets their own data and their own Google account ([ADR-005](docs/adr/ADR-005-household-users.md)). The admin does three steps; the app can only check the last one.
+
+1. **Tailscale:** invite them to your tailnet from the [Tailscale admin console](https://login.tailscale.com/admin/users). Note their login (for example `name@example.com`).
+2. **Google Cloud:** while the OAuth app is in Testing mode, add their Google address as a test user on the [Audience page](https://console.cloud.google.com/auth/audience).
+3. **Career OS:** Settings → **Household** → enter their name, Tailscale login and Google email → **Add person**. They show as *Setting up*, with these steps as a checklist.
+
+Then send them the app link. They see a setup wizard: connect Google, pick or create a Drive folder, set targeting and skills, create blank profile Docs, and add job boards. Finishing makes them *Active*. **Turn off** blocks them on their next click and keeps their data. An unknown login sees a "not set up yet" page.
+
 ## Repository Structure
 
 ```text

@@ -7,7 +7,7 @@
 
 - **APP IS OFFLINE on purpose (owner's request, 2026-11-29):** both containers stopped. Do not start or deploy until the owner asks. Restart: `docker compose -p career-os start`. Nightly backup fails while stopped (it needs the app container).
 - **Job-workspace redesign is merged:** `JOB-13` (`#39`, `#40`) and `JOB-14` (groundwork `#41`, units `#42`–`#51`, fixes `#52`). `#52` is merged but not deployed. `JOB-14` is archived.
-- **`JOB-15` approved, in progress:** access guard plus household users, with one SQLite database per user (fully separate), a control database, onboarding and outside-write limits. Three PRs (A, B, C). See `project/changes/JOB-15-access-guard/`.
+- **`JOB-15` approved, in progress:** access guard plus household users, with one SQLite database per user (fully separate), a control database, onboarding and outside-write limits. Three PRs: A (#54) merged, B (#55) and C open. Not deployed; the app stays offline until the owner says. See `project/changes/JOB-15-access-guard/`.
 - **Waiting on the owner (not verified):** iPhone swipe, board drag, safe areas and install; first real profile Doc move/sync (open "Show text in use": headings present, TBD parts absent); real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.
 - **Open question:** set this repo's commit email to the GitHub noreply address, or leave Git settings alone? `user.email` is unset; history was not rewritten (hostname email is in older co-author trailers).
 

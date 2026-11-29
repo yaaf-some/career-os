@@ -169,6 +169,19 @@ async fn login_checks_fail_closed() {
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "NOT_A_USER");
 
+    // They may load the static app (no data) to see the not-set-up page.
+    let (status, _) = send(&app, "GET", "/", Some("intruder@household.invalid"), None).await;
+    assert_ne!(status, StatusCode::FORBIDDEN);
+    let (status, _) = send(
+        &app,
+        "GET",
+        "/api",
+        Some("intruder@household.invalid"),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
     // Unknown logins can't reach the Google sign-in either.
     let (status, _) = send(
         &app,

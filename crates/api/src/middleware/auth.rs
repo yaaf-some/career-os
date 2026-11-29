@@ -31,12 +31,30 @@ fn open_mode_user() -> User {
     }
 }
 
+/// Existing routes the onboarding wizard reuses. They only touch the caller's
+/// own database and profile folder.
+const ONBOARDING_REUSED_PREFIXES: [&str; 6] = [
+    "/api/settings/drive-folders",
+    "/api/rules",
+    "/api/sources",
+    "/api/search-presets",
+    "/api/profile/docs",
+    "/api/outside-writes",
+];
+
+/// True when `path` is `prefix` or a sub-path of it (not `prefix-other`).
+fn under(path: &str, prefix: &str) -> bool {
+    path.strip_prefix(prefix)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
 /// Paths an invited user can reach before finishing onboarding.
 fn allowed_before_onboarding(path: &str) -> bool {
     !path.starts_with("/api/")
         || path == "/api/me"
         || path.starts_with("/api/auth/google/")
-        || path.starts_with("/api/onboarding")
+        || under(path, "/api/onboarding")
+        || ONBOARDING_REUSED_PREFIXES.iter().any(|p| under(path, p))
 }
 
 /// Login check and user context (JOB-15). Every request except `/healthz`
@@ -129,10 +147,17 @@ async fn resolve(
         return Err(not_a_user());
     };
 
+    // The static app holds no data. Letting an unknown or disabled login load
+    // it means they see the not-set-up page instead of a raw error; every
+    // `/api` call is still refused.
+    let is_api = under(path, "/api");
     let Some(user) = registry.find_by_login(login).await? else {
-        return Err(not_a_user());
+        return if is_api { Err(not_a_user()) } else { Ok(None) };
     };
     if user.status == STATUS_DISABLED {
+        if !is_api {
+            return Ok(None);
+        }
         return Err(AppError::ForbiddenCode(
             "USER_DISABLED",
             "Your access to Career OS is turned off. Ask the admin.".into(),
@@ -144,7 +169,7 @@ async fn resolve(
             "Finish setting up your account first.".into(),
         ));
     }
-    if path.starts_with("/api/household") && !user.is_admin() {
+    if under(path, "/api/household") && !user.is_admin() {
         return Err(AppError::ForbiddenCode(
             "ADMIN_ONLY",
             "Only the admin can manage household users.".into(),
@@ -159,4 +184,43 @@ fn not_a_user() -> AppError {
         "NOT_A_USER",
         "This Tailscale login isn't set up in Career OS. Ask the admin to add you.".into(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invited_users_reach_only_onboarding_paths() {
+        for ok in [
+            "/",
+            "/onboarding",
+            "/assets/app.js",
+            "/api/me",
+            "/api/auth/google/url",
+            "/api/onboarding",
+            "/api/onboarding/finish",
+            "/api/settings/drive-folders",
+            "/api/rules/targeting",
+            "/api/sources",
+            "/api/sources/scan",
+            "/api/search-presets/abc",
+            "/api/profile/docs/move",
+            "/api/outside-writes",
+        ] {
+            assert!(allowed_before_onboarding(ok), "{ok}");
+        }
+        for blocked in [
+            "/api/jobs",
+            "/api/settings",
+            "/api/settings/ai_routing",
+            "/api/household/users",
+            "/api/profile",
+            "/api/rulesx",
+            "/api/onboardingx",
+            "/api/tailor/x",
+        ] {
+            assert!(!allowed_before_onboarding(blocked), "{blocked}");
+        }
+    }
 }
