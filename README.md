@@ -20,7 +20,7 @@ flowchart LR
 
 - **Single-user zero-trust ingress:** Binds exclusively to `127.0.0.1:8080` and authenticates requests via Tailscale identity headers (`ALLOWED_TAILSCALE_USER`).
 - **Rust + SQLite WAL backend:** Fast, low-footprint Axum service with encrypted OAuth token storage (`TOKEN_ENCRYPTION_KEY`) and structured pipeline/application state.
-- **React 19 PWA:** Mobile-first Warm Paper Calm Native interface (`@base-ui/react` + `@tanstack/react-table`) served statically by Axum (`STATIC_DIR=/app/static`), featuring Focus Triage Paper Sheet with 4-Part Fit Horizon & drag/Undo, `⌘K` Command Palette + Quick Capture, grouped Tracker, and Light/Dark/System themes.
+- **Job workspace PWA:** A mobile-first React 19 app served by Axum (`STATIC_DIR=/app/static`): searchable job list and drag board, a page per job (overview, fit, activity, resume and letter versions), a swipe or list triage deck, a Today page with follow-ups and a weekly goal, sources and scoring rules edited in the app, and your files (generated Docs and profile Docs). Light and dark, accent colors, command palette.
 - **Isolated scanner sidecar:** Internal-only Node.js container (`scanner:8081`) for zero-LLM-cost portal and ATS scraping.
 - **Host AI bridge:** Small Rust `launchd` service that runs your local `claude` / `agy` CLI with tools disabled, reachable from the app at `host.docker.internal:8787`.
 - **Source-of-truth discipline:** Fact-grounded resume and outreach generation with strict separation between system code and private candidate data.
@@ -115,9 +115,9 @@ The file only refreshes while you use Claude Code interactively, so the bar show
 1. In your Google Cloud project (`Career-Ops`), keep the OAuth consent screen intentionally in **Testing mode** (add yourself as a test user; the PWA surfaces a 7-day countdown and `<24h` 1-click reconnect pill).
 2. Add your callback URL (`https://your-mac-mini.your-tailnet.ts.net/api/auth/google/callback` or `http://localhost:8080/api/auth/google/callback` for local dev) to Authorized Redirect URIs.
 3. Optionally enable **Places API (New)** and **Routes API** and set `GOOGLE_MAPS_API_KEY`, `HOME_LOCATION_AREA` (neighborhood/city only, e.g. `West Los Angeles, CA`), and `DEFAULT_TRAVEL_MODE` (`drive` or `transit`) in `.env` to compute cached commute estimates for non-remote roles.
-4. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env` (plus optional `GOOGLE_DRIVE_PROJECTS_FOLDER_ID` to sync Google Docs from a dedicated Project Reports folder). Gmail, Calendar, and Project Reports sync every `GOOGLE_SYNC_INTERVAL_HOURS` (default `12`, twice daily); use Settings → **Sync now** or **Sync Project Docs** for an immediate run. Scopes: `gmail.readonly`, `gmail.compose` (drafts only; Career OS never sends), `drive.file`, `drive.readonly` (folder-scoped reads for Project Reports), `calendar.events`. If you connected before `gmail.compose` or `drive.readonly` were added, Settings prompts you to reconnect once.
+4. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env` (plus optional `GOOGLE_DRIVE_PROJECTS_FOLDER_ID` to sync Google Docs from a dedicated Project Reports folder). Gmail, Calendar, and Project Reports sync every `GOOGLE_SYNC_INTERVAL_HOURS` (default `12`, twice daily); for an immediate run use **Sync now** in Settings, or **Sync Project Docs** on the Files page. Scopes: `gmail.readonly`, `gmail.compose` (drafts only; Career OS never sends), `drive.file`, `drive.readonly` (folder-scoped reads for Project Reports), `calendar.events`. If you connected before `gmail.compose` or `drive.readonly` were added, Settings prompts you to reconnect once.
 
-Optional Linear ops: set `LINEAR_API_KEY` and `LINEAR_TEAM_ID` (team UUID) and marking an application **Applied** in the Tracker creates one Linear issue titled `Applied: <role> @ <company>` with the posting URL. Then restart:
+Optional Linear ops: set `LINEAR_API_KEY` and `LINEAR_TEAM_ID` (team UUID) and moving a job to **Applied** creates one Linear issue titled `Applied: <role> @ <company>` with the posting URL. Then restart:
 
 ```bash
 docker compose up -d
