@@ -218,7 +218,16 @@ export interface QuickAddJobRequest {
   url: string;
   title?: string;
   company?: string;
+  location?: string;
+  /** Pasted posting text, at most 20,000 characters. */
+  description?: string;
 }
+
+/** The added job, or the one that already had this URL. */
+export type QuickAddResult = JobSummary & {
+  duplicate?: boolean;
+  descriptionResult?: 'saved' | 'kept_existing' | null;
+};
 
 export interface TailorResponse {
   jobId: string;

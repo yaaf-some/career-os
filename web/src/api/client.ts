@@ -37,6 +37,7 @@ import type {
   LinearStatus,
   ProfileStatusResponse,
   QuickAddJobRequest,
+  QuickAddResult,
   RescoreRequest,
   RescoreResponse,
   ScanSourcesResponse,
@@ -137,7 +138,8 @@ async function fetchAllJobs(): Promise<ApiListJobsResponse> {
     );
     jobs.push(...page.jobs);
     if (page.jobs.length === 0 || jobs.length >= page.total) {
-      return { jobs, total: page.total };
+      // A job whose score changed between two pages can appear in both.
+      return { jobs: [...new Map(jobs.map((j) => [j.id, j])).values()], total: page.total };
     }
   }
 }
@@ -278,7 +280,7 @@ export const careerApi = {
     };
   },
 
-  async quickAddJob(payload: QuickAddJobRequest): Promise<JobSummary> {
+  async quickAddJob(payload: QuickAddJobRequest): Promise<QuickAddResult> {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       '/api/jobs',
@@ -288,7 +290,16 @@ export const careerApi = {
         return demoStore.quickAddJob(payload);
       },
     );
-    return fellBack ? (res as JobSummary) : jobSummaryFromApi(res as ApiJobRecord);
+    if (fellBack) return res as JobSummary;
+    const added = res as ApiJobRecord & {
+      duplicate?: boolean;
+      description_result?: QuickAddResult['descriptionResult'];
+    };
+    return {
+      ...jobSummaryFromApi(added),
+      duplicate: added.duplicate === true,
+      descriptionResult: added.description_result ?? null,
+    };
   },
 
   async getJob(id: string): Promise<JobDetail> {

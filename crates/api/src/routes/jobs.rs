@@ -9,9 +9,13 @@ use utoipa::{IntoParams, ToSchema};
 use crate::{
     ai::TailorEvidenceBullet,
     error::AppError,
-    integrations::scanner::{canonicalize_url_key, ScannedJob},
+    integrations::scanner::{canonicalize_url_key, sanitize_via_sidecar, ScannedJob},
+    routes::job_edit::{optional_line, MAX_COMPANY_CHARS, MAX_LOCATION_CHARS, MAX_TITLE_CHARS},
     state::AppState,
 };
+
+pub mod bulk;
+pub mod views;
 
 /// Every `jobs` column a [`JobRecord`] needs. Use it instead of listing columns.
 pub const JOB_COLUMNS: &str = "id, canonical_key, url, company, title, location, workplace_type, \
@@ -114,6 +118,8 @@ pub struct ListJobsQuery {
     pub offset: Option<i64>,
     /// Archived jobs are left out unless this is true.
     pub include_archived: Option<bool>,
+    /// Only archived jobs (the archived view).
+    pub archived_only: Option<bool>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -181,11 +187,26 @@ pub struct EmailDraftRecord {
     pub updated_at: String,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct QuickAddJobRequest {
     pub url: String,
     pub title: Option<String>,
     pub company: Option<String>,
+    pub location: Option<String>,
+    /// Pasted posting text, at most 20,000 characters.
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct QuickAddJobResponse {
+    #[serde(flatten)]
+    pub job: JobRecord,
+    /// The URL already belonged to this job, which was left as it was apart
+    /// from filling a missing description.
+    pub duplicate: bool,
+    /// What happened to a pasted description: `saved`, or `kept_existing` when
+    /// the job already had one. Absent when nothing was pasted.
+    pub description_result: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -226,7 +247,8 @@ pub async fn list_jobs(
 ) -> Result<Json<ListJobsResponse>, AppError> {
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
     let offset = query.offset.unwrap_or(0).max(0);
-    let include_archived = query.include_archived.unwrap_or(false);
+    let archived_only = query.archived_only.unwrap_or(false);
+    let include_archived = archived_only || query.include_archived.unwrap_or(false);
     let search_pattern = query
         .search
         .as_deref()
@@ -234,41 +256,40 @@ pub async fn list_jobs(
         .filter(|s| !s.is_empty())
         .map(|s| format!("%{}%", s.to_ascii_lowercase()));
 
-    let total = sqlx::query_scalar::<_, i64>(
-        r#"
-        SELECT COUNT(*) FROM jobs
-        WHERE (?1 IS NULL OR triage_status = ?1)
-          AND (?2 IS NULL OR source_type = ?2)
-          AND (?3 IS NULL OR tier1_score >= ?3)
-          AND (?4 IS NULL OR lower(title) LIKE ?4 OR lower(company) LIKE ?4)
-          AND (?5 OR archived_at IS NULL)
-        "#,
-    )
-    .bind(&query.triage_status)
-    .bind(&query.source_type)
-    .bind(query.min_score)
-    .bind(&search_pattern)
-    .bind(include_archived)
-    .fetch_one(&state.pool)
-    .await?;
+    const FILTER: &str = "(?1 IS NULL OR triage_status = ?1) \
+        AND (?2 IS NULL OR source_type = ?2) \
+        AND (?3 IS NULL OR tier1_score >= ?3) \
+        AND (?4 IS NULL OR lower(title) LIKE ?4 OR lower(company) LIKE ?4 \
+             OR lower(COALESCE(location, '')) LIKE ?4) \
+        AND (?5 OR archived_at IS NULL) \
+        AND (NOT ?6 OR archived_at IS NOT NULL)";
 
-    let jobs = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
-        r#"SELECT {JOB_COLUMNS}, {JOB_LIST_EXTRAS} FROM jobs
-        WHERE (?1 IS NULL OR triage_status = ?1)
-          AND (?2 IS NULL OR source_type = ?2)
-          AND (?3 IS NULL OR tier1_score >= ?3)
-          AND (?4 IS NULL OR lower(title) LIKE ?4 OR lower(company) LIKE ?4)
-          AND (?7 OR archived_at IS NULL)
-        ORDER BY COALESCE(tier1_score, -1.0) DESC, created_at DESC
-        LIMIT ?5 OFFSET ?6"#
+    let total = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM jobs WHERE {FILTER}"
     )))
     .bind(&query.triage_status)
     .bind(&query.source_type)
     .bind(query.min_score)
     .bind(&search_pattern)
+    .bind(include_archived)
+    .bind(archived_only)
+    .fetch_one(&state.pool)
+    .await?;
+
+    // `id` makes the order total, so pages never overlap or skip tied rows.
+    let jobs = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
+        "SELECT {JOB_COLUMNS}, {JOB_LIST_EXTRAS} FROM jobs WHERE {FILTER} \
+         ORDER BY COALESCE(tier1_score, -1.0) DESC, created_at DESC, id \
+         LIMIT ?7 OFFSET ?8"
+    )))
+    .bind(&query.triage_status)
+    .bind(&query.source_type)
+    .bind(query.min_score)
+    .bind(&search_pattern)
+    .bind(include_archived)
+    .bind(archived_only)
     .bind(limit)
     .bind(offset)
-    .bind(include_archived)
     .fetch_all(&state.pool)
     .await?;
 
@@ -476,46 +497,104 @@ fn title_from_url(url: &str) -> String {
     }
 }
 
+/// The pasted description limit; the scanner's posting guard cuts at the same length.
+const MAX_DESCRIPTION_CHARS: usize = 20_000;
+
+/// Runs pasted text through the posting guard before anything is stored.
+async fn clean_description(
+    state: &AppState,
+    raw: Option<&str>,
+) -> Result<Option<String>, AppError> {
+    let Some(raw) = raw.map(str::trim).filter(|t| !t.is_empty()) else {
+        return Ok(None);
+    };
+    let length = raw.chars().count();
+    if length > MAX_DESCRIPTION_CHARS {
+        return Err(AppError::BadRequest(format!(
+            "the description is {length} characters; the limit is {MAX_DESCRIPTION_CHARS}"
+        )));
+    }
+    let Some(scanner) = state.config.scanner_url.as_deref() else {
+        return Err(AppError::ServiceUnavailable(
+            "SCANNER_URL is not set; descriptions need the scanner sidecar".into(),
+        ));
+    };
+    sanitize_via_sidecar(state.scanner.http(), scanner, raw)
+        .await?
+        .map(Some)
+        .ok_or_else(|| AppError::BadRequest("description has no readable text".into()))
+}
+
+/// The job that already has this posting: by scan identity, else by URL (an
+/// edited job keeps the identity of its first URL).
+async fn job_id_for_key(state: &AppState, key: &str) -> Result<Option<String>, AppError> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM jobs WHERE canonical_key = ?1 OR rtrim(lower(url), '/') = ?1 \
+         ORDER BY canonical_key = ?1 DESC LIMIT 1",
+    )
+    .bind(key)
+    .fetch_optional(&state.pool)
+    .await?)
+}
+
 #[utoipa::path(
     post,
     path = "/api/jobs",
     request_body = QuickAddJobRequest,
     responses(
-        (status = 200, description = "Add one job by URL (manual, pending scoring); returns the existing job for a duplicate URL", body = JobRecord),
-        (status = 400, description = "Missing or invalid URL", body = crate::error::ErrorResponse)
+        (status = 200, description = "Add one job by URL (manual, pending scoring); returns the existing job, marked `duplicate`, for a known URL", body = QuickAddJobResponse),
+        (status = 400, description = "Missing or invalid URL, or an invalid field", body = crate::error::ErrorResponse),
+        (status = 503, description = "A description was pasted but the scanner is not configured", body = crate::error::ErrorResponse)
     ),
     tag = "jobs"
 )]
 pub async fn quick_add_job(
     State(state): State<AppState>,
     Json(req): Json<QuickAddJobRequest>,
-) -> Result<Json<JobRecord>, AppError> {
+) -> Result<Json<QuickAddJobResponse>, AppError> {
     let url = req.url.trim().to_string();
     if !(url.starts_with("https://") || url.starts_with("http://")) || url.len() > 2048 {
         return Err(AppError::BadRequest(
             "url must be an http(s) URL".to_string(),
         ));
     }
-    let non_empty = |v: Option<String>| v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let title = optional_line("title", req.title.as_deref(), MAX_TITLE_CHARS)?;
+    let company = optional_line("company", req.company.as_deref(), MAX_COMPANY_CHARS)?;
+    let location = optional_line("location", req.location.as_deref(), MAX_LOCATION_CHARS)?;
+    let description = clean_description(&state, req.description.as_deref()).await?;
     let canonical_key = canonicalize_url_key(&url);
-    let scanned = ScannedJob {
-        canonical_key: canonical_key.clone(),
-        company: non_empty(req.company).unwrap_or_else(|| company_from_url(&url)),
-        title: non_empty(req.title).unwrap_or_else(|| title_from_url(&url)),
-        url,
-        location: None,
-        workplace_type: None,
-        posted_at: None,
-        source_type: "manual".to_string(),
-        jd_text: None,
-    };
-    let created = state.ingest_scanned_jobs(&[scanned], None).await?.ingested > 0;
 
-    if created && state.config.scanner_url.is_some() {
-        let id: String = sqlx::query_scalar("SELECT id FROM jobs WHERE canonical_key = ?1")
-            .bind(&canonical_key)
-            .fetch_one(&state.pool)
-            .await?;
+    let mut existing = job_id_for_key(&state, &canonical_key).await?;
+    let mut created = false;
+    if existing.is_none() {
+        let scanned = ScannedJob {
+            canonical_key: canonical_key.clone(),
+            company: company.unwrap_or_else(|| company_from_url(&url)),
+            title: title.unwrap_or_else(|| title_from_url(&url)),
+            url,
+            location,
+            workplace_type: None,
+            posted_at: None,
+            source_type: "manual".to_string(),
+            jd_text: None,
+        };
+        created = state.ingest_scanned_jobs(&[scanned], None).await?.ingested > 0;
+        existing = job_id_for_key(&state, &canonical_key).await?;
+    }
+    let id = existing.ok_or_else(|| AppError::Conflict("the job could not be added".into()))?;
+
+    let mut description_result = None;
+    if let Some(text) = &description {
+        let missing: bool =
+            sqlx::query_scalar("SELECT COALESCE(TRIM(jd_text), '') = '' FROM jobs WHERE id = ?1")
+                .bind(&id)
+                .fetch_one(&state.pool)
+                .await?;
+        if missing {
+            state.save_description(&id, text).await?;
+        }
+        description_result = Some(if missing { "saved" } else { "kept_existing" }.to_string());
+    } else if created && state.config.scanner_url.is_some() {
         // Best effort: the job is saved either way, and can be retried later.
         if let Err(err) = crate::routes::descriptions::fetch_description_for(&state, &id).await {
             tracing::warn!(error = %err, "could not fetch description for new job");
@@ -523,13 +602,17 @@ pub async fn quick_add_job(
     }
 
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
-        r#"SELECT {JOB_COLUMNS} FROM jobs
-        WHERE canonical_key = ?1"#
+        r#"SELECT {JOB_COLUMNS}, {JOB_LIST_EXTRAS} FROM jobs
+        WHERE id = ?1"#
     )))
-    .bind(&canonical_key)
+    .bind(&id)
     .fetch_one(&state.pool)
     .await?;
-    Ok(Json(job))
+    Ok(Json(QuickAddJobResponse {
+        job,
+        duplicate: !created,
+        description_result,
+    }))
 }
 
 #[utoipa::path(
@@ -582,11 +665,30 @@ pub fn router() -> axum::Router<AppState> {
             axum::routing::get(list_jobs).post(quick_add_job),
         )
         .route("/api/jobs/ingest", axum::routing::post(ingest_jobs))
+        .route("/api/jobs/bulk", axum::routing::post(bulk::bulk_jobs))
         .route("/api/jobs/{id}", axum::routing::get(get_job))
+        .route(
+            "/api/saved-views",
+            axum::routing::get(views::list_saved_views).post(views::create_saved_view),
+        )
+        .route(
+            "/api/saved-views/{id}",
+            axum::routing::patch(views::update_saved_view).delete(views::delete_saved_view),
+        )
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(list_jobs, quick_add_job, ingest_jobs, get_job))]
+#[openapi(paths(
+    list_jobs,
+    quick_add_job,
+    ingest_jobs,
+    get_job,
+    bulk::bulk_jobs,
+    views::list_saved_views,
+    views::create_saved_view,
+    views::update_saved_view,
+    views::delete_saved_view
+))]
 pub struct Doc;
 
 #[cfg(test)]
@@ -743,6 +845,162 @@ mod tests {
                 updated_at: "2026-11-24T16:00:00Z".into(),
             }),
         }
+    }
+
+    async fn test_state(scanner_url: Option<String>) -> AppState {
+        let pool = crate::db::init_pool("sqlite::memory:").await.unwrap();
+        let config = crate::config::AppConfig {
+            scanner_url,
+            ..Default::default()
+        };
+        AppState::for_test(pool, config, std::sync::Arc::new(crate::ai::MockAiProvider))
+    }
+
+    /// Stands in for the sidecar's posting guard: returns the text minus `<b>`.
+    async fn fake_scanner() -> String {
+        let app = axum::Router::new().route(
+            "/sanitize",
+            axum::routing::post(|Json(body): Json<serde_json::Value>| async move {
+                let text = body["text"].as_str().unwrap_or("").replace("<b>", "");
+                Json(serde_json::json!({ "jdText": text }))
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{addr}")
+    }
+
+    async fn add(
+        state: &AppState,
+        url: &str,
+        description: Option<&str>,
+    ) -> Result<QuickAddJobResponse, AppError> {
+        let req = QuickAddJobRequest {
+            url: url.into(),
+            title: Some("Platform Engineer".into()),
+            company: Some("Example Co".into()),
+            location: Some(" Remote - US ".into()),
+            description: description.map(str::to_string),
+        };
+        quick_add_job(State(state.clone()), Json(req))
+            .await
+            .map(|j| j.0)
+    }
+
+    #[tokio::test]
+    async fn quick_add_cleans_the_description_and_reports_duplicates() {
+        let state = test_state(Some(fake_scanner().await)).await;
+        let url = "https://jobs.example.com/roles/1";
+        let first = add(&state, url, Some("<b>Run the platform."))
+            .await
+            .unwrap();
+        assert!(!first.duplicate);
+        assert_eq!(first.description_result.as_deref(), Some("saved"));
+        assert_eq!(first.job.jd_text.as_deref(), Some("Run the platform."));
+        assert_eq!(first.job.location.as_deref(), Some("Remote - US"));
+        assert_eq!(first.job.triage_status, "pending_scoring");
+
+        let again = add(
+            &state,
+            "https://jobs.example.com/roles/1/",
+            Some("Other text"),
+        )
+        .await
+        .unwrap();
+        assert!(again.duplicate);
+        assert_eq!(again.job.id, first.job.id);
+        assert_eq!(again.description_result.as_deref(), Some("kept_existing"));
+        assert_eq!(again.job.jd_text.as_deref(), Some("Run the platform."));
+    }
+
+    #[tokio::test]
+    async fn quick_add_fills_a_missing_description_on_a_job_known_by_url() {
+        let state = test_state(Some(fake_scanner().await)).await;
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES \
+             ('scanned','board|1','https://jobs.example.com/roles/2/','Example Co','SRE','ats_board')",
+        )
+        .execute(&state.pool)
+        .await
+        .unwrap();
+        let out = add(
+            &state,
+            "https://jobs.example.com/roles/2",
+            Some("Keep it up."),
+        )
+        .await
+        .unwrap();
+        assert!(out.duplicate);
+        assert_eq!(out.job.id, "scanned");
+        assert_eq!(out.job.title, "SRE");
+        assert_eq!(out.description_result.as_deref(), Some("saved"));
+    }
+
+    #[tokio::test]
+    async fn quick_add_adds_nothing_when_the_description_cannot_be_stored() {
+        let with_scanner = test_state(Some(fake_scanner().await)).await;
+        let long = "x".repeat(MAX_DESCRIPTION_CHARS + 1);
+        let url = "https://jobs.example.com/roles/3";
+        assert!(matches!(
+            add(&with_scanner, url, Some(&long)).await,
+            Err(AppError::BadRequest(_))
+        ));
+        let without = test_state(None).await;
+        assert!(matches!(
+            add(&without, url, Some("Text")).await,
+            Err(AppError::ServiceUnavailable(_))
+        ));
+        for state in [with_scanner, without] {
+            let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
+                .fetch_one(&state.pool)
+                .await
+                .unwrap();
+            assert_eq!(jobs, 0);
+        }
+    }
+
+    #[tokio::test]
+    async fn list_pages_do_not_overlap_and_archived_has_its_own_view() {
+        let state = test_state(None).await;
+        for n in 0..5 {
+            sqlx::query(
+                "INSERT INTO jobs (id, canonical_key, url, company, title, location, source_type, created_at) \
+                 VALUES (?1, ?1, 'https://jobs.example.com/x', 'Example Co', 'Engineer', 'Lisbon', 'manual', \
+                 '2026-11-01T00:00:00Z')",
+            )
+            .bind(format!("job-{n}"))
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        }
+        sqlx::query("UPDATE jobs SET archived_at = '2026-11-02T00:00:00Z' WHERE id = 'job-4'")
+            .execute(&state.pool)
+            .await
+            .unwrap();
+        let list = |offset, archived_only, search: Option<&str>| {
+            let query = ListJobsQuery {
+                triage_status: None,
+                source_type: None,
+                min_score: None,
+                search: search.map(str::to_string),
+                limit: Some(2),
+                offset: Some(offset),
+                include_archived: None,
+                archived_only: Some(archived_only),
+            };
+            list_jobs(State(state.clone()), Query(query))
+        };
+        let mut ids = Vec::new();
+        for offset in [0, 2] {
+            let page = list(offset, false, None).await.unwrap().0;
+            assert_eq!(page.total, 4);
+            ids.extend(page.jobs.into_iter().map(|j| j.id));
+        }
+        assert_eq!(ids, ["job-0", "job-1", "job-2", "job-3"]);
+        let archived = list(0, true, None).await.unwrap().0;
+        assert_eq!((archived.total, archived.jobs[0].id.as_str()), (1, "job-4"));
+        assert_eq!(list(0, false, Some("lisb")).await.unwrap().0.total, 4);
     }
 
     /// The web maps these shapes (`web/src/api/jobs.ts`). Regenerate with

@@ -13,7 +13,8 @@ import { Button, Empty } from '@/components/ui';
 import { FilesView } from '@/features/files/FilesView';
 import { JobPage } from '@/features/job/JobPage';
 import { toJobTab, type JobTab } from '@/features/job/tabs';
-import { JobsView, type JobsViewMode } from '@/features/jobs/JobsView';
+import { parseJobsSearch } from '@/features/jobs/filters';
+import { JobsView } from '@/features/jobs/JobsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { SourcesView } from '@/features/sources/SourcesView';
 import { TodayView } from '@/features/today/TodayView';
@@ -47,16 +48,16 @@ const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: No
 const jobsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  validateSearch: (search: Record<string, unknown>): { view?: JobsViewMode } =>
-    search.view === 'pipeline' ? { view: 'pipeline' } : {},
+  // The list's filters, sort and layout live here, so Back and links keep them.
+  validateSearch: parseJobsSearch,
   component: function JobsRoute() {
-    const { view = 'list' } = jobsRoute.useSearch();
+    const search = jobsRoute.useSearch();
     const navigate = useNavigate();
     return (
       <JobsView
-        view={view}
-        onViewChange={(next) =>
-          void navigate({ to: '/', search: next === 'pipeline' ? { view: next } : {}, replace: true })
+        search={search}
+        onSearchChange={(next, options) =>
+          void navigate({ to: '/', search: next, replace: options?.replace, resetScroll: false })
         }
         onSelectRole={useOpenJob()}
       />
