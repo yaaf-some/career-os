@@ -60,7 +60,7 @@ Guides were retrieved with `npx -y modern-web-guidance@latest retrieve <id>` (20
    - Append "Browser policy": Baseline Newly Available allowed when feature-detected and degrading gracefully; no polyfills; must work on current iOS Safari (PWA).
    - Add one line on the token layer and the contract test to `docs/architecture.md`.
    - Verify: both sections are present; PII scan of tracked and untracked files is clean.
-10. [ ] **PR**
+10. [x] **PR** (#61)
     - Commit with the noreply identity. The PR body ends with `### Modern Web Guidance`, listing every guide named above with what it changed, and includes the manual checklist result. Do not merge without the owner.
 
 ## Verification (report exact output)
