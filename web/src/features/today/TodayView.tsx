@@ -62,6 +62,38 @@ function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
 }
 
+/** The counts, first on the screen. Each one jumps to its list. */
+function Counts({ data }: { data: TodayBoard }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <StatTile
+        label="Follow-ups due"
+        value={capped(data.followUpsDue.length, FOLLOW_UP_LIMIT)}
+        color="var(--hue-1)"
+        onClick={() => scrollTo('today-followups')}
+      />
+      <StatTile
+        label="Emails to answer"
+        value={capped(data.unreadReplies.length, REPLY_LIMIT)}
+        color="var(--hue-5)"
+        onClick={() => scrollTo('today-replies')}
+      />
+      <StatTile
+        label="In triage"
+        value={data.triageWaiting}
+        color="var(--stage-new)"
+        onClick={() => scrollTo('today-triage')}
+      />
+      <StatTile
+        label="Saved, not applied"
+        value={data.toApplyTotal}
+        color="var(--stage-saved)"
+        onClick={() => scrollTo('today-apply')}
+      />
+    </div>
+  );
+}
+
 function Board({
   data,
   onOpenJob,
@@ -75,33 +107,6 @@ function Board({
   const upcoming = data.followUpsUpcoming.length + data.agenda.length;
   return (
     <>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatTile
-          label="Follow-ups due"
-          value={capped(data.followUpsDue.length, FOLLOW_UP_LIMIT)}
-          color="var(--hue-1)"
-          onClick={() => scrollTo('today-followups')}
-        />
-        <StatTile
-          label="Emails to answer"
-          value={capped(data.unreadReplies.length, REPLY_LIMIT)}
-          color="var(--hue-5)"
-          onClick={() => scrollTo('today-replies')}
-        />
-        <StatTile
-          label="In triage"
-          value={data.triageWaiting}
-          color="var(--stage-new)"
-          onClick={() => scrollTo('today-triage')}
-        />
-        <StatTile
-          label="Saved, not applied"
-          value={data.toApplyTotal}
-          color="var(--stage-saved)"
-          onClick={() => scrollTo('today-apply')}
-        />
-      </div>
-
       <Section id="today-followups" title="Follow-ups due" icon={AlarmClock} color="var(--hue-1)">
         {data.followUpsDue.length === 0 ? (
           <Quiet>Nothing due today.</Quiet>
@@ -326,6 +331,7 @@ export function TodayView({
           </Button>
         }
       />
+      {data ? <Counts data={data} /> : null}
       <GoalBlock />
       {query.isError ? (
         <LoadFailure what="Today" error={query.error} retry={() => void query.refetch()} />

@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use axum::{extract::State, Json};
-use chrono::{DateTime, Duration, SecondsFormat, Utc};
+use chrono::{DateTime, Duration, NaiveDate, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
@@ -126,10 +126,13 @@ fn furthest_rank(job: &JobProgress, history: &[StageEvent]) -> usize {
     }
 }
 
+/// For ordering. A bare date counts as its midday.
 fn instant(raw: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(raw)
-        .ok()
-        .map(|t| t.with_timezone(&Utc))
+    if let Ok(t) = DateTime::parse_from_rfc3339(raw) {
+        return Some(t.with_timezone(&Utc));
+    }
+    let day = NaiveDate::parse_from_str(raw, "%Y-%m-%d").ok()?;
+    day.and_hms_opt(12, 0, 0).map(|t| t.and_utc())
 }
 
 /// The earlier of the recorded applied date and the first move to Applied; else
@@ -410,6 +413,25 @@ mod tests {
         assert_eq!(counts(&m)[APPLIED], 1);
         // The recruiter screen still holds while the job is further along.
         assert_eq!(m.milestones.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_backdated_applied_date_wins_over_a_later_move() {
+        let pool = seeded_pool().await;
+        run(
+            &pool,
+            "UPDATE applications SET applied_at = '2026-11-10' WHERE id = 'app-2'",
+        )
+        .await;
+        run(
+            &pool,
+            "INSERT INTO job_events (id, job_id, kind, from_value, to_value, created_at) VALUES
+            ('e1','job-2','stage','shortlisted','applied','2026-11-23T09:00:00.000Z')",
+        )
+        .await;
+        let m = build_momentum(&pool, fixed_now()).await.unwrap();
+        let job_2 = m.applications.iter().find(|a| a.job_id == "job-2").unwrap();
+        assert_eq!(job_2.applied_at, "2026-11-10");
     }
 
     #[tokio::test]
