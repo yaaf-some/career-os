@@ -577,6 +577,7 @@ pub async fn quick_add_job(
             posted_at: None,
             source_type: "manual".to_string(),
             jd_text: None,
+            guard_flags_json: None,
         };
         created = state.ingest_scanned_jobs(&[scanned], None).await?.ingested > 0;
         existing = job_id_for_key(&state, &canonical_key).await?;
@@ -648,6 +649,7 @@ pub async fn ingest_jobs(
             posted_at: j.posted_at,
             source_type: j.source_type.unwrap_or_else(|| "manual".to_string()),
             jd_text: j.jd_text,
+            guard_flags_json: None,
         })
         .collect();
 

@@ -64,8 +64,27 @@ impl AppState {
 }
 
 /// The scanner used to cut descriptions at 4,000 characters (slightly fewer
-/// after the posting guard).
-pub const TRUNCATED_DESCRIPTION: &str = "LENGTH(jd_text) BETWEEN 3900 AND 4000";
+/// after the posting guard). A description of this length may also be one the
+/// user pasted, so check [`is_cut_off_copy`] before replacing it.
+const CUT_OFF_LENGTHS: std::ops::RangeInclusive<usize> = 3900..=4000;
+
+/// How much of the old text must reappear at the start of the new one.
+const SAME_TEXT_PREFIX: usize = 1500;
+
+/// True when `new` is a longer copy of the cut-off `old`. Whitespace and list
+/// bullets are ignored because the old copies had neither line breaks nor
+/// bullets.
+pub fn is_cut_off_copy(old: &str, new: &str) -> bool {
+    let squash = |s: &str| {
+        s.chars()
+            .filter(|c| !c.is_whitespace() && *c != '•')
+            .take(SAME_TEXT_PREFIX)
+            .collect::<String>()
+    };
+    CUT_OFF_LENGTHS.contains(&old.chars().count())
+        && new.chars().count() > old.chars().count()
+        && squash(new) == squash(old)
+}
 
 #[derive(Debug, Clone)]
 pub struct IngestOutcome {
@@ -170,9 +189,10 @@ impl AppState {
                 r#"
                 INSERT INTO jobs (
                     id, canonical_key, url, company, title, location, workplace_type,
-                    posted_at, source_type, source_id, jd_text, triage_status, created_at, updated_at
+                    posted_at, source_type, source_id, jd_text, guard_flags_json, triage_status,
+                    created_at, updated_at
                 )
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 'pending_scoring', ?12, ?12)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13, 'pending_scoring', ?12, ?12)
                 ON CONFLICT(canonical_key) DO NOTHING
                 "#,
             )
@@ -188,6 +208,7 @@ impl AppState {
             .bind(source_id)
             .bind(&job.jd_text)
             .bind(&now)
+            .bind(&job.guard_flags_json)
             .execute(&self.pool)
             .await?;
 
@@ -211,40 +232,51 @@ impl AppState {
         let Some(text) = job.jd_text.as_deref().filter(|t| !t.trim().is_empty()) else {
             return Ok(());
         };
-        let id: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM jobs WHERE canonical_key = ?1 AND COALESCE(TRIM(jd_text), '') = ''",
-        )
-        .bind(&job.canonical_key)
-        .fetch_optional(&self.pool)
-        .await?;
-        match id {
-            Some(id) => {
-                self.save_description(&id, text).await?;
-            }
-            None => {
-                sqlx::query(sqlx::AssertSqlSafe(format!(
-                    "UPDATE jobs SET jd_text = ?1, updated_at = ?2 \
-                     WHERE canonical_key = ?3 AND {TRUNCATED_DESCRIPTION} AND LENGTH(?1) > LENGTH(jd_text)"
-                )))
-                .bind(text)
-                .bind(now_iso())
+        let found: Option<(String, String)> =
+            sqlx::query_as("SELECT id, COALESCE(jd_text, '') FROM jobs WHERE canonical_key = ?1")
                 .bind(&job.canonical_key)
+                .fetch_optional(&self.pool)
+                .await?;
+        let Some((id, current)) = found else {
+            return Ok(());
+        };
+        let filled = if current.trim().is_empty() {
+            self.save_description(&id, text).await?
+        } else {
+            self.extend_description(&id, text).await?
+        };
+        // The flags describe the text just stored.
+        if filled && job.guard_flags_json.is_some() {
+            sqlx::query("UPDATE jobs SET guard_flags_json = ?1 WHERE id = ?2")
+                .bind(&job.guard_flags_json)
+                .bind(&id)
                 .execute(&self.pool)
                 .await?;
-            }
         }
         Ok(())
     }
 
-    /// Replaces a cut-off copy of the same text. Scores are kept.
-    pub async fn extend_description(&self, job_id: &str, text: &str) -> Result<(), AppError> {
-        sqlx::query("UPDATE jobs SET jd_text = ?1, updated_at = ?2 WHERE id = ?3")
-            .bind(text)
-            .bind(now_iso())
-            .bind(job_id)
-            .execute(&self.pool)
-            .await?;
-        Ok(())
+    /// Replaces a cut-off copy of the same text. Scores are kept. Returns false,
+    /// changing nothing, when `text` is not a longer copy of what is stored.
+    pub async fn extend_description(&self, job_id: &str, text: &str) -> Result<bool, AppError> {
+        let current: Option<String> =
+            sqlx::query_scalar("SELECT jd_text FROM jobs WHERE id = ?1 AND jd_text IS NOT NULL")
+                .bind(job_id)
+                .fetch_optional(&self.pool)
+                .await?;
+        let Some(current) = current.filter(|old| is_cut_off_copy(old, text)) else {
+            return Ok(false);
+        };
+        let res = sqlx::query(
+            "UPDATE jobs SET jd_text = ?1, updated_at = ?2 WHERE id = ?3 AND jd_text = ?4",
+        )
+        .bind(text)
+        .bind(now_iso())
+        .bind(job_id)
+        .bind(current)
+        .execute(&self.pool)
+        .await?;
+        Ok(res.rows_affected() > 0)
     }
 
     /// Stores a description. A job still waiting in triage goes back to scoring,
@@ -317,6 +349,11 @@ impl AppState {
             });
         }
 
+        // What each job's description said when it was sent for scoring.
+        let scored_texts: std::collections::HashMap<String, String> = rows
+            .iter()
+            .map(|r| (r.id.clone(), r.jd_text.clone().unwrap_or_default()))
+            .collect();
         let inputs: Vec<TriageJobInput> = rows
             .into_iter()
             .map(|r| TriageJobInput {
@@ -381,6 +418,10 @@ impl AppState {
         let mut updated_count = 0usize;
 
         for item in &items {
+            // The model may only score jobs it was given.
+            let Some(scored_text) = scored_texts.get(&item.job_id) else {
+                continue;
+            };
             let next_status = if item.recommended_status == "skipped" {
                 "skipped"
             } else {
@@ -397,6 +438,7 @@ impl AppState {
                     triage_status = ?3,
                     updated_at = ?4
                 WHERE id = ?5 AND triage_status = 'pending_scoring'
+                    AND COALESCE(jd_text, '') = ?6
                 "#,
             )
             .bind(item.score)
@@ -404,6 +446,7 @@ impl AppState {
             .bind(next_status)
             .bind(&now)
             .bind(&item.job_id)
+            .bind(scored_text)
             .execute(&self.pool)
             .await?;
 
@@ -883,5 +926,85 @@ impl AppState {
                 Vec::new()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod description_and_scoring_tests {
+    use super::*;
+    use crate::{ai::MockAiProvider, db::init_pool};
+
+    async fn state() -> AppState {
+        let pool = init_pool("sqlite::memory:").await.unwrap();
+        AppState::for_test(pool, AppConfig::default(), Arc::new(MockAiProvider))
+    }
+
+    fn posting(jd_text: &str) -> ScannedJob {
+        ScannedJob {
+            canonical_key: "k1".into(),
+            url: "https://jobs.example.com/1".into(),
+            company: "Example Co".into(),
+            title: "Platform Engineer".into(),
+            location: None,
+            workplace_type: None,
+            posted_at: None,
+            source_type: "ats_board".into(),
+            jd_text: Some(jd_text.into()),
+            guard_flags_json: None,
+        }
+    }
+
+    async fn stored(state: &AppState) -> (String, Option<String>) {
+        sqlx::query_as("SELECT jd_text, guard_flags_json FROM jobs WHERE canonical_key = 'k1'")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap()
+    }
+
+    #[test]
+    fn only_a_longer_copy_of_a_cut_off_text_counts() {
+        let full: String = (0..900).map(|n| format!("word{n} ")).collect();
+        let cut: String = full.chars().take(3950).collect();
+        assert!(is_cut_off_copy(
+            &cut,
+            &full.replace("word10 ", "\n\u{2022} word10 ")
+        ));
+        assert!(!is_cut_off_copy(&"pasted ".repeat(565), &full));
+        assert!(!is_cut_off_copy("short", &full));
+        assert!(!is_cut_off_copy(&cut, &cut));
+    }
+
+    #[tokio::test]
+    async fn a_rescan_keeps_a_pasted_description_of_the_same_length() {
+        let state = state().await;
+        let pasted = "pasted ".repeat(565);
+        state
+            .ingest_scanned_jobs(&[posting(&pasted)], None)
+            .await
+            .unwrap();
+        state
+            .ingest_scanned_jobs(&[posting(&"scanned ".repeat(900))], None)
+            .await
+            .unwrap();
+        assert_eq!(stored(&state).await.0, pasted);
+    }
+
+    #[tokio::test]
+    async fn ingest_stores_guard_flags_with_the_text_they_describe() {
+        let state = state().await;
+        state
+            .ingest_scanned_jobs(&[posting("")], None)
+            .await
+            .unwrap();
+        let mut flagged = posting("Build services.");
+        flagged.guard_flags_json = Some(r#"{"flagged":true}"#.into());
+        state.ingest_scanned_jobs(&[flagged], None).await.unwrap();
+        assert_eq!(
+            stored(&state).await,
+            (
+                "Build services.".to_string(),
+                Some(r#"{"flagged":true}"#.to_string())
+            )
+        );
     }
 }

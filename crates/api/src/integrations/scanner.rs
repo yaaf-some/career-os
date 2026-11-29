@@ -13,6 +13,9 @@ pub struct ScannedJob {
     pub posted_at: Option<String>,
     pub source_type: String,
     pub jd_text: Option<String>,
+    /// What the posting guard found, kept only for postings it flagged.
+    #[serde(default)]
+    pub guard_flags_json: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -131,6 +134,7 @@ impl ScannerClient {
                     posted_at: j.updated_at,
                     source_type: "ats_board".to_string(),
                     jd_text: j.content,
+                    guard_flags_json: None,
                 }
             })
             .collect())
@@ -199,6 +203,7 @@ impl ScannerClient {
                     posted_at: j.published_at,
                     source_type: "ats_board".to_string(),
                     jd_text: j.description_plain,
+                    guard_flags_json: None,
                 }
             })
             .collect())
@@ -264,6 +269,7 @@ impl ScannerClient {
                     posted_at: None,
                     source_type: "ats_board".to_string(),
                     jd_text: j.description_plain,
+                    guard_flags_json: None,
                 }
             })
             .collect())
@@ -329,6 +335,7 @@ pub fn parse_reddit_feed_xml(xml: &str, community_label: &str) -> Vec<ScannedJob
             posted_at,
             source_type: "reddit".to_string(),
             jd_text: body.map(|b| decode_basic_entities(&b)),
+            guard_flags_json: None,
         });
     }
 
@@ -487,6 +494,19 @@ pub struct SidecarAccepted {
     pub source_type: Option<String>,
     pub jd_text: Option<String>,
     pub source_ref: Option<String>,
+    pub guard: Option<SidecarGuard>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SidecarGuard {
+    #[serde(default)]
+    pub flags: serde_json::Value,
+}
+
+impl SidecarGuard {
+    fn flagged_json(&self) -> Option<String> {
+        (self.flags["flagged"] == true).then(|| self.flags.to_string())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -540,6 +560,7 @@ impl SidecarAccepted {
             workplace_type: self.workplace_type,
             posted_at: self.posted_at,
             jd_text: self.jd_text,
+            guard_flags_json: self.guard.and_then(|g| g.flagged_json()),
         }
     }
 }
@@ -740,5 +761,28 @@ mod tests {
             .unwrap();
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].workplace_type.as_deref(), Some("remote"));
+    }
+}
+
+#[cfg(test)]
+mod guard_tests {
+    use super::*;
+
+    #[test]
+    fn guard_flags_are_kept_only_for_flagged_postings() {
+        let accepted = |flagged: bool| -> ScannedJob {
+            serde_json::from_value::<SidecarAccepted>(serde_json::json!({
+                "url": "https://jobs.example.com/1",
+                "company": "Example Co",
+                "title": "Platform Engineer",
+                "guard": { "flags": { "flagged": flagged, "instructionCount": 1 } }
+            }))
+            .unwrap()
+            .into_scanned()
+        };
+        assert!(accepted(true)
+            .guard_flags_json
+            .is_some_and(|json| json.contains("instructionCount")));
+        assert_eq!(accepted(false).guard_flags_json, None);
     }
 }

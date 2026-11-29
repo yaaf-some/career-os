@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 use crate::{
     db::{new_id, now_iso},
     error::AppError,
+    routes::ai::AI_SKIPPED_SQL,
     state::AppState,
 };
 
@@ -99,11 +100,16 @@ async fn apply_triage_action(
 ) -> Result<TriageResponse, AppError> {
     let now = now_iso();
 
-    let previous: Option<String> =
-        sqlx::query_scalar("SELECT triage_status FROM jobs WHERE id = ?1")
-            .bind(job_id)
-            .fetch_optional(&state.pool)
-            .await?;
+    let previous: Option<(String, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT triage_status, COALESCE({AI_SKIPPED_SQL}, 0) FROM jobs WHERE id = ?1"
+    )))
+    .bind(job_id)
+    .fetch_optional(&state.pool)
+    .await?;
+    let (previous, ai_skipped) = match previous {
+        Some((status, ai_skipped)) => (Some(status), ai_skipped),
+        None => (None, false),
+    };
 
     // A restored job that was never scored goes back to the scoring queue.
     let new_status: String = sqlx::query_scalar(
@@ -126,7 +132,10 @@ async fn apply_triage_action(
     .await?
     .ok_or_else(|| AppError::NotFound(format!("job {job_id} not found")))?;
 
-    if previous.as_deref() != Some(new_status.as_str()) {
+    // Skipping a job the AI had skipped changes no status, but it makes the
+    // verdict the user's, so a rescore must leave the job alone.
+    let confirms_ai_skip = ai_skipped && matches!(action, TriageAction::Skip);
+    if confirms_ai_skip || previous.as_deref() != Some(new_status.as_str()) {
         state
             .record_job_event(job_id, "triage", previous.as_deref(), &new_status)
             .await?;
@@ -288,6 +297,35 @@ mod tests {
             .fetch_one(&state.pool)
             .await
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn skipping_an_ai_skip_makes_the_verdict_the_users() {
+        let state = state_with_jobs().await;
+        run(
+            &state,
+            r#"UPDATE jobs SET triage_status = 'skipped',
+               tier1_json = '{"recommended_status":"skipped"}' WHERE id = 'scored'"#,
+        )
+        .await;
+
+        act(&state, "scored", TriageAction::Skip).await;
+        act(&state, "scored", TriageAction::Skip).await;
+
+        let events: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM job_events WHERE job_id = 'scored' AND kind = 'triage'",
+        )
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+        assert_eq!(events, 1);
+        let still_ai: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM jobs WHERE {AI_SKIPPED_SQL}"
+        )))
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+        assert_eq!(still_ai, 0);
     }
 
     #[tokio::test]
