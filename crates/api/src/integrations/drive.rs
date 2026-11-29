@@ -22,6 +22,44 @@ pub struct DriveFileRecord {
     pub mime_type: Option<String>,
     #[serde(rename = "modifiedTime", default)]
     pub modified_time: Option<String>,
+    /// JOB-16: the app's own tags (see [`AppTags`]).
+    #[serde(rename = "appProperties", default)]
+    pub app_properties: Option<std::collections::HashMap<String, String>>,
+}
+
+pub const CREATED_BY_KEY: &str = "created_by";
+pub const CREATED_BY_VALUE: &str = "career-os";
+
+impl DriveFileRecord {
+    /// True for a file this app created and tagged (JOB-16). Such a file is
+    /// output, never the owner's source material.
+    pub fn is_app_created(&self) -> bool {
+        self.app_properties
+            .as_ref()
+            .and_then(|p| p.get(CREATED_BY_KEY))
+            .is_some_and(|v| v == CREATED_BY_VALUE)
+    }
+}
+
+/// JOB-16: private `appProperties` stamped on every file the app creates, so
+/// reads can tell the app's output from the owner's own files.
+#[derive(Debug, Clone, Copy)]
+pub struct AppTags<'a> {
+    /// `resume`, `cover`, `profile` or `folder`.
+    pub doc_type: &'a str,
+    pub job_id: Option<&'a str>,
+}
+
+impl AppTags<'_> {
+    fn to_json(self) -> serde_json::Value {
+        let mut props = serde_json::Map::new();
+        props.insert(CREATED_BY_KEY.into(), CREATED_BY_VALUE.into());
+        props.insert("doc_type".into(), self.doc_type.into());
+        if let Some(job_id) = self.job_id {
+            props.insert("job_id".into(), job_id.into());
+        }
+        serde_json::Value::Object(props)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -128,7 +166,7 @@ impl DriveClient {
                 ("q", q.as_str()),
                 (
                     "fields",
-                    "nextPageToken,incompleteSearch,files(id,name,webViewLink,mimeType,modifiedTime)",
+                    "nextPageToken,incompleteSearch,files(id,name,webViewLink,mimeType,modifiedTime,appProperties)",
                 ),
                 ("pageSize", "100"),
             ];
@@ -204,6 +242,41 @@ impl DriveClient {
             .map_err(|e| AppError::Upstream(format!("invalid drive lookup JSON: {e}")))
     }
 
+    /// A file's or folder's name, for showing it in confirm dialogs (EVO-2).
+    /// `None` when it no longer exists or the app can't see it.
+    pub async fn file_name(
+        &self,
+        access_token: &str,
+        file_id: &str,
+    ) -> Result<Option<String>, AppError> {
+        #[derive(Deserialize)]
+        struct Named {
+            name: Option<String>,
+        }
+        let url = format!("{}/files/{file_id}", self.api_base);
+        let resp = self
+            .http
+            .get(url.as_str())
+            .bearer_auth(access_token)
+            .query(&[("fields", "name")])
+            .send()
+            .await
+            .map_err(|e| AppError::Upstream(format!("drive lookup failed: {e}")))?;
+        let status = resp.status();
+        if status.as_u16() == 404 {
+            return Ok(None);
+        }
+        if !status.is_success() {
+            return Err(AppError::Upstream(format!(
+                "drive lookup returned {status}"
+            )));
+        }
+        resp.json::<Named>()
+            .await
+            .map(|n| n.name.filter(|n| !n.trim().is_empty()))
+            .map_err(|e| AppError::Upstream(format!("invalid drive lookup JSON: {e}")))
+    }
+
     /// Markdown export with no plain-text fallback, for callers that depend on
     /// headings surviving (profile docs use them to hold back TBD sections).
     pub async fn export_doc_markdown_only(
@@ -236,11 +309,19 @@ impl DriveClient {
         access_token: &str,
         name: &str,
         mime_type: &str,
-        folder_id: Option<&str>,
+        folder_id: &str,
+        tags: AppTags<'_>,
         bytes: &[u8],
     ) -> Result<DriveFileRecord, AppError> {
-        self.upload_multipart_with_types(access_token, name, mime_type, mime_type, folder_id, bytes)
-            .await
+        self.upload_multipart_with_types(
+            access_token,
+            name,
+            (mime_type, mime_type),
+            folder_id,
+            tags,
+            bytes,
+        )
+        .await
     }
 
     /// Creates a folder at the top of My Drive. With the `drive.file` scope the
@@ -249,6 +330,7 @@ impl DriveClient {
         &self,
         access_token: &str,
         name: &str,
+        tags: AppTags<'_>,
     ) -> Result<DriveFileRecord, AppError> {
         let url = format!("{}/files", self.api_base);
         let resp = self
@@ -258,7 +340,8 @@ impl DriveClient {
             .query(&[("fields", "id,name,webViewLink,mimeType")])
             .json(&serde_json::json!({
                 "name": name,
-                "mimeType": "application/vnd.google-apps.folder"
+                "mimeType": "application/vnd.google-apps.folder",
+                "appProperties": tags.to_json()
             }))
             .send()
             .await
@@ -283,19 +366,24 @@ impl DriveClient {
 
     /// Creates a native editable Google Doc in Drive by uploading HTML converted to
     /// `application/vnd.google-apps.document` using the existing `drive.file` scope.
+    /// JOB-16: always inside `folder_id` (never the top of My Drive), tagged.
     pub async fn create_google_doc_from_html(
         &self,
         access_token: &str,
         name: &str,
-        folder_id: Option<&str>,
+        folder_id: &str,
+        tags: AppTags<'_>,
         html: &str,
     ) -> Result<DriveFileRecord, AppError> {
         self.upload_multipart_with_types(
             access_token,
             name,
-            "application/vnd.google-apps.document",
-            "text/html; charset=UTF-8",
+            (
+                "application/vnd.google-apps.document",
+                "text/html; charset=UTF-8",
+            ),
             folder_id,
+            tags,
             html.as_bytes(),
         )
         .await
@@ -305,23 +393,18 @@ impl DriveClient {
         &self,
         access_token: &str,
         name: &str,
-        target_mime_type: &str,
-        content_mime_type: &str,
-        folder_id: Option<&str>,
+        (target_mime_type, content_mime_type): (&str, &str),
+        folder_id: &str,
+        tags: AppTags<'_>,
         bytes: &[u8],
     ) -> Result<DriveFileRecord, AppError> {
         let boundary = "career_os_drive_boundary_7f9a";
-        let metadata = match folder_id {
-            Some(fid) => serde_json::json!({
-                "name": name,
-                "mimeType": target_mime_type,
-                "parents": [fid]
-            }),
-            None => serde_json::json!({
-                "name": name,
-                "mimeType": target_mime_type
-            }),
-        };
+        let metadata = serde_json::json!({
+            "name": name,
+            "mimeType": target_mime_type,
+            "parents": [folder_id],
+            "appProperties": tags.to_json()
+        });
         let meta_str =
             serde_json::to_string(&metadata).map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
 
@@ -571,6 +654,40 @@ mod tests {
     use tokio::net::TcpListener;
 
     #[tokio::test]
+    async fn file_name_reads_the_name_and_maps_404_to_none() {
+        let app = Router::new()
+            .route(
+                "/files/folder-1",
+                axum::routing::get(
+                    |q: axum::extract::Query<std::collections::HashMap<String, String>>| async move {
+                        assert_eq!(q.get("fields").map(String::as_str), Some("name"));
+                        Json(serde_json::json!({ "name": "Career OS output" }))
+                    },
+                ),
+            )
+            .route(
+                "/files/gone",
+                axum::routing::get(|| async { axum::http::StatusCode::NOT_FOUND }),
+            );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        let client =
+            DriveClient::new().with_bases(format!("http://{addr}"), format!("http://{addr}"));
+        assert_eq!(
+            client
+                .file_name("tok", "folder-1")
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("Career OS output")
+        );
+        assert_eq!(client.file_name("tok", "gone").await.unwrap(), None);
+    }
+
+    #[tokio::test]
     async fn uploads_multipart_related_artifact() {
         let app = Router::new().route(
             "/files",
@@ -600,7 +717,11 @@ mod tests {
                 "tok",
                 "Resume - Acme",
                 "application/pdf",
-                Some("folder-1"),
+                "folder-1",
+                AppTags {
+                    doc_type: "resume",
+                    job_id: None,
+                },
                 b"hello pdf bytes",
             )
             .await
@@ -744,6 +865,9 @@ mod tests {
                 assert!(body.contains("Content-Type: text/html; charset=UTF-8"));
                 assert!(body.contains("<h1>Resume</h1>"));
                 assert!(body.contains("\"parents\":[\"out-folder\"]"));
+                assert!(body.contains("\"created_by\":\"career-os\""), "{body}");
+                assert!(body.contains("\"doc_type\":\"resume\""), "{body}");
+                assert!(body.contains("\"job_id\":\"job-7\""), "{body}");
                 Json(serde_json::json!({
                     "id": "gdoc-42",
                     "name": "Resume - Acme",
@@ -762,7 +886,11 @@ mod tests {
             .create_google_doc_from_html(
                 "tok",
                 "Resume - Acme",
-                Some("out-folder"),
+                "out-folder",
+                AppTags {
+                    doc_type: "resume",
+                    job_id: Some("job-7"),
+                },
                 "<html><body><h1>Resume</h1></body></html>",
             )
             .await

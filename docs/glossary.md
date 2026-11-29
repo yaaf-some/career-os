@@ -28,5 +28,7 @@
 - **Control database:** `career-os-control.db`, next to the admin's database. It lists household users and pending Google sign-ins, and holds no job data.
 - **Onboarding:** The setup wizard an invited user sees first: welcome, connect Google, Drive folders, targeting and skills, profile Docs, job boards. Only Google is needed to finish.
 - **Outside write:** Anything the app creates outside itself in the user's accounts: a Google Doc, Gmail draft, Calendar event or Linear issue. Each is counted against a daily limit and recorded (`outside_writes`).
+- **Google write guard (JOB-16):** The checks every write to Google passes before any outside call: the confirm header (`X-CareerOS-Confirm`), the kill switch (`GOOGLE_WRITES_ENABLED`), the output folder, the repeat key (`Idempotency-Key`) and the hourly/daily limits.
+- **App tags:** Private Drive `appProperties` (`created_by=career-os`, `doc_type`, `job_id`) on every file the app creates, so reads can tell the app's output from the owner's own files.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
 - **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt Google OAuth refresh/access tokens at rest in SQLite.

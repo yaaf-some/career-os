@@ -744,9 +744,20 @@ impl AppState {
             sqlx::query_scalar("SELECT drive_file_id FROM profile_docs")
                 .fetch_all(&self.pool)
                 .await?;
+        // JOB-16: the app's own output never feeds back in as the owner's
+        // report. Tagged files are dropped by tag; older untagged ones by the
+        // IDs the app recorded when it made them.
+        let app_made_ids: Vec<String> = sqlx::query_scalar(
+            "SELECT drive_file_id FROM drive_artifacts
+             UNION SELECT target_id FROM outside_writes WHERE kind = 'doc' AND target_id IS NOT NULL",
+        )
+        .fetch_all(&self.pool)
+        .await?;
         files.retain(|f| {
             f.mime_type.as_deref() == Some("application/vnd.google-apps.document")
                 && !profile_doc_ids.contains(&f.id)
+                && !f.is_app_created()
+                && !app_made_ids.contains(&f.id)
         });
         // The listing above is complete (it errors otherwise), so anything not
         // in it has left the folder and must stop feeding scoring and tailoring.

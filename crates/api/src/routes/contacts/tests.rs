@@ -504,7 +504,7 @@ async fn routes_are_registered() {
         .await
         .unwrap();
     });
-    let client = reqwest::Client::new();
+    let client = crate::test_client();
     let made: Value = client
         .post(format!("{base}/api/jobs/job-1/contacts"))
         .json(&json!({"name": "Sam", "profileUrl": "https://example.com/sam"}))

@@ -1,4 +1,4 @@
-import { ApiError, request } from './core';
+import { ApiError, confirmedWrite, request } from './core';
 import { demoStore } from './demoData';
 import {
   jobDetailFromApi,
@@ -352,7 +352,7 @@ export const careerApi = {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       `/api/jobs/${encodeURIComponent(id)}/tailor`,
-      { method: 'POST', body: JSON.stringify({}) },
+      confirmedWrite({ method: 'POST', body: JSON.stringify({}) }),
       () => {
         fellBack = true;
         return demoStore.tailorJob(id);
@@ -369,7 +369,10 @@ export const careerApi = {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       `/api/jobs/${encodeURIComponent(id)}/email-draft`,
-      { method: 'POST', body: JSON.stringify(payload) },
+      // Only a confirmed draft goes to Gmail, so only that one is a Google write.
+      payload.confirmed
+        ? confirmedWrite({ method: 'POST', body: JSON.stringify(payload) })
+        : { method: 'POST', body: JSON.stringify(payload) },
       () => {
         fellBack = true;
         return demoStore.saveEmailDraft(id, payload);
@@ -386,7 +389,7 @@ export const careerApi = {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       `/api/jobs/${encodeURIComponent(id)}/calendar-reminder`,
-      { method: 'POST', body: JSON.stringify(payload) },
+      confirmedWrite({ method: 'POST', body: JSON.stringify(payload) }),
       () => {
         fellBack = true;
         return demoStore.addCalendarReminder(id, payload);

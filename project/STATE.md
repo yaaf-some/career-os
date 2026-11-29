@@ -1,49 +1,36 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-11-29 · **Linear:** team `JOB` (`Mac Mini Rebuild (v1)`)
-**Host:** **M2 Mac mini** (arm64). Installed: `claude`, `agy`, Rust 1.100, Docker Desktop. **ai-bridge live under launchd** (`~/.local/bin/career-os-ai-bridge`, `~/Library/LaunchAgents/com.career-os.ai-bridge.plist`).
+**Last updated:** 2026-11-29 · **Linear:** new team `EVO` for the overhaul (owner creates it; then 16 issues from `project/evolution.md`). `JOB` ends at `JOB-7`; `JOB-8`–`JOB-16` are local ids.
+**Host:** **M2 Mac mini** (arm64): `claude`, `agy`, Rust 1.100, Docker Desktop. **ai-bridge under launchd** (`~/.local/bin/career-os-ai-bridge`, `~/Library/LaunchAgents/com.career-os.ai-bridge.plist`).
 
 ## Current Focus
 
-- **App is back online (2026-11-29):** deployed from `main` `ce3136c`. Smoke checks passed: 194 jobs and 57 sources unchanged, Google connected, unknown logins refused. Pre-deploy backup: `career-os-*-pre-job15.db`; old image tagged `career-os-app:pre-job15` (rolling back also needs that backup restored).
-- **Job-workspace redesign is merged:** `JOB-13` (`#39`, `#40`) and `JOB-14` (groundwork `#41`, units `#42`–`#51`, fixes `#52`). `#52` is merged but not deployed. `JOB-14` is archived.
-- **`JOB-15` merged and deployed** (`#54`–`#56`): household users with one database each, onboarding, outside-write limits. All three went out in one deploy. Not yet archived. See `project/changes/JOB-15-access-guard/`.
-- **Waiting on the owner (not verified):** iPhone swipe, board drag, safe areas and install; first real profile Doc move/sync (open "Show text in use": headings present, TBD parts absent); real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.
-- **Open question:** set this repo's commit email to the GitHub noreply address, or leave Git settings alone? `user.email` is unset; history was not rewritten (hostname email is in older co-author trailers).
+- **Evolution overhaul (EVO).** Decisions and tickets: `project/evolution.md` (wins over `docs/specs/` blueprints). Runner skill: `career-os-evolution`. Execution: parallel Orca workers, one worktree + PR per track, each ticket via `project-propose` first.
+- **EVO-1** (roadmap, scrubbed blueprints/mockups, skill): PR #58, branch `docs/EVO-1-evolution-blueprints` (worktree `.claude/worktrees/evo-1`).
+- **EVO-2** (= JOB-16 + rework: `X-CareerOS-Client` on every write, folder name in dialogs): branch `feat/JOB-16-google-write-guard`, PR pending/open. Checks: Rust 225+68, clippy/fmt clean, web 170 + typecheck + build, e2e 79+2 pass.
+  - **Deploy:** set `GOOGLE_WRITES_ENABLED=true` in the live `.env` (via `env_file`; no compose default) and confirm the admin has an output folder. Local `curl` writes now need `-H 'X-CareerOS-Client: cli'`.
+- **Next:** owner merges #58 and EVO-2 → create EVO issues in Linear → propose the track tickets (EVO-3, 6, 7, 10, 12, 16 can start in parallel) → Orca workers.
+- **Live:** `main` `ce3136c` (JOB-15). Backup `career-os-*-pre-job15.db`; image `career-os-app:pre-job15`.
+- **Waiting on the owner (not verified):** iPhone swipe/drag/safe areas/install; first real profile Doc move; real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.
 
-## Active Branches / In-Flight Work
+## Open questions
 
-- None. `main` (`ce3136c`) is live (`tailscale serve` port `8080`; Google OAuth connected, Testing token expires weekly).
-
-## Container Baseline
-
-- `app`: `node:26` alpine -> `cargo-chef:0.1.78-rust-1.100.0-slim-trixie` -> `distroless/cc-debian13:nonroot` (~51 MB); `scanner`: `node:26` alpine (~188 MB, `USER 10001:10001`). Digest-pinned, hermetic Swagger UI, `read_only`/`cap_drop: [ALL]`, GHCR `linux/arm64` only.
-
-## Upcoming Priorities
-
-1. Owner checks on the phone, then verify and archive `JOB-15`; first real household user tests onboarding against real Google.
-2. After the owner's checks, archive `JOB-12` and `JOB-13`; fix what they find. Small cleanups: unused `useTodayQuery`/`careerApi.getToday`/`todayFromApi`; remove merged worktrees under `.claude/worktrees/`.
+- Delete the stray root file `0` (tailscale output)? Never commit it.
+- modern-web-guidance plugin is out of date (reinstall from the `GoogleChrome/modern-web-guidance` marketplace).
 
 ## Recent Decisions
 
-- `JOB-14` (ADR-004): the job workspace is the center; app rules and linked Google Docs layer over `DATA_DIR`; each route module registers its own routes and API docs.
-- ADR-001 split-plane; ADR-002 tool-less bridge (`agy` custom agent + deny hook + deny settings + watchdog; stdin prompts; re-run `cli_smoke -- --ignored` after CLI upgrades).
-- `JOB-9` capability tiers (`fast`/`balanced`/`deep`, `>= 75.0` escalation) & `auto` equal Claude/Gemini balancing live.
-- `JOB-10` Warm Paper + Terracotta mobile-first PWA (`@base-ui/react`, `@tanstack/react-table` v9, Fit Horizon, Focus Triage + Undo, `⌘K` Quick Capture) synced to `docs/architecture.md` & `README.md`.
-- `JOB-11` hardening: live 4xx/5xx over demo fallback, persisted/validated commute prefs, `GET /api/integrations/linear`, OAuth 303 redirect, `needs_reply` automated filter.
-- `JOB-12` tailoring: `drive.file` HTML->Google Doc (optional `GOOGLE_DRIVE_OUTPUT_FOLDER_ID`, zero OAuth re-consent), `psych-and-vibe.md` excluded, fail-fast before AI, zero remaining web demo-fallback exceptions.
-- GCP stays in Testing mode; `GOOGLE_DRIVE_PROJECTS_FOLDER_ID` strictly read-only; Cloudflare untouched.
+- EVO (2026-11-29): full overhaul, no time box, `stator` out of scope; proportionate security (no break-glass); Testing mode + `drive.readonly` stay; Caddy tailnet node (`caddy-tailscale`) sets identity, app has no host port; native Rust AI router (no LiteLLM) + Ollama; 4-part fit rubric replaces old scores, targets in `DATA_DIR`; Rust scanner at full parity; Litestream → Garage in compose; UX mode by mode; passkey step-up after the domain move.
+- `JOB-16`: guard order confirm header → kill switch → Google token → output folder → repeat key → hourly cap → daily limit.
+- `JOB-15` (ADR-005): one SQLite database per household user. `JOB-14` (ADR-004), ADR-001 split-plane, ADR-002 tool-less bridge.
 
 ## Standing Gotchas
 
-- **Live instance:** compose project `career-os` (`docker compose -p career-os ...`); localhost calls (including `/`) need `Tailscale-User-Login`. Verify live API with `curl`.
-- **Stacked PRs + squash merges:** retarget child PR base to `main` *before* merging parent with `--delete-branch` (or GitHub auto-closes child PR); never force-push or rebase pushed branches.
-- **Web stack & fixtures:** `@tanstack/react-table` v9 uses `useTable` + `tableFeatures` + `columnHelper.columns([...])`; Base UI `SheetTitle` overrides `aria-label` on `role="dialog"`; changing `JobDetailResponse` requires `UPDATE_FIXTURES=1 cargo test -p career-os-api jobs_fixture`.
-- SQLite migrations changing `CHECK` constraints (`evaluations`, `ai_usage_events`) require table recreation (`0006_normalize_ai_tiers.sql` pattern).
-- `gh pr edit` fails (Projects classic GraphQL) -> use `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`; auto mode blocks `~/.claude/settings.json` and `automerge` label.
-- Dependabot: pin Docker tags numerically (`26.13 > 26.9`); Node 26 LTS; Rust `cargo` on `/opt/homebrew/opt/rustup/bin`.
-- `agy -p` ignores plain stdin; `permissions.deny` skips `search_web` (PreToolUse hook blocks it); Rust loopback TCP tests need unsandboxed run.
-- Parallel builds: two at most (Pro 5-hour limit, disk); `CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,b}`.
-- E2E: `cd e2e && npm test` (Playwright, synthetic data, ports 18100+; needs `web` built). Never point it at 8080/8787.
-- Commit metadata is public too: use the GitHub noreply author (per command if `user.email` is unset) and squash with explicit `--subject`/`--body`, or GitHub adds co-author trailers with the local-hostname email.
-- Zero PII/secrets in this public repo. Keep replies short (ADHD-friendly): answer/action first, clickable links.
+- **Writes need `X-CareerOS-Client`** (web sends it; Rust tests use `crate::test_client()`; e2e via `extraHTTPHeaders`, so a "no header" e2e test must use plain `fetch`). Google writes also need `X-CareerOS-Confirm: true` (`confirmedWrite()`; tests `Confirm::yes()`).
+- **Live instance:** `docker compose -p career-os ...`; localhost calls need `Tailscale-User-Login`.
+- **Stacked PRs + squash:** retarget the child to `main` *before* merging the parent with `--delete-branch`; never force-push.
+- **Fixtures:** changing `JobDetailResponse` needs `UPDATE_FIXTURES=1 cargo test -p career-os-api jobs_fixture`. `CHECK` changes need table recreation (`0006` pattern).
+- `gh pr edit` fails → `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`. Auto mode blocks `~/.claude/settings.json` and the `automerge` label.
+- Rust `cargo` is on `/opt/homebrew/opt/rustup/bin`. Loopback TCP tests and e2e need an unsandboxed run. Two builds at most: `CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,b}`. BSD `sed`.
+- E2E: `cd e2e && npm test` (ports 18100+, needs `web` built). Never point it at 8080/8787.
+- Commit as `yaaf-some` noreply; squash with an explicit `--subject`/`--body`. Zero PII or secrets (scan untracked files too).

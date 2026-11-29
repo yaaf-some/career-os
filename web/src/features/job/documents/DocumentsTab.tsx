@@ -1,6 +1,7 @@
 import { ConfirmDialog } from '@/features/jobs/ConfirmDialog';
 import { FileText } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { newIdempotencyKey } from '@/api/core';
 import { describeTailorError } from '@/api/client';
 import { ApiError } from '@/api/core';
 import type { JobDetail } from '@/api/types';
@@ -13,6 +14,7 @@ import {
   Skeleton,
   useToast,
 } from '@/components/ui';
+import { useDriveFoldersQuery } from '@/features/settings/connections/outsideWrites';
 import { OneOffInstructions, StandingInstructions } from './InstructionFields';
 import { LeftoverDocs, VersionList } from './VersionList';
 import { VersionPanel } from './VersionPanel';
@@ -55,12 +57,23 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
     : Boolean(job.tailor.resumeDocUrl || job.tailor.coverLetterDocUrl);
 
   const [confirming, setConfirming] = useState(false);
+  // JOB-16: one key per confirm dialog, so a double-fired confirm makes nothing new.
+  const confirmKey = useRef('');
+  const askToConfirm = () => {
+    confirmKey.current = newIdempotencyKey();
+    setConfirming(true);
+  };
+
+  // EVO-2: the dialog names the folder the Docs go to.
+  const folders = useDriveFoldersQuery();
+  const folderName = folders.data?.output_folder_name;
+  const where = folderName ? `your output folder “${folderName}”` : 'your output folder';
 
   // JOB-15: new Docs are created only after you confirm.
   const run = () => {
     setConfirming(false);
     generate.mutate(
-      { tier, instructions },
+      { tier, instructions, idempotencyKey: confirmKey.current },
       {
         onSuccess: (res) => {
           setPickedId(res.tailor_run_id);
@@ -79,7 +92,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
       <ConfirmDialog
         open={confirming}
         title="Create 2 new Google Docs?"
-        description={`This writes a resume and a cover letter for ${job.company} as 2 new Docs in your output folder (or the top of My Drive if none is set). Your existing Docs are not changed.`}
+        description={`This writes a resume and a cover letter for ${job.company} as 2 new Docs in ${where} (set in Settings → Connections; Docs never go to the top of My Drive). Your existing Docs are not changed.`}
         confirmLabel="Create Docs"
         onConfirm={run}
         onCancel={() => setConfirming(false)}
@@ -116,7 +129,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
           variant="primary"
           className="w-full"
           disabled={generating || charCount(instructions) > MAX_INSTRUCTION_CHARS}
-          onClick={() => setConfirming(true)}
+          onClick={askToConfirm}
         >
           <FileText className="h-4 w-4" />
           <span>

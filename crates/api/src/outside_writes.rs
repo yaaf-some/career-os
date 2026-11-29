@@ -7,6 +7,10 @@
 //! limit, before any outside call. Each row is then finished as `done` or
 //! `failed`, or `released` when nothing was attempted. The rows live in the
 //! user's own database and are listed in Settings.
+//!
+//! JOB-16 adds, in this order before the daily check: the Google kill switch
+//! (`GOOGLE_WRITES_ENABLED`), a repeated `Idempotency-Key` (the first write's
+//! links come back instead of a second write), and the hourly Doc cap.
 
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -62,6 +66,55 @@ impl Kind {
             Kind::Linear => l.linear,
         }
     }
+
+    /// Docs, drafts and events go to Google; Linear doesn't.
+    pub fn is_google(self) -> bool {
+        !matches!(self, Kind::Linear)
+    }
+}
+
+/// JOB-16: where new Docs go. Never the top of My Drive: with no output
+/// folder (the per-user overlay already drops one equal to the projects
+/// folder), Doc writes refuse with `409 OUTPUT_FOLDER_REQUIRED`.
+pub fn require_output_folder(state: &AppState) -> Result<String, AppError> {
+    state
+        .config
+        .google_drive_output_folder_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .filter(|out| {
+            state
+                .config
+                .google_drive_projects_folder_id
+                .as_deref()
+                .map(str::trim)
+                != Some(*out)
+        })
+        .map(str::to_string)
+        .ok_or_else(|| {
+            AppError::ConflictCode(
+                "OUTPUT_FOLDER_REQUIRED",
+                "Choose an output folder in Settings \u{2192} Connections first. \
+                 Docs are never created at the top of My Drive."
+                    .into(),
+            )
+        })
+}
+
+/// Refuses with `403 GOOGLE_WRITES_DISABLED` while the kill switch is off.
+/// Called before anything is reserved, so a refusal uses up no limit.
+pub fn ensure_google_writes(state: &AppState) -> Result<(), AppError> {
+    if state.config.google_writes_enabled {
+        Ok(())
+    } else {
+        Err(AppError::ForbiddenCode(
+            "GOOGLE_WRITES_DISABLED",
+            "Writing to Google is turned off on this server (GOOGLE_WRITES_ENABLED is not true). \
+             Nothing was created."
+                .into(),
+        ))
+    }
 }
 
 /// Count-then-insert must not interleave between two requests.
@@ -69,20 +122,57 @@ static RESERVE_LOCK: Mutex<()> = Mutex::const_new(());
 
 const COUNTED: &str = "status IN ('started', 'done', 'failed')";
 
-fn day_ago() -> String {
-    (chrono::Utc::now() - chrono::Duration::hours(24))
+fn hours_ago(hours: i64) -> String {
+    (chrono::Utc::now() - chrono::Duration::hours(hours))
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-pub async fn used_today(state: &AppState, kind: Kind) -> Result<u32, AppError> {
+async fn used_within(state: &AppState, kind: Kind, hours: i64) -> Result<u32, AppError> {
     let n: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM outside_writes WHERE kind = ?1 AND created_at >= ?2 AND {COUNTED}"
     )))
     .bind(kind.as_str())
-    .bind(day_ago())
+    .bind(hours_ago(hours))
     .fetch_one(&state.pool)
     .await?;
     Ok(n.max(0) as u32)
+}
+
+pub async fn used_today(state: &AppState, kind: Kind) -> Result<u32, AppError> {
+    used_within(state, kind, 24).await
+}
+
+/// A repeated key within 24 hours: the first write's links, or a note that
+/// it is still running. Failed or released rows don't block a retry from the
+/// same dialog.
+async fn earlier_write(
+    state: &AppState,
+    kind: Kind,
+    key: &str,
+) -> Result<Option<String>, AppError> {
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT status, target_url FROM outside_writes
+         WHERE kind = ?1 AND idempotency_key = ?2 AND created_at >= ?3
+           AND status IN ('started', 'done')
+         ORDER BY created_at ASC",
+    )
+    .bind(kind.as_str())
+    .bind(key)
+    .bind(hours_ago(24))
+    .fetch_all(&state.pool)
+    .await?;
+    if rows.is_empty() {
+        return Ok(None);
+    }
+    let links: Vec<String> = rows.iter().filter_map(|(_, url)| url.clone()).collect();
+    let still_running = rows.iter().any(|(status, _)| status == "started");
+    let mut msg = String::from("This confirm was already sent, so nothing new was created.");
+    if !links.is_empty() {
+        msg.push_str(&format!(" Created earlier: {}.", links.join(" and ")));
+    } else if still_running {
+        msg.push_str(" The first request is still running; refresh in a moment.");
+    }
+    Ok(Some(msg))
 }
 
 /// Reserved rows for `n` writes. Finish each slot with `done` or `failed`;
@@ -100,6 +190,23 @@ pub async fn reserve(
     job_id: Option<&str>,
     title: &str,
 ) -> Result<Reservation, AppError> {
+    reserve_keyed(state, kind, n, job_id, title, None).await
+}
+
+/// [`reserve`] for a confirmed request. A key already used for this kind in
+/// the last 24 hours refuses with `409 ALREADY_WRITTEN`, naming the first
+/// write's links, so a retry or double click makes nothing new.
+pub async fn reserve_keyed(
+    state: &AppState,
+    kind: Kind,
+    n: u32,
+    job_id: Option<&str>,
+    title: &str,
+    key: Option<&str>,
+) -> Result<Reservation, AppError> {
+    if kind.is_google() {
+        ensure_google_writes(state)?;
+    }
     let limit = kind.limit(state);
     if limit == 0 {
         return Err(AppError::RateLimitedCode(
@@ -112,9 +219,30 @@ pub async fn reserve(
         ));
     }
     let _guard = RESERVE_LOCK.lock().await;
+    if let Some(key) = key {
+        if let Some(msg) = earlier_write(state, kind, key).await? {
+            return Err(AppError::ConflictCode("ALREADY_WRITTEN", msg));
+        }
+    }
+    if kind == Kind::Doc {
+        let hourly = state.config.outside_write_limits.docs_hourly;
+        let used_hour = used_within(state, kind, 1).await?;
+        if used_hour + n > hourly {
+            let frees_at = next_free_at(state, kind, 1, used_hour + n - hourly).await?;
+            return Err(AppError::RateLimitedCode(
+                "OUTSIDE_WRITE_LIMIT",
+                format!(
+                    "Hourly limit reached: {hourly} {} per hour. This needs {n}; {} left. \
+                     The next one frees up at {frees_at}.",
+                    kind.noun(hourly),
+                    hourly.saturating_sub(used_hour)
+                ),
+            ));
+        }
+    }
     let used = used_today(state, kind).await?;
     if used + n > limit {
-        let frees_at = next_free_at(state, kind, used + n - limit).await?;
+        let frees_at = next_free_at(state, kind, 24, used + n - limit).await?;
         let wanted = if n == 1 {
             String::new()
         } else {
@@ -133,13 +261,14 @@ pub async fn reserve(
     for _ in 0..n {
         let id = new_id();
         sqlx::query(
-            "INSERT INTO outside_writes (id, created_at, kind, job_id, title, status) VALUES (?1, ?2, ?3, ?4, ?5, 'started')",
+            "INSERT INTO outside_writes (id, created_at, kind, job_id, title, status, idempotency_key) VALUES (?1, ?2, ?3, ?4, ?5, 'started', ?6)",
         )
         .bind(&id)
         .bind(now_iso())
         .bind(kind.as_str())
         .bind(job_id)
         .bind(&title)
+        .bind(key)
         .execute(&state.pool)
         .await?;
         ids.push(id);
@@ -150,21 +279,26 @@ pub async fn reserve(
     })
 }
 
-/// When the `nth` oldest counted row of the last 24 hours ages out (UTC).
-async fn next_free_at(state: &AppState, kind: Kind, nth: u32) -> Result<String, AppError> {
+/// When the `nth` oldest counted row of the last `hours` ages out (UTC).
+async fn next_free_at(
+    state: &AppState,
+    kind: Kind,
+    hours: i64,
+    nth: u32,
+) -> Result<String, AppError> {
     let created: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT created_at FROM outside_writes WHERE kind = ?1 AND created_at >= ?2 AND {COUNTED}
          ORDER BY created_at ASC LIMIT 1 OFFSET ?3"
     )))
     .bind(kind.as_str())
-    .bind(day_ago())
+    .bind(hours_ago(hours))
     .bind(i64::from(nth.saturating_sub(1)))
     .fetch_optional(&state.pool)
     .await?;
     Ok(created
         .and_then(|c| chrono::DateTime::parse_from_rfc3339(&c).ok())
         .map(|t| {
-            (t + chrono::Duration::hours(24))
+            (t + chrono::Duration::hours(hours))
                 .with_timezone(&chrono::Utc)
                 .format("%H:%M UTC")
                 .to_string()
@@ -433,5 +567,105 @@ mod tests {
         assert_eq!((draft.used, draft.limit), (1, 30));
         let doc = res.usage.iter().find(|u| u.kind == Kind::Doc).unwrap();
         assert_eq!((doc.used, doc.limit), (0, 12));
+    }
+
+    async fn rows(st: &AppState) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM outside_writes")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_kill_switch_refuses_google_writes_before_reserving() {
+        let mut st = state(12).await;
+        let mut config = (*st.config).clone();
+        config.google_writes_enabled = false;
+        st.config = Arc::new(config);
+        for kind in [Kind::Doc, Kind::Draft, Kind::Event] {
+            let err = reserve(&st, kind, 1, None, "x").await.err().unwrap();
+            assert_eq!(code(err), "GOOGLE_WRITES_DISABLED");
+        }
+        assert_eq!(rows(&st).await, 0);
+        // Linear isn't Google.
+        assert!(reserve(&st, Kind::Linear, 1, None, "Applied").await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn the_hourly_cap_limits_docs_before_the_daily_one() {
+        let st = state(12).await;
+        let r = reserve(&st, Kind::Doc, 4, None, "Move").await.unwrap();
+        r.done(0, "a", None, None).await;
+        // 1 of 5 left this hour: a 2-Doc tailor is refused before either Doc.
+        let err = reserve(&st, Kind::Doc, 2, Some("job-1"), "Tailor")
+            .await
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("Hourly limit reached"), "{err}");
+        assert_eq!(code(err), "OUTSIDE_WRITE_LIMIT");
+        assert_eq!(rows(&st).await, 4);
+        assert!(reserve(&st, Kind::Doc, 1, None, "One").await.is_ok());
+        // Rows older than an hour stop counting toward the hourly cap only.
+        sqlx::query("UPDATE outside_writes SET created_at = ?1")
+            .bind(hours_ago(2))
+            .execute(&st.pool)
+            .await
+            .unwrap();
+        assert!(reserve(&st, Kind::Doc, 2, None, "Tailor").await.is_ok());
+        assert_eq!(used_today(&st, Kind::Doc).await.unwrap(), 7);
+    }
+
+    #[tokio::test]
+    async fn a_repeated_key_returns_the_first_write() {
+        let st = state(12).await;
+        let r = reserve_keyed(&st, Kind::Doc, 2, Some("job-1"), "Tailor", Some("k-1"))
+            .await
+            .unwrap();
+        r.done(
+            0,
+            "Resume",
+            Some("d1"),
+            Some("https://docs.google.com/document/d/d1"),
+        )
+        .await;
+        r.done(
+            1,
+            "Cover",
+            Some("d2"),
+            Some("https://docs.google.com/document/d/d2"),
+        )
+        .await;
+        let err = reserve_keyed(&st, Kind::Doc, 2, Some("job-1"), "Tailor", Some("k-1"))
+            .await
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("document/d/d2"), "{err}");
+        assert_eq!(code(err), "ALREADY_WRITTEN");
+        assert_eq!(rows(&st).await, 2);
+        // A failed write can be retried with the same key.
+        let r = reserve_keyed(&st, Kind::Draft, 1, None, "Draft", Some("k-f"))
+            .await
+            .unwrap();
+        r.failed(0, "gmail said no").await;
+        assert!(
+            reserve_keyed(&st, Kind::Draft, 1, None, "Draft", Some("k-f"))
+                .await
+                .is_ok()
+        );
+        // A released key can be used again; another key is a new write.
+        let r = reserve_keyed(&st, Kind::Event, 1, None, "Reminder", Some("k-2"))
+            .await
+            .unwrap();
+        r.release_rest().await;
+        assert!(
+            reserve_keyed(&st, Kind::Event, 1, None, "Reminder", Some("k-2"))
+                .await
+                .is_ok()
+        );
+        assert!(
+            reserve_keyed(&st, Kind::Doc, 1, None, "Profile", Some("k-3"))
+                .await
+                .is_ok()
+        );
     }
 }

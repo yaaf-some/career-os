@@ -8,7 +8,7 @@ use std::{
 };
 
 use axum::{extract::State, routing::post, Json, Router};
-use reqwest::{Client, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
@@ -115,14 +115,15 @@ async fn send(
     login: &str,
     body: Option<Value>,
 ) -> (StatusCode, Value) {
-    let client = Client::new();
+    let client = crate::test_client();
     let url = format!("{}{path}", app.base);
     let mut req = match method {
         "POST" => client.post(url),
         "PUT" => client.put(url),
         _ => client.get(url),
     }
-    .header(TAILSCALE_USER_HEADER, login);
+    .header(TAILSCALE_USER_HEADER, login)
+    .header(crate::middleware::confirm::CONFIRM_HEADER, "true");
     if let Some(body) = body {
         req = req.json(&body);
     }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { request } from '@/api/core';
+import { confirmedWrite, request } from '@/api/core';
 import { queryKeys } from '@/api/queries';
 
 export interface ProfileDocItem {
@@ -87,7 +87,10 @@ function useDocsMutation<Vars, Result>(mutationFn: (vars: Vars) => Promise<Resul
 
 export function useMoveDocsMutation() {
   return useDocsMutation((keys: string[]) =>
-    send<{ results: MoveResult[] }>('/api/profile/docs/move', 'POST', { keys }),
+    request<{ results: MoveResult[] }>(
+      '/api/profile/docs/move',
+      confirmedWrite({ method: 'POST', body: JSON.stringify({ keys }) }),
+    ),
   );
 }
 

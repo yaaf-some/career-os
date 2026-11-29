@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { request } from '@/api/core';
+import { confirmedWrite, request } from '@/api/core';
 import { queryKeys } from '@/api/queries';
 
 export type TailorTier = 'fast' | 'balanced' | 'deep';
@@ -93,11 +93,19 @@ export function useTailorVersionQuery(jobId: string, runId: string | null) {
 export function useGenerateVersionMutation(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: { tier: TailorTier; instructions: string }) =>
-      request<{ tailor_run_id: string }>(jobPath(jobId), {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }),
+    mutationFn: ({
+      idempotencyKey,
+      ...payload
+    }: {
+      tier: TailorTier;
+      instructions: string;
+      /** Made when the confirm dialog opened (JOB-16). */
+      idempotencyKey: string;
+    }) =>
+      request<{ tailor_run_id: string }>(
+        jobPath(jobId),
+        confirmedWrite({ method: 'POST', body: JSON.stringify(payload) }, idempotencyKey),
+      ),
     // A failed run can still have left Docs behind, so refresh either way.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) });

@@ -1,5 +1,6 @@
 import { CalendarPlus } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { newIdempotencyKey } from '@/api/core';
 import type { JobDetail } from '@/api/types';
 import { Badge, Button, Input, Notice, SegmentedControl, Textarea, useToast } from '@/components/ui';
 import { REMINDER_KINDS, errorText, useReminderMutation, type ReminderKind } from './api';
@@ -33,11 +34,14 @@ export function ReminderCard({ job }: { job: JobDetail }) {
   const title = titleDraft ?? `${job.company}: ${DEFAULT_TITLE[kind]}`;
   const startsAtIso = inputToIso(startsAt);
   const [confirming, setConfirming] = useState(false);
+  // JOB-16: one key per confirm dialog, so a double-fired confirm makes nothing new.
+  const confirmKey = useRef('');
 
   // JOB-15: a Calendar event is created only after you confirm it.
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim() || !startsAtIso || mutation.isPending) return;
+    confirmKey.current = newIdempotencyKey();
     setConfirming(true);
   };
 
@@ -45,7 +49,13 @@ export function ReminderCard({ job }: { job: JobDetail }) {
     setConfirming(false);
     if (!startsAtIso) return;
     mutation.mutate(
-      { kind, title: title.trim(), startsAt: startsAtIso, notes },
+      {
+        kind,
+        title: title.trim(),
+        startsAt: startsAtIso,
+        notes,
+        idempotencyKey: confirmKey.current,
+      },
       {
         onSuccess: () => {
           setTitleDraft(null);

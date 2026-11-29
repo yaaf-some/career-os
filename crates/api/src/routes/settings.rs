@@ -161,8 +161,11 @@ fn validate_setting(key: &str, value: &serde_json::Value) -> Result<(), AppError
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct DriveFoldersResponse {
-    /// Where generated Docs go. Null means the top of My Drive.
+    /// Where generated Docs go. Null means Docs are refused until one is set.
     pub output_folder_id: Option<String>,
+    /// The output folder's name in Drive, for confirm dialogs (EVO-2). Null
+    /// when Google isn't connected or the lookup failed.
+    pub output_folder_name: Option<String>,
     /// Read-only folder of your own project reports.
     pub projects_folder_id: Option<String>,
     /// `settings`, `env` (admin only) or `none`.
@@ -210,6 +213,60 @@ async fn saved_folder(state: &AppState, key: &str) -> Result<Option<String>, App
     Ok(raw.and_then(|v| serde_json::from_str::<String>(&v).ok()))
 }
 
+/// Settings key caching `{id, name}` of the output folder, so dialogs can name
+/// it without a Drive call each time.
+const DRIVE_OUTPUT_FOLDER_NAME_KEY: &str = "drive_output_folder_name";
+
+#[derive(Serialize, Deserialize)]
+struct CachedFolderName {
+    id: String,
+    name: String,
+}
+
+/// The output folder's name: cached when the id matches, otherwise looked up
+/// in Drive and cached. Any failure just leaves the name out.
+pub(crate) async fn output_folder_name(state: &AppState, folder_id: &str) -> Option<String> {
+    let cached: Option<String> =
+        sqlx::query_scalar("SELECT value_json FROM settings WHERE key = ?1")
+            .bind(DRIVE_OUTPUT_FOLDER_NAME_KEY)
+            .fetch_optional(&state.pool)
+            .await
+            .ok()
+            .flatten();
+    if let Some(hit) = cached
+        .and_then(|v| serde_json::from_str::<CachedFolderName>(&v).ok())
+        .filter(|c| c.id == folder_id)
+    {
+        return Some(hit.name);
+    }
+    let token = state.google_access_token().await.ok().flatten()?;
+    let name = match state.drive.file_name(&token, folder_id).await {
+        Ok(name) => name?,
+        Err(err) => {
+            tracing::warn!(error = %err, "could not look up the output folder name");
+            return None;
+        }
+    };
+    let value = serde_json::to_string(&CachedFolderName {
+        id: folder_id.to_string(),
+        name: name.clone(),
+    })
+    .unwrap_or_default();
+    let saved = sqlx::query(
+        "INSERT INTO settings (key, value_json, updated_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+    )
+    .bind(DRIVE_OUTPUT_FOLDER_NAME_KEY)
+    .bind(value)
+    .bind(now_iso())
+    .execute(&state.pool)
+    .await;
+    if let Err(err) = saved {
+        tracing::warn!(error = %err, "could not cache the output folder name");
+    }
+    Some(name)
+}
+
 async fn folders_response(state: &AppState) -> Result<DriveFoldersResponse, AppError> {
     let source = |saved: &Option<String>, effective: &Option<String>| {
         match (saved.is_some(), effective.is_some()) {
@@ -223,7 +280,12 @@ async fn folders_response(state: &AppState) -> Result<DriveFoldersResponse, AppE
     let saved_proj = saved_folder(state, DRIVE_PROJECTS_FOLDER_KEY).await?;
     let out = state.config.google_drive_output_folder_id.clone();
     let proj = state.config.google_drive_projects_folder_id.clone();
+    let output_folder_name = match &out {
+        Some(id) => output_folder_name(state, id).await,
+        None => None,
+    };
     Ok(DriveFoldersResponse {
+        output_folder_name,
         output_source: source(&saved_out, &out),
         projects_source: source(&saved_proj, &proj),
         output_folder_id: out,

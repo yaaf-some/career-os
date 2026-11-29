@@ -232,7 +232,10 @@ function DocsStep({ status }: { status: OnboardingStatus }) {
   const failed = results.filter(
     (r) => r.outcome === 'failed' || r.outcome === 'created_not_linked',
   );
-  const where = status.output_folder_id ? 'your output folder' : 'the top of My Drive';
+  // JOB-16: Docs always go into the output folder, never the top of My Drive.
+  const where = status.output_folder_id
+    ? 'your output folder'
+    : 'your output folder (choose one in the folder step first)';
 
   const prepare = () =>
     templates.mutate(undefined, {
@@ -255,7 +258,12 @@ function DocsStep({ status }: { status: OnboardingStatus }) {
         ) : (
           <Button
             variant="primary"
-            disabled={!status.google_connected || templates.isPending || createDocs.isPending}
+            disabled={
+              !status.google_connected ||
+              !status.output_folder_id ||
+              templates.isPending ||
+              createDocs.isPending
+            }
             onClick={prepare}
           >
             {createDocs.isPending ? 'Creating Docs…' : 'Create my profile Docs'}

@@ -82,12 +82,17 @@ async fn list(State(fake): State<Fake>) -> axum::response::Response {
         .folder
         .iter()
         .map(|id| {
-            json!({
+            let mut file = json!({
                 "id": id,
                 "name": id,
                 "mimeType": "application/vnd.google-apps.document",
                 "modifiedTime": "2026-11-28T00:00:00Z"
-            })
+            });
+            // JOB-16: files whose id starts with `tagged-` carry the app's tag.
+            if id.starts_with("tagged-") {
+                file["appProperties"] = json!({ "created_by": "career-os", "doc_type": "resume" });
+            }
+            file
         })
         .collect();
     Json(json!({ "files": files })).into_response()
@@ -183,6 +188,11 @@ async fn setup(connected: bool, config: AppConfig) -> (AppState, Fake) {
     }
     let config = AppConfig {
         data_dir: data_dir(),
+        // JOB-16: Docs always need an output folder.
+        google_drive_output_folder_id: config
+            .google_drive_output_folder_id
+            .clone()
+            .or_else(|| Some("out-folder".into())),
         ..config
     };
     let mut state = AppState::for_test(pool, config, Arc::new(MockAiProvider));
@@ -193,8 +203,19 @@ async fn setup(connected: bool, config: AppConfig) -> (AppState, Fake) {
     (state, fake)
 }
 
-/// Calls the profile routes over loopback.
+/// Calls the profile routes over loopback, confirmed like the web app's
+/// dialogs.
 async fn call(state: &AppState, method: &str, uri: &str, body: Value) -> (StatusCode, Value) {
+    call_with(state, method, uri, body, true).await
+}
+
+async fn call_with(
+    state: &AppState,
+    method: &str,
+    uri: &str,
+    body: Value,
+    confirmed: bool,
+) -> (StatusCode, Value) {
     let app = super::router()
         .merge(crate::routes::profile::router())
         .with_state(state.clone());
@@ -204,6 +225,10 @@ async fn call(state: &AppState, method: &str, uri: &str, body: Value) -> (Status
     let response = reqwest::Client::new()
         .request(method.parse().unwrap(), format!("{base}{uri}"))
         .header("content-type", "application/json")
+        .header(
+            crate::middleware::confirm::CONFIRM_HEADER,
+            if confirmed { "true" } else { "false" },
+        )
         .body(body.to_string())
         .send()
         .await
@@ -291,7 +316,7 @@ async fn the_google_sync_pulls_linked_docs() {
 async fn move_links_once_strips_frontmatter_and_never_touches_the_projects_folder() {
     let config = AppConfig {
         google_drive_projects_folder_id: Some("projects-folder".into()),
-        google_drive_output_folder_id: Some("projects-folder".into()),
+        google_drive_output_folder_id: Some("out-folder".into()),
         ..AppConfig::default()
     };
     let (state, fake) = setup(true, config).await;
@@ -311,9 +336,11 @@ async fn move_links_once_strips_frontmatter_and_never_touches_the_projects_folde
         for upload in &fake.uploads {
             assert!(!upload.contains("status:"), "frontmatter was uploaded");
             assert!(
-                !upload.contains("\"parents\""),
-                "wrote into the projects folder"
+                upload.contains("\"parents\":[\"out-folder\"]"),
+                "not pinned to the output folder"
             );
+            assert!(upload.contains("\"created_by\":\"career-os\""), "untagged");
+            assert!(upload.contains("\"doc_type\":\"profile\""), "untagged");
         }
         assert!(fake.uploads[0].contains("<p>tbd: undecided headline</p>"));
     }
@@ -620,4 +647,98 @@ async fn moving_docs_stops_at_the_daily_limit() {
         .await
         .unwrap();
     assert_eq!(rows, ["done"]);
+}
+
+#[tokio::test]
+async fn move_needs_a_confirm_and_google_writes_on() {
+    let (state, fake) = setup(true, AppConfig::default()).await;
+    let body = json!({ "keys": ["identity"] });
+    let (status, res) = call_with(
+        &state,
+        "POST",
+        "/api/profile/docs/move",
+        body.clone(),
+        false,
+    )
+    .await;
+    assert_eq!(status.as_u16(), 428, "{res}");
+    assert_eq!(res["code"], "CONFIRM_REQUIRED");
+
+    let mut off = state.clone();
+    let mut config = (*off.config).clone();
+    config.google_writes_enabled = false;
+    off.config = Arc::new(config);
+    let (status, res) = call(&off, "POST", "/api/profile/docs/move", body).await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{res}");
+    assert_eq!(res["code"], "GOOGLE_WRITES_DISABLED");
+
+    assert!(fake.lock().unwrap().uploads.is_empty(), "no Drive call");
+    let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM outside_writes")
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, 0);
+}
+
+#[tokio::test]
+async fn move_refuses_without_a_usable_output_folder() {
+    // An output folder equal to the projects folder is no output folder.
+    let config = AppConfig {
+        google_drive_projects_folder_id: Some("projects-folder".into()),
+        google_drive_output_folder_id: Some("projects-folder".into()),
+        ..AppConfig::default()
+    };
+    let (state, fake) = setup(true, config).await;
+    let (status, res) = call(
+        &state,
+        "POST",
+        "/api/profile/docs/move",
+        json!({ "keys": ["identity"] }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{res}");
+    assert_eq!(res["code"], "OUTPUT_FOLDER_REQUIRED");
+    assert!(
+        fake.lock().unwrap().uploads.is_empty(),
+        "nothing at the Drive root"
+    );
+}
+
+/// JOB-16: the app's own Docs never come back in as project reports, whether
+/// tagged or made before tagging (known by the IDs the app recorded).
+#[tokio::test]
+async fn app_made_docs_in_the_projects_folder_are_skipped() {
+    let config = AppConfig {
+        google_drive_projects_folder_id: Some("projects-folder".into()),
+        ..AppConfig::default()
+    };
+    let (state, fake) = setup(true, config).await;
+    sqlx::query(
+        "INSERT INTO outside_writes (id, created_at, kind, title, status, target_id)
+         VALUES ('w1', '2026-11-01T00:00:00.000Z', 'doc', 'Old tailor', 'done', 'legacy-1')",
+    )
+    .execute(&state.pool)
+    .await
+    .unwrap();
+    {
+        let mut fake = fake.lock().unwrap();
+        for id in ["report-a", "tagged-1", "legacy-1"] {
+            fake.docs.insert(
+                id.into(),
+                FakeDoc {
+                    export: format!("Report {id}\\."),
+                    ..FakeDoc::default()
+                },
+            );
+        }
+        fake.folder = vec!["report-a".into(), "tagged-1".into(), "legacy-1".into()];
+    }
+    state.sync_project_docs("tok").await.unwrap();
+    let titles: Vec<String> = state
+        .load_project_docs_raw()
+        .await
+        .into_iter()
+        .map(|(title, _)| title)
+        .collect();
+    assert_eq!(titles, ["report-a"]);
 }

@@ -3,6 +3,8 @@
 //! Only `POST /api/profile/docs/move` creates Docs, and only for the keys the
 //! user confirmed. Requests name profile files by key, never by Drive id.
 
+use crate::integrations::drive::AppTags;
+use crate::middleware::confirm::Confirm;
 use crate::outside_writes;
 use crate::users::UserState;
 use std::collections::HashSet;
@@ -149,14 +151,18 @@ fn output_folder(config: &AppConfig) -> Option<&str> {
         .filter(|out| Some(*out) != non_empty(config.google_drive_projects_folder_id.as_deref()))
 }
 
-fn destination(config: &AppConfig) -> DocDestination {
-    match output_folder(config) {
+async fn destination(state: &AppState) -> DocDestination {
+    match output_folder(&state.config) {
         Some(id) => DocDestination {
-            label: "your Career OS output folder in Google Drive".to_string(),
+            // EVO-2: name the folder when Drive tells us its name.
+            label: match crate::routes::settings::output_folder_name(state, id).await {
+                Some(name) => format!("your output folder \u{201c}{name}\u{201d} in Google Drive"),
+                None => "your Career OS output folder in Google Drive".to_string(),
+            },
             folder_url: Some(format!("https://drive.google.com/drive/folders/{id}")),
         },
         None => DocDestination {
-            label: "the top level of My Drive".to_string(),
+            label: "no output folder yet (choose one in Settings)".to_string(),
             folder_url: None,
         },
     }
@@ -256,7 +262,7 @@ async fn build_response(state: &AppState) -> Result<ProfileDocsResponse, AppErro
     Ok(ProfileDocsResponse {
         documents,
         rules,
-        destination: destination(&state.config),
+        destination: destination(state).await,
         warnings: effective.warnings,
     })
 }
@@ -293,7 +299,7 @@ async fn move_docs(
     let rows = drive_docs::load_rows(&state.pool).await?;
     let files = load_profile(&state.config.data_dir);
     let records = drive_docs::prose_records(&files);
-    let folder = output_folder(&state.config);
+    let folder = outside_writes::require_output_folder(&state)?;
 
     let mut results = Vec::with_capacity(keys.len());
     let mut stopped = false;
@@ -348,7 +354,16 @@ async fn move_docs(
         };
         let created = state
             .drive
-            .create_google_doc_from_html(&token, &title, folder, &html)
+            .create_google_doc_from_html(
+                &token,
+                &title,
+                &folder,
+                AppTags {
+                    doc_type: "profile",
+                    job_id: None,
+                },
+                &html,
+            )
             .await;
         match &created {
             Ok(file) => {
@@ -427,8 +442,13 @@ async fn move_docs(
 )]
 pub async fn move_profile_docs(
     UserState(state): UserState,
+    confirm: Confirm,
     Json(request): Json<MoveProfileDocsRequest>,
 ) -> Result<Json<MoveProfileDocsResponse>, AppError> {
+    // JOB-16. No idempotency key: a repeat finds each file already linked
+    // (under the write lock) and creates nothing.
+    confirm.require()?;
+    outside_writes::ensure_google_writes(&state)?;
     let mut seen = HashSet::new();
     let keys: Vec<String> = request
         .keys
@@ -449,6 +469,7 @@ pub async fn move_profile_docs(
         return Err(AppError::BadRequest("unknown profile file".into()));
     }
     let token = state.require_google_access_token().await?;
+    outside_writes::require_output_folder(&state)?;
     // Spawned so that a phone dropping the request can't stop the work between
     // creating a Doc and saving its link.
     let results = tokio::spawn(move_docs(state, token, keys))
