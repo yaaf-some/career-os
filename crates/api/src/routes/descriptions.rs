@@ -231,8 +231,7 @@ pub async fn backfill_descriptions(
                 if row.truncated_len == 0 {
                     state.save_description(&row.id, text).await?;
                     out.filled += 1;
-                } else if text.chars().count() as i64 > row.truncated_len {
-                    state.extend_description(&row.id, text).await?;
+                } else if state.extend_description(&row.id, text).await? {
                     out.filled += 1;
                 } else {
                     out.unchanged += 1;
@@ -459,6 +458,7 @@ mod tests {
             posted_at: None,
             source_type: "ats_board".into(),
             jd_text: None,
+            guard_flags_json: None,
         };
         let ids = || async {
             sqlx::query_scalar::<_, String>("SELECT id FROM jobs")

@@ -735,6 +735,7 @@ mod tests {
             posted_at: None,
             source_type: source_type.into(),
             jd_text: Some("Run the platform.".into()),
+            guard_flags_json: None,
         }
     }
 
