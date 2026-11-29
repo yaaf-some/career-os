@@ -1,3 +1,4 @@
+use crate::outside_writes;
 use crate::users::UserState;
 use axum::{
     extract::{Path, Query},
@@ -493,14 +494,42 @@ pub async fn create_linear_issue_once(
     let description = format!(
         "Applied to **{title}** at **{company}**.\n\nPosting: {url}\n\n_Created by Career OS when the application was marked applied._"
     );
-    match linear
-        .create_issue(
-            team_id,
-            &format!("Applied: {title} @ {company}"),
-            &description,
-        )
-        .await
+    let issue_title = format!("Applied: {title} @ {company}");
+    // JOB-15: counts against the daily Linear limit; at the limit no issue is
+    // made and the claim is undone, like a failed call.
+    let writes = match outside_writes::reserve(
+        state,
+        outside_writes::Kind::Linear,
+        1,
+        Some(job_id),
+        &issue_title,
+    )
+    .await
     {
+        Ok(writes) => writes,
+        Err(err) => {
+            sqlx::query(
+                "UPDATE applications SET linear_issue_id = NULL WHERE job_id = ?1 AND linear_issue_id = ?2",
+            )
+            .bind(job_id)
+            .bind(LINEAR_CLAIM)
+            .execute(&state.pool)
+            .await?;
+            return Err(err);
+        }
+    };
+    let created = linear
+        .create_issue(team_id, &issue_title, &description)
+        .await;
+    match &created {
+        Ok(issue) => {
+            writes
+                .done(0, &issue_title, Some(&issue.identifier), None)
+                .await
+        }
+        Err(err) => writes.failed(0, &err.to_string()).await,
+    }
+    match created {
         Ok(issue) => {
             sqlx::query("UPDATE applications SET linear_issue_id = ?1 WHERE job_id = ?2")
                 .bind(&issue.identifier)

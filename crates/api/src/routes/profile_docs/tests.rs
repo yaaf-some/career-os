@@ -596,3 +596,28 @@ async fn project_docs_are_pruned_only_after_a_complete_listing() {
     state.sync_project_docs("tok").await.unwrap();
     assert!(titles().await.is_empty());
 }
+
+/// JOB-15: each profile Doc counts against the daily limit. At the limit the
+/// rest are not attempted and nothing more reaches Drive.
+#[tokio::test]
+async fn moving_docs_stops_at_the_daily_limit() {
+    let mut config = AppConfig::default();
+    config.outside_write_limits.docs = 1;
+    let (state, fake) = setup(true, config).await;
+    let results = move_keys(&state, &["identity", "experience", "projects/alpha"]).await;
+    let outcomes: Vec<&str> = results
+        .iter()
+        .map(|r| r["outcome"].as_str().unwrap())
+        .collect();
+    assert_eq!(outcomes, ["created", "failed", "not_attempted"]);
+    assert!(results[1]["message"]
+        .as_str()
+        .unwrap()
+        .contains("Daily limit reached"));
+    assert_eq!(fake.lock().unwrap().uploads.len(), 1);
+    let rows: Vec<String> = sqlx::query_scalar("SELECT status FROM outside_writes")
+        .fetch_all(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, ["done"]);
+}

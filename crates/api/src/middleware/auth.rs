@@ -64,6 +64,11 @@ pub async fn tailscale_auth_middleware(
     match resolve(&base, &path, login.as_deref(), remote_loopback).await {
         Ok(Some(ctx)) => {
             req.extensions_mut().insert(ctx);
+            if let Some(registry) = &base.users {
+                // Lets a handler drop the caller's cached state after a
+                // settings change, without reading the base state.
+                req.extensions_mut().insert(registry.clone());
+            }
             next.run(req).await
         }
         Ok(None) => next.run(req).await,

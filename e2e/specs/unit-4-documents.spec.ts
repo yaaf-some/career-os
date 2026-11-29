@@ -63,6 +63,7 @@ test('standing instructions are saved and a run fails fast without Google', asyn
       'Keep the resume to one page.',
     );
     await tab.getByRole('button', { name: 'Tailor to Google Docs' }).click();
+    await page.getByRole('button', { name: 'Create Docs' }).click();
     await expect(tab.getByRole('alert')).toContainText('Connect Google in Settings first');
     await snapshot(page, 'empty', info.project.name);
   } finally {
@@ -194,6 +195,7 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
   await tab.getByRole('textbox', { name: 'Instructions for this version' }).fill('Warmer letter.');
   await tab.getByRole('radio', { name: 'Balanced' }).click();
   await tab.getByRole('button', { name: 'Regenerate Docs' }).click();
+  await page.getByRole('button', { name: 'Create Docs' }).click();
   await expect(panel.getByRole('heading', { name: 'Version 3' })).toBeVisible();
   expect(await page.evaluate(() => (window as { __pwned?: boolean }).__pwned)).toBeUndefined();
   await expectNoSidewaysScroll(page, 'after regenerate');

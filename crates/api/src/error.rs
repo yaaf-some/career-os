@@ -46,6 +46,10 @@ pub enum AppError {
     #[error("rate limited: {0}")]
     RateLimited(String),
 
+    /// 429 with a specific machine-readable code (e.g. `OUTSIDE_WRITE_LIMIT`).
+    #[error("{1}")]
+    RateLimitedCode(&'static str, String),
+
     #[error("upstream timed out: {0}")]
     GatewayTimeout(String),
 
@@ -72,6 +76,7 @@ impl AppError {
             Self::Upstream(_) => (StatusCode::BAD_GATEWAY, "UPSTREAM_ERROR"),
             Self::ServiceUnavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE"),
             Self::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED"),
+            Self::RateLimitedCode(code, _) => (StatusCode::TOO_MANY_REQUESTS, code),
             Self::GatewayTimeout(_) => (StatusCode::GATEWAY_TIMEOUT, "GATEWAY_TIMEOUT"),
             Self::Config(_) => (StatusCode::INTERNAL_SERVER_ERROR, "CONFIG_ERROR"),
             Self::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "DATABASE_ERROR"),

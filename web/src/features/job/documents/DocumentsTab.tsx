@@ -1,3 +1,4 @@
+import { ConfirmDialog } from '@/features/jobs/ConfirmDialog';
 import { FileText } from 'lucide-react';
 import { useState } from 'react';
 import { describeTailorError } from '@/api/client';
@@ -53,7 +54,11 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
     ? versions.length > 0
     : Boolean(job.tailor.resumeDocUrl || job.tailor.coverLetterDocUrl);
 
-  const run = () =>
+  const [confirming, setConfirming] = useState(false);
+
+  // JOB-15: new Docs are created only after you confirm.
+  const run = () => {
+    setConfirming(false);
     generate.mutate(
       { tier, instructions },
       {
@@ -67,9 +72,18 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
         },
       },
     );
+  };
 
   return (
     <div className="relative space-y-4" data-testid="documents-tab">
+      <ConfirmDialog
+        open={confirming}
+        title="Create 2 new Google Docs?"
+        description={`This writes a resume and a cover letter for ${job.company} as 2 new Docs in your output folder (or the top of My Drive if none is set). Your existing Docs are not changed.`}
+        confirmLabel="Create Docs"
+        onConfirm={run}
+        onCancel={() => setConfirming(false)}
+      />
       {newId ? <Confetti key={newId} /> : null}
 
       <PaperSheet className="space-y-4 p-4">
@@ -102,7 +116,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
           variant="primary"
           className="w-full"
           disabled={generating || charCount(instructions) > MAX_INSTRUCTION_CHARS}
-          onClick={run}
+          onClick={() => setConfirming(true)}
         >
           <FileText className="h-4 w-4" />
           <span>

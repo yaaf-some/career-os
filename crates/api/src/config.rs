@@ -42,6 +42,47 @@ pub struct AppConfig {
     /// `CAREER_OS_TEST_LOGINS` (JOB-15): accept `example.com`-style logins.
     /// E2E only; refused unless bound to loopback.
     pub test_logins: bool,
+    /// Daily limits per user for writes outside the app (JOB-15 PR B).
+    pub outside_write_limits: OutsideWriteLimits,
+}
+
+/// `OUTSIDE_WRITE_LIMIT_{DOCS,DRAFTS,EVENTS,LINEAR}`: writes per rolling 24
+/// hours, per user. `0` turns that kind off.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutsideWriteLimits {
+    pub docs: u32,
+    pub drafts: u32,
+    pub events: u32,
+    pub linear: u32,
+}
+
+impl Default for OutsideWriteLimits {
+    fn default() -> Self {
+        Self {
+            docs: 12,
+            drafts: 30,
+            events: 10,
+            linear: 20,
+        }
+    }
+}
+
+impl OutsideWriteLimits {
+    fn from_env() -> Self {
+        let d = Self::default();
+        let read = |key: &str, default: u32| {
+            env_non_empty(key)
+                .and_then(|v| v.parse::<u32>().ok())
+                .map(|v| v.min(1000))
+                .unwrap_or(default)
+        };
+        Self {
+            docs: read("OUTSIDE_WRITE_LIMIT_DOCS", d.docs),
+            drafts: read("OUTSIDE_WRITE_LIMIT_DRAFTS", d.drafts),
+            events: read("OUTSIDE_WRITE_LIMIT_EVENTS", d.events),
+            linear: read("OUTSIDE_WRITE_LIMIT_LINEAR", d.linear),
+        }
+    }
 }
 
 impl Default for AppConfig {
@@ -76,6 +117,7 @@ impl Default for AppConfig {
             auth_open: true,
             control_database_url: None,
             test_logins: false,
+            outside_write_limits: OutsideWriteLimits::default(),
         }
     }
 }
@@ -126,6 +168,7 @@ impl AppConfig {
             auth_open: env_bool("CAREER_OS_AUTH_OPEN", false),
             control_database_url: env_non_empty("CAREER_OS_CONTROL_DATABASE_URL"),
             test_logins: env_bool("CAREER_OS_TEST_LOGINS", false),
+            outside_write_limits: OutsideWriteLimits::from_env(),
         }
     }
 

@@ -2,6 +2,7 @@
 //! Gmail is **drafts only**: this module never sends mail; the user reviews and
 //! sends from Gmail.
 
+use crate::outside_writes;
 use crate::users::UserState;
 use axum::{extract::Path, Json};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
@@ -141,9 +142,30 @@ pub async fn save_email_draft(
             subject: &req.subject,
             body: &req.body,
         };
-        let draft_id = match existing {
-            Some(id) => state.gmail.update_draft(&token, &id, &msg).await?,
-            None => state.gmail.create_draft(&token, &msg).await?,
+        // JOB-15: counts against the daily draft limit.
+        let writes = outside_writes::reserve(
+            &state,
+            outside_writes::Kind::Draft,
+            1,
+            Some(&job_id),
+            &format!("Draft: {}", req.subject),
+        )
+        .await?;
+        let sent = match existing {
+            Some(id) => state.gmail.update_draft(&token, &id, &msg).await,
+            None => state.gmail.create_draft(&token, &msg).await,
+        };
+        let draft_id = match sent {
+            Ok(id) => {
+                writes
+                    .done(0, &format!("Draft: {}", req.subject), Some(&id), None)
+                    .await;
+                id
+            }
+            Err(err) => {
+                writes.failed(0, &err.to_string()).await;
+                return Err(err);
+            }
         };
         sqlx::query(
             "UPDATE email_drafts SET gmail_draft_id = ?1, confirmed = 1 WHERE application_id = ?2",
@@ -195,10 +217,36 @@ pub async fn create_calendar_reminder(
     ensure_job(&state, &job_id).await?;
     let token = state.require_google_access_token().await?;
     let notes = (!req.notes.trim().is_empty()).then_some(req.notes.as_str());
-    let event = state
+    // JOB-15: counts against the daily Calendar limit.
+    let writes = outside_writes::reserve(
+        &state,
+        outside_writes::Kind::Event,
+        1,
+        Some(&job_id),
+        &format!("Reminder: {title}"),
+    )
+    .await?;
+    let event = match state
         .calendar
         .create_event(&token, title, notes, &starts_at, &ends_at)
-        .await?;
+        .await
+    {
+        Ok(event) => {
+            writes
+                .done(
+                    0,
+                    &format!("Reminder: {title}"),
+                    Some(&event.id),
+                    event.html_link.as_deref(),
+                )
+                .await;
+            event
+        }
+        Err(err) => {
+            writes.failed(0, &err.to_string()).await;
+            return Err(err);
+        }
+    };
     let app_id = ensure_application(&state, &job_id).await?;
 
     sqlx::query(
@@ -519,6 +567,88 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(err.status_and_code().1, "GOOGLE_NOT_CONNECTED");
+    }
+
+    /// JOB-15: every reminder and Gmail draft is recorded with its outcome,
+    /// and at the daily limit nothing reaches Google.
+    #[tokio::test]
+    async fn reminders_and_drafts_are_recorded_and_stop_at_the_limit() {
+        let (base, seen) = fake_google().await;
+        let mut st = state(&base, true).await;
+        let mut cfg = (*st.config).clone();
+        cfg.outside_write_limits.events = 1;
+        cfg.outside_write_limits.drafts = 1;
+        st.config = Arc::new(cfg);
+        let reminder = || CalendarReminderRequest {
+            title: "Follow up".into(),
+            starts_at: "2026-12-01T09:00:00-08:00".into(),
+            notes: String::new(),
+            kind: None,
+        };
+        let _ = create_calendar_reminder(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Json(reminder()),
+        )
+        .await
+        .unwrap();
+        let err = create_calendar_reminder(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Json(reminder()),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
+
+        let _ = save_email_draft(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Json(draft(true, "Hi")),
+        )
+        .await
+        .unwrap();
+        let err = save_email_draft(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Json(draft(true, "Hi again")),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
+
+        // One call each reached Google; the refused ones never did.
+        assert_eq!(
+            seen.lock().unwrap().as_slice(),
+            ["POST /calendars/primary/events", "POST /users/me/drafts"]
+        );
+        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT kind, status, target_id FROM outside_writes ORDER BY created_at",
+        )
+        .fetch_all(&st.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    "event".to_string(),
+                    "done".to_string(),
+                    Some("gcal-1".to_string())
+                ),
+                (
+                    "draft".to_string(),
+                    "done".to_string(),
+                    Some("draft-1".to_string())
+                ),
+            ]
+        );
+        // The text refused at the limit is still saved locally.
+        let body: String = sqlx::query_scalar("SELECT body FROM email_drafts")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        assert_eq!(body, "Hi again");
     }
 
     #[tokio::test]

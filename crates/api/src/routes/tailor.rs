@@ -2,6 +2,7 @@
 //! JOB-12) is a kept version with two new Google Docs. Existing Docs are never
 //! updated.
 
+use crate::outside_writes;
 use crate::users::UserState;
 use std::{
     collections::{HashMap, HashSet},
@@ -265,6 +266,16 @@ pub async fn tailor_job(
 
     // Check Google auth before spending AI quota.
     let token = state.require_google_access_token().await?;
+    // JOB-15: both Docs are reserved before the AI runs, so a run never stops
+    // halfway on the daily limit.
+    let writes = outside_writes::reserve(
+        &state,
+        outside_writes::Kind::Doc,
+        2,
+        Some(&job_id),
+        &format!("Tailor: {} \u{2014} {}", job.company, job.title),
+    )
+    .await?;
 
     let eval_summary: Option<String> = sqlx::query_scalar(
         "SELECT report_md FROM evaluations WHERE job_id = ?1 AND report_md IS NOT NULL ORDER BY created_at DESC LIMIT 1",
@@ -284,22 +295,28 @@ pub async fn tailor_job(
 
     // A phone that locks or loses signal drops the request. The run carries on
     // in its own task, so it never stops between creating a Doc and saving it.
-    let run = tokio::spawn(generate_version(GenerateInput {
-        guard,
-        state,
-        job,
-        dossier,
-        token,
-        eval_summary,
-        tier: req.tier.unwrap_or(AiTier::Deep),
-        instructions,
-    }));
+    let run = tokio::spawn(async move {
+        let result = generate_version(GenerateInput {
+            guard,
+            state,
+            job,
+            dossier,
+            token,
+            eval_summary,
+            tier: req.tier.unwrap_or(AiTier::Deep),
+            instructions,
+            writes: &writes,
+        })
+        .await;
+        writes.release_rest().await;
+        result
+    });
     run.await
         .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?
         .map(Json)
 }
 
-struct GenerateInput {
+struct GenerateInput<'a> {
     guard: RunGuard,
     state: AppState,
     job: JobRecord,
@@ -308,6 +325,7 @@ struct GenerateInput {
     eval_summary: Option<String>,
     tier: AiTier,
     instructions: RunInstructions,
+    writes: &'a outside_writes::Reservation,
 }
 
 /// A Doc this run created in Drive.
@@ -336,6 +354,7 @@ fn short_cause(err: &AppError) -> String {
 #[allow(clippy::too_many_arguments)]
 async fn create_and_record_doc(
     guard: &RunGuard,
+    writes: (&outside_writes::Reservation, usize),
     state: &AppState,
     token: &str,
     job_id: &str,
@@ -360,15 +379,29 @@ async fn create_and_record_doc(
     let file = state
         .drive
         .create_google_doc_from_html(token, title, folder, html)
-        .await
-        .map_err(|err| {
-            incomplete(format!(
-                "No version was saved: Google Drive did not confirm the Doc \u{201c}{title}\u{201d}. \
+        .await;
+    match &file {
+        Ok(created) => {
+            writes
+                .0
+                .done(
+                    writes.1,
+                    title,
+                    Some(&created.id),
+                    Some(&google_doc_edit_url(created)),
+                )
+                .await
+        }
+        Err(err) => writes.0.failed(writes.1, &short_cause(err)).await,
+    }
+    let file = file.map_err(|err| {
+        incomplete(format!(
+            "No version was saved: Google Drive did not confirm the Doc \u{201c}{title}\u{201d}. \
                  If a Doc with that name appeared in Drive just now, delete it.{} Cause: {}",
-                left_behind(earlier),
-                short_cause(&err)
-            ))
-        })?;
+            left_behind(earlier),
+            short_cause(&err)
+        ))
+    })?;
 
     let doc = CreatedDoc {
         artifact_id: new_id(),
@@ -404,8 +437,9 @@ async fn create_and_record_doc(
     Ok(doc)
 }
 
-async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, AppError> {
+async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse, AppError> {
     let GenerateInput {
+        writes,
         guard,
         state,
         job,
@@ -499,6 +533,7 @@ async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, App
     let generated_at = now_iso();
     let resume = create_and_record_doc(
         &guard,
+        (writes, 0),
         &state,
         &token,
         &job_id,
@@ -511,6 +546,7 @@ async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, App
     .await?;
     let cover = create_and_record_doc(
         &guard,
+        (writes, 1),
         &state,
         &token,
         &job_id,
@@ -1144,6 +1180,59 @@ mod tests {
         let latest = detail.latest_tailor.expect("latest_tailor hydrated");
         assert_eq!(latest.tier, "deep");
         assert_eq!(latest.grounded_bullets, res.grounded_bullets);
+
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    /// JOB-15: a run records both Docs; with fewer than 2 Docs left today it
+    /// is refused before the AI or Drive is called. A failed upload counts.
+    #[tokio::test]
+    async fn tailor_counts_both_docs_and_stops_before_ai_at_the_limit() {
+        let (drive_base, uploaded) = fake_drive().await;
+        let profile_dir = synthetic_profile_dir();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let ai = Arc::new(CountingMockAi {
+            calls: calls.clone(),
+        });
+        let mut st = build_state(ai, &drive_base, profile_dir.clone(), true).await;
+        let mut cfg = (*st.config).clone();
+        cfg.outside_write_limits.docs = 3;
+        st.config = Arc::new(cfg);
+
+        let _ = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
+            .await
+            .unwrap();
+        let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+            "SELECT status, target_id FROM outside_writes WHERE kind = 'doc' ORDER BY created_at",
+        )
+        .fetch_all(&st.pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                ("done".to_string(), Some("gdoc-1".to_string())),
+                ("done".to_string(), Some("gdoc-2".to_string()))
+            ]
+        );
+
+        let err = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
+        assert!(err.to_string().contains("This needs 2; 1 left"), "{err}");
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(uploaded.lock().unwrap().len(), 2);
+
+        // Only the cover letter upload fails: one done, one failed.
+        let st = failing_state(1, profile_dir.clone()).await;
+        let _ = fail_run(&st).await;
+        let statuses: Vec<String> =
+            sqlx::query_scalar("SELECT status FROM outside_writes ORDER BY created_at")
+                .fetch_all(&st.pool)
+                .await
+                .unwrap();
+        assert_eq!(statuses, vec!["done", "failed"]);
 
         let _ = fs::remove_dir_all(profile_dir);
     }
