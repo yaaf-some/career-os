@@ -2,7 +2,11 @@
 //! JOB-12) is a kept version with two new Google Docs. Existing Docs are never
 //! updated.
 
-use std::time::Instant;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::{LazyLock, Mutex, MutexGuard},
+    time::Instant,
+};
 
 use axum::{
     extract::{Path, State},
@@ -85,6 +89,8 @@ pub struct TailorVersionsResponse {
     /// Newest first.
     pub versions: Vec<TailorVersion>,
     pub leftovers: Vec<TailorLeftoverDoc>,
+    /// A run for this job is still working, even if its request was dropped.
+    pub generating: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -112,6 +118,51 @@ pub struct TailorPreferences {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateTailorPreferencesRequest {
     pub standing_instructions: String,
+}
+
+/// Runs still working, by a per-run key: the job and the Docs recorded so far.
+/// Those Docs have no version yet but are not leftovers. A restart empties this,
+/// which is right, because no run survives one.
+static IN_FLIGHT: LazyLock<Mutex<Runs>> = LazyLock::new(Default::default);
+
+type Runs = HashMap<String, (String, Vec<String>)>;
+
+fn in_flight() -> MutexGuard<'static, Runs> {
+    IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Registers a run until dropped, however the run ends.
+struct RunGuard(String);
+
+impl RunGuard {
+    fn start(job_id: &str) -> Self {
+        let key = new_id();
+        in_flight().insert(key.clone(), (job_id.to_string(), Vec::new()));
+        Self(key)
+    }
+
+    fn holds(&self, artifact_id: &str) {
+        if let Some((_, docs)) = in_flight().get_mut(&self.0) {
+            docs.push(artifact_id.to_string());
+        }
+    }
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        in_flight().remove(&self.0);
+    }
+}
+
+fn is_generating(job_id: &str) -> bool {
+    in_flight().values().any(|(job, _)| job == job_id)
+}
+
+fn held_artifacts() -> HashSet<String> {
+    in_flight()
+        .values()
+        .flat_map(|(_, docs)| docs.iter().cloned())
+        .collect()
 }
 
 /// How `tailor_runs.instructions` stores what a run was asked to do.
@@ -231,9 +282,12 @@ pub async fn tailor_job(
             .standing_instructions,
     };
 
+    let guard = RunGuard::start(&job_id);
+
     // A phone that locks or loses signal drops the request. The run carries on
     // in its own task, so it never stops between creating a Doc and saving it.
     let run = tokio::spawn(generate_version(GenerateInput {
+        guard,
         state,
         job,
         dossier,
@@ -248,6 +302,7 @@ pub async fn tailor_job(
 }
 
 struct GenerateInput {
+    guard: RunGuard,
     state: AppState,
     job: JobRecord,
     dossier: String,
@@ -282,6 +337,7 @@ fn short_cause(err: &AppError) -> String {
 /// it in Drive unknown to the app. `earlier` are Docs this run already made.
 #[allow(clippy::too_many_arguments)]
 async fn create_and_record_doc(
+    guard: &RunGuard,
     state: &AppState,
     token: &str,
     job_id: &str,
@@ -321,6 +377,8 @@ async fn create_and_record_doc(
         title: title.to_string(),
         url: google_doc_edit_url(&file),
     };
+    // Held before the row exists, so it is never listed as a leftover meanwhile.
+    guard.holds(&doc.artifact_id);
     sqlx::query(
         r#"
         INSERT INTO drive_artifacts (id, job_id, kind, drive_file_id, drive_url, title, created_at)
@@ -350,6 +408,7 @@ async fn create_and_record_doc(
 
 async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, AppError> {
     let GenerateInput {
+        guard,
         state,
         job,
         dossier,
@@ -441,6 +500,7 @@ async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, App
 
     let generated_at = now_iso();
     let resume = create_and_record_doc(
+        &guard,
         &state,
         &token,
         &job_id,
@@ -452,6 +512,7 @@ async fn generate_version(input: GenerateInput) -> Result<TailorJobResponse, App
     )
     .await?;
     let cover = create_and_record_doc(
+        &guard,
         &state,
         &token,
         &job_id,
@@ -617,7 +678,10 @@ pub async fn list_tailor_versions(
     if exists.is_none() {
         return Err(AppError::NotFound(format!("job {job_id} not found")));
     }
-    let leftovers = sqlx::query_as::<_, TailorLeftoverDoc>(
+    // Read both sides of the query: a run may record a Doc or finish during it.
+    let generating = is_generating(&job_id);
+    let mut held = held_artifacts();
+    let mut leftovers = sqlx::query_as::<_, TailorLeftoverDoc>(
         r#"
         SELECT a.id AS artifact_id, a.kind, a.title, a.drive_url AS url, a.created_at
         FROM drive_artifacts a
@@ -632,9 +696,12 @@ pub async fn list_tailor_versions(
     .bind(&job_id)
     .fetch_all(&state.pool)
     .await?;
+    held.extend(held_artifacts());
+    leftovers.retain(|doc| !held.contains(&doc.artifact_id));
     Ok(Json(TailorVersionsResponse {
         versions: load_versions(&state.pool, &job_id).await?,
         leftovers,
+        generating,
     }))
 }
 
@@ -720,7 +787,8 @@ pub async fn rename_tailor_version(
     ),
     responses(
         (status = 200, description = "Removed the app's record only; nothing in Drive changes", body = TailorVersionsResponse),
-        (status = 404, description = "No such Doc outside a version", body = crate::error::ErrorResponse)
+        (status = 404, description = "No such Doc outside a version", body = crate::error::ErrorResponse),
+        (status = 409, description = "The run that made this Doc is still working", body = crate::error::ErrorResponse)
     ),
     tag = "jobs"
 )]
@@ -728,6 +796,11 @@ pub async fn forget_tailor_leftover(
     State(state): State<AppState>,
     Path((job_id, artifact_id)): Path<(String, String)>,
 ) -> Result<Json<TailorVersionsResponse>, AppError> {
+    if held_artifacts().contains(&artifact_id) {
+        return Err(AppError::Conflict(
+            "the run that made this Doc is still working".into(),
+        ));
+    }
     // Deleting a Doc that a version uses would cascade to the version.
     let removed = sqlx::query(
         r#"
@@ -833,7 +906,7 @@ mod tests {
         path::PathBuf,
         sync::{
             atomic::{AtomicUsize, Ordering},
-            Arc, Mutex,
+            Arc,
         },
     };
 
@@ -1319,6 +1392,80 @@ mod tests {
             .0;
         assert!(list.versions.is_empty());
         (err.to_string(), list)
+    }
+
+    #[tokio::test]
+    async fn a_running_tailor_is_reported_and_its_docs_are_not_leftovers() {
+        let release = Arc::new(tokio::sync::Notify::new());
+        let cover_started = Arc::new(tokio::sync::Notify::new());
+        let count = Arc::new(AtomicUsize::new(0));
+        let (release_c, started_c) = (release.clone(), cover_started.clone());
+        let app = Router::new().route(
+            "/files",
+            post(move || {
+                let n = count.fetch_add(1, Ordering::SeqCst) + 1;
+                let (release, started) = (release_c.clone(), started_c.clone());
+                async move {
+                    if n == 2 {
+                        started.notify_one();
+                        release.notified().await;
+                    }
+                    Json(serde_json::json!({ "id": format!("gdoc-{n}"), "name": "Doc" }))
+                }
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let drive = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let profile_dir = synthetic_profile_dir();
+        let st = build_state(Arc::new(MockAiProvider), &drive, profile_dir.clone(), true).await;
+        // The registry is shared by every test, so this job needs its own id.
+        let job = new_id();
+        sqlx::query("UPDATE jobs SET id = ?1")
+            .bind(&job)
+            .execute(&st.pool)
+            .await
+            .unwrap();
+        let list = || async {
+            list_tailor_versions(State(st.clone()), Path(job.clone()))
+                .await
+                .unwrap()
+                .0
+        };
+
+        let request = tokio::spawn(tailor_job(State(st.clone()), Path(job.clone()), None));
+        cover_started.notified().await;
+        let during = list().await;
+        assert!(during.generating);
+        assert!(during.leftovers.is_empty());
+        let held: String = sqlx::query_scalar("SELECT id FROM drive_artifacts")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        let err = forget_tailor_leftover(State(st.clone()), Path((job.clone(), held)))
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().0.as_u16(), 409);
+
+        // The phone drops the request; the run still finishes and is saved.
+        request.abort();
+        let _ = request.await;
+        release.notify_one();
+        let mut after = list().await;
+        for _ in 0..200 {
+            if !after.generating {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            after = list().await;
+        }
+        assert!(!after.generating);
+        let after = list().await;
+        assert_eq!(after.versions.len(), 1);
+        assert!(after.leftovers.is_empty());
+
+        let _ = fs::remove_dir_all(profile_dir);
     }
 
     #[tokio::test]

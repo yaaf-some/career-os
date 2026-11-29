@@ -196,6 +196,25 @@ describe('JOB-12 tailor API & job page', () => {
     expect(preview.textContent).toContain('Dear Hiring Team,');
   });
 
+  it('shows a run still working on the server and blocks a second one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/jobs/job-1') return json(emptyDetail);
+        if (url === '/api/jobs/job-1/tailor/runs') {
+          return json({ versions: [], leftovers: [], generating: true });
+        }
+        return json({ error: 'not found' }, 404);
+      }),
+    );
+
+    renderWithQuery(<JobPageHarness jobId="job-1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
+
+    const btn = await screen.findByRole('button', { name: /Generating Docs/ });
+    expect((btn as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('shows inline error alert when tailor returns 409 GOOGLE_NOT_CONNECTED', async () => {
     vi.stubGlobal(
       'fetch',

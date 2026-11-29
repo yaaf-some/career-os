@@ -36,8 +36,11 @@ function describeGenerateError(err: Error): string {
 }
 
 export function DocumentsTab({ job }: { job: JobDetail }) {
-  const versionsQuery = useTailorVersionsQuery(job.id);
   const generate = useGenerateVersionMutation(job.id);
+  const connectionLost =
+    generate.error instanceof ApiError && generate.error.code === 'NETWORK_ERROR';
+  const versionsQuery = useTailorVersionsQuery(job.id, connectionLost);
+  const generating = generate.isPending || Boolean(versionsQuery.data?.generating);
   const { showToast } = useToast();
   const [tier, setTier] = useState<TailorTier>('deep');
   const [instructions, setInstructions] = useState('');
@@ -98,12 +101,12 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
         <Button
           variant="primary"
           className="w-full"
-          disabled={generate.isPending || charCount(instructions) > MAX_INSTRUCTION_CHARS}
+          disabled={generating || charCount(instructions) > MAX_INSTRUCTION_CHARS}
           onClick={run}
         >
           <FileText className="h-4 w-4" />
           <span>
-            {generate.isPending
+            {generating
               ? 'Generating Docs…'
               : hasDocs
                 ? 'Regenerate Docs'
@@ -111,7 +114,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
           </span>
         </Button>
         <p role="status" className="text-xs text-[var(--wp-muted)]">
-          {generate.isPending
+          {generating
             ? 'Writing your resume and cover letter. This can take a few minutes.'
             : 'Each run creates two new Google Docs. Earlier Docs are never changed.'}
         </p>
@@ -128,7 +131,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
 
       {versionsQuery.isLoading ? (
         <Skeleton className="h-20 w-full rounded-[16px]" />
-      ) : versionsQuery.isError ? (
+      ) : versionsQuery.isError && !versionsQuery.data ? (
         <PaperSheet className="space-y-2 p-4">
           <Notice tone="warning">Could not load versions: {versionsQuery.error.message}</Notice>
           <Button size="sm" onClick={() => void versionsQuery.refetch()}>

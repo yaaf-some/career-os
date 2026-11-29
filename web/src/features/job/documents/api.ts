@@ -43,7 +43,12 @@ export interface TailorLeftoverDoc {
 export interface TailorVersions {
   versions: TailorVersion[];
   leftovers: TailorLeftoverDoc[];
+  /** A run for this job is still working on the server. */
+  generating: boolean;
 }
+
+/** How often to look for the result of a run this page is not waiting on. */
+const POLL_MS = 5000;
 
 export interface TailorVersionDetail extends TailorVersion {
   resume_markdown: string;
@@ -67,10 +72,12 @@ const jobPath = (jobId: string) => `/api/jobs/${encodeURIComponent(jobId)}/tailo
 const versionsKey = (jobId: string) => [...queryKeys.jobDetail(jobId), 'tailor-runs'] as const;
 const preferencesKey = ['tailor', 'preferences'] as const;
 
-export function useTailorVersionsQuery(jobId: string) {
+/** `watch` keeps looking after a request was lost, when the run may carry on. */
+export function useTailorVersionsQuery(jobId: string, watch: boolean) {
   return useQuery({
     queryKey: versionsKey(jobId),
     queryFn: () => request<TailorVersions>(`${jobPath(jobId)}/runs`),
+    refetchInterval: (query) => (watch || query.state.data?.generating ? POLL_MS : false),
   });
 }
 
