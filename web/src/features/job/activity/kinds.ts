@@ -4,6 +4,7 @@ import {
   BookOpen,
   Bookmark,
   CalendarCheck,
+  Check,
   Mail,
   MailOpen,
   MessagesSquare,
@@ -70,6 +71,9 @@ export function describeItem(item: TimelineItem): KindStyle & { title: string } 
           icon: ArrowRightCircle,
           title: item.fromValue ? `Moved to ${stage.label}` : `Added to pipeline as ${stage.label}`,
         };
+      }
+      if (item.kind === 'followup') {
+        return { label: 'Follow-up', color: 'var(--wp-good)', icon: Check, title: 'Follow-up done' };
       }
       return {
         label: 'Triage',
