@@ -2,14 +2,17 @@
 //! Responses are camelCase; job rows inside them use the API job shape
 //! (`JobRecord`), which the web maps with `web/src/api/jobs.ts`.
 
+mod followups;
+mod momentum;
+
 use axum::{
-    extract::{Path, State},
+    extract::{Path, Query, State},
     Json,
 };
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     error::AppError,
@@ -25,7 +28,10 @@ use crate::{
 #[derive(Debug, Serialize, Deserialize, FromRow, ToSchema, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TodayReplyItem {
+    /// Row id in `gmail_threads`.
     pub thread_id: String,
+    /// Gmail's own thread id, for opening the thread.
+    pub gmail_thread_id: String,
     pub job_id: String,
     pub company: String,
     pub role: String,
@@ -57,6 +63,33 @@ pub struct TodayFollowUpItem {
     pub overdue: bool,
     /// DB stage (`shortlisted|applied|recruiter|interviewing|offer|closed`).
     pub stage: String,
+    pub followup_count: i64,
+    /// A follow-up reminder made for this job that is at the due time or still
+    /// ahead. Done and snooze never change it.
+    pub calendar_starts_at: Option<String>,
+    pub calendar_link: Option<String>,
+}
+
+/// A saved job that has not been applied to.
+#[derive(Debug, Serialize, Deserialize, FromRow, ToSchema, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TodayToApplyItem {
+    pub job_id: String,
+    pub company: String,
+    pub role: String,
+    pub score: Option<f64>,
+}
+
+/// The latest stage change of one application.
+#[derive(Debug, Serialize, Deserialize, FromRow, ToSchema, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TodayMoveItem {
+    pub job_id: String,
+    pub company: String,
+    pub role: String,
+    pub from_stage: Option<String>,
+    pub to_stage: String,
+    pub moved_at: String,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -66,30 +99,84 @@ pub struct TodayResponse {
     pub date: String,
     pub unread_replies: Vec<TodayReplyItem>,
     pub agenda: Vec<TodayAgendaItem>,
+    /// Open follow-ups due by `dayEnd`, oldest first (at most 30).
     pub follow_ups_due: Vec<TodayFollowUpItem>,
+    /// Open follow-ups after `dayEnd` in the next 7 days.
+    pub follow_ups_upcoming: Vec<TodayFollowUpItem>,
     /// Best-scored jobs still in triage (API job shape).
     pub top_matches: Vec<JobRecord>,
+    /// Jobs in the triage queue, scored or not.
+    pub triage_waiting: i64,
+    /// Saved, not applied yet, best score first (at most 5).
+    pub to_apply: Vec<TodayToApplyItem>,
+    pub to_apply_total: i64,
+    /// Applications moved in the last 14 days, newest first (at most 8).
+    pub recent_moves: Vec<TodayMoveItem>,
 }
 
+/// Open follow-ups with `after < due <= until`, for jobs that are not archived.
+/// Compared as instants: stored times differ in precision and offset.
+async fn follow_ups_between(
+    pool: &sqlx::SqlitePool,
+    now: &str,
+    after: Option<&str>,
+    until: &str,
+) -> Result<Vec<TodayFollowUpItem>, AppError> {
+    // The reminder at the due time wins; otherwise the next one still ahead.
+    let reminder = |column: &str| {
+        format!(
+            "(SELECT e.{column} FROM calendar_events e \
+              WHERE e.application_id = a.id AND e.kind = 'followup' \
+                AND (julianday(e.starts_at) = julianday(a.next_followup_at) \
+                     OR julianday(e.ends_at) >= julianday(?1)) \
+              ORDER BY julianday(e.starts_at) = julianday(a.next_followup_at) DESC, \
+                       julianday(e.starts_at), e.id LIMIT 1)"
+        )
+    };
+    let sql = format!(
+        "SELECT j.id AS job_id, j.company, j.title AS role, a.next_followup_at AS due_at, \
+                (julianday(a.next_followup_at) < julianday(?1)) AS overdue, a.stage, \
+                a.followup_count, {starts} AS calendar_starts_at, {link} AS calendar_link \
+         FROM applications a JOIN jobs j ON j.id = a.job_id \
+         WHERE julianday(a.next_followup_at) <= julianday(?3) \
+           AND (?2 IS NULL OR julianday(a.next_followup_at) > julianday(?2)) \
+           AND a.stage <> 'closed' AND j.archived_at IS NULL \
+         ORDER BY julianday(a.next_followup_at), j.id \
+         LIMIT 30",
+        starts = reminder("starts_at"),
+        link = reminder("html_link"),
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(now)
+        .bind(after)
+        .bind(until)
+        .fetch_all(pool)
+        .await?)
+}
+
+/// `day_end` is when the user's day ends, as an instant: the server doesn't
+/// know their time zone.
 pub async fn build_today(
     pool: &sqlx::SqlitePool,
-    now: chrono::DateTime<Utc>,
+    now: DateTime<Utc>,
+    day_end: DateTime<Utc>,
 ) -> Result<TodayResponse, AppError> {
-    let now_s = now.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let end_of_day = now.date_naive().and_hms_opt(23, 59, 59).unwrap().and_utc();
-    let end_of_day_s = end_of_day.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let week_s = (now + Duration::days(7)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let now_s = now.to_rfc3339_opts(SecondsFormat::Secs, true);
+    let day_end_s = day_end.to_rfc3339_opts(SecondsFormat::Millis, true);
+    let week_s = (now + Duration::days(7)).to_rfc3339_opts(SecondsFormat::Secs, true);
+    let moved_since = (now - Duration::days(14)).to_rfc3339_opts(SecondsFormat::Secs, true);
 
     let unread_replies = sqlx::query_as::<_, TodayReplyItem>(
         r#"
-        SELECT t.id AS thread_id, j.id AS job_id, j.company, j.title AS role,
+        SELECT t.id AS thread_id, t.thread_id AS gmail_thread_id,
+               j.id AS job_id, j.company, j.title AS role,
                COALESCE(t.from_email, '') AS sender, COALESCE(t.subject, '') AS subject,
                COALESCE(t.snippet, '') AS snippet,
                COALESCE(t.last_message_at, t.synced_at) AS received_at
         FROM gmail_threads t
         JOIN applications a ON a.id = t.application_id
         JOIN jobs j ON j.id = a.job_id
-        WHERE t.needs_reply = 1
+        WHERE t.needs_reply = 1 AND j.archived_at IS NULL
         ORDER BY received_at DESC
         LIMIT 20
         "#,
@@ -102,7 +189,8 @@ pub async fn build_today(
         SELECT e.id, a.job_id, e.kind, e.title, e.starts_at, e.ends_at, e.html_link
         FROM calendar_events e
         LEFT JOIN applications a ON a.id = e.application_id
-        WHERE e.ends_at >= ?1 AND e.starts_at <= ?2
+        LEFT JOIN jobs j ON j.id = a.job_id
+        WHERE e.ends_at >= ?1 AND e.starts_at <= ?2 AND j.archived_at IS NULL
         ORDER BY e.starts_at ASC
         LIMIT 30
         "#,
@@ -112,29 +200,61 @@ pub async fn build_today(
     .fetch_all(pool)
     .await?;
 
-    let follow_ups_due = sqlx::query_as::<_, TodayFollowUpItem>(
-        r#"
-        SELECT j.id AS job_id, j.company, j.title AS role, a.next_followup_at AS due_at,
-               (a.next_followup_at < ?1) AS overdue, a.stage
-        FROM applications a JOIN jobs j ON j.id = a.job_id
-        WHERE a.next_followup_at IS NOT NULL AND a.next_followup_at <= ?2
-          AND a.stage <> 'closed'
-        ORDER BY a.next_followup_at ASC
-        LIMIT 30
-        "#,
-    )
-    .bind(&now_s)
-    .bind(&end_of_day_s)
-    .fetch_all(pool)
-    .await?;
+    let follow_ups_due = follow_ups_between(pool, &now_s, None, &day_end_s).await?;
+    let follow_ups_upcoming = follow_ups_between(pool, &now_s, Some(&day_end_s), &week_s).await?;
 
     let top_matches = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
         r#"SELECT {JOB_COLUMNS} FROM jobs
-        WHERE triage_status IN ('pending_triage', 'shortlisted') AND tier1_score IS NOT NULL
+        WHERE triage_status = 'pending_triage' AND tier1_score IS NOT NULL
           AND archived_at IS NULL
         ORDER BY tier1_score DESC
         LIMIT 5"#
     )))
+    .fetch_all(pool)
+    .await?;
+
+    // The same jobs the triage deck shows.
+    let triage_waiting = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM jobs \
+         WHERE triage_status IN ('pending_scoring', 'pending_triage') AND archived_at IS NULL",
+    )
+    .fetch_one(pool)
+    .await?;
+
+    const TO_APPLY_FROM: &str = "FROM jobs j LEFT JOIN applications a ON a.job_id = j.id \
+        WHERE j.archived_at IS NULL \
+          AND ((a.stage = 'shortlisted' AND j.triage_status NOT IN ('skipped', 'blacklisted')) \
+               OR (a.id IS NULL AND j.triage_status = 'shortlisted'))";
+    let to_apply = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT j.id AS job_id, j.company, j.title AS role, j.tier1_score AS score \
+         {TO_APPLY_FROM} ORDER BY j.tier1_score DESC, j.id LIMIT 5"
+    )))
+    .fetch_all(pool)
+    .await?;
+    let to_apply_total = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) {TO_APPLY_FROM}"
+    )))
+    .fetch_one(pool)
+    .await?;
+
+    // Only each job's latest change, and only while it still holds.
+    let recent_moves = sqlx::query_as(
+        r#"
+        SELECT j.id AS job_id, j.company, j.title AS role, e.from_value AS from_stage,
+               e.to_value AS to_stage, e.created_at AS moved_at
+        FROM job_events e
+        JOIN jobs j ON j.id = e.job_id
+        JOIN applications a ON a.job_id = j.id AND a.stage = e.to_value
+        WHERE e.kind = 'stage' AND e.to_value <> 'shortlisted' AND j.archived_at IS NULL
+          AND julianday(e.created_at) >= julianday(?1)
+          AND e.rowid = (SELECT l.rowid FROM job_events l
+                         WHERE l.job_id = e.job_id AND l.kind = 'stage'
+                         ORDER BY julianday(l.created_at) DESC, l.rowid DESC LIMIT 1)
+        ORDER BY julianday(e.created_at) DESC, e.rowid DESC
+        LIMIT 8
+        "#,
+    )
+    .bind(&moved_since)
     .fetch_all(pool)
     .await?;
 
@@ -143,18 +263,55 @@ pub async fn build_today(
         unread_replies,
         agenda,
         follow_ups_due,
+        follow_ups_upcoming,
         top_matches,
+        triage_waiting,
+        to_apply,
+        to_apply_total,
+        recent_moves,
     })
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[serde(rename_all = "camelCase")]
+#[into_params(parameter_in = Query)]
+pub struct TodayParams {
+    /// When the user's local day ends (RFC 3339). Defaults to the end of the UTC day.
+    pub day_end: Option<String>,
+}
+
+fn parse_day_end(raw: Option<&str>, now: DateTime<Utc>) -> Result<DateTime<Utc>, AppError> {
+    let Some(raw) = raw else {
+        let last = now.date_naive().and_hms_opt(23, 59, 59).unwrap();
+        return Ok(last.and_utc());
+    };
+    let day_end = DateTime::parse_from_rfc3339(raw)
+        .map_err(|_| AppError::BadRequest("dayEnd must be an RFC 3339 time".into()))?
+        .with_timezone(&Utc);
+    // A local day ends within about a day of now; the slack allows clock drift.
+    if day_end < now - Duration::days(1) || day_end > now + Duration::days(2) {
+        return Err(AppError::BadRequest("dayEnd is not today".into()));
+    }
+    Ok(day_end)
 }
 
 #[utoipa::path(
     get,
     path = "/api/today",
-    responses((status = 200, description = "Replies, agenda, follow-ups due and top matches", body = TodayResponse)),
+    params(TodayParams),
+    responses(
+        (status = 200, description = "What needs the user now", body = TodayResponse),
+        (status = 400, description = "Invalid dayEnd", body = crate::error::ErrorResponse)
+    ),
     tag = "tracker"
 )]
-pub async fn get_today(State(state): State<AppState>) -> Result<Json<TodayResponse>, AppError> {
-    Ok(Json(build_today(&state.pool, Utc::now()).await?))
+pub async fn get_today(
+    State(state): State<AppState>,
+    Query(params): Query<TodayParams>,
+) -> Result<Json<TodayResponse>, AppError> {
+    let now = Utc::now();
+    let day_end = parse_day_end(params.day_end.as_deref(), now)?;
+    Ok(Json(build_today(&state.pool, now, day_end).await?))
 }
 
 #[utoipa::path(
@@ -270,6 +427,29 @@ pub(crate) mod tests {
         pool
     }
 
+    pub(crate) fn test_state(pool: sqlx::SqlitePool) -> AppState {
+        let config = crate::config::AppConfig {
+            scheduler_enabled: false,
+            ..Default::default()
+        };
+        let ai = std::sync::Arc::new(crate::ai::MockAiProvider);
+        let mut state = AppState::for_test(pool, config, ai);
+        // Nothing here may reach Google.
+        state.gmail = state.gmail.with_base_url("http://127.0.0.1:9".into());
+        state.calendar = state.calendar.with_base_url("http://127.0.0.1:9".into());
+        state.drive = state
+            .drive
+            .with_bases("http://127.0.0.1:9".into(), "http://127.0.0.1:9".into());
+        state
+    }
+
+    async fn today_at_fixed_now(pool: &sqlx::SqlitePool) -> TodayResponse {
+        let now = fixed_now();
+        build_today(pool, now, parse_day_end(None, now).unwrap())
+            .await
+            .unwrap()
+    }
+
     pub(crate) fn fixed_now() -> chrono::DateTime<Utc> {
         chrono::DateTime::parse_from_rfc3339("2026-11-27T12:00:00Z")
             .unwrap()
@@ -295,7 +475,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn today_collects_replies_agenda_followups_and_matches() {
         let pool = seeded_pool().await;
-        let today = build_today(&pool, fixed_now()).await.unwrap();
+        let today = today_at_fixed_now(&pool).await;
         assert_eq!(today.date, "2026-11-27");
         // Only linked threads that need a reply.
         assert_eq!(
@@ -324,8 +504,128 @@ pub(crate) mod tests {
                 .iter()
                 .map(|j| j.id.as_str())
                 .collect::<Vec<_>>(),
-            ["job-3", "job-1", "job-2"]
+            ["job-3"]
         );
+        // job-3 is scored, job-4 is still waiting for a score.
+        assert_eq!(today.triage_waiting, 2);
+        assert_eq!(today.to_apply_total, 0);
+        assert_eq!(today.unread_replies[0].gmail_thread_id, "g1");
+    }
+
+    async fn run(pool: &sqlx::SqlitePool, sql: &'static str) {
+        sqlx::query(sql).execute(pool).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn archived_jobs_never_show_up_on_today() {
+        let pool = seeded_pool().await;
+        run(
+            &pool,
+            "INSERT INTO job_events (id, job_id, kind, from_value, to_value, created_at) VALUES
+            ('e1','job-1','stage','applied','interviewing','2026-11-26T09:00:00Z')",
+        )
+        .await;
+        run(
+            &pool,
+            "UPDATE applications SET stage = 'shortlisted' WHERE id = 'app-2'",
+        )
+        .await;
+        let before = today_at_fixed_now(&pool).await;
+        assert_eq!(before.recent_moves.len(), 1);
+        assert_eq!(before.to_apply_total, 1);
+
+        run(
+            &pool,
+            "UPDATE jobs SET archived_at = '2026-11-27T00:00:00Z'",
+        )
+        .await;
+        let today = today_at_fixed_now(&pool).await;
+        assert!(today.unread_replies.is_empty());
+        assert!(today.follow_ups_due.is_empty());
+        assert!(today.follow_ups_upcoming.is_empty());
+        assert!(today.top_matches.is_empty());
+        assert!(today.to_apply.is_empty());
+        assert!(today.recent_moves.is_empty());
+        assert_eq!((today.triage_waiting, today.to_apply_total), (0, 0));
+        // Only the event that belongs to no job stays.
+        assert_eq!(
+            today
+                .agenda
+                .iter()
+                .map(|e| e.id.as_str())
+                .collect::<Vec<_>>(),
+            ["evt-2"]
+        );
+    }
+
+    #[tokio::test]
+    async fn follow_ups_split_at_the_users_day_end_and_compare_instants() {
+        let pool = seeded_pool().await;
+        // 23:30 in UTC-5 on the 27th is 04:30 UTC on the 28th.
+        run(&pool, "UPDATE applications SET next_followup_at = '2026-11-27T23:30:00-05:00' WHERE id = 'app-2'").await;
+        let utc = today_at_fixed_now(&pool).await;
+        assert_eq!(utc.follow_ups_due.len(), 1);
+        assert_eq!(utc.follow_ups_upcoming[0].job_id, "job-2");
+
+        let local_end = parse_day_end(Some("2026-11-28T04:59:59.999Z"), fixed_now()).unwrap();
+        let local = build_today(&pool, fixed_now(), local_end).await.unwrap();
+        assert_eq!(local.follow_ups_due.len(), 2);
+        assert!(!local.follow_ups_due[1].overdue);
+        assert!(local.follow_ups_upcoming.is_empty());
+
+        for bad in ["tomorrow", "2026-11-20T00:00:00Z", "2026-12-20T00:00:00Z"] {
+            assert!(parse_day_end(Some(bad), fixed_now()).is_err(), "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn follow_ups_carry_the_calendar_reminder_that_snooze_will_not_move() {
+        let pool = seeded_pool().await;
+        // An old reminder that is neither at the due time nor ahead is not offered.
+        run(&pool, "INSERT INTO calendar_events (id, gcal_event_id, application_id, kind, title, starts_at, ends_at, html_link) VALUES
+            ('old','c-old','app-1','followup','Old','2026-11-01T09:00:00Z','2026-11-01T09:30:00Z','https://www.google.com/calendar/event?eid=old')").await;
+        assert_eq!(
+            today_at_fixed_now(&pool).await.follow_ups_due[0].calendar_starts_at,
+            None
+        );
+
+        run(&pool, "INSERT INTO calendar_events (id, gcal_event_id, application_id, kind, title, starts_at, ends_at, html_link) VALUES
+            ('due','c-due','app-1','followup','Due','2026-11-27T09:00:00Z','2026-11-27T09:30:00Z','https://www.google.com/calendar/event?eid=due'),
+            ('next','c-next','app-1','followup','Next','2026-11-30T09:00:00Z','2026-11-30T09:30:00Z',NULL)").await;
+        let item = &today_at_fixed_now(&pool).await.follow_ups_due[0];
+        assert_eq!(
+            item.calendar_starts_at.as_deref(),
+            Some("2026-11-27T09:00:00Z")
+        );
+        assert_eq!(
+            item.calendar_link.as_deref(),
+            Some("https://www.google.com/calendar/event?eid=due")
+        );
+
+        // After a snooze moves the date, the reminder still ahead is the one shown.
+        run(&pool, "UPDATE applications SET next_followup_at = '2026-11-27T20:00:00.000Z' WHERE id = 'app-1'").await;
+        let item = &today_at_fixed_now(&pool).await.follow_ups_due[0];
+        assert_eq!(
+            item.calendar_starts_at.as_deref(),
+            Some("2026-11-30T09:00:00Z")
+        );
+        assert_eq!(item.calendar_link, None);
+    }
+
+    #[tokio::test]
+    async fn recent_moves_show_only_the_latest_change_that_still_holds() {
+        let pool = seeded_pool().await;
+        run(
+            &pool,
+            "INSERT INTO job_events (id, job_id, kind, from_value, to_value, created_at) VALUES
+            ('e1','job-1','stage','applied','recruiter','2026-11-25T09:00:00.000Z'),
+            ('e2','job-1','stage','recruiter','interviewing','2026-11-26T09:00:00.000Z'),
+            ('e3','job-2','stage','shortlisted','applied','2026-11-01T09:00:00.000Z')",
+        )
+        .await;
+        let moves = today_at_fixed_now(&pool).await.recent_moves;
+        assert_eq!(moves.len(), 1);
+        assert_eq!(moves[0].to_stage, "interviewing");
     }
 
     #[tokio::test]
@@ -349,10 +649,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn workspace_fixtures_match_web() {
         let pool = seeded_pool().await;
-        check_fixture(
-            "today.json",
-            &build_today(&pool, fixed_now()).await.unwrap(),
-        );
+        check_fixture("today.json", &today_at_fixed_now(&pool).await);
         check_fixture(
             "tracker.json",
             &crate::routes::tracker::TrackerResponse {
@@ -370,8 +667,17 @@ pub fn router() -> axum::Router<AppState> {
             "/api/gmail-threads/{id}/application",
             axum::routing::put(link_thread),
         )
+        .merge(followups::router())
+        .merge(momentum::router())
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(get_today, sync_google_now, link_thread))]
+#[openapi(paths(
+    get_today,
+    sync_google_now,
+    link_thread,
+    followups::complete_follow_up,
+    momentum::get_momentum,
+    momentum::set_weekly_goal
+))]
 pub struct Doc;
