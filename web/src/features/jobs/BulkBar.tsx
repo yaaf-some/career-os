@@ -26,7 +26,8 @@ export function planBulk(op: BulkOp, selected: readonly JobSummary[]): BulkPlan 
     // Triage verdicts are for jobs that are not in the pipeline yet.
     if (op.type === 'save') return !job.inPipeline;
     if (op.type === 'skip') return !job.inPipeline && !matchesStatus(job, 'skipped');
-    if (op.type === 'restore') return matchesStatus(job, 'skipped');
+    // Not blacklisted jobs: that verdict is not undone in bulk.
+    if (op.type === 'restore') return job.triageStatus === 'skipped' && !job.inPipeline;
     if (op.type === 'stage') return !(job.inPipeline && job.stage === op.stage);
     return true;
   };

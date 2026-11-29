@@ -85,7 +85,7 @@ function Card({
           {entry.threadSubject ? <span className="truncate">{entry.threadSubject}</span> : null}
         </div>
       ) : null}
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid gap-1.5 *:w-full">
         <select
           aria-label={`Change stage for ${name}`}
           value={entry.stage}

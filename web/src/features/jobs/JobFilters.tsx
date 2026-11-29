@@ -48,6 +48,19 @@ function useUrlText(value: string, commit: (next: string) => void) {
   };
 }
 
+/** 0 to 100 or empty: exactly what the URL gives back, so typing is never rewritten. */
+const SCORE_TEXT = /^(|0|[1-9]\d?|100)$/;
+
+function scoreField(field: ReturnType<typeof useUrlText>) {
+  return {
+    value: field.value,
+    inputMode: 'numeric' as const,
+    onChange: (e: { target: { value: string } }) => {
+      if (SCORE_TEXT.test(e.target.value)) field.onChange(e);
+    },
+  };
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
@@ -107,8 +120,8 @@ function FilterFields({
         </Field>
         <Field label="Fit score">
           <div className="flex items-center gap-2">
-            <Input aria-label="Lowest fit score" inputMode="numeric" placeholder="From" {...min} />
-            <Input aria-label="Highest fit score" inputMode="numeric" placeholder="To" {...max} />
+            <Input aria-label="Lowest fit score" placeholder="From" {...scoreField(min)} />
+            <Input aria-label="Highest fit score" placeholder="To" {...scoreField(max)} />
           </div>
         </Field>
         <Field label="Workplace">
@@ -125,7 +138,7 @@ function FilterFields({
         </Field>
       </div>
       <Field label="Location contains">
-        <Input aria-label="Filter by location" placeholder="City or region" {...loc} />
+        <Input aria-label="Filter by location" placeholder="City or region" maxLength={200} {...loc} />
       </Field>
       {allTags.length ? (
         <Field label="Tags (jobs with all of them)">
@@ -228,6 +241,7 @@ export function JobFilters({
             type="search"
             aria-label="Search jobs"
             placeholder="Search title, company, location or tag"
+            maxLength={200}
             {...query}
             style={{ paddingLeft: 38 }}
           />

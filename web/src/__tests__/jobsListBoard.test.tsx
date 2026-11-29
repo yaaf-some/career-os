@@ -104,6 +104,14 @@ describe('bulk changes', () => {
     expect(plan.leftAlone).toBe(2);
   });
 
+  it('never returns a blacklisted job to review in bulk', () => {
+    const plan = planBulk({ type: 'restore' }, [
+      job({ id: 'a', triageStatus: 'skipped' }),
+      job({ id: 'b', triageStatus: 'rejected' }),
+    ]);
+    expect(plan.ids).toEqual(['a']);
+  });
+
   it('reports server failures, unconfirmed requests and unsent jobs', async () => {
     const ids = Array.from({ length: BULK_CHUNK * 2 + 1 }, (_, i) => `job-${i}`);
     let call = 0;

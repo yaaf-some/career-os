@@ -70,6 +70,7 @@ function JobRowBody({ job }: { job: JobSummary }) {
         <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
           {job.inPipeline ? <StageBadge stage={job.stage} /> : null}
           {!job.inPipeline && job.triageStatus === 'skipped' ? <Badge>Skipped</Badge> : null}
+          {!job.inPipeline && job.triageStatus === 'rejected' ? <Badge>Blacklisted</Badge> : null}
           {job.archivedAt ? <Badge>Archived</Badge> : null}
           {job.dealbreakerReason ? <Badge variant="danger">Dealbreaker</Badge> : null}
           {job.nextFollowUpAt ? <Badge>Follow up {followUpLabel(job.nextFollowUpAt)}</Badge> : null}
