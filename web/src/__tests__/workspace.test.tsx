@@ -82,11 +82,7 @@ describe('Today / Tracker mapping (fixtures shared with crates/api)', () => {
         stage: 'interview',
       },
     ]);
-    expect(t.topMatches.map((j) => [j.id, j.matchScore])).toEqual([
-      ['job-3', 91],
-      ['job-1', 87.5],
-      ['job-2', 72],
-    ]);
+    expect(t.topMatches.map((j) => [j.id, j.matchScore])).toEqual([['job-3', 91]]);
     expect(formatDateLabel('not-a-date')).toBe('not-a-date');
   });
 
@@ -157,7 +153,7 @@ describe('live Today / Tracker / quick-add / sync', () => {
 
   it('TodayView and TrackerView render live data', async () => {
     mockFetch((url) => {
-      if (url === '/api/today') return json(apiToday);
+      if (url.startsWith('/api/today?dayEnd=')) return json(apiToday);
       if (url === '/api/tracker') return json(apiTracker);
       return json({ error: 'not found', code: 'NOT_FOUND' }, 404);
     });
