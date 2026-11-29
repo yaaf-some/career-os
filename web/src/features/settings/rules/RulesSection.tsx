@@ -71,7 +71,7 @@ function Overview({ rules }: { rules: RulesResponse }) {
   );
 }
 
-function Editor({ rules }: { rules: RulesResponse }) {
+function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) {
   const { showToast } = useToast();
   const [tab, setTab] = useState<RuleKind>('targeting');
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -214,9 +214,11 @@ function Editor({ rules }: { rules: RulesResponse }) {
         <div className="px-4 py-3">
           <Notice tone="success">
             Saved. New scans and scoring use these rules.{' '}
-            <a href="#rules-rescore" className="font-medium underline">
-              Rescore to apply them to jobs you already have.
-            </a>
+            {compact ? null : (
+              <a href="#rules-rescore" className="font-medium underline">
+                Rescore to apply them to jobs you already have.
+              </a>
+            )}
           </Notice>
         </div>
       ) : null}
@@ -230,23 +232,28 @@ function Editor({ rules }: { rules: RulesResponse }) {
           onReplaced={() => drop([tab])}
         />
       </div>
-      <ImportPanel
-        rules={rules}
-        unsaved={(['targeting', 'skills'] as const).filter(isDirty)}
-        onImported={drop}
-        onEdit={(kind, found) => {
-          setTab(kind);
-          edit(kind, found as Drafts[typeof kind]);
-        }}
-      />
-      <div className="border-t border-[var(--wp-hairline)]">
-        <RescorePanel unsaved={unsaved} />
-      </div>
+      {compact ? null : (
+        <>
+          <ImportPanel
+            rules={rules}
+            unsaved={(['targeting', 'skills'] as const).filter(isDirty)}
+            onImported={drop}
+            onEdit={(kind, found) => {
+              setTab(kind);
+              edit(kind, found as Drafts[typeof kind]);
+            }}
+          />
+          <div className="border-t border-[var(--wp-hairline)]">
+            <RescorePanel unsaved={unsaved} />
+          </div>
+        </>
+      )}
     </>
   );
 }
 
-export function RulesSection() {
+/** `compact` (onboarding) leaves out the YAML import and rescoring. */
+export function RulesSection({ compact = false }: { compact?: boolean } = {}) {
   const query = useRulesQuery();
   return (
     <section className="space-y-2" data-testid="scoring-rules-card">
@@ -255,7 +262,7 @@ export function RulesSection() {
       </h2>
       <PaperSheet>
         {query.data ? (
-          <Editor rules={query.data} />
+          <Editor rules={query.data} compact={compact} />
         ) : query.isError ? (
           <>
             <div className="space-y-2 px-4 py-4">

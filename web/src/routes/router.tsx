@@ -11,6 +11,7 @@ import {
 import { AppShell } from '@/components/AppShell';
 import { Button, Empty } from '@/components/ui';
 import { FilesView } from '@/features/files/FilesView';
+import { AccessGate } from '@/features/onboarding/AccessGate';
 import { JobPage } from '@/features/job/JobPage';
 import { toJobTab, type JobTab } from '@/features/job/tabs';
 import { parseJobsSearch } from '@/features/jobs/filters';
@@ -22,9 +23,11 @@ import { TriageView } from '@/features/triage/TriageView';
 
 function RootLayout() {
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <AccessGate>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </AccessGate>
   );
 }
 

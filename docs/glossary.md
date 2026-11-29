@@ -3,7 +3,7 @@
 - **agy:** The Antigravity CLI. One of the two CLIs the ai-bridge can run (the other is Claude Code, `claude`).
 - **ai-bridge:** Rust HTTP daemon (`crates/ai-bridge`) on the macOS host, managed by `launchd` (`127.0.0.1:8787`). Accepts authenticated prompts from `career-os-api` via `host.docker.internal` and runs `claude` or `agy` with no tools (see ADR-002).
 - **ai_routing:** Unified routing preference (`PUT /api/settings/ai_routing`): `{ "mode": "auto" | "prefer_claude" | "prefer_agy" }`. In `auto` (default), `ai-bridge` balances equally across `claude` and `agy` while avoiding cooldowns and high Claude quota (`>= 85%`), with automatic failover.
-- **ALLOWED_TAILSCALE_USER:** Environment variable specifying the single Tailscale user login email authorized to access `career-os-api`.
+- **ALLOWED_TAILSCALE_USER:** The admin's Tailscale login. The first start records it as the admin in the control database; changing it later can't hand the data to someone else (JOB-15).
 - **ATS (Applicant Tracking System):** External recruiting platform (e.g., Greenhouse, Lever, Ashby) queried by `scanner` for open roles.
 - **career-os-api:** The Rust/Axum backend binary compiled in the `rust-builder` stage of `Dockerfile` and executed inside the distroless container.
 - **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, writing samples), mounted read-only into the `app` container at `/data`.
@@ -24,5 +24,9 @@
 - **Version:** One tailoring run: two Google Docs, the generated text, evidence, tier, model, instructions and an optional label.
 - **Standing instructions:** Saved style preferences applied to every new version.
 - **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.
+- **Household user:** A person the admin added in Settings → Household. Each has their own SQLite database, profile folder and Google connection; nobody sees anyone else's data. Statuses: `invited` (still onboarding), `active`, `disabled`.
+- **Control database:** `career-os-control.db`, next to the admin's database. It lists household users and pending Google sign-ins, and holds no job data.
+- **Onboarding:** The setup wizard an invited user sees first: welcome, connect Google, Drive folders, targeting and skills, profile Docs, job boards. Only Google is needed to finish.
+- **Outside write:** Anything the app creates outside itself in the user's accounts: a Google Doc, Gmail draft, Calendar event or Linear issue. Each is counted against a daily limit and recorded (`outside_writes`).
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
 - **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt Google OAuth refresh/access tokens at rest in SQLite.

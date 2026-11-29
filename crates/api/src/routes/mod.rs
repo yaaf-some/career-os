@@ -6,9 +6,11 @@ pub mod contacts;
 pub mod descriptions;
 pub mod files;
 pub mod health;
+pub mod household;
 pub mod integrations;
 pub mod job_edit;
 pub mod jobs;
+pub mod onboarding;
 pub mod profile;
 pub mod profile_docs;
 pub mod rules;
@@ -45,9 +47,11 @@ route_modules!(
     descriptions,
     files,
     health,
+    household,
     integrations,
     job_edit,
     jobs,
+    onboarding,
     outside_writes,
     profile,
     profile_docs,

@@ -54,21 +54,28 @@ PR B notes: Move to Google Docs already had a confirm dialog listing each Doc, s
 
 ## PR C: household admin and onboarding
 
-14. [ ] **Household routes** (`routes/household.rs`)
+14. [x] **Household routes** (`routes/household.rs`)
     - List, add, disable and enable users; the admin can't disable themselves; adding a user creates an empty database.
     - Verify: route tests.
-15. [ ] **Onboarding routes** (`routes/onboarding.rs`)
+15. [x] **Onboarding routes** (`routes/onboarding.rs`)
     - Steps and status, the folder step (create "Career OS" via `drive.file`, or a pasted link), and profile Docs from templates (counted against the limit), then finish.
     - Verify: fake-Google tests through every step.
-16. [ ] **Web**
+16. [x] **Web**
     - The not-set-up page, the onboarding wizard (`features/onboarding/`) and Settings → Household (`features/settings/household/`), with the checklist and console links.
     - Verify: the web checks.
-17. [ ] **E2E** (`e2e/specs/household.spec.ts`)
+17. [x] **E2E** (`e2e/specs/household.spec.ts`)
     - The admin adds user B; B onboards with mocked Google routes; each user sees only their own data.
     - Verify: `cd e2e && npm test`.
-18. [ ] **Docs for C**
+18. [x] **Docs for C**
     - `docs/glossary.md`, a `README.md` section on adding a household user, and the architecture routes.
     - Then PII-scan, commit, and open PR C.
+
+PR C notes:
+- The wizard reuses the existing Drive folder, rules, sources and profile Docs routes. Invited users may reach exactly those prefixes (`middleware/auth.rs`, with a unit test).
+- Profile Docs: `POST /api/onboarding/profile-templates` writes heading-only files into the user's own profile folder, and the existing move route creates the Docs after a confirm, so they count against the Docs limit and are recorded like any other.
+- Creating the "Career OS" folder happens at most once per user (`FOLDER_ALREADY_SET`); it isn't a Doc and isn't counted.
+- E2E found that unknown and disabled logins got raw JSON instead of the not-set-up page. Fixed: they may load the static app; `/api` stays closed.
+- `e2e/run-local.sh <port> household` runs a second app that checks logins (port + 50 in Playwright) for `household.spec.ts`. Google steps are mocked in the browser there and covered against a fake Drive in `routes/onboarding_tests.rs`.
 
 ## Deploy (only when the owner says to bring the app back online)
 

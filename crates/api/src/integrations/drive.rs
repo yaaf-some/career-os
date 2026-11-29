@@ -243,6 +243,44 @@ impl DriveClient {
             .await
     }
 
+    /// Creates a folder at the top of My Drive. With the `drive.file` scope the
+    /// app can then add Docs to it (JOB-15 onboarding).
+    pub async fn create_folder(
+        &self,
+        access_token: &str,
+        name: &str,
+    ) -> Result<DriveFileRecord, AppError> {
+        let url = format!("{}/files", self.api_base);
+        let resp = self
+            .http
+            .post(url.as_str())
+            .bearer_auth(access_token)
+            .query(&[("fields", "id,name,webViewLink,mimeType")])
+            .json(&serde_json::json!({
+                "name": name,
+                "mimeType": "application/vnd.google-apps.folder"
+            }))
+            .send()
+            .await
+            .map_err(|e| AppError::Upstream(format!("drive folder create failed: {e}")))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let err_body: String = resp
+                .text()
+                .await
+                .unwrap_or_default()
+                .chars()
+                .take(300)
+                .collect();
+            return Err(AppError::Upstream(format!(
+                "drive folder create returned {status}: {err_body}"
+            )));
+        }
+        resp.json::<DriveFileRecord>()
+            .await
+            .map_err(|e| AppError::Upstream(format!("invalid drive folder JSON: {e}")))
+    }
+
     /// Creates a native editable Google Doc in Drive by uploading HTML converted to
     /// `application/vnd.google-apps.document` using the existing `drive.file` scope.
     pub async fn create_google_doc_from_html(

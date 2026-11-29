@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const port = Number(process.env.E2E_PORT ?? 18100);
+/** A second app that checks logins, for the two-user spec (JOB-15). */
+export const householdPort = port + 50;
 
 export default defineConfig({
   testDir: './specs',
@@ -13,10 +15,18 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
-  webServer: {
-    command: `./run-local.sh ${port}`,
-    url: `http://127.0.0.1:${port}/healthz`,
-    reuseExistingServer: false,
-    timeout: 600_000,
-  },
+  webServer: [
+    {
+      command: `./run-local.sh ${port}`,
+      url: `http://127.0.0.1:${port}/healthz`,
+      reuseExistingServer: false,
+      timeout: 600_000,
+    },
+    {
+      command: `./run-local.sh ${householdPort} household`,
+      url: `http://127.0.0.1:${householdPort}/healthz`,
+      reuseExistingServer: false,
+      timeout: 600_000,
+    },
+  ],
 });
