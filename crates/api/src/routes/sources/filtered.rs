@@ -121,6 +121,7 @@ pub async fn add_filtered(
         posted_at: None,
         source_type: row.source_type,
         jd_text: None,
+        guard_flags_json: None,
     };
     let created = state
         .ingest_scanned_jobs(&[job], source_id.as_deref())

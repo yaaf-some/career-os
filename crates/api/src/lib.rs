@@ -1025,6 +1025,7 @@ mod workspace_foundation_tests {
             posted_at: None,
             source_type: "manual".into(),
             jd_text: None,
+            guard_flags_json: None,
         };
         state
             .ingest_scanned_jobs(&[job(1), job(2)], None)
