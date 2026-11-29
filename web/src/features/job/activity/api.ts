@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { describeGoogleError } from '@/api/client';
-import { ApiError, request } from '@/api/core';
+import { ApiError, confirmedWrite, request } from '@/api/core';
 import { queryKeys } from '@/api/queries';
 
 export const ACTIVITY_KINDS = ['note', 'call', 'email', 'interview', 'other'] as const;
@@ -245,8 +245,11 @@ export function useNextStepMutation(jobId: string) {
 export function useReminderMutation(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: ReminderInput) =>
-      request<unknown>(`${jobPath(jobId)}/calendar-reminder`, send('POST', input)),
+    mutationFn: ({ idempotencyKey, ...input }: ReminderInput & { idempotencyKey: string }) =>
+      request<unknown>(
+        `${jobPath(jobId)}/calendar-reminder`,
+        confirmedWrite(send('POST', input), idempotencyKey),
+      ),
     onSuccess: () =>
       Promise.all([
         // A reminder can add the job to the pipeline and move the follow-up date.

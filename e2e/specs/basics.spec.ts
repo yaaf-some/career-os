@@ -60,6 +60,16 @@ test('writes from another site are refused', async ({ request }) => {
   expect(res.status()).toBe(403);
 });
 
+test('writes without the client header are refused', async ({ baseURL }) => {
+  // Plain fetch, like curl: Playwright's request contexts add the config's headers.
+  const res = await fetch(`${baseURL}/api/jobs/backfill-descriptions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  expect(res.status).toBe(403);
+});
+
 test('the API and scanner agree on the description fetch contract', async ({ request }) => {
   const { jobs } = await (await request.get('/api/jobs?limit=200')).json();
   // example.com is not a job board, so this exercises both services without leaving the machine.

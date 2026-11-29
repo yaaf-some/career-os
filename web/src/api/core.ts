@@ -36,6 +36,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         'Content-Type': 'application/json',
+        // EVO-2: the server refuses writes without it (a cross-site form can't send it).
+        'X-CareerOS-Client': 'web',
         ...(init?.headers ?? {}),
       },
     });
@@ -48,4 +50,32 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (!res.ok) throw await toApiError(res);
   return (await res.json()) as T;
+}
+
+/** A key for one confirm dialog: make it when the dialog opens. */
+export function newIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * JOB-16: a write to Google (Docs, Gmail drafts, Calendar events, folders).
+ * Call it only from a confirm action. The server refuses these writes without
+ * the confirm header, and refuses a repeat of the same key, so pass the key
+ * made when the dialog opened: a double-fired confirm then makes nothing new.
+ */
+export function confirmedWrite(
+  init: RequestInit = {},
+  key: string = newIdempotencyKey(),
+): RequestInit {
+  return {
+    ...init,
+    headers: {
+      ...(init.headers ?? {}),
+      'X-CareerOS-Confirm': 'true',
+      'Idempotency-Key': key,
+    },
+  };
 }

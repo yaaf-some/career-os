@@ -12,7 +12,7 @@ const ADMIN = 'admin@example.com';
 async function as(browser: Browser, login: string): Promise<Page> {
   const context = await browser.newContext({
     baseURL: base,
-    extraHTTPHeaders: { 'Tailscale-User-Login': login },
+    extraHTTPHeaders: { 'Tailscale-User-Login': login, 'X-CareerOS-Client': 'e2e' },
   });
   return context.newPage();
 }

@@ -44,6 +44,10 @@ pub struct AppConfig {
     pub test_logins: bool,
     /// Daily limits per user for writes outside the app (JOB-15 PR B).
     pub outside_write_limits: OutsideWriteLimits,
+    /// `GOOGLE_WRITES_ENABLED` (JOB-16): the kill switch for every write to
+    /// Google (Docs, Gmail drafts, Calendar events, folders). Off unless the
+    /// env value is `true`.
+    pub google_writes_enabled: bool,
 }
 
 /// `OUTSIDE_WRITE_LIMIT_{DOCS,DRAFTS,EVENTS,LINEAR}`: writes per rolling 24
@@ -54,6 +58,9 @@ pub struct OutsideWriteLimits {
     pub drafts: u32,
     pub events: u32,
     pub linear: u32,
+    /// `OUTSIDE_WRITE_HOURLY_DOCS` (JOB-16): Docs per rolling hour, on top of
+    /// the daily limit. `0` turns Docs off.
+    pub docs_hourly: u32,
 }
 
 impl Default for OutsideWriteLimits {
@@ -63,6 +70,7 @@ impl Default for OutsideWriteLimits {
             drafts: 30,
             events: 10,
             linear: 20,
+            docs_hourly: 5,
         }
     }
 }
@@ -81,6 +89,7 @@ impl OutsideWriteLimits {
             drafts: read("OUTSIDE_WRITE_LIMIT_DRAFTS", d.drafts),
             events: read("OUTSIDE_WRITE_LIMIT_EVENTS", d.events),
             linear: read("OUTSIDE_WRITE_LIMIT_LINEAR", d.linear),
+            docs_hourly: read("OUTSIDE_WRITE_HOURLY_DOCS", d.docs_hourly),
         }
     }
 }
@@ -118,6 +127,8 @@ impl Default for AppConfig {
             control_database_url: None,
             test_logins: false,
             outside_write_limits: OutsideWriteLimits::default(),
+            // Tests and dev builds write to fake Google; `from_env` is off by default.
+            google_writes_enabled: true,
         }
     }
 }
@@ -169,6 +180,7 @@ impl AppConfig {
             control_database_url: env_non_empty("CAREER_OS_CONTROL_DATABASE_URL"),
             test_logins: env_bool("CAREER_OS_TEST_LOGINS", false),
             outside_write_limits: OutsideWriteLimits::from_env(),
+            google_writes_enabled: env_bool("GOOGLE_WRITES_ENABLED", false),
         }
     }
 

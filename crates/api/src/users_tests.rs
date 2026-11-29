@@ -3,7 +3,7 @@
 
 use std::{net::SocketAddr, sync::Arc};
 
-use reqwest::{Client, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
@@ -88,7 +88,7 @@ async fn send(
     login: Option<&str>,
     body: Option<Value>,
 ) -> (StatusCode, Value) {
-    let client = Client::new();
+    let client = crate::test_client();
     let url = format!("{}{path}", app.base);
     let mut req = match method {
         "POST" => client.post(url),
@@ -426,7 +426,7 @@ async fn oauth_states_belong_to_one_user_and_are_single_use() {
         .is_none());
 
     // A callback with a forged state saves nothing and lands on the error page.
-    let client = Client::builder()
+    let client = crate::test_client_builder()
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .unwrap();

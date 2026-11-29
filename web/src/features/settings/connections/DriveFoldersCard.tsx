@@ -55,8 +55,8 @@ export function DriveFoldersCard() {
               link={folderUrl(query.data.projects_folder_id)}
             />
             <p className="text-xs text-[var(--wp-muted)]">
-              Paste a folder link from Google Drive. Leave the output folder empty to use the top
-              of My Drive. The two folders must be different.
+              Paste a folder link from Google Drive. New Docs need an output folder; they are
+              never created at the top of My Drive. The two folders must be different.
             </p>
             <Button type="submit" size="sm" disabled={save.isPending}>
               {save.isPending ? 'Saving…' : 'Save folders'}
