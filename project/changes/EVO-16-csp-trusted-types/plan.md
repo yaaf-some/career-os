@@ -21,12 +21,12 @@ Rust checks on each Rust step: `cargo fmt --check && cargo clippy --all-targets 
    - Verify: `grep -c "<script>" web/dist/index.html` is `0` after build; theme, accent and density still apply before first paint (e2e reload with a stored dark theme); Select popup still hides its scrollbar (e2e screenshot or manual).
 5. [ ] **Security headers middleware** (new `crates/api/src/middleware/security_headers.rs`, `middleware/mod.rs`, `lib.rs`)
    - `from_fn` middleware, outermost layer. App policy and `/docs` policy as `const`s. In PR A: full policy as `Content-Security-Policy-Report-Only`, minimal policy enforced, companion headers enforced.
-   - Verify: TCP tests assert headers on `/`, an SPA deep link (fallback), `/api/me`, a `401` (unknown login), a `404` API route, and the `/docs` policy on `/docs/`.
+   - Verify: TCP tests assert headers on `/`, an SPA deep link (fallback), `/api/me`, a `401` (unknown login), a `404` API route, and the `/docs` policy on `/docs/` only (a path like `/docsx` gets the app policy).
 6. [ ] **Report endpoint** (new `crates/api/src/routes/csp_report.rs`, `routes/mod.rs`, `middleware/csrf.rs`)
    - `POST /api/csp-report`: 16 KB cap, both content types, one `warn!` (directive, blocked origin/keyword, path without query, sample), `204`. Exempt this one path from the client-header check.
    - Verify: tests for both payload shapes, oversize body `413`, query stripped from the log, and another write without `X-CareerOS-Client` still refused.
 7. [ ] **e2e CSP checks** (new `e2e/fixtures/csp.ts`, new `e2e/specs/csp.spec.ts`, `e2e/playwright.config.ts`, existing specs import the fixture)
-   - Init script records `securitypolicyviolation`; `afterEach` fails on any. Add a `webkit` project limited to `csp.spec.ts` (routes, a Select, a dialog, theme switch).
+   - Init script records `securitypolicyviolation`; `afterEach` fails on any. Add a `webkit` project limited to `csp.spec.ts` (routes, a Select, a dialog, theme switch, `/docs/` Swagger UI).
    - Verify: `cd e2e && npx playwright install webkit && npm test` passes on desktop, mobile, webkit with zero violations.
 
 **Owner window (between PRs):** deploy PR A, use the app on the Mac and the iPhone (Safari 26+) for about a week, and check `docker compose -p career-os logs app | grep csp-report`. Fix any report in PR A follow-ups. Move on only with zero real reports.
@@ -35,7 +35,7 @@ Rust checks on each Rust step: `cargo fmt --check && cargo clippy --all-targets 
 
 8. [ ] **Enforce** (`middleware/security_headers.rs`; remove `routes/csp_report.rs`, its route and the `csrf.rs` exemption)
    - Full policy moves to `Content-Security-Policy`; drop the report-only header, `report-uri`, `report-to`, `Reporting-Endpoints`.
-   - Verify: header tests updated; `grep -rn "csp-report\|Report-Only" crates/` is empty; an e2e test page writing `innerHTML` throws `TypeError` in Chromium.
+   - Verify: header tests updated; `grep -rn "csp-report\|Report-Only" crates/` is empty; an e2e `page.evaluate` that sets `document.body.innerHTML` throws `TypeError` in Chromium (nothing added to `web/src`).
 9. [ ] **Docs** (`docs/trust.md` §3, `docs/architecture.md`, `project/STATE.md` gotcha)
    - CSP/Trusted Types rule, `lib/untrusted` as the only renderer, sink ban, future HTML = `setHTML()` or plain text; middleware in the layer order.
    - Verify: PII scan of tracked and untracked files (`git status --porcelain`, grep for emails, tailnet host names, personal domains) is clean.
