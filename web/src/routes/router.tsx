@@ -30,7 +30,12 @@ function RootLayout() {
 
 function useOpenJob() {
   const navigate = useNavigate();
-  return (jobId: string) => void navigate({ to: '/jobs/$jobId', params: { jobId } });
+  return (jobId: string, tab?: JobTab) =>
+    void navigate({
+      to: '/jobs/$jobId',
+      params: { jobId },
+      search: tab && tab !== 'overview' ? { tab } : {},
+    });
 }
 
 function NotFound() {
@@ -100,7 +105,10 @@ const todayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/today',
   component: function TodayRoute() {
-    return <TodayView onSelectRole={useOpenJob()} />;
+    const navigate = useNavigate();
+    return (
+      <TodayView onSelectRole={useOpenJob()} onOpenTriage={() => void navigate({ to: '/triage' })} />
+    );
   },
 });
 

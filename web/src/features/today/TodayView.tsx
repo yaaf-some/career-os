@@ -1,215 +1,350 @@
-import { ChevronRight, Plus } from 'lucide-react';
-import { useTodayQuery } from '@/api/queries';
+import {
+  AlarmClock,
+  ArrowRightCircle,
+  CalendarDays,
+  Inbox,
+  Layers,
+  Plus,
+  Send,
+} from 'lucide-react';
+import { stageFromApi } from '@/api/jobs';
 import { useAppActions } from '@/components/AppShell';
-import { Empty, InsetGroup, PaperSheet, Skeleton } from '@/components/ui';
-import { cn } from '@/lib/cn';
+import { Button, PageHeader, ScoreRing, Skeleton, StageBadge, StatTile } from '@/components/ui';
+import { decodeEntities, formatWhen } from '@/features/job/activity/format';
+import { LoadFailure, OutsideLink, Section } from '@/features/job/activity/parts';
+import type { JobTab } from '@/features/job/tabs';
+import { useGoogleAccountEmail } from '@/features/settings/connections/api';
+import { stageStyle } from '@/lib/stages';
+import { useTodayBoardQuery, type AgendaItem, type TodayBoard } from './api';
+import { FollowUpRow } from './FollowUps';
+import { calendarLink, gmailLink } from './links';
+import { GoalBlock, ProgressBlock } from './Momentum';
+import { Quiet, RowTitle, Rows } from './parts';
+import { isAllDay } from './time';
 
-function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
-  return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+// Subjects, senders, snippets and titles come from other people: plain text only.
+
+type OpenJob = (jobId: string, tab?: JobTab) => void;
+
+/** The list limits in `routes/workspace.rs`, so a full list reads as "30+". */
+const FOLLOW_UP_LIMIT = 30;
+const REPLY_LIMIT = 20;
+
+const capped = (count: number, limit: number) => (count >= limit ? `${limit}+` : String(count));
+
+const ALL_DAY = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+function agendaTime(item: AgendaItem): string {
+  return isAllDay(item.startsAt, item.endsAt)
+    ? `${ALL_DAY.format(new Date(item.startsAt))} · All day`
+    : formatWhen(item.startsAt);
+}
+
+function summary(data: TodayBoard): string {
+  const parts: string[] = [];
+  const due = data.followUpsDue.length;
+  const replies = data.unreadReplies.length;
+  if (due > 0) {
+    parts.push(`${capped(due, FOLLOW_UP_LIMIT)} follow-up${due === 1 ? '' : 's'} due`);
+  }
+  if (replies > 0) {
+    parts.push(`${capped(replies, REPLY_LIMIT)} ${replies === 1 ? 'email' : 'emails'} to answer`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : 'No follow-ups due and no emails waiting.';
+}
+
+function scrollTo(id: string) {
+  document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
+}
+
+/** The counts, first on the screen. Each one jumps to its list. */
+function Counts({ data }: { data: TodayBoard }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <StatTile
+        label="Follow-ups due"
+        value={capped(data.followUpsDue.length, FOLLOW_UP_LIMIT)}
+        color="var(--hue-1)"
+        onClick={() => scrollTo('today-followups')}
+      />
+      <StatTile
+        label="Emails to answer"
+        value={capped(data.unreadReplies.length, REPLY_LIMIT)}
+        color="var(--hue-5)"
+        onClick={() => scrollTo('today-replies')}
+      />
+      <StatTile
+        label="In triage"
+        value={data.triageWaiting}
+        color="var(--stage-new)"
+        onClick={() => scrollTo('today-triage')}
+      />
+      <StatTile
+        label="Saved, not applied"
+        value={data.toApplyTotal}
+        color="var(--stage-saved)"
+        onClick={() => scrollTo('today-apply')}
+      />
+    </div>
+  );
+}
+
+function Board({
+  data,
+  onOpenJob,
+  onOpenTriage,
+}: {
+  data: TodayBoard;
+  onOpenJob: OpenJob;
+  onOpenTriage?: () => void;
+}) {
+  const email = useGoogleAccountEmail();
+  const upcoming = data.followUpsUpcoming.length + data.agenda.length;
+  return (
+    <>
+      <Section id="today-followups" title="Follow-ups due" icon={AlarmClock} color="var(--hue-1)">
+        {data.followUpsDue.length === 0 ? (
+          <Quiet>Nothing due today.</Quiet>
+        ) : (
+          <Rows>
+            {data.followUpsDue.map((item) => (
+              <FollowUpRow
+                key={`${item.jobId}-${item.dueAt}`}
+                item={item}
+                email={email}
+                onOpen={() => onOpenJob(item.jobId, 'activity')}
+              />
+            ))}
+          </Rows>
+        )}
+      </Section>
+
+      <Section id="today-replies" title="Needs a reply" icon={Inbox} color="var(--hue-5)">
+        {data.unreadReplies.length === 0 ? (
+          <Quiet>No emails waiting on you, as of the last Google sync.</Quiet>
+        ) : (
+          <Rows>
+            {data.unreadReplies.map((reply) => {
+              const href = gmailLink(reply.gmailThreadId, email);
+              const subject = reply.subject || '(no subject)';
+              return (
+                <li key={reply.threadId} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+                  <RowTitle
+                    company={reply.company}
+                    role={reply.role}
+                    onOpen={() => onOpenJob(reply.jobId, 'activity')}
+                  />
+                  <p className="break-words text-sm text-[var(--wp-ink)]">{subject}</p>
+                  <p className="truncate text-xs text-[var(--wp-muted)]">
+                    {reply.sender} · {formatWhen(reply.receivedAt)}
+                  </p>
+                  {reply.snippet ? (
+                    <p className="line-clamp-2 break-words text-xs text-[var(--wp-secondary)]">
+                      {decodeEntities(reply.snippet)}
+                    </p>
+                  ) : null}
+                  {href ? (
+                    <OutsideLink href={href} label={`Open in Gmail: ${subject}`}>
+                      Open in Gmail
+                    </OutsideLink>
+                  ) : null}
+                </li>
+              );
+            })}
+          </Rows>
+        )}
+      </Section>
+
+      <Section id="today-apply" title="Ready to apply" icon={Send} color="var(--stage-saved)">
+        {data.toApply.length === 0 ? (
+          <Quiet>No saved jobs are waiting on an application.</Quiet>
+        ) : (
+          <>
+            <Rows>
+              {data.toApply.map((job) => (
+                <li key={job.jobId} className="py-2">
+                  <RowTitle
+                    company={job.company}
+                    role={job.role}
+                    onOpen={() => onOpenJob(job.jobId, 'documents')}
+                  >
+                    <ScoreRing score={job.score} size={36} />
+                  </RowTitle>
+                </li>
+              ))}
+            </Rows>
+            {data.toApplyTotal > data.toApply.length ? (
+              <Quiet>
+                Showing the {data.toApply.length} best of {data.toApplyTotal}.
+              </Quiet>
+            ) : null}
+          </>
+        )}
+      </Section>
+
+      <Section id="today-triage" title="Waiting in triage" icon={Layers} color="var(--stage-new)">
+        {data.triageWaiting === 0 ? (
+          <Quiet>The triage queue is clear.</Quiet>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-[var(--wp-ink)]">
+                {data.triageWaiting} {data.triageWaiting === 1 ? 'job' : 'jobs'} to decide on
+              </p>
+              {onOpenTriage ? (
+                <Button variant="primary" className="min-h-11" onClick={onOpenTriage}>
+                  Open triage
+                </Button>
+              ) : null}
+            </div>
+            {data.topMatches.length > 0 ? (
+              <>
+                <h4 className="text-xs font-semibold text-[var(--wp-secondary)]">Best scored</h4>
+                <Rows>
+                  {data.topMatches.slice(0, 3).map((job) => (
+                    <li key={job.id} className="py-2">
+                      <RowTitle
+                        company={job.company}
+                        role={job.title}
+                        onOpen={() => onOpenJob(job.id)}
+                      >
+                        <ScoreRing score={job.matchScore} size={36} />
+                      </RowTitle>
+                    </li>
+                  ))}
+                </Rows>
+              </>
+            ) : null}
+          </>
+        )}
+      </Section>
+
+      {data.recentMoves.length > 0 ? (
+        <Section
+          id="today-moves"
+          title="Recently moved"
+          icon={ArrowRightCircle}
+          color="var(--stage-screen)"
+        >
+          <Rows>
+            {data.recentMoves.map((move) => (
+              <li key={move.jobId} className="space-y-1 py-2.5 first:pt-0 last:pb-0">
+                <RowTitle
+                  company={move.company}
+                  role={move.role}
+                  onOpen={() => onOpenJob(move.jobId, 'activity')}
+                />
+                <div className="flex flex-wrap items-center gap-1.5 pl-[52px] text-xs text-[var(--wp-muted)]">
+                  {move.fromStage ? (
+                    <span>{stageStyle(stageFromApi(move.fromStage)).label} to</span>
+                  ) : null}
+                  <StageBadge stage={stageFromApi(move.toStage)} />
+                  <span>{formatWhen(move.movedAt)}</span>
+                </div>
+              </li>
+            ))}
+          </Rows>
+        </Section>
+      ) : null}
+
+      {upcoming > 0 ? (
+        <Section id="today-upcoming" title="Coming up" icon={CalendarDays} color="var(--hue-6)">
+          <Rows>
+            {data.followUpsUpcoming.map((item) => (
+              <li key={`fu-${item.jobId}`} className="space-y-1 py-2.5 first:pt-0 last:pb-0">
+                <RowTitle
+                  company={item.company}
+                  role={item.role}
+                  onOpen={() => onOpenJob(item.jobId, 'activity')}
+                />
+                <p className="pl-[52px] text-xs text-[var(--wp-muted)]">
+                  Follow-up {formatWhen(item.dueAt)}
+                </p>
+              </li>
+            ))}
+            {data.agenda.map((item) => {
+              const href = calendarLink(item.htmlLink, email);
+              const jobId = item.jobId;
+              return (
+                <li key={item.id} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+                  <p className="break-words text-sm font-medium text-[var(--wp-ink)]">
+                    {item.title}
+                  </p>
+                  <p className="text-xs text-[var(--wp-muted)]">{agendaTime(item)}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {jobId ? (
+                      <Button
+                        size="sm"
+                        className="min-h-10"
+                        aria-label={`Open job for ${item.title}`}
+                        onClick={() => onOpenJob(jobId, 'activity')}
+                      >
+                        Open job
+                      </Button>
+                    ) : null}
+                    {href ? (
+                      <OutsideLink href={href} label={`Open in Calendar: ${item.title}`}>
+                        Open in Calendar
+                      </OutsideLink>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </Rows>
+        </Section>
+      ) : null}
+    </>
+  );
 }
 
 export function TodayView({
   onSelectRole,
+  onOpenTriage,
 }: {
-  onSelectRole: (jobId: string) => void;
+  onSelectRole: OpenJob;
+  onOpenTriage?: () => void;
 }) {
-  const todayQuery = useTodayQuery();
+  const query = useTodayBoardQuery();
   const { openQuickAdd } = useAppActions();
-  const data = todayQuery.data;
-
-  const replyCount = data?.unreadReplies.length ?? 0;
-  const matchCount = data?.topMatches.length ?? 0;
-  const upcomingCount = (data?.followUpsDue.length ?? 0) + (data?.agenda.length ?? 0);
+  const data = query.data;
+  const dateLabel = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
 
   return (
-    <div className="mx-auto max-w-[640px] space-y-6" data-testid="today-view">
-      {/* Editorial Header */}
-      <div className="flex items-start justify-between gap-4 pt-1">
-        <div>
-          <h1 className="font-serif-title text-2xl text-[var(--wp-ink)]">
-            {data?.dateLabel ?? 'Today'}
-          </h1>
-          <p className="mt-1 text-xs text-[var(--wp-muted)]">
-            {data
-              ? `${replyCount} ${replyCount === 1 ? 'reply' : 'replies'} · ${upcomingCount} upcoming · ${matchCount} roles worth a look`
-              : 'Loading daily briefing…'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={openQuickAdd}
-          aria-label="Add job posting"
-          className="tap-control flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--wp-btn-bg)] text-[var(--wp-btn-ink)]"
-        >
-          <Plus className="h-4.5 w-4.5" />
-        </button>
-      </div>
-
-      {todayQuery.isLoading ? (
+    <div className="mx-auto max-w-[640px] space-y-4" data-testid="today-view">
+      <PageHeader
+        title={dateLabel}
+        subtitle={data ? summary(data) : query.isError ? 'Today did not load.' : 'Loading…'}
+        actions={
+          <Button className="min-h-11" aria-label="Add job posting" onClick={openQuickAdd}>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            <span>Add job</span>
+          </Button>
+        }
+      />
+      {data ? <Counts data={data} /> : null}
+      <GoalBlock />
+      {query.isError ? (
+        <LoadFailure what="Today" error={query.error} retry={() => void query.refetch()} />
+      ) : null}
+      {data ? (
+        <Board data={data} onOpenJob={onSelectRole} onOpenTriage={onOpenTriage} />
+      ) : query.isError ? null : (
         <div className="space-y-4">
-          <Skeleton className="h-20 w-full" />
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-36 w-full" />
         </div>
-      ) : !data ? (
-        <Empty
-          title="Unable to load Today"
-          description="Check API connectivity and refresh."
-        />
-      ) : (
-        <div className="space-y-6">
-          {/* 1. Needs a reply */}
-          <InsetGroup label="Needs a reply" trailing={replyCount || undefined}>
-            {data.unreadReplies.length === 0 ? (
-              <div className="px-4 py-3 text-xs text-[var(--wp-muted)]">
-                All recruiter replies handled.
-              </div>
-            ) : (
-              data.unreadReplies.map((reply) => (
-                <button
-                  key={reply.jobId}
-                  type="button"
-                  onClick={() => onSelectRole(reply.jobId)}
-                  className="stagger-row tap-control flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-[var(--wp-raised)]/45"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-[var(--wp-ink)]">
-                      {reply.company} · {reply.role}
-                    </div>
-                    <div className="mt-0.5 truncate text-xs text-[var(--wp-muted)]">
-                      {reply.sender}
-                    </div>
-                    {reply.snippet ? (
-                      <p className="mt-1 line-clamp-1 text-xs text-[var(--wp-secondary)]">
-                        {reply.snippet}
-                      </p>
-                    ) : null}
-                  </div>
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full bg-[var(--wp-good)]"
-                    aria-hidden="true"
-                  />
-                </button>
-              ))
-            )}
-          </InsetGroup>
-
-          {/* 2. Follow ups & upcoming */}
-          <InsetGroup label="Follow ups & upcoming" trailing={upcomingCount || undefined}>
-            {upcomingCount === 0 ? (
-              <div className="px-4 py-3 text-xs text-[var(--wp-muted)]">
-                Clear schedule and no follow-ups due.
-              </div>
-            ) : (
-              <>
-                {data.followUpsDue.map((f) => (
-                  <button
-                    key={`fu-${f.jobId}`}
-                    type="button"
-                    onClick={() => onSelectRole(f.jobId)}
-                    className="stagger-row tap-control flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-[var(--wp-raised)]/45"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-[var(--wp-ink)]">
-                        {f.company} · {f.role}
-                      </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--wp-muted)]">
-                        <span className="capitalize">{f.stage}</span>
-                        {f.overdue ? (
-                          <span className="font-medium text-[var(--wp-warn)]">Overdue</span>
-                        ) : null}
-                      </div>
-                    </div>
-                    <span className="font-mono-meta shrink-0 text-xs text-[var(--wp-muted)]">
-                      {formatShortDate(f.dueAt)}
-                    </span>
-                  </button>
-                ))}
-                {data.agenda.map((item) => {
-                  const time = new Date(item.startsAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-                  const inner = (
-                    <div className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left">
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-[var(--wp-ink)]">
-                          {item.title}
-                        </div>
-                        {item.locationOrLink ? (
-                          <div className="mt-0.5 truncate text-xs text-[var(--wp-muted)]">
-                            {item.locationOrLink}
-                          </div>
-                        ) : null}
-                      </div>
-                      <span className="font-mono-meta shrink-0 text-xs text-[var(--wp-muted)]">
-                        {time}
-                      </span>
-                    </div>
-                  );
-                  return item.jobId ? (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectRole(item.jobId as string)}
-                      className="stagger-row tap-control block w-full hover:bg-[var(--wp-raised)]/45"
-                    >
-                      {inner}
-                    </button>
-                  ) : (
-                    <div key={item.id}>{inner}</div>
-                  );
-                })}
-              </>
-            )}
-          </InsetGroup>
-
-          {/* 3. Worth a look */}
-          <InsetGroup label="Worth a look" trailing={matchCount || undefined}>
-            {data.topMatches.length === 0 ? (
-              <PaperSheet className="border-0 px-4 py-3 text-xs text-[var(--wp-muted)] shadow-none">
-                Triage queue is clear. Use + to capture a posting URL.
-              </PaperSheet>
-            ) : (
-              data.topMatches.map((job, idx) => {
-                const score = job.matchScore;
-                const high = score !== null && score >= 75;
-                return (
-                  <button
-                    key={job.id}
-                    type="button"
-                    onClick={() => onSelectRole(job.id)}
-                    style={{ animationDelay: `${idx * 35}ms` }}
-                    className="stagger-row tap-control flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left hover:bg-[var(--wp-raised)]/45"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-[var(--wp-ink)]">
-                        {job.title}
-                      </div>
-                      <div className="mt-0.5 truncate text-xs text-[var(--wp-muted)]">
-                        {job.company} · {job.location}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span
-                        className={cn(
-                          'font-mono-meta text-sm font-medium',
-                          high ? 'text-[var(--wp-accent)]' : 'text-[var(--wp-muted)]',
-                        )}
-                      >
-                        {score !== null ? Math.round(score) : '—'}
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-[var(--wp-muted)]" />
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </InsetGroup>
-        </div>
       )}
+      <ProgressBlock onOpenJob={onSelectRole} />
     </div>
   );
 }

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JobPageHarness } from './jobPageHarness';
 import { ToastProvider } from '@/components/ui';
 import { ThemeProvider } from '@/lib/theme';
-import { TodayView } from '@/features/today/TodayView';
 import { TriageView } from '@/features/triage/TriageView';
 
 function renderWithProviders(ui: ReactElement) {
@@ -32,24 +31,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
-});
-
-describe('TodayView Warm Paper 3-section briefing', () => {
-  it('renders Needs a reply, Follow ups & upcoming, and Worth a look and navigates on click', async () => {
-    const onSelectRole = vi.fn();
-    renderWithProviders(<TodayView onSelectRole={onSelectRole} />);
-
-    expect(screen.getByTestId('today-view')).toBeTruthy();
-
-    await waitFor(() => {
-      expect(screen.getByText('Needs a reply')).toBeTruthy();
-      expect(screen.getByText('Follow ups & upcoming')).toBeTruthy();
-      expect(screen.getByText('Worth a look')).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByText('Staff Systems Engineer — Agent Runtime'));
-    expect(onSelectRole).toHaveBeenCalledWith('job-101');
-  });
 });
 
 describe('TriageView deck', () => {
