@@ -50,7 +50,8 @@ function files(dir) {
 }
 
 function tokens(src) {
-  // shadow-[var(--wp-shadow-*)] first: removed or mapped to the overlay shadow.
+  // Old shadow classes first: removed or mapped to the overlay shadow.
+  // (Don't quote a wildcard class here: Tailwind scans this file and emits invalid CSS.)
   src = src.replace(/(\s?)([\w:-]*:)?shadow-\[var\(--wp-(shadow-sm|shadow-lg)\)\]/g, (m, space, variant, name) => {
     const to = SHADOWS[name];
     return to ? `${space}${variant ?? ''}${to}` : '';

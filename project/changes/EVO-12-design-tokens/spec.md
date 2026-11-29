@@ -111,6 +111,7 @@ The web app already has a token layer, but it doesn't match the locked visual di
 - **Every dialog and sheet already had a visible close or Cancel**, so none was added. The toast now sits in a permanent `role="region" aria-label="Notifications"` with a dismiss button.
 - **`theme-color`** follows the OS scheme through the `media` metas. If someone picks Dark in the app while the OS is light, the iOS status bar stays light. Accepted: fixing it would need hex values in TypeScript.
 - **The `unit-10` e2e case** was updated for the removed picker. CI doesn't run e2e, and EVO-17 replaces it.
+- **The iOS input rule** uses `max(1rem, 16px)`, not a plain `1rem`: it still grows with larger root text, and a smaller root size can't drop fields under 16px and trigger iOS zoom.
 
 ## Docs Impact
 
