@@ -1,9 +1,10 @@
 //! Index of generated documents and linked folders (unit 10). Read-only: it
 //! lists what the app has recorded and never calls Drive.
 
+use crate::users::UserState;
 use std::collections::{HashMap, HashSet};
 
-use axum::{extract::State, Json};
+use axum::Json;
 use serde::Serialize;
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -187,7 +188,7 @@ fn group_by_job(
     tag = "files"
 )]
 pub async fn files_index(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<FilesIndexResponse>, AppError> {
     // Read on both sides of the queries: a run may record a Doc or finish meanwhile.
     let mut held = held_artifacts();
@@ -255,7 +256,7 @@ mod tests {
 
     #[tokio::test]
     async fn empty_index_has_no_folders_without_config() {
-        let res = files_index(State(state(AppConfig::default()).await))
+        let res = files_index(UserState(state(AppConfig::default()).await))
             .await
             .unwrap()
             .0;
@@ -309,7 +310,7 @@ mod tests {
         )
         .await;
 
-        let res = files_index(State(st)).await.unwrap().0;
+        let res = files_index(UserState(st)).await.unwrap().0;
         let ids: Vec<&str> = res.jobs.iter().map(|j| j.job_id.as_str()).collect();
         assert_eq!(ids, ["j2", "j1"]);
         let j1 = &res.jobs[1];

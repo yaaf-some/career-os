@@ -1,10 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-use axum::{
-    extract::{Path, State},
-    routing::post,
-    Json, Router,
-};
+use axum::{extract::Path, routing::post, Json, Router};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
@@ -65,12 +61,15 @@ async fn add(st: &AppState, company: &str, provider: &str, url: &str) -> SourceR
         notes: Some("keep me".into()),
         ashby_embed: None,
     };
-    create_source(State(st.clone()), Json(req)).await.unwrap().0
+    create_source(UserState(st.clone()), Json(req))
+        .await
+        .unwrap()
+        .0
 }
 
 async fn patch(st: &AppState, id: &str, req: Value) -> Result<SourceRecord, AppError> {
     let req: UpdateSourceRequest = serde_json::from_value(req).unwrap();
-    update_source(State(st.clone()), Path(id.into()), Json(req))
+    update_source(UserState(st.clone()), Path(id.into()), Json(req))
         .await
         .map(|r| r.0)
 }
@@ -185,7 +184,7 @@ async fn deleting_a_source_keeps_its_jobs() {
     .await
     .unwrap();
 
-    let out = delete_source(State(st.clone()), Path(src.id.clone()))
+    let out = delete_source(UserState(st.clone()), Path(src.id.clone()))
         .await
         .unwrap()
         .0;
@@ -195,7 +194,9 @@ async fn deleting_a_source_keeps_its_jobs() {
         .await
         .unwrap();
     assert_eq!(linked, vec![("j1".to_string(), None)]);
-    let err = delete_source(State(st), Path(src.id)).await.unwrap_err();
+    let err = delete_source(UserState(st), Path(src.id))
+        .await
+        .unwrap_err();
     assert_eq!(code(err), "NOT_FOUND");
 }
 
@@ -330,7 +331,7 @@ async fn adds_a_filtered_posting_once_with_a_guarded_description() {
     audit(&st, "f2", posting, "2026-11-02T00:00:00Z").await;
     audit(&st, "bad", "javascript:alert(1)", "2026-11-03T00:00:00Z").await;
 
-    let listed = list_sources(State(st.clone()))
+    let listed = list_sources(UserState(st.clone()))
         .await
         .unwrap()
         .0
@@ -339,13 +340,13 @@ async fn adds_a_filtered_posting_once_with_a_guarded_description() {
     assert_eq!(ids, ["bad", "f2"], "one row per posting, the latest");
     assert_eq!(listed[1].job_id, None);
 
-    let first = add_filtered(State(st.clone()), Path("f2".into()))
+    let first = add_filtered(UserState(st.clone()), Path("f2".into()))
         .await
         .unwrap()
         .0;
     assert!(first.created);
     // The same posting under a tracking URL is the same job.
-    let again = add_filtered(State(st.clone()), Path("f1".into()))
+    let again = add_filtered(UserState(st.clone()), Path("f1".into()))
         .await
         .unwrap()
         .0;
@@ -368,18 +369,18 @@ async fn adds_a_filtered_posting_once_with_a_guarded_description() {
         .count();
     assert_eq!(fetches, 1);
 
-    let listed = list_sources(State(st.clone()))
+    let listed = list_sources(UserState(st.clone()))
         .await
         .unwrap()
         .0
         .filtered_audit;
     assert_eq!(listed[1].job_id.as_deref(), Some(first.job_id.as_str()));
 
-    let err = add_filtered(State(st.clone()), Path("bad".into()))
+    let err = add_filtered(UserState(st.clone()), Path("bad".into()))
         .await
         .unwrap_err();
     assert_eq!(code(err), "BAD_REQUEST");
-    let err = add_filtered(State(st), Path("missing".into()))
+    let err = add_filtered(UserState(st), Path("missing".into()))
         .await
         .unwrap_err();
     assert_eq!(code(err), "NOT_FOUND");
@@ -390,7 +391,7 @@ async fn search_presets_can_be_created_edited_and_deleted() {
     let st = state(None).await;
     let make = |label: &str, query: &str| {
         create_preset(
-            State(st.clone()),
+            UserState(st.clone()),
             Json(CreateSearchPresetRequest {
                 label: label.into(),
                 query: query.into(),
@@ -413,7 +414,7 @@ async fn search_presets_can_be_created_edited_and_deleted() {
         label: None,
         query: Some("site reliability".into()),
     };
-    let edited = update_preset(State(st.clone()), Path(a.id.clone()), Json(edit))
+    let edited = update_preset(UserState(st.clone()), Path(a.id.clone()), Json(edit))
         .await
         .unwrap()
         .0;
@@ -422,10 +423,10 @@ async fn search_presets_can_be_created_edited_and_deleted() {
         ("Platform", "site reliability")
     );
 
-    let _ = delete_preset(State(st.clone()), Path(a.id.clone()))
+    let _ = delete_preset(UserState(st.clone()), Path(a.id.clone()))
         .await
         .unwrap();
-    let err = delete_preset(State(st.clone()), Path(a.id))
+    let err = delete_preset(UserState(st.clone()), Path(a.id))
         .await
         .unwrap_err();
     assert_eq!(code(err), "NOT_FOUND");
@@ -436,7 +437,7 @@ async fn search_presets_can_be_created_edited_and_deleted() {
         code(make("too many", "q").await.unwrap_err()),
         "BAD_REQUEST"
     );
-    let listed = list_presets(State(st.clone())).await.unwrap().0.presets;
+    let listed = list_presets(UserState(st.clone())).await.unwrap().0.presets;
     assert_eq!(listed.len(), 50);
     assert_eq!(listed[0].id, b.id);
 }

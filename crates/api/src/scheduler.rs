@@ -46,8 +46,13 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {
-                        if let Err(err) = run_google_sync(&st).await {
-                            tracing::warn!(error = %err, "scheduled google sync failed");
+                        for (user_id, user_state) in scheduled_states(&st).await {
+                            if !google_connected(&user_state).await {
+                                continue;
+                            }
+                            if let Err(err) = run_google_sync(&user_state).await {
+                                tracing::warn!(user_id = %user_id, error = %err, "scheduled google sync failed");
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -71,8 +76,10 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {
-                        if let Err(err) = run_hourly_scoring(&st).await {
-                            tracing::error!(error = %err, "hourly scoring failed");
+                        for (user_id, user_state) in scheduled_states(&st).await {
+                            if let Err(err) = run_hourly_scoring(&user_state).await {
+                                tracing::error!(user_id = %user_id, error = %err, "hourly scoring failed");
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -96,8 +103,10 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {
-                        if let Err(err) = run_daily_social_scan(&st).await {
-                            tracing::error!(error = %err, "daily social scan failed");
+                        for (user_id, user_state) in scheduled_states(&st).await {
+                            if let Err(err) = run_daily_social_scan(&user_state).await {
+                                tracing::error!(user_id = %user_id, error = %err, "daily social scan failed");
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -121,8 +130,10 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {
-                        if let Err(err) = run_ats_scan(&st, None).await {
-                            tracing::error!(error = %err, "3-day ATS scan failed");
+                        for (user_id, user_state) in scheduled_states(&st).await {
+                            if let Err(err) = run_ats_scan(&user_state, None).await {
+                                tracing::error!(user_id = %user_id, error = %err, "3-day ATS scan failed");
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -134,6 +145,29 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             }
         });
     }
+}
+
+/// The states a scheduled job runs for (JOB-15): each active user's, one at a
+/// time, or the base state when there is no user registry (tests). One user's
+/// failure is logged by id and never stops the others.
+pub async fn scheduled_states(state: &AppState) -> Vec<(String, AppState)> {
+    match &state.users {
+        Some(registry) => match registry.active_states().await {
+            Ok(states) => states.into_iter().map(|(u, s)| (u.id, s)).collect(),
+            Err(err) => {
+                tracing::warn!(error = %err, "could not list users for the scheduler");
+                Vec::new()
+            }
+        },
+        None => vec![("single".to_string(), state.clone())],
+    }
+}
+
+async fn google_connected(state: &AppState) -> bool {
+    matches!(
+        crate::integrations::google_auth::load_google_token_row(&state.pool).await,
+        Ok(Some(_))
+    )
 }
 
 /// Runs one Google sync (Gmail + Calendar + linking) and records it in

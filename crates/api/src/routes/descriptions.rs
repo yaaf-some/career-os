@@ -1,10 +1,8 @@
 //! Filling job descriptions: on demand, in bulk, or pasted by the user.
 //! All text passes through the scanner sidecar's posting guard before storage.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -148,7 +146,7 @@ pub async fn fetch_description_for(state: &AppState, job_id: &str) -> Result<Str
     tag = "jobs"
 )]
 pub async fn fetch_description(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<FetchDescriptionResponse>, AppError> {
     let status = fetch_description_for(&state, &id).await?;
@@ -169,7 +167,7 @@ pub async fn fetch_description(
     tag = "jobs"
 )]
 pub async fn set_description(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<SetDescriptionRequest>,
 ) -> Result<Json<FetchDescriptionResponse>, AppError> {
@@ -200,7 +198,7 @@ pub async fn set_description(
     tag = "jobs"
 )]
 pub async fn backfill_descriptions(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<BackfillRequest>,
 ) -> Result<Json<BackfillResponse>, AppError> {
     scanner_url(&state)?;
@@ -354,6 +352,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         }
     }
@@ -419,7 +418,7 @@ mod tests {
         .await;
 
         let Json(first) =
-            backfill_descriptions(State(state.clone()), Json(BackfillRequest::default()))
+            backfill_descriptions(UserState(state.clone()), Json(BackfillRequest::default()))
                 .await
                 .unwrap();
         assert_eq!((first.checked, first.filled, first.gone), (4, 3, 1));
@@ -433,7 +432,7 @@ mod tests {
         );
 
         let Json(second) = backfill_descriptions(
-            State(state.clone()),
+            UserState(state.clone()),
             Json(BackfillRequest {
                 rescore_ai_skipped: true,
             }),

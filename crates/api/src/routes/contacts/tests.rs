@@ -122,7 +122,7 @@ fn contact_fields_are_validated_and_trimmed() {
 async fn contacts_are_shared_between_jobs_until_deleted() {
     let st = state().await;
     let made = create_job_contact(
-        State(st.clone()),
+        UserState(st.clone()),
         Path("job-1".into()),
         Json(ContactInput {
             email: Some("sam@example.com".into()),
@@ -140,7 +140,7 @@ async fn contacts_are_shared_between_jobs_until_deleted() {
     // Offered to the other job, not to the one that already has it.
     let search = |q: Option<&str>, exclude: &str| {
         search_contacts(
-            State(st.clone()),
+            UserState(st.clone()),
             Query(ContactSearchQuery {
                 q: q.map(str::to_string),
                 exclude_job: Some(exclude.into()),
@@ -155,7 +155,7 @@ async fn contacts_are_shared_between_jobs_until_deleted() {
     assert!(wild.is_empty());
 
     for _ in 0..2 {
-        let attached = attach_contact(State(st.clone()), Path(("job-2".into(), id.clone())))
+        let attached = attach_contact(UserState(st.clone()), Path(("job-2".into(), id.clone())))
             .await
             .unwrap()
             .0
@@ -163,23 +163,27 @@ async fn contacts_are_shared_between_jobs_until_deleted() {
         assert_eq!(attached[0].jobs.len(), 2);
     }
 
-    let edited = update_contact(State(st.clone()), Path(id.clone()), Json(contact("Sam R.")))
-        .await
-        .unwrap()
-        .0;
+    let edited = update_contact(
+        UserState(st.clone()),
+        Path(id.clone()),
+        Json(contact("Sam R.")),
+    )
+    .await
+    .unwrap()
+    .0;
     assert_eq!(edited.name, "Sam R.");
     assert_eq!(edited.email, None, "an edit replaces every field");
 
-    let left = detach_contact(State(st.clone()), Path(("job-1".into(), id.clone())))
+    let left = detach_contact(UserState(st.clone()), Path(("job-1".into(), id.clone())))
         .await
         .unwrap()
         .0
         .contacts;
     assert!(left.is_empty());
-    let again = detach_contact(State(st.clone()), Path(("job-1".into(), id.clone()))).await;
+    let again = detach_contact(UserState(st.clone()), Path(("job-1".into(), id.clone()))).await;
     assert_eq!(code(again), "NOT_FOUND");
 
-    let _ = delete_contact(State(st.clone()), Path(id.clone()))
+    let _ = delete_contact(UserState(st.clone()), Path(id.clone()))
         .await
         .unwrap();
     let links: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM job_contacts")
@@ -188,16 +192,20 @@ async fn contacts_are_shared_between_jobs_until_deleted() {
         .unwrap();
     assert_eq!(links, 0);
 
-    let gone = delete_contact(State(st.clone()), Path(id.clone())).await;
+    let gone = delete_contact(UserState(st.clone()), Path(id.clone())).await;
     assert_eq!(code(gone), "NOT_FOUND");
-    let attach = attach_contact(State(st.clone()), Path(("job-1".into(), id.clone()))).await;
+    let attach = attach_contact(UserState(st.clone()), Path(("job-1".into(), id.clone()))).await;
     assert_eq!(code(attach), "NOT_FOUND");
-    let update = update_contact(State(st.clone()), Path(id), Json(contact("x"))).await;
+    let update = update_contact(UserState(st.clone()), Path(id), Json(contact("x"))).await;
     assert_eq!(code(update), "NOT_FOUND");
-    let create =
-        create_job_contact(State(st.clone()), Path("nope".into()), Json(contact("x"))).await;
+    let create = create_job_contact(
+        UserState(st.clone()),
+        Path("nope".into()),
+        Json(contact("x")),
+    )
+    .await;
     assert_eq!(code(create), "NOT_FOUND");
-    let list = list_job_contacts(State(st), Path("nope".into())).await;
+    let list = list_job_contacts(UserState(st), Path("nope".into())).await;
     assert_eq!(code(list), "NOT_FOUND");
 }
 
@@ -225,7 +233,7 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
     }
     // An offset time is stored as UTC, and sorts by instant.
     let added = add_activity(
-        State(st.clone()),
+        UserState(st.clone()),
         Path("job-1".into()),
         Json(entry(
             "call",
@@ -270,7 +278,7 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
 
     let id = added.timeline[1].id.clone();
     let edited = update_activity(
-        State(st.clone()),
+        UserState(st.clone()),
         Path(("job-1".into(), id.clone())),
         Json(entry("note", "Notes from the call", None)),
     )
@@ -285,13 +293,13 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
     for (job, activity) in [("job-2", id.as_str()), ("job-1", "ev-1")] {
         let path = (job.to_string(), activity.to_string());
         let update = update_activity(
-            State(st.clone()),
+            UserState(st.clone()),
             Path(path.clone()),
             Json(entry("note", "x", None)),
         )
         .await;
         assert_eq!(code(update), "NOT_FOUND");
-        let delete = delete_activity(State(st.clone()), Path(path)).await;
+        let delete = delete_activity(UserState(st.clone()), Path(path)).await;
         assert_eq!(code(delete), "NOT_FOUND");
     }
     for bad in [
@@ -300,11 +308,11 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
         entry("note", &"x".repeat(201), None),
         entry("note", "x", Some("yesterday")),
     ] {
-        let add = add_activity(State(st.clone()), Path("job-1".into()), Json(bad)).await;
+        let add = add_activity(UserState(st.clone()), Path("job-1".into()), Json(bad)).await;
         assert_eq!(code(add), "BAD_REQUEST");
     }
 
-    let after = delete_activity(State(st.clone()), Path(("job-1".into(), id.clone())))
+    let after = delete_activity(UserState(st.clone()), Path(("job-1".into(), id.clone())))
         .await
         .unwrap()
         .0;
@@ -312,7 +320,7 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
 
     // A job outside the pipeline still has its own entries, and nothing linked.
     let bare = add_activity(
-        State(st.clone()),
+        UserState(st.clone()),
         Path("job-2".into()),
         Json(entry("other", "Saw a talk", None)),
     )
@@ -325,11 +333,11 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
     // Saving only notes adds the job to the pipeline, once, and says so.
     for notes in ["first", "second"] {
         let patch = serde_json::from_value(json!({"jobId": "job-2", "notes": notes})).unwrap();
-        let _ = crate::routes::tracker::patch_tracker(State(st.clone()), Json(patch))
+        let _ = crate::routes::tracker::patch_tracker(UserState(st.clone()), Json(patch))
             .await
             .unwrap();
     }
-    let saved = get_job_activity(State(st.clone()), Path("job-2".into()))
+    let saved = get_job_activity(UserState(st.clone()), Path("job-2".into()))
         .await
         .unwrap()
         .0;
@@ -340,7 +348,7 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
         .map(|i| (i.from_value.as_deref(), i.to_value.as_deref()))
         .collect();
     assert_eq!(added, [(None, Some("shortlisted"))]);
-    let missing = get_job_activity(State(st), Path("nope".into())).await;
+    let missing = get_job_activity(UserState(st), Path("nope".into())).await;
     assert_eq!(code(missing), "NOT_FOUND");
 }
 
@@ -349,7 +357,7 @@ async fn unlinked_threads_are_searchable_and_limited() {
     let st = state().await;
     let list = |q: Option<&str>, limit: Option<i64>| {
         list_unlinked_threads(
-            State(st.clone()),
+            UserState(st.clone()),
             Query(UnlinkedThreadsQuery {
                 q: q.map(str::to_string),
                 limit,
@@ -444,7 +452,7 @@ async fn manual_links_and_unlinks_survive_a_sync() {
     .unwrap();
     for (thread, app) in [("t-free", Some("app-2")), ("t-linked", None)] {
         let _ = link_thread(
-            State(st.clone()),
+            UserState(st.clone()),
             Path(thread.into()),
             Json(LinkThreadRequest {
                 application_id: app.map(str::to_string),

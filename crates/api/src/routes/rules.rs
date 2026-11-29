@@ -1,10 +1,8 @@
 //! Scoring and search rules edited in the app: read, save, history, YAML
 //! import and export, and how many jobs a rescore would touch.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -237,7 +235,7 @@ fn invalid(errors: &[String]) -> AppError {
     responses((status = 200, description = "Targeting and skills rules in charge, with the scanner defaults", body = RulesResponse)),
     tag = "rules"
 )]
-pub async fn get_rules(State(state): State<AppState>) -> Result<Json<RulesResponse>, AppError> {
+pub async fn get_rules(UserState(state): UserState) -> Result<Json<RulesResponse>, AppError> {
     Ok(Json(rules_response(&state).await?))
 }
 
@@ -252,7 +250,7 @@ pub async fn get_rules(State(state): State<AppState>) -> Result<Json<RulesRespon
     tag = "rules"
 )]
 pub async fn save_targeting(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(mut body): Json<TargetingConfig>,
 ) -> Result<Json<RulesResponse>, AppError> {
     let errors = rules::validate_targeting(&mut body);
@@ -274,7 +272,7 @@ pub async fn save_targeting(
     tag = "rules"
 )]
 pub async fn save_skills(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(mut body): Json<SkillsRules>,
 ) -> Result<Json<RulesResponse>, AppError> {
     let errors = rules::validate_skills(&mut body);
@@ -293,7 +291,7 @@ pub async fn save_skills(
     tag = "rules"
 )]
 pub async fn revert_rules(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(kind): Path<String>,
 ) -> Result<Json<RulesResponse>, AppError> {
     rules::remove(&state.pool, parse_kind(&kind)?).await?;
@@ -343,7 +341,7 @@ fn describe(kind: RuleKind, body_json: &str) -> String {
     tag = "rules"
 )]
 pub async fn list_revisions(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(kind): Path<String>,
 ) -> Result<Json<Vec<RuleRevision>>, AppError> {
     let kind = parse_kind(&kind)?;
@@ -383,7 +381,7 @@ pub async fn list_revisions(
     tag = "rules"
 )]
 pub async fn restore_revision(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((kind, revision_id)): Path<(String, String)>,
 ) -> Result<Json<RulesResponse>, AppError> {
     let kind = parse_kind(&kind)?;
@@ -455,7 +453,7 @@ fn import_preview(state: &AppState) -> ImportPreview {
     responses((status = 200, description = "What importing the YAML files would produce and lose; changes nothing", body = ImportPreview)),
     tag = "rules"
 )]
-pub async fn preview_import(State(state): State<AppState>) -> Json<ImportPreview> {
+pub async fn preview_import(UserState(state): UserState) -> Json<ImportPreview> {
     Json(import_preview(&state))
 }
 
@@ -490,7 +488,7 @@ fn importable<'a, T>(
     tag = "rules"
 )]
 pub async fn import_files(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<ImportRequest>,
 ) -> Result<Json<RulesResponse>, AppError> {
     if req.kinds.is_empty() {
@@ -549,7 +547,7 @@ fn compact(value: &mut serde_json::Value) {
     tag = "rules"
 )]
 pub async fn export_yaml(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(kind): Path<String>,
 ) -> Result<Json<RulesYaml>, AppError> {
     let kind = parse_kind(&kind)?;
@@ -583,7 +581,7 @@ pub async fn export_yaml(
     tag = "rules"
 )]
 pub async fn get_rescore_impact(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<RescoreImpact>, AppError> {
     Ok(Json(rescore_impact(&state.pool).await?))
 }

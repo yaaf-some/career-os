@@ -11,6 +11,7 @@ pub mod routes;
 pub mod scheduler;
 pub mod state;
 pub mod sync;
+pub mod users;
 
 use axum::{http::HeaderValue, Router};
 use tower_http::{
@@ -20,17 +21,9 @@ use tower_http::{
 };
 use utoipa_swagger_ui::SwaggerUi;
 
-use crate::{
-    middleware::auth::{tailscale_auth_middleware, AuthPolicy},
-    state::AppState,
-};
+use crate::{middleware::auth::tailscale_auth_middleware, state::AppState};
 
 pub fn build_router(state: AppState) -> Router {
-    let auth_policy = AuthPolicy::new(
-        state.config.allowed_tailscale_user.clone(),
-        state.config.exempt_local_google_callback,
-    );
-
     let api_router = routes::api_router()
         .merge(SwaggerUi::new("/docs").url("/api/openapi.json", openapi::spec()));
 
@@ -58,7 +51,7 @@ pub fn build_router(state: AppState) -> Router {
             middleware::csrf::same_origin_writes,
         ))
         .layer(axum::middleware::from_fn_with_state(
-            auth_policy,
+            state.clone(),
             tailscale_auth_middleware,
         ))
         .layer(TraceLayer::new_for_http())
@@ -102,6 +95,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         };
 
@@ -221,6 +215,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         };
         let app = build_router(state.clone());
@@ -889,6 +884,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         };
 

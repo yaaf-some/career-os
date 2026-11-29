@@ -185,7 +185,8 @@ jobs:
       - name: Smoke test app container (non-root, read-only rootfs, healthcheck)
         run: |
           docker run -d --name app-smoke --read-only --tmpfs /tmp --cap-drop ALL \
-            --security-opt no-new-privileges:true -e AI_DEMO_MODE=true career-os-app:ci
+            --security-opt no-new-privileges:true -e AI_DEMO_MODE=true \
+            -e ALLOWED_TAILSCALE_USER=ci-smoke@household.invalid career-os-app:ci
           for _ in $(seq 1 30); do
             status=$(docker inspect -f '{{.State.Health.Status}}' app-smoke 2>/dev/null || echo missing)
             [ "$status" = "healthy" ] && break

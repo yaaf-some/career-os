@@ -32,6 +32,16 @@ pub struct AppConfig {
     /// Scanner sidecar base URL (`SCANNER_URL`, e.g. `http://scanner:8081`).
     /// ATS scans go through it so its title/location/experience filters apply.
     pub scanner_url: Option<String>,
+    /// `CAREER_OS_AUTH_OPEN` (JOB-15): every request acts as the admin, with no
+    /// login check. Local tests and dev only; refused unless bound to loopback.
+    /// `Default` (unit tests) has it on; `from_env` has it off unless set.
+    pub auth_open: bool,
+    /// `CAREER_OS_CONTROL_DATABASE_URL`: the database that lists household
+    /// users. Defaults to `career-os-control.db` next to `DATABASE_URL`.
+    pub control_database_url: Option<String>,
+    /// `CAREER_OS_TEST_LOGINS` (JOB-15): accept `example.com`-style logins.
+    /// E2E only; refused unless bound to loopback.
+    pub test_logins: bool,
 }
 
 impl Default for AppConfig {
@@ -63,6 +73,9 @@ impl Default for AppConfig {
             ai_agy_daily_call_limit: None,
             google_sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
             scanner_url: None,
+            auth_open: true,
+            control_database_url: None,
+            test_logins: false,
         }
     }
 }
@@ -110,7 +123,105 @@ impl AppConfig {
             google_sync_interval_hours: parse_sync_interval(
                 env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
             ),
+            auth_open: env_bool("CAREER_OS_AUTH_OPEN", false),
+            control_database_url: env_non_empty("CAREER_OS_CONTROL_DATABASE_URL"),
+            test_logins: env_bool("CAREER_OS_TEST_LOGINS", false),
         }
+    }
+
+    /// The control database URL: the configured one, or
+    /// `career-os-control.db` next to the user database.
+    pub fn control_database_url(&self) -> String {
+        if let Some(url) = &self.control_database_url {
+            return url.clone();
+        }
+        sibling_database_url(&self.database_url, "career-os-control.db")
+    }
+
+    /// Fail-closed start-up rules (JOB-15). Returns the reason the app must
+    /// not start.
+    pub fn validate_startup(&self) -> Result<(), String> {
+        let loopback = bind_is_loopback(&self.bind_addr);
+        if self.auth_open && !loopback {
+            return Err(format!(
+                "CAREER_OS_AUTH_OPEN=true skips the login check and is only allowed on a loopback bind, not {}",
+                self.bind_addr
+            ));
+        }
+        if self.test_logins && !loopback {
+            return Err("CAREER_OS_TEST_LOGINS=true is only allowed on a loopback bind".into());
+        }
+        if !self.auth_open {
+            let Some(login) = self.allowed_tailscale_user.as_deref() else {
+                return Err(
+                    "ALLOWED_TAILSCALE_USER is not set. Set it to your Tailscale login (the admin)."
+                        .into(),
+                );
+            };
+            if !self.test_logins && is_placeholder_login(login) {
+                return Err(format!(
+                    "ALLOWED_TAILSCALE_USER is a placeholder ({login}). Set it to your real Tailscale login."
+                ));
+            }
+        }
+        if let (Some(out), Some(projects)) = (
+            self.google_drive_output_folder_id.as_deref(),
+            self.google_drive_projects_folder_id.as_deref(),
+        ) {
+            if out == projects {
+                return Err("GOOGLE_DRIVE_OUTPUT_FOLDER_ID must differ from GOOGLE_DRIVE_PROJECTS_FOLDER_ID: generated Docs would be read back as your own reports".into());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Logins from docs and examples (`you@example.com`, `*.example.ts.net`).
+pub fn is_placeholder_login(login: &str) -> bool {
+    let login = login.trim().to_ascii_lowercase();
+    let domain = login.rsplit_once('@').map(|(_, d)| d).unwrap_or("");
+    domain == "example.com"
+        || domain == "example.org"
+        || domain == "example.net"
+        || domain.ends_with(".example.ts.net")
+        || domain == "example.ts.net"
+        || login.contains("your-")
+}
+
+fn bind_is_loopback(bind: &str) -> bool {
+    bind.parse::<std::net::SocketAddr>()
+        .map(|a| a.ip().is_loopback())
+        .unwrap_or_else(|_| bind.starts_with("localhost:"))
+}
+
+/// `sqlite://dir/app.db?mode=rwc` + `other.db` -> `sqlite://dir/other.db?mode=rwc`.
+pub fn sibling_database_url(database_url: &str, file_name: &str) -> String {
+    if database_url.contains(":memory:") {
+        return "sqlite::memory:".to_string();
+    }
+    let (scheme, rest) = if let Some(rest) = database_url.strip_prefix("sqlite://") {
+        ("sqlite://", rest)
+    } else if let Some(rest) = database_url.strip_prefix("sqlite:") {
+        ("sqlite:", rest)
+    } else {
+        ("", database_url)
+    };
+    let (path, query) = match rest.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (rest, None),
+    };
+    let dir = std::path::Path::new(path)
+        .parent()
+        .map(|d| d.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let joined = if dir.is_empty() {
+        file_name.to_string()
+    } else {
+        format!("{dir}/{file_name}")
+    };
+    match query {
+        Some(q) => format!("{scheme}{joined}?{q}"),
+        None => format!("{scheme}{joined}?mode=rwc"),
     }
 }
 
@@ -152,5 +263,77 @@ mod tests {
         assert_eq!(parse_sync_interval(Some("6")), 6);
         assert_eq!(parse_sync_interval(Some("0")), 1);
         assert_eq!(parse_sync_interval(Some("1000")), 168);
+    }
+
+    fn prod(login: Option<&str>) -> AppConfig {
+        AppConfig {
+            bind_addr: "0.0.0.0:8080".into(),
+            allowed_tailscale_user: login.map(str::to_string),
+            auth_open: false,
+            ..AppConfig::default()
+        }
+    }
+
+    #[test]
+    fn startup_refuses_unsafe_settings() {
+        assert!(prod(None).validate_startup().is_err());
+        assert!(prod(Some("you@example.com")).validate_startup().is_err());
+        assert!(prod(Some("me@your-tailnet.ts.net"))
+            .validate_startup()
+            .is_err());
+        assert!(prod(Some("owner@household.invalid"))
+            .validate_startup()
+            .is_ok());
+
+        let open_public = AppConfig {
+            auth_open: true,
+            ..prod(None)
+        };
+        assert!(open_public.validate_startup().is_err());
+        let open_local = AppConfig {
+            auth_open: true,
+            bind_addr: "127.0.0.1:18100".into(),
+            ..prod(None)
+        };
+        assert!(open_local.validate_startup().is_ok());
+
+        let test_logins_public = AppConfig {
+            test_logins: true,
+            ..prod(Some("a@example.com"))
+        };
+        assert!(test_logins_public.validate_startup().is_err());
+        let test_logins_local = AppConfig {
+            test_logins: true,
+            bind_addr: "127.0.0.1:18100".into(),
+            ..prod(Some("a@example.com"))
+        };
+        assert!(test_logins_local.validate_startup().is_ok());
+
+        let same_folders = AppConfig {
+            google_drive_output_folder_id: Some("f1".into()),
+            google_drive_projects_folder_id: Some("f1".into()),
+            ..prod(Some("owner@household.invalid"))
+        };
+        assert!(same_folders.validate_startup().is_err());
+    }
+
+    #[test]
+    fn control_database_sits_next_to_the_user_database() {
+        let c = AppConfig {
+            database_url: "sqlite:///var/lib/career-os/career-os.db?mode=rwc".into(),
+            ..AppConfig::default()
+        };
+        assert_eq!(
+            c.control_database_url(),
+            "sqlite:///var/lib/career-os/career-os-control.db?mode=rwc"
+        );
+        assert_eq!(
+            sibling_database_url("sqlite://./data/career-os.db", "x.db"),
+            "sqlite://./data/x.db?mode=rwc"
+        );
+        assert_eq!(
+            sibling_database_url("sqlite::memory:", "x.db"),
+            "sqlite::memory:"
+        );
     }
 }

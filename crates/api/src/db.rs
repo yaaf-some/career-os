@@ -23,6 +23,19 @@ pub async fn backup_into(database_url: &str, dest: &Path) -> anyhow::Result<()> 
 }
 
 pub async fn init_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
+    let pool = open_pool(database_url).await?;
+    sqlx::migrate!("./migrations").run(&pool).await?;
+    Ok(pool)
+}
+
+/// The control database (JOB-15): household users and pending Google sign-ins.
+pub async fn init_control_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
+    let pool = open_pool(database_url).await?;
+    sqlx::migrate!("./migrations-control").run(&pool).await?;
+    Ok(pool)
+}
+
+async fn open_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
     ensure_parent_dir(database_url)?;
 
     let options = SqliteConnectOptions::from_str(database_url)?
@@ -42,8 +55,6 @@ pub async fn init_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
         .max_connections(max_conns)
         .connect_with(options)
         .await?;
-
-    sqlx::migrate!("./migrations").run(&pool).await?;
     Ok(pool)
 }
 

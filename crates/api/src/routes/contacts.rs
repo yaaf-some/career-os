@@ -2,8 +2,9 @@
 //! Contacts and activity entries are the user's own records. Synced email and
 //! calendar text is only listed here: it is never sent to an AI model.
 
+use crate::users::UserState;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     Json,
 };
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -427,7 +428,7 @@ async fn activity_of(
     tag = "contacts"
 )]
 pub async fn list_job_contacts(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
 ) -> Result<Json<ContactsResponse>, AppError> {
     ensure_job(&state, &job_id).await?;
@@ -447,7 +448,7 @@ pub async fn list_job_contacts(
     tag = "contacts"
 )]
 pub async fn create_job_contact(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     Json(req): Json<ContactInput>,
 ) -> Result<Json<ContactsResponse>, AppError> {
@@ -494,7 +495,7 @@ pub async fn create_job_contact(
     tag = "contacts"
 )]
 pub async fn attach_contact(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, contact_id)): Path<(String, String)>,
 ) -> Result<Json<ContactsResponse>, AppError> {
     ensure_job(&state, &job_id).await?;
@@ -527,7 +528,7 @@ pub async fn attach_contact(
     tag = "contacts"
 )]
 pub async fn detach_contact(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, contact_id)): Path<(String, String)>,
 ) -> Result<Json<ContactsResponse>, AppError> {
     let res = sqlx::query("DELETE FROM job_contacts WHERE job_id = ?1 AND contact_id = ?2")
@@ -549,7 +550,7 @@ pub async fn detach_contact(
     tag = "contacts"
 )]
 pub async fn search_contacts(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Query(query): Query<ContactSearchQuery>,
 ) -> Result<Json<ContactsResponse>, AppError> {
     let pattern = like_pattern(query.q.as_deref())?;
@@ -583,7 +584,7 @@ pub async fn search_contacts(
     tag = "contacts"
 )]
 pub async fn update_contact(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<ContactInput>,
 ) -> Result<Json<Contact>, AppError> {
@@ -627,7 +628,7 @@ pub async fn update_contact(
     tag = "contacts"
 )]
 pub async fn delete_contact(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<DeleteContactResponse>, AppError> {
     let res = sqlx::query("DELETE FROM contacts WHERE id = ?1")
@@ -653,7 +654,7 @@ pub async fn delete_contact(
     tag = "activity"
 )]
 pub async fn get_job_activity(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
 ) -> Result<Json<JobActivityResponse>, AppError> {
     ensure_job(&state, &job_id).await?;
@@ -673,7 +674,7 @@ pub async fn get_job_activity(
     tag = "activity"
 )]
 pub async fn add_activity(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     Json(req): Json<ActivityInput>,
 ) -> Result<Json<JobActivityResponse>, AppError> {
@@ -716,7 +717,7 @@ fn no_activity(id: &str) -> AppError {
     tag = "activity"
 )]
 pub async fn update_activity(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, activity_id)): Path<(String, String)>,
     Json(req): Json<ActivityInput>,
 ) -> Result<Json<JobActivityResponse>, AppError> {
@@ -753,7 +754,7 @@ pub async fn update_activity(
     tag = "activity"
 )]
 pub async fn delete_activity(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, activity_id)): Path<(String, String)>,
 ) -> Result<Json<JobActivityResponse>, AppError> {
     let res = sqlx::query("DELETE FROM activities WHERE id = ?1 AND job_id = ?2")
@@ -777,7 +778,7 @@ pub async fn delete_activity(
     tag = "activity"
 )]
 pub async fn list_unlinked_threads(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Query(query): Query<UnlinkedThreadsQuery>,
 ) -> Result<Json<UnlinkedThreadsResponse>, AppError> {
     const MATCHES: &str = "application_id IS NULL AND (?1 IS NULL \

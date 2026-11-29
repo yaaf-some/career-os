@@ -1,10 +1,8 @@
 //! Saved search queries. The web app opens them on search sites; the server
 //! never fetches them.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -77,7 +75,7 @@ async fn load(state: &AppState, id: &str) -> Result<SearchPreset, AppError> {
     tag = "sources"
 )]
 pub async fn list_presets(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<SearchPresetsResponse>, AppError> {
     let presets = sqlx::query_as::<_, SearchPreset>(
         "SELECT id, label, query, position FROM search_presets ORDER BY position, created_at, rowid",
@@ -98,7 +96,7 @@ pub async fn list_presets(
     tag = "sources"
 )]
 pub async fn create_preset(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<CreateSearchPresetRequest>,
 ) -> Result<Json<SearchPreset>, AppError> {
     let label = field(&req.label, "the name", MAX_LABEL_CHARS)?;
@@ -140,7 +138,7 @@ pub async fn create_preset(
     tag = "sources"
 )]
 pub async fn update_preset(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<UpdateSearchPresetRequest>,
 ) -> Result<Json<SearchPreset>, AppError> {
@@ -174,7 +172,7 @@ pub async fn update_preset(
     tag = "sources"
 )]
 pub async fn delete_preset(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<DeleteSearchPresetResponse>, AppError> {
     let res = sqlx::query("DELETE FROM search_presets WHERE id = ?1")

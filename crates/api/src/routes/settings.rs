@@ -1,7 +1,5 @@
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -59,7 +57,7 @@ pub struct ListSyncRunsResponse {
     tag = "settings"
 )]
 pub async fn list_settings(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<ListSettingsResponse>, AppError> {
     let settings = sqlx::query_as::<_, SettingRecord>(
         "SELECT key, value_json, updated_at FROM settings ORDER BY key ASC",
@@ -84,7 +82,7 @@ pub async fn list_settings(
     tag = "settings"
 )]
 pub async fn upsert_setting(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(key): Path<String>,
     Json(req): Json<UpsertSettingRequest>,
 ) -> Result<Json<SettingRecord>, AppError> {
@@ -161,7 +159,7 @@ fn validate_setting(key: &str, value: &serde_json::Value) -> Result<(), AppError
     tag = "settings"
 )]
 pub async fn list_sync_runs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<ListSyncRunsResponse>, AppError> {
     let runs = sqlx::query_as::<_, SyncRunRecord>(
         r#"

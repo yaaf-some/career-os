@@ -1,5 +1,6 @@
+use crate::users::UserState;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -85,7 +86,7 @@ pub(crate) const VALID_STAGES: &[&str] = &[
     tag = "tracker"
 )]
 pub async fn list_applications(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Query(query): Query<ListApplicationsQuery>,
 ) -> Result<Json<ListApplicationsResponse>, AppError> {
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
@@ -138,7 +139,7 @@ pub async fn list_applications(
     tag = "tracker"
 )]
 pub async fn update_application(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<UpdateApplicationRequest>,
 ) -> Result<Json<ApplicationWithJob>, AppError> {
@@ -221,7 +222,7 @@ pub async fn update_application(
     tag = "tracker"
 )]
 pub async fn tracker_stats(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<TrackerStatsResponse>, AppError> {
     #[derive(FromRow)]
     struct GroupRow {
@@ -357,7 +358,7 @@ pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<Tracker
     responses((status = 200, description = "Applications with job and Gmail activity", body = TrackerResponse)),
     tag = "tracker"
 )]
-pub async fn get_tracker(State(state): State<AppState>) -> Result<Json<TrackerResponse>, AppError> {
+pub async fn get_tracker(UserState(state): UserState) -> Result<Json<TrackerResponse>, AppError> {
     Ok(Json(TrackerResponse {
         entries: list_tracker_entries(&state.pool).await?,
     }))
@@ -375,7 +376,7 @@ pub async fn get_tracker(State(state): State<AppState>) -> Result<Json<TrackerRe
     tag = "tracker"
 )]
 pub async fn patch_tracker(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<UpdateTrackerRequest>,
 ) -> Result<Json<TrackerResponse>, AppError> {
     if let Some(stage) = &req.stage {
@@ -612,6 +613,7 @@ mod linear_tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: linear_url.map(|u| LinearClient::new("test-key".into()).with_url(u)),
         }
     }
@@ -636,14 +638,14 @@ mod linear_tests {
     async fn applied_creates_exactly_one_linear_issue() {
         let (url, calls) = fake_linear(false).await;
         let st = state(Some(url)).await;
-        let _ = patch_tracker(State(st.clone()), patch("recruiter"))
+        let _ = patch_tracker(UserState(st.clone()), patch("recruiter"))
             .await
             .unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 0);
-        let _ = patch_tracker(State(st.clone()), patch("applied"))
+        let _ = patch_tracker(UserState(st.clone()), patch("applied"))
             .await
             .unwrap();
-        let _ = patch_tracker(State(st.clone()), patch("applied"))
+        let _ = patch_tracker(UserState(st.clone()), patch("applied"))
             .await
             .unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 1);
@@ -654,7 +656,7 @@ mod linear_tests {
     async fn linear_failure_keeps_stage_and_allows_retry() {
         let (url, calls) = fake_linear(true).await;
         let st = state(Some(url)).await;
-        let res = patch_tracker(State(st.clone()), patch("applied"))
+        let res = patch_tracker(UserState(st.clone()), patch("applied"))
             .await
             .unwrap();
         assert_eq!(res.0.entries[0].stage, "applied");
@@ -665,7 +667,7 @@ mod linear_tests {
     #[tokio::test]
     async fn archived_jobs_leave_the_tracker_and_its_stats() {
         let st = state(None).await;
-        let _ = patch_tracker(State(st.clone()), patch("applied"))
+        let _ = patch_tracker(UserState(st.clone()), patch("applied"))
             .await
             .unwrap();
         for sql in [
@@ -677,7 +679,7 @@ mod linear_tests {
         ] {
             sqlx::query(sql).execute(&st.pool).await.unwrap();
         }
-        let before = tracker_stats(State(st.clone())).await.unwrap().0;
+        let before = tracker_stats(UserState(st.clone())).await.unwrap().0;
         assert_eq!((before.gmail_needs_reply, before.pending_followups), (2, 1));
 
         sqlx::query("UPDATE jobs SET archived_at = '2026-11-01T00:00:00Z'")
@@ -690,12 +692,12 @@ mod linear_tests {
             limit: None,
             offset: None,
         };
-        let listed = list_applications(State(st.clone()), Query(query))
+        let listed = list_applications(UserState(st.clone()), Query(query))
             .await
             .unwrap()
             .0;
         assert_eq!((listed.total, listed.applications.len()), (0, 0));
-        let after = tracker_stats(State(st.clone())).await.unwrap().0;
+        let after = tracker_stats(UserState(st.clone())).await.unwrap().0;
         assert!(after.by_triage_status.is_empty());
         assert!(after.by_application_stage.is_empty());
         assert_eq!((after.gmail_needs_reply, after.pending_followups), (1, 0));
@@ -704,7 +706,7 @@ mod linear_tests {
     #[tokio::test]
     async fn no_linear_config_does_nothing() {
         let st = state(None).await;
-        let _ = patch_tracker(State(st.clone()), patch("applied"))
+        let _ = patch_tracker(UserState(st.clone()), patch("applied"))
             .await
             .unwrap();
         assert_eq!(issue_id(&st).await, None);

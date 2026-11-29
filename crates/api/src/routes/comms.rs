@@ -2,10 +2,8 @@
 //! Gmail is **drafts only**: this module never sends mail; the user reviews and
 //! sends from Gmail.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use serde::Deserialize;
 use utoipa::ToSchema;
@@ -93,7 +91,7 @@ async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, Ap
     tag = "tracker"
 )]
 pub async fn save_email_draft(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     Json(req): Json<EmailDraftRequest>,
 ) -> Result<Json<JobDetailResponse>, AppError> {
@@ -156,7 +154,7 @@ pub async fn save_email_draft(
         .await?;
     }
 
-    get_job(State(state), Path(job_id)).await
+    get_job(UserState(state), Path(job_id)).await
 }
 
 #[utoipa::path(
@@ -173,7 +171,7 @@ pub async fn save_email_draft(
     tag = "tracker"
 )]
 pub async fn create_calendar_reminder(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     Json(req): Json<CalendarReminderRequest>,
 ) -> Result<Json<JobDetailResponse>, AppError> {
@@ -231,7 +229,7 @@ pub async fn create_calendar_reminder(
             .await?;
     }
 
-    get_job(State(state), Path(job_id)).await
+    get_job(UserState(state), Path(job_id)).await
 }
 
 pub fn router() -> axum::Router<AppState> {
@@ -360,6 +358,7 @@ mod tests {
             calendar: CalendarClient::new().with_base_url(google_base.to_string()),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         }
     }
@@ -380,7 +379,7 @@ mod tests {
 
         // Unconfirmed: local only, no Google call.
         let d = save_email_draft(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             Json(draft(false, "v1")),
         )
@@ -393,7 +392,7 @@ mod tests {
 
         // Confirmed: create, then update the same Gmail draft.
         let d = save_email_draft(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             Json(draft(true, "v2")),
         )
@@ -405,7 +404,7 @@ mod tests {
             Some("draft-1")
         );
         let _ = save_email_draft(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             Json(draft(true, "v3")),
         )
@@ -421,11 +420,11 @@ mod tests {
         // Bad recipient rejected when sending to Gmail; unknown job is 404.
         let mut bad = draft(true, "x");
         bad.to = "not an email".into();
-        let err = save_email_draft(State(st.clone()), Path("job-1".into()), Json(bad))
+        let err = save_email_draft(UserState(st.clone()), Path("job-1".into()), Json(bad))
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().1, "BAD_REQUEST");
-        let err = save_email_draft(State(st), Path("nope".into()), Json(draft(false, "x")))
+        let err = save_email_draft(UserState(st), Path("nope".into()), Json(draft(false, "x")))
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().1, "NOT_FOUND");
@@ -436,7 +435,7 @@ mod tests {
         let (base, seen) = fake_google().await;
         let st = state(&base, false).await;
         let err = save_email_draft(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             Json(draft(true, "keep me")),
         )
@@ -461,7 +460,7 @@ mod tests {
         let (base, seen) = fake_google().await;
         let st = state(&base, true).await;
         let d = create_calendar_reminder(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             Json(CalendarReminderRequest {
                 title: "Follow up with Example Co".into(),
@@ -493,7 +492,7 @@ mod tests {
             ("2026-12-02T09:00:00Z", Some("party"), "BAD_REQUEST"),
         ] {
             let err = create_calendar_reminder(
-                State(st.clone()),
+                UserState(st.clone()),
                 Path("job-1".into()),
                 Json(CalendarReminderRequest {
                     title: "x".into(),
@@ -508,7 +507,7 @@ mod tests {
         }
         let not_connected = state(&base, false).await;
         let err = create_calendar_reminder(
-            State(not_connected),
+            UserState(not_connected),
             Path("job-1".into()),
             Json(CalendarReminderRequest {
                 title: "x".into(),
@@ -533,7 +532,7 @@ mod tests {
         };
         let offline = state(&base, false).await;
         create_calendar_reminder(
-            State(offline.clone()),
+            UserState(offline.clone()),
             Path("job-1".into()),
             Json(reminder()),
         )
@@ -546,10 +545,14 @@ mod tests {
         assert_eq!(applications, 0);
 
         let st = state(&base, true).await;
-        let d = create_calendar_reminder(State(st.clone()), Path("job-1".into()), Json(reminder()))
-            .await
-            .unwrap()
-            .0;
+        let d = create_calendar_reminder(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Json(reminder()),
+        )
+        .await
+        .unwrap()
+        .0;
         assert_eq!(d.calendar_events[0].kind, "prep");
         assert_eq!(d.application.unwrap().next_followup_at, None);
         let events: Vec<(String, String)> = sqlx::query_as("SELECT kind, to_value FROM job_events")

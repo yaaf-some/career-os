@@ -1,6 +1,7 @@
 //! Read-only integration status for the Settings view (JOB-11).
 
-use axum::{extract::State, Json};
+use crate::users::UserState;
+use axum::Json;
 use serde::Serialize;
 use sqlx::FromRow;
 use utoipa::ToSchema;
@@ -39,7 +40,7 @@ pub struct LinearStatusResponse {
     tag = "settings"
 )]
 pub async fn linear_status(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<LinearStatusResponse>, AppError> {
     let configured = state.linear.is_some() && state.config.linear_team_id.is_some();
     let issues = sqlx::query_as::<_, LinearIssueLink>(
@@ -120,6 +121,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: linear.then(|| LinearClient::new("lin_api_secret_value".to_string())),
         }
     }
@@ -134,7 +136,10 @@ mod tests {
 
     #[tokio::test]
     async fn unconfigured_returns_empty() {
-        let res = linear_status(State(state(false).await)).await.unwrap().0;
+        let res = linear_status(UserState(state(false).await))
+            .await
+            .unwrap()
+            .0;
         assert!(!res.configured);
         assert!(res.team_key.is_none());
         assert!(res.issues.is_empty());
@@ -162,7 +167,7 @@ mod tests {
         .await
         .unwrap();
 
-        let res = linear_status(State(state)).await.unwrap().0;
+        let res = linear_status(UserState(state)).await.unwrap().0;
         assert!(res.configured);
         assert_eq!(res.team_key.as_deref(), Some("JOB"));
         assert_eq!(res.issues.len(), 1);

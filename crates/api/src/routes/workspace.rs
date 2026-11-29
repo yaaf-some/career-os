@@ -2,11 +2,12 @@
 //! Responses are camelCase; job rows inside them use the API job shape
 //! (`JobRecord`), which the web maps with `web/src/api/jobs.ts`.
 
+use crate::users::UserState;
 mod followups;
 mod momentum;
 
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     Json,
 };
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
@@ -306,7 +307,7 @@ fn parse_day_end(raw: Option<&str>, now: DateTime<Utc>) -> Result<DateTime<Utc>,
     tag = "tracker"
 )]
 pub async fn get_today(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Query(params): Query<TodayParams>,
 ) -> Result<Json<TodayResponse>, AppError> {
     let now = Utc::now();
@@ -323,9 +324,7 @@ pub async fn get_today(
     ),
     tag = "settings"
 )]
-pub async fn sync_google_now(
-    State(state): State<AppState>,
-) -> Result<Json<SyncRunRecord>, AppError> {
+pub async fn sync_google_now(UserState(state): UserState) -> Result<Json<SyncRunRecord>, AppError> {
     if state.cipher.is_none() || load_google_token_row(&state.pool).await?.is_none() {
         return Err(AppError::ConflictCode(
             "GOOGLE_NOT_CONNECTED",
@@ -362,7 +361,7 @@ pub struct LinkThreadResponse {
     tag = "tracker"
 )]
 pub async fn link_thread(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<LinkThreadRequest>,
 ) -> Result<Json<LinkThreadResponse>, AppError> {

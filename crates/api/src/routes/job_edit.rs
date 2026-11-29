@@ -3,8 +3,9 @@
 //! A later scan never overwrites these edits: ingest does nothing on a known
 //! `canonical_key` apart from completing a missing or cut-off description.
 
+use crate::users::UserState;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     Json,
 };
 use serde::{Deserialize, Deserializer, Serialize};
@@ -276,7 +277,7 @@ async fn key_for_new_url(
     tag = "jobs"
 )]
 pub async fn update_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<UpdateJobRequest>,
 ) -> Result<Json<JobRecord>, AppError> {
@@ -375,7 +376,7 @@ pub async fn update_job(
     tag = "jobs"
 )]
 pub async fn set_job_archived(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<ArchiveJobRequest>,
 ) -> Result<Json<JobRecord>, AppError> {
@@ -407,7 +408,7 @@ pub async fn set_job_archived(
     tag = "jobs"
 )]
 pub async fn delete_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Query(query): Query<DeleteJobQuery>,
 ) -> Result<Json<DeleteJobResponse>, AppError> {
@@ -453,7 +454,7 @@ async fn annotations(state: &AppState, job_id: &str) -> Result<Json<JobAnnotatio
     tag = "jobs"
 )]
 pub async fn get_annotations(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<JobAnnotations>, AppError> {
     require_job(&state, &id).await?;
@@ -482,7 +483,7 @@ fn note_body(raw: &str) -> Result<String, AppError> {
     tag = "jobs"
 )]
 pub async fn add_note(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<NoteRequest>,
 ) -> Result<Json<JobAnnotations>, AppError> {
@@ -516,7 +517,7 @@ pub async fn add_note(
     tag = "jobs"
 )]
 pub async fn update_note(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((id, note_id)): Path<(String, String)>,
     Json(req): Json<NoteRequest>,
 ) -> Result<Json<JobAnnotations>, AppError> {
@@ -550,7 +551,7 @@ pub async fn update_note(
     tag = "jobs"
 )]
 pub async fn delete_note(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((id, note_id)): Path<(String, String)>,
 ) -> Result<Json<JobAnnotations>, AppError> {
     let res = sqlx::query("DELETE FROM job_notes WHERE id = ?1 AND job_id = ?2")
@@ -581,7 +582,7 @@ pub(crate) fn tag_name(raw: &str) -> Result<String, AppError> {
     tag = "jobs"
 )]
 pub async fn add_tag(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<TagRequest>,
 ) -> Result<Json<JobAnnotations>, AppError> {
@@ -627,7 +628,7 @@ pub async fn add_tag(
     tag = "jobs"
 )]
 pub async fn rename_tag(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Json(req): Json<RenameTagRequest>,
 ) -> Result<Json<JobAnnotations>, AppError> {
@@ -661,7 +662,7 @@ pub async fn rename_tag(
     tag = "jobs"
 )]
 pub async fn remove_tag(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
     Query(query): Query<RemoveTagQuery>,
 ) -> Result<Json<JobAnnotations>, AppError> {
@@ -757,7 +758,7 @@ mod tests {
         body: serde_json::Value,
     ) -> Result<JobRecord, AppError> {
         update_job(
-            State(state.clone()),
+            UserState(state.clone()),
             Path(id.to_string()),
             Json(serde_json::from_value(body).unwrap()),
         )
@@ -902,7 +903,7 @@ mod tests {
         let id = add(&state, "https://jobs.example.com/1", "manual").await;
         let set = |archived| {
             set_job_archived(
-                State(state.clone()),
+                UserState(state.clone()),
                 Path(id.clone()),
                 Json(ArchiveJobRequest { archived }),
             )
@@ -918,7 +919,7 @@ mod tests {
         let state = state().await;
         let id = add(&state, "https://jobs.example.com/1", "manual").await;
         let _ = add_note(
-            State(state.clone()),
+            UserState(state.clone()),
             Path(id.clone()),
             Json(NoteRequest {
                 body: "Call back".into(),
@@ -938,7 +939,7 @@ mod tests {
 
         let delete = |confirm| {
             delete_job(
-                State(state.clone()),
+                UserState(state.clone()),
                 Path(id.clone()),
                 Query(DeleteJobQuery { confirm }),
             )
@@ -964,7 +965,7 @@ mod tests {
     async fn notes_and_tags_can_be_added_edited_and_removed() {
         let state = state().await;
         let id = add(&state, "https://jobs.example.com/1", "manual").await;
-        let s = || State(state.clone());
+        let s = || UserState(state.clone());
         let p = || Path(id.clone());
         let tag = |t: &str| Json(TagRequest { tag: t.into() });
         let note = |b: &str| Json(NoteRequest { body: b.into() });

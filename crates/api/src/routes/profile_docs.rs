@@ -3,9 +3,10 @@
 //! Only `POST /api/profile/docs/move` creates Docs, and only for the keys the
 //! user confirmed. Requests name profile files by key, never by Drive id.
 
+use crate::users::UserState;
 use std::collections::HashSet;
 
-use axum::{extract::State, Json};
+use axum::Json;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -266,7 +267,7 @@ async fn build_response(state: &AppState) -> Result<ProfileDocsResponse, AppErro
     tag = "profile"
 )]
 pub async fn list_profile_docs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<ProfileDocsResponse>, AppError> {
     Ok(Json(build_response(&state).await?))
 }
@@ -395,7 +396,7 @@ async fn move_docs(
     tag = "profile"
 )]
 pub async fn move_profile_docs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(request): Json<MoveProfileDocsRequest>,
 ) -> Result<Json<MoveProfileDocsResponse>, AppError> {
     let mut seen = HashSet::new();
@@ -448,7 +449,7 @@ async fn require_linked(state: &AppState, key: &str) -> Result<(), AppError> {
     tag = "profile"
 )]
 pub async fn sync_profile_docs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(request): Json<SyncProfileDocsRequest>,
 ) -> Result<Json<SyncProfileDocsResponse>, AppError> {
     match request.key.as_deref() {
@@ -485,7 +486,7 @@ pub async fn sync_profile_docs(
     tag = "profile"
 )]
 pub async fn set_profile_doc_status(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(request): Json<ProfileDocStatusRequest>,
 ) -> Result<Json<ProfileDocsResponse>, AppError> {
     if !["verified", "draft", "tbd"].contains(&request.status.as_str()) {
@@ -513,7 +514,7 @@ pub async fn set_profile_doc_status(
     tag = "profile"
 )]
 pub async fn unlink_profile_doc(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(request): Json<UnlinkProfileDocRequest>,
 ) -> Result<Json<ProfileDocsResponse>, AppError> {
     {

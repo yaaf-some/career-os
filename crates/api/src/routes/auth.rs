@@ -1,3 +1,4 @@
+use crate::users::{Caller, UserState};
 use axum::{
     extract::{Query, State},
     response::Redirect,
@@ -62,7 +63,7 @@ const SETTINGS_PATH: &str = "/settings";
     tag = "auth"
 )]
 pub async fn google_auth_status(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<GoogleAuthStatusResponse>, AppError> {
     let row = load_google_token_row(&state.pool).await?;
     let connected = row.is_some();
@@ -99,7 +100,9 @@ pub async fn google_auth_status(
     tag = "auth"
 )]
 pub async fn google_auth_url(
-    State(state): State<AppState>,
+    State(base): State<AppState>,
+    Caller(caller): Caller,
+    UserState(state): UserState,
 ) -> Result<Json<GoogleAuthUrlResponse>, AppError> {
     let client = state.build_google_oauth_client().ok_or_else(|| {
         AppError::Config("Google OAuth credentials are not configured".to_string())
@@ -120,6 +123,10 @@ pub async fn google_auth_url(
     .bind(now_iso())
     .execute(&state.pool)
     .await?;
+    // JOB-15: the callback finds the user from this state, not the login.
+    if let Some(registry) = &base.users {
+        registry.save_oauth_state(&caller.id, &csrf_state).await?;
+    }
 
     let url = client.build_authorization_url(&csrf_state, DEFAULT_GOOGLE_SCOPES)?;
     Ok(Json(GoogleAuthUrlResponse {
@@ -138,14 +145,44 @@ pub async fn google_auth_url(
     tag = "auth"
 )]
 pub async fn google_auth_callback(
-    State(state): State<AppState>,
+    State(base): State<AppState>,
     Query(query): Query<GoogleAuthCallbackQuery>,
 ) -> Redirect {
-    let result = complete_google_callback(&state, &query).await;
+    let result = match callback_state(&base, &query).await {
+        Ok(state) => complete_google_callback(&state, &query).await,
+        Err(err) => Err(err),
+    };
     if let Err(err) = &result {
         tracing::warn!(error = %err, "google oauth callback failed");
     }
     callback_redirect(&result)
+}
+
+/// The state of the user who asked for this sign-in (JOB-15). The OAuth
+/// `state` decides, never the login of whoever's browser lands here, so a
+/// sign-in can only ever be saved to the user who started it.
+async fn callback_state(
+    base: &AppState,
+    query: &GoogleAuthCallbackQuery,
+) -> Result<AppState, CallbackError> {
+    let Some(registry) = &base.users else {
+        return Ok(base.clone());
+    };
+    let invalid = || {
+        CallbackError::from(AppError::BadRequest(
+            "invalid or expired OAuth state".into(),
+        ))
+    };
+    let Some(state_param) = query.state.as_deref().filter(|s| !s.is_empty()) else {
+        return Err(invalid());
+    };
+    let Some(user) = registry.take_oauth_state(state_param).await? else {
+        return Err(invalid());
+    };
+    if user.status == crate::users::STATUS_DISABLED {
+        return Err(invalid());
+    }
+    Ok(registry.state_for(&user).await?)
 }
 
 /// Maps the callback outcome to a Settings URL. Fixed reason codes only: raw
@@ -243,7 +280,7 @@ pub struct GoogleAccountResponse {
     tag = "auth"
 )]
 pub async fn google_account(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<GoogleAccountResponse>, AppError> {
     let account_email = match load_google_token_row(&state.pool).await? {
         None => None,
@@ -301,7 +338,7 @@ pub struct GoogleAuthDisconnectResponse {
     tag = "auth"
 )]
 pub async fn google_auth_disconnect(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<GoogleAuthDisconnectResponse>, AppError> {
     sqlx::query("DELETE FROM oauth_tokens WHERE provider = ?1")
         .bind(GOOGLE_PROVIDER_NAME)
@@ -310,8 +347,42 @@ pub async fn google_auth_disconnect(
     Ok(Json(GoogleAuthDisconnectResponse { connected: false }))
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MeResponse {
+    pub login: String,
+    pub display_name: String,
+    /// `admin` or `user`.
+    pub role: String,
+    /// `invited`, `active` or `disabled`.
+    pub status: String,
+    pub google_connected: bool,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/me",
+    responses(
+        (status = 200, description = "The signed-in household user", body = MeResponse)
+    ),
+    tag = "auth"
+)]
+pub async fn me(
+    Caller(caller): Caller,
+    UserState(state): UserState,
+) -> Result<Json<MeResponse>, AppError> {
+    let google_connected = load_google_token_row(&state.pool).await?.is_some();
+    Ok(Json(MeResponse {
+        login: caller.tailscale_login,
+        display_name: caller.display_name,
+        role: caller.role,
+        status: caller.status,
+        google_connected,
+    }))
+}
+
 pub fn router() -> axum::Router<AppState> {
     axum::Router::new()
+        .route("/api/me", axum::routing::get(me))
         .route(
             "/api/auth/google/status",
             axum::routing::get(google_auth_status),
@@ -333,6 +404,7 @@ pub fn router() -> axum::Router<AppState> {
 
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
+    me,
     google_auth_status,
     google_auth_url,
     google_auth_callback,
@@ -386,6 +458,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         }
     }
@@ -452,15 +525,17 @@ mod tests {
         let (base, hits) = fake_drive_about(axum::http::StatusCode::OK).await;
         let state = connected_state(base).await;
         for _ in 0..2 {
-            let res = google_account(State(state.clone())).await.unwrap().0;
+            let res = google_account(UserState(state.clone())).await.unwrap().0;
             assert_eq!(res.account_email.as_deref(), Some("you@example.com"));
         }
         assert_eq!(hits.load(Ordering::SeqCst), 1);
         let row = load_google_token_row(&state.pool).await.unwrap().unwrap();
         assert_eq!(row.account_email.as_deref(), Some("you@example.com"));
 
-        let _ = google_auth_disconnect(State(state.clone())).await.unwrap();
-        let res = google_account(State(state)).await.unwrap().0;
+        let _ = google_auth_disconnect(UserState(state.clone()))
+            .await
+            .unwrap();
+        let res = google_account(UserState(state)).await.unwrap().0;
         assert!(res.account_email.is_none());
         assert_eq!(hits.load(Ordering::SeqCst), 1);
     }
@@ -468,7 +543,7 @@ mod tests {
     #[tokio::test]
     async fn account_lookup_failure_is_not_an_error() {
         let (base, _) = fake_drive_about(axum::http::StatusCode::FORBIDDEN).await;
-        let res = google_account(State(connected_state(base).await))
+        let res = google_account(UserState(connected_state(base).await))
             .await
             .unwrap()
             .0;

@@ -38,6 +38,9 @@ pub struct AppState {
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Set when `LINEAR_API_KEY` and `LINEAR_TEAM_ID` are configured (JOB-6 PR C).
     pub linear: Option<crate::integrations::linear::LinearClient>,
+    /// Household users (JOB-15). Set on the router's base state only; the
+    /// per-user states that handlers see have `None`.
+    pub users: Option<Arc<crate::users::Registry>>,
 }
 
 pub type ScannerClientRef = crate::integrations::scanner::ScannerClient;
@@ -58,6 +61,7 @@ impl AppState {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         }
     }

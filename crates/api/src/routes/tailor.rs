@@ -2,16 +2,14 @@
 //! JOB-12) is a kept version with two new Google Docs. Existing Docs are never
 //! updated.
 
+use crate::users::UserState;
 use std::{
     collections::{HashMap, HashSet},
     sync::{LazyLock, Mutex, MutexGuard},
     time::Instant,
 };
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
@@ -228,7 +226,7 @@ async fn standing_preferences(pool: &SqlitePool) -> Result<TailorPreferences, Ap
     tag = "jobs"
 )]
 pub async fn tailor_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
     body: Option<Json<TailorJobRequest>>,
 ) -> Result<Json<TailorJobResponse>, AppError> {
@@ -668,7 +666,7 @@ async fn find_version(
     tag = "jobs"
 )]
 pub async fn list_tailor_versions(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(job_id): Path<String>,
 ) -> Result<Json<TailorVersionsResponse>, AppError> {
     let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM jobs WHERE id = ?1")
@@ -719,7 +717,7 @@ pub async fn list_tailor_versions(
     tag = "jobs"
 )]
 pub async fn get_tailor_version(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, run_id)): Path<(String, String)>,
 ) -> Result<Json<TailorVersionDetail>, AppError> {
     let version = find_version(&state.pool, &job_id, &run_id).await?;
@@ -754,7 +752,7 @@ pub async fn get_tailor_version(
     tag = "jobs"
 )]
 pub async fn rename_tailor_version(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, run_id)): Path<(String, String)>,
     Json(req): Json<RenameTailorVersionRequest>,
 ) -> Result<Json<TailorVersion>, AppError> {
@@ -793,7 +791,7 @@ pub async fn rename_tailor_version(
     tag = "jobs"
 )]
 pub async fn forget_tailor_leftover(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path((job_id, artifact_id)): Path<(String, String)>,
 ) -> Result<Json<TailorVersionsResponse>, AppError> {
     if held_artifacts().contains(&artifact_id) {
@@ -822,7 +820,7 @@ pub async fn forget_tailor_leftover(
             "no Doc outside a version with id {artifact_id}"
         )));
     }
-    list_tailor_versions(State(state), Path(job_id)).await
+    list_tailor_versions(UserState(state), Path(job_id)).await
 }
 
 #[utoipa::path(
@@ -832,7 +830,7 @@ pub async fn forget_tailor_leftover(
     tag = "jobs"
 )]
 pub async fn get_tailor_preferences(
-    State(state): State<AppState>,
+    UserState(state): UserState,
 ) -> Result<Json<TailorPreferences>, AppError> {
     Ok(Json(standing_preferences(&state.pool).await?))
 }
@@ -848,7 +846,7 @@ pub async fn get_tailor_preferences(
     tag = "jobs"
 )]
 pub async fn put_tailor_preferences(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<UpdateTailorPreferencesRequest>,
 ) -> Result<Json<TailorPreferences>, AppError> {
     let standing = clean_instructions(&req.standing_instructions)?;
@@ -1047,6 +1045,7 @@ mod tests {
             calendar: CalendarClient::new(),
             maps: MapsClient::new(None),
             sync_lock: Default::default(),
+            users: None,
             linear: None,
         }
     }
@@ -1064,7 +1063,7 @@ mod tests {
             true,
         )
         .await;
-        let err = tailor_job(State(st_disabled), Path("job-1".into()), None)
+        let err = tailor_job(UserState(st_disabled), Path("job-1".into()), None)
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 503);
@@ -1075,7 +1074,7 @@ mod tests {
             calls: calls.clone(),
         });
         let st_ok = build_state(ai.clone(), &drive_base, profile_dir.clone(), true).await;
-        let err = tailor_job(State(st_ok), Path("missing".into()), None)
+        let err = tailor_job(UserState(st_ok), Path("missing".into()), None)
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 404);
@@ -1084,7 +1083,7 @@ mod tests {
         // 3. Profile not loaded -> 409 PROFILE_NOT_LOADED (0 AI calls)
         let missing_profile = std::env::temp_dir().join(format!("missing-profile-{}", new_id()));
         let st_no_profile = build_state(ai.clone(), &drive_base, missing_profile, true).await;
-        let err = tailor_job(State(st_no_profile), Path("job-1".into()), None)
+        let err = tailor_job(UserState(st_no_profile), Path("job-1".into()), None)
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().1, "PROFILE_NOT_LOADED");
@@ -1092,7 +1091,7 @@ mod tests {
 
         // 4. Google not connected -> 409 GOOGLE_NOT_CONNECTED (0 AI calls)
         let st_no_google = build_state(ai, &drive_base, profile_dir.clone(), false).await;
-        let err = tailor_job(State(st_no_google), Path("job-1".into()), None)
+        let err = tailor_job(UserState(st_no_google), Path("job-1".into()), None)
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().1, "GOOGLE_NOT_CONNECTED");
@@ -1111,7 +1110,7 @@ mod tests {
         });
         let st = build_state(ai, &drive_base, profile_dir.clone(), true).await;
 
-        let res = tailor_job(State(st.clone()), Path("job-1".into()), None)
+        let res = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
             .await
             .unwrap()
             .0;
@@ -1137,7 +1136,10 @@ mod tests {
         .unwrap();
         assert_eq!(usage_count, 1);
 
-        let detail = get_job(State(st), Path("job-1".into())).await.unwrap().0;
+        let detail = get_job(UserState(st), Path("job-1".into()))
+            .await
+            .unwrap()
+            .0;
         assert_eq!(detail.drive_artifacts.len(), 2);
         let latest = detail.latest_tailor.expect("latest_tailor hydrated");
         assert_eq!(latest.tier, "deep");
@@ -1210,12 +1212,12 @@ mod tests {
         });
         let st = build_state(ai, &drive_base, profile_dir.clone(), true).await;
 
-        let first = tailor_job(State(st.clone()), Path("job-1".into()), None)
+        let first = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
             .await
             .unwrap()
             .0;
         let saved = put_tailor_preferences(
-            State(st.clone()),
+            UserState(st.clone()),
             Json(UpdateTailorPreferencesRequest {
                 standing_instructions: "  Keep it to one page.\r\n".into(),
             }),
@@ -1225,7 +1227,7 @@ mod tests {
         .0;
         assert_eq!(saved.standing_instructions, "Keep it to one page.");
         let second = tailor_job(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             request(AiTier::Fast, " Warmer letter. "),
         )
@@ -1249,7 +1251,7 @@ mod tests {
             }
         }
 
-        let list = list_tailor_versions(State(st.clone()), Path("job-1".into()))
+        let list = list_tailor_versions(UserState(st.clone()), Path("job-1".into()))
             .await
             .unwrap()
             .0;
@@ -1281,7 +1283,7 @@ mod tests {
         assert_ne!(newest.resume_doc_url, first.resume_doc_url);
 
         let path = || Path(("job-1".to_string(), first.tailor_run_id.clone()));
-        let detail = get_tailor_version(State(st.clone()), path())
+        let detail = get_tailor_version(UserState(st.clone()), path())
             .await
             .unwrap()
             .0;
@@ -1294,26 +1296,29 @@ mod tests {
                 label: label.map(str::to_string),
             })
         };
-        let renamed =
-            rename_tailor_version(State(st.clone()), path(), rename(Some("  Sent \n copy ")))
-                .await
-                .unwrap()
-                .0;
+        let renamed = rename_tailor_version(
+            UserState(st.clone()),
+            path(),
+            rename(Some("  Sent \n copy ")),
+        )
+        .await
+        .unwrap()
+        .0;
         assert_eq!(renamed.label.as_deref(), Some("Sent copy"));
-        let cleared = rename_tailor_version(State(st.clone()), path(), rename(Some(" ")))
+        let cleared = rename_tailor_version(UserState(st.clone()), path(), rename(Some(" ")))
             .await
             .unwrap()
             .0;
         assert_eq!(cleared.label, None);
         let too_long = "x".repeat(MAX_LABEL_CHARS + 1);
-        let err = rename_tailor_version(State(st.clone()), path(), rename(Some(&too_long)))
+        let err = rename_tailor_version(UserState(st.clone()), path(), rename(Some(&too_long)))
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 400);
 
         // A version is reachable only through its own job.
         let err = get_tailor_version(
-            State(st.clone()),
+            UserState(st.clone()),
             Path(("other".into(), first.tailor_run_id.clone())),
         )
         .await
@@ -1325,7 +1330,7 @@ mod tests {
             .fetch_one(&st.pool)
             .await
             .unwrap();
-        let err = forget_tailor_leftover(State(st.clone()), Path(("job-1".into(), used)))
+        let err = forget_tailor_leftover(UserState(st.clone()), Path(("job-1".into(), used)))
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 404);
@@ -1349,7 +1354,7 @@ mod tests {
         let long = "é".repeat(MAX_INSTRUCTION_CHARS + 1);
 
         let err = tailor_job(
-            State(st.clone()),
+            UserState(st.clone()),
             Path("job-1".into()),
             request(AiTier::Deep, &long),
         )
@@ -1359,7 +1364,7 @@ mod tests {
         assert_eq!(calls.load(Ordering::SeqCst), 0);
 
         let err = put_tailor_preferences(
-            State(st.clone()),
+            UserState(st.clone()),
             Json(UpdateTailorPreferencesRequest {
                 standing_instructions: long,
             }),
@@ -1367,7 +1372,7 @@ mod tests {
         .await
         .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 400);
-        let kept = get_tailor_preferences(State(st)).await.unwrap().0;
+        let kept = get_tailor_preferences(UserState(st)).await.unwrap().0;
         assert_eq!(kept.standing_instructions, "");
         assert!(clean_instructions(&"é".repeat(MAX_INSTRUCTION_CHARS)).is_ok());
 
@@ -1382,11 +1387,11 @@ mod tests {
     /// Runs one tailor that must fail part way, returning the message and what
     /// the app recorded.
     async fn fail_run(st: &AppState) -> (String, TailorVersionsResponse) {
-        let err = tailor_job(State(st.clone()), Path("job-1".into()), None)
+        let err = tailor_job(UserState(st.clone()), Path("job-1".into()), None)
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().1, "TAILOR_INCOMPLETE");
-        let list = list_tailor_versions(State(st.clone()), Path("job-1".into()))
+        let list = list_tailor_versions(UserState(st.clone()), Path("job-1".into()))
             .await
             .unwrap()
             .0;
@@ -1428,13 +1433,13 @@ mod tests {
             .await
             .unwrap();
         let list = || async {
-            list_tailor_versions(State(st.clone()), Path(job.clone()))
+            list_tailor_versions(UserState(st.clone()), Path(job.clone()))
                 .await
                 .unwrap()
                 .0
         };
 
-        let request = tokio::spawn(tailor_job(State(st.clone()), Path(job.clone()), None));
+        let request = tokio::spawn(tailor_job(UserState(st.clone()), Path(job.clone()), None));
         cover_started.notified().await;
         let during = list().await;
         assert!(during.generating);
@@ -1443,7 +1448,7 @@ mod tests {
             .fetch_one(&st.pool)
             .await
             .unwrap();
-        let err = forget_tailor_leftover(State(st.clone()), Path((job.clone(), held)))
+        let err = forget_tailor_leftover(UserState(st.clone()), Path((job.clone(), held)))
             .await
             .unwrap_err();
         assert_eq!(err.status_and_code().0.as_u16(), 409);
@@ -1487,7 +1492,7 @@ mod tests {
         assert_eq!(list.leftovers[0].url, url);
         assert_eq!(list.leftovers[0].kind, "resume_doc");
         let after = forget_tailor_leftover(
-            State(st),
+            UserState(st),
             Path(("job-1".into(), list.leftovers[0].artifact_id.clone())),
         )
         .await

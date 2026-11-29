@@ -2,10 +2,8 @@
 //! single change, so events and side effects match. Save, Skip and restore use
 //! `POST /api/triage/batch`. There is deliberately no bulk delete.
 
-use axum::{
-    extract::{Path, State},
-    Json,
-};
+use crate::users::UserState;
+use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -79,7 +77,7 @@ fn checked(req: &BulkJobsRequest) -> Result<Change, AppError> {
 }
 
 async fn apply(state: &AppState, job_id: &str, change: &Change) -> Result<(), AppError> {
-    let state = State(state.clone());
+    let state = UserState(state.clone());
     let path = Path(job_id.to_string());
     match change {
         Change::Archive(archived) => {
@@ -116,7 +114,7 @@ async fn apply(state: &AppState, job_id: &str, change: &Change) -> Result<(), Ap
     tag = "jobs"
 )]
 pub async fn bulk_jobs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<BulkJobsRequest>,
 ) -> Result<Json<BulkJobsResponse>, AppError> {
     if req.job_ids.is_empty() || req.job_ids.len() > MAX_BULK_JOBS {
@@ -179,7 +177,7 @@ mod tests {
         tag: Option<&str>,
     ) -> Result<BulkJobsResponse, AppError> {
         bulk_jobs(
-            State(state.clone()),
+            UserState(state.clone()),
             Json(BulkJobsRequest {
                 job_ids: ids.iter().map(|s| s.to_string()).collect(),
                 action,

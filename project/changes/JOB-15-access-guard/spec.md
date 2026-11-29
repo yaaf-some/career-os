@@ -65,13 +65,14 @@ The tailnet login check is the app's only defense. Anyone who passes it can do e
 
 ### Bootstrap and fail-closed start (`config.rs`, `main.rs`)
 
-- On first start with an empty control database, the app creates the admin from `ALLOWED_TAILSCALE_USER`, pointing at the existing `DATABASE_URL` and `DATA_DIR`. It also copies the env Drive folder IDs into the admin's settings.
+- On first start with an empty control database, the app creates the admin from `ALLOWED_TAILSCALE_USER`, pointing at the existing `DATABASE_URL` and `DATA_DIR`.
 - After that, env changes never change who the admin is. A different `ALLOWED_TAILSCALE_USER` is refused at start.
 - The app also refuses to start if:
   - there's no admin login,
   - the admin login is a placeholder (`you@example.com`, anything `@example.com`), or
   - `CAREER_OS_AUTH_OPEN=true` is set with a non-loopback bind.
 - `CAREER_OS_AUTH_OPEN=true` is for e2e and dev only. It acts as the admin and logs a warning on every start.
+- `CAREER_OS_TEST_LOGINS=true` (loopback only) accepts `example.com`-style logins, for e2e specs that sign in as several users.
 
 ### Request context (`middleware/auth.rs`, new `crates/api/src/user_ctx.rs`)
 
@@ -88,9 +89,9 @@ The tailnet login check is the app's only defense. Anyone who passes it can do e
 - Handlers switch from `state.pool` to the caller's pool, and from `state.config.data_dir` to the caller's `data_dir`. This is mechanical, with no change to the queries.
 - Shared things stay in `AppState`: config, HTTP clients, the AI bridge, the scanner URL, the cipher and the control pool.
 - Per-user settings take the place of env:
-  - Drive output and projects folder IDs, and the home location for commute, move to the user's `settings` table.
-  - The env values remain only as the admin's first-boot seed.
-  - Saving folder settings refuses identical output and projects folders.
+  - Drive output and projects folder IDs come from the user's `settings` table (`drive_output_folder_id`, `drive_projects_folder_id`). For the admin, the env values apply when those are unset, so nothing is copied at bootstrap. The home location already lives in settings.
+  - Personal env values (Drive folders, `HOME_LOCATION_AREA`, `CAREER_OS_PROFILE_SUMMARY`, Linear) apply to the admin only.
+  - An output folder equal to the projects folder is ignored, and saving folder settings (PR B) refuses it.
 
 ### Google per user (`routes/auth.rs`, token loading)
 

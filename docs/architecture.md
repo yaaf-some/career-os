@@ -8,7 +8,7 @@
 flowchart TB
     User["User Browser / Mobile PWA"] -->|HTTPS Tailnet| Tailscale["tailscale serve\nInjects Tailscale-User-Login"]
     Tailscale -->|127.0.0.1:8080| App["app container (distroless)\ncareer-os-api (Axum) + /app/static (React 19 PWA)"]
-    App -->|SQLite WAL| DB[("career_os_db volume\n/var/lib/career-os/career-os.db")]
+    App -->|SQLite WAL, one file per user| DB[("career_os_db volume\n/var/lib/career-os/career-os.db (admin)\ncareer-os-control.db, users/<id>/data.db")]
     App -->|Read-only bind mount| Data["${DATA_DIR}:/data:ro\nCandidate source files"]
     App -->|Internal Docker network\nhttp://scanner:8081| Scanner["scanner container (node:26-alpine)\nsrc/server.mjs"]
     App -->|host.docker.internal:8787\nBearer AI_BRIDGE_TOKEN| Bridge["Host launchd ai-bridge (Rust)\n127.0.0.1:8787"]
@@ -29,6 +29,18 @@ flowchart TB
 
 - **Ingress:** Only `127.0.0.1:8080` is published on the host. Remote access is mediated exclusively by `tailscale serve`.
 - **Internal network:** `scanner` is reachable only on the Compose bridge network (`http://scanner:8081`).
+
+## Household Users (JOB-15)
+
+See [ADR-005](adr/ADR-005-household-users.md).
+
+- **Storage:** the `career_os_db` volume holds `career-os-control.db` (users and pending Google sign-ins), the admin's `career-os.db` (`DATABASE_URL`), and `users/<id>/data.db` plus an empty `users/<id>/profile` folder for each other user. The admin's profile folder stays `CAREER_OS_DATA_DIR` (`/data:ro`).
+- **Request path:** `tailscale serve` → login middleware (`middleware/auth.rs`) → the caller's `UserCtx` (their pool, profile folder, settings and Drive folders, built and cached by `users::Registry`) → handlers through `UserState`. Only `/healthz`, the Google connect URL and the Google callback see the base state.
+- **Statuses:** unknown login `403 NOT_A_USER`; `disabled` `403 USER_DISABLED`; `invited` users reach only `/api/me`, `/api/auth/google/*`, `/api/onboarding*` and the static app (`409 ONBOARDING_REQUIRED` elsewhere); `/api/household/*` is admin-only (`403 ADMIN_ONLY`).
+- **Routes:** `GET /api/me` returns login, display name, role, status and whether Google is connected.
+- **Drive folders:** each user's `drive_output_folder_id` and `drive_projects_folder_id` settings. For the admin, `GOOGLE_DRIVE_*_FOLDER_ID` apply when unset. An output folder equal to the projects folder is ignored (and refused at start-up for the env values).
+- **Scheduler:** each job runs once per active user, one at a time. Google sync skips users without a Google connection.
+- **Backups:** `career-os-api --list-dbs` prints `<id>\t<control|admin|user>`; `--backup-stdout --db <id>` streams one database. `scripts/backup-db.sh` keeps the admin's file name (`career-os-<stamp>.db`) and adds `-control.db` and `-user-<id>.db`.
 ## Google Sync & Linking (JOB-6)
 
 - **Schedule:** the API syncs Gmail (inbox threads matching interview/application/recruiter) and upcoming Calendar events every `GOOGLE_SYNC_INTERVAL_HOURS` (default 12, so twice daily). Settings → **Sync now** (`POST /api/sync/google`) runs one immediately. A shared lock prevents two syncs from overlapping (409 `SYNC_IN_PROGRESS`), and each run is recorded in `sync_runs`.

@@ -1,5 +1,6 @@
+use crate::users::UserState;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query},
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -242,7 +243,7 @@ pub struct IngestJobsResponse {
     tag = "jobs"
 )]
 pub async fn list_jobs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Query(query): Query<ListJobsQuery>,
 ) -> Result<Json<ListJobsResponse>, AppError> {
     let limit = query.limit.unwrap_or(50).clamp(1, 200);
@@ -309,7 +310,7 @@ pub async fn list_jobs(
     tag = "jobs"
 )]
 pub async fn get_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Path(id): Path<String>,
 ) -> Result<Json<JobDetailResponse>, AppError> {
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
@@ -549,7 +550,7 @@ async fn job_id_for_key(state: &AppState, key: &str) -> Result<Option<String>, A
     tag = "jobs"
 )]
 pub async fn quick_add_job(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<QuickAddJobRequest>,
 ) -> Result<Json<QuickAddJobResponse>, AppError> {
     let url = req.url.trim().to_string();
@@ -627,7 +628,7 @@ pub async fn quick_add_job(
     tag = "jobs"
 )]
 pub async fn ingest_jobs(
-    State(state): State<AppState>,
+    UserState(state): UserState,
     Json(req): Json<IngestJobsRequest>,
 ) -> Result<Json<IngestJobsResponse>, AppError> {
     if req.jobs.len() > 50 {
@@ -885,7 +886,7 @@ mod tests {
             location: Some(" Remote - US ".into()),
             description: description.map(str::to_string),
         };
-        quick_add_job(State(state.clone()), Json(req))
+        quick_add_job(UserState(state.clone()), Json(req))
             .await
             .map(|j| j.0)
     }
@@ -991,7 +992,7 @@ mod tests {
                 include_archived: None,
                 archived_only: Some(archived_only),
             };
-            list_jobs(State(state.clone()), Query(query))
+            list_jobs(UserState(state.clone()), Query(query))
         };
         let mut ids = Vec::new();
         for offset in [0, 2] {
