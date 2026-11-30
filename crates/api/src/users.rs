@@ -84,6 +84,11 @@ impl Registry {
     pub async fn open(template: AppState) -> anyhow::Result<Arc<Self>> {
         let control_url = template.config.control_database_url();
         let control = init_control_pool(&control_url).await?;
+        // EVO-6: Litestream watches users/ for new household databases, so
+        // the directory must exist before the first invite.
+        if !template.config.database_url.contains(":memory:") {
+            std::fs::create_dir_all(users_dir_for(&template.config.database_url))?;
+        }
         Ok(Self::with_control(control, template))
     }
 

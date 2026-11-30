@@ -25,6 +25,7 @@ jobs:
       ai_bridge: ${{ steps.filter.outputs.ai_bridge }}
       docker_app: ${{ steps.filter.outputs.docker_app }}
       docker_scanner: ${{ steps.filter.outputs.docker_scanner }}
+      docker_thirdparty: ${{ steps.filter.outputs.docker_thirdparty }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +55,9 @@ jobs:
             docker_scanner:
               - 'scanner.Dockerfile'
               - '.dockerignore'
+              - 'docker-compose.yml'
+              - '.github/workflows/ci.yml'
+            docker_thirdparty:
               - 'docker-compose.yml'
               - '.github/workflows/ci.yml'
 
@@ -263,6 +267,49 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+  # EVO-6: the pinned third-party images in docker-compose.yml (Garage,
+  # Litestream). A fixable HIGH/CRITICAL CVE fails the gate; the fix is a
+  # digest bump. The Caddy image joins this job when EVO-4 adds it.
+  docker-thirdparty:
+    name: Container Third-Party (Trivy)
+    needs: [changes]
+    if: needs.changes.outputs.docker_thirdparty == 'true'
+    # Native linux/arm64 matches the Mac mini deploy target.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read pinned images from docker-compose.yml
+        id: images
+        run: |
+          garage=$(sed -n 's|^ *image: *\(dxflrs/garage:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
+          litestream=$(sed -n 's|^ *image: *\(litestream/litestream:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
+          [ -n "$garage" ] && [ -n "$litestream" ] || { echo "Garage or Litestream image is missing or not pinned by digest"; exit 1; }
+          echo "garage=$garage" >> "$GITHUB_OUTPUT"
+          echo "litestream=$litestream" >> "$GITHUB_OUTPUT"
+      - name: Scan Garage image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.images.outputs.garage }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan Litestream image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.images.outputs.litestream }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          # Narrow, expiring ignores for Litestream's Go dependencies.
+          trivyignores: deploy/trivy/litestream.trivyignore
+
   security:
     name: Security (gitleaks, actionlint, zizmor)
     runs-on: ubuntu-latest
@@ -290,7 +337,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, rust, web, scanner, ai-bridge-macos, docker-app, docker-scanner, security]
+    needs: [changes, rust, web, scanner, ai-bridge-macos, docker-app, docker-scanner, docker-thirdparty, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -304,14 +351,15 @@ jobs:
           AI_BRIDGE_RESULT: ${{ needs.ai-bridge-macos.result }}
           DOCKER_APP_RESULT: ${{ needs.docker-app.result }}
           DOCKER_SCANNER_RESULT: ${{ needs.docker-scanner.result }}
+          DOCKER_THIRDPARTY_RESULT: ${{ needs.docker-thirdparty.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
         run: |
-          echo "changes=$CHANGES_RESULT rust=$RUST_RESULT web=$WEB_RESULT scanner=$SCANNER_RESULT ai_bridge=$AI_BRIDGE_RESULT docker_app=$DOCKER_APP_RESULT docker_scanner=$DOCKER_SCANNER_RESULT security=$SECURITY_RESULT"
+          echo "changes=$CHANGES_RESULT rust=$RUST_RESULT web=$WEB_RESULT scanner=$SCANNER_RESULT ai_bridge=$AI_BRIDGE_RESULT docker_app=$DOCKER_APP_RESULT docker_scanner=$DOCKER_SCANNER_RESULT docker_thirdparty=$DOCKER_THIRDPARTY_RESULT security=$SECURITY_RESULT"
           if [ "$CHANGES_RESULT" != "success" ] || [ "$SECURITY_RESULT" != "success" ]; then
             echo "Core gate (changes/security) failed"
             exit 1
           fi
-          for res in "$RUST_RESULT" "$WEB_RESULT" "$SCANNER_RESULT" "$AI_BRIDGE_RESULT" "$DOCKER_APP_RESULT" "$DOCKER_SCANNER_RESULT"; do
+          for res in "$RUST_RESULT" "$WEB_RESULT" "$SCANNER_RESULT" "$AI_BRIDGE_RESULT" "$DOCKER_APP_RESULT" "$DOCKER_SCANNER_RESULT" "$DOCKER_THIRDPARTY_RESULT"; do
             if [ "$res" != "success" ] && [ "$res" != "skipped" ]; then
               echo "Stack job failed with status: $res"
               exit 1

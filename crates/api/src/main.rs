@@ -31,9 +31,10 @@ async fn main() -> anyhow::Result<()> {
     if std::env::args().skip(1).any(|a| a == "--backup-stdout") {
         return backup_to_stdout(arg_value("--db")).await;
     }
-    // JOB-15: "<id>\t<control|admin|user>" per line, for backups.
+    // JOB-15: "<id>\t<control|admin|user>" per line, for backups. EVO-6:
+    // `--paths` adds a third column, the file's path inside the data volume.
     if std::env::args().skip(1).any(|a| a == "--list-dbs") {
-        return list_dbs().await;
+        return list_dbs(std::env::args().skip(1).any(|a| a == "--paths")).await;
     }
 
     // TEMPORARY (EVO-7): compare the two scanners, then exit. Remove in EVO-9.
@@ -154,10 +155,16 @@ async fn backup_urls(config: &AppConfig) -> anyhow::Result<Vec<(String, String, 
     Ok(out)
 }
 
-async fn list_dbs() -> anyhow::Result<()> {
+async fn list_dbs(with_paths: bool) -> anyhow::Result<()> {
     let config = AppConfig::from_env();
-    for (id, kind, _) in backup_urls(&config).await? {
-        println!("{id}\t{kind}");
+    for (id, kind, url) in backup_urls(&config).await? {
+        if !with_paths {
+            println!("{id}\t{kind}");
+            continue;
+        }
+        let path = career_os_api::config::database_relative_path(&config.database_url, &url)
+            .ok_or_else(|| anyhow::anyhow!("database {id} is outside the data directory"))?;
+        println!("{id}\t{kind}\t{path}");
     }
     Ok(())
 }
