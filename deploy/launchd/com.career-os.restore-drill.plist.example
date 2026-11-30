@@ -21,10 +21,10 @@
 
   <key>EnvironmentVariables</key>
   <dict>
-    <!-- docker: Docker Desktop puts it in ~/.docker/bin (or /usr/local/bin if
-         "system" CLI tools are enabled); sqlite3 ships at /usr/bin. -->
+    <!-- docker: OrbStack puts it in ~/.orbstack/bin (Docker Desktop used
+         ~/.docker/bin); sqlite3 ships at /usr/bin. -->
     <key>PATH</key>
-    <string>/Users/your-user/.docker/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    <string>/Users/your-user/.orbstack/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
     <!-- The compose project of the live stack (docker compose -p career-os). -->
     <key>CAREER_OS_COMPOSE_PROJECT</key>
     <string>career-os</string>
