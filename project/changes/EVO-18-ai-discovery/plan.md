@@ -1,6 +1,6 @@
 # EVO-18 plan: small PRs
 
-**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time.** Which PRs wait for the owner is under [Rules for every PR](#rules-for-every-pr). In progress: PRs 1a (#75), 1b (#77) and 2 (#78) are merged; PR 2b (Hacker News) is next to be reviewed. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
+**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time.** Which PRs wait for the owner is under [Rules for every PR](#rules-for-every-pr). In progress: PRs 1a (#75), 1b (#77), 2 (#78) and 2b (#81) are merged, and PR 3 is built. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
 
 Defaults: current roles; every source off until its PR is deployed. The owner fills in the targets file's `discovery:` block on the host. Telegram is dropped.
 
@@ -60,7 +60,7 @@ The owner asked for a lean pass, and why the plan is so many lines, then decided
 
 ### Line budget per PR
 
-Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b, 2 and 2b are measured.** The budgets of the PRs after them assume the original estimates were about 1.5 times too low.
+Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a to 3 are measured.** The budgets of the PRs after them assume the original estimates were about 1.5 times too low.
 
 | PR | Original | Budget | How the budget was reached |
 |---|---|---|---|
@@ -68,7 +68,7 @@ Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b
 | 1b | | 710 (815 measured) | 450 for settings, and 260 for the title and level filter, which moved here from PR 2 with its code |
 | 2 | 900 | 1,090 (1,578 measured, without HN) | with Adzuna; stated years, location and drop counts; 260 moved to 1b |
 | 2b | | 400 (450 measured) | Hacker News, split from PR 2. The worker's estimate, set before any code |
-| 3 | 900 | 1,350 | |
+| 3 | 900 | 1,350 (2,348 measured) | |
 | 4 | 600 | 900 | |
 | 5 | 600 | 850 | |
 | 6 | 700 | 1,050 | |
@@ -174,11 +174,11 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 
 ## PR 3: storage, nightly runner and queue API
 
-- [ ] Migration (next free number): the six `discovery_*` tables and `jobs.discovered_via`.
-- [ ] `discovery/store.rs`: runs, source state, suggestions with unique keys, caps, expiry, the three dedupe rules.
-- [ ] `scheduler.rs`: a time-of-day trigger from UTC, a hard deadline, resume from cursors, users one after another, one run at a time.
-- [ ] `routes/discovery.rs`: list, approve and reject; approval adds a `sources` row (board), calls `ingest_scanned_jobs` (job) or marks a query approved.
-- [ ] **ADR-008** and the `trust.md` discovery section.
+- [x] Migration (next free number): the six `discovery_*` tables and `jobs.discovered_via`.
+- [x] `discovery/store.rs`: runs, source state, suggestions with unique keys, caps, expiry, the three dedupe rules.
+- [x] `scheduler.rs`: a time-of-day trigger from UTC, a hard deadline, resume from cursors, users one after another, one run at a time.
+- [x] `routes/discovery.rs`: list, approve and reject; approval adds a `sources` row (board), calls `ingest_scanned_jobs` (job) or marks a query approved.
+- [x] **ADR-008** and the `trust.md` discovery section.
 - **Tests:** migration on a seeded database; trigger times across midnight and after a restart; the deadline; each dedupe rule; approving twice creates one row; a rejected key never returns; another user can't read or approve; a write without `X-CareerOS-Client` is refused; hit expiry.
 - **Verify:** Rust checks; OpenAPI export.
 
@@ -305,3 +305,16 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 - **Size:** 450 lines against 400: 226 code and 224 tests. No new crates.
 - **Never run against the live API.** The shapes come from the official API documentation and the proposal's live check of the account endpoint. No comment has been fetched from it. All fixtures are invented.
 - **The worker's choices, for review:** the title is the whole headline, so a post that leads with the role isn't lost (a company name can then match a rule); live comments of which none can be read are an error, even if there is only one, so nothing is passed over (once PR 3 stores the cursor, such a night repeats the error until a readable comment follows); `news.ycombinator.com` is denied; 500 calls a run.
+- **Owner:** accepted the four choices above and merged #81 (2026-11-30).
+
+**PR 3**
+
+- **Size:** 2,348 lines against 1,350: 1,297 code (105 of them the migration) and 1,051 tests. The tests are most of the overrun. It is under the stop at 2,700. No new crates.
+- **No source runs yet.** A night makes a run row and no request. No code creates a suggestion, and no function writes a hit: that arrives with EVO-8's guard in PR 6. So no cursor is stored, and none can move past text that was never saved.
+- **Where the pieces are:** the clock and the run are in `discovery/runner.rs`; `scheduler.rs` only starts it, and only with `DISCOVERY_ENABLED`. Cursors are stored with each source's state; the first source to run resumes from them.
+- **Deadline:** no request starts at or after it, so a source stops as it does at a cap. One already sent may finish within its own timeout. A run that is still going 5 minutes later is dropped.
+- **The worker's choices:** a restart during the window waits for the next night, so it can't start the nightly caps again; what could never be approved isn't queued; a board's address must be on a known ATS host that matches its provider and name; approving a board the user already saved links it and leaves it as it is, paused or not; a second decision gets `409 SUGGESTION_CLOSED`; what an approval makes is made before the decision is recorded and is safe to repeat; an expired suggestion is hidden and refused even before a night marks it.
+- **Not in job replies yet:** `jobs.discovered_via` is saved, and PR 5 returns it for the badge.
+- **`.env.example` is untouched,** so this PR changes no deploy or settings file. Its comment "Nothing is scheduled yet" is now out of date: with `DISCOVERY_ENABLED=true` a night runs, with no source. The next PR that stops for the owner fixes it.
+- **Migration:** additive. It runs when the owner next updates the app. As with any migration, an older image then refuses the database, so going back means restoring the backup taken before the update.
+- **For PR 6:** move the dry run's per-source calls into a function the runner shares. The Adzuna key is the admin's alone, and `scheduled_states` gives only ids, so the runner must read each user's role.

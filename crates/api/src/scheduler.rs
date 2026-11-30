@@ -122,6 +122,18 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
+    // Nightly: discovery (EVO-18), only with its kill switch on
+    if state.config.discovery.enabled {
+        let st = state.clone();
+        let mut rx = shutdown_rx.clone();
+        tokio::spawn(async move {
+            tokio::select! {
+                () = crate::discovery::runner::nightly(st) => {}
+                _ = rx.wait_for(|stop| *stop) => {}
+            }
+        });
+    }
+
     // Every 3 days: Enabled ATS board scan
     {
         let st = state;

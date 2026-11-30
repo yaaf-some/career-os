@@ -5,6 +5,7 @@ pub mod commute;
 pub mod contacts;
 pub mod csp_report;
 pub mod descriptions;
+pub mod discovery;
 pub mod files;
 pub mod health;
 pub mod household;
@@ -47,6 +48,7 @@ route_modules!(
     contacts,
     csp_report,
     descriptions,
+    discovery,
     files,
     health,
     household,

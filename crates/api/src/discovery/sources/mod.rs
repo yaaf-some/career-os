@@ -30,7 +30,7 @@ pub enum SourceId {
 }
 
 /// What must show beside a source's job.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct Credit {
     pub text: &'static str,
     pub link: &'static str,

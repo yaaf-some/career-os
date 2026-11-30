@@ -201,7 +201,7 @@ impl std::fmt::Debug for AdzunaKeys {
     }
 }
 
-/// The nightly discovery run (EVO-18). Nothing runs it yet.
+/// The nightly discovery run (EVO-18).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveryRunConfig {
     /// `DISCOVERY_ENABLED`, the kill switch.

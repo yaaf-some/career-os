@@ -68,6 +68,24 @@ fn parse_reference(item: &PostingRequest) -> Option<Reference> {
     (valid_id && is_slug(&board)).then_some((ats, board, id))
 }
 
+/// The posting a URL names on a known ATS, as `provider:board:id` in lower
+/// case, so that two links to one posting compare equal.
+pub(crate) fn posting_ref(url: &str) -> Option<String> {
+    let item = PostingRequest {
+        url: url.trim().to_string(),
+        board_provider: None,
+        board: None,
+    };
+    let (ats, board, id) = parse_reference(&item)?;
+    let provider = match ats {
+        Ats::Greenhouse => "greenhouse",
+        Ats::Ashby => "ashby",
+        // Lever's two regions name postings with unique ids.
+        Ats::Lever { .. } => "lever",
+    };
+    Some(format!("{provider}:{board}:{id}").to_ascii_lowercase())
+}
+
 /// Reads the description from a single-posting response.
 type ReadDescription = fn(&[u8]) -> Result<String, ScanError>;
 

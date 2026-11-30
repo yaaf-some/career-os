@@ -196,6 +196,8 @@ pub struct Pacer {
     /// Outside the per-host lock, so a 429 also stops requests already
     /// waiting for their turn.
     backed_off: Mutex<HashSet<String>>,
+    /// No request starts at or after this: the night's window closes.
+    until: Option<Instant>,
 }
 
 impl Pacer {
@@ -214,10 +216,15 @@ impl Pacer {
         if state.requests >= rule.nightly_cap {
             return Err(refused("the host's nightly cap is used up"));
         }
-        if let Some(done) = state.last_done {
-            let asked = crawl_delay.unwrap_or_default().min(MAX_DELAY);
-            let gap = rule.spacing.max(asked);
-            tokio::time::sleep_until(done + gap).await;
+        let asked = crawl_delay.unwrap_or_default().min(MAX_DELAY);
+        let gap = rule.spacing.max(asked);
+        let due = state.last_done.map(|done| done + gap);
+        let starts = due.unwrap_or_else(Instant::now).max(Instant::now());
+        if self.until.is_some_and(|until| starts >= until) {
+            return Err(refused("the night's window is over"));
+        }
+        if let Some(due) = due {
+            tokio::time::sleep_until(due).await;
             self.check_open(host)?;
         }
         state.requests += 1;
@@ -269,6 +276,13 @@ impl Fetcher {
             robots: Mutex::default(),
             api_calls: AtomicU32::new(0),
         }
+    }
+
+    /// Starts no request at or after `deadline`. A source then stops as it
+    /// does at a cap, keeping what it read.
+    pub fn until(mut self, deadline: Instant) -> Self {
+        self.pacer.until = Some(deadline);
+        self
     }
 
     /// API calls sent so far.
@@ -534,6 +548,31 @@ mod tests {
         {
             assert!(!is_denied(&url(open)), "{open}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_request_starts_at_or_after_the_deadline() {
+        let rule = HostRule {
+            spacing: Duration::from_secs(5),
+            nightly_cap: 20,
+        };
+        let start = Instant::now();
+        let pacer = Pacer {
+            until: Some(start + Duration::from_secs(12)),
+            ..Pacer::default()
+        };
+        // At 0, 5 and 10 seconds. The next would start at 15.
+        for _ in 0..3 {
+            drop(pacer.turn("a.example", rule, None).await.unwrap());
+        }
+        let late = pacer.turn("a.example", rule, None).await.err().unwrap();
+        assert!(late.to_string().contains("window is over"), "{late}");
+        // It is refused at once rather than after the wait.
+        assert_eq!(start.elapsed(), Duration::from_secs(10));
+        // Another host still has time, until the window closes for all.
+        drop(pacer.turn("b.example", rule, None).await.unwrap());
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(pacer.turn("c.example", rule, None).await.is_err());
     }
 
     #[tokio::test(start_paused = true)]
