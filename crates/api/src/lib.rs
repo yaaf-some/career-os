@@ -1035,7 +1035,7 @@ mod tests {
             AppConfig {
                 scheduler_enabled: false,
                 static_dir: Some(dir.to_string_lossy().into_owned()),
-                allowed_tailscale_user: Some("owner@example.test".into()),
+                allowed_auth_user: Some("owner@example.test".into()),
                 auth_open: false,
                 ..AppConfig::default()
             },
