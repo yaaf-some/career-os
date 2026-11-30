@@ -17,7 +17,7 @@ export function GoogleSyncPanel({ connected }: { connected: boolean }) {
   const last = runsQuery.data?.find((r) => r.runType === 'gmail_sync');
 
   return (
-    <div className="rounded-lg border border-hairline bg-raised p-3 text-xs space-y-2">
+    <div className="space-y-2 rounded-md bg-raised p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="text-secondary">Gmail & Calendar sync (twice daily)</span>
         <Button

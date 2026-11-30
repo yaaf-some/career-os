@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn';
 
 // Inputs use --border-control (3:1 against the page), not the faint hairline.
 const FIELD_CLASS =
-  'w-full rounded-lg border border-control bg-canvas px-3 text-sm text-primary placeholder:text-muted outline-none transition-colors focus:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft disabled:opacity-50';
+  'w-full rounded-md border border-control bg-canvas px-3 text-sm text-primary placeholder:text-muted outline-none transition-colors focus:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft disabled:opacity-50';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <BaseInput className={cn(FIELD_CLASS, 'min-h-control py-2', className)} {...props} />;

@@ -180,7 +180,7 @@ export function FitTab({ job }: { job: JobDetail }) {
             onValueChange={setTier}
             options={TIER_OPTIONS}
           />
-          <Button variant="primary" disabled={evaluate.isPending} onClick={run}>
+          <Button disabled={evaluate.isPending} onClick={run}>
             <Sparkles className="h-4 w-4" />
             <span>
               {evaluate.isPending
@@ -215,7 +215,7 @@ export function FitTab({ job }: { job: JobDetail }) {
                   type="button"
                   aria-pressed={e.id === shown?.id}
                   onClick={() => setSelectedId(e.id === evaluations[0]!.id ? null : e.id)}
-                  className="tap-control flex min-h-control w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-hairline px-3 py-2 text-left text-sm text-primary aria-pressed:border-accent aria-pressed:bg-accent-soft"
+                  className="tap-control flex min-h-control w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-transparent bg-raised px-3 py-2 text-left text-sm text-primary aria-pressed:border-accent aria-pressed:bg-accent-soft"
                 >
                   <span className="min-w-0 truncate">{WHEN.format(new Date(e.createdAt))}</span>
                   <span className="text-xs text-muted">

@@ -110,7 +110,7 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
   const edited = note.updatedAt !== note.createdAt;
 
   return (
-    <li className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
+    <li className="space-y-2 py-row">
       {draft === null ? (
         <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-primary">
           {note.body}
@@ -211,7 +211,7 @@ export function NotesCard({ jobId }: { jobId: string }) {
       </div>
       {mutation.isError ? <Notice tone="danger">{errorText(mutation.error)}</Notice> : null}
       {notes.length > 0 ? (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-hairline">
           {notes.map((note) => (
             <NoteItem key={note.id} jobId={jobId} note={note} />
           ))}

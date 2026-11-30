@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { describeGoogleError } from '@/api/client';
-import { Badge, Button, Notice, PaperSheet, Select, useToast, type BadgeVariant } from '@/components/ui';
+import { Badge, Button, Notice, PaperSheet, Select, useToast, type BadgeVariant, ButtonLink, SourceLine } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import {
   useDocStatusMutation,
@@ -50,9 +50,6 @@ const STATUS_OPTIONS: { value: EditableStatus | 'unspecified'; label: string }[]
   { value: 'tbd', label: 'TBD (leave out)' },
 ];
 
-const LINK_BUTTON =
-  'tap-control inline-flex min-h-control-sm items-center justify-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-raised';
-
 export function DocumentCard({
   doc,
   googleConnected,
@@ -91,9 +88,7 @@ export function DocumentCard({
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="text-sm font-medium break-words">{label}</h3>
-            <p className="font-mono-meta mt-1 text-xs break-all text-muted">
-              {doc.path}
-            </p>
+            <SourceLine source={doc.path} className="mt-1 break-all" />
           </div>
         </div>
 
@@ -130,10 +125,16 @@ export function DocumentCard({
 
         <div className="flex flex-wrap items-center gap-2">
           {linked && doc.driveUrl ? (
-            <a href={doc.driveUrl} target="_blank" rel="noopener noreferrer" className={LINK_BUTTON}>
+            <ButtonLink
+              href={doc.driveUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="link"
+              size="sm"
+            >
               <ExternalLink className="h-4 w-4" />
               Open in Google Docs
-            </a>
+            </ButtonLink>
           ) : null}
           {linked ? (
             <>

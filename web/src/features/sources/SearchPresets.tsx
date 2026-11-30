@@ -1,18 +1,6 @@
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import {
-  Button,
-  DialogContent,
-  DialogDescription,
-  DialogRoot,
-  DialogTitle,
-  Input,
-  Notice,
-  PaperSheet,
-  Skeleton,
-  Textarea,
-  useToast,
-} from '@/components/ui';
+import { Button, DialogContent, DialogDescription, DialogRoot, DialogTitle, Input, Notice, PaperSheet, Skeleton, Textarea, useToast, ButtonLink } from '@/components/ui';
 import { usePresetMutations, useSearchPresets, type SearchPreset } from './api';
 import { searchLinks, starterSearches } from './describe';
 
@@ -93,17 +81,18 @@ export function SearchPresets() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {searchLinks(preset.query).map((link) => (
-                    <a
+                    <ButtonLink
                       key={link.label}
                       href={link.href}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Search ${link.label} for ${preset.label}`}
-                      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-raised px-3 text-xs font-medium text-primary"
+                      variant="tonal"
+                      size="sm"
                     >
                       <span>{link.label}</span>
                       <ExternalLink className="h-4 w-4" />
-                    </a>
+                    </ButtonLink>
                   ))}
                 </div>
               </PaperSheet>

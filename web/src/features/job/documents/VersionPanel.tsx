@@ -1,6 +1,6 @@
 import { ExternalLink, FileText, Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Input, Notice, PaperSheet, SegmentedControl, Skeleton } from '@/components/ui';
+import { Button, Input, Notice, PaperSheet, SegmentedControl, Skeleton, ButtonLink, SourceLine } from '@/components/ui';
 import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import {
   MAX_LABEL_CHARS,
@@ -18,16 +18,11 @@ const FOLD_AFTER_CHARS = 900;
 
 function DocLink({ href, label }: { href: string; label: string }) {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-2 text-sm font-medium hover:opacity-90"
-    >
+    <ButtonLink href={href} target="_blank" rel="noopener noreferrer" variant="tonal">
       <FileText className="h-4 w-4 shrink-0 text-muted" />
       <span className="min-w-0 flex-1">{label}</span>
       <ExternalLink className="h-4 w-4 shrink-0 text-muted" />
-    </a>
+    </ButtonLink>
   );
 }
 
@@ -99,7 +94,7 @@ function Preview({ resume, cover }: { resume: string; cover: string }) {
       </Notice>
       <div
         data-testid="doc-preview"
-        className="rounded-lg border border-hairline bg-canvas p-4"
+        className="rounded-md bg-canvas p-4"
       >
         <div
           className={folds && !open ? 'max-h-80 overflow-hidden' : undefined}
@@ -196,9 +191,7 @@ export function VersionPanel({
             <div className="divide-y divide-hairline">
               {detail.data.grounded_bullets.map((b) => (
                 <div key={b.id} className="py-3 text-sm">
-                  <div className="break-words text-xs text-muted">
-                    {b.source_file} → {b.section}
-                  </div>
+                  <SourceLine source={`${b.source_file} → ${b.section}`} />
                   <p className="mt-1 break-words font-medium text-primary">{b.text}</p>
                   <p className="mt-1 text-xs text-secondary">{b.relevance_note}</p>
                 </div>

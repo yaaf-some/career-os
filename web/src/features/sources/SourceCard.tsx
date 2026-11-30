@@ -1,5 +1,5 @@
 import { ExternalLink, Pencil, Radar, Trash2 } from 'lucide-react';
-import { Badge, Button, Monogram, Notice, PaperSheet, Switch, useToast } from '@/components/ui';
+import { Badge, Button, Monogram, Notice, PaperSheet, Switch, useToast, ButtonLink } from '@/components/ui';
 import { useScan, useUpdateSource, type Source } from './api';
 import {
   canUseAshbyEmbed,
@@ -9,9 +9,6 @@ import {
   timeAgo,
   webLink,
 } from './describe';
-
-const LINK_CLASS =
-  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-raised';
 
 export function SourceCard({
   source,
@@ -74,7 +71,7 @@ export function SourceCard({
         <div className="text-xs text-secondary">
           <div>
             {source.last_scanned_at ? (
-              <span title={new Date(source.last_scanned_at).toLocaleString()}>
+              <span className="font-mono-meta" title={new Date(source.last_scanned_at).toLocaleString()}>
                 Last scan {timeAgo(source.last_scanned_at)}
               </span>
             ) : (
@@ -138,10 +135,10 @@ export function SourceCard({
             <span>{scanning ? 'Scanning…' : 'Scan now'}</span>
           </Button>
           {board ? (
-            <a href={board} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
+            <ButtonLink href={board} target="_blank" rel="noopener noreferrer" variant="link" size="sm">
               <span>Job board</span>
               <ExternalLink className="h-4 w-4" />
-            </a>
+            </ButtonLink>
           ) : null}
           <div className="ml-auto flex items-center">
             <Button size="sm" variant="ghost" aria-label={`Edit ${source.company}`} onClick={onEdit}>

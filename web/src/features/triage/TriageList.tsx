@@ -7,7 +7,7 @@ import { scoreColor } from '@/lib/stages';
 import type { VerdictAction } from './api';
 import { relativeAge } from './queue';
 
-const rowButton = 'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-lg';
+const rowButton = 'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-md';
 const checkboxClass = 'h-5 w-5 accent-accent';
 
 function SelectAll({
@@ -77,14 +77,14 @@ export function TriageList({
             <button
               type="button"
               onClick={() => onBulk('skip', chosen)}
-              className="tap-control min-h-control rounded-lg bg-bad-soft px-3 text-sm font-medium text-bad"
+              className="tap-control min-h-control rounded-md bg-bad-soft px-3 text-sm font-medium text-bad"
             >
               Skip {chosen.length}
             </button>
             <button
               type="button"
               onClick={() => onBulk('shortlist', chosen)}
-              className="tap-control min-h-control rounded-lg bg-good px-3 text-sm font-medium text-surface"
+              className="tap-control min-h-control rounded-md bg-good px-3 text-sm font-medium text-surface"
             >
               Save {chosen.length}
             </button>

@@ -169,7 +169,7 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
       {isDirty(tab) ? (
         <div
           data-testid="rules-save-bar"
-          className="paper-floating sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-2 my-2 space-y-2 rounded-lg p-3 md:bottom-3"
+          className="paper-sheet sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-2 my-2 space-y-2 rounded-lg p-3 md:bottom-3"
         >
           {save.isError ? <Notice tone="danger">{save.error.message}</Notice> : null}
           <div className="flex flex-wrap items-center justify-between gap-2">

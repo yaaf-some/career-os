@@ -3,20 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useJobsQuery } from '@/api/queries';
 import type { JobSummary } from '@/api/types';
 import { useAppActions } from '@/components/AppShell';
-import {
-  Button,
-  Empty,
-  Input,
-  Notice,
-  PageHeader,
-  ScoreRing,
-  SegmentedControl,
-  Sheet,
-  SheetClose,
-  SheetTitle,
-  Skeleton,
-  Switch,
-} from '@/components/ui';
+import { Button, Empty, Input, Notice, PageHeader, ScoreRing, SegmentedControl, Sheet, SheetClose, SheetTitle, Skeleton, Switch, buttonClass } from '@/components/ui';
 import { ActionDock } from './ActionDock';
 import type { VerdictAction } from './api';
 import { canAnimate, CardStack, type CardExit } from './CardStack';
@@ -33,7 +20,7 @@ import { TriageList } from './TriageList';
 import { UndoHistory } from './UndoHistory';
 import { describeEntry, useVerdicts, type BulkFailure } from './verdictStore';
 
-const headerButton = 'tap-control paper-sheet relative flex min-h-control min-w-control items-center justify-center rounded-lg text-primary';
+const headerButton = buttonClass('secondary', 'icon', 'relative h-control w-control');
 
 /** True while a keystroke belongs to a field, a dialog or the browser. */
 function shortcutBlocked(e: KeyboardEvent): boolean {
@@ -392,7 +379,7 @@ export function TriageView({
             onOpen={onSelectRole}
           />
           {latest ? (
-            <div className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg py-2 pl-4 pr-2 md:bottom-3">
+            <div className="paper-sheet sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg py-2 pl-4 pr-2 md:bottom-3">
               {lastVerdict}
               <Button className="shrink-0" onClick={undoLatest} aria-label="Undo">
                 <Undo2 className="h-4 w-4" />
@@ -452,7 +439,7 @@ export function TriageView({
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
           <div className="flex items-center justify-between">
             <SheetTitle className="text-sm font-medium">Queue browser</SheetTitle>
-            <SheetClose className="tap-control min-h-control rounded-md bg-raised px-4 text-xs font-medium">
+            <SheetClose className={buttonClass('tonal')}>
               Done
             </SheetClose>
           </div>

@@ -58,6 +58,12 @@ const RULES: Rule[] = [
   { name: 'radius outside sm/md/lg/full', pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|xl|2xl|3xl|4xl)(?![\w-])/ },
   { name: 'arbitrary font size', pattern: /(?<![\w-])text-\[\d+(?:\.\d+)?(?:px|rem)\]/ },
   {
+    // Controls take their height from the density tokens, so the 44px touch
+    // floor and compact density reach all of them.
+    name: 'per-call control height',
+    pattern: /(?<![\w-])min-h-(?:7|8|9|10|11)(?![\w-])/,
+  },
+  {
     // Three content sizes (text-2xl, text-sm, text-xs), so no view can use more.
     // The score figure is text-2xl, or a rem size computed by ScoreRing.
     name: 'font size outside the three content sizes',

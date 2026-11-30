@@ -55,7 +55,7 @@ const DESKTOP_NAV_ITEMS: readonly NavItem[] = [
 const MOBILE_NAV_ITEMS: readonly NavItem[] = DESKTOP_NAV_ITEMS.filter((i) => i.to !== '/sources');
 
 const MOBILE_HEADER_BUTTON =
-  'tap-control flex min-h-control min-w-control items-center justify-center rounded-lg text-secondary hover:bg-raised';
+  'tap-control flex min-h-control min-w-control items-center justify-center rounded-md text-secondary hover:bg-raised';
 
 /** Job pages belong to the Jobs tab. */
 const isActive = (to: NavPath, pathname: string) =>

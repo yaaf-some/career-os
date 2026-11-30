@@ -81,7 +81,7 @@ export function StandingInstructions() {
   const dirty = draft !== null && draft.trim() !== saved;
 
   return (
-    <details className="rounded-lg border border-hairline bg-raised px-3">
+    <details className="rounded-md bg-raised px-3">
       <summary className="flex cursor-pointer flex-wrap items-center gap-2 py-3 text-xs font-medium">
         <span>Standing instructions</span>
         {saved ? <Badge variant="success">On for every job</Badge> : null}

@@ -2,7 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ExternalLink, FileText, Mail } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import { describeAiError } from '@/api/client';
-import { Badge, Button, Input, Monogram, Notice, PaperSheet, Skeleton } from '@/components/ui';
+import { Badge, Button, Input, Monogram, Notice, PaperSheet, Skeleton, ButtonLink } from '@/components/ui';
 import { useGoogleAccountEmail } from '@/features/settings/connections/api';
 import { withGoogleAccount } from '@/features/settings/connections/google';
 import { useFilesIndexQuery, type FilesDoc, type FilesJob } from '../api';
@@ -45,18 +45,19 @@ function DocLink({ doc, email, name }: { doc: FilesDoc; email: string | null; na
     return <span className="text-xs text-muted">{label}: no link saved</span>;
   }
   return (
-    <a
+    <ButtonLink
       href={withGoogleAccount(doc.url, email)}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={`Open ${label.toLowerCase()}, ${name}`}
       title={doc.title}
-      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-raised px-3 text-xs font-medium text-primary"
+      variant="tonal"
+      size="sm"
     >
       <Icon className="h-4 w-4" />
       {label}
       <ExternalLink className="h-4 w-4" />
-    </a>
+    </ButtonLink>
   );
 }
 

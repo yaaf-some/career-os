@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useFetchDescriptionMutation, useSetDescriptionMutation } from '@/api/queries';
-import { Button, PaperSheet } from '@/components/ui';
+import { Button, PaperSheet, Textarea } from '@/components/ui';
 
 const FETCH_RESULT: Record<string, string> = {
   gone: 'The employer no longer lists this posting. You can paste the text if you still have it.',
@@ -31,7 +31,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
         <div className="flex gap-2">
           <Button
             size="sm"
-            variant={text ? 'ghost' : 'primary'}
+            variant={text ? 'ghost' : 'secondary'}
             disabled={fetchMutation.isPending}
             onClick={() => fetchMutation.mutate(jobId)}
           >
@@ -63,12 +63,11 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
 
       {pasting ? (
         <div className="space-y-2">
-          <textarea
+          <Textarea
             aria-label="Job description text"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={12}
-            className="w-full rounded-md border border-hairline bg-surface p-3 text-sm text-primary"
           />
           <Button
             size="sm"

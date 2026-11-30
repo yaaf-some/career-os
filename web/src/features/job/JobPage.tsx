@@ -2,21 +2,9 @@ import { ArrowLeft, Bookmark, ExternalLink, RotateCcw, X } from 'lucide-react';
 import { useJobDetailQuery, useTriageMutation, useUpdateTrackerMutation } from '@/api/queries';
 import type { JobDetail, TriageActionRequest } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
-import {
-  Badge,
-  Button,
-  Empty,
-  Monogram,
-  ScoreRing,
-  Select,
-  Skeleton,
-  StageBadge,
-  TabsList,
-  TabsPanel,
-  TabsRoot,
-  TabsTab,
-  useToast,
-} from '@/components/ui';
+import { Badge, Button, Empty, Monogram, ScoreRing, Select, Skeleton, StageBadge, TabsList, TabsPanel, TabsRoot, TabsTab, useToast, ButtonLink, SourceLine } from '@/components/ui';
+import { sourceLabel } from '@/features/jobs/filters';
+import { relativeAge } from '@/features/triage/queue';
 import { STAGES } from '@/lib/stages';
 import { ActivityTab } from './activity/ActivityTab';
 import { DocumentsTab } from './documents/DocumentsTab';
@@ -83,20 +71,16 @@ function JobActions({ job }: { job: JobDetail }) {
           )}
         </>
       )}
-      <a
-        href={job.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised"
-      >
+      <ButtonLink href={job.url} target="_blank" rel="noopener noreferrer" size="sm">
         <span>Posting</span>
         <ExternalLink className="h-4 w-4" />
-      </a>
+      </ButtonLink>
     </div>
   );
 }
 
 function JobHeader({ job }: { job: JobDetail }) {
+  const found = relativeAge(job.discoveredAt);
   return (
     <header className="paper-sheet space-y-4 rounded-lg p-4">
       <div className="flex items-start gap-4">
@@ -109,6 +93,11 @@ function JobHeader({ job }: { job: JobDetail }) {
           <h1 className="font-serif-title mt-1 text-2xl leading-tight text-primary">
             {job.title}
           </h1>
+          <SourceLine
+            source={sourceLabel(job.source)}
+            detail={found ? `found ${found}` : null}
+            className="mt-1"
+          />
         </div>
         <ScoreRing score={job.matchScore} size={56} />
       </div>

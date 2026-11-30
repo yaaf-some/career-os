@@ -1,5 +1,5 @@
 import { Bookmark, X } from 'lucide-react';
-import { Sheet, SheetClose, SheetTitle } from '@/components/ui';
+import { Sheet, SheetClose, SheetTitle, Button, buttonClass } from '@/components/ui';
 import { tint } from '@/lib/stages';
 import { describeEntry, type EntryStatus, type HistoryEntry } from './verdictStore';
 
@@ -32,7 +32,7 @@ export function UndoHistory({
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div className="flex items-center justify-between">
           <SheetTitle className="text-sm font-medium">Undo history</SheetTitle>
-          <SheetClose className="tap-control min-h-control rounded-md bg-raised px-4 text-xs font-medium">
+          <SheetClose className={buttonClass('tonal')}>
             Done
           </SheetClose>
         </div>
@@ -62,15 +62,15 @@ export function UndoHistory({
                       {detail} · {STATUS[entry.status]}
                     </div>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="tonal"
+                    className="shrink-0"
                     disabled={entry.status === 'undoing'}
                     onClick={() => onUndo(entry.key)}
                     aria-label={`Undo ${describeEntry(entry)}: ${detail}`}
-                    className="tap-control min-h-control shrink-0 rounded-md bg-raised px-4 text-sm font-medium text-accent-strong disabled:opacity-45"
                   >
                     Undo
-                  </button>
+                  </Button>
                 </li>
               );
             })}

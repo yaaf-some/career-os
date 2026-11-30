@@ -2,9 +2,10 @@ import { Banknote, Bookmark, ChevronRight, Clock, ExternalLink, X } from 'lucide
 import { useState, type ReactNode } from 'react';
 import type { JobSummary, ScoreBreakdown } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
-import { Monogram, Notice, ScoreRing } from '@/components/ui';
+import { Monogram, Notice, ScoreRing, SourceLine } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { tint } from '@/lib/stages';
+import { sourceLabel } from '@/features/jobs/filters';
 import { relativeAge, safeExternalUrl } from './queue';
 import type { SwipeHandlers } from './useSwipeGesture';
 
@@ -195,6 +196,11 @@ export function TriageCard({
             {job.title}
           </h2>
           <p className="mt-1 line-clamp-2 text-xs text-secondary">{place}</p>
+          <SourceLine
+            source={sourceLabel(job.source)}
+            detail={found ? `found ${found}` : null}
+            className="mt-1"
+          />
         </div>
         <ScoreRing score={job.matchScore} size={56} />
       </header>
@@ -213,11 +219,6 @@ export function TriageCard({
           {posted ? (
             <Chip icon={<Clock className="h-4 w-4 shrink-0" />}>
               Posted {posted}
-            </Chip>
-          ) : null}
-          {found ? (
-            <Chip>
-              Found {found}
             </Chip>
           ) : null}
           {/* One commute lookup at a time: only for the card being decided. */}

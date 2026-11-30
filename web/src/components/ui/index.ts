@@ -1,5 +1,5 @@
 export { Badge, type BadgeVariant } from './Badge';
-export { Button, type ButtonSize, type ButtonVariant } from './Button';
+export { Button, ButtonLink, buttonClass, type ButtonSize, type ButtonVariant } from './Button';
 export {
   DialogClose,
   DialogContent,
@@ -19,6 +19,7 @@ export { Select, type SelectOption } from './Select';
 export { Separator } from './Separator';
 export { Sheet, SheetClose, SheetDescription, SheetTitle } from './Sheet';
 export { Skeleton } from './Skeleton';
+export { SourceLine } from './SourceLine';
 export { Switch } from './Switch';
 export { TabsList, TabsPanel, TabsRoot, TabsTab } from './Tabs';
 export { ToastProvider, useToast, type ToastInput, type ToastTone } from './Toast';

@@ -2,7 +2,7 @@ import { Bookmark, ExternalLink, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTriageMutation } from '@/api/queries';
 import type { JobDetail } from '@/api/types';
-import { Button, Notice, PaperSheet, useToast } from '@/components/ui';
+import { Button, Notice, PaperSheet, useToast, ButtonLink } from '@/components/ui';
 import { errorText } from './api';
 
 export function KindIcon({ icon: Icon }: { icon: LucideIcon }) {
@@ -44,9 +44,6 @@ export function Section({
   );
 }
 
-const LINK_CLASS =
-  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
-
 export function OutsideLink({
   href,
   label,
@@ -58,10 +55,10 @@ export function OutsideLink({
   children: ReactNode;
 }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={LINK_CLASS}>
+    <ButtonLink href={href} target="_blank" rel="noopener noreferrer" aria-label={label} size="sm">
       <span>{children}</span>
       <ExternalLink aria-hidden="true" className="h-4 w-4" />
-    </a>
+    </ButtonLink>
   );
 }
 

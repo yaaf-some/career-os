@@ -250,7 +250,6 @@ export function TimelineCard({ job }: { job: JobDetail }) {
       trailing={
         adding ? null : (
           <Button
-            variant="primary"
             size="sm"
             onClick={() => {
               mutation.reset();
