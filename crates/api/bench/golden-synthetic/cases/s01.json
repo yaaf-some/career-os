@@ -1,0 +1,22 @@
+{
+  "company": "Acme Robotics",
+  "title": "Senior Platform Engineer",
+  "location": "Remote (US)",
+  "workplace_type": "remote",
+  "url": "https://jobs.example.com/s01",
+  "labels": {
+    "states_pay": true,
+    "jd_extract": {
+      "role_title": "Senior Platform Engineer",
+      "work_mode": "remote",
+      "location": "United States|US",
+      "min_years_exp": 5,
+      "comp_min_usd": 165000,
+      "comp_max_usd": 195000,
+      "must_have_skills": ["Kubernetes", "Rust|Go|Rust or Go", "Terraform", "PostgreSQL"],
+      "nice_to_have_skills": ["Kafka", "robotics telemetry"]
+    },
+    "job_score": { "dealbreaker": false, "recommended_status": "pending_triage", "score_min": 65, "score_max": 100 },
+    "job_eval": { "score_min": 3.5, "score_max": 5.0 }
+  }
+}

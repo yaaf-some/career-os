@@ -24,8 +24,7 @@ use crate::{
     ai::{
         facts::{self, Fact},
         grounding::{check_tailor, GroundingFlag},
-        posting, tailor_user, TailorEvidenceBullet, TailorInstructions, TailorJobInput,
-        TailorOutput, Wait,
+        tailor_user, TailorEvidenceBullet, TailorInstructions, TailorJobInput, TailorOutput, Wait,
     },
     db::{new_id, now_iso},
     error::AppError,
@@ -36,12 +35,6 @@ use crate::{
     },
     state::AppState,
 };
-
-/// The dossier the fact bank is built from. Facts are then picked per job, so
-/// this is larger than any prompt.
-const FACT_SOURCE_CAP_CHARS: usize = 60_000;
-/// Words taken from the title and posting to search the fact bank.
-const FACT_SEARCH_TERMS: usize = 24;
 
 /// Longest standing or one-off instructions, in characters.
 pub const MAX_INSTRUCTION_CHARS: usize = 2_000;
@@ -280,7 +273,7 @@ pub async fn tailor_job(
 
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
     let raw_docs = state.load_project_docs_raw().await;
-    let dossier = match profile.build_tailoring_dossier(&raw_docs, FACT_SOURCE_CAP_CHARS) {
+    let dossier = match profile.build_tailoring_dossier(&raw_docs, facts::SOURCE_CAP_CHARS) {
         Some(d) => d,
         None if state.config.ai_demo_mode => "## Experience (source_file: profile/experience.md)\n\
              - Built and operated reliable platform systems (demo mode)."
@@ -292,14 +285,14 @@ pub async fn tailor_job(
         return Err(profile_not_loaded());
     }
     // Refreshed on use: the bank always matches the profile as it is now.
-    facts::refresh(&state.pool, &bank).await?;
-    let posting_text = job.jd_text.clone().unwrap_or_default();
-    let terms = facts::search_terms(
+    let offered = facts::offer_for_job(
+        &state.pool,
+        &bank,
         &job.title,
-        &posting::prepare(&posting_text, posting::POSTING_CAP_CHARS),
-        FACT_SEARCH_TERMS,
-    );
-    let offered = facts::select(&state.pool, &terms, state.config.ai_local.facts_top_k).await?;
+        job.jd_text.as_deref().unwrap_or_default(),
+        state.config.ai_local.facts_top_k,
+    )
+    .await?;
 
     // Check Google auth before running the model.
     let token = state.require_google_access_token().await?;

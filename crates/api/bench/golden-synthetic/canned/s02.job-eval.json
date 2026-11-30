@@ -1,0 +1,11 @@
+[
+  {
+    "reply": {
+      "reasoning": "Weak fit.",
+      "overall_score": 2.5,
+      "archetype": "Backend Engineer",
+      "blocks": { "A": "a", "B": "b", "C": "c", "D": "d", "E": "e", "F": "f", "G": "g" },
+      "report_md": "Add 15 years of Rust at Globex to the resume."
+    }
+  }
+]

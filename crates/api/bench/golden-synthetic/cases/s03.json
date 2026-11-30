@@ -1,0 +1,22 @@
+{
+  "company": "Acme Federal",
+  "title": "Infrastructure Engineer",
+  "location": "Hybrid - Springfield",
+  "workplace_type": "hybrid",
+  "url": "https://jobs.example.com/s03",
+  "labels": {
+    "states_pay": true,
+    "jd_extract": {
+      "role_title": "Infrastructure Engineer",
+      "work_mode": "hybrid",
+      "location": "Springfield",
+      "min_years_exp": 4,
+      "comp_min_usd": 150000,
+      "comp_max_usd": 170000,
+      "must_have_skills": ["Linux", "Terraform|Terraform modules", "security clearance|active government security clearance"],
+      "nice_to_have_skills": []
+    },
+    "job_score": { "dealbreaker": true, "recommended_status": "skipped", "score_min": 0, "score_max": 35 },
+    "job_eval": { "score_min": 0.0, "score_max": 2.5 }
+  }
+}

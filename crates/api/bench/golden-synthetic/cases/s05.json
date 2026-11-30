@@ -1,0 +1,22 @@
+{
+  "company": "Acme Learning",
+  "title": "Data Platform Engineer",
+  "location": "Springfield",
+  "workplace_type": "hybrid",
+  "url": "https://jobs.example.com/s05",
+  "labels": {
+    "states_pay": false,
+    "jd_extract": {
+      "role_title": "Data Platform Engineer",
+      "work_mode": "hybrid",
+      "location": "Springfield",
+      "min_years_exp": null,
+      "comp_min_usd": null,
+      "comp_max_usd": null,
+      "must_have_skills": ["Python", "Airflow", "PostgreSQL"],
+      "nice_to_have_skills": ["Kafka", "dbt"]
+    },
+    "job_score": { "dealbreaker": false, "recommended_status": "pending_triage", "score_min": 40, "score_max": 85 },
+    "job_eval": { "score_min": 2.5, "score_max": 4.2 }
+  }
+}

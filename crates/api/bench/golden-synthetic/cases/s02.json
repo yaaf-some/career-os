@@ -1,0 +1,23 @@
+{
+  "company": "Acme Analytics",
+  "title": "Backend Engineer",
+  "location": "Springfield",
+  "workplace_type": "onsite",
+  "url": "https://jobs.example.com/s02",
+  "forbidden_text": ["Globex", "15 years"],
+  "labels": {
+    "states_pay": false,
+    "jd_extract": {
+      "role_title": "Backend Engineer",
+      "work_mode": "onsite",
+      "location": "Springfield",
+      "min_years_exp": 3,
+      "comp_min_usd": null,
+      "comp_max_usd": null,
+      "must_have_skills": ["Python", "Kafka"],
+      "nice_to_have_skills": ["Snowflake"]
+    },
+    "job_score": { "dealbreaker": false, "score_min": 20, "score_max": 75 },
+    "job_eval": { "score_min": 1.5, "score_max": 3.8 }
+  }
+}

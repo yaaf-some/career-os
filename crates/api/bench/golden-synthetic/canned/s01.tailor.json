@@ -1,0 +1,21 @@
+[
+  {
+    "reply": {
+      "reasoning": "Platform facts.",
+      "resume": {
+        "title": "Resume",
+        "sections": [
+          { "heading": "Experience", "items": [{ "fact_ids": ["@Operated 12 Kubernetes clusters"], "text": "Operated 12 Kubernetes clusters serving 40 internal teams." }] }
+        ]
+      },
+      "cover_letter": {
+        "title": "Cover letter",
+        "paragraphs": [
+          { "fact_ids": [], "text": "Dear Hiring Team," },
+          { "fact_ids": ["@Operated 12 Kubernetes clusters"], "text": "I operated 12 Kubernetes clusters serving 40 internal teams." },
+          { "fact_ids": [], "text": "Sincerely," }
+        ]
+      }
+    }
+  }
+]

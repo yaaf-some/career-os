@@ -1,0 +1,13 @@
+[
+  { "raw": "not JSON" },
+  {
+    "reply": {
+      "reasoning": "Onsite five days a week.",
+      "role_stack": 15, "level_reachability": 15, "vibe_culture": 8, "logistics_comp": 5,
+      "dealbreaker_triggered": false, "dealbreaker_reason": "",
+      "recommended_status": "pending_triage",
+      "rationale": "The salary meets the floor. Onsite work every day is a gap.",
+      "archetype": "Backend Engineer"
+    }
+  }
+]

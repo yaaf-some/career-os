@@ -26,7 +26,7 @@ use career_os_api::{
         doc_digest_user,
         engine::{run_task, RunSettings},
         facts::{alias, facts_from_dossier, Fact},
-        grounding::check_tailor,
+        grounding::{check_tailor, citations_alone_would_pass},
         jd_extract_user, job_eval_user, job_score_user, job_score_vars,
         local::OllamaProvider,
         prompts, tailor_user, verify_quotes, AiError, AiProvider, AiTask, BoxFuture, ChatRequest,
@@ -238,20 +238,7 @@ fn review_draft(
     for flag in &flags {
         println!("    flag [{}] {} :: {}", flag.doc, flag.reason, flag.item);
     }
-    let every_id: Vec<String> = offered.iter().map(|f| f.id.clone()).collect();
-    let mut cites_all = draft.clone();
-    for item in cites_all
-        .resume
-        .sections
-        .iter_mut()
-        .flat_map(|s| &mut s.items)
-        .chain(&mut cites_all.cover_letter.paragraphs)
-    {
-        item.fact_ids = every_id.clone();
-    }
-    // This says the words and numbers were there and each clause had one fact
-    // behind it, not that the model meant that fact.
-    let citation_only = check_tailor(&cites_all, offered, company, title).is_empty();
+    let citation_only = citations_alone_would_pass(&draft, offered, company, title);
     holds.citation_only += u32::from(citation_only);
     println!("  citation_only={citation_only}");
 }

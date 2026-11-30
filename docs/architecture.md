@@ -38,6 +38,7 @@ See [ADR-007](adr/ADR-007-local-only-ai.md) and [trust.md](trust.md) section 4. 
 - **Tasks:** `job-score` (one job per call), `job-eval` (A–G), `doc-digest`, `tailor`, and `jd-extract` (schema, prompt and quote check only; EVO-11 stores its result). Prompts and schemas are in `crates/api/prompts/`.
 - **Small context:** `posting.rs` strips boilerplate and caps the posting. `facts.rs` splits the tailoring dossier into facts with stable IDs (`profile_facts` plus an FTS5 index, refreshed when a tailor run uses it) and picks the top `AI_FACTS_TOP_K` for the job. The prompt shows them as `F1`…`Fn`, mapped back to the stable IDs before `grounding.rs` checks the result (`claims.rs` reads its words and numbers).
 - **Status:** `GET /api/ai/status` reports whether the model is reachable, installed, loaded and busy, plus the caller's AI calls over the last 24 hours. The footer chip, the offline banner and Settings → AI read it.
+- **Bench (EVO-10c):** `ai-bench` (`src/bin/ai-bench.rs`, `src/bench/`) runs a labelled golden set through the same prompts, fact selection (`facts::offer_for_job`), `run_task`, quote check and grounding check. Reports hold numbers and case IDs only. See `crates/api/prompts/README.md`.
 - **Storage:** migration `0011_local_ai.sql` allows tier `local`, adds `task`, `outcome`, `prompt_version` and `think` to the audit rows, lets a tailor version exist without Docs, and adds `ai_cache` (purged daily, TTL `AI_CACHE_TTL_HOURS`).
 
 ## In-process scanner (EVO-7, not wired in)

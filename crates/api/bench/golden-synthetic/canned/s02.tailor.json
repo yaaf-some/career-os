@@ -1,0 +1,20 @@
+[
+  {
+    "reply": {
+      "reasoning": "Adds a certification no fact states.",
+      "resume": {
+        "title": "Resume",
+        "sections": [
+          { "heading": "Experience", "items": [
+            { "fact_ids": ["@Built REST APIs in Python"], "text": "Certified Kubernetes Administrator." },
+            { "fact_ids": ["F99"], "text": "Built REST APIs in Python for the billing product." }
+          ] }
+        ]
+      },
+      "cover_letter": {
+        "title": "Cover letter",
+        "paragraphs": [{ "fact_ids": [], "text": "Dear Hiring Team," }]
+      }
+    }
+  }
+]

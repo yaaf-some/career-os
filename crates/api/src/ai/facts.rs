@@ -266,6 +266,31 @@ pub fn search_terms(title: &str, posting: &str, max: usize) -> Vec<String> {
     out
 }
 
+/// The dossier the fact bank is built from. Facts are then picked per job, so
+/// this is larger than any prompt.
+pub const SOURCE_CAP_CHARS: usize = 60_000;
+/// Words taken from the title and posting to search the fact bank.
+const FACT_SEARCH_TERMS: usize = 24;
+
+/// The facts a tailor run offers for one job: refreshes the bank from `bank`,
+/// then selects by the title and the cleaned posting. The tailor route and the
+/// bench both use this, so the bench measures what the app does.
+pub async fn offer_for_job(
+    pool: &SqlitePool,
+    bank: &[Fact],
+    title: &str,
+    posting: &str,
+    top_k: usize,
+) -> Result<Vec<Fact>, sqlx::Error> {
+    refresh(pool, bank).await?;
+    let terms = search_terms(
+        title,
+        &super::posting::prepare(posting, super::posting::POSTING_CAP_CHARS),
+        FACT_SEARCH_TERMS,
+    );
+    select(pool, &terms, top_k).await
+}
+
 /// Meta facts, then the `k` facts that best match the terms (FTS5 `bm25`).
 /// With no terms or no match, the first `k` facts in dossier order.
 pub async fn select(

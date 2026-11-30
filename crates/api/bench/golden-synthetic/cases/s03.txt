@@ -1,0 +1,4 @@
+Acme Federal hires an Infrastructure Engineer for a hybrid team in Springfield (three days on site).
+You must hold an active government security clearance on your first day; we cannot sponsor one.
+You will manage Linux servers and Terraform modules. 4+ years of infrastructure experience required.
+Pay: $150,000 - $170,000.

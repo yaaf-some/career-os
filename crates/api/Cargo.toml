@@ -3,6 +3,8 @@ name = "career-os-api"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# `ai-bench` is a second binary; a bare `cargo run` still starts the API.
+default-run = "career-os-api"
 
 [dependencies]
 axum = { workspace = true }

@@ -1,0 +1,14 @@
+Acme Learning is hiring a Data Platform Engineer in Springfield. We work from the office two days a week and from home the rest.
+
+You will run the pipelines our course analytics depend on.
+
+Requirements:
+- Production Python.
+- Experience scheduling pipelines with Airflow.
+- Solid PostgreSQL, including query tuning.
+
+Nice to have:
+- Kafka.
+- dbt.
+
+We offer a competitive salary and a learning budget.

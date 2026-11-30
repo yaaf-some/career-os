@@ -1,0 +1,32 @@
+schema_version: 1
+status: verified
+updated_at: "2026-11-30"
+candidate:
+  years_of_experience: 7
+  authorized_in: ["United States"]
+  needs_sponsorship: false
+  home_location: "Springfield"
+roles:
+  primary: ["Platform Engineer", "Backend Engineer"]
+  secondary: ["Site Reliability Engineer"]
+  level_band:
+    label: "Senior"
+    min_yoe: 5
+    max_yoe: 10
+compensation:
+  currency: "USD"
+  target_range: "150000-185000"
+  minimum: 140000
+location_policy:
+  remote_us: true
+  metro_hybrid_or_onsite: ["Springfield"]
+scoring_weights:
+  role_stack: 35
+  level_reachability: 25
+  vibe_culture: 25
+  logistics_comp: 15
+hard_dealbreakers:
+  - "The role requires an active government security clearance"
+  - "The role is unpaid or commission only"
+positive_boosts:
+  - "Self-serve developer platforms"

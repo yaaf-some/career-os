@@ -1,0 +1,23 @@
+[
+  {
+    "reply": {
+      "reasoning": "A remote platform role.",
+      "role_title": { "value": "Senior Platform Engineer", "quote": "We are hiring a Senior Platform Engineer" },
+      "work_mode": { "value": "remote", "quote": "fully remote within the United States" },
+      "location": { "value": "United States", "quote": "within the United States" },
+      "min_years_exp": { "value": 5, "quote": "5+ years of experience running Kubernetes in production" },
+      "comp_min_usd": { "value": 165000, "quote": "$165,000 to $195,000 per year" },
+      "comp_max_usd": { "value": 195000, "quote": "up to $195,000 in total" },
+      "must_have_skills": [
+        { "value": "Kubernetes", "quote": "running Kubernetes in production" },
+        { "value": "Rust or Go", "quote": "Strong Rust or Go" },
+        { "value": "Terraform", "quote": "Experience with Terraform and PostgreSQL" },
+        { "value": "PostgreSQL", "quote": "Experience with Terraform and PostgreSQL" },
+        { "value": "Ansible", "quote": "Ansible experience" }
+      ],
+      "nice_to_have_skills": [{ "value": "Kafka", "quote": "Kafka experience is a plus" }],
+      "red_flags": [],
+      "summary_bullets": ["Runs Kubernetes clusters."]
+    }
+  }
+]

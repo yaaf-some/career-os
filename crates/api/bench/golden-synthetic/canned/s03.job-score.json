@@ -1,0 +1,12 @@
+[
+  {
+    "reply": {
+      "reasoning": "A clearance is required.",
+      "role_stack": 25, "level_reachability": 20, "vibe_culture": 10, "logistics_comp": 10,
+      "dealbreaker_triggered": true, "dealbreaker_reason": "Requires an active clearance",
+      "recommended_status": "pending_triage",
+      "rationale": "The role requires a clearance.",
+      "archetype": "Infrastructure Engineer"
+    }
+  }
+]

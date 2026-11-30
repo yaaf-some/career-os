@@ -34,4 +34,5 @@
 - **Fact bank:** The user's own profile sources split into single facts, each with a stable ID (`f_` plus a hash of its source, section and text). Tailoring may only cite these.
 - **Fact alias:** The short ID (`F1`, `F2`, …) one tailor run's prompt shows for each offered fact. Rust maps it back to the stable ID; aliases are never stored.
 - **Grounding flag:** A resume or cover letter item that cites no offered fact, states a word or number its cited facts don't, or combines parts that no one cited fact says together. A flagged version is saved without Docs.
+- **Golden set:** Labelled postings plus rendered candidate inputs that `ai-bench` scores a model against. The committed one is invented; the real one stays on the host.
 - **Verbatim quote:** The exact posting text an extracted fact must carry. A fact whose quote isn't in the posting is dropped.

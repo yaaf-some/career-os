@@ -1,0 +1,28 @@
+About Acme Robotics
+Acme Robotics builds warehouse robots used by logistics companies.
+
+The role
+We are hiring a Senior Platform Engineer. This position is fully remote within the United States. You will run our Kubernetes clusters, write internal services in Rust, and improve how forty product teams ship software.
+
+What you will do
+- Operate and upgrade production Kubernetes clusters.
+- Build deployment tooling that product teams use every day.
+- Own our PostgreSQL fleet together with the data team.
+- Take part in a weekly on-call rotation shared by eight engineers.
+
+What you need
+- 5+ years of experience running Kubernetes in production.
+- Strong Rust or Go.
+- Experience with Terraform and PostgreSQL.
+
+Nice to have
+- Kafka experience is a plus.
+- Experience with robotics telemetry.
+
+Compensation
+The base salary range for this role is $165,000 to $195,000 per year.
+
+Benefits
+Medical, dental and vision insurance. 401(k) match. Flexible time off.
+
+Acme Robotics is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability or veteran status.

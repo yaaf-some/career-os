@@ -1,0 +1,17 @@
+[
+  {
+    "reply": {
+      "reasoning": "A true claim with the wrong citation.",
+      "resume": {
+        "title": "Resume",
+        "sections": [
+          { "heading": "Experience", "items": [{ "fact_ids": ["@Strong production: platform"], "text": "I moved 12 Kubernetes clusters to a new minor version with Terraform." }] }
+        ]
+      },
+      "cover_letter": {
+        "title": "Cover letter",
+        "paragraphs": [{ "fact_ids": [], "text": "Dear Hiring Team," }]
+      }
+    }
+  }
+]

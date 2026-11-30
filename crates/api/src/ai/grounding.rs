@@ -405,6 +405,30 @@ fn short(text: &str) -> String {
     }
 }
 
+/// True when a held draft would pass if every item cited every offered fact:
+/// the words and numbers were there and each clause had one fact behind it.
+/// An upper bound on "held for citations only": it does not show that the
+/// model meant that fact.
+pub fn citations_alone_would_pass(
+    out: &TailorOutput,
+    offered: &[Fact],
+    company: &str,
+    title: &str,
+) -> bool {
+    let every_id: Vec<String> = offered.iter().map(|f| f.id.clone()).collect();
+    let mut cites_all = out.clone();
+    for item in cites_all
+        .resume
+        .sections
+        .iter_mut()
+        .flat_map(|s| &mut s.items)
+        .chain(&mut cites_all.cover_letter.paragraphs)
+    {
+        item.fact_ids.clone_from(&every_id);
+    }
+    check_tailor(&cites_all, offered, company, title).is_empty()
+}
+
 /// Checks a tailor output against the facts offered to the run.
 pub fn check_tailor(
     out: &TailorOutput,

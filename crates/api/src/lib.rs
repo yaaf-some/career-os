@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod bench;
 pub mod config;
 pub mod crypto;
 pub mod db;

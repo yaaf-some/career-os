@@ -799,55 +799,65 @@ impl AppState {
     }
 
     pub async fn load_project_doc_digests(&self) -> Vec<String> {
-        let rows: Vec<(String, String)> = match sqlx::query_as(
-            "SELECT title, digest_json FROM project_docs WHERE digest_json IS NOT NULL
-             AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
-        )
-        .fetch_all(&self.pool)
-        .await
-        {
-            Ok(r) => r,
-            Err(err) => {
-                tracing::warn!(error = %err, "failed loading project doc digests");
-                return Vec::new();
-            }
-        };
-
-        rows.into_iter()
-            .filter_map(|(title, raw)| {
-                let d: ProjectDocDigest = serde_json::from_str(&raw).ok()?;
-                let mut parts = vec![format!("{}: {}", title, d.summary)];
-                if !d.stack.is_empty() {
-                    parts.push(format!("Stack: {}", d.stack.join(", ")));
-                }
-                if !d.verified_claims.is_empty() {
-                    parts.push(format!("Claims: {}", d.verified_claims.join("; ")));
-                }
-                Some(parts.join(" | "))
-            })
-            .collect()
+        project_doc_digests(&self.pool).await
     }
 
     pub async fn load_project_docs_raw(&self) -> Vec<(String, String)> {
-        match sqlx::query_as::<_, (String, String)>(
-            "SELECT title, raw_markdown FROM project_docs WHERE length(trim(raw_markdown)) > 0
-             AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
-        )
-        .fetch_all(&self.pool)
-        .await
-        {
-            // Google's export escapes punctuation, which would hide `tbd:` lines.
-            Ok(r) => r
-                .into_iter()
-                .map(|(title, raw)| {
-                    let clean = crate::profile::drive_docs::normalize_google_markdown(&raw);
-                    (title, clean)
-                })
-                .collect(),
-            Err(err) => {
-                tracing::warn!(error = %err, "failed loading raw project docs");
-                Vec::new()
+        project_docs_raw(&self.pool).await
+    }
+}
+
+/// One line per digested project doc, for the score prompt's profile digest.
+pub async fn project_doc_digests(pool: &sqlx::SqlitePool) -> Vec<String> {
+    let rows: Vec<(String, String)> = match sqlx::query_as(
+        "SELECT title, digest_json FROM project_docs WHERE digest_json IS NOT NULL
+         AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
+    )
+    .fetch_all(pool)
+    .await
+    {
+        Ok(r) => r,
+        Err(err) => {
+            tracing::warn!(error = %err, "failed loading project doc digests");
+            return Vec::new();
+        }
+    };
+
+    rows.into_iter()
+        .filter_map(|(title, raw)| {
+            let d: ProjectDocDigest = serde_json::from_str(&raw).ok()?;
+            let mut parts = vec![format!("{}: {}", title, d.summary)];
+            if !d.stack.is_empty() {
+                parts.push(format!("Stack: {}", d.stack.join(", ")));
             }
+            if !d.verified_claims.is_empty() {
+                parts.push(format!("Claims: {}", d.verified_claims.join("; ")));
+            }
+            Some(parts.join(" | "))
+        })
+        .collect()
+}
+
+/// `(title, Markdown)` of each synced project doc, for the eval and tailor dossiers.
+pub async fn project_docs_raw(pool: &sqlx::SqlitePool) -> Vec<(String, String)> {
+    match sqlx::query_as::<_, (String, String)>(
+        "SELECT title, raw_markdown FROM project_docs WHERE length(trim(raw_markdown)) > 0
+         AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
+    )
+    .fetch_all(pool)
+    .await
+    {
+        // Google's export escapes punctuation, which would hide `tbd:` lines.
+        Ok(r) => r
+            .into_iter()
+            .map(|(title, raw)| {
+                let clean = crate::profile::drive_docs::normalize_google_markdown(&raw);
+                (title, clean)
+            })
+            .collect(),
+        Err(err) => {
+            tracing::warn!(error = %err, "failed loading raw project docs");
+            Vec::new()
         }
     }
 }

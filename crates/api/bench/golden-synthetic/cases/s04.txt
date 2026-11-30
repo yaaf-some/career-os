@@ -1,0 +1,29 @@
+About us
+Acme Health makes scheduling software for clinics.
+
+Our values
+We put patients first and write things down.
+
+About the role
+As a Site Reliability Engineer you will keep our scheduling platform available. The team is remote across the United States.
+
+Responsibilities
+- Define service level objectives and alert on them with Prometheus.
+- Lead incident response and write blameless reviews.
+- Remove toil with small tools.
+
+Requirements
+- 4+ years in operations or reliability work.
+- Deep Linux knowledge.
+- Hands-on Prometheus experience.
+
+Bonus
+- Some Go.
+
+Perks
+A home office budget and a yearly offsite.
+
+How to apply
+Send your resume through our careers page.
+
+Acme Health is an equal opportunity employer.
