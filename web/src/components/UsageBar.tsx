@@ -46,13 +46,13 @@ function WindowMeter({
       </div>
       <span
         className={cn(
-          'font-mono-meta font-semibold',
+          'font-mono-meta font-medium',
           percent == null ? 'text-muted' : SEVERITY_TEXT[severity],
         )}
       >
         {formatUsagePercent(percent)}
       </span>
-      <span className="font-mono-meta text-2xs text-muted">
+      <span className="font-mono-meta text-xs text-muted">
         resets {countdown}
       </span>
     </div>
@@ -135,7 +135,7 @@ export function UsageBar({
       <div className="paper-sheet flex items-center gap-2 rounded-md px-3 py-2 text-xs">
         <Sparkles className="h-3.5 w-3.5 text-accent-strong" />
         <span className="font-medium text-muted">Antigravity</span>
-        <span className="font-mono-meta font-semibold">{ag.callsLabel}</span>
+        <span className="font-mono-meta font-medium">{ag.callsLabel}</span>
         <span className={cn('font-medium', agToneClass)}>{ag.label}</span>
       </div>
     </div>

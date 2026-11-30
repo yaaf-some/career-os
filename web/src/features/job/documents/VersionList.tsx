@@ -39,7 +39,7 @@ export function VersionList({
               >
                 <span
                   aria-hidden="true"
-                  className={`font-mono-meta grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+                  className={`font-mono-meta grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-medium ${
                     selected
                       ? 'bg-accent-strong text-accent-ink'
                       : 'bg-raised text-secondary'

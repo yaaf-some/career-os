@@ -30,7 +30,7 @@ export function SearchPresets() {
     <section className="space-y-2" aria-labelledby="saved-searches-title">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="saved-searches-title" className="font-serif-title text-xl">
+          <h2 id="saved-searches-title" className="text-sm font-medium">
             Saved searches
           </h2>
           <p className="text-xs text-muted">
@@ -69,7 +69,7 @@ export function SearchPresets() {
               <PaperSheet className="space-y-2 p-4">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-sm font-semibold">{preset.label}</h3>
+                    <h3 className="break-words text-sm font-medium">{preset.label}</h3>
                     <p className="font-mono-meta line-clamp-2 break-all text-xs text-muted">
                       {preset.query}
                     </p>
@@ -122,7 +122,7 @@ export function SearchPresets() {
       {deleting ? (
         <DialogRoot open onOpenChange={(open) => !open && setDeleting(null)}>
           <DialogContent>
-            <DialogTitle className="font-serif-title text-2xl">Delete this search?</DialogTitle>
+            <DialogTitle className="text-sm font-medium">Delete this search?</DialogTitle>
             <DialogDescription className="mt-2 break-words text-sm text-secondary">
               “{deleting.label}” is removed. Your jobs and sources aren&apos;t affected.
             </DialogDescription>
@@ -167,7 +167,7 @@ function PresetDialog({ preset, onClose }: { preset?: SearchPreset; onClose: () 
   return (
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
-        <DialogTitle className="font-serif-title text-2xl">
+        <DialogTitle className="text-sm font-medium">
           {preset ? 'Edit search' : 'New search'}
         </DialogTitle>
         <DialogDescription className="mt-1 text-xs text-muted">

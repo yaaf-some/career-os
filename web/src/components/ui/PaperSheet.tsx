@@ -38,34 +38,3 @@ export function InsetGroup({
     </section>
   );
 }
-
-export function SectionHeader({
-  title,
-  subtitle,
-  action,
-  serif = false,
-}: {
-  title: string;
-  subtitle?: string;
-  action?: ReactNode;
-  serif?: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1
-          className={cn(
-            serif ? 'font-serif-title text-2xl' : 'text-lg font-medium tracking-tight',
-            'text-primary',
-          )}
-        >
-          {title}
-        </h1>
-        {subtitle ? (
-          <p className="mt-1 text-xs text-muted">{subtitle}</p>
-        ) : null}
-      </div>
-      {action ? <div className="flex items-center gap-2">{action}</div> : null}
-    </div>
-  );
-}

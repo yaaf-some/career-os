@@ -43,7 +43,7 @@ export function SourceCard({
           <Monogram company={source.company} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="min-w-0 break-words text-sm font-semibold">{source.company}</h3>
+              <h3 className="min-w-0 break-words text-sm font-medium">{source.company}</h3>
               <Badge>{providerLabel(source.provider)}</Badge>
               {source.ashby_embed ? <Badge>Embedded board</Badge> : null}
               {!source.enabled ? <Badge variant="warning">Paused</Badge> : null}

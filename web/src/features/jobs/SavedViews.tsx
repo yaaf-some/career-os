@@ -181,7 +181,7 @@ export function SavedViews({
       >
         <div className="min-h-0 overflow-y-auto p-5">
           <div className="flex items-center justify-between gap-3">
-            <SheetTitle className="font-serif-title text-xl">Saved views</SheetTitle>
+            <SheetTitle className="text-sm font-medium">Saved views</SheetTitle>
             <SheetClose className="tap-control rounded-md bg-raised px-3 py-2 text-xs font-medium">
               Done
             </SheetClose>

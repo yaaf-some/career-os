@@ -202,7 +202,7 @@ function Board({
             </div>
             {data.topMatches.length > 0 ? (
               <>
-                <h4 className="text-xs font-semibold text-secondary">Best scored</h4>
+                <h4 className="text-xs font-medium text-secondary">Best scored</h4>
                 <Rows>
                   {data.topMatches.slice(0, 3).map((job) => (
                     <li key={job.id} className="py-2">

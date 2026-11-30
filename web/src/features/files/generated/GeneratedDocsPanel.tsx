@@ -102,7 +102,7 @@ function JobDocs({ job, email }: { job: FilesJob; email: string | null }) {
                   className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2"
                 >
                   <span className="min-w-0 break-words text-xs text-secondary">
-                    <span className="font-semibold">v{version.number}</span>
+                    <span className="font-medium">v{version.number}</span>
                     {version.label ? ` · ${version.label}` : ''} · {day(version.created_at)}
                   </span>
                   <span className="flex flex-wrap gap-2">

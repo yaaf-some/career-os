@@ -40,7 +40,7 @@ export function StatusFooter({
       <PopoverContent side="top" align="start" className="space-y-3">
         <div className="flex items-center justify-between">
           <span className="font-medium text-primary">System status</span>
-          <span className="font-mono-meta text-2xs text-muted">
+          <span className="font-mono-meta text-xs text-muted">
             {demoActive ? 'Demo' : 'Live'}
           </span>
         </div>
@@ -57,7 +57,7 @@ export function StatusFooter({
             </span>
           </div>
           {usage?.claude5h?.resetAt ? (
-            <div className="flex items-center justify-between text-2xs text-muted">
+            <div className="flex items-center justify-between text-xs text-muted">
               <span>5h resets</span>
               <span className="font-mono-meta">{formatResetCountdown(usage.claude5h.resetAt)}</span>
             </div>

@@ -283,7 +283,7 @@ export function JobFilters({
       <Sheet open={open} onOpenChange={setOpen} ariaLabel="Job filters" maxWidthClass="md:max-w-md">
         <div className="min-h-0 space-y-4 overflow-y-auto p-5">
           <div className="flex items-center justify-between gap-3">
-            <SheetTitle className="font-serif-title text-xl">Filters</SheetTitle>
+            <SheetTitle className="text-sm font-medium">Filters</SheetTitle>
             <SheetClose className="tap-control rounded-md bg-raised px-3 py-2 text-xs font-medium">
               Done
             </SheetClose>

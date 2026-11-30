@@ -102,7 +102,7 @@ function JobHeader({ job }: { job: JobDetail }) {
       <div className="flex items-start gap-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-secondary">{job.company}</div>
+          <div className="text-sm font-medium text-secondary">{job.company}</div>
           <div className="text-xs text-muted">
             {[job.location, job.compensation].filter(Boolean).join(' · ')}
           </div>

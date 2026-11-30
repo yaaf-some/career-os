@@ -38,7 +38,7 @@ function NotSetUp({ code }: { code: string | null }) {
   return (
     <div className="min-h-dvh bg-canvas px-4 py-10" data-testid="not-set-up">
       <div className="mx-auto max-w-[520px] space-y-3">
-        <h1 className="font-serif-title text-3xl text-primary">
+        <h1 className="font-serif-title text-2xl text-primary">
           {disabled ? 'Your access is turned off' : "You're not set up yet"}
         </h1>
         <p className="text-sm text-secondary">

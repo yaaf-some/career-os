@@ -62,7 +62,7 @@ export function SourceFormDialog({ source, onClose }: { source?: Source; onClose
   return (
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={DIALOG_CLASS}>
-        <DialogTitle className="font-serif-title text-2xl">{title}</DialogTitle>
+        <DialogTitle className="text-sm font-medium">{title}</DialogTitle>
         <DialogDescription className="mt-1 text-xs text-muted">
           A company&apos;s job board. Scans keep only the postings that pass your search rules.
         </DialogDescription>
@@ -141,7 +141,7 @@ export function DeleteSourceDialog({ source, onClose }: { source: Source; onClos
   return (
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className={DIALOG_CLASS}>
-        <DialogTitle className="font-serif-title text-2xl">Delete {source.company}?</DialogTitle>
+        <DialogTitle className="text-sm font-medium">Delete {source.company}?</DialogTitle>
         <DialogDescription className="mt-2 text-sm text-secondary">
           {jobs === 0
             ? 'No saved jobs are linked to this source. '

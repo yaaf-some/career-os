@@ -56,7 +56,7 @@ function Wins({
       )}
       {data.milestones.length > 0 ? (
         <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-secondary">
+          <h4 className="text-xs font-medium text-secondary">
             Reached in the last 14 days
           </h4>
           <Rows>

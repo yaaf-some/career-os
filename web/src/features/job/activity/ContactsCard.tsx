@@ -149,7 +149,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
           <div className="flex items-start gap-3">
             <Monogram company={contact.name} />
             <div className="min-w-0 flex-1">
-              <p className="break-words text-sm font-semibold text-primary">
+              <p className="break-words text-sm font-medium text-primary">
                 {contact.name}
               </p>
               <p className="break-words text-xs text-secondary">

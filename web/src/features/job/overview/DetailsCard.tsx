@@ -32,7 +32,6 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
     <Field label={label} className={extra?.className}>
       {/* 16px on phones stops iOS from zooming into the focused field. */}
       <Input
-        className="max-sm:!text-base"
         value={form[key]}
         inputMode={extra?.inputMode}
         placeholder={extra?.placeholder}

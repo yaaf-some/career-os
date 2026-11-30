@@ -29,7 +29,7 @@ function DisconnectDialog({
   return (
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
-        <DialogTitle className="font-serif-title text-xl">Disconnect Google?</DialogTitle>
+        <DialogTitle className="text-sm font-medium">Disconnect Google?</DialogTitle>
         <DialogDescription className="text-sm text-secondary">
           Career OS deletes its saved Google sign-in. Gmail and Calendar sync, drafts, reminders and
           Google Docs stop until you connect again. Nothing in your Google account is deleted.

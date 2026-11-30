@@ -38,7 +38,7 @@ function RulesDialog({
     <DialogRoot open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85dvh] space-y-4 overflow-y-auto">
         <div className="space-y-1">
-          <DialogTitle className="text-base font-medium">{title}</DialogTitle>
+          <DialogTitle className="text-sm font-medium">{title}</DialogTitle>
           <DialogDescription className="text-xs text-secondary">
             {description}
           </DialogDescription>

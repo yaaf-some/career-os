@@ -46,7 +46,7 @@ function Overview({ rules }: { rules: RulesResponse }) {
   return (
     <div className="space-y-3 px-4 py-4">
       <div>
-        <div className="font-serif-title text-xl leading-snug text-primary">
+        <div className="text-sm font-medium text-primary">
           {t.roles.primary.join(', ') || 'No target roles yet'}
         </div>
         <p className="mt-1 text-xs text-muted">

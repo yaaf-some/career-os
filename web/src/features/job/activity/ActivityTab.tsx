@@ -23,7 +23,7 @@ export function ActivityTab({ job }: { job: JobDetail }) {
           <button
             key={jump.id}
             type="button"
-            className="tap-control min-h-control-sm rounded-full bg-raised px-3 text-xs font-semibold text-secondary hover:text-primary"
+            className="tap-control min-h-control-sm rounded-full bg-raised px-3 text-xs font-medium text-secondary hover:text-primary"
             onClick={() =>
               document.getElementById(jump.id)?.scrollIntoView({ behavior: 'smooth' })
             }

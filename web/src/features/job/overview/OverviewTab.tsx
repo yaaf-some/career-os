@@ -24,7 +24,6 @@ export function OverviewTab({ job, onDeleted }: { job: JobDetail; onDeleted: () 
           score={job.matchScore}
           breakdown={job.scoreBreakdown}
           source={job.source}
-          compact
         />
         {job.matchSummary ? (
           <p className="text-sm leading-relaxed text-secondary">

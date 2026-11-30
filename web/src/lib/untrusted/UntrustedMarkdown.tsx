@@ -107,7 +107,7 @@ function inline(text: string): ReactNode[] {
     }
     if (part.startsWith('**')) {
       return (
-        <strong key={index} className="font-semibold text-primary">
+        <strong key={index} className="font-medium text-primary">
           {part.slice(2, -2)}
         </strong>
       );
@@ -128,8 +128,8 @@ function renderBlock(block: Block, key: number, variant: MarkdownVariant): React
           key={key}
           className={
             block.level <= 2
-              ? 'font-serif-title pt-1 text-lg text-primary'
-              : 'pt-1 text-sm font-semibold text-primary'
+              ? 'pt-1 text-sm font-medium text-primary'
+              : 'pt-1 text-sm font-medium text-primary'
           }
         >
           {inline(block.text)}
@@ -158,7 +158,7 @@ function renderBlock(block: Block, key: number, variant: MarkdownVariant): React
                   {row.map((cell, c) => (
                     <td
                       key={c}
-                      className={`py-2 pr-3 align-top ${r === 0 ? 'font-semibold text-primary' : ''}`}
+                      className={`py-2 pr-3 align-top ${r === 0 ? 'font-medium text-primary' : ''}`}
                     >
                       {inline(cell)}
                     </td>

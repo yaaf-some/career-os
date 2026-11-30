@@ -55,7 +55,7 @@ function Card({
         <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 gap-2 text-left">
           <Monogram company={entry.company} size="sm" />
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-sm font-semibold text-primary">
+            <span className="line-clamp-2 text-sm font-medium text-primary">
               {entry.title}
             </span>
             <span className="block truncate text-xs text-muted">{entry.company}</span>
@@ -188,7 +188,7 @@ export function TrackerView({
 
   return (
     <div className="min-w-0 space-y-3" data-testid="tracker-view">
-      {embedded ? null : <h1 className="font-serif-title text-3xl">Board</h1>}
+      {embedded ? null : <h1 className="font-serif-title text-2xl">Board</h1>}
       {failure ? (
         <Notice tone="danger">
           <div className="flex items-center justify-between gap-3">
@@ -238,7 +238,7 @@ export function TrackerView({
                     borderColor: over ? column.color : 'transparent',
                   }}
                 >
-                  <h2 className="flex items-center justify-between gap-2 px-1 pb-2 text-sm font-semibold">
+                  <h2 className="flex items-center justify-between gap-2 px-1 pb-2 text-sm font-medium">
                     <span className="flex items-center gap-2">
                       <span
                         className="h-2.5 w-2.5 rounded-full"
@@ -291,7 +291,7 @@ export function TrackerView({
                   <div
                     key={s.id}
                     data-drop-stage={s.id}
-                    className="flex min-h-12 items-center justify-center rounded-md border-2 px-1 text-center text-xs font-semibold"
+                    className="flex min-h-12 items-center justify-center rounded-md border-2 px-1 text-center text-xs font-medium"
                     style={{
                       backgroundColor: tint(s.color, drag.over === s.id ? 34 : 12),
                       borderColor: drag.over === s.id ? s.color : 'transparent',
@@ -303,7 +303,7 @@ export function TrackerView({
               </div>
               <div
                 aria-hidden="true"
-                className="paper-floating pointer-events-none fixed left-0 top-0 z-[60] max-w-[220px] truncate rounded-lg px-3 py-2 text-xs font-semibold"
+                className="paper-floating pointer-events-none fixed left-0 top-0 z-[60] max-w-[220px] truncate rounded-lg px-3 py-2 text-xs font-medium"
                 style={{
                   transform: `translate(${drag.x - 24}px, ${drag.y - 56}px) rotate(-2deg)`,
                 }}

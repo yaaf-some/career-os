@@ -85,7 +85,7 @@ function Evaluation({ evaluation }: { evaluation: EvaluationView }) {
   return (
     <div className="space-y-3" data-testid="evaluation">
       <PaperSheet className="space-y-2 p-4">
-        <p className="font-serif-title text-lg text-primary">{evaluation.verdict}</p>
+        <p className="text-sm font-medium text-primary">{evaluation.verdict}</p>
         <div className="flex flex-wrap items-center gap-2">
           {evaluation.tier ? <Badge>{tierLabel(evaluation.tier)}</Badge> : null}
           {evaluation.ranBy ? <Badge>{evaluation.ranBy}</Badge> : null}

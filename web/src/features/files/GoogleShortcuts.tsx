@@ -72,14 +72,14 @@ export function GoogleShortcuts() {
                   <ExternalLink className="h-4 w-4 text-muted" />
                 </span>
                 <span className="text-sm font-medium text-primary">{label}</span>
-                <span className="text-2xs leading-snug text-muted">{hint}</span>
+                <span className="text-xs leading-snug text-muted">{hint}</span>
               </a>
             </li>
           ) : null,
         )}
       </ul>
       {unset.length > 0 ? (
-        <p className="break-words px-1 text-2xs text-muted">
+        <p className="break-words px-1 text-xs text-muted">
           To link more folders here, set {unset.join(' and ')} in .env.
         </p>
       ) : null}

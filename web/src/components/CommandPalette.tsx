@@ -334,7 +334,7 @@ export function CommandPalette({
                       ) : null}
                     </span>
                   </span>
-                  <span className="text-2xs text-muted">{item.group}</span>
+                  <span className="text-xs text-muted">{item.group}</span>
                 </button>
               );
             })

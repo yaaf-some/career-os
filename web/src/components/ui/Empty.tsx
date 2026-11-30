@@ -19,7 +19,7 @@ export function Empty({
         className,
       )}
     >
-      <div className="font-serif-title text-xl text-primary">{title}</div>
+      <div className="text-sm font-medium text-primary">{title}</div>
       {description ? <p className="text-sm text-secondary">{description}</p> : null}
       {action ? <div className="pt-2">{action}</div> : null}
     </div>

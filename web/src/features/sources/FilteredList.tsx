@@ -37,7 +37,7 @@ export function FilteredList({
         <span className="flex items-center gap-2">
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           <span>
-            <span className="block text-sm font-semibold">Filtered out by scans</span>
+            <span className="block text-sm font-medium">Filtered out by scans</span>
             <span className="block text-xs text-muted">
               See why, and keep the ones the filters got wrong
             </span>

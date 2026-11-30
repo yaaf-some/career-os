@@ -76,7 +76,7 @@ function Wizard({ status }: { status: OnboardingStatus }) {
         <p className="text-xs font-medium text-accent-strong">
           Step {index + 1} of {STEPS.length}
         </p>
-        <h1 className="font-serif-title text-3xl text-primary">Set up Career OS</h1>
+        <h1 className="font-serif-title text-2xl text-primary">Set up Career OS</h1>
       </header>
       <ol className="flex flex-wrap gap-2" aria-label="Setup steps">
         {STEPS.map((s, i) => (
@@ -129,7 +129,7 @@ function WelcomeStep({ name }: { name: string }) {
   return (
     <PaperSheet>
       <div className="space-y-3 px-4 py-4 text-sm text-secondary">
-        <p className="text-base text-primary">Hi {name}, welcome to Career OS.</p>
+        <p className="text-sm text-primary">Hi {name}, welcome to Career OS.</p>
         <p>
           Career OS finds jobs that fit you, keeps track of where you applied, and helps write
           resumes and cover letters from what you tell it. Your data is your own: other people in

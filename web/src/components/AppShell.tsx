@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:justify-between border-r border-hairline bg-sidebar p-4">
           <div className="space-y-5">
             <div className="flex items-center justify-between px-2 pt-1">
-              <span className="text-base font-medium tracking-tight text-primary">
+              <span className="text-sm font-medium tracking-tight text-primary">
                 Career OS
               </span>
               <div className="flex items-center gap-2">

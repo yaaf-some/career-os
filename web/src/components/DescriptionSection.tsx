@@ -68,7 +68,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={12}
-            className="w-full rounded-md border border-hairline bg-surface p-3 text-base text-primary sm:text-sm"
+            className="w-full rounded-md border border-hairline bg-surface p-3 text-sm text-primary"
           />
           <Button
             size="sm"

@@ -35,7 +35,7 @@ export function MoveDialog({
       }}
     >
       <DialogContent className={DIALOG}>
-        <DialogTitle className="font-serif-title text-2xl">Create {count}?</DialogTitle>
+        <DialogTitle className="text-sm font-medium">Create {count}?</DialogTitle>
         <DialogDescription className="mt-1 text-sm text-secondary">
           They will be created in{' '}
           {destination.folderUrl ? (
@@ -106,7 +106,7 @@ export function UnlinkDialog({ doc, onClose }: { doc: ProfileDocItem; onClose: (
       }}
     >
       <DialogContent className={DIALOG}>
-        <DialogTitle className="font-serif-title text-2xl">Unlink {docLabel(doc)}?</DialogTitle>
+        <DialogTitle className="text-sm font-medium">Unlink {docLabel(doc)}?</DialogTitle>
         <DialogDescription className="mt-1 text-sm text-secondary">
           {afterUnlink(doc)} The Google Doc stays in your Drive.
         </DialogDescription>

@@ -61,7 +61,7 @@ function JobRowBody({ job }: { job: JobSummary }) {
     <>
       <Monogram company={job.company} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-primary">
+        <span className="block truncate text-sm font-medium text-primary">
           {job.title}
         </span>
         <span className="block truncate text-xs text-muted">
@@ -257,7 +257,7 @@ export function JobsView({
             <Notice tone="danger">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
-                  <p className="font-semibold">
+                  <p className="font-medium">
                     {report.summary}. {report.failures.length} not changed:
                   </p>
                   <ul className="space-y-1">

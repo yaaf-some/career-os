@@ -34,6 +34,11 @@ interface Rule {
   allow?: (rel: string, line: string) => boolean;
 }
 
+/** EVO-13 owns the triage verdict dock and the swipe stamps. */
+const deckOwned = (rel: string, line: string) =>
+  rel === 'features/triage/ActionDock.tsx' ||
+  (rel === 'features/triage/TriageCard.tsx' && line.includes('border-[3px]'));
+
 const RULES: Rule[] = [
   { name: 'raw hex color', pattern: /(?<![\w&/])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b(?![\w-])/ },
   { name: 'rgb()/hsl() color', pattern: /\b(?:rgba?|hsla?)\(/ },
@@ -52,6 +57,33 @@ const RULES: Rule[] = [
   { name: 'arbitrary radius', pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-\[\d+(?:\.\d+)?px\]/ },
   { name: 'radius outside sm/md/lg/full', pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|xl|2xl|3xl|4xl)(?![\w-])/ },
   { name: 'arbitrary font size', pattern: /(?<![\w-])text-\[\d+(?:\.\d+)?(?:px|rem)\]/ },
+  {
+    // Three content sizes (text-2xl, text-sm, text-xs), so no view can use more.
+    // The score figure is text-2xl, or a rem size computed by ScoreRing.
+    name: 'font size outside the three content sizes',
+    pattern: /(?<![\w-])text-(?:base|lg|xl|[3-9]xl)(?![\w-])/,
+    allow: deckOwned,
+  },
+  {
+    // Named exception: tab-bar labels. Keycaps use the .keycap class.
+    name: 'text-2xs outside the tab bar',
+    pattern: /(?<![\w-])text-2xs(?![\w-])/,
+    allow: (rel, line) => rel === 'components/AppShell.tsx' && line.includes('flex-col'),
+  },
+  {
+    name: 'font weight other than 400 or 500',
+    pattern: /(?<![\w-])font-(?:thin|extralight|light|semibold|bold|extrabold|black)(?![\w-])/,
+    allow: deckOwned,
+  },
+  {
+    name: 'uppercase label',
+    pattern: /(?<![\w:-])uppercase(?![\w-])/,
+    allow: deckOwned,
+  },
+  {
+    name: 'serif outside a page or job title (text-2xl)',
+    pattern: /^(?!.*(?<![\w-])text-2xl(?![\w-])).*(?<![\w-])font-serif-title(?![\w-])/,
+  },
   {
     // In Tailwind v4 `outline-none` sets --tw-outline-style: none, which
     // `focus-visible:outline-2` then reads, so the focus ring never shows.
@@ -79,6 +111,14 @@ function violations(rule: Rule): string[] {
 describe('UI design contract', () => {
   it.each(RULES.map((r) => [r.name, r] as const))('no %s', (_name, rule) => {
     expect(violations(rule)).toEqual([]);
+  });
+
+  it('keeps fields at 16px on small screens, above the utilities that size them', () => {
+    const css = readFileSync(join(SRC, 'index.css'), 'utf8');
+    const utilities = css.slice(css.indexOf('@layer utilities {'));
+    expect(utilities).toMatch(
+      /:root :is\(input:not\(\[type="checkbox"\], \[type="radio"\]\), select, textarea\) \{\s*font-size: max\(1rem, 16px\);/,
+    );
   });
 
   it('has no bordered card nested inside another card in the same file', () => {

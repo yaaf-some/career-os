@@ -43,7 +43,7 @@ function MoveResults({
         const outcome = OUTCOMES[r.outcome];
         return (
           <Notice key={r.key} tone={outcome.tone}>
-            <span className="font-semibold">{docLabel(doc ?? { key: r.key, name: r.key })}: </span>
+            <span className="font-medium">{docLabel(doc ?? { key: r.key, name: r.key })}: </span>
             {outcome.text}
             {r.message ? <span className="mt-1 block break-words">{r.message}</span> : null}
             {r.driveUrl ? (
@@ -114,7 +114,7 @@ export function ProfileDocsPanel() {
       {documents.length > 0 ? (
         <PaperSheet className="space-y-3 px-4 py-4">
           <div>
-            <p className="font-serif-title text-xl leading-snug">
+            <p className="text-sm font-medium">
               {linked} of {documents.length} in Google Docs
             </p>
             <Meter

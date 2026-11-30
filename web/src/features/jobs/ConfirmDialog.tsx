@@ -40,7 +40,7 @@ export function ConfirmDialog({
           }}
         >
           <div>
-            <DialogTitle className="font-serif-title text-xl">{title}</DialogTitle>
+            <DialogTitle className="text-sm font-medium">{title}</DialogTitle>
             {description ? (
               <DialogDescription className="mt-2 text-sm text-secondary">
                 {description}

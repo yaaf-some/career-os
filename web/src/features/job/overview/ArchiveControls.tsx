@@ -90,7 +90,7 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
 
       <DialogRoot open={confirming} onOpenChange={setConfirming}>
         <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
-          <DialogTitle className="font-serif-title text-xl">Delete this job for good?</DialogTitle>
+          <DialogTitle className="text-sm font-medium">Delete this job for good?</DialogTitle>
           <DialogDescription className="break-words text-sm text-secondary">
             {job.title} at {job.company} will be removed along with its notes, tags, contact links,
             activity history, fit evaluations, application stage and follow-up, email draft,

@@ -81,7 +81,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={renaming ? `New name for tag ${renaming}` : 'New tag'}
-          className="min-w-0 flex-1 basis-40 max-sm:!text-base"
+          className="min-w-0 flex-1 basis-40"
           placeholder={renaming ? 'New name' : 'Add a tag'}
           maxLength={40}
           value={draft}
@@ -119,7 +119,6 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
         <Textarea
           aria-label="Edit note"
           rows={4}
-          className="max-sm:!text-base"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
@@ -196,7 +195,6 @@ export function NotesCard({ jobId }: { jobId: string }) {
         <Textarea
           aria-label="New note"
           rows={2}
-          className="max-sm:!text-base"
           placeholder="Anything worth remembering about this job"
           maxLength={10000}
           value={draft}

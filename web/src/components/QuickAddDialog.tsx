@@ -87,7 +87,7 @@ export function QuickAddDialog({
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <SheetTitle className="font-serif-title text-xl text-primary">
+            <SheetTitle className="text-sm font-medium text-primary">
               Add job posting
             </SheetTitle>
             <SheetDescription className="mt-1 text-xs text-muted">
@@ -176,7 +176,7 @@ export function QuickAddDialog({
 
           {duplicate ? (
             <Notice tone="warning">
-              <p className="font-semibold">
+              <p className="font-medium">
                 You already have this job: {duplicate.title} at {duplicate.company}.
               </p>
               <p className="mt-1">

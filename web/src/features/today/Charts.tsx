@@ -23,7 +23,7 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
                 {current ? ' (this week)' : ''}
               </span>
               <span aria-hidden="true" className="block">
-                <span className="font-mono-meta block text-xs font-semibold text-primary">
+                <span className="font-mono-meta block text-xs font-medium text-primary">
                   {week.count}
                 </span>
                 <span className="mt-1 flex h-24 items-end">
@@ -38,8 +38,8 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
                 </span>
                 <span
                   className={cn(
-                    'mt-1 block truncate text-2xs text-muted',
-                    current && 'font-semibold text-primary',
+                    'mt-1 block truncate text-xs text-muted',
+                    current && 'font-medium text-primary',
                   )}
                 >
                   {current ? 'Now' : SHORT_DATE.format(week.start)}
@@ -86,7 +86,7 @@ export function Funnel({ steps }: { steps: { stage: string; count: number }[] })
               <div className="flex items-baseline justify-between gap-3 text-xs">
                 <span className="font-medium text-primary">{style.label}</span>
                 <span className="text-right text-muted">
-                  <span className="font-mono-meta text-sm font-semibold text-primary">
+                  <span className="font-mono-meta text-sm font-medium text-primary">
                     {step.count}
                   </span>
                   {previous && previous.count > 0

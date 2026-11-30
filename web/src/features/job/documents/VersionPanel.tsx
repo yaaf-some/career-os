@@ -138,7 +138,7 @@ export function VersionPanel({
       <PaperSheet className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="font-serif-title break-words text-lg">{versionName(version)}</h3>
+            <h3 className="break-words text-sm font-medium">{versionName(version)}</h3>
             <p className="text-xs text-muted">
               {formatWhen(version.created_at)} · {version.tier} · {version.provider}{' '}
               {version.model}

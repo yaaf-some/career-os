@@ -119,7 +119,7 @@ function Description({ job }: { job: JobSummary }) {
   const long = text.length > 280 || text.split('\n').length > 6;
   return (
     <section className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+      <h3 className="text-xs font-medium text-muted">
         From the posting
       </h3>
       {/* Expanded text is for reading and selecting, so a drag on it never swipes. */}
@@ -191,7 +191,7 @@ export function TriageCard({
       <header className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-serif-title line-clamp-3 break-words text-xl leading-tight">
+          <h2 className="font-serif-title line-clamp-3 break-words text-2xl leading-tight">
             {job.title}
           </h2>
           <p className="mt-1 line-clamp-2 text-xs text-secondary">{place}</p>
@@ -231,7 +231,7 @@ export function TriageCard({
         ) : null}
 
         <section className="space-y-3 rounded-lg bg-raised p-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+          <h3 className="text-xs font-medium text-muted">
             Why this score
           </h3>
           <p className="text-sm leading-relaxed">

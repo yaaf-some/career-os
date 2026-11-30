@@ -121,7 +121,7 @@ export function BulkBar({
       className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 space-y-2 rounded-lg p-3 md:bottom-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-primary" aria-live="polite">
+        <span className="text-sm font-medium text-primary" aria-live="polite">
           {busy ? 'Working…' : `${selected.length} selected`}
         </span>
         <span className="flex gap-1">

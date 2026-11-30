@@ -451,7 +451,7 @@ export function TriageView({
       >
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
           <div className="flex items-center justify-between">
-            <SheetTitle className="text-base font-medium">Queue browser</SheetTitle>
+            <SheetTitle className="text-sm font-medium">Queue browser</SheetTitle>
             <SheetClose className="tap-control min-h-control rounded-md bg-raised px-4 text-xs font-medium">
               Done
             </SheetClose>

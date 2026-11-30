@@ -6,12 +6,10 @@ export function FitHorizon({
   score,
   breakdown,
   source,
-  compact = false,
 }: {
   score: number | null;
   breakdown?: ScoreBreakdown | null;
   source?: string;
-  compact?: boolean;
 }) {
   const highConviction = score !== null && score >= 75;
   const rolePct = breakdown ? Math.max(0, Math.min(35, breakdown.roleStack)) : 0;
@@ -25,8 +23,7 @@ export function FitHorizon({
         <div className="flex items-baseline gap-2">
           <span
             className={cn(
-              'font-mono-meta font-medium',
-              compact ? 'text-xl' : 'text-2xl',
+              'font-mono-meta text-2xl font-medium',
               highConviction ? 'text-good' : 'text-primary',
             )}
           >

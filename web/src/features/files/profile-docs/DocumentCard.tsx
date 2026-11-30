@@ -90,7 +90,7 @@ export function DocumentCard({
       <article className="space-y-3 px-4 py-4" data-testid={`profile-doc-${doc.key}`}>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h3 className="font-serif-title text-xl leading-tight break-words">{label}</h3>
+            <h3 className="text-sm font-medium break-words">{label}</h3>
             <p className="font-mono-meta mt-1 text-xs break-all text-muted">
               {doc.path}
             </p>

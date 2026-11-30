@@ -77,14 +77,14 @@ export function TriageList({
             <button
               type="button"
               onClick={() => onBulk('skip', chosen)}
-              className="tap-control min-h-control rounded-lg bg-bad-soft px-3 text-sm font-semibold text-bad"
+              className="tap-control min-h-control rounded-lg bg-bad-soft px-3 text-sm font-medium text-bad"
             >
               Skip {chosen.length}
             </button>
             <button
               type="button"
               onClick={() => onBulk('shortlist', chosen)}
-              className="tap-control min-h-control rounded-lg bg-good px-3 text-sm font-semibold text-surface"
+              className="tap-control min-h-control rounded-lg bg-good px-3 text-sm font-medium text-surface"
             >
               Save {chosen.length}
             </button>
@@ -121,7 +121,7 @@ export function TriageList({
                     {[job.company, job.location].filter(Boolean).join(' · ')}
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <span className="font-mono-meta inline-flex items-center gap-1 rounded-full bg-raised px-2 py-1 font-semibold text-primary">
+                    <span className="font-mono-meta inline-flex items-center gap-1 rounded-full bg-raised px-2 py-1 font-medium text-primary">
                       <span
                         aria-hidden="true"
                         className="h-2 w-2 rounded-full"

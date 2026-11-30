@@ -60,7 +60,7 @@ export function CommuteBadgeDisplay({
       <Icon className="h-4 w-4 shrink-0" />
       <span>{label}</span>
       {!compact && commute.originArea && !commute.isRemote ? (
-        <span className="font-sans text-2xs opacity-80">from {commute.originArea}</span>
+        <span className="font-sans text-xs opacity-80">from {commute.originArea}</span>
       ) : null}
     </span>
   );

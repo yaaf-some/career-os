@@ -30,7 +30,7 @@ export function StatTile({
         onClick && 'tap-control',
       )}
     >
-      <div className="font-mono-meta text-2xl font-semibold leading-none text-primary">
+      <div className="font-mono-meta text-2xl font-medium leading-none text-primary">
         {value}
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs font-medium text-secondary">

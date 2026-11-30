@@ -19,7 +19,7 @@ function CharCount({ value }: { value: string }) {
   const used = charCount(value);
   return (
     <span
-      className={`font-mono-meta text-2xs ${
+      className={`font-mono-meta text-xs ${
         used > MAX_INSTRUCTION_CHARS ? 'text-bad' : 'text-muted'
       }`}
     >

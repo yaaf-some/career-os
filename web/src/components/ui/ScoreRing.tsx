@@ -37,7 +37,7 @@ export function ScoreRing({
           />
         ) : null}
       </svg>
-      <span className="font-mono-meta font-semibold" style={{ color, fontSize: size * 0.31 }}>
+      <span className="font-mono-meta font-medium" style={{ color, fontSize: `${(size * 0.31) / 16}rem` }}>
         {score === null ? '—' : Math.round(score)}
       </span>
     </span>

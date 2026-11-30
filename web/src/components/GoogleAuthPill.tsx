@@ -71,7 +71,7 @@ export function GoogleAuthPill({
           type="button"
           onClick={onReconnect}
           disabled={isReconnecting}
-          className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-2xs font-semibold text-primary hover:opacity-90 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs font-medium text-primary hover:opacity-90 disabled:opacity-50"
           data-testid="google-auth-reconnect-btn"
         >
           <RefreshCw className={cn('h-4 w-4', isReconnecting && 'animate-spin')} />
