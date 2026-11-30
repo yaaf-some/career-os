@@ -153,7 +153,8 @@ Counts only. Read on 2026-11-30.
 
 - [ ] `discovery/sources/{arbeitnow,himalayas,adzuna,hn,remotive}.rs`, each returning one `RawHit` type, with its credit and apply-link rule.
 - [ ] The rest of the deterministic target filter: location, and **stated** required years above `candidate.years_of_experience` plus `years_tolerance`, added to PR 1b's title and level rules. Each dropped hit counts under **one** rule, the first in a fixed order that drops it (role family, level, exclusion, then these), so a total can be explained. Only counts are kept, for EVO-11 and EVO-19 to reuse. EVO-11's other gates (work authorization, dealbreakers, the daily cap) are not built here.
-- Remotive: its documented API, **once a day**, with the credit and the link back ([findings](#remotive-findings-and-recommendation-2026-11-30)).
+- [ ] Remotive: its documented API, **once a day**, with the credit and the link back ([findings](#remotive-findings-and-recommendation-2026-11-30)).
+- [ ] API calls don't go through `Fetcher::page` (PR 1a), which applies robots.txt to every request: documented APIs follow their own terms (decision 3). They keep the deny list, the address check and the pacer.
 - [ ] `--discovery-dry-run [--db <id>] [--source <name>]`: **counts only** per source (rows, matching, known ATS). It writes nothing.
 - **Tests for the filter:** the years and location rules; a posting with no stated years stays; the counts add up.
 - **Tests per source:** good, empty, changed shape, 429, 401 or 403; paging stops at its cap; Adzuna keys never appear in errors or logs; HN reads only new comment ids.
