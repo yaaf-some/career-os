@@ -21,9 +21,6 @@ pub struct ScannedJob {
 #[derive(Debug, Clone)]
 pub struct ScannerClient {
     http: reqwest::Client,
-    greenhouse_base: String,
-    ashby_base: String,
-    lever_base: String,
 }
 
 impl Default for ScannerClient {
@@ -39,240 +36,12 @@ impl ScannerClient {
             .timeout(std::time::Duration::from_secs(30))
             .build()
             .unwrap_or_else(|_| reqwest::Client::new());
-        Self {
-            http,
-            greenhouse_base: "https://boards-api.greenhouse.io/v1/boards".to_string(),
-            ashby_base: "https://api.ashbyhq.com/posting-api/job-board".to_string(),
-            lever_base: "https://api.lever.co/v0/postings".to_string(),
-        }
+        Self { http }
     }
 
     /// Shared HTTP client (also used for the scanner sidecar).
     pub fn http(&self) -> &reqwest::Client {
         &self.http
-    }
-
-    pub fn with_bases(mut self, greenhouse: String, ashby: String, lever: String) -> Self {
-        self.greenhouse_base = greenhouse.trim_end_matches('/').to_string();
-        self.ashby_base = ashby.trim_end_matches('/').to_string();
-        self.lever_base = lever.trim_end_matches('/').to_string();
-        self
-    }
-
-    pub async fn scan_ats_board(
-        &self,
-        provider: &str,
-        company: &str,
-        board_id: &str,
-    ) -> Result<Vec<ScannedJob>, AppError> {
-        match provider.to_ascii_lowercase().as_str() {
-            "greenhouse" => self.scan_greenhouse(company, board_id).await,
-            "ashby" => self.scan_ashby(company, board_id).await,
-            "lever" => self.scan_lever(company, board_id).await,
-            other => Err(AppError::BadRequest(format!(
-                "unsupported ATS provider: {other}"
-            ))),
-        }
-    }
-
-    pub async fn scan_greenhouse(
-        &self,
-        company: &str,
-        board_id: &str,
-    ) -> Result<Vec<ScannedJob>, AppError> {
-        #[derive(Deserialize)]
-        struct GhResp {
-            #[serde(default)]
-            jobs: Vec<GhJob>,
-        }
-        #[derive(Deserialize)]
-        struct GhJob {
-            title: String,
-            absolute_url: String,
-            location: Option<GhLoc>,
-            updated_at: Option<String>,
-            content: Option<String>,
-        }
-        #[derive(Deserialize)]
-        struct GhLoc {
-            name: Option<String>,
-        }
-
-        let url = format!("{}/{}/jobs?content=true", self.greenhouse_base, board_id);
-        let resp = self
-            .http
-            .get(url.as_str())
-            .send()
-            .await
-            .map_err(|e| AppError::Upstream(format!("greenhouse request failed: {e}")))?;
-
-        if !resp.status().is_success() {
-            return Err(AppError::Upstream(format!(
-                "greenhouse returned {}",
-                resp.status()
-            )));
-        }
-
-        let data: GhResp = resp
-            .json()
-            .await
-            .map_err(|e| AppError::Upstream(format!("invalid greenhouse JSON: {e}")))?;
-
-        Ok(data
-            .jobs
-            .into_iter()
-            .map(|j| {
-                let location = j.location.and_then(|l| l.name);
-                let workplace_type = infer_workplace_type(location.as_deref(), &j.title);
-                ScannedJob {
-                    canonical_key: canonicalize_url_key(&j.absolute_url),
-                    url: j.absolute_url,
-                    company: company.to_string(),
-                    title: j.title,
-                    location,
-                    workplace_type,
-                    posted_at: j.updated_at,
-                    source_type: "ats_board".to_string(),
-                    jd_text: j.content,
-                    guard_flags_json: None,
-                }
-            })
-            .collect())
-    }
-
-    pub async fn scan_ashby(
-        &self,
-        company: &str,
-        board_id: &str,
-    ) -> Result<Vec<ScannedJob>, AppError> {
-        #[derive(Deserialize)]
-        struct AshbyResp {
-            #[serde(default)]
-            jobs: Vec<AshbyJob>,
-        }
-        #[derive(Deserialize)]
-        struct AshbyJob {
-            title: String,
-            #[serde(rename = "jobUrl")]
-            job_url: String,
-            location: Option<String>,
-            #[serde(rename = "publishedAt")]
-            published_at: Option<String>,
-            #[serde(rename = "descriptionPlain")]
-            description_plain: Option<String>,
-            #[serde(rename = "isRemote")]
-            is_remote: Option<bool>,
-        }
-
-        let url = format!("{}/{}", self.ashby_base, board_id);
-        let resp = self
-            .http
-            .get(url.as_str())
-            .send()
-            .await
-            .map_err(|e| AppError::Upstream(format!("ashby request failed: {e}")))?;
-
-        if !resp.status().is_success() {
-            return Err(AppError::Upstream(format!(
-                "ashby returned {}",
-                resp.status()
-            )));
-        }
-
-        let data: AshbyResp = resp
-            .json()
-            .await
-            .map_err(|e| AppError::Upstream(format!("invalid ashby JSON: {e}")))?;
-
-        Ok(data
-            .jobs
-            .into_iter()
-            .map(|j| {
-                let workplace_type = if j.is_remote == Some(true) {
-                    Some("remote".to_string())
-                } else {
-                    infer_workplace_type(j.location.as_deref(), &j.title)
-                };
-                ScannedJob {
-                    canonical_key: canonicalize_url_key(&j.job_url),
-                    url: j.job_url,
-                    company: company.to_string(),
-                    title: j.title,
-                    location: j.location,
-                    workplace_type,
-                    posted_at: j.published_at,
-                    source_type: "ats_board".to_string(),
-                    jd_text: j.description_plain,
-                    guard_flags_json: None,
-                }
-            })
-            .collect())
-    }
-
-    pub async fn scan_lever(
-        &self,
-        company: &str,
-        board_id: &str,
-    ) -> Result<Vec<ScannedJob>, AppError> {
-        #[derive(Deserialize)]
-        struct LeverJob {
-            text: String,
-            #[serde(rename = "hostedUrl")]
-            hosted_url: String,
-            categories: Option<LeverCats>,
-            #[serde(rename = "descriptionPlain")]
-            description_plain: Option<String>,
-            #[serde(rename = "workplaceType")]
-            workplace_type: Option<String>,
-        }
-        #[derive(Deserialize)]
-        struct LeverCats {
-            location: Option<String>,
-        }
-
-        let url = format!("{}/{}?mode=json", self.lever_base, board_id);
-        let resp = self
-            .http
-            .get(url.as_str())
-            .send()
-            .await
-            .map_err(|e| AppError::Upstream(format!("lever request failed: {e}")))?;
-
-        if !resp.status().is_success() {
-            return Err(AppError::Upstream(format!(
-                "lever returned {}",
-                resp.status()
-            )));
-        }
-
-        let data: Vec<LeverJob> = resp
-            .json()
-            .await
-            .map_err(|e| AppError::Upstream(format!("invalid lever JSON: {e}")))?;
-
-        Ok(data
-            .into_iter()
-            .map(|j| {
-                let location = j.categories.and_then(|c| c.location);
-                let workplace_type = j
-                    .workplace_type
-                    .as_deref()
-                    .and_then(normalize_workplace)
-                    .or_else(|| infer_workplace_type(location.as_deref(), &j.text));
-                ScannedJob {
-                    canonical_key: canonicalize_url_key(&j.hosted_url),
-                    url: j.hosted_url,
-                    company: company.to_string(),
-                    title: j.text,
-                    location,
-                    workplace_type,
-                    posted_at: None,
-                    source_type: "ats_board".to_string(),
-                    jd_text: j.description_plain,
-                    guard_flags_json: None,
-                }
-            })
-            .collect())
     }
 
     pub async fn fetch_reddit_rss(
@@ -696,8 +465,6 @@ pub async fn scan_via_sidecar(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use axum::{routing::get, Json, Router};
-    use tokio::net::TcpListener;
 
     #[test]
     fn canonicalizes_urls_by_stripping_utm_and_trailing_slash() {
@@ -725,42 +492,6 @@ mod tests {
         assert_eq!(parsed[0].title, "[Hiring] Staff Rust Engineer (Remote)");
         assert_eq!(parsed[0].workplace_type.as_deref(), Some("remote"));
         assert_eq!(parsed[0].source_type, "reddit");
-    }
-
-    #[tokio::test]
-    async fn scans_greenhouse_board_against_mock_server() {
-        let app = Router::new().route(
-            "/gh/acme/jobs",
-            get(|| async {
-                Json(serde_json::json!({
-                    "jobs": [{
-                        "title": "Senior Backend Engineer",
-                        "absolute_url": "https://boards.greenhouse.io/acme/jobs/999",
-                        "location": { "name": "Remote - US" },
-                        "updated_at": "2026-11-25T12:00:00Z",
-                        "content": "Build Rust services"
-                    }]
-                }))
-            }),
-        );
-
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move {
-            axum::serve(listener, app).await.unwrap();
-        });
-
-        let scanner = ScannerClient::new().with_bases(
-            format!("http://{addr}/gh"),
-            format!("http://{addr}/ashby"),
-            format!("http://{addr}/lever"),
-        );
-        let jobs = scanner
-            .scan_ats_board("greenhouse", "Acme", "acme")
-            .await
-            .unwrap();
-        assert_eq!(jobs.len(), 1);
-        assert_eq!(jobs[0].workplace_type.as_deref(), Some("remote"));
     }
 }
 

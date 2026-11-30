@@ -30,6 +30,23 @@ flowchart TB
 - **Ingress:** Only `127.0.0.1:8080` is published on the host. Remote access is mediated exclusively by `tailscale serve`.
 - **Internal network:** `scanner` is reachable only on the Compose bridge network (`http://scanner:8081`). So are `garage` (S3 on `3900`) and `litestream` (no ports), the backup services (EVO-6).
 
+## In-process scanner (EVO-7, not wired in)
+
+`crates/api/src/scanner/` is a Rust scanner for Greenhouse, Ashby, Lever, Paylocity and any page with `JobPosting` ld+json ([ADR-006](adr/ADR-006-in-process-scanner.md)). **Scans, Quick add and description fetches still use the `scanner` sidecar.** The module's output has no posting guard, so nothing may save it before EVO-8.
+
+Its only caller is a temporary command, removed in EVO-9, that compares it with the sidecar. It opens one database read-only, sends the enabled sources to both, and prints counts per provider. It runs in the app container, which is where the sidecar can be reached:
+
+```bash
+# Only after an owner-approved deploy, with a database backup taken first.
+docker compose -p career-os exec app /app/career-os-api --scan-shadow
+```
+
+- `--db <user id>` reads another household user's database (ids: `--list-dbs`). The default is the admin's.
+- `--verbose` adds one line per board, with company names and errors. Keep that output in your terminal: only provider totals may go on a pull request.
+- `lost-boards` counts boards the sidecar reads and the Rust scanner can't. `only-node` and `only-rust` count postings one side found; boards change, so one rerun is fair.
+- Title and location are compared for every posting both sides found. Work model, date and description are compared only where the sidecar accepted the posting under its default filters.
+- Expect `date` differences on Greenhouse, Ashby and Lever: the sidecar passes their dates on as numbers, then drops them.
+
 ## Household Users (JOB-15)
 
 See [ADR-005](adr/ADR-005-household-users.md).
