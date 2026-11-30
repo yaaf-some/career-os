@@ -177,6 +177,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bstr"
+version = "1.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a680398c10c7bc0488067c4612226ea905a85f607134b69f3068d505d58c4214"
+dependencies = [
+ "memchr",
+ "regex-automata",
+ "serde_core",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -222,6 +233,7 @@ dependencies = [
  "html5gum",
  "rand",
  "reqwest",
+ "robotxt",
  "serde",
  "serde_json",
  "sha2",
@@ -1429,6 +1441,17 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "robotxt"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2569532bcd3f77de4c43e5575d8d2cb6626b5a160c9b4c7464c594fcfc99928"
+dependencies = [
+ "bstr",
+ "thiserror",
+ "url",
 ]
 
 [[package]]

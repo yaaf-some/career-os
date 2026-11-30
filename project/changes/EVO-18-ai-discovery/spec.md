@@ -1,6 +1,6 @@
 # EVO-18: AI-led discovery
 
-**Status:** Approved (owner, 2026-11-30). The [13 decisions](#owner-decisions-2026-11-30) are all as proposed except 10: the local model may read job-alert mail. Code lands one PR at a time, each reviewed by the owner.
+**Status:** In Progress. Approved (owner, 2026-11-30). The [13 decisions](#owner-decisions-2026-11-30) are all as proposed except 10: the local model may read job-alert mail. Code lands one PR at a time, each reviewed by the owner. [plan.md](plan.md) holds a lean re-plan with proposals that would change parts of this spec; this text stands until the owner accepts one.
 **Linear:** JOB-25 (roadmap id `EVO-18`, Track C). Direction: `project/evolution.md` as revised in PR #70.
 **Builds on:** [ADR-006](../../../docs/adr/ADR-006-in-process-scanner.md) (scanner and guarded client), [ADR-007](../../../docs/adr/ADR-007-local-only-ai.md) (local AI, no tools), [trust.md](../../../docs/trust.md).
 
@@ -144,6 +144,8 @@ discovery:
     mastodon: []               # e.g. [{ instance: "mastodon.example", tags: ["hiring"] }]
 ```
 
+**Owner direction, 2026-11-30:** the block also holds the title filter: role families, excluded levels and a years tolerance (plan.md, PR 1b).
+
 Keys (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `SEARXNG_SECRET`) live in `.env`. `DISCOVERY_ENABLED` (default `false`) is the kill switch.
 
 ### Routing
@@ -255,7 +257,7 @@ EVO-19 adds filter and weight proposals to the same tables.
 
 - **Guarded client** for every public fetch: https, public addresses only, size caps, timeout.
 - **Redirects:** ADR-006 allows none and adds hops "when a real page needs them". Discovery pages will. Up to 3 hops, each checked again for address and robots.
-- **robots.txt** (RFC 9309) for every page fetch: cached for the run; a 4xx file allows; a 5xx or unreachable file disallows. About 120 hand-written lines, no new crate.
+- **robots.txt** (RFC 9309) for every page fetch: cached for the run; a 4xx file allows; a 5xx or unreachable file disallows. A 429, too many redirects, an unreachable host or a file over 500 KiB disallows too. The `robotxt` crate, pinned, parses the file (owner, 2026-11-30: libraries over hand-written code).
 - **Per host:** one request at a time. Pages at least 5 s apart, documented APIs at their stated limit and at least 1 s apart, `Crawl-delay` honoured. A nightly cap per host. 429 or 503 backs the source off until the next run; Common Crawl for 24 h.
 - **User agent:** an honest `career-os-discovery/<version>`, with no personal contact. EVO-7's board scans keep theirs.
 - **Content-Signal:** some `robots.txt` files carry this line (`jobs.lever.co` does: `search=yes, ai-train=no, use=reference`, stated as a reservation of rights). It is parsed with the rules. Where the group that applies says `ai-input=no`, code may still parse an allowed page, but **its text never reaches the model**. We never train on anything.
@@ -275,6 +277,8 @@ app ──[gate network]── discovery-gateway ──[search network, internal
 - `discovery-gateway` is this repo's binary in the app image (`--discovery-gateway`), with **no volumes and no `.env`**. It is (1) the only forward proxy out: ports 80 and 443, resolving each name itself and dialling only the checked public address (`is_public`, which covers loopback, private, link-local, CGNAT and so the tailnet); and (2) a relay that lets the app reach SearXNG and the CDP port. The relay listens only on the gate-network address.
 - Lightpanda also runs with `--obey-robots`, `--block-private-networks` (with only the gateway's address exempt), a response cap, a heap cap, an honest agent suffix and `LIGHTPANDA_DISABLE_TELEMETRY=true`. It runs one page at a time, with a fresh context per page.
 - All three: read-only root, no capabilities, `no-new-privileges`, memory limits, images pinned by digest and in the Trivy gate. No host ports.
+
+**PR 9 proposal, not approved** (plan.md, A): the Smokescreen and socat images in place of our gateway binary. It would drop the ports 80 and 443 limit, and a name with public and private addresses would connect to the public one.
 
 The app drives Lightpanda over CDP. That needs a WebSocket crate (`tokio-tungstenite`; neither it nor `tungstenite` is in `Cargo.lock`) and a few CDP calls, shared with EVO-17.
 
