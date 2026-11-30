@@ -17,7 +17,7 @@ const FIT_PARTS: readonly {
 }[] = [
   { key: 'roleStack', label: 'Role', max: 35, color: 'var(--fit-role)' },
   { key: 'levelReachability', label: 'Level', max: 25, color: 'var(--fit-level)' },
-  { key: 'vibeCulture', label: 'Vibe', max: 25, color: 'var(--fit-vibe)' },
+  { key: 'vibeCulture', label: 'Vibe', max: 25, color: 'var(--fit-company)' },
   { key: 'logisticsComp', label: 'Logistics', max: 15, color: 'var(--fit-logistics)' },
 ];
 

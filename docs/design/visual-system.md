@@ -27,6 +27,18 @@ Users can pick their workspace accent in Settings (persisted locally and applied
 | **Plum / Iris** | Creative Arc warmth | Primary CTAs, active nav, focus rings, frame tint |
 | **Graphite / Slate** | Ultra-quiet monochrome | Primary CTAs, active nav, focus rings, subtle neutral frame |
 
+**Frozen values (owner approved the mockup, 2026-11-30; EVO-22 PR 1).** `--accent` / `--accent-strong`, light then dark:
+
+| Preset | Light | Dark |
+| --- | --- | --- |
+| Cobalt *(default)* | `#3a5ccc` / `#2f4fb8` | `#7d9bff` / `#9db4ff` |
+| Terracotta | `#c85a32` / `#a8452a` | `#f0a585` / `#f0a585` |
+| Sage | `#2f7d5b` / `#226548` | `#6fcf9f` / `#8ad9b0` |
+| Plum | `#7a4cc2` / `#6a3db0` | `#b496f5` / `#c4abf7` |
+| Graphite | `#4a5260` / `#3a414d` | `#a8b0bd` / `#c3c9d2` |
+
+Frame tint 6% (light) / 8% (dark) over `#f2f1ee` / `#0f1013`; canvas tint 2.5% / 4% over `#fbfaf8` / `#15161a`, mixed in oklab. Surfaces `#ffffff` / `#1c1e23`, raised `#f3f2ef` / `#24262c`. Text `#1c1c1e`, `#55555c`, `#5f5f67` (light) and `#ececf0`, `#b3b6bd`, `#8e929b` (dark). `web/src/index.css` is the source of truth; `tokenContrast.test.ts` checks every preset.
+
 **Accent Restraint Rules:**
 - Every preset defines `--accent` (fills, rings, icons, frame tint), `--accent-strong` (4.5:1 text and primary buttons), `--accent-ink` (text on accent fill), and `--accent-soft` (tinted pills/highlights).
 - **One primary accent action per viewport.** Accent marks the primary CTA, active navigation item, selection, links, and focus rings.

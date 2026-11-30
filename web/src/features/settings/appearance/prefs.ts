@@ -1,7 +1,6 @@
 /**
- * Density, stored per device. `index.html` applies it before first paint, so
- * its key must match. (EVO-12 removed the accent picker; an old
- * `career-os-accent` value in storage is ignored.)
+ * Density and accent, stored per device. `public/boot.js` applies both before
+ * first paint, so the keys and preset names must match.
  */
 export const DENSITIES = [
   { value: 'comfortable', label: 'Comfortable' },
@@ -11,6 +10,20 @@ export const DENSITIES = [
 export type Density = (typeof DENSITIES)[number]['value'];
 
 export const DENSITY_KEY = 'career-os-density';
+
+/** Accent presets (EVO-22). Each has a `:root[data-accent]` block in index.css;
+ * Cobalt is the default and needs none. */
+export const ACCENTS = [
+  { value: 'cobalt', label: 'Cobalt' },
+  { value: 'terracotta', label: 'Terracotta' },
+  { value: 'sage', label: 'Sage' },
+  { value: 'plum', label: 'Plum' },
+  { value: 'graphite', label: 'Graphite' },
+] as const;
+
+export type Accent = (typeof ACCENTS)[number]['value'];
+
+export const ACCENT_KEY = 'career-os-accent';
 
 function read<T extends string>(key: string, options: readonly { value: T }[]): T {
   try {
@@ -36,4 +49,13 @@ export const readDensity = (): Density => read<Density>(DENSITY_KEY, DENSITIES);
 export function saveDensity(density: Density): void {
   document.documentElement.dataset.density = density;
   write(DENSITY_KEY, density);
+}
+
+export const readAccent = (): Accent => read<Accent>(ACCENT_KEY, ACCENTS);
+
+export function saveAccent(accent: Accent): void {
+  if (!ACCENTS.some((a) => a.value === accent)) return;
+  if (accent === 'cobalt') delete document.documentElement.dataset.accent;
+  else document.documentElement.dataset.accent = accent;
+  write(ACCENT_KEY, accent);
 }

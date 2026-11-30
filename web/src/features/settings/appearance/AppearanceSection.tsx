@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { InsetGroup, SegmentedControl } from '@/components/ui';
 import { useTheme, type ThemePreference } from '@/lib/theme';
+import { AccentPicker } from './AccentPicker';
 import { DENSITIES, readDensity, saveDensity, type Density } from './prefs';
 
 const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
@@ -19,7 +20,7 @@ export function AppearanceSection() {
         <div>
           <div className="text-sm font-medium text-primary">Theme</div>
           <div className="text-xs text-muted">
-            Warm Paper light or Monochrome dark
+            Light, dark, or follow the system
           </div>
         </div>
         <SegmentedControl
@@ -28,6 +29,14 @@ export function AppearanceSection() {
           onValueChange={setPreference}
           options={THEME_OPTIONS}
         />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <div>
+          <div className="text-sm font-medium text-primary">Accent</div>
+          <div className="text-xs text-muted">Tints the frame, the current tab and the main button</div>
+        </div>
+        <AccentPicker />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4">

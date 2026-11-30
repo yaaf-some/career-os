@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
+/** A Tier 2 card: neutral surface, soft border and `shadow-card` (via `.paper-sheet`). */
 export function PaperSheet({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
@@ -12,6 +13,9 @@ export function PaperSheet({ className, ...props }: HTMLAttributes<HTMLDivElemen
     />
   );
 }
+
+/** The same card under its newer name (EVO-22). */
+export const Card = PaperSheet;
 
 export function InsetGroup({
   label,

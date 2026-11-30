@@ -1,6 +1,6 @@
 # EVO-22: Tactile redesign (contract, tokens, shell, views)
 
-**Status:** Approved (2026-11-30, owner: "the rest is fine"; Jobs tab renamed Saved, first stage Jobs)
+**Status:** In Progress (approved 2026-11-30, owner: "the rest is fine"; Jobs tab renamed Saved, first stage Jobs)
 **Linear:** JOB-29.
 **Direction:** `docs/design/` (PR #79). **Mockup:** private artifact "Career OS tactile mockup"; values marked *(mockup)* below are starting points and may be tuned after the owner's review.
 **Supersedes:** the EVO-12 visual direction (the token *architecture* from EVO-12 stays) and the UI scope of EVO-13 (Triage Inbox) and EVO-14 (Pipeline Hub). EVO-14's Google context drawer API (`/api/jobs/:id/context`) stays its own ticket.

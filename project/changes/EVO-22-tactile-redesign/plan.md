@@ -12,19 +12,19 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## PR 1: Contract, tokens, accent presets
 
-- [ ] 1.1 Freeze token values from the mockup review in `docs/design/visual-system.md`.
-- [ ] 1.2 `web/src/index.css`:
+- [x] 1.1 Freeze token values from the mockup review in `docs/design/visual-system.md`.
+- [x] 1.2 `web/src/index.css`:
   - add `--bg-frame` and the tinted `--bg-canvas`
   - add the neutral surfaces
   - add the five `:root[data-accent=…]` presets, with Cobalt as the default on `:root`
   - add `--shadow-card`, `--shadow-canvas`, `--shadow-floating` and `--bg-glass`
   - set the radii to 6/10/16/22, set the new `--ease-spring`, and make `--fit-*` one accent ramp
   - register the utilities in `@theme inline` (`bg-frame`, `bg-glass`, `shadow-card`, `shadow-canvas`, `shadow-floating`, `rounded-xl`)
-- [ ] 1.3 `web/src/__tests__/tokenContrast.test.ts`:
+- [x] 1.3 `web/src/__tests__/tokenContrast.test.ts`:
   - parse every preset block and compute the frame and canvas as the `color-mix` result **in oklab** (the same space as the CSS)
   - assert the AA pairs in spec AC 2, per preset and per scheme
   - Verify: `npx vitest run tokenContrast`
-- [ ] 1.4 `web/src/__tests__/uiContract.test.ts`:
+- [x] 1.4 `web/src/__tests__/uiContract.test.ts`:
   - shadows: allow `shadow-card` only in `components/ui/` (Card, PaperSheet) and `shadow-canvas`/`shadow-floating` only in `components/ui/` and `AppShell.tsx`; still ban raw `shadow-sm/md/lg/[…]`
   - radii and weights: allow `rounded-xl`; ban `2xl` and above; allow `font-semibold`; ban `bold` and heavier
   - type: allow `text-base`
@@ -32,14 +32,14 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - remove `deckOwned`, marking the deck stamp lines `// EVO-22 PR4` with a temporary allow that PR 4 deletes
   - add a failing-case test for each banned neighbour
   - Verify: `npx vitest run uiContract`
-- [ ] 1.5 `web/src/components/ui/PaperSheet.tsx`: becomes a Tier 2 card with `rounded-lg`, `border-hairline` and `shadow-card` on `bg-surface`. Export `Card` as an alias, and update `.paper-sheet`/`.paper-floating` in `index.css` to match.
-- [ ] 1.6 Accent picker:
+- [x] 1.5 `web/src/components/ui/PaperSheet.tsx`: becomes a Tier 2 card with `rounded-lg`, `border-hairline` and `shadow-card` on `bg-surface`. Export `Card` as an alias, and update `.paper-sheet`/`.paper-floating` in `index.css` to match.
+- [x] 1.6 Accent picker:
   - `features/settings/appearance/prefs.ts`: add `ACCENT_KEY = 'career-os-accent'` and `saveAccent()`, which validates against the five presets
   - `AppearanceSection.tsx`: add swatch radios (`role="radiogroup"`, `aria-label`s)
   - `web/public/boot.js`: apply `data-accent` before paint, falling back to Cobalt
   - Test: add to `primitivesAndShell.test.tsx` or a new `appearance.test.tsx`
-- [ ] 1.7 `AGENTS.md` § UI Design Contract: rewrite it to the spec's contract changes. Points 1, 2, 4, 5 and 6 change; 3, 7, 8 and 9 stay.
-- [ ] 1.8 Full web checks. Manual: walk the app in light and dark with each preset; nothing should be unreadable.
+- [x] 1.7 `AGENTS.md` § UI Design Contract: rewrite it to the spec's contract changes. Points 1, 2, 4, 5 and 6 change; 3, 7, 8 and 9 stay.
+- [x] 1.8 Full web checks (typecheck, 277 tests, build: pass). Manual walk pending with the owner (light/dark × presets, iPhone). Manual: walk the app in light and dark with each preset; nothing should be unreadable.
 
 ## PR 2: Shell, routes, words
 
@@ -124,3 +124,10 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 - This change is web only, so there is no DB backup or migration. The server's SPA fallback (`crates/api/src/lib.rs:52`) already serves `index.html` for `/new`, `/saved` and `/profile`.
 - Deploy after each PR merges, under the usual owner approval.
 - Rollback image tag: `career-os-app:pre-evo22-<n>`.
+
+## Execution notes / deviations
+
+- PR 1: dark `--status-bad` moved from `#ec5f69` to `#ef6a73`. The new dark surface (`#1c1e23`) dropped it to 4.38:1 on its own soft fill; it is now 4.71:1.
+- PR 1: picker swatches show their own preset through `data-accent-swatch` (index.css), in a new `SwatchPicker` primitive, so feature code doesn't import Base UI.
+- PR 1: `--fit-vibe` was renamed to `--fit-company`. The label text changes in PR 2.
+- PR 1: `--border-control` dark became `#6e7480`, to stay at 3:1 on the lighter dark surface.
