@@ -74,8 +74,9 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
   - **EVO-21** Company scout: a bounded local agent researches each company for the **Company** part of Fit (was Vibe/Culture). One research file per company, refreshed monthly, and weekly once a job is Saved. The model picks each next step from a fixed list of typed actions (`search`, `read` limited to result URLs or the company's own domain, `warn_notices`, `filings` from SEC EDGAR, `github_org`, `hn_mentions`, `our_history` for momentum, reposts and ghost jobs, `done`), at most about 8 steps. Rust runs every action under the EVO-18 fetch rules. A Reader extracts quoted, dated, sourced claims, a Skeptic pass marks weak ones, and Rust scores. Owner-pasted notes (such as a Glassdoor rating) count as a source; Glassdoor and Indeed themselves are never fetched. The UI shows cited signals, confidence, "ask in the interview" unknowns, and a Today watchlist for Applied jobs. **Owner decision (2026-11-30):** EVO-18's "the model has no tools" rule is loosened for this agent only: a fixed action list, no free-form URLs, no browser automation, no logins. [EVO-10, EVO-11, EVO-18]
 - **Track E: UX**
   - **EVO-12** Design tokens, `ui/` cleanup, the UI contract in AGENTS.md. [EVO-2]
-  - **EVO-13** Triage Inbox: split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
-  - **EVO-14** Pipeline Hub (grouped TanStack table) + Google context drawer (`/api/jobs/:id/context`). [EVO-12]
+  - **EVO-22** Tactile redesign (`project/changes/EVO-22-tactile-redesign/`): contract, tokens and accent presets, shell and routes (Today `/`, New, Saved, Profile), Today, New, Saved and Job Detail, in five PRs. It replaces the EVO-12 look and the UI scope of EVO-13 and EVO-14. [EVO-12]
+  - **EVO-13** *(UI superseded by EVO-22)* Triage Inbox: split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
+  - **EVO-14** *(UI superseded by EVO-22; the context drawer API stays)* Pipeline Hub (grouped TanStack table) + Google context drawer (`/api/jobs/:id/context`). [EVO-12]
   - **EVO-15** Application Studio: draft, then review, then export, one Doc per job and doc type, a model + duration pill. [EVO-11, EVO-14]
 - **Track F: Web security and tests**
   - **EVO-16** Strict CSP (report-only first), Trusted Types, one renderer for untrusted text. [EVO-2]
@@ -83,4 +84,4 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
 
 ## Linear ID map
 
-EVO-1 = JOB-8, EVO-2 = JOB-9, EVO-3 = JOB-10, EVO-4 = JOB-11, EVO-5 = JOB-12, EVO-6 = JOB-13, EVO-7 = JOB-14, EVO-8 = JOB-15, EVO-9 = JOB-16, EVO-10 = JOB-17, EVO-11 = JOB-18, EVO-12 = JOB-19, EVO-16 = JOB-20, EVO-13 = JOB-21, EVO-14 = JOB-22, EVO-15 = JOB-23, EVO-17 = JOB-24, EVO-18 = JOB-25, EVO-19 = JOB-26, EVO-20 = JOB-27, EVO-21 = JOB-28.
+EVO-1 = JOB-8, EVO-2 = JOB-9, EVO-3 = JOB-10, EVO-4 = JOB-11, EVO-5 = JOB-12, EVO-6 = JOB-13, EVO-7 = JOB-14, EVO-8 = JOB-15, EVO-9 = JOB-16, EVO-10 = JOB-17, EVO-11 = JOB-18, EVO-12 = JOB-19, EVO-16 = JOB-20, EVO-13 = JOB-21, EVO-14 = JOB-22, EVO-15 = JOB-23, EVO-17 = JOB-24, EVO-18 = JOB-25, EVO-19 = JOB-26, EVO-20 = JOB-27, EVO-21 = JOB-28, EVO-22 = JOB-29.
