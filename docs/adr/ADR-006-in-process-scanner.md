@@ -10,7 +10,7 @@ ADR-001 put scanning in a separate Node container, so that parsing untrusted job
 
 - **A module, `crates/api/src/scanner/`, in the API process.** It shares `ScannedJob`, the posting URL key and the board link rules with the rest of the API. It has no second user, so it isn't a crate.
 - **Four providers and one generic reader:** Greenhouse, Ashby, Lever, Paylocity (the `window.pageData` script on its board page), and schema.org `JobPosting` ld+json for any other page. Add a provider when a board needs it. No JavaScript rendering, no headless browser.
-- **One guarded way out (`scanner/http.rs`):** GET only; https on the default port; no URL credentials, proxy or redirects; only public addresses, checked on the addresses that get dialled and on IP literals; a 30 s timeout; a body cap enforced while reading (32 MiB for board APIs, 5 MiB for pages); one retry on 429 or 503, waiting at most 30 s; 4 boards at once.
+- **One guarded way out (`scanner/http.rs`):** GET only; https on the default port; no URL credentials, proxy or redirects; only public addresses, checked on the addresses that get dialled and on IP literals; a 30 s timeout; a body cap enforced while reading (32 MiB for board APIs, 64 MiB for Greenhouse's `/offices`, 5 MiB for pages); one retry on 429 or 503, waiting at most 30 s; 4 boards at once.
 - **One new dependency:** `html5gum`, an HTML tokenizer with no dependencies of its own.
 - **A failed read is never an empty board.** A changed response shape, or a page with no `JobPosting`, is an error for that board.
 

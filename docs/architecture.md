@@ -44,6 +44,8 @@ See [ADR-007](adr/ADR-007-local-only-ai.md) and [trust.md](trust.md) section 4. 
 
 `crates/api/src/scanner/` is a Rust scanner for Greenhouse, Ashby, Lever, Paylocity and any page with `JobPosting` ld+json ([ADR-006](adr/ADR-006-in-process-scanner.md)). **Scans, Quick add and description fetches still use the `scanner` sidecar.** The module's output has no posting guard, so nothing may save it before EVO-8.
 
+A Greenhouse board over the body cap with `content=true` is listed again without it, and cities hidden behind "Hybrid" and the like come from `/offices` (best effort). Those postings have no description until the posting-detail fetch.
+
 Its only caller is a temporary command, removed in EVO-9, that compares it with the sidecar. It opens one database read-only, sends the enabled sources to both, and prints counts per provider. It runs in the app container, which is where the sidecar can be reached:
 
 ```bash
@@ -55,7 +57,7 @@ docker compose -p career-os exec app /app/career-os-api --scan-shadow
 - `--verbose` adds one line per board, with company names and errors. Keep that output in your terminal: only provider totals may go on a pull request.
 - `lost-boards` counts boards the sidecar reads and the Rust scanner can't. `only-node` and `only-rust` count postings one side found; boards change, so one rerun is fair.
 - Title and location are compared for every posting both sides found. Work model, date and description are compared only where the sidecar accepted the posting under its default filters.
-- Expect `date` differences on Greenhouse, Ashby and Lever: the sidecar passes their dates on as numbers, then drops them.
+- Expect `date` differences on Greenhouse, Ashby and Lever. The Rust scanner reads their posting dates correctly. The sidecar drops them: its providers pass `postedAt` as a number, which `toIsoOrNull` turns into `null`, so live jobs from these boards have no `posted_at` and no age cutoff. EVO-8's switch-over fixes this.
 
 ## Household Users (JOB-15)
 
