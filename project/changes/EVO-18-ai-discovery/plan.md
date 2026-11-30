@@ -66,7 +66,7 @@ Lines are module plus tests, without fixtures, lock files and docs. "Same scope,
 
 - **Libraries save about 730 lines.** Deferrals move about 1,650 out. The owner's new title-filter rules add about 250.
 - **Checkpoint:** after PR 6, about 6,200 lines, the app finds boards and API jobs every night. Run numbers can then decide whether 7–10 are worth building.
-- Once the owner accepts this table, **the lean column is each PR's line budget.** If A–E are refused, add their lines back.
+- Once the owner accepts this table, **the lean column is each PR's line budget.** If any of A–F is refused, add its lines back.
 - **No merges.** 1b with 2 is the one natural pair (the settings would ship with the filter that reads them). Together they are about 1,500 lines, twice the size the owner asked to split.
 
 ### Why so many lines
@@ -85,7 +85,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file, or the compres
 |---|---|---|---|---|---|
 | `robotxt` =0.7.0, parser only | 1a | our robots parser, about 80 (measured) | MIT | 2 crates | released 2026-10-21; **one maintainer** |
 | Smokescreen v1.0.1 image (A) | 9 | the proxy in `gateway.rs`; about 400 with socat | MIT | 6.0 MB | Stripe; released 2026-11-25; 65 contributors |
-| `alpine/socat` 1.8.1.3 image (A) | 9 | the two relays | socat GPL-2.0-only; image recipe repo GPL-3.0 | 7.5 MB | tag rebuilt 2026-11-28; its old recipe repo is archived |
+| `alpine/socat` 1.8.1.3 image (A) | 9 | the two relays | socat GPL-2.0-only; image recipe repo GPL-3.0 | 7.5 MB | from the community `alpine-docker` organisation, not the Alpine Linux project; built from `alpine:latest` with an upgrade step; tag rebuilt 2026-11-28; its old recipe repo is archived |
 | `mail-parser` 1.0.3 | 7 | headers, MIME and charset decoding, about 250 | Apache-2.0 or MIT | 4 crates | released 2026-11-29, so check again at PR 7; 21 contributors, mostly one author; needs Rust 1.98 |
 | `tokio-tungstenite` 0.30.0 | 10b | nothing new: the spec already names it. The CDP calls stay ours | MIT | 4 crates | 60 contributors, widely used |
 | existing `scanner/html.rs` (`html5gum`) | 7, 10a | a second HTML-to-text path | already in use | 0 | — |
@@ -98,11 +98,12 @@ Sizes are new `Cargo.lock` entries against this repo's lock file, or the compres
 
 | | Proposal | Changes | What it costs |
 |---|---|---|---|
-| A | PR 9 uses the **Smokescreen** image as the forward proxy and **socat** for the two relays, instead of our own `discovery-gateway` binary. From its source, Smokescreen dials the exact address it checked, and by default denies private, CGNAT and other non-public addresses. Verify both on the host. | spec Network isolation, T1, memory table, AC6 | **No ports 80/443 limit.** Its rules can't express "only these ports". A name with both public and private addresses **connects to the public one**; our client refuses the whole name. Two more images to pin and scan. With no ACL file, any public host passes; it may also need `allow_missing_role` set (confirm at build). |
+| A | PR 9 uses the **Smokescreen** image as the forward proxy and **socat** for the two relays, instead of our own `discovery-gateway` binary. From its source, Smokescreen dials the exact address it checked, and by default denies private, CGNAT and other non-public addresses. Verify both on the host. | spec Network isolation, T1, memory table, AC6 | **No ports 80/443 limit.** Its rules can't express "only these ports". **The gateway's tests leave CI:** only the isolation script on the host proves the address checks. A name with both public and private addresses **connects to the public one**; our client refuses the whole name. Two more images to pin and scan. With no ACL file, any public host passes; it may also need `allow_missing_role` set (confirm at build). |
 | B | **Defer Remotive.** | decision 5 | The dry run can't judge it. Its public feed listed 16 jobs in all. Keeping it adds about 150 lines. |
 | C | **Defer Adzuna.** | decision 4 | The dry run can't judge it, and it may cover places the other sources don't. It also waits for a key and the owner's reading of its terms. Keeping it adds about 400 lines in PRs 2 and 6. |
 | D | **Decide Bluesky and Mastodon after the HN counts.** The classify task stays in PR 8 for HN. | decision 8, PR 8 | No social posts beyond HN until then. HN is only a rough guide to them. |
 | E | **Split PR 10.** 10a reads pages with the guarded GET, ld+json and the model, and counts pages with no usable text. Build 10b (Lightpanda) only if that count is large, or when EVO-17 adds Lightpanda. | spec Design and Network isolation, PR 10 | Pages that need JavaScript are missed until 10b. The counts show how many. |
+| F | PR 7 uses `mail-parser`, so the fetch is Gmail **`format=raw`** instead of `format=full`. | spec Alert mail, step 1 | Same messages and scope, but the **whole message arrives raw**, all headers and attachments included, and our process parses it. The reduction before the model is unchanged. |
 
 Also to confirm: the default `years_tolerance` of 1 (PR 1b).
 
@@ -176,7 +177,7 @@ Also to confirm: the default `years_tolerance` of 1 (PR 1b).
 
 - [ ] `--alert-mail-check [--db <id>]` first, over the three services' domains only: per `From` address, counts, authentication results, link host names, query parameter names, job-id matches and text sizes. It prints a `From` address only when 3 or more messages share it. A test feeds it invented mail and fails if a recipient, display name, subject, body, link value, one-off `From` address or other service's address is printed. After an owner-approved deploy, run it. **The owner confirms which addresses are the alert streams.** Then set them, the expected domains, link hosts and job-id patterns as constants in code (the PII search's one named exception). **Never open, save or copy real mail.** If a sender has no Google authentication result, or the topmost one isn't in the expected form, **stop and ask**.
 - [ ] `discovery/sources/alert_mail.rs`: the sender query since the cursor, `format=full` only for those messages, the sender rules, MIME decoding.
-- **To confirm in this PR:** use `mail-parser` for headers, MIME and charsets. It reads whole messages, so the fetch becomes Gmail `format=raw` in place of the approved `format=full`: the same messages and scope.
+- **Proposed (owner OK needed), F:** use `mail-parser` for headers, MIME and charsets. It reads whole messages, so the fetch becomes Gmail `format=raw` in place of the approved `format=full`: the same messages and scope. The line above stands until then.
 - [ ] `discovery/mail_input.rs`: HTML to text with the existing `scanner/html.rs` (`html5gum`), the removals, the footer cut, the link list, link trimming, splitting into at most 3 calls, then **EVO-8's guard**.
 - [ ] `AiTask::DiscoveryRead`: `crates/api/prompts/discovery-read/v1.md` and `schema.json`; quote and link-number checks in `ai/tasks.rs`; the entry in 10c's routing table; `BENCH_TASKS`, labels, metrics. The task is not cacheable. A failed mail read records a reason code, never error text from the reply. PR 10 reuses the task for web pages.
 - [ ] Suggestions only: dedupe by `<sender>:<job id>`, the target filter, no description.
