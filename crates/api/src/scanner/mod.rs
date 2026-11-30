@@ -314,7 +314,7 @@ impl Scanner {
 
     async fn scan_board(&self, source: &Source) -> BoardResult {
         let started = Instant::now();
-        let (provider, body) = match self.board_request(source) {
+        let (provider, url, body) = match self.board_request(source) {
             Ok((provider, url)) => {
                 // Paylocity is one HTML page: about 1.6 MB for 2,000 postings.
                 let max = match provider {
@@ -329,19 +329,27 @@ impl Scanner {
                         err
                     }
                 });
-                (provider, body)
+                (provider, url, body)
             }
-            Err(err) => ("unsupported", Err(err)),
+            Err(err) => ("unsupported", String::new(), Err(err)),
         };
-        let bytes = body.as_ref().map_or(0, Vec::len);
         let company = &source.company;
-        let postings = body.and_then(|body| match provider {
-            "greenhouse" => greenhouse::parse(&body, company),
-            "ashby" => ashby::parse(&body, company),
-            "lever" => lever::parse(&body, company),
-            "paylocity" => paylocity::parse(&body, company),
-            _ => jsonld::parse(&body, source.careers_url.trim(), company),
-        });
+        let (bytes, postings) = match body {
+            Err(ScanError::TooLarge(_)) if provider == "greenhouse" => {
+                self.greenhouse_without_content(&url, company).await
+            }
+            body => {
+                let bytes = body.as_ref().map_or(0, Vec::len);
+                let postings = body.and_then(|body| match provider {
+                    "greenhouse" => greenhouse::parse(&body, company),
+                    "ashby" => ashby::parse(&body, company),
+                    "lever" => lever::parse(&body, company),
+                    "paylocity" => paylocity::parse(&body, company),
+                    _ => jsonld::parse(&body, source.careers_url.trim(), company),
+                });
+                (bytes, postings)
+            }
+        };
         BoardResult {
             source_id: source.id.clone(),
             provider,
