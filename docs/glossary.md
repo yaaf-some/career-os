@@ -27,6 +27,10 @@
 - **App tags:** Private Drive `appProperties` (`created_by=career-os`, `doc_type`, `job_id`) on every file the app creates, so reads can tell the app's output from the owner's own files.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
 - **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt Google OAuth refresh/access tokens at rest in SQLite.
+- **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (EVO-18). Hits expire after 90 days.
+- **Suggestion:** A job, board or search query that discovery proposes. It waits in the approval queue; only an approval adds it to `jobs` or `sources`, or lets the query run.
+- **Seed query:** A search built by code from the owner's targets file, which needs no approval. A model's query does.
+- **Discovery gateway:** The planned proxy that would be the only way out for the search engine and the browser (ADR-008). Not built yet.
 - **Local AI / Ollama:** The only AI backend: a model served by Ollama on the host (ADR-007).
 - **Slot:** The limit on model calls running at once (`LOCAL_LLM_CONCURRENCY`, default 1), shared by every household user. Batch work waits for a later run; a call you started gets `503 LOCAL_AI_BUSY`.
 - **queued_local:** Audit outcome of a batch call left for the next run because the model was down or busy. The job stays `pending_scoring`.
