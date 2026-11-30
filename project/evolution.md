@@ -71,6 +71,13 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
 - **Track D: AI**
   - **EVO-10** Local-only AI: Ollama backend and harness (10a, shipped), `ai-bench` + golden set with a per-task model table and task-to-model routing (10c), then removal of the `ai-bridge` (10b). [EVO-2]
   - **EVO-11** `ExtractedJobFacts` storage, the hard relevance gates (seniority and years, location and authorization, dealbreakers), the 4-part fit rubric tuned for early career, a broad role-family taxonomy in the targets file, the daily shortlist cap, and per-source quality counts. [EVO-10]
+  - **EVO-23** Continuous learning loop (owner, 2026-11-30): every scan and batch makes the AI better, measured, never by guesswork.
+    - **Data:** triage verdicts with reasons, the owner's edits to drafts, and the training ledger (EVO-10d) all stay in `DATA_DIR`. The golden set grows from 30 to about 150 frozen, stratified evaluation cases. New labels go to a separate training pool, so measurement never sees training data.
+    - **Nightly, per batch:** log, per-source quality, drift checks (score spread, gate drop rates, extraction failures). No model changes.
+    - **Weekly:** refresh the few-shot examples drawn from labelled jobs, and EVO-19 proposes gate and weight changes. The owner approves.
+    - **When enough new labels exist (about every month):** LoRA fine-tune a challenger for the narrow local tasks (extraction, scoring inputs) with MLX on the host, at night with Ollama stopped. Promote it only if it beats the current model on the frozen set with no grounding regression. Keep the previous adapter for rollback.
+    - **Quarterly:** the frontier vs local comparison per task (the EVO-10d exit policy).
+    - **Rules:** train only on owner-authored labels and on data the verified terms allow. Treat posting text as untrusted (a poisoning risk), and never train on instructions found in it. Publish a numbers-only results trend as project evidence. [EVO-10, EVO-11, EVO-13, EVO-19]
 - **Track E: UX**
   - **EVO-12** Design tokens, `ui/` cleanup, the UI contract in AGENTS.md. [EVO-2]
   - **EVO-13** Triage Inbox: split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
