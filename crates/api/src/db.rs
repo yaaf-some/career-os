@@ -35,7 +35,7 @@ pub async fn init_control_pool(database_url: &str) -> anyhow::Result<SqlitePool>
     Ok(pool)
 }
 
-async fn open_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
+pub(crate) async fn open_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
     ensure_parent_dir(database_url)?;
 
     let options = SqliteConnectOptions::from_str(database_url)?

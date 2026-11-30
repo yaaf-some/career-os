@@ -294,7 +294,7 @@ mod tests {
         sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
     }
 
-    /// AC6: no bridge configured ⇒ AI routes 503, nothing written, scheduler skips scoring.
+    /// AC6: no local model configured ⇒ AI routes 503, nothing written, scheduler skips scoring.
     #[tokio::test]
     async fn disabled_ai_returns_503_and_writes_nothing() {
         let (base, pool, state) = serve_with(Arc::new(crate::ai::DisabledAiProvider)).await;
@@ -320,7 +320,7 @@ mod tests {
                 "{path}"
             );
             let json: serde_json::Value = resp.json().await.unwrap();
-            assert_eq!(json["code"], "SERVICE_UNAVAILABLE");
+            assert_eq!(json["code"], "LOCAL_AI_UNAVAILABLE");
         }
 
         crate::scheduler::run_hourly_scoring(&state).await.unwrap();
@@ -347,49 +347,39 @@ mod tests {
             0
         );
 
-        let usage: serde_json::Value = client
-            .get(format!("{base}/api/ai/usage"))
+        let status: serde_json::Value = client
+            .get(format!("{base}/api/ai/status"))
             .send()
             .await
             .unwrap()
             .json()
             .await
             .unwrap();
-        assert_eq!(usage["configured"], false);
-        assert_eq!(usage["claudeStale"], true);
+        assert_eq!(status["configured"], false);
+        assert_eq!(status["reachable"], false);
     }
 
-    /// AC7 + AC10 + routing passthrough, through the real HostBridgeProvider.
+    /// EVO-10 through the real OllamaProvider: scoring and evaluation are
+    /// audited as local calls with their prompt version, the status endpoint
+    /// reports the model, and a model that stops answering is a 503.
     #[tokio::test]
-    async fn bridge_routing_cost_and_error_passthrough() {
-        use crate::ai::fake_bridge::{self, Mode};
+    async fn local_model_scores_evaluates_and_reports_status() {
+        use crate::ai::local::fake_ollama::{self, Reply};
 
-        let (bridge_url, fake) = fake_bridge::start(Mode::Ok).await;
-        let provider = Arc::new(crate::ai::HostBridgeProvider::new(
-            bridge_url,
-            fake_bridge::TOKEN.into(),
+        let score = crate::ai::mock::mock_reply(crate::ai::AiTask::JobScore, "").to_string();
+        let eval = crate::ai::mock::mock_reply(crate::ai::AiTask::JobEval, "").to_string();
+        let (url, fake) =
+            fake_ollama::start(vec![Reply::Content(score), Reply::Content(eval)]).await;
+        let provider = Arc::new(crate::ai::local::OllamaProvider::new(
+            url,
+            "qwen3.5:9b".into(),
+            1,
         ));
         let (base, pool, _) = serve_with(provider).await;
         let client = crate::test_client();
         let job_id = ingest_one(&client, &base).await;
 
-        // Invalid routing is rejected; valid routing and auto >= 75 escalation work cleanly.
-        let bad = client
-            .put(format!("{base}/api/settings/ai_routing"))
-            .json(&serde_json::json!({"value": {"mode": "codex"}}))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(bad.status(), reqwest::StatusCode::BAD_REQUEST);
-        let ok = client
-            .put(format!("{base}/api/settings/ai_routing"))
-            .json(&serde_json::json!({"value": {"mode": "prefer_agy"}}))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(ok.status(), reqwest::StatusCode::OK);
-
-        let score: serde_json::Value = client
+        let scored: serde_json::Value = client
             .post(format!("{base}/api/ai/score-pending"))
             .json(&serde_json::json!({"limit": 5}))
             .send()
@@ -398,9 +388,10 @@ mod tests {
             .json()
             .await
             .unwrap();
-        assert_eq!(score["scored"], 1);
+        assert_eq!(scored["scored"], 1);
+        assert_eq!(scored["queued"], false);
+        assert_eq!(scored["provider"], "ollama");
 
-        // Update tier1_score=80 so evaluate_job auto-escalates to deep; fake bridge scores >= 75 -> deep.
         let eval: serde_json::Value = client
             .post(format!("{base}/api/ai/evaluate/{job_id}"))
             .json(&serde_json::json!({}))
@@ -410,99 +401,83 @@ mod tests {
             .json()
             .await
             .unwrap();
-        assert_eq!(eval["tier"], "deep");
+        assert_eq!(eval["model"], "qwen3.5:9b");
+        assert_eq!(eval["prompt_version"], "job-eval/v1");
 
-        // A job scored below 75 stays on balanced tier.
-        sqlx::query("INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, tier1_score) VALUES ('job-mid', 'mid-key', 'https://example.com/mid', 'MidCo', 'Platform Eng', 'manual', 'pending_triage', 62.0)")
-            .execute(&pool)
+        let reqs = fake.requests();
+        assert_eq!(reqs.len(), 2);
+        assert!(reqs.iter().all(|r| r.get("tools").is_none()));
+        assert!(reqs
+            .iter()
+            .all(|r| r["format"]["properties"]["reasoning"].is_object()));
+
+        let rows: Vec<(String, String, String, String)> = sqlx::query_as(
+            "SELECT tier, task, outcome, prompt_version FROM ai_usage_events ORDER BY created_at",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            rows,
+            [
+                (
+                    "local".into(),
+                    "job-score".into(),
+                    "ok".into(),
+                    "job-score/v1".into()
+                ),
+                (
+                    "local".into(),
+                    "job-eval".into(),
+                    "ok".into(),
+                    "job-eval/v1".into()
+                ),
+            ]
+        );
+
+        let status: serde_json::Value = client
+            .get(format!("{base}/api/ai/status"))
+            .send()
+            .await
+            .unwrap()
+            .json()
             .await
             .unwrap();
-        let eval_mid: serde_json::Value = client
-            .post(format!("{base}/api/ai/evaluate/job-mid"))
+        assert_eq!(status["reachable"], true);
+        assert_eq!(status["modelPresent"], true);
+        assert_eq!(status["last24h"]["calls"], 2);
+
+        *fake.replies.lock().unwrap() = vec![Reply::Status(503, "loading".into())];
+        // The same evaluation again is answered from the cache.
+        let again = client
+            .post(format!("{base}/api/ai/evaluate/{job_id}"))
             .json(&serde_json::json!({}))
             .send()
             .await
-            .unwrap()
-            .json()
+            .unwrap();
+        assert_eq!(again.status(), reqwest::StatusCode::OK);
+        assert_eq!(
+            count(
+                &pool,
+                "SELECT COUNT(*) FROM ai_usage_events WHERE outcome = 'cache_hit'"
+            )
+            .await,
+            1
+        );
+        // A new job needs the model, which is down.
+        sqlx::query("INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, jd_text) VALUES ('job-new', 'new-key', 'https://example.com/new', 'Example Co', 'Platform Eng', 'manual', 'pending_triage', 'Different text.')")
+            .execute(&pool)
             .await
             .unwrap();
-        assert_eq!(eval_mid["tier"], "balanced");
-
-        {
-            let reqs = fake.requests.lock().unwrap();
-            assert_eq!(reqs.len(), 3);
-            assert_eq!(
-                (reqs[0]["tier"].as_str(), reqs[0]["routing_mode"].as_str()),
-                (Some("fast"), Some("prefer_agy"))
-            );
-            assert_eq!(
-                (reqs[1]["tier"].as_str(), reqs[1]["routing_mode"].as_str()),
-                (Some("deep"), Some("prefer_agy"))
-            );
-            assert_eq!(
-                (reqs[2]["tier"].as_str(), reqs[2]["routing_mode"].as_str()),
-                (Some("balanced"), Some("prefer_agy"))
-            );
-            assert!(reqs.iter().all(|r| r["allow_failover"] == true));
-        }
-
-        // AC10: tokens + cost + provider persisted.
-        let (pt, ct, cost): (Option<i64>, Option<i64>, Option<f64>) = sqlx::query_as(
-            "SELECT prompt_tokens, completion_tokens, cost_usd FROM ai_usage_events WHERE tier = 'deep'",
-        )
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert_eq!((pt, ct, cost), (Some(120), Some(45), Some(0.0123)));
-        let eval_provider: Option<String> =
-            sqlx::query_scalar("SELECT provider FROM evaluations WHERE job_id = ?1")
-                .bind(&job_id)
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(eval_provider.as_deref(), Some("agy"));
-        let detail: serde_json::Value = client
-            .get(format!("{base}/api/jobs/{job_id}"))
+        let resp = client
+            .post(format!("{base}/api/ai/evaluate/job-new"))
+            .json(&serde_json::json!({}))
             .send()
             .await
-            .unwrap()
-            .json()
-            .await
             .unwrap();
-        assert_eq!(detail["evaluations"][0]["provider"], "agy");
-
-        // agy 24 h count comes from recorded rows (all 3 calls used agy under prefer_agy).
-        let usage: serde_json::Value = client
-            .get(format!("{base}/api/ai/usage"))
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert_eq!(usage["configured"], true);
-        assert_eq!(usage["bridgeReachable"], true);
-        assert_eq!(usage["antigravity"]["callsUsed"], 3);
-        assert_eq!(usage["claude5h"]["percentUsed"], 10.0);
-
-        // AC7: bridge 429 / 504 surface as API 429 / 504.
-        for (status, code, expect) in [
-            (
-                429u16,
-                "RATE_LIMITED",
-                reqwest::StatusCode::TOO_MANY_REQUESTS,
-            ),
-            (504, "TIMED_OUT", reqwest::StatusCode::GATEWAY_TIMEOUT),
-        ] {
-            *fake.mode.lock().unwrap() = Mode::Fail(status, code);
-            let resp = client
-                .post(format!("{base}/api/ai/evaluate/{job_id}"))
-                .json(&serde_json::json!({}))
-                .send()
-                .await
-                .unwrap();
-            assert_eq!(resp.status(), expect);
-        }
+        assert_eq!(resp.status(), reqwest::StatusCode::SERVICE_UNAVAILABLE);
+        let json: serde_json::Value = resp.json().await.unwrap();
+        assert_eq!(json["code"], "LOCAL_AI_UNAVAILABLE");
     }
 
     #[tokio::test]
@@ -669,7 +644,7 @@ mod tests {
 
     #[tokio::test]
     async fn profile_status_personalized_prompts_and_rescore() {
-        use crate::ai::fake_bridge::{self, Mode};
+        use crate::ai::local::fake_ollama::{self, prompt_text, Reply};
 
         let dir = std::env::temp_dir().join(format!("api-profile-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(dir.join("profile/projects")).unwrap();
@@ -689,10 +664,11 @@ mod tests {
         )
         .unwrap();
 
-        let (bridge_url, fake) = fake_bridge::start(Mode::Ok).await;
-        let provider = Arc::new(crate::ai::HostBridgeProvider::new(
-            bridge_url,
-            fake_bridge::TOKEN.into(),
+        let (ollama_url, fake) = fake_ollama::start(vec![Reply::Mock]).await;
+        let provider = Arc::new(crate::ai::local::OllamaProvider::new(
+            ollama_url,
+            "qwen3.5:9b".into(),
+            1,
         ));
         let (base, pool, _) = serve_with_config(
             provider,
@@ -765,9 +741,9 @@ mod tests {
                 .await
                 .unwrap();
         let tier1_val: serde_json::Value = serde_json::from_str(&tier1_raw).unwrap();
-        assert_eq!(tier1_val["breakdown"]["role_stack"], 30.0);
+        assert_eq!(tier1_val["breakdown"]["role_stack"], 28.0);
 
-        // 5. Deep evaluation also receives the compiled dossier (and auto-escalates >= 75).
+        // 5. Deep evaluation also receives the compiled dossier.
         let eval_resp = client
             .post(format!("{base}/api/ai/evaluate/j-triage"))
             .json(&serde_json::json!({}))
@@ -777,13 +753,13 @@ mod tests {
         assert_eq!(eval_resp.status(), reqwest::StatusCode::OK);
 
         {
-            let reqs = fake.requests.lock().unwrap();
+            let reqs = fake.requests();
             assert_eq!(reqs.len(), 2);
-            let h_prompt = reqs[0]["prompt"].as_str().unwrap();
+            let h_prompt = prompt_text(&reqs[0]);
             assert!(h_prompt.contains("No aerospace hardware"));
             assert!(h_prompt.contains("Demo Platform"));
             assert!(!h_prompt.contains("Senior systems/backend engineer"));
-            let n_prompt = reqs[1]["prompt"].as_str().unwrap();
+            let n_prompt = prompt_text(&reqs[1]);
             assert!(n_prompt.contains("Self-serve platform proof."));
         }
 
@@ -797,7 +773,7 @@ mod tests {
         use axum::{extract::Query, http::StatusCode, response::IntoResponse};
 
         use crate::{
-            ai::fake_bridge::{self, Mode},
+            ai::local::fake_ollama::{self, prompt_text, Reply},
             crypto::TokenCipher,
             integrations::google_auth::{store_google_tokens, GoogleTokenResponse},
         };
@@ -864,7 +840,7 @@ mod tests {
         )
         .unwrap();
 
-        let (bridge_url, fake) = fake_bridge::start(Mode::Ok).await;
+        let (ollama_url, fake) = fake_ollama::start(vec![Reply::Mock]).await;
         let pool = init_pool("sqlite::memory:").await.unwrap();
         let cipher =
             TokenCipher::from_encoded_key(&TokenCipher::generate_random_key_b64()).unwrap();
@@ -891,9 +867,10 @@ mod tests {
                 google_drive_projects_folder_id: Some("proj-folder-1".into()),
                 ..AppConfig::default()
             }),
-            ai: Arc::new(crate::ai::HostBridgeProvider::new(
-                bridge_url,
-                fake_bridge::TOKEN.into(),
+            ai: Arc::new(crate::ai::local::OllamaProvider::new(
+                ollama_url,
+                "qwen3.5:9b".into(),
+                1,
             )),
             cipher: Some(cipher),
             scanner: ScannerClient::new(),
@@ -933,7 +910,7 @@ mod tests {
         assert_eq!(s1["docsDigested"], 1);
         assert_eq!(s1["skippedUnchanged"], 0);
         assert_eq!(*export_calls.lock().unwrap(), 1);
-        assert_eq!(fake.requests.lock().unwrap().len(), 1);
+        assert_eq!(fake.requests().len(), 1);
 
         // Second sync with unchanged modifiedTime skips export and AI digest.
         let s2: serde_json::Value = client
@@ -948,7 +925,7 @@ mod tests {
         assert_eq!(s2["docsDigested"], 0);
         assert_eq!(s2["skippedUnchanged"], 1);
         assert_eq!(*export_calls.lock().unwrap(), 1);
-        assert_eq!(fake.requests.lock().unwrap().len(), 1);
+        assert_eq!(fake.requests().len(), 1);
 
         // Updated modifiedTime re-exports and refreshes digest.
         *mod_time.lock().unwrap() = "2026-11-28T11:00:00Z".into();
@@ -1000,16 +977,10 @@ mod tests {
             .await
             .unwrap();
 
-        let reqs = fake.requests.lock().unwrap();
+        let reqs = fake.requests();
         assert_eq!(reqs.len(), 4);
-        assert!(reqs[2]["prompt"]
-            .as_str()
-            .unwrap()
-            .contains("Digest for Migration Report"));
-        assert!(reqs[3]["prompt"]
-            .as_str()
-            .unwrap()
-            .contains("Reduced latency by 55%."));
+        assert!(prompt_text(&reqs[2]).contains("Mock summarized project report."));
+        assert!(prompt_text(&reqs[3]).contains("Reduced latency by 55%."));
 
         let _ = std::fs::remove_dir_all(dir);
     }

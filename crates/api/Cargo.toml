@@ -9,7 +9,7 @@ axum = { workspace = true }
 tokio = { workspace = true }
 sqlx = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+serde_json = { workspace = true, features = ["raw_value"] }
 utoipa = { workspace = true }
 utoipa-swagger-ui = { workspace = true }
 tower-http = { workspace = true }
@@ -24,3 +24,6 @@ uuid = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 yaml-rust2 = { version = "0.13", default-features = false }
+# EVO-10: fact IDs and cache keys; quote normalization. Both already in Cargo.lock.
+sha2 = "0.11"
+unicode-normalization = "0.1"

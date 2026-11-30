@@ -21,8 +21,7 @@
 - **Drive folders (JOB-15):** each user sets their own output and projects folders (`PUT /api/settings/drive-folders`, a folder link or id). The output folder must differ from the projects folder; the generic settings route can't set these keys.
 - **Same-machine trust (accepted risk):** any process on the host can reach `127.0.0.1:8080` and send any `Tailscale-User-Login`. The host is the owner's machine. `tailscale serve` replaces a forged header: checked 2026-11-29 after the `JOB-15` deploy, a request through the serve URL carrying an unknown login came back from `/api/me` as the device's real (owner) login. The request was sent from the host itself; it hasn't been repeated from a second household device.
 - **Sidecar isolation:** `scanner` exposes port `8081` only on the internal Docker network (`expose`, never `ports`), preventing direct external access.
-- **Bridge authentication:** `ai-bridge` listens on `127.0.0.1:8787` on the host and rejects requests lacking a valid `Authorization: Bearer <AI_BRIDGE_TOKEN>` header (constant-time compare). It refuses to start if the token is missing, shorter than 32 characters, or a placeholder. Only `/healthz` is unauthenticated, and it reports booleans only (no paths, no CLI output).
-- **Bridge errors don't impersonate user auth:** a bridge 401/400 reaches the browser as a 502, never as a 401.
+- **Model server:** Ollama listens on host loopback only (`127.0.0.1:11434`) and has no authentication. The app container reaches it through `host.docker.internal`. Any process on the host could use it, which is the same-machine trust described above.
 
 ## 2. Secret & PII Hygiene
 
@@ -43,22 +42,24 @@
 - **Zero fabrication:** Generated CVs, cover letters, evaluations, and outreach drafts must derive factual claims exclusively from verified candidate source files in `DATA_DIR` (`/data:ro`), user-authored Google Docs (`project_docs` and linked profile Docs), skills saved in the app, and explicit user input. Profile sections marked `tbd` are stripped before prompt compilation; `psych-and-vibe` (file or linked Doc) informs scoring and deep-evaluation tone only and is excluded from CV/cover-letter tailoring dossiers (`build_tailoring_dossier`).
 - **Rendering (JOB-14):** posting text, filtered postings, evaluation reports, generated drafts, profile Docs, email and calendar text are shown as plain text: no raw HTML, no images, no links made from their content. Outside links are offered only for `http(s)` addresses; board links are rebuilt on a fixed list of ATS hosts from a validated board name.
 - **Pasted and added postings (JOB-14):** pasted descriptions and **Add anyway** pass through the posting guard. Without a scanner, a quick add that carries a description is refused whole. The Ashby embed opt-in reads one fixed host and refuses redirects.
-- **Tailoring instructions (JOB-14):** one-off and standing instructions (2,000 characters each) steer style only. They sit in their own block, outside the untrusted job description, and delimiter names are neutralized in all inserted text. This is a prompt rule, not a proof: generated claims are not checked one by one, so read them against the evidence shown before sending.
+- **Tailoring instructions (JOB-14):** one-off and standing instructions (2,000 characters each) steer style only. They sit in their own block, outside the untrusted job description, and delimiter names are neutralized in all inserted text. This is a prompt rule, not a proof. The grounding check (section 4) catches added numbers and names, but not every overstatement, so read drafts against the evidence shown before sending.
 - **Rules (JOB-14):** only a form save, a restore or an import you confirm writes `profile_rules`. Saved rules that cannot be read fail closed. Resumes may claim only the `strong_production` and `working_hands_on` skill levels.
 - **Profile Docs (JOB-14):** only the confirmed **Move to Google Docs** action creates them. The app never edits or deletes them, and unlinking removes only the link. They go to the output folder or the top of My Drive, never the projects folder. A linked Doc is never also read as a project report; after unlinking, a Doc left in the projects folder is an ordinary report again. A bad export (failed, empty, a web page, trashed) never replaces the last good copy, and a suspicious one is held until you accept it. If the table cannot be read, no profile prose is used. The database and its backups now hold profile text.
 - **Contacts (JOB-14):** never sent to Linear or a model. Contact and draft addresses must be a single plain address.
 - **Google account (JOB-14):** the connected address is stored, shown to the single signed-in user and added as `authuser` to Google links; it is not logged. Disconnect deletes the saved tokens but does not revoke the grant at Google.
 
-## 4. Host AI CLI Isolation (ADR-002)
+## 4. Local AI and its checks (ADR-007)
 
-The bridge sends untrusted job text to CLIs that normally have tools (shell, file access, web search). It runs them as text-only completion engines:
+A small local model reads untrusted job text. The code around it limits what a bad or injected reply can do.
 
-- **No tools:** claude runs with `--tools ""`, `--strict-mcp-config`, `--setting-sources ""`, `--disable-slash-commands`. agy runs a custom agent with `tools: []` and `excludeDefaultComponents`, a `PreToolUse` hook that denies every tool (including server-side `search_web`), `permissions.deny` for all tool classes, `--sandbox --mode plan`, and a stream watchdog that kills the run on any tool step (`TOOL_USE_BLOCKED`).
-- **Prompt never in argv:** the prompt goes on stdin; claude's system prompt goes through a 0600 temp file that is deleted after the run. `ps` shows no prompt text.
-- **Minimal environment:** child processes get only `PATH HOME USER LANG TMPDIR` and run in a private 0700 workdir.
-- **No conversation history left behind:** agy's saved conversation (`~/.gemini/antigravity-cli/brain/<uuid>`) is deleted after every run; claude runs with `--no-session-persistence`.
-- **No mock outside demo:** without a bridge URL + token (and `AI_DEMO_MODE` off), the API returns 503 for AI routes instead of fabricated scores, and the web shows the error instead of demo output.
-- **Re-verify after CLI upgrades:** `cargo test -p career-os-ai-bridge --test cli_smoke -- --ignored --nocapture`.
+- **Local only:** the only AI backend is Ollama on the host. There is no fallback to a remote service, and `:cloud` / `-cloud` model names stop startup. Prompts, profile facts and job text don't leave the machine.
+- **No tools:** requests never carry a `tools` field, and a reply with `tool_calls` is rejected. A reply is only text for Rust to parse. A prompt injection can distort a score or a draft; it can't run a command, read a file or call a service.
+- **Schema, then validation:** each reply must match the task's JSON schema and its Rust rules. One retry, then the call fails. A truncated reply is never accepted.
+- **Verbatim quotes:** a fact extracted from a posting is kept only if its quote is in the posting (compared after Unicode NFKC, case and whitespace folding). Quotes are never repaired.
+- **Fact-ID tailoring:** the model gets facts from the user's own sources, each with an ID. Every resume item must cite offered IDs, and its numbers and names must appear in the cited facts (a cover letter may also name the target company and title). Anything else is flagged. A flagged run creates **no Docs**; it is saved with its flags, and only the user's **Export anyway** (confirm header and the Google write guard) creates them.
+- **What the check misses:** a claim made stronger in plain words, a misleading mix of two cited facts, and some names written like ordinary words. Read drafts before sending.
+- **Cache and audit stay per user:** cached replies and audit rows (task, model, prompt version, tokens, latency, outcome; no prompt text) live in the caller's own database. Tailoring is never cached.
+- **No mock outside demo:** without `AI_LOCAL_URL` (and `AI_DEMO_MODE` off), AI routes return `503 LOCAL_AI_UNAVAILABLE` instead of made-up results.
 
 ## 5. Repository & CI/CD Governance
 

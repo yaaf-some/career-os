@@ -43,6 +43,10 @@ pub enum AppError {
     #[error("service unavailable: {0}")]
     ServiceUnavailable(String),
 
+    /// 503 with a specific machine-readable code (e.g. `LOCAL_AI_UNAVAILABLE`).
+    #[error("{1}")]
+    ServiceUnavailableCode(&'static str, String),
+
     #[error("rate limited: {0}")]
     RateLimited(String),
 
@@ -79,6 +83,7 @@ impl AppError {
             Self::ConflictCode(code, _) => (StatusCode::CONFLICT, code),
             Self::Upstream(_) => (StatusCode::BAD_GATEWAY, "UPSTREAM_ERROR"),
             Self::ServiceUnavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE"),
+            Self::ServiceUnavailableCode(code, _) => (StatusCode::SERVICE_UNAVAILABLE, code),
             Self::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED"),
             Self::RateLimitedCode(code, _) => (StatusCode::TOO_MANY_REQUESTS, code),
             Self::PreconditionRequiredCode(code, _) => (StatusCode::PRECONDITION_REQUIRED, code),

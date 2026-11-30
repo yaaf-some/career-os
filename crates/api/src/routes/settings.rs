@@ -6,12 +6,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
 
-use crate::{
-    ai::{AiRouting, AI_ROUTING_KEY},
-    db::now_iso,
-    error::AppError,
-    state::AppState,
-};
+use crate::{db::now_iso, error::AppError, state::AppState};
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct SettingRecord {
@@ -79,7 +74,7 @@ pub async fn list_settings(
     request_body = UpsertSettingRequest,
     responses(
         (status = 200, description = "Setting saved", body = SettingRecord),
-        (status = 400, description = "Value invalid for a validated key (e.g. ai_routing)", body = crate::error::ErrorResponse)
+        (status = 400, description = "Value invalid for a validated key (e.g. travel_mode)", body = crate::error::ErrorResponse)
     ),
     tag = "settings"
 )]
@@ -124,13 +119,6 @@ const HOME_LOCATION_AREA_MAX_CHARS: usize = 120;
 /// Keys with a known shape are validated so a bad write can't break their readers.
 fn validate_setting(key: &str, value: &serde_json::Value) -> Result<(), AppError> {
     match key {
-        AI_ROUTING_KEY => {
-            serde_json::from_value::<AiRouting>(value.clone()).map_err(|e| {
-                AppError::BadRequest(format!(
-                    "ai_routing must be {{mode: auto|prefer_claude|prefer_agy}}: {e}"
-                ))
-            })?;
-        }
         HOME_LOCATION_AREA_KEY => {
             let area = value.as_str().map(str::trim).unwrap_or_default();
             if area.is_empty() || area.chars().count() > HOME_LOCATION_AREA_MAX_CHARS {
@@ -436,28 +424,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn ai_routing_validation() {
-        for ok in [
-            json!({"mode": "auto"}),
-            json!({"mode": "prefer_claude"}),
-            json!({"mode": "prefer_agy"}),
-        ] {
-            assert!(validate_setting(AI_ROUTING_KEY, &ok).is_ok(), "{ok}");
-        }
-        for bad in [
-            json!({"mode": "codex"}),
-            json!({"mode": "auto", "x": 1}),
-            json!({"hydrogenPrimary": "agy", "neonPrimary": "claude", "autoFailover": false}),
-            json!("claude"),
-        ] {
-            assert!(
-                matches!(
-                    validate_setting(AI_ROUTING_KEY, &bad),
-                    Err(AppError::BadRequest(_))
-                ),
-                "{bad}"
-            );
-        }
+    fn free_form_keys_are_accepted() {
         // Other keys are free-form.
         assert!(validate_setting("anything", &json!({"a": 1})).is_ok());
         assert!(validate_setting("anything", &json!([1, 2])).is_ok());

@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "properties": {
+    "reasoning": { "type": "string" },
+    "resume": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "heading": { "type": "string" },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "fact_ids": { "type": "array", "items": { "type": "string" } }, "text": { "type": "string" } },
+                  "required": ["fact_ids", "text"]
+                }
+              }
+            },
+            "required": ["heading", "items"]
+          }
+        }
+      },
+      "required": ["title", "sections"]
+    },
+    "cover_letter": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": { "fact_ids": { "type": "array", "items": { "type": "string" } }, "text": { "type": "string" } },
+            "required": ["fact_ids", "text"]
+          }
+        }
+      },
+      "required": ["title", "paragraphs"]
+    }
+  },
+  "required": ["reasoning", "resume", "cover_letter"]
+}

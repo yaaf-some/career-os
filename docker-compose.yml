@@ -17,9 +17,8 @@ services:
     environment:
       CAREER_OS_BIND: 0.0.0.0:8080
       DATABASE_URL: ${DATABASE_URL:-sqlite:///var/lib/career-os/career-os.db?mode=rwc}
-      AI_BRIDGE_URL: ${AI_BRIDGE_URL:-http://host.docker.internal:8787}
-      AI_BRIDGE_TOKEN: ${AI_BRIDGE_TOKEN:-}
-      AI_AGY_DAILY_CALL_LIMIT: ${AI_AGY_DAILY_CALL_LIMIT:-}
+      # Local AI on the host (ADR-007); the other AI_LOCAL_* values come from .env.
+      AI_LOCAL_URL: ${AI_LOCAL_URL:-http://host.docker.internal:11434}
       SCANNER_URL: ${SCANNER_URL:-http://scanner:8081}
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}

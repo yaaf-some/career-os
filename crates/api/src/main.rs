@@ -60,11 +60,14 @@ async fn main() -> anyhow::Result<()> {
         None => None,
     };
 
-    let ai = select_ai_provider(
-        config.ai_bridge_url.as_deref(),
-        config.ai_bridge_token.as_deref(),
-        config.ai_demo_mode,
-    );
+    let legacy = career_os_api::config::legacy_ai_env_set();
+    if !legacy.is_empty() {
+        tracing::warn!(
+            vars = ?legacy,
+            "these AI settings are no longer read (AI is local-only, ADR-007); remove them"
+        );
+    }
+    let ai = select_ai_provider(&config);
 
     let state = AppState {
         pool,

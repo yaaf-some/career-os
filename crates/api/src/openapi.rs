@@ -7,14 +7,11 @@ use utoipa::OpenApi;
     info(
         title = "Career OS API",
         version = "0.1.0",
-        description = "Self-hosted career operations API (SQLite + Tailscale auth + AI bridge)"
+        description = "Self-hosted career operations API (SQLite + Tailscale auth + local AI)"
     ),
     // Types no route references directly.
     components(schemas(
-        crate::ai::AiRouting,
-        crate::ai::CliKind,
-        crate::ai::ProjectDocDigest,
-        crate::ai::RoutingMode
+        crate::ai::ProjectDocDigest
     )),
     tags(
         (name = "health", description = "Health check"),
@@ -22,7 +19,7 @@ use utoipa::OpenApi;
         (name = "triage", description = "Job triage actions"),
         (name = "tracker", description = "Application tracker and stats"),
         (name = "sources", description = "ATS and social job sources"),
-        (name = "ai", description = "Tiered AI scoring and evaluation"),
+        (name = "ai", description = "Local AI scoring, evaluation and status"),
         (name = "profile", description = "Read-only candidate profile and project docs"),
         (name = "auth", description = "Google OAuth integration"),
         (name = "commute", description = "Google Maps & Places LA commute distance"),
@@ -65,6 +62,6 @@ mod tests {
         assert!(json.contains("/api/jobs/{id}/tailor"));
         assert!(json.contains("/api/commute/preview"));
         assert!(json.contains("/api/integrations/linear"));
-        assert!(json.contains("AiUsageResponse") && json.contains("AiRouting"));
+        assert!(json.contains("/api/ai/status") && json.contains("AiStatusResponse"));
     }
 }
