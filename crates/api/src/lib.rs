@@ -9,6 +9,7 @@ pub mod openapi;
 pub mod outside_writes;
 pub mod profile;
 pub mod routes;
+pub mod scanner;
 pub mod scheduler;
 pub mod state;
 pub mod sync;
