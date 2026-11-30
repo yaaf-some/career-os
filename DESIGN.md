@@ -18,7 +18,7 @@ description: A calm, private job-search OS. Phone for the queue, desk for depth.
 
 ## Overview
 
-**Creative North Star: "The Quiet Desk"** (incumbent; written by EVO-12, not yet confirmed by the owner)
+**Creative North Star: "The Quiet Desk"** (a name proposed in EVO-21 for the incumbent EVO-12 world; not confirmed by the owner)
 
 A working surface for one person: warm paper in daylight, a dark monochrome desk at night. The interface stays out of the way so the next decision on a job is the loudest thing on screen. It is dense where scanning matters (lists, the tracker) and roomy where reading matters (the job page, documents). Colour is almost absent. When it appears, it means something: a status, a pipeline stage, focus, or the one primary action.
 

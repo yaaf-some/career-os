@@ -42,6 +42,7 @@ Self-hosted single-user job-search operating system (`crates/`, `web/`, `scanner
 7. **Accessible by default.** Every core action has a keyboard path and icon-only controls have an `aria-label`. Text tokens keep 4.5:1, control borders and accent fills 3:1. Motion respects `prefers-reduced-motion` per rule (no global kill switch).
 8. **Enforced by tests.** `web/src/__tests__/uiContract.test.ts` and `tokenContrast.test.ts` run in `npm test`. For visual changes, also walk the manual checklist in the change's plan: the touched pages in light and dark, on desktop and on a real iPhone (installed PWA).
 9. **Modern Web Guidance.** Web tickets start with `npx -y modern-web-guidance@latest search "<task>"`, retrieve the matching guides, and end the PR with a `### Modern Web Guidance` section.
+10. **impeccable (EVO-21).** Design context lives in `PRODUCT.md` and `DESIGN.md` (which points back to `index.css` and this contract; the contract wins). For UI work use the `impeccable` skill: `shape` before building a screen, `critique` and `polish` before the PR, one screen per PR. Its design hook runs after UI edits (`.claude/settings.json`). Run critiques inline, against a throwaway `e2e/run-local.sh` instance with synthetic data, never the live app. Live mode stays off (`IMPECCABLE_LIVE_COPY_AGENT=off`), and screenshots and reports are never committed.
 
 ## Browser Policy
 

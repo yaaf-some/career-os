@@ -4,9 +4,10 @@
 
 - **Target:** a throwaway instance (`e2e/run-local.sh 18100`, mock AI) seeded with 15 synthetic jobs: 8 in triage, 6 in the pipeline (saved, 2× applied, recruiter screen, interviewing, offer), 1 skipped. Google was not connected.
 - **Captured:** every route, light theme, at both widths (`impeccable shot`); dark theme for Triage, Jobs, Today, Job page and the board (headless Chrome with `prefers-color-scheme: dark`).
-  - Dark phone captures are not reliable: headless Chrome won't size a window below about 500px, so they are excluded.
+  - Dark phone captures (Triage, Today) and the job page's Fit, Activity and Documents tabs were captured through Chrome DevTools device emulation (a small CDP script, no Playwright). An earlier headless pass that couldn't size the window below about 500px was discarded.
+  - In dark mode at phone width, the Google banner takes about 135 of 844px above the triage deck.
   - Screenshots stay in the session scratchpad and are not committed.
-- **Not rendered (reviewed from code only):** dialogs, the command palette, quick add, onboarding and the access gate, and the Fit, Activity and Documents tabs.
+- **Not rendered (reviewed from code only):** dialogs, the command palette, quick add, onboarding and the access gate. Each needs an interaction or household login to reach.
 - **Data caveat:** mock AI gives every job a score of 78, so score variety wasn't judged.
 
 Each issue is tagged **[refine]** (fixable inside the EVO-12 world) or **[world]** (a new visual world would change it, not just a tidy-up).
@@ -111,7 +112,9 @@ Each issue is tagged **[refine]** (fixable inside the EVO-12 world) or **[world]
 | Jobs list | 3 | Clear rows. But 4 count tiles duplicate the filter. The "All jobs" tile is the selected state, with an accent border that looks like an input. The score ring repeats in every row (with real scores this would be noisy). No column for next action or follow-up |
 | Board (`/tracker`) | 2 | See issue 3 |
 | Job page | 2 | 6 sheets; tabs below the fold on a phone; Overview repeats the triage fit; the destructive "Delete permanently" sits beside Archive; no next-step line |
-| Fit / Activity / Documents tabs | — | From code: Title Case and jargon ("Deep Analysis (Blocks A–G)", "Grounded Evidence"), accent-soft sheets (EVO-12 audit C5 leftovers). Worth a rendered pass once real AI output exists |
+| Fit tab | 2 | Rendered (both themes). Repeats the triage score a third time. "Deep analysis" is split across two sheets: one holds a button, the other an empty-state line |
+| Activity tab | 2 | Rendered at phone width: **3,079px**, 6 stacked form sheets (next step, timeline, contacts, threads, email draft, calendar reminder). A chip row jumps between them, which confirms that the page is too long. The email draft is a full form inline. It's honest ("you send it from Gmail") but heavy |
+| Documents tab | 3 | Rendered (dark). The strongest trust copy in the app ("Instructions … are never used as facts", "Earlier Docs are never changed"). One full-width primary. The title "Tailor Resume & Cover Letter" is in Title Case |
 | Files | 2 | A mixed bag of shortcuts, docs, rules and reports; env var instructions; two chips under 4.5:1; "Profile loaded" vs "0 of 2 in Google Docs" read as contradictory |
 | Sources | 3 | A clean empty state. "Scan all" is a disabled primary in accent while "Add source" is secondary: the one primary action on the page is the disabled one |
 | Settings | 2 | One 4,000px page mixing preferences, rules, an AI stats readout and integrations; colour bars on the rule sections; nested cards on a phone; ~107-character lines |
