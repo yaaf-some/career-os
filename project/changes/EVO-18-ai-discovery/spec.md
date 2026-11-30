@@ -1,6 +1,6 @@
 # EVO-18: AI-led discovery
 
-**Status:** Proposed (2026-11-30). The owner has answered the [13 questions](#owner-decisions-2026-11-30): all as proposed except 10, where the local model may now read job-alert mail. **No code until the owner gives the final go.**
+**Status:** Approved (owner, 2026-11-30). The [13 decisions](#owner-decisions-2026-11-30) are all as proposed except 10: the local model may read job-alert mail. Code lands one PR at a time, each reviewed by the owner.
 **Linear:** JOB-25 (roadmap id `EVO-18`, Track C). Direction: `project/evolution.md` as revised in PR #70.
 **Builds on:** [ADR-006](../../../docs/adr/ADR-006-in-process-scanner.md) (scanner and guarded client), [ADR-007](../../../docs/adr/ADR-007-local-only-ai.md) (local AI, no tools), [trust.md](../../../docs/trust.md).
 
@@ -413,9 +413,9 @@ The owner accepted all 13 proposed answers, and changed 10.
 | 12 | Window | Starts 00:30 local, set in UTC. A household user's run happens only if their own file enables discovery. |
 | 13 | Licences and size | Two unmodified AGPL images and about 10 small PRs. The estimate is now about 7,600 lines with tests (decision 10 adds work). PR 2's dry run is the point to cut sources. |
 
-### How decision 10 is applied: please confirm with the final go
+### How decision 10 is applied (approved with this spec)
 
-These are the author's choices within decision 10. Details are in [Alert mail](#alert-mail).
+The author proposed these within decision 10, and the owner approved them. Details are in [Alert mail](#alert-mail).
 
 - The allowlist is **exact sender addresses**, which is stricter than the From domain.
 - **No authentication result means the mail isn't read.** There is no fallback to the From line.

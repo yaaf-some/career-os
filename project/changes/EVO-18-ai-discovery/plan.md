@@ -1,6 +1,6 @@
 # EVO-18 plan: small PRs
 
-**Status:** Proposed. The owner decided the 13 questions on 2026-11-30 (`spec.md`, Owner decisions). **Nothing starts before the owner's final go.**
+**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time: work stops after each one for the owner's review.**
 
 Defaults: current roles; every source off until its PR is deployed. The owner fills in the targets file's `discovery:` block on the host. Telegram is dropped.
 
