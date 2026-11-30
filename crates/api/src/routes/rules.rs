@@ -253,6 +253,11 @@ pub async fn save_targeting(
     UserState(state): UserState,
     Json(mut body): Json<TargetingConfig>,
 ) -> Result<Json<RulesResponse>, AppError> {
+    // App rules replace the whole file (ADR-004). A save that carries no
+    // discovery block keeps the one in charge, so only an import removes it.
+    if body.discovery.is_none() {
+        body.discovery = rules_response(&state).await?.targeting.rules.discovery;
+    }
     let errors = rules::validate_targeting(&mut body);
     if !errors.is_empty() {
         return Err(invalid(&errors));
@@ -744,6 +749,65 @@ mod tests {
             file
         );
         assert_eq!(std::fs::read_dir(dir.join("profile")).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_save_without_a_discovery_block_keeps_the_one_in_charge() {
+        let (app, dir) = app().await;
+        std::fs::write(
+            dir.join("profile/targeting.yml"),
+            "roles: { primary: [Platform Engineer] }\n\
+             discovery: { enabled: true, redact: [Zed Placeholder], sources: { hn: true } }\n",
+        )
+        .unwrap();
+        let (_, rules) = call(&app, "GET", "/api/rules", None).await;
+        let loaded = rules["targeting"]["rules"].clone();
+        assert_eq!(loaded["discovery"]["sources"]["hn"], true);
+
+        // The web form sends back what it loaded, with its edits spread on top.
+        let (status, saved) = call(&app, "PUT", "/api/rules/targeting", Some(loaded.clone())).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        let kept = &saved["targeting"]["rules"]["discovery"];
+        assert_eq!(*kept, loaded["discovery"]);
+
+        // Nor does a client that sends no block (`null` reads the same).
+        let mut body = loaded.clone();
+        body.as_object_mut().unwrap().remove("discovery");
+        body["positive_boosts"] = json!(["a change"]);
+        let (_, saved) = call(&app, "PUT", "/api/rules/targeting", Some(body)).await;
+        let kept = &saved["targeting"]["rules"]["discovery"];
+        assert_eq!(*kept, loaded["discovery"]);
+
+        // A save that carries a block replaces it.
+        let mut body = loaded.clone();
+        body["discovery"] = json!({ "sources": { "adzuna": true } });
+        let (_, saved) = call(&app, "PUT", "/api/rules/targeting", Some(body)).await;
+        let replaced = &saved["targeting"]["rules"]["discovery"];
+        assert_eq!(replaced["enabled"], false);
+        assert_eq!(replaced["sources"]["hn"], false);
+        assert_eq!(replaced["sources"]["adzuna"], true);
+        assert_eq!(replaced["redact"], json!([]));
+
+        // A bad value is refused and nothing changes.
+        let mut bad = loaded;
+        bad["discovery"]["filter"]["max_level"] = json!(0);
+        let (status, error) = call(&app, "PUT", "/api/rules/targeting", Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(error["error"]
+            .as_str()
+            .unwrap()
+            .contains("discovery.filter.max_level"));
+
+        // An import takes the file as it is, here without a block.
+        std::fs::write(
+            dir.join("profile/targeting.yml"),
+            "roles: { primary: [Platform Engineer] }\n",
+        )
+        .unwrap();
+        let one = json!({ "kinds": ["targeting"] });
+        let (_, imported) = call(&app, "POST", "/api/rules/import", Some(one)).await;
+        assert!(imported["targeting"]["rules"].get("discovery").is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

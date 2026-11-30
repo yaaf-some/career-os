@@ -3,6 +3,7 @@ pub mod bench;
 pub mod config;
 pub mod crypto;
 pub mod db;
+pub mod discovery;
 pub mod error;
 pub mod integrations;
 pub mod middleware;

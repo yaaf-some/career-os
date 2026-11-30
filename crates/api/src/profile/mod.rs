@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, fs, path::Path};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::profile::yaml::parse_yaml_to_json;
+use crate::{discovery::settings::DiscoveryConfig, profile::yaml::parse_yaml_to_json};
 
 /// Weights for the 4-dimension fast triage 0–100 scoring rubric.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -131,6 +131,14 @@ pub struct TargetingConfig {
     pub positive_boosts: Vec<String>,
     #[serde(default)]
     pub tbd_topics: Vec<String>,
+    /// AI-led discovery (EVO-18). Its values never go into a prompt digest or
+    /// to the scanner.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::discovery::settings::read_quietly"
+    )]
+    pub discovery: Option<DiscoveryConfig>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
