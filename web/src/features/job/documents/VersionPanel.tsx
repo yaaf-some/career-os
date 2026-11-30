@@ -16,7 +16,7 @@ type PreviewDoc = 'resume' | 'cover';
 /** Longer previews start folded so the rest of the page stays within reach. */
 const FOLD_AFTER_CHARS = 900;
 
-function DocLink({ href, label, tone }: { href: string; label: string; tone: string }) {
+function DocLink({ href, label }: { href: string; label: string }) {
   return (
     <a
       href={href}
@@ -24,7 +24,7 @@ function DocLink({ href, label, tone }: { href: string; label: string; tone: str
       rel="noopener noreferrer"
       className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-2 text-sm font-medium hover:opacity-90"
     >
-      <FileText className={`h-4 w-4 shrink-0 ${tone}`} />
+      <FileText className="h-4 w-4 shrink-0 text-muted" />
       <span className="min-w-0 flex-1">{label}</span>
       <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted" />
     </a>
@@ -151,26 +151,24 @@ export function VersionPanel({
           <DocLink
             href={version.resume_doc_url}
             label="Open Tailored Resume Doc"
-            tone="text-accent-strong"
           />
           <DocLink
             href={version.cover_letter_doc_url}
             label="Open Tailored Cover Letter Doc"
-            tone="text-good"
           />
         </div>
 
         {version.instructions || version.standing_instructions ? (
-          <div className="space-y-2 rounded-lg bg-accent-soft p-3 text-xs">
+          <div className="space-y-2 rounded-lg bg-raised p-3 text-xs">
             {version.instructions ? (
               <div>
-                <div className="font-medium text-accent-strong">Asked for this version</div>
+                <div className="font-medium text-secondary">Asked for this version</div>
                 <p className="mt-1 whitespace-pre-wrap break-words">{version.instructions}</p>
               </div>
             ) : null}
             {version.standing_instructions ? (
               <div>
-                <div className="font-medium text-accent-strong">
+                <div className="font-medium text-secondary">
                   Standing instructions at the time
                 </div>
                 <p className="mt-1 whitespace-pre-wrap break-words">

@@ -63,7 +63,7 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
 
       {detail.archetype || job.dealbreakerReason ? (
         <div className="flex flex-wrap gap-2">
-          {detail.archetype ? <Badge variant="brand">{detail.archetype}</Badge> : null}
+          {detail.archetype ? <Badge>{detail.archetype}</Badge> : null}
           {job.dealbreakerReason ? (
             <Badge variant="danger">Dealbreaker: {job.dealbreakerReason}</Badge>
           ) : null}
@@ -84,10 +84,10 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
 function Evaluation({ evaluation }: { evaluation: EvaluationView }) {
   return (
     <div className="space-y-3" data-testid="evaluation">
-      <PaperSheet className="space-y-2 bg-accent-soft p-4">
+      <PaperSheet className="space-y-2 p-4">
         <p className="font-serif-title text-lg text-primary">{evaluation.verdict}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {evaluation.tier ? <Badge variant="brand">{tierLabel(evaluation.tier)}</Badge> : null}
+          {evaluation.tier ? <Badge>{tierLabel(evaluation.tier)}</Badge> : null}
           {evaluation.ranBy ? <Badge>{evaluation.ranBy}</Badge> : null}
           <span className="text-xs text-muted">
             {WHEN.format(new Date(evaluation.createdAt))}

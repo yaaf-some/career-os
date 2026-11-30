@@ -99,7 +99,7 @@ export function SearchPresets() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Search ${link.label} for ${preset.label}`}
-                      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent-strong"
+                      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-raised px-3 text-xs font-medium text-primary"
                     >
                       <span>{link.label}</span>
                       <ExternalLink className="h-3 w-3" />

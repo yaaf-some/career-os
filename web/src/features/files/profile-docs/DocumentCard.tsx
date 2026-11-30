@@ -13,7 +13,6 @@ import { useState } from 'react';
 import { describeGoogleError } from '@/api/client';
 import { Badge, Button, Notice, PaperSheet, Select, useToast, type BadgeVariant } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { tint } from '@/lib/stages';
 import {
   useDocStatusMutation,
   useSyncDocsMutation,
@@ -24,10 +23,10 @@ import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import { describeSync, formatWhen } from './format';
 
 const LOOKS = {
-  identity: { icon: UserRound, color: 'var(--hue-1)' },
-  experience: { icon: BriefcaseBusiness, color: 'var(--hue-3)' },
-  'psych-and-vibe': { icon: Heart, color: 'var(--hue-6)' },
-  project: { icon: Hammer, color: 'var(--hue-5)' },
+  identity: { icon: UserRound },
+  experience: { icon: BriefcaseBusiness },
+  'psych-and-vibe': { icon: Heart },
+  project: { icon: Hammer },
 } as const;
 
 export function docLabel(doc: Pick<ProfileDocItem, 'key' | 'name'>): string {
@@ -105,8 +104,7 @@ export function DocumentCard({
         <div className="flex items-start gap-3">
           <span
             aria-hidden="true"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-            style={{ color: look.color, backgroundColor: tint(look.color, 17) }}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-raised text-secondary"
           >
             <Icon className="h-5 w-5" />
           </span>
@@ -119,7 +117,7 @@ export function DocumentCard({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Badge variant={linked ? 'brand' : 'neutral'}>
+          <Badge>
             {linked ? 'Google Doc' : 'File on your Mac'}
           </Badge>
           <Badge variant={statusVariant(doc.status)}>{statusLabel(doc.status)}</Badge>

@@ -111,7 +111,7 @@ export function GoalCard({
   const noun = (n: number) => (n === 1 ? 'application' : 'applications');
   return (
     <div className="relative" data-testid="goal-card">
-      <Section id="today-goal" title="This week" icon={Target} color="var(--hue-3)">
+      <Section id="today-goal" title="This week" icon={Target}>
         {goal === null ? (
           <>
             <p className="text-sm text-secondary">

@@ -2,12 +2,11 @@ import { ChevronDown, SlidersHorizontal, Wrench } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Badge, PaperSheet } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { tint } from '@/lib/stages';
 import type { ProfileRulesView } from './api';
 
 const LOOKS = {
-  targeting: { label: 'Targeting', icon: SlidersHorizontal, color: 'var(--hue-2)' },
-  skills: { label: 'Skills', icon: Wrench, color: 'var(--hue-4)' },
+  targeting: { label: 'Targeting', icon: SlidersHorizontal },
+  skills: { label: 'Skills', icon: Wrench },
 } as const;
 
 function isEmpty(value: unknown): boolean {
@@ -54,7 +53,7 @@ function Fields({ data }: { data: object }) {
 
 function RulesRow({ rules }: { rules: ProfileRulesView }) {
   const [open, setOpen] = useState(false);
-  const { label, icon: Icon, color } = LOOKS[rules.kind];
+  const { label, icon: Icon } = LOOKS[rules.kind];
   const path = `profile/${rules.kind}.yml`;
   return (
     <div>
@@ -66,8 +65,7 @@ function RulesRow({ rules }: { rules: ProfileRulesView }) {
       >
         <span
           aria-hidden="true"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md"
-          style={{ color, backgroundColor: tint(color, 17) }}
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-raised text-secondary"
         >
           <Icon className="h-4 w-4" />
         </span>
@@ -79,7 +77,7 @@ function RulesRow({ rules }: { rules: ProfileRulesView }) {
             </span>
           ) : null}
         </span>
-        <Badge variant={rules.source === 'app' ? 'brand' : 'neutral'}>
+        <Badge>
           {rules.source === 'app' ? 'Set in the app' : 'File on your Mac'}
         </Badge>
         <ChevronDown

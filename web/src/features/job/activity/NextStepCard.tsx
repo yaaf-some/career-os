@@ -52,10 +52,9 @@ export function NextStepCard({ job }: { job: JobDetail }) {
       id="activity-next"
       title="Next step"
       icon={AlarmClock}
-      color="var(--hue-1)"
       trailing={
         due ? (
-          <Badge variant={isAfterNow(due) ? 'brand' : 'danger'}>
+          <Badge variant={isAfterNow(due) ? 'neutral' : 'danger'}>
             {isAfterNow(due) ? 'Follow up' : 'Overdue'} · {formatWhen(due)}
           </Badge>
         ) : null

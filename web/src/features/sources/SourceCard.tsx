@@ -11,7 +11,7 @@ import {
 } from './describe';
 
 const LINK_CLASS =
-  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-accent-soft';
+  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-raised';
 
 export function SourceCard({
   source,
@@ -44,7 +44,7 @@ export function SourceCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="min-w-0 break-words text-sm font-semibold">{source.company}</h3>
-              <Badge variant="brand">{providerLabel(source.provider)}</Badge>
+              <Badge>{providerLabel(source.provider)}</Badge>
               {source.ashby_embed ? <Badge>Embedded board</Badge> : null}
               {!source.enabled ? <Badge variant="warning">Paused</Badge> : null}
             </div>

@@ -61,7 +61,6 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
       id="activity-draft"
       title="Email draft"
       icon={MailPlus}
-      color="var(--hue-7)"
       trailing={
         <Badge variant={inGmail ? 'success' : 'warning'}>
           {inGmail ? 'In Gmail Drafts' : unchanged ? 'Draft here only' : 'Not saved yet'}

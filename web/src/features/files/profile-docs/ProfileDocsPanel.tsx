@@ -112,7 +112,7 @@ export function ProfileDocsPanel() {
       ) : null}
 
       {documents.length > 0 ? (
-        <PaperSheet className="space-y-3 bg-accent-soft px-4 py-4">
+        <PaperSheet className="space-y-3 px-4 py-4">
           <div>
             <p className="font-serif-title text-xl leading-snug">
               {linked} of {documents.length} in Google Docs

@@ -1,7 +1,6 @@
 import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button, Input, Notice, PaperSheet, Textarea } from '@/components/ui';
-import { companyHue, tint } from '@/lib/stages';
 import { errorText, useAnnotationMutation, useAnnotationsQuery, type JobNote } from './api';
 
 function LoadFailure({ what, error, retry }: { what: string; error: unknown; retry: () => void }) {
@@ -48,8 +47,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
           {tags.map((tag) => (
             <li
               key={tag}
-              className="flex min-w-0 max-w-full items-center rounded-full border border-hairline text-sm text-primary"
-              style={{ backgroundColor: tint(companyHue(tag), 16) }}
+              className="flex min-w-0 max-w-full items-center rounded-full bg-raised text-sm text-primary"
             >
               <button
                 type="button"

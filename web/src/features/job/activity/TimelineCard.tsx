@@ -2,7 +2,6 @@ import { History, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { JobDetail } from '@/api/types';
 import { Badge, Button, Input, Notice, Textarea } from '@/components/ui';
-import { tint } from '@/lib/stages';
 import {
   ACTIVITY_KINDS,
   errorText,
@@ -60,7 +59,7 @@ function EntryForm({
     >
       <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-2">
         {ACTIVITY_KINDS.map((id) => {
-          const { label, color, icon: Icon } = ACTIVITY_STYLES[id];
+          const { label, icon: Icon } = ACTIVITY_STYLES[id];
           const selected = id === kind;
           return (
             <button
@@ -68,12 +67,11 @@ function EntryForm({
               type="button"
               role="radio"
               aria-checked={selected}
-              className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-full border px-3 text-xs font-medium"
-              style={{
-                color: selected ? color : 'var(--text-secondary)',
-                backgroundColor: selected ? tint(color, 18) : 'transparent',
-                borderColor: selected ? color : 'var(--border-hairline)',
-              }}
+              className={`tap-control inline-flex min-h-control-sm items-center gap-2 rounded-full border px-3 text-xs font-medium ${
+                selected
+                  ? 'border-accent bg-accent-soft text-primary'
+                  : 'border-hairline text-secondary'
+              }`}
               onClick={() => setKind(id)}
             >
               <Icon aria-hidden="true" className="h-3.5 w-3.5" />
@@ -128,7 +126,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
   const mutation = useActivityMutation(jobId);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const { label, color, icon, title } = describeItem(item);
+  const { label, icon, title } = describeItem(item);
   // Email text comes from other people: plain text only.
   const detail = item.source === 'gmail' ? decodeEntities(item.detail ?? '') : item.detail;
   const calendarUrl = item.source === 'calendar' ? webUrl(item.url) : null;
@@ -141,7 +139,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
           className="absolute bottom-0 left-4 top-9 w-px bg-hairline"
         />
       )}
-      <KindIcon icon={icon} color={color} />
+      <KindIcon icon={icon} />
       <div className="min-w-0 flex-1 space-y-1">
         {editing ? (
           <EntryForm
@@ -159,11 +157,11 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-              <span className="font-medium" style={{ color }}>
+              <span className="font-medium text-secondary">
                 {label}
               </span>
               <span>{formatWhen(item.occurredAt)}</span>
-              {isAfterNow(item.occurredAt) ? <Badge variant="brand">Upcoming</Badge> : null}
+              {isAfterNow(item.occurredAt) ? <Badge>Upcoming</Badge> : null}
               {item.needsReply ? <Badge variant="warning">Reply waiting</Badge> : null}
             </div>
             <p className="break-words text-sm font-medium text-primary">{title}</p>
@@ -249,7 +247,6 @@ export function TimelineCard({ job }: { job: JobDetail }) {
       id="activity-timeline"
       title="Timeline"
       icon={History}
-      color="var(--hue-6)"
       trailing={
         adding ? null : (
           <Button

@@ -38,8 +38,8 @@ export function QueueComplete({
       </div>
       {total > 0 ? (
         <div className="mx-auto grid max-w-xs grid-cols-2 gap-3 text-center">
-          <StatTile label="Saved" value={saved} color="var(--stage-saved)" />
-          <StatTile label="Skipped" value={skipped} color="var(--stage-new)" />
+          <StatTile label="Saved" value={saved} dot="var(--stage-saved)" />
+          <StatTile label="Skipped" value={skipped} />
         </div>
       ) : null}
       <Button variant="primary" onClick={onAddJob}>

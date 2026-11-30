@@ -157,7 +157,7 @@ export function ThreadsCard({ job }: { job: JobDetail }) {
   const applicationId = activity.data?.applicationId ?? null;
 
   return (
-    <Section id="activity-email" title="Linked Gmail threads" icon={Inbox} color="var(--hue-5)">
+    <Section id="activity-email" title="Linked Gmail threads" icon={Inbox}>
       {job.gmailThreads.length === 0 ? (
         <p className="text-xs text-muted">
           No Gmail threads linked yet. Sync runs twice daily or via Settings.

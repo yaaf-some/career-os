@@ -318,7 +318,7 @@ export function ContactsCard({ job }: { job: JobDetail }) {
   const contacts = query.data ?? [];
 
   return (
-    <Section id="activity-contacts" title="Contacts" icon={Users} color="var(--hue-4)">
+    <Section id="activity-contacts" title="Contacts" icon={Users}>
       {query.isError && !query.data ? (
         <LoadFailure what="contacts" error={query.error} retry={() => void query.refetch()} />
       ) : null}

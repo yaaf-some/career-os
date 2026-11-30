@@ -69,25 +69,23 @@ function Counts({ data }: { data: TodayBoard }) {
       <StatTile
         label="Follow-ups due"
         value={capped(data.followUpsDue.length, FOLLOW_UP_LIMIT)}
-        color="var(--hue-1)"
+        dot={data.followUpsDue.length > 0 ? 'var(--status-warn)' : undefined}
         onClick={() => scrollTo('today-followups')}
       />
       <StatTile
         label="Emails to answer"
         value={capped(data.unreadReplies.length, REPLY_LIMIT)}
-        color="var(--hue-5)"
         onClick={() => scrollTo('today-replies')}
       />
       <StatTile
         label="In triage"
         value={data.triageWaiting}
-        color="var(--stage-new)"
         onClick={() => scrollTo('today-triage')}
       />
       <StatTile
         label="Saved, not applied"
         value={data.toApplyTotal}
-        color="var(--stage-saved)"
+        dot="var(--stage-saved)"
         onClick={() => scrollTo('today-apply')}
       />
     </div>
@@ -107,7 +105,7 @@ function Board({
   const upcoming = data.followUpsUpcoming.length + data.agenda.length;
   return (
     <>
-      <Section id="today-followups" title="Follow-ups due" icon={AlarmClock} color="var(--hue-1)">
+      <Section id="today-followups" title="Follow-ups due" icon={AlarmClock}>
         {data.followUpsDue.length === 0 ? (
           <Quiet>Nothing due today.</Quiet>
         ) : (
@@ -124,7 +122,7 @@ function Board({
         )}
       </Section>
 
-      <Section id="today-replies" title="Needs a reply" icon={Inbox} color="var(--hue-5)">
+      <Section id="today-replies" title="Needs a reply" icon={Inbox}>
         {data.unreadReplies.length === 0 ? (
           <Quiet>No emails waiting on you, as of the last Google sync.</Quiet>
         ) : (
@@ -160,7 +158,7 @@ function Board({
         )}
       </Section>
 
-      <Section id="today-apply" title="Ready to apply" icon={Send} color="var(--stage-saved)">
+      <Section id="today-apply" title="Ready to apply" icon={Send}>
         {data.toApply.length === 0 ? (
           <Quiet>No saved jobs are waiting on an application.</Quiet>
         ) : (
@@ -187,7 +185,7 @@ function Board({
         )}
       </Section>
 
-      <Section id="today-triage" title="Waiting in triage" icon={Layers} color="var(--stage-new)">
+      <Section id="today-triage" title="Waiting in triage" icon={Layers}>
         {data.triageWaiting === 0 ? (
           <Quiet>The triage queue is clear.</Quiet>
         ) : (
@@ -229,7 +227,6 @@ function Board({
           id="today-moves"
           title="Recently moved"
           icon={ArrowRightCircle}
-          color="var(--stage-screen)"
         >
           <Rows>
             {data.recentMoves.map((move) => (
@@ -253,7 +250,7 @@ function Board({
       ) : null}
 
       {upcoming > 0 ? (
-        <Section id="today-upcoming" title="Coming up" icon={CalendarDays} color="var(--hue-6)">
+        <Section id="today-upcoming" title="Coming up" icon={CalendarDays}>
           <Rows>
             {data.followUpsUpcoming.map((item) => (
               <li key={`fu-${item.jobId}`} className="space-y-1 py-3 first:pt-0 last:pb-0">

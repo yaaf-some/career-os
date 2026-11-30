@@ -36,10 +36,10 @@ export function RescorePanel({ unsaved }: { unsaved: boolean }) {
         </div>
         {impact ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <StatTile label="To review" value={impact.awaitingReview} color="var(--hue-1)" />
-            <StatTile label="AI skipped" value={impact.aiSkipped} color="var(--status-warn)" />
-            <StatTile label="You skipped" value={impact.userSkipped} color="var(--stage-archived)" />
-            <StatTile label="In queue" value={impact.waiting} color="var(--hue-5)" />
+            <StatTile label="To review" value={impact.awaitingReview} />
+            <StatTile label="AI skipped" value={impact.aiSkipped} dot="var(--status-warn)" />
+            <StatTile label="You skipped" value={impact.userSkipped} />
+            <StatTile label="In queue" value={impact.waiting} />
           </div>
         ) : null}
         <label className="flex items-center gap-3 text-xs text-secondary">

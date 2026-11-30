@@ -71,7 +71,6 @@ export function ReminderCard({ job }: { job: JobDetail }) {
       id="activity-calendar"
       title="Calendar Reminder"
       icon={CalendarPlus}
-      color="var(--hue-3)"
     >
       <form onSubmit={submit} className="space-y-3">
         <SegmentedControl
@@ -139,15 +138,15 @@ export function ReminderCard({ job }: { job: JobDetail }) {
                 key={event.id}
                 className="flex gap-3 rounded-lg bg-raised p-3"
               >
-                <KindIcon icon={style.icon} color={style.color} />
+                <KindIcon icon={style.icon} />
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="break-words text-sm font-medium text-primary">
                     {event.title}
                   </p>
                   <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                    <span style={{ color: style.color }}>{style.label}</span>
+                    <span className="text-secondary">{style.label}</span>
                     <span>{formatWhen(event.startsAt)}</span>
-                    {isAfterNow(event.startsAt) ? <Badge variant="brand">Upcoming</Badge> : null}
+                    {isAfterNow(event.startsAt) ? <Badge>Upcoming</Badge> : null}
                   </p>
                   {event.notes ? (
                     <p className="whitespace-pre-wrap break-words text-xs text-secondary">

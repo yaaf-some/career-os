@@ -4,7 +4,7 @@ import type { JobSummary, ScoreBreakdown } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
 import { Monogram, Notice, ScoreRing } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { companyHue, tint } from '@/lib/stages';
+import { tint } from '@/lib/stages';
 import { relativeAge, safeExternalUrl } from './queue';
 import type { SwipeHandlers } from './useSwipeGesture';
 
@@ -48,11 +48,21 @@ function FitBreakdown({ breakdown }: { breakdown: ScoreBreakdown }) {
   );
 }
 
-function Chip({ icon, color, children }: { icon: ReactNode; color: string; children: ReactNode }) {
+function Chip({
+  icon,
+  missing = false,
+  children,
+}: {
+  icon: ReactNode;
+  missing?: boolean;
+  children: ReactNode;
+}) {
   return (
     <span
-      className="inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-xs font-medium"
-      style={{ color, backgroundColor: tint(color, 13) }}
+      className={cn(
+        'inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-xs font-medium',
+        missing ? 'bg-warn-soft text-warn' : 'bg-raised text-secondary',
+      )}
     >
       {icon}
       <span className="truncate">{children}</span>
@@ -152,7 +162,6 @@ export function TriageCard({
   handlers?: SwipeHandlers;
   onOpen?: () => void;
 }) {
-  const hue = companyHue(job.company);
   const postingUrl = safeExternalUrl(job.url);
   const posted = relativeAge(job.postedAt);
   const found = relativeAge(job.discoveredAt);
@@ -179,10 +188,7 @@ export function TriageCard({
     >
       <SwipeFeedback />
 
-      <header
-        className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4"
-        style={{ backgroundImage: `linear-gradient(180deg, ${tint(hue, 15)}, transparent)` }}
-      >
+      <header className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
           <h2 className="font-serif-title line-clamp-3 break-words text-xl leading-tight">
@@ -200,17 +206,17 @@ export function TriageCard({
         <div className="flex flex-wrap gap-2">
           <Chip
             icon={<Banknote className="h-3.5 w-3.5 shrink-0" />}
-            color={job.compensation ? 'var(--status-good)' : 'var(--text-muted)'}
+            missing={!job.compensation}
           >
             {job.compensation ?? 'Pay not listed'}
           </Chip>
           {posted ? (
-            <Chip icon={<Clock className="h-3.5 w-3.5 shrink-0" />} color="var(--stage-applied)">
+            <Chip icon={<Clock className="h-3.5 w-3.5 shrink-0" />}>
               Posted {posted}
             </Chip>
           ) : null}
           {found ? (
-            <Chip icon={<MapPin className="h-3.5 w-3.5 shrink-0" />} color="var(--stage-interview)">
+            <Chip icon={<MapPin className="h-3.5 w-3.5 shrink-0" />}>
               Found {found}
             </Chip>
           ) : null}

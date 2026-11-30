@@ -2,7 +2,6 @@ import { CalendarDays, ExternalLink, FolderOpen, FolderOutput, HardDrive, Mail }
 import type { ComponentType } from 'react';
 import { useGoogleAccountEmail } from '@/features/settings/connections/api';
 import { withGoogleAccount } from '@/features/settings/connections/google';
-import { tint } from '@/lib/stages';
 import { useFilesIndexQuery } from './api';
 
 interface Shortcut {
@@ -10,7 +9,6 @@ interface Shortcut {
   hint: string;
   url: string | null;
   icon: ComponentType<{ className?: string }>;
-  color: string;
 }
 
 /** Your Google folders and inboxes, opened as the connected account. */
@@ -23,35 +21,30 @@ export function GoogleShortcuts() {
       hint: 'Where tailored Docs are saved',
       url: folders?.output_folder_url ?? null,
       icon: FolderOutput,
-      color: 'var(--hue-1)',
     },
     {
       label: 'Project Reports',
       hint: 'Reports the app reads',
       url: folders?.projects_folder_url ?? null,
       icon: FolderOpen,
-      color: 'var(--hue-3)',
     },
     {
       label: 'Recent in Drive',
       hint: 'Everything you edited lately',
       url: 'https://drive.google.com/drive/recent',
       icon: HardDrive,
-      color: 'var(--hue-5)',
     },
     {
       label: 'Gmail drafts',
       hint: 'Drafts wait here for you to send',
       url: 'https://mail.google.com/mail/#drafts',
       icon: Mail,
-      color: 'var(--hue-8)',
     },
     {
       label: 'Calendar',
       hint: 'Follow-ups and interviews',
       url: 'https://calendar.google.com/calendar/r',
       icon: CalendarDays,
-      color: 'var(--hue-6)',
     },
   ];
   const unset = folders
@@ -65,7 +58,7 @@ export function GoogleShortcuts() {
     <section className="space-y-2" aria-label="Open in Google" data-testid="google-shortcuts">
       <h2 className="px-1 text-xs font-medium text-muted">Open in Google</h2>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {shortcuts.map(({ label, hint, url, icon: Icon, color }) =>
+        {shortcuts.map(({ label, hint, url, icon: Icon }) =>
           url ? (
             <li key={label} className="min-w-0">
               <a
@@ -75,10 +68,7 @@ export function GoogleShortcuts() {
                 className="paper-sheet tap-control flex h-full flex-col gap-2 rounded-lg p-3 hover:bg-raised/45"
               >
                 <span className="flex items-center justify-between">
-                  <span
-                    className="flex h-9 w-9 items-center justify-center rounded-lg"
-                    style={{ color, backgroundColor: tint(color, 17) }}
-                  >
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised text-secondary">
                     <Icon className="h-[18px] w-[18px]" />
                   </span>
                   <ExternalLink className="h-3.5 w-3.5 text-muted" />

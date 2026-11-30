@@ -24,7 +24,7 @@ export function Monogram({
     <span
       aria-hidden="true"
       className={cn('inline-flex shrink-0 items-center justify-center font-semibold', SIZES[size], className)}
-      style={{ color, backgroundColor: tint(color, 17) }}
+      style={{ color, backgroundColor: tint(color, 8) }}
     >
       {initials}
     </span>

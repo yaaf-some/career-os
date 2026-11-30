@@ -51,8 +51,10 @@ The web app already has a token layer, but it doesn't match the locked visual di
 | `--border-hairline` | `#E7E4DD` | `#262930` |
 | `--border-control` (inputs, ≥3:1) | `#8F877B` | `#626873` |
 | `--text-primary` / `--text-secondary` / `--text-muted` | `#1F1B16` / `#574F45` / `#6F675C` | `#E8E9EC` / `#B4B8C0` / `#8A8F98` |
-| `--accent` (fills, rings, icons) | `#C85A32` | `#60A5FA` |
-| `--accent-strong` (accent text, primary button) / `--accent-ink` | `#B0492A` / `#FFFFFF` | `#60A5FA` / `#0F1012` |
+| `--accent` (fills, rings, icons) | `#C85A32` | `#E58F6C` |
+| `--accent-strong` (accent text, primary button) / `--accent-ink` | `#B0492A` / `#FFFFFF` | `#E58F6C` / `#0F1012` |
+
+  **Phase 2 owner decision (2026-11-30):** the dark accent is a warm terracotta, `#E58F6C`, not the blueprint's ice blue `#60A5FA`. Dark surfaces stay Linear Monochrome. It is 6.59:1 or better on the dark canvas, surface, raised and sidebar fills (4.5:1 needed for text and links, 3:1 for focus rings and UI), 7.68:1 under `--accent-ink`, and 5.93:1 on its own soft fill over a sheet. `tokenContrast.test.ts` checks these. It is close in lightness to dark `--status-bad` (`#F47A72`) and differs by hue, so errors keep their icon or wording and never rely on color alone.
 
   `--accent-soft` and the status `-soft` tokens are `color-mix(in oklab, <token> 12%, transparent)`. Status tokens are renamed `--status-good`/`-bad`/`-warn` with today's values. Stage (`--stage-*`) and monogram hue (`--hue-*`) tokens keep their names and values and are also mapped to `--color-*` utilities. **Fit tokens (`--fit-*`) are left alone** (4 arbitrary uses, allow-listed): EVO-11 changes the rubric parts.
 - **Codemod:** a deterministic script turns `-[var(--wp-x)]` into the matching utility, then `--wp-*` is deleted. Fix `--wp-paper` → canvas.
@@ -75,7 +77,7 @@ The web app already has a token layer, but it doesn't match the locked visual di
 
 ## Owner questions
 
-1. **Accent contrast:** `#C85A32` fails 4.5:1 for text. Split it into `--accent` (`#C85A32`, fills, focus rings, icons, 3:1 is enough) and `--accent-strong` (`#B0492A`, 5.17:1 on canvas) for accent text and the primary button? (Proposed: yes. Dark `#60A5FA` passes as is.)
+1. **Accent contrast:** `#C85A32` fails 4.5:1 for text. Split it into `--accent` (`#C85A32`, fills, focus rings, icons, 3:1 is enough) and `--accent-strong` (`#B0492A`, 5.17:1 on canvas) for accent text and the primary button? (Proposed: yes. Dark `#60A5FA` passes as is.) Superseded for dark by the phase 2 decision above: `#E58F6C` for both tokens.
 2. **Accent picker:** Settings offers five accents (terracotta, ocean, forest, plum, berry). Remove it? The locked palette has different light and dark accents, and each swatch doubles the contrast pairs to keep passing. (Proposed: remove it; the theme toggle stays.)
 3. **Density:** keep "compact", rebuilt on the grid? Compact would redefine a few semantic tokens (`--row-py`, `--control-min-h`) with `:root[data-density="compact"]` selectors instead of scaling `--spacing` (`design-token-reactivity`, selector approach; no style queries needed). (Proposed: yes.)
 4. **iOS check:** with no screenshot tooling, is a manual pass on a real iPhone (installed PWA, light and dark, the 5 pages) enough to cover the iOS Safari policy? (Proposed: yes; the checklist result goes in the PR body.)

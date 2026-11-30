@@ -51,7 +51,7 @@ function DocLink({ doc, email, name }: { doc: FilesDoc; email: string | null; na
       rel="noopener noreferrer"
       aria-label={`Open ${label.toLowerCase()}, ${name}`}
       title={doc.title}
-      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent-strong"
+      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-raised px-3 text-xs font-medium text-primary"
     >
       <Icon className="h-3.5 w-3.5" />
       {label}

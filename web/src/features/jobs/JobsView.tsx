@@ -237,7 +237,7 @@ export function JobsView({
             <StatTile
               key={tile.label}
               label={tile.label}
-              color={tile.color}
+              dot={tile.color}
               value={narrowed.filter((j) => matchesStatus(j, tile.id)).length}
               active={search.status === tile.id}
               onClick={() => change(parseJobsSearch({ ...search, status: tile.id }))}

@@ -17,7 +17,7 @@ import {
   TabsTab,
   useToast,
 } from '@/components/ui';
-import { STAGES, companyHue, tint } from '@/lib/stages';
+import { STAGES } from '@/lib/stages';
 import { ActivityTab } from './activity/ActivityTab';
 import { DocumentsTab } from './documents/DocumentsTab';
 import { FitTab } from './fit/FitTab';
@@ -97,12 +97,8 @@ function JobActions({ job }: { job: JobDetail }) {
 }
 
 function JobHeader({ job }: { job: JobDetail }) {
-  const hue = companyHue(job.company);
   return (
-    <header
-      className="paper-sheet space-y-4 rounded-lg p-4"
-      style={{ backgroundImage: `linear-gradient(150deg, ${tint(hue, 14)}, transparent 55%)` }}
-    >
+    <header className="paper-sheet space-y-4 rounded-lg p-4">
       <div className="flex items-start gap-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
@@ -120,7 +116,7 @@ function JobHeader({ job }: { job: JobDetail }) {
         {job.inPipeline ? <StageBadge stage={job.stage} /> : null}
         {!job.inPipeline && job.triageStatus === 'skipped' ? <Badge>Skipped</Badge> : null}
         {!job.inPipeline && job.triageStatus === 'pending' ? (
-          <Badge variant="brand">Waiting for review</Badge>
+          <Badge>Waiting for review</Badge>
         ) : null}
         {job.dealbreakerReason ? (
           <Badge variant="danger">Dealbreaker: {job.dealbreakerReason}</Badge>

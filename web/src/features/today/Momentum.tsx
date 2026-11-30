@@ -40,7 +40,7 @@ function Wins({
     })),
   ].filter((chip) => chip.count > 0);
   return (
-    <Section id="today-wins" title="Small wins" icon={Trophy} color="var(--stage-offer)">
+    <Section id="today-wins" title="Small wins" icon={Trophy}>
       {chips.length > 0 ? (
         <ul aria-label="This week" className="flex flex-wrap gap-2">
           {chips.map((chip) => (

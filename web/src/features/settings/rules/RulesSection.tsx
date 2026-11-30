@@ -34,10 +34,10 @@ const TABS = [
 function SourceBadge({ status, file }: { status: RuleStatus; file: string }) {
   const [text, tone] =
     status.source === 'app'
-      ? ['Saved in the app', 'bg-good-soft text-good']
+      ? ['Saved in the app', 'bg-raised text-secondary']
       : status.source === 'files'
-        ? [`From ${file}`, 'bg-accent-soft text-accent-strong']
-        : ['Not set up', 'bg-raised text-muted'];
+        ? [`From ${file}`, 'bg-raised text-secondary']
+        : ['Not set up', 'bg-warn-soft text-warn'];
   return <span className={`rounded-full px-3 py-1 text-xs font-medium ${tone}`}>{text}</span>;
 }
 

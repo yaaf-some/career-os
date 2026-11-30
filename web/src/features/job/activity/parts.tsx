@@ -3,45 +3,38 @@ import type { ReactNode } from 'react';
 import { useTriageMutation } from '@/api/queries';
 import type { JobDetail } from '@/api/types';
 import { Button, Notice, PaperSheet, useToast } from '@/components/ui';
-import { tint } from '@/lib/stages';
 import { errorText } from './api';
 
-export function KindIcon({ icon: Icon, color }: { icon: LucideIcon; color: string }) {
+export function KindIcon({ icon: Icon }: { icon: LucideIcon }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md"
-      style={{ color, backgroundColor: tint(color, 17) }}
+      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-raised text-secondary"
     >
       <Icon className="h-4 w-4" />
     </span>
   );
 }
 
-/** One section of the Activity tab, with its own color. */
+/** One titled section, used by the Activity tab and Today. */
 export function Section({
   id,
   title,
-  icon,
-  color,
+  icon: Icon,
   trailing,
   children,
 }: {
   id: string;
   title: string;
   icon: LucideIcon;
-  color: string;
   trailing?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <PaperSheet id={id} className="scroll-mt-4 space-y-3 overflow-hidden p-4">
-      <div
-        className="-mx-4 -mt-4 flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-3"
-        style={{ backgroundImage: `linear-gradient(100deg, ${tint(color, 14)}, transparent 70%)` }}
-      >
-        <div className="flex min-w-0 items-center gap-3">
-          <KindIcon icon={icon} color={color} />
+    <PaperSheet id={id} className="scroll-mt-4 space-y-3 p-4">
+      <div className="flex min-h-control-sm flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted" />
           <h3 className="text-sm font-semibold text-primary">{title}</h3>
         </div>
         {trailing}

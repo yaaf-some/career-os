@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /*
- * Design tokens (EVO-12). Refined Warm Paper light, Linear Monochrome dark.
+ * Design tokens (EVO-12). Refined Warm Paper light; Linear Monochrome
+ * surfaces with a warm terracotta accent in dark.
  * Every color is defined once as light-dark(light, dark); the theme only
  * switches `color-scheme`. Components use the Tailwind utilities mapped in
  * `@theme inline` below (`bg-surface`, `text-muted`, `border-hairline`), never
@@ -36,8 +37,8 @@
 
   /* Accent: fills, focus rings and icons use --accent; accent text and the
      primary button use --accent-strong (4.5:1 for text). */
-  --accent: light-dark(#c85a32, #60a5fa);
-  --accent-strong: light-dark(#b0492a, #60a5fa);
+  --accent: light-dark(#c85a32, #e58f6c);
+  --accent-strong: light-dark(#b0492a, #e58f6c);
   --accent-ink: light-dark(#ffffff, #0f1012);
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
 

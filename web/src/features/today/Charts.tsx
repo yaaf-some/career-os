@@ -12,7 +12,7 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
   const top = Math.max(1, goal ?? 0, ...weeks.map((w) => w.count));
   const total = weeks.reduce((sum, w) => sum + w.count, 0);
   return (
-    <Section id="today-weeks" title="Applications per week" icon={BarChart3} color="var(--stage-applied)">
+    <Section id="today-weeks" title="Applications per week" icon={BarChart3}>
       <ol aria-label="Applications per week" className="flex items-end gap-2">
         {weeks.map((week, i) => {
           const current = i === weeks.length - 1;
@@ -71,7 +71,7 @@ const STEPS: Record<string, { label: string; color: string }> = {
 export function Funnel({ steps }: { steps: { stage: string; count: number }[] }) {
   const all = steps[0]?.count ?? 0;
   return (
-    <Section id="today-funnel" title="Your funnel" icon={Filter} color="var(--stage-interview)">
+    <Section id="today-funnel" title="Your funnel" icon={Filter}>
       {all === 0 ? (
         <p className="text-xs text-muted">
           No jobs yet. The funnel fills in as you add and move them.

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { formatMatchScore } from '@/api/jobs';
 import type { JobSummary } from '@/api/types';
 import { Monogram, PaperSheet } from '@/components/ui';
-import { scoreColor, tint } from '@/lib/stages';
+import { scoreColor } from '@/lib/stages';
 import type { VerdictAction } from './api';
 import { relativeAge } from './queue';
 
@@ -121,10 +121,12 @@ export function TriageList({
                     {[job.company, job.location].filter(Boolean).join(' · ')}
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <span
-                      className="font-mono-meta rounded-full px-2 py-1 font-semibold"
-                      style={{ color, backgroundColor: tint(color, 14) }}
-                    >
+                    <span className="font-mono-meta inline-flex items-center gap-1 rounded-full bg-raised px-2 py-1 font-semibold text-primary">
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: color }}
+                      />
                       {formatMatchScore(job.matchScore)}
                     </span>
                     {job.dealbreakerReason ? (
