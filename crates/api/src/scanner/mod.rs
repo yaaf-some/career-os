@@ -11,6 +11,8 @@ pub mod http;
 mod jsonld;
 mod lever;
 mod paylocity;
+/// TEMPORARY: remove in EVO-9.
+pub mod shadow;
 
 use std::{
     sync::Arc,
