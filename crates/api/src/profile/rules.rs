@@ -14,6 +14,7 @@ use super::{yaml::parse_yaml_to_json, LoadedProfile, ProfileFileStatus};
 use super::{SkillsConfig, TargetingConfig};
 use crate::{
     db::{new_id, now_iso},
+    discovery::settings,
     error::AppError,
 };
 
@@ -226,12 +227,12 @@ pub(super) fn strip_null_members(value: &mut Value) {
     }
 }
 
-fn squash(text: &str) -> String {
+pub(crate) fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Trims entries, drops blank and repeated ones, and enforces the limits.
-fn clean_list(
+pub(crate) fn clean_list(
     list: &mut Vec<String>,
     path: &str,
     max_items: usize,
@@ -384,6 +385,10 @@ pub fn validate_targeting(t: &mut TargetingConfig) -> Vec<String> {
         (&mut t.use_in, "use_in", 40, 120),
     ] {
         clean_list(list, path, max_items, max_chars, e);
+    }
+    if let Some(discovery) = &mut t.discovery {
+        let has_roles = !t.roles.primary.is_empty() || !t.roles.secondary.is_empty();
+        settings::validate(discovery, has_roles, e);
     }
     errors
 }

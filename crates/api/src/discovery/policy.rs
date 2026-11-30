@@ -66,6 +66,9 @@ pub fn is_denied(url: &Url) -> bool {
         || (under("himalayas.app")
             && url.path() != "/jobs/api"
             && !url.path().starts_with("/jobs/api/"))
+        // Remotive's terms forbid automated access to its site. Its documented
+        // API invites it.
+        || (under("remotive.com") && url.path() != "/api/remote-jobs")
 }
 
 /// What one `robots.txt` means for us.
@@ -477,13 +480,16 @@ mod tests {
             https://www.indeed.com/viewjob https://indeed.co.uk/ https://wellfound.com/jobs \
             https://angel.co/x https://t.me/ https://telegram.org/ https://telegram.me/ \
             https://himalayas.app/companies/acme/jobs/1 https://www.himalayas.app/jobs \
-            https://himalayas.app/jobs/apiary"
+            https://himalayas.app/jobs/apiary https://remotive.com/remote-jobs/devops \
+            https://www.remotive.com/ https://remotive.com/sitemap.xml \
+            https://remotive.com/remote-jobs/feed"
             .split_whitespace()
         {
             assert!(is_denied(&url(denied)), "{denied}");
         }
         for open in "https://example.com/linkedin https://notlinkedin.example/ \
-            https://himalayas.app/jobs/api https://himalayas.app/jobs/api/search?q=sre"
+            https://himalayas.app/jobs/api https://himalayas.app/jobs/api/search?q=sre \
+            https://remotive.com/api/remote-jobs?limit=1"
             .split_whitespace()
         {
             assert!(!is_denied(&url(open)), "{open}");
