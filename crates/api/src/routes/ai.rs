@@ -593,7 +593,7 @@ mod tests {
         assert_eq!(res.num_ctx, state.config.ai_local.num_ctx);
         assert_eq!(res.last24h.calls, 1);
         assert_eq!(res.last24h.failures, 0);
-        assert!(res.prompt_versions.iter().any(|v| v == "job-score/v1"));
+        assert!(res.prompt_versions.iter().any(|v| v == "job-score/v2"));
         let json = serde_json::to_value(&res).unwrap();
         assert!(json.get("modelPresent").is_some() && json.get("last24h").is_some());
     }
@@ -869,7 +869,7 @@ mod tests {
         }
         assert_eq!(fake.requests().len(), 2);
 
-        let user = "[f_00000001] (Experience) Built platform systems.";
+        let user = "[F1] (Experience) Built platform systems.";
         for _ in 0..2 {
             let run = first
                 .ai_complete::<crate::ai::TailorOutput>(&[], user, None, Wait::Interactive)

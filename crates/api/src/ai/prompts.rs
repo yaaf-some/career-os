@@ -50,6 +50,11 @@ const SOURCES: &[(AiTask, &str, &str)] = &[
         include_str!("../../prompts/job-score/v1.md"),
     ),
     (
+        AiTask::JobScore,
+        "job-score/v2.md",
+        include_str!("../../prompts/job-score/v2.md"),
+    ),
+    (
         AiTask::JobEval,
         "job-eval/v1.md",
         include_str!("../../prompts/job-eval/v1.md"),
@@ -63,6 +68,11 @@ const SOURCES: &[(AiTask, &str, &str)] = &[
         AiTask::Tailor,
         "tailor/v1.md",
         include_str!("../../prompts/tailor/v1.md"),
+    ),
+    (
+        AiTask::Tailor,
+        "tailor/v2.md",
+        include_str!("../../prompts/tailor/v2.md"),
     ),
 ];
 
@@ -222,7 +232,7 @@ mod tests {
         }
 
         // No overrides ship yet: every family falls back to the generic file.
-        assert_eq!(select(AiTask::Tailor, "gemma4:e4b").id(), "tailor/v1");
+        assert_eq!(select(AiTask::Tailor, "gemma4:e4b").id(), "tailor/v2");
         assert_eq!(select(AiTask::JobEval, "unknown-model").id(), "job-eval/v1");
     }
 }

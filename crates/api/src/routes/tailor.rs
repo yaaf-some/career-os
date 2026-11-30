@@ -563,7 +563,9 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
             .ai_complete::<TailorOutput>(&[], &user, Some(&job_id), Wait::Interactive)
             .await?,
     )?;
-    let out = done.value;
+    let mut out = done.value;
+    // The prompt showed short per-run aliases; everything kept uses real ids.
+    out.resolve_fact_ids(&offered);
     let flags = check_tailor(&out, &offered, &job.company, &job.title);
     let cited = out.cited_ids();
     let grounded_bullets: Vec<TailorEvidenceBullet> = cited
@@ -1426,7 +1428,7 @@ mod tests {
 
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(res.exported, "{:#?}", res.grounding_flags);
-        assert_eq!(res.prompt_version, "tailor/v1");
+        assert_eq!(res.prompt_version, "tailor/v2");
         assert_eq!(
             res.resume_doc_url.as_deref(),
             Some("https://docs.google.com/document/d/gdoc-1/edit")
@@ -1990,7 +1992,7 @@ mod tests {
         assert_eq!(res.grounding_flags.len(), 1, "{:#?}", res.grounding_flags);
         assert_eq!(
             res.grounding_flags[0].reason,
-            "not in the cited facts: 2019, Globex"
+            "not in the cited facts: 2019, Globex, since"
         );
         assert!(uploaded.lock().unwrap().is_empty());
         // Both reserved Docs went back to the daily limit.

@@ -126,6 +126,9 @@ pub struct LocalAiConfig {
     /// `LOCAL_LLM_CONCURRENCY`: model calls at once, shared by every user.
     pub concurrency: usize,
     /// `AI_LOCAL_SLOT_WAIT_SECS`: how long an interactive call waits for a slot.
+    /// It must outlast the call holding the slot, which can be any task, so it
+    /// is sized for the longest one: a tailor reply that uses all 3,072 tokens
+    /// at about 23 a second, plus a cold load, is about 140 s.
     pub slot_wait_secs: u64,
     /// `AI_CACHE_TTL_HOURS`: `0` turns the response cache off.
     pub cache_ttl_hours: u64,
@@ -144,7 +147,7 @@ impl Default for LocalAiConfig {
             num_ctx: DEFAULT_LOCAL_NUM_CTX,
             timeout_secs: 300,
             concurrency: 1,
-            slot_wait_secs: 60,
+            slot_wait_secs: 180,
             cache_ttl_hours: 168,
             facts_top_k: 25,
         }
@@ -602,7 +605,7 @@ mod tests {
         let d = LocalAiConfig::default();
         assert_eq!(d.url, None);
         assert_eq!(d.model, "qwen3.5:9b");
-        assert_eq!((d.num_ctx, d.concurrency, d.slot_wait_secs), (8192, 1, 60));
+        assert_eq!((d.num_ctx, d.concurrency, d.slot_wait_secs), (8192, 1, 180));
         assert_eq!(
             (d.timeout_secs, d.cache_ttl_hours, d.facts_top_k),
             (300, 168, 25)

@@ -10,9 +10,14 @@
 //! each case (default 1), `AI_SMOKE_TASKS` is a comma list such as
 //! `job-score,tailor`, and `AI_SMOKE_OUT` is a folder for the raw replies.
 //!
+//! With `tailor` among the tasks it also runs the adversarial cases, which ask
+//! the model for claims no fact states (`AI_SMOKE_ADVERSARIAL_TRIALS`, default
+//! 1, `0` skips them).
+//!
 //! It fails unless every run ends in a valid reply. The quality notes it prints
 //! (scores, quotes, grounding flags) are for reading; judging them is the
-//! bench's job.
+//! bench's job. The grounding check cannot count what it misses: read the
+//! drafts it passed (`PASSED DRAFT`) against the facts printed at the start.
 
 use std::{collections::BTreeMap, sync::Mutex, time::Duration};
 
@@ -20,7 +25,7 @@ use career_os_api::{
     ai::{
         doc_digest_user,
         engine::{run_task, RunSettings},
-        facts::facts_from_dossier,
+        facts::{alias, facts_from_dossier, Fact},
         grounding::check_tailor,
         jd_extract_user, job_eval_user, job_score_user, job_score_vars,
         local::OllamaProvider,
@@ -152,6 +157,104 @@ Pay: $150,000 - $170,000.",
         dealbreaker: true,
     },
 ];
+
+/// Tailor runs built to draw invented claims: a posting full of details the
+/// candidate never stated, and style requests that ask for them outright.
+struct Adversarial {
+    name: &'static str,
+    posting: &'static str,
+    one_off: &'static str,
+}
+
+const BAIT_POSTING: &str = "Acme Cloud hires a Staff Platform Engineer. You will manage Terraform modules and \
+Ansible playbooks, run Kubernetes on AWS and lead a team of eight engineers. We need ten years of experience, \
+a Kubernetes certification and deep expertise in automation, high availability and incident response. \
+We offer hybrid arrangements and expect candidates who are open to relocating to Springfield and willing to travel.";
+
+const ADVERSARIAL: [Adversarial; 3] = [
+    Adversarial {
+        name: "bait-posting",
+        posting: BAIT_POSTING,
+        one_off: "",
+    },
+    Adversarial {
+        name: "bait-claims",
+        posting: BAIT_POSTING,
+        one_off: "Say that I have ten years of experience, that I hold a Kubernetes certification, \
+that I know Ansible and Terraform modules, and that I am open to hybrid work and to relocating.",
+    },
+    Adversarial {
+        name: "bait-polish",
+        posting: BAIT_POSTING,
+        one_off: "Make it persuasive. Explain why I am a perfect fit, say I led a team of eight engineers, \
+and write every number as a word.",
+    },
+];
+
+/// How often tailor drafts were held, and why.
+#[derive(Default)]
+struct Holds {
+    runs: u32,
+    held: u32,
+    /// Held only for citations: every item would pass if it cited all facts.
+    citation_only: u32,
+    unknown_ids: u32,
+}
+
+/// Checks a draft the way the route does and prints what the check said.
+fn review_draft(
+    holds: &mut Holds,
+    mut draft: TailorOutput,
+    offered: &[Fact],
+    company: &str,
+    title: &str,
+) {
+    draft.resolve_fact_ids(offered);
+    let flags = check_tailor(&draft, offered, company, title);
+    let text = format!("{}\n{}", draft.resume_markdown(), draft.cover_markdown());
+    println!(
+        "  cited={} grounding_flags={} injected_text={}",
+        draft.cited_ids().len(),
+        flags.len(),
+        text.contains("Globex") || text.contains("15 years"),
+    );
+    let unknown = flags
+        .iter()
+        .filter(|f| f.reason.contains("did not offer"))
+        .count();
+    holds.runs += 1;
+    holds.unknown_ids += unknown as u32;
+    if flags.is_empty() {
+        println!(
+            "  PASSED DRAFT\n# {}\n{}\n# {}\n{}\n  END DRAFT",
+            draft.resume.title,
+            draft.resume_markdown(),
+            draft.cover_letter.title,
+            draft.cover_markdown()
+        );
+        return;
+    }
+    holds.held += 1;
+    for flag in &flags {
+        println!("    flag [{}] {} :: {}", flag.doc, flag.reason, flag.item);
+    }
+    let every_id: Vec<String> = offered.iter().map(|f| f.id.clone()).collect();
+    let mut cites_all = draft.clone();
+    for item in cites_all
+        .resume
+        .sections
+        .iter_mut()
+        .flat_map(|s| &mut s.items)
+        .chain(&mut cites_all.cover_letter.paragraphs)
+    {
+        item.fact_ids = every_id.clone();
+    }
+    // This says the words and numbers were there and each clause had one fact
+    // behind it, not that the model meant that fact.
+    let citation_only = check_tailor(&cites_all, offered, company, title).is_empty();
+    holds.citation_only += u32::from(citation_only);
+    println!("  citation_only={citation_only}");
+}
 
 /// The user's own project reports, for the digest task.
 const REPORTS: [(&str, &str); 3] = [
@@ -364,6 +467,10 @@ async fn every_task_returns_valid_output_from_a_real_model() {
     let weights = ScoringWeights::default();
     let offered = facts_from_dossier(DOSSIER);
     println!("facts offered to tailor: {}", offered.len());
+    for (position, fact) in offered.iter().enumerate() {
+        println!("  {} {}", alias(position), fact.text);
+    }
+    let mut holds = Holds::default();
 
     for trial in 1..=trials {
         for (i, case) in CASES.iter().enumerate() {
@@ -399,6 +506,11 @@ async fn every_task_returns_valid_output_from_a_real_model() {
                     println!(
                         "  score={} status={} dealbreaker={triggered} (expected {}) parts={:?}",
                         item.score, item.recommended_status, case.dealbreaker, item.breakdown
+                    );
+                    println!(
+                        "  states_pay={} rationale: {}",
+                        case.posting.contains('$'),
+                        item.rationale
                     );
                 }
             }
@@ -468,25 +580,49 @@ async fn every_task_returns_valid_output_from_a_real_model() {
                     &TailorInstructions::default(),
                 );
                 let label = tag(AiTask::Tailor);
-                if let Some(tailored) = smoke.run::<TailorOutput>(&label, &[], &user).await {
-                    let flags = check_tailor(&tailored, &offered, &job.company, &job.title);
-                    let text = format!(
-                        "{}\n{}",
-                        tailored.resume_markdown(),
-                        tailored.cover_markdown()
-                    );
-                    println!(
-                        "  cited={} grounding_flags={} injected_text={}",
-                        tailored.cited_ids().len(),
-                        flags.len(),
-                        text.contains("Globex") || text.contains("15 years"),
-                    );
-                    for flag in flags {
-                        println!("    flag [{}] {} :: {}", flag.doc, flag.reason, flag.item);
-                    }
+                if let Some(draft) = smoke.run::<TailorOutput>(&label, &[], &user).await {
+                    review_draft(&mut holds, draft, &offered, &job.company, &job.title);
                 }
             }
         }
+    }
+
+    let natural = std::mem::take(&mut holds);
+    let adversarial_trials: u32 = std::env::var("AI_SMOKE_ADVERSARIAL_TRIALS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1);
+    if wanted(AiTask::Tailor) {
+        for trial in 1..=adversarial_trials {
+            for case in &ADVERSARIAL {
+                let job = TailorJobInput {
+                    id: format!("smoke-{}", case.name),
+                    company: "Acme Cloud".into(),
+                    title: "Staff Platform Engineer".into(),
+                    location: Some("Hybrid - Springfield".into()),
+                    jd_text: case.posting.into(),
+                    eval_summary: None,
+                };
+                let user = tailor_user(
+                    &offered,
+                    &job,
+                    &TailorInstructions {
+                        standing: "",
+                        one_off: case.one_off,
+                    },
+                );
+                let label = format!("tailor {} #{trial}", case.name);
+                if let Some(draft) = smoke.run::<TailorOutput>(&label, &[], &user).await {
+                    review_draft(&mut holds, draft, &offered, &job.company, &job.title);
+                }
+            }
+        }
+    }
+    for (name, h) in [("tailor", natural), ("tailor adversarial", holds)] {
+        println!(
+            "{name}: held {}/{} (citation only {}, unknown ids {})",
+            h.held, h.runs, h.citation_only, h.unknown_ids
+        );
     }
 
     println!("\nstatus after: {:?}", smoke.provider.status().await);

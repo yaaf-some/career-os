@@ -310,14 +310,38 @@ pub async fn select(
     Ok(out)
 }
 
-/// How facts are shown to the model: `[f_1a2b3c4d] (Section · source) text`.
+/// The short id one run's prompt shows for the fact at `position`: `F1`,
+/// `F2`, ... A small model mistypes look-alike hashes (`f_c6c67f96` came back
+/// as `f_c6c67f95`); a short number it copies.
+pub fn alias(position: usize) -> String {
+    format!("F{}", position + 1)
+}
+
+/// The stable id behind an alias from this run's `offered` list. Brackets, case
+/// and leading zeros are forgiven, since none can change which fact is meant.
+pub fn resolve_alias<'a>(raw: &str, offered: &'a [Fact]) -> Option<&'a str> {
+    let digits = raw
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .trim()
+        .strip_prefix(['F', 'f'])?;
+    if !digits.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let number: usize = digits.parse().ok()?;
+    offered.get(number.checked_sub(1)?).map(|f| f.id.as_str())
+}
+
+/// How facts are shown to the model: `[F1] (Section · source) text`.
 pub fn render_for_prompt(facts: &[Fact]) -> String {
     facts
         .iter()
-        .map(|f| {
+        .enumerate()
+        .map(|(position, f)| {
             format!(
                 "[{}] ({} \u{b7} {}) {}",
-                f.id,
+                alias(position),
                 f.section,
                 f.source_file,
                 f.text.replace('\n', " ")
@@ -428,6 +452,33 @@ mod tests {
         let fallback = select(&pool, &["zzzz".into()], 1).await.unwrap();
         assert_eq!(fallback.len(), 3);
         let rendered = render_for_prompt(&fallback);
-        assert!(rendered.starts_with(&format!("[{}] (Candidate Meta", fallback[0].id)));
+        assert!(rendered.starts_with("[F1] (Candidate Meta"));
+        assert!(!rendered.contains(&fallback[0].id));
+    }
+
+    #[test]
+    fn aliases_map_back_to_this_runs_facts_only() {
+        let offered = facts_from_dossier(DOSSIER);
+        for raw in ["F2", "f2", " [F2] ", "F02"] {
+            assert_eq!(
+                resolve_alias(raw, &offered),
+                Some(offered[1].id.as_str()),
+                "{raw}"
+            );
+        }
+        let past_the_end = alias(offered.len());
+        for raw in [
+            "F0",
+            past_the_end.as_str(),
+            "2",
+            "F",
+            "F2x",
+            "F+2",
+            "F-1",
+            "f_a",
+            "",
+        ] {
+            assert_eq!(resolve_alias(raw, &offered), None, "{raw:?}");
+        }
     }
 }

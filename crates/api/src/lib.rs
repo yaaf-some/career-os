@@ -429,7 +429,7 @@ mod tests {
                     "local".into(),
                     "job-score".into(),
                     "ok".into(),
-                    "job-score/v1".into()
+                    "job-score/v2".into()
                 ),
                 (
                     "local".into(),
