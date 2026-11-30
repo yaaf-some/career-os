@@ -17,14 +17,14 @@
 - **G1 Contract.** `AGENTS.md` and the contract tests describe and enforce the new system: card and floating elevation through tokens only, radii `sm`/`md`/`lg`/`xl`/`full`, weights 400/500/600, the type roles in `docs/design/visual-system.md`, and frosted glass only on floating chrome.
 - **G2 Tokens and accent presets.** One `light-dark()` token set: a tinted frame and canvas (`color-mix` with the accent), neutral surfaces, and five accent presets (Cobalt as the default, then Terracotta, Sage, Plum, Graphite) applied with `data-accent` on `:root` before first paint. Every preset passes WCAG AA in both schemes on every background, and a test enforces it.
 - **G3 Shell and routes.**
-  - **Desktop:** an Arc-framed shell. The sidebar sits on the tinted frame (Today, New, Jobs | Profile, Sources, Settings) and the content is a rounded, raised canvas.
-  - **iPhone:** a floating frosted 4-tab dock (Today, New, Jobs, More) with a separate `+` button.
-  - **Routes:** `/` is Today, `/new`, `/jobs`, `/jobs/$jobId`, `/profile`, `/sources`, `/settings`. Old URLs redirect.
+  - **Desktop:** an Arc-framed shell. The sidebar sits on the tinted frame (Today, New, Saved | Profile, Sources, Settings) and the content is a rounded, raised canvas.
+  - **iPhone:** a floating frosted 4-tab dock (Today, New, Saved, More) with a separate `+` button.
+  - **Routes:** `/` is Today, `/new`, `/saved` (every job, as the Jobs list today), `/jobs/$jobId`, `/profile`, `/sources`, `/settings`. Old URLs redirect.
 - **G4 Words.** All UI copy uses the agreed terms (`docs/design/README.md` § Terminology).
 - **G5 Views.**
   - **Today:** a greeting, a status strip, an "Up next" card, and two columns.
   - **New:** a deck with edge glow on mobile, and a split-pane inbox with J/K/S/X/Z/Enter on desktop.
-  - **Jobs:** calm 2-line rows with a numeric Fit pill, and a Board view.
+  - **Saved:** calm 2-line rows with a numeric Fit pill, and a Board view.
   - **Job Detail:** two columns with a sticky rail on desktop, and a 4-segment sheet on mobile.
 
 ## Non-goals
@@ -83,7 +83,7 @@
   - Mobile: a minimal header (title plus search), and a floating dock (`fixed`, insets plus `env(safe-area-inset-*)`, `rounded-full`, glass).
   - The More tab opens a `Sheet` with Profile, Sources and Settings.
   - The `+` button opens `QuickAddDialog`.
-- **`routes/router.tsx` redirects:** `/today` → `/`, `/triage` → `/new`, `/files` → `/profile`, and `/tracker` → `/jobs?view=pipeline` (the existing search value; the label becomes "Board"). A `/` request carrying Jobs search params (the old Jobs home, e.g. `?view=pipeline` or filters) redirects to `/jobs` with the same params, so saved links keep working.
+- **`routes/router.tsx` redirects:** `/today` → `/`, `/triage` → `/new`, `/files` → `/profile`, `/jobs` (no id) → `/saved`, and `/tracker` → `/saved?view=pipeline` (the existing search value; the label becomes "Board"). A `/` request carrying Jobs search params (the old Jobs home, e.g. `?view=pipeline` or filters) redirects to `/saved` with the same params, so saved links keep working.
 - **Feature folders:** `features/triage` becomes `features/new` and `features/files` becomes `features/profile`, so code and UI use the same names.
 
 ### Views
@@ -94,7 +94,7 @@ The patterns follow `docs/design/views-and-patterns.md`:
 - **New:**
   - **Mobile:** the deck card with the rubric, an edge-glow, a small Save/Skip pill badge, tilt of 6° or less, spring snap-back, and a floating action bar (Undo, Skip, Open, Save).
   - **Desktop (`lg:`):** split pane: a 340px queue rail plus the preview with keyboard shortcuts. The Deck/List toggle goes away, because the split pane replaces List.
-- **Jobs:** rows show the title on line 1 and Company · Location · Pay on line 2, with at most two indicators (stage or dealbreaker or follow-up) and the Fit pill. `ScoreRing` stays only where a single large figure is shown. Board gets the same card style.
+- **Saved:** rows show the title on line 1 and Company · Location · Pay on line 2, with at most two indicators (stage or dealbreaker or follow-up) and the Fit pill. `ScoreRing` stays only where a single large figure is shown. Board gets the same card style.
 - **Job Detail:**
   - **Desktop:** a left column with the header and the Overview/Activity/Documents tabs, and a sticky 320px right rail with Stage or Save/Skip, the posting link, the Fit rubric, an empty Company section, and Logistics/Commute.
   - **Mobile:** four segments (Overview, Fit, Activity, Documents).
@@ -109,12 +109,12 @@ The patterns follow `docs/design/views-and-patterns.md`:
    - `--accent` against the surface ≥3:1
    - all text tokens ≥4.5:1 on the tinted frame and canvas
 3. The accent picker in Settings → Appearance persists `career-os-accent`. `web/public/boot.js` applies it before first paint, and an unknown value falls back to Cobalt.
-4. The routes in G3 work. Every redirect listed above has a test, and old Jobs search params survive the move to `/jobs`.
-5. No user-facing label says Triage, Files, Vibe, Culture (as a Fit part), Interviewing, Recruiter screen or Found. A test matches whole quoted label strings case-sensitively, so a phrase like "Not found" passes.
+4. The routes in G3 work. Every redirect listed above has a test, and old Jobs search params survive the move to `/saved`.
+5. No user-facing label says Triage, Files, Jobs (as the tab or page title), Saved (as a stage), Vibe, Culture (as a Fit part), Interviewing, Recruiter screen or Found. A test matches whole quoted label strings case-sensitively, so a phrase like "Not found" passes.
 6. The desktop sidebar has two groups. The mobile dock has 4 tabs plus `+`. More opens Profile, Sources and Settings. Every control has a 44px floor on coarse pointers and an `aria-label` when it shows only an icon.
 7. **Today:** no `StatTile` grid, an Up next card, and the 2-column layout from `lg` up.
 8. **New:** split pane at `lg` with J/K/↑/↓/S/X/Z/Enter. On mobile the deck has no stamps, a spring snap-back, and a reduced-motion crossfade.
-9. **Jobs:** rows are at most 2 lines with at most 2 indicators plus the Fit pill, and lists contain no `ScoreRing`.
+9. **Saved:** rows are at most 2 lines with at most 2 indicators plus the Fit pill, and lists contain no `ScoreRing`.
 10. **Job Detail:** at `lg` the rail is sticky and the Fit rubric shows Role, Level, Company and Logistics. On mobile there are 4 segments.
 11. All checks pass: `npm run typecheck`, `npm test`, `npm run build`, the e2e specs that touch the moved routes (`cd e2e && npm test`; not in CI, so they're run by hand), plus the manual checklist (plan.md) in light and dark, on desktop and on the installed iPhone PWA.
 

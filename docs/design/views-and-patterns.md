@@ -49,7 +49,7 @@ This guide translates the visual system and 3+1 shell into concrete UX patterns 
 
 ---
 
-## 3. Jobs (`/jobs`) — Calm Scannable List & Pipeline
+## 3. Saved (`/saved`) — Calm Scannable List & Pipeline
 
 **Job to be done:** Search, filter, and track every role and active application without visual overload.
 
@@ -73,7 +73,7 @@ Every job row is intentionally calm and scannable:
 
 ### Board View (Pipeline)
 
-- Clean stage columns (`Saved`, `Applied`, `Screen`, `Interview`, `Offer`) with subtle stage dot markers, compact draggable cards (company, title, fit pill, next follow-up), and smooth drag elevation.
+- Clean stage columns (`Jobs`, `Applied`, `Screen`, `Interview`, `Offer`) with subtle stage dot markers, compact draggable cards (company, title, fit pill, next follow-up), and smooth drag elevation.
 - Filter bar, saved views, and bulk actions sit cleanly in a collapsible/compact toolbar above the list or board.
 
 ---
@@ -86,7 +86,7 @@ Every job row is intentionally calm and scannable:
 
 ```text
 +-----------------------------------------------------------------------+
-|  ← Back to Jobs                                                       |
+|  ← Back to Saved                                                      |
 |                                                                       |
 |  +---------------------------------------+  +-----------------------+ |
 |  |  [M]  Acme Corp                       |  |  Stage: [Interview v] | |

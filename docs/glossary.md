@@ -16,8 +16,8 @@
 - **Linked Doc:** A Google Doc the app created from a profile file and now reads in its place (`profile_docs`).
 - **canonical_key:** A job's identity for deduplication, normally derived from its posting URL.
 - **New (was Triage):** The queue of newly found jobs you decide on, at `/new`. UI words are agreed in `docs/design/README.md` § Terminology.
-- **Save / Skip:** The two verdicts in New. Save puts the job in the Saved stage (stored as `shortlisted`). Applied is a pipeline stage set later.
-- **Stage:** Where a saved job is in the pipeline: Saved, Applied, Screen, Interview, Offer, or Archived. The pipeline is the jobs that have a stage; Jobs shows them as a List or a Board.
+- **Save / Skip:** The two verdicts in New. Save puts the job in the Jobs stage (verdict stored as `shortlisted`, stage as `saved`). Applied is a pipeline stage set later.
+- **Stage:** Where a saved job is in the pipeline: Jobs (API `saved`), Applied, Screen, Interview, Offer, or Archived. The pipeline is the jobs that have a stage. The **Saved** tab (`/saved`) lists every job as a List, or the pipeline as a Board.
 - **Fit:** A job's 0–100 match score, made of four parts: Role, Level, Company and Logistics. Company covers culture and researched company signals.
 - **Company scout (EVO-21):** The local agent that researches each company for the Company part of Fit. It picks its next step from a fixed list of actions, and code runs each one under the discovery fetch rules.
 - **Dealbreaker:** A rule in `targeting.yml` that rules a job out whatever its Fit.

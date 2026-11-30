@@ -44,9 +44,9 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 ## PR 2: Shell, routes, words
 
 - [ ] 2.1 `routes/router.tsx`:
-  - `/` → TodayView, `/jobs` → JobsView (with `parseJobsSearch`), `/new` → New, `/profile` → Profile
-  - redirects: `/today`, `/triage`, `/files`, `/tracker`, and `/` with Jobs search params → `/jobs`
-  - update `useOpenJob` and the back-navigation target (`/jobs`)
+  - `/` → TodayView, `/saved` → JobsView (with `parseJobsSearch`), `/new` → New, `/profile` → Profile
+  - redirects: `/today`, `/triage`, `/files`, `/tracker`, `/jobs` (no id) → `/saved`, and `/` with Jobs search params → `/saved`
+  - update `useOpenJob` and the back-navigation target (`/saved`)
   - grep every `navigate({ to: '/'` and `<Link to="/"` in `web/src` (4 non-router hits on 2026-11-30, e.g. `CommandPalette.tsx:95`), plus Today deep links and saved views, and point each at its new home
   - Test: a new `routes.test.tsx` covers every redirect and checks that search params are kept
 - [ ] 2.2 Rename the folders with `git mv`: `features/triage` → `features/new`, and `features/files` → `features/profile`. Fix the imports and tests (`triageDeck.test.tsx` → `newDeck.test.tsx`, `filesMobile.test.tsx` → `profileMobile.test.tsx`).
@@ -60,7 +60,7 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - `today/Charts.tsx` (stage labels; drop `found`)
   - `new/TriageCard.tsx` (`PARTS` labels: Role, Level, Company, Logistics)
   - `settings/rules/weights.tsx` (labels plus hints)
-  - `StageBadge.tsx`, plus any "Saved in triage" or "triage" copy
+  - `StageBadge.tsx` and `Charts.tsx` (stage `saved` is labelled **Jobs**), the nav and page title **Saved**, plus any "Saved in triage" or "triage" copy
 
   Then add `uiCopy.test.ts`, which matches whole quoted label strings in `web/src` case-sensitively (not `__tests__`, not `api/types.ts`) against the banned labels in spec AC 5.
 - [ ] 2.5 `docs/architecture.md:144`: update the web home and screen list.
@@ -75,7 +75,7 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 - [ ] 3.1 `today/TodayView.tsx`:
   - a serif greeting and date
-  - a status strip of pills deep-linking to `/new`, `/jobs?…` and the follow-ups anchor, in place of the `StatTile` grid
+  - a status strip of pills deep-linking to `/new`, `/saved?…` and the follow-ups anchor, in place of the `StatTile` grid
   - the Up next card, chosen from the `/api/today` data in this order: overdue follow-up, interview today, reply waiting, New count, saved to apply
 - [ ] 3.2 Layout: `lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]`. The stream (FollowUps, replies, saved to apply) goes left; agenda, `Momentum` and `GoalCard` go right. Add a calm empty state.
 - [ ] 3.3 Remove `StatTile` from `components/ui/` if nothing else uses it.
@@ -95,7 +95,7 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 - [ ] 4.5 Delete the temporary deck allowances from `uiContract.test.ts`. Update `newDeck.test.tsx` (keys, split pane at `lg`, no stamps).
 - [ ] 4.6 Full checks. Manual: swipe on the iPhone, keyboard on the Mac, reduced motion on both.
 
-## PR 5: Jobs and Job Detail
+## PR 5: Saved and Job Detail
 
 - [ ] 5.1 `jobs/JobsView.tsx`:
   - rows of at most 2 lines with at most 2 indicators (stage, dealbreaker or follow-up)
@@ -121,6 +121,6 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## Rollout
 
-- This change is web only, so there is no DB backup or migration. The server's SPA fallback (`crates/api/src/lib.rs:52`) already serves `index.html` for `/new`, `/jobs` and `/profile`.
+- This change is web only, so there is no DB backup or migration. The server's SPA fallback (`crates/api/src/lib.rs:52`) already serves `index.html` for `/new`, `/saved` and `/profile`.
 - Deploy after each PR merges, under the usual owner approval.
 - Rollback image tag: `career-os-app:pre-evo22-<n>`.

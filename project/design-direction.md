@@ -22,7 +22,7 @@
 
 - **Navigation Structure (3+1, Today-first):**
   - **Home (`/`):** **Today** (daily command center).
-  - **3 Daily Modes:** Today, New (was "Triage"), and Jobs / Pipeline.
+  - **3 Daily Modes:** Today, New (was "Triage"), and Saved (List / Board).
   - **Secondary Utilities (`Profile`, `Sources`, `Settings`):** Grouped in a secondary section of the desktop sidebar, and consolidated into a clean 4th **More** tab on mobile (eliminating the awkward 5-tab bar + orphan header icon).
 - **Desktop & Mobile Shell:**
   - **Desktop:** **Arc-framed shell** — softly tinted sidebar framing a slightly elevated, rounded content canvas.
@@ -40,7 +40,7 @@
 - **New (`/new`, was "Triage"):** **Adaptive interaction model** —
   - **Mobile:** Refined tactile spring-physics card deck with subtle directional edge tinting (removing the loud rotated Tinder-style `SAVE`/`SKIP` stamps) + floating action bar.
   - **Desktop:** Fast **split-pane inbox** (scannable queue rail on the left + full role preview & keyboard shortcuts on the right).
-- **Jobs List & Fit Score:** **Calm scannable rows + subtle numeric fit pill** —
+- **Saved List & Fit Score:** **Calm scannable rows + subtle numeric fit pill** —
   - Replace per-row SVG `ScoreRing` donuts with a crisp tabular numeric score pill tinted by match strength.
   - Cap list rows to 2 clean lines + only high-signal status indicators (Stage, Dealbreaker, or Follow-up), reducing badge clutter.
   - Reserve the full visual 4-part Fit breakdown for the New card and Job Detail rail.
@@ -52,7 +52,7 @@
 
 ## 4. Next Session — Pick Up Here
 
-1. **Terminology: done (2026-11-30).** Triage → **New**, Files → **Profile**, Fit parts **Role, Level, Company, Logistics**, one-word stages, **Jobs** (not roles), **List / Board**. See `docs/design/README.md` § Terminology and `docs/glossary.md`. Company research (company site, news via SearXNG, owner-pasted notes such as a Glassdoor rating; Glassdoor itself can't be fetched) is EVO-21 (JOB-28), a bounded local agent.
+1. **Terminology: done (2026-11-30).** Triage → **New**, Jobs tab → **Saved** (every job; first stage named **Jobs**), Files → **Profile**, Fit parts **Role, Level, Company, Logistics**, one-word stages, **Jobs** (not roles), **List / Board**. See `docs/design/README.md` § Terminology and `docs/glossary.md`. Company research (company site, news via SearXNG, owner-pasted notes such as a Glassdoor rating; Glassdoor itself can't be fetched) is EVO-21 (JOB-28), a bounded local agent.
 2. **Update UI Design Contract:**
    - Reconcile `AGENTS.md` (UI Design Contract) and `web/src/__tests__/uiContract.test.ts` with this new tactile Apple/Craft/Arc direction (soft card elevation, Arc canvas tinting + user-pickable accent tokens, frosted floating chrome).
 3. **Choose Next Execution Step:**

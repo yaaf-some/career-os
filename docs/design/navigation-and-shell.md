@@ -12,7 +12,7 @@ Instead of six equal-weight tabs that compete for attention, navigation mirrors 
 
 1. **Today (`/`) — Home:** Your daily briefing and action stream. Shows what needs attention right now (due follow-ups, unread recruiter replies, jobs waiting in New, upcoming interviews) without making you hunt across tabs.
 2. **New (`/new`):** Focused review of newly found jobs so you can quickly decide what enters your pipeline and what gets dismissed.
-3. **Jobs (`/jobs`, with List & Board views):** Your complete searchable library and active application pipeline (Saved → Applied → Screen → Interview → Offer).
+3. **Saved (`/saved`, with List & Board views):** Every job in one searchable library, plus the application pipeline (Jobs → Applied → Screen → Interview → Offer).
 
 ### Secondary Workspace Utilities (+1)
 
@@ -37,7 +37,7 @@ On desktop (`md:` / `≥ 768px`), the app adopts an **Arc-style framed layout**:
 |                                 |   2 follow-ups · 1 email · 8 new    |
 |  ● Today                        |                                     |
 |  ○ New                    12    |   +-------------------------------+ |
-|  ○ Jobs                         |   |  Up next card (neutral white) | |
+|  ○ Saved                        |   |  Up next card (neutral white) | |
 |                                 |   +-------------------------------+ |
 |  ─────────────────────────────  |                                     |
 |  WORKSPACE                      |   +------------------+ +----------+ |
@@ -54,7 +54,7 @@ On desktop (`md:` / `≥ 768px`), the app adopts an **Arc-style framed layout**:
 - **Content Canvas:** The main workspace sits inside a slightly elevated rounded container (`rounded-xl`, `m-2`–`m-3` inset from the tinted frame) using `--bg-canvas`, with a soft ambient shadow and subtle 1px border.
 - **Sidebar Hierarchy:**
   - Top bar: App title + compact **Command Palette (`⌘K`)** and **Quick Add (`+`)** buttons.
-  - Primary group: `Today`, `New` (with subtle live count badge when non-zero), `Jobs`. Active item gets a crisp floating `--bg-surface` pill with soft shadow and accent icon.
+  - Primary group: `Today`, `New` (with subtle live count badge when non-zero), `Saved`. Active item gets a crisp floating `--bg-surface` pill with soft shadow and accent icon.
   - Subtle divider → Secondary group: `Profile`, `Sources`, `Settings` (quieter visual weight).
   - Footer: Quiet status indicator for Local AI and Google sync health (never noisy unless degraded).
 - **Content Width:** Views are no longer artificially crushed into a single narrow column. Full-width grids and two-column layouts scale comfortably up to `max-w-6xl` (`1152px`), while long-form reading columns stay comfortably bounded.
@@ -81,7 +81,7 @@ On mobile (`< 768px`), the app feels like a **native iOS app**:
 |  |  Layered neutral card       |  |
 |  +-----------------------------+  |
 |                                   |
-|  (  Today | Queue | Jobs | More ) (+)  ← floating frosted glass dock
+|  (  Today | New | Saved | More ) (+)   ← floating frosted glass dock
 |  [Safe area bottom / home bar]    |
 +-----------------------------------+
 ```
@@ -91,7 +91,7 @@ On mobile (`< 768px`), the app feels like a **native iOS app**:
 - **Floating Frosted Pill Dock:**
   - Positioned above `env(safe-area-inset-bottom)` with generous side margins.
   - Uses Tier 3 frosted glass (`--bg-glass` + `backdrop-filter: blur(18px) saturate(160%)` + `--shadow-floating`), `rounded-full`.
-  - Contains **4 balanced tabs:** `Today`, `New`, `Jobs`, and `More` (opens a clean tactile sheet or hub for `Profile`, `Sources`, and `Settings`).
+  - Contains **4 balanced tabs:** `Today`, `New`, `Saved`, and `More` (opens a clean tactile sheet or hub for `Profile`, `Sources`, and `Settings`).
   - Active tab shows a smooth spring-animated tinted pill highlight behind the icon + label.
 - **Detached Quick-Add Button (`+`):**
   - A circular `48–52px` frosted or accent floating button sitting beside the right edge of the pill dock (mirroring modern iOS floating action patterns), giving one-thumb access to Quick Add a job URL from anywhere.

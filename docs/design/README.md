@@ -22,7 +22,7 @@ Its design direction is **Tactile Consumer-Polished — inspired by Apple, Craft
 | --- | --- |
 | Flat 1px hairlines, zero card elevation, rigid Linear monochrome | Soft ambient card elevation, layered surfaces, balanced Craft/Things depth |
 | Split identity: warm editorial light mode + cold Linear dark mode + Tinder-style swipe stamps | One unified tactile visual language across light, dark, desktop, and mobile |
-| 6 flat top-level routes (`Jobs` as home, `Sources` evicted on mobile) | Today-first **3+1** architecture (`Today`, `New`, `Jobs`, plus secondary `Profile / Sources / Settings`) |
+| 6 flat top-level routes (`Jobs` as home, `Sources` evicted on mobile) | Today-first **3+1** architecture (`Today`, `New`, `Saved`, plus secondary `Profile / Sources / Settings`) |
 | Heavy 4-box KPI tiles and noisy rows (`Monogram` + 5–6 badges + `ScoreRing` donut) | Compact status strips, calm 2-line rows, subtle numeric fit pills; rich breakdown reserved for focused evaluation |
 | Narrow single-column `760px` Job Detail with 4 tabs | Two-column desktop workspace with sticky right rail; clean segmented sheet on mobile |
 
@@ -32,7 +32,7 @@ Its design direction is **Tactile Consumer-Polished — inspired by Apple, Craft
 
 1. **[Visual System](visual-system.md)** — Color & Arc-style surface tinting, pickable accent presets, Apple system typography (`SF Pro` + `New York` + `SF Mono`), elevation & frosted glass rules, spring motion, and accessibility/PWA guardrails.
 2. **[Navigation & Shell](navigation-and-shell.md)** — Today-first 3+1 information architecture, Arc-framed desktop sidebar + rounded canvas, mobile floating frosted 4-tab pill dock + detached quick-add, and touch/keyboard ergonomics.
-3. **[Views & Interaction Patterns](views-and-patterns.md)** — Detailed UX/UI specifications for **Today**, the adaptive **New** queue, **Jobs & Pipeline**, and **Job Detail**, plus component density rules and Do/Don't guardrails.
+3. **[Views & Interaction Patterns](views-and-patterns.md)** — Detailed UX/UI specifications for **Today**, the adaptive **New** queue, **Saved & Pipeline**, and **Job Detail**, plus component density rules and Do/Don't guardrails.
 
 ---
 
@@ -54,9 +54,9 @@ Agreed with the owner on 2026-11-30. UI copy, routes and specs use these words; 
 | --- | --- | --- |
 | Home | **Today** | Route `/`. |
 | Queue of newly found jobs | **New** | Was "Triage". Tab "New", page title "New jobs", route `/new` (`/triage` redirects). |
-| The collection | **Jobs** | Never "roles" in UI copy. Views are **List** and **Board**; the **pipeline** is the jobs that have a stage. |
-| Verdicts in New | **Save** / **Skip** | Save puts a job in the Saved stage. The API's `shortlisted` stays internal. |
-| Stages | **Saved, Applied, Screen, Interview, Offer**, plus **Archived** | One word each, matching the API. No "Recruiter screen", "Interviewing" or "Found". |
+| The collection tab | **Saved** | Route `/saved`; lists every job, as the Jobs list does today. Views are **List** and **Board**; the **pipeline** is the jobs that have a stage. One item is a **job**, never a "role". Job Detail stays at `/jobs/$jobId`. |
+| Verdicts in New | **Save** / **Skip** | Save puts a job in the Jobs stage. The API's `shortlisted` stays internal. |
+| Stages | **Jobs, Applied, Screen, Interview, Offer**, plus **Archived** | One word each. "Jobs" is the first stage (API `saved`); the others match the API. No "Recruiter screen", "Interviewing" or "Found". |
 | Match score | **Fit** | Shown as a number ("Fit 88"). |
 | Fit parts | **Role, Level, Company, Logistics** | Short labels everywhere; Settings keeps longer hints. **Company** replaces Vibe/Culture: culture plus researched company signals from the Company scout agent (EVO-21). |
 | Hard filter | **Dealbreaker** | Unchanged. |
