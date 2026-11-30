@@ -51,7 +51,7 @@ const STATUS_OPTIONS: { value: EditableStatus | 'unspecified'; label: string }[]
 ];
 
 const LINK_BUTTON =
-  'tap-control inline-flex min-h-control-sm items-center justify-center gap-2 rounded-md bg-accent-strong px-3 text-xs font-medium text-accent-ink hover:opacity-92';
+  'tap-control inline-flex min-h-control-sm items-center justify-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-raised';
 
 export function DocumentCard({
   doc,
@@ -139,6 +139,7 @@ export function DocumentCard({
             <>
               <Button
                 size="sm"
+                variant="ghost"
                 disabled={!googleConnected || sync.isPending}
                 onClick={() => runSync(false)}
                 aria-label={`Sync ${label}`}
@@ -178,56 +179,55 @@ export function DocumentCard({
           ) : (
             <p className="text-xs text-muted">This file is empty.</p>
           )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            aria-expanded={open}
+            aria-label={`${open ? 'Hide' : 'Show'} text in use for ${label}`}
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? 'Hide' : 'Show'} text in use
+            <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
+          </Button>
         </div>
       </article>
 
-      <div className="border-t border-hairline">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-label={`${open ? 'Hide' : 'Show'} text in use for ${label}`}
-          onClick={() => setOpen((v) => !v)}
-          className="tap-control flex w-full items-center justify-between px-4 py-row text-xs font-medium text-secondary hover:bg-raised"
-        >
-          <span>{open ? 'Hide' : 'Show'} text in use</span>
-          <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
-        </button>
-        {open ? (
-          <div className="space-y-3 border-t border-hairline px-4 py-3">
-            {excluded ? (
-              <p className="text-sm text-secondary">
-                Marked TBD, so Career OS leaves this whole document out.
-              </p>
-            ) : (
-              <>
-                {doc.neverInResumes ? (
-                  <p className="text-xs text-muted">
-                    Used for scoring and evaluation tone only. Never in resumes or cover letters.
-                  </p>
-                ) : null}
-                {doc.heldBackLines > 0 ? (
-                  <Notice tone="warning">
-                    {doc.heldBackLines} TBD {doc.heldBackLines === 1 ? 'line is' : 'lines are'} hidden
-                    here because the app does not use {doc.heldBackLines === 1 ? 'it' : 'them'}.
-                  </Notice>
-                ) : null}
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-label={`Text in use for ${label}`}
-                  className="max-h-96 overflow-y-auto"
-                >
-                  {doc.content ? (
-                    <UntrustedMarkdown source={doc.content} variant="document" />
-                  ) : (
-                    <p className="text-sm text-secondary">Nothing is in use.</p>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        ) : null}
-      </div>
+      {open ? (
+        <div className="space-y-3 border-t border-hairline px-4 py-3">
+          {excluded ? (
+            <p className="text-sm text-secondary">
+              Marked TBD, so Career OS leaves this whole document out.
+            </p>
+          ) : (
+            <>
+              {doc.neverInResumes ? (
+                <p className="text-xs text-muted">
+                  Used for scoring and evaluation tone only. Never in resumes or cover letters.
+                </p>
+              ) : null}
+              {doc.heldBackLines > 0 ? (
+                <Notice tone="warning">
+                  {doc.heldBackLines} TBD {doc.heldBackLines === 1 ? 'line is' : 'lines are'} hidden
+                  here because the app does not use {doc.heldBackLines === 1 ? 'it' : 'them'}.
+                </Notice>
+              ) : null}
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={`Text in use for ${label}`}
+                className="max-h-96 overflow-y-auto"
+              >
+                {doc.content ? (
+                  <UntrustedMarkdown source={doc.content} variant="document" />
+                ) : (
+                  <p className="text-sm text-secondary">Nothing is in use.</p>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      ) : null}
     </PaperSheet>
   );
 }

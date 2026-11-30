@@ -1,5 +1,6 @@
 import { CalendarDays, ExternalLink, FolderOpen, FolderOutput, HardDrive, Mail } from 'lucide-react';
 import type { ComponentType } from 'react';
+import { PaperSheet } from '@/components/ui';
 import { useGoogleAccountEmail } from '@/features/settings/connections/api';
 import { withGoogleAccount } from '@/features/settings/connections/google';
 import { useFilesIndexQuery } from './api';
@@ -57,27 +58,29 @@ export function GoogleShortcuts() {
   return (
     <section className="space-y-2" aria-label="Open in Google" data-testid="google-shortcuts">
       <h2 className="px-1 text-xs font-medium text-muted">Open in Google</h2>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {shortcuts.map(({ label, hint, url, icon: Icon }) =>
-          url ? (
-            <li key={label} className="min-w-0">
-              <a
-                href={withGoogleAccount(url, email)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="paper-sheet tap-control flex h-full flex-col gap-2 rounded-lg p-3 hover:bg-raised/45"
-              >
-                <span className="flex items-center justify-between">
-                  <Icon className="h-4 w-4 text-muted" />
-                  <ExternalLink className="h-4 w-4 text-muted" />
-                </span>
-                <span className="text-sm font-medium text-primary">{label}</span>
-                <span className="text-xs leading-snug text-muted">{hint}</span>
-              </a>
-            </li>
-          ) : null,
-        )}
-      </ul>
+      <PaperSheet className="overflow-hidden">
+        <ul className="divide-y divide-hairline">
+          {shortcuts.map(({ label, hint, url, icon: Icon }) =>
+            url ? (
+              <li key={label}>
+                <a
+                  href={withGoogleAccount(url, email)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-control items-center gap-3 px-4 py-row hover:bg-raised"
+                >
+                  <Icon className="h-4 w-4 shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-primary">{label}</span>
+                    <span className="block text-xs text-muted">{hint}</span>
+                  </span>
+                  <ExternalLink className="h-4 w-4 shrink-0 text-muted" />
+                </a>
+              </li>
+            ) : null,
+          )}
+        </ul>
+      </PaperSheet>
       {unset.length > 0 ? (
         <p className="break-words px-1 text-xs text-muted">
           To link more folders here, set {unset.join(' and ')} in .env.
