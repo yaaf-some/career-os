@@ -13,7 +13,7 @@ use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::config::AppConfig;
+use crate::config::{AppConfig, ProviderKind};
 
 mod attribution;
 pub(crate) mod claims;
@@ -165,9 +165,18 @@ pub struct ProviderStatus {
     pub busy: bool,
 }
 
+/// What runs a model call. This is also where another provider would plug in:
+/// as an `AiProvider` that sends each task where its route says, and answers
+/// `provider_for` and `model_for` for it. Schema validation, quote checks and
+/// the fact-ID grounding gate sit outside this trait, in the engine and the
+/// tailor route, so they run on whatever any provider returns.
 pub trait AiProvider: Send + Sync {
     fn name(&self) -> &'static str;
     fn model(&self) -> &str;
+    /// The provider that serves `task`, as the audit row records it.
+    fn provider_for(&self, _task: AiTask) -> &'static str {
+        self.name()
+    }
     /// The model that serves `task`. It decides the prompt, cache key and audit
     /// row as well as the call itself.
     fn model_for(&self, _task: AiTask) -> &str {
@@ -224,15 +233,22 @@ pub fn select_ai_provider(config: &AppConfig) -> Arc<dyn AiProvider> {
     match config.ai_local.url.as_deref() {
         Some(url) => {
             // Startup validation has already refused a wrong AI_TASK_MODELS.
-            let routes = config.ai_local.task_models().unwrap_or_default();
+            let routes = config.ai_local.task_routes().unwrap_or_default();
             tracing::info!(model = %config.ai_local.model, routes = routes.len(), "local AI via Ollama");
+            // Exhaustive, so a new kind of provider has to be handled here.
+            let local_models = routes
+                .into_iter()
+                .map(|(task, route)| match route.provider {
+                    ProviderKind::Local => (task, route.model),
+                })
+                .collect();
             Arc::new(
                 local::OllamaProvider::new(
                     url.to_string(),
                     config.ai_local.model.clone(),
                     config.ai_local.concurrency,
                 )
-                .with_task_models(routes),
+                .with_task_models(local_models),
             )
         }
         None => {

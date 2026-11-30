@@ -318,7 +318,7 @@ impl AppState {
             return Ok(ScoreBatchOutcome {
                 scored: 0,
                 items: Vec::new(),
-                provider: self.ai.name().to_string(),
+                provider: self.ai.provider_for(AiTask::JobScore).to_string(),
                 model: self.ai.model_for(AiTask::JobScore).to_string(),
                 queued: false,
             });
@@ -339,7 +339,7 @@ impl AppState {
         let mut outcome = ScoreBatchOutcome {
             scored: 0,
             items: Vec::new(),
-            provider: self.ai.name().to_string(),
+            provider: self.ai.provider_for(AiTask::JobScore).to_string(),
             model: self.ai.model_for(AiTask::JobScore).to_string(),
             queued: false,
         };

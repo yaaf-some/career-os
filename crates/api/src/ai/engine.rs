@@ -126,7 +126,7 @@ pub async fn run_task<T: TaskOutput>(
         error: None,
         provider_error: None,
         first_try_valid: false,
-        provider: provider.name().to_string(),
+        provider: provider.provider_for(T::TASK).to_string(),
         model: provider.model_for(T::TASK).to_string(),
         prompt_version: prompt.id(),
         think: prompt.think,
@@ -287,7 +287,7 @@ impl AppState {
                 if let Ok(value) = parse_output::<T>(&raw) {
                     self.audit(&AiUsageRecord {
                         task: T::TASK,
-                        provider: self.ai.name(),
+                        provider: self.ai.provider_for(T::TASK),
                         model,
                         prompt_version: &version,
                         think: prompt.think,
@@ -301,7 +301,7 @@ impl AppState {
                     .await;
                     return Ok(Routed::Done(Completed {
                         value,
-                        provider: self.ai.name().to_string(),
+                        provider: self.ai.provider_for(T::TASK).to_string(),
                         model: model.to_string(),
                         prompt_version: version,
                         latency_ms: 0,

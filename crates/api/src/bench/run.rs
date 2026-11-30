@@ -108,6 +108,10 @@ impl AiProvider for Recorder<'_> {
         self.inner.model()
     }
 
+    fn provider_for(&self, task: AiTask) -> &'static str {
+        self.inner.provider_for(task)
+    }
+
     fn model_for(&self, task: AiTask) -> &str {
         self.inner.model_for(task)
     }

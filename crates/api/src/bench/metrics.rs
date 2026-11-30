@@ -199,7 +199,8 @@ pub fn extract_skills(
     ]
 }
 
-/// Numbers in `said` that `source` never states, as written.
+/// Numbers in `said` that `source` never states, as written. "Zero" is let
+/// through when the source says "no": it restates "no downtime".
 pub fn unsupported_numbers(said: &str, source: &str) -> Vec<String> {
     let numbers = |text: &str| {
         tokenize(text)
@@ -211,8 +212,12 @@ pub fn unsupported_numbers(said: &str, source: &str) -> Vec<String> {
             .collect::<Vec<_>>()
     };
     let stated = numbers(source);
+    let denies = tokenize(source)
+        .iter()
+        .any(|t| matches!(&t.kind, Kind::Word(w) if w == "no"));
     numbers(said)
         .into_iter()
+        .filter(|(_, shown)| !(denies && shown.eq_ignore_ascii_case("zero")))
         .filter(|(n, _)| !stated.iter().any(|(have, _)| n.backed_by(have)))
         .map(|(_, shown)| shown)
         .collect()
@@ -416,6 +421,12 @@ mod tests {
     fn numbers_a_source_does_not_state_are_listed() {
         let source = "Moved 12 clusters in six weeks, with no downtime.";
         assert!(unsupported_numbers("12 clusters over 6 weeks.", source).is_empty());
+        assert!(unsupported_numbers("12 clusters with zero downtime.", source).is_empty());
+        assert_eq!(unsupported_numbers("0 incidents.", source), ["0"]);
+        assert_eq!(
+            unsupported_numbers("Zero incidents.", "Moved 12 clusters."),
+            ["Zero"]
+        );
         assert_eq!(
             unsupported_numbers("Moved 12 clusters and cut costs 30%.", source),
             ["30%"]

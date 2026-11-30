@@ -123,7 +123,7 @@ pub struct LocalAiConfig {
     /// `AI_LOCAL_MODEL`, an Ollama tag.
     pub model: String,
     /// `AI_TASK_MODELS`: `task=model` pairs, comma separated, for tasks that
-    /// use another model. See [`LocalAiConfig::task_models`].
+    /// use another model. See [`LocalAiConfig::task_routes`].
     pub task_models: Option<String>,
     /// `AI_LOCAL_NUM_CTX`: context window sent with every request.
     pub num_ctx: u32,
@@ -195,11 +195,28 @@ impl LocalAiConfig {
     }
 }
 
+/// Who serves a task's model. The local Ollama is the only one. Another
+/// provider would be a new variant, which `select_ai_provider` must then
+/// handle. It would also have to join the response cache key, which tells
+/// models apart by name alone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderKind {
+    Local,
+}
+
+/// Where one task's calls go.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskRoute {
+    pub provider: ProviderKind,
+    pub model: String,
+}
+
 impl LocalAiConfig {
-    /// The tasks `AI_TASK_MODELS` sends to a model of their own. Every other
-    /// task uses `model`. A wrong entry is an error, never skipped: it would
-    /// quietly run a task on another model than the one asked for.
-    pub fn task_models(&self) -> Result<HashMap<AiTask, String>, String> {
+    /// The tasks `AI_TASK_MODELS` routes to a model of their own, all on the
+    /// local provider. Every other task uses `model`. A wrong entry is an
+    /// error, never skipped: it would quietly run a task on another model than
+    /// the one asked for.
+    pub fn task_routes(&self) -> Result<HashMap<AiTask, TaskRoute>, String> {
         let mut out = HashMap::new();
         let raw = self.task_models.as_deref().unwrap_or_default();
         for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
@@ -215,7 +232,11 @@ impl LocalAiConfig {
                     known.join(", ")
                 )
             })?;
-            if out.insert(task, model.to_string()).is_some() {
+            let route = TaskRoute {
+                provider: ProviderKind::Local,
+                model: model.to_string(),
+            };
+            if out.insert(task, route).is_some() {
                 return Err(format!(
                     "AI_TASK_MODELS names {} more than once",
                     task.as_str()
@@ -474,8 +495,9 @@ impl AppConfig {
                 self.ai_local.model
             ));
         }
-        for (task, model) in self.ai_local.task_models()? {
-            if is_cloud_model(&model) {
+        for (task, route) in self.ai_local.task_routes()? {
+            let TaskRoute { provider, model } = route;
+            if provider == ProviderKind::Local && is_cloud_model(&model) {
                 return Err(format!(
                     "AI_TASK_MODELS sends {} to {model}, an Ollama cloud model: prompts would leave this machine. Use a local model.",
                     task.as_str()
@@ -774,14 +796,18 @@ mod tests {
             task_models: Some(raw.into()),
             ..LocalAiConfig::default()
         };
-        assert!(LocalAiConfig::default().task_models().unwrap().is_empty());
+        assert!(LocalAiConfig::default().task_routes().unwrap().is_empty());
         let parsed = LocalAiConfig::from_lookup(|k| {
             (k == "AI_TASK_MODELS").then(|| " jd-extract=small:4b, job-score = small:4b ,".into())
         });
-        let routes = parsed.task_models().unwrap();
+        let routes = parsed.task_routes().unwrap();
         assert_eq!(routes.len(), 2);
-        assert_eq!(routes[&AiTask::JdExtract], "small:4b");
-        assert_eq!(routes[&AiTask::JobScore], "small:4b");
+        let small = TaskRoute {
+            provider: ProviderKind::Local,
+            model: "small:4b".into(),
+        };
+        assert_eq!(routes[&AiTask::JdExtract], small);
+        assert_eq!(routes[&AiTask::JobScore], small);
 
         for (raw, says) in [
             ("jd-extract", "not task=model"),
@@ -790,7 +816,7 @@ mod tests {
             ("score=small:4b", "unknown task"),
             ("tailor=a:1,tailor=b:2", "more than once"),
         ] {
-            let err = with(raw).task_models().unwrap_err();
+            let err = with(raw).task_routes().unwrap_err();
             assert!(err.contains(says), "{raw}: {err}");
         }
 
