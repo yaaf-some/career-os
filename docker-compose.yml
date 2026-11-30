@@ -78,5 +78,60 @@ services:
     stop_grace_period: 10s
     restart: unless-stopped
 
+  # EVO-6: continuous backups. Litestream replicates every database in
+  # career_os_db to a local Garage S3 bucket. `app` does not depend on either
+  # service, so a backup outage never stops the app. Set the secrets in .env,
+  # start garage, run scripts/garage-init.sh once, then `up -d`.
+  garage:
+    image: dxflrs/garage:v2.5.0@sha256:677e5b758e4425a325b811c425c026bf35a4bf42f7ddbaa773de3f4fd779a5a5
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-}
+    volumes:
+      - ./deploy/garage/garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
+    expose:
+      - "3900"
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
+    restart: unless-stopped
+
+  litestream:
+    image: litestream/litestream:0.5.18-scratch@sha256:0ba1cdbb2d0be8876e27b1e646dc031309b7e3928e0ed91503ebaa73ff7e2c5d
+    command: ["replicate", "-config", "/etc/litestream.yml"]
+    # The app's UID, so -wal/-shm files and the .<name>-litestream metadata
+    # directories next to each database stay owned by the app user.
+    user: "65532:65532"
+    depends_on:
+      garage:
+        condition: service_healthy
+      # The app creates users/ at start-up; Litestream watches it.
+      app:
+        condition: service_healthy
+    environment:
+      LITESTREAM_ACCESS_KEY_ID: ${LITESTREAM_ACCESS_KEY_ID:-}
+      LITESTREAM_SECRET_ACCESS_KEY: ${LITESTREAM_SECRET_ACCESS_KEY:-}
+    volumes:
+      - ./deploy/litestream/litestream.yml:/etc/litestream.yml:ro
+      - career_os_db:/var/lib/career-os
+    read_only: true
+    tmpfs:
+      # Holds the control socket that scripts/restore-drill.sh queries.
+      - /tmp:uid=65532,gid=65532,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 15s
+    restart: unless-stopped
+
 volumes:
   career_os_db:
+  garage_meta:
+  garage_data:

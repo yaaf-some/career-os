@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Weekly career-os restore drill (Sundays 04:30, EVO-6) as a per-user LaunchAgent.
+  Replace `your-user`, copy to ~/Library/LaunchAgents/, then:
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.restore-drill.plist
+  Run once now:   launchctl kickstart gui/$(id -u)/com.career-os.restore-drill
+  Log:            ~/Library/Logs/career-os-restore-drill.log (a FAIL line
+                  and a non-zero exit mean a database did not restore)
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.career-os.restore-drill</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/your-user/Code/career-os/scripts/restore-drill.sh</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- docker: Docker Desktop puts it in ~/.docker/bin (or /usr/local/bin if
+         "system" CLI tools are enabled); sqlite3 ships at /usr/bin. -->
+    <key>PATH</key>
+    <string>/Users/your-user/.docker/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+    <!-- The compose project of the live stack (docker compose -p career-os). -->
+    <key>CAREER_OS_COMPOSE_PROJECT</key>
+    <string>career-os</string>
+  </dict>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>0</integer>
+    <key>Hour</key>
+    <integer>4</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/Users/your-user/Library/Logs/career-os-restore-drill.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/your-user/Library/Logs/career-os-restore-drill.log</string>
+</dict>
+</plist>
