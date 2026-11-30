@@ -9,13 +9,15 @@ use utoipa::ToSchema;
 use crate::profile::rules::{clean_list, squash};
 
 /// The levels left out unless the file says otherwise (owner, 2026-11-30).
-const DEFAULT_EXCLUDED_LEVELS: [&str; 6] = [
+/// "executive" is the level a job source puts above director.
+const DEFAULT_EXCLUDED_LEVELS: [&str; 7] = [
     "senior",
     "staff",
     "principal",
     "lead",
     "manager",
     "director",
+    "executive",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -60,7 +62,6 @@ pub struct DiscoverySources {
     pub adzuna: bool,
     pub arbeitnow: bool,
     pub himalayas: bool,
-    pub remotive: bool,
     pub job_alert_email: bool,
     pub hn: bool,
 }
@@ -200,6 +201,7 @@ discovery:
   redact: ["Zed Placeholder", "555 0100"]
   sources:
     hn: true
+    remotive: true
     telegram: [{ channel: somewhere }]
     mastodon: [{ instance: mastodon.example }]
   filter: { role_families: [devops], max_level: 3 }
@@ -215,10 +217,14 @@ discovery:
             .filter(|issue| issue.level == IssueLevel::Lost)
             .map(|issue| issue.path.as_str())
             .collect();
-        // Telegram is dropped, and Mastodon isn't built.
+        // Remotive and Telegram are dropped, and Mastodon isn't built.
         assert_eq!(
             lost,
-            ["discovery.sources.mastodon", "discovery.sources.telegram"]
+            [
+                "discovery.sources.mastodon",
+                "discovery.sources.remotive",
+                "discovery.sources.telegram"
+            ]
         );
         let block = read.rules.unwrap().discovery.unwrap();
         assert_eq!(
