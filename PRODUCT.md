@@ -58,7 +58,9 @@ Hosted job trackers can't truthfully claim these.
 
 ## Brand Commitments
 
-- **Calm, no gamification.** No streak pressure, reward animations, confetti or attention tricks. Progress is shown plainly.
+- **Gamified (owner decision, 2026-11-30, EVO-21).** Streaks, goals, levels and celebrations are wanted. This replaces an earlier "calm, no gamification" commitment. Two design rules keep it honest:
+  - reward **decisions and quality steps** (a triage verdict, a tailored application, a follow-up sent), not raw volume or outcomes the owner can't control (replies, offers);
+  - a missed day never erases progress: streaks allow rest days or freezes.
 - **Light and dark are both first-class.** Both themes exist and get equal care, with a system-following default.
 - Everything else visual is open, including the product name. The current look (EVO-12) is the incumbent, not a commitment.
 
@@ -72,7 +74,7 @@ Hosted job trackers can't truthfully claim these.
 1. **Speed of decision over breadth of display.** The next decision is always obvious and one action away.
 2. **Trust is visible.** Sources, confirmations and the local-only boundary are shown, not hidden.
 3. **Phone for the queue, desk for depth.** Each surface is designed for the device it's really used on.
-4. **Quiet by default.** Colour and motion carry meaning (status, stage, focus), never decoration.
+4. **Momentum is earned and visible.** Colour and motion carry meaning (status, stage, focus, progress); celebrations mark real steps the owner took.
 5. **The owner stays in control.** Nothing irreversible or outward-facing happens without a clear confirm.
 
 ## Accessibility & Inclusion

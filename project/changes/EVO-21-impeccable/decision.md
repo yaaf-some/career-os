@@ -1,6 +1,75 @@
 # EVO-21 decision guide: refine or redesign (2026-11-30)
 
-**Status:** waiting on the owner's choice. The visual comps live on a private page (link in the PR); this file is the text of record.
+**Status:** round 2, waiting on the owner's choice. Round 1 is kept below for the record. The comps live on a private page (link in the PR).
+
+## Round 2 (owner feedback, 2026-11-30)
+
+The owner made **full gamification** a product commitment (`PRODUCT.md`, Brand Commitments) and asked for a deeper search. Changes:
+
+- **Criteria:** "Calm, no gamification" is replaced by **"Momentum: the game done well"** (still 15%).
+- **One shared game:** every direction uses the same rules, so none scores higher just for having a game.
+  - XP: a triage decision +1, a follow-up +5, a tailored application +10, an interview logged +15.
+  - Replies and offers are milestones with no XP, because they're outcomes the owner doesn't control.
+  - A daily run with one rest day a week; a missed day pauses it rather than resetting it.
+  - Levels and a weekly goal.
+  - Celebrations stay short, become a static stamp under reduced motion, and never fire on a rejection.
+- **Search:** my own seven candidates were re-derived for a game, and impeccable re-rolled twice (`--reroll 1`, then `--reroll 2 --register bolder`, with `IMPECCABLE_NO_TELEMETRY=1`). Each re-roll removes everything already shown.
+
+| Direction | Source | Weighted |
+|---|---|---|
+| **B2 · Contact sheet**: film-strip queue and pencil marks; days as rolls, XP as exposures, a level as a stamp | Round 1 pick, reworked | **3.85** |
+| **L · League season**: a table of your own weeks, a form guide for the last 7 days, the next action as the "next fixture" | Roll 1 assigned (grounded #5) | **3.80** |
+| **K · Climbing board**: jobs graded V1–V6 by reach, a logbook with a grade pyramid of applications sent, sessions as the run | Impeccable's pick (grounded #1) | **3.75** |
+| A2 · Refine + game: the EVO-12 world with an XP bar, a run chip and a level | Incumbent | 3.50 |
+| D · Datamatics: black and white, activity as a barcode, mono numbers | Bold roll lead | 3.35 |
+| M · Metro tiles: flat live tiles, giant lowercase | Bold roll, competitive | 3.15 |
+
+Criterion scores (speed 25, desk 20, trust 15, momentum 15, identity 15, cost 10):
+- B2: 5/3/3/4/5/2
+- L: 4/4/3/5/4/2
+- K: 4/3/3/5/5/2
+- A2: 4/4/3/3/2/5
+- D: 3/3/3/4/5/2
+- M: 4/3/2/4/3/2
+
+**Grounded candidates, round 2 (resonance order):**
+1. Climbing gym route board → K
+2. Trading-card binder
+3. Merit-badge sash
+4. National-park passport
+5. League season → L (assigned)
+6. Railway timetable
+7. Letters and postmarks
+
+The "RPG character sheet" is the rut and was excluded.
+
+**Challenger verdicts:**
+- **Plain roll:**
+  - Vertical video feed: competitive on phone speed. It's a layout, so it's offered as a Triage layout for any world and left for EVO-13 to test.
+  - Declined, with what was kept from each:
+    - airport yellow signage: the weekly goal is highlighted on every screen;
+    - cassette J-card: a session as a timed "side A";
+    - developer console: destructive actions get space;
+    - centre-rail reference page: sources in the margin;
+    - variable-font specimen: one strictness slider.
+- **Bold roll:**
+  - Datamatics leads → D; Metro tiles competitive → M.
+  - Declined, with what was kept from each:
+    - character-goods catalog: company name plates;
+    - star atlas: fit as dot size;
+    - zoo guide map: flat colour areas;
+    - lexicon page: rank entries by how much detail each gets.
+
+**Round 2 reading:** B2, L and K are within 0.10 of each other. They differ in the kind of game:
+- **B2:** a craft record, fastest on the phone.
+- **L:** you compete against your own past weeks, best at the desk; it can sting in a slow week.
+- **K:** honest grading of how far a role reaches past you; it's the most specific to job hunting but adds vocabulary.
+
+B1 and B3 from round 1 rescore to 3.60 under the new criteria.
+
+---
+
+## Round 1
 
 ## The finding in one line
 

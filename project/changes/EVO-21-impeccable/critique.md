@@ -74,7 +74,7 @@ Each issue is tagged **[refine]** (fixable inside the EVO-12 world) or **[world]
    - Ring text is 9.3px, and the nav highlights "Jobs".
    - *Fix:* show the stage and follow-up as text, with a menu on demand. Make columns fit or show a scroll cue. Use one ring size.
    - *Command:* `/impeccable polish tracker`, `/impeccable adapt tracker` (the EVO-14 scope).
-4. **[P1] [refine] It breaks the owner's "calm, no gamification" commitment.**
+4. **[P1] [refine] It breaks the owner's "calm, no gamification" commitment.** *(Superseded in round 2: the owner now wants full gamification. What still applies: today's streak resets to zero and pushes volume ("Do one thing today to keep it"), and confetti fires generically. Rebuild both under the shared game rules in `decision.md`.)*
    - There's a "1-day streak … Do one thing today to keep it" (`today/GoalCard.tsx:72-77`).
    - Confetti fires on goal, queue-complete and document events (`ui/Confetti.tsx`, used in 3 places).
    - "Small wins" uses green chips.

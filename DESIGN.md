@@ -22,7 +22,7 @@ description: A calm, private job-search OS. Phone for the queue, desk for depth.
 
 A working surface for one person: warm paper in daylight, a dark monochrome desk at night. The interface stays out of the way so the next decision on a job is the loudest thing on screen. It is dense where scanning matters (lists, the tracker) and roomy where reading matters (the job page, documents). Colour is almost absent. When it appears, it means something: a status, a pipeline stage, focus, or the one primary action.
 
-It is not a dashboard of tinted tiles, not a gamified tracker (no streaks, rewards or confetti), and not a glossy SaaS landing page.
+It is not a dashboard of tinted tiles and not a glossy SaaS landing page. (The owner has since made gamification a product commitment, see PRODUCT.md; the world chosen in EVO-21 will define how it looks.)
 
 **Key characteristics**
 - Two first-class themes from one token set: **Refined Warm Paper** (light) and **Linear Monochrome with a warm terracotta accent** (dark).
@@ -86,4 +86,4 @@ Primitives live in `web/src/components/ui/` and are built on `@base-ui/react` wh
 - **Don't** use raw hex or `rgb()`, Tailwind palette colours, or `-[var(--…)]` classes in `.ts`/`.tsx`.
 - **Don't** use `.5` spacing steps, `[Npx]` spacing, extra radii, or shadows outside top-layer UI.
 - **Don't** use colour as decoration: no hue tiles, tinted stat tiles, gradients or glows.
-- **Don't** gamify: no streaks, confetti or reward animations.
+- **Do** follow PRODUCT.md's game rules (EVO-21 round 2): reward decisions and quality steps, never volume or luck; streaks allow rest days; celebrations are short and turn into a static stamp under reduced motion.
