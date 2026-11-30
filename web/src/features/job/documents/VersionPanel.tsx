@@ -2,6 +2,7 @@ import { ExternalLink, FileText, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Input, Notice, PaperSheet, SegmentedControl, Skeleton, ButtonLink, SourceLine } from '@/components/ui';
 import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
+import { ReviewCard } from './ReviewCard';
 import {
   MAX_LABEL_CHARS,
   formatWhen,
@@ -90,7 +91,7 @@ function Preview({ resume, cover }: { resume: string; cover: string }) {
       />
       <Notice tone="warning">
         This is the text Career OS generated. Edits you make in Google Docs are not shown here.
-        Check it before you send it.
+        The fact check cannot catch every overstatement, so read it before you send it.
       </Notice>
       <div
         data-testid="doc-preview"
@@ -135,23 +136,19 @@ export function VersionPanel({
           <div className="min-w-0">
             <h3 className="break-words text-sm font-medium">{versionName(version)}</h3>
             <p className="text-xs text-muted">
-              {formatWhen(version.created_at)} · {version.tier} · {version.provider}{' '}
-              {version.model}
+              {formatWhen(version.created_at)} · {version.provider} {version.model}
+              {version.prompt_version ? ` · ${version.prompt_version}` : ''}
             </p>
           </div>
           <RenameForm jobId={jobId} version={version} />
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
-          <DocLink
-            href={version.resume_doc_url}
-            label="Open resume"
-          />
-          <DocLink
-            href={version.cover_letter_doc_url}
-            label="Open cover letter"
-          />
-        </div>
+        {version.resume_doc_url && version.cover_letter_doc_url ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <DocLink href={version.resume_doc_url} label="Open resume" />
+            <DocLink href={version.cover_letter_doc_url} label="Open cover letter" />
+          </div>
+        ) : null}
 
         {version.instructions || version.standing_instructions ? (
           <div className="space-y-2 rounded-lg bg-raised p-3 text-xs">
@@ -180,6 +177,8 @@ export function VersionPanel({
         ) : null}
       </PaperSheet>
 
+      <ReviewCard jobId={jobId} version={version} />
+
       {detail.data ? (
         <>
           <PaperSheet className="p-4">
@@ -187,13 +186,15 @@ export function VersionPanel({
           </PaperSheet>
 
           <PaperSheet className="space-y-2 p-4">
-            <div className="text-xs font-medium text-muted">Grounded evidence</div>
+            <div className="text-xs font-medium text-muted">Facts cited</div>
             <div className="divide-y divide-hairline">
               {detail.data.grounded_bullets.map((b) => (
                 <div key={b.id} className="py-3 text-sm">
                   <SourceLine source={`${b.source_file} → ${b.section}`} />
                   <p className="mt-1 break-words font-medium text-primary">{b.text}</p>
-                  <p className="mt-1 text-xs text-secondary">{b.relevance_note}</p>
+                  {b.relevance_note ? (
+                    <p className="mt-1 text-xs text-secondary">{b.relevance_note}</p>
+                  ) : null}
                 </div>
               ))}
             </div>

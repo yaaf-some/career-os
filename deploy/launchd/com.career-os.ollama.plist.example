@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Ollama for career-os (EVO-10, ADR-007) as a per-user LaunchAgent.
+  Install Ollama with Homebrew (`brew install ollama`), pull the model
+  (`ollama pull qwen3.5:9b`), replace every `your-user`, then:
+    cp deploy/launchd/com.career-os.ollama.plist.example ~/Library/LaunchAgents/com.career-os.ollama.plist
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.ollama.plist
+  Use this or the Ollama desktop app, not both: both listen on port 11434.
+  If the desktop app is installed, quit it and turn off its login item.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.career-os.ollama</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/ollama</string>
+    <string>serve</string>
+  </array>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <!-- Loopback only. The app container reaches it via host.docker.internal. -->
+    <key>OLLAMA_HOST</key>
+    <string>127.0.0.1:11434</string>
+    <!-- Unload the model after 5 idle minutes so the memory comes back. -->
+    <key>OLLAMA_KEEP_ALIVE</key>
+    <string>5m</string>
+    <!-- One call at a time and one model in memory: a 16 GB host has room for one 9B model. -->
+    <key>OLLAMA_NUM_PARALLEL</key>
+    <string>1</string>
+    <key>OLLAMA_MAX_LOADED_MODELS</key>
+    <string>1</string>
+    <!-- Default context; the app sends num_ctx (AI_LOCAL_NUM_CTX) with every call. -->
+    <key>OLLAMA_CONTEXT_LENGTH</key>
+    <string>8192</string>
+    <key>HOME</key>
+    <string>/Users/your-user</string>
+  </dict>
+
+  <key>RunAtLoad</key>
+  <true/>
+
+  <!-- Restart on crash, not after a clean stop; at most every 30 s. -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+
+  <key>StandardOutPath</key>
+  <string>/Users/your-user/Library/Logs/career-os-ollama.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/your-user/Library/Logs/career-os-ollama.log</string>
+</dict>
+</plist>

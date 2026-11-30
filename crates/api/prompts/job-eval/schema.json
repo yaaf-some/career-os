@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "reasoning": { "type": "string" },
+    "overall_score": { "type": "number", "minimum": 0, "maximum": 5 },
+    "archetype": { "type": "string" },
+    "blocks": {
+      "type": "object",
+      "properties": {
+        "A": { "type": "string" }, "B": { "type": "string" }, "C": { "type": "string" }, "D": { "type": "string" },
+        "E": { "type": "string" }, "F": { "type": "string" }, "G": { "type": "string" }
+      },
+      "required": ["A", "B", "C", "D", "E", "F", "G"]
+    },
+    "report_md": { "type": "string" }
+  },
+  "required": ["reasoning", "overall_score", "archetype", "blocks", "report_md"]
+}

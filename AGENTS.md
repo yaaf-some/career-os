@@ -10,10 +10,10 @@ Self-hosted single-user job-search operating system (`crates/`, `web/`, `scanner
 
 ## Repository Map
 
-- `crates/` — Rust workspace (`career-os-api` Axum HTTP server, SQLite WAL persistence, Tailscale auth middleware, Google OAuth, AI bridge client).
+- `crates/` — Rust workspace (`career-os-api` Axum HTTP server, SQLite WAL persistence, Tailscale auth middleware, Google OAuth, local AI harness for Ollama).
 - `web/` — React 19 + TypeScript + Vite PWA bundled into `/app/static`.
 - `scanner/` — Internal-only Node.js ATS/portal scanner (`src/server.mjs`, port `8081`).
-- `deploy/` — Host integration templates (macOS `launchd` plist for `ai-bridge`).
+- `deploy/` — Host integration templates (macOS `launchd` plists for Ollama and the nightly backup).
 - `docs/` — Living architecture, trust boundaries, glossary, and ADRs.
 - `project/` — Cross-session `STATE.md` and OpenSpec change folders (`project/changes/`).
 

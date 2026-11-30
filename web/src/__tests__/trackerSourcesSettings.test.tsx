@@ -51,7 +51,7 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
     });
   });
 
-  it('switches Appearance theme and AI routing mode in SettingsView', async () => {
+  it('switches the Appearance theme and shows the local model in SettingsView', async () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
     const calls: Array<{ url: string; method: string; body: unknown }> = [];
     vi.stubGlobal(
@@ -62,18 +62,7 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
           method: init.method ?? 'GET',
           body: init.body ? JSON.parse(String(init.body)) : undefined,
         });
-        if (url === '/api/settings') {
-          return json({
-            settings: [{ key: 'ai_routing', value_json: '{"mode":"auto"}', updated_at: 'x' }],
-          });
-        }
-        if (url === '/api/settings/ai_routing') {
-          return json({
-            key: 'ai_routing',
-            value_json: '{"mode":"prefer_agy"}',
-            updated_at: 'x',
-          });
-        }
+        if (url === '/api/settings') return json({ settings: [] });
         if (url === '/api/auth/google/status') {
           return json({
             connected: false,
@@ -97,16 +86,19 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
             warnings: [],
           });
         }
-        if (url === '/api/ai/usage') {
+        if (url === '/api/ai/status') {
           return json({
             configured: true,
-            bridgeReachable: true,
-            updatedAt: null,
-            claude5h: { percentUsed: 24, resetAt: null },
-            claude7d: { percentUsed: 50, resetAt: null },
-            claudeStale: false,
-            antigravity: { callsUsed: 2, callsLimit: 40, cooldownUntil: null, status: 'ready' },
-            dbStatsByTier: [],
+            reachable: true,
+            provider: 'ollama',
+            model: 'qwen3.5:9b',
+            modelPresent: true,
+            modelLoaded: false,
+            memoryBytes: null,
+            busy: false,
+            numCtx: 8192,
+            promptVersions: ['tailor/v1'],
+            last24h: { calls: 2, failures: 0, cacheHits: 0, queued: 0, medianLatencyMs: 9000 },
           });
         }
         if (url === '/api/sources') return json({ sources: [], filtered_audit: [] });
@@ -122,17 +114,9 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
 
-    const geminiRadio = await screen.findByRole('radio', { name: 'Gemini' });
-    fireEvent.click(geminiRadio);
-    await waitFor(() => {
-      expect(
-        calls.some(
-          (c) =>
-            c.url === '/api/settings/ai_routing' &&
-            c.method === 'PUT' &&
-            JSON.stringify(c.body).includes('prefer_agy'),
-        ),
-      ).toBe(true);
-    });
+    const section = await screen.findByTestId('local-ai-section');
+    expect(section.textContent).toContain('qwen3.5:9b');
+    // Read-only: showing it writes nothing.
+    expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
   });
 });

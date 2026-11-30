@@ -1,16 +1,17 @@
 import { AlertCircle, KeyRound, RefreshCw } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import type { AiUsageResponse, GoogleAuthStatusResponse } from '@/api/types';
+import type { AiStatusResponse, GoogleAuthStatusResponse } from '@/api/types';
 import { Button } from '@/components/ui';
+import { aiState } from '@/lib/ai';
 
 export function AlertBanner({
   googleStatus,
-  usage,
+  aiStatus,
   isReconnecting = false,
   onReconnect,
 }: {
   googleStatus?: GoogleAuthStatusResponse;
-  usage?: AiUsageResponse;
+  aiStatus?: AiStatusResponse;
   isReconnecting?: boolean;
   onReconnect?: () => void;
 }) {
@@ -20,9 +21,15 @@ export function AlertBanner({
   const googleNeedsAttention = Boolean(
     googleStatus && (!googleStatus.connected || googleStatus.needsReconnect || googleMissingScopes),
   );
-  const bridgeOffline = Boolean(usage && usage.configured && !usage.bridgeReachable);
+  const state = aiStatus ? aiState(aiStatus) : null;
+  const aiProblem =
+    state === 'offline'
+      ? 'The local model is offline. Start Ollama on the host; scoring waits until it is back.'
+      : state === 'missing'
+        ? `The model ${aiStatus?.model} is not installed. Run “ollama pull ${aiStatus?.model}” on the host.`
+        : null;
 
-  if (!googleNeedsAttention && !bridgeOffline) {
+  if (!googleNeedsAttention && !aiProblem) {
     return null;
   }
 
@@ -47,10 +54,10 @@ export function AlertBanner({
             </div>
           ) : null}
 
-          {bridgeOffline ? (
-            <div className="flex items-center gap-2" data-testid="alert-bridge-offline">
+          {aiProblem ? (
+            <div className="flex items-center gap-2" data-testid="alert-ai-offline">
               <AlertCircle className="h-4 w-4 shrink-0 text-bad" />
-              <span>Host AI bridge is unreachable — check launchd service on Mac mini.</span>
+              <span>{aiProblem}</span>
             </div>
           ) : null}
         </div>

@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { isDemoModeActive } from '@/api/client';
 import {
-  useAiUsageQuery,
+  useAiStatusQuery,
   useGoogleAuthMutation,
   useGoogleAuthStatusQuery,
   useHealthQuery,
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const healthQuery = useHealthQuery();
-  const usageQuery = useAiUsageQuery();
+  const aiStatusQuery = useAiStatusQuery();
   const googleStatusQuery = useGoogleAuthStatusQuery();
   const googleAuthMutation = useGoogleAuthMutation();
 
@@ -176,7 +176,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <StatusFooter
             demoActive={demoActive}
-            usage={usageQuery.data}
+            aiStatus={aiStatusQuery.data}
             googleStatus={googleStatusQuery.data}
           />
         </aside>
@@ -213,7 +213,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           <AlertBanner
             googleStatus={googleStatusQuery.data}
-            usage={usageQuery.data}
+            aiStatus={aiStatusQuery.data}
             isReconnecting={googleAuthMutation.isPending}
             onReconnect={handleQuickReconnect}
           />

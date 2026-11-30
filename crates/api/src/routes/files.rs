@@ -85,8 +85,9 @@ struct RunRow {
     label: Option<String>,
     tier: String,
     created_at: String,
-    resume_artifact_id: String,
-    cover_artifact_id: String,
+    /// Null while a flagged version waits for export (EVO-10).
+    resume_artifact_id: Option<String>,
+    cover_artifact_id: Option<String>,
 }
 
 fn folder_url(id: Option<&str>) -> Option<String> {
@@ -146,14 +147,16 @@ fn group_by_job(
         let Some(&at) = index.get(&run.job_id) else {
             continue;
         };
-        let (Some(resume), Some(cover)) = (
-            docs.get(&run.resume_artifact_id),
-            docs.get(&run.cover_artifact_id),
-        ) else {
-            continue;
-        };
+        // Every run counts, so numbers match even when one has no Docs yet.
         let number = numbers.entry(run.job_id).or_insert(0);
         *number += 1;
+        let (Some(resume_id), Some(cover_id)) = (run.resume_artifact_id, run.cover_artifact_id)
+        else {
+            continue;
+        };
+        let (Some(resume), Some(cover)) = (docs.get(&resume_id), docs.get(&cover_id)) else {
+            continue;
+        };
         jobs[at].versions.push(FilesVersion {
             run_id: run.id,
             number: *number,
@@ -163,8 +166,8 @@ fn group_by_job(
             resume: resume.clone(),
             cover_letter: cover.clone(),
         });
-        used.insert(run.resume_artifact_id);
-        used.insert(run.cover_artifact_id);
+        used.insert(resume_id);
+        used.insert(cover_id);
     }
     for job in &mut jobs {
         job.versions.reverse();
@@ -215,8 +218,12 @@ pub async fn files_index(
     .await?;
     // A Doc that already belongs to a version is never hidden.
     for run in &runs {
-        held.remove(&run.resume_artifact_id);
-        held.remove(&run.cover_artifact_id);
+        for id in [&run.resume_artifact_id, &run.cover_artifact_id]
+            .into_iter()
+            .flatten()
+        {
+            held.remove(id);
+        }
     }
 
     Ok(Json(FilesIndexResponse {

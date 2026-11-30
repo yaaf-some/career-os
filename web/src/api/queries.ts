@@ -14,7 +14,7 @@ import type {
 
 export const queryKeys = {
   healthz: ['healthz'] as const,
-  aiUsage: ['ai', 'usage'] as const,
+  aiStatus: ['ai', 'status'] as const,
   googleAuthStatus: ['auth', 'google', 'status'] as const,
   today: ['today'] as const,
   jobs: ['jobs'] as const,
@@ -36,10 +36,10 @@ export function useHealthQuery() {
   });
 }
 
-export function useAiUsageQuery() {
+export function useAiStatusQuery() {
   return useQuery({
-    queryKey: queryKeys.aiUsage,
-    queryFn: () => careerApi.getAiUsage(),
+    queryKey: queryKeys.aiStatus,
+    queryFn: () => careerApi.getAiStatus(),
     refetchInterval: 30_000,
   });
 }

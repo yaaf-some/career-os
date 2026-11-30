@@ -20,8 +20,7 @@ import type {
   ApiTrackerEntry,
 } from './jobs';
 import type {
-  AiRoutingMode,
-  AiUsageResponse,
+  AiStatusResponse,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -80,13 +79,19 @@ export function describeGoogleError(err: unknown): string {
   return err instanceof Error ? err.message : 'Google request failed';
 }
 
-/** One-line message for a failed AI call, e.g. when the bridge is disabled or busy. */
+/** One-line message for a failed AI call, e.g. when the local model is off or busy. */
 export function describeAiError(err: unknown): string {
   if (err instanceof ApiError) {
-    if (err.code === 'SERVICE_UNAVAILABLE' && /not configured/i.test(err.message)) {
-      return 'AI is not configured: set up the host ai-bridge (README §3).';
+    switch (err.code) {
+      case 'LOCAL_AI_UNAVAILABLE':
+        return /not configured/i.test(err.message)
+          ? 'AI is off: set up Ollama and AI_LOCAL_URL (README step 3).'
+          : 'The local model is offline. Start Ollama on the host and try again.';
+      case 'LOCAL_AI_BUSY':
+        return 'The local model is busy with another request. Try again in a minute.';
+      default:
+        return err.code ? `${err.message} (${err.code})` : err.message;
     }
-    return err.code ? `${err.message} (${err.code})` : err.message;
   }
   return err instanceof Error ? err.message : 'AI request failed';
 }
@@ -206,9 +211,9 @@ export const careerApi = {
     };
   },
 
-  getAiUsage(): Promise<AiUsageResponse> {
-    // No demo numbers on a live API error: the bar renders nothing instead.
-    return requestWithFallback('/api/ai/usage', { method: 'GET' }, () => demoStore.getUsage());
+  getAiStatus(): Promise<AiStatusResponse> {
+    // No demo values on a live API error: the footer says the status is unknown.
+    return requestWithFallback('/api/ai/status', { method: 'GET' }, () => demoStore.getAiStatus());
   },
 
   async getToday(): Promise<TodayResponse> {
@@ -332,7 +337,7 @@ export const careerApi = {
     return careerApi.getJob(id);
   },
 
-  /** Deep A–G evaluation via `POST /api/ai/evaluate/{id}` (auto-escalates >= 75), then re-reads the job. */
+  /** A–G evaluation via `POST /api/ai/evaluate/{id}`, then re-reads the job. */
   async evaluateJob(id: string): Promise<JobDetail> {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
@@ -505,7 +510,7 @@ export const careerApi = {
       : scanFromApi(res as Parameters<typeof scanFromApi>[0]);
   },
 
-  /** Builds settings from `GET /api/settings`; only `ai_routing` is stored server-side so far. */
+  /** Builds settings from `GET /api/settings`. */
   async getSettings(): Promise<SettingsState> {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
@@ -521,14 +526,11 @@ export const careerApi = {
   },
 
   /**
-   * Saves each field present: `ai_routing` ({mode}), `home_location_area` and
-   * `travel_mode` (JSON strings read by the commute routes), then re-reads.
+   * Saves each field present: `home_location_area` and `travel_mode` (JSON
+   * strings read by the commute routes), then re-reads.
    */
   async updateSettings(payload: UpdateSettingsRequest): Promise<SettingsState> {
     const writes: [string, unknown][] = [];
-    if (payload.aiRoutingMode !== undefined) {
-      writes.push([AI_ROUTING_KEY, { mode: payload.aiRoutingMode } satisfies AiRoutingSetting]);
-    }
     const home = payload.homeLocationArea?.trim();
     if (home) writes.push([HOME_LOCATION_AREA_KEY, home]);
     if (payload.defaultTravelMode) writes.push([TRAVEL_MODE_KEY, payload.defaultTravelMode]);
@@ -687,25 +689,11 @@ export function toTriageRequest(payload: TriageActionRequest): { action: ApiTria
 }
 
 /** Setting keys the API validates (`crates/api/src/routes/settings.rs`). */
-const AI_ROUTING_KEY = 'ai_routing';
 const HOME_LOCATION_AREA_KEY = 'home_location_area';
 const TRAVEL_MODE_KEY = 'travel_mode';
 
-/** Value of the `ai_routing` setting (validated by the API). */
-export interface AiRoutingSetting {
-  mode: AiRoutingMode;
-}
-
 interface ApiSettingsList {
   settings: { key: string; value_json: string; updated_at: string }[];
-}
-
-const DEFAULT_ROUTING: AiRoutingSetting = {
-  mode: 'auto',
-};
-
-function isRoutingMode(v: unknown): v is AiRoutingMode {
-  return v === 'auto' || v === 'prefer_claude' || v === 'prefer_agy';
 }
 
 function parseSettingValue(list: ApiSettingsList, key: string): unknown {
@@ -719,12 +707,10 @@ function parseSettingValue(list: ApiSettingsList, key: string): unknown {
 }
 
 export function settingsFromApi(list: ApiSettingsList): SettingsState {
-  const routing = parseSettingValue(list, AI_ROUTING_KEY) as Partial<AiRoutingSetting> | undefined;
   const home = parseSettingValue(list, HOME_LOCATION_AREA_KEY);
   const mode = parseSettingValue(list, TRAVEL_MODE_KEY);
   const travel = typeof mode === 'string' ? mode.trim().toLowerCase() : '';
   return {
-    aiRoutingMode: isRoutingMode(routing?.mode) ? routing.mode : DEFAULT_ROUTING.mode,
     // Not stored by the API yet; neutral values instead of demo data.
     googleOAuthConnected: false,
     googleScopes: [],

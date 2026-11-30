@@ -71,7 +71,7 @@ describe('job details form', () => {
 });
 
 describe('fit details', () => {
-  it('lists every tier of evaluation, newest first', () => {
+  it('lists every evaluation, newest first, old ones included', () => {
     const base = {
       model: 'm',
       provider: 'mock',

@@ -5,24 +5,12 @@ import { queryKeys } from '@/api/queries';
 import type { EvalBlock, JobDetail } from '@/api/types';
 import type { EvaluationRow, JobRow } from '../overview/api';
 
-export type EvaluationTier = 'fast' | 'balanced' | 'deep';
-/** `auto` lets the server choose: balanced, or deep for strong matches. */
-export type TierChoice = 'auto' | EvaluationTier;
-
-export const TIER_OPTIONS: { value: TierChoice; label: string }[] = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'fast', label: 'Fast' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'deep', label: 'Deep' },
-];
-
 export interface EvaluationView {
   id: string;
-  tier: string | null;
   verdict: string;
   /** `4.1 / 5`, or null when the model gave no score. */
   score: string | null;
-  /** CLI and model that ran it. */
+  /** Provider and model that ran it. */
   ranBy: string;
   createdAt: string;
   blocks: EvalBlock[];
@@ -36,13 +24,12 @@ function verdictOf(row: EvaluationRow): string {
   return [scoreOf(row), row.archetype].filter(Boolean).join(' · ') || 'Evaluated';
 }
 
-/** Every stored evaluation, newest first, whatever tier ran it. */
+/** Every stored evaluation, newest first, old ones included. */
 export function evaluationViews(rows: EvaluationRow[]): EvaluationView[] {
   return [...rows]
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((row) => ({
       id: row.id,
-      tier: row.tier,
       verdict: verdictOf(row),
       score: scoreOf(row),
       ranBy: [row.provider, row.model].filter(Boolean).join(' · '),
@@ -58,7 +45,6 @@ export function fallbackViews(deep: JobDetail['deepEval']): EvaluationView[] {
   return [
     {
       id: 'latest',
-      tier: null,
       verdict: deep.overallVerdict,
       score: null,
       ranBy: [deep.provider, deep.model].filter(Boolean).join(' · '),
@@ -120,18 +106,18 @@ function useRefreshScores() {
   return () => {
     void qc.invalidateQueries({ queryKey: queryKeys.jobs });
     void qc.invalidateQueries({ queryKey: queryKeys.today });
-    void qc.invalidateQueries({ queryKey: queryKeys.aiUsage });
+    void qc.invalidateQueries({ queryKey: queryKeys.aiStatus });
   };
 }
 
 export function useEvaluateMutation(jobId: string) {
   const refresh = useRefreshScores();
   return useMutation({
-    mutationFn: (tier: TierChoice) =>
-      request<{ evaluation_id: string; tier: EvaluationTier }>(
-        `/api/ai/evaluate/${encodeURIComponent(jobId)}`,
-        { method: 'POST', body: JSON.stringify(tier === 'auto' ? {} : { tier }) },
-      ),
+    mutationFn: () =>
+      request<{ evaluation_id: string }>(`/api/ai/evaluate/${encodeURIComponent(jobId)}`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
     onSuccess: refresh,
   });
 }

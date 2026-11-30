@@ -2,34 +2,39 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmedWrite, request } from '@/api/core';
 import { queryKeys } from '@/api/queries';
 
-export type TailorTier = 'fast' | 'balanced' | 'deep';
-
-export const TAILOR_TIERS: { value: TailorTier; label: string }[] = [
-  { value: 'fast', label: 'Fast' },
-  { value: 'balanced', label: 'Balanced' },
-  { value: 'deep', label: 'Deep' },
-];
-
 /** The server's limits, counted in characters. */
 export const MAX_INSTRUCTION_CHARS = 2000;
 export const MAX_LABEL_CHARS = 80;
 
 export const charCount = (text: string) => [...text.trim()].length;
 
+/** A claim the grounding check could not trace to the facts it cites. */
+export interface GroundingFlag {
+  /** `resume` or `cover_letter`. */
+  doc: string;
+  item: string;
+  reason: string;
+}
+
 export interface TailorVersion {
   id: string;
   number: number;
+  /** `local`; versions made before the local model keep their old tier. */
   tier: string;
   provider: string;
   model: string;
+  prompt_version: string | null;
   created_at: string;
   label: string | null;
   instructions: string | null;
   standing_instructions: string | null;
   resume_title: string;
-  resume_doc_url: string;
+  resume_doc_url: string | null;
   cover_letter_title: string;
-  cover_letter_doc_url: string;
+  cover_letter_doc_url: string | null;
+  /** False while the version is held back without Docs. */
+  exported: boolean;
+  grounding_flags: GroundingFlag[];
 }
 
 export interface TailorLeftoverDoc {
@@ -97,20 +102,33 @@ export function useGenerateVersionMutation(jobId: string) {
       idempotencyKey,
       ...payload
     }: {
-      tier: TailorTier;
       instructions: string;
       /** Made when the confirm dialog opened (JOB-16). */
       idempotencyKey: string;
     }) =>
-      request<{ tailor_run_id: string }>(
+      request<{ tailor_run_id: string; exported: boolean; grounding_flags: GroundingFlag[] }>(
         jobPath(jobId),
         confirmedWrite({ method: 'POST', body: JSON.stringify(payload) }, idempotencyKey),
       ),
     // A failed run can still have left Docs behind, so refresh either way.
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.aiUsage });
+      void qc.invalidateQueries({ queryKey: queryKeys.aiStatus });
     },
+  });
+}
+
+/** Creates the Docs of a version the grounding check held back. */
+export function useExportVersionMutation(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ runId, idempotencyKey }: { runId: string; idempotencyKey: string }) =>
+      request<TailorVersion>(
+        `${jobPath(jobId)}/runs/${encodeURIComponent(runId)}/export`,
+        confirmedWrite({ method: 'POST' }, idempotencyKey),
+      ),
+    // A failed export can still have left a Doc behind.
+    onSettled: () => qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) }),
   });
 }
 

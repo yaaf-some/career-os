@@ -3,7 +3,7 @@ import { describeAiError } from '@/api/client';
 import { useMeQuery } from '@/features/onboarding/api';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
-import { AiRoutingSection } from './ai/AiRoutingSection';
+import { LocalAiSection } from './ai/LocalAiSection';
 import { AppearanceSection } from './appearance/AppearanceSection';
 import { CommuteCard } from './connections/CommuteCard';
 import { GoogleCallbackNotice } from './connections/ConnectionsSection';
@@ -44,7 +44,7 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
             <RulesSection />
           </div>
           <div id="settings-ai" className="scroll-mt-4">
-            <AiRoutingSection settings={settings} />
+            <LocalAiSection />
           </div>
                     <InsetGroup label="Job boards">
             {onOpenSources ? (

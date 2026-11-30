@@ -1,5 +1,4 @@
 use crate::users::UserState;
-use std::time::Instant;
 
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
@@ -8,16 +7,30 @@ use utoipa::ToSchema;
 
 use crate::{
     ai::{
-        build_deep_evaluation_prompt, build_triage_batch_prompt, parse_deep_evaluation_response,
-        parse_triage_batch_response, select_eval_tier, AiRequest, AiTier, AiUsageReport,
-        DeepEvalJobInput, DeepEvaluationResult, TriageJobInput, TriageScoreItem,
-        AI_DISABLED_MESSAGE,
+        job_eval_user, job_score_user, job_score_vars, prompts, AiTask, DeepEvalJobInput,
+        DeepEvaluationResult, JobEvalOutput, JobScoreOutput, ProviderStatus, Routed,
+        TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
     },
     db::{new_id, now_iso},
     error::AppError,
     routes::jobs::{JobRecord, JOB_COLUMNS},
-    state::{AiUsageRecord, AppState},
+    state::AppState,
 };
+
+pub(crate) fn ai_disabled() -> AppError {
+    AppError::ServiceUnavailableCode("LOCAL_AI_UNAVAILABLE", AI_DISABLED_MESSAGE.to_string())
+}
+
+/// A batch call that waits for the next run still answers the request.
+pub(crate) fn interactive<T>(routed: Routed<T>) -> Result<crate::ai::Completed<T>, AppError> {
+    match routed {
+        Routed::Done(done) => Ok(done),
+        Routed::QueuedLocal { reason } => Err(AppError::ServiceUnavailableCode(
+            "LOCAL_AI_UNAVAILABLE",
+            reason,
+        )),
+    }
+}
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ScorePendingRequest {
@@ -30,6 +43,8 @@ pub struct ScorePendingResponse {
     pub provider: String,
     pub model: String,
     pub items: Vec<TriageScoreItem>,
+    /// The local model was busy or down: the rest wait for the next batch.
+    pub queued: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -106,128 +121,114 @@ pub struct ScoreJobResponse {
     pub model: String,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct EvaluateJobRequest {
-    pub tier: Option<AiTier>,
-}
+/// Kept for older clients; any fields they send (like the removed `tier`) are ignored.
+#[derive(Debug, Default, Deserialize, ToSchema)]
+pub struct EvaluateJobRequest {}
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct EvaluateJobResponse {
     pub evaluation_id: String,
     pub job_id: String,
-    pub tier: AiTier,
     pub provider: String,
     pub model: String,
+    pub prompt_version: String,
     pub result: DeepEvaluationResult,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, FromRow, ToSchema)]
+/// This user's AI calls over the last 24 hours.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct AiUsageTierStat {
-    pub tier: String,
-    pub total_calls: i64,
-    pub successful_calls: i64,
-    pub avg_latency_ms: f64,
+pub struct AiActivity {
+    /// Model calls (cache hits and queued calls are not calls).
+    pub calls: i64,
+    /// Calls that ended invalid, truncated or in an error.
+    pub failures: i64,
+    pub cache_hits: i64,
+    /// Calls that waited because the model was down or busy.
+    pub queued: i64,
+    pub median_latency_ms: Option<i64>,
 }
 
-/// One Claude subscription window for the Usage Bar.
+/// `GET /api/ai/status` (shape shared with `web/src/api/types.ts`).
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct ClaudeUsageWindow {
-    /// 0–100.
-    pub percent_used: Option<f64>,
-    /// RFC 3339.
-    pub reset_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum AntigravityStatus {
-    Ready,
-    Cooldown,
-    Exhausted,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct AntigravityUsage {
-    /// agy calls recorded in the last 24 h.
-    pub calls_used: i64,
-    /// `AI_AGY_DAILY_CALL_LIMIT`, if set.
-    pub calls_limit: Option<i64>,
-    /// RFC 3339; set while the bridge has agy on rate-limit cooldown.
-    pub cooldown_until: Option<String>,
-    pub status: AntigravityStatus,
-}
-
-/// `GET /api/ai/usage` (shape shared with `web/src/api/types.ts`).
-#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct AiUsageResponse {
-    /// False when no bridge is configured (or demo mode).
+pub struct AiStatusResponse {
+    /// False when `AI_LOCAL_URL` is not set (and not in demo mode).
     pub configured: bool,
-    pub bridge_reachable: bool,
-    /// When Claude Code last wrote its statusline (RFC 3339).
-    pub updated_at: Option<String>,
-    pub claude5h: Option<ClaudeUsageWindow>,
-    pub claude7d: Option<ClaudeUsageWindow>,
-    /// True when there is no fresh Claude usage data.
-    pub claude_stale: bool,
-    pub antigravity: AntigravityUsage,
-    pub db_stats_by_tier: Vec<AiUsageTierStat>,
+    pub reachable: bool,
+    /// `ollama`, `mock` or `disabled`.
+    pub provider: String,
+    pub model: String,
+    pub model_present: bool,
+    pub model_loaded: bool,
+    pub memory_bytes: Option<u64>,
+    pub busy: bool,
+    pub num_ctx: u32,
+    /// The prompt file each task uses with this model, e.g. `tailor/v1`.
+    pub prompt_versions: Vec<String>,
+    pub last24h: AiActivity,
 }
 
-fn unix_to_rfc3339(secs: i64) -> Option<String> {
-    chrono::DateTime::<chrono::Utc>::from_timestamp(secs, 0)
-        .map(|t| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
-}
-
-/// Pure: provider report + DB numbers → response.
-pub fn build_usage_response(
-    report: &AiUsageReport,
-    agy_calls_24h: i64,
-    agy_daily_limit: Option<i64>,
-    db_stats_by_tier: Vec<AiUsageTierStat>,
-    now: chrono::DateTime<chrono::Utc>,
-) -> AiUsageResponse {
-    let window = |w: &Option<crate::ai::BridgeRateWindow>| {
-        w.as_ref().map(|w| ClaudeUsageWindow {
-            percent_used: w.used_percentage,
-            reset_at: w.resets_at.and_then(unix_to_rfc3339),
-        })
-    };
-    let claude = report.claude.as_ref();
-    let cooldown_until = report
-        .agy_cooldown_remaining_secs
-        .filter(|s| *s > 0)
-        .map(|s| {
-            (now + chrono::Duration::seconds(s as i64))
-                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-        });
-    let status = if cooldown_until.is_some() {
-        AntigravityStatus::Cooldown
-    } else if agy_daily_limit.is_some_and(|l| agy_calls_24h >= l) {
-        AntigravityStatus::Exhausted
+pub fn build_status_response(
+    status: ProviderStatus,
+    num_ctx: u32,
+    last24h: AiActivity,
+) -> AiStatusResponse {
+    let prompt_versions = if status.configured {
+        AiTask::ALL
+            .iter()
+            .map(|t| prompts::select(*t, &status.model).id())
+            .collect()
     } else {
-        AntigravityStatus::Ready
+        Vec::new()
     };
-    AiUsageResponse {
-        configured: report.configured,
-        bridge_reachable: report.bridge_reachable,
-        updated_at: claude
-            .and_then(|c| c.statusline_updated_at)
-            .and_then(unix_to_rfc3339),
-        claude5h: claude.and_then(|c| window(&c.five_hour)),
-        claude7d: claude.and_then(|c| window(&c.seven_day)),
-        claude_stale: claude.map(|c| c.stale).unwrap_or(true),
-        antigravity: AntigravityUsage {
-            calls_used: agy_calls_24h,
-            calls_limit: agy_daily_limit,
-            cooldown_until,
-            status,
-        },
-        db_stats_by_tier,
+    AiStatusResponse {
+        configured: status.configured,
+        reachable: status.reachable,
+        provider: status.provider,
+        model: status.model,
+        model_present: status.model_present,
+        model_loaded: status.model_loaded,
+        memory_bytes: status.memory_bytes,
+        busy: status.busy,
+        num_ctx,
+        prompt_versions,
+        last24h,
     }
+}
+
+async fn ai_activity(pool: &sqlx::SqlitePool) -> Result<AiActivity, AppError> {
+    let since = (chrono::Utc::now() - chrono::Duration::hours(24))
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let (calls, failures, cache_hits, queued): (i64, i64, i64, i64) = sqlx::query_as(
+        r#"
+        SELECT
+            COUNT(*) FILTER (WHERE outcome IN ('ok', 'retry_ok', 'invalid', 'truncated', 'error')),
+            COUNT(*) FILTER (WHERE outcome IN ('invalid', 'truncated', 'error')),
+            COUNT(*) FILTER (WHERE outcome = 'cache_hit'),
+            COUNT(*) FILTER (WHERE outcome IN ('queued_local', 'busy'))
+        FROM ai_usage_events
+        WHERE tier = 'local' AND created_at >= ?1
+        "#,
+    )
+    .bind(&since)
+    .fetch_one(pool)
+    .await?;
+    let latencies: Vec<i64> = sqlx::query_scalar(
+        "SELECT latency_ms FROM ai_usage_events \
+         WHERE tier = 'local' AND created_at >= ?1 AND outcome IN ('ok', 'retry_ok') \
+         ORDER BY latency_ms",
+    )
+    .bind(&since)
+    .fetch_all(pool)
+    .await?;
+    Ok(AiActivity {
+        calls,
+        failures,
+        cache_hits,
+        queued,
+        median_latency_ms: (!latencies.is_empty()).then(|| latencies[latencies.len() / 2]),
+    })
 }
 
 #[utoipa::path(
@@ -243,12 +244,15 @@ pub async fn score_pending_jobs(
     UserState(state): UserState,
     Json(req): Json<ScorePendingRequest>,
 ) -> Result<Json<ScorePendingResponse>, AppError> {
-    let outcome = state.score_pending_batch(req.limit.unwrap_or(10)).await?;
+    let outcome = state
+        .score_pending_batch(req.limit.unwrap_or(10), Wait::Interactive)
+        .await?;
     Ok(Json(ScorePendingResponse {
         scored: outcome.scored,
         provider: outcome.provider,
         model: outcome.model,
         items: outcome.items,
+        queued: outcome.queued,
     }))
 }
 
@@ -267,9 +271,7 @@ pub async fn rescore_jobs(
 ) -> Result<Json<RescoreResponse>, AppError> {
     let score_limit = req.score_limit.unwrap_or(0);
     if score_limit > 0 && !state.ai.is_enabled() {
-        return Err(AppError::ServiceUnavailable(
-            AI_DISABLED_MESSAGE.to_string(),
-        ));
+        return Err(ai_disabled());
     }
 
     let res = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -290,7 +292,9 @@ pub async fn rescore_jobs(
     let reset_count = res.rows_affected();
 
     if score_limit > 0 {
-        let outcome = state.score_pending_batch(score_limit).await?;
+        let outcome = state
+            .score_pending_batch(score_limit, Wait::Interactive)
+            .await?;
         Ok(Json(RescoreResponse {
             reset_count,
             scored: outcome.scored,
@@ -324,9 +328,7 @@ pub async fn score_job(
     Path(job_id): Path<String>,
 ) -> Result<Json<ScoreJobResponse>, AppError> {
     if !state.ai.is_enabled() {
-        return Err(AppError::ServiceUnavailable(
-            AI_DISABLED_MESSAGE.to_string(),
-        ));
+        return Err(ai_disabled());
     }
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
         r#"SELECT {JOB_COLUMNS} FROM jobs WHERE id = ?1"#
@@ -346,58 +348,29 @@ pub async fn score_job(
         .as_deref()
         .or(state.config.profile_summary.as_deref())
         .unwrap_or("Senior systems/backend engineer evaluating role fit.");
-    let (system_prompt, prompt) = build_triage_batch_prompt(
+    let user = job_score_user(
         profile_summary,
-        &weights,
-        &[TriageJobInput {
+        &TriageJobInput {
             id: job.id,
             company: job.company,
             title: job.title,
             location: job.location,
             workplace_type: job.workplace_type,
             jd_snippet: job.jd_text.unwrap_or_default(),
-        }],
+        },
     );
-
-    let routing = state.ai_routing().await;
-    let started = Instant::now();
-    let ai_req = AiRequest {
-        tier: AiTier::Fast,
-        system_prompt: Some(system_prompt),
-        prompt,
-        max_tokens: Some(2000),
-        temperature: Some(0.1),
-        json_mode: true,
-        timeout_secs: Some(150),
-        routing_mode: Some(routing.mode),
-        primary: None,
-        allow_failover: true,
-    };
-    let resp = match state.ai.complete(ai_req).await {
-        Ok(r) => r,
-        Err(err) => {
-            let msg = err.to_string();
-            let _ = state
-                .record_ai_usage(AiUsageRecord::failure(
-                    AiTier::Fast,
-                    state.ai.name(),
-                    started.elapsed().as_millis() as i64,
-                    &msg,
-                    Some(&job_id),
-                ))
-                .await;
-            return Err(err);
-        }
-    };
-    let _ = state
-        .record_ai_usage(AiUsageRecord::success(AiTier::Fast, &resp, Some(&job_id)))
-        .await;
-
-    let mut item = parse_triage_batch_response(&resp.content)?
-        .into_iter()
-        .find(|item| item.job_id == job_id)
-        .ok_or_else(|| AppError::Upstream("the model returned no score for this job".into()))?;
-    item.score = item.score.clamp(0.0, 100.0);
+    let done = interactive(
+        state
+            .ai_complete::<JobScoreOutput>(
+                &job_score_vars(&weights),
+                &user,
+                Some(&job_id),
+                Wait::Interactive,
+            )
+            .await?,
+    )?;
+    let (provider, model) = (done.provider.clone(), done.model.clone());
+    let item = done.value.into_item(&job_id, &weights);
     let next_status = if item.recommended_status == "skipped" {
         "skipped"
     } else {
@@ -465,8 +438,8 @@ pub async fn score_job(
         job_id,
         score: item.score,
         triage_status,
-        provider: resp.provider,
-        model: resp.model,
+        provider,
+        model,
     }))
 }
 
@@ -486,12 +459,10 @@ pub async fn score_job(
 pub async fn evaluate_job(
     UserState(state): UserState,
     Path(job_id): Path<String>,
-    Json(req): Json<EvaluateJobRequest>,
+    _body: Option<Json<EvaluateJobRequest>>,
 ) -> Result<Json<EvaluateJobResponse>, AppError> {
     if !state.ai.is_enabled() {
-        return Err(AppError::ServiceUnavailable(
-            AI_DISABLED_MESSAGE.to_string(),
-        ));
+        return Err(ai_disabled());
     }
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
         r#"SELECT {JOB_COLUMNS} FROM jobs WHERE id = ?1"#
@@ -501,15 +472,15 @@ pub async fn evaluate_job(
     .await?
     .ok_or_else(|| AppError::NotFound(format!("job {job_id} not found")))?;
 
-    let tier = select_eval_tier(req.tier, job.tier1_score);
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
     let raw_docs = state.load_project_docs_raw().await;
-    let compiled_dossier = profile.build_deep_eval_dossier(&raw_docs, 16_000);
+    let compiled_dossier =
+        profile.build_deep_eval_dossier(&raw_docs, crate::ai::EVAL_DOSSIER_CAP_CHARS);
     let profile_summary = compiled_dossier
         .as_deref()
         .or(state.config.profile_summary.as_deref())
         .unwrap_or("Senior systems/backend engineer evaluating role fit.");
-    let (system_prompt, prompt) = build_deep_evaluation_prompt(
+    let user = job_eval_user(
         profile_summary,
         &DeepEvalJobInput {
             id: job.id.clone(),
@@ -520,44 +491,12 @@ pub async fn evaluate_job(
             jd_text: job.jd_text.unwrap_or_default(),
         },
     );
-
-    let routing = state.ai_routing().await;
-    let started = Instant::now();
-    let ai_req = AiRequest {
-        tier,
-        system_prompt: Some(system_prompt),
-        prompt,
-        max_tokens: Some(4000),
-        temperature: Some(0.2),
-        json_mode: true,
-        timeout_secs: Some(120),
-        routing_mode: Some(routing.mode),
-        primary: None,
-        allow_failover: true,
-    };
-
-    let resp = match state.ai.complete(ai_req).await {
-        Ok(r) => r,
-        Err(err) => {
-            let msg = err.to_string();
-            let _ = state
-                .record_ai_usage(AiUsageRecord::failure(
-                    tier,
-                    state.ai.name(),
-                    started.elapsed().as_millis() as i64,
-                    &msg,
-                    Some(&job_id),
-                ))
-                .await;
-            return Err(err);
-        }
-    };
-
-    let _ = state
-        .record_ai_usage(AiUsageRecord::success(tier, &resp, Some(&job_id)))
-        .await;
-
-    let result = parse_deep_evaluation_response(&resp.content)?;
+    let done = interactive(
+        state
+            .ai_complete::<JobEvalOutput>(&[], &user, Some(&job_id), Wait::Interactive)
+            .await?,
+    )?;
+    let result = done.value.into_result();
     let evaluation_id = new_id();
     let blocks_json = serde_json::to_string(&result.blocks)
         .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
@@ -568,14 +507,13 @@ pub async fn evaluate_job(
             id, job_id, tier, model, provider, overall_score, archetype, blocks_json,
             report_md, created_at
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+        VALUES (?1, ?2, 'local', ?3, ?4, ?5, ?6, ?7, ?8, ?9)
         "#,
     )
     .bind(&evaluation_id)
     .bind(&job_id)
-    .bind(tier.as_str())
-    .bind(&resp.model)
-    .bind(&resp.provider)
+    .bind(&done.model)
+    .bind(&done.provider)
     .bind(result.overall_score)
     .bind(&result.archetype)
     .bind(blocks_json)
@@ -587,53 +525,30 @@ pub async fn evaluate_job(
     Ok(Json(EvaluateJobResponse {
         evaluation_id,
         job_id,
-        tier,
-        provider: resp.provider,
-        model: resp.model,
+        provider: done.provider,
+        model: done.model,
+        prompt_version: done.prompt_version,
         result,
     }))
 }
 
 #[utoipa::path(
     get,
-    path = "/api/ai/usage",
+    path = "/api/ai/status",
     responses(
-        (status = 200, description = "Claude/agy quota and recorded usage stats", body = AiUsageResponse)
+        (status = 200, description = "The local model's state and this user's AI calls over the last 24 hours", body = AiStatusResponse)
     ),
     tag = "ai"
 )]
-pub async fn get_ai_usage(UserState(state): UserState) -> Result<Json<AiUsageResponse>, AppError> {
-    let report = state.ai.usage().await?;
-    let db_stats_by_tier = sqlx::query_as::<_, AiUsageTierStat>(
-        r#"
-        SELECT tier,
-               COUNT(*) AS total_calls,
-               SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS successful_calls,
-               AVG(CAST(latency_ms AS REAL)) AS avg_latency_ms
-        FROM ai_usage_events
-        GROUP BY tier
-        ORDER BY tier
-        "#,
-    )
-    .fetch_all(&state.pool)
-    .await?;
-
-    let now = chrono::Utc::now();
-    let since =
-        (now - chrono::Duration::hours(24)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    let agy_calls_24h: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ai_usage_events WHERE provider = 'agy' AND created_at >= ?1",
-    )
-    .bind(since)
-    .fetch_one(&state.pool)
-    .await?;
-
-    Ok(Json(build_usage_response(
-        &report,
-        agy_calls_24h,
-        state.config.ai_agy_daily_call_limit,
-        db_stats_by_tier,
-        now,
+pub async fn get_ai_status(
+    UserState(state): UserState,
+) -> Result<Json<AiStatusResponse>, AppError> {
+    let status = state.ai.status().await;
+    let activity = ai_activity(&state.pool).await?;
+    Ok(Json(build_status_response(
+        status,
+        state.config.ai_local.num_ctx,
+        activity,
     )))
 }
 
@@ -649,7 +564,7 @@ pub fn router() -> axum::Router<AppState> {
             "/api/ai/evaluate/{job_id}",
             axum::routing::post(evaluate_job),
         )
-        .route("/api/ai/usage", axum::routing::get(get_ai_usage))
+        .route("/api/ai/status", axum::routing::get(get_ai_status))
 }
 
 #[derive(utoipa::OpenApi)]
@@ -658,116 +573,29 @@ pub fn router() -> axum::Router<AppState> {
     rescore_jobs,
     score_job,
     evaluate_job,
-    get_ai_usage
+    get_ai_status
 ))]
 pub struct Doc;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ai::{BridgeClaudeUsage, BridgeRateWindow};
 
-    fn fixed_now() -> chrono::DateTime<chrono::Utc> {
-        chrono::DateTime::from_timestamp(1_790_000_000 - 3_600, 0).unwrap()
-    }
-
-    fn sample_report() -> AiUsageReport {
-        AiUsageReport {
-            configured: true,
-            bridge_reachable: true,
-            claude: Some(BridgeClaudeUsage {
-                five_hour: Some(BridgeRateWindow {
-                    used_percentage: Some(23.5),
-                    resets_at: Some(1_790_000_000),
-                }),
-                seven_day: Some(BridgeRateWindow {
-                    used_percentage: Some(61.0),
-                    resets_at: Some(1_790_400_000),
-                }),
-                statusline_updated_at: Some(1_789_996_000),
-                stale: false,
-            }),
-            agy_cooldown_remaining_secs: Some(120),
-        }
-    }
-
-    fn sample_response() -> AiUsageResponse {
-        build_usage_response(
-            &sample_report(),
-            7,
-            Some(50),
-            vec![
-                AiUsageTierStat {
-                    tier: "fast".into(),
-                    total_calls: 12,
-                    successful_calls: 11,
-                    avg_latency_ms: 8400.0,
-                },
-                AiUsageTierStat {
-                    tier: "balanced".into(),
-                    total_calls: 3,
-                    successful_calls: 3,
-                    avg_latency_ms: 41000.0,
-                },
-            ],
-            fixed_now(),
-        )
-    }
-
-    /// The web side tests against the same file (AC8). Regenerate with
-    /// `UPDATE_FIXTURES=1 cargo test -p career-os-api ai_usage_fixture`.
-    #[test]
-    fn ai_usage_fixture_matches_web() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../web/src/__tests__/fixtures/ai-usage.json");
-        let actual = serde_json::to_string_pretty(&sample_response()).unwrap() + "\n";
-        if std::env::var("UPDATE_FIXTURES").as_deref() == Ok("1") {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-            std::fs::write(&path, &actual).unwrap();
-        }
-        let expected = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("missing {}: {e}", path.display()));
-        assert_eq!(
-            actual, expected,
-            "fixture out of date; see test doc comment"
-        );
-    }
-
-    #[test]
-    fn usage_response_maps_windows_and_cooldown() {
-        let r = sample_response();
-        assert_eq!(
-            r.claude5h,
-            Some(ClaudeUsageWindow {
-                percent_used: Some(23.5),
-                reset_at: Some("2026-09-21T14:13:20Z".into())
-            })
-        );
-        assert!(!r.claude_stale);
-        assert_eq!(r.antigravity.status, AntigravityStatus::Cooldown);
-        assert_eq!(
-            r.antigravity.cooldown_until.as_deref(),
-            Some("2026-09-21T13:15:20Z")
-        );
-        let json = serde_json::to_value(&r).unwrap();
-        assert!(json.get("claude5h").is_some() && json.get("dbStatsByTier").is_some());
-        assert!(json["dbStatsByTier"][0].get("avgLatencyMs").is_some());
-    }
-
-    #[test]
-    fn usage_response_unconfigured_and_exhausted() {
-        let r = build_usage_response(&AiUsageReport::default(), 0, None, vec![], fixed_now());
-        assert!(!r.configured && !r.bridge_reachable && r.claude_stale);
-        assert_eq!((r.claude5h, r.claude7d, r.updated_at), (None, None, None));
-        assert_eq!(r.antigravity.status, AntigravityStatus::Ready);
-
-        let report = AiUsageReport {
-            configured: true,
-            bridge_reachable: true,
-            ..AiUsageReport::default()
-        };
-        let r = build_usage_response(&report, 50, Some(50), vec![], fixed_now());
-        assert_eq!(r.antigravity.status, AntigravityStatus::Exhausted);
+    #[tokio::test]
+    async fn status_reports_the_model_and_the_last_day() {
+        let state = state_with_jobs(&[("job-a", "pending_scoring")]).await;
+        let _ = score_job(UserState(state.clone()), Path("job-a".into()))
+            .await
+            .unwrap();
+        let res = get_ai_status(UserState(state.clone())).await.unwrap().0;
+        assert!(res.configured && res.reachable && res.model_present);
+        assert_eq!(res.provider, "mock");
+        assert_eq!(res.num_ctx, state.config.ai_local.num_ctx);
+        assert_eq!(res.last24h.calls, 1);
+        assert_eq!(res.last24h.failures, 0);
+        assert!(res.prompt_versions.iter().any(|v| v == "job-score/v1"));
+        let json = serde_json::to_value(&res).unwrap();
+        assert!(json.get("modelPresent").is_some() && json.get("last24h").is_some());
     }
 
     async fn state_with_jobs(jobs: &[(&str, &str)]) -> AppState {
@@ -917,20 +745,25 @@ mod tests {
             "mock"
         }
 
+        fn model(&self) -> &str {
+            "mock"
+        }
+
         fn complete<'a>(
             &'a self,
-            req: AiRequest,
-        ) -> crate::ai::BoxFuture<'a, Result<crate::ai::AiResponse, AppError>> {
+            req: crate::ai::ChatRequest,
+        ) -> crate::ai::BoxFuture<'a, Result<crate::ai::ChatResponse, crate::ai::AiError>> {
             Box::pin(async move {
                 sqlx::query("UPDATE jobs SET jd_text = 'New text'")
                     .execute(&self.0)
-                    .await?;
+                    .await
+                    .map_err(|e| crate::ai::AiError::Failed(e.to_string()))?;
                 crate::ai::MockAiProvider.complete(req).await
             })
         }
 
-        fn usage<'a>(&'a self) -> crate::ai::BoxFuture<'a, Result<AiUsageReport, AppError>> {
-            crate::ai::MockAiProvider.usage()
+        fn status<'a>(&'a self) -> crate::ai::BoxFuture<'a, ProviderStatus> {
+            crate::ai::MockAiProvider.status()
         }
     }
 
@@ -948,19 +781,107 @@ mod tests {
         assert_eq!(job, ("pending_scoring".to_string(), None));
     }
 
-    /// The tier picker offers `fast`, which must still produce a deep report.
     #[tokio::test]
-    async fn every_tier_can_evaluate() {
+    async fn evaluation_is_stored_as_local() {
         let state = state_with_jobs(&[("job-a", "pending_triage")]).await;
-        for tier in [AiTier::Fast, AiTier::Balanced, AiTier::Deep] {
-            let res = evaluate_job(
-                UserState(state.clone()),
-                Path("job-a".into()),
-                Json(EvaluateJobRequest { tier: Some(tier) }),
-            )
+        let res = evaluate_job(UserState(state.clone()), Path("job-a".into()), None)
+            .await
+            .unwrap()
+            .0;
+        assert_eq!(res.provider, "mock");
+        assert_eq!(res.prompt_version, "job-eval/v1");
+        let tier: String = sqlx::query_scalar("SELECT tier FROM evaluations WHERE id = ?1")
+            .bind(&res.evaluation_id)
+            .fetch_one(&state.pool)
             .await
             .unwrap();
-            assert_eq!(res.0.tier, tier);
+        assert_eq!(tier, "local");
+    }
+
+    #[tokio::test]
+    async fn interactive_calls_fail_fast_when_the_model_is_down() {
+        let mut state = state_with_jobs(&[("job-a", "pending_scoring")]).await;
+        state.ai = std::sync::Arc::new(crate::ai::local::OllamaProvider::new(
+            "http://127.0.0.1:9".into(),
+            "qwen3.5:9b".into(),
+            1,
+        ));
+        let res = score_job(UserState(state.clone()), Path("job-a".into())).await;
+        assert!(
+            matches!(
+                res,
+                Err(AppError::ServiceUnavailableCode("LOCAL_AI_UNAVAILABLE", _))
+            ),
+            "{res:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn hourly_scoring_waits_for_the_next_run_when_the_model_is_down() {
+        let mut state =
+            state_with_jobs(&[("job-a", "pending_scoring"), ("job-b", "pending_scoring")]).await;
+        state.ai = std::sync::Arc::new(crate::ai::local::OllamaProvider::new(
+            crate::ai::local::fake_ollama::dead_url(),
+            "qwen3.5:9b".into(),
+            1,
+        ));
+        crate::scheduler::run_hourly_scoring(&state).await.unwrap();
+
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM jobs WHERE triage_status = 'pending_scoring' AND tier1_score IS NULL",
+        )
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+        assert_eq!(waiting, 2);
+        // It stops at the first job instead of knocking once per job.
+        let audit: Vec<String> = sqlx::query_scalar("SELECT outcome FROM ai_usage_events")
+            .fetch_all(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(audit, ["queued_local"]);
+        let run: (String, Option<String>) =
+            sqlx::query_as("SELECT status, error_message FROM sync_runs")
+                .fetch_one(&state.pool)
+                .await
+                .unwrap();
+        assert_eq!(run.0, "partial");
+        assert!(run.1.unwrap().contains("local AI"));
+    }
+
+    #[tokio::test]
+    async fn the_cache_stays_in_one_database_and_never_holds_tailoring() {
+        use crate::ai::local::fake_ollama::{self, Reply};
+
+        let (url, fake) = fake_ollama::start(vec![Reply::Mock]).await;
+        let provider: std::sync::Arc<dyn crate::ai::AiProvider> = std::sync::Arc::new(
+            crate::ai::local::OllamaProvider::new(url, "qwen3.5:9b".into(), 1),
+        );
+        // Two household users share the model but not the database.
+        let mut first = state_with_jobs(&[("job-a", "pending_triage")]).await;
+        let mut second = state_with_jobs(&[("job-a", "pending_triage")]).await;
+        first.ai = provider.clone();
+        second.ai = provider;
+        for state in [&first, &first, &second] {
+            let _ = evaluate_job(UserState(state.clone()), Path("job-a".into()), None)
+                .await
+                .unwrap();
         }
+        assert_eq!(fake.requests().len(), 2);
+
+        let user = "[f_00000001] (Experience) Built platform systems.";
+        for _ in 0..2 {
+            let run = first
+                .ai_complete::<crate::ai::TailorOutput>(&[], user, None, Wait::Interactive)
+                .await
+                .unwrap();
+            assert!(matches!(run, Routed::Done(done) if !done.from_cache));
+        }
+        assert_eq!(fake.requests().len(), 4);
+        let cached: Vec<String> = sqlx::query_scalar("SELECT task FROM ai_cache")
+            .fetch_all(&first.pool)
+            .await
+            .unwrap();
+        assert_eq!(cached, ["job-eval"]);
     }
 }
