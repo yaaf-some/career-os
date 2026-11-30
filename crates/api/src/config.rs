@@ -32,6 +32,7 @@ pub struct AppConfig {
     pub ai_demo_mode: bool,
     /// Local model settings (EVO-10). `AI_LOCAL_URL` unset means AI is off.
     pub ai_local: LocalAiConfig,
+    pub discovery: DiscoveryRunConfig,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
     pub google_redirect_uri: Option<String>,
@@ -187,6 +188,78 @@ impl LocalAiConfig {
     }
 }
 
+/// The nightly discovery run (EVO-18). Nothing runs it yet.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscoveryRunConfig {
+    /// `DISCOVERY_ENABLED`, the kill switch.
+    pub enabled: bool,
+    /// `DISCOVERY_START_UTC` (`HH:MM`), in minutes after midnight UTC.
+    pub start_minute_utc: u16,
+    /// `DISCOVERY_WINDOW_MINUTES`: how long a run may take.
+    pub window_minutes: u16,
+    /// Bad settings, which hold discovery off. They name variables, not values.
+    pub problems: Vec<String>,
+}
+
+impl Default for DiscoveryRunConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            start_minute_utc: 30,
+            window_minutes: 120,
+            problems: Vec::new(),
+        }
+    }
+}
+
+impl DiscoveryRunConfig {
+    fn from_env() -> Self {
+        Self::from_lookup(env_non_empty)
+    }
+
+    /// A bad value turns discovery off rather than stopping the app: it is off
+    /// unless asked for, and a guess could run it at the wrong time.
+    fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
+        let mut config = Self::default();
+        let mut read = |key: &str, expected: &str, apply: &dyn Fn(&mut Self, &str) -> bool| {
+            if let Some(value) = get(key) {
+                if !apply(&mut config, value.trim()) {
+                    config.problems.push(format!("{key}: expected {expected}"));
+                }
+            }
+        };
+        read("DISCOVERY_ENABLED", "true or false", &|c, v| {
+            parse_bool(v).map(|on| c.enabled = on).is_some()
+        });
+        read("DISCOVERY_START_UTC", "a time such as 00:30", &|c, v| {
+            parse_clock(v).map(|at| c.start_minute_utc = at).is_some()
+        });
+        read(
+            "DISCOVERY_WINDOW_MINUTES",
+            "10 to 360 minutes",
+            &|c, v| match v.parse() {
+                Ok(minutes @ 10..=360) => {
+                    c.window_minutes = minutes;
+                    true
+                }
+                _ => false,
+            },
+        );
+        config.enabled &= config.problems.is_empty();
+        config
+    }
+}
+
+/// `HH:MM` as minutes after midnight.
+fn parse_clock(text: &str) -> Option<u16> {
+    let (hours, minutes) = text.split_once(':')?;
+    let part = |digits: &str, limit: u16| {
+        let plain = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+        digits.parse::<u16>().ok().filter(|n| plain && *n < limit)
+    };
+    Some(part(hours, 24)? * 60 + part(minutes, 60)?)
+}
+
 /// Ollama's hosted models run off the host: prompts would leave the Mac.
 pub fn is_cloud_model(model: &str) -> bool {
     let m = model.trim().to_ascii_lowercase();
@@ -222,6 +295,7 @@ impl Default for AppConfig {
             token_encryption_key: None,
             ai_demo_mode: false,
             ai_local: LocalAiConfig::default(),
+            discovery: DiscoveryRunConfig::default(),
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
@@ -292,6 +366,7 @@ impl AppConfig {
                 .or_else(|| env_non_empty("TOKEN_ENCRYPTION_KEY")),
             ai_demo_mode: env_bool("AI_DEMO_MODE", false),
             ai_local: LocalAiConfig::from_env(),
+            discovery: DiscoveryRunConfig::from_env(),
             google_client_id: env_non_empty("GOOGLE_CLIENT_ID"),
             google_client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
             google_redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
@@ -494,13 +569,17 @@ fn env_non_empty(key: &str) -> Option<String> {
 }
 
 fn env_bool(key: &str, default: bool) -> bool {
-    match env::var(key) {
-        Ok(v) => match v.trim().to_ascii_lowercase().as_str() {
-            "1" | "true" | "yes" | "on" => true,
-            "0" | "false" | "no" | "off" => false,
-            _ => default,
-        },
-        Err(_) => default,
+    env::var(key)
+        .ok()
+        .and_then(|v| parse_bool(&v))
+        .unwrap_or(default)
+}
+
+fn parse_bool(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => None,
     }
 }
 
@@ -641,6 +720,47 @@ mod tests {
             ..prod(Some("owner@household.invalid"))
         };
         assert!(cloud.validate_startup().is_err());
+    }
+
+    #[test]
+    fn discovery_is_off_by_default_and_a_bad_value_holds_it_off() {
+        let read = |pairs: &[(&str, &str)]| {
+            DiscoveryRunConfig::from_lookup(|key| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| v.to_string())
+            })
+        };
+        assert_eq!(read(&[]), DiscoveryRunConfig::default());
+        assert!(!DiscoveryRunConfig::default().enabled);
+
+        let on = read(&[
+            ("DISCOVERY_ENABLED", " TRUE "),
+            ("DISCOVERY_START_UTC", "23:05"),
+            ("DISCOVERY_WINDOW_MINUTES", "90"),
+        ]);
+        assert_eq!(
+            (on.enabled, on.start_minute_utc, on.window_minutes),
+            (true, 23 * 60 + 5, 90)
+        );
+        assert!(on.problems.is_empty());
+
+        for (key, value) in [
+            ("DISCOVERY_ENABLED", "maybe"),
+            ("DISCOVERY_START_UTC", "24:00"),
+            ("DISCOVERY_START_UTC", "12:60"),
+            ("DISCOVERY_START_UTC", "+1:00"),
+            ("DISCOVERY_START_UTC", "0030"),
+            ("DISCOVERY_WINDOW_MINUTES", "9"),
+            ("DISCOVERY_WINDOW_MINUTES", "361"),
+        ] {
+            // The first match wins, so a bad switch is the one that is read.
+            let bad = read(&[(key, value), ("DISCOVERY_ENABLED", "true")]);
+            assert!(!bad.enabled, "{key}={value}");
+            assert_eq!(bad.problems.len(), 1, "{key}={value}");
+            assert!(bad.problems[0].starts_with(key) && !bad.problems[0].contains(value));
+        }
     }
 
     #[test]

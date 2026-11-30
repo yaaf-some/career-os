@@ -1,6 +1,6 @@
 # EVO-18: AI-led discovery
 
-**Status:** In Progress. Approved (owner, 2026-11-30). The [13 decisions](#owner-decisions-2026-11-30) are all as proposed except 10: the local model may read job-alert mail. Code lands one PR at a time, each reviewed by the owner. [plan.md](plan.md) holds a lean re-plan with proposals that would change parts of this spec; this text stands until the owner accepts one.
+**Status:** In Progress. Approved (owner, 2026-11-30). The [13 decisions](#owner-decisions-2026-11-30) are all as proposed except 10: the local model may read job-alert mail. Code lands one PR at a time, each reviewed by the owner. [Later decisions](#later-decisions-2026-11-30) change parts of it.
 **Linear:** JOB-25 (roadmap id `EVO-18`, Track C). Direction: `project/evolution.md` as revised in PR #70.
 **Builds on:** [ADR-006](../../../docs/adr/ADR-006-in-process-scanner.md) (scanner and guarded client), [ADR-007](../../../docs/adr/ADR-007-local-only-ai.md) (local AI, no tools), [trust.md](../../../docs/trust.md).
 
@@ -140,11 +140,13 @@ discovery:
     remotive: false
     job_alert_email: false
     hn: false
-    bluesky: false
-    mastodon: []               # e.g. [{ instance: "mastodon.example", tags: ["hiring"] }]
+    # bluesky and mastodon get a setting only if they are built (later decision D)
+  filter:                      # owner direction, 2026-11-30
+    role_families: []          # matched on titles; empty means the target roles
+    excluded_levels: [senior, staff, principal, lead, manager, director]
+    max_level: 2               # keeps I and II; drops III and above
+    years_tolerance: 1         # stated years allowed above the candidate's
 ```
-
-**Owner direction, 2026-11-30:** the block also holds the title filter: role families, excluded levels and a years tolerance (plan.md, PR 1b).
 
 Keys (`ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `SEARXNG_SECRET`) live in `.env`. `DISCOVERY_ENABLED` (default `false`) is the kill switch.
 
@@ -170,7 +172,7 @@ The owner decided (10) that the local model may read job-alert mail. Today `trus
 
 **What code does, before and after the model:**
 
-1. **Fetch.** A separate Gmail query for the three alert senders, since the cursor. `format=full` only for those messages. Today's inbox sync is untouched: it stays metadata-only, and nothing from it reaches a model.
+1. **Fetch.** A separate Gmail query for the alert senders, since the cursor. Only for those messages: Gmail's size estimate first, then `format=raw` for the ones under the cap. The cap is checked again on the bytes, and a message that declares an attachment is skipped, before anything parses it. Today's inbox sync is untouched: it stays metadata-only, and nothing from it reaches a model.
 2. **Verify the sender.** All of these, or the message is skipped and counted:
    - exactly one `From` header with one address, which is on the allowlist. The list holds the **exact alert addresses** of the three services, each with its expected domain. A domain alone is too wide: the same domains send other mail, which can carry other people's messages. The list is constants in code, so no setting can widen it. These automated service addresses aren't personal data, and they are the **one exception** to the rule that no real email address goes in git;
    - **Gmail's own authentication result:** the topmost `Authentication-Results` header written by Google's receiving server (expected id `mx.google.com`). Every other such header, ARC included, is ignored, because a sender can add them;
@@ -262,7 +264,7 @@ EVO-19 adds filter and weight proposals to the same tables.
 - **User agent:** an honest `career-os-discovery/<version>`, with no personal contact. EVO-7's board scans keep theirs.
 - **Content-Signal:** some `robots.txt` files carry this line (`jobs.lever.co` does: `search=yes, ai-train=no, use=reference`, stated as a reservation of rights). It is parsed with the rules. Where the group that applies says `ai-input=no`, code may still parse an allowed page, but **its text never reaches the model**. We never train on anything.
 - **No logins, cookies or stored sessions.** The only credentials are API keys for APIs that issue them (Adzuna, optionally Himalayas).
-- **Never fetched:** LinkedIn, Indeed, Wellfound and Telegram pages, and Himalayas job pages. A deny list in code covers search results too.
+- **Never fetched:** LinkedIn, Indeed, Wellfound, Telegram and Remotive pages, and Himalayas job pages. Remotive's documented API is the exception (its terms, plan.md). A deny list in code covers search results too.
 
 SearXNG sits at a private address, so the guarded client refuses it, correctly. A second small client talks only to the gateway's two fixed addresses from config, like today's sidecar client. No URL from data ever reaches it.
 
@@ -277,8 +279,6 @@ app ──[gate network]── discovery-gateway ──[search network, internal
 - `discovery-gateway` is this repo's binary in the app image (`--discovery-gateway`), with **no volumes and no `.env`**. It is (1) the only forward proxy out: ports 80 and 443, resolving each name itself and dialling only the checked public address (`is_public`, which covers loopback, private, link-local, CGNAT and so the tailnet); and (2) a relay that lets the app reach SearXNG and the CDP port. The relay listens only on the gate-network address.
 - Lightpanda also runs with `--obey-robots`, `--block-private-networks` (with only the gateway's address exempt), a response cap, a heap cap, an honest agent suffix and `LIGHTPANDA_DISABLE_TELEMETRY=true`. It runs one page at a time, with a fresh context per page.
 - All three: read-only root, no capabilities, `no-new-privileges`, memory limits, images pinned by digest and in the Trivy gate. No host ports.
-
-**PR 9 proposal, not approved** (plan.md, A): the Smokescreen and socat images in place of our gateway binary. It would drop the ports 80 and 443 limit, and a name with public and private addresses would connect to the public one.
 
 The app drives Lightpanda over CDP. That needs a WebSocket crate (`tokio-tungstenite`; neither it nor `tungstenite` is in `Cargo.lock`) and a few CDP calls, shared with EVO-17.
 
@@ -428,3 +428,19 @@ The author proposed these within decision 10, and the owner approved them. Detai
 - Those service sending addresses are committed in code, in this public repo. They are the one exception to the no-real-address rule.
 - Stored mail links are trimmed to the part that carries the job id.
 - The Limited Use statement goes in `README.md` and Settings.
+
+## Later decisions (2026-11-30)
+
+Made after approval. Where they differ from the text above, they win. Details are in [plan.md](plan.md).
+
+| Topic | Decision |
+|---|---|
+| Title filter | In the `discovery:` block: role families on titles; excluded level words; a highest level number (2); a years tolerance (1). |
+| Gateway | Our own binary stays, as designed. A third-party proxy image was proposed and refused. |
+| Remotive and Adzuna | Both stay. Remotive's terms forbid automated access to its site, so only its documented API is read. |
+| Remotive alerts | **A fourth alert sender**, at the owner's direction. Where decision 10, Alert mail and Docs impact say "three", PR 7 rewrites them. Its address is set the same way as the others: the host check finds it and the owner confirms it. |
+| Alert mail reading | `mail-parser` over `format=raw`, with a size cap per message and no attachments, before parsing. |
+| Bluesky and Mastodon | Decided after the HN counts. Nothing is built or configurable until then. |
+| PR 10 | Split: pages without a browser first. Lightpanda only if the count of pages with no usable text justifies it. |
+| Lines of code | A budget per PR, in plan.md. |
+

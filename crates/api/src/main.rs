@@ -71,6 +71,10 @@ async fn main() -> anyhow::Result<()> {
         None => None,
     };
 
+    for problem in &config.discovery.problems {
+        tracing::warn!(%problem, "discovery stays off until this setting is fixed");
+    }
+
     let legacy = career_os_api::config::legacy_ai_env_set();
     if !legacy.is_empty() {
         tracing::warn!(
