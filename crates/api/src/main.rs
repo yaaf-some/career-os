@@ -14,6 +14,7 @@ use career_os_api::{
         maps::MapsClient, scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
+    scanner::shadow,
     scheduler::spawn_scheduler,
     state::AppState,
     users::Registry,
@@ -34,6 +35,15 @@ async fn main() -> anyhow::Result<()> {
     // `--paths` adds a third column, the file's path inside the data volume.
     if std::env::args().skip(1).any(|a| a == "--list-dbs") {
         return list_dbs(std::env::args().skip(1).any(|a| a == "--paths")).await;
+    }
+
+    // TEMPORARY (EVO-7): compare the two scanners, then exit. Remove in EVO-9.
+    if std::env::args().skip(1).any(|a| a == "--scan-shadow") {
+        let verbose = std::env::args().any(|a| a == "--verbose");
+        let config = AppConfig::from_env();
+        let report = shadow::run(&config, arg_value("--db").as_deref(), verbose).await?;
+        print!("{report}");
+        return Ok(());
     }
 
     if let Some(export_path) = parse_export_openapi_arg() {
