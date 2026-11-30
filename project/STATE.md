@@ -1,6 +1,6 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-11-29 · **Linear:** new team `EVO` for the overhaul (owner creates it; then 16 issues from `project/evolution.md`). `JOB` ends at `JOB-7`; `JOB-8`–`JOB-16` are local ids.
+**Last updated:** 2026-11-30 · **Linear:** new team `EVO` for the overhaul (owner creates it; then 16 issues from `project/evolution.md`). `JOB` ends at `JOB-7`; `JOB-8`–`JOB-16` are local ids.
 **Host:** **M2 Mac mini** (arm64): `claude`, `agy`, Rust 1.100, Docker Desktop. **ai-bridge under launchd** (`~/.local/bin/career-os-ai-bridge`, `~/Library/LaunchAgents/com.career-os.ai-bridge.plist`).
 
 ## Current Focus
@@ -9,6 +9,8 @@
 - **EVO-1** (roadmap, scrubbed blueprints/mockups, skill): PR #58, branch `docs/EVO-1-evolution-blueprints` (worktree `.claude/worktrees/evo-1`).
 - **EVO-2** (= JOB-16 + rework: `X-CareerOS-Client` on every write, folder name in dialogs): branch `feat/JOB-16-google-write-guard`, PR pending/open. Checks: Rust 225+68, clippy/fmt clean, web 170 + typecheck + build, e2e 79+2 pass.
   - **Deploy:** set `GOOGLE_WRITES_ENABLED=true` in the live `.env` (via `env_file`; no compose default) and confirm the admin has an output folder. Local `curl` writes now need `-H 'X-CareerOS-Client: cli'`.
+- **EVO-7** (lean Rust scanner, `project/changes/EVO-7-lean-scanner/`): built, not wired in, PR open from `yaaf-some/evo-7-lean`. After merge, an owner-approved deploy (DB backup first), then the shadow run (`docs/architecture.md`); only provider totals on the PR. Meeting the parity bar unblocks EVO-8, which needs the posting guard before any ingest. Then archive the change.
+- **Sidecar bug (found in EVO-7, not fixed):** Greenhouse, Lever and Ashby `postedAt` numbers become `null` in `scanner/src/pipeline.mjs`, so no posting date or age cutoff for them.
 - **Next:** owner merges #58 and EVO-2 → create EVO issues in Linear → propose the track tickets (EVO-3, 6, 7, 10, 12, 16 can start in parallel) → Orca workers.
 - **Live:** `main` `ce3136c` (JOB-15). Backup `career-os-*-pre-job15.db`; image `career-os-app:pre-job15`.
 - **Waiting on the owner (not verified):** iPhone swipe/drag/safe areas/install; first real profile Doc move; real tailor run (`JOB-12`); Gmail/Calendar actions; one real **Scan now**.

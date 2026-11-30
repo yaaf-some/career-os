@@ -1,7 +1,7 @@
 # EVO-7: lean Rust static scanner
 
-**Status:** Approved (2026-11-30; the owner accepted all 7 proposed answers).
-**Linear:** JOB-14 (roadmap id `EVO-7`, Track C). Direction: `project/evolution.md` as revised in PR #64.
+**Status:** In Progress (approved 2026-11-30; the owner accepted all 7 proposed answers). Code and docs are done; AC6 waits for the shadow run after deploy.
+**Linear:** JOB-14 (roadmap id `EVO-7`, Track C). Direction: `project/evolution.md` as revised in PR #64 (merged).
 **Replaces:** the line-by-line Node port approved earlier, now discarded (about 8,000 lines for 3 providers).
 
 ## Problem
@@ -63,12 +63,12 @@ One new crate: **`html5gum` 0.9.2** (MIT), a WHATWG HTML tokenizer. `cargo tree`
 
 ### One-off parity check
 
-`career-os-api --scan-shadow [--db <path>] [--verbose]`, a CLI flag like `--list-dbs`. It adds no route. It runs inside the app container, the only place that reaches the sidecar.
+`career-os-api --scan-shadow [--db <user id>] [--verbose]`, a CLI flag like `--list-dbs`. It adds no route. It runs inside the app container, the only place that reaches the sidecar.
 
 - Opens one database read-only (default: the admin's; `--db` for a household user), with no writes or migrations. It sends enabled sources to both scanners.
 - Calls Node with `portalsConfig: {}`. **With the app's usual config, Node silently drops postings older than 45 days**, which would show as "only Rust".
 - Node's set is `accepted` plus `rejected`, per `sourceRef`. Both sides are keyed with Rust's `canonicalize_url_key`.
-- Prints per provider: boards, errors on each side, both / only Node / only Rust, the largest response size and time taken. For postings in both `accepted` and Rust, it counts differences in title, location, workplace type, date, and description (present on one side, or length over 10% apart). Dates are compared as instants, and titles after trimming and collapsing spaces.
+- Prints per provider: boards, errors on each side, both / only Node / only Rust, the largest response size and time taken. For postings both sides found, it counts differences in title and location; for those in `accepted`, also in workplace type, date, and description (present on one side, or length over 10% apart). Dates are compared as instants, and titles after trimming and collapsing spaces.
 - Prints counts only. `--verbose` adds per-board counts and errors, for the owner's terminal. **Only provider totals go in the PR**: company names reveal the job search. Nothing from the run is committed. There is no JSON parity harness. EVO-9 deletes the command with Node.
 
 ## Non-Goals
@@ -82,7 +82,7 @@ One new crate: **`html5gum` 0.9.2** (MIT), a WHATWG HTML tokenizer. `cargo tree`
 
 1. Fixture tests (synthetic "Acme" payloads) cover every cell of the field table, JSON-LD shapes, and the detail statuses.
 2. Guard tests refuse each blocked range (including IPv4-mapped), IP-literal hosts, a name with one private address, http, redirects and oversized bodies. They cover the single retry and its 30 s limit.
-3. Module and tests are about 1,300 lines (**stop and ask above 1,500**), plus about 150 temporary lines for the shadow command. `html5gum` is the only new crate.
+3. Module and tests were estimated at about 1,300 lines (stop and ask above 1,500), plus about 150 temporary lines for the shadow command. `html5gum` is the only new crate. **Revised 2026-11-30:** the scope came to 2,230 lines. Asked, the coordinator kept the scope and asked for one simplification pass: the cap was meant to stop port-style bloat. Final: 2,172 lines (1,364 code, 808 tests) and 277 temporary lines of shadow code plus 123 of its tests.
 4. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` and `cargo audit` pass. Live scan behaviour is unchanged.
 5. ADR-006 records the in-process scanner, which replaces the sidecar plane at EVO-9 (EVO-10 takes ADR-007).
 6. Before EVO-8 starts, the shadow run on the live boards meets the bar in Question 6.
