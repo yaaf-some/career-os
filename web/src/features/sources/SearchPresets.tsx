@@ -1,18 +1,6 @@
 import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import {
-  Button,
-  DialogContent,
-  DialogDescription,
-  DialogRoot,
-  DialogTitle,
-  Input,
-  Notice,
-  PaperSheet,
-  Skeleton,
-  Textarea,
-  useToast,
-} from '@/components/ui';
+import { Button, DialogContent, DialogDescription, DialogRoot, DialogTitle, Input, Notice, PaperSheet, Skeleton, Textarea, useToast, ButtonLink } from '@/components/ui';
 import { usePresetMutations, useSearchPresets, type SearchPreset } from './api';
 import { searchLinks, starterSearches } from './describe';
 
@@ -30,15 +18,15 @@ export function SearchPresets() {
     <section className="space-y-2" aria-labelledby="saved-searches-title">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="saved-searches-title" className="font-serif-title text-xl">
+          <h2 id="saved-searches-title" className="text-sm font-medium">
             Saved searches
           </h2>
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs text-muted">
             Open a search on another site. Scans don&apos;t use these.
           </p>
         </div>
         <Button size="sm" onClick={() => setEditing('new')}>
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           <span>New search</span>
         </Button>
       </div>
@@ -46,7 +34,7 @@ export function SearchPresets() {
       {query.isPending ? <Skeleton className="h-20" /> : null}
       {query.isError ? <Notice tone="danger">{query.error.message}</Notice> : null}
       {query.isSuccess && presets.length === 0 ? (
-        <PaperSheet className="space-y-2 p-4 text-sm text-[var(--wp-secondary)]">
+        <PaperSheet className="space-y-2 p-4 text-sm text-secondary">
           <p>No saved searches yet.</p>
           <Button
             size="sm"
@@ -69,8 +57,8 @@ export function SearchPresets() {
               <PaperSheet className="space-y-2 p-4">
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-sm font-semibold">{preset.label}</h3>
-                    <p className="font-mono-meta line-clamp-2 break-all text-xs text-[var(--wp-muted)]">
+                    <h3 className="break-words text-sm font-medium">{preset.label}</h3>
+                    <p className="font-mono-meta line-clamp-2 break-all text-xs text-muted">
                       {preset.query}
                     </p>
                   </div>
@@ -80,7 +68,7 @@ export function SearchPresets() {
                     aria-label={`Edit search ${preset.label}`}
                     onClick={() => setEditing(preset)}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
@@ -88,22 +76,23 @@ export function SearchPresets() {
                     aria-label={`Delete search ${preset.label}`}
                     onClick={() => setDeleting(preset)}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {searchLinks(preset.query).map((link) => (
-                    <a
+                    <ButtonLink
                       key={link.label}
                       href={link.href}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Search ${link.label} for ${preset.label}`}
-                      className="tap-control inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-[var(--wp-accent-soft)] px-3 text-xs font-medium text-[var(--wp-accent)]"
+                      variant="tonal"
+                      size="sm"
                     >
                       <span>{link.label}</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
+                      <ExternalLink className="h-4 w-4" />
+                    </ButtonLink>
                   ))}
                 </div>
               </PaperSheet>
@@ -121,9 +110,9 @@ export function SearchPresets() {
 
       {deleting ? (
         <DialogRoot open onOpenChange={(open) => !open && setDeleting(null)}>
-          <DialogContent className="p-5">
-            <DialogTitle className="font-serif-title text-2xl">Delete this search?</DialogTitle>
-            <DialogDescription className="mt-2 break-words text-sm text-[var(--wp-secondary)]">
+          <DialogContent>
+            <DialogTitle className="text-sm font-medium">Delete this search?</DialogTitle>
+            <DialogDescription className="mt-2 break-words text-sm text-secondary">
               “{deleting.label}” is removed. Your jobs and sources aren&apos;t affected.
             </DialogDescription>
             <div className="mt-5 flex justify-end gap-2">
@@ -166,19 +155,19 @@ function PresetDialog({ preset, onClose }: { preset?: SearchPreset; onClose: () 
 
   return (
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto p-5">
-        <DialogTitle className="font-serif-title text-2xl">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogTitle className="text-sm font-medium">
           {preset ? 'Edit search' : 'New search'}
         </DialogTitle>
-        <DialogDescription className="mt-1 text-xs text-[var(--wp-muted)]">
+        <DialogDescription className="mt-1 text-xs text-muted">
           Words as you would type them into a search box. Quotes and OR work on most sites.
         </DialogDescription>
         <form onSubmit={submit} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Name</span>
             <Input required maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
           </label>
-          <label className="block space-y-1 text-xs text-[var(--wp-secondary)]">
+          <label className="block space-y-1 text-xs text-secondary">
             <span>Search</span>
             <Textarea
               required

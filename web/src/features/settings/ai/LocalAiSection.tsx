@@ -5,9 +5,9 @@ import { AI_STATE_LABEL, aiState, formatDuration } from '@/lib/ai';
 
 function Row({ term, value }: { term: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-sm">
-      <dt className="text-[var(--wp-secondary)]">{term}</dt>
-      <dd className="font-mono-meta min-w-0 break-words text-right text-[var(--wp-ink)]">{value}</dd>
+    <div className="flex items-baseline justify-between gap-4 px-4 py-row text-sm">
+      <dt className="text-secondary">{term}</dt>
+      <dd className="font-mono-meta min-w-0 break-words text-right text-primary">{value}</dd>
     </div>
   );
 }
@@ -26,17 +26,17 @@ export function LocalAiSection() {
       ) : !status ? (
         <Skeleton className="m-4 h-24" />
       ) : !status.configured ? (
-        <p className="px-4 py-4 text-sm text-[var(--wp-secondary)]">
+        <p className="px-4 py-4 text-sm text-secondary">
           AI is off. Set up Ollama and <code className="font-mono-meta">AI_LOCAL_URL</code> on the
           host (README step 3).
         </p>
       ) : (
         <div data-testid="local-ai-section">
-          <p className="px-4 pt-4 text-xs text-[var(--wp-muted)]">
+          <p className="px-4 pt-4 text-xs text-muted">
             Every AI call runs on your own machine. Change the model in the server&rsquo;s
             environment.
           </p>
-          <dl className="py-1.5">
+          <dl className="py-2">
             <Row term="Status" value={AI_STATE_LABEL[aiState(status)]} />
             <Row term="Model" value={status.model} />
             <Row

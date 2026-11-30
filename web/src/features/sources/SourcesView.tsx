@@ -30,7 +30,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
   const close = () => setDialog(null);
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-5" data-testid="sources-view">
+    <div className="mx-auto max-w-[760px] space-y-6" data-testid="sources-view">
       <PageHeader
         title="Sources"
         subtitle={
@@ -49,7 +49,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
               disabled={running.length > 0 || enabled === 0}
               onClick={() => scanAll.mutate(null)}
             >
-              <Radar className={allRunning ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+              <Radar className={allRunning ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} />
               <span>{allRunning ? 'Scanning…' : 'Scan all'}</span>
             </Button>
           </>
@@ -57,7 +57,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
       />
 
       {allRunning ? (
-        <p role="status" className="text-xs text-[var(--wp-muted)]">
+        <p role="status" className="text-xs text-muted">
           Scanning every enabled board. This can take a few minutes.
         </p>
       ) : null}
@@ -103,7 +103,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
             ))}
           </ul>
           {visible.length === 0 ? (
-            <p className="text-center text-xs text-[var(--wp-muted)]">No board matches.</p>
+            <p className="text-center text-xs text-muted">No board matches.</p>
           ) : null}
         </section>
       ) : null}

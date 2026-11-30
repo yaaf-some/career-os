@@ -41,13 +41,13 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
     <PaperSheet className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-[var(--wp-ink)]">Triage score</h3>
-          <p className="text-xs text-[var(--wp-muted)]">
+          <h3 className="text-sm font-medium text-primary">Triage score</h3>
+          <p className="text-xs text-muted">
             {job.matchScore === null ? 'Not scored yet' : 'Quick match against your profile'}
           </p>
         </div>
-        <Button className="min-h-11" disabled={rescore.isPending} onClick={run}>
-          <RefreshCw className={`h-3.5 w-3.5 ${rescore.isPending ? 'motion-safe:animate-spin' : ''}`} />
+        <Button disabled={rescore.isPending} onClick={run}>
+          <RefreshCw className={`h-4 w-4 ${rescore.isPending ? 'motion-safe:animate-spin' : ''}`} />
           <span>{rescore.isPending ? 'Scoring…' : 'Rescore this job'}</span>
         </Button>
       </div>
@@ -58,15 +58,15 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
       ) : null}
 
       {detail.archetype || job.dealbreakerReason ? (
-        <div className="flex flex-wrap gap-1.5">
-          {detail.archetype ? <Badge variant="brand">{detail.archetype}</Badge> : null}
+        <div className="flex flex-wrap gap-2">
+          {detail.archetype ? <Badge>{detail.archetype}</Badge> : null}
           {job.dealbreakerReason ? (
             <Badge variant="danger">Dealbreaker: {job.dealbreakerReason}</Badge>
           ) : null}
         </div>
       ) : null}
       {job.matchSummary ? (
-        <p className="text-sm leading-relaxed text-[var(--wp-secondary)]">{job.matchSummary}</p>
+        <p className="text-sm leading-relaxed text-secondary">{job.matchSummary}</p>
       ) : null}
       {detail.scoredWithoutDescription ? (
         <Notice tone="warning">
@@ -80,31 +80,31 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
 function Evaluation({ evaluation }: { evaluation: EvaluationView }) {
   return (
     <div className="space-y-3" data-testid="evaluation">
-      <PaperSheet className="space-y-2 bg-[var(--wp-accent-soft)] p-4">
-        <p className="font-serif-title text-lg text-[var(--wp-ink)]">{evaluation.verdict}</p>
-        <div className="flex flex-wrap items-center gap-1.5">
+      <PaperSheet className="space-y-2 p-4">
+        <p className="text-sm font-medium text-primary">{evaluation.verdict}</p>
+        <div className="flex flex-wrap items-center gap-2">
           {evaluation.ranBy ? <Badge>{evaluation.ranBy}</Badge> : null}
-          <span className="text-xs text-[var(--wp-muted)]">
+          <span className="text-xs text-muted">
             {WHEN.format(new Date(evaluation.createdAt))}
           </span>
         </div>
       </PaperSheet>
 
       {evaluation.blocks.map((block) => (
-        <PaperSheet key={block.block} className="space-y-1.5 p-4">
+        <PaperSheet key={block.block} className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-medium text-[var(--wp-ink)]">
+            <div className="text-xs font-medium text-primary">
               Block {block.block}: {block.title}
             </div>
             {block.rating ? (
               <Badge variant={block.block === 'G' ? 'success' : 'neutral'}>{block.rating}</Badge>
             ) : null}
           </div>
-          <p className="break-words text-sm leading-relaxed text-[var(--wp-secondary)]">
+          <p className="break-words text-sm leading-relaxed text-secondary">
             {block.summary}
           </p>
           {block.highlights.length > 0 ? (
-            <ul className="list-disc space-y-0.5 pt-1 pl-4 text-xs text-[var(--wp-muted)]">
+            <ul className="list-disc space-y-1 pt-1 pl-4 text-xs text-muted">
               {block.highlights.map((h, i) => (
                 <li key={i}>{h}</li>
               ))}
@@ -115,7 +115,7 @@ function Evaluation({ evaluation }: { evaluation: EvaluationView }) {
 
       {evaluation.reportMd ? (
         <PaperSheet className="space-y-2 p-4">
-          <h4 className="text-xs font-medium text-[var(--wp-muted)]">Full report</h4>
+          <h4 className="text-xs font-medium text-muted">Full report</h4>
           <UntrustedMarkdown source={evaluation.reportMd} />
         </PaperSheet>
       ) : null}
@@ -161,14 +161,14 @@ export function FitTab({ job }: { job: JobDetail }) {
 
       <PaperSheet className="space-y-3 p-4">
         <div>
-          <h3 className="text-sm font-medium">Deep Analysis (Blocks A–G)</h3>
-          <p className="text-xs text-[var(--wp-muted)]">
+          <h3 className="text-sm font-medium">Deep analysis</h3>
+          <p className="text-xs text-muted">
             Runs on your local model. It can take a few minutes.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" className="min-h-11" disabled={evaluate.isPending} onClick={run}>
-            <Sparkles className="h-3.5 w-3.5" />
+          <Button disabled={evaluate.isPending} onClick={run}>
+            <Sparkles className="h-4 w-4" />
             <span>
               {evaluate.isPending
                 ? 'Evaluating…'
@@ -184,7 +184,7 @@ export function FitTab({ job }: { job: JobDetail }) {
       {raw.isError && !raw.data ? (
         <Notice tone="danger">
           Could not load the evaluation history: {errorText(raw.error)}{' '}
-          <button type="button" className="underline" onClick={() => void raw.refetch()}>
+          <button type="button" className="hit-target underline" onClick={() => void raw.refetch()}>
             Try again
           </button>
         </Notice>
@@ -192,20 +192,20 @@ export function FitTab({ job }: { job: JobDetail }) {
 
       {evaluations.length > 1 ? (
         <PaperSheet className="space-y-2 p-4">
-          <h4 className="text-xs font-medium text-[var(--wp-muted)]">
+          <h4 className="text-xs font-medium text-muted">
             History ({evaluations.length})
           </h4>
-          <ul className="max-h-60 space-y-1.5 overflow-y-auto">
+          <ul className="max-h-60 space-y-2 overflow-y-auto">
             {evaluations.map((e) => (
               <li key={e.id}>
                 <button
                   type="button"
                   aria-pressed={e.id === shown?.id}
                   onClick={() => setSelectedId(e.id === evaluations[0]!.id ? null : e.id)}
-                  className="tap-control flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-[10px] border border-[var(--wp-hairline)] px-3 py-2 text-left text-sm text-[var(--wp-ink)] aria-pressed:border-[var(--wp-accent)] aria-pressed:bg-[var(--wp-accent-soft)]"
+                  className="tap-control flex min-h-control w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-transparent bg-raised px-3 py-2 text-left text-sm text-primary aria-pressed:border-accent aria-pressed:bg-accent-soft"
                 >
                   <span className="min-w-0 truncate">{WHEN.format(new Date(e.createdAt))}</span>
-                  <span className="text-xs text-[var(--wp-muted)]">
+                  <span className="text-xs text-muted">
                     {e.score}
                   </span>
                 </button>
@@ -218,10 +218,10 @@ export function FitTab({ job }: { job: JobDetail }) {
       {shown ? (
         <Evaluation evaluation={shown} />
       ) : raw.isLoading ? (
-        <Skeleton className="h-24 w-full rounded-[16px]" />
+        <Skeleton className="h-24 w-full rounded-lg" />
       ) : (
-        <PaperSheet className="p-6 text-center text-sm text-[var(--wp-muted)]">
-          No A–G deep analysis yet. Run one to evaluate this role.
+        <PaperSheet className="p-6 text-center text-sm text-muted">
+          No deep analysis yet. Run one to evaluate this role.
         </PaperSheet>
       )}
     </div>

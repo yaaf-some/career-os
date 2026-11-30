@@ -36,12 +36,12 @@ export function AccessGate({ children }: { children: ReactNode }) {
 function NotSetUp({ code }: { code: string | null }) {
   const disabled = code === 'USER_DISABLED';
   return (
-    <div className="min-h-dvh bg-[var(--wp-paper)] px-4 py-10" data-testid="not-set-up">
+    <div className="min-h-dvh bg-canvas px-4 py-10" data-testid="not-set-up">
       <div className="mx-auto max-w-[520px] space-y-3">
-        <h1 className="font-serif-title text-3xl text-[var(--wp-ink)]">
+        <h1 className="font-serif-title text-2xl text-primary">
           {disabled ? 'Your access is turned off' : "You're not set up yet"}
         </h1>
-        <p className="text-sm text-[var(--wp-secondary)]">
+        <p className="text-sm text-secondary">
           {disabled
             ? 'The admin turned off your Career OS account. Ask them if you need it back.'
             : "Career OS knows who you are from your Tailscale login, but that login isn't in this household yet. Ask the admin to add you, then reload this page."}

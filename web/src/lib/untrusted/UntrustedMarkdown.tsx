@@ -100,14 +100,14 @@ function inline(text: string): ReactNode[] {
     if (index % 2 === 0) return part;
     if (part.startsWith('`')) {
       return (
-        <code key={index} className="font-mono-meta rounded bg-[var(--wp-raised)] px-1 text-[0.9em]">
+        <code key={index} className="font-mono-meta rounded bg-raised px-1 text-[0.9em]">
           {part.slice(1, -1)}
         </code>
       );
     }
     if (part.startsWith('**')) {
       return (
-        <strong key={index} className="font-semibold text-[var(--wp-ink)]">
+        <strong key={index} className="font-medium text-primary">
           {part.slice(2, -2)}
         </strong>
       );
@@ -128,8 +128,8 @@ function renderBlock(block: Block, key: number, variant: MarkdownVariant): React
           key={key}
           className={
             block.level <= 2
-              ? 'font-serif-title pt-1 text-lg text-[var(--wp-ink)]'
-              : 'pt-1 text-sm font-semibold text-[var(--wp-ink)]'
+              ? 'pt-1 text-sm font-medium text-primary'
+              : 'pt-1 text-sm font-medium text-primary'
           }
         >
           {inline(block.text)}
@@ -154,11 +154,11 @@ function renderBlock(block: Block, key: number, variant: MarkdownVariant): React
           <table className="w-full border-collapse text-left text-xs">
             <tbody>
               {block.rows.map((row, r) => (
-                <tr key={r} className="border-b border-[var(--wp-hairline)]">
+                <tr key={r} className="border-b border-hairline">
                   {row.map((cell, c) => (
                     <td
                       key={c}
-                      className={`py-1.5 pr-3 align-top ${r === 0 ? 'font-semibold text-[var(--wp-ink)]' : ''}`}
+                      className={`py-2 pr-3 align-top ${r === 0 ? 'font-medium text-primary' : ''}`}
                     >
                       {inline(cell)}
                     </td>
@@ -173,19 +173,19 @@ function renderBlock(block: Block, key: number, variant: MarkdownVariant): React
       return (
         <pre
           key={key}
-          className="font-mono-meta overflow-x-auto rounded-[10px] bg-[var(--wp-raised)] p-3 text-xs"
+          className="font-mono-meta overflow-x-auto rounded-md bg-raised p-3 text-xs"
         >
           {block.text}
         </pre>
       );
     case 'quote':
       return (
-        <blockquote key={key} className="border-l-2 border-[var(--wp-accent)] pl-3">
+        <blockquote key={key} className="border-l-2 border-accent pl-3">
           {inline(block.text)}
         </blockquote>
       );
     case 'rule':
-      return <hr key={key} className="border-[var(--wp-hairline)]" />;
+      return <hr key={key} className="border-hairline" />;
     case 'paragraph':
       return <p key={key}>{inline(block.text)}</p>;
   }
@@ -203,8 +203,8 @@ export function UntrustedMarkdown({
       data-testid="report-markdown"
       className={
         variant === 'document'
-          ? 'min-w-0 space-y-1.5 break-words text-sm leading-relaxed text-[var(--wp-ink)]'
-          : 'min-w-0 space-y-2.5 break-words text-sm leading-relaxed text-[var(--wp-secondary)]'
+          ? 'min-w-0 space-y-2 break-words text-sm leading-relaxed text-primary'
+          : 'min-w-0 space-y-3 break-words text-sm leading-relaxed text-secondary'
       }
     >
       {parseMarkdown(source, variant).map((block, key) => renderBlock(block, key, variant))}

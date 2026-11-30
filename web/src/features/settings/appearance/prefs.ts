@@ -1,24 +1,15 @@
 /**
- * Accent color and density, stored per device. `index.html` applies both before
- * first paint, so its keys must match these.
+ * Density, stored per device. `index.html` applies it before first paint, so
+ * its key must match. (EVO-12 removed the accent picker; an old
+ * `career-os-accent` value in storage is ignored.)
  */
-export const ACCENTS = [
-  { value: 'terracotta', label: 'Terracotta' },
-  { value: 'ocean', label: 'Ocean' },
-  { value: 'forest', label: 'Forest' },
-  { value: 'plum', label: 'Plum' },
-  { value: 'berry', label: 'Berry' },
-] as const;
-
 export const DENSITIES = [
   { value: 'comfortable', label: 'Comfortable' },
   { value: 'compact', label: 'Compact' },
 ] as const;
 
-export type Accent = (typeof ACCENTS)[number]['value'];
 export type Density = (typeof DENSITIES)[number]['value'];
 
-export const ACCENT_KEY = 'career-os-accent';
 export const DENSITY_KEY = 'career-os-density';
 
 function read<T extends string>(key: string, options: readonly { value: T }[]): T {
@@ -40,13 +31,7 @@ function write(key: string, value: string): void {
   }
 }
 
-export const readAccent = (): Accent => read<Accent>(ACCENT_KEY, ACCENTS);
 export const readDensity = (): Density => read<Density>(DENSITY_KEY, DENSITIES);
-
-export function saveAccent(accent: Accent): void {
-  document.documentElement.dataset.accent = accent;
-  write(ACCENT_KEY, accent);
-}
 
 export function saveDensity(density: Density): void {
   document.documentElement.dataset.density = density;

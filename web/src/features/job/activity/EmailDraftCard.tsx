@@ -61,31 +61,29 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
       id="activity-draft"
       title="Email draft"
       icon={MailPlus}
-      color="var(--hue-7)"
       trailing={
         <Badge variant={inGmail ? 'success' : 'warning'}>
           {inGmail ? 'In Gmail Drafts' : unchanged ? 'Draft here only' : 'Not saved yet'}
         </Badge>
       }
     >
-      <div className="space-y-2.5 text-sm">
+      <div className="space-y-3 text-sm">
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">To</span>
+          <span className="text-xs text-muted">To</span>
           <Input
             type="email"
-            className="min-h-11"
             autoCapitalize="none"
             value={to}
             onChange={(e) => edit(setTo)(e.target.value)}
           />
         </label>
         {addresses.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {addresses.map((contact) => (
               <Button
                 key={contact.id}
                 size="sm"
-                className="min-h-10 max-w-full"
+                className="max-w-full"
                 aria-label={`Write to ${contact.name}`}
                 onClick={() => edit(setTo)(contact.email ?? '')}
               >
@@ -95,24 +93,23 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
           </div>
         ) : null}
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">Subject</span>
+          <span className="text-xs text-muted">Subject</span>
           <Input
             type="text"
-            className="min-h-11"
             value={subject}
             onChange={(e) => edit(setSubject)(e.target.value)}
           />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">Body</span>
+          <span className="text-xs text-muted">Body</span>
           <Textarea rows={7} value={body} onChange={(e) => edit(setBody)(e.target.value)} />
         </label>
-        <label className="flex min-h-10 items-start gap-2.5 text-xs text-[var(--wp-secondary)]">
+        <label className="flex min-h-control-sm items-start gap-3 text-xs text-secondary">
           <input
             type="checkbox"
             checked={reviewed}
             onChange={(e) => setReviewed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--wp-accent)]"
+            className="mt-1 h-4 w-4 shrink-0 accent-accent"
           />
           <span>
             I have reviewed the recipient, subject and claims. Career OS only saves it to Gmail
@@ -120,19 +117,18 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
           </span>
         </label>
         {!job.inPipeline ? (
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs text-muted">
             Saving a draft also adds this job to your pipeline as Saved.
           </p>
         ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button className="min-h-11" disabled={save.isPending} onClick={() => submit(false)}>
+        <Button disabled={save.isPending} onClick={() => submit(false)}>
           Save draft here
         </Button>
         <Button
           variant="primary"
-          className="min-h-11"
           disabled={!reviewed || !to.trim() || save.isPending}
           onClick={() => submit(true)}
         >

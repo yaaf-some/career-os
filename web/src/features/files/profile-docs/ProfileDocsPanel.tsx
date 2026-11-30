@@ -37,13 +37,13 @@ function MoveResults({
   onDismiss: () => void;
 }) {
   return (
-    <div className="space-y-1.5" data-testid="move-results">
+    <div className="space-y-2" data-testid="move-results">
       {results.map((r) => {
         const doc = documents.find((d) => d.key === r.key);
         const outcome = OUTCOMES[r.outcome];
         return (
           <Notice key={r.key} tone={outcome.tone}>
-            <span className="font-semibold">{docLabel(doc ?? { key: r.key, name: r.key })}: </span>
+            <span className="font-medium">{docLabel(doc ?? { key: r.key, name: r.key })}: </span>
             {outcome.text}
             {r.message ? <span className="mt-1 block break-words">{r.message}</span> : null}
             {r.driveUrl ? (
@@ -60,7 +60,7 @@ function MoveResults({
         );
       })}
       <Button size="sm" variant="ghost" onClick={onDismiss}>
-        <X className="h-3.5 w-3.5" />
+        <X className="h-4 w-4" />
         Dismiss
       </Button>
     </div>
@@ -85,16 +85,16 @@ export function ProfileDocsPanel() {
 
   return (
     <section className="space-y-3" data-testid="profile-status-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-[var(--wp-muted)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-muted">
         <span>Candidate profile &amp; project docs</span>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant={profileStatus?.loaded ? 'success' : 'warning'}>
-            {profileStatus?.loaded ? 'Profile Loaded' : 'Fallback Summary'}
+            {profileStatus?.loaded ? 'Profile loaded' : 'Using fallback summary'}
           </Badge>
           <Badge variant={profileStatus?.driveProjectsFolderConfigured ? 'success' : 'neutral'}>
             {profileStatus?.driveProjectsFolderConfigured
-              ? 'Drive Folder Configured'
-              : 'Drive Folder Unset'}
+              ? 'Drive folder set'
+              : 'Drive folder not set'}
           </Badge>
         </div>
       </div>
@@ -112,9 +112,9 @@ export function ProfileDocsPanel() {
       ) : null}
 
       {documents.length > 0 ? (
-        <PaperSheet className="space-y-3 bg-[var(--wp-accent-soft)] px-4 py-4">
+        <PaperSheet className="space-y-3 px-4 py-4">
           <div>
-            <p className="font-serif-title text-xl leading-snug">
+            <p className="text-sm font-medium">
               {linked} of {documents.length} in Google Docs
             </p>
             <Meter
@@ -124,7 +124,7 @@ export function ProfileDocsPanel() {
               className="mt-2"
             />
           </div>
-          <p className="text-xs text-[var(--wp-secondary)]">
+          <p className="text-xs text-secondary">
             Edit linked documents in Google Docs, then sync. Career OS keeps the last copy it could
             read, and never changes the files on your Mac.
           </p>
@@ -146,7 +146,7 @@ export function ProfileDocsPanel() {
                   )
                 }
               >
-                <RefreshCw className={cn('h-3.5 w-3.5', syncAll.isPending && 'animate-spin')} />
+                <RefreshCw className={cn('h-4 w-4', syncAll.isPending && 'motion-safe:animate-spin')} />
                 Sync now
               </Button>
             ) : null}
@@ -157,7 +157,7 @@ export function ProfileDocsPanel() {
                 disabled={!googleConnected}
                 onClick={() => setMoveKeys(movable.map((d) => d.key))}
               >
-                <FileUp className="h-3.5 w-3.5" />
+                <FileUp className="h-4 w-4" />
                 Move all to Google Docs
               </Button>
             ) : null}

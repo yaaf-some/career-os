@@ -6,12 +6,10 @@ export function FitHorizon({
   score,
   breakdown,
   source,
-  compact = false,
 }: {
   score: number | null;
   breakdown?: ScoreBreakdown | null;
   source?: string;
-  compact?: boolean;
 }) {
   const highConviction = score !== null && score >= 75;
   const rolePct = breakdown ? Math.max(0, Math.min(35, breakdown.roleStack)) : 0;
@@ -20,31 +18,30 @@ export function FitHorizon({
   const logPct = breakdown ? Math.max(0, Math.min(15, breakdown.logisticsComp)) : 0;
 
   return (
-    <div className="space-y-2.5" data-testid="fit-horizon">
+    <div className="space-y-3" data-testid="fit-horizon">
       <div className="flex items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <span
             className={cn(
-              'font-mono-meta font-medium',
-              compact ? 'text-xl' : 'text-2xl',
-              highConviction ? 'text-[var(--wp-good)]' : 'text-[var(--wp-ink)]',
+              'font-mono-meta text-2xl font-medium',
+              highConviction ? 'text-good' : 'text-primary',
             )}
           >
             {score !== null ? Math.round(score) : '—'}
           </span>
-          <span className="text-xs text-[var(--wp-muted)]">
+          <span className="text-xs text-muted">
             {score !== null ? 'of 100 fit' : formatMatchScore(score)}
           </span>
         </div>
         {source ? (
-          <span className="font-mono-meta text-xs text-[var(--wp-muted)]">{source}</span>
+          <span className="font-mono-meta text-xs text-muted">{source}</span>
         ) : null}
       </div>
 
       {breakdown ? (
         <>
           <div
-            className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-[var(--wp-raised)]"
+            className="flex h-2 w-full gap-1 overflow-hidden rounded-full bg-raised"
             aria-label="4-part fit breakdown"
           >
             <div
@@ -65,7 +62,7 @@ export function FitHorizon({
             />
           </div>
 
-          <div className="font-mono-meta flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-[var(--wp-secondary)]">
+          <div className="font-mono-meta flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-secondary">
             {[
               ['Role', breakdown.roleStack, 35, 'var(--fit-role)'],
               ['Level', breakdown.levelReachability, 25, 'var(--fit-level)'],

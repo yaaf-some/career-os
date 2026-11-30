@@ -51,32 +51,32 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
               <button
                 type="button"
                 onClick={onOpenSources}
-                className="tap-control flex w-full items-center justify-between px-4 py-3.5 text-left hover:bg-[var(--wp-raised)]/45"
+                className="tap-control flex w-full items-center justify-between px-4 py-row text-left hover:bg-raised/45"
               >
                 <div>
-                  <div className="text-sm font-medium text-[var(--wp-ink)]">
+                  <div className="text-sm font-medium text-primary">
                     Manage ATS &amp; Reddit boards
                   </div>
-                  <div className="text-xs text-[var(--wp-muted)]">
+                  <div className="text-xs text-muted">
                     {sourcesQuery.data?.sources.length ?? 0} configured · profile-filtered
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 text-[var(--wp-muted)]" />
+                <ChevronRight className="h-4 w-4 text-muted" />
               </button>
             ) : (
               <a
                 href="/sources"
-                className="tap-control flex w-full items-center justify-between px-4 py-3.5 text-left hover:bg-[var(--wp-raised)]/45"
+                className="tap-control flex w-full items-center justify-between px-4 py-row text-left hover:bg-raised/45"
               >
                 <div>
-                  <div className="text-sm font-medium text-[var(--wp-ink)]">
+                  <div className="text-sm font-medium text-primary">
                     Manage ATS &amp; Reddit boards
                   </div>
-                  <div className="text-xs text-[var(--wp-muted)]">
+                  <div className="text-xs text-muted">
                     {sourcesQuery.data?.sources.length ?? 0} configured · profile-filtered
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 text-[var(--wp-muted)]" />
+                <ChevronRight className="h-4 w-4 text-muted" />
               </a>
             )}
           </InsetGroup>

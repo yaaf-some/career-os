@@ -102,7 +102,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
       <PaperSheet className="space-y-4 p-4">
         <div>
           <h3 className="text-sm font-medium">Tailor Resume &amp; Cover Letter</h3>
-          <p className="text-xs text-[var(--wp-muted)]">
+          <p className="text-xs text-muted">
             Written by your local model from your own facts in{' '}
             <code className="font-mono-meta">profile/</code> &amp; synced project docs.
           </p>
@@ -126,7 +126,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
                 : 'Tailor to Google Docs'}
           </span>
         </Button>
-        <p role="status" className="text-xs text-[var(--wp-muted)]">
+        <p role="status" className="text-xs text-muted">
           {generating
             ? 'Writing your resume and cover letter. This can take a few minutes.'
             : 'A draft that passes the fact check becomes two new Google Docs. Earlier Docs are never changed.'}
@@ -135,7 +135,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
         {generate.isError ? (
           <p
             role="alert"
-            className="break-words rounded-[10px] bg-[var(--wp-bad-soft)] px-3 py-2 text-xs text-[var(--wp-bad)]"
+            className="break-words rounded-md bg-bad-soft px-3 py-2 text-xs text-bad"
           >
             {describeGenerateError(generate.error)}
           </p>
@@ -143,7 +143,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
       </PaperSheet>
 
       {versionsQuery.isLoading ? (
-        <Skeleton className="h-20 w-full rounded-[16px]" />
+        <Skeleton className="h-20 w-full rounded-lg" />
       ) : versionsQuery.isError && !versionsQuery.data ? (
         <PaperSheet className="space-y-2 p-4">
           <Notice tone="warning">Could not load versions: {versionsQuery.error.message}</Notice>
@@ -166,7 +166,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
         </>
       ) : (
         <PaperSheet className="p-4">
-          <p className="text-sm text-[var(--wp-muted)]">
+          <p className="text-sm text-muted">
             Not yet tailored. Your drafts will appear here to preview, with the evidence from your
             profile behind them.
           </p>

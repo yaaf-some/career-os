@@ -24,12 +24,12 @@ export function Switch({
       aria-label={ariaLabel}
       onCheckedChange={(next) => onCheckedChange(next)}
       className={cn(
-        'tap-control relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-[var(--wp-hairline)] p-0.5 transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--wp-accent)] disabled:cursor-not-allowed disabled:opacity-45',
-        'bg-[var(--wp-raised)] data-[checked]:border-transparent data-[checked]:bg-[var(--wp-accent)]',
+        'tap-control hit-target relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-hairline p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45',
+        'bg-raised data-[checked]:border-transparent data-[checked]:bg-accent',
         className,
       )}
     >
-      <BaseSwitch.Thumb className="pointer-events-none block h-4.5 w-4.5 rounded-full bg-[var(--wp-surface)] shadow-xs transition-transform data-[checked]:translate-x-5" />
+      <BaseSwitch.Thumb className="pointer-events-none block h-4 w-4 rounded-full bg-surface shadow-xs transition-transform motion-reduce:transition-none data-[checked]:translate-x-5" />
     </BaseSwitch.Root>
   );
 }

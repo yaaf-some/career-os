@@ -64,7 +64,7 @@ function scoreField(field: ReturnType<typeof useUrlText>) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <div className="text-xs font-medium text-[var(--wp-secondary)]">{label}</div>
+      <div className="text-xs font-medium text-secondary">{label}</div>
       {children}
     </div>
   );
@@ -142,7 +142,7 @@ function FilterFields({
       </Field>
       {allTags.length ? (
         <Field label="Tags (jobs with all of them)">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {allTags.map((tag) => {
               const on = chosen.includes(tag);
               return (
@@ -153,10 +153,10 @@ function FilterFields({
                   onClick={() =>
                     patch({ tags: on ? chosen.filter((t) => t !== tag) : [...chosen, tag] })
                   }
-                  className="tap-control rounded-full border px-3 py-1.5 text-xs font-medium"
+                  className="tap-control rounded-full border px-3 py-2 text-xs font-medium"
                   style={{
-                    borderColor: on ? 'var(--wp-accent)' : 'var(--wp-hairline)',
-                    backgroundColor: on ? tint('var(--wp-accent)', 18) : 'transparent',
+                    borderColor: on ? 'var(--accent)' : 'var(--border-hairline)',
+                    backgroundColor: on ? tint('var(--accent)', 18) : 'transparent',
                   }}
                 >
                   {tag}
@@ -236,7 +236,7 @@ export function JobFilters({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-0 basis-full sm:basis-0 sm:flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[var(--wp-muted)]" />
+          <Search className="pointer-events-none absolute left-4 top-3 h-4 w-4 text-muted" />
           <Input
             type="search"
             aria-label="Search jobs"
@@ -253,7 +253,6 @@ export function JobFilters({
         {board ? null : (
           <Select<JobSort>
             ariaLabel="Sort jobs"
-            className="h-10"
             value={search.sort ?? 'score'}
             onValueChange={(sort) => patch({ sort })}
             options={SORTS.map((s) => ({ value: s, label: SORT_LABELS[s] }))}
@@ -262,17 +261,17 @@ export function JobFilters({
       </div>
 
       {active.length ? (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Active filters">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Active filters">
           {active.map((key) => (
             <button
               key={key}
               type="button"
               aria-label={`Remove filter ${chipLabel(key, search)}`}
               onClick={() => patch({ [key]: undefined })}
-              className="tap-control inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--wp-raised)] px-2.5 py-1.5 text-xs font-medium"
+              className="tap-control inline-flex max-w-full items-center gap-1 rounded-full bg-raised px-3 py-2 text-xs font-medium"
             >
               <span className="truncate">{chipLabel(key, search)}</span>
-              <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <X className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           ))}
           <Button size="sm" variant="ghost" onClick={clearAll}>
@@ -284,8 +283,8 @@ export function JobFilters({
       <Sheet open={open} onOpenChange={setOpen} ariaLabel="Job filters" maxWidthClass="md:max-w-md">
         <div className="min-h-0 space-y-4 overflow-y-auto p-5">
           <div className="flex items-center justify-between gap-3">
-            <SheetTitle className="font-serif-title text-xl">Filters</SheetTitle>
-            <SheetClose className="tap-control rounded-[10px] bg-[var(--wp-raised)] px-3 py-1.5 text-xs font-medium">
+            <SheetTitle className="text-sm font-medium">Filters</SheetTitle>
+            <SheetClose className="tap-control rounded-md bg-raised px-3 py-2 text-xs font-medium">
               Done
             </SheetClose>
           </div>

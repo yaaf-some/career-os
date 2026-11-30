@@ -35,7 +35,7 @@ export function AlertBanner({
 
   return (
     <div
-      className="border-b border-[var(--wp-hairline)] bg-[var(--wp-warn-soft)] px-4 py-2.5 text-xs text-[var(--wp-ink)]"
+      className="border-b border-hairline bg-warn-soft px-4 py-3 text-xs text-primary"
       role="status"
       data-testid="action-alert-banner"
     >
@@ -43,7 +43,7 @@ export function AlertBanner({
         <div className="flex flex-wrap items-center gap-3">
           {googleNeedsAttention && googleStatus ? (
             <div className="flex items-center gap-2">
-              <KeyRound className="h-3.5 w-3.5 shrink-0 text-[var(--wp-warn)]" />
+              <KeyRound className="h-4 w-4 shrink-0 text-warn" />
               <span>
                 {!googleStatus.connected
                   ? 'Google Workspace is disconnected — sign in for Gmail drafts & Calendar.'
@@ -56,7 +56,7 @@ export function AlertBanner({
 
           {aiProblem ? (
             <div className="flex items-center gap-2" data-testid="alert-ai-offline">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[var(--wp-bad)]" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-bad" />
               <span>{aiProblem}</span>
             </div>
           ) : null}
@@ -70,13 +70,13 @@ export function AlertBanner({
               disabled={isReconnecting}
               onClick={onReconnect}
             >
-              <RefreshCw className={isReconnecting ? 'h-3 w-3 animate-spin' : 'h-3 w-3'} />
+              <RefreshCw className={isReconnecting ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} />
               <span>{isReconnecting ? 'Opening…' : googleStatus?.connected ? 'Reconnect' : 'Sign in'}</span>
             </Button>
           ) : null}
           <Link
             to="/settings"
-            className="text-xs font-medium text-[var(--wp-accent)] hover:underline"
+            className="text-xs font-medium text-accent-strong hover:underline"
           >
             Settings
           </Link>

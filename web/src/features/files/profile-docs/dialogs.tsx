@@ -35,15 +35,15 @@ export function MoveDialog({
       }}
     >
       <DialogContent className={DIALOG}>
-        <DialogTitle className="font-serif-title text-2xl">Create {count}?</DialogTitle>
-        <DialogDescription className="mt-1 text-sm text-[var(--wp-secondary)]">
+        <DialogTitle className="text-sm font-medium">Create {count}?</DialogTitle>
+        <DialogDescription className="mt-1 text-sm text-secondary">
           They will be created in{' '}
           {destination.folderUrl ? (
             <a
               href={destination.folderUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[var(--wp-accent)] underline"
+              className="font-medium text-accent-strong underline"
             >
               {destination.label}
             </a>
@@ -52,17 +52,17 @@ export function MoveDialog({
           )}
           .
         </DialogDescription>
-        <ul className="mt-3 space-y-1.5">
+        <ul className="mt-3 space-y-2">
           {docs.map((doc) => (
-            <li key={doc.key} className="rounded-[10px] bg-[var(--wp-raised)] px-3 py-2">
+            <li key={doc.key} className="rounded-md bg-raised px-3 py-2">
               <div className="text-sm font-medium break-words">{doc.moveTitle}</div>
-              <div className="font-mono-meta text-xs break-all text-[var(--wp-muted)]">
+              <div className="font-mono-meta text-xs break-all text-muted">
                 from {doc.path}
               </div>
             </li>
           ))}
         </ul>
-        <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-[var(--wp-secondary)]">
+        <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-secondary">
           <li>Your files on the Mac are not changed or deleted.</li>
           <li>
             The whole text is copied, TBD parts too. The settings block at the top of a file is left
@@ -106,8 +106,8 @@ export function UnlinkDialog({ doc, onClose }: { doc: ProfileDocItem; onClose: (
       }}
     >
       <DialogContent className={DIALOG}>
-        <DialogTitle className="font-serif-title text-2xl">Unlink {docLabel(doc)}?</DialogTitle>
-        <DialogDescription className="mt-1 text-sm text-[var(--wp-secondary)]">
+        <DialogTitle className="text-sm font-medium">Unlink {docLabel(doc)}?</DialogTitle>
+        <DialogDescription className="mt-1 text-sm text-secondary">
           {afterUnlink(doc)} The Google Doc stays in your Drive.
         </DialogDescription>
         <div className="mt-3 space-y-2">

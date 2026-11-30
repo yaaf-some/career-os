@@ -34,11 +34,11 @@ const TABS = [
 function SourceBadge({ status, file }: { status: RuleStatus; file: string }) {
   const [text, tone] =
     status.source === 'app'
-      ? ['Saved in the app', 'bg-[var(--wp-good-soft)] text-[var(--wp-good)]']
+      ? ['Saved in the app', 'bg-raised text-secondary']
       : status.source === 'files'
-        ? [`From ${file}`, 'bg-[var(--wp-accent-soft)] text-[var(--wp-accent)]']
-        : ['Not set up', 'bg-[var(--wp-raised)] text-[var(--wp-muted)]'];
-  return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}>{text}</span>;
+        ? [`From ${file}`, 'bg-raised text-secondary']
+        : ['Not set up', 'bg-warn-soft text-warn'];
+  return <span className={`rounded-full px-3 py-1 text-xs font-medium ${tone}`}>{text}</span>;
 }
 
 function Overview({ rules }: { rules: RulesResponse }) {
@@ -46,18 +46,18 @@ function Overview({ rules }: { rules: RulesResponse }) {
   return (
     <div className="space-y-3 px-4 py-4">
       <div>
-        <div className="font-serif-title text-xl leading-snug text-[var(--wp-ink)]">
+        <div className="text-sm font-medium text-primary">
           {t.roles.primary.join(', ') || 'No target roles yet'}
         </div>
-        <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
+        <p className="mt-1 text-xs text-muted">
           Dealbreakers: {t.hard_dealbreakers.length} · Boosts: {t.positive_boosts.length}. What
           each part of a score is worth:
         </p>
       </div>
       <WeightBar weights={t.scoring_weights} />
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--wp-secondary)]">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-secondary">
         {WEIGHT_FIELDS.map((f) => (
-          <li key={f.key} className="flex items-center gap-1.5">
+          <li key={f.key} className="flex items-center gap-2">
             <span
               aria-hidden="true"
               className="h-2.5 w-2.5 rounded-full"
@@ -112,11 +112,35 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
   const total = weightTotal(targeting.scoring_weights);
   const blocked = tab === 'targeting' && total !== 100;
 
+  // Leaving a chip field adds what is half typed, which can change the page
+  // height. If a mouse-down on the save bar did that, the button would move
+  // before the click landed. So the bar keeps focus where it is, and the click
+  // leaves the field itself, then acts once the entry is in the draft.
+  const leaveField = () => {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
+  };
+  const [saveRequested, setSaveRequested] = useState(false);
+  useEffect(() => {
+    if (!saveRequested) return;
+    setSaveRequested(false);
+    save.mutate(
+      { kind: tab, rules: tab === 'targeting' ? targeting : skills },
+      {
+        onSuccess: () => {
+          drop([tab]);
+          setJustSaved(true);
+          showToast({ tone: 'success', message: `Saved ${tab}` });
+        },
+      },
+    );
+  }, [saveRequested]);
+
   return (
     <>
       <Overview rules={rules} />
 
-      <div className="space-y-3 border-t border-[var(--wp-hairline)] px-4 py-4">
+      <div className="space-y-3 border-t border-hairline px-4 py-4">
         <SegmentedControl
           fullWidth
           ariaLabel="Which rules to edit"
@@ -133,14 +157,14 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
         <div className="flex flex-wrap items-center gap-2">
           <SourceBadge status={status} file={file} />
           {status.updatedAt ? (
-            <span className="text-xs text-[var(--wp-muted)]">
+            <span className="text-xs text-muted">
               {new Date(status.updatedAt).toLocaleString()}
             </span>
           ) : null}
         </div>
         {status.problem ? <Notice tone="danger">{status.problem}</Notice> : null}
         {status.source === 'files' ? (
-          <p className="text-xs text-[var(--wp-secondary)]">
+          <p className="text-xs text-secondary">
             Career OS is reading {file}. Saving here keeps these rules in the app from then on; the
             file is never changed. Use the import preview below to see anything in the file the app
             would leave behind.
@@ -161,7 +185,7 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
       <div
         hidden={tab !== 'skills'}
         inert={save.isPending}
-        className="border-t border-[var(--wp-hairline)] pt-3"
+        className="border-t border-hairline pt-3"
       >
         <SkillsForm value={skills} onChange={(next) => edit('skills', next)} />
       </div>
@@ -169,21 +193,24 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
       {isDirty(tab) ? (
         <div
           data-testid="rules-save-bar"
-          className="paper-floating sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-2 my-2 space-y-2 rounded-[14px] p-3 md:bottom-3"
+          className="paper-sheet sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-30 mx-2 my-2 space-y-2 rounded-lg p-3 md:bottom-3"
         >
           {save.isError ? <Notice tone="danger">{save.error.message}</Notice> : null}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
-              className={`text-xs font-medium ${blocked ? 'text-[var(--wp-bad)]' : 'text-[var(--wp-ink)]'}`}
+              className={`text-xs font-medium ${blocked ? 'text-bad' : 'text-primary'}`}
             >
               {blocked ? `Score weights total ${total}; they must total 100` : 'Unsaved changes'}
             </span>
-            <div className="flex gap-2">
+            <div className="flex gap-2" onMouseDown={(e) => e.preventDefault()}>
               <Button
                 size="sm"
                 variant="ghost"
                 disabled={save.isPending}
-                onClick={() => drop([tab])}
+                onClick={() => {
+                  leaveField();
+                  drop([tab]);
+                }}
               >
                 Discard
               </Button>
@@ -191,18 +218,10 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
                 size="sm"
                 variant="primary"
                 disabled={blocked || save.isPending}
-                onClick={() =>
-                  save.mutate(
-                    { kind: tab, rules: tab === 'targeting' ? targeting : skills },
-                    {
-                      onSuccess: () => {
-                        drop([tab]);
-                        setJustSaved(true);
-                        showToast({ tone: 'success', message: `Saved ${tab}` });
-                      },
-                    },
-                  )
-                }
+                onClick={() => {
+                  leaveField();
+                  setSaveRequested(true);
+                }}
               >
                 {save.isPending ? 'Saving…' : `Save ${tab}`}
               </Button>
@@ -211,7 +230,7 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
         </div>
       ) : null}
       {justSaved && !unsaved ? (
-        <div className="px-4 py-3">
+        <div className="px-4 py-row">
           <Notice tone="success">
             Saved. New scans and scoring use these rules.{' '}
             {compact ? null : (
@@ -223,7 +242,7 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
         </div>
       ) : null}
 
-      <div className="border-t border-[var(--wp-hairline)]">
+      <div className="border-t border-hairline">
         <RuleActions
           key={tab}
           kind={tab}
@@ -243,7 +262,7 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
               edit(kind, found as Drafts[typeof kind]);
             }}
           />
-          <div className="border-t border-[var(--wp-hairline)]">
+          <div className="border-t border-hairline">
             <RescorePanel unsaved={unsaved} />
           </div>
         </>
@@ -257,7 +276,7 @@ export function RulesSection({ compact = false }: { compact?: boolean } = {}) {
   const query = useRulesQuery();
   return (
     <section className="space-y-2" data-testid="scoring-rules-card">
-      <h2 className="px-1 text-xs font-medium text-[var(--wp-muted)]">
+      <h2 className="px-1 text-xs font-medium text-muted">
         Scoring &amp; search rules
       </h2>
       <PaperSheet>
@@ -271,7 +290,7 @@ export function RulesSection({ compact = false }: { compact?: boolean } = {}) {
                 Try again
               </Button>
             </div>
-            <div className="border-t border-[var(--wp-hairline)]">
+            <div className="border-t border-hairline">
               <RescorePanel unsaved={false} />
             </div>
           </>

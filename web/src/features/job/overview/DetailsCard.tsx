@@ -9,7 +9,7 @@ import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <label className={`block space-y-1 ${className ?? ''}`}>
-      <span className="text-xs font-medium text-[var(--wp-muted)]">{label}</span>
+      <span className="text-xs font-medium text-muted">{label}</span>
       {children}
     </label>
   );
@@ -32,7 +32,6 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
     <Field label={label} className={extra?.className}>
       {/* 16px on phones stops iOS from zooming into the focused field. */}
       <Input
-        className="min-h-11 max-sm:!text-base"
         value={form[key]}
         inputMode={extra?.inputMode}
         placeholder={extra?.placeholder}
@@ -70,10 +69,10 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
       {text('company', 'Company', { className: 'col-span-2 sm:col-span-1' })}
       {text('location', 'Location', { className: 'col-span-2 sm:col-span-1' })}
       <div className="col-span-2 space-y-1 sm:col-span-1">
-        <span className="block text-xs font-medium text-[var(--wp-muted)]">Workplace type</span>
+        <span className="block text-xs font-medium text-muted">Workplace type</span>
         <Select
           ariaLabel="Workplace type"
-          className="min-h-11 w-full"
+          className="w-full"
           value={form.workplace_type}
           onValueChange={set('workplace_type')}
           options={WORKPLACE_OPTIONS}
@@ -93,10 +92,10 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
         </div>
       ) : null}
       <div className="col-span-2 flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" className="min-h-11" disabled={update.isPending}>
+        <Button type="submit" variant="primary" disabled={update.isPending}>
           {update.isPending ? 'Saving…' : 'Save details'}
         </Button>
-        <Button variant="ghost" className="min-h-11" onClick={onDone}>
+        <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
       </div>
@@ -118,18 +117,18 @@ function Details({ job }: { job: JobRow }) {
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
       {rows.map(([label, value]) => (
         <div key={label} className="min-w-0">
-          <dt className="text-xs text-[var(--wp-muted)]">{label}</dt>
-          <dd className="break-words text-[var(--wp-ink)]">{value || '—'}</dd>
+          <dt className="text-xs text-muted">{label}</dt>
+          <dd className="break-words text-primary">{value || '—'}</dd>
         </div>
       ))}
       <div className="col-span-2 min-w-0">
-        <dt className="text-xs text-[var(--wp-muted)]">Posting URL</dt>
+        <dt className="text-xs text-muted">Posting URL</dt>
         <dd className="break-all">
           <a
             href={safeHttpUrl(job.url) ?? undefined}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[var(--wp-accent)] underline-offset-2 hover:underline"
+            className="text-accent-strong underline-offset-2 hover:underline"
           >
             {job.url}
           </a>
@@ -146,11 +145,11 @@ export function DetailsCard({ jobId }: { jobId: string }) {
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-[var(--wp-ink)]">Details</h3>
+      <div className="flex min-h-control-sm items-center justify-between gap-2">
+        <h3 className="text-sm font-medium text-primary">Details</h3>
         {job && !editing ? (
-          <Button variant="secondary" className="min-h-11" onClick={() => setEditing(true)}>
-            <Pencil className="h-3.5 w-3.5" />
+          <Button variant="secondary" onClick={() => setEditing(true)}>
+            <Pencil className="h-4 w-4" />
             <span>Edit details</span>
           </Button>
         ) : null}
@@ -164,7 +163,7 @@ export function DetailsCard({ jobId }: { jobId: string }) {
       ) : query.isError ? (
         <Notice tone="danger">
           Could not load the details: {errorText(query.error)}{' '}
-          <button type="button" className="underline" onClick={() => void query.refetch()}>
+          <button type="button" className="hit-target underline" onClick={() => void query.refetch()}>
             Try again
           </button>
         </Notice>

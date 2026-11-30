@@ -34,11 +34,11 @@ import {
 
 export type JobsViewMode = 'list' | 'pipeline';
 
-const TILES: readonly { id: StatusFilter | undefined; label: string; color: string }[] = [
-  { id: 'waiting', label: 'To review', color: 'var(--wp-accent)' },
-  { id: 'pipeline', label: 'In pipeline', color: 'var(--stage-applied)' },
-  { id: 'skipped', label: 'Skipped', color: 'var(--stage-archived)' },
-  { id: undefined, label: 'All jobs', color: 'var(--stage-interview)' },
+const TILES: readonly { id: StatusFilter | undefined; label: string }[] = [
+  { id: 'waiting', label: 'To review' },
+  { id: 'pipeline', label: 'In pipeline' },
+  { id: 'skipped', label: 'Skipped' },
+  { id: undefined, label: 'All jobs' },
 ];
 
 const PAGE = 60;
@@ -61,13 +61,13 @@ function JobRowBody({ job }: { job: JobSummary }) {
     <>
       <Monogram company={job.company} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold text-[var(--wp-ink)]">
+        <span className="block truncate text-sm font-medium text-primary">
           {job.title}
         </span>
-        <span className="block truncate text-xs text-[var(--wp-muted)]">
+        <span className="block truncate text-xs text-muted">
           {[job.company, job.location, job.compensation].filter(Boolean).join(' · ')}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-1.5 empty:hidden">
+        <span className="mt-1 flex flex-wrap items-center gap-2 empty:hidden">
           {job.inPipeline ? <StageBadge stage={job.stage} /> : null}
           {!job.inPipeline && job.triageStatus === 'skipped' ? <Badge>Skipped</Badge> : null}
           {!job.inPipeline && job.triageStatus === 'rejected' ? <Badge>Blacklisted</Badge> : null}
@@ -224,7 +224,7 @@ export function JobsView({
               ]}
             />
             <Button variant="primary" size="sm" onClick={openQuickAdd}>
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span>Add job</span>
             </Button>
           </>
@@ -237,7 +237,6 @@ export function JobsView({
             <StatTile
               key={tile.label}
               label={tile.label}
-              color={tile.color}
               value={narrowed.filter((j) => matchesStatus(j, tile.id)).length}
               active={search.status === tile.id}
               onClick={() => change(parseJobsSearch({ ...search, status: tile.id }))}
@@ -257,10 +256,10 @@ export function JobsView({
             <Notice tone="danger">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 space-y-1">
-                  <p className="font-semibold">
+                  <p className="font-medium">
                     {report.summary}. {report.failures.length} not changed:
                   </p>
-                  <ul className="space-y-0.5">
+                  <ul className="space-y-1">
                     {report.failures.slice(0, 5).map((f) => (
                       <li key={f.id}>
                         {f.name}: {f.error}
@@ -279,7 +278,7 @@ export function JobsView({
           ) : null}
 
           {listQuery.isLoading ? (
-            <Skeleton className="h-72 w-full rounded-[16px]" />
+            <Skeleton className="h-72 w-full rounded-lg" />
           ) : listQuery.isError ? (
             <Empty
               title="Could not load your jobs"
@@ -289,7 +288,7 @@ export function JobsView({
           ) : (
             <>
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-[var(--wp-muted)]" aria-live="polite">
+                <p className="text-xs text-muted" aria-live="polite">
                   {visible.length} of {all.length} {archived ? 'archived jobs' : 'jobs'}
                 </p>
                 {!selecting && visible.length ? (
@@ -309,17 +308,17 @@ export function JobsView({
                   }
                 />
               ) : (
-                <ul className="paper-sheet divide-y divide-[var(--wp-hairline)] overflow-hidden rounded-[16px]">
+                <ul className="paper-sheet divide-y divide-hairline overflow-hidden rounded-lg">
                   {visible.slice(0, shown).map((job) => (
                     <li key={job.id} className="flex items-center">
                       {selecting ? (
-                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3.5 py-3 has-[:checked]:bg-[var(--wp-accent-soft)]">
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 has-[:checked]:bg-accent-soft">
                           <input
                             type="checkbox"
                             aria-label={`Select ${job.title} at ${job.company}`}
                             checked={picked.has(job.id)}
                             onChange={() => toggle(job.id)}
-                            className="h-5 w-5 shrink-0 accent-[var(--wp-accent)]"
+                            className="h-5 w-5 shrink-0 accent-accent"
                           />
                           <JobRowBody job={job} />
                         </label>
@@ -327,7 +326,7 @@ export function JobsView({
                         <button
                           type="button"
                           onClick={() => onSelectRole(job.id)}
-                          className="flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 text-left hover:bg-[var(--wp-raised)]/60"
+                          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-raised/60"
                         >
                           <JobRowBody job={job} />
                         </button>

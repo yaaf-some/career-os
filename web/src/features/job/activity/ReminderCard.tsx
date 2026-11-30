@@ -69,39 +69,36 @@ export function ReminderCard({ job }: { job: JobDetail }) {
   return (
     <Section
       id="activity-calendar"
-      title="Calendar Reminder"
+      title="Calendar reminder"
       icon={CalendarPlus}
-      color="var(--hue-3)"
     >
-      <form onSubmit={submit} className="space-y-2.5">
+      <form onSubmit={submit} className="space-y-3">
         <SegmentedControl
           ariaLabel="Reminder kind"
           fullWidth
-          className="[&>button]:min-h-10"
           value={kind}
           onValueChange={setKind}
           options={KIND_OPTIONS}
         />
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           {EXPLAIN[kind]}
           {job.inPipeline ? '' : ' Adding it also saves this job to your pipeline.'}
         </p>
         <label className="block space-y-1">
           {/* Not "Title": the job editor on the overview tab stays mounted. */}
-          <span className="text-xs text-[var(--wp-muted)]">Event name</span>
+          <span className="text-xs text-muted">Event name</span>
           <Input
             type="text"
-            className="min-h-11"
             maxLength={200}
             value={title}
             onChange={(e) => setTitleDraft(e.target.value)}
           />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">Starts (your time, 30 minutes)</span>
+          <span className="text-xs text-muted">Starts (your time, 30 minutes)</span>
           <Input
             type="datetime-local"
-            className="block min-h-11 min-w-0 max-w-full appearance-none"
+            className="block min-w-0 max-w-full appearance-none"
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
           />
@@ -116,10 +113,9 @@ export function ReminderCard({ job }: { job: JobDetail }) {
         />
         <Button
           type="submit"
-          className="min-h-11"
           disabled={!title.trim() || !startsAtIso || mutation.isPending}
         >
-          {mutation.isPending ? 'Adding…' : 'Add Calendar Reminder'}
+          {mutation.isPending ? 'Adding…' : 'Add calendar reminder'}
         </Button>
         {mutation.isError ? <Notice tone="danger">{errorText(mutation.error)}</Notice> : null}
       </form>
@@ -140,20 +136,20 @@ export function ReminderCard({ job }: { job: JobDetail }) {
             return (
               <li
                 key={event.id}
-                className="flex gap-3 rounded-[12px] bg-[var(--wp-raised)] p-3"
+                className="flex gap-3 rounded-lg bg-raised p-3"
               >
-                <KindIcon icon={style.icon} color={style.color} />
+                <KindIcon icon={style.icon} />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="break-words text-sm font-medium text-[var(--wp-ink)]">
+                  <p className="break-words text-sm font-medium text-primary">
                     {event.title}
                   </p>
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--wp-muted)]">
-                    <span style={{ color: style.color }}>{style.label}</span>
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                    <span className="text-secondary">{style.label}</span>
                     <span>{formatWhen(event.startsAt)}</span>
-                    {isAfterNow(event.startsAt) ? <Badge variant="brand">Upcoming</Badge> : null}
+                    {isAfterNow(event.startsAt) ? <Badge>Upcoming</Badge> : null}
                   </p>
                   {event.notes ? (
-                    <p className="whitespace-pre-wrap break-words text-xs text-[var(--wp-secondary)]">
+                    <p className="whitespace-pre-wrap break-words text-xs text-secondary">
                       {event.notes}
                     </p>
                   ) : null}

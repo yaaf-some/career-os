@@ -25,10 +25,10 @@ export function GoogleAuthPill({
   if (isLoading || !status) {
     return (
       <div
-        className="flex items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-2.5 py-1.5 text-xs text-[var(--wp-muted)]"
+        className="flex items-center gap-2 rounded-md border border-hairline bg-surface px-3 py-2 text-xs text-muted"
         data-testid="google-auth-pill-loading"
       >
-        <KeyRound className="h-3.5 w-3.5" />
+        <KeyRound className="h-4 w-4" />
         <span>Google OAuth…</span>
       </div>
     );
@@ -38,10 +38,10 @@ export function GoogleAuthPill({
   const countdown = formatCountdown(status.hoursRemaining);
 
   const tone = !status.connected
-    ? 'border-transparent bg-[var(--wp-bad-soft)] text-[var(--wp-bad)]'
+    ? 'border-transparent bg-bad-soft text-bad'
     : status.needsReconnect
-      ? 'border-transparent bg-[var(--wp-warn-soft)] text-[var(--wp-warn)]'
-      : 'border-transparent bg-[var(--wp-good-soft)] text-[var(--wp-good)]';
+      ? 'border-transparent bg-warn-soft text-warn'
+      : 'border-transparent bg-good-soft text-good';
 
   const statusText = !status.connected
     ? 'Sign in'
@@ -52,7 +52,7 @@ export function GoogleAuthPill({
   return (
     <div
       className={cn(
-        'flex items-center gap-2 rounded-[10px] border px-2.5 py-1.5 text-xs font-medium',
+        'flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-medium',
         tone,
       )}
       data-testid="google-auth-pill"
@@ -62,8 +62,8 @@ export function GoogleAuthPill({
           : 'Google OAuth disconnected — weekly Testing-mode sign-in required'
       }
     >
-      <Link to="/settings" className="flex items-center gap-1.5 hover:underline">
-        <KeyRound className="h-3.5 w-3.5 shrink-0" />
+      <Link to="/settings" className="flex items-center gap-2 hover:underline">
+        <KeyRound className="h-4 w-4 shrink-0" />
         <span>Google · {statusText}</span>
       </Link>
       {(status.needsReconnect || !status.connected) && onReconnect ? (
@@ -71,10 +71,10 @@ export function GoogleAuthPill({
           type="button"
           onClick={onReconnect}
           disabled={isReconnecting}
-          className="inline-flex items-center gap-1 rounded-[7px] bg-[var(--wp-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--wp-ink)] hover:opacity-90 disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-xs font-medium text-primary hover:opacity-90 disabled:opacity-50"
           data-testid="google-auth-reconnect-btn"
         >
-          <RefreshCw className={cn('h-3 w-3', isReconnecting && 'animate-spin')} />
+          <RefreshCw className={cn('h-4 w-4', isReconnecting && 'motion-safe:animate-spin')} />
           <span>{isReconnecting ? 'Opening…' : 'Sign in'}</span>
         </button>
       ) : null}

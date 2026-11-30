@@ -22,19 +22,19 @@ export function LinearCard() {
         linearQuery.data ? (linearQuery.data.configured ? 'Configured' : 'Not configured') : undefined
       }
     >
-      <div data-testid="linear-card" className="divide-y divide-[var(--wp-hairline)]">
+      <div data-testid="linear-card" className="divide-y divide-hairline">
         {linearQuery.isError ? (
-          <div className="px-4 py-3">
+          <div className="px-4 py-row">
             <Notice tone="danger">
               Linear status could not be loaded: {describeAiError(linearQuery.error)}
             </Notice>
           </div>
         ) : linearQuery.isLoading || !linearQuery.data ? (
-          <div className="px-4 py-3">
+          <div className="px-4 py-row">
             <Skeleton className="h-8 w-full" />
           </div>
         ) : linearQuery.data.issues.length === 0 ? (
-          <div className="px-4 py-3 text-xs text-[var(--wp-muted)]">
+          <div className="px-4 py-row text-xs text-muted">
             {linearQuery.data.configured
               ? 'No Linear issues yet. One is created when an application is marked applied.'
               : 'Set LINEAR_API_KEY and LINEAR_TEAM_ID in .env to create an issue per application.'}
@@ -45,17 +45,17 @@ export function LinearCard() {
               key={issue.key}
               href={`/jobs/${encodeURIComponent(issue.jobId)}`}
               onClick={(e) => openJob(e, issue.jobId)}
-              className="tap-control flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-[var(--wp-raised)]/45"
+              className="tap-control flex items-center justify-between gap-3 px-4 py-row text-sm hover:bg-raised/45"
             >
               <div className="min-w-0">
-                <div className="truncate font-medium text-[var(--wp-ink)]">{issue.title}</div>
-                <div className="text-xs text-[var(--wp-muted)]">{issue.company}</div>
+                <div className="truncate font-medium text-primary">{issue.title}</div>
+                <div className="text-xs text-muted">{issue.company}</div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-2">
                 <Badge variant="neutral">
                   <span className="font-mono-meta">{issue.key}</span>
                 </Badge>
-                <ChevronRight className="h-4 w-4 text-[var(--wp-muted)]" />
+                <ChevronRight className="h-4 w-4 text-muted" />
               </div>
             </a>
           ))

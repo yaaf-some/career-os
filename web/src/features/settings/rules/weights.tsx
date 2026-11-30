@@ -38,14 +38,14 @@ export function WeightBar({ weights }: { weights: ScoringWeights }) {
   const total = Math.max(weightTotal(weights), 100);
   return (
     <div
-      className="flex h-3 w-full overflow-hidden rounded-full bg-[var(--wp-raised)]"
+      className="flex h-3 w-full overflow-hidden rounded-full bg-raised"
       role="img"
       aria-label={WEIGHT_FIELDS.map((f) => `${f.label} ${weights[f.key]}`).join(', ')}
     >
       {WEIGHT_FIELDS.map((f) => (
         <span
           key={f.key}
-          className="h-full transition-[width]"
+          className="h-full transition-[width] motion-reduce:transition-none"
           style={{ width: `${(weights[f.key] / total) * 100}%`, background: f.color }}
         />
       ))}
@@ -70,10 +70,10 @@ export function WeightsEditor({
         <label key={f.key} className="block">
           <span className="flex items-baseline justify-between gap-3 text-xs">
             <span className="min-w-0">
-              <span className="font-medium text-[var(--wp-ink)]">{f.label}</span>
-              <span className="text-[var(--wp-muted)]"> · {f.hint}</span>
+              <span className="font-medium text-primary">{f.label}</span>
+              <span className="text-muted"> · {f.hint}</span>
             </span>
-            <span className="font-mono-meta text-sm font-medium text-[var(--wp-ink)]">
+            <span className="font-mono-meta text-sm font-medium text-primary">
               {weights[f.key]}
             </span>
           </span>
@@ -85,7 +85,7 @@ export function WeightsEditor({
             step={1}
             value={weights[f.key]}
             onChange={(e) => onChange({ ...weights, [f.key]: Number(e.target.value) })}
-            className="h-10 w-full cursor-pointer"
+            className="min-h-control w-full cursor-pointer"
             style={{ accentColor: f.color }}
           />
         </label>
@@ -93,7 +93,7 @@ export function WeightsEditor({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p
           role="status"
-          className={`text-xs font-medium ${total === 100 ? 'text-[var(--wp-good)]' : 'text-[var(--wp-bad)]'}`}
+          className={`text-xs font-medium ${total === 100 ? 'text-good' : 'text-bad'}`}
         >
           {total === 100
             ? 'Total 100'

@@ -55,7 +55,7 @@ const DESKTOP_NAV_ITEMS: readonly NavItem[] = [
 const MOBILE_NAV_ITEMS: readonly NavItem[] = DESKTOP_NAV_ITEMS.filter((i) => i.to !== '/sources');
 
 const MOBILE_HEADER_BUTTON =
-  'tap-control flex h-11 w-11 items-center justify-center rounded-[12px] text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)]';
+  'tap-control flex min-h-control min-w-control items-center justify-center rounded-md text-secondary hover:bg-raised';
 
 /** Job pages belong to the Jobs tab. */
 const isActive = (to: NavPath, pathname: string) =>
@@ -115,23 +115,23 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <AppActionsContext.Provider value={actionsValue}>
-      <div className="flex min-h-dvh flex-col bg-[var(--wp-canvas)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] text-[var(--wp-ink)] md:flex-row">
+      <div className="flex min-h-dvh flex-col bg-canvas pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] text-primary md:flex-row">
         {/* Quiet Desktop Sidebar */}
-        <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:justify-between border-r border-[var(--wp-hairline)] bg-[var(--wp-sidebar)] p-4">
+        <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:justify-between border-r border-hairline bg-sidebar p-4">
           <div className="space-y-5">
             <div className="flex items-center justify-between px-2 pt-1">
-              <span className="text-base font-medium tracking-tight text-[var(--wp-ink)]">
+              <span className="text-sm font-medium tracking-tight text-primary">
                 Career OS
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={openCommandPalette}
                   aria-label="Open command palette"
                   title={`Command palette (${shortcutLabel()})`}
-                  className="tap-control flex h-8 items-center gap-1 rounded-[9px] bg-[var(--wp-raised)] px-2 text-xs text-[var(--wp-muted)] hover:text-[var(--wp-ink)]"
+                  className="tap-control flex min-h-control-sm items-center gap-1 rounded-md bg-raised px-2 text-xs text-muted hover:text-primary"
                 >
-                  <Search className="h-3.5 w-3.5" />
+                  <Search className="h-4 w-4" />
                   <Kbd className="border-0 bg-transparent px-0">{shortcutLabel()}</Kbd>
                 </button>
                 <button
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={openQuickAdd}
                   aria-label="Add job URL"
                   title="Add job posting"
-                  className="tap-control flex h-8 w-8 items-center justify-center rounded-[9px] bg-[var(--wp-raised)] text-[var(--wp-ink)] hover:opacity-90"
+                  className="tap-control flex min-h-control-sm min-w-control-sm items-center justify-center rounded-md bg-raised text-primary hover:opacity-90"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -155,16 +155,16 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={item.to}
                     to={item.to}
                     className={cn(
-                      'tap-control flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-sm font-medium',
+                      'tap-control flex min-h-control-sm items-center gap-3 rounded-md px-3 text-sm font-medium',
                       active
-                        ? 'bg-[var(--wp-surface)] text-[var(--wp-ink)] shadow-[var(--wp-shadow-sm)]'
-                        : 'text-[var(--wp-secondary)] hover:bg-[var(--wp-surface)]/60 hover:text-[var(--wp-ink)]',
+                        ? 'bg-surface text-primary'
+                        : 'text-secondary hover:bg-surface/60 hover:text-primary',
                     )}
                   >
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0',
-                        active ? 'text-[var(--wp-accent)]' : 'text-[var(--wp-muted)]',
+                        active ? 'text-accent-strong' : 'text-muted',
                       )}
                     />
                     <span>{item.label}</span>
@@ -185,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top,0px)]">
           {/* Phones have no sidebar: search, boards and adding a job live here. */}
           <header className="flex items-center justify-between gap-2 px-5 pt-2 md:hidden">
-            <span className="text-sm font-medium tracking-tight text-[var(--wp-secondary)]">
+            <span className="text-sm font-medium tracking-tight text-secondary">
               Career OS
             </span>
             <div className="flex items-center gap-1">
@@ -195,10 +195,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label="Search jobs and commands"
                 className={MOBILE_HEADER_BUTTON}
               >
-                <Search className="h-[18px] w-[18px]" />
+                <Search className="h-[1.125rem] w-[1.125rem]" />
               </button>
               <Link to="/sources" aria-label="Job boards and sources" className={MOBILE_HEADER_BUTTON}>
-                <Radio className="h-[18px] w-[18px]" />
+                <Radio className="h-[1.125rem] w-[1.125rem]" />
               </Link>
               <button
                 type="button"
@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label="Quick add a job"
                 className={MOBILE_HEADER_BUTTON}
               >
-                <Plus className="h-[18px] w-[18px]" />
+                <Plus className="h-[1.125rem] w-[1.125rem]" />
               </button>
             </div>
           </header>
@@ -225,7 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Mobile bottom navigation, above the home indicator */}
         <nav
-          className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[var(--wp-hairline)] bg-[var(--wp-surface)]/95 px-2 backdrop-blur-md md:hidden"
+          className="pb-safe fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-hairline bg-surface/95 px-2 backdrop-blur-md md:hidden"
           aria-label="Mobile navigation"
         >
           {MOBILE_NAV_ITEMS.map((item) => {
@@ -236,11 +236,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  'tap-control flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium',
-                  active ? 'text-[var(--wp-accent)]' : 'text-[var(--wp-muted)]',
+                  'tap-control flex h-16 flex-col items-center justify-center gap-1 text-2xs font-medium',
+                  active ? 'text-accent-strong' : 'text-muted',
                 )}
               >
-                <Icon className="h-[18px] w-[18px]" />
+                <Icon className="h-[1.125rem] w-[1.125rem]" />
                 <span>{item.label}</span>
               </Link>
             );

@@ -31,7 +31,7 @@ test('cancelling a confirm sends nothing to Google', async ({ page, request }) =
   await expect(dialog).toBeHidden();
 
   await page.getByRole('tab', { name: 'Activity' }).click();
-  await page.getByRole('button', { name: 'Add Calendar Reminder' }).click();
+  await page.getByRole('button', { name: 'Add calendar reminder' }).click();
   await expect(page.getByRole('dialog')).toContainText('creates 1 event');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 

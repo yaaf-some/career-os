@@ -2,22 +2,10 @@ import { ArrowLeft, Bookmark, ExternalLink, RotateCcw, X } from 'lucide-react';
 import { useJobDetailQuery, useTriageMutation, useUpdateTrackerMutation } from '@/api/queries';
 import type { JobDetail, TriageActionRequest } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
-import {
-  Badge,
-  Button,
-  Empty,
-  Monogram,
-  ScoreRing,
-  Select,
-  Skeleton,
-  StageBadge,
-  TabsList,
-  TabsPanel,
-  TabsRoot,
-  TabsTab,
-  useToast,
-} from '@/components/ui';
-import { STAGES, companyHue, tint } from '@/lib/stages';
+import { Badge, Button, Empty, Monogram, ScoreRing, Select, Skeleton, StageBadge, TabsList, TabsPanel, TabsRoot, TabsTab, useToast, ButtonLink, SourceLine } from '@/components/ui';
+import { sourceLabel } from '@/features/jobs/filters';
+import { relativeAge } from '@/features/triage/queue';
+import { STAGES } from '@/lib/stages';
 import { ActivityTab } from './activity/ActivityTab';
 import { DocumentsTab } from './documents/DocumentsTab';
 import { FitTab } from './fit/FitTab';
@@ -51,6 +39,7 @@ function JobActions({ job }: { job: JobDetail }) {
       {job.inPipeline ? (
         <Select
           ariaLabel="Application stage"
+          size="sm"
           value={job.stage}
           disabled={trackerMutation.isPending}
           onValueChange={(stage) =>
@@ -66,52 +55,49 @@ function JobActions({ job }: { job: JobDetail }) {
       ) : (
         <>
           <Button size="sm" variant="primary" disabled={busy} onClick={() => verdict('shortlist', `Saved ${job.company}`)}>
-            <Bookmark className="h-3.5 w-3.5" />
+            <Bookmark className="h-4 w-4" />
             <span>Save</span>
           </Button>
           {job.triageStatus === 'pending' ? (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('skip', `Skipped ${job.company}`)}>
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
               <span>Skip</span>
             </Button>
           ) : (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('restore', `${job.company} is back in triage`)}>
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4" />
               <span>Back to triage</span>
             </Button>
           )}
         </>
       )}
-      <a
-        href={job.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="tap-control inline-flex h-8 items-center gap-1.5 rounded-[10px] border border-[var(--wp-hairline)] bg-[var(--wp-surface)] px-3 text-xs font-medium text-[var(--wp-ink)] hover:bg-[var(--wp-raised)]"
-      >
+      <ButtonLink href={job.url} target="_blank" rel="noopener noreferrer" size="sm">
         <span>Posting</span>
-        <ExternalLink className="h-3.5 w-3.5" />
-      </a>
+        <ExternalLink className="h-4 w-4" />
+      </ButtonLink>
     </div>
   );
 }
 
 function JobHeader({ job }: { job: JobDetail }) {
-  const hue = companyHue(job.company);
+  const found = relativeAge(job.discoveredAt);
   return (
-    <header
-      className="paper-sheet space-y-4 rounded-[20px] p-5"
-      style={{ backgroundImage: `linear-gradient(150deg, ${tint(hue, 14)}, transparent 55%)` }}
-    >
+    <header className="paper-sheet space-y-4 rounded-lg p-4">
       <div className="flex items-start gap-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-[var(--wp-secondary)]">{job.company}</div>
-          <div className="text-xs text-[var(--wp-muted)]">
+          <div className="text-sm font-medium text-secondary">{job.company}</div>
+          <div className="text-xs text-muted">
             {[job.location, job.compensation].filter(Boolean).join(' · ')}
           </div>
-          <h1 className="font-serif-title mt-1 text-2xl leading-tight text-[var(--wp-ink)]">
+          <h1 className="font-serif-title mt-1 text-2xl leading-tight text-primary">
             {job.title}
           </h1>
+          <SourceLine
+            source={sourceLabel(job.source)}
+            detail={found ? `found ${found}` : null}
+            className="mt-1"
+          />
         </div>
         <ScoreRing score={job.matchScore} size={56} />
       </div>
@@ -119,7 +105,7 @@ function JobHeader({ job }: { job: JobDetail }) {
         {job.inPipeline ? <StageBadge stage={job.stage} /> : null}
         {!job.inPipeline && job.triageStatus === 'skipped' ? <Badge>Skipped</Badge> : null}
         {!job.inPipeline && job.triageStatus === 'pending' ? (
-          <Badge variant="brand">Waiting for review</Badge>
+          <Badge>Waiting for review</Badge>
         ) : null}
         {job.dealbreakerReason ? (
           <Badge variant="danger">Dealbreaker: {job.dealbreakerReason}</Badge>
@@ -146,18 +132,18 @@ export function JobPage({
   const job = detailQuery.data;
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-5" data-testid="job-page">
+    <div className="mx-auto max-w-[760px] space-y-6" data-testid="job-page">
       <button
         type="button"
         onClick={onBack}
-        className="tap-control inline-flex h-9 items-center gap-1.5 rounded-[10px] pr-3 text-sm font-medium text-[var(--wp-secondary)] hover:text-[var(--wp-ink)]"
+        className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md pr-3 text-sm font-medium text-secondary hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
         <span>Back</span>
       </button>
 
       {detailQuery.isLoading ? (
-        <Skeleton className="h-56 w-full rounded-[20px]" />
+        <Skeleton className="h-56 w-full rounded-lg" />
       ) : !job ? (
         <Empty
           title="Unable to load this job"
@@ -166,7 +152,7 @@ export function JobPage({
         />
       ) : (
         // Keyed by job so no form or mutation state carries to another job.
-        <div key={job.id} className="space-y-5">
+        <div key={job.id} className="space-y-6">
           <JobHeader job={job} />
           <TabsRoot value={tab} onValueChange={(next) => onTabChange(next as JobTab)}>
             <TabsList className="overflow-x-auto">

@@ -1,10 +1,11 @@
-import { Banknote, Bookmark, ChevronRight, Clock, ExternalLink, MapPin, X } from 'lucide-react';
+import { Banknote, Bookmark, ChevronRight, Clock, ExternalLink, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { JobSummary, ScoreBreakdown } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
-import { Monogram, Notice, ScoreRing } from '@/components/ui';
+import { Monogram, Notice, ScoreRing, SourceLine } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { companyHue, tint } from '@/lib/stages';
+import { tint } from '@/lib/stages';
+import { sourceLabel } from '@/features/jobs/filters';
 import { relativeAge, safeExternalUrl } from './queue';
 import type { SwipeHandlers } from './useSwipeGesture';
 
@@ -22,13 +23,13 @@ const FIT_PARTS: readonly {
 
 function FitBreakdown({ breakdown }: { breakdown: ScoreBreakdown }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5" data-testid="fit-breakdown">
+    <ul className="grid grid-cols-2 gap-x-4 gap-y-3" data-testid="fit-breakdown">
       {FIT_PARTS.map((part) => {
         const value = breakdown[part.key];
         const pct = Math.max(0, Math.min(100, (value / part.max) * 100));
         return (
           <li key={part.key}>
-            <div className="font-mono-meta text-xs text-[var(--wp-secondary)]">
+            <div className="font-mono-meta text-xs text-secondary">
               {`${part.label} ${value}/${part.max}`}
             </div>
             <div
@@ -48,11 +49,21 @@ function FitBreakdown({ breakdown }: { breakdown: ScoreBreakdown }) {
   );
 }
 
-function Chip({ icon, color, children }: { icon: ReactNode; color: string; children: ReactNode }) {
+function Chip({
+  icon,
+  missing = false,
+  children,
+}: {
+  icon?: ReactNode;
+  missing?: boolean;
+  children: ReactNode;
+}) {
   return (
     <span
-      className="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
-      style={{ color, backgroundColor: tint(color, 13) }}
+      className={cn(
+        'inline-flex max-w-full items-center gap-2 rounded-full px-3 py-1 text-xs font-medium',
+        missing ? 'bg-warn-soft text-warn' : 'bg-raised text-secondary',
+      )}
     >
       {icon}
       <span className="truncate">{children}</span>
@@ -66,8 +77,8 @@ function SwipeFeedback() {
     <>
       {(
         [
-          ['shortlist', 'Save', 'var(--wp-good)', 'left-5 -rotate-12', Bookmark],
-          ['skip', 'Skip', 'var(--wp-bad)', 'right-5 rotate-12', X],
+          ['shortlist', 'Save', 'var(--status-good)', 'left-5 -rotate-12', Bookmark],
+          ['skip', 'Skip', 'var(--status-bad)', 'right-5 rotate-12', X],
         ] as const
       ).map(([action, label, color, position, Icon]) => (
         <div key={action} aria-hidden="true">
@@ -79,7 +90,7 @@ function SwipeFeedback() {
           <div
             data-stamp={action}
             className={cn(
-              'pointer-events-none absolute top-6 z-20 flex items-center gap-1.5 rounded-[12px] border-[3px] bg-[var(--wp-surface)] px-3 py-1.5 text-lg font-bold uppercase tracking-widest opacity-0 data-[armed]:shadow-[var(--wp-shadow-lg)]',
+              'pointer-events-none absolute top-6 z-20 flex items-center gap-2 rounded-lg border-[3px] bg-surface px-3 py-2 text-lg font-bold uppercase tracking-widest opacity-0',
               position,
             )}
             style={{ color, borderColor: color }}
@@ -108,8 +119,8 @@ function Description({ job }: { job: JobSummary }) {
   }
   const long = text.length > 280 || text.split('\n').length > 6;
   return (
-    <section className="space-y-1.5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--wp-muted)]">
+    <section className="space-y-2">
+      <h3 className="text-xs font-medium text-muted">
         From the posting
       </h3>
       {/* Expanded text is for reading and selecting, so a drag on it never swipes. */}
@@ -117,7 +128,7 @@ function Description({ job }: { job: JobSummary }) {
         data-no-swipe={expanded ? '' : undefined}
         data-testid="card-description"
         className={cn(
-          'whitespace-pre-line break-words text-sm leading-relaxed text-[var(--wp-secondary)]',
+          'whitespace-pre-line break-words text-sm leading-relaxed text-secondary',
           expanded ? 'select-text' : long && 'line-clamp-6',
         )}
       >
@@ -128,7 +139,7 @@ function Description({ job }: { job: JobSummary }) {
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="tap-control min-h-11 text-sm font-medium text-[var(--wp-accent)]"
+          className="tap-control min-h-control text-sm font-medium text-accent-strong"
         >
           {expanded ? 'Show less' : 'Show full description'}
         </button>
@@ -152,7 +163,6 @@ export function TriageCard({
   handlers?: SwipeHandlers;
   onOpen?: () => void;
 }) {
-  const hue = companyHue(job.company);
   const postingUrl = safeExternalUrl(job.url);
   const posted = relativeAge(job.postedAt);
   const found = relativeAge(job.discoveredAt);
@@ -171,7 +181,7 @@ export function TriageCard({
       {...handlers}
       onDragStart={(e) => e.preventDefault()}
       className={cn(
-        'paper-floating relative flex h-full w-full select-none flex-col overflow-hidden rounded-[22px] text-[var(--wp-ink)]',
+        'paper-floating relative flex h-full w-full select-none flex-col overflow-hidden rounded-lg text-primary',
         'touch-pan-y touch-pinch-zoom [-webkit-touch-callout:none]',
         '[transition:transform_380ms_var(--ease-spring)] motion-reduce:[transition:none]',
         isTop && 'cursor-grab active:cursor-grabbing',
@@ -179,16 +189,18 @@ export function TriageCard({
     >
       <SwipeFeedback />
 
-      <header
-        className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4"
-        style={{ backgroundImage: `linear-gradient(180deg, ${tint(hue, 15)}, transparent)` }}
-      >
+      <header className="flex shrink-0 items-start gap-3 px-4 pb-3 pt-4">
         <Monogram company={job.company} size="lg" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-serif-title line-clamp-3 break-words text-xl leading-tight">
+          <h2 className="font-serif-title line-clamp-3 break-words text-2xl leading-tight">
             {job.title}
           </h2>
-          <p className="mt-1 line-clamp-2 text-xs text-[var(--wp-secondary)]">{place}</p>
+          <p className="mt-1 line-clamp-2 text-xs text-secondary">{place}</p>
+          <SourceLine
+            source={sourceLabel(job.source)}
+            detail={found ? `found ${found}` : null}
+            className="mt-1"
+          />
         </div>
         <ScoreRing score={job.matchScore} size={56} />
       </header>
@@ -197,21 +209,16 @@ export function TriageCard({
         className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 pb-4"
         data-testid={isTop ? 'card-body' : undefined}
       >
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           <Chip
-            icon={<Banknote className="h-3.5 w-3.5 shrink-0" />}
-            color={job.compensation ? 'var(--wp-good)' : 'var(--wp-muted)'}
+            icon={<Banknote className="h-4 w-4 shrink-0" />}
+            missing={!job.compensation}
           >
             {job.compensation ?? 'Pay not listed'}
           </Chip>
           {posted ? (
-            <Chip icon={<Clock className="h-3.5 w-3.5 shrink-0" />} color="var(--stage-applied)">
+            <Chip icon={<Clock className="h-4 w-4 shrink-0" />}>
               Posted {posted}
-            </Chip>
-          ) : null}
-          {found ? (
-            <Chip icon={<MapPin className="h-3.5 w-3.5 shrink-0" />} color="var(--stage-interview)">
-              Found {found}
             </Chip>
           ) : null}
           {/* One commute lookup at a time: only for the card being decided. */}
@@ -224,8 +231,8 @@ export function TriageCard({
           <Notice tone="danger">Dealbreaker: {job.dealbreakerReason}</Notice>
         ) : null}
 
-        <section className="space-y-3 rounded-[14px] bg-[var(--wp-raised)] p-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--wp-muted)]">
+        <section className="space-y-3 rounded-lg bg-raised p-3">
+          <h3 className="text-xs font-medium text-muted">
             Why this score
           </h3>
           <p className="text-sm leading-relaxed">
@@ -238,22 +245,22 @@ export function TriageCard({
         <Description job={job} />
       </div>
 
-      <footer className="flex shrink-0 items-stretch border-t border-[var(--wp-hairline)]">
+      <footer className="flex shrink-0 items-stretch border-t border-hairline">
         {postingUrl ? (
           <a
             href={postingUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="tap-control flex min-h-12 items-center gap-1.5 border-r border-[var(--wp-hairline)] px-4 text-xs font-medium text-[var(--wp-secondary)] hover:text-[var(--wp-ink)]"
+            className="tap-control flex min-h-12 items-center gap-2 border-r border-hairline px-4 text-xs font-medium text-secondary hover:text-primary"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-4 w-4" />
             Posting
           </a>
         ) : null}
         <button
           type="button"
           onClick={onOpen}
-          className="tap-control flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 px-4 text-left text-xs font-medium text-[var(--wp-accent)]"
+          className="tap-control flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 px-4 text-left text-xs font-medium text-accent-strong"
         >
           <span>Read posting &amp; deep analysis</span>
           <ChevronRight className="h-4 w-4 shrink-0" />

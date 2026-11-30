@@ -70,7 +70,7 @@ export function FollowUpRow({
       <RowTitle company={item.company} role={item.role} onOpen={onOpen}>
         {item.overdue ? <Badge variant="danger">Overdue</Badge> : null}
       </RowTitle>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--wp-muted)]">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <StageBadge stage={stageFromApi(item.stage)} />
         <span>
           {item.overdue ? 'Was due' : 'Due'} {formatWhen(item.dueAt)}
@@ -78,7 +78,7 @@ export function FollowUpRow({
         {item.followupCount > 0 ? <span>· {item.followupCount} done before</span> : null}
       </div>
       {item.calendarStartsAt ? (
-        <div className="space-y-1.5 rounded-[10px] bg-[var(--wp-raised)] px-3 py-2 text-xs text-[var(--wp-secondary)]">
+        <div className="space-y-2 rounded-md bg-raised px-3 py-2 text-xs text-secondary">
           <p>
             Calendar reminder: {formatWhen(item.calendarStartsAt)}. Done and Snooze don’t change
             it; move or delete it in Google Calendar.
@@ -93,7 +93,6 @@ export function FollowUpRow({
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
-          className="min-h-11"
           disabled={busy}
           aria-label={`Mark ${name} done`}
           onClick={markDone}
@@ -102,7 +101,6 @@ export function FollowUpRow({
           <span>Done</span>
         </Button>
         <Button
-          className="min-h-11"
           disabled={busy}
           aria-expanded={choosing}
           aria-label={`Snooze ${name}`}
@@ -113,13 +111,12 @@ export function FollowUpRow({
         </Button>
       </div>
       {choosing ? (
-        <div className="space-y-2 rounded-[12px] border border-[var(--wp-hairline)] p-3">
+        <div className="space-y-2 rounded-lg border border-hairline p-3">
           <div className="flex flex-wrap gap-2">
             {SNOOZE.map((option) => (
               <Button
                 key={option.days}
                 size="sm"
-                className="min-h-10"
                 disabled={busy}
                 onClick={() => snoozeTo(inputToIso(morningIn(option.days)))}
               >
@@ -127,23 +124,23 @@ export function FollowUpRow({
               </Button>
             ))}
           </div>
-          <p className="text-xs text-[var(--wp-muted)]">These are 9:00 in the morning, your time.</p>
+          <p className="text-xs text-muted">These are 9:00 in the morning, your time.</p>
           <form onSubmit={submitCustom} className="flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 space-y-1">
-              <span className="text-xs text-[var(--wp-muted)]">Or pick a time</span>
+              <span className="text-xs text-muted">Or pick a time</span>
               <Input
                 type="datetime-local"
-                className="block min-h-11 min-w-0 max-w-full appearance-none"
+                className="block min-w-0 max-w-full appearance-none"
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
               />
             </label>
-            <Button type="submit" className="min-h-11" disabled={!customOk || busy}>
+            <Button type="submit" disabled={!customOk || busy}>
               Set
             </Button>
           </form>
           {custom && !customOk ? (
-            <p className="text-xs text-[var(--wp-bad)]">Pick a time that is still ahead.</p>
+            <p className="text-xs text-bad">Pick a time that is still ahead.</p>
           ) : null}
         </div>
       ) : null}

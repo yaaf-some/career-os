@@ -1,14 +1,13 @@
 import { X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Button, Input, Notice, PaperSheet, Textarea } from '@/components/ui';
-import { companyHue, tint } from '@/lib/stages';
 import { errorText, useAnnotationMutation, useAnnotationsQuery, type JobNote } from './api';
 
 function LoadFailure({ what, error, retry }: { what: string; error: unknown; retry: () => void }) {
   return (
     <Notice tone="danger">
       Could not load {what}: {errorText(error)}{' '}
-      <button type="button" className="underline" onClick={retry}>
+      <button type="button" className="hit-target underline" onClick={retry}>
         Try again
       </button>
     </Notice>
@@ -39,7 +38,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <h3 className="text-sm font-medium text-[var(--wp-ink)]">Tags</h3>
+      <h3 className="text-sm font-medium text-primary">Tags</h3>
       {query.isError && !query.data ? (
         <LoadFailure what="tags" error={query.error} retry={() => void query.refetch()} />
       ) : null}
@@ -48,13 +47,12 @@ export function TagsCard({ jobId }: { jobId: string }) {
           {tags.map((tag) => (
             <li
               key={tag}
-              className="flex min-w-0 max-w-full items-center rounded-full border border-[var(--wp-hairline)] text-sm text-[var(--wp-ink)]"
-              style={{ backgroundColor: tint(companyHue(tag), 16) }}
+              className="flex min-w-0 max-w-full items-center rounded-full bg-raised text-sm text-primary"
             >
               <button
                 type="button"
                 aria-label={`Rename tag ${tag}`}
-                className="tap-control min-h-10 min-w-0 truncate rounded-l-full pl-3.5 pr-1"
+                className="tap-control min-h-control-sm min-w-0 truncate rounded-l-full pl-4 pr-1"
                 onClick={() => {
                   setRenaming(tag);
                   setDraft(tag);
@@ -66,34 +64,34 @@ export function TagsCard({ jobId }: { jobId: string }) {
                 type="button"
                 aria-label={`Remove tag ${tag}`}
                 disabled={mutation.isPending}
-                className="tap-control flex h-10 w-9 shrink-0 items-center justify-center rounded-r-full text-[var(--wp-muted)] hover:text-[var(--wp-bad)]"
+                className="tap-control flex min-h-control-sm min-w-control-sm shrink-0 items-center justify-center rounded-r-full text-muted hover:text-bad"
                 onClick={() => {
                   if (renaming === tag) reset();
                   mutation.mutate({ type: 'removeTag', tag });
                 }}
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </li>
           ))}
         </ul>
       ) : query.data ? (
-        <p className="text-xs text-[var(--wp-muted)]">No tags yet. Tags also show in the job list.</p>
+        <p className="text-xs text-muted">No tags yet. Tags also show in the job list.</p>
       ) : null}
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={renaming ? `New name for tag ${renaming}` : 'New tag'}
-          className="min-h-11 min-w-0 flex-1 basis-40 max-sm:!text-base"
+          className="min-w-0 flex-1 basis-40"
           placeholder={renaming ? 'New name' : 'Add a tag'}
           maxLength={40}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <Button type="submit" className="min-h-11" disabled={!draft.trim() || mutation.isPending}>
+        <Button type="submit" disabled={!draft.trim() || mutation.isPending}>
           {renaming ? 'Rename' : 'Add tag'}
         </Button>
         {renaming ? (
-          <Button variant="ghost" className="min-h-11" onClick={reset}>
+          <Button variant="ghost" onClick={reset}>
             Cancel
           </Button>
         ) : null}
@@ -112,32 +110,30 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
   const edited = note.updatedAt !== note.createdAt;
 
   return (
-    <li className="space-y-2 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3">
+    <li className="space-y-2 py-row">
       {draft === null ? (
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--wp-ink)]">
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-primary">
           {note.body}
         </p>
       ) : (
         <Textarea
           aria-label="Edit note"
           rows={4}
-          className="max-sm:!text-base"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-[var(--wp-muted)]">
+        <span className="text-xs text-muted">
           {NOTE_DATE.format(new Date(note.createdAt))}
           {edited ? ' · edited' : ''}
         </span>
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           {draft !== null ? (
             <>
               <Button
                 size="sm"
                 variant="primary"
-                className="min-h-10"
                 disabled={!draft.trim() || mutation.isPending}
                 onClick={() =>
                   mutation.mutate(
@@ -148,7 +144,7 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
               >
                 Save note
               </Button>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setDraft(null)}>
+              <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
                 Cancel
               </Button>
             </>
@@ -157,22 +153,21 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
               <Button
                 size="sm"
                 variant="danger"
-                className="min-h-10"
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate({ type: 'deleteNote', noteId: note.id })}
               >
                 Delete for good
               </Button>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setConfirming(false)}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
                 Keep
               </Button>
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setDraft(note.body)}>
+              <Button size="sm" variant="ghost" onClick={() => setDraft(note.body)}>
                 Edit
               </Button>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setConfirming(true)}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
                 Delete
               </Button>
             </>
@@ -192,7 +187,7 @@ export function NotesCard({ jobId }: { jobId: string }) {
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <h3 className="text-sm font-medium text-[var(--wp-ink)]">Notes</h3>
+      <h3 className="text-sm font-medium text-primary">Notes</h3>
       {query.isError && !query.data ? (
         <LoadFailure what="notes" error={query.error} retry={() => void query.refetch()} />
       ) : null}
@@ -200,14 +195,12 @@ export function NotesCard({ jobId }: { jobId: string }) {
         <Textarea
           aria-label="New note"
           rows={2}
-          className="max-sm:!text-base"
           placeholder="Anything worth remembering about this job"
           maxLength={10000}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
         <Button
-          className="min-h-11"
           disabled={!draft.trim() || mutation.isPending}
           onClick={() =>
             mutation.mutate({ type: 'addNote', body: draft }, { onSuccess: () => setDraft('') })
@@ -218,7 +211,7 @@ export function NotesCard({ jobId }: { jobId: string }) {
       </div>
       {mutation.isError ? <Notice tone="danger">{errorText(mutation.error)}</Notice> : null}
       {notes.length > 0 ? (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-hairline">
           {notes.map((note) => (
             <NoteItem key={note.id} jobId={jobId} note={note} />
           ))}

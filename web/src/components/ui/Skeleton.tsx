@@ -4,7 +4,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={cn('animate-pulse rounded-[12px] bg-[var(--wp-raised)]', className)}
+      className={cn('motion-safe:animate-pulse rounded-lg bg-raised', className)}
     />
   );
 }

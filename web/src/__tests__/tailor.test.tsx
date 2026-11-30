@@ -188,9 +188,9 @@ describe('JOB-12 tailor API & job page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: /Open Tailored Resume Doc/ })).toBeTruthy(),
+      expect(screen.getByRole('link', { name: /Open resume/ })).toBeTruthy(),
     );
-    expect(screen.getByRole('link', { name: /Open Tailored Cover Letter Doc/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open cover letter/ })).toBeTruthy();
     expect(await screen.findByText('Cut p99 API latency by 40%.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Regenerate Docs/ })).toBeTruthy();
 
@@ -390,7 +390,7 @@ describe('JOB-12 tailor API & job page', () => {
     await screen.findByRole('heading', { name: 'Held back for review' });
     expect(screen.getByText('No Docs yet')).toBeTruthy();
     expect(screen.getByText('Resume: not in the cited facts: 2019, Globex')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Open Tailored Resume Doc/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Open resume/ })).toBeNull();
 
     // The first click only opens the confirm, which lists the flags again.
     fireEvent.click(screen.getByRole('button', { name: 'Export anyway' }));
@@ -406,7 +406,7 @@ describe('JOB-12 tailor API & job page', () => {
     fireEvent.click(confirm);
 
     await screen.findByRole('heading', { name: 'Exported with flagged claims' });
-    expect(screen.getByRole('link', { name: /Open Tailored Resume Doc/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open resume/ })).toBeTruthy();
     expect(posts).toHaveLength(1);
     expect(posts[0]!.headers['X-CareerOS-Confirm']).toBe('true');
     expect(posts[0]!.headers['Idempotency-Key']).toBeTruthy();

@@ -37,8 +37,8 @@ export function ArchivedBanner({ job }: { job: JobDetail }) {
     <Notice tone="warning">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm">Archived. It is hidden from your job list.</span>
-        <Button className="min-h-11" disabled={archive.pending} onClick={() => archive.set(false)}>
-          <ArchiveRestore className="h-3.5 w-3.5" />
+        <Button disabled={archive.pending} onClick={() => archive.set(false)}>
+          <ArchiveRestore className="h-4 w-4" />
           <span>Unarchive</span>
         </Button>
       </div>
@@ -64,53 +64,50 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <h3 className="text-sm font-medium text-[var(--wp-ink)]">Manage this job</h3>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <h3 className="text-sm font-medium text-primary">Manage this job</h3>
+      <p className="text-xs text-muted">
         Archiving hides the job but keeps everything, and a later scan will not bring it back as new.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
-          className="min-h-11"
           disabled={archive.pending}
           onClick={() => archive.set(!job.archivedAt)}
         >
-          {job.archivedAt ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+          {job.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
           <span>{job.archivedAt ? 'Unarchive job' : 'Archive job'}</span>
         </Button>
         <Button
           variant="danger"
-          className="min-h-11"
           onClick={() => {
             remove.reset();
             setConfirming(true);
           }}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-4 w-4" />
           <span>Delete permanently</span>
         </Button>
       </div>
 
       <DialogRoot open={confirming} onOpenChange={setConfirming}>
         <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
-          <DialogTitle className="font-serif-title text-xl">Delete this job for good?</DialogTitle>
-          <DialogDescription className="break-words text-sm text-[var(--wp-secondary)]">
+          <DialogTitle className="text-sm font-medium">Delete this job for good?</DialogTitle>
+          <DialogDescription className="break-words text-sm text-secondary">
             {job.title} at {job.company} will be removed along with its notes, tags, contact links,
             activity history, fit evaluations, application stage and follow-up, email draft,
             tailoring history and links to its documents.
           </DialogDescription>
-          <p className="text-sm text-[var(--wp-secondary)]">
+          <p className="text-sm text-secondary">
             Google Docs, Gmail messages and calendar events stay in your Google account. If a source
             still lists this posting, a later scan can add it again; archive it to keep it hidden.
           </p>
-          <p className="text-sm font-medium text-[var(--wp-bad)]">This cannot be undone.</p>
+          <p className="text-sm font-medium text-bad">This cannot be undone.</p>
           {remove.isError ? <Notice tone="danger">{errorText(remove.error)}</Notice> : null}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <Button className="min-h-11" onClick={() => setConfirming(false)}>
+            <Button onClick={() => setConfirming(false)}>
               Cancel
             </Button>
             <Button
               variant="danger"
-              className="min-h-11"
               disabled={remove.isPending || remove.isSuccess}
               onClick={() =>
                 remove.mutate(undefined, {

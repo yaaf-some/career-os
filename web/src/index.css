@@ -1,9 +1,14 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Every color is defined once as light-dark(light, dark); the
- * theme only switches `color-scheme`. Custom rules live in @layer base or
- * @layer components so Tailwind utilities can always override them.
+ * Design tokens (EVO-12). Refined Warm Paper light; Linear Monochrome
+ * surfaces with a warm terracotta accent in dark.
+ * Every color is defined once as light-dark(light, dark); the theme only
+ * switches `color-scheme`. Components use the Tailwind utilities mapped in
+ * `@theme inline` below (`bg-surface`, `text-muted`, `border-hairline`), never
+ * raw values. `src/__tests__/uiContract.test.ts` and `tokenContrast.test.ts`
+ * enforce this. Custom rules live in @layer base or @layer components so
+ * utilities can always override them.
  */
 :root {
   color-scheme: light dark;
@@ -14,26 +19,36 @@
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.45, 0.5, 1);
 
-  /* Paper */
-  --wp-sidebar: light-dark(#f2e8da, #12100e);
-  --wp-canvas: light-dark(#fbf6ee, #171513);
-  --wp-surface: light-dark(#fffdf9, #201d1a);
-  --wp-raised: light-dark(#f3ebdf, #2b2723);
-  --wp-hairline: light-dark(rgb(49 38 24 / 0.11), rgb(244 236 222 / 0.11));
-  --wp-ink: light-dark(#231c14, #f3ecdf);
-  --wp-secondary: light-dark(#5a4f42, #bdb4a6);
-  --wp-muted: light-dark(#746a5c, #9d9487);
+  /* Surfaces */
+  --bg-canvas: light-dark(#faf8f5, #0f1012);
+  --bg-surface: light-dark(#ffffff, #16181c);
+  --bg-raised: light-dark(#f3f0ea, #1d2025);
+  --bg-sidebar: light-dark(#f5f2ed, #0c0d0f);
+  --bg-backdrop: light-dark(rgb(31 27 22 / 0.35), rgb(0 0 0 / 0.55));
 
-  /* Brand and status */
-  --wp-accent: light-dark(#b0492a, #ee8f68);
-  --wp-accent-ink: light-dark(#fffaf5, #1c110c);
-  --wp-accent-soft: light-dark(rgb(196 82 46 / 0.12), rgb(238 143 104 / 0.17));
-  --wp-good: light-dark(#1f7a50, #55d199);
-  --wp-good-soft: light-dark(rgb(31 138 88 / 0.13), rgb(85 209 153 / 0.16));
-  --wp-bad: light-dark(#b8362f, #f47a72);
-  --wp-bad-soft: light-dark(rgb(196 56 48 / 0.11), rgb(244 122 114 / 0.16));
-  --wp-warn: light-dark(#94590f, #f2b75a);
-  --wp-warn-soft: light-dark(rgb(214 138 28 / 0.16), rgb(242 183 90 / 0.17));
+  /* Lines: hairlines divide, control borders outline inputs (3:1) */
+  --border-hairline: light-dark(#e7e4dd, #262930);
+  --border-control: light-dark(#8f877b, #626873);
+
+  /* Text */
+  --text-primary: light-dark(#1f1b16, #e8e9ec);
+  --text-secondary: light-dark(#574f45, #b4b8c0);
+  --text-muted: light-dark(#6f675c, #8a8f98);
+
+  /* Accent: fills, focus rings and icons use --accent; accent text and the
+     primary button use --accent-strong (4.5:1 for text). */
+  --accent: light-dark(#c85a32, #f0a585);
+  --accent-strong: light-dark(#b0492a, #f0a585);
+  --accent-ink: light-dark(#ffffff, #0f1012);
+  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+
+  /* Status */
+  --status-good: light-dark(#1f7a50, #55d199);
+  --status-good-soft: color-mix(in oklab, var(--status-good) 12%, transparent);
+  --status-bad: light-dark(#b8362f, #ec5f69);
+  --status-bad-soft: color-mix(in oklab, var(--status-bad) 12%, transparent);
+  --status-warn: light-dark(#94590f, #f2b75a);
+  --status-warn-soft: color-mix(in oklab, var(--status-warn) 14%, transparent);
 
   /* Pipeline stages */
   --stage-new: light-dark(#6f6557, #b3aa9b);
@@ -44,7 +59,7 @@
   --stage-offer: light-dark(#1f7a50, #55d199);
   --stage-archived: light-dark(#7a7268, #918a80);
 
-  /* Fit score segments */
+  /* Fit score segments (EVO-11 replaces these with the 4-part rubric) */
   --fit-role: light-dark(#c4522e, #ee8f68);
   --fit-level: light-dark(#2f74c8, #74b0f5);
   --fit-vibe: light-dark(#8055d6, #ac8cf5);
@@ -60,58 +75,34 @@
   --hue-7: light-dark(#a83a86, #ee86cd);
   --hue-8: light-dark(#a8324a, #f2879a);
 
-  --wp-shadow-sm: 0 1px 2px light-dark(rgb(60 40 15 / 0.07), rgb(0 0 0 / 0.35));
-  --wp-shadow-lg: 0 14px 36px light-dark(rgb(60 40 15 / 0.13), rgb(0 0 0 / 0.5));
-  --wp-highlight: inset 0 1px 0 light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.06));
-  --wp-btn-bg: var(--wp-accent);
-  --wp-btn-ink: var(--wp-accent-ink);
+  /* Only top-layer UI (dialog, sheet, popover, tooltip, toast) is elevated. */
+  --elevation-overlay: 0 12px 32px light-dark(rgb(31 27 22 / 0.14), rgb(0 0 0 / 0.55));
+
+  /* Density: compact tightens rows and controls, always on the 4px grid. */
+  --row-py: 0.75rem;
+  --control-min-h: 2.5rem;
+  --control-min-h-sm: 2rem;
+  /* Smallest target for the input in use; raised for touch below. */
+  --target-floor: 0px;
 }
 
 /*
- * Accent choices and density, set on <html> before paint (see index.html) and
- * from Settings. The swatch selectors let Settings preview each color; the
- * terracotta one repeats the default above.
+ * A fingertip needs 44px. Compact density still tightens rows on touch screens,
+ * and controls too when the pointer is fine.
  */
-[data-accent-swatch="terracotta"] {
-  --wp-accent: light-dark(#b0492a, #ee8f68);
-  --wp-accent-ink: light-dark(#fffaf5, #1c110c);
-  --wp-accent-soft: light-dark(rgb(196 82 46 / 0.12), rgb(238 143 104 / 0.17));
-}
-:root[data-accent="ocean"],
-[data-accent-swatch="ocean"] {
-  --wp-accent: light-dark(#1c609f, #7ab6f6);
-  --wp-accent-ink: light-dark(#f7fbff, #0b1622);
-  --wp-accent-soft: light-dark(rgb(37 99 176 / 0.12), rgb(122 182 246 / 0.17));
-}
-:root[data-accent="forest"],
-[data-accent-swatch="forest"] {
-  --wp-accent: light-dark(#1d6e48, #5fcd98);
-  --wp-accent-ink: light-dark(#f6fdf9, #0a1a12);
-  --wp-accent-soft: light-dark(rgb(31 122 80 / 0.12), rgb(95 205 152 / 0.17));
-}
-:root[data-accent="plum"],
-[data-accent-swatch="plum"] {
-  --wp-accent: light-dark(#74429f, #c29bf3);
-  --wp-accent-ink: light-dark(#fcf8ff, #180e24);
-  --wp-accent-soft: light-dark(rgb(122 67 168 / 0.12), rgb(194 155 243 / 0.17));
-}
-:root[data-accent="berry"],
-[data-accent-swatch="berry"] {
-  --wp-accent: light-dark(#a3305a, #f38bab);
-  --wp-accent-ink: light-dark(#fff8fa, #240d15);
-  --wp-accent-soft: light-dark(rgb(168 50 92 / 0.12), rgb(243 139 171 / 0.17));
+@media (pointer: coarse) {
+  :root {
+    --target-floor: 44px;
+  }
 }
 
-/* A swatch's button color must follow its own accent. */
-[data-accent-swatch] {
-  --wp-btn-bg: var(--wp-accent);
-}
-
-/* Every padding, gap and size utility is a multiple of --spacing. */
 :root[data-density="compact"] {
-  --spacing: 0.22rem;
+  --row-py: 0.5rem;
+  --control-min-h: 2rem;
+  --control-min-h-sm: 1.75rem;
 }
 
+/* Only an explicit choice pins the scheme; "system" leaves `light dark`. */
 :root[data-theme="light"] {
   color-scheme: light;
 }
@@ -120,27 +111,76 @@
   color-scheme: dark;
 }
 
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-raised: var(--bg-raised);
+  --color-sidebar: var(--bg-sidebar);
+  --color-backdrop: var(--bg-backdrop);
+  --color-hairline: var(--border-hairline);
+  --color-control: var(--border-control);
+  --color-primary: var(--text-primary);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-good: var(--status-good);
+  --color-good-soft: var(--status-good-soft);
+  --color-bad: var(--status-bad);
+  --color-bad-soft: var(--status-bad-soft);
+  --color-warn: var(--status-warn);
+  --color-warn-soft: var(--status-warn-soft);
+  --color-stage-new: var(--stage-new);
+  --color-stage-saved: var(--stage-saved);
+  --color-stage-applied: var(--stage-applied);
+  --color-stage-screen: var(--stage-screen);
+  --color-stage-interview: var(--stage-interview);
+  --color-stage-offer: var(--stage-offer);
+  --color-stage-archived: var(--stage-archived);
+  --shadow-overlay: var(--elevation-overlay);
+  --spacing-row: var(--row-py);
+  --spacing-control: max(var(--control-min-h), var(--target-floor));
+  --spacing-control-sm: max(var(--control-min-h-sm), var(--target-floor));
+}
+
+@theme {
+  /* Three radii plus `rounded-full`. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  /* Keycaps and small meta text. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
 @layer base {
+  /* One icon stroke. Icons that set their own weight (deck stamps) keep it. */
+  svg.lucide[stroke-width="2"] {
+    stroke-width: 1.5;
+  }
+
   * {
-    border-color: var(--wp-hairline);
+    border-color: var(--border-hairline);
+  }
+
+  html {
+    accent-color: var(--accent);
+    scrollbar-color: var(--border-control) var(--bg-canvas);
   }
 
   html,
   body {
-    background-color: var(--wp-canvas);
-    color: var(--wp-ink);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* iOS Safari zooms the page when a focused field's text is under 16px. */
-  @media (max-width: 767px) {
-    input:not([type="checkbox"]):not([type="radio"]),
-    select,
-    textarea {
-      font-size: 16px !important;
-    }
+  ::selection {
+    background-color: color-mix(in oklab, var(--accent) 28%, transparent);
   }
 }
 
@@ -156,6 +196,18 @@
   display: none;
 }
 
+/*
+ * iOS Safari zooms into any field under 16px. This sits in the utilities layer,
+ * with enough specificity to win over the `text-sm` the fields carry.
+ */
+@layer utilities {
+  @media (max-width: 767px) {
+    :root :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+      font-size: max(1rem, 16px);
+    }
+  }
+}
+
 @layer components {
   .font-serif-title {
     font-family: var(--font-serif);
@@ -168,16 +220,17 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Flat sheet: one hairline, no shadow. Never nest one inside another. */
   .paper-sheet {
-    background-color: var(--wp-surface);
-    border: 1px solid var(--wp-hairline);
-    box-shadow: var(--wp-shadow-sm), var(--wp-highlight);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
   }
 
+  /* Top-layer surfaces only. */
   .paper-floating {
-    background-color: var(--wp-surface);
-    border: 1px solid var(--wp-hairline);
-    box-shadow: var(--wp-shadow-lg), var(--wp-highlight);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    box-shadow: var(--elevation-overlay);
   }
 
   .tap-control {
@@ -187,21 +240,44 @@
       border-color 140ms var(--ease-calm),
       color 140ms var(--ease-calm),
       opacity 140ms var(--ease-calm);
-  }
 
-  .tap-control:active {
-    transform: scale(0.975);
+    &:active {
+      transform: scale(0.975);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &:active {
+        transform: none;
+      }
+    }
   }
 
   .keycap {
     font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 16px;
-    padding: 1px 6px;
-    border-radius: 6px;
-    border: 1px solid var(--wp-hairline);
-    background-color: var(--wp-raised);
-    color: var(--wp-muted);
+    font-size: var(--text-2xs);
+    line-height: 1rem;
+    padding: 0 4px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-hairline);
+    background-color: var(--bg-raised);
+    color: var(--text-muted);
+  }
+
+  /* For controls that must stay visually small: a 44px touch area around them. */
+  @media (pointer: coarse) {
+    .hit-target {
+      position: relative;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset-block-start: 50%;
+        inset-inline-start: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        translate: -50% -50%;
+      }
+    }
   }
 
   .pb-safe {
@@ -210,20 +286,68 @@
 
   .calm-rise {
     animation: sheetRise 280ms var(--ease-calm) both;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation-name: fadeIn;
+    }
   }
 
   .drawer-rise {
     animation: drawerUp 300ms var(--ease-calm) both;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation-name: fadeIn;
+    }
+  }
+
+  /* Top-layer enter/exit. Base UI sets data-starting-style / data-ending-style
+     around mount and unmount, which does the job of @starting-style plus
+     transition-behavior: allow-discrete for portalled popups. */
+  .overlay-motion {
+    transition:
+      opacity 200ms var(--ease-calm),
+      transform 240ms var(--ease-calm);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &[data-starting-style],
+      &[data-ending-style] {
+        transform: none;
+      }
+    }
+  }
+
+  .backdrop-motion {
+    transition: opacity 200ms var(--ease-calm);
+
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+    }
   }
 
   .stagger-row {
     animation: rowFade 240ms var(--ease-calm) both;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation-name: fadeIn;
+    }
   }
 
   .draw-check {
     stroke-dasharray: 24;
     stroke-dashoffset: 24;
     animation: inkCheck 240ms var(--ease-calm) forwards;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+      stroke-dashoffset: 0;
+    }
   }
 
   .confetti-piece {
@@ -233,6 +357,19 @@
     height: 14px;
     border-radius: 2px;
     animation: confettiFall 1500ms var(--ease-calm) both;
+
+    @media (prefers-reduced-motion: reduce) {
+      display: none;
+    }
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -250,7 +387,7 @@
 @keyframes drawerUp {
   from {
     opacity: 0;
-    transform: translateY(18px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -261,7 +398,7 @@
 @keyframes rowFade {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -286,16 +423,5 @@
   to {
     opacity: 0;
     transform: translate3d(var(--drift, 0px), 320px, 0) rotate(var(--spin, 360deg));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

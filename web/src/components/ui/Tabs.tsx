@@ -14,7 +14,7 @@ export function TabsList({
   return (
     <BaseTabs.List
       className={cn(
-        'flex gap-5 border-b border-[var(--wp-hairline)] text-xs font-medium',
+        'flex gap-5 border-b border-hairline text-xs font-medium',
         className,
       )}
     >
@@ -36,7 +36,7 @@ export function TabsTab({
     <BaseTabs.Tab
       value={value}
       className={cn(
-        'border-b-2 border-transparent pb-2.5 text-[var(--wp-muted)] outline-none transition-colors hover:text-[var(--wp-ink)] data-[active]:border-[var(--wp-accent)] data-[active]:text-[var(--wp-ink)]',
+        'min-h-control-sm border-b-2 border-transparent pb-2 text-muted transition-colors hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent data-[active]:border-accent data-[active]:text-primary',
         className,
       )}
     >

@@ -2,7 +2,6 @@ import { History, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { JobDetail } from '@/api/types';
 import { Badge, Button, Input, Notice, Textarea } from '@/components/ui';
-import { tint } from '@/lib/stages';
 import {
   ACTIVITY_KINDS,
   errorText,
@@ -56,11 +55,11 @@ function EntryForm({
     <form
       onSubmit={submit}
       aria-label={initial ? 'Edit entry' : 'New entry'}
-      className="space-y-2.5 rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-canvas)] p-3"
+      className="space-y-3 rounded-lg bg-canvas p-3"
     >
-      <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label="Kind" className="flex flex-wrap gap-2">
         {ACTIVITY_KINDS.map((id) => {
-          const { label, color, icon: Icon } = ACTIVITY_STYLES[id];
+          const { label, icon: Icon } = ACTIVITY_STYLES[id];
           const selected = id === kind;
           return (
             <button
@@ -68,15 +67,14 @@ function EntryForm({
               type="button"
               role="radio"
               aria-checked={selected}
-              className="tap-control inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-medium"
-              style={{
-                color: selected ? color : 'var(--wp-secondary)',
-                backgroundColor: selected ? tint(color, 18) : 'transparent',
-                borderColor: selected ? color : 'var(--wp-hairline)',
-              }}
+              className={`tap-control inline-flex min-h-control-sm items-center gap-2 rounded-full border px-3 text-xs font-medium ${
+                selected
+                  ? 'border-accent bg-accent-soft text-primary'
+                  : 'border-hairline text-secondary'
+              }`}
               onClick={() => setKind(id)}
             >
-              <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+              <Icon aria-hidden="true" className="h-4 w-4" />
               {label}
             </button>
           );
@@ -84,19 +82,18 @@ function EntryForm({
       </div>
       <Input
         aria-label="What happened"
-        className="min-h-11"
         placeholder="What happened"
         maxLength={200}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
       />
       <label className="block space-y-1">
-        <span className="text-xs text-[var(--wp-muted)]">
+        <span className="text-xs text-muted">
           When{!initial && when === null ? ' (now unless you change it)' : ''}
         </span>
         <Input
           type="datetime-local"
-          className="block min-h-11 min-w-0 max-w-full appearance-none"
+          className="block min-w-0 max-w-full appearance-none"
           value={when ?? isoToInput(initial?.occurredAt)}
           onChange={(e) => setWhen(e.target.value)}
         />
@@ -113,12 +110,11 @@ function EntryForm({
         <Button
           type="submit"
           variant="primary"
-          className="min-h-11"
           disabled={!title.trim() || pending}
         >
           {pending ? 'Saving…' : submitLabel}
         </Button>
-        <Button variant="ghost" className="min-h-11" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -130,7 +126,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
   const mutation = useActivityMutation(jobId);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const { label, color, icon, title } = describeItem(item);
+  const { label, icon, title } = describeItem(item);
   // Email text comes from other people: plain text only.
   const detail = item.source === 'gmail' ? decodeEntities(item.detail ?? '') : item.detail;
   const calendarUrl = item.source === 'calendar' ? webUrl(item.url) : null;
@@ -140,10 +136,10 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
       {last ? null : (
         <span
           aria-hidden="true"
-          className="absolute bottom-0 left-4 top-9 w-px bg-[var(--wp-hairline)]"
+          className="absolute bottom-0 left-4 top-9 w-px bg-hairline"
         />
       )}
-      <KindIcon icon={icon} color={color} />
+      <KindIcon icon={icon} />
       <div className="min-w-0 flex-1 space-y-1">
         {editing ? (
           <EntryForm
@@ -160,21 +156,21 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
           />
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--wp-muted)]">
-              <span className="font-medium" style={{ color }}>
+            <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+              <span className="font-medium text-secondary">
                 {label}
               </span>
               <span>{formatWhen(item.occurredAt)}</span>
-              {isAfterNow(item.occurredAt) ? <Badge variant="brand">Upcoming</Badge> : null}
+              {isAfterNow(item.occurredAt) ? <Badge>Upcoming</Badge> : null}
               {item.needsReply ? <Badge variant="warning">Reply waiting</Badge> : null}
             </div>
-            <p className="break-words text-sm font-medium text-[var(--wp-ink)]">{title}</p>
+            <p className="break-words text-sm font-medium text-primary">{title}</p>
             {item.sender ? (
-              <p className="truncate text-xs text-[var(--wp-muted)]">{item.sender}</p>
+              <p className="truncate text-xs text-muted">{item.sender}</p>
             ) : null}
             {detail ? (
               <p
-                className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-[var(--wp-secondary)] ${item.source === 'activity' ? '' : 'line-clamp-3'}`}
+                className={`whitespace-pre-wrap break-words text-xs leading-relaxed text-secondary ${item.source === 'activity' ? '' : 'line-clamp-3'}`}
               >
                 {detail}
               </p>
@@ -186,13 +182,12 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
               <OutsideLink href={calendarUrl}>Open in Calendar</OutsideLink>
             ) : null}
             {item.source === 'activity' ? (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {confirming ? (
                   <>
                     <Button
                       size="sm"
                       variant="danger"
-                      className="min-h-10"
                       disabled={mutation.isPending}
                       onClick={() => mutation.mutate({ type: 'delete', id: item.id })}
                     >
@@ -201,7 +196,6 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="min-h-10"
                       onClick={() => setConfirming(false)}
                     >
                       Keep
@@ -212,7 +206,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="min-h-10 !px-2"
+                      className="!px-2"
                       aria-label={`Edit entry ${title}`}
                       onClick={() => setEditing(true)}
                     >
@@ -221,7 +215,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="min-h-10 !px-2"
+                      className="!px-2"
                       aria-label={`Delete entry ${title}`}
                       onClick={() => setConfirming(true)}
                     >
@@ -253,19 +247,16 @@ export function TimelineCard({ job }: { job: JobDetail }) {
       id="activity-timeline"
       title="Timeline"
       icon={History}
-      color="var(--hue-6)"
       trailing={
         adding ? null : (
           <Button
-            variant="primary"
             size="sm"
-            className="min-h-10"
             onClick={() => {
               mutation.reset();
               setAdding(true);
             }}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             <span>Log activity</span>
           </Button>
         )
@@ -290,7 +281,7 @@ export function TimelineCard({ job }: { job: JobDetail }) {
         />
       ) : null}
       {query.data && timeline.length === 0 ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           Nothing yet. Log a call or a note; stage changes, reminders and linked email show up here
           on their own.
         </p>
@@ -308,7 +299,7 @@ export function TimelineCard({ job }: { job: JobDetail }) {
         </ol>
       ) : null}
       {timeline.length > SHOWN_AT_FIRST ? (
-        <Button variant="ghost" className="min-h-11 w-full" onClick={() => setShowAll(!showAll)}>
+        <Button variant="ghost" className="w-full" onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Show less' : `Show ${timeline.length - SHOWN_AT_FIRST} more`}
         </Button>
       ) : null}

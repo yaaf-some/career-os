@@ -17,33 +17,33 @@ export function GoogleSyncPanel({ connected }: { connected: boolean }) {
   const last = runsQuery.data?.find((r) => r.runType === 'gmail_sync');
 
   return (
-    <div className="rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-raised)] p-3 text-xs space-y-2">
+    <div className="space-y-2 rounded-md bg-raised p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[var(--wp-secondary)]">Gmail & Calendar sync (twice daily)</span>
+        <span className="text-secondary">Gmail & Calendar sync (twice daily)</span>
         <Button
           size="sm"
           variant="secondary"
           disabled={!connected || syncMutation.isPending}
           onClick={() => syncMutation.mutate()}
         >
-          <RefreshCw className={syncMutation.isPending ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+          <RefreshCw className={syncMutation.isPending ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} />
           <span>{syncMutation.isPending ? 'Syncing…' : 'Sync now'}</span>
         </Button>
       </div>
       {last ? (
         <div className="flex flex-wrap items-center gap-2" data-testid="last-sync">
           <Badge variant={STATUS_VARIANT[last.status]}>{last.status}</Badge>
-          <span className="font-mono-meta text-[var(--wp-muted)]">
+          <span className="font-mono-meta text-muted">
             {new Date(last.finishedAt ?? last.startedAt).toLocaleString()} · {last.itemsFetched}{' '}
             items
           </span>
-          {last.errorMessage ? <span className="text-[var(--wp-bad)]">{last.errorMessage}</span> : null}
+          {last.errorMessage ? <span className="text-bad">{last.errorMessage}</span> : null}
         </div>
       ) : (
-        <div className="text-[var(--wp-muted)]">No sync yet.</div>
+        <div className="text-muted">No sync yet.</div>
       )}
       {syncMutation.isError ? (
-        <p role="alert" className="text-[var(--wp-bad)]">
+        <p role="alert" className="text-bad">
           {describeGoogleError(syncMutation.error)}
         </p>
       ) : null}

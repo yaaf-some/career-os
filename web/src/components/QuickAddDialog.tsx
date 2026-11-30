@@ -87,21 +87,21 @@ export function QuickAddDialog({
       <div className="flex min-h-0 flex-col gap-5 overflow-y-auto p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <SheetTitle className="font-serif-title text-xl text-[var(--wp-ink)]">
+            <SheetTitle className="text-sm font-medium text-primary">
               Add job posting
             </SheetTitle>
-            <SheetDescription className="mt-1 text-xs text-[var(--wp-muted)]">
+            <SheetDescription className="mt-1 text-xs text-muted">
               Paste a posting URL. Add the description if the page cannot be read automatically.
             </SheetDescription>
           </div>
-          <SheetClose className="tap-control rounded-[10px] bg-[var(--wp-raised)] px-3 py-1.5 text-xs font-medium text-[var(--wp-secondary)] hover:text-[var(--wp-ink)]">
+          <SheetClose className="tap-control rounded-md bg-raised px-3 py-2 text-xs font-medium text-secondary hover:text-primary">
             Cancel
           </SheetClose>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3" data-testid="quick-add-form">
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-[var(--wp-secondary)]">Posting URL</span>
+            <span className="text-xs font-medium text-secondary">Posting URL</span>
             <Input
               type="url"
               required
@@ -118,7 +118,7 @@ export function QuickAddDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[var(--wp-secondary)]">Role title (optional)</span>
+              <span className="text-xs font-medium text-secondary">Role title (optional)</span>
               <Input
                 type="text"
                 value={title}
@@ -128,7 +128,7 @@ export function QuickAddDialog({
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[var(--wp-secondary)]">Company (optional)</span>
+              <span className="text-xs font-medium text-secondary">Company (optional)</span>
               <Input
                 type="text"
                 value={company}
@@ -140,7 +140,7 @@ export function QuickAddDialog({
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs font-medium text-[var(--wp-secondary)]">Location (optional)</span>
+            <span className="text-xs font-medium text-secondary">Location (optional)</span>
             <Input
               type="text"
               value={location}
@@ -151,10 +151,10 @@ export function QuickAddDialog({
           </label>
 
           <label className="block space-y-1">
-            <span className="flex justify-between gap-2 text-xs font-medium text-[var(--wp-secondary)]">
+            <span className="flex justify-between gap-2 text-xs font-medium text-secondary">
               <span>Description (optional)</span>
               {length ? (
-                <span className={tooLong ? 'text-[var(--wp-bad)]' : 'text-[var(--wp-muted)]'}>
+                <span className={tooLong ? 'text-bad' : 'text-muted'}>
                   {length.toLocaleString('en-US')} / {MAX_DESCRIPTION.toLocaleString('en-US')}
                 </span>
               ) : null}
@@ -169,14 +169,14 @@ export function QuickAddDialog({
             />
           </label>
           {tooLong ? (
-            <p role="alert" className="text-xs text-[var(--wp-bad)]">
+            <p role="alert" className="text-xs text-bad">
               Shorten the description to {MAX_DESCRIPTION.toLocaleString('en-US')} characters.
             </p>
           ) : null}
 
           {duplicate ? (
             <Notice tone="warning">
-              <p className="font-semibold">
+              <p className="font-medium">
                 You already have this job: {duplicate.title} at {duplicate.company}.
               </p>
               <p className="mt-1">
@@ -202,7 +202,7 @@ export function QuickAddDialog({
           ) : null}
 
           {quickAddMutation.isError ? (
-            <p role="alert" className="text-xs text-[var(--wp-bad)]">
+            <p role="alert" className="text-xs text-bad">
               {describeAiError(quickAddMutation.error)}
             </p>
           ) : null}
@@ -212,7 +212,7 @@ export function QuickAddDialog({
               <button
                 type="button"
                 onClick={() => setUrl('https://boards.greenhouse.io/example-cloud/jobs/101')}
-                className="text-xs text-[var(--wp-muted)] underline hover:text-[var(--wp-ink)]"
+                className="min-h-control-sm text-xs text-muted underline hover:text-primary"
               >
                 Try sample link
               </button>

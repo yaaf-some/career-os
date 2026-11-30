@@ -144,7 +144,7 @@ describe('weekly goal', () => {
     // A later visit shows the win without the confetti.
     const again = render(card(3));
     expect(confetti(again.container)).toBe(0);
-    expect(screen.getByText('Goal reached. Nice work.')).toBeTruthy();
+    expect(screen.getByText('Goal reached.')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuetext')).toBe(
       '3 of 2 applications',
     );

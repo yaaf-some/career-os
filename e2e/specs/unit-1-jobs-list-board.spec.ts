@@ -261,7 +261,8 @@ test('cards move between stages by drag or menu, and a refused move rolls back',
 
   const card = column('Saved').getByTestId('board-card').filter({ hasText: 'Alpha Engineer' });
   const handle = card.getByTestId('drag-handle');
-  await handle.scrollIntoViewIfNeeded();
+  // Centred: "scroll if needed" would leave a handle under the phone's tab bar.
+  await handle.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await handle.boundingBox())!;
   await drag(page, phone, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, async () => {
     // The dock appears once the drag starts, with every stage in reach.

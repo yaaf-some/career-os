@@ -15,12 +15,12 @@ export function Empty({
   return (
     <div
       className={cn(
-        'paper-sheet calm-rise rounded-[20px] p-8 text-center space-y-2',
+        'paper-sheet calm-rise rounded-lg p-8 text-center space-y-2',
         className,
       )}
     >
-      <div className="font-serif-title text-xl text-[var(--wp-ink)]">{title}</div>
-      {description ? <p className="text-sm text-[var(--wp-secondary)]">{description}</p> : null}
+      <div className="text-sm font-medium text-primary">{title}</div>
+      {description ? <p className="text-sm text-secondary">{description}</p> : null}
       {action ? <div className="pt-2">{action}</div> : null}
     </div>
   );

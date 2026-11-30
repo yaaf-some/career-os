@@ -39,27 +39,27 @@ function GoalForm({ goal, onClose }: { goal: number | null; onClose?: () => void
     <form onSubmit={submit} className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1">
-          <span className="block text-xs text-[var(--wp-muted)]">Applications each week</span>
+          <span className="block text-xs text-muted">Applications each week</span>
           <Input
             type="number"
             inputMode="numeric"
             min={1}
             max={200}
-            className="min-h-11 w-28"
+            className="w-28"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
         </label>
-        <Button type="submit" variant="primary" className="min-h-11" disabled={!valid || save.isPending}>
+        <Button type="submit" variant="primary" disabled={!valid || save.isPending}>
           Save goal
         </Button>
         {goal !== null ? (
-          <Button variant="ghost" className="min-h-11" disabled={save.isPending} onClick={() => send(0)}>
+          <Button variant="ghost" disabled={save.isPending} onClick={() => send(0)}>
             Remove goal
           </Button>
         ) : null}
         {onClose ? (
-          <Button variant="ghost" className="min-h-11" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
         ) : null}
@@ -76,16 +76,16 @@ function StreakLine({ streak }: { streak: Streak }) {
       ? 'No streak yet. One step today starts one.'
       : `${days}-day streak${activeToday ? '' : '. Do one thing today to keep it.'}`;
   return (
-    <div className="space-y-0.5">
-      <p className="flex items-center gap-1.5 text-sm font-medium text-[var(--wp-ink)]">
+    <div className="space-y-1">
+      <p className="flex items-center gap-2 text-sm font-medium text-primary">
         <Flame
           aria-hidden="true"
           className="h-4 w-4 shrink-0"
-          style={{ color: days > 0 ? 'var(--hue-1)' : 'var(--wp-muted)' }}
+          style={{ color: days > 0 ? 'var(--hue-1)' : 'var(--text-muted)' }}
         />
         <span>{text}</span>
       </p>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <p className="text-xs text-muted">
         A day counts when you triage a job, move a stage, finish a follow-up or log activity.
       </p>
     </div>
@@ -111,10 +111,10 @@ export function GoalCard({
   const noun = (n: number) => (n === 1 ? 'application' : 'applications');
   return (
     <div className="relative" data-testid="goal-card">
-      <Section id="today-goal" title="This week" icon={Target} color="var(--hue-3)">
+      <Section id="today-goal" title="This week" icon={Target}>
         {goal === null ? (
           <>
-            <p className="text-sm text-[var(--wp-secondary)]">
+            <p className="text-sm text-secondary">
               {applied} {noun(applied)} so far. Set a weekly goal to track your pace.
             </p>
             <GoalForm goal={null} />
@@ -122,11 +122,11 @@ export function GoalCard({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-[var(--wp-ink)]">
+              <p className="text-sm font-medium text-primary">
                 {applied} of {goal} {noun(goal)}
               </p>
               {!editing ? (
-                <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setEditing(true)}>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
                   Edit goal
                 </Button>
               ) : null}
@@ -138,19 +138,19 @@ export function GoalCard({
               aria-valuemax={goal}
               aria-valuenow={Math.min(applied, goal)}
               aria-valuetext={`${applied} of ${goal} ${noun(goal)}`}
-              className="h-3 overflow-hidden rounded-full bg-[var(--wp-raised)]"
+              className="h-3 overflow-hidden rounded-full bg-raised"
             >
               <div
                 className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
                 style={{
                   width: `${Math.min(100, (applied / goal) * 100)}%`,
-                  backgroundColor: reached ? 'var(--wp-good)' : 'var(--hue-3)',
+                  backgroundColor: reached ? 'var(--status-good)' : 'var(--hue-3)',
                 }}
               />
             </div>
-            <p className="text-xs text-[var(--wp-secondary)]">
+            <p className="text-xs text-secondary">
               {reached
-                ? 'Goal reached. Nice work.'
+                ? 'Goal reached.'
                 : `${goal - applied} to go before Monday.`}
             </p>
             {editing ? <GoalForm goal={goal} onClose={() => setEditing(false)} /> : null}

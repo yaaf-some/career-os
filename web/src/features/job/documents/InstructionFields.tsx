@@ -19,8 +19,8 @@ function CharCount({ value }: { value: string }) {
   const used = charCount(value);
   return (
     <span
-      className={`font-mono-meta text-[11px] ${
-        used > MAX_INSTRUCTION_CHARS ? 'text-[var(--wp-bad)]' : 'text-[var(--wp-muted)]'
+      className={`font-mono-meta text-xs ${
+        used > MAX_INSTRUCTION_CHARS ? 'text-bad' : 'text-muted'
       }`}
     >
       {used} / {MAX_INSTRUCTION_CHARS}
@@ -37,7 +37,7 @@ export function OneOffInstructions({
 }) {
   return (
     <div className="space-y-2">
-      <label className="block space-y-1.5">
+      <label className="block space-y-2">
         <span className="flex items-center justify-between gap-2 text-xs font-medium">
           <span>Instructions for this version</span>
           <CharCount value={value} />
@@ -50,20 +50,20 @@ export function OneOffInstructions({
           onChange={(e) => onChange(e.target.value)}
         />
       </label>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {SUGGESTIONS.map((text) => (
           <button
             key={text}
             type="button"
             disabled={value.includes(text)}
             onClick={() => onChange([value.trim(), text].filter(Boolean).join('\n'))}
-            className="tap-control rounded-full border border-transparent bg-[var(--wp-accent-soft)] px-2.5 py-1 text-left text-xs text-[var(--wp-accent)] disabled:opacity-45"
+            className="tap-control min-h-control-sm rounded-full border border-transparent bg-raised px-3 py-1 text-left text-xs text-secondary hover:text-primary disabled:opacity-45"
           >
             + {text.replace(/\.$/, '')}
           </button>
         ))}
       </div>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <p className="text-xs text-muted">
         Instructions change tone, emphasis, length and order. They are never used as facts: to add
         something new, put it in your profile first.
       </p>
@@ -81,14 +81,14 @@ export function StandingInstructions() {
   const dirty = draft !== null && draft.trim() !== saved;
 
   return (
-    <details className="rounded-[12px] border border-[var(--wp-hairline)] bg-[var(--wp-raised)] px-3">
-      <summary className="flex cursor-pointer flex-wrap items-center gap-2 py-2.5 text-xs font-medium">
+    <details className="rounded-md bg-raised px-3">
+      <summary className="flex cursor-pointer flex-wrap items-center gap-2 py-3 text-xs font-medium">
         <span>Standing instructions</span>
         {saved ? <Badge variant="success">On for every job</Badge> : null}
         {dirty ? <Badge variant="warning">Not saved</Badge> : null}
       </summary>
       <div className="space-y-2 pb-3">
-        <div className="flex items-center justify-between gap-2 text-xs text-[var(--wp-muted)]">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
           <span>Applied to every new version, for all jobs.</span>
           <CharCount value={value} />
         </div>
@@ -113,7 +113,7 @@ export function StandingInstructions() {
             {save.isPending ? 'Saving…' : 'Save standing instructions'}
           </Button>
           {dirty ? (
-            <span className="text-xs text-[var(--wp-warn)]">
+            <span className="text-xs text-warn">
               New versions use the saved text until you save.
             </span>
           ) : null}

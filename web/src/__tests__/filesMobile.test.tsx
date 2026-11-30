@@ -5,7 +5,7 @@ import { searchJobs } from '@/components/paletteTargets';
 import { shortcutLabel } from '@/components/shortcutLabel';
 import type { FilesJob } from '@/features/files/api';
 import { matchJobs } from '@/features/files/generated/GeneratedDocsPanel';
-import { ACCENTS, ACCENT_KEY, DENSITY_KEY, readAccent, saveDensity } from '@/features/settings/appearance/prefs';
+import { DENSITY_KEY, readDensity, saveDensity } from '@/features/settings/appearance/prefs';
 import { testingWindowLabel, withGoogleAccount } from '@/features/settings/connections/google';
 
 afterEach(() => {
@@ -80,7 +80,6 @@ describe('shortcut label', () => {
 });
 
 describe('appearance preferences', () => {
-  const css = readFileSync(`${process.cwd()}/src/index.css`, 'utf8');
   const html = readFileSync(`${process.cwd()}/index.html`, 'utf8');
   const boot = readFileSync(`${process.cwd()}/public/boot.js`, 'utf8');
 
@@ -89,46 +88,15 @@ describe('appearance preferences', () => {
     vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
       throw new Error('blocked');
     });
-    expect(readAccent()).toBe('terracotta');
+    expect(readDensity()).toBe('comfortable');
     expect(() => saveDensity('compact')).not.toThrow();
     expect(document.documentElement.dataset.density).toBe('compact');
     delete document.documentElement.dataset.density;
   });
 
-  it('is applied before paint with the same storage keys', () => {
+  it('is applied before paint with the same storage key', () => {
     expect(html).toContain('<script src="/boot.js"></script>');
-    expect(boot).toContain(`localStorage.getItem('${ACCENT_KEY}')`);
     expect(boot).toContain(`localStorage.getItem('${DENSITY_KEY}')`);
-  });
-
-  const luminance = (hex: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const contrast = (a: string, b: string) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-    return (hi + 0.05) / (lo + 0.05);
-  };
-  const pair = (block: string, token: string) => {
-    const match = block.match(new RegExp(`${token}: light-dark\\((#\\w{6}), (#\\w{6})\\)`));
-    if (!match) throw new Error(`${token} not found`);
-    return [match[1], match[2]];
-  };
-
-  it.each(ACCENTS.map((a) => a.value))('%s is readable in light and dark', (accent) => {
-    const start = css.indexOf(`[data-accent-swatch="${accent}"] {`);
-    expect(start).toBeGreaterThan(-1);
-    const block = css.slice(start, css.indexOf('}', start));
-    const root = css.slice(0, css.indexOf('}'));
-    const color = pair(block, '--wp-accent');
-    const ink = pair(block, '--wp-accent-ink');
-    for (const token of ['--wp-surface', '--wp-canvas']) {
-      const paper = pair(root, token);
-      for (const mode of [0, 1]) expect(contrast(color[mode], paper[mode])).toBeGreaterThanOrEqual(4.5);
-    }
-    for (const mode of [0, 1]) expect(contrast(color[mode], ink[mode])).toBeGreaterThanOrEqual(4.5);
+    expect(boot).not.toContain('career-os-accent');
   });
 });

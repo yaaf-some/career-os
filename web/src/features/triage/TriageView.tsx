@@ -3,20 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useJobsQuery } from '@/api/queries';
 import type { JobSummary } from '@/api/types';
 import { useAppActions } from '@/components/AppShell';
-import {
-  Button,
-  Empty,
-  Input,
-  Notice,
-  PageHeader,
-  ScoreRing,
-  SegmentedControl,
-  Sheet,
-  SheetClose,
-  SheetTitle,
-  Skeleton,
-  Switch,
-} from '@/components/ui';
+import { Button, Empty, Input, Notice, PageHeader, ScoreRing, SegmentedControl, Sheet, SheetClose, SheetTitle, Skeleton, Switch, buttonClass } from '@/components/ui';
 import { ActionDock } from './ActionDock';
 import type { VerdictAction } from './api';
 import { canAnimate, CardStack, type CardExit } from './CardStack';
@@ -33,7 +20,7 @@ import { TriageList } from './TriageList';
 import { UndoHistory } from './UndoHistory';
 import { describeEntry, useVerdicts, type BulkFailure } from './verdictStore';
 
-const headerButton = 'tap-control paper-sheet relative flex h-11 w-11 items-center justify-center rounded-[12px] text-[var(--wp-ink)]';
+const headerButton = buttonClass('secondary', 'icon', 'relative h-control w-control');
 
 /** True while a keystroke belongs to a field, a dialog or the browser. */
 function shortcutBlocked(e: KeyboardEvent): boolean {
@@ -199,7 +186,7 @@ export function TriageView({
   const left =
     jobs.length === queue.length ? `${queue.length} left` : `${jobs.length} of ${queue.length} shown`;
   const lastVerdict = latest ? (
-    <p role="status" className="min-w-0 truncate text-sm text-[var(--wp-secondary)]">
+    <p role="status" className="min-w-0 truncate text-sm text-secondary">
       {describeEntry(latest)}
     </p>
   ) : null;
@@ -220,23 +207,23 @@ export function TriageView({
               { value: 'deck', label: 'Deck' },
               { value: 'list', label: 'List' },
             ]}
-            className="[&>button]:min-h-9 [&>button]:min-w-16"
+            className="[&>button]:min-w-16"
           />
         }
       />
 
       <div className="flex items-center justify-between gap-2">
-        <p className="min-w-0 text-xs text-[var(--wp-secondary)]" data-testid="triage-counts">
+        <p className="min-w-0 text-xs text-secondary" data-testid="triage-counts">
           {jobsQuery.data ? (
             <>
-              <span className="block font-medium text-[var(--wp-ink)]">{left}</span>
+              <span className="block font-medium text-primary">{left}</span>
               <span className="block">{decidedCount} decided this session</span>
             </>
           ) : null}
         </p>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={openQuickAdd} aria-label="Add job URL" className={headerButton}>
-            <Plus className="h-5 w-5" />
+            <Plus className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -244,7 +231,7 @@ export function TriageView({
             aria-label="Browse queue"
             className={headerButton}
           >
-            <List className="h-5 w-5" />
+            <List className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -252,7 +239,7 @@ export function TriageView({
             aria-label="Undo history"
             className={headerButton}
           >
-            <History className="h-5 w-5" />
+            <History className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -261,16 +248,16 @@ export function TriageView({
             aria-expanded={filtersOpen}
             className={headerButton}
           >
-            <SlidersHorizontal className="h-5 w-5" />
+            <SlidersHorizontal className="h-4 w-4" />
             {filtering || prefs.sort !== 'score' ? (
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--wp-accent)]" />
+              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent" />
             ) : null}
           </button>
         </div>
       </div>
 
       {filtersOpen ? (
-        <div className="paper-sheet space-y-3 rounded-[14px] p-3" data-testid="triage-filters">
+        <div className="paper-sheet space-y-3 rounded-lg p-3" data-testid="triage-filters">
           <Input
             type="search"
             aria-label="Search the queue"
@@ -294,7 +281,7 @@ export function TriageView({
                 { value: 'newest', label: 'Newest' },
               ]}
             />
-            <label className="flex min-h-11 items-center gap-2 text-sm">
+            <label className="flex min-h-control items-center gap-2 text-sm">
               Hide dealbreakers
               <Switch
                 ariaLabel="Hide dealbreakers"
@@ -310,7 +297,7 @@ export function TriageView({
       ) : null}
 
       <div
-        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--wp-raised)]"
+        className="h-1.5 w-full overflow-hidden rounded-full bg-raised"
         role="progressbar"
         aria-label="Share of the queue decided"
         aria-valuemin={0}
@@ -318,7 +305,7 @@ export function TriageView({
         aria-valuenow={Math.round(progress)}
       >
         <div
-          className="h-full rounded-full bg-[var(--wp-good)] [transition:width_300ms_var(--ease-calm)]"
+          className="h-full rounded-full bg-good [transition:width_300ms_var(--ease-calm)] motion-reduce:[transition:none]"
           style={{ width: `${progress}%` }}
         />
       </div>
@@ -333,14 +320,14 @@ export function TriageView({
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setFailures([])} className="mt-1 min-h-8 font-medium underline">
+          <button type="button" onClick={() => setFailures([])} className="mt-1 min-h-control-sm font-medium underline">
             Dismiss
           </button>
         </Notice>
       ) : null}
 
       {jobsQuery.isLoading ? (
-        <Skeleton className="h-96 w-full rounded-[22px]" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       ) : jobsQuery.isError && !jobsQuery.data ? (
         <Empty
           title="Could not load your jobs"
@@ -357,7 +344,7 @@ export function TriageView({
           {latest ? (
             <div className="flex items-center justify-center gap-3">
               {lastVerdict}
-              <Button className="min-h-11" onClick={undoLatest} aria-label="Undo">
+              <Button onClick={undoLatest} aria-label="Undo">
                 <Undo2 className="h-4 w-4" />
                 Undo
               </Button>
@@ -392,9 +379,9 @@ export function TriageView({
             onOpen={onSelectRole}
           />
           {latest ? (
-            <div className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-[14px] py-1.5 pl-4 pr-2 md:bottom-3">
+            <div className="paper-sheet sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg py-2 pl-4 pr-2 md:bottom-3">
               {lastVerdict}
-              <Button className="min-h-11 shrink-0" onClick={undoLatest} aria-label="Undo">
+              <Button className="shrink-0" onClick={undoLatest} aria-label="Undo">
                 <Undo2 className="h-4 w-4" />
                 Undo
               </Button>
@@ -418,7 +405,7 @@ export function TriageView({
           {current ? (
             <div
               ref={dockRef}
-              className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-2 bg-[var(--wp-canvas)] px-2 pb-1 md:bottom-0"
+              className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-2 bg-canvas px-2 pb-1 md:bottom-0"
             >
               <ActionDock
                 status={lastVerdict}
@@ -449,16 +436,16 @@ export function TriageView({
         ariaLabel="Queue browser"
         maxWidthClass="md:max-w-md"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
           <div className="flex items-center justify-between">
-            <SheetTitle className="text-base font-medium">Queue browser</SheetTitle>
-            <SheetClose className="tap-control min-h-11 rounded-[10px] bg-[var(--wp-raised)] px-4 text-xs font-medium">
+            <SheetTitle className="text-sm font-medium">Queue browser</SheetTitle>
+            <SheetClose className={buttonClass('tonal')}>
               Done
             </SheetClose>
           </div>
-          <div className="paper-sheet min-h-0 flex-1 divide-y divide-[var(--wp-hairline)] overflow-y-auto rounded-[14px]">
+          <div className="paper-sheet min-h-0 flex-1 divide-y divide-hairline overflow-y-auto rounded-lg">
             {jobs.length === 0 ? (
-              <div className="p-6 text-center text-xs text-[var(--wp-muted)]">
+              <div className="p-6 text-center text-xs text-muted">
                 No jobs waiting for review
               </div>
             ) : (
@@ -471,11 +458,11 @@ export function TriageView({
                     changePrefs({ mode: 'deck' });
                     setBrowserOpen(false);
                   }}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-[var(--wp-raised)]/45"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-row text-left hover:bg-raised/45"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{j.title}</span>
-                    <span className="block truncate text-xs text-[var(--wp-muted)]">
+                    <span className="block truncate text-xs text-muted">
                       {[j.company, j.location].filter(Boolean).join(' · ')}
                     </span>
                   </span>

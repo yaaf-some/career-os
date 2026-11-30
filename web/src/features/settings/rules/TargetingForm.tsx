@@ -170,7 +170,7 @@ export function TargetingForm({
           onChange={(hard_dealbreakers) => set({ hard_dealbreakers })}
           hint="A match caps the score at 35 and suggests skipping."
           placeholder="Add a dealbreaker"
-          color="var(--wp-bad)"
+          color="var(--status-bad)"
         />
         <ChipsInput
           label="Boosts"
@@ -178,7 +178,7 @@ export function TargetingForm({
           onChange={(positive_boosts) => set({ positive_boosts })}
           hint="Signs of a good fit."
           placeholder="Add a boost"
-          color="var(--wp-good)"
+          color="var(--status-good)"
         />
       </Group>
 
@@ -219,7 +219,7 @@ export function TargetingForm({
           emptyNote="Titles at these levels are dropped."
           defaults={defaults.excludedSeniority}
           replacesDefaults
-          color="var(--wp-warn)"
+          color="var(--status-warn)"
         />
         <ChipsInput
           label="Excluded fields"
@@ -228,7 +228,7 @@ export function TargetingForm({
           emptyNote="Titles in these fields are dropped, by the usual words for each."
           defaults={defaults.excludedDomains}
           replacesDefaults
-          color="var(--wp-bad)"
+          color="var(--status-bad)"
         />
         <div className="grid grid-cols-2 gap-2">
           <NumberField

@@ -12,16 +12,13 @@ const claims = (count: number) => (count === 1 ? '1 claim' : `${count} claims`);
 
 function FlagList({ flags, className }: { flags: GroundingFlag[]; className?: string }) {
   return (
-    <ul className={`space-y-2 ${className ?? ''}`} data-testid="grounding-flags">
+    <ul className={`divide-y divide-hairline ${className ?? ''}`} data-testid="grounding-flags">
       {flags.map((flag, i) => (
-        <li
-          key={i}
-          className="rounded-[12px] border border-[var(--wp-hairline)] p-3 text-left text-xs"
-        >
-          <div className="break-words font-medium text-[var(--wp-ink)]">
+        <li key={i} className="py-3 text-left text-xs">
+          <div className="break-words font-medium text-primary">
             {DOC_NAMES[flag.doc] ?? flag.doc}: {flag.reason}
           </div>
-          <p className="mt-1 break-words text-[var(--wp-secondary)]">{flag.item}</p>
+          <p className="mt-1 break-words text-secondary">{flag.item}</p>
         </li>
       ))}
     </ul>
@@ -53,7 +50,7 @@ export function ReviewCard({ jobId, version }: { jobId: string; version: TailorV
       <h3 className="text-sm font-medium">
         {version.exported ? 'Exported with flagged claims' : 'Held back for review'}
       </h3>
-      <p className="text-xs text-[var(--wp-muted)]">
+      <p className="text-xs text-muted">
         The fact check could not trace {claims(flags.length)} to the facts cited.
         {version.exported
           ? ' Fix them in Google Docs before you send anything.'
@@ -62,7 +59,7 @@ export function ReviewCard({ jobId, version }: { jobId: string; version: TailorV
       <FlagList flags={flags} />
       {version.exported ? null : (
         <Button
-          className="min-h-11 w-full"
+          className="w-full"
           disabled={exporter.isPending}
           onClick={() => {
             confirmKey.current = newIdempotencyKey();

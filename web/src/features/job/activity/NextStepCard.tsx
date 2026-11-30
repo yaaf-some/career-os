@@ -52,10 +52,9 @@ export function NextStepCard({ job }: { job: JobDetail }) {
       id="activity-next"
       title="Next step"
       icon={AlarmClock}
-      color="var(--hue-1)"
       trailing={
         due ? (
-          <Badge variant={isAfterNow(due) ? 'brand' : 'danger'}>
+          <Badge variant={isAfterNow(due) ? 'neutral' : 'danger'}>
             {isAfterNow(due) ? 'Follow up' : 'Overdue'} · {formatWhen(due)}
           </Badge>
         ) : null
@@ -69,28 +68,27 @@ export function NextStepCard({ job }: { job: JobDetail }) {
         />
       ) : null}
       {data && !data.applicationId ? (
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           This job isn’t in your pipeline yet. Saving a follow-up or notes adds it as Saved.
         </p>
       ) : null}
       <form onSubmit={submit} className="space-y-3">
         <div className="space-y-2">
           <label className="block space-y-1">
-            <span className="text-xs text-[var(--wp-muted)]">Follow up on</span>
+            <span className="text-xs text-muted">Follow up on</span>
             <Input
               type="datetime-local"
-              className="block min-h-11 min-w-0 max-w-full appearance-none"
+              className="block min-w-0 max-w-full appearance-none"
               value={followUp}
               disabled={!data}
               onChange={(e) => setFollowUpDraft(e.target.value)}
             />
           </label>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {QUICK.map((quick) => (
               <Button
                 key={quick.days}
                 size="sm"
-                className="min-h-10"
                 disabled={!data}
                 onClick={() => setFollowUpDraft(morningIn(quick.days))}
               >
@@ -101,7 +99,6 @@ export function NextStepCard({ job }: { job: JobDetail }) {
               <Button
                 size="sm"
                 variant="ghost"
-                className="min-h-10"
                 onClick={() => setFollowUpDraft('')}
               >
                 Clear date
@@ -110,7 +107,7 @@ export function NextStepCard({ job }: { job: JobDetail }) {
           </div>
         </div>
         <label className="block space-y-1">
-          <span className="text-xs text-[var(--wp-muted)]">Application notes</span>
+          <span className="text-xs text-muted">Application notes</span>
           <Textarea
             rows={3}
             placeholder="Where things stand, who to nudge, what to ask"
@@ -120,10 +117,10 @@ export function NextStepCard({ job }: { job: JobDetail }) {
             onChange={(e) => setNotesDraft(e.target.value)}
           />
         </label>
-        <Button type="submit" className="min-h-11" disabled={!dirty || save.isPending}>
+        <Button type="submit" disabled={!dirty || save.isPending}>
           {save.isPending ? 'Saving…' : 'Save next step'}
         </Button>
-        <p className="text-xs text-[var(--wp-muted)]">
+        <p className="text-xs text-muted">
           Saving the date doesn’t create a calendar event; add a reminder below for that.
         </p>
         {save.isError ? <Notice tone="danger">{errorText(save.error)}</Notice> : null}

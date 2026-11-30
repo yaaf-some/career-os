@@ -40,7 +40,7 @@ function Wins({
     })),
   ].filter((chip) => chip.count > 0);
   return (
-    <Section id="today-wins" title="Small wins" icon={Trophy} color="var(--stage-offer)">
+    <Section id="today-wins" title="Small wins" icon={Trophy}>
       {chips.length > 0 ? (
         <ul aria-label="This week" className="flex flex-wrap gap-2">
           {chips.map((chip) => (
@@ -56,7 +56,7 @@ function Wins({
       )}
       {data.milestones.length > 0 ? (
         <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-[var(--wp-secondary)]">
+          <h4 className="text-xs font-medium text-secondary">
             Reached in the last 14 days
           </h4>
           <Rows>
@@ -67,7 +67,7 @@ function Wins({
                   role={`${stageStyle(stageFromApi(m.stage)).label} · ${m.role}`}
                   onOpen={() => onOpenJob(m.jobId, 'activity')}
                 />
-                <p className="pl-[52px] text-xs text-[var(--wp-muted)]">{formatWhen(m.reachedAt)}</p>
+                <p className="pl-13 text-xs text-muted">{formatWhen(m.reachedAt)}</p>
               </li>
             ))}
           </Rows>

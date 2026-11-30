@@ -119,7 +119,7 @@ export function CommandPalette({
       },
       {
         id: 'nav-files',
-        label: 'Go to Your files',
+        label: 'Go to Files',
         group: 'Navigate',
         keywords: 'files profile documents resume cover letter drive',
         icon: FolderOpen,
@@ -190,7 +190,7 @@ export function CommandPalette({
       },
       {
         id: 'toggle-theme',
-        label: resolved === 'dark' ? 'Switch to Warm Paper Light' : 'Switch to Warm Charcoal Dark',
+        label: resolved === 'dark' ? 'Switch to Warm Paper Light' : 'Switch to Monochrome Dark',
         group: 'Actions',
         keywords: 'theme appearance dark light mode',
         icon: resolved === 'dark' ? Sun : Moon,
@@ -275,10 +275,10 @@ export function CommandPalette({
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <div
-          className="flex items-center gap-2 border-b border-[var(--wp-hairline)] px-4 py-3"
+          className="flex items-center gap-2 border-b border-hairline px-4 py-3"
           onKeyDown={handleKeyDown}
         >
-          <Search className="h-4 w-4 shrink-0 text-[var(--wp-muted)]" />
+          <Search className="h-4 w-4 shrink-0 text-muted" />
           <Input
             type="text"
             autoFocus
@@ -286,7 +286,7 @@ export function CommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find a job, page or action…"
             aria-label="Search commands"
-            className="h-8 border-0 bg-transparent px-0 focus-visible:ring-0"
+            className="border-0 bg-transparent px-0 focus-visible:ring-0"
           />
           <span className="max-md:hidden">
             <Kbd>Esc</Kbd>
@@ -295,7 +295,7 @@ export function CommandPalette({
 
         <div className="max-h-[min(18rem,40dvh)] overflow-y-auto p-2" role="listbox" aria-label="Commands">
           {filtered.length === 0 ? (
-            <div className="px-3 py-6 text-center text-xs text-[var(--wp-muted)]">
+            <div className="px-3 py-6 text-center text-xs text-muted">
               No matching commands
             </div>
           ) : (
@@ -312,29 +312,29 @@ export function CommandPalette({
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={item.run}
                   className={cn(
-                    'flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-left text-sm transition-colors',
+                    'flex w-full items-center justify-between gap-3 rounded-md px-3 py-3 text-left text-sm transition-colors',
                     selected
-                      ? 'bg-[var(--wp-raised)] text-[var(--wp-ink)]'
-                      : 'text-[var(--wp-secondary)] hover:bg-[var(--wp-raised)]/60',
+                      ? 'bg-raised text-primary'
+                      : 'text-secondary hover:bg-raised/60',
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="flex min-w-0 items-center gap-3">
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0',
-                        selected ? 'text-[var(--wp-accent)]' : 'text-[var(--wp-muted)]',
+                        selected ? 'text-accent-strong' : 'text-muted',
                       )}
                     />
                     <span className="min-w-0">
                       <span className="block font-medium">{item.label}</span>
                       {item.detail ? (
-                        <span className="block truncate text-xs text-[var(--wp-muted)]">
+                        <span className="block truncate text-xs text-muted">
                           {item.detail}
                         </span>
                       ) : null}
                     </span>
                   </span>
-                  <span className="text-[11px] text-[var(--wp-muted)]">{item.group}</span>
+                  <span className="text-xs text-muted">{item.group}</span>
                 </button>
               );
             })

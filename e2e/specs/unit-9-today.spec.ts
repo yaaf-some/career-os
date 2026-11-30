@@ -108,12 +108,12 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
     const goal = today.getByTestId('goal-card');
     await goal.getByLabel('Applications each week').fill('1');
     await goal.getByRole('button', { name: 'Save goal' }).click();
-    await expect(goal.getByText('Goal reached. Nice work.')).toBeVisible();
+    await expect(goal.getByText('Goal reached.')).toBeVisible();
     await expect(goal.locator('.confetti-piece').first()).toBeAttached();
     await expect(goal.getByText(/-day streak/)).toBeVisible();
     await snapshot(page, 'today', project);
     await page.reload();
-    await expect(goal.getByText('Goal reached. Nice work.')).toBeVisible();
+    await expect(goal.getByText('Goal reached.')).toBeVisible();
     await expect(goal.locator('.confetti-piece')).toHaveCount(0);
 
     const funnel = today.getByRole('list', { name: 'Funnel' });
