@@ -131,7 +131,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 ## PR 2: API sources and a dry run (saves nothing)
 
 - [x] `discovery/sources/{arbeitnow,himalayas,adzuna}.rs`, each returning one `RawHit` type, with its credit and apply-link rule. Apply is always the source's own link. Himalayas and Adzuna rows never seed a board (F6).
-- [ ] **HN is not built.** It was in this PR; the owner's PR 2 task of 2026-11-30 lists only the three APIs above. Decision D waits for HN counts, so the owner says where it goes.
+- [ ] **HN is not built.** It was in this PR; the owner's PR 2 task of 2026-11-30 lists only the three APIs above. Decision D waits for HN counts. **Proposed, not yet approved by the owner:** its own small PR after this one and before PR 6, with its budget set then.
 - [x] API calls don't go through `Fetcher::page` (PR 1a), which applies robots.txt to every request: documented APIs follow their own terms (decision 3). `Fetcher::api` keeps the deny list, the address check, the pacer and the back-off, follows no redirect and retries nothing. Any failed call ends that source for the run.
 - [x] Limits a run, ours: Arbeitnow 3 pages, 5 s apart. Himalayas 20 calls, 2 s apart, up to 3 pages for each role and country. Adzuna 10 calls, 5 s apart, one page for each role and place. All first pages come before any second one. Roles are `roles.primary` then `roles.secondary`, else the role families.
 - [x] The rest of the deterministic target filter, added to PR 1b's title and level rules. Each dropped hit counts under **one** rule, the first in a fixed order that drops it (role family, level, exclusion, location, years), so a total can be explained. Only counts are kept, for EVO-11 and EVO-19 to reuse. EVO-11's other gates (work authorization, dealbreakers, the daily cap) are not built here.
@@ -276,7 +276,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 
 - **Remotive dropped** (owner, 2026-11-30): the whole domain is denied, its API too; the `sources.remotive` switch is gone, so a file that has one imports it as lost; the research notes left this plan (they are in #77).
 - **HN** is not built, as above.
-- **Size:** 1,578 lines against 1,090 (1,240, less Remotive's 150): 912 code and 666 tests. The budget still counted HN. This is more than 25% over, so **the owner is asked** before it goes further. The first version was 1,599; the simplification pass cut it to 1,553, and two review fixes (Executive, the household key) added 25.
+- **Size:** 1,578 lines against 1,090 (1,240, less Remotive's 150): 912 code and 666 tests. The budget still counted HN. This is more than 25% over. The coordinator was asked, stopped without answering and told the worker to decide. **The worker's choice: no cuts. The owner has not approved it**, and decides at review. The first version was 1,599; the simplification pass cut it to 1,553, and two review fixes (Executive, the household key) added 25.
 - **Never run against a live API.** Reply shapes come from the proposal's live checks (Arbeitnow, Himalayas) and from Adzuna's documentation. The Adzuna client has never had a real reply.
-- **Executive** joins the default excluded levels: Himalayas labels levels up to Executive, so a job labelled only that passed. A saved block keeps its own list.
+- **Executive** joins the default excluded levels: Himalayas labels levels up to Executive, so a job labelled only that passed. A saved block keeps its own list. The worker's choice, for the owner to confirm.
 - **Himalayas** is read without a key, so it shares one allowance with every other caller without one. It is skipped when remote jobs are off.
