@@ -232,6 +232,7 @@ dependencies = [
  "chrono",
  "html5gum",
  "rand",
+ "regex",
  "reqwest",
  "robotxt",
  "serde",

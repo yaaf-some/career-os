@@ -1,0 +1,26 @@
+{
+  "totalCount": 3,
+  "limit": 20,
+  "jobs": [
+    {
+      "guid": "https://example.com/himalayas/jobs/1",
+      "title": "Platform Engineer",
+      "companyName": "Acme",
+      "description": "<p>Keep it running.</p>",
+      "locationRestrictions": ["Examplia", "Testland"],
+      "seniority": ["Entry-level", "Mid-level"],
+      "applicationLink": "https://example.com/himalayas/apply/1",
+      "pubDate": 1700000000
+    },
+    {
+      "guid": "https://example.com/himalayas/jobs/2",
+      "title": "DevOps Engineer",
+      "companyName": "Globex",
+      "description": "<p>Requires 6+ years of experience.</p>",
+      "locationRestrictions": [],
+      "seniority": ["Senior"],
+      "applicationLink": "https://example.com/himalayas/apply/2"
+    },
+    { "guid": "3", "title": "", "applicationLink": "https://example.com/himalayas/apply/3" }
+  ]
+}

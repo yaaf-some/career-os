@@ -6,7 +6,7 @@
 mod ashby;
 mod detail;
 mod greenhouse;
-mod html;
+pub(crate) mod html;
 pub mod http;
 mod jsonld;
 mod lever;
