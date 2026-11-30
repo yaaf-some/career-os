@@ -65,7 +65,7 @@ Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b
 |---|---|---|---|
 | 1a | 600 (all of PR 1) | 656, measured | `robotxt` saved about 80 |
 | 1b | | 710 (815 measured) | 450 for settings, and 260 for the title and level filter, which moved here from PR 2 with its code |
-| 2 | 900 | 1,090 (1,553 measured, without HN) | with Adzuna; stated years, location and drop counts; 260 moved to 1b |
+| 2 | 900 | 1,090 (1,578 measured, without HN) | with Adzuna; stated years, location and drop counts; 260 moved to 1b |
 | 3 | 900 | 1,350 | |
 | 4 | 600 | 900 | |
 | 5 | 600 | 850 | |
@@ -117,7 +117,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 - [x] `discovery/settings.rs`, `profile/mod.rs`: the `discovery:` block on `TargetingConfig`, `redact` included; every source defaults to off; validation called from `profile/rules.rs`. No Telegram, Bluesky or Mastodon setting. No error repeats a value from the block.
 - [x] `discovery/filter.rs`, the title and level filter (owner direction, 2026-11-30). No job-title list is in code.
   - `role_families`: a broad list, matched on titles as whole words. Empty means `roles.primary` and `roles.secondary`.
-  - `excluded_levels`: by default senior, staff, principal, lead, manager and director.
+  - `excluded_levels`: by default senior, staff, principal, lead, manager, director and executive (added in PR 2).
   - `max_level` (default 2): a title whose **lowest** level number is higher is dropped, so III and above go, and "II/III" stays. A level is I to VI, `L3`, "level 3", or a single digit that ends the title.
   - Junior, associate, entry-level, graduate, I and II stay.
   - Exclusions from `scanner_filters` apply too. The live scan's use of them doesn't change.
@@ -138,6 +138,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
   - **Level** also drops a job when every level label the source gives is an excluded one.
   - **Location:** a remote job passes when `include_remote` is on. Any other passes when it states no place, when the source was asked for the place (Adzuna), when no search location is set, or when its place holds a location's name (the label before any comma) as whole words.
   - **Years:** the lowest figure the posting asks for, above `candidate.years_of_experience` plus `years_tolerance`. It reads text as the live scan's `extractYoe` does. No stated years, or no candidate years, drops nothing. `scanner_filters.max_yoe` stays the live scan's own.
+- [x] **Keys:** `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` in `.env` are used for the admin's run only, like other personal settings there. A household user's run skips Adzuna.
 - [x] `--discovery-dry-run [--db <id>] [--source <name>]`: **counts only** per source (requests, rows, repeats, matching, matching on a known ATS board, drops per rule). It opens the database read-only and writes nothing. It needs `DISCOVERY_ENABLED`, `discovery.enabled` and the source's switch.
 - **Tests for the filter:** the years and location rules; a posting with no stated years stays; the live scan's years cases; the counts add up.
 - **Tests per source:** good, empty, changed shape, 429, 401, 403 and 503; paging and the nightly cap stop it; no error repeats a reply; Adzuna keys never appear in errors or `Debug` output; fixtures are invented.
@@ -275,6 +276,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 
 - **Remotive dropped** (owner, 2026-11-30): the whole domain is denied, its API too; the `sources.remotive` switch is gone, so a file that has one imports it as lost; the research notes left this plan (they are in #77).
 - **HN** is not built, as above.
-- **Size:** 1,553 lines against 1,090 (1,240, less Remotive's 150), after the simplification pass (the first version was 1,599). The budget still counted HN.
+- **Size:** 1,578 lines against 1,090 (1,240, less Remotive's 150): 912 code and 666 tests. The budget still counted HN. This is more than 25% over, so **the owner is asked** before it goes further. The first version was 1,599; the simplification pass cut it to 1,553, and two review fixes (Executive, the household key) added 25.
 - **Never run against a live API.** Reply shapes come from the proposal's live checks (Arbeitnow, Himalayas) and from Adzuna's documentation. The Adzuna client has never had a real reply.
+- **Executive** joins the default excluded levels: Himalayas labels levels up to Executive, so a job labelled only that passed. A saved block keeps its own list.
 - **Himalayas** is read without a key, so it shares one allowance with every other caller without one. It is skipped when remote jobs are off.

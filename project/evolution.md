@@ -60,7 +60,7 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
   - **EVO-18** AI-led discovery, run locally, nightly.
     - **Plan:** the local model turns the targets file and triage outcomes into search queries, ATS domains and companies.
     - **Find:** self-hosted SearXNG; ATS probing (Common Crawl URL index; it has no US Lever boards, and a Comeet provider is deferred); aggregator APIs (Adzuna, Arbeitnow, Himalayas); job-alert emails (LinkedIn, Indeed, Wellfound) through the existing Gmail integration, read by the local model; HN "Who is Hiring". Bluesky and Mastodon are decided after the HN results. Telegram is dropped (its terms forbid it).
-    - **Filter:** broad role families matched on titles, from the targets file. By default senior, staff, principal, lead, manager, director and level III and above are left out, as are postings that state more years than the candidate has plus one.
+    - **Filter:** broad role families matched on titles, from the targets file. By default senior, staff, principal, lead, manager, director, executive and level III and above are left out, as are postings that state more years than the candidate has plus one.
     - **Site terms:** a site's terms decide, not only its robots.txt. Remotive is dropped for that reason (2026-11-30): its terms bar automated site access, and its free data is a tiny sample.
     - **Libraries** (AGENTS.md rule 6): `robotxt` for robots.txt, `regex` for stated years, `mail-parser` for alert mail, `tokio-tungstenite` if Lightpanda is built. The gateway is our own.
     - **Read:** code fetches through the guarded client, with Lightpanda for JavaScript pages if enough need it. The model extracts into the schema with verbatim quotes and has no tools.

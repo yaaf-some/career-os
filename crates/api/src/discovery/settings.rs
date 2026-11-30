@@ -9,13 +9,15 @@ use utoipa::ToSchema;
 use crate::profile::rules::{clean_list, squash};
 
 /// The levels left out unless the file says otherwise (owner, 2026-11-30).
-const DEFAULT_EXCLUDED_LEVELS: [&str; 6] = [
+/// "executive" is the level a job source puts above director.
+const DEFAULT_EXCLUDED_LEVELS: [&str; 7] = [
     "senior",
     "staff",
     "principal",
     "lead",
     "manager",
     "director",
+    "executive",
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]

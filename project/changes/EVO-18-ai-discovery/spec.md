@@ -142,7 +142,7 @@ discovery:
     # bluesky and mastodon get a setting only if they are built (later decision D)
   filter:                      # owner direction, 2026-11-30
     role_families: []          # matched on titles; empty means the target roles
-    excluded_levels: [senior, staff, principal, lead, manager, director]
+    excluded_levels: [senior, staff, principal, lead, manager, director, executive]
     max_level: 2               # keeps I and II; drops III and above
     years_tolerance: 1         # stated years allowed above the candidate's
 ```

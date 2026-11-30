@@ -334,6 +334,9 @@ mod tests {
         for (labels, expected) in [
             (&["Senior"][..], level),
             (&["Manager", "Director"], level),
+            (&["Executive"], level),
+            (&["Senior", "Executive"], level),
+            (&["Director", "Executive"], level),
             (&["Mid-level", "Senior"], None),
             (&["Entry-level"], None),
             (&[], None),

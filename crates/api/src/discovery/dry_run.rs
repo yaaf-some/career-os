@@ -40,13 +40,13 @@ pub async fn run(
         }
         return Ok(why);
     }
-    let (database, data_dir) = user_paths(config, user).await?;
+    let (database, data_dir, admin) = user_paths(config, user).await?;
     let pool = open_read_only(&database).await?;
     let profile = load_effective_profile(&pool, &data_dir).await;
     let targeting = profile.targeting.as_ref().context(
         "no targets could be read: check the targets file, or the rules saved in Settings",
     )?;
-    let keys = config.discovery.adzuna.as_ref();
+    let keys = adzuna_keys(config, admin);
     report(&Fetcher::new()?, SourceId::api, targeting, keys, only).await
 }
 
@@ -60,9 +60,23 @@ async fn open_read_only(url: &str) -> anyhow::Result<SqlitePool> {
     Ok(pool.connect_with(options).await?)
 }
 
-/// A user's database and profile folder, as `users::Registry` opens them.
-async fn user_paths(config: &AppConfig, user: Option<&str>) -> anyhow::Result<(String, PathBuf)> {
-    let admin = || (config.database_url.clone(), config.data_dir.clone());
+/// The Adzuna key, or why there is none. Personal settings in `.env` are the
+/// admin's alone, as in `users::Registry`.
+fn adzuna_keys(config: &AppConfig, admin: bool) -> Result<&AdzunaKeys, &'static str> {
+    if !admin {
+        return Err("the Adzuna key is the admin's");
+    }
+    let keys = config.discovery.adzuna.as_ref();
+    keys.ok_or("no key (set ADZUNA_APP_ID and ADZUNA_APP_KEY)")
+}
+
+/// A user's database and profile folder, as `users::Registry` opens them, and
+/// whether they are the admin's.
+async fn user_paths(
+    config: &AppConfig,
+    user: Option<&str>,
+) -> anyhow::Result<(String, PathBuf, bool)> {
+    let admin = || (config.database_url.clone(), config.data_dir.clone(), true);
     let Some(id) = user else {
         return Ok(admin());
     };
@@ -74,7 +88,7 @@ async fn user_paths(config: &AppConfig, user: Option<&str>) -> anyhow::Result<(S
             .await?;
     match found {
         Some((role, _, _)) if role == ROLE_ADMIN => Ok(admin()),
-        Some((_, Some(database), Some(dir))) => Ok((database, dir.into())),
+        Some((_, Some(database), Some(dir))) => Ok((database, dir.into(), false)),
         _ => bail!("no database and profile folder for user {id}"),
     }
 }
@@ -84,7 +98,7 @@ fn skip(
     source: SourceId,
     on: &DiscoverySources,
     search: &Search,
-    keys: Option<&AdzunaKeys>,
+    keys: Result<&AdzunaKeys, &'static str>,
 ) -> Option<&'static str> {
     let switched_on = match source {
         SourceId::Arbeitnow => on.arbeitnow,
@@ -97,7 +111,7 @@ fn skip(
         SourceId::Himalayas if !search.include_remote => {
             Some("remote jobs are off, and it lists no others")
         }
-        SourceId::Adzuna if keys.is_none() => Some("no key (set ADZUNA_APP_ID and ADZUNA_APP_KEY)"),
+        SourceId::Adzuna if keys.is_err() => keys.err(),
         _ if search.roles.is_empty() => Some("the targets name no role"),
         SourceId::Adzuna if search.places.is_empty() => Some("the targets name no search location"),
         _ => None,
@@ -108,7 +122,7 @@ async fn report(
     fetcher: &Fetcher,
     api: impl Fn(SourceId) -> Api,
     targeting: &TargetingConfig,
-    keys: Option<&AdzunaKeys>,
+    keys: Result<&AdzunaKeys, &'static str>,
     only: Option<&str>,
 ) -> anyhow::Result<String> {
     let names = SourceId::ALL.map(SourceId::name);
@@ -152,8 +166,8 @@ async fn report(
         let read = match (source, keys) {
             (SourceId::Arbeitnow, _) => arbeitnow::read(fetcher, &api).await,
             (SourceId::Himalayas, _) => himalayas::read(fetcher, &api, &search).await,
-            (SourceId::Adzuna, Some(keys)) => adzuna::read(fetcher, &api, &search, keys).await,
-            (SourceId::Adzuna, None) => continue,
+            (SourceId::Adzuna, Ok(keys)) => adzuna::read(fetcher, &api, &search, keys).await,
+            (SourceId::Adzuna, Err(_)) => continue,
         };
         out.push_str(&counts(source, &read, &filter));
     }
@@ -251,7 +265,8 @@ mod tests {
         .await;
         let fetcher = Fetcher::loopback();
         let api = |_| local(&base, 20);
-        let out = report(&fetcher, api, &targeting, keys.as_ref(), only).await;
+        let keys = keys.as_ref().ok_or("no key");
+        let out = report(&fetcher, api, &targeting, keys, only).await;
         let asked = asked.lock().unwrap().len();
         (out, asked)
     }
@@ -377,7 +392,11 @@ mod tests {
         let off = run(&config, Some("nobody"), None).await.unwrap();
         assert!(off.starts_with("DISCOVERY_ENABLED is not true"), "{off}");
         config.discovery.enabled = true;
-        for user in [None, Some("u1")] {
+        // Only the admin's run gets the key.
+        config.discovery.adzuna = Some(keys());
+        for (user, admin) in [(None, true), (Some("u1"), false)] {
+            assert_eq!(user_paths(&config, user).await.unwrap().2, admin);
+            assert_eq!(adzuna_keys(&config, admin).is_ok(), admin);
             let out = run(&config, user, None).await.unwrap();
             assert!(out.starts_with("discovery.enabled is not true"), "{out}");
         }
