@@ -29,6 +29,8 @@ Self-hosted single-user job-search operating system (`crates/`, `web/`, `scanner
 
 5. **Git & PR Discipline (CRITICAL):** NEVER push directly to `main` and NEVER force-push (`--force` / `--force-with-lease`). Always branch, open a PR, keep `CI Gate` green (add follow-up commits rather than amending pushed history), and never auto-merge without explicit owner approval or the `automerge` workflow.
 
+6. **Libraries over hand-written code (when they genuinely help):** Prefer a well-maintained library (or a small existing image) to writing our own when it means less code to own, better correctness or security, or easier operation. Before adding one, check: licence (permissive or compatible), maintenance (recent releases, more than one maintainer where possible), size and transitive dependencies, and that it passes the supply-chain gates (`cargo audit`, `npm audit`, Trivy for images). Pin versions. Say in the PR what the library replaces and why. Don't add one for a few lines of code, or where it widens the attack surface more than it saves.
+
 ## UI Design Contract (web/, EVO-12)
 
 1. **Tokens only.** Colors, radii and type come from the semantic tokens in `web/src/index.css` (`--bg-canvas`, `--bg-surface`, `--bg-raised`, `--border-hairline`, `--border-control`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent`, `--accent-strong`, status, stage and hue tokens), used through their Tailwind utilities (`bg-surface`, `text-muted`, `border-hairline`). No raw hex, `rgb()`, Tailwind palette colors (`bg-red-500`, `text-white`) or `-[var(--…)]` classes in `.ts`/`.tsx`. Inline `style` may reference a token with `var(--…)`.
