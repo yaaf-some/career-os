@@ -2,6 +2,7 @@
 //! https addresses and nothing else.
 
 use std::{
+    future::Future,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     sync::Arc,
     time::Duration,
@@ -20,6 +21,8 @@ pub const BOARD_MAX_BYTES: usize = 32 * 1024 * 1024;
 pub const OFFICES_MAX_BYTES: usize = 64 * 1024 * 1024;
 /// Body cap for any other page.
 pub const PAGE_MAX_BYTES: usize = 5 * 1024 * 1024;
+/// Hops `get_following` takes before it gives up.
+const MAX_REDIRECTS: usize = 3;
 const TIMEOUT: Duration = Duration::from_secs(30);
 const USER_AGENT: &str = "Mozilla/5.0 (compatible; career-os-scanner/0.1)";
 
@@ -134,7 +137,13 @@ pub struct Http {
 
 impl Http {
     pub fn new() -> Result<Self, ScanError> {
+        Self::with_user_agent(USER_AGENT)
+    }
+
+    /// The same guard under another name (EVO-18's discovery).
+    pub fn with_user_agent(user_agent: &str) -> Result<Self, ScanError> {
         let client = builder()
+            .user_agent(user_agent)
             .dns_resolver(Arc::new(PublicOnly))
             .build()
             .map_err(request_error)?;
@@ -147,7 +156,12 @@ impl Http {
 
     #[cfg(test)]
     pub fn loopback() -> Self {
-        let client = builder().build().unwrap();
+        Self::loopback_as(USER_AGENT)
+    }
+
+    #[cfg(test)]
+    pub fn loopback_as(user_agent: &str) -> Self {
+        let client = builder().user_agent(user_agent).build().unwrap();
         Self {
             client,
             loopback: true,
@@ -178,6 +192,40 @@ impl Http {
             }
             first => first,
         }
+    }
+
+    /// Opt-in: like `get`, but follows up to `MAX_REDIRECTS` redirects, and
+    /// never retries. Every URL, the first included, must pass the address
+    /// check and then `allow`, whose guard is held while that request runs.
+    /// Returns the body and the URL it came from.
+    pub async fn get_following<G, Fut>(
+        &self,
+        url: &str,
+        max_bytes: usize,
+        allow: impl Fn(Url) -> Fut,
+    ) -> Result<(Url, Vec<u8>), ScanError>
+    where
+        Fut: Future<Output = Result<G, ScanError>>,
+    {
+        let mut url = Url::parse(url).map_err(|_| ScanError::Refused("not a URL".into()))?;
+        for _ in 0..=MAX_REDIRECTS {
+            self.check(&url)?;
+            let _guard = allow(url.clone()).await?;
+            match self.get_once(url.clone(), max_bytes).await {
+                Ok(body) => return Ok((url, body)),
+                Err(ScanError::Status {
+                    status: 301 | 302 | 303 | 307 | 308,
+                    location: Some(next),
+                    ..
+                }) => {
+                    url = url
+                        .join(&next)
+                        .map_err(|_| ScanError::Refused("the redirect is not a URL".into()))?;
+                }
+                Err(err) => return Err(err),
+            }
+        }
+        Err(ScanError::Refused("too many redirects".into()))
     }
 
     async fn get_once(&self, url: Url, max_bytes: usize) -> Result<Vec<u8>, ScanError> {
