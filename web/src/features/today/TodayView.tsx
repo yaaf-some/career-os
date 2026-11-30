@@ -69,7 +69,7 @@ function Counts({ data }: { data: TodayBoard }) {
       <StatTile
         label="Follow-ups due"
         value={capped(data.followUpsDue.length, FOLLOW_UP_LIMIT)}
-        dot={data.followUpsDue.length > 0 ? 'var(--status-warn)' : undefined}
+        dot={data.followUpsDue.length > 0 ? 'warn' : undefined}
         onClick={() => scrollTo('today-followups')}
       />
       <StatTile
@@ -85,7 +85,7 @@ function Counts({ data }: { data: TodayBoard }) {
       <StatTile
         label="Saved, not applied"
         value={data.toApplyTotal}
-        dot="var(--stage-saved)"
+        dot="saved"
         onClick={() => scrollTo('today-apply')}
       />
     </div>

@@ -34,11 +34,11 @@ import {
 
 export type JobsViewMode = 'list' | 'pipeline';
 
-const TILES: readonly { id: StatusFilter | undefined; label: string; color: string }[] = [
-  { id: 'waiting', label: 'To review', color: 'var(--accent)' },
-  { id: 'pipeline', label: 'In pipeline', color: 'var(--stage-applied)' },
-  { id: 'skipped', label: 'Skipped', color: 'var(--stage-archived)' },
-  { id: undefined, label: 'All jobs', color: 'var(--stage-interview)' },
+const TILES: readonly { id: StatusFilter | undefined; label: string }[] = [
+  { id: 'waiting', label: 'To review' },
+  { id: 'pipeline', label: 'In pipeline' },
+  { id: 'skipped', label: 'Skipped' },
+  { id: undefined, label: 'All jobs' },
 ];
 
 const PAGE = 60;
@@ -237,7 +237,6 @@ export function JobsView({
             <StatTile
               key={tile.label}
               label={tile.label}
-              dot={tile.color}
               value={narrowed.filter((j) => matchesStatus(j, tile.id)).length}
               active={search.status === tile.id}
               onClick={() => change(parseJobsSearch({ ...search, status: tile.id }))}

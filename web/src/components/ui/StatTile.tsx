@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
+const DOTS = {
+  warn: 'bg-warn',
+  saved: 'bg-stage-saved',
+} as const;
+
 /**
- * One number with a label. Clickable with `onClick`. `dot` takes a status or
- * stage color token, and only when the number really carries that status.
+ * One number with a label. Clickable with `onClick`. Give it a `dot` only when
+ * the number really carries that status or stage.
  */
 export function StatTile({
   label,
@@ -14,7 +19,7 @@ export function StatTile({
 }: {
   label: string;
   value: ReactNode;
-  dot?: string;
+  dot?: keyof typeof DOTS;
   active?: boolean;
   onClick?: () => void;
 }) {
@@ -35,11 +40,7 @@ export function StatTile({
       </div>
       <div className="mt-2 flex items-center gap-2 text-xs font-medium text-secondary">
         {dot ? (
-          <span
-            aria-hidden="true"
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ backgroundColor: dot }}
-          />
+          <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', DOTS[dot])} />
         ) : null}
         <span>{label}</span>
       </div>
