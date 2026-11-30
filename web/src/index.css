@@ -175,6 +175,18 @@
   }
 }
 
+/*
+ * Base UI would inject this as an inline <style> (Select popup). The CSP allows
+ * none (EVO-16), so main.tsx sets CSPProvider disableStyleElements and the rule
+ * lives here.
+ */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}
+.base-ui-disable-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @layer components {
   .font-serif-title {
     font-family: var(--font-serif);

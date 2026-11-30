@@ -3,6 +3,7 @@ pub mod auth;
 pub mod comms;
 pub mod commute;
 pub mod contacts;
+pub mod csp_report;
 pub mod descriptions;
 pub mod files;
 pub mod health;
@@ -44,6 +45,7 @@ route_modules!(
     comms,
     commute,
     contacts,
+    csp_report,
     descriptions,
     files,
     health,

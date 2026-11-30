@@ -20,7 +20,7 @@ import {
   type EditableStatus,
   type ProfileDocItem,
 } from './api';
-import { SafeMarkdown } from './SafeMarkdown';
+import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import { describeSync, formatWhen } from './format';
 
 const LOOKS = {
@@ -239,7 +239,7 @@ export function DocumentCard({
                   className="max-h-96 overflow-y-auto"
                 >
                   {doc.content ? (
-                    <SafeMarkdown markdown={doc.content} />
+                    <UntrustedMarkdown source={doc.content} variant="document" />
                   ) : (
                     <p className="text-sm text-secondary">Nothing is in use.</p>
                   )}

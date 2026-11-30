@@ -8,7 +8,7 @@ The app was built for one person. The tailnet login check was its only defense, 
 
 ## Decision
 
-- **Identity:** a Tailscale login (the `Tailscale-User-Login` header that `tailscale serve` adds) listed in the control database's `users` table. Roles are `admin` (exactly one) and `user`. Statuses are `invited`, `active` and `disabled`.
+- **Identity:** a Tailscale login (the `Tailscale-User-Login` header that `tailscale serve` adds) listed in the control database's `users` table. Since EVO-3 the header name is configurable (`AUTH_USER_HEADER`, same default) and the admin env is `ALLOWED_AUTH_USER` (old name still accepted). Roles are `admin` (exactly one) and `user`. Statuses are `invited`, `active` and `disabled`.
 - **One SQLite database per user.** The control database (`career-os-control.db`, next to the main database) lists users and pending Google sign-ins. The admin's data is the existing `DATABASE_URL` file and `CAREER_OS_DATA_DIR`, so nothing is migrated. Each new user gets `users/<id>/data.db` and an empty `users/<id>/profile` folder in the same volume.
 - **Per-request state:** the login middleware looks up the caller and attaches a state that holds only that user's pool, profile folder, settings and Drive folders. Handlers read it through `UserState`; a guard test keeps routes from reading the base state.
 - **Personal env values belong to the admin:** `GOOGLE_DRIVE_*_FOLDER_ID`, `HOME_LOCATION_AREA`, `CAREER_OS_PROFILE_SUMMARY` and Linear apply to the admin only. Other users set their folders in their own settings.

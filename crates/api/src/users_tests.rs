@@ -37,7 +37,7 @@ fn config(dir: &std::path::Path, admin: Option<&str>, open: bool) -> AppConfig {
     AppConfig {
         database_url: format!("sqlite://{}/admin.db?mode=rwc", dir.display()),
         data_dir: dir.join("profile"),
-        allowed_tailscale_user: admin.map(str::to_string),
+        allowed_auth_user: admin.map(str::to_string),
         auth_open: open,
         scheduler_enabled: false,
         google_drive_output_folder_id: Some("admin-out".into()),
@@ -54,8 +54,13 @@ async fn registry_for(config: AppConfig) -> Arc<Registry> {
 }
 
 async fn start(admin: &str) -> TestApp {
+    start_with(admin, |_| {}).await
+}
+
+async fn start_with(admin: &str, tweak: impl FnOnce(&mut AppConfig)) -> TestApp {
     let dir = temp_dir();
-    let cfg = config(&dir, Some(admin), false);
+    let mut cfg = config(&dir, Some(admin), false);
+    tweak(&mut cfg);
     let registry = registry_for(cfg.clone()).await;
     registry.bootstrap().await.unwrap();
     let pool = init_pool(&cfg.database_url).await.unwrap();
@@ -146,6 +151,88 @@ async fn bootstrap_creates_one_admin_and_refuses_a_different_login() {
     let open = registry_for(config(&dir, None, true)).await;
     assert_eq!(open.bootstrap().await.unwrap().id, admin.id);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn bootstrap_errors_name_the_variable_in_use() {
+    let dir = temp_dir();
+    let registry = registry_for(config(&dir, Some(ADMIN), false)).await;
+    registry.bootstrap().await.unwrap();
+    for var in [
+        crate::config::ADMIN_LOGIN_VAR,
+        crate::config::ADMIN_LOGIN_VAR_OLD,
+    ] {
+        let other = registry_for(AppConfig {
+            allowed_auth_user_var: var,
+            ..config(&dir, Some("someone@household.invalid"), false)
+        })
+        .await;
+        let err = other.bootstrap().await.unwrap_err().to_string();
+        assert!(err.starts_with(&format!("{var} does not match")), "{err}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn configured_auth_header_is_the_only_one_read() {
+    let app = start_with(ADMIN, |c| {
+        c.auth_user_header = crate::config::parse_auth_user_header(Some("Remote-User")).unwrap();
+    })
+    .await;
+    let client = crate::test_client();
+    let url = format!("{}/api/me", app.base);
+
+    let res = client
+        .get(&url)
+        .header("Remote-User", ADMIN)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::OK);
+
+    let res = client
+        .get(&url)
+        .header(TAILSCALE_USER_HEADER, ADMIN)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+    let body: Value = res.json().await.unwrap();
+    let msg = body["error"].as_str().unwrap().to_ascii_lowercase();
+    assert!(msg.contains("remote-user"), "{msg}");
+}
+
+#[tokio::test]
+async fn readyz_needs_no_login_and_reports_writable_databases() {
+    let app = start(ADMIN).await;
+    let (status, body) = send(&app, "GET", "/readyz", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        body,
+        json!({"status": "ready", "db": true, "control_db": true})
+    );
+
+    // Another writer holding the lock still counts as ready, and fast.
+    let mut conn = app.registry.control().acquire().await.unwrap();
+    sqlx::query("BEGIN IMMEDIATE")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let started = std::time::Instant::now();
+    let (status, body) = send(&app, "GET", "/readyz", None, None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(started.elapsed() < std::time::Duration::from_millis(1500));
+    sqlx::query("ROLLBACK").execute(&mut *conn).await.unwrap();
+    drop(conn);
+
+    // A closed control database is not ready. The body has booleans only.
+    app.registry.control().close().await;
+    let (status, body) = send(&app, "GET", "/readyz", None, None).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        body,
+        json!({"status": "not_ready", "db": true, "control_db": false})
+    );
 }
 
 #[tokio::test]
@@ -445,7 +532,8 @@ async fn oauth_states_belong_to_one_user_and_are_single_use() {
 }
 
 /// Handlers must use `UserState` (the caller's database). Only these may see
-/// the router's base state: the health probe (no user), the Google connect
+/// the router's base state: the health and readiness probes (no user; readiness
+/// also checks the control database), the Google connect
 /// URL (to tie its state to the caller) and the callback (finds the user from
 /// the OAuth state).
 #[test]
@@ -476,7 +564,7 @@ fn routes_use_the_callers_state() {
     found.sort();
     assert_eq!(
         found,
-        vec!["auth.rs", "auth.rs", "health.rs"],
+        vec!["auth.rs", "auth.rs", "health.rs", "health.rs"],
         "a route reads the base state"
     );
 }

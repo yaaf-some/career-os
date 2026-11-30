@@ -14,23 +14,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <script>
-      (function () {
-        // Only an explicit Light or Dark choice sets data-theme; "system"
-        // leaves color-scheme as `light dark` (see lib/theme.ts).
-        try {
-          var pref = localStorage.getItem('career-os-theme') || 'system';
-          if (pref === 'light' || pref === 'dark') {
-            document.documentElement.dataset.theme = pref;
-          }
-        } catch (e) {}
-        // Key matches features/settings/appearance/prefs.ts.
-        try {
-          var density = localStorage.getItem('career-os-density');
-          if (density) document.documentElement.dataset.density = density;
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/boot.js"></script>
   </head>
   <body class="bg-background text-foreground antialiased selection:bg-accent-brand/20">
     <div id="root"></div>
