@@ -15,7 +15,7 @@ import {
 import { useCreateSource, useDeleteSource, useUpdateSource, type Source } from './api';
 import { canUseAshbyEmbed, isAshbyAddress, PROVIDERS } from './describe';
 
-const DIALOG_CLASS = 'max-h-[85dvh] overflow-y-auto p-5';
+const DIALOG_CLASS = 'max-h-[85dvh] overflow-y-auto';
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong';
@@ -88,7 +88,7 @@ export function SourceFormDialog({ source, onClose }: { source?: Source; onClose
               value={provider}
               onValueChange={setProvider}
               options={options}
-              className="h-10 w-full"
+              className="w-full"
             />
           </div>
           {embedAllowed ? (

@@ -63,7 +63,7 @@ const STATUS_OPTIONS: { value: EditableStatus | 'unspecified'; label: string }[]
 ];
 
 const LINK_BUTTON =
-  'tap-control inline-flex h-8 items-center justify-center gap-2 rounded-md bg-accent-strong px-3 text-xs font-medium text-accent-ink hover:opacity-92';
+  'tap-control inline-flex min-h-control-sm items-center justify-center gap-2 rounded-md bg-accent-strong px-3 text-xs font-medium text-accent-ink hover:opacity-92';
 
 export function DocumentCard({
   doc,
@@ -179,7 +179,7 @@ export function DocumentCard({
                 onValueChange={(status) => {
                   if (status !== 'unspecified') setStatus.mutate({ key: doc.key, status });
                 }}
-                className="h-8"
+                size="sm"
               />
               <Button size="sm" variant="ghost" onClick={onUnlink} aria-label={`Unlink ${label}`}>
                 <Unlink className="h-3.5 w-3.5" />
@@ -208,7 +208,7 @@ export function DocumentCard({
           aria-expanded={open}
           aria-label={`${open ? 'Hide' : 'Show'} text in use for ${label}`}
           onClick={() => setOpen((v) => !v)}
-          className="tap-control flex w-full items-center justify-between px-4 py-3 text-xs font-medium text-secondary hover:bg-raised"
+          className="tap-control flex w-full items-center justify-between px-4 py-row text-xs font-medium text-secondary hover:bg-raised"
         >
           <span>{open ? 'Hide' : 'Show'} text in use</span>
           <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />

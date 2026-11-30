@@ -99,7 +99,7 @@ export function SearchPresets() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Search ${link.label} for ${preset.label}`}
-                      className="tap-control inline-flex h-8 items-center gap-2 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent-strong"
+                      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-accent-soft px-3 text-xs font-medium text-accent-strong"
                     >
                       <span>{link.label}</span>
                       <ExternalLink className="h-3 w-3" />
@@ -121,7 +121,7 @@ export function SearchPresets() {
 
       {deleting ? (
         <DialogRoot open onOpenChange={(open) => !open && setDeleting(null)}>
-          <DialogContent className="p-5">
+          <DialogContent>
             <DialogTitle className="font-serif-title text-2xl">Delete this search?</DialogTitle>
             <DialogDescription className="mt-2 break-words text-sm text-secondary">
               “{deleting.label}” is removed. Your jobs and sources aren&apos;t affected.
@@ -166,7 +166,7 @@ function PresetDialog({ preset, onClose }: { preset?: SearchPreset; onClose: () 
 
   return (
     <DialogRoot open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto p-5">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogTitle className="font-serif-title text-2xl">
           {preset ? 'Edit search' : 'New search'}
         </DialogTitle>

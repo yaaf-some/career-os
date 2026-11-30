@@ -29,10 +29,10 @@ export function UndoHistory({
       ariaLabel="Undo history"
       maxWidthClass="md:max-w-md"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
         <div className="flex items-center justify-between">
           <SheetTitle className="text-base font-medium">Undo history</SheetTitle>
-          <SheetClose className="tap-control min-h-11 rounded-md bg-raised px-4 text-xs font-medium">
+          <SheetClose className="tap-control min-h-control rounded-md bg-raised px-4 text-xs font-medium">
             Done
           </SheetClose>
         </div>
@@ -48,7 +48,7 @@ export function UndoHistory({
               const Icon = save ? Bookmark : X;
               const detail = entry.jobs.map((j) => j.title).join(', ');
               return (
-                <li key={entry.key} className="flex items-center gap-3 px-3 py-3">
+                <li key={entry.key} className="flex items-center gap-3 px-3 py-row">
                   <span
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
                     style={{ color, backgroundColor: tint(color, 15) }}
@@ -67,7 +67,7 @@ export function UndoHistory({
                     disabled={entry.status === 'undoing'}
                     onClick={() => onUndo(entry.key)}
                     aria-label={`Undo ${describeEntry(entry)}: ${detail}`}
-                    className="tap-control min-h-11 shrink-0 rounded-md bg-raised px-4 text-sm font-medium text-accent-strong disabled:opacity-45"
+                    className="tap-control min-h-control shrink-0 rounded-md bg-raised px-4 text-sm font-medium text-accent-strong disabled:opacity-45"
                   >
                     Undo
                   </button>

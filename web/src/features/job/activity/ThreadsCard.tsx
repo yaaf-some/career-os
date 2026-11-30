@@ -53,7 +53,6 @@ function LinkedThread({ thread }: { thread: GmailThreadSummary }) {
         <Button
           size="sm"
           variant="ghost"
-          className="min-h-10"
           aria-label={`Unlink ${thread.subject}`}
           disabled={link.isPending}
           onClick={() =>
@@ -83,7 +82,6 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
     <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
       <Input
         aria-label="Search unlinked threads"
-        className="min-h-11"
         placeholder="Search subject, sender or text"
         maxLength={200}
         value={search}
@@ -121,7 +119,7 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
               </div>
               <Button
                 size="sm"
-                className="min-h-10 shrink-0"
+                className="shrink-0"
                 aria-label={`Link ${subject}`}
                 disabled={link.isPending}
                 onClick={() =>
@@ -146,7 +144,7 @@ function ThreadPicker({ applicationId, onClose }: { applicationId: string; onClo
         </p>
       ) : null}
       {link.isError ? <Notice tone="danger">{errorText(link.error)}</Notice> : null}
-      <Button variant="ghost" className="min-h-11" onClick={onClose}>
+      <Button variant="ghost" onClick={onClose}>
         Close
       </Button>
     </div>
@@ -179,7 +177,7 @@ export function ThreadsCard({ job }: { job: JobDetail }) {
       ) : picking && applicationId ? (
         <ThreadPicker applicationId={applicationId} onClose={() => setPicking(false)} />
       ) : (
-        <Button className="min-h-11" disabled={!applicationId} onClick={() => setPicking(true)}>
+        <Button disabled={!applicationId} onClick={() => setPicking(true)}>
           <Link2 className="h-4 w-4" />
           <span>Link a thread</span>
         </Button>

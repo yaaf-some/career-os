@@ -51,6 +51,7 @@ function JobActions({ job }: { job: JobDetail }) {
       {job.inPipeline ? (
         <Select
           ariaLabel="Application stage"
+          size="sm"
           value={job.stage}
           disabled={trackerMutation.isPending}
           onValueChange={(stage) =>
@@ -86,7 +87,7 @@ function JobActions({ job }: { job: JobDetail }) {
         href={job.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="tap-control inline-flex h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised"
+        className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised"
       >
         <span>Posting</span>
         <ExternalLink className="h-3.5 w-3.5" />
@@ -99,7 +100,7 @@ function JobHeader({ job }: { job: JobDetail }) {
   const hue = companyHue(job.company);
   return (
     <header
-      className="paper-sheet space-y-4 rounded-lg p-5"
+      className="paper-sheet space-y-4 rounded-lg p-4"
       style={{ backgroundImage: `linear-gradient(150deg, ${tint(hue, 14)}, transparent 55%)` }}
     >
       <div className="flex items-start gap-4">
@@ -146,11 +147,11 @@ export function JobPage({
   const job = detailQuery.data;
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-5" data-testid="job-page">
+    <div className="mx-auto max-w-[760px] space-y-6" data-testid="job-page">
       <button
         type="button"
         onClick={onBack}
-        className="tap-control inline-flex h-9 items-center gap-2 rounded-md pr-3 text-sm font-medium text-secondary hover:text-primary"
+        className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md pr-3 text-sm font-medium text-secondary hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
         <span>Back</span>
@@ -166,7 +167,7 @@ export function JobPage({
         />
       ) : (
         // Keyed by job so no form or mutation state carries to another job.
-        <div key={job.id} className="space-y-5">
+        <div key={job.id} className="space-y-6">
           <JobHeader job={job} />
           <TabsRoot value={tab} onValueChange={(next) => onTabChange(next as JobTab)}>
             <TabsList className="overflow-x-auto">

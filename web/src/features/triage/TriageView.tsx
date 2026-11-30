@@ -33,7 +33,7 @@ import { TriageList } from './TriageList';
 import { UndoHistory } from './UndoHistory';
 import { describeEntry, useVerdicts, type BulkFailure } from './verdictStore';
 
-const headerButton = 'tap-control paper-sheet relative flex h-11 w-11 items-center justify-center rounded-lg text-primary';
+const headerButton = 'tap-control paper-sheet relative flex min-h-control min-w-control items-center justify-center rounded-lg text-primary';
 
 /** True while a keystroke belongs to a field, a dialog or the browser. */
 function shortcutBlocked(e: KeyboardEvent): boolean {
@@ -220,7 +220,7 @@ export function TriageView({
               { value: 'deck', label: 'Deck' },
               { value: 'list', label: 'List' },
             ]}
-            className="[&>button]:min-h-9 [&>button]:min-w-16"
+            className="[&>button]:min-w-16"
           />
         }
       />
@@ -294,7 +294,7 @@ export function TriageView({
                 { value: 'newest', label: 'Newest' },
               ]}
             />
-            <label className="flex min-h-11 items-center gap-2 text-sm">
+            <label className="flex min-h-control items-center gap-2 text-sm">
               Hide dealbreakers
               <Switch
                 ariaLabel="Hide dealbreakers"
@@ -333,7 +333,7 @@ export function TriageView({
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setFailures([])} className="mt-1 min-h-8 font-medium underline">
+          <button type="button" onClick={() => setFailures([])} className="mt-1 min-h-control-sm font-medium underline">
             Dismiss
           </button>
         </Notice>
@@ -357,7 +357,7 @@ export function TriageView({
           {latest ? (
             <div className="flex items-center justify-center gap-3">
               {lastVerdict}
-              <Button className="min-h-11" onClick={undoLatest} aria-label="Undo">
+              <Button onClick={undoLatest} aria-label="Undo">
                 <Undo2 className="h-4 w-4" />
                 Undo
               </Button>
@@ -394,7 +394,7 @@ export function TriageView({
           {latest ? (
             <div className="paper-floating sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg py-2 pl-4 pr-2 md:bottom-3">
               {lastVerdict}
-              <Button className="min-h-11 shrink-0" onClick={undoLatest} aria-label="Undo">
+              <Button className="shrink-0" onClick={undoLatest} aria-label="Undo">
                 <Undo2 className="h-4 w-4" />
                 Undo
               </Button>
@@ -449,10 +449,10 @@ export function TriageView({
         ariaLabel="Queue browser"
         maxWidthClass="md:max-w-md"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-4 p-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
           <div className="flex items-center justify-between">
             <SheetTitle className="text-base font-medium">Queue browser</SheetTitle>
-            <SheetClose className="tap-control min-h-11 rounded-md bg-raised px-4 text-xs font-medium">
+            <SheetClose className="tap-control min-h-control rounded-md bg-raised px-4 text-xs font-medium">
               Done
             </SheetClose>
           </div>
@@ -471,7 +471,7 @@ export function TriageView({
                     changePrefs({ mode: 'deck' });
                     setBrowserOpen(false);
                   }}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised/45"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-row text-left hover:bg-raised/45"
                 >
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{j.title}</span>

@@ -42,7 +42,7 @@ export function QueueComplete({
           <StatTile label="Skipped" value={skipped} color="var(--stage-new)" />
         </div>
       ) : null}
-      <Button variant="primary" className="min-h-11" onClick={onAddJob}>
+      <Button variant="primary" onClick={onAddJob}>
         Add posting
       </Button>
     </PaperSheet>

@@ -50,7 +50,7 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
             {job.matchScore === null ? 'Not scored yet' : 'Quick match against your profile'}
           </p>
         </div>
-        <Button className="min-h-11" disabled={rescore.isPending} onClick={run}>
+        <Button disabled={rescore.isPending} onClick={run}>
           <RefreshCw className={`h-3.5 w-3.5 ${rescore.isPending ? 'motion-safe:animate-spin' : ''}`} />
           <span>{rescore.isPending ? 'Scoring…' : 'Rescore this job'}</span>
         </Button>
@@ -175,12 +175,12 @@ export function FitTab({ job }: { job: JobDetail }) {
         <div className="flex flex-wrap items-center gap-2">
           <Select
             ariaLabel="Analysis tier"
-            className="min-h-11 min-w-32"
+            className="min-w-32"
             value={tier}
             onValueChange={setTier}
             options={TIER_OPTIONS}
           />
-          <Button variant="primary" className="min-h-11" disabled={evaluate.isPending} onClick={run}>
+          <Button variant="primary" disabled={evaluate.isPending} onClick={run}>
             <Sparkles className="h-3.5 w-3.5" />
             <span>
               {evaluate.isPending
@@ -197,7 +197,7 @@ export function FitTab({ job }: { job: JobDetail }) {
       {raw.isError && !raw.data ? (
         <Notice tone="danger">
           Could not load the evaluation history: {errorText(raw.error)}{' '}
-          <button type="button" className="underline" onClick={() => void raw.refetch()}>
+          <button type="button" className="hit-target underline" onClick={() => void raw.refetch()}>
             Try again
           </button>
         </Notice>
@@ -215,7 +215,7 @@ export function FitTab({ job }: { job: JobDetail }) {
                   type="button"
                   aria-pressed={e.id === shown?.id}
                   onClick={() => setSelectedId(e.id === evaluations[0]!.id ? null : e.id)}
-                  className="tap-control flex min-h-11 w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-hairline px-3 py-2 text-left text-sm text-primary aria-pressed:border-accent aria-pressed:bg-accent-soft"
+                  className="tap-control flex min-h-control w-full flex-wrap items-center justify-between gap-x-3 rounded-md border border-hairline px-3 py-2 text-left text-sm text-primary aria-pressed:border-accent aria-pressed:bg-accent-soft"
                 >
                   <span className="min-w-0 truncate">{WHEN.format(new Date(e.createdAt))}</span>
                   <span className="text-xs text-muted">

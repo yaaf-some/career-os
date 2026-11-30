@@ -286,7 +286,7 @@ export function CommandPalette({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Find a job, page or action…"
             aria-label="Search commands"
-            className="h-8 border-0 bg-transparent px-0 focus-visible:ring-0"
+            className="border-0 bg-transparent px-0 focus-visible:ring-0"
           />
           <span className="max-md:hidden">
             <Kbd>Esc</Kbd>

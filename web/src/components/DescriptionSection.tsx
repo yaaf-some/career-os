@@ -97,7 +97,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
           </p>
           {foldable ? (
             <Button
-              className="min-h-11 w-full"
+              className="w-full"
               aria-expanded={expanded}
               onClick={() => setExpanded((open) => !open)}
             >

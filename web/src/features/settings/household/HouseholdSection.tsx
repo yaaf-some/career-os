@@ -66,7 +66,7 @@ function UserRow({ user }: { user: HouseholdUser }) {
   const [confirming, setConfirming] = useState(false);
   const off = user.status === 'disabled';
   return (
-    <li className="space-y-2 px-4 py-3" data-testid="household-user">
+    <li className="space-y-2 px-4 py-row" data-testid="household-user">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-sm font-medium text-primary">
@@ -134,7 +134,7 @@ function AddUserForm() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2 px-4 py-3" data-testid="household-add">
+    <form onSubmit={submit} className="space-y-2 px-4 py-row" data-testid="household-add">
       <div className="grid gap-2 sm:grid-cols-3">
         <Input
           aria-label="Name"
@@ -177,7 +177,7 @@ export function HouseholdSection() {
           takes two steps outside the app first, shown under their name.
         </p>
         {query.isError ? (
-          <div className="px-4 py-3">
+          <div className="px-4 py-row">
             <Notice tone="danger">People could not be loaded: {errorText(query.error)}</Notice>
           </div>
         ) : query.data ? (
@@ -187,7 +187,7 @@ export function HouseholdSection() {
             ))}
           </ul>
         ) : (
-          <div className="px-4 py-3">
+          <div className="px-4 py-row">
             <Skeleton className="h-16 w-full" />
           </div>
         )}

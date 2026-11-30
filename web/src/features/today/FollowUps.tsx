@@ -93,7 +93,6 @@ export function FollowUpRow({
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
-          className="min-h-11"
           disabled={busy}
           aria-label={`Mark ${name} done`}
           onClick={markDone}
@@ -102,7 +101,6 @@ export function FollowUpRow({
           <span>Done</span>
         </Button>
         <Button
-          className="min-h-11"
           disabled={busy}
           aria-expanded={choosing}
           aria-label={`Snooze ${name}`}
@@ -119,7 +117,6 @@ export function FollowUpRow({
               <Button
                 key={option.days}
                 size="sm"
-                className="min-h-10"
                 disabled={busy}
                 onClick={() => snoozeTo(inputToIso(morningIn(option.days)))}
               >
@@ -133,12 +130,12 @@ export function FollowUpRow({
               <span className="text-xs text-muted">Or pick a time</span>
               <Input
                 type="datetime-local"
-                className="block min-h-11 min-w-0 max-w-full appearance-none"
+                className="block min-w-0 max-w-full appearance-none"
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
               />
             </label>
-            <Button type="submit" className="min-h-11" disabled={!customOk || busy}>
+            <Button type="submit" disabled={!customOk || busy}>
               Set
             </Button>
           </form>

@@ -81,7 +81,6 @@ function ContactForm({
             <span className="text-xs text-muted">{field.label}</span>
             <Input
               {...field.props}
-              className="min-h-11"
               maxLength={field.max}
               value={form[field.id]}
               onChange={(e) => setForm({ ...form, [field.id]: e.target.value })}
@@ -102,12 +101,11 @@ function ContactForm({
         <Button
           type="submit"
           variant="primary"
-          className="min-h-11"
           disabled={!form.name.trim() || pending}
         >
           {pending ? 'Saving…' : submitLabel}
         </Button>
-        <Button variant="ghost" className="min-h-11" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -116,7 +114,7 @@ function ContactForm({
 }
 
 const CONTACT_LINK =
-  'tap-control inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
+  'tap-control inline-flex min-h-control-sm min-w-0 max-w-full items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
 
 type Mode = 'view' | 'edit' | 'remove' | 'delete';
 
@@ -194,7 +192,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="min-h-10 !px-2"
+                  className="!px-2"
                   aria-label={`Edit ${contact.name}`}
                   onClick={() => choose('edit')}
                 >
@@ -203,7 +201,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="min-h-10 !px-2"
+                  className="!px-2"
                   aria-label={`Remove ${contact.name} from this job`}
                   onClick={() => choose('remove')}
                 >
@@ -212,7 +210,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="min-h-10 !px-2"
+                  className="!px-2"
                   aria-label={`Delete ${contact.name}`}
                   onClick={() => choose('delete')}
                 >
@@ -231,7 +229,6 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
                 <Button
                   size="sm"
                   variant="danger"
-                  className="min-h-10"
                   disabled={mutation.isPending}
                   onClick={() =>
                     mutation.mutate({
@@ -242,7 +239,7 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
                 >
                   {mode === 'remove' ? 'Remove' : 'Delete for good'}
                 </Button>
-                <Button size="sm" variant="ghost" className="min-h-10" onClick={() => choose('view')}>
+                <Button size="sm" variant="ghost" onClick={() => choose('view')}>
                   Keep
                 </Button>
               </>
@@ -265,7 +262,6 @@ function ExistingContacts({ jobId, onDone }: { jobId: string; onDone: () => void
     <div className="space-y-2 rounded-lg border border-hairline bg-canvas p-3">
       <Input
         aria-label="Search saved contacts"
-        className="min-h-11"
         placeholder="Search by name, company or email"
         maxLength={200}
         value={search}
@@ -295,7 +291,7 @@ function ExistingContacts({ jobId, onDone }: { jobId: string; onDone: () => void
             </div>
             <Button
               size="sm"
-              className="min-h-10 shrink-0"
+              className="shrink-0"
               aria-label={`Add ${contact.name} to this job`}
               disabled={mutation.isPending}
               onClick={() =>
@@ -308,7 +304,7 @@ function ExistingContacts({ jobId, onDone }: { jobId: string; onDone: () => void
         ))}
       </ul>
       {mutation.isError ? <Notice tone="danger">{errorText(mutation.error)}</Notice> : null}
-      <Button variant="ghost" className="min-h-11" onClick={onDone}>
+      <Button variant="ghost" onClick={onDone}>
         Close
       </Button>
     </div>
@@ -364,7 +360,6 @@ export function ContactsCard({ job }: { job: JobDetail }) {
       {open === null ? (
         <div className="flex flex-wrap gap-2">
           <Button
-            className="min-h-11"
             onClick={() => {
               mutation.reset();
               setOpen('new');
@@ -373,7 +368,7 @@ export function ContactsCard({ job }: { job: JobDetail }) {
             <UserPlus className="h-4 w-4" />
             <span>New contact</span>
           </Button>
-          <Button variant="ghost" className="min-h-11" onClick={() => setOpen('existing')}>
+          <Button variant="ghost" onClick={() => setOpen('existing')}>
             <Link2 className="h-4 w-4" />
             <span>Add a saved contact</span>
           </Button>

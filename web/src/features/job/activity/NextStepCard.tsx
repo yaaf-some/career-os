@@ -79,7 +79,7 @@ export function NextStepCard({ job }: { job: JobDetail }) {
             <span className="text-xs text-muted">Follow up on</span>
             <Input
               type="datetime-local"
-              className="block min-h-11 min-w-0 max-w-full appearance-none"
+              className="block min-w-0 max-w-full appearance-none"
               value={followUp}
               disabled={!data}
               onChange={(e) => setFollowUpDraft(e.target.value)}
@@ -90,7 +90,6 @@ export function NextStepCard({ job }: { job: JobDetail }) {
               <Button
                 key={quick.days}
                 size="sm"
-                className="min-h-10"
                 disabled={!data}
                 onClick={() => setFollowUpDraft(morningIn(quick.days))}
               >
@@ -101,7 +100,6 @@ export function NextStepCard({ job }: { job: JobDetail }) {
               <Button
                 size="sm"
                 variant="ghost"
-                className="min-h-10"
                 onClick={() => setFollowUpDraft('')}
               >
                 Clear date
@@ -120,7 +118,7 @@ export function NextStepCard({ job }: { job: JobDetail }) {
             onChange={(e) => setNotesDraft(e.target.value)}
           />
         </label>
-        <Button type="submit" className="min-h-11" disabled={!dirty || save.isPending}>
+        <Button type="submit" disabled={!dirty || save.isPending}>
           {save.isPending ? 'Saving…' : 'Save next step'}
         </Button>
         <p className="text-xs text-muted">

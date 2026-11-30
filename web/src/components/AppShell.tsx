@@ -55,7 +55,7 @@ const DESKTOP_NAV_ITEMS: readonly NavItem[] = [
 const MOBILE_NAV_ITEMS: readonly NavItem[] = DESKTOP_NAV_ITEMS.filter((i) => i.to !== '/sources');
 
 const MOBILE_HEADER_BUTTON =
-  'tap-control flex h-11 w-11 items-center justify-center rounded-lg text-secondary hover:bg-raised';
+  'tap-control flex min-h-control min-w-control items-center justify-center rounded-lg text-secondary hover:bg-raised';
 
 /** Job pages belong to the Jobs tab. */
 const isActive = (to: NavPath, pathname: string) =>
@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={openCommandPalette}
                   aria-label="Open command palette"
                   title={`Command palette (${shortcutLabel()})`}
-                  className="tap-control flex h-8 items-center gap-1 rounded-md bg-raised px-2 text-xs text-muted hover:text-primary"
+                  className="tap-control flex min-h-control-sm items-center gap-1 rounded-md bg-raised px-2 text-xs text-muted hover:text-primary"
                 >
                   <Search className="h-3.5 w-3.5" />
                   <Kbd className="border-0 bg-transparent px-0">{shortcutLabel()}</Kbd>
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={openQuickAdd}
                   aria-label="Add job URL"
                   title="Add job posting"
-                  className="tap-control flex h-8 w-8 items-center justify-center rounded-md bg-raised text-primary hover:opacity-90"
+                  className="tap-control flex min-h-control-sm min-w-control-sm items-center justify-center rounded-md bg-raised text-primary hover:opacity-90"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -155,7 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     key={item.to}
                     to={item.to}
                     className={cn(
-                      'tap-control flex h-9 items-center gap-3 rounded-md px-3 text-sm font-medium',
+                      'tap-control flex min-h-control-sm items-center gap-3 rounded-md px-3 text-sm font-medium',
                       active
                         ? 'bg-surface text-primary'
                         : 'text-secondary hover:bg-surface/60 hover:text-primary',

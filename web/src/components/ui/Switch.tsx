@@ -24,7 +24,7 @@ export function Switch({
       aria-label={ariaLabel}
       onCheckedChange={(next) => onCheckedChange(next)}
       className={cn(
-        'tap-control relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-hairline p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45',
+        'tap-control hit-target relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-hairline p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45',
         'bg-raised data-[checked]:border-transparent data-[checked]:bg-accent',
         className,
       )}

@@ -45,21 +45,21 @@ function GoalForm({ goal, onClose }: { goal: number | null; onClose?: () => void
             inputMode="numeric"
             min={1}
             max={200}
-            className="min-h-11 w-28"
+            className="w-28"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
         </label>
-        <Button type="submit" variant="primary" className="min-h-11" disabled={!valid || save.isPending}>
+        <Button type="submit" variant="primary" disabled={!valid || save.isPending}>
           Save goal
         </Button>
         {goal !== null ? (
-          <Button variant="ghost" className="min-h-11" disabled={save.isPending} onClick={() => send(0)}>
+          <Button variant="ghost" disabled={save.isPending} onClick={() => send(0)}>
             Remove goal
           </Button>
         ) : null}
         {onClose ? (
-          <Button variant="ghost" className="min-h-11" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
         ) : null}
@@ -126,7 +126,7 @@ export function GoalCard({
                 {applied} of {goal} {noun(goal)}
               </p>
               {!editing ? (
-                <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setEditing(true)}>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
                   Edit goal
                 </Button>
               ) : null}

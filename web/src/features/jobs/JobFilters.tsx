@@ -253,7 +253,6 @@ export function JobFilters({
         {board ? null : (
           <Select<JobSort>
             ariaLabel="Sort jobs"
-            className="h-10"
             value={search.sort ?? 'score'}
             onValueChange={(sort) => patch({ sort })}
             options={SORTS.map((s) => ({ value: s, label: SORT_LABELS[s] }))}

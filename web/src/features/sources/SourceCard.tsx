@@ -11,7 +11,7 @@ import {
 } from './describe';
 
 const LINK_CLASS =
-  'tap-control inline-flex h-8 items-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-accent-soft';
+  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md px-3 text-xs font-medium text-accent-strong hover:bg-accent-soft';
 
 export function SourceCard({
   source,

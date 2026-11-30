@@ -52,7 +52,7 @@ export function Section({
 }
 
 const LINK_CLASS =
-  'tap-control inline-flex min-h-10 items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
+  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised';
 
 export function OutsideLink({
   href,
@@ -84,7 +84,7 @@ export function LoadFailure({
   return (
     <Notice tone="danger">
       Could not load {what}: {errorText(error)}{' '}
-      <button type="button" className="underline" onClick={retry}>
+      <button type="button" className="hit-target underline" onClick={retry}>
         Try again
       </button>
     </Notice>
@@ -100,7 +100,6 @@ export function SaveJobPrompt({ job, reason }: { job: JobDetail; reason: string 
       <p className="text-xs text-primary">{reason}</p>
       <Button
         variant="primary"
-        className="min-h-11"
         disabled={triage.isPending}
         onClick={() =>
           triage.mutate(

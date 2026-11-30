@@ -50,7 +50,7 @@ export function OnboardingWizard() {
   const query = useOnboardingQuery();
   return (
     <div className="min-h-dvh bg-canvas px-4 py-6" data-testid="onboarding">
-      <div className="mx-auto max-w-[760px] space-y-5">
+      <div className="mx-auto max-w-[760px] space-y-6">
         <GoogleCallbackNotice />
         {query.isError ? (
           <Notice tone="danger">Setup could not be loaded: {errorText(query.error)}</Notice>

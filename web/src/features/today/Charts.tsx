@@ -110,7 +110,7 @@ export function Funnel({ steps }: { steps: { stage: string; count: number }[] })
         })}
       </ol>
       <details className="text-xs text-muted">
-        <summary className="flex min-h-10 cursor-pointer items-center">What each step counts</summary>
+        <summary className="flex min-h-control-sm cursor-pointer items-center">What each step counts</summary>
         <div className="space-y-2">
           <p>Each step counts the jobs that reached it or a later one. Archived jobs are left out.</p>
           <p>Found is every job in your list. Saved is shortlisted or in your pipeline.</p>

@@ -212,7 +212,7 @@ export function QuickAddDialog({
               <button
                 type="button"
                 onClick={() => setUrl('https://boards.greenhouse.io/example-cloud/jobs/101')}
-                className="text-xs text-muted underline hover:text-primary"
+                className="min-h-control-sm text-xs text-muted underline hover:text-primary"
               >
                 Try sample link
               </button>

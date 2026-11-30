@@ -52,7 +52,7 @@ export function ProjectReports({
           {profileStatus.projectDocs.map((doc) => (
             <li
               key={doc.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 py-row"
             >
               <div className="min-w-0">
                 {doc.driveUrl ? (
@@ -60,7 +60,7 @@ export function ProjectReports({
                     href={doc.driveUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex max-w-full items-center gap-1 font-medium hover:text-accent-strong"
+                    className="inline-flex min-h-control-sm max-w-full items-center gap-1 font-medium hover:text-accent-strong"
                   >
                     <span className="truncate">{doc.title}</span>
                     <ExternalLink className="h-3 w-3 shrink-0" />

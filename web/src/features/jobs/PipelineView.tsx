@@ -19,7 +19,7 @@ const GMAIL_DOT: Record<GmailThreadStatus, { dot: string; label: string } | null
 };
 
 const FIELD =
-  'h-9 min-w-0 rounded-md border border-hairline bg-canvas px-2 text-xs text-primary disabled:opacity-50';
+  'min-h-control-sm min-w-0 rounded-md border border-hairline bg-canvas px-2 text-xs text-primary disabled:opacity-50';
 
 function Card({
   entry,

@@ -8,7 +8,7 @@ function LoadFailure({ what, error, retry }: { what: string; error: unknown; ret
   return (
     <Notice tone="danger">
       Could not load {what}: {errorText(error)}{' '}
-      <button type="button" className="underline" onClick={retry}>
+      <button type="button" className="hit-target underline" onClick={retry}>
         Try again
       </button>
     </Notice>
@@ -54,7 +54,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
               <button
                 type="button"
                 aria-label={`Rename tag ${tag}`}
-                className="tap-control min-h-10 min-w-0 truncate rounded-l-full pl-4 pr-1"
+                className="tap-control min-h-control-sm min-w-0 truncate rounded-l-full pl-4 pr-1"
                 onClick={() => {
                   setRenaming(tag);
                   setDraft(tag);
@@ -66,7 +66,7 @@ export function TagsCard({ jobId }: { jobId: string }) {
                 type="button"
                 aria-label={`Remove tag ${tag}`}
                 disabled={mutation.isPending}
-                className="tap-control flex h-10 w-9 shrink-0 items-center justify-center rounded-r-full text-muted hover:text-bad"
+                className="tap-control flex min-h-control-sm min-w-control-sm shrink-0 items-center justify-center rounded-r-full text-muted hover:text-bad"
                 onClick={() => {
                   if (renaming === tag) reset();
                   mutation.mutate({ type: 'removeTag', tag });
@@ -83,17 +83,17 @@ export function TagsCard({ jobId }: { jobId: string }) {
       <form onSubmit={submit} className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={renaming ? `New name for tag ${renaming}` : 'New tag'}
-          className="min-h-11 min-w-0 flex-1 basis-40 max-sm:!text-base"
+          className="min-w-0 flex-1 basis-40 max-sm:!text-base"
           placeholder={renaming ? 'New name' : 'Add a tag'}
           maxLength={40}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <Button type="submit" className="min-h-11" disabled={!draft.trim() || mutation.isPending}>
+        <Button type="submit" disabled={!draft.trim() || mutation.isPending}>
           {renaming ? 'Rename' : 'Add tag'}
         </Button>
         {renaming ? (
-          <Button variant="ghost" className="min-h-11" onClick={reset}>
+          <Button variant="ghost" onClick={reset}>
             Cancel
           </Button>
         ) : null}
@@ -137,7 +137,6 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
               <Button
                 size="sm"
                 variant="primary"
-                className="min-h-10"
                 disabled={!draft.trim() || mutation.isPending}
                 onClick={() =>
                   mutation.mutate(
@@ -148,7 +147,7 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
               >
                 Save note
               </Button>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setDraft(null)}>
+              <Button size="sm" variant="ghost" onClick={() => setDraft(null)}>
                 Cancel
               </Button>
             </>
@@ -157,22 +156,21 @@ function NoteItem({ jobId, note }: { jobId: string; note: JobNote }) {
               <Button
                 size="sm"
                 variant="danger"
-                className="min-h-10"
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate({ type: 'deleteNote', noteId: note.id })}
               >
                 Delete for good
               </Button>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setConfirming(false)}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
                 Keep
               </Button>
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setDraft(note.body)}>
+              <Button size="sm" variant="ghost" onClick={() => setDraft(note.body)}>
                 Edit
               </Button>
-              <Button size="sm" variant="ghost" className="min-h-10" onClick={() => setConfirming(true)}>
+              <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
                 Delete
               </Button>
             </>
@@ -207,7 +205,6 @@ export function NotesCard({ jobId }: { jobId: string }) {
           onChange={(e) => setDraft(e.target.value)}
         />
         <Button
-          className="min-h-11"
           disabled={!draft.trim() || mutation.isPending}
           onClick={() =>
             mutation.mutate({ type: 'addNote', body: draft }, { onSuccess: () => setDraft('') })

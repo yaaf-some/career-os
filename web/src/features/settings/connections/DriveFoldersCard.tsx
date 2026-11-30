@@ -87,7 +87,6 @@ function FolderField({
       <span className="text-xs text-muted">{label}</span>
       <Input
         type="text"
-        className="min-h-11"
         placeholder="https://drive.google.com/drive/folders/…"
         value={value}
         onChange={(e) => onChange(e.target.value)}

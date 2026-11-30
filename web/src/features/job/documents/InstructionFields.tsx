@@ -57,7 +57,7 @@ export function OneOffInstructions({
             type="button"
             disabled={value.includes(text)}
             onClick={() => onChange([value.trim(), text].filter(Boolean).join('\n'))}
-            className="tap-control rounded-full border border-transparent bg-accent-soft px-3 py-1 text-left text-xs text-accent-strong disabled:opacity-45"
+            className="tap-control min-h-control-sm rounded-full border border-transparent bg-accent-soft px-3 py-1 text-left text-xs text-accent-strong disabled:opacity-45"
           >
             + {text.replace(/\.$/, '')}
           </button>

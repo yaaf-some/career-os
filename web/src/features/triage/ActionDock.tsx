@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Kbd } from '@/components/ui';
 
 const arrowClass =
-  'tap-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-secondary hover:bg-raised disabled:opacity-30';
+  'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-lg text-secondary hover:bg-raised disabled:opacity-30';
 
 const verdictClass =
   'tap-control flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg text-base font-semibold';

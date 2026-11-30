@@ -37,7 +37,7 @@ export function ArchivedBanner({ job }: { job: JobDetail }) {
     <Notice tone="warning">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm">Archived. It is hidden from your job list.</span>
-        <Button className="min-h-11" disabled={archive.pending} onClick={() => archive.set(false)}>
+        <Button disabled={archive.pending} onClick={() => archive.set(false)}>
           <ArchiveRestore className="h-3.5 w-3.5" />
           <span>Unarchive</span>
         </Button>
@@ -70,7 +70,6 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
-          className="min-h-11"
           disabled={archive.pending}
           onClick={() => archive.set(!job.archivedAt)}
         >
@@ -79,7 +78,6 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
         </Button>
         <Button
           variant="danger"
-          className="min-h-11"
           onClick={() => {
             remove.reset();
             setConfirming(true);
@@ -105,12 +103,11 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
           <p className="text-sm font-medium text-bad">This cannot be undone.</p>
           {remove.isError ? <Notice tone="danger">{errorText(remove.error)}</Notice> : null}
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <Button className="min-h-11" onClick={() => setConfirming(false)}>
+            <Button onClick={() => setConfirming(false)}>
               Cancel
             </Button>
             <Button
               variant="danger"
-              className="min-h-11"
               disabled={remove.isPending || remove.isSuccess}
               onClick={() =>
                 remove.mutate(undefined, {

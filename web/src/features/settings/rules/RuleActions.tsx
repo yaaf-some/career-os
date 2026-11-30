@@ -100,7 +100,7 @@ export function RuleActions({
   };
 
   return (
-    <div className="flex flex-wrap gap-2 px-4 py-3">
+    <div className="flex flex-wrap gap-2 px-4 py-row">
       <Button size="sm" onClick={() => setDialog('history')}>
         <History className="h-3.5 w-3.5" />
         <span>History</span>

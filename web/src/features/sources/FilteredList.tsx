@@ -32,7 +32,7 @@ export function FilteredList({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-raised"
+        className="flex w-full items-center justify-between gap-3 px-4 py-row text-left hover:bg-raised"
       >
         <span className="flex items-center gap-2">
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -75,7 +75,7 @@ export function FilteredList({
                 <p className="px-4 py-4 text-xs text-muted">Nothing matches.</p>
               ) : null}
               {matches.length > shown ? (
-                <div className="border-t border-hairline px-4 py-3">
+                <div className="border-t border-hairline px-4 py-row">
                   <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + PAGE)}>
                     Show more ({matches.length - shown} left)
                   </Button>
@@ -102,7 +102,7 @@ function FilteredItem({
   const jobId = posting.job_id ?? add.data?.job_id;
 
   return (
-    <li className="space-y-2 px-4 py-3" data-testid="filtered-posting">
+    <li className="space-y-2 px-4 py-row" data-testid="filtered-posting">
       <div className="break-words text-sm font-medium">{posting.title}</div>
       <div className="break-words text-xs text-muted">
         {[posting.company, posting.location, timeAgo(posting.created_at)]
@@ -150,7 +150,7 @@ function FilteredItem({
             href={link}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="tap-control inline-flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-accent-strong"
+            className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md px-2 text-xs font-medium text-accent-strong"
           >
             <span>View posting</span>
             <ExternalLink className="h-3.5 w-3.5" />

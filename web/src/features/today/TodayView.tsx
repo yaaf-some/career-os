@@ -197,7 +197,7 @@ function Board({
                 {data.triageWaiting} {data.triageWaiting === 1 ? 'job' : 'jobs'} to decide on
               </p>
               {onOpenTriage ? (
-                <Button variant="primary" className="min-h-11" onClick={onOpenTriage}>
+                <Button variant="primary" onClick={onOpenTriage}>
                   Open triage
                 </Button>
               ) : null}
@@ -280,7 +280,6 @@ function Board({
                     {jobId ? (
                       <Button
                         size="sm"
-                        className="min-h-10"
                         aria-label={`Open job for ${item.title}`}
                         onClick={() => onOpenJob(jobId, 'activity')}
                       >
@@ -325,7 +324,7 @@ export function TodayView({
         title={dateLabel}
         subtitle={data ? summary(data) : query.isError ? 'Today did not load.' : 'Loading…'}
         actions={
-          <Button className="min-h-11" aria-label="Add job posting" onClick={openQuickAdd}>
+          <Button aria-label="Add job posting" onClick={openQuickAdd}>
             <Plus aria-hidden="true" className="h-4 w-4" />
             <span>Add job</span>
           </Button>

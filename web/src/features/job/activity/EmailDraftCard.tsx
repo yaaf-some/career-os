@@ -73,7 +73,6 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
           <span className="text-xs text-muted">To</span>
           <Input
             type="email"
-            className="min-h-11"
             autoCapitalize="none"
             value={to}
             onChange={(e) => edit(setTo)(e.target.value)}
@@ -85,7 +84,7 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
               <Button
                 key={contact.id}
                 size="sm"
-                className="min-h-10 max-w-full"
+                className="max-w-full"
                 aria-label={`Write to ${contact.name}`}
                 onClick={() => edit(setTo)(contact.email ?? '')}
               >
@@ -98,7 +97,6 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
           <span className="text-xs text-muted">Subject</span>
           <Input
             type="text"
-            className="min-h-11"
             value={subject}
             onChange={(e) => edit(setSubject)(e.target.value)}
           />
@@ -107,7 +105,7 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
           <span className="text-xs text-muted">Body</span>
           <Textarea rows={7} value={body} onChange={(e) => edit(setBody)(e.target.value)} />
         </label>
-        <label className="flex min-h-10 items-start gap-3 text-xs text-secondary">
+        <label className="flex min-h-control-sm items-start gap-3 text-xs text-secondary">
           <input
             type="checkbox"
             checked={reviewed}
@@ -127,12 +125,11 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button className="min-h-11" disabled={save.isPending} onClick={() => submit(false)}>
+        <Button disabled={save.isPending} onClick={() => submit(false)}>
           Save draft here
         </Button>
         <Button
           variant="primary"
-          className="min-h-11"
           disabled={!reviewed || !to.trim() || save.isPending}
           onClick={() => submit(true)}
         >

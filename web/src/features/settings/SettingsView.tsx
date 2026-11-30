@@ -51,7 +51,7 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
               <button
                 type="button"
                 onClick={onOpenSources}
-                className="tap-control flex w-full items-center justify-between px-4 py-4 text-left hover:bg-raised/45"
+                className="tap-control flex w-full items-center justify-between px-4 py-row text-left hover:bg-raised/45"
               >
                 <div>
                   <div className="text-sm font-medium text-primary">
@@ -66,7 +66,7 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
             ) : (
               <a
                 href="/sources"
-                className="tap-control flex w-full items-center justify-between px-4 py-4 text-left hover:bg-raised/45"
+                className="tap-control flex w-full items-center justify-between px-4 py-row text-left hover:bg-raised/45"
               >
                 <div>
                   <div className="text-sm font-medium text-primary">

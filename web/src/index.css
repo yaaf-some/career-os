@@ -81,6 +81,18 @@
   --row-py: 0.75rem;
   --control-min-h: 2.5rem;
   --control-min-h-sm: 2rem;
+  /* Smallest target for the input in use; raised for touch below. */
+  --target-floor: 0px;
+}
+
+/*
+ * A fingertip needs 44px. Compact density still tightens rows on touch screens,
+ * and controls too when the pointer is fine.
+ */
+@media (pointer: coarse) {
+  :root {
+    --target-floor: 44px;
+  }
 }
 
 :root[data-density="compact"] {
@@ -128,8 +140,8 @@
   --color-stage-archived: var(--stage-archived);
   --shadow-overlay: var(--elevation-overlay);
   --spacing-row: var(--row-py);
-  --spacing-control: var(--control-min-h);
-  --spacing-control-sm: var(--control-min-h-sm);
+  --spacing-control: max(var(--control-min-h), var(--target-floor));
+  --spacing-control-sm: max(var(--control-min-h-sm), var(--target-floor));
 }
 
 @theme {
@@ -240,6 +252,23 @@
     border: 1px solid var(--border-hairline);
     background-color: var(--bg-raised);
     color: var(--text-muted);
+  }
+
+  /* For controls that must stay visually small: a 44px touch area around them. */
+  @media (pointer: coarse) {
+    .hit-target {
+      position: relative;
+
+      &::after {
+        content: "";
+        position: absolute;
+        inset-block-start: 50%;
+        inset-inline-start: 50%;
+        width: max(100%, 44px);
+        height: max(100%, 44px);
+        translate: -50% -50%;
+      }
+    }
   }
 
   .pb-safe {

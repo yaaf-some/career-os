@@ -211,7 +211,7 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
         </div>
       ) : null}
       {justSaved && !unsaved ? (
-        <div className="px-4 py-3">
+        <div className="px-4 py-row">
           <Notice tone="success">
             Saved. New scans and scoring use these rules.{' '}
             {compact ? null : (

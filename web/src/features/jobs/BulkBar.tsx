@@ -175,7 +175,7 @@ export function BulkBar({
               onChange={(e) =>
                 choose({ type: 'stage', stage: e.target.value as PipelineStage })
               }
-              className="h-8 rounded-md border border-hairline bg-surface px-2 text-xs font-medium text-primary disabled:opacity-45"
+              className="min-h-control-sm rounded-md border border-hairline bg-surface px-2 text-xs font-medium text-primary disabled:opacity-45"
             >
               <option value="" disabled>
                 Set stage…

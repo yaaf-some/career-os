@@ -68,7 +68,7 @@ function EntryForm({
               type="button"
               role="radio"
               aria-checked={selected}
-              className="tap-control inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-xs font-medium"
+              className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-full border px-3 text-xs font-medium"
               style={{
                 color: selected ? color : 'var(--text-secondary)',
                 backgroundColor: selected ? tint(color, 18) : 'transparent',
@@ -84,7 +84,6 @@ function EntryForm({
       </div>
       <Input
         aria-label="What happened"
-        className="min-h-11"
         placeholder="What happened"
         maxLength={200}
         value={title}
@@ -96,7 +95,7 @@ function EntryForm({
         </span>
         <Input
           type="datetime-local"
-          className="block min-h-11 min-w-0 max-w-full appearance-none"
+          className="block min-w-0 max-w-full appearance-none"
           value={when ?? isoToInput(initial?.occurredAt)}
           onChange={(e) => setWhen(e.target.value)}
         />
@@ -113,12 +112,11 @@ function EntryForm({
         <Button
           type="submit"
           variant="primary"
-          className="min-h-11"
           disabled={!title.trim() || pending}
         >
           {pending ? 'Saving…' : submitLabel}
         </Button>
-        <Button variant="ghost" className="min-h-11" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -192,7 +190,6 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="danger"
-                      className="min-h-10"
                       disabled={mutation.isPending}
                       onClick={() => mutation.mutate({ type: 'delete', id: item.id })}
                     >
@@ -201,7 +198,6 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="min-h-10"
                       onClick={() => setConfirming(false)}
                     >
                       Keep
@@ -212,7 +208,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="min-h-10 !px-2"
+                      className="!px-2"
                       aria-label={`Edit entry ${title}`}
                       onClick={() => setEditing(true)}
                     >
@@ -221,7 +217,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="min-h-10 !px-2"
+                      className="!px-2"
                       aria-label={`Delete entry ${title}`}
                       onClick={() => setConfirming(true)}
                     >
@@ -259,7 +255,6 @@ export function TimelineCard({ job }: { job: JobDetail }) {
           <Button
             variant="primary"
             size="sm"
-            className="min-h-10"
             onClick={() => {
               mutation.reset();
               setAdding(true);
@@ -308,7 +303,7 @@ export function TimelineCard({ job }: { job: JobDetail }) {
         </ol>
       ) : null}
       {timeline.length > SHOWN_AT_FIRST ? (
-        <Button variant="ghost" className="min-h-11 w-full" onClick={() => setShowAll(!showAll)}>
+        <Button variant="ghost" className="w-full" onClick={() => setShowAll(!showAll)}>
           {showAll ? 'Show less' : `Show ${timeline.length - SHOWN_AT_FIRST} more`}
         </Button>
       ) : null}

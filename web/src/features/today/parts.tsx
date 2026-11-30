@@ -19,7 +19,7 @@ export function RowTitle({
     <button
       type="button"
       onClick={onOpen}
-      className="tap-control flex min-h-11 w-full items-center gap-3 rounded-md text-left hover:bg-raised"
+      className="tap-control flex min-h-control w-full items-center gap-3 rounded-md text-left hover:bg-raised"
     >
       <Monogram company={company} />
       <span className="min-w-0 flex-1">

@@ -77,7 +77,6 @@ export function ReminderCard({ job }: { job: JobDetail }) {
         <SegmentedControl
           ariaLabel="Reminder kind"
           fullWidth
-          className="[&>button]:min-h-10"
           value={kind}
           onValueChange={setKind}
           options={KIND_OPTIONS}
@@ -91,7 +90,6 @@ export function ReminderCard({ job }: { job: JobDetail }) {
           <span className="text-xs text-muted">Event name</span>
           <Input
             type="text"
-            className="min-h-11"
             maxLength={200}
             value={title}
             onChange={(e) => setTitleDraft(e.target.value)}
@@ -101,7 +99,7 @@ export function ReminderCard({ job }: { job: JobDetail }) {
           <span className="text-xs text-muted">Starts (your time, 30 minutes)</span>
           <Input
             type="datetime-local"
-            className="block min-h-11 min-w-0 max-w-full appearance-none"
+            className="block min-w-0 max-w-full appearance-none"
             value={startsAt}
             onChange={(e) => setStartsAt(e.target.value)}
           />
@@ -116,7 +114,6 @@ export function ReminderCard({ job }: { job: JobDetail }) {
         />
         <Button
           type="submit"
-          className="min-h-11"
           disabled={!title.trim() || !startsAtIso || mutation.isPending}
         >
           {mutation.isPending ? 'Adding…' : 'Add Calendar Reminder'}

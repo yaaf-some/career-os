@@ -32,7 +32,7 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
     <Field label={label} className={extra?.className}>
       {/* 16px on phones stops iOS from zooming into the focused field. */}
       <Input
-        className="min-h-11 max-sm:!text-base"
+        className="max-sm:!text-base"
         value={form[key]}
         inputMode={extra?.inputMode}
         placeholder={extra?.placeholder}
@@ -73,7 +73,7 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
         <span className="block text-xs font-medium text-muted">Workplace type</span>
         <Select
           ariaLabel="Workplace type"
-          className="min-h-11 w-full"
+          className="w-full"
           value={form.workplace_type}
           onValueChange={set('workplace_type')}
           options={WORKPLACE_OPTIONS}
@@ -93,10 +93,10 @@ function EditForm({ job, onDone }: { job: JobRow; onDone: () => void }) {
         </div>
       ) : null}
       <div className="col-span-2 flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" className="min-h-11" disabled={update.isPending}>
+        <Button type="submit" variant="primary" disabled={update.isPending}>
           {update.isPending ? 'Saving…' : 'Save details'}
         </Button>
-        <Button variant="ghost" className="min-h-11" onClick={onDone}>
+        <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
       </div>
@@ -146,10 +146,10 @@ export function DetailsCard({ jobId }: { jobId: string }) {
 
   return (
     <PaperSheet className="space-y-3 p-4">
-      <div className="flex min-h-9 items-center justify-between gap-2">
+      <div className="flex min-h-control-sm items-center justify-between gap-2">
         <h3 className="text-sm font-medium text-primary">Details</h3>
         {job && !editing ? (
-          <Button variant="secondary" className="min-h-11" onClick={() => setEditing(true)}>
+          <Button variant="secondary" onClick={() => setEditing(true)}>
             <Pencil className="h-3.5 w-3.5" />
             <span>Edit details</span>
           </Button>
@@ -164,7 +164,7 @@ export function DetailsCard({ jobId }: { jobId: string }) {
       ) : query.isError ? (
         <Notice tone="danger">
           Could not load the details: {errorText(query.error)}{' '}
-          <button type="button" className="underline" onClick={() => void query.refetch()}>
+          <button type="button" className="hit-target underline" onClick={() => void query.refetch()}>
             Try again
           </button>
         </Notice>

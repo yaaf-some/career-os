@@ -39,10 +39,6 @@ export function InsetGroup({
   );
 }
 
-export function InsetRow({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('px-4 py-row', className)} {...props} />;
-}
-
 export function SectionHeader({
   title,
   subtitle,

@@ -30,7 +30,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
   const close = () => setDialog(null);
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-5" data-testid="sources-view">
+    <div className="mx-auto max-w-[760px] space-y-6" data-testid="sources-view">
       <PageHeader
         title="Sources"
         subtitle={

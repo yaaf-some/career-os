@@ -14,6 +14,7 @@ export function Select<T extends string>({
   ariaLabel,
   placeholder = 'Select…',
   disabled = false,
+  size = 'md',
   className,
 }: {
   value: T;
@@ -22,6 +23,8 @@ export function Select<T extends string>({
   ariaLabel?: string;
   placeholder?: string;
   disabled?: boolean;
+  /** `md` lines up with inputs, `sm` with small buttons. */
+  size?: 'sm' | 'md';
   className?: string;
 }) {
   return (
@@ -37,7 +40,8 @@ export function Select<T extends string>({
       <BaseSelect.Trigger
         aria-label={ariaLabel}
         className={cn(
-          'tap-control inline-flex h-9 items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50',
+          'tap-control inline-flex items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50',
+          size === 'sm' ? 'min-h-control-sm' : 'min-h-control',
           className,
         )}
       >
@@ -54,7 +58,7 @@ export function Select<T extends string>({
                 <BaseSelect.Item
                   key={opt.value}
                   value={opt.value}
-                  className="flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-primary outline-none select-none data-[highlighted]:bg-raised data-[selected]:font-medium"
+                  className="flex min-h-control-sm cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-primary outline-none select-none data-[highlighted]:bg-raised data-[selected]:font-medium"
                 >
                   <BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
                   <BaseSelect.ItemIndicator className="text-accent-strong">

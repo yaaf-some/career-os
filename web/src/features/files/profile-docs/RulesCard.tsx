@@ -62,7 +62,7 @@ function RulesRow({ rules }: { rules: ProfileRulesView }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="tap-control flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-raised"
+        className="tap-control flex w-full items-center gap-3 px-4 py-row text-left hover:bg-raised"
       >
         <span
           aria-hidden="true"

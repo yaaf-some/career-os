@@ -128,7 +128,7 @@ function Description({ job }: { job: JobSummary }) {
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="tap-control min-h-11 text-sm font-medium text-accent-strong"
+          className="tap-control min-h-control text-sm font-medium text-accent-strong"
         >
           {expanded ? 'Show less' : 'Show full description'}
         </button>

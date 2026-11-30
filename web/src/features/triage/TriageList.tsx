@@ -7,7 +7,7 @@ import { scoreColor, tint } from '@/lib/stages';
 import type { VerdictAction } from './api';
 import { relativeAge } from './queue';
 
-const rowButton = 'tap-control flex h-11 w-11 shrink-0 items-center justify-center rounded-lg';
+const rowButton = 'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-lg';
 const checkboxClass = 'h-5 w-5 accent-accent';
 
 function SelectAll({
@@ -24,8 +24,8 @@ function SelectAll({
     if (ref.current) ref.current.indeterminate = selected > 0 && selected < total;
   }, [selected, total]);
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-1 pr-3 text-sm font-medium">
-      <span className="flex h-11 w-11 items-center justify-center">
+    <label className="flex min-h-control cursor-pointer items-center gap-1 pr-3 text-sm font-medium">
+      <span className="flex min-h-control min-w-control items-center justify-center">
         <input
           ref={ref}
           type="checkbox"
@@ -77,14 +77,14 @@ export function TriageList({
             <button
               type="button"
               onClick={() => onBulk('skip', chosen)}
-              className="tap-control min-h-11 rounded-lg bg-bad-soft px-3 text-sm font-semibold text-bad"
+              className="tap-control min-h-control rounded-lg bg-bad-soft px-3 text-sm font-semibold text-bad"
             >
               Skip {chosen.length}
             </button>
             <button
               type="button"
               onClick={() => onBulk('shortlist', chosen)}
-              className="tap-control min-h-11 rounded-lg bg-good px-3 text-sm font-semibold text-surface"
+              className="tap-control min-h-control rounded-lg bg-good px-3 text-sm font-semibold text-surface"
             >
               Save {chosen.length}
             </button>
@@ -97,8 +97,8 @@ export function TriageList({
           const age = relativeAge(job.postedAt ?? job.discoveredAt);
           const color = scoreColor(job.matchScore);
           return (
-            <div key={job.id} className="flex items-center gap-1 py-2 pl-1 pr-2">
-              <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+            <div key={job.id} className="flex items-center gap-1 py-row pl-1 pr-2">
+              <label className="flex min-h-control min-w-control shrink-0 cursor-pointer items-center justify-center">
                 <input
                   type="checkbox"
                   className={checkboxClass}
@@ -110,7 +110,7 @@ export function TriageList({
               <button
                 type="button"
                 onClick={() => onOpen(job.id)}
-                className="flex min-w-0 flex-1 items-center gap-3 py-1 text-left"
+                className="flex min-h-control-sm min-w-0 flex-1 items-center gap-3 text-left"
               >
                 <span className="hidden sm:block">
                   <Monogram company={job.company} size="sm" />

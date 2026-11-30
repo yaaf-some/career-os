@@ -85,7 +85,7 @@ export function WeightsEditor({
             step={1}
             value={weights[f.key]}
             onChange={(e) => onChange({ ...weights, [f.key]: Number(e.target.value) })}
-            className="h-10 w-full cursor-pointer"
+            className="min-h-control w-full cursor-pointer"
             style={{ accentColor: f.color }}
           />
         </label>

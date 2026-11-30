@@ -21,7 +21,7 @@ const BUTTON_SIZES: Record<ButtonSize, string> = {
   // Compact density shrinks these through --control-min-h(-sm).
   sm: 'min-h-control-sm px-3 py-1 text-xs gap-2 rounded-md',
   md: 'min-h-control px-4 py-2 text-sm gap-2 rounded-lg',
-  icon: 'min-h-9 min-w-9 p-0 rounded-md',
+  icon: 'min-h-control-sm min-w-control-sm p-0 rounded-md',
 };
 
 export function Button({

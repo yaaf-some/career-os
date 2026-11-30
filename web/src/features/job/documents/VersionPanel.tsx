@@ -22,7 +22,7 @@ function DocLink({ href, label, tone }: { href: string; label: string; tone: str
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="tap-control inline-flex min-h-10 items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-2 text-sm font-medium hover:opacity-90"
+      className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-lg border border-hairline bg-raised px-3 py-2 text-sm font-medium hover:opacity-90"
     >
       <FileText className={`h-4 w-4 shrink-0 ${tone}`} />
       <span className="min-w-0 flex-1">{label}</span>

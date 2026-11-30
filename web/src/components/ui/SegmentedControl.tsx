@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
             aria-checked={selected}
             onClick={() => onValueChange(opt.value)}
             className={cn(
-              'tap-control rounded-md px-3 py-2 font-medium focus-visible:outline-2 focus-visible:outline-accent',
+              'tap-control min-h-control-sm rounded-md px-3 py-1 font-medium focus-visible:outline-2 focus-visible:outline-accent',
               selected
                 ? 'bg-surface text-primary'
                 : 'text-muted hover:text-primary',

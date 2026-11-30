@@ -27,7 +27,7 @@ export function Group({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="tap-control flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-raised/45"
+        className="tap-control flex min-h-14 w-full items-center gap-3 px-4 py-row text-left hover:bg-raised/45"
       >
         <span
           aria-hidden="true"
@@ -129,7 +129,7 @@ export function ChipsInput({
                 type="button"
                 aria-label={`Remove ${value} from ${label}`}
                 onClick={() => onChange(values.filter((v) => v !== value))}
-                className="tap-control grid h-8 w-8 shrink-0 place-items-center rounded-full text-secondary hover:bg-raised"
+                className="tap-control grid min-h-control-sm min-w-control-sm shrink-0 place-items-center rounded-full text-secondary hover:bg-raised"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
