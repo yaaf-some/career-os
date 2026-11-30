@@ -87,7 +87,7 @@ App settings (`.env`):
 | `AI_LOCAL_MODEL` | `qwen3.5:9b` | Local model tag; `:cloud` models are refused |
 | `AI_LOCAL_NUM_CTX` | `8192` | Context window sent with every call |
 | `AI_LOCAL_TIMEOUT_SECS` | `300` | Longest one call may take |
-| `AI_LOCAL_SLOT_WAIT_SECS` | `60` | How long a call you started waits for a busy model before a 503 `LOCAL_AI_BUSY` |
+| `AI_LOCAL_SLOT_WAIT_SECS` | `180` | How long a call you started waits for a busy model before a 503 `LOCAL_AI_BUSY` |
 | `LOCAL_LLM_CONCURRENCY` | `1` | Calls at once, shared by every user |
 | `AI_CACHE_TTL_HOURS` | `168` | How long cached answers are kept (tailoring is never cached) |
 | `AI_FACTS_TOP_K` | `25` | Profile facts offered to one tailor run |

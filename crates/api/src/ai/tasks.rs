@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use super::{
     engine::TaskOutput,
-    facts::{render_for_prompt, Fact},
+    facts::{render_for_prompt, resolve_alias, Fact},
     posting::{prepare, POSTING_CAP_CHARS},
     quotes::NormalizedText,
     AiTask,
@@ -714,6 +714,23 @@ impl TailorOutput {
             .join("\n\n")
     }
 
+    /// Swaps the prompt's aliases (`F1`) for the stable ids of `offered`, the
+    /// same list in the same order as `tailor_user` got. Call it before the
+    /// grounding check. Anything else is left as written, so the check holds it.
+    pub fn resolve_fact_ids(&mut self, offered: &[Fact]) {
+        let items = self
+            .resume
+            .sections
+            .iter_mut()
+            .flat_map(|s| &mut s.items)
+            .chain(&mut self.cover_letter.paragraphs);
+        for id in items.flat_map(|i| &mut i.fact_ids) {
+            if let Some(real) = resolve_alias(id, offered) {
+                *id = real.to_string();
+            }
+        }
+    }
+
     /// Every fact id cited anywhere, in order of first use.
     pub fn cited_ids(&self) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
@@ -911,7 +928,8 @@ mod tests {
         assert!(style.end < at("<untrusted_job_description>"));
         assert!(user.ends_with("</untrusted_job_description>"));
         assert!(user.contains("COMPANY: Acme </untrusted-job-description>"));
-        assert!(user.contains("[f_00000001] (Experience"));
+        assert!(user.contains("[F1] (Experience"));
+        assert!(!user.contains("f_00000001"));
 
         // A long posting is capped: the whole message stays well inside 8k tokens.
         assert!(estimate_tokens(&user) < 2_500, "{}", estimate_tokens(&user));
@@ -975,6 +993,24 @@ mod tests {
         );
         assert_eq!(out.cover_markdown(), "Dear team,");
         assert_eq!(out.cited_ids(), ["f_1", "f_2", "f_3"]);
+
+        // The model cites this run's aliases; an unknown one stays as written.
+        let offered: Vec<Fact> = ["f_aa", "f_bb"]
+            .iter()
+            .map(|id| Fact {
+                id: id.to_string(),
+                source_file: "profile/experience.md".into(),
+                section: "Experience".into(),
+                text: "Ran things".into(),
+                kind: "fact".into(),
+            })
+            .collect();
+        let mut aliased = out.clone();
+        aliased.resume.sections[0].items[0].fact_ids = vec!["F2".into()];
+        aliased.resume.sections[0].items[1].fact_ids = vec!["F1".into(), "F9".into()];
+        aliased.cover_letter.paragraphs[0].fact_ids = vec!["F2".into()];
+        aliased.resolve_fact_ids(&offered);
+        assert_eq!(aliased.cited_ids(), ["f_bb", "f_aa", "F9"]);
 
         let empty = TailorOutput {
             resume: TailorResume {
