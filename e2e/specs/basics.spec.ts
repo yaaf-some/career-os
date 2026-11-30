@@ -13,7 +13,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test('the card follows a drag, and releasing it far right saves', async ({ page }, info) => {
-  await page.goto('/triage');
+  await page.goto('/new');
   const card = page.getByTestId('focus-card');
   await expect(card).toBeVisible();
   await page.waitForTimeout(500); // entrance animation
@@ -34,7 +34,7 @@ test('the card follows a drag, and releasing it far right saves', async ({ page 
 });
 
 test('a missing description can be pasted in and is cleaned', async ({ page }, info) => {
-  await page.goto('/triage');
+  await page.goto('/new');
   await page.getByRole('button', { name: 'Browse queue' }).click();
   await page.getByRole('button', { name: /DevOps Engineer/ }).click();
   await page.getByRole('button', { name: /Read posting/ }).click();

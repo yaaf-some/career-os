@@ -41,7 +41,7 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
     <PaperSheet className="space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-medium text-primary">Triage score</h3>
+          <h3 className="text-sm font-medium text-primary">First-pass score</h3>
           <p className="text-xs text-muted">
             {job.matchScore === null ? 'Not scored yet' : 'Quick match against your profile'}
           </p>

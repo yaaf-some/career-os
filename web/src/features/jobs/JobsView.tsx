@@ -202,8 +202,8 @@ export function JobsView({
       data-testid="jobs-view"
     >
       <PageHeader
-        title="Jobs"
-        subtitle={loadedJobs ? `${loadedJobs.length} roles you are tracking` : undefined}
+        title="Saved"
+        subtitle={loadedJobs ? `${loadedJobs.length} jobs you are tracking` : undefined}
         actions={
           <>
             <SegmentedControl<JobsViewMode>

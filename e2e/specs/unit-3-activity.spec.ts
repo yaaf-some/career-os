@@ -123,7 +123,7 @@ test('log activity, keep contacts, set the next step', async ({ page, request },
   await again.getByRole('button', { name: 'Save next step' }).click();
   await expect(page.getByTestId('toast-viewport')).toContainText('Next step saved');
   await expect(again.getByRole('list', { name: 'Job timeline' })).toContainText(
-    'Added to pipeline as Saved',
+    'Added to pipeline as Jobs',
   );
   await expect(again.getByRole('button', { name: 'Link a thread' })).toBeEnabled();
   await again.getByRole('button', { name: 'Link a thread' }).click();

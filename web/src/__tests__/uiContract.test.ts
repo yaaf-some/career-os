@@ -36,7 +36,7 @@ interface Rule {
 
 /** The deck's swipe stamps until EVO-22 PR 4 replaces them with an edge glow. */
 const deckStamps = (rel: string, line: string) =>
-  rel === 'features/triage/TriageCard.tsx' && line.includes('border-[3px]');
+  rel === 'features/new/TriageCard.tsx' && line.includes('border-[3px]');
 
 /** The shell may use the canvas and floating elevation and the glass. */
 const uiOrShell = (rel: string) => rel.startsWith('components/ui/') || rel === 'components/AppShell.tsx';

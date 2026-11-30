@@ -53,18 +53,18 @@ export function WeeksChart({ weeks, goal }: { weeks: Week[]; goal: number | null
         {total === 0 ? 'No applications in the last 8 weeks. ' : ''}
         {goal !== null ? `Goal: ${goal} a week. ` : ''}
         Weeks start Monday. A job counts once, in the week it was first marked Applied (or moved
-        straight past it). Archived jobs and jobs moved back to Saved don’t count.
+        straight past it). Archived jobs and jobs moved back to the Jobs stage don’t count.
       </p>
     </Section>
   );
 }
 
 const STEPS: Record<string, { label: string; color: string }> = {
-  found: { label: 'Found', color: 'var(--stage-new)' },
-  saved: { label: 'Saved', color: 'var(--stage-saved)' },
+  found: { label: 'All jobs', color: 'var(--stage-new)' },
+  saved: { label: 'Jobs', color: 'var(--stage-saved)' },
   applied: { label: 'Applied', color: 'var(--stage-applied)' },
-  recruiter: { label: 'Recruiter screen', color: 'var(--stage-screen)' },
-  interviewing: { label: 'Interviewing', color: 'var(--stage-interview)' },
+  recruiter: { label: 'Screen', color: 'var(--stage-screen)' },
+  interviewing: { label: 'Interview', color: 'var(--stage-interview)' },
   offer: { label: 'Offer', color: 'var(--stage-offer)' },
 };
 
@@ -113,7 +113,7 @@ export function Funnel({ steps }: { steps: { stage: string; count: number }[] })
         <summary className="flex min-h-control-sm cursor-pointer items-center">What each step counts</summary>
         <div className="space-y-2">
           <p>Each step counts the jobs that reached it or a later one. Archived jobs are left out.</p>
-          <p>Found is every job in your list. Saved is shortlisted or in your pipeline.</p>
+          <p>All jobs is every job in Saved. Jobs counts the ones you saved or moved further.</p>
           <p>
             Open applications count where they are now, so fixing a wrong move fixes the number.
             Closed ones count the furthest stage in their history; moves made before history was

@@ -43,19 +43,19 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## PR 2: Shell, routes, words
 
-- [ ] 2.1 `routes/router.tsx`:
+- [x] 2.1 `routes/router.tsx`:
   - `/` → TodayView, `/saved` → JobsView (with `parseJobsSearch`), `/new` → New, `/profile` → Profile
   - redirects: `/today`, `/triage`, `/files`, `/tracker`, `/jobs` (no id) → `/saved`, and `/` with Jobs search params → `/saved`
   - update `useOpenJob` and the back-navigation target (`/saved`)
   - grep every `navigate({ to: '/'` and `<Link to="/"` in `web/src` (4 non-router hits on 2026-11-30, e.g. `CommandPalette.tsx:95`), plus Today deep links and saved views, and point each at its new home
   - Test: a new `routes.test.tsx` covers every redirect and checks that search params are kept
-- [ ] 2.2 Rename the folders with `git mv`: `features/triage` → `features/new`, and `features/files` → `features/profile`. Fix the imports and tests (`triageDeck.test.tsx` → `newDeck.test.tsx`, `filesMobile.test.tsx` → `profileMobile.test.tsx`).
-- [ ] 2.3 `components/AppShell.tsx`:
+- [x] 2.2 Rename the folders with `git mv`: `features/triage` → `features/new`, and `features/files` → `features/profile`. Fix the imports and tests (`triageDeck.test.tsx` → `newDeck.test.tsx`, `filesMobile.test.tsx` → `profileMobile.test.tsx`).
+- [x] 2.3 `components/AppShell.tsx`:
   - desktop: `bg-frame` sidebar (no `border-r`) with two groups and the New count badge; `main` in a `rounded-xl` canvas (`m-2`, `bg-canvas`, `shadow-canvas`, `border-hairline`), `max-w-6xl`
   - mobile: a minimal header (title and search); a floating glass dock with 4 tabs (`fixed`, `inset-x-3`, `bottom: calc(…+env(safe-area-inset-bottom))`, `rounded-full`) and a 52px `+` button; `main` gets bottom padding equal to the dock height plus the safe area
   - More opens a `Sheet` with Profile, Sources and Settings
   - Update `NavPath`
-- [ ] 2.4 Words. Update these files:
+- [x] 2.4 Words. Update these files:
   - `CommandPalette.tsx` and `paletteTargets.ts` (Navigate entries)
   - `today/Charts.tsx` (stage labels; drop `found`)
   - `new/TriageCard.tsx` (`PARTS` labels: Role, Level, Company, Logistics)
@@ -63,8 +63,8 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - `StageBadge.tsx` and `Charts.tsx` (stage `saved` is labelled **Jobs**), the nav and page title **Saved**, plus any "Saved in triage" or "triage" copy
 
   Then add `uiCopy.test.ts`, which matches whole quoted label strings in `web/src` case-sensitively (not `__tests__`, not `api/types.ts`) against the banned labels in spec AC 5.
-- [ ] 2.5 `docs/architecture.md:144`: update the web home and screen list.
-- [ ] 2.5a e2e: update the specs that use the moved routes or words (`basics`, `workspace`, `household`, `unit-1-jobs-list-board`, `unit-5-triage-deck`, `unit-7-profile-docs`, `unit-9-today`, `unit-10-files-mobile`). Verify: `cd e2e && npm test` (needs `web` built, unsandboxed, ports 18100+).
+- [x] 2.5 `docs/architecture.md:144`: update the web home and screen list.
+- [x] 2.5a e2e: update the specs that use the moved routes or words (`basics`, `workspace`, `household`, `unit-1-jobs-list-board`, `unit-5-triage-deck`, `unit-7-profile-docs`, `unit-9-today`, `unit-10-files-mobile`). Verify: `cd e2e && npm test` (needs `web` built, unsandboxed, ports 18100+).
 - [ ] 2.6 Full web checks. Manual: the shell on desktop and on the iPhone PWA, in light and dark:
   - the dock clears the home indicator
   - the last list item is not hidden behind the dock
@@ -131,3 +131,8 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 - PR 1: picker swatches show their own preset through `data-accent-swatch` (index.css), in a new `SwatchPicker` primitive, so feature code doesn't import Base UI.
 - PR 1: `--fit-vibe` was renamed to `--fit-company`. The label text changes in PR 2.
 - PR 1: `--border-control` dark became `#6e7480`, to stay at 3:1 on the lighter dark surface.
+- PR 2: the sidebar has no New count badge. It would add a jobs query to every page, and it isn't an acceptance criterion; it can come with PR 4.
+- PR 2: the Today funnel keeps its first bar as the base for the percentages. It is relabelled "All jobs" (it was "Found"), and the saved step is labelled "Jobs".
+- PR 2: the archived stage label is now "Archived" (it was "Closed"), and the Fit tab's "Triage score" is now "First-pass score".
+- PR 2: `theme-color` and the manifest colours now use the Cobalt frame (`#e6e8ed` / `#161922`), because the phone backdrop is the frame. They are static, so other accents keep the Cobalt status-bar tint.
+- PR 2: the old `/jobs` (no id) redirects to `/saved`, and `/` carrying any Jobs filter redirects to `/saved` with the same filters.

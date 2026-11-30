@@ -4,7 +4,7 @@ import type { JobDetail, TriageActionRequest } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
 import { Badge, Button, Empty, Monogram, ScoreRing, Select, Skeleton, StageBadge, TabsList, TabsPanel, TabsRoot, TabsTab, useToast, ButtonLink, SourceLine } from '@/components/ui';
 import { sourceLabel } from '@/features/jobs/filters';
-import { relativeAge } from '@/features/triage/queue';
+import { relativeAge } from '@/features/new/queue';
 import { STAGES } from '@/lib/stages';
 import { ActivityTab } from './activity/ActivityTab';
 import { DocumentsTab } from './documents/DocumentsTab';
@@ -64,9 +64,9 @@ function JobActions({ job }: { job: JobDetail }) {
               <span>Skip</span>
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('restore', `${job.company} is back in triage`)}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('restore', `${job.company} is back in New`)}>
               <RotateCcw className="h-4 w-4" />
-              <span>Back to triage</span>
+              <span>Back to New</span>
             </Button>
           )}
         </>

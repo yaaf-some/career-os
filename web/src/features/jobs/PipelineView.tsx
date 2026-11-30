@@ -211,7 +211,7 @@ export function TrackerView({
       ) : entries.length === 0 ? (
         <Empty
           title="Nothing in your pipeline yet"
-          description="Save roles in Triage or from the list to start tracking them."
+          description="Save jobs in New or from the list to start tracking them."
         />
       ) : (
         <>

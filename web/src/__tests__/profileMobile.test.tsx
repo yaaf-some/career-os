@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JobSummary } from '@/api/types';
 import { searchJobs } from '@/components/paletteTargets';
 import { shortcutLabel } from '@/components/shortcutLabel';
-import type { FilesJob } from '@/features/files/api';
-import { matchJobs } from '@/features/files/generated/GeneratedDocsPanel';
+import type { FilesJob } from '@/features/profile/api';
+import { matchJobs } from '@/features/profile/generated/GeneratedDocsPanel';
 import { DENSITY_KEY, readDensity, saveDensity } from '@/features/settings/appearance/prefs';
 import { testingWindowLabel, withGoogleAccount } from '@/features/settings/connections/google';
 

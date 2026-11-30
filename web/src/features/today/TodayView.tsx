@@ -78,7 +78,7 @@ function Counts({ data }: { data: TodayBoard }) {
         onClick={() => scrollTo('today-replies')}
       />
       <StatTile
-        label="In triage"
+        label="In New"
         value={data.triageWaiting}
         onClick={() => scrollTo('today-triage')}
       />
@@ -185,9 +185,9 @@ function Board({
         )}
       </Section>
 
-      <Section id="today-triage" title="Waiting in triage" icon={Layers}>
+      <Section id="today-triage" title="Waiting in New" icon={Layers}>
         {data.triageWaiting === 0 ? (
-          <Quiet>The triage queue is clear.</Quiet>
+          <Quiet>Nothing new to review.</Quiet>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -196,7 +196,7 @@ function Board({
               </p>
               {onOpenTriage ? (
                 <Button variant="primary" onClick={onOpenTriage}>
-                  Open triage
+                  Open New
                 </Button>
               ) : null}
             </div>

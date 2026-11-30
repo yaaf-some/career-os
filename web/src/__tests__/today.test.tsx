@@ -118,7 +118,7 @@ describe('funnel', () => {
     expect(screen.getByText(/No jobs yet/)).toBeTruthy();
     cleanup();
     render(<Funnel steps={steps([8, 4, 2, 1, 0, 0])} />);
-    expect(screen.getByRole('list', { name: 'Funnel' }).textContent).toContain('50% of found');
+    expect(screen.getByRole('list', { name: 'Funnel' }).textContent).toContain('50% of all jobs');
   });
 });
 
@@ -221,7 +221,7 @@ describe('Today', () => {
     // The fixture's calendar link is not a Google address, so it isn't offered.
     expect(screen.queryByRole('link', { name: /Calendar/ })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open triage' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open New' }));
     expect(onOpenTriage).toHaveBeenCalled();
   });
 

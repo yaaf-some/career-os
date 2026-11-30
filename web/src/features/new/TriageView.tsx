@@ -194,7 +194,7 @@ export function TriageView({
   return (
     <div className="mx-auto flex max-w-[680px] flex-col gap-3" data-testid="triage-view">
       <PageHeader
-        title="Triage"
+        title="New jobs"
         actions={
           <SegmentedControl<TriageMode>
             ariaLabel="Triage view mode"

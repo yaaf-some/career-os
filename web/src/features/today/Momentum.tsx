@@ -15,7 +15,7 @@ type OpenJob = (jobId: string, tab?: JobTab) => void;
 
 const WIN_KINDS = [
   { kind: 'followup', one: 'follow-up done', many: 'follow-ups done' },
-  { kind: 'triage', one: 'triage decision', many: 'triage decisions' },
+  { kind: 'triage', one: 'decision in New', many: 'decisions in New' },
   { kind: 'activity', one: 'activity logged', many: 'activities logged' },
 ];
 

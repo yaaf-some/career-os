@@ -85,47 +85,47 @@ export function CommandPalette({
         },
       },
       {
-        id: 'nav-jobs',
-        label: 'Go to Jobs',
+        id: 'nav-today',
+        label: 'Go to Today',
         group: 'Navigate',
-        keywords: 'home list pipeline board tracker applications stages',
-        icon: Briefcase,
+        keywords: 'home briefing replies agenda follow-ups',
+        icon: CalendarCheck2,
         run: () => {
           onOpenChange(false);
           void navigate({ to: '/' });
         },
       },
       {
-        id: 'nav-today',
-        label: 'Go to Today',
+        id: 'nav-new',
+        label: 'Go to New',
         group: 'Navigate',
-        keywords: 'briefing replies agenda',
-        icon: CalendarCheck2,
-        run: () => {
-          onOpenChange(false);
-          void navigate({ to: '/today' });
-        },
-      },
-      {
-        id: 'nav-triage',
-        label: 'Go to Triage',
-        group: 'Navigate',
-        keywords: 'inbox focus queue review score',
+        keywords: 'new jobs queue review save skip inbox triage',
         icon: Inbox,
         run: () => {
           onOpenChange(false);
-          void navigate({ to: '/triage' });
+          void navigate({ to: '/new' });
         },
       },
       {
-        id: 'nav-files',
-        label: 'Go to Files',
+        id: 'nav-saved',
+        label: 'Go to Saved',
         group: 'Navigate',
-        keywords: 'files profile documents resume cover letter drive',
+        keywords: 'jobs list board pipeline tracker applications stages',
+        icon: Briefcase,
+        run: () => {
+          onOpenChange(false);
+          void navigate({ to: '/saved' });
+        },
+      },
+      {
+        id: 'nav-profile',
+        label: 'Go to Profile',
+        group: 'Navigate',
+        keywords: 'profile documents resume cover letter drive files',
         icon: FolderOpen,
         run: () => {
           onOpenChange(false);
-          void navigate({ to: '/files' });
+          void navigate({ to: '/profile' });
         },
       },
       {

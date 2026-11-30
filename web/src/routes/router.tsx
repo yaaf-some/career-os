@@ -10,16 +10,16 @@ import {
 } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { Button, Empty } from '@/components/ui';
-import { FilesView } from '@/features/files/FilesView';
+import { FilesView } from '@/features/profile/FilesView';
 import { AccessGate } from '@/features/onboarding/AccessGate';
 import { JobPage } from '@/features/job/JobPage';
 import { toJobTab, type JobTab } from '@/features/job/tabs';
 import { parseJobsSearch } from '@/features/jobs/filters';
+import { TriageView as NewView } from '@/features/new/TriageView';
 import { JobsView } from '@/features/jobs/JobsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { SourcesView } from '@/features/sources/SourcesView';
 import { TodayView } from '@/features/today/TodayView';
-import { TriageView } from '@/features/triage/TriageView';
 
 function RootLayout() {
   return (
@@ -46,26 +46,43 @@ function NotFound() {
   return (
     <Empty
       title="Page not found"
-      action={<Button onClick={() => void navigate({ to: '/' })}>Go to Jobs</Button>}
+      action={<Button onClick={() => void navigate({ to: '/' })}>Go to Today</Button>}
     />
   );
 }
 
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
-const jobsRoute = createRoute({
+/** Today is home (EVO-22). The old Jobs home kept its filters in `/`'s search,
+ * so a `/` link that carries any of them goes on to `/saved`. */
+const todayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  validateSearch: (search: Record<string, unknown>) => search,
+  beforeLoad: ({ search }) => {
+    const jobs = parseJobsSearch(search);
+    if (Object.keys(jobs).length > 0) throw redirect({ to: '/saved', search: jobs, replace: true });
+  },
+  component: function TodayRoute() {
+    const navigate = useNavigate();
+    return <TodayView onSelectRole={useOpenJob()} onOpenTriage={() => void navigate({ to: '/new' })} />;
+  },
+});
+
+/** Every job, as a list or the pipeline board. */
+const savedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/saved',
   // The list's filters, sort and layout live here, so Back and links keep them.
   validateSearch: parseJobsSearch,
-  component: function JobsRoute() {
-    const search = jobsRoute.useSearch();
+  component: function SavedRoute() {
+    const search = savedRoute.useSearch();
     const navigate = useNavigate();
     return (
       <JobsView
         search={search}
         onSearchChange={(next, options) =>
-          void navigate({ to: '/', search: next, replace: options?.replace, resetScroll: false })
+          void navigate({ to: '/saved', search: next, replace: options?.replace, resetScroll: false })
         }
         onSelectRole={useOpenJob()}
       />
@@ -98,43 +115,23 @@ const jobRoute = createRoute({
             replace: true,
           })
         }
-        onBack={() => (canGoBack ? appRouter.history.back() : void navigate({ to: '/' }))}
+        onBack={() => (canGoBack ? appRouter.history.back() : void navigate({ to: '/saved' }))}
       />
     );
   },
 });
 
-const todayRoute = createRoute({
+const newRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/today',
-  component: function TodayRoute() {
-    const navigate = useNavigate();
-    return (
-      <TodayView onSelectRole={useOpenJob()} onOpenTriage={() => void navigate({ to: '/triage' })} />
-    );
+  path: '/new',
+  component: function NewRoute() {
+    return <NewView onSelectRole={useOpenJob()} />;
   },
 });
 
-const triageRoute = createRoute({
+const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/triage',
-  component: function TriageRoute() {
-    return <TriageView onSelectRole={useOpenJob()} />;
-  },
-});
-
-/** The tracker is now the Jobs pipeline. */
-const trackerRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/tracker',
-  beforeLoad: () => {
-    throw redirect({ to: '/', search: { view: 'pipeline' } });
-  },
-});
-
-const filesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/files',
+  path: '/profile',
   component: FilesView,
 });
 
@@ -155,15 +152,33 @@ const settingsRoute = createRoute({
   },
 });
 
-const routeTree = rootRoute.addChildren([
-  jobsRoute,
-  jobRoute,
+/** Old addresses (installed-PWA bookmarks, saved links) keep working. */
+const moved = (path: string, to: '/' | '/new' | '/profile' | '/saved', search?: { view: 'pipeline' }) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to, search: search ?? {}, replace: true });
+    },
+  });
+
+const movedRoutes = [
+  moved('/today', '/'),
+  moved('/triage', '/new'),
+  moved('/files', '/profile'),
+  moved('/jobs', '/saved'),
+  moved('/tracker', '/saved', { view: 'pipeline' }),
+];
+
+export const routeTree = rootRoute.addChildren([
   todayRoute,
-  triageRoute,
-  trackerRoute,
-  filesRoute,
+  newRoute,
+  savedRoute,
+  jobRoute,
+  profileRoute,
   sourcesRoute,
   settingsRoute,
+  ...movedRoutes,
 ]);
 
 export const router = createRouter({

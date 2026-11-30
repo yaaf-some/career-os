@@ -48,11 +48,11 @@ for (const scheme of ['light', 'dark'] as const) {
     await roles.fill('Example Platform Engineer');
     await roles.press('Enter');
     await card.getByRole('button', { name: /^Score weights/ }).click();
-    await card.getByRole('slider', { name: 'Role and stack weight' }).fill('60');
+    await card.getByRole('slider', { name: 'Role weight' }).fill('60');
     const saveBar = page.getByTestId('rules-save-bar');
     await expect(saveBar.getByText(/must total 100/)).toBeVisible();
     await expect(saveBar.getByRole('button', { name: 'Save targeting' })).toBeDisabled();
-    await card.getByRole('slider', { name: 'Role and stack weight' }).scrollIntoViewIfNeeded();
+    await card.getByRole('slider', { name: 'Role weight' }).scrollIntoViewIfNeeded();
     await noSidewaysScroll(page);
     // The save bar stays on screen, above the phone's tab bar.
     await expect(saveBar).toBeInViewport();

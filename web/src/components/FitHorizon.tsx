@@ -66,7 +66,7 @@ export function FitHorizon({
             {[
               ['Role', breakdown.roleStack, 35, 'var(--fit-role)'],
               ['Level', breakdown.levelReachability, 25, 'var(--fit-level)'],
-              ['Vibe', breakdown.vibeCulture, 25, 'var(--fit-company)'],
+              ['Company', breakdown.vibeCulture, 25, 'var(--fit-company)'],
               ['Logistics', breakdown.logisticsComp, 15, 'var(--fit-logistics)'],
             ].map(([label, value, max, color]) => (
               <span key={label} className="inline-flex items-center gap-1">

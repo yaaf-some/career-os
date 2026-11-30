@@ -12,7 +12,7 @@ import {
   type ApiListJobsResponse,
 } from '@/api/jobs';
 import { JobPageHarness } from './jobPageHarness';
-import { TriageView } from '@/features/triage/TriageView';
+import { TriageView } from '@/features/new/TriageView';
 // Written by the API's `jobs_fixture_matches_web` test.
 import fixture from './fixtures/jobs.json';
 
@@ -290,7 +290,7 @@ describe('live API job routes', () => {
   it('job page shows the live job detail and deep evaluation', async () => {
     renderWithQuery(<JobPageHarness jobId="job-1" />);
     await waitFor(() => expect(screen.getAllByText('88').length).toBeGreaterThan(0));
-    expect(screen.getAllByText('Interviewing').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Interview').length).toBeGreaterThan(0);
     // On the overview and on the fit tab.
     expect(screen.getAllByText('Strong platform match.').length).toBeGreaterThan(0);
     expect(screen.getByText(/Build the platform\./)).toBeTruthy();

@@ -43,11 +43,11 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
     renderWithProviders(<TrackerView onSelectRole={vi.fn()} />);
 
     const menu = await screen.findByRole('combobox', { name: /Change stage for .* at Example Cloud/ });
-    expect(screen.getByRole('region', { name: 'Recruiter screen column' }).contains(menu)).toBe(true);
+    expect(screen.getByRole('region', { name: 'Screen column' }).contains(menu)).toBe(true);
 
     fireEvent.change(menu, { target: { value: 'interview' } });
     await waitFor(() => {
-      expect(screen.getByText('Moved Example Cloud to Interviewing')).toBeTruthy();
+      expect(screen.getByText('Moved Example Cloud to Interview')).toBeTruthy();
     });
   });
 

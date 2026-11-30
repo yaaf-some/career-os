@@ -223,7 +223,7 @@
 
   html,
   body {
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-frame);
     color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

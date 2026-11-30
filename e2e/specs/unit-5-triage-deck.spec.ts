@@ -39,7 +39,7 @@ test.beforeEach(async ({ request }) => {
 const title = (card: Locator) => card.getByRole('heading', { level: 2 }).innerText();
 
 async function openDeck(page: Page) {
-  await page.goto('/triage');
+  await page.goto('/new');
   const card = page.getByTestId('focus-card');
   await expect(card).toBeVisible();
   await page.waitForTimeout(450); // entrance animation

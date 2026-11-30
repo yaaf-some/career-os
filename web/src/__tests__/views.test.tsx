@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JobPageHarness } from './jobPageHarness';
 import { ToastProvider } from '@/components/ui';
 import { ThemeProvider } from '@/lib/theme';
-import { TriageView } from '@/features/triage/TriageView';
+import { TriageView } from '@/features/new/TriageView';
 
 function renderWithProviders(ui: ReactElement) {
   const client = new QueryClient({

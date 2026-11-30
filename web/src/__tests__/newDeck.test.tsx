@@ -11,9 +11,9 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiJobRecord } from '@/api/jobs';
 import { ToastProvider } from '@/components/ui';
-import { relativeAge, safeExternalUrl, sortAndFilter } from '@/features/triage/queue';
-import { commitDistance, decideSwipe, lockAxis, releaseVelocity } from '@/features/triage/swipe';
-import { TriageView } from '@/features/triage/TriageView';
+import { relativeAge, safeExternalUrl, sortAndFilter } from '@/features/new/queue';
+import { commitDistance, decideSwipe, lockAxis, releaseVelocity } from '@/features/new/swipe';
+import { TriageView } from '@/features/new/TriageView';
 import fixture from './fixtures/jobs.json';
 
 describe('swipe decisions', () => {
