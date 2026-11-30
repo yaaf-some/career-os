@@ -66,7 +66,7 @@ One new crate: **`html5gum` 0.9.2** (MIT), a WHATWG HTML tokenizer. `cargo tree`
 `career-os-api --scan-shadow [--db <user id>] [--verbose]`, a CLI flag like `--list-dbs`. It adds no route. It runs inside the app container, the only place that reaches the sidecar.
 
 - Opens one database read-only (default: the admin's; `--db` for a household user), with no writes or migrations. It sends enabled sources to both scanners.
-- Calls Node with `portalsConfig: {}`. **With the app's usual config, Node silently drops postings older than 45 days**, which would show as "only Rust".
+- Calls Node with `portalsConfig: {}`. **With the app's usual config, Node silently drops postings older than 45 days**, which would show as "only Rust". (Found while building: this only reaches postings Node can date. It dates none from Greenhouse, Lever or Ashby. See the sidecar note in `plan.md`.)
 - Node's set is `accepted` plus `rejected`, per `sourceRef`. Both sides are keyed with Rust's `canonicalize_url_key`.
 - Prints per provider: boards, errors on each side, both / only Node / only Rust, the largest response size and time taken. For postings both sides found, it counts differences in title and location; for those in `accepted`, also in workplace type, date, and description (present on one side, or length over 10% apart). Dates are compared as instants, and titles after trimming and collapsing spaces.
 - Prints counts only. `--verbose` adds per-board counts and errors, for the owner's terminal. **Only provider totals go in the PR**: company names reveal the job search. Nothing from the run is committed. There is no JSON parity harness. EVO-9 deletes the command with Node.
