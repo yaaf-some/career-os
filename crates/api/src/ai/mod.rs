@@ -16,7 +16,7 @@ use utoipa::ToSchema;
 use crate::config::AppConfig;
 
 mod attribution;
-mod claims;
+pub(crate) mod claims;
 pub mod engine;
 pub mod facts;
 pub mod grounding;
@@ -168,6 +168,11 @@ pub struct ProviderStatus {
 pub trait AiProvider: Send + Sync {
     fn name(&self) -> &'static str;
     fn model(&self) -> &str;
+    /// The model that serves `task`. It decides the prompt, cache key and audit
+    /// row as well as the call itself.
+    fn model_for(&self, _task: AiTask) -> &str {
+        self.model()
+    }
     /// False for `DisabledAiProvider`: callers must not start AI work.
     fn is_enabled(&self) -> bool {
         true
@@ -218,12 +223,17 @@ pub fn select_ai_provider(config: &AppConfig) -> Arc<dyn AiProvider> {
     }
     match config.ai_local.url.as_deref() {
         Some(url) => {
-            tracing::info!(model = %config.ai_local.model, "local AI via Ollama");
-            Arc::new(local::OllamaProvider::new(
-                url.to_string(),
-                config.ai_local.model.clone(),
-                config.ai_local.concurrency,
-            ))
+            // Startup validation has already refused a wrong AI_TASK_MODELS.
+            let routes = config.ai_local.task_models().unwrap_or_default();
+            tracing::info!(model = %config.ai_local.model, routes = routes.len(), "local AI via Ollama");
+            Arc::new(
+                local::OllamaProvider::new(
+                    url.to_string(),
+                    config.ai_local.model.clone(),
+                    config.ai_local.concurrency,
+                )
+                .with_task_models(routes),
+            )
         }
         None => {
             tracing::info!("AI_LOCAL_URL not set: AI routes return 503");

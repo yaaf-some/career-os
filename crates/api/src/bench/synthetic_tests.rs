@@ -40,6 +40,10 @@ struct Canned {
 }
 
 fn case_of(user: &str) -> String {
+    // A digest is of a document, which has a title and no job id.
+    if user.starts_with("PROJECT_DOC_TITLE: ") {
+        return "d01".into();
+    }
     user.lines()
         .find_map(|l| {
             l.strip_prefix("JOB_ID: ")
@@ -155,6 +159,8 @@ fn options() -> Options {
         details_dir: None,
         host_url: None,
         max_swap_bytes: None,
+        num_predict: None,
+        max_model_bytes: None,
     }
 }
 
@@ -204,12 +210,13 @@ const CELL_KEYS: [&str; 24] = [
     "latency_p95_ms",
     "output_tokens_per_sec",
 ];
-const MEMORY_KEYS: [&str; 5] = [
+const MEMORY_KEYS: [&str; 6] = [
     "ollama_size_bytes",
     "ollama_size_vram_bytes",
     "ollama_rss_bytes",
     "swap_used_start_bytes",
     "swap_used_peak_bytes",
+    "lowest_free_percent",
 ];
 
 #[tokio::test]
@@ -220,9 +227,14 @@ async fn the_report_holds_every_metric_and_the_numbers_add_up() {
     let (report, canned) = bench(&options).await;
     assert_eq!(report.meta.aborted, None);
     assert!(report.meta.finished_at.is_some());
-    // 5 extract, 5 score, 5 eval, 6 tailor.
-    assert_eq!(report.runs.len(), 21);
-    assert_eq!(report.cells.len(), 4);
+    // 5 extract, 5 score, 5 eval, 1 digest, 6 tailor.
+    assert_eq!(report.runs.len(), 22);
+    assert_eq!(report.cells.len(), 5);
+    assert_eq!(report.meta.cases, 7);
+    // A report digest is scored; a posting case never runs the digest task.
+    let digest = record(&report, "doc-digest", "d01");
+    assert!(digest.fields.contains_key("no_unsupported_numbers"));
+    assert!(digest.skills.contains_key("stack"));
 
     let out = temp_dir("out");
     let (json_path, md_path) = report.write(&out, "report-test").unwrap();
@@ -360,7 +372,7 @@ async fn the_report_holds_every_metric_and_the_numbers_add_up() {
         std::fs::read_to_string(details.join("canned_1b-ctx8192-think-off-tailor-s01-t1.md"))
             .unwrap();
     assert!(draft.contains("PASSED DRAFT") && draft.contains("Facts offered:"));
-    assert_eq!(std::fs::read_dir(&details).unwrap().count(), 21);
+    assert_eq!(std::fs::read_dir(&details).unwrap().count(), 22);
     assert!(canned
         .requests
         .lock()
@@ -506,4 +518,31 @@ fn bad_labels_are_refused() {
     std::fs::write(dir.join("cases/g01.json"), format!("{base}{{}}}}")).unwrap();
     assert_eq!(GoldenSet::load(&dir).unwrap().cases.len(), 1);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The budget is judged on the size seen while runs happen: the setting stops
+/// after that run, and the report says what was skipped.
+#[tokio::test]
+async fn a_model_over_the_memory_budget_is_cut_short() {
+    let reply = mock_reply(AiTask::Tailor, "[F1] Operated 12 Kubernetes clusters.").to_string();
+    // The fake's `/api/ps` reports 6.5 GB.
+    let (url, _fake) = fake_ollama::start(vec![fake_ollama::Reply::Slow(700, reply)]).await;
+    let golden = GoldenSet::load(&synthetic_dir()).unwrap();
+    let provider: Arc<dyn AiProvider> =
+        Arc::new(OllamaProvider::new(url.clone(), "qwen3.5:9b".into(), 1));
+    let mut options = options();
+    options.models = vec!["qwen3.5:9b".into()];
+    options.tasks = vec![AiTask::Tailor];
+    options.num_ctx = vec![8192];
+    options.host_url = Some(url);
+    options.max_model_bytes = Some(6_000_000_000);
+    let report = run_bench(&golden, &options, &|_| provider.clone(), &mut |_| Ok(()))
+        .await
+        .unwrap();
+    assert_eq!(report.meta.aborted, None);
+    assert_eq!(report.runs.len(), 1);
+    assert_eq!(report.meta.over_budget.len(), 1, "{:?}", report.meta);
+    assert!(report.meta.over_budget[0].contains("6.5 GB (6.1 GiB)"));
+    assert_eq!(report.meta.loads.len(), 1);
+    assert!(report.to_markdown().contains("Over the memory budget"));
 }

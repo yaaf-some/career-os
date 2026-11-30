@@ -319,7 +319,7 @@ impl AppState {
                 scored: 0,
                 items: Vec::new(),
                 provider: self.ai.name().to_string(),
-                model: self.ai.model().to_string(),
+                model: self.ai.model_for(AiTask::JobScore).to_string(),
                 queued: false,
             });
         }
@@ -340,7 +340,7 @@ impl AppState {
             scored: 0,
             items: Vec::new(),
             provider: self.ai.name().to_string(),
-            model: self.ai.model().to_string(),
+            model: self.ai.model_for(AiTask::JobScore).to_string(),
             queued: false,
         };
         let mut last_error = None;

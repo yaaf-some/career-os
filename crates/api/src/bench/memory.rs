@@ -73,6 +73,12 @@ fn parse_rss(text: &str) -> Option<u64> {
     (total > 0).then_some(total * 1024)
 }
 
+/// The figure in macOS `memory_pressure -Q`: "free percentage: 22%".
+fn parse_free_percent(text: &str) -> Option<u8> {
+    let after = text.split("free percentage:").nth(1)?;
+    after.split('%').next()?.trim().parse().ok()
+}
+
 fn raise(peak: &mut Option<u64>, value: Option<u64>) {
     *peak = (*peak).max(value);
 }
@@ -100,7 +106,14 @@ async fn sample(client: &reqwest::Client, url: &str, model: &str, peak: &Mutex<M
         None => None,
     };
     let swap = swap_used_bytes().await;
+    let free = match output("memory_pressure", &["-Q"]).await {
+        Some(text) => parse_free_percent(&text),
+        None => None,
+    };
     let mut peak = peak.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(free) = free {
+        peak.lowest_free_percent = Some(peak.lowest_free_percent.map_or(free, |p| p.min(free)));
+    }
     raise(&mut peak.ollama_size_bytes, size);
     raise(&mut peak.ollama_size_vram_bytes, vram);
     raise(&mut peak.ollama_rss_bytes, rss);
@@ -156,6 +169,14 @@ impl Sampler {
         *self.over_limit.borrow()
     }
 
+    /// The largest model size seen since the last `take`.
+    pub fn peak_size(&self) -> Option<u64> {
+        self.peak
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .ollama_size_bytes
+    }
+
     /// The peaks since the last call.
     pub fn take(&self, swap_at_start: Option<u64>) -> Memory {
         let mut peak = self.peak.lock().unwrap_or_else(|e| e.into_inner());
@@ -180,6 +201,10 @@ mod tests {
         let mac = "total = 4096.00M  used = 2772.25M  free = 1323.75M  (encrypted)";
         assert_eq!(parse_swapusage(mac), Some(2_906_914_816));
         assert_eq!(parse_swapusage("nothing"), None);
+        let pressure = "The system has 17179869184 (1048576 pages).\n\
+                        System-wide memory free percentage: 22%\n";
+        assert_eq!(parse_free_percent(pressure), Some(22));
+        assert_eq!(parse_free_percent("nothing"), None);
         let linux = "MemTotal: 100 kB\nSwapTotal:     2048 kB\nSwapFree:      1024 kB\n";
         assert_eq!(parse_meminfo(linux), Some(1_048_576));
 

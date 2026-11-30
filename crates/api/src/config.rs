@@ -1,6 +1,8 @@
-use std::{env, path::PathBuf};
+use std::{collections::HashMap, env, path::PathBuf};
 
 use axum::http::HeaderName;
+
+use crate::ai::AiTask;
 
 /// Default identity header: the one `tailscale serve` sets.
 pub const DEFAULT_AUTH_USER_HEADER: &str = "Tailscale-User-Login";
@@ -119,6 +121,9 @@ pub struct LocalAiConfig {
     pub url: Option<String>,
     /// `AI_LOCAL_MODEL`, an Ollama tag.
     pub model: String,
+    /// `AI_TASK_MODELS`: `task=model` pairs, comma separated, for tasks that
+    /// use another model. See [`LocalAiConfig::task_models`].
+    pub task_models: Option<String>,
     /// `AI_LOCAL_NUM_CTX`: context window sent with every request.
     pub num_ctx: u32,
     /// `AI_LOCAL_TIMEOUT_SECS`: one model call, including a cold load.
@@ -144,6 +149,7 @@ impl Default for LocalAiConfig {
         Self {
             url: None,
             model: DEFAULT_LOCAL_MODEL.to_string(),
+            task_models: None,
             num_ctx: DEFAULT_LOCAL_NUM_CTX,
             timeout_secs: 300,
             concurrency: 1,
@@ -165,6 +171,7 @@ impl LocalAiConfig {
         Self {
             url: get("AI_LOCAL_URL").map(|u| u.trim_end_matches('/').to_string()),
             model: get("AI_LOCAL_MODEL").unwrap_or(d.model),
+            task_models: get("AI_TASK_MODELS"),
             num_ctx: num("AI_LOCAL_NUM_CTX")
                 .map(|v| v.clamp(2048, 131_072) as u32)
                 .unwrap_or(d.num_ctx),
@@ -184,6 +191,37 @@ impl LocalAiConfig {
                 .map(|v| v.clamp(5, 100) as usize)
                 .unwrap_or(d.facts_top_k),
         }
+    }
+}
+
+impl LocalAiConfig {
+    /// The tasks `AI_TASK_MODELS` sends to a model of their own. Every other
+    /// task uses `model`. A wrong entry is an error, never skipped: it would
+    /// quietly run a task on another model than the one asked for.
+    pub fn task_models(&self) -> Result<HashMap<AiTask, String>, String> {
+        let mut out = HashMap::new();
+        let raw = self.task_models.as_deref().unwrap_or_default();
+        for entry in raw.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+            let (task, model) = entry
+                .split_once('=')
+                .map(|(t, m)| (t.trim(), m.trim()))
+                .filter(|(_, m)| !m.is_empty() && !m.contains([' ', '=']))
+                .ok_or_else(|| format!("AI_TASK_MODELS: \"{entry}\" is not task=model"))?;
+            let task = AiTask::parse(task).ok_or_else(|| {
+                let known: Vec<&str> = AiTask::ALL.iter().map(|t| t.as_str()).collect();
+                format!(
+                    "AI_TASK_MODELS: unknown task \"{task}\" (tasks: {})",
+                    known.join(", ")
+                )
+            })?;
+            if out.insert(task, model.to_string()).is_some() {
+                return Err(format!(
+                    "AI_TASK_MODELS names {} more than once",
+                    task.as_str()
+                ));
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -360,6 +398,14 @@ impl AppConfig {
                 "AI_LOCAL_MODEL={} is an Ollama cloud model: prompts would leave this machine. Use a local model.",
                 self.ai_local.model
             ));
+        }
+        for (task, model) in self.ai_local.task_models()? {
+            if is_cloud_model(&model) {
+                return Err(format!(
+                    "AI_TASK_MODELS sends {} to {model}, an Ollama cloud model: prompts would leave this machine. Use a local model.",
+                    task.as_str()
+                ));
+            }
         }
         if let (Some(out), Some(projects)) = (
             self.google_drive_output_folder_id.as_deref(),
@@ -641,6 +687,46 @@ mod tests {
             ..prod(Some("owner@household.invalid"))
         };
         assert!(cloud.validate_startup().is_err());
+    }
+
+    #[test]
+    fn task_models_route_named_tasks_and_refuse_wrong_entries() {
+        let with = |raw: &str| LocalAiConfig {
+            task_models: Some(raw.into()),
+            ..LocalAiConfig::default()
+        };
+        assert!(LocalAiConfig::default().task_models().unwrap().is_empty());
+        let parsed = LocalAiConfig::from_lookup(|k| {
+            (k == "AI_TASK_MODELS").then(|| " jd-extract=small:4b, job-score = small:4b ,".into())
+        });
+        let routes = parsed.task_models().unwrap();
+        assert_eq!(routes.len(), 2);
+        assert_eq!(routes[&AiTask::JdExtract], "small:4b");
+        assert_eq!(routes[&AiTask::JobScore], "small:4b");
+
+        for (raw, says) in [
+            ("jd-extract", "not task=model"),
+            ("jd-extract=", "not task=model"),
+            ("jd-extract=a:1 job-score=b:2", "not task=model"),
+            ("score=small:4b", "unknown task"),
+            ("tailor=a:1,tailor=b:2", "more than once"),
+        ] {
+            let err = with(raw).task_models().unwrap_err();
+            assert!(err.contains(says), "{raw}: {err}");
+        }
+
+        let owner = || prod(Some("owner@household.invalid"));
+        for (raw, ok) in [
+            ("job-score=small:4b", true),
+            ("job-score=qwen3:cloud", false),
+            ("nonsense", false),
+        ] {
+            let config = AppConfig {
+                ai_local: with(raw),
+                ..owner()
+            };
+            assert_eq!(config.validate_startup().is_ok(), ok, "{raw}");
+        }
     }
 
     #[test]

@@ -97,6 +97,17 @@ At most two builds (`CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,
     - Put a summary table in the PR, with numbers only and no posting text.
     - Verify: the reports are in `DATA_DIR/bench/reports/`; the Rust checks pass after the default change.
 
+### Addendum: one model per task (owner-approved, 2026-11-30)
+
+The bench may find a different best model for different tasks. The direction is approved; the defaults still come from step 17 on the signed-off golden set.
+
+- **Setting:** `AI_TASK_MODELS="task=model,…"`. A task not listed uses `AI_LOCAL_MODEL`, which stays the only default. An unknown task, a malformed or repeated entry, or a cloud model stops startup.
+- **Why an env setting and not prompt front matter:** which model a host can run is a property of the host, prompt files are compiled in, and a model-family prompt override already depends on the model, so the front matter would have to be read before it could be chosen.
+- **Routing:** `AiProvider::model_for(task)` picks the prompt, cache key, audit row and request. One slot covers all models, so two never run at once.
+- **Swaps:** a batch uses one task, so one model. The two background jobs that call the model start apart: the Google sync (with its doc digests) on whole hours from startup, hourly scoring on the half hour. They stay separate scheduler tasks, because the Gmail and Calendar calls have no timeout, and a shared task or lock would let a stuck sync stop scoring. Interactive calls wait for the slot as before, and never get a substitute model.
+- **Status:** a model is "present" when every model some task uses is pulled; otherwise the status names the missing one.
+- **Not changed:** the host's `OLLAMA_MAX_LOADED_MODELS` stays 1. Step 17 measures whether two small models fit together and reports it.
+
 ## EVO-10b: delete the bridge and its UI
 
 18. [ ] **Rust and CI**

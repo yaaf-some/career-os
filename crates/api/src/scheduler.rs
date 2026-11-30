@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use tokio::{
     sync::watch,
-    time::{interval, MissedTickBehavior},
+    time::{interval, interval_at, Instant, MissedTickBehavior},
 };
 
 use crate::{
@@ -65,14 +65,20 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
-    // Hourly: fast batched triage scoring
+    // Hourly: fast batched triage scoring, on the half hour. The sync (whose
+    // doc digests use the model too) runs on whole hours from the same start,
+    // so the two don't start together: with a model per task
+    // (`AI_TASK_MODELS`), their calls would alternate and reload a model each
+    // time. They stay separate tasks, so a stuck sync never stops scoring.
     {
         let st = state.clone();
         let mut rx = shutdown_rx.clone();
         tokio::spawn(async move {
-            let mut ticker = interval(Duration::from_secs(HOURLY_SECS));
+            let mut ticker = interval_at(
+                Instant::now() + Duration::from_secs(HOURLY_SECS / 2),
+                Duration::from_secs(HOURLY_SECS),
+            );
             ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
-            ticker.tick().await; // skip immediate t=0 tick
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {

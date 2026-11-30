@@ -25,11 +25,13 @@ use crate::{
     profile::{drive_docs::normalize_google_markdown, LoadedProfile, ScoringWeights},
 };
 
-/// Tasks the bench runs. `doc-digest` has no labels and is not benched.
-pub const BENCH_TASKS: [AiTask; 4] = [
+/// Tasks the bench runs. A `doc-digest` case is a project report, not a
+/// posting, so a case runs that task only when its `tasks` names it.
+pub const BENCH_TASKS: [AiTask; 5] = [
     AiTask::JdExtract,
     AiTask::JobScore,
     AiTask::JobEval,
+    AiTask::DocDigest,
     AiTask::Tailor,
 ];
 
@@ -68,9 +70,10 @@ pub struct Case {
 
 impl Case {
     pub fn runs(&self, task: AiTask) -> bool {
-        self.tasks
-            .as_ref()
-            .is_none_or(|list| list.iter().any(|t| AiTask::parse(t) == Some(task)))
+        match &self.tasks {
+            Some(list) => list.iter().any(|t| AiTask::parse(t) == Some(task)),
+            None => task != AiTask::DocDigest,
+        }
     }
 }
 
@@ -88,6 +91,16 @@ pub struct Labels {
     pub job_score: Option<ScoreLabels>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job_eval: Option<EvalLabels>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc_digest: Option<DigestLabels>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DigestLabels {
+    /// Technologies the report names. Accepted forms as `a|b`.
+    #[serde(default)]
+    pub stack: Vec<String>,
 }
 
 /// When this block is present every field in it is scored. `null` means the

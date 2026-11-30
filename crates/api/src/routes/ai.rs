@@ -7,9 +7,9 @@ use utoipa::ToSchema;
 
 use crate::{
     ai::{
-        job_eval_user, job_score_user, job_score_vars, prompts, AiTask, DeepEvalJobInput,
-        DeepEvaluationResult, JobEvalOutput, JobScoreOutput, ProviderStatus, Routed,
-        TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
+        job_eval_user, job_score_user, job_score_vars, prompts, AiProvider, AiTask,
+        DeepEvalJobInput, DeepEvaluationResult, JobEvalOutput, JobScoreOutput, ProviderStatus,
+        Routed, TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
     },
     db::{new_id, now_iso},
     error::AppError,
@@ -170,6 +170,7 @@ pub struct AiStatusResponse {
 }
 
 pub fn build_status_response(
+    ai: &dyn AiProvider,
     status: ProviderStatus,
     num_ctx: u32,
     last24h: AiActivity,
@@ -177,7 +178,7 @@ pub fn build_status_response(
     let prompt_versions = if status.configured {
         AiTask::ALL
             .iter()
-            .map(|t| prompts::select(*t, &status.model).id())
+            .map(|t| prompts::select(*t, ai.model_for(*t)).id())
             .collect()
     } else {
         Vec::new()
@@ -546,6 +547,7 @@ pub async fn get_ai_status(
     let status = state.ai.status().await;
     let activity = ai_activity(&state.pool).await?;
     Ok(Json(build_status_response(
+        state.ai.as_ref(),
         status,
         state.config.ai_local.num_ctx,
         activity,

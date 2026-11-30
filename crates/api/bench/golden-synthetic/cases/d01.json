@@ -1,0 +1,16 @@
+{
+  "company": "(own project report)",
+  "title": "Cluster-upgrade-report",
+  "tasks": [
+    "doc-digest"
+  ],
+  "labels": {
+    "doc_digest": {
+      "stack": [
+        "Kubernetes",
+        "Terraform",
+        "Argo CD"
+      ]
+    }
+  }
+}

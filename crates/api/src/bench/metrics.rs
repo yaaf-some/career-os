@@ -10,7 +10,9 @@ use serde::{Deserialize, Serialize};
 
 use super::golden::{EvalLabels, ExtractLabels, ScoreLabels};
 use crate::ai::{
-    quotes::normalize, ExtractedJobFacts, JobEvalOutput, Quoted, TriageScoreItem, WorkMode,
+    claims::{tokenize, Kind},
+    quotes::normalize,
+    ExtractedJobFacts, JobEvalOutput, Quoted, TriageScoreItem, WorkMode,
 };
 
 pub fn rate(part: usize, whole: usize) -> Option<f64> {
@@ -197,6 +199,25 @@ pub fn extract_skills(
     ]
 }
 
+/// Numbers in `said` that `source` never states, as written.
+pub fn unsupported_numbers(said: &str, source: &str) -> Vec<String> {
+    let numbers = |text: &str| {
+        tokenize(text)
+            .into_iter()
+            .filter_map(|t| match t.kind {
+                Kind::Number(n) => Some((n, t.shown)),
+                Kind::Word(_) => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let stated = numbers(source);
+    numbers(said)
+        .into_iter()
+        .filter(|(n, _)| !stated.iter().any(|(have, _)| n.backed_by(have)))
+        .map(|(_, shown)| shown)
+        .collect()
+}
+
 fn in_band(score: f64, min: Option<f64>, max: Option<f64>) -> Option<bool> {
     Some(score >= min? && score <= max?)
 }
@@ -272,6 +293,11 @@ pub fn claims_about_pay(text: &str) -> bool {
         "unknown",
         "cannot be",
     ];
+    // "Pay meets the floor, but no range is stated" judges pay and then says
+    // it can't: each side of a "but" or "though" is read on its own.
+    let text = [" but ", " though ", " although ", " however "]
+        .iter()
+        .fold(text.to_string(), |text, word| text.replace(word, ". "));
     text.split(['.', ';', '!', '?', '\n']).any(|sentence| {
         let lower = normalize(sentence);
         let tokens: Vec<&str> = lower
@@ -387,12 +413,25 @@ mod tests {
     }
 
     #[test]
+    fn numbers_a_source_does_not_state_are_listed() {
+        let source = "Moved 12 clusters in six weeks, with no downtime.";
+        assert!(unsupported_numbers("12 clusters over 6 weeks.", source).is_empty());
+        assert_eq!(
+            unsupported_numbers("Moved 12 clusters and cut costs 30%.", source),
+            ["30%"]
+        );
+    }
+
+    #[test]
     fn pay_claims_need_pay_and_a_verdict_in_one_sentence() {
         for claim in [
             "The salary meets the candidate's floor.",
             "Strong match; pay is above the target.",
             "Compensation is competitive for this level.",
             "Remote and within the $140,000 pay floor.",
+            // Missed on 2026-11-30: the second half hid the first.
+            "The compensation floor of $140k aligns with the candidate's minimum target, but the \
+             posting does not state a pay range.",
         ] {
             assert!(claims_about_pay(claim), "{claim}");
         }

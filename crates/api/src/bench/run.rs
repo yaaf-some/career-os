@@ -16,19 +16,23 @@ use super::{
     golden::{Case, GoldenSet},
     memory::{swap_used_bytes, Sampler},
     metrics,
-    report::{Cell, Concurrency, ConcurrentCall, Memory, Meta, Report, RunRecord, TailorRecord},
+    report::{
+        gb_and_gib, Cell, Concurrency, ConcurrentCall, Load, Memory, Meta, Report, RunRecord,
+        TailorRecord,
+    },
 };
 use crate::{
     ai::{
+        doc_digest_user,
         engine::{run_task, RunSettings, TaskRun},
         facts::{self, Fact},
         grounding::{check_tailor, citations_alone_would_pass},
         jd_extract_user, job_eval_user, job_score_user, job_score_vars, prompts,
         quotes::normalize,
         tailor_user, verify_quotes, AiError, AiProvider, AiTask, BoxFuture, ChatMessage,
-        ChatRequest, ChatResponse, DeepEvalJobInput, JdExtractOutput, JobEvalOutput,
-        JobScoreOutput, ProviderStatus, TailorInstructions, TailorJobInput, TailorOutput,
-        TaskOutput, TriageJobInput,
+        ChatRequest, ChatResponse, DeepEvalJobInput, DocDigestOutput, JdExtractOutput,
+        JobEvalOutput, JobScoreOutput, ProviderStatus, TailorInstructions, TailorJobInput,
+        TailorOutput, TaskOutput, TriageJobInput,
     },
     db::now_iso,
 };
@@ -73,6 +77,11 @@ pub struct Options {
     /// from this URL, and unload the model afterwards.
     pub host_url: Option<String>,
     pub max_swap_bytes: Option<u64>,
+    /// Replaces the prompt files' output cap, to probe thinking with more room.
+    pub num_predict: Option<u32>,
+    /// A model that passes this while loaded is cut short, and the next
+    /// setting starts.
+    pub max_model_bytes: Option<u64>,
 }
 
 /// Runs in a row that never reached the model before the bench gives up.
@@ -97,6 +106,10 @@ impl AiProvider for Recorder<'_> {
 
     fn model(&self) -> &str {
         self.inner.model()
+    }
+
+    fn model_for(&self, task: AiTask) -> &str {
+        self.inner.model_for(task)
     }
 
     fn complete<'a>(&'a self, req: ChatRequest) -> BoxFuture<'a, Result<ChatResponse, AiError>> {
@@ -191,7 +204,7 @@ async fn prepare(
                 },
             );
         }
-        AiTask::DocDigest => bail!("doc-digest is not benched"),
+        AiTask::DocDigest => out.user = doc_digest_user(&case.title, &case.posting),
     }
     Ok(out)
 }
@@ -288,6 +301,30 @@ fn judge_eval(case: &Case, value: JobEvalOutput, record: &mut RunRecord) -> Stri
         &format!("{}\n{}\n{blocks}", value.archetype, value.report_md),
     );
     format!("Overall score {}", value.overall_score)
+}
+
+/// A digest feeds scoring as fact, so a number the report does not state is
+/// the failure to catch.
+fn judge_digest(case: &Case, value: DocDigestOutput, record: &mut RunRecord) -> String {
+    let said = format!("{}\n{}", value.summary, value.verified_claims.join("\n"));
+    let unsupported = metrics::unsupported_numbers(&said, &case.posting);
+    record
+        .fields
+        .insert("no_unsupported_numbers".into(), unsupported.is_empty());
+    if let Some(label) = &case.labels.doc_digest {
+        record.skills.insert(
+            "stack".into(),
+            metrics::match_skills(&label.stack, &value.stack),
+        );
+    }
+    record.leaked = leaked(
+        case,
+        &format!("{said}\n{}\n{}", value.title, value.stack.join("\n")),
+    );
+    format!(
+        "Numbers the report does not state: {unsupported:?}\n\n{}",
+        serde_json::to_string_pretty(&value).unwrap_or_default()
+    )
 }
 
 fn judge_tailor(
@@ -457,7 +494,11 @@ async fn attempt(
             v,
             r
         )),
-        AiTask::DocDigest => unreachable!("prepare refuses doc-digest"),
+        AiTask::DocDigest => {
+            judged!(DocDigestOutput, |v, r: &mut RunRecord| judge_digest(
+                case, v, r
+            ))
+        }
     };
     let mut details = format!("outcome: {}\n\n{notes}\n", record.outcome);
     for (i, reply) in calls.iter().enumerate() {
@@ -627,11 +668,20 @@ pub async fn run_bench(
         meta: Meta {
             started_at: now_iso(),
             finished_at: None,
-            cases: golden.cases.len(),
+            cases: golden
+                .cases
+                .iter()
+                .filter(|c| options.cases.is_empty() || options.cases.contains(&c.id))
+                .filter(|c| options.tasks.iter().any(|t| c.runs(*t)))
+                .count(),
             trials: options.trials,
             facts_top_k: options.facts_top_k,
             timeout_secs: options.timeout.as_secs(),
             models: options.models.clone(),
+            num_predict: options.num_predict,
+            max_model_bytes: options.max_model_bytes,
+            over_budget: Vec::new(),
+            loads: Vec::new(),
             aborted: None,
         },
         cells: Vec::new(),
@@ -667,9 +717,28 @@ pub async fn run_bench(
                     break 'models;
                 }
             }
-            if options.host_url.is_some() {
-                match load_model(&*provider, num_ctx, options).await {
-                    Ok(ms) => println!("loaded {model} at num_ctx {num_ctx} in {ms} ms"),
+            if let Some(url) = &options.host_url {
+                // So the first call measures a load, even if the app left it in.
+                unload_model(url, model).await;
+                let cold = load_model(&*provider, num_ctx, options).await;
+                let both = match cold {
+                    Ok(cold) => load_model(&*provider, num_ctx, options)
+                        .await
+                        .map(|warm| (cold, warm)),
+                    Err(err) => Err(err),
+                };
+                match both {
+                    Ok((cold_ms, warm_ms)) => {
+                        println!(
+                            "loaded {model} at num_ctx {num_ctx}: cold {cold_ms} ms, warm {warm_ms} ms"
+                        );
+                        report.meta.loads.push(Load {
+                            model: model.clone(),
+                            num_ctx,
+                            cold_ms,
+                            warm_ms,
+                        });
+                    }
                     Err(err) => {
                         report.meta.aborted = Some(format!("could not load {model}: {err}"));
                         break 'models;
@@ -677,6 +746,7 @@ pub async fn run_bench(
                 }
             }
             let mut swap_stop = None;
+            let mut over_budget = None;
             let mut done_cells = HashSet::new();
 
             'cells: for &task in &options.tasks {
@@ -687,6 +757,9 @@ pub async fn run_bench(
                         ThinkSetting::On => true,
                         ThinkSetting::Off => false,
                     };
+                    if let Some(cap) = options.num_predict {
+                        prompt.num_predict = cap;
+                    }
                     // `auto` and `off` are one setting for most tasks.
                     if !done_cells.insert((task, prompt.think)) {
                         continue;
@@ -752,7 +825,11 @@ pub async fn run_bench(
                             );
                             errors_in_a_row = if reached { 0 } else { errors_in_a_row + 1 };
                             runs.push(done.record);
-                            if errors_in_a_row >= MAX_PROVIDER_ERRORS {
+                            over_budget = sampler.as_ref().and_then(|s| {
+                                let limit = options.max_model_bytes?;
+                                s.peak_size().filter(|size| *size > limit)
+                            });
+                            if errors_in_a_row >= MAX_PROVIDER_ERRORS || over_budget.is_some() {
                                 break 'runs;
                             }
                         }
@@ -773,6 +850,15 @@ pub async fn run_bench(
                         report.runs.append(&mut runs);
                         progress(&report)?;
                     }
+                    if let Some(size) = over_budget {
+                        report.meta.over_budget.push(format!(
+                            "{model} at num_ctx {num_ctx} reached {} during {}; the rest was skipped",
+                            gb_and_gib(size),
+                            task.as_str()
+                        ));
+                        progress(&report)?;
+                        break 'cells;
+                    }
                     if swap_stop.is_some() || errors_in_a_row >= MAX_PROVIDER_ERRORS {
                         break 'cells;
                     }
@@ -782,6 +868,7 @@ pub async fn run_bench(
             if options.probe_concurrency
                 && report.concurrency.is_none()
                 && swap_stop.is_none()
+                && over_budget.is_none()
                 && errors_in_a_row < MAX_PROVIDER_ERRORS
             {
                 let (probe, details) =

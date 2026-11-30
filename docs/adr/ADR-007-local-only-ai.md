@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-11-29, EVO-10 / JOB-17). Supersedes [ADR-002](ADR-002-ai-bridge-cli-isolation.md).
 - **Amended:** 2026-11-30, a stricter tailoring check and per-run fact aliases. A flagged run is still held.
 - **Amended:** 2026-11-30, facts keep their heading path, and the check holds one employer's work told as another's.
+- **Amended:** 2026-11-30, a task may use its own local model (`AI_TASK_MODELS`). Every model is local, and one call still runs at a time.
 
 ## Context
 
@@ -29,6 +30,8 @@ AI work ran on the owner's `claude` and `agy` subscriptions through a host bridg
 **Versioned prompts.** Prompt files are compiled in, never edited in place, and may have a per-model-family override. Every call writes an audit row to that user's database with the task, model, prompt version, tokens, latency and outcome.
 
 **Cache per user.** An exact repeat of a call is answered from that user's own database. Tailoring is never cached.
+
+**A model per task.** Every task uses `AI_LOCAL_MODEL` unless `AI_TASK_MODELS` gives it another local model. This is a deployment setting, not part of a prompt file: prompts are compiled in, and which model a host can run depends on the host. A prompt's model-family override follows the routed model, so a model named in the prompt would pick the prompt that names the model. All models share the one slot.
 
 **Measured defaults.** The model, context size and thinking setting start as `qwen3.5:9b`, `8192` and off. A bench with a golden set (EVO-10c) decides whether to change them.
 

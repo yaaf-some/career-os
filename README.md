@@ -85,6 +85,7 @@ App settings (`.env`):
 |---|---|---|
 | `AI_LOCAL_URL` | unset (AI off) | Ollama base URL |
 | `AI_LOCAL_MODEL` | `qwen3.5:9b` | Local model tag; `:cloud` models are refused |
+| `AI_TASK_MODELS` | unset | `task=model` pairs, comma separated, for tasks that use another local model (`jd-extract`, `job-score`, `job-eval`, `doc-digest`, `tailor`). Pull each model; a wrong entry stops startup |
 | `AI_LOCAL_NUM_CTX` | `8192` | Context window sent with every call |
 | `AI_LOCAL_TIMEOUT_SECS` | `300` | Longest one call may take |
 | `AI_LOCAL_SLOT_WAIT_SECS` | `180` | How long a call you started waits for a busy model before a 503 `LOCAL_AI_BUSY` |

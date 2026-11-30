@@ -139,6 +139,20 @@ pub struct Memory {
     pub ollama_rss_bytes: Option<u64>,
     pub swap_used_start_bytes: Option<u64>,
     pub swap_used_peak_bytes: Option<u64>,
+    /// Lowest `memory_pressure` free percentage (macOS).
+    pub lowest_free_percent: Option<u8>,
+}
+
+/// How long one model took to answer a tiny call at one context size.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Load {
+    pub model: String,
+    pub num_ctx: u32,
+    /// The first call after an unload: it loads the model. The operating
+    /// system may still hold the weights file in its cache.
+    pub cold_ms: u64,
+    /// The same call again, with the model in memory.
+    pub warm_ms: u64,
 }
 
 /// One model, task and setting.
@@ -359,6 +373,13 @@ pub struct Meta {
     pub facts_top_k: usize,
     pub timeout_secs: u64,
     pub models: Vec<String>,
+    /// Replaces every prompt file's output cap, when set.
+    pub num_predict: Option<u32>,
+    /// The memory budget for one loaded model.
+    pub max_model_bytes: Option<u64>,
+    /// Settings cut short because the model passed the budget.
+    pub over_budget: Vec<String>,
+    pub loads: Vec<Load>,
     /// Why the run stopped early.
     pub aborted: Option<String>,
 }
@@ -381,6 +402,15 @@ fn secs(v: Option<u64>) -> String {
 
 fn gb(v: Option<u64>) -> String {
     v.map_or("-".into(), |b| format!("{:.1}", b as f64 / 1e9))
+}
+
+/// Decimal GB, then GiB: Ollama and macOS tools differ in which they show.
+pub fn gb_and_gib(bytes: u64) -> String {
+    format!(
+        "{:.1} GB ({:.1} GiB)",
+        bytes as f64 / 1e9,
+        bytes as f64 / 1_073_741_824.0
+    )
 }
 
 fn think_word(think: bool) -> &'static str {
@@ -407,20 +437,36 @@ impl Report {
             m.facts_top_k,
             m.timeout_secs
         );
+        if let Some(cap) = m.num_predict {
+            let _ = writeln!(out, "\nOutput cap set to {cap} tokens for every task.");
+        }
+        for load in &m.loads {
+            let _ = writeln!(
+                out,
+                "\nLoad {} at ctx {}: cold {} s, warm {} s.",
+                load.model,
+                load.num_ctx,
+                secs(Some(load.cold_ms)),
+                secs(Some(load.warm_ms))
+            );
+        }
+        for skipped in &m.over_budget {
+            let _ = writeln!(out, "\n**Over the memory budget:** {skipped}");
+        }
         if let Some(why) = &m.aborted {
             let _ = writeln!(out, "\n**Stopped early:** {why}");
         }
 
         let _ = writeln!(out, "\n## Runs, speed and memory\n");
-        let _ = writeln!(out, "| model | task | ctx | think | runs | valid 1st | valid | truncated | cut calls | p50 s | p95 s | out tok/s | max prompt tok | model GB | vram GB | rss GB | swap start/peak GB |");
+        let _ = writeln!(out, "| model | task | ctx | think | runs | valid 1st | valid | truncated | cut calls | p50 s | p95 s | out tok/s | max prompt tok | model GB | model GiB | vram GB | rss GB | swap start/peak GB | lowest free |");
         let _ = writeln!(
             out,
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
         );
         for c in &self.cells {
             let _ = writeln!(
                 out,
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{} |",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {}/{} | {} |",
                 c.model,
                 c.task,
                 c.num_ctx,
@@ -437,10 +483,16 @@ impl Report {
                 c.max_prompt_tokens
                     .map_or("-".into(), |v| v.to_string()),
                 gb(c.memory.ollama_size_bytes),
+                c.memory
+                    .ollama_size_bytes
+                    .map_or("-".into(), |b| format!("{:.1}", b as f64 / 1_073_741_824.0)),
                 gb(c.memory.ollama_size_vram_bytes),
                 gb(c.memory.ollama_rss_bytes),
                 gb(c.memory.swap_used_start_bytes),
                 gb(c.memory.swap_used_peak_bytes),
+                c.memory
+                    .lowest_free_percent
+                    .map_or("-".into(), |p| format!("{p}%")),
             );
         }
 

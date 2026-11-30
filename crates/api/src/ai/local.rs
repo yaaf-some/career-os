@@ -6,6 +6,7 @@
 //! household user, because the provider is one `Arc` behind every user state.
 
 use std::{
+    collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -15,7 +16,7 @@ use serde_json::value::RawValue;
 use tokio::sync::Semaphore;
 
 use super::{
-    AiError, AiProvider, BoxFuture, ChatMessage, ChatRequest, ChatResponse, ProviderStatus,
+    AiError, AiProvider, AiTask, BoxFuture, ChatMessage, ChatRequest, ChatResponse, ProviderStatus,
 };
 
 #[derive(Debug, Clone)]
@@ -23,6 +24,9 @@ pub struct OllamaProvider {
     client: reqwest::Client,
     base_url: String,
     model: String,
+    /// Tasks with a model of their own (`AI_TASK_MODELS`).
+    task_models: Arc<HashMap<AiTask, String>>,
+    /// One for all models: two models must not run at once on this host.
     slots: Arc<Semaphore>,
 }
 
@@ -36,8 +40,27 @@ impl OllamaProvider {
             client,
             base_url: base_url.trim_end_matches('/').to_string(),
             model,
+            task_models: Arc::default(),
             slots: Arc::new(Semaphore::new(concurrency.max(1))),
         }
+    }
+
+    /// Sends each task in `routes` to its own model.
+    pub fn with_task_models(mut self, routes: HashMap<AiTask, String>) -> Self {
+        self.task_models = Arc::new(routes);
+        self
+    }
+
+    /// The models some task uses, each once.
+    fn models_in_use(&self) -> Vec<&str> {
+        let mut out: Vec<&str> = Vec::new();
+        for task in AiTask::ALL {
+            let model = self.model_for(task);
+            if !out.contains(&model) {
+                out.push(model);
+            }
+        }
+        out
     }
 }
 
@@ -105,6 +128,10 @@ impl AiProvider for OllamaProvider {
         &self.model
     }
 
+    fn model_for(&self, task: AiTask) -> &str {
+        self.task_models.get(&task).unwrap_or(&self.model)
+    }
+
     fn complete<'a>(&'a self, req: ChatRequest) -> BoxFuture<'a, Result<ChatResponse, AiError>> {
         Box::pin(async move {
             let started = Instant::now();
@@ -120,11 +147,12 @@ impl AiProvider for OllamaProvider {
                 .transpose()
                 .map_err(|e| AiError::Failed(format!("invalid schema file: {e}")))?;
 
+            let model = self.model_for(req.task);
             // Some models refuse the `think` field outright; ask once more without it.
             let mut think = Some(req.think);
             for _ in 0..2 {
                 let body = ChatBody {
-                    model: &self.model,
+                    model,
                     messages: &req.messages,
                     stream: false,
                     format: schema.as_deref(),
@@ -157,8 +185,7 @@ impl AiProvider for OllamaProvider {
                         AiError::Unavailable(format!("Ollama {status}: {}", short(&text)))
                     } else if status.as_u16() == 404 {
                         AiError::Failed(format!(
-                            "model {} is not in Ollama; run `ollama pull {}`",
-                            self.model, self.model
+                            "model {model} is not in Ollama; run `ollama pull {model}`"
                         ))
                     } else {
                         AiError::Failed(format!("Ollama {status}: {}", short(&text)))
@@ -181,7 +208,7 @@ impl AiProvider for OllamaProvider {
                 return Ok(ChatResponse {
                     content: reply.message.content,
                     model: if reply.model.is_empty() {
-                        self.model.clone()
+                        model.to_string()
                     } else {
                         reply.model
                     },
@@ -228,8 +255,8 @@ impl AiProvider for OllamaProvider {
                     })
                     .unwrap_or_default()
             };
-            let wanted =
-                |name: &str| name == self.model || name == format!("{}:latest", self.model);
+            let is = |name: &str, model: &str| name == model || name == format!("{model}:latest");
+            let in_use = self.models_in_use();
 
             let Ok(resp) = get("/api/tags").await else {
                 return status;
@@ -238,12 +265,25 @@ impl AiProvider for OllamaProvider {
                 return status;
             };
             status.reachable = true;
-            status.model_present = names(&tags).iter().any(|(n, _)| wanted(n));
+            let pulled = names(&tags);
+            let missing = in_use
+                .iter()
+                .find(|model| !pulled.iter().any(|(n, _)| is(n, model)));
+            status.model_present = missing.is_none();
+            // The app says "model X is not installed", so name the missing one.
+            if let Some(model) = missing {
+                status.model = model.to_string();
+            }
             if let Ok(resp) = get("/api/ps").await {
                 if let Ok(ps) = resp.json::<serde_json::Value>().await {
-                    if let Some((_, size)) = names(&ps).into_iter().find(|(n, _)| wanted(n)) {
-                        status.model_loaded = true;
-                        status.memory_bytes = size;
+                    let loaded = names(&ps);
+                    for model in &in_use {
+                        if let Some((_, size)) = loaded.iter().find(|(n, _)| is(n, model)) {
+                            status.model_loaded = true;
+                            if let Some(size) = size {
+                                *status.memory_bytes.get_or_insert(0) += size;
+                            }
+                        }
                     }
                 }
             }
@@ -583,6 +623,60 @@ mod tests {
             .status()
             .await;
         assert!(down.configured && !down.reachable);
+    }
+
+    fn routed(url: String, default: &str, routes: &[(AiTask, &str)]) -> OllamaProvider {
+        OllamaProvider::new(url, default.into(), 1).with_task_models(
+            routes
+                .iter()
+                .map(|(task, model)| (*task, model.to_string()))
+                .collect(),
+        )
+    }
+
+    #[tokio::test]
+    async fn a_routed_task_goes_to_its_model_and_all_models_share_the_slot() {
+        let (url, fake) = start(vec![Reply::Slow(100, SCORE.into())]).await;
+        let p = routed(url, "big:9b", &[(AiTask::JobScore, "small:4b")]);
+        assert_eq!(p.model_for(AiTask::JobScore), "small:4b");
+        assert_eq!(p.model_for(AiTask::Tailor), "big:9b");
+        let (a, b) = tokio::join!(
+            p.complete(req(AiTask::JobScore, 2_000)),
+            p.complete(req(AiTask::Tailor, 2_000))
+        );
+        assert!(a.is_ok() && b.is_ok());
+        // Two models, still one call at a time.
+        assert_eq!(fake.max_in_flight.load(Ordering::SeqCst), 1);
+        let mut sent: Vec<String> = fake
+            .requests()
+            .iter()
+            .map(|body| body["model"].as_str().unwrap().to_string())
+            .collect();
+        sent.sort();
+        assert_eq!(sent, ["big:9b", "small:4b"]);
+    }
+
+    #[tokio::test]
+    async fn status_names_a_routed_model_that_is_not_pulled() {
+        let (url, _) = start(vec![Reply::Content(SCORE.into())]).await;
+        let status = routed(
+            url.clone(),
+            "qwen3.5:9b",
+            &[(AiTask::JdExtract, "small:4b")],
+        )
+        .status()
+        .await;
+        assert!(!status.model_present);
+        assert_eq!(status.model, "small:4b");
+        // The pulled model is loaded, whichever tasks use it.
+        assert!(status.model_loaded);
+        assert_eq!(status.memory_bytes, Some(6_500_000_000));
+
+        // A default that no task uses does not have to be pulled.
+        let every: Vec<(AiTask, &str)> = AiTask::ALL.iter().map(|t| (*t, "qwen3.5:9b")).collect();
+        let status = routed(url, "unused:1b", &every).status().await;
+        assert!(status.model_present);
+        assert_eq!(status.model, "unused:1b");
     }
 
     fn settings() -> RunSettings {

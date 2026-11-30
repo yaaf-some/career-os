@@ -127,7 +127,7 @@ pub async fn run_task<T: TaskOutput>(
         provider_error: None,
         first_try_valid: false,
         provider: provider.name().to_string(),
-        model: provider.model().to_string(),
+        model: provider.model_for(T::TASK).to_string(),
         prompt_version: prompt.id(),
         think: prompt.think,
         latency_ms: 0,
@@ -275,11 +275,12 @@ impl AppState {
             ));
         }
         let cfg = &self.config.ai_local;
-        let prompt = prompts::select(T::TASK, self.ai.model());
+        let model = self.ai.model_for(T::TASK);
+        let prompt = prompts::select(T::TASK, model);
         let system = prompt.render(vars);
         let version = prompt.id();
         let use_cache = T::TASK.cacheable() && cfg.cache_ttl_hours > 0;
-        let key = cache_key(T::TASK, &version, self.ai.model(), &system, user);
+        let key = cache_key(T::TASK, &version, model, &system, user);
 
         if use_cache {
             if let Some(raw) = self.cache_get(&key, cfg.cache_ttl_hours).await {
@@ -287,7 +288,7 @@ impl AppState {
                     self.audit(&AiUsageRecord {
                         task: T::TASK,
                         provider: self.ai.name(),
-                        model: self.ai.model(),
+                        model,
                         prompt_version: &version,
                         think: prompt.think,
                         prompt_tokens: None,
@@ -301,7 +302,7 @@ impl AppState {
                     return Ok(Routed::Done(Completed {
                         value,
                         provider: self.ai.name().to_string(),
-                        model: self.ai.model().to_string(),
+                        model: model.to_string(),
                         prompt_version: version,
                         latency_ms: 0,
                         from_cache: true,

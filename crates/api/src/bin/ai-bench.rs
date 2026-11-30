@@ -28,11 +28,16 @@ ai-bench: run a golden set against local Ollama models.
 
 Options:
   --models a,b          Ollama tags (default AI_LOCAL_MODEL, else the app default)
-  --tasks a,b           jd-extract, job-score, job-eval, tailor, or none (default all)
+  --tasks a,b           jd-extract, job-score, job-eval, doc-digest, tailor, or none
+                        (default all; doc-digest runs only cases that name it)
   --num-ctx n,m         context sizes (default 8192)
   --think a,b           auto, on, off (default auto: what the prompt file says)
   --trials n            runs of each case (default 1)
   --cases a,b           only these case ids
+  --facts-top-k n       facts offered to a tailor run (default AI_FACTS_TOP_K, else 25)
+  --num-predict n       replace every prompt file's output cap
+  --max-model-gb n      skip the rest of a model and context size whose loaded size
+                        passes this, in decimal GB (default 0: no budget)
   --probe-concurrency   also start two tailor calls at once
   --out <dir>           reports (default $DATA_DIR/bench/reports)
   --save-replies        keep replies, drafts and flags beside the report (private text)
@@ -171,6 +176,24 @@ async fn run(mut args: Args) -> anyhow::Result<bool> {
                 .map(|d| PathBuf::from(d).join("bench/reports"))
         })
         .context("--out <dir> is required when DATA_DIR is not set")?;
+    let facts_top_k = match args
+        .value("--facts-top-k")?
+        .or_else(|| env("AI_FACTS_TOP_K"))
+    {
+        None => defaults.facts_top_k,
+        Some(raw) => raw
+            .trim()
+            .parse()
+            .context("--facts-top-k is not a number")?,
+    };
+    let num_predict = args
+        .value("--num-predict")?
+        .map(|raw| raw.parse::<u32>().context("--num-predict is not a number"))
+        .transpose()?;
+    let max_model_gb: f64 = match args.value("--max-model-gb")? {
+        None => 0.0,
+        Some(raw) => raw.parse().context("--max-model-gb is not a number")?,
+    };
     let save_replies = args.switch("--save-replies");
     let probe_concurrency = args.switch("--probe-concurrency");
     args.finish()?;
@@ -187,7 +210,9 @@ async fn run(mut args: Args) -> anyhow::Result<bool> {
         think,
         trials,
         cases,
-        facts_top_k: defaults.facts_top_k,
+        facts_top_k,
+        num_predict,
+        max_model_bytes: (max_model_gb > 0.0).then_some((max_model_gb * 1e9) as u64),
         timeout: Duration::from_secs(defaults.timeout_secs),
         slot_wait: Duration::from_secs(defaults.slot_wait_secs),
         probe_concurrency,
