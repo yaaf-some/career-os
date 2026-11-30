@@ -95,6 +95,13 @@ fn has_year(heading: &str) -> bool {
         .any(|t| matches!(&t.kind, Kind::Number(n) if n.year))
 }
 
+/// True when `name` is written out in `tokens` from `at`.
+fn written_at(tokens: &[Token], at: usize, name: &[String]) -> bool {
+    name.iter()
+        .enumerate()
+        .all(|(k, w)| tokens.get(at + k).and_then(word) == Some(w.as_str()))
+}
+
 fn contains(haystack: &[String], needle: &[String]) -> bool {
     haystack.windows(needle.len()).any(|w| w == needle)
 }
@@ -211,6 +218,15 @@ impl Employers {
         self.owners.get(fact_id).cloned().unwrap_or_default()
     }
 
+    /// True when `tokens[at]` is part of a name, written out, of an employer
+    /// in `owners`.
+    pub fn names_one_of(&self, tokens: &[Token], at: usize, owners: &EntrySet) -> bool {
+        self.names.iter().any(|(name, entries)| {
+            !entries.is_disjoint(owners)
+                && (0..name.len().min(at + 1)).any(|back| written_at(tokens, at - back, name))
+        })
+    }
+
     /// The places `tokens` name employers, in order. Employers named together
     /// ("Initech and Hooli") are one mention of both.
     pub fn mentions(&self, tokens: &[Token]) -> Vec<Mention> {
@@ -221,11 +237,7 @@ impl Employers {
             let found = self
                 .names
                 .iter()
-                .filter(|(name, _)| {
-                    name.iter()
-                        .enumerate()
-                        .all(|(k, w)| tokens.get(at + k).and_then(word) == Some(w.as_str()))
-                })
+                .filter(|(name, _)| written_at(tokens, at, name))
                 .max_by_key(|(name, _)| name.len());
             let Some((name, entries)) = found else {
                 at += 1;

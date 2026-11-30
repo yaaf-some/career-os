@@ -3,12 +3,14 @@
 //! say. It is a closed vocabulary: each word must be in the cited facts (plural
 //! and tense may differ) or on a short list of words that claim nothing. Each
 //! number, in digits or words, must be in a cited fact, and one fact must say
-//! all of a clause (split at punctuation, "and", "as", "where", "while").
+//! all of a clause (split at punctuation, "and", "as", "where", "while"); a
+//! fact also says the name of the employer it belongs to.
 //! Cover letters may also name the target company and title, in a sentence
 //! about the application. A skill said with a level ("strong", "some") needs
 //! one cited fact with both. A clause that a text puts under one employer, by
-//! naming it there or earlier, may not restate another employer's fact (see
-//! `attribution`). A miss becomes a flag, and a flagged run creates no Docs.
+//! naming it there or earlier (in a letter, in any paragraph before), may not
+//! restate another employer's fact (see `attribution`). A miss becomes a flag,
+//! and a flagged run creates no Docs.
 //!
 //! What it catches: any added employer, title, date, number, technology,
 //! quality, preference or promise, whether or not the posting suggested it,
@@ -136,13 +138,6 @@ impl Support {
     fn has_number(&self, n: &Number) -> bool {
         self.numbers.iter().any(|have| n.backed_by(have))
     }
-
-    fn says_all(&self, claims: &[&Token]) -> bool {
-        claims.iter().all(|t| match &t.kind {
-            Kind::Word(w) => self.has_word(w),
-            Kind::Number(n) => self.has_number(n),
-        })
-    }
 }
 
 /// The employers a text is talking about, and the name it used.
@@ -201,20 +196,36 @@ fn phrase_words(tokens: &[Token]) -> HashSet<usize> {
 /// Words that start a new clause inside a sentence, besides punctuation.
 const CLAUSE_BREAKS: &str = "and or as where while";
 
-/// A clause is one statement, so one fact must say all of it: every word and
-/// number in `claims` together. Without this, true words from two facts make a
-/// new claim ("led" from one, "the team of 6" from another).
-fn one_source_says(claims: &[&Token], sources: &[&Support]) -> bool {
-    claims.len() < 2 || sources.iter().any(|source| source.says_all(claims))
+/// The facts that each say all of a clause: its words and numbers, at these
+/// positions in `tokens`. A fact says them in its own words, and it says the
+/// name of the employer it belongs to, which its heading states for it.
+fn sayers<'a>(
+    clause: &[usize],
+    tokens: &[Token],
+    facts: &[&'a Support],
+    employers: Option<&Employers>,
+) -> Vec<&'a Support> {
+    let says = |fact: &Support, at: usize| {
+        let own = match &tokens[at].kind {
+            Kind::Word(w) => fact.has_word(w),
+            Kind::Number(n) => fact.has_number(n),
+        };
+        own || employers.is_some_and(|e| e.names_one_of(tokens, at, &fact.owners))
+    };
+    facts
+        .iter()
+        .copied()
+        .filter(|fact| clause.iter().all(|&at| says(fact, at)))
+        .collect()
 }
 
 /// True when facts say all of a clause, and every one of them is from an
 /// employer other than the ones in `under`.
-fn belongs_elsewhere(claims: &[&Token], sources: &[&Support], under: &EntrySet) -> bool {
-    let mut sayers = sources.iter().filter(|s| s.says_all(claims)).peekable();
-    !claims.is_empty()
-        && sayers.peek().is_some()
-        && sayers.all(|s| !s.owners.is_empty() && s.owners.is_disjoint(under))
+fn belongs_elsewhere(sayers: &[&Support], under: &EntrySet) -> bool {
+    !sayers.is_empty()
+        && sayers
+            .iter()
+            .all(|s| !s.owners.is_empty() && s.owners.is_disjoint(under))
 }
 
 /// The stems of each skill the offered facts rank, from `Level: skill` and the
@@ -393,15 +404,21 @@ fn compare(
             name: m.shown.clone(),
         };
 
-        // The current clause's words and numbers that only a fact can back.
-        let mut clause: Vec<&Token> = Vec::new();
+        // The current clause's words and numbers that only a fact can back, as
+        // positions in `tokens`.
+        let mut clause: Vec<usize> = Vec::new();
         let by_clause = place.is_some();
-        let mut close = |clause: &mut Vec<&Token>, end: usize| {
+        let employers = place.as_ref().map(|p| p.employers);
+        let mut close = |clause: &mut Vec<usize>, end: usize| {
             let said = || {
-                let words: Vec<&str> = clause.iter().map(|t| t.shown.as_str()).collect();
+                let words: Vec<&str> = clause.iter().map(|&i| tokens[i].shown.as_str()).collect();
                 words.join(" ")
             };
-            if by_clause && !one_source_says(clause, facts) {
+            let sayers = sayers(clause, &tokens, facts, employers);
+            // A clause is one statement, so one fact must say all of it.
+            // Without this, true words from two facts make a new claim ("led"
+            // from one, "the team of 6" from another).
+            if by_clause && clause.len() >= 2 && sayers.is_empty() {
                 push_unique(&mut mixed, said());
             }
             // The employer named before the clause ends, else one named later
@@ -414,7 +431,7 @@ fn compare(
                 .map(named)
                 .or_else(|| carried.clone());
             if let Some(under) = under {
-                if belongs_elsewhere(clause, facts, &under.entries) {
+                if !clause.is_empty() && belongs_elsewhere(&sayers, &under.entries) {
                     push_unique(&mut misplaced, format!("{} (under {})", said(), under.name));
                 }
             }
@@ -448,14 +465,14 @@ fn compare(
                     if !sources.iter().any(|s| s.has_word(word)) {
                         push_unique(&mut words, token.shown.clone());
                     } else if !from_target(&|t| t.has_word(word)) {
-                        clause.push(token);
+                        clause.push(i);
                     }
                 }
                 Kind::Number(n) => {
                     if !sources.iter().any(|s| s.has_number(n)) {
                         push_unique(&mut numbers, token.shown.clone());
                     } else if !from_target(&|t| t.has_number(n)) {
-                        clause.push(token);
+                        clause.push(i);
                     }
                 }
             }
@@ -631,8 +648,11 @@ pub fn check_tailor(
             check_item("resume", item, false, &mut under);
         }
     }
+    // A letter reads on from paragraph to paragraph: the employer named last
+    // holds until another is named.
+    let mut letter = None;
     for p in &out.cover_letter.paragraphs {
-        check_item("cover_letter", p, true, &mut None);
+        check_item("cover_letter", p, true, &mut letter);
     }
 
     // Headings and titles cite nothing: they may draw on any offered fact.
@@ -1016,6 +1036,76 @@ mod tests {
         );
     }
 
+    /// Passed in the fresh run of 2026-11-30: a paragraph about the other
+    /// employer's work, naming nobody, after the Hooli paragraph.
+    #[test]
+    fn regression_the_employer_carries_to_the_next_cover_paragraph() {
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[
+                (&[HOOLI, APIS], "At Hooli, I built REST APIs in Python."),
+                (&["Home area"], "Home area: Springfield."),
+                (
+                    &[UPGRADED],
+                    "I moved 12 Kubernetes clusters to a new minor version.",
+                ),
+            ],
+            &["under Hooli", "moved 12 Kubernetes"],
+        );
+        let got = employer_reasons(
+            "Experience",
+            &[],
+            &[
+                (&[HOOLI, APIS], "At Hooli, I built REST APIs in Python."),
+                (&["Working hands-on: Kafka"], "Working hands-on: Kafka."),
+                (
+                    &[INITECH, UPGRADED],
+                    "At Initech, I moved 12 Kubernetes clusters to a new minor version.",
+                ),
+                (&[OPERATED], "I operated 12 Kubernetes clusters."),
+            ],
+        );
+        assert_eq!(got, Vec::<String>::new());
+    }
+
+    /// An employer's name beside its own work, with no break before it: the
+    /// work's fact does not spell the name, but its heading does.
+    #[test]
+    fn a_fact_says_the_name_of_the_employer_it_belongs_to() {
+        let got = employer_reasons(
+            "Experience",
+            &[],
+            &[
+                (
+                    &[INITECH, OPERATED],
+                    "I operated 12 Kubernetes clusters at Initech.",
+                ),
+                // A report whose heading names the employer.
+                (
+                    &[INITECH, "Every cluster"],
+                    "Every cluster was upgraded with no downtime at Initech.",
+                ),
+            ],
+        );
+        assert_eq!(got, Vec::<String>::new());
+        // Not another employer's name, and not for a fact that is nobody's.
+        for (cited, text) in [
+            (
+                [HOOLI, "Every cluster"],
+                "Every cluster was upgraded with no downtime at Hooli.",
+            ),
+            (
+                [INITECH, "Working hands-on: Kafka"],
+                "Working hands-on Kafka at Initech.",
+            ),
+        ] {
+            let got = employer_reasons("Experience", &[], &[(&cited, text)]);
+            assert_eq!(got.len(), 1, "{text}: {got:#?}");
+            assert!(got[0].contains("no one cited fact says all of"), "{got:#?}");
+        }
+    }
+
     #[test]
     fn work_under_its_own_employer_passes() {
         let got = employer_reasons(
@@ -1070,7 +1160,7 @@ mod tests {
                     &[HOOLI, INITECH],
                     "My experience includes work at Initech and Hooli.",
                 ),
-                // Each paragraph starts afresh.
+                // Work with no employer beside it, after both were named.
                 (&[OPERATED], "I operated 12 Kubernetes clusters."),
                 (&["Home area"], "Home area: Springfield."),
                 (
