@@ -37,15 +37,15 @@
 
   /* Accent: fills, focus rings and icons use --accent; accent text and the
      primary button use --accent-strong (4.5:1 for text). */
-  --accent: light-dark(#c85a32, #e58f6c);
-  --accent-strong: light-dark(#b0492a, #e58f6c);
+  --accent: light-dark(#c85a32, #f0a585);
+  --accent-strong: light-dark(#b0492a, #f0a585);
   --accent-ink: light-dark(#ffffff, #0f1012);
   --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
 
   /* Status */
   --status-good: light-dark(#1f7a50, #55d199);
   --status-good-soft: color-mix(in oklab, var(--status-good) 12%, transparent);
-  --status-bad: light-dark(#b8362f, #f47a72);
+  --status-bad: light-dark(#b8362f, #ec5f69);
   --status-bad-soft: color-mix(in oklab, var(--status-bad) 12%, transparent);
   --status-warn: light-dark(#94590f, #f2b75a);
   --status-warn-soft: color-mix(in oklab, var(--status-warn) 14%, transparent);

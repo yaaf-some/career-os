@@ -80,8 +80,8 @@ describe('token contrast', () => {
     expect(pair('--bg-surface')).toEqual(['#ffffff', '#16181c']);
     expect(pair('--border-hairline')).toEqual(['#e7e4dd', '#262930']);
     // The owner replaced the dark ice blue with a warm accent (EVO-12 phase 2).
-    expect(pair('--accent')).toEqual(['#c85a32', '#e58f6c']);
-    expect(pair('--accent-strong')).toEqual(['#b0492a', '#e58f6c']);
+    expect(pair('--accent')).toEqual(['#c85a32', '#f0a585']);
+    expect(pair('--accent-strong')).toEqual(['#b0492a', '#f0a585']);
   });
 
   for (const [fg, soft] of TINTED) {
