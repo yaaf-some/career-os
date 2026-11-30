@@ -1,6 +1,8 @@
 # EVO-18 plan: small PRs
 
-**Status:** Proposed. Nothing starts before the owner approves `spec.md` and answers its questions.
+**Status:** Proposed. The owner decided the 13 questions on 2026-11-30 (`spec.md`, Owner decisions). **Nothing starts before the owner's final go.**
+
+Defaults: current roles; every source off until its PR is deployed. The owner fills in the targets file's `discovery:` block on the host. Telegram is dropped.
 
 ## Rules for every PR
 
@@ -16,11 +18,11 @@
 
 ```text
 1 ─► 2 ─────────────┐
-1 ─► 3 ─► 4 ─► 5    ├─► 6 ─► 7 ─► 8 (also 10c) ─► 9 ─► 10 (with EVO-17)
-        EVO-8 guard ┘
+1 ─► 3 ─► 4 ─► 5    ├─► 6 ─┬─► 7 (also 10c) ────────┐
+        EVO-8 guard ┘      └─► 8 (also 10c) ─► 9 ──┴─► 10 (with EVO-17)
 ```
 
-PRs 1–5 save no fetched posting text, so they don't wait for EVO-8. They already deliver new boards, which today's live scan then reads.
+PRs 1–5 save no fetched posting text, so they don't wait for EVO-8. They already deliver new boards, which today's live scan then reads. PRs 7 and 8 also wait for **EVO-10c**, and so do 9 and 10 through them. PRs 8 and 9 don't wait for 7, so a stall on alert mail doesn't hold up search.
 
 | PR | What | Lines | Waits for |
 |---|---|---|---|
@@ -30,16 +32,17 @@ PRs 1–5 save no fetched posting text, so they don't wait for EVO-8. They alrea
 | 4 | ATS index and board probe | 600 | 3 |
 | 5 | Web: Discovered queue | 600 | 3 |
 | 6 | Job suggestions from API sources and HN | 700 | 2, 5, **EVO-8 guard** |
-| 7 | Job-alert emails | 500 | 6 |
+| 7 | Job-alert emails, read by the local model | 900 | 6, **EVO-10c** |
 | 8 | Classify and plan tasks, Bluesky, Mastodon, bench | 900 | 6, **EVO-10c** |
 | 9 | Gateway and SearXNG | 800 | 8 |
-| 10 | Lightpanda and read-page, bench | 800 | 9 |
+| 10 | Lightpanda; read-page for web pages | 700 | 9, 7 |
 
 ## PR 1: fetch rules and settings (no new requests in production)
 
+- [ ] `project/evolution.md`: record the 2026-11-30 decisions (Telegram dropped, Lever's index gap, Comeet deferred, the local model reads alert mail).
 - [ ] `discovery/policy.rs`: RFC 9309 robots parsing, including `Content-Signal`, and a per-run cache; per-host spacing, `Crawl-delay` and nightly caps; the deny list; the honest user agent.
 - [ ] `scanner/http.rs`: an opt-in "follow up to 3 redirects" call that reruns the address check and a caller's check on every hop. `get` doesn't change.
-- [ ] `profile/mod.rs`: the `discovery:` block on `TargetingConfig`; validation in `profile/rules.rs`.
+- [ ] `profile/mod.rs`: the `discovery:` block on `TargetingConfig`, `redact` included; every source defaults to off; validation in `profile/rules.rs`. No Telegram setting.
 - [ ] `config.rs`, `.env.example`: `DISCOVERY_ENABLED=false`, `DISCOVERY_START_UTC`, `DISCOVERY_WINDOW_MINUTES=120`.
 - **Tests:** robots groups, longest match, `*` and `$`, 4xx against 5xx, a size cap; `Content-Signal: ai-input=no` marks a page's text as closed to the model (PRs 8 and 10 test that no call carries it); spacing and caps with paused time; a redirect to a private address, http or a denied host is refused, and so is a fourth hop; saving targeting rules in the app keeps `discovery:`.
 - **Verify:** Rust checks; existing scanner tests unchanged.
@@ -84,20 +87,27 @@ PRs 1–5 save no fetched posting text, so they don't wait for EVO-8. They alrea
 - **Tests:** hidden and look-alike text is cleaned and flagged; nothing reaches `jobs` without approval; the Himalayas apply link survives approval unchanged; credits show; an Adzuna row never creates a board; the nightly caps.
 - **Verify:** Rust and web checks; a live night, counts only.
 
-## PR 7: job-alert emails
+## PR 7: job-alert emails, read by the local model
 
-- [ ] `discovery/sources/alert_mail.rs`: a Gmail query for the three exact sender domains since the cursor; `format=full` **only** for those messages; require a passing DMARC result; parse title, company, location, link and the per-sender job id in code with `html5gum`. Store no body and no description. Never fetch a link.
-- [ ] Confirm real layouts on the host without saving or copying them; write invented fixtures. `trust.md`: the new read.
-- **Tests:** one fixture per sender, a changed layout (an error with a count), a spoofed sender, a failed DMARC, hostile HTML; the same job in two emails with different tracking parameters gives one suggestion; the no-id fallback key; a job is saved without a description; a test that **no AI call is made** and no request leaves for a mail link; existing sync tests unchanged.
-- **Verify:** Rust checks. No new OAuth scope.
+**Reader:** the model reads **all three senders**. This PR adds **no code parser** for any layout. Code does the sender check, text reduction, link list, job id and dedupe (`spec.md`, Alert mail). A per-sender fast path is a later PR, under the conditions there.
 
-## PR 8: first model tasks, social sources and bench
+- [ ] `--alert-mail-check [--db <id>]` first, over the three services' domains only: per `From` address, counts, authentication results, link host names, query parameter names, job-id matches and text sizes. It prints a `From` address only when 3 or more messages share it. A test feeds it invented mail and fails if a recipient, display name, subject, body, link value, one-off `From` address or other service's address is printed. After an owner-approved deploy, run it. **The owner confirms which addresses are the alert streams.** Then set them, the expected domains, link hosts and job-id patterns as constants in code (the PII search's one named exception). **Never open, save or copy real mail.** If a sender has no Google authentication result, or the topmost one isn't in the expected form, **stop and ask**.
+- [ ] `discovery/sources/alert_mail.rs`: the sender query since the cursor, `format=full` only for those messages, the sender rules, MIME decoding.
+- [ ] `discovery/mail_input.rs`: HTML to text with `html5gum`, the removals, the footer cut, the link list, link trimming, splitting into at most 3 calls, then **EVO-8's guard**.
+- [ ] `AiTask::DiscoveryRead`: `crates/api/prompts/discovery-read/v1.md` and `schema.json`; quote and link-number checks in `ai/tasks.rs`; the entry in 10c's routing table; `BENCH_TASKS`, labels, metrics. The task is not cacheable. A failed mail read records a reason code, never error text from the reply. PR 10 reuses the task for web pages.
+- [ ] Suggestions only: dedupe by `<sender>:<job id>`, the target filter, no description.
+- [ ] **Amend `docs/trust.md`** (the wording in `spec.md`, Docs impact) and add the Limited Use statement to `README.md` and beside the Google connection in Settings. For the web line, start with `npx -y modern-web-guidance@latest search "<task>"`.
+- [ ] Fixtures and bench cases: **invented** mail only, one per sender, written without a real one to copy.
+- **Tests:** spec acceptance 13, every point. Also: a forged `Authentication-Results` below Google's, and one above it from another server id; a lookalike domain and subdomain; another address on an allowed domain; hidden and instruction-shaped text in a job title; two jobs claiming one link; a link on a foreign host left out; the same job in two emails with different tracking parameters gives one suggestion; the no-id fallback key; a job saved without a description; model down leaves the cursor; a reply that stays invalid moves it and is counted; text past the third call is cut; the read cap; existing sync tests unchanged.
+- **Verify:** Rust and web checks; the offline bench in `cargo test`. No new OAuth scope. On the host: one night, then the owner reviews the suggestions in the app and checks that trimmed links open. Only counts and bench numbers go on the PR, which ends with `### Modern Web Guidance`.
+
+## PR 8: classify and plan tasks, social sources and bench
 
 - [ ] `AiTask::DiscoveryClassify` and `DiscoveryPlan`: `crates/api/prompts/discovery-{classify,plan}/v1.md` and `schema.json`; checks in `ai/tasks.rs`; entries in 10c's routing table.
 - [ ] `discovery/sources/{bluesky,mastodon}.rs`. HN uses classify too.
-- [ ] Planner input builder (the spec's allowed fields only) and query builder.
+- [ ] Planner input builder (the spec's allowed fields only; no job that came from alert mail) and query builder.
 - [ ] `bench/golden-synthetic/` cases with injections and `forbidden_text`; `BENCH_TASKS`, `bench/golden.rs` labels, metrics.
-- **Tests:** text marked `ai-input=no` never reaches a call; a quote that isn't in the text drops the hit; every out-of-shape query is refused; the planner input holds no pay, profile or home field; model queries stay pending; Bluesky 401 or 403 and Mastodon 401 turn the source off; classify cap and deadline; mock provider only in CI.
+- **Tests:** text marked `ai-input=no` never reaches a call; a quote that isn't in the text drops the hit; every out-of-shape query is refused; the planner input holds no pay, profile or home field and no mail-derived job; model queries stay pending; Bluesky 401 or 403 and Mastodon 401 turn the source off; classify cap and deadline; mock provider only in CI.
 - **Verify:** Rust checks; the offline bench in `cargo test`. Host bench run: numbers and case ids only.
 
 ## PR 9: gateway and SearXNG
@@ -110,12 +120,12 @@ PRs 1–5 save no fetched posting text, so they don't wait for EVO-8. They alrea
 - **Verify:** Rust checks; `docker compose config`. **Owner-approved deploy**, database backup first, the isolation script, memory peaks. Stop if any target is reachable.
 - **Review with the owner:** the engine list.
 
-## PR 10: Lightpanda and read-page
+## PR 10: Lightpanda and web pages
 
 - [ ] Compose: `lightpanda` on the internal `render` network with the spec's flags, limits, digest pin, telemetry off; Trivy. Shared with EVO-17.
 - [ ] `discovery/render.rs`: a small CDP client over `tokio-tungstenite` (new context, navigate, wait with a timeout, read the DOM, close). Rendered HTML goes through `html5gum`, then the guard.
 - [ ] Page path: guarded GET, then ld+json (`scanner/jsonld.rs`), then render only if the page has no usable text.
-- [ ] `AiTask::DiscoveryRead`: prompt, schema, link aliases, quote checks, routing, bench cases and metrics.
+- [ ] Web pages use PR 7's `discovery-read` task: a page input builder, a new prompt version only if the bench needs one, and web-page bench cases.
 - **Tests:** a canned CDP server for success, timeout, crash and an oversized page; an invented link number is refused; unquoted values dropped; injected page cases; robots refusal means no render; caps.
 - **Verify:** Rust checks; the offline bench; a loopback fixture run against the real image on the host (not in CI unless EVO-17 adds it). Rerun the isolation script. One full night: duration, memory peaks, swap, and an interactive AI call during the run.
 
@@ -126,4 +136,4 @@ PRs 1–5 save no fetched posting text, so they don't wait for EVO-8. They alrea
 
 ## Rollback
 
-`DISCOVERY_ENABLED=false` stops every run. `docker compose -p career-os stop searxng lightpanda discovery-gateway` removes the new services; the app doesn't depend on them. Tables and the new column are additive. Approved jobs and boards are ordinary rows, and `discovered_via` finds them, for example to delete Adzuna data if its terms require it.
+`DISCOVERY_ENABLED=false` stops every run. `docker compose -p career-os stop searxng lightpanda discovery-gateway` removes the new services; the app doesn't depend on them. Tables and the new column are additive. Turning off `job_alert_email` stops all alert-mail reads; nothing of a mail body is stored to delete. Approved jobs and boards are ordinary rows, and `discovered_via` finds them, for example to delete Adzuna data if its terms require it.
