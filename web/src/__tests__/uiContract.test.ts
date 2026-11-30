@@ -53,6 +53,12 @@ const RULES: Rule[] = [
   { name: 'radius outside sm/md/lg/full', pattern: /(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|xl|2xl|3xl|4xl)(?![\w-])/ },
   { name: 'arbitrary font size', pattern: /(?<![\w-])text-\[\d+(?:\.\d+)?(?:px|rem)\]/ },
   {
+    // In Tailwind v4 `outline-none` sets --tw-outline-style: none, which
+    // `focus-visible:outline-2` then reads, so the focus ring never shows.
+    name: 'outline-none next to a focus-visible outline',
+    pattern: /(?<![\w:-])outline-none(?![\w-]).*focus-visible:-?outline-|focus-visible:-?outline-.*(?<![\w:-])outline-none(?![\w-])/,
+  },
+  {
     name: 'shadow outside components/ui',
     pattern: /(?<![\w-])shadow(?:-(?:2xs|xs|sm|md|lg|xl|2xl|inner|none|overlay)|-\[[^\]]+\])?(?=["'`\s]|$)/,
     allow: (rel) => rel.startsWith('components/ui/'),

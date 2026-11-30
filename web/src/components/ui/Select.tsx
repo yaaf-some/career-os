@@ -37,7 +37,7 @@ export function Select<T extends string>({
       <BaseSelect.Trigger
         aria-label={ariaLabel}
         className={cn(
-          'tap-control inline-flex h-9 items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50',
+          'tap-control inline-flex h-9 items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50',
           className,
         )}
       >
