@@ -480,6 +480,21 @@ mod tests {
         assert_eq!(json["code"], "LOCAL_AI_UNAVAILABLE");
     }
 
+    /// "Export anyway" writes to Google, so the route needs the JOB-16 confirm
+    /// header before it looks at anything else.
+    #[tokio::test]
+    async fn exporting_a_held_version_needs_the_confirm_header() {
+        let (base, _, _) = serve_with(Arc::new(MockAiProvider)).await;
+        let resp = crate::test_client()
+            .post(format!("{base}/api/jobs/any/tailor/runs/any/export"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), reqwest::StatusCode::PRECONDITION_REQUIRED);
+        let json: serde_json::Value = resp.json().await.unwrap();
+        assert_eq!(json["code"], "CONFIRM_REQUIRED");
+    }
+
     #[tokio::test]
     async fn quick_add_tracker_patch_sync_and_link() {
         let (base, pool, state) = serve_with(Arc::new(MockAiProvider)).await;
