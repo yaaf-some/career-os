@@ -61,7 +61,7 @@ Checked from this host with a generic client name. "Live" means one or a few rea
 | **Adzuna** | Personal job search is permitted. Free key; the free tier "is intended for evaluating the API". Limits show in the account. Published ads need an "Adzuna" label of at least 116×23 px, linked. "Direct all queries via Adzuna"; contacting a third party is a breach. On termination, delete its data. API host `robots.txt`: disallow all. | `/v1/api/jobs/{country}/search/{page}` with `app_id`, `app_key`, `what`, `where`. Description is a snippet; `redirect_url` goes through Adzuna. Without a key: 400. | Build, off by default (decision 4). |
 | **Arbeitnow** | No key. "Please do not abuse", link back. Site terms: API "as is", access can be revoked. | `/api/job-board-api?page=N`: 200, 300 rows with `description`, `remote`, `url`. Header `x-ratelimit-limit: 50`. Hourly updates. No keyword search documented. Coverage is regional. | Build: a few pages a night, filtered locally. |
 | **Himalayas** | No key needed; keyless callers share one allowance. Free key: 60 a minute, 10,000 a day. Cached 1–2 h. Credit and link back. Apply must use `applicationLink`; don't pass rows on. Job pages are closed to automation. | `/jobs/api?cursor=` and `/jobs/api/search?q=&country=&page=`, 20 a page: both 200. | Build, API only. |
-| **Remotive** | At most about 4 calls a day; more than 2 a minute is blocked. Link back and name Remotive. Listings are 24 h late. `robots.txt` disallows `/api/*`. | `/api/remote-jobs`: 200. With no parameters, and with `limit=2`, it returned the same 16 jobs and `total-job-count: 16`. So the public feed listed **16 jobs in all**, and `limit` looked ignored. | Build last, 1 call a day, off by default (decision 5). |
+| **Remotive** | At most about 4 calls a day; more than 2 a minute is blocked. Link back and name Remotive. Listings are 24 h late. `robots.txt` disallows `/api/*`. | `/api/remote-jobs`: 200. With no parameters, and with `limit=2`, it returned the same 16 jobs and `total-job-count: 16`. So the public feed listed **16 jobs in all**, and `limit` looked ignored. | **Dropped** (later decision). |
 | **Job-alert emails** | The owner's own mail, `gmail.readonly` (already granted; a restricted scope). Google's [Workspace user data policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) applies; see [Alert mail](#alert-mail). | Today's sync reads metadata only. No mailbox was read for this proposal. | Build: the local model reads (decision 10). Links are never fetched. |
 | **HN "Who is Hiring"** | Official Firebase API: "currently no rate limit"; `robots.txt` allows `*.json`. Y Combinator's site terms forbid scraping the website. | `/v0/user/whoishiring.json`, then `/v0/item/{id}.json`. User endpoint: 200. Recent monthly threads had about 380 comments. | Build on the official API only. |
 | **Bluesky search** | `robots.txt` allows crawling the public API, a handful of concurrent requests, 429 to back off. | `app.bsky.feed.searchPosts`, no auth: `api.bsky.app` **200**, `public.api.bsky.app` **403**. Third parties report 403 on both from some networks. | Build as best effort. On 401 or 403 the source turns off. **Never add a password** (decision 8). |
@@ -137,7 +137,6 @@ discovery:
     adzuna: false
     arbeitnow: false
     himalayas: false
-    remotive: false
     job_alert_email: false
     hn: false
     # bluesky and mastodon get a setting only if they are built (later decision D)
@@ -172,7 +171,7 @@ The owner decided (10) that the local model may read job-alert mail. Today `trus
 
 **What code does, before and after the model:**
 
-1. **Fetch.** A separate Gmail query for the alert senders, since the cursor. Only for those messages: Gmail's size estimate first, then `format=raw` for the ones under the cap. The cap is checked again on the bytes, and a message that declares an attachment is skipped, before anything parses it. Today's inbox sync is untouched: it stays metadata-only, and nothing from it reaches a model.
+1. **Fetch.** A separate Gmail query for the three alert senders, since the cursor. Only for those messages: Gmail's size estimate first, then `format=raw` for the ones under the cap. The cap is checked again on the bytes, and a message that declares an attachment is skipped, before anything parses it. Today's inbox sync is untouched: it stays metadata-only, and nothing from it reaches a model.
 2. **Verify the sender.** All of these, or the message is skipped and counted:
    - exactly one `From` header with one address, which is on the allowlist. The list holds the **exact alert addresses** of the three services, each with its expected domain. A domain alone is too wide: the same domains send other mail, which can carry other people's messages. The list is constants in code, so no setting can widen it. These automated service addresses aren't personal data, and they are the **one exception** to the rule that no real email address goes in git;
    - **Gmail's own authentication result:** the topmost `Authentication-Results` header written by Google's receiving server (expected id `mx.google.com`). Every other such header, ARC included, is ignored, because a sender can add them;
@@ -264,7 +263,7 @@ EVO-19 adds filter and weight proposals to the same tables.
 - **User agent:** an honest `career-os-discovery/<version>`, with no personal contact. EVO-7's board scans keep theirs.
 - **Content-Signal:** some `robots.txt` files carry this line (`jobs.lever.co` does: `search=yes, ai-train=no, use=reference`, stated as a reservation of rights). It is parsed with the rules. Where the group that applies says `ai-input=no`, code may still parse an allowed page, but **its text never reaches the model**. We never train on anything.
 - **No logins, cookies or stored sessions.** The only credentials are API keys for APIs that issue them (Adzuna, optionally Himalayas).
-- **Never fetched:** LinkedIn, Indeed, Wellfound, Telegram and Remotive pages, and Himalayas job pages. Remotive's documented API is the exception (its terms, plan.md). A deny list in code covers search results too.
+- **Never fetched:** LinkedIn, Indeed, Wellfound, Telegram and Remotive pages, and Himalayas job pages. A deny list in code covers search results too.
 
 SearXNG sits at a private address, so the guarded client refuses it, correctly. A second small client talks only to the gateway's two fixed addresses from config, like today's sidecar client. No URL from data ever reaches it.
 
@@ -373,7 +372,7 @@ This is an engineering reading, not legal advice.
 7. Dedupe: each of the three rules has a test, and approving a known posting creates no second job.
 8. The three tasks run in `ai-bench` on synthetic cases in CI, injected pages and mail included. A real host run reports numbers only.
 9. A run stops at its deadline, and an interactive AI request made during a run succeeds. Measured peaks and swap are in the PR.
-10. Required credit and apply links show for Adzuna, Arbeitnow, Himalayas and Remotive rows.
+10. Required credit and apply links show for Adzuna, Arbeitnow and Himalayas rows.
 11. No PII, and no real company, location or channel names, in the repo, fixtures, logs or PR text. The one exception is the alert allowlist's service addresses, in code. Run reports on a PR hold counts only.
 12. Each PR passes the checks in `AGENTS.md` for the surfaces it touches. No Playwright for new tests.
 13. Alert mail, each point with a test:
@@ -437,8 +436,8 @@ Made after approval. Where they differ from the text above, they win. Details ar
 |---|---|
 | Title filter | In the `discovery:` block: role families on titles; excluded level words; a highest level number (2); a years tolerance (1). |
 | Gateway | Our own binary stays, as designed. A third-party proxy image was proposed and refused. |
-| Remotive and Adzuna | Both stay. Remotive's terms forbid automated access to its site, so only its documented API is read. |
-| Remotive alerts | **A fourth alert sender**, at the owner's direction. Where decision 10, Alert mail and Docs impact say "three", PR 7 rewrites them. Its address is set the same way as the others: the host check finds it and the owner confirms it. |
+| Remotive | **Dropped** (no API, alert mail or feed; it stays on the deny list): its terms bar automated site access, and the free data is a tiny sample. |
+| Adzuna | Stays. |
 | Alert mail reading | `mail-parser` over `format=raw`, with a size cap per message and no attachments, before parsing. |
 | Bluesky and Mastodon | Decided after the HN counts. Nothing is built or configurable until then. |
 | PR 10 | Split: pages without a browser first. Lightpanda only if the count of pages with no usable text justifies it. |

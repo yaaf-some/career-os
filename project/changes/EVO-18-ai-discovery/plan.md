@@ -1,6 +1,6 @@
 # EVO-18 plan: small PRs
 
-**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time: work stops after each one for the owner's review.** In progress: PR 1a is merged (#75); PR 1b is up for review. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
+**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time: work stops after each one for the owner's review.** In progress: PRs 1a (#75) and 1b (#77) are merged; PR 2 is next to be reviewed. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
 
 Defaults: current roles; every source off until its PR is deployed. The owner fills in the targets file's `discovery:` block on the host. Telegram is dropped.
 
@@ -49,7 +49,7 @@ The owner asked for a lean pass, and why the plan is so many lines, then decided
 | | Proposal | Owner's decision |
 |---|---|---|
 | A | Smokescreen and socat images in place of our own gateway | **Refused.** Our gateway binary stays, with its CI tests, the ports 80 and 443 limit, and refusing a name with any private address. |
-| B | Defer Remotive | **Refused.** Remotive stays. See [Remotive](#remotive-findings-and-recommendation-2026-11-30). |
+| B | Defer Remotive | **Dropped** (owner, 2026-11-30, after the research): no API, alert mail or feed, only the deny list, because its terms bar automated site access and the free data is a tiny sample. |
 | C | Defer Adzuna | **Refused.** Adzuna stays. PR 2 lists what the owner must accept. |
 | D | Decide Bluesky and Mastodon after the HN counts | **Accepted.** No code and no setting for them until then. |
 | E | Split PR 10 | **Accepted.** Lightpanda is built only if the count of pages with no usable text justifies it. |
@@ -59,25 +59,25 @@ The owner asked for a lean pass, and why the plan is so many lines, then decided
 
 ### Line budget per PR
 
-Lines are module plus tests, without fixtures, lock files and docs. **Only PRs 1a and 1b are measured.** The other budgets assume the original estimates were about 1.5 times too low.
+Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b and 2 are measured.** The other budgets assume the original estimates were about 1.5 times too low.
 
 | PR | Original | Budget | How the budget was reached |
 |---|---|---|---|
 | 1a | 600 (all of PR 1) | 656, measured | `robotxt` saved about 80 |
 | 1b | | 710 (815 measured) | 450 for settings, and 260 for the title and level filter, which moved here from PR 2 with its code |
-| 2 | 900 | 1,240 | with Remotive and Adzuna; stated years, location and drop counts; 260 moved to 1b |
+| 2 | 900 | 1,090 (1,553 measured, without HN) | with Adzuna; stated years, location and drop counts; 260 moved to 1b |
 | 3 | 900 | 1,350 | |
 | 4 | 600 | 900 | |
 | 5 | 600 | 850 | |
 | 6 | 700 | 1,050 | |
-| 7 | 900 | 1,350 | 1,250 with `mail-parser`, and 100 for Remotive's alerts |
+| 7 | 900 | 1,250 | with `mail-parser` |
 | 8 | 900 | 900 | without Bluesky and Mastodon (D) |
 | 9 | 800 | 1,150 | our own gateway (A) |
 | 10a | 700 (all of PR 10) | 400 | |
 | 10b | | 650, only if built | |
-| **Total** | **7,600** | **about 10,550** | about 11,650 with 10b, and Bluesky and Mastodon (450) |
+| **Total** | **7,600** | **about 10,300** | about 11,400 with 10b, and Bluesky and Mastodon (450) |
 
-- **Checkpoint:** after PR 6, about 6,750 lines, the app finds boards and API jobs every night. Run numbers can then decide whether 7–10 are worth building.
+- **Checkpoint:** after PR 6, about 6,600 lines, the app finds boards and API jobs every night. Run numbers can then decide whether 7–10 are worth building.
 - **Stop and ask** before a PR goes more than 25% over its budget.
 
 ### Why so many lines
@@ -97,33 +97,12 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 | `robotxt` =0.7.0, parser only | 1a | our robots parser, about 80 (measured) | MIT | 2 crates | released 2026-10-21; **one maintainer** |
 | `mail-parser` 1.0.3 | 7 | headers, MIME and charset decoding, about 250 | Apache-2.0 or MIT | 4 crates | released 2026-11-29, so check again at PR 7; 21 contributors, mostly one author; needs Rust 1.98 |
 | `tokio-tungstenite` 0.30.0 | 10b | nothing new: the spec already names it. The CDP calls stay ours | MIT | 4 crates | 60 contributors, widely used |
-| existing `scanner/html.rs` (`html5gum`) | 7, 10a | a second HTML-to-text path | already in use | 0 | — |
+| `regex` 1.13 | 2 | hand-written matching for stated years; the patterns are the live scan's | MIT or Apache-2.0 | 0: already in the lock file | the Rust project's |
+| existing `scanner/html.rs` (`html5gum`) | 2, 7, 10a | a second HTML-to-text path | already in use | 0 | — |
 
 `cargo audit` runs in CI for each crate once it is added. Each new image joins the Trivy gate in its PR.
 
-**Rejected:** `texting_robots` (last release 2023-03-29, one maintainer, 7 crates including old versions); `chromiumoxide` (31 crates, among them a second `reqwest`) and `headless_chrome` (41); `html2text` (16 crates, and we have `html.rs`); a cron or rate-limit crate (one daily start time, and our pacing rules are our own); an XML parser for Remotive's RSS (the JSON API has the same jobs). For the proxy: Smokescreen with socat (A, refused); tinyproxy (it filters client addresses and requested names, not the address a name resolves to); Squid (69 MB, we would still write the ranges, and I did not verify that it dials the address it checked).
-
-## Remotive: findings and recommendation (2026-11-30)
-
-Counts only. Read on 2026-11-30.
-
-**Their Terms of Use decide it** (the page says "Last updated: March 2026"). Section 8 forbids using "automated means to access the Site or extract data without our written permission". It also forbids republishing listings, and commercial use of subscription data, "building a database of job listings" among the examples. `robots.txt` allows the sitemap and the category pages, but that is not permission under the terms.
-
-**What they offer for reuse:** the public API and RSS feeds. The feed page says "Anyone can use our feed". The API page grants access "so that developers can share our jobs further"; neither page speaks of private reading. Conditions: link back to the Remotive URL and name Remotive; don't submit the jobs to third-party sites; don't use them to collect sign-ups. API: about 4 calls a day at most, more than 2 a minute is blocked, jobs are 24 hours late. `robots.txt` disallows `/api/*`; a documented API follows its own terms (decision 3).
-
-| Path | What I found |
-|---|---|
-| Public API and RSS | A small sample. All-jobs feed: **16 items**, 0 to 27 days old, median 19. DevOps category feed: **0**. Software development: 4. Information technology: 1. All of those are among the 16. The coordinator's check of the API found 15. The category feeds are at `/remote-jobs/feed/<category>`; the shorter addresses tried earlier are not the documented ones. |
-| Sitemap and category pages | **Ruled out by the terms.** I did not fetch the sitemap. Before I had read the terms, I fetched one category page (legal jobs) from a homepage link I took for a legal notice: 20 job links in the served HTML, no `JobPosting` markup, no machine-readable dates, and "Unlock all jobs" 11 times. I did not measure freshness. |
-| The full catalogue | Their pages advertise far more jobs for members: "70,000+" on the feed page, and "140,560 more jobs waiting" on the homepage. The terms price membership at €21 a month or €89 a year. The app must not automate the website search that shows them. |
-| Alert emails | I found no public page with the sender, frequency or content, and **I read no mail**. The site has a "Create Job Alert" form that asks for an email address, and the terms also list job alerts as a subscription feature. PR 7's host check finds the sender and format. |
-
-**Recommendation:**
-
-1. **Alert emails are the main path (PR 7).** At the owner's direction, Remotive joins the alert plan as a **fourth sender**. No address is committed now: the host check finds it and the owner confirms it. About 100 lines. This changes "three senders" in decision 10, in Alert mail and in the `trust.md` wording; PR 7 rewrites those. My reading, not legal advice: reading your own alert mail doesn't access their site, no link is fetched, nothing is republished, and the use is personal. The app does keep a private list of suggested jobs, so read section 8 against that. **What the alerts carry for a free reader is unknown.**
-2. **Keep the API as a cheap extra:** one call a day, about 150 lines, already in PR 2's budget, with the credit and link-back. Expect little (16 jobs at most today, none in DevOps). JSON needs no new crate; RSS would need an XML parser for the same jobs.
-3. **Don't build the sitemap or category pages** (0 lines), unless Remotive gives written permission. Their API page also mentions a paid private API. Meanwhile, a job found on the website can be added with Quick add.
-4. **PR 1b adds Remotive to the deny list**, except the documented API, so a search result can't send our page fetcher there.
+**Rejected:** `texting_robots` (last release 2023-03-29, one maintainer, 7 crates including old versions); `chromiumoxide` (31 crates, among them a second `reqwest`) and `headless_chrome` (41); `html2text` (16 crates, and we have `html.rs`); a cron or rate-limit crate (one daily start time, and our pacing rules are our own). For the proxy: Smokescreen with socat (A, refused); tinyproxy (it filters client addresses and requested names, not the address a name resolves to); Squid (69 MB, we would still write the ranges, and I did not verify that it dials the address it checked).
 
 ## PR 1a: fetch rules (no new requests in production)
 
@@ -151,23 +130,27 @@ Counts only. Read on 2026-11-30.
 
 ## PR 2: API sources and a dry run (saves nothing)
 
-- [ ] `discovery/sources/{arbeitnow,himalayas,adzuna,hn,remotive}.rs`, each returning one `RawHit` type, with its credit and apply-link rule.
-- [ ] The rest of the deterministic target filter: location, and **stated** required years above `candidate.years_of_experience` plus `years_tolerance`, added to PR 1b's title and level rules. Each dropped hit counts under **one** rule, the first in a fixed order that drops it (role family, level, exclusion, then these), so a total can be explained. Only counts are kept, for EVO-11 and EVO-19 to reuse. EVO-11's other gates (work authorization, dealbreakers, the daily cap) are not built here.
-- [ ] Remotive: its documented API, **once a day**, with the credit and the link back ([findings](#remotive-findings-and-recommendation-2026-11-30)).
-- [ ] API calls don't go through `Fetcher::page` (PR 1a), which applies robots.txt to every request: documented APIs follow their own terms (decision 3). They keep the deny list, the address check and the pacer.
-- [ ] `--discovery-dry-run [--db <id>] [--source <name>]`: **counts only** per source (rows, matching, known ATS). It writes nothing.
-- **Tests for the filter:** the years and location rules; a posting with no stated years stays; the counts add up.
-- **Tests per source:** good, empty, changed shape, 429, 401 or 403; paging stops at its cap; Adzuna keys never appear in errors or logs; HN reads only new comment ids.
+- [x] `discovery/sources/{arbeitnow,himalayas,adzuna}.rs`, each returning one `RawHit` type, with its credit and apply-link rule. Apply is always the source's own link. Himalayas and Adzuna rows never seed a board (F6).
+- [ ] **HN is not built.** It was in this PR; the owner's PR 2 task of 2026-11-30 lists only the three APIs above. Decision D waits for HN counts, so the owner says where it goes.
+- [x] API calls don't go through `Fetcher::page` (PR 1a), which applies robots.txt to every request: documented APIs follow their own terms (decision 3). `Fetcher::api` keeps the deny list, the address check, the pacer and the back-off, follows no redirect and retries nothing. Any failed call ends that source for the run.
+- [x] Limits a run, ours: Arbeitnow 3 pages, 5 s apart. Himalayas 20 calls, 2 s apart, up to 3 pages for each role and country. Adzuna 10 calls, 5 s apart, one page for each role and place. All first pages come before any second one. Roles are `roles.primary` then `roles.secondary`, else the role families.
+- [x] The rest of the deterministic target filter, added to PR 1b's title and level rules. Each dropped hit counts under **one** rule, the first in a fixed order that drops it (role family, level, exclusion, location, years), so a total can be explained. Only counts are kept, for EVO-11 and EVO-19 to reuse. EVO-11's other gates (work authorization, dealbreakers, the daily cap) are not built here.
+  - **Level** also drops a job when every level label the source gives is an excluded one.
+  - **Location:** a remote job passes when `include_remote` is on. Any other passes when it states no place, when the source was asked for the place (Adzuna), when no search location is set, or when its place holds a location's name (the label before any comma) as whole words.
+  - **Years:** the lowest figure the posting asks for, above `candidate.years_of_experience` plus `years_tolerance`. It reads text as the live scan's `extractYoe` does. No stated years, or no candidate years, drops nothing. `scanner_filters.max_yoe` stays the live scan's own.
+- [x] `--discovery-dry-run [--db <id>] [--source <name>]`: **counts only** per source (requests, rows, repeats, matching, matching on a known ATS board, drops per rule). It opens the database read-only and writes nothing. It needs `DISCOVERY_ENABLED`, `discovery.enabled` and the source's switch.
+- **Tests for the filter:** the years and location rules; a posting with no stated years stays; the live scan's years cases; the counts add up.
+- **Tests per source:** good, empty, changed shape, 429, 401, 403 and 503; paging and the nightly cap stop it; no error repeats a reply; Adzuna keys never appear in errors or `Debug` output; fixtures are invented.
 - **Verify:** Rust checks. After an owner-approved deploy, one dry run. Only counts go on the PR. **The owner decides which sources stay.**
 
-**Adzuna: what the owner must accept before PR 2 uses it.** From its [API terms](https://developer.adzuna.com/docs/terms_of_service), read 2026-11-30. Registering means agreeing to these **and to Adzuna's general Terms and Conditions** (`adzuna.co.uk/terms-and-conditions.html`). **I have not read the general terms:** that site refused my request (403). Read them in a browser when signing up.
+**Adzuna: what the owner must accept before turning it on.** From its [API terms](https://developer.adzuna.com/docs/terms_of_service), read 2026-11-30. Registering means agreeing to these **and to Adzuna's general Terms and Conditions** (`adzuna.co.uk/terms-and-conditions.html`). **I have not read the general terms:** that site refused my request (403). Read them in a browser when signing up.
 
 1. **Use:** a personal job search is permitted (also publishing listings or salary estimates, and research). Anything else needs written agreement, and use by or for an organisation has its own trial and licence rules.
 2. **Free tier:** the key is free, with no payment details, and the free tier "is intended for evaluating the API". Paid plans exist for personal use at higher volumes. The limits show in the account, and Adzuna may change them.
 3. **Attribution:** each displayed ad carries an "Adzuna" label of at least 116×23 pixels, with "Adzuna" linked to adzuna.co.uk or the local domain.
 4. **"Direct all queries via Adzuna."** Contacting a third party, "even where they provide listings content", breaks the terms and ends access at once. The wording is broad. The safe reading: apply only through Adzuna's link, and don't contact the employer about an Adzuna listing by any other route. The app keeps that link and starts no contact.
 5. **One account:** more than one account for a person or entity is misuse. The terms don't say whether a household may share one key.
-6. **Confidential information:** Adzuna's definition includes its software, technology, specifications, guidelines and **documentation** about the programme, and performance statistics it gives you. This repository is public, so it must hold none of their documentation and no real replies.
+6. **Confidential information:** Adzuna's definition includes its software, technology, specifications, guidelines and **documentation** about the programme, and performance statistics it gives you. This repository is public. It copies none of their documentation text, sample replies or real replies. `sources/adzuna.rs` does name the endpoint, the query parameters and the reply fields it reads, which come from their public documentation; the clause is worded widely enough to cover that, so **the owner decides whether to accept it**.
 7. **Ending:** Adzuna may suspend access at its discretion, and either side may end the agreement. Then all Adzuna data must be removed (`discovered_via` finds it).
 8. **Changes:** Adzuna may change the terms at any time.
 
@@ -206,9 +189,9 @@ Counts only. Read on 2026-11-30.
 
 ## PR 7: job-alert emails, read by the local model
 
-**Reader:** the model reads **all four senders** (LinkedIn, Indeed, Wellfound and Remotive). This PR adds **no code parser** for any layout. Code does the sender check, text reduction, link list, job id and dedupe (`spec.md`, Alert mail). A per-sender fast path is a later PR, under the conditions there.
+**Reader:** the model reads **all three senders** (LinkedIn, Indeed and Wellfound). This PR adds **no code parser** for any layout. Code does the sender check, text reduction, link list, job id and dedupe (`spec.md`, Alert mail). A per-sender fast path is a later PR, under the conditions there.
 
-- [ ] `--alert-mail-check [--db <id>]` first, over the four services' domains only (Remotive included): per `From` address, counts, authentication results, link host names, query parameter names, job-id matches and text sizes. It prints a `From` address only when 3 or more messages share it. A test feeds it invented mail and fails if a recipient, display name, subject, body, link value, one-off `From` address or other service's address is printed. After an owner-approved deploy, run it. **The owner confirms which addresses are the alert streams.** Then set them, the expected domains, link hosts and job-id patterns as constants in code (the PII search's one named exception). **Never open, save or copy real mail.** If a sender has no Google authentication result, or the topmost one isn't in the expected form, **stop and ask**.
+- [ ] `--alert-mail-check [--db <id>]` first, over the three services' domains only: per `From` address, counts, authentication results, link host names, query parameter names, job-id matches and text sizes. It prints a `From` address only when 3 or more messages share it. A test feeds it invented mail and fails if a recipient, display name, subject, body, link value, one-off `From` address or other service's address is printed. After an owner-approved deploy, run it. **The owner confirms which addresses are the alert streams.** Then set them, the expected domains, link hosts and job-id patterns as constants in code (the PII search's one named exception). **Never open, save or copy real mail.** If a sender has no Google authentication result, or the topmost one isn't in the expected form, **stop and ask**.
 - [ ] `discovery/sources/alert_mail.rs`: the sender query since the cursor, then for those messages only: Gmail's size estimate first, and a message over the cap is never downloaded; `format=raw`; the byte cap again on the decoded message; a message that declares an attachment is skipped; only then `mail-parser`, for headers, MIME and charsets. Attachments are never decoded or read. Skipped messages are counted by reason. The cap is set from the host check's size counts (starting at 1 MiB). Then the sender rules.
 - [ ] `discovery/mail_input.rs`: HTML to text with the existing `scanner/html.rs` (`html5gum`), the removals, the footer cut, the link list, link trimming, splitting into at most 3 calls, then **EVO-8's guard**.
 - [ ] `AiTask::DiscoveryRead`: `crates/api/prompts/discovery-read/v1.md` and `schema.json`; quote and link-number checks in `ai/tasks.rs`; the entry in 10c's routing table; `BENCH_TASKS`, labels, metrics. The task is not cacheable. A failed mail read records a reason code, never error text from the reply. PR 10a reuses the task for web pages.
@@ -287,3 +270,11 @@ Counts only. Read on 2026-11-30.
 - **Restoring an older version** of the rules restores it exactly, so a version saved without the block has none.
 - **Not in the default levels:** "head of", VP and chief titles. The targets file can add them.
 - **Remotive** joins the deny list because of its terms.
+
+**PR 2**
+
+- **Remotive dropped** (owner, 2026-11-30): the whole domain is denied, its API too; the `sources.remotive` switch is gone, so a file that has one imports it as lost; the research notes left this plan (they are in #77).
+- **HN** is not built, as above.
+- **Size:** 1,553 lines against 1,090 (1,240, less Remotive's 150), after the simplification pass (the first version was 1,599). The budget still counted HN.
+- **Never run against a live API.** Reply shapes come from the proposal's live checks (Arbeitnow, Himalayas) and from Adzuna's documentation. The Adzuna client has never had a real reply.
+- **Himalayas** is read without a key, so it shares one allowance with every other caller without one. It is skipped when remote jobs are off.

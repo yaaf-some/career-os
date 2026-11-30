@@ -60,7 +60,6 @@ pub struct DiscoverySources {
     pub adzuna: bool,
     pub arbeitnow: bool,
     pub himalayas: bool,
-    pub remotive: bool,
     pub job_alert_email: bool,
     pub hn: bool,
 }
@@ -200,6 +199,7 @@ discovery:
   redact: ["Zed Placeholder", "555 0100"]
   sources:
     hn: true
+    remotive: true
     telegram: [{ channel: somewhere }]
     mastodon: [{ instance: mastodon.example }]
   filter: { role_families: [devops], max_level: 3 }
@@ -215,10 +215,14 @@ discovery:
             .filter(|issue| issue.level == IssueLevel::Lost)
             .map(|issue| issue.path.as_str())
             .collect();
-        // Telegram is dropped, and Mastodon isn't built.
+        // Remotive and Telegram are dropped, and Mastodon isn't built.
         assert_eq!(
             lost,
-            ["discovery.sources.mastodon", "discovery.sources.telegram"]
+            [
+                "discovery.sources.mastodon",
+                "discovery.sources.remotive",
+                "discovery.sources.telegram"
+            ]
         );
         let block = read.rules.unwrap().discovery.unwrap();
         assert_eq!(
