@@ -70,8 +70,9 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
   - **EVO-11** `ExtractedJobFacts` storage, the hard relevance gates (seniority and years, location and authorization, dealbreakers), the 4-part fit rubric tuned for early career, a broad role-family taxonomy in the targets file, the daily shortlist cap, and per-source quality counts. [EVO-10]
 - **Track E: UX**
   - **EVO-12** Design tokens, `ui/` cleanup, the UI contract in AGENTS.md. [EVO-2]
-  - **EVO-21** impeccable design tooling, whole-app critique, and a refine-or-redesign decision guide (`project/changes/EVO-21-impeccable/`). The owner's choice sets the visual scope of EVO-13, 14 and 15. [EVO-12]
-  - **EVO-13** Triage Inbox: split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
+  - **EVO-21** impeccable design tooling, whole-app critique, and a refine-or-redesign decision guide (`project/changes/EVO-21-impeccable/`). Decided: the **contact sheet** world, gamified. [EVO-12]
+  - **EVO-22** Contact-sheet world: tokens, the AGENTS.md contract, contrast tests, self-hosted fonts, DESIGN.md, and the shared game rules (XP, runs, levels, celebrations). Lands before EVO-13. [EVO-21]
+  - **EVO-13** Triage Inbox (built in the EVO-22 world): split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
   - **EVO-14** Pipeline Hub (grouped TanStack table) + Google context drawer (`/api/jobs/:id/context`). [EVO-12]
   - **EVO-15** Application Studio: draft, then review, then export, one Doc per job and doc type, a model + duration pill. [EVO-11, EVO-14]
 - **Track F: Web security and tests**

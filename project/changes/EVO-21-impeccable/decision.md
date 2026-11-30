@@ -1,6 +1,6 @@
 # EVO-21 decision guide: refine or redesign (2026-11-30)
 
-**Status:** round 2, waiting on the owner's choice. Round 1 is kept below for the record. The comps live on a private page (link in the PR).
+**Status:** **Decided 2026-11-30: B2 Contact sheet**, gamified under the shared game rules. The world PR lands before EVO-13 (owner). Proposed as EVO-22. Round 1 is kept below for the record. The comps live on a private page (link in the PR).
 
 ## Round 2 (owner feedback, 2026-11-30)
 
