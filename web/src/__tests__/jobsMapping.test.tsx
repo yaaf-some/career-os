@@ -28,6 +28,9 @@ const tailorVersion = {
   resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
   cover_letter_title: 'Cover Letter',
   cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
+  prompt_version: null,
+  exported: true,
+  grounding_flags: [],
 };
 
 const json = (body: unknown, status = 200) =>

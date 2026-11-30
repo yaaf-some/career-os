@@ -107,26 +107,24 @@ test('edit, tag, note, score, evaluate, archive and delete one job', async ({ pa
   await expect(job.getByText('Ask about on-call and the team size.')).toBeVisible();
   await expect(job.getByRole('button', { name: 'Rename tag warm intro' })).toBeVisible();
 
-  // Fit: rescore this job only, then run evaluations at two tiers.
+  // Fit: rescore this job only, then run two evaluations.
   await job.getByRole('tab', { name: 'Fit' }).click();
   await job.getByRole('button', { name: 'Rescore this job' }).click();
   await expect(page.getByTestId('toast-viewport')).toContainText('Rescored: 78 of 100');
   await expect(
-    job.getByRole('tabpanel', { name: 'Fit' }).getByText('Mock fast triage match on systems and backend scope.'),
+    job.getByRole('tabpanel', { name: 'Fit' }).getByText('Mock triage match on systems and backend scope.'),
   ).toBeVisible();
 
   await job.getByRole('button', { name: 'Run deep analysis' }).click();
-  await expect(job.getByTestId('report-markdown')).toContainText('Mock Deep Evaluation');
-  await job.getByRole('combobox', { name: 'Analysis tier' }).click();
-  await page.getByRole('option', { name: 'Fast' }).click();
+  await expect(job.getByTestId('report-markdown')).toContainText('Mock Evaluation');
   await job.getByRole('button', { name: 'Run again' }).click();
   await expect(job.getByText('History (2)')).toBeVisible();
   const history = job.locator('button[aria-pressed]');
   await expect(history).toHaveCount(2);
-  await expect(history.first()).toContainText('Fast');
+  await expect(history.first()).toContainText('4.2 / 5');
   await history.last().click();
   await expect(history.last()).toHaveAttribute('aria-pressed', 'true');
-  await expect(job.getByTestId('evaluation')).toContainText('mock-deep');
+  await expect(job.getByTestId('evaluation')).toContainText('mock · mock');
   await snapshot(page, 'fit', info.project.name);
 
   // Archive hides it from the list; unarchive brings it back.

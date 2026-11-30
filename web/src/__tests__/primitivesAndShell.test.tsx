@@ -128,7 +128,7 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
   });
 
-  it('hides AlertBanner when healthy and shows when Google or bridge needs action', async () => {
+  it('hides AlertBanner when healthy and shows when Google or the local model needs action', async () => {
     const healthyGoogle = {
       connected: true,
       authMode: 'testing' as const,
@@ -142,21 +142,24 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
       encryptionConfigured: true,
       missingScopes: [],
     };
-    const healthyUsage = {
+    const healthyAi = {
       configured: true,
-      bridgeReachable: true,
-      updatedAt: null,
-      claude5h: null,
-      claude7d: null,
-      claudeStale: false,
-      antigravity: { callsUsed: 0, callsLimit: null, cooldownUntil: null, status: 'ready' as const },
-      dbStatsByTier: [],
+      reachable: true,
+      provider: 'ollama',
+      model: 'qwen3.5:9b',
+      modelPresent: true,
+      modelLoaded: false,
+      memoryBytes: null,
+      busy: false,
+      numCtx: 8192,
+      promptVersions: [],
+      last24h: { calls: 0, failures: 0, cacheHits: 0, queued: 0, medianLatencyMs: null },
     };
 
     const healthyRoot = createRootRoute({
       component: () => (
         <div data-testid="healthy-wrap">
-          <AlertBanner googleStatus={healthyGoogle} usage={healthyUsage} />
+          <AlertBanner googleStatus={healthyGoogle} aiStatus={healthyAi} />
         </div>
       ),
     });
@@ -173,7 +176,7 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
       component: () => (
         <AlertBanner
           googleStatus={{ ...healthyGoogle, needsReconnect: true, hoursRemaining: 3 }}
-          usage={{ ...healthyUsage, bridgeReachable: false }}
+          aiStatus={{ ...healthyAi, reachable: false }}
         />
       ),
     });
@@ -184,7 +187,7 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
     render(<RouterProvider router={offlineRouter} />);
     await waitFor(() => {
       expect(screen.getByTestId('action-alert-banner')).toBeTruthy();
-      expect(screen.getByTestId('alert-bridge-offline')).toBeTruthy();
+      expect(screen.getByTestId('alert-ai-offline')).toBeTruthy();
     });
   });
 
@@ -201,16 +204,19 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
         if (url === '/healthz') {
           return json({ status: 'ok', service: 'career-os-api', version: '0.1.0', db_ok: true });
         }
-        if (url === '/api/ai/usage') {
+        if (url === '/api/ai/status') {
           return json({
             configured: true,
-            bridgeReachable: true,
-            updatedAt: null,
-            claude5h: null,
-            claude7d: null,
-            claudeStale: false,
-            antigravity: { callsUsed: 0, callsLimit: null, cooldownUntil: null, status: 'ready' },
-            dbStatsByTier: [],
+            reachable: true,
+            provider: 'ollama',
+            model: 'qwen3.5:9b',
+            modelPresent: true,
+            modelLoaded: false,
+            memoryBytes: null,
+            busy: false,
+            numCtx: 8192,
+            promptVersions: [],
+            last24h: { calls: 0, failures: 0, cacheHits: 0, queued: 0, medianLatencyMs: null },
           });
         }
         if (url === '/api/auth/google/status') {

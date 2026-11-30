@@ -10,9 +10,6 @@ export type PipelineStage =
 
 export type GmailThreadStatus = 'none' | 'awaiting_reply' | 'reply_received' | 'draft_ready';
 
-/** Unified routing preference sent to ai-bridge (`auto` balances Claude & Gemini equally). */
-export type AiRoutingMode = 'auto' | 'prefer_claude' | 'prefer_agy';
-
 export interface HealthResponse {
   ok: boolean;
   service: string;
@@ -20,42 +17,33 @@ export interface HealthResponse {
   demoMode?: boolean;
 }
 
-/** Mirrors the API's `AiUsageResponse` (`GET /api/ai/usage`). */
-export interface ClaudeUsageWindow {
-  /** 0–100, or null when Claude Code didn't report it. */
-  percentUsed: number | null;
-  /** RFC 3339, or null. */
-  resetAt: string | null;
+/** This user's AI calls over the last 24 hours. */
+export interface AiActivity {
+  calls: number;
+  /** Calls that ended invalid, truncated or in an error. */
+  failures: number;
+  cacheHits: number;
+  /** Calls put off because the model was down or busy. */
+  queued: number;
+  medianLatencyMs: number | null;
 }
 
-export interface AntigravityUsage {
-  /** agy calls recorded in the last 24 h. */
-  callsUsed: number;
-  /** Optional daily budget (`AI_AGY_DAILY_CALL_LIMIT`). */
-  callsLimit: number | null;
-  cooldownUntil: string | null;
-  status: 'ready' | 'cooldown' | 'exhausted';
-}
-
-export interface AiUsageTierStat {
-  tier: string;
-  totalCalls: number;
-  successfulCalls: number;
-  avgLatencyMs: number;
-}
-
-export interface AiUsageResponse {
-  /** False when no AI bridge is configured. */
+/** Mirrors the API's `AiStatusResponse` (`GET /api/ai/status`). */
+export interface AiStatusResponse {
+  /** False when no local model is set up. */
   configured: boolean;
-  bridgeReachable: boolean;
-  /** When Claude Code last wrote its statusline. */
-  updatedAt: string | null;
-  claude5h: ClaudeUsageWindow | null;
-  claude7d: ClaudeUsageWindow | null;
-  /** True when there is no fresh Claude usage data. */
-  claudeStale: boolean;
-  antigravity: AntigravityUsage;
-  dbStatsByTier: AiUsageTierStat[];
+  reachable: boolean;
+  /** `ollama`, `mock` or `disabled`. */
+  provider: string;
+  model: string;
+  modelPresent: boolean;
+  modelLoaded: boolean;
+  memoryBytes: number | null;
+  busy: boolean;
+  numCtx: number;
+  /** The prompt file each task uses, e.g. `tailor/v1`. */
+  promptVersions: string[];
+  last24h: AiActivity;
 }
 
 export interface ScoreBreakdown {
@@ -325,7 +313,6 @@ export interface LinearStatus {
 }
 
 export interface SettingsState {
-  aiRoutingMode: AiRoutingMode;
   googleOAuthConnected: boolean;
   googleScopes: string[];
   homeLocationArea: string;
@@ -334,7 +321,6 @@ export interface SettingsState {
 }
 
 export interface UpdateSettingsRequest {
-  aiRoutingMode?: AiRoutingMode;
   homeLocationArea?: string;
   defaultTravelMode?: 'drive' | 'transit';
 }

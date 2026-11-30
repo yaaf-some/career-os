@@ -67,13 +67,13 @@ At most two builds (`CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,
      - old versions still render.
 10. [x] **Status endpoint** (`routes/ai.rs`: `GET /api/ai/status` replaces `/api/ai/usage`)
     - Verify: tests for unconfigured, offline, ready and busy.
-11. [ ] **Web minimum** (`web/src/api/*`, `components/StatusFooter.tsx`, `components/AlertBanner.tsx`, `features/job/documents/*`, `features/job/fit/*`)
+11. [x] **Web minimum** (`web/src/api/*`, `components/StatusFooter.tsx`, `components/AlertBanner.tsx`, `features/job/documents/*`, `features/job/fit/*`)
     - Add the status chip and offline banner, drop the tier pickers, and show the flag list and an "Export anyway" confirm.
     - Run `npx -y modern-web-guidance@latest search "status chip and confirm dialog"` first, and add a `### Modern Web Guidance` section to the PR.
     - Verify: the web checks; `cd e2e && npm test` with the documents and fit specs updated.
 12. [ ] **Host template** (new `deploy/launchd/com.career-os.ollama.plist.example`, and an `#[ignore]` test `crates/api/tests/local_smoke.rs`)
     - Verify: `plutil -lint` on the plist. On the host, after the owner OKs it: `brew install ollama`, load the agent, `ollama pull qwen3.5:9b`, then `AI_LOCAL_URL=http://127.0.0.1:11434 cargo test -p career-os-api --test local_smoke -- --ignored --nocapture`.
-13. [ ] **Docs for 10a**
+13. [x] **Docs for 10a**
     - Write ADR-007, mark ADR-002 Superseded, and update `architecture.md`, `trust.md`, `glossary.md` and `.env.example`.
     - PII-scan tracked and untracked files, commit with the noreply identity, and open the PR.
 
@@ -138,9 +138,15 @@ At most two builds (`CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,
 - **FTS5** table keeps its own copy of the text (no `content=` option).
 - **`/api/ai/usage` is gone in 10a**, so the Usage Bar leaves the web in 10a too.
 - **README, `docker-compose.yml` and `.env.example`** moved to Ollama in 10a (the plan had parts in 10b): the app stops reading the bridge settings here.
+- **Footer chip** shows the state only (`ready`, `busy`, `offline`, `model missing`, `off`). The spec's "N queued" is a count of calls put off in the last 24 hours, not a live queue, so it sits in the chip's popover and in Settings → AI under that name.
+- **Web cleanup came early:** the Usage Bar, `lib/usage.ts`, `AiRoutingSection`, their tests and the `ai-usage.json` fixture were removed here, because the types they use are gone. 10b has little web work left.
+- **Tailor review UI** is a new `ReviewCard` in the Documents tab, using the existing confirm dialog.
+- **No Playwright** (owner instruction): the `unit-2` and `unit-4` e2e specs are updated for the removed tier pickers but **were not run**. CI does not run e2e. The new UI was not checked in a real browser; it is covered by the jsdom tests.
+- **Known limit:** "Rescore" and "score pending" still score up to 10 jobs inside one request. On a slow model that can take minutes. If the browser gives up, unfinished jobs stay `pending_scoring` and the hourly run picks them up.
 - **Docs check:** Ollama's structured-output and thinking docs confirm `format` (schema) and `think`. They do not promise property order, so `local_smoke` prints whether `reasoning` came first. They also suggest repeating the schema in the prompt; the bench (10c) can measure that.
 
 ### Waiting on the owner
 
+- Step 12 stays open: the plist passes `plutil -lint` and the smoke test compiles and is skipped by default; the host run is pending.
 - Ollama is not installed on the host. The `local_smoke` run (step 12), the golden set (step 16) and the bench measurements (step 17) are pending until the owner says it is up.
 - Docker Desktop's VM stays at 3 GB (a host setting the owner changes).

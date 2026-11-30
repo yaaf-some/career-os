@@ -1,28 +1,28 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import type { AiUsageResponse, GoogleAuthStatusResponse } from '@/api/types';
+import type { AiStatusResponse, GoogleAuthStatusResponse } from '@/api/types';
 import { PopoverContent, PopoverRoot, PopoverTrigger, Separator } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import { formatAntigravityStatus, formatResetCountdown, formatUsagePercent } from '@/lib/usage';
+import { AI_STATE_LABEL, aiState } from '@/lib/ai';
 
 export function StatusFooter({
   demoActive,
-  usage,
+  aiStatus,
   googleStatus,
 }: {
   demoActive: boolean;
-  usage?: AiUsageResponse;
+  aiStatus?: AiStatusResponse;
   googleStatus?: GoogleAuthStatusResponse;
 }) {
-  const bridgeHealthy = !usage || !usage.configured || usage.bridgeReachable;
+  const state = aiStatus ? aiState(aiStatus) : null;
+  // An AI that was never set up is a choice, not a fault.
+  const aiHealthy = state === null || state === 'ready' || state === 'busy' || state === 'off';
   const googleHealthy = !googleStatus || (googleStatus.connected && !googleStatus.needsReconnect);
-  const dotTone = demoActive
-    ? 'bg-[var(--wp-warn)]'
-    : bridgeHealthy && googleHealthy
-      ? 'bg-[var(--wp-good)]'
-      : 'bg-[var(--wp-warn)]';
-
-  const agStatus = usage ? formatAntigravityStatus(usage.antigravity) : null;
+  const dotTone =
+    !demoActive && aiHealthy && googleHealthy ? 'bg-[var(--wp-good)]' : 'bg-[var(--wp-warn)]';
+  const chip = demoActive
+    ? 'Demo Mode'
+    : `Local AI: ${state === null ? 'checking…' : AI_STATE_LABEL[state]}`;
 
   return (
     <PopoverRoot>
@@ -33,7 +33,7 @@ export function StatusFooter({
       >
         <span className="flex items-center gap-2">
           <span className={cn('h-2 w-2 rounded-full', dotTone)} aria-hidden="true" />
-          <span>{demoActive ? 'Demo Mode' : bridgeHealthy ? 'Auto AI · Live' : 'Bridge Offline'}</span>
+          <span data-testid="status-footer-chip">{chip}</span>
         </span>
         <ChevronRight className="h-3.5 w-3.5 opacity-60" />
       </PopoverTrigger>
@@ -48,26 +48,18 @@ export function StatusFooter({
         <Separator />
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--wp-secondary)]">Claude (5h / 7d)</span>
-            <span className="font-mono-meta text-[var(--wp-ink)]">
-              {usage?.configured
-                ? `${formatUsagePercent(usage.claude5h?.percentUsed)} / ${formatUsagePercent(usage.claude7d?.percentUsed)}`
-                : 'Unconfigured'}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[var(--wp-secondary)]">Local model</span>
+            <span className="font-mono-meta min-w-0 truncate text-[var(--wp-ink)]">
+              {aiStatus ? (aiStatus.configured ? aiStatus.model : 'Not set up') : 'Checking…'}
             </span>
           </div>
-          {usage?.claude5h?.resetAt ? (
+          {aiStatus && aiStatus.last24h.queued > 0 ? (
             <div className="flex items-center justify-between text-[11px] text-[var(--wp-muted)]">
-              <span>5h resets</span>
-              <span className="font-mono-meta">{formatResetCountdown(usage.claude5h.resetAt)}</span>
+              <span>Calls put off (24 h)</span>
+              <span className="font-mono-meta">{aiStatus.last24h.queued}</span>
             </div>
           ) : null}
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--wp-secondary)]">Gemini (agy)</span>
-            <span className="font-mono-meta text-[var(--wp-ink)]">
-              {agStatus ? `${agStatus.label} · ${agStatus.callsLabel}` : 'Checking…'}
-            </span>
-          </div>
           <div className="flex items-center justify-between">
             <span className="text-[var(--wp-secondary)]">Google Workspace</span>
             <span className="font-mono-meta text-[var(--wp-ink)]">

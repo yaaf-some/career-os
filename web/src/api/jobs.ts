@@ -124,16 +124,26 @@ export interface ApiTailorRunSummary {
   created_at: string;
 }
 
+export interface ApiGroundingFlag {
+  /** `resume` or `cover_letter`. */
+  doc: string;
+  item: string;
+  reason: string;
+}
+
 export interface ApiTailorJobResponse {
   job_id: string;
   tailor_run_id: string;
-  tier: string;
   provider: string;
   model: string;
-  resume_doc_url: string;
-  cover_letter_doc_url: string;
+  prompt_version: string;
+  /** False when the grounding check held the run back: no Docs yet. */
+  exported: boolean;
+  resume_doc_url: string | null;
+  cover_letter_doc_url: string | null;
   generated_at: string;
   grounded_bullets: ApiTailorEvidenceBullet[];
+  grounding_flags: ApiGroundingFlag[];
 }
 
 export interface ApiJobDetailResponse {
@@ -365,13 +375,8 @@ export function evalBlocksFromJson(raw: string | null): EvalBlock[] {
 function newestDeepEval(evals: ApiEvaluationRecord[]): ApiEvaluationRecord | null {
   return (
     evals
-      .filter(
-        (e) =>
-          e.tier === 'deep' ||
-          e.tier === 'balanced' ||
-          e.tier === 'neon' ||
-          e.tier === 'carbon',
-      )
+      // `local` is every evaluation since EVO-10; the others are history.
+      .filter((e) => ['local', 'deep', 'balanced', 'neon', 'carbon'].includes(e.tier))
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
   );
 }

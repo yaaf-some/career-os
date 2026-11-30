@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { describeAiError } from '@/api/client';
 import type { JobDetail } from '@/api/types';
 import { FitHorizon } from '@/components/FitHorizon';
-import { Badge, Button, Notice, PaperSheet, Select, Skeleton, useToast } from '@/components/ui';
+import { Badge, Button, Notice, PaperSheet, Skeleton, useToast } from '@/components/ui';
 import { errorText, useRawJobQuery } from '../overview/api';
 import {
-  TIER_OPTIONS,
   evaluationViews,
   fallbackViews,
   guardFlagLines,
@@ -14,14 +13,11 @@ import {
   useEvaluateMutation,
   useRescoreJobMutation,
   type EvaluationView,
-  type TierChoice,
   type TriageDetail,
 } from './api';
 import { ReportMarkdown } from './ReportMarkdown';
 
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-
-const tierLabel = (tier: string) => TIER_OPTIONS.find((o) => o.value === tier)?.label ?? tier;
 
 function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
   const rescore = useRescoreJobMutation(job.id);
@@ -87,7 +83,6 @@ function Evaluation({ evaluation }: { evaluation: EvaluationView }) {
       <PaperSheet className="space-y-2 bg-[var(--wp-accent-soft)] p-4">
         <p className="font-serif-title text-lg text-[var(--wp-ink)]">{evaluation.verdict}</p>
         <div className="flex flex-wrap items-center gap-1.5">
-          {evaluation.tier ? <Badge variant="brand">{tierLabel(evaluation.tier)}</Badge> : null}
           {evaluation.ranBy ? <Badge>{evaluation.ranBy}</Badge> : null}
           <span className="text-xs text-[var(--wp-muted)]">
             {WHEN.format(new Date(evaluation.createdAt))}
@@ -132,7 +127,6 @@ export function FitTab({ job }: { job: JobDetail }) {
   const raw = useRawJobQuery(job.id);
   const evaluate = useEvaluateMutation(job.id);
   const { showToast } = useToast();
-  const [tier, setTier] = useState<TierChoice>('auto');
   /** `null` follows the newest evaluation. */
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -141,7 +135,7 @@ export function FitTab({ job }: { job: JobDetail }) {
   const guardLines = guardFlagLines(raw.data?.job.guard_flags_json);
 
   const run = () =>
-    evaluate.mutate(tier, {
+    evaluate.mutate(undefined, {
       onSuccess: () => {
         setSelectedId(null);
         showToast({ tone: 'success', message: `Deep analysis complete for ${job.company}` });
@@ -169,17 +163,10 @@ export function FitTab({ job }: { job: JobDetail }) {
         <div>
           <h3 className="text-sm font-medium">Deep Analysis (Blocks A–G)</h3>
           <p className="text-xs text-[var(--wp-muted)]">
-            Auto uses Balanced, or Deep when the triage score is 75 or higher.
+            Runs on your local model. It can take a few minutes.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Select
-            ariaLabel="Analysis tier"
-            className="min-h-11 min-w-32"
-            value={tier}
-            onValueChange={setTier}
-            options={TIER_OPTIONS}
-          />
           <Button variant="primary" className="min-h-11" disabled={evaluate.isPending} onClick={run}>
             <Sparkles className="h-3.5 w-3.5" />
             <span>
@@ -219,7 +206,7 @@ export function FitTab({ job }: { job: JobDetail }) {
                 >
                   <span className="min-w-0 truncate">{WHEN.format(new Date(e.createdAt))}</span>
                   <span className="text-xs text-[var(--wp-muted)]">
-                    {[e.tier ? tierLabel(e.tier) : null, e.score].filter(Boolean).join(' · ')}
+                    {e.score}
                   </span>
                 </button>
               </li>

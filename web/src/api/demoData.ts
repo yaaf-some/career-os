@@ -1,5 +1,5 @@
 import type {
-  AiUsageResponse,
+  AiStatusResponse,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -35,26 +35,18 @@ function daysAgoIso(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }
 
-const DEMO_USAGE: AiUsageResponse = {
+const DEMO_AI_STATUS: AiStatusResponse = {
   configured: true,
-  bridgeReachable: true,
-  updatedAt: new Date().toISOString(),
-  claude5h: {
-    percentUsed: 42,
-    resetAt: hoursFromNowIso(2.35),
-  },
-  claude7d: {
-    percentUsed: 68,
-    resetAt: hoursFromNowIso(54),
-  },
-  claudeStale: false,
-  antigravity: {
-    callsUsed: 14,
-    callsLimit: 40,
-    cooldownUntil: null,
-    status: 'ready',
-  },
-  dbStatsByTier: [],
+  reachable: true,
+  provider: 'mock',
+  model: 'mock',
+  modelPresent: true,
+  modelLoaded: true,
+  memoryBytes: null,
+  busy: false,
+  numCtx: 8192,
+  promptVersions: ['jd-extract/v1', 'job-score/v1', 'job-eval/v1', 'doc-digest/v1', 'tailor/v1'],
+  last24h: { calls: 14, failures: 0, cacheHits: 3, queued: 0, medianLatencyMs: 42_000 },
 };
 
 const INITIAL_JOBS: JobDetail[] = [
@@ -443,7 +435,6 @@ const DEMO_LINEAR_STATUS: LinearStatus = {
 };
 
 const INITIAL_SETTINGS: SettingsState = {
-  aiRoutingMode: 'auto',
   googleOAuthConnected: true,
   googleScopes: ['gmail.compose', 'gmail.readonly', 'calendar.events', 'documents'],
   homeLocationArea: 'West Los Angeles, CA',
@@ -456,7 +447,6 @@ class DemoStore {
   private sources: JobSource[] = structuredClone(INITIAL_SOURCES);
   private filteredAudit: FilteredAuditEntry[] = structuredClone(INITIAL_FILTERED_AUDIT);
   private settings: SettingsState = structuredClone(INITIAL_SETTINGS);
-  private usage: AiUsageResponse = structuredClone(DEMO_USAGE);
   private googleConnectedAtIso = hoursFromNowIso(-28);
 
   private toSummary(job: JobDetail): JobSummary {
@@ -486,8 +476,8 @@ class DemoStore {
     };
   }
 
-  getUsage(): AiUsageResponse {
-    return structuredClone(this.usage);
+  getAiStatus(): AiStatusResponse {
+    return structuredClone(DEMO_AI_STATUS);
   }
 
   getToday(): TodayResponse {
@@ -632,10 +622,9 @@ class DemoStore {
     const job = this.jobs.find((j) => j.id === id);
     if (!job) throw new Error(`Job ${id} not found`);
 
-    const tierUsed = (job.matchScore ?? 0) >= 75 ? 'Deep' : 'Balanced';
     job.hasDeepEval = true;
     job.deepEval = {
-      overallVerdict: `Evaluated (${tierUsed} · ${this.settings.aiRoutingMode}) — ${job.matchScore}/100`,
+      overallVerdict: `Evaluated (demo) — ${job.matchScore}/100`,
       confidence: 'High',
       evaluatedAt: new Date().toISOString(),
       blocks: [
@@ -828,7 +817,6 @@ class DemoStore {
   }
 
   updateSettings(req: UpdateSettingsRequest): SettingsState {
-    if (req.aiRoutingMode) this.settings.aiRoutingMode = req.aiRoutingMode;
     if (req.homeLocationArea !== undefined && req.homeLocationArea.trim()) {
       this.settings.homeLocationArea = req.homeLocationArea.trim();
     }
@@ -953,14 +941,14 @@ class DemoStore {
           path: 'profile/targeting.yml',
           status: 'verified',
           updatedAt: '2026-11-28',
-          useIn: ['scanner', 'fast', 'deep'],
+          useIn: ['scanner', 'scoring', 'evaluation'],
         },
         {
           name: 'psych-and-vibe',
           path: 'profile/psych-and-vibe.md',
           status: 'verified',
           updatedAt: '2026-11-28',
-          useIn: ['fast', 'deep', 'cover_letter'],
+          useIn: ['scoring', 'evaluation', 'cover_letter'],
         },
       ],
       targeting: {

@@ -21,7 +21,7 @@ export const SECTIONS = [
   { page: '/files', id: 'files-profile', label: 'Files: Your profile documents', keywords: 'profile identity project docs google docs' },
   { page: '/settings', id: 'settings-appearance', label: 'Settings: Appearance', keywords: 'theme accent color density compact dark light' },
   { page: '/settings', id: 'settings-rules', label: 'Settings: Scoring and search rules', keywords: 'targeting skills filter' },
-  { page: '/settings', id: 'settings-ai', label: 'Settings: AI routing', keywords: 'claude model provider' },
+  { page: '/settings', id: 'settings-ai', label: 'Settings: Local AI', keywords: 'ollama model prompt status' },
   { page: '/settings', id: 'settings-google', label: 'Settings: Google account', keywords: 'oauth connect reconnect disconnect sync' },
   { page: '/settings', id: 'settings-commute', label: 'Settings: Commute and Maps', keywords: 'home travel drive transit' },
   { page: '/settings', id: 'settings-linear', label: 'Settings: Linear', keywords: 'issues tickets' },
