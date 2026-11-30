@@ -66,6 +66,7 @@ Above 1,500 lines without `shadow.rs`, stop and ask.
 - **Found in the sidecar, not changed here:** its Greenhouse, Lever and Ashby providers pass `postedAt` as epoch milliseconds, and `toIsoOrNull` in `pipeline.mjs` turns a number into `null`. So scans store no posting date for them, and the posting age cutoff never applies to them. Saved live rows weren't checked.
 - `workplace_type` is `unknown` when nothing says otherwise, and "hybrid" wins over "remote", because saved rows follow the Node filter.
 - Posting-detail fetch is in `detail.rs`, not `mod.rs`. It reads items one at a time.
+- **Oversized Greenhouse boards (follow-up PR, owner-approved).** The shadow run showed two boards over 32 MiB, so spec question 5's "no fallback" was wrong. The scanner now ports the sidecar's fallback: the list without `content=true`, plus `/offices` (64 MiB cap).
 - The module returns `ScanError`, not `AppError`: the detail statuses need the HTTP status and `Location`.
 - User-Agent: `Mozilla/5.0 (compatible; career-os-scanner/0.1)`.
 

@@ -16,6 +16,8 @@ use super::ScanError;
 
 /// Body cap for ATS board APIs, which return a whole board in one response.
 pub const BOARD_MAX_BYTES: usize = 32 * 1024 * 1024;
+/// Greenhouse's `/offices` repeats the job list once per office.
+pub const OFFICES_MAX_BYTES: usize = 64 * 1024 * 1024;
 /// Body cap for any other page.
 pub const PAGE_MAX_BYTES: usize = 5 * 1024 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
