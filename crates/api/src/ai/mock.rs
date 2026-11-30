@@ -19,13 +19,12 @@ fn posting(user: &str) -> &str {
     }
 }
 
-/// `[F1] (Section · source) text` lines offered to a tailor run.
+/// The `[F1] text` lines offered to a tailor run.
 fn offered_facts(user: &str) -> Vec<(String, String)> {
     user.lines()
         .filter_map(|l| {
             let rest = l.strip_prefix('[')?;
-            let (id, rest) = rest.split_once("] ")?;
-            let text = rest.split_once(") ").map(|(_, t)| t).unwrap_or(rest);
+            let (id, text) = rest.split_once("] ")?;
             id.strip_prefix('F')
                 .is_some_and(|n| n.parse::<usize>().is_ok())
                 .then(|| (id.to_string(), text.to_string()))
@@ -176,7 +175,7 @@ mod tests {
 
     #[test]
     fn every_mock_reply_passes_its_own_validation() {
-        let user = "[F1] (Experience \u{b7} profile/experience.md) Built platform systems.\n\
+        let user = "From Experience \u{b7} profile/experience.md:\n[F1] Built platform systems.\n\
                     PROJECT_DOC_TITLE: Garden\n\
                     <untrusted_job_description>\nPlatform Engineer\nMore text\n</untrusted_job_description>";
         let raw = |t| mock_reply(t, user).to_string();

@@ -11,7 +11,7 @@ use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
 
 use super::quotes::normalize;
-use crate::db::now_iso;
+use crate::{db::now_iso, profile::heading_level};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct Fact {
@@ -58,59 +58,115 @@ fn split_long(text: &str) -> Vec<String> {
     out
 }
 
+/// Between the parts of a fact's heading path: `Experience › Initech: …`.
+pub const PATH_SEP: &str = " \u{203a} ";
+/// Longest heading kept in a path.
+const MAX_HEADING_CHARS: usize = 120;
+
+/// `section` without its last heading: where that heading's parents sit.
+fn parent_path(section: &str) -> Option<&str> {
+    section.rsplit_once(PATH_SEP).map(|(parent, _)| parent)
+}
+
+fn heading_text(line: &str) -> String {
+    let text: String = line
+        .trim_start_matches('#')
+        .trim()
+        .trim_end_matches(':')
+        .trim_end()
+        .chars()
+        .take(MAX_HEADING_CHARS)
+        .collect();
+    // The separator belongs to the path alone.
+    text.replace('\u{203a}', ">")
+}
+
 /// Parses `## Section (source_file: path)` blocks of the dossier into facts.
 /// Text before the first block (the grounding rules) is not a fact.
+///
+/// Only a line with `(source_file:` starts a block. Every other Markdown
+/// heading is content of its block: it is a fact itself, and it is added to
+/// the `section` of every fact under it (`Experience › Initech: …`), so a
+/// fact keeps its employer. A heading fact's own `section` ends with itself.
 pub fn facts_from_dossier(dossier: &str) -> Vec<Fact> {
-    let mut facts = Vec::new();
+    let mut facts: Vec<Fact> = Vec::new();
     let mut seen = HashSet::new();
     let mut current: Option<(String, String)> = None;
+    // The headings above the current line: their level and text.
+    let mut headings: Vec<(usize, String)> = Vec::new();
     let mut label: Option<String> = None;
+    let mut fenced = false;
+    let mut kept_subheadings = 0usize;
 
     for raw in dossier.lines() {
         let trimmed = raw.trim();
-        if let Some(header) = trimmed.strip_prefix("## ") {
-            current = header.split_once("(source_file:").map(|(section, rest)| {
-                (
-                    section.trim().to_string(),
-                    rest.trim().trim_end_matches(')').trim().to_string(),
-                )
-            });
+        if let Some((section, rest)) = trimmed
+            .strip_prefix("## ")
+            .and_then(|header| header.split_once("(source_file:"))
+        {
+            current = Some((
+                section.trim().to_string(),
+                rest.trim().trim_end_matches(')').trim().to_string(),
+            ));
+            headings.clear();
             label = None;
+            fenced = false;
             continue;
         }
-        let Some((section, source)) = &current else {
+        let Some((base, source)) = &current else {
             continue;
         };
         if trimmed.is_empty() {
             continue;
         }
-        let indented = raw.starts_with(' ') || raw.starts_with('\t');
-        let body = trimmed
-            .trim_start_matches('#')
-            .trim_start_matches(['-', '*', '\u{2022}'])
-            .trim();
-        if body.is_empty() {
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fenced = !fenced;
             continue;
         }
-        // `- Strong production:` followed by indented items: one fact per item.
-        if body.ends_with(':') && !indented {
-            label = Some(body.trim_end_matches(':').to_string());
-            continue;
-        }
-        let text = match (&label, indented) {
-            (Some(l), true) => format!("{l}: {body}"),
-            _ => {
-                label = None;
-                body.to_string()
+        // A `#` line inside a code block is code, not a heading.
+        let level = (!fenced).then(|| heading_level(trimmed)).flatten();
+
+        let (text, path) = if let Some(level) = level {
+            label = None;
+            let heading = heading_text(trimmed);
+            headings.retain(|(above, _)| *above < level);
+            if heading.is_empty() {
+                continue;
             }
+            kept_subheadings += usize::from(level == 2);
+            headings.push((level, heading.clone()));
+            (heading, path_of(base, &headings))
+        } else {
+            let indented = raw.starts_with(' ') || raw.starts_with('\t');
+            let body = trimmed
+                .trim_start_matches('#')
+                .trim_start_matches(['-', '*', '\u{2022}'])
+                .trim();
+            if body.is_empty() {
+                continue;
+            }
+            // `- Strong production:` followed by indented items: one fact per item.
+            if body.ends_with(':') && !indented {
+                label = Some(body.trim_end_matches(':').to_string());
+                continue;
+            }
+            let text = match (&label, indented) {
+                (Some(l), true) => format!("{l}: {body}"),
+                _ => {
+                    label = None;
+                    body.to_string()
+                }
+            };
+            (text, path_of(base, &headings))
         };
+
         for piece in split_long(&text) {
             if piece.chars().count() < 3 {
                 continue;
             }
-            let id = fact_id(source, section, &piece);
+            let id = fact_id(source, &path, &piece);
             if seen.insert(id.clone()) {
-                let kind = if section.starts_with("Candidate Meta") {
+                let kind = if base.starts_with("Candidate Meta") {
                     "meta"
                 } else {
                     "fact"
@@ -118,14 +174,30 @@ pub fn facts_from_dossier(dossier: &str) -> Vec<Fact> {
                 facts.push(Fact {
                     id,
                     source_file: source.clone(),
-                    section: section.clone(),
+                    section: path.clone(),
                     text: piece,
                     kind: kind.to_string(),
                 });
             }
         }
     }
+    // Counts only: headings and file names can hold private text.
+    if kept_subheadings > 0 {
+        tracing::warn!(
+            subheadings = kept_subheadings,
+            "profile text has `## ` subheadings; their lines are kept as content"
+        );
+    }
     facts
+}
+
+fn path_of(base: &str, headings: &[(usize, String)]) -> String {
+    let mut path = base.to_string();
+    for (_, heading) in headings {
+        path.push_str(PATH_SEP);
+        path.push_str(heading);
+    }
+    path
 }
 
 /// Replaces the stored fact bank and its FTS index with `facts`.
@@ -291,48 +363,65 @@ pub async fn offer_for_job(
     select(pool, &terms, top_k).await
 }
 
-/// Meta facts, then the `k` facts that best match the terms (FTS5 `bm25`).
-/// With no terms or no match, the first `k` facts in dossier order.
+/// Meta facts, then the `k` facts that best match the terms (FTS5 `bm25`),
+/// plus the heading facts above them (such as the employer's line). Both groups
+/// are in dossier order, so facts keep their neighbours. With no terms or no
+/// match, the first `k` facts.
 pub async fn select(
     pool: &SqlitePool,
     terms: &[String],
     k: usize,
 ) -> Result<Vec<Fact>, sqlx::Error> {
-    const COLS: &str = "f.id, f.source_file, f.section, f.text, f.kind";
-    let mut out: Vec<Fact> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT {COLS} FROM profile_facts f WHERE f.kind = 'meta' ORDER BY f.position"
+    const COLS: &str = "id, source_file, section, text, kind";
+    let all: Vec<Fact> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT {COLS} FROM profile_facts ORDER BY position"
     )))
     .fetch_all(pool)
     .await?;
+    let (meta, rest): (Vec<Fact>, Vec<Fact>) = all.into_iter().partition(|f| f.kind == "meta");
 
-    let mut hits: Vec<Fact> = Vec::new();
+    let mut hits: HashSet<String> = HashSet::new();
     if !terms.is_empty() {
         let query = terms
             .iter()
             .map(|t| format!("\"{}\"", t.replace('"', "")))
             .collect::<Vec<_>>()
             .join(" OR ");
-        hits = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT {COLS} FROM profile_facts_fts s \
+        let ids: Vec<String> = sqlx::query_scalar(
+            "SELECT f.id FROM profile_facts_fts s \
              JOIN profile_facts f ON f.id = s.fact_id \
              WHERE profile_facts_fts MATCH ?1 AND f.kind != 'meta' \
-             ORDER BY bm25(profile_facts_fts) LIMIT ?2"
-        )))
+             ORDER BY bm25(profile_facts_fts) LIMIT ?2",
+        )
         .bind(query)
         .bind(k as i64)
         .fetch_all(pool)
         .await?;
+        hits.extend(ids);
     }
     if hits.is_empty() {
-        hits = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT {COLS} FROM profile_facts f WHERE f.kind != 'meta' ORDER BY f.position LIMIT ?1"
-        )))
-        .bind(k as i64)
-        .fetch_all(pool)
-        .await?;
+        hits.extend(rest.iter().take(k).map(|f| f.id.clone()));
     }
-    out.extend(hits);
-    Ok(out)
+
+    // Each heading above a hit, as the (file, section) its own fact has.
+    let mut above: HashSet<(&str, &str)> = HashSet::new();
+    for fact in rest.iter().filter(|f| hits.contains(&f.id)) {
+        let mut section = fact.section.as_str();
+        while let Some(parent) = parent_path(section) {
+            above.insert((fact.source_file.as_str(), section));
+            section = parent;
+        }
+    }
+    let is_heading_above = |f: &Fact| {
+        above.contains(&(f.source_file.as_str(), f.section.as_str()))
+            && f.section.ends_with(&format!("{PATH_SEP}{}", f.text))
+    };
+    let picked: Vec<Fact> = rest
+        .iter()
+        .filter(|f| hits.contains(&f.id) || is_heading_above(f))
+        .cloned()
+        .collect();
+    Ok(meta.into_iter().chain(picked).collect())
 }
 
 /// The short id one run's prompt shows for the fact at `position`: `F1`,
@@ -358,22 +447,26 @@ pub fn resolve_alias<'a>(raw: &str, offered: &'a [Fact]) -> Option<&'a str> {
     offered.get(number.checked_sub(1)?).map(|f| f.id.as_str())
 }
 
-/// How facts are shown to the model: `[F1] (Section · source) text`.
+/// The facts as a tailor prompt lists them. A line names where the facts under
+/// it come from, once for each run of facts from one place: repeating a heading
+/// path on every fact would not fit the context. Each fact shows a short id for
+/// this run (`F1`), never its stored id.
 pub fn render_for_prompt(facts: &[Fact]) -> String {
-    facts
-        .iter()
-        .enumerate()
-        .map(|(position, f)| {
-            format!(
-                "[{}] ({} \u{b7} {}) {}",
-                alias(position),
-                f.section,
-                f.source_file,
-                f.text.replace('\n', " ")
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    let mut lines = Vec::new();
+    let mut place = None;
+    for (position, f) in facts.iter().enumerate() {
+        let here = (f.section.as_str(), f.source_file.as_str());
+        if place != Some(here) {
+            lines.push(format!("From {} \u{b7} {}:", f.section, f.source_file));
+            place = Some(here);
+        }
+        lines.push(format!(
+            "[{}] {}",
+            alias(position),
+            f.text.replace('\n', " ")
+        ));
+    }
+    lines.join("\n")
 }
 
 #[cfg(test)]
@@ -414,7 +507,10 @@ mod tests {
             .find(|f| f.text.starts_with("Migrated 40"))
             .unwrap();
         assert_eq!(k8s.source_file, "profile/experience.md");
-        assert_eq!(k8s.section, "Experience");
+        assert_eq!(
+            k8s.section,
+            "Experience \u{203a} Example Co \u{2014} Platform Engineer (2021\u{2013}2024)"
+        );
         assert!(k8s.id.starts_with("f_") && k8s.id.len() == 10);
 
         // Same text, same id; whitespace and case do not matter; any change does.
@@ -425,6 +521,118 @@ mod tests {
             fact_id("a", "b", "hello world")
         );
         assert_ne!(fact_id("a", "b", "Hello"), fact_id("a", "c", "Hello"));
+    }
+
+    /// An experience file with a `## ` heading per employer, which the parser
+    /// once read as the start of a block that had no source.
+    const TWO_EMPLOYERS: &str = "\
+        ## Experience (source_file: profile/experience.md)\n\
+        # Experience\n\
+        ## Initech: Senior Platform Engineer (2021 to 2025)\n\
+        - Operated 12 Kubernetes clusters.\n\
+        - Ran the on-call rotation.\n\
+        ## Hooli: Backend Engineer (2018 to 2021)\n\
+        - Built billing APIs in Python.\n\
+        - Ran the on-call rotation.\n\
+        ### Tooling\n\
+        ```sh\n\
+        # a comment in code, not a heading\n\
+        ```\n\
+        - Wrote the release script.\n\
+        ## Synced Project Report: Report (source_file: project_doc:Report)\n\
+        # Cluster upgrade at Initech\n\
+        ## What went well\n\
+        - No downtime.\n";
+
+    const INITECH: &str =
+        "Experience \u{203a} Experience \u{203a} Initech: Senior Platform Engineer (2021 to 2025)";
+    const HOOLI: &str =
+        "Experience \u{203a} Experience \u{203a} Hooli: Backend Engineer (2018 to 2021)";
+
+    fn in_section<'a>(facts: &'a [Fact], section: &str) -> Vec<&'a str> {
+        facts
+            .iter()
+            .filter(|f| f.section == section)
+            .map(|f| f.text.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn lines_under_subheadings_are_kept_with_their_heading_path() {
+        let facts = facts_from_dossier(TWO_EMPLOYERS);
+        assert_eq!(
+            in_section(&facts, INITECH),
+            [
+                "Initech: Senior Platform Engineer (2021 to 2025)",
+                "Operated 12 Kubernetes clusters.",
+                "Ran the on-call rotation.",
+            ]
+        );
+        // The same line under the other employer is its own fact.
+        assert_eq!(
+            in_section(&facts, HOOLI),
+            [
+                "Hooli: Backend Engineer (2018 to 2021)",
+                "Built billing APIs in Python.",
+                "Ran the on-call rotation.",
+            ]
+        );
+        // A `#` line in a code block is a line, not a heading.
+        assert_eq!(
+            in_section(&facts, &format!("{HOOLI} \u{203a} Tooling")),
+            [
+                "Tooling",
+                "a comment in code, not a heading",
+                "Wrote the release script.",
+            ]
+        );
+        let report: Vec<(&str, &str)> = facts
+            .iter()
+            .filter(|f| f.source_file == "project_doc:Report")
+            .map(|f| (f.section.as_str(), f.text.as_str()))
+            .collect();
+        assert_eq!(
+            report.last(),
+            Some(&(
+                "Synced Project Report: Report \u{203a} Cluster upgrade at Initech \u{203a} \
+                 What went well",
+                "No downtime."
+            ))
+        );
+        let ids: HashSet<&str> = facts.iter().map(|f| f.id.as_str()).collect();
+        assert_eq!(ids.len(), facts.len());
+    }
+
+    #[test]
+    fn a_heading_cannot_forge_a_path() {
+        let facts = facts_from_dossier(
+            "## Experience (source_file: profile/experience.md)\n\
+             ## Initech \u{203a} Hooli\n- Shipped it.\n",
+        );
+        assert_eq!(facts[1].section, "Experience \u{203a} Initech > Hooli");
+    }
+
+    #[tokio::test]
+    async fn selected_facts_keep_dossier_order_and_bring_their_headings() {
+        let pool = init_pool("sqlite::memory:").await.unwrap();
+        refresh(&pool, &facts_from_dossier(TWO_EMPLOYERS))
+            .await
+            .unwrap();
+        // The later fact is the better match; it still comes second.
+        let terms = ["release", "script", "kubernetes"].map(String::from);
+        let picked = select(&pool, &terms, 2).await.unwrap();
+        let texts: Vec<&str> = picked.iter().map(|f| f.text.as_str()).collect();
+        assert_eq!(
+            texts,
+            [
+                "Experience",
+                "Initech: Senior Platform Engineer (2021 to 2025)",
+                "Operated 12 Kubernetes clusters.",
+                "Hooli: Backend Engineer (2018 to 2021)",
+                "Tooling",
+                "Wrote the release script.",
+            ]
+        );
     }
 
     #[test]
@@ -467,17 +675,15 @@ mod tests {
         let picked = select(&pool, &terms, 2).await.unwrap();
         let meta = picked.iter().filter(|f| f.kind == "meta").count();
         assert_eq!(meta, 2);
-        assert_eq!(picked.len(), 4);
-        assert!(picked[2..]
-            .iter()
-            .all(|f| f.text.contains("Kubernetes") || f.text.contains("Engineer")));
+        // The two best matches, plus the heading above one under the employer.
+        assert!((4..=5).contains(&picked.len()), "{picked:?}");
         assert!(!picked.iter().any(|f| f.text.contains("Raspberry")));
 
         // No matching terms: dossier order.
         let fallback = select(&pool, &["zzzz".into()], 1).await.unwrap();
         assert_eq!(fallback.len(), 3);
         let rendered = render_for_prompt(&fallback);
-        assert!(rendered.starts_with("[F1] (Candidate Meta"));
+        assert!(rendered.starts_with("From Candidate Meta \u{b7} profile/targeting.yml:\n[F1] "));
         assert!(!rendered.contains(&fallback[0].id));
     }
 

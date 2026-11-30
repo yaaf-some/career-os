@@ -74,6 +74,11 @@ const SOURCES: &[(AiTask, &str, &str)] = &[
         "tailor/v2.md",
         include_str!("../../prompts/tailor/v2.md"),
     ),
+    (
+        AiTask::Tailor,
+        "tailor/v3.md",
+        include_str!("../../prompts/tailor/v3.md"),
+    ),
 ];
 
 /// The forced output schema for a task (Ollama `format`).
@@ -232,7 +237,7 @@ mod tests {
         }
 
         // No overrides ship yet: every family falls back to the generic file.
-        assert_eq!(select(AiTask::Tailor, "gemma4:e4b").id(), "tailor/v2");
+        assert_eq!(select(AiTask::Tailor, "gemma4:e4b").id(), "tailor/v3");
         assert_eq!(select(AiTask::JobEval, "unknown-model").id(), "job-eval/v1");
     }
 }

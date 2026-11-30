@@ -160,4 +160,5 @@ Ollama 0.40.19, `qwen3.5:9b` (`mlx` runner), M2 with 16 GB, Docker VM 3 GB. Inve
 ### Waiting on the owner
 
 - Approval to merge #65. EVO-10c (bench and golden set) starts after that: steps 14–17 are pending.
+- Wrong-employer drafts and dropped profile lines found by the bench: addressed in `followup-fact-bank.md` (2026-11-30).
 - Hold rate and grounding misses: addressed in `followup-grounding.md` (2026-11-30). The earlier note on the tailor hold rate: short per-run fact aliases that Rust maps back to IDs (the model mistypes look-alike IDs), or a warning instead of a hold when a claim is in an offered but uncited fact (changes ADR-007's rule).

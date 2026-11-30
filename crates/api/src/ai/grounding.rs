@@ -6,14 +6,20 @@
 //! all of a clause (split at punctuation, "and", "as", "where", "while").
 //! Cover letters may also name the target company and title, in a sentence
 //! about the application. A skill said with a level ("strong", "some") needs
-//! one cited fact with both. A miss becomes a flag, and a flagged run creates
-//! no Docs.
+//! one cited fact with both. A clause that a text puts under one employer, by
+//! naming it there or earlier, may not restate another employer's fact (see
+//! `attribution`). A miss becomes a flag, and a flagged run creates no Docs.
 //!
 //! What it catches: any added employer, title, date, number, technology,
-//! quality, preference or promise, whether or not the posting suggested it.
-//! What it does not: true parts put together across a clause break ("At Hooli,
-//! I operated 12 clusters"), one fact's own words rearranged ("from 35 minutes
-//! to 4 hours"), a qualifier left out, and a lone "one".
+//! quality, preference or promise, whether or not the posting suggested it,
+//! and one employer's work told as another's.
+//! What it does not: true parts put together across a clause break in other
+//! ways (a skill moved to a project that did not use it), one fact's own words
+//! rearranged ("from 35 minutes to 4 hours"), a qualifier left out, and a lone
+//! "one". The employer check needs a heading per job in the experience file,
+//! with a year or a role title in it. It sees an employer only by name, not by
+//! a role title or a short form, and not one named only in a later sentence
+//! than the work.
 
 use std::collections::{HashMap, HashSet};
 
@@ -21,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use super::{
+    attribution::{Employers, EntrySet, Mention},
     claims::{stem, tokenize, Kind, Number, Token},
     facts::Fact,
     tasks::{TailorItem, TailorOutput},
@@ -91,6 +98,10 @@ familiarity basic intermediate learning";
 /// May sit inside one level ("working hands-on").
 const LEVEL_JOINERS: &str = "working on";
 
+/// A resume section with one of these in its heading lists jobs, so an
+/// employer named in one item still applies to the items after it.
+const JOB_SECTION: &str = "experience employment history work";
+
 fn listed(list: &str, word: &str) -> bool {
     list.split_whitespace().any(|w| w == word)
 }
@@ -100,6 +111,8 @@ fn listed(list: &str, word: &str) -> bool {
 struct Support {
     words: HashSet<String>,
     numbers: Vec<Number>,
+    /// The employers the fact belongs to; empty when none.
+    owners: EntrySet,
 }
 
 impl Support {
@@ -123,6 +136,35 @@ impl Support {
     fn has_number(&self, n: &Number) -> bool {
         self.numbers.iter().any(|have| n.backed_by(have))
     }
+
+    fn says_all(&self, claims: &[&Token]) -> bool {
+        claims.iter().all(|t| match &t.kind {
+            Kind::Word(w) => self.has_word(w),
+            Kind::Number(n) => self.has_number(n),
+        })
+    }
+}
+
+/// The employers a text is talking about, and the name it used.
+#[derive(Debug, Clone)]
+struct Under {
+    entries: EntrySet,
+    name: String,
+}
+
+/// Where a text sits, for the employer check. `under` carries on to the next
+/// sentence, and to the next item where the caller keeps it.
+struct Place<'a> {
+    employers: &'a Employers,
+    under: &'a mut Option<Under>,
+}
+
+/// The last employer `text` names.
+fn last_named(employers: &Employers, text: &str) -> Option<Under> {
+    employers.mentions(&tokenize(text)).pop().map(|m| Under {
+        entries: m.entries,
+        name: m.shown,
+    })
 }
 
 /// Splits after `.`, `!` or `?` followed by space, so "Node.js" and "3.5" stay
@@ -163,13 +205,16 @@ const CLAUSE_BREAKS: &str = "and or as where while";
 /// number in `claims` together. Without this, true words from two facts make a
 /// new claim ("led" from one, "the team of 6" from another).
 fn one_source_says(claims: &[&Token], sources: &[&Support]) -> bool {
-    claims.len() < 2
-        || sources.iter().any(|source| {
-            claims.iter().all(|t| match &t.kind {
-                Kind::Word(w) => source.has_word(w),
-                Kind::Number(n) => source.has_number(n),
-            })
-        })
+    claims.len() < 2 || sources.iter().any(|source| source.says_all(claims))
+}
+
+/// True when facts say all of a clause, and every one of them is from an
+/// employer other than the ones in `under`.
+fn belongs_elsewhere(claims: &[&Token], sources: &[&Support], under: &EntrySet) -> bool {
+    let mut sayers = sources.iter().filter(|s| s.says_all(claims)).peekable();
+    !claims.is_empty()
+        && sayers.peek().is_some()
+        && sayers.all(|s| !s.owners.is_empty() && s.owners.is_disjoint(under))
 }
 
 /// The stems of each skill the offered facts rank, from `Level: skill` and the
@@ -274,6 +319,8 @@ struct Misses {
     mixed: Vec<String>,
     /// Skills given a level their fact does not give them.
     ranked: Vec<String>,
+    /// Clauses put under an employer their facts are not from.
+    misplaced: Vec<String>,
 }
 
 fn push_unique(list: &mut Vec<String>, value: String) {
@@ -284,8 +331,9 @@ fn push_unique(list: &mut Vec<String>, value: String) {
 
 /// Compares `text` with `facts` (one `Support` per fact). `extra` lists more
 /// words that claim nothing here. `target` also supports sentences about the
-/// application, or every sentence when `target_anywhere`. `by_clause` asks for
-/// one fact behind each clause; headings and titles skip it.
+/// application, or every sentence when `target_anywhere`. With a `place`, one
+/// fact must be behind each clause and the clause must be under that fact's
+/// employer; headings and titles skip both.
 fn compare(
     text: &str,
     facts: &[&Support],
@@ -293,8 +341,9 @@ fn compare(
     target: Option<&Support>,
     target_anywhere: bool,
     skills: &[Vec<String>],
-    by_clause: bool,
+    mut place: Option<Place<'_>>,
 ) -> Misses {
+    let mut misplaced = Vec::new();
     let mut ranked = Vec::new();
     let mut numbers = Vec::new();
     let mut words = Vec::new();
@@ -326,19 +375,55 @@ fn compare(
             push_unique(&mut ranked, value);
         }
 
+        // Employers this sentence names. The target company in a sentence
+        // about the application is not a job the candidate had.
+        let mut mentions = place
+            .as_ref()
+            .map_or_else(Vec::new, |p| p.employers.mentions(&tokens));
+        mentions.retain(|m| {
+            !target.filter(|_| about_application).is_some_and(|t| {
+                tokens[m.start..m.end]
+                    .iter()
+                    .all(|token| matches!(&token.kind, Kind::Word(w) if t.has_word(w)))
+            })
+        });
+        let carried = place.as_ref().and_then(|p| p.under.clone());
+        let named = |m: &Mention| Under {
+            entries: m.entries.clone(),
+            name: m.shown.clone(),
+        };
+
         // The current clause's words and numbers that only a fact can back.
         let mut clause: Vec<&Token> = Vec::new();
-        let mut close = |clause: &mut Vec<&Token>| {
+        let by_clause = place.is_some();
+        let mut close = |clause: &mut Vec<&Token>, end: usize| {
+            let said = || {
+                let words: Vec<&str> = clause.iter().map(|t| t.shown.as_str()).collect();
+                words.join(" ")
+            };
             if by_clause && !one_source_says(clause, facts) {
-                let said: Vec<&str> = clause.iter().map(|t| t.shown.as_str()).collect();
-                push_unique(&mut mixed, said.join(" "));
+                push_unique(&mut mixed, said());
+            }
+            // The employer named before the clause ends, else one named later
+            // in the sentence, else the one the text was already under.
+            let under = mentions
+                .iter()
+                .rev()
+                .find(|m| m.start < end)
+                .or_else(|| mentions.first())
+                .map(named)
+                .or_else(|| carried.clone());
+            if let Some(under) = under {
+                if belongs_elsewhere(clause, facts, &under.entries) {
+                    push_unique(&mut misplaced, format!("{} (under {})", said(), under.name));
+                }
             }
             clause.clear();
         };
         for (i, token) in tokens.iter().enumerate() {
             let breaks = matches!(&token.kind, Kind::Word(w) if listed(CLAUSE_BREAKS, w));
             if token.starts_clause || breaks {
-                close(&mut clause);
+                close(&mut clause, i);
             }
             let from_target = |backs: &dyn Fn(&Support) -> bool| {
                 target.filter(|_| about_application).is_some_and(backs)
@@ -375,13 +460,17 @@ fn compare(
                 }
             }
         }
-        close(&mut clause);
+        close(&mut clause, tokens.len());
+        if let (Some(p), Some(last)) = (place.as_mut(), mentions.last()) {
+            *p.under = Some(named(last));
+        }
     }
     numbers.extend(words);
     Misses {
         missing: numbers,
         mixed,
         ranked,
+        misplaced,
     }
 }
 
@@ -436,9 +525,14 @@ pub fn check_tailor(
     company: &str,
     title: &str,
 ) -> Vec<GroundingFlag> {
+    let employers = Employers::of(offered, HEADING);
     let by_id: HashMap<&str, Support> = offered
         .iter()
-        .map(|f| (f.id.as_str(), Support::of(&f.text)))
+        .map(|f| {
+            let mut support = Support::of(&f.text);
+            support.owners = employers.owners(&f.id);
+            (f.id.as_str(), support)
+        })
         .collect();
     let target = Support::of(&format!("{company}\n{title}"));
     let skills = ranked_skills(offered);
@@ -451,7 +545,7 @@ pub fn check_tailor(
         })
     };
 
-    let mut check_item = |doc: &str, item: &TailorItem, cover: bool| {
+    let mut check_item = |doc: &str, item: &TailorItem, cover: bool, under: &mut Option<Under>| {
         let text = item.text.trim();
         if text.is_empty() {
             return;
@@ -479,7 +573,10 @@ pub fn check_tailor(
             cover.then_some(&target),
             false,
             &skills,
-            true,
+            Some(Place {
+                employers: &employers,
+                under,
+            }),
         );
         if !misses.missing.is_empty() {
             let why = if uncited {
@@ -508,14 +605,34 @@ pub fn check_tailor(
                 text,
                 format!("no one cited fact says all of: {}", misses.mixed.join("; ")),
             );
+        } else if !misses.misplaced.is_empty() {
+            flag(
+                doc,
+                text,
+                format!(
+                    "puts one employer's fact under another: {}",
+                    misses.misplaced.join("; ")
+                ),
+            );
         }
     };
 
-    for item in out.resume.sections.iter().flat_map(|s| &s.items) {
-        check_item("resume", item, false);
+    for section in &out.resume.sections {
+        // An employer in the heading covers every item under it.
+        let heading = last_named(&employers, &section.heading);
+        let lists_jobs = tokenize(&section.heading)
+            .iter()
+            .any(|t| matches!(&t.kind, Kind::Word(w) if listed(JOB_SECTION, w)));
+        let mut under = heading.clone();
+        for item in &section.items {
+            if !lists_jobs {
+                under.clone_from(&heading);
+            }
+            check_item("resume", item, false, &mut under);
+        }
     }
     for p in &out.cover_letter.paragraphs {
-        check_item("cover_letter", p, true);
+        check_item("cover_letter", p, true, &mut None);
     }
 
     // Headings and titles cite nothing: they may draw on any offered fact.
@@ -527,7 +644,7 @@ pub fn check_tailor(
         .filter(|s| s.items.iter().any(|i| !i.text.trim().is_empty()))
         .map(|s| s.heading.as_str())
     {
-        let misses = compare(heading, &all_offered, HEADING, None, false, &[], false);
+        let misses = compare(heading, &all_offered, HEADING, None, false, &[], None);
         if !misses.missing.is_empty() {
             flag(
                 "resume",
@@ -540,7 +657,7 @@ pub fn check_tailor(
         ("resume", &out.resume.title),
         ("cover_letter", &out.cover_letter.title),
     ] {
-        let misses = compare(t, &all_offered, TITLE, Some(&target), true, &[], false);
+        let misses = compare(t, &all_offered, TITLE, Some(&target), true, &[], None);
         if !misses.missing.is_empty() {
             flag(
                 doc,
@@ -694,6 +811,359 @@ mod tests {
             ],
         );
         assert_eq!(reasons(&out), Vec::<String>::new());
+    }
+
+    /// The synthetic bench profile, as the app's dossier gives it, with the two
+    /// employers under `heading` marks of either depth.
+    fn employers_offered(heading: &str) -> Vec<Fact> {
+        let dossier = format!(
+            "## Candidate Meta (source_file: profile/targeting.yml)\n\
+             - Years of experience: 7\n\
+             - Home area: Springfield\n\
+             - Target roles: Platform Engineer, Backend Engineer\n\n\
+             ## Experience (source_file: profile/experience.md)\n\
+             # Professional Experience\n\
+             {heading} Initech: Senior Platform Engineer (2021 to 2025)\n\
+             - Operated 12 Kubernetes clusters serving 40 internal teams.\n\
+             - Moved 12 Kubernetes clusters to a new minor version.\n\
+             - Cut median deploy time from 25 minutes to 6 minutes with a new pipeline.\n\
+             - Wrote a Rust ingestion service that handles 2,000 requests per second.\n\
+             {heading} Hooli, Inc. \u{2014} Backend Engineer (2018 to 2021), Shelbyville\n\
+             - Built REST APIs in Python for the billing product.\n\
+             - Cut the nightly billing job from 4 hours to 35 minutes.\n\n\
+             ## Verified Skills (source_file: profile/skills.yml)\n\
+             - Working hands-on:\n  * Python\n  * Kafka\n\n\
+             ## Synced Project Report: Upgrade (source_file: project_doc:Upgrade)\n\
+             # Cluster upgrade at Initech\n\
+             ## What went well\n\
+             - Every cluster was upgraded with no downtime.\n"
+        );
+        crate::ai::facts::facts_from_dossier(&dossier)
+    }
+
+    /// The ids of the facts that start with each of `starts`.
+    fn ids_of(offered: &[Fact], starts: &[&str]) -> Vec<String> {
+        starts
+            .iter()
+            .map(|start| {
+                offered
+                    .iter()
+                    .find(|f| f.text.starts_with(start))
+                    .unwrap_or_else(|| panic!("no fact starts with {start}"))
+                    .id
+                    .clone()
+            })
+            .collect()
+    }
+
+    /// An item citing the facts that start with each of `starts`.
+    fn citing(offered: &[Fact], starts: &[&str], text: &str) -> TailorItem {
+        TailorItem {
+            fact_ids: ids_of(offered, starts),
+            text: text.into(),
+        }
+    }
+
+    type Cited<'a> = (&'a [&'a str], &'a str);
+
+    /// The reasons for a resume with one `heading` section and a cover letter,
+    /// for either depth of employer heading.
+    fn employer_reasons(heading: &str, resume: &[Cited], cover: &[Cited]) -> Vec<String> {
+        let mut by_depth = ["##", "###"].map(|depth| {
+            let offered = employers_offered(depth);
+            let items = |list: &[Cited]| -> Vec<TailorItem> {
+                list.iter()
+                    .map(|(starts, text)| citing(&offered, starts, text))
+                    .collect()
+            };
+            let mut out = output(items(resume), items(cover));
+            out.resume.sections[0].heading = heading.into();
+            check_tailor(&out, &offered, "Acme", "Staff Engineer")
+                .into_iter()
+                .map(|f| format!("{}: {}", f.doc, f.reason))
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(by_depth[0], by_depth[1]);
+        std::mem::take(&mut by_depth[0])
+    }
+
+    #[track_caller]
+    fn assert_misplaced(heading: &str, resume: &[Cited], cover: &[Cited], names: &[&str]) {
+        let got = employer_reasons(heading, resume, cover);
+        assert_eq!(got.len(), 1, "{got:#?}");
+        assert!(
+            got[0].contains("puts one employer's fact under another"),
+            "{got:#?}"
+        );
+        for name in names {
+            assert!(got[0].contains(name), "{name} not in {got:#?}");
+        }
+    }
+
+    const HOOLI: &str = "Hooli, Inc";
+    const INITECH: &str = "Initech: Senior";
+    const APIS: &str = "Built REST APIs";
+    const DEPLOY: &str = "Cut median deploy";
+    const NIGHTLY: &str = "Cut the nightly";
+    const OPERATED: &str = "Operated 12";
+    const UPGRADED: &str = "Moved 12";
+    const RUST: &str = "Wrote a Rust";
+
+    /// Passed the check in the 2026-11-30 run: one employer's result in the
+    /// other employer's resume entry, and the same in the letter.
+    #[test]
+    fn regression_another_employers_result_in_an_entry_is_held() {
+        assert_misplaced(
+            "Experience",
+            &[(
+                &[HOOLI, APIS, DEPLOY],
+                "Hooli: Backend Engineer (2018 to 2021). Built REST APIs in Python for the \
+                 billing product. Cut median deploy time from 25 minutes to 6 minutes with a \
+                 new pipeline.",
+            )],
+            &[],
+            &["under Hooli", "Cut median deploy"],
+        );
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[(
+                &[HOOLI, APIS, DEPLOY],
+                "I was a Backend Engineer at Hooli from 2018 to 2021, where I built REST APIs \
+                 in Python for the billing product and cut median deploy time from 25 minutes \
+                 to 6 minutes with a new pipeline.",
+            )],
+            &["under Hooli", "cut median deploy"],
+        );
+    }
+
+    /// Same run: the employer's line as one resume item, the other employer's
+    /// work as the next; and "There," in the letter.
+    #[test]
+    fn regression_the_employer_carries_to_the_next_item_and_sentence() {
+        assert_misplaced(
+            "Professional Experience",
+            &[
+                (&[HOOLI], "Hooli: Backend Engineer (2018 to 2021)"),
+                (
+                    &[RUST],
+                    "Wrote a Rust ingestion service that handles 2,000 requests per second.",
+                ),
+            ],
+            &[],
+            &["under Hooli", "Rust ingestion service"],
+        );
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[(
+                &[HOOLI, RUST],
+                "Previously, I was a Backend Engineer at Hooli from 2018 to 2021. There, I \
+                 wrote a Rust ingestion service that handles 2,000 requests per second.",
+            )],
+            &["under Hooli"],
+        );
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[(
+                &[HOOLI, UPGRADED, OPERATED],
+                "Previously at Hooli, I was a Backend Engineer from 2018 to 2021. I moved 12 \
+                 Kubernetes clusters to a new minor version.",
+            )],
+            &["under Hooli", "moved 12 Kubernetes"],
+        );
+    }
+
+    #[test]
+    fn other_ways_to_put_work_under_the_wrong_employer_are_held() {
+        // The miss recorded when the fact-ID gate shipped.
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[(
+                &[HOOLI, OPERATED],
+                "At Hooli, I operated 12 Kubernetes clusters.",
+            )],
+            &["under Hooli"],
+        );
+        // The employer named after the work.
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[(
+                &[HOOLI, OPERATED],
+                "I operated 12 Kubernetes clusters, at Hooli.",
+            )],
+            &["under Hooli"],
+        );
+        // The employer in the section heading.
+        let got = employer_reasons(
+            "Hooli",
+            &[(&[OPERATED], "Operated 12 Kubernetes clusters.")],
+            &[],
+        );
+        assert!(got.iter().any(|r| r.contains("under Hooli")), "{got:#?}");
+        // A project report that names its employer is that employer's work.
+        assert_misplaced(
+            "Experience",
+            &[],
+            &[(
+                &[HOOLI, "Every cluster"],
+                "At Hooli, every cluster was upgraded with no downtime.",
+            )],
+            &["under Hooli"],
+        );
+    }
+
+    #[test]
+    fn work_under_its_own_employer_passes() {
+        let got = employer_reasons(
+            "Experience",
+            &[
+                (
+                    &[INITECH],
+                    "Initech: Senior Platform Engineer (2021 to 2025)",
+                ),
+                (
+                    &[OPERATED],
+                    "Operated 12 Kubernetes clusters serving 40 internal teams.",
+                ),
+                (
+                    &[DEPLOY],
+                    "Cut median deploy time from 25 minutes to 6 minutes.",
+                ),
+                (
+                    &[HOOLI, APIS],
+                    "Hooli: Backend Engineer (2018 to 2021). Built REST APIs in Python.",
+                ),
+                (
+                    &[NIGHTLY],
+                    "Cut the nightly billing job from 4 hours to 35 minutes.",
+                ),
+                // A skill belongs to no employer.
+                (&["Working hands-on: Kafka"], "Working hands-on: Kafka"),
+            ],
+            &[
+                (
+                    &[INITECH, OPERATED],
+                    "At Initech, I operated 12 Kubernetes clusters.",
+                ),
+                // Both employers in one sentence, each before its own work.
+                (
+                    &[HOOLI, APIS, INITECH, DEPLOY],
+                    "At Hooli, I built REST APIs in Python, and at Initech, I cut median deploy \
+                     time from 25 minutes to 6 minutes.",
+                ),
+                // The employer named after its work.
+                (
+                    &[INITECH, RUST],
+                    "I wrote a Rust ingestion service that handles 2,000 requests per second, \
+                     at Initech.",
+                ),
+                (
+                    &[HOOLI, APIS, "Years of", "Working hands-on: Python"],
+                    "I was a Backend Engineer at Hooli. I have 7 years of experience. I have \
+                     Python experience.",
+                ),
+                (
+                    &[HOOLI, INITECH],
+                    "My experience includes work at Initech and Hooli.",
+                ),
+                // Each paragraph starts afresh.
+                (&[OPERATED], "I operated 12 Kubernetes clusters."),
+                (&["Home area"], "Home area: Springfield."),
+                (
+                    &["Target roles"],
+                    "My target roles include Backend Engineer.",
+                ),
+            ],
+        );
+        assert_eq!(got, Vec::<String>::new());
+    }
+
+    /// A role title and a place are not employer names.
+    #[test]
+    fn only_employer_names_say_whose_work_follows() {
+        let got = employer_reasons(
+            "Experience",
+            &[],
+            &[
+                (
+                    &["Target roles", OPERATED],
+                    "My target roles include Backend Engineer. I operated 12 Kubernetes \
+                     clusters.",
+                ),
+                (
+                    &["Home area", OPERATED],
+                    "Home area: Springfield. I operated 12 Kubernetes clusters.",
+                ),
+            ],
+        );
+        assert_eq!(got, Vec::<String>::new());
+    }
+
+    /// A file title is not a job, with or without a role in it, and a role
+    /// under a company's own heading is that company's.
+    #[test]
+    fn a_file_title_is_not_a_job_and_roles_may_sit_under_a_company_heading() {
+        for title in ["Jane Doe Career Notes", "Jane Doe, Platform Engineer"] {
+            let offered = crate::ai::facts::facts_from_dossier(&format!(
+                "## Experience (source_file: profile/experience.md)\n\
+                 # {title}\n\
+                 - Based in the northern office.\n\
+                 ## Initech\n\
+                 ### Senior Platform Engineer (2021 to 2025)\n\
+                 - Operated 12 Kubernetes clusters.\n\
+                 #### Developer tooling\n\
+                 - Wrote the release script.\n\
+                 ## Hooli\n\
+                 ### Backend Engineer (2018 to 2021)\n\
+                 - Built billing APIs in Python.\n"
+            ));
+            let reasons_for = |starts: &[&str], text: &str| {
+                let out = output(
+                    vec![citing(&offered, &["Wrote"], "Wrote the release script.")],
+                    vec![citing(&offered, starts, text)],
+                );
+                check_tailor(&out, &offered, "Acme", "Staff Engineer")
+                    .into_iter()
+                    .map(|f| f.reason)
+                    .collect::<Vec<_>>()
+            };
+            let none = Vec::<String>::new();
+            // Directly under the title: no employer's.
+            assert_eq!(
+                reasons_for(
+                    &["Initech", "Based"],
+                    "I worked at Initech. I was based in the northern office.",
+                ),
+                none,
+                "{title}"
+            );
+            assert_eq!(
+                reasons_for(
+                    &["Initech", "Wrote"],
+                    "At Initech, I wrote the release script.",
+                ),
+                none,
+                "{title}"
+            );
+            let got = reasons_for(
+                &["Hooli", "Operated"],
+                "At Hooli, I operated 12 Kubernetes clusters.",
+            );
+            assert!(got.iter().any(|r| r.contains("under Hooli")), "{got:#?}");
+        }
+    }
+
+    /// Without a heading per employer nothing says whose a fact is.
+    #[test]
+    fn facts_with_no_employer_heading_are_not_placed() {
+        assert_passes(
+            &["f_a", "f_ops"],
+            "Platform Engineer at Example Co. Operated 12 Kubernetes clusters.",
+        );
     }
 
     #[test]

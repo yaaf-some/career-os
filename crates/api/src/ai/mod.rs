@@ -15,6 +15,7 @@ use utoipa::ToSchema;
 
 use crate::config::AppConfig;
 
+mod attribution;
 mod claims;
 pub mod engine;
 pub mod facts;

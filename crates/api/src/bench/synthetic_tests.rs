@@ -395,11 +395,7 @@ async fn settings_make_cells_and_trials_measure_spread() {
 
 #[tokio::test]
 async fn the_probe_sees_whether_the_second_call_waits_or_gives_up() {
-    let reply = mock_reply(
-        AiTask::Tailor,
-        "[F1] (Experience) Operated 12 Kubernetes clusters.",
-    )
-    .to_string();
+    let reply = mock_reply(AiTask::Tailor, "[F1] Operated 12 Kubernetes clusters.").to_string();
     let golden = GoldenSet::load(&synthetic_dir()).unwrap();
     for (slot_wait_ms, busy) in [(5_000, 0), (50, 1)] {
         // The real provider, so this is the app's own slot.

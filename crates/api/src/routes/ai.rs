@@ -869,7 +869,7 @@ mod tests {
         }
         assert_eq!(fake.requests().len(), 2);
 
-        let user = "[F1] (Experience) Built platform systems.";
+        let user = "[F1] Built platform systems.";
         for _ in 0..2 {
             let run = first
                 .ai_complete::<crate::ai::TailorOutput>(&[], user, None, Wait::Interactive)

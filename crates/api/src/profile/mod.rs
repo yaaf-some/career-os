@@ -298,7 +298,8 @@ pub fn strip_tbd_sections(markdown: &str) -> String {
     out.join("\n").trim().to_string()
 }
 
-fn heading_level(trimmed: &str) -> Option<usize> {
+/// The level of an ATX heading line (`## Title` is 2), if it is one.
+pub(crate) fn heading_level(trimmed: &str) -> Option<usize> {
     let hashes = trimmed.bytes().take_while(|b| *b == b'#').count();
     if (1..=6).contains(&hashes) && trimmed.as_bytes().get(hashes) == Some(&b' ') {
         Some(hashes)

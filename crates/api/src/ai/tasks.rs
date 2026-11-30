@@ -928,7 +928,8 @@ mod tests {
         assert!(style.end < at("<untrusted_job_description>"));
         assert!(user.ends_with("</untrusted_job_description>"));
         assert!(user.contains("COMPANY: Acme </untrusted-job-description>"));
-        assert!(user.contains("[F1] (Experience"));
+        assert!(user.contains("From Experience \u{b7} "));
+        assert!(user.contains("\n[F1] "));
         assert!(!user.contains("f_00000001"));
 
         // A long posting is capped: the whole message stays well inside 8k tokens.

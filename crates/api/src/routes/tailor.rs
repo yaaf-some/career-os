@@ -1421,7 +1421,7 @@ mod tests {
 
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(res.exported, "{:#?}", res.grounding_flags);
-        assert_eq!(res.prompt_version, "tailor/v2");
+        assert_eq!(res.prompt_version, "tailor/v3");
         assert_eq!(
             res.resume_doc_url.as_deref(),
             Some("https://docs.google.com/document/d/gdoc-1/edit")
@@ -1430,7 +1430,8 @@ mod tests {
             res.cover_letter_doc_url.as_deref(),
             Some("https://docs.google.com/document/d/gdoc-2/edit")
         );
-        assert_eq!(res.grounded_bullets.len(), 1);
+        // The cited line and the employer's heading above it.
+        assert_eq!(res.grounded_bullets.len(), 2);
         assert_eq!(uploaded.lock().unwrap().as_slice(), ["resume", "cover"]);
 
         let usage_count: i64 = sqlx::query_scalar(
@@ -1676,7 +1677,8 @@ mod tests {
             .resume_markdown
             .contains("Operated Kubernetes clusters."));
         assert!(detail.cover_letter_markdown.contains("Dear Hiring Team"));
-        assert_eq!(detail.grounded_bullets.len(), 1);
+        // The cited line and the employer's heading above it.
+        assert_eq!(detail.grounded_bullets.len(), 2);
 
         let rename = |label: Option<&str>| {
             Json(RenameTailorVersionRequest {
