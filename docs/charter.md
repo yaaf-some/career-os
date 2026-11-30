@@ -10,7 +10,7 @@ Give a single candidate full ownership of their job-search pipeline—discovery,
 
 1. **Single-user sovereignty:** All state lives in a local SQLite WAL database and user-owned data directory. No external SaaS database or shared tenant storage.
 2. **Zero-trust tailnet ingress:** The application binds only to `127.0.0.1:8080` and delegates authentication to `tailscale serve` identity headers (`AUTH_USER_HEADER`, admin `ALLOWED_AUTH_USER`).
-3. **Host-delegated AI:** LLM inference is never baked into the server with raw long-lived API keys in untrusted containers; instead, a localhost host bridge (`ai-bridge`) invokes local CLI agents (`claude -p`, `agy -p`).
+3. **Local-only AI:** every model call runs on the user's own hardware, through Ollama on the host. No prompt, profile fact or job text is sent to an AI service, and the model gets no tools (ADR-007).
 4. **Zero fabrication:** Candidate resumes, cover letters, and interview prep must trace strictly to verified user-authored source files.
 5. **Public code, private data:** The repository contains zero personal information, candidate files, or credentials; personal data is mounted read-only at runtime (`DATA_DIR`).
 

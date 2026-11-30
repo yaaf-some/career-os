@@ -1,6 +1,10 @@
 //! Resume and cover letter studio: each tailor run (`POST /api/jobs/{id}/tailor`,
 //! JOB-12) is a kept version with two new Google Docs. Existing Docs are never
 //! updated.
+//!
+//! EVO-10: the local model writes from fact ids offered from the fact bank.
+//! A run the grounding check flags is kept without Docs; the user can read the
+//! flags and export it anyway (`POST …/tailor/runs/{run_id}/export`).
 
 use crate::integrations::drive::AppTags;
 use crate::middleware::confirm::Confirm;
@@ -9,7 +13,6 @@ use crate::users::UserState;
 use std::{
     collections::{HashMap, HashSet},
     sync::{LazyLock, Mutex, MutexGuard},
-    time::Instant,
 };
 
 use axum::{extract::Path, Json};
@@ -19,15 +22,26 @@ use utoipa::ToSchema;
 
 use crate::{
     ai::{
-        build_tailor_prompt, parse_tailor_response, AiRequest, AiTier, TailorEvidenceBullet,
-        TailorInstructions, TailorJobInput, AI_DISABLED_MESSAGE,
+        facts::{self, Fact},
+        grounding::{check_tailor, GroundingFlag},
+        posting, tailor_user, TailorEvidenceBullet, TailorInstructions, TailorJobInput,
+        TailorOutput, Wait,
     },
     db::{new_id, now_iso},
     error::AppError,
     integrations::drive::{google_doc_edit_url, markdown_to_doc_html},
-    routes::jobs::{JobRecord, JOB_COLUMNS},
-    state::{AiUsageRecord, AppState},
+    routes::{
+        ai::{ai_disabled, interactive},
+        jobs::{JobRecord, JOB_COLUMNS},
+    },
+    state::AppState,
 };
+
+/// The dossier the fact bank is built from. Facts are then picked per job, so
+/// this is larger than any prompt.
+const FACT_SOURCE_CAP_CHARS: usize = 60_000;
+/// Words taken from the title and posting to search the fact bank.
+const FACT_SEARCH_TERMS: usize = 24;
 
 /// Longest standing or one-off instructions, in characters.
 pub const MAX_INSTRUCTION_CHARS: usize = 2_000;
@@ -35,7 +49,6 @@ const MAX_LABEL_CHARS: usize = 80;
 
 #[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct TailorJobRequest {
-    pub tier: Option<AiTier>,
     /// Style requests for this version only: tone, emphasis, length, ordering.
     pub instructions: Option<String>,
 }
@@ -44,13 +57,19 @@ pub struct TailorJobRequest {
 pub struct TailorJobResponse {
     pub job_id: String,
     pub tailor_run_id: String,
-    pub tier: AiTier,
     pub provider: String,
     pub model: String,
-    pub resume_doc_url: String,
-    pub cover_letter_doc_url: String,
+    /// The prompt file used, e.g. `tailor/v1`.
+    pub prompt_version: String,
+    /// False when the grounding check flagged the run: it is saved without Docs.
+    pub exported: bool,
+    pub resume_doc_url: Option<String>,
+    pub cover_letter_doc_url: Option<String>,
     pub generated_at: String,
+    /// The facts the run cited.
     pub grounded_bullets: Vec<TailorEvidenceBullet>,
+    /// Claims the check could not trace to the cited facts.
+    pub grounding_flags: Vec<GroundingFlag>,
 }
 
 /// One saved tailor run.
@@ -59,9 +78,12 @@ pub struct TailorVersion {
     pub id: String,
     /// 1 for the oldest run of this job.
     pub number: i64,
+    /// `local`; older versions keep their tier (`fast`, `balanced`, `deep`).
     pub tier: String,
     pub provider: String,
     pub model: String,
+    /// Null on versions made before EVO-10.
+    pub prompt_version: Option<String>,
     pub created_at: String,
     pub label: Option<String>,
     /// One-off instructions used for this run.
@@ -69,9 +91,12 @@ pub struct TailorVersion {
     /// Standing instructions as they were when this run was made.
     pub standing_instructions: Option<String>,
     pub resume_title: String,
-    pub resume_doc_url: String,
+    pub resume_doc_url: Option<String>,
     pub cover_letter_title: String,
-    pub cover_letter_doc_url: String,
+    pub cover_letter_doc_url: Option<String>,
+    /// False until the version's Docs exist in Drive.
+    pub exported: bool,
+    pub grounding_flags: Vec<GroundingFlag>,
 }
 
 /// A generated Doc that belongs to no version, usually from a failed run.
@@ -218,13 +243,14 @@ async fn standing_preferences(pool: &SqlitePool) -> Result<TailorPreferences, Ap
     params(
         ("id" = String, Path, description = "Job UUID")
     ),
-    request_body(content = Option<TailorJobRequest>, description = "Optional AI tier (defaults to deep) and style instructions"),
+    request_body(content = Option<TailorJobRequest>, description = "Optional style instructions for this version"),
     responses(
-        (status = 200, description = "Generated a new version as two new Google Docs", body = TailorJobResponse),
+        (status = 200, description = "Saved a new version. `exported` says whether its two new Google Docs were created or the grounding check held them back", body = TailorJobResponse),
         (status = 400, description = "Instructions too long", body = crate::error::ErrorResponse),
         (status = 404, description = "Job not found", body = crate::error::ErrorResponse),
         (status = 409, description = "PROFILE_NOT_LOADED, GOOGLE_NOT_CONNECTED, GOOGLE_RECONNECT_REQUIRED, or TAILOR_INCOMPLETE (the message names any Doc left in Drive)", body = crate::error::ErrorResponse),
-        (status = 503, description = "AI bridge unavailable or not configured", body = crate::error::ErrorResponse)
+        (status = 502, description = "LOCAL_AI_INVALID or LOCAL_AI_TRUNCATED: the model's answer failed validation twice", body = crate::error::ErrorResponse),
+        (status = 503, description = "LOCAL_AI_UNAVAILABLE or LOCAL_AI_BUSY", body = crate::error::ErrorResponse)
     ),
     tag = "jobs"
 )]
@@ -238,9 +264,7 @@ pub async fn tailor_job(
     let idempotency_key = confirm.require()?;
     outside_writes::ensure_google_writes(&state)?;
     if !state.ai.is_enabled() {
-        return Err(AppError::ServiceUnavailable(
-            AI_DISABLED_MESSAGE.to_string(),
-        ));
+        return Err(ai_disabled());
     }
 
     let req = body.map(|Json(r)| r).unwrap_or_default();
@@ -256,26 +280,33 @@ pub async fn tailor_job(
 
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
     let raw_docs = state.load_project_docs_raw().await;
-    let dossier = match profile.build_tailoring_dossier(&raw_docs, 24_000) {
+    let dossier = match profile.build_tailoring_dossier(&raw_docs, FACT_SOURCE_CAP_CHARS) {
         Some(d) => d,
         None if state.config.ai_demo_mode => "## Experience (source_file: profile/experience.md)\n\
              - Built and operated reliable platform systems (demo mode)."
             .to_string(),
-        None => {
-            return Err(AppError::ConflictCode(
-                "PROFILE_NOT_LOADED",
-                "Candidate profile is not loaded; mount DATA_DIR/profile before tailoring"
-                    .to_string(),
-            ));
-        }
+        None => return Err(profile_not_loaded()),
     };
+    let bank = facts::facts_from_dossier(&dossier);
+    if bank.is_empty() {
+        return Err(profile_not_loaded());
+    }
+    // Refreshed on use: the bank always matches the profile as it is now.
+    facts::refresh(&state.pool, &bank).await?;
+    let posting_text = job.jd_text.clone().unwrap_or_default();
+    let terms = facts::search_terms(
+        &job.title,
+        &posting::prepare(&posting_text, posting::POSTING_CAP_CHARS),
+        FACT_SEARCH_TERMS,
+    );
+    let offered = facts::select(&state.pool, &terms, state.config.ai_local.facts_top_k).await?;
 
-    // Check Google auth before spending AI quota.
+    // Check Google auth before running the model.
     let token = state.require_google_access_token().await?;
     // JOB-16: after Google (the first setup step), still before the AI.
     let folder = outside_writes::require_output_folder(&state)?;
     // JOB-15: both Docs are reserved before the AI runs, so a run never stops
-    // halfway on the daily limit.
+    // halfway on the daily limit. A flagged run releases them.
     let writes = outside_writes::reserve_keyed(
         &state,
         outside_writes::Kind::Doc,
@@ -309,11 +340,10 @@ pub async fn tailor_job(
             guard,
             state,
             job,
-            dossier,
+            offered,
             token,
             folder,
             eval_summary,
-            tier: req.tier.unwrap_or(AiTier::Deep),
             instructions,
             writes: &writes,
         })
@@ -326,16 +356,23 @@ pub async fn tailor_job(
         .map(Json)
 }
 
+fn profile_not_loaded() -> AppError {
+    AppError::ConflictCode(
+        "PROFILE_NOT_LOADED",
+        "Candidate profile is not loaded; mount DATA_DIR/profile before tailoring".to_string(),
+    )
+}
+
 struct GenerateInput<'a> {
     guard: RunGuard,
     state: AppState,
     job: JobRecord,
-    dossier: String,
+    /// The facts the model may cite.
+    offered: Vec<Fact>,
     token: String,
     /// JOB-16: the output folder, checked before the AI ran.
     folder: String,
     eval_summary: Option<String>,
-    tier: AiTier,
     instructions: RunInstructions,
     writes: &'a outside_writes::Reservation,
 }
@@ -361,19 +398,27 @@ fn short_cause(err: &AppError) -> String {
     err.to_string().chars().take(300).collect()
 }
 
+/// Where a pair of Docs goes and what a failure message starts with.
+struct DocTarget<'a> {
+    guard: &'a RunGuard,
+    writes: &'a outside_writes::Reservation,
+    state: &'a AppState,
+    token: &'a str,
+    folder: &'a str,
+    job_id: &'a str,
+    created_at: &'a str,
+    /// "No version was saved" or "Nothing was exported".
+    failed: &'a str,
+}
+
 /// Creates one new Doc and records it at once, so a later failure cannot leave
 /// it in Drive unknown to the app. `earlier` are Docs this run already made.
-#[allow(clippy::too_many_arguments)]
 async fn create_and_record_doc(
-    guard: &RunGuard,
-    writes: (&outside_writes::Reservation, usize),
-    state: &AppState,
-    (token, folder): (&str, &str),
-    job_id: &str,
+    t: &DocTarget<'_>,
+    slot: usize,
     kind: &str,
     title: &str,
     html: &str,
-    created_at: &str,
     earlier: &[&CreatedDoc],
 ) -> Result<CreatedDoc, AppError> {
     let left_behind = |docs: &[&CreatedDoc]| {
@@ -389,30 +434,31 @@ async fn create_and_record_doc(
 
     let tags = AppTags {
         doc_type: kind.strip_suffix("_doc").unwrap_or(kind),
-        job_id: Some(job_id),
+        job_id: Some(t.job_id),
     };
-    let file = state
+    let file = t
+        .state
         .drive
-        .create_google_doc_from_html(token, title, folder, tags, html)
+        .create_google_doc_from_html(t.token, title, t.folder, tags, html)
         .await;
     match &file {
         Ok(created) => {
-            writes
-                .0
+            t.writes
                 .done(
-                    writes.1,
+                    slot,
                     title,
                     Some(&created.id),
                     Some(&google_doc_edit_url(created)),
                 )
                 .await
         }
-        Err(err) => writes.0.failed(writes.1, &short_cause(err)).await,
+        Err(err) => t.writes.failed(slot, &short_cause(err)).await,
     }
     let file = file.map_err(|err| {
         incomplete(format!(
-            "No version was saved: Google Drive did not confirm the Doc \u{201c}{title}\u{201d}. \
+            "{}: Google Drive did not confirm the Doc \u{201c}{title}\u{201d}. \
                  If a Doc with that name appeared in Drive just now, delete it.{} Cause: {}",
+            t.failed,
             left_behind(earlier),
             short_cause(&err)
         ))
@@ -424,7 +470,7 @@ async fn create_and_record_doc(
         url: google_doc_edit_url(&file),
     };
     // Held before the row exists, so it is never listed as a leftover meanwhile.
-    guard.holds(&doc.artifact_id);
+    t.guard.holds(&doc.artifact_id);
     sqlx::query(
         r#"
         INSERT INTO drive_artifacts (id, job_id, kind, drive_file_id, drive_url, title, created_at)
@@ -432,24 +478,55 @@ async fn create_and_record_doc(
         "#,
     )
     .bind(&doc.artifact_id)
-    .bind(job_id)
+    .bind(t.job_id)
     .bind(kind)
     .bind(&file.id)
     .bind(&doc.url)
     .bind(&doc.title)
-    .bind(created_at)
-    .execute(&state.pool)
+    .bind(t.created_at)
+    .execute(&t.state.pool)
     .await
     .map_err(|err| {
         tracing::error!(error = %err, drive_file_id = %file.id, "failed recording tailored Doc");
         let mut all = earlier.to_vec();
         all.push(&doc);
         incomplete(format!(
-            "No version was saved: the database write failed.{}",
+            "{}: the database write failed.{}",
+            t.failed,
             left_behind(&all)
         ))
     })?;
     Ok(doc)
+}
+
+/// The resume Doc, then the cover letter Doc.
+async fn create_doc_pair(
+    t: &DocTarget<'_>,
+    (resume_title, cover_title): (&str, &str),
+    (resume_md, cover_md): (&str, &str),
+) -> Result<(CreatedDoc, CreatedDoc), AppError> {
+    let resume_html = markdown_to_doc_html(resume_title, resume_md);
+    let cover_html = markdown_to_doc_html(cover_title, cover_md);
+    let resume = create_and_record_doc(t, 0, "resume_doc", resume_title, &resume_html, &[]).await?;
+    let cover =
+        create_and_record_doc(t, 1, "cover_doc", cover_title, &cover_html, &[&resume]).await?;
+    Ok((resume, cover))
+}
+
+/// A model title as plain text, or the default when it gave none.
+fn doc_title(model_title: &str, default: String) -> String {
+    let title = model_title
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim_start_matches(['#', '>', '-', '*'])
+        .trim()
+        .replace(['<', '>'], "");
+    if title.is_empty() {
+        default
+    } else {
+        title.chars().take(200).collect()
+    }
 }
 
 async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse, AppError> {
@@ -458,23 +535,22 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
         guard,
         state,
         job,
-        dossier,
+        offered,
         token,
         folder,
         eval_summary,
-        tier,
         instructions,
     } = input;
     let job_id = job.id.clone();
 
-    let (system_prompt, prompt) = build_tailor_prompt(
-        &dossier,
+    let user = tailor_user(
+        &offered,
         &TailorJobInput {
             id: job.id.clone(),
             company: job.company.clone(),
             title: job.title.clone(),
             location: job.location.clone(),
-            jd_text: job.jd_text.unwrap_or_default(),
+            jd_text: job.jd_text.clone().unwrap_or_default(),
             eval_summary,
         },
         &TailorInstructions {
@@ -482,58 +558,21 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
             one_off: &instructions.one_off,
         },
     );
-
-    let routing = state.ai_routing().await;
-    let started = Instant::now();
-    let ai_req = AiRequest {
-        tier,
-        system_prompt: Some(system_prompt),
-        prompt,
-        max_tokens: Some(6000),
-        temperature: Some(0.2),
-        json_mode: true,
-        timeout_secs: Some(180),
-        routing_mode: Some(routing.mode),
-        primary: None,
-        allow_failover: true,
-    };
-
-    let resp = match state.ai.complete(ai_req).await {
-        Ok(r) => r,
-        Err(err) => {
-            let msg = err.to_string();
-            let _ = state
-                .record_ai_usage(AiUsageRecord::failure(
-                    tier,
-                    state.ai.name(),
-                    started.elapsed().as_millis() as i64,
-                    &msg,
-                    Some(&job_id),
-                ))
-                .await;
-            return Err(err);
-        }
-    };
-
-    let _ = state
-        .record_ai_usage(AiUsageRecord::success(tier, &resp, Some(&job_id)))
-        .await;
-
-    let parsed = parse_tailor_response(&resp.content)?;
-
-    let resume_title = if parsed.resume_title == "Tailored Resume" {
-        format!("Resume — {} — {}", job.company, job.title)
-    } else {
-        parsed.resume_title.clone()
-    };
-    let cover_title = if parsed.cover_letter_title == "Tailored Cover Letter" {
-        format!("Cover Letter — {} — {}", job.company, job.title)
-    } else {
-        parsed.cover_letter_title.clone()
-    };
-
-    let resume_html = markdown_to_doc_html(&resume_title, &parsed.resume_markdown);
-    let cover_html = markdown_to_doc_html(&cover_title, &parsed.cover_letter_markdown);
+    let done = interactive(
+        state
+            .ai_complete::<TailorOutput>(&[], &user, Some(&job_id), Wait::Interactive)
+            .await?,
+    )?;
+    let out = done.value;
+    let flags = check_tailor(&out, &offered, &job.company, &job.title);
+    let cited = out.cited_ids();
+    let grounded_bullets: Vec<TailorEvidenceBullet> = cited
+        .iter()
+        .filter_map(|id| offered.iter().find(|f| &f.id == id))
+        .map(TailorEvidenceBullet::from)
+        .collect();
+    let resume_md = out.resume_markdown();
+    let cover_md = out.cover_markdown();
 
     // Tell versions apart by name in Drive.
     let earlier_runs: i64 =
@@ -545,91 +584,225 @@ async fn generate_version(input: GenerateInput<'_>) -> Result<TailorJobResponse,
         0 => title,
         n => format!("{title} (v{})", n + 1),
     };
+    let resume_title = named(doc_title(
+        &out.resume.title,
+        format!("Resume \u{2014} {} \u{2014} {}", job.company, job.title),
+    ));
+    let cover_title = named(doc_title(
+        &out.cover_letter.title,
+        format!(
+            "Cover Letter \u{2014} {} \u{2014} {}",
+            job.company, job.title
+        ),
+    ));
 
     let generated_at = now_iso();
-    let resume = create_and_record_doc(
-        &guard,
-        (writes, 0),
-        &state,
-        (&token, &folder),
-        &job_id,
-        "resume_doc",
-        &named(resume_title),
-        &resume_html,
-        &generated_at,
-        &[],
-    )
-    .await?;
-    let cover = create_and_record_doc(
-        &guard,
-        (writes, 1),
-        &state,
-        (&token, &folder),
-        &job_id,
-        "cover_doc",
-        &named(cover_title),
-        &cover_html,
-        &generated_at,
-        &[&resume],
-    )
-    .await?;
+    let docs = if flags.is_empty() {
+        let target = DocTarget {
+            guard: &guard,
+            writes,
+            state: &state,
+            token: &token,
+            folder: &folder,
+            job_id: &job_id,
+            created_at: &generated_at,
+            failed: "No version was saved",
+        };
+        Some(
+            create_doc_pair(
+                &target,
+                (&resume_title, &cover_title),
+                (&resume_md, &cover_md),
+            )
+            .await?,
+        )
+    } else {
+        tracing::info!(job_id = %job_id, flags = flags.len(), "tailor run held back by the grounding check");
+        None
+    };
 
     let tailor_run_id = new_id();
-    let bullets_json = serde_json::to_string(&parsed.grounded_bullets)
-        .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
     let instructions_json = if instructions.one_off.is_empty() && instructions.standing.is_empty() {
         None
     } else {
-        Some(
-            serde_json::to_string(&instructions)
-                .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?,
-        )
+        Some(to_json(&instructions)?)
     };
+    let flags_json = (!flags.is_empty()).then(|| to_json(&flags)).transpose()?;
 
     sqlx::query(
         r#"
         INSERT INTO tailor_runs (
             id, job_id, tier, provider, model, resume_artifact_id, cover_artifact_id,
-            resume_md, cover_letter_md, grounded_bullets_json, instructions, created_at
+            resume_md, cover_letter_md, grounded_bullets_json, instructions, created_at,
+            resume_title, cover_letter_title, grounding_flags_json, prompt_version
         )
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+        VALUES (?1, ?2, 'local', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
         "#,
     )
     .bind(&tailor_run_id)
     .bind(&job_id)
-    .bind(tier.as_str())
-    .bind(&resp.provider)
-    .bind(&resp.model)
-    .bind(&resume.artifact_id)
-    .bind(&cover.artifact_id)
-    .bind(&parsed.resume_markdown)
-    .bind(&parsed.cover_letter_markdown)
-    .bind(&bullets_json)
+    .bind(&done.provider)
+    .bind(&done.model)
+    .bind(docs.as_ref().map(|(r, _)| &r.artifact_id))
+    .bind(docs.as_ref().map(|(_, c)| &c.artifact_id))
+    .bind(&resume_md)
+    .bind(&cover_md)
+    .bind(to_json(&grounded_bullets)?)
     .bind(&instructions_json)
     .bind(&generated_at)
+    .bind(&resume_title)
+    .bind(&cover_title)
+    .bind(&flags_json)
+    .bind(&done.prompt_version)
     .execute(&state.pool)
     .await
     .map_err(|err| {
         tracing::error!(error = %err, "failed saving tailor run");
-        incomplete(format!(
-            "No version was saved: the database write failed. This run created {} and {}; \
-             delete them in Drive.",
-            resume.describe(),
-            cover.describe()
-        ))
+        match &docs {
+            Some((resume, cover)) => incomplete(format!(
+                "No version was saved: the database write failed. This run created {} and {}; \
+                 delete them in Drive.",
+                resume.describe(),
+                cover.describe()
+            )),
+            None => AppError::from(err),
+        }
     })?;
 
     Ok(TailorJobResponse {
         job_id,
         tailor_run_id,
-        tier,
-        provider: resp.provider,
-        model: resp.model,
-        resume_doc_url: resume.url,
-        cover_letter_doc_url: cover.url,
+        provider: done.provider,
+        model: done.model,
+        prompt_version: done.prompt_version,
+        exported: docs.is_some(),
+        resume_doc_url: docs.as_ref().map(|(r, _)| r.url.clone()),
+        cover_letter_doc_url: docs.as_ref().map(|(_, c)| c.url.clone()),
         generated_at,
-        grounded_bullets: parsed.grounded_bullets,
+        grounded_bullets,
+        grounding_flags: flags,
     })
+}
+
+fn to_json<T: Serialize>(value: &T) -> Result<String, AppError> {
+    serde_json::to_string(value).map_err(|e| AppError::Internal(anyhow::anyhow!(e)))
+}
+
+#[derive(FromRow)]
+struct UnexportedRun {
+    job_id: String,
+    exported: bool,
+    resume_title: Option<String>,
+    cover_letter_title: Option<String>,
+    resume_md: String,
+    cover_letter_md: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/jobs/{id}/tailor/runs/{run_id}/export",
+    params(
+        ("id" = String, Path, description = "Job UUID"),
+        ("run_id" = String, Path, description = "Tailor run UUID")
+    ),
+    responses(
+        (status = 200, description = "Created the version's two Google Docs despite its grounding flags", body = TailorVersion),
+        (status = 404, description = "Version not found", body = crate::error::ErrorResponse),
+        (status = 409, description = "ALREADY_EXPORTED, GOOGLE_NOT_CONNECTED, GOOGLE_RECONNECT_REQUIRED, or TAILOR_INCOMPLETE", body = crate::error::ErrorResponse)
+    ),
+    tag = "jobs"
+)]
+pub async fn export_tailor_version(
+    UserState(state): UserState,
+    Path((job_id, run_id)): Path<(String, String)>,
+    confirm: Confirm,
+) -> Result<Json<TailorVersion>, AppError> {
+    let idempotency_key = confirm.require()?;
+    outside_writes::ensure_google_writes(&state)?;
+    let run = sqlx::query_as::<_, UnexportedRun>(
+        r#"
+        SELECT job_id, resume_artifact_id IS NOT NULL AS exported, resume_title,
+               cover_letter_title, resume_md, cover_letter_md
+        FROM tailor_runs WHERE id = ?1 AND job_id = ?2
+        "#,
+    )
+    .bind(&run_id)
+    .bind(&job_id)
+    .fetch_optional(&state.pool)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("tailor version {run_id} not found")))?;
+    if run.exported {
+        return Err(AppError::ConflictCode(
+            "ALREADY_EXPORTED",
+            "this version already has its Docs".into(),
+        ));
+    }
+    let resume_title = run.resume_title.unwrap_or_else(|| "Resume".into());
+    let cover_title = run
+        .cover_letter_title
+        .unwrap_or_else(|| "Cover Letter".into());
+
+    let token = state.require_google_access_token().await?;
+    let folder = outside_writes::require_output_folder(&state)?;
+    let writes = outside_writes::reserve_keyed(
+        &state,
+        outside_writes::Kind::Doc,
+        2,
+        Some(&job_id),
+        &format!("Tailor export: {resume_title}"),
+        idempotency_key,
+    )
+    .await?;
+    let guard = RunGuard::start(&run.job_id);
+
+    // Like a run, an export carries on if the request is dropped.
+    let task = tokio::spawn(async move {
+        let created_at = now_iso();
+        let target = DocTarget {
+            guard: &guard,
+            writes: &writes,
+            state: &state,
+            token: &token,
+            folder: &folder,
+            job_id: &job_id,
+            created_at: &created_at,
+            failed: "Nothing was exported",
+        };
+        let result = async {
+            let (resume, cover) = create_doc_pair(
+                &target,
+                (&resume_title, &cover_title),
+                (&run.resume_md, &run.cover_letter_md),
+            )
+            .await?;
+            let updated = sqlx::query(
+                "UPDATE tailor_runs SET resume_artifact_id = ?1, cover_artifact_id = ?2 \
+                 WHERE id = ?3 AND resume_artifact_id IS NULL",
+            )
+            .bind(&resume.artifact_id)
+            .bind(&cover.artifact_id)
+            .bind(&run_id)
+            .execute(&state.pool)
+            .await
+            .map(|r| r.rows_affected())
+            .unwrap_or(0);
+            if updated == 0 {
+                return Err(incomplete(format!(
+                    "Nothing was exported: the version changed meanwhile. This export created \
+                     {} and {}; delete them in Drive.",
+                    resume.describe(),
+                    cover.describe()
+                )));
+            }
+            find_version(&state.pool, &job_id, &run_id).await
+        }
+        .await;
+        writes.release_rest().await;
+        result
+    });
+    task.await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?
+        .map(Json)
 }
 
 #[derive(FromRow)]
@@ -641,10 +814,13 @@ struct VersionRow {
     created_at: String,
     label: Option<String>,
     instructions: Option<String>,
+    prompt_version: Option<String>,
+    grounding_flags_json: Option<String>,
+    exported: bool,
     resume_title: String,
-    resume_doc_url: String,
+    resume_doc_url: Option<String>,
     cover_letter_title: String,
-    cover_letter_doc_url: String,
+    cover_letter_doc_url: Option<String>,
 }
 
 /// Every version of a job, newest first.
@@ -652,11 +828,15 @@ async fn load_versions(pool: &SqlitePool, job_id: &str) -> Result<Vec<TailorVers
     let rows = sqlx::query_as::<_, VersionRow>(
         r#"
         SELECT r.id, r.tier, r.provider, r.model, r.created_at, r.label, r.instructions,
-               ra.title AS resume_title, ra.drive_url AS resume_doc_url,
-               ca.title AS cover_letter_title, ca.drive_url AS cover_letter_doc_url
+               r.prompt_version, r.grounding_flags_json,
+               (ra.id IS NOT NULL AND ca.id IS NOT NULL) AS exported,
+               COALESCE(ra.title, r.resume_title, 'Resume') AS resume_title,
+               ra.drive_url AS resume_doc_url,
+               COALESCE(ca.title, r.cover_letter_title, 'Cover Letter') AS cover_letter_title,
+               ca.drive_url AS cover_letter_doc_url
         FROM tailor_runs r
-        JOIN drive_artifacts ra ON ra.id = r.resume_artifact_id
-        JOIN drive_artifacts ca ON ca.id = r.cover_artifact_id
+        LEFT JOIN drive_artifacts ra ON ra.id = r.resume_artifact_id
+        LEFT JOIN drive_artifacts ca ON ca.id = r.cover_artifact_id
         WHERE r.job_id = ?1
         ORDER BY r.created_at ASC, r.rowid ASC
         "#,
@@ -680,6 +860,7 @@ async fn load_versions(pool: &SqlitePool, job_id: &str) -> Result<Vec<TailorVers
                 tier: row.tier,
                 provider: row.provider,
                 model: row.model,
+                prompt_version: row.prompt_version,
                 created_at: row.created_at,
                 label: row.label,
                 instructions: non_empty(asked.one_off),
@@ -688,6 +869,12 @@ async fn load_versions(pool: &SqlitePool, job_id: &str) -> Result<Vec<TailorVers
                 resume_doc_url: row.resume_doc_url,
                 cover_letter_title: row.cover_letter_title,
                 cover_letter_doc_url: row.cover_letter_doc_url,
+                exported: row.exported,
+                grounding_flags: row
+                    .grounding_flags_json
+                    .as_deref()
+                    .and_then(|raw| serde_json::from_str(raw).ok())
+                    .unwrap_or_default(),
             }
         })
         .collect();
@@ -924,6 +1111,10 @@ pub fn router() -> axum::Router<AppState> {
         .route("/api/jobs/{id}/tailor", post(tailor_job))
         .route("/api/jobs/{id}/tailor/runs", get(list_tailor_versions))
         .route(
+            "/api/jobs/{id}/tailor/runs/{run_id}/export",
+            post(export_tailor_version),
+        )
+        .route(
             "/api/jobs/{id}/tailor/runs/{run_id}",
             get(get_tailor_version).patch(rename_tailor_version),
         )
@@ -943,6 +1134,7 @@ pub fn router() -> axum::Router<AppState> {
     list_tailor_versions,
     get_tailor_version,
     rename_tailor_version,
+    export_tailor_version,
     forget_tailor_leftover,
     get_tailor_preferences,
     put_tailor_preferences
@@ -966,7 +1158,8 @@ mod tests {
     use super::*;
     use crate::{
         ai::{
-            AiProvider, AiResponse, AiUsageReport, BoxFuture, DisabledAiProvider, MockAiProvider,
+            AiError, AiProvider, BoxFuture, ChatRequest, ChatResponse, DisabledAiProvider,
+            MockAiProvider, ProviderStatus,
         },
         config::AppConfig,
         crypto::TokenCipher,
@@ -991,13 +1184,20 @@ mod tests {
             "counting-mock"
         }
 
-        fn complete<'a>(&'a self, req: AiRequest) -> BoxFuture<'a, Result<AiResponse, AppError>> {
+        fn model(&self) -> &str {
+            "mock"
+        }
+
+        fn complete<'a>(
+            &'a self,
+            req: ChatRequest,
+        ) -> BoxFuture<'a, Result<ChatResponse, AiError>> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             MockAiProvider.complete(req)
         }
 
-        fn usage<'a>(&'a self) -> BoxFuture<'a, Result<AiUsageReport, AppError>> {
-            MockAiProvider.usage()
+        fn status<'a>(&'a self) -> BoxFuture<'a, ProviderStatus> {
+            MockAiProvider.status()
         }
     }
 
@@ -1026,10 +1226,10 @@ mod tests {
                 async move {
                     let n = count_c.fetch_add(1, Ordering::SeqCst) + 1;
                     let id = format!("gdoc-{n}");
-                    let kind = if body.contains("Candidate Resume") {
-                        "resume"
-                    } else {
+                    let kind = if body.contains("Cover Letter") {
                         "cover"
+                    } else {
+                        "resume"
                     };
                     names_c.lock().unwrap().push(kind.to_string());
                     Json(serde_json::json!({
@@ -1225,20 +1425,21 @@ mod tests {
         .0;
 
         assert_eq!(calls.load(Ordering::SeqCst), 1);
-        assert_eq!(res.tier, AiTier::Deep);
+        assert!(res.exported, "{:#?}", res.grounding_flags);
+        assert_eq!(res.prompt_version, "tailor/v1");
         assert_eq!(
-            res.resume_doc_url,
-            "https://docs.google.com/document/d/gdoc-1/edit"
+            res.resume_doc_url.as_deref(),
+            Some("https://docs.google.com/document/d/gdoc-1/edit")
         );
         assert_eq!(
-            res.cover_letter_doc_url,
-            "https://docs.google.com/document/d/gdoc-2/edit"
+            res.cover_letter_doc_url.as_deref(),
+            Some("https://docs.google.com/document/d/gdoc-2/edit")
         );
         assert_eq!(res.grounded_bullets.len(), 1);
         assert_eq!(uploaded.lock().unwrap().as_slice(), ["resume", "cover"]);
 
         let usage_count: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ai_usage_events WHERE job_id = 'job-1' AND tier = 'deep' AND success = 1",
+            "SELECT COUNT(*) FROM ai_usage_events WHERE job_id = 'job-1' AND tier = 'local' AND task = 'tailor' AND outcome = 'ok'",
         )
         .fetch_one(&st.pool)
         .await
@@ -1251,7 +1452,7 @@ mod tests {
             .0;
         assert_eq!(detail.drive_artifacts.len(), 2);
         let latest = detail.latest_tailor.expect("latest_tailor hydrated");
-        assert_eq!(latest.tier, "deep");
+        assert_eq!(latest.tier, "local");
         assert_eq!(latest.grounded_bullets, res.grounded_bullets);
 
         let _ = fs::remove_dir_all(profile_dir);
@@ -1329,13 +1530,24 @@ mod tests {
             "capturing-mock"
         }
 
-        fn complete<'a>(&'a self, req: AiRequest) -> BoxFuture<'a, Result<AiResponse, AppError>> {
-            self.prompts.lock().unwrap().push(req.prompt.clone());
+        fn model(&self) -> &str {
+            "mock"
+        }
+
+        fn complete<'a>(
+            &'a self,
+            req: ChatRequest,
+        ) -> BoxFuture<'a, Result<ChatResponse, AiError>> {
+            let user = req.messages.iter().find(|m| m.role == "user");
+            self.prompts
+                .lock()
+                .unwrap()
+                .push(user.map(|m| m.content.clone()).unwrap_or_default());
             MockAiProvider.complete(req)
         }
 
-        fn usage<'a>(&'a self) -> BoxFuture<'a, Result<AiUsageReport, AppError>> {
-            MockAiProvider.usage()
+        fn status<'a>(&'a self) -> BoxFuture<'a, ProviderStatus> {
+            MockAiProvider.status()
         }
     }
 
@@ -1362,9 +1574,8 @@ mod tests {
         format!("http://{addr}")
     }
 
-    fn request(tier: AiTier, instructions: &str) -> Option<Json<TailorJobRequest>> {
+    fn request(instructions: &str) -> Option<Json<TailorJobRequest>> {
         Some(Json(TailorJobRequest {
-            tier: Some(tier),
             instructions: Some(instructions.into()),
         }))
     }
@@ -1407,7 +1618,7 @@ mod tests {
             UserState(st.clone()),
             Path("job-1".into()),
             Confirm::yes(),
-            request(AiTier::Fast, " Warmer letter. "),
+            request(" Warmer letter. "),
         )
         .await
         .unwrap()
@@ -1447,7 +1658,8 @@ mod tests {
             ]
         );
         let newest = &list.versions[0];
-        assert_eq!(newest.tier, "fast");
+        assert_eq!(newest.tier, "local");
+        assert!(newest.exported);
         assert_eq!(newest.instructions.as_deref(), Some("Warmer letter."));
         assert_eq!(
             newest.standing_instructions.as_deref(),
@@ -1465,7 +1677,9 @@ mod tests {
             .await
             .unwrap()
             .0;
-        assert!(detail.resume_markdown.contains("Candidate Resume"));
+        assert!(detail
+            .resume_markdown
+            .contains("Operated Kubernetes clusters."));
         assert!(detail.cover_letter_markdown.contains("Dear Hiring Team"));
         assert_eq!(detail.grounded_bullets.len(), 1);
 
@@ -1535,7 +1749,7 @@ mod tests {
             UserState(st.clone()),
             Path("job-1".into()),
             Confirm::yes(),
-            request(AiTier::Deep, &long),
+            request(&long),
         )
         .await
         .unwrap_err();
@@ -1716,5 +1930,215 @@ mod tests {
         assert!(!message.contains("gdoc-2"), "{message}");
 
         let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    /// Answers like the mock, but the first resume item names an employer and
+    /// a year that no fact holds.
+    struct InventingAi;
+
+    impl AiProvider for InventingAi {
+        fn name(&self) -> &'static str {
+            "inventing-mock"
+        }
+
+        fn model(&self) -> &str {
+            "mock"
+        }
+
+        fn complete<'a>(
+            &'a self,
+            req: ChatRequest,
+        ) -> BoxFuture<'a, Result<ChatResponse, AiError>> {
+            Box::pin(async move {
+                let mut resp = MockAiProvider.complete(req).await?;
+                let mut out: serde_json::Value = serde_json::from_str(&resp.content).unwrap();
+                let item = &mut out["resume"]["sections"][0]["items"][0]["text"];
+                *item = format!("{} At Globex since 2019.", item.as_str().unwrap()).into();
+                resp.content = out.to_string();
+                Ok(resp)
+            })
+        }
+
+        fn status<'a>(&'a self) -> BoxFuture<'a, ProviderStatus> {
+            MockAiProvider.status()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_flagged_run_is_kept_without_docs_until_exported() {
+        let (drive_base, uploaded) = fake_drive().await;
+        let profile_dir = synthetic_profile_dir();
+        let st = build_state(
+            Arc::new(InventingAi),
+            &drive_base,
+            profile_dir.clone(),
+            true,
+        )
+        .await;
+
+        let res = tailor_job(
+            UserState(st.clone()),
+            Path("job-1".into()),
+            Confirm::yes(),
+            None,
+        )
+        .await
+        .unwrap()
+        .0;
+        assert!(!res.exported);
+        assert_eq!(res.resume_doc_url, None);
+        assert_eq!(res.grounding_flags.len(), 1, "{:#?}", res.grounding_flags);
+        assert_eq!(
+            res.grounding_flags[0].reason,
+            "not in the cited facts: 2019, Globex"
+        );
+        assert!(uploaded.lock().unwrap().is_empty());
+        // Both reserved Docs went back to the daily limit.
+        let statuses: Vec<String> =
+            sqlx::query_scalar("SELECT status FROM outside_writes ORDER BY created_at")
+                .fetch_all(&st.pool)
+                .await
+                .unwrap();
+        assert_eq!(statuses, ["released", "released"]);
+
+        let list = list_tailor_versions(UserState(st.clone()), Path("job-1".into()))
+            .await
+            .unwrap()
+            .0;
+        let held = &list.versions[0];
+        assert!(!held.exported);
+        assert_eq!(held.grounding_flags, res.grounding_flags);
+        assert!(held.resume_title.starts_with("Resume \u{2014} Example Co"));
+        assert_eq!(held.cover_letter_doc_url, None);
+
+        let path = || Path(("job-1".to_string(), res.tailor_run_id.clone()));
+        let exported = export_tailor_version(UserState(st.clone()), path(), Confirm::yes())
+            .await
+            .unwrap()
+            .0;
+        assert!(exported.exported);
+        assert_eq!(exported.number, 1);
+        assert_eq!(
+            exported.resume_doc_url.as_deref(),
+            Some("https://docs.google.com/document/d/gdoc-1/edit")
+        );
+        assert_eq!(uploaded.lock().unwrap().as_slice(), ["resume", "cover"]);
+
+        let err = export_tailor_version(UserState(st.clone()), path(), Confirm::yes())
+            .await
+            .unwrap_err();
+        assert_eq!(err.status_and_code().1, "ALREADY_EXPORTED");
+        assert_eq!(uploaded.lock().unwrap().len(), 2);
+
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    /// Every column and index of the tables 0011 rebuilds, as (table, name).
+    async fn rebuilt_shape(pool: &SqlitePool) -> HashSet<(String, String)> {
+        sqlx::query_as(
+            "SELECT m.name, c.name FROM sqlite_master m, pragma_table_info(m.name) c \
+             WHERE m.type = 'table' AND m.name IN ('evaluations', 'ai_usage_events', 'tailor_runs') \
+             UNION ALL \
+             SELECT tbl_name, name FROM sqlite_master \
+             WHERE type = 'index' AND tbl_name IN ('evaluations', 'ai_usage_events', 'tailor_runs')",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
+        .into_iter()
+        .collect()
+    }
+
+    /// EVO-10 migration 0011 over a database that already has history.
+    #[tokio::test]
+    async fn migration_0011_keeps_old_history_and_old_versions_still_load() {
+        let migrator = sqlx::migrate!("./migrations");
+        let pool = crate::db::open_pool("sqlite::memory:").await.unwrap();
+        migrator.run_to(10, &pool).await.unwrap();
+        for sql in [
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) \
+             VALUES ('old-job', 'old-key', 'https://jobs.example.com/1', 'Example Co', 'Engineer', 'manual')",
+            "INSERT INTO drive_artifacts (id, job_id, kind, drive_file_id, drive_url, title) VALUES \
+             ('a-r', 'old-job', 'resume_doc', 'd1', 'https://docs.google.com/document/d/d1/edit', 'Old resume'), \
+             ('a-c', 'old-job', 'cover_doc', 'd2', 'https://docs.google.com/document/d/d2/edit', 'Old letter')",
+            "INSERT INTO evaluations (id, job_id, tier, model, provider, overall_score, report_md) \
+             VALUES ('ev', 'old-job', 'deep', 'old-model', 'claude', 4.1, 'report')",
+            "INSERT INTO ai_usage_events (id, tier, provider, model, success, error_message, job_id, cost_usd) VALUES \
+             ('u1', 'fast', 'agy', 'old-model', 1, NULL, 'old-job', 0.5), \
+             ('u2', 'balanced', 'claude', 'old-model', 0, 'boom', NULL, NULL)",
+            "INSERT INTO tailor_runs (id, job_id, tier, provider, model, resume_artifact_id, cover_artifact_id, \
+             resume_md, cover_letter_md, grounded_bullets_json, instructions, label) VALUES \
+             ('run', 'old-job', 'deep', 'claude', 'old-model', 'a-r', 'a-c', 'resume text', 'letter text', \
+             '[{\"id\":\"b1\",\"source_file\":\"profile/experience.md\",\"text\":\"Did work.\",\"relevance_note\":\"why\"}]', \
+             '{\"one_off\":\"short\",\"standing\":\"\"}', 'Sent')",
+        ] {
+            sqlx::query(sql).execute(&pool).await.unwrap();
+        }
+        let before = rebuilt_shape(&pool).await;
+
+        migrator.run(&pool).await.unwrap();
+
+        let after = rebuilt_shape(&pool).await;
+        let lost: Vec<_> = before.difference(&after).collect();
+        assert!(lost.is_empty(), "0011 dropped {lost:?}");
+        let evaluation: (String, String, Option<f64>) =
+            sqlx::query_as("SELECT tier, model, overall_score FROM evaluations WHERE id = 'ev'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(evaluation, ("deep".into(), "old-model".into(), Some(4.1)));
+        let usage: Vec<(String, i64, Option<String>, Option<f64>)> = sqlx::query_as(
+            "SELECT id, success, outcome, cost_usd FROM ai_usage_events ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            usage,
+            [
+                ("u1".into(), 1, Some("ok".into()), Some(0.5)),
+                ("u2".into(), 0, Some("error".into()), None)
+            ]
+        );
+        let broken: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(broken, 0);
+        // The new CHECK takes 'local', and full-text search works in this SQLite.
+        sqlx::query("INSERT INTO evaluations (id, job_id, tier, model) VALUES ('ev2', 'old-job', 'local', 'm')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO profile_facts_fts (fact_id, section, text) VALUES ('f_1', 'Experience', 'Kubernetes')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let hit: String = sqlx::query_scalar(
+            "SELECT fact_id FROM profile_facts_fts WHERE profile_facts_fts MATCH 'kubernetes'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(hit, "f_1");
+
+        let st = AppState::for_test(pool, AppConfig::default(), Arc::new(MockAiProvider));
+        let detail = get_tailor_version(
+            UserState(st),
+            Path(("old-job".to_string(), "run".to_string())),
+        )
+        .await
+        .unwrap()
+        .0;
+        assert!(detail.version.exported);
+        assert_eq!(detail.version.tier, "deep");
+        assert_eq!(detail.version.label.as_deref(), Some("Sent"));
+        assert_eq!(detail.version.instructions.as_deref(), Some("short"));
+        assert_eq!(detail.version.resume_title, "Old resume");
+        assert_eq!(detail.version.prompt_version, None);
+        assert!(detail.version.grounding_flags.is_empty());
+        assert_eq!(detail.resume_markdown, "resume text");
+        assert_eq!(detail.grounded_bullets[0].id, "b1");
+        assert_eq!(detail.grounded_bullets[0].relevance_note, "why");
     }
 }

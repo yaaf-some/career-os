@@ -1,13 +1,12 @@
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
 
 use sqlx::SqlitePool;
 
 use crate::{
     ai::{
-        build_project_doc_digest_prompt, build_triage_batch_prompt,
-        parse_project_doc_digest_response, parse_triage_batch_response, AiProvider, AiRequest,
-        AiResponse, AiRouting, AiTier, ProjectDocDigest, TriageJobInput, TriageScoreItem,
-        AI_DISABLED_MESSAGE, AI_ROUTING_KEY,
+        doc_digest_user, job_score_user, job_score_vars, AiProvider, AiTask, DocDigestOutput,
+        JobScoreOutput, Outcome, ProjectDocDigest, Routed, TriageJobInput, TriageScoreItem, Wait,
+        AI_DISABLED_MESSAGE,
     },
     config::AppConfig,
     crypto::TokenCipher,
@@ -96,59 +95,20 @@ pub struct IngestOutcome {
     pub duplicates: i64,
 }
 
-/// One row of `ai_usage_events`.
+/// One row of `ai_usage_events`: the audit of one AI call (EVO-10).
 #[derive(Debug, Clone)]
 pub struct AiUsageRecord<'a> {
-    pub tier: AiTier,
+    pub task: AiTask,
     pub provider: &'a str,
     pub model: &'a str,
+    pub prompt_version: &'a str,
+    pub think: bool,
     pub prompt_tokens: Option<i64>,
     pub completion_tokens: Option<i64>,
-    pub cost_usd: Option<f64>,
     pub latency_ms: i64,
-    pub success: bool,
+    pub outcome: Outcome,
     pub error_message: Option<&'a str>,
     pub job_id: Option<&'a str>,
-}
-
-impl<'a> AiUsageRecord<'a> {
-    pub fn success(tier: AiTier, resp: &'a AiResponse, job_id: Option<&'a str>) -> Self {
-        Self {
-            tier,
-            provider: &resp.provider,
-            model: &resp.model,
-            prompt_tokens: resp.prompt_tokens.map(i64::from),
-            completion_tokens: resp.completion_tokens.map(i64::from),
-            cost_usd: resp.cost_usd,
-            latency_ms: resp.latency_ms as i64,
-            success: true,
-            error_message: None,
-            job_id,
-        }
-    }
-
-    /// The provider that failed isn't known here (the bridge tried one or two CLIs),
-    /// so failures are recorded under the API-side provider name.
-    pub fn failure(
-        tier: AiTier,
-        provider: &'a str,
-        latency_ms: i64,
-        error_message: &'a str,
-        job_id: Option<&'a str>,
-    ) -> Self {
-        Self {
-            tier,
-            provider,
-            model: "unknown",
-            prompt_tokens: None,
-            completion_tokens: None,
-            cost_usd: None,
-            latency_ms,
-            success: false,
-            error_message: Some(error_message),
-            job_id,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -164,6 +124,8 @@ pub struct ScoreBatchOutcome {
     pub items: Vec<TriageScoreItem>,
     pub provider: String,
     pub model: String,
+    /// The local model was down or busy: the rest wait for the next batch.
+    pub queued: bool,
 }
 
 impl AppState {
@@ -314,7 +276,14 @@ impl AppState {
         Ok(res.rows_affected() > 0)
     }
 
-    pub async fn score_pending_batch(&self, limit: i64) -> Result<ScoreBatchOutcome, AppError> {
+    /// Scores up to `limit` waiting jobs, one model call per job (a batch of
+    /// postings does not fit a small model's context). When the local model is
+    /// down or busy, batch work stops and the rest wait for the next run.
+    pub async fn score_pending_batch(
+        &self,
+        limit: i64,
+        wait: Wait,
+    ) -> Result<ScoreBatchOutcome, AppError> {
         #[derive(sqlx::FromRow)]
         struct PendingJobRow {
             id: String,
@@ -326,7 +295,8 @@ impl AppState {
         }
 
         if !self.ai.is_enabled() {
-            return Err(AppError::ServiceUnavailable(
+            return Err(AppError::ServiceUnavailableCode(
+                "LOCAL_AI_UNAVAILABLE",
                 AI_DISABLED_MESSAGE.to_string(),
             ));
         }
@@ -349,26 +319,10 @@ impl AppState {
                 scored: 0,
                 items: Vec::new(),
                 provider: self.ai.name().to_string(),
-                model: "none".to_string(),
+                model: self.ai.model().to_string(),
+                queued: false,
             });
         }
-
-        // What each job's description said when it was sent for scoring.
-        let scored_texts: std::collections::HashMap<String, String> = rows
-            .iter()
-            .map(|r| (r.id.clone(), r.jd_text.clone().unwrap_or_default()))
-            .collect();
-        let inputs: Vec<TriageJobInput> = rows
-            .into_iter()
-            .map(|r| TriageJobInput {
-                id: r.id,
-                company: r.company,
-                title: r.title,
-                location: r.location,
-                workplace_type: r.workplace_type,
-                jd_snippet: r.jd_text.unwrap_or_default(),
-            })
-            .collect();
 
         let profile =
             crate::profile::load_effective_profile(&self.pool, &self.config.data_dir).await;
@@ -378,62 +332,61 @@ impl AppState {
         let profile_summary = compiled_digest
             .as_deref()
             .or(self.config.profile_summary.as_deref())
-            .unwrap_or("Senior systems/backend engineer evaluating role fit.");
-        let (system_prompt, prompt) = build_triage_batch_prompt(profile_summary, &weights, &inputs);
+            .unwrap_or("Senior systems/backend engineer evaluating role fit.")
+            .to_string();
+        let vars = job_score_vars(&weights);
 
-        let routing = self.ai_routing().await;
-        let started = Instant::now();
-        let req = AiRequest {
-            tier: AiTier::Fast,
-            system_prompt: Some(system_prompt),
-            prompt,
-            max_tokens: Some(2000),
-            temperature: Some(0.1),
-            json_mode: true,
-            timeout_secs: Some(150),
-            routing_mode: Some(routing.mode),
-            primary: None,
-            allow_failover: true,
+        let mut outcome = ScoreBatchOutcome {
+            scored: 0,
+            items: Vec::new(),
+            provider: self.ai.name().to_string(),
+            model: self.ai.model().to_string(),
+            queued: false,
         };
-
-        let resp = match self.ai.complete(req).await {
-            Ok(r) => r,
-            Err(err) => {
-                let msg = err.to_string();
-                let _ = self
-                    .record_ai_usage(AiUsageRecord::failure(
-                        AiTier::Fast,
-                        self.ai.name(),
-                        started.elapsed().as_millis() as i64,
-                        &msg,
-                        None,
-                    ))
-                    .await;
-                return Err(err);
-            }
-        };
-
-        let _ = self
-            .record_ai_usage(AiUsageRecord::success(AiTier::Fast, &resp, None))
-            .await;
-
-        let items = parse_triage_batch_response(&resp.content)?;
-        let now = now_iso();
-        let mut updated_count = 0usize;
-
-        for item in &items {
-            // The model may only score jobs it was given.
-            let Some(scored_text) = scored_texts.get(&item.job_id) else {
-                continue;
+        let mut last_error = None;
+        for row in rows {
+            // What the description said when it was sent, to notice an edit meanwhile.
+            let scored_text = row.jd_text.clone().unwrap_or_default();
+            let job_id = row.id.clone();
+            let user = job_score_user(
+                &profile_summary,
+                &TriageJobInput {
+                    id: row.id,
+                    company: row.company,
+                    title: row.title,
+                    location: row.location,
+                    workplace_type: row.workplace_type,
+                    jd_snippet: scored_text.clone(),
+                },
+            );
+            let done = match self
+                .ai_complete::<JobScoreOutput>(&vars, &user, Some(&job_id), wait)
+                .await
+            {
+                Ok(Routed::Done(done)) => done,
+                Ok(Routed::QueuedLocal { reason }) => {
+                    tracing::info!(%reason, "local AI unavailable; scoring waits for the next batch");
+                    outcome.queued = true;
+                    break;
+                }
+                // Interactive: tell the user at once (offline, busy).
+                Err(err @ AppError::ServiceUnavailableCode(..)) => return Err(err),
+                Err(err) => {
+                    tracing::warn!(job_id = %job_id, error = %err, "scoring one job failed");
+                    last_error = Some(err);
+                    continue;
+                }
             };
+            outcome.provider = done.provider.clone();
+            outcome.model = done.model.clone();
+            let item = done.value.into_item(&job_id, &weights);
             let next_status = if item.recommended_status == "skipped" {
                 "skipped"
             } else {
                 "pending_triage"
             };
             let tier1_json =
-                serde_json::to_string(item).map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
-
+                serde_json::to_string(&item).map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
             let res = sqlx::query(
                 r#"
                 UPDATE jobs
@@ -448,23 +401,23 @@ impl AppState {
             .bind(item.score)
             .bind(tier1_json)
             .bind(next_status)
-            .bind(&now)
-            .bind(&item.job_id)
-            .bind(scored_text)
+            .bind(now_iso())
+            .bind(&job_id)
+            .bind(&scored_text)
             .execute(&self.pool)
             .await?;
-
             if res.rows_affected() > 0 {
-                updated_count += 1;
+                outcome.scored += 1;
+            }
+            outcome.items.push(item);
+        }
+        // Every job failed: say why instead of reporting zero.
+        if outcome.items.is_empty() && !outcome.queued {
+            if let Some(err) = last_error {
+                return Err(err);
             }
         }
-
-        Ok(ScoreBatchOutcome {
-            scored: updated_count,
-            items,
-            provider: resp.provider,
-            model: resp.model,
-        })
+        Ok(outcome)
     }
 
     /// Adds a line to a job's history. `kind` is `triage` or `stage`.
@@ -490,55 +443,33 @@ impl AppState {
         Ok(())
     }
 
-    pub async fn record_ai_usage(&self, rec: AiUsageRecord<'_>) -> Result<(), AppError> {
+    pub async fn record_ai_usage(&self, rec: &AiUsageRecord<'_>) -> Result<(), AppError> {
         sqlx::query(
             r#"
             INSERT INTO ai_usage_events (
-                id, tier, provider, model, prompt_tokens, completion_tokens, cost_usd,
-                latency_ms, success, error_message, job_id, created_at
+                id, tier, provider, model, prompt_tokens, completion_tokens, latency_ms,
+                success, error_message, job_id, created_at, task, outcome, prompt_version, think
             )
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+            VALUES (?1, 'local', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
             "#,
         )
         .bind(new_id())
-        .bind(rec.tier.as_str())
         .bind(rec.provider)
         .bind(rec.model)
         .bind(rec.prompt_tokens)
         .bind(rec.completion_tokens)
-        .bind(rec.cost_usd)
         .bind(rec.latency_ms)
-        .bind(if rec.success { 1_i64 } else { 0_i64 })
+        .bind(i64::from(rec.outcome.is_success()))
         .bind(rec.error_message)
         .bind(rec.job_id)
         .bind(now_iso())
+        .bind(rec.task.as_str())
+        .bind(rec.outcome.as_str())
+        .bind(rec.prompt_version)
+        .bind(i64::from(rec.think))
         .execute(&self.pool)
         .await?;
         Ok(())
-    }
-
-    /// Routing from Settings. A missing or unreadable value falls back to defaults: a bad
-    /// settings row must never make AI routes fail.
-    pub async fn ai_routing(&self) -> AiRouting {
-        let raw: Option<String> =
-            match sqlx::query_scalar("SELECT value_json FROM settings WHERE key = ?1")
-                .bind(AI_ROUTING_KEY)
-                .fetch_optional(&self.pool)
-                .await
-            {
-                Ok(v) => v,
-                Err(err) => {
-                    tracing::warn!(error = %err, "cannot read ai_routing; using defaults");
-                    None
-                }
-            };
-        match raw {
-            None => AiRouting::default(),
-            Some(raw) => AiRouting::from_stored_json(&raw).unwrap_or_else(|err| {
-                tracing::warn!(error = %err, "invalid ai_routing setting; using defaults");
-                AiRouting::default()
-            }),
-        }
     }
 
     /// A valid Google access token, refreshing it if needed; `None` when Google
@@ -765,7 +696,8 @@ impl AppState {
         crate::profile::drive_docs::prune_project_docs(&self.pool, &keep).await?;
 
         let mut outcome = ProjectDocsSyncOutcome::default();
-        let routing = self.ai_routing().await;
+        // Once the local model is down, the remaining digests wait for the next sync.
+        let mut ai_queued = false;
 
         for file in files {
             let existing: Option<(Option<String>, Option<String>)> = sqlx::query_as(
@@ -831,57 +763,33 @@ impl AppState {
             let needs_digest = existing.is_none()
                 || modified_changed
                 || existing.is_some_and(|(_, d)| d.is_none());
-            if needs_digest && self.ai.is_enabled() && !raw_markdown.trim().is_empty() {
-                let (sys, usr) = build_project_doc_digest_prompt(&file.name, &raw_markdown);
-                let started = Instant::now();
-                let req = AiRequest {
-                    tier: AiTier::Fast,
-                    system_prompt: Some(sys),
-                    prompt: usr,
-                    max_tokens: Some(1000),
-                    temperature: Some(0.1),
-                    json_mode: true,
-                    timeout_secs: Some(60),
-                    routing_mode: Some(routing.mode),
-                    primary: None,
-                    allow_failover: true,
-                };
-                match self.ai.complete(req).await {
-                    Ok(resp) => {
-                        let _ = self
-                            .record_ai_usage(AiUsageRecord::success(AiTier::Fast, &resp, None))
-                            .await;
-                        match parse_project_doc_digest_response(&resp.content) {
-                            Ok(digest) => {
-                                if let Ok(digest_json) = serde_json::to_string(&digest) {
-                                    sqlx::query(
-                                        "UPDATE project_docs SET digest_json = ?1, digested_at = ?2 WHERE drive_file_id = ?3",
-                                    )
-                                    .bind(digest_json)
-                                    .bind(now_iso())
-                                    .bind(&file.id)
-                                    .execute(&self.pool)
-                                    .await?;
-                                    outcome.docs_digested += 1;
-                                }
-                            }
-                            Err(err) => {
-                                tracing::warn!(title = %file.name, error = %err, "invalid project doc digest JSON");
-                            }
+            if needs_digest && !ai_queued && self.ai.is_enabled() && !raw_markdown.trim().is_empty()
+            {
+                let user = doc_digest_user(&file.name, &raw_markdown);
+                match self
+                    .ai_complete::<DocDigestOutput>(&[], &user, None, Wait::Batch)
+                    .await
+                {
+                    Ok(Routed::Done(done)) => {
+                        let digest = ProjectDocDigest::from(done.value);
+                        if let Ok(digest_json) = serde_json::to_string(&digest) {
+                            sqlx::query(
+                                "UPDATE project_docs SET digest_json = ?1, digested_at = ?2 WHERE drive_file_id = ?3",
+                            )
+                            .bind(digest_json)
+                            .bind(now_iso())
+                            .bind(&file.id)
+                            .execute(&self.pool)
+                            .await?;
+                            outcome.docs_digested += 1;
                         }
                     }
+                    Ok(Routed::QueuedLocal { reason }) => {
+                        tracing::info!(%reason, "local AI unavailable; project doc digests wait for the next sync");
+                        ai_queued = true;
+                    }
                     Err(err) => {
-                        let msg = err.to_string();
-                        let _ = self
-                            .record_ai_usage(AiUsageRecord::failure(
-                                AiTier::Fast,
-                                self.ai.name(),
-                                started.elapsed().as_millis() as i64,
-                                &msg,
-                                None,
-                            ))
-                            .await;
-                        tracing::warn!(title = %file.name, error = %msg, "failed to digest project doc");
+                        tracing::warn!(title = %file.name, error = %err, "failed to digest project doc");
                     }
                 }
             }

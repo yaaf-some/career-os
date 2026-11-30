@@ -10,7 +10,6 @@ import {
   Confetti,
   Notice,
   PaperSheet,
-  SegmentedControl,
   Skeleton,
   useToast,
 } from '@/components/ui';
@@ -20,11 +19,9 @@ import { LeftoverDocs, VersionList } from './VersionList';
 import { VersionPanel } from './VersionPanel';
 import {
   MAX_INSTRUCTION_CHARS,
-  TAILOR_TIERS,
   charCount,
   useGenerateVersionMutation,
   useTailorVersionsQuery,
-  type TailorTier,
 } from './api';
 
 function describeGenerateError(err: Error): string {
@@ -45,7 +42,6 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
   const versionsQuery = useTailorVersionsQuery(job.id, connectionLost);
   const generating = generate.isPending || Boolean(versionsQuery.data?.generating);
   const { showToast } = useToast();
-  const [tier, setTier] = useState<TailorTier>('deep');
   const [instructions, setInstructions] = useState('');
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [newId, setNewId] = useState<string | null>(null);
@@ -73,15 +69,19 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
   const run = () => {
     setConfirming(false);
     generate.mutate(
-      { tier, instructions, idempotencyKey: confirmKey.current },
+      { instructions, idempotencyKey: confirmKey.current },
       {
         onSuccess: (res) => {
           setPickedId(res.tailor_run_id);
-          setNewId(res.tailor_run_id);
-          showToast({
-            tone: 'success',
-            message: `Tailored Google Docs ready for ${job.company}`,
-          });
+          if (res.exported) {
+            setNewId(res.tailor_run_id);
+            showToast({
+              tone: 'success',
+              message: `Tailored Google Docs ready for ${job.company}`,
+            });
+          } else {
+            showToast({ tone: 'warning', message: 'Saved for review. No Docs were created yet.' });
+          }
         },
       },
     );
@@ -92,7 +92,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
       <ConfirmDialog
         open={confirming}
         title="Create 2 new Google Docs?"
-        description={`This writes a resume and a cover letter for ${job.company} as 2 new Docs in ${where} (set in Settings → Connections; Docs never go to the top of My Drive). Your existing Docs are not changed.`}
+        description={`This writes a resume and a cover letter for ${job.company} as 2 new Docs in ${where} (set in Settings → Connections; Docs never go to the top of My Drive). Your existing Docs are not changed. If the draft claims something your profile facts do not support, it is saved for you to review and no Docs are made.`}
         confirmLabel="Create Docs"
         onConfirm={run}
         onCancel={() => setConfirming(false)}
@@ -103,27 +103,13 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
         <div>
           <h3 className="text-sm font-medium">Tailor Resume &amp; Cover Letter</h3>
           <p className="text-xs text-[var(--wp-muted)]">
-            Strictly grounded in <code className="font-mono-meta">profile/</code> &amp; synced
-            project docs.
+            Written by your local model from your own facts in{' '}
+            <code className="font-mono-meta">profile/</code> &amp; synced project docs.
           </p>
         </div>
 
         <OneOffInstructions value={instructions} onChange={setInstructions} />
         <StandingInstructions />
-
-        <div className="space-y-1.5">
-          <div className="text-xs font-medium">AI tier</div>
-          <SegmentedControl
-            ariaLabel="AI tier"
-            fullWidth
-            value={tier}
-            onValueChange={setTier}
-            options={TAILOR_TIERS}
-          />
-          <p className="text-xs text-[var(--wp-muted)]">
-            Deep writes the most carefully and uses the most quota.
-          </p>
-        </div>
 
         <Button
           variant="primary"
@@ -143,7 +129,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
         <p role="status" className="text-xs text-[var(--wp-muted)]">
           {generating
             ? 'Writing your resume and cover letter. This can take a few minutes.'
-            : 'Each run creates two new Google Docs. Earlier Docs are never changed.'}
+            : 'A draft that passes the fact check becomes two new Google Docs. Earlier Docs are never changed.'}
         </p>
 
         {generate.isError ? (

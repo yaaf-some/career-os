@@ -107,6 +107,9 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                             if let Err(err) = run_daily_social_scan(&user_state).await {
                                 tracing::error!(user_id = %user_id, error = %err, "daily social scan failed");
                             }
+                            if let Err(err) = user_state.purge_ai_cache().await {
+                                tracing::warn!(user_id = %user_id, error = %err, "AI cache purge failed");
+                            }
                         }
                     }
                     _ = rx.changed() => {
@@ -232,10 +235,12 @@ pub async fn run_google_sync(state: &AppState) -> Result<SyncRunRecord, AppError
     Ok(run)
 }
 
-/// Hourly fast triage scoring of pending jobs (skipped when AI is disabled).
+/// Hourly triage scoring of pending jobs on the local model (skipped when AI
+/// is off). When the model is down or busy the run ends `partial` and the
+/// jobs stay `pending_scoring` for the next hour.
 pub async fn run_hourly_scoring(state: &AppState) -> Result<(), AppError> {
     if !state.ai.is_enabled() {
-        tracing::warn!("AI bridge not configured; skipping hourly tier-1 scoring");
+        tracing::warn!("local AI not configured; skipping hourly tier-1 scoring");
         return Ok(());
     }
 
@@ -248,14 +253,24 @@ pub async fn run_hourly_scoring(state: &AppState) -> Result<(), AppError> {
     .execute(&state.pool)
     .await?;
 
-    match state.score_pending_batch(10).await {
+    match state.score_pending_batch(10, crate::ai::Wait::Batch).await {
         Ok(outcome) => {
+            let (status, note) = if outcome.queued {
+                (
+                    "partial",
+                    Some("local AI unavailable or busy; the rest waits for the next run"),
+                )
+            } else {
+                ("succeeded", None)
+            };
             sqlx::query(
-                "UPDATE sync_runs SET status = 'succeeded', items_fetched = ?1, items_ingested = ?1, finished_at = ?2 WHERE id = ?3",
+                "UPDATE sync_runs SET status = ?4, items_fetched = ?1, items_ingested = ?1, finished_at = ?2, error_message = ?5 WHERE id = ?3",
             )
             .bind(outcome.scored as i64)
             .bind(now_iso())
             .bind(&score_run_id)
+            .bind(status)
+            .bind(note)
             .execute(&state.pool)
             .await?;
         }

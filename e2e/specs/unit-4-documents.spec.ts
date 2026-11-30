@@ -83,9 +83,12 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
   const version = (number: number, extra: object = {}) => ({
     id: `run-${number}`,
     number,
-    tier: 'deep',
-    provider: 'claude',
+    tier: 'local',
+    provider: 'ollama',
     model: 'a-rather-long-model-name-that-has-to-wrap',
+    prompt_version: 'tailor/v1',
+    exported: true,
+    grounding_flags: [],
     created_at: `2026-11-2${number}T18:30:00Z`,
     label: null,
     instructions: null,
@@ -101,7 +104,7 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
       instructions: 'Lead with the platform work.\nKeep the letter short.',
       standing_instructions: 'Plain language, no buzzwords.',
     }),
-    version(1, { tier: 'balanced' }),
+    version(1),
   ];
   const resume = [
     '# Sample Candidate',
@@ -118,9 +121,9 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
     const runId = /\/runs\/([^/]+)$/.exec(path)?.[1];
     if (path.endsWith('/tailor') && request.method() === 'POST') {
       const body = request.postDataJSON();
-      expect(body).toEqual({ tier: 'balanced', instructions: 'Warmer letter.' });
-      versions = [version(3, { tier: body.tier, instructions: body.instructions }), ...versions];
-      return route.fulfill({ json: { tailor_run_id: 'run-3' } });
+      expect(body).toEqual({ instructions: 'Warmer letter.' });
+      versions = [version(3, { instructions: body.instructions }), ...versions];
+      return route.fulfill({ json: { tailor_run_id: 'run-3', exported: true, grounding_flags: [] } });
     }
     if (path.endsWith('/runs')) {
       return route.fulfill({
@@ -193,7 +196,6 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
   ).toBeVisible();
 
   await tab.getByRole('textbox', { name: 'Instructions for this version' }).fill('Warmer letter.');
-  await tab.getByRole('radio', { name: 'Balanced' }).click();
   await tab.getByRole('button', { name: 'Regenerate Docs' }).click();
   await page.getByRole('button', { name: 'Create Docs' }).click();
   await expect(panel.getByRole('heading', { name: 'Version 3' })).toBeVisible();

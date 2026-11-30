@@ -29,9 +29,9 @@ pub struct AppConfig {
     pub env_error: Option<String>,
     pub exempt_local_google_callback: bool,
     pub token_encryption_key: Option<String>,
-    pub ai_bridge_url: Option<String>,
-    pub ai_bridge_token: Option<String>,
     pub ai_demo_mode: bool,
+    /// Local model settings (EVO-10). `AI_LOCAL_URL` unset means AI is off.
+    pub ai_local: LocalAiConfig,
     pub google_client_id: Option<String>,
     pub google_client_secret: Option<String>,
     pub google_redirect_uri: Option<String>,
@@ -45,8 +45,6 @@ pub struct AppConfig {
     pub cors_origin: Option<String>,
     pub scheduler_enabled: bool,
     pub profile_summary: Option<String>,
-    /// Optional daily agy call budget shown in the Usage Bar.
-    pub ai_agy_daily_call_limit: Option<i64>,
     /// Hours between scheduled Google syncs (`GOOGLE_SYNC_INTERVAL_HOURS`, 1–168, default 12).
     pub google_sync_interval_hours: u64,
     /// Scanner sidecar base URL (`SCANNER_URL`, e.g. `http://scanner:8081`).
@@ -114,6 +112,98 @@ impl OutsideWriteLimits {
     }
 }
 
+/// The local model (Ollama, native API) and the harness around it (EVO-10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalAiConfig {
+    /// `AI_LOCAL_URL`, e.g. `http://host.docker.internal:11434`. Unset: AI off.
+    pub url: Option<String>,
+    /// `AI_LOCAL_MODEL`, an Ollama tag.
+    pub model: String,
+    /// `AI_LOCAL_NUM_CTX`: context window sent with every request.
+    pub num_ctx: u32,
+    /// `AI_LOCAL_TIMEOUT_SECS`: one model call, including a cold load.
+    pub timeout_secs: u64,
+    /// `LOCAL_LLM_CONCURRENCY`: model calls at once, shared by every user.
+    pub concurrency: usize,
+    /// `AI_LOCAL_SLOT_WAIT_SECS`: how long an interactive call waits for a slot.
+    pub slot_wait_secs: u64,
+    /// `AI_CACHE_TTL_HOURS`: `0` turns the response cache off.
+    pub cache_ttl_hours: u64,
+    /// `AI_FACTS_TOP_K`: profile facts offered to a tailor run.
+    pub facts_top_k: usize,
+}
+
+pub const DEFAULT_LOCAL_MODEL: &str = "qwen3.5:9b";
+pub const DEFAULT_LOCAL_NUM_CTX: u32 = 8192;
+
+impl Default for LocalAiConfig {
+    fn default() -> Self {
+        Self {
+            url: None,
+            model: DEFAULT_LOCAL_MODEL.to_string(),
+            num_ctx: DEFAULT_LOCAL_NUM_CTX,
+            timeout_secs: 300,
+            concurrency: 1,
+            slot_wait_secs: 60,
+            cache_ttl_hours: 168,
+            facts_top_k: 25,
+        }
+    }
+}
+
+impl LocalAiConfig {
+    fn from_env() -> Self {
+        Self::from_lookup(env_non_empty)
+    }
+
+    fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
+        let d = Self::default();
+        let num = |key: &str| get(key).and_then(|v| v.trim().parse::<u64>().ok());
+        Self {
+            url: get("AI_LOCAL_URL").map(|u| u.trim_end_matches('/').to_string()),
+            model: get("AI_LOCAL_MODEL").unwrap_or(d.model),
+            num_ctx: num("AI_LOCAL_NUM_CTX")
+                .map(|v| v.clamp(2048, 131_072) as u32)
+                .unwrap_or(d.num_ctx),
+            timeout_secs: num("AI_LOCAL_TIMEOUT_SECS")
+                .map(|v| v.clamp(10, 1800))
+                .unwrap_or(d.timeout_secs),
+            concurrency: num("LOCAL_LLM_CONCURRENCY")
+                .map(|v| v.clamp(1, 4) as usize)
+                .unwrap_or(d.concurrency),
+            slot_wait_secs: num("AI_LOCAL_SLOT_WAIT_SECS")
+                .map(|v| v.min(600))
+                .unwrap_or(d.slot_wait_secs),
+            cache_ttl_hours: num("AI_CACHE_TTL_HOURS")
+                .map(|v| v.min(24 * 90))
+                .unwrap_or(d.cache_ttl_hours),
+            facts_top_k: num("AI_FACTS_TOP_K")
+                .map(|v| v.clamp(5, 100) as usize)
+                .unwrap_or(d.facts_top_k),
+        }
+    }
+}
+
+/// Ollama's hosted models run off the host: prompts would leave the Mac.
+pub fn is_cloud_model(model: &str) -> bool {
+    let m = model.trim().to_ascii_lowercase();
+    m.ends_with(":cloud") || m.ends_with("-cloud") || m.contains("-cloud:")
+}
+
+/// Settings from the removed ai-bridge (EVO-10). Still set means a stale `.env`.
+pub const LEGACY_AI_ENV: [&str; 3] = [
+    "AI_BRIDGE_URL",
+    "AI_BRIDGE_TOKEN",
+    "AI_AGY_DAILY_CALL_LIMIT",
+];
+
+pub fn legacy_ai_env_set() -> Vec<&'static str> {
+    LEGACY_AI_ENV
+        .into_iter()
+        .filter(|k| env_non_empty(k).is_some())
+        .collect()
+}
+
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
@@ -127,9 +217,8 @@ impl Default for AppConfig {
             env_error: None,
             exempt_local_google_callback: true,
             token_encryption_key: None,
-            ai_bridge_url: None,
-            ai_bridge_token: None,
             ai_demo_mode: false,
+            ai_local: LocalAiConfig::default(),
             google_client_id: None,
             google_client_secret: None,
             google_redirect_uri: None,
@@ -143,7 +232,6 @@ impl Default for AppConfig {
             cors_origin: None,
             scheduler_enabled: true,
             profile_summary: None,
-            ai_agy_daily_call_limit: None,
             google_sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
             scanner_url: None,
             auth_open: true,
@@ -199,9 +287,8 @@ impl AppConfig {
             exempt_local_google_callback: env_bool("EXEMPT_LOCAL_GOOGLE_CALLBACK", true),
             token_encryption_key: env_non_empty("CAREER_OS_TOKEN_KEY")
                 .or_else(|| env_non_empty("TOKEN_ENCRYPTION_KEY")),
-            ai_bridge_url: env_non_empty("AI_BRIDGE_URL"),
-            ai_bridge_token: env_non_empty("AI_BRIDGE_TOKEN"),
             ai_demo_mode: env_bool("AI_DEMO_MODE", false),
+            ai_local: LocalAiConfig::from_env(),
             google_client_id: env_non_empty("GOOGLE_CLIENT_ID"),
             google_client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
             google_redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
@@ -215,9 +302,6 @@ impl AppConfig {
             cors_origin: env_non_empty("CAREER_OS_CORS_ORIGIN"),
             scheduler_enabled: env_bool("CAREER_OS_SCHEDULER_ENABLED", true),
             profile_summary: env_non_empty("CAREER_OS_PROFILE_SUMMARY"),
-            ai_agy_daily_call_limit: env_non_empty("AI_AGY_DAILY_CALL_LIMIT")
-                .and_then(|v| v.parse::<i64>().ok())
-                .filter(|v| *v > 0),
             scanner_url: env_non_empty("SCANNER_URL"),
             google_sync_interval_hours: parse_sync_interval(
                 env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
@@ -267,6 +351,12 @@ impl AppConfig {
                     self.allowed_auth_user_var
                 ));
             }
+        }
+        if is_cloud_model(&self.ai_local.model) {
+            return Err(format!(
+                "AI_LOCAL_MODEL={} is an Ollama cloud model: prompts would leave this machine. Use a local model.",
+                self.ai_local.model
+            ));
         }
         if let (Some(out), Some(projects)) = (
             self.google_drive_output_folder_id.as_deref(),
@@ -505,6 +595,49 @@ mod tests {
             ..prod(Some("owner@household.invalid"))
         };
         assert!(same_folders.validate_startup().is_err());
+    }
+
+    #[test]
+    fn local_ai_defaults_and_cloud_refusal() {
+        let d = LocalAiConfig::default();
+        assert_eq!(d.url, None);
+        assert_eq!(d.model, "qwen3.5:9b");
+        assert_eq!((d.num_ctx, d.concurrency, d.slot_wait_secs), (8192, 1, 60));
+        assert_eq!(
+            (d.timeout_secs, d.cache_ttl_hours, d.facts_top_k),
+            (300, 168, 25)
+        );
+
+        for cloud in [
+            "gpt-oss:120b-cloud",
+            "qwen3:cloud",
+            "deepseek-v3.1:671b-cloud",
+        ] {
+            assert!(is_cloud_model(cloud), "{cloud}");
+        }
+        for local in ["qwen3.5:9b", "gemma4:e4b", "cloudy-model:7b"] {
+            assert!(!is_cloud_model(local), "{local}");
+        }
+        let parsed = LocalAiConfig::from_lookup(|k| match k {
+            "AI_LOCAL_URL" => Some("http://127.0.0.1:11434/".into()),
+            "LOCAL_LLM_CONCURRENCY" => Some("0".into()),
+            "AI_LOCAL_NUM_CTX" => Some("100".into()),
+            "AI_FACTS_TOP_K" => Some("abc".into()),
+            _ => None,
+        });
+        assert_eq!(parsed.url.as_deref(), Some("http://127.0.0.1:11434"));
+        assert_eq!(parsed.concurrency, 1);
+        assert_eq!(parsed.num_ctx, 2048);
+        assert_eq!(parsed.facts_top_k, 25);
+
+        let cloud = AppConfig {
+            ai_local: LocalAiConfig {
+                model: "qwen3:cloud".into(),
+                ..LocalAiConfig::default()
+            },
+            ..prod(Some("owner@household.invalid"))
+        };
+        assert!(cloud.validate_startup().is_err());
     }
 
     #[test]

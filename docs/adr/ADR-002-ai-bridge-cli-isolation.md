@@ -1,6 +1,6 @@
 # ADR-002: Tool-less, Isolated CLI Invocation in the Host ai-bridge
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-007](ADR-007-local-only-ai.md) (EVO-10). The app no longer calls the bridge; EVO-10b deletes it. ADR-007 keeps the no-tools rule.
 - **Date:** 2026-11-27
 - **Change:** JOB-5 (`project/changes/archive/JOB-5-ai-bridge/`)
 

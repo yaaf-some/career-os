@@ -2,7 +2,7 @@
 
 Self-hosted, single-user job-search operating system built for Apple Silicon and Linux via Docker Compose over Tailscale.
 
-`career-os` pairs a Rust/Axum API + SQLite WAL core with a React 19 PWA, a containerized ATS/portal scanner, and a host-side AI bridge (`launchd`) that invokes your local CLI agent (`claude -p` or `agy -p`) without embedding LLM API keys inside containers.
+`career-os` pairs a Rust/Axum API + SQLite WAL core with a React 19 PWA, a containerized ATS/portal scanner, and a local model served by Ollama on the host, so prompts and profile data never leave the machine.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ flowchart LR
     TS -->|127.0.0.1:8080| App["career-os-app (Docker)\nAxum API + React 19 PWA"]
     App -->|SQLite WAL| DB[("career-os.db\n(/var/lib/career-os)")]
     App -->|http://scanner:8081| Scanner["career-os-scanner (Docker)\nATS & Portal Scanner"]
-    App -->|http://host.docker.internal:8787\nBearer AI_BRIDGE_TOKEN| Bridge["ai-bridge (macOS host / launchd)\nclaude -p / agy -p"]
+    App -->|http://host.docker.internal:11434| Ollama["Ollama (macOS host / launchd)\nlocal model, loopback only"]
     App -->|OAuth2 / encrypted tokens| Google["Google Workspace\n(Gmail / Calendar)"]
 ```
 
@@ -22,7 +22,7 @@ flowchart LR
 - **Rust + SQLite WAL backend:** Fast, low-footprint Axum service with encrypted OAuth token storage (`TOKEN_ENCRYPTION_KEY`) and structured pipeline/application state.
 - **Job workspace PWA:** A mobile-first React 19 app served by Axum (`STATIC_DIR=/app/static`): searchable job list and drag board, a page per job (overview, fit, activity, resume and letter versions), a swipe or list triage deck, a Today page with follow-ups and a weekly goal, sources and scoring rules edited in the app, and your files (generated Docs and profile Docs). Light and dark, accent colors, command palette.
 - **Isolated scanner sidecar:** Internal-only Node.js container (`scanner:8081`) for zero-LLM-cost portal and ATS scraping.
-- **Host AI bridge:** Small Rust `launchd` service that runs your local `claude` / `agy` CLI with tools disabled, reachable from the app at `host.docker.internal:8787`.
+- **Local AI only:** Scoring, evaluation, digests and tailoring run on a local model in Ollama ([ADR-007](docs/adr/ADR-007-local-only-ai.md)). Answers are schema-checked, and a tailored resume must cite your own profile facts or it is held back for review.
 - **Source-of-truth discipline:** Fact-grounded resume and outreach generation with strict separation between system code and private candidate data.
 
 ## Quickstart
@@ -36,7 +36,7 @@ cp .env.example .env
 Edit `.env` and set at minimum:
 - `ALLOWED_AUTH_USER` — your Tailscale login (`tailscale status --json` → your `LoginName`, e.g. `you@example.com`). The older name `ALLOWED_TAILSCALE_USER` still works. Other users on your tailnet get 403 unless you add them in the app.
 - `AUTH_USER_HEADER` — optional, default `Tailscale-User-Login`. Change it only to a header your proxy always replaces (see `docs/trust.md`).
-- `AI_BRIDGE_TOKEN` — the shared secret from step 3 (`openssl rand -hex 32`); leave empty until the bridge is set up
+- `AI_LOCAL_URL` — where the app reaches Ollama (step 3); the default `http://host.docker.internal:11434` fits Docker Desktop and OrbStack. Leave it empty to run with AI off
 - `TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte key (`openssl rand -base64 32`); needed for Google OAuth. Leave empty to run without it (an invalid value stops the app at startup)
 - `DATA_DIR` (optional) — host path to your private candidate data directory (mounted read-only at `/data`)
 
@@ -56,60 +56,43 @@ tailscale serve --bg --https=8080 http://127.0.0.1:8080
 
 Your instance will be reachable only on your tailnet at `https://your-mac-mini.your-tailnet.ts.net:8080` (use `tailscale serve --bg http://127.0.0.1:8080` instead for the root path if nothing else is served there). Set `GOOGLE_REDIRECT_URI` to that origin plus `/api/auth/google/callback` and add the same URI to your Google OAuth client.
 
-### 3. Set up `ai-bridge` (macOS launchd)
+### 3. Set up Ollama (macOS launchd)
 
-The bridge is a small Rust service on the host. It runs your logged-in `claude` and/or `agy` CLI with **no tools**: the prompt goes in on stdin, it runs in a private work folder with a minimal environment, and agy's saved conversations are deleted after each run. Job posting text is treated as untrusted data. Background and trade-offs: [ADR-002](docs/adr/ADR-002-ai-bridge-cli-isolation.md) and [docs/trust.md](docs/trust.md).
-
-Prerequisites: Rust (`rustup`), and `claude` and/or `agy` installed and logged in (default location `~/.local/bin`).
+All AI runs on a local model ([ADR-007](docs/adr/ADR-007-local-only-ai.md)). The app sends Ollama a prompt and a JSON schema and checks the answer; it never sends tools, and cloud models (`:cloud`) are refused at startup. Job posting text is treated as untrusted data ([docs/trust.md](docs/trust.md)).
 
 ```bash
-# 1. Build and install the binary to ~/.local/bin/career-os-ai-bridge
-cargo install --path crates/ai-bridge --locked --root ~/.local
+# 1. Install Ollama and pull the model (about 6 GB)
+brew install ollama
+ollama serve &          # only for the pull; launchd runs it from step 2
+ollama pull qwen3.5:9b
+kill %1
 
-# 2. Create a shared token (put the same value in .env as AI_BRIDGE_TOKEN)
-openssl rand -hex 32
+# 2. Install the LaunchAgent, then edit it: replace every `your-user`
+cp deploy/launchd/com.career-os.ollama.plist.example ~/Library/LaunchAgents/com.career-os.ollama.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.ollama.plist
 
-# 3. Install the LaunchAgent, then edit it: replace every `your-user` and the token
-cp deploy/launchd/com.career-os.ai-bridge.plist.example ~/Library/LaunchAgents/com.career-os.ai-bridge.plist
-chmod 600 ~/Library/LaunchAgents/com.career-os.ai-bridge.plist
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.ai-bridge.plist
-
-# 4. Check it
-curl -s http://127.0.0.1:8787/healthz
+# 3. Check it
+curl -s http://127.0.0.1:11434/api/tags
 ```
 
-`/healthz` shows `"status":"ok"` and which CLIs the bridge can find. If it isn't running, check `~/Library/Logs/career-os-ai-bridge.err.log`: the bridge refuses to start with a missing, short (< 32 chars), or placeholder token. After rebuilding, restart it with `launchctl kickstart -k gui/$(id -u)/com.career-os.ai-bridge`; to remove it, `launchctl bootout gui/$(id -u)/com.career-os.ai-bridge`. After upgrading `claude` or `agy`, re-run the tool-isolation smoke test: `cargo test -p career-os-ai-bridge --test cli_smoke -- --ignored --nocapture`.
+Use the LaunchAgent or the Ollama desktop app, not both: both listen on port 11434. Ollama listens on host loopback only; the app container reaches it at `host.docker.internal:11434` (`extra_hosts: host-gateway`). Settings → AI shows whether the app can reach it and whether the model is loaded.
 
-**Container runtime.** The bridge listens on host loopback only; the app container reaches it at `host.docker.internal:8787` (`extra_hosts: host-gateway` in `docker-compose.yml`). Docker Desktop and OrbStack forward that to host loopback. Kiri documents the same but is beta, so check from a container (the app image is distroless, so use a throwaway one): `docker run --rm --add-host=host.docker.internal:host-gateway alpine wget -qO- http://host.docker.internal:8787/healthz`.
+**Memory.** On a 16 GB Mac the model needs about 6.5 GB while loaded and unloads after 5 idle minutes. Keep the Docker VM at its 3 GB setting. One call runs at a time for the whole household (`LOCAL_LLM_CONCURRENCY=1`); hourly scoring waits for the next hour when the model is busy or down.
 
-Bridge settings (plist `EnvironmentVariables`):
+App settings (`.env`):
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `AI_BRIDGE_TOKEN` | — (required) | Shared bearer token, ≥ 32 chars |
-| `AI_BRIDGE_BIND` | `127.0.0.1:8787` | Listen address (keep it on loopback) |
-| `AI_BRIDGE_ROUTING_MODE` | `auto` | Routing preference (`auto`, `prefer_claude`, or `prefer_agy`) |
-| `AI_BRIDGE_MAX_CONCURRENCY` | `2` | Max CLI runs at once; extra requests wait, then get 503 `BRIDGE_BUSY` |
-| `AI_BRIDGE_TIMEOUT_SECS` | `90` | Default per-run timeout (requests may set 5–300) |
-| `AI_BRIDGE_COOLDOWN_SECS` | `300` | How long a rate-limited CLI is skipped |
-| `AI_BRIDGE_WORKDIR` | `~/Library/Application Support/career-os-ai-bridge/work` | Private run folder |
-| `AI_BRIDGE_CLAUDE_BIN` / `AI_BRIDGE_AGY_BIN` | `claude` / `agy` | CLI names or absolute paths |
-| `AI_BRIDGE_{CLAUDE,AGY}_{FAST,BALANCED,DEEP}_MODEL` | see `crates/ai-bridge/src/config.rs` | Model per capability tier (legacy `HYDROGEN`/`NEON`/`CARBON` vars still accepted) |
-| `CLAUDE_STATUSLINE_PATH` | unset | Claude usage file (below) |
-| `AI_BRIDGE_STATUSLINE_MAX_AGE_SECS` | `900` | Usage older than this is marked stale |
+| `AI_LOCAL_URL` | unset (AI off) | Ollama base URL |
+| `AI_LOCAL_MODEL` | `qwen3.5:9b` | Local model tag; `:cloud` models are refused |
+| `AI_LOCAL_NUM_CTX` | `8192` | Context window sent with every call |
+| `AI_LOCAL_TIMEOUT_SECS` | `300` | Longest one call may take |
+| `AI_LOCAL_SLOT_WAIT_SECS` | `60` | How long a call you started waits for a busy model before a 503 `LOCAL_AI_BUSY` |
+| `LOCAL_LLM_CONCURRENCY` | `1` | Calls at once, shared by every user |
+| `AI_CACHE_TTL_HOURS` | `168` | How long cached answers are kept (tailoring is never cached) |
+| `AI_FACTS_TOP_K` | `25` | Profile facts offered to one tailor run |
 
-**Claude usage in the Usage Bar (optional).** Claude Code passes your 5-hour and 7-day usage to its status line. To share it with the bridge, add this to `~/.claude/settings.json` (if you already have a `statusLine`, put the `tee` part in front of your own command):
-
-```json
-{
-  "statusLine": {
-    "type": "command",
-    "command": "f=\"$HOME/Library/Application Support/career-os-ai-bridge/statusline.json\"; cat > \"$f.tmp\" && mv \"$f.tmp\" \"$f\"; echo career-os"
-  }
-}
-```
-
-The file only refreshes while you use Claude Code interactively, so the bar shows it as stale after `AI_BRIDGE_STATUSLINE_MAX_AGE_SECS`.
+After changing a model or prompt, the bench compares answers against a golden set: see `crates/api/prompts/README.md`.
 
 ### 4. Configure Google OAuth (Testing Mode) & LA Commute Maps (optional)
 
@@ -133,7 +116,8 @@ docker compose up -d
 | Import an old career-ops data dir (sources are created **disabled**) | `node scanner/tools/import-career-ops.mjs ~/career-data https://your-mac-mini.your-tailnet.ts.net:8080` (`--dry-run` to preview, `--enable-sources` to enable) |
 | Back up now | `scripts/backup-db.sh` (snapshot → `~/Backups/career-os/`, integrity-checked, 14 days kept) |
 | Nightly backup | copy `deploy/launchd/com.career-os.backup.plist.example` to `~/Library/LaunchAgents/com.career-os.backup.plist`, replace `your-user`, `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.backup.plist` |
-| Rotate the bridge token | new `openssl rand -hex 32` in both the bridge plist and `.env`; `launchctl kickstart -k gui/$(id -u)/com.career-os.ai-bridge`; `docker compose -p career-os up -d` |
+| Restart Ollama | `launchctl kickstart -k gui/$(id -u)/com.career-os.ollama` |
+| Update the model | `ollama pull qwen3.5:9b` (the next call loads it) |
 | Google reconnect | Testing mode expires every 7 days: Settings → Reconnect Google OAuth |
 
 **Restore a backup** (replaces the live database):
@@ -165,7 +149,7 @@ career-os/
 ├── web/                    # React 19 + TypeScript + Vite PWA
 ├── scanner/                # Node.js 26 ATS & job-board scanner service
 ├── deploy/
-│   └── launchd/            # macOS launchd plist templates for host ai-bridge
+│   └── launchd/            # macOS launchd plist templates (Ollama, backup)
 ├── docs/                   # Charter, architecture, glossary, trust model, ADRs
 ├── project/                # Session handoff state and OpenSpec change proposals
 ├── .agents/skills/         # Cross-agent workflow skills (OpenSpec + GSD)

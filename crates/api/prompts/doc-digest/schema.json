@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "reasoning": { "type": "string" },
+    "title": { "type": "string" },
+    "summary": { "type": "string" },
+    "stack": { "type": "array", "items": { "type": "string" } },
+    "verified_claims": { "type": "array", "items": { "type": "string" } },
+    "role_tags": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["reasoning", "title", "summary", "stack", "verified_claims", "role_tags"]
+}

@@ -52,7 +52,7 @@ export function VersionList({
                     <span className="break-words text-sm font-medium text-[var(--wp-ink)]">
                       {versionName(version)}
                     </span>
-                    <Badge>{version.tier}</Badge>
+                    {version.exported ? null : <Badge variant="warning">No Docs yet</Badge>}
                   </span>
                   <span className="mt-0.5 block break-words text-xs text-[var(--wp-muted)]">
                     {formatWhen(version.created_at)} · {version.model}

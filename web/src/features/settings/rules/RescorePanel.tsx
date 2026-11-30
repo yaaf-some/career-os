@@ -30,7 +30,7 @@ export function RescorePanel({ unsaved }: { unsaved: boolean }) {
         <div>
           <h3 className="text-sm font-medium text-[var(--wp-ink)]">Rescore with your rules</h3>
           <p className="mt-0.5 text-xs text-[var(--wp-muted)]">
-            Rescoring uses your AI quota. Old scores are cleared, {BATCH} jobs are scored now, and
+            Rescoring runs on the local model and can take several minutes. Old scores are cleared, {BATCH} jobs are scored now, and
             the rest wait in the queue for the next batches.
           </p>
         </div>

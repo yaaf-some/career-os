@@ -38,9 +38,12 @@ const version = {
   instructions: null,
   standing_instructions: null,
   resume_title: 'Resume',
-  resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
+  resume_doc_url: 'https://docs.google.com/document/d/d1/edit' as string | null,
   cover_letter_title: 'Cover Letter',
-  cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
+  cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit' as string | null,
+  prompt_version: 'tailor/v1',
+  exported: true,
+  grounding_flags: [] as { doc: string; item: string; reason: string }[],
 };
 
 const versionDetail = {
@@ -151,9 +154,11 @@ describe('JOB-12 tailor API & job page', () => {
           return json({
             job_id: 'job-1',
             tailor_run_id: 'tr-1',
-            tier: 'deep',
-            provider: 'claude',
-            model: 'opus',
+            provider: 'ollama',
+            model: 'qwen3.5:9b',
+            prompt_version: 'tailor/v1',
+            exported: true,
+            grounding_flags: [],
             resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
             cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
             generated_at: '2026-11-28T20:00:00Z',
@@ -238,7 +243,7 @@ describe('JOB-12 tailor API & job page', () => {
     expect(alert.textContent).toMatch(/Connect Google in Settings first/i);
   });
 
-  it('sends tier and instructions, saves standing ones, and manages versions', async () => {
+  it('sends instructions, saves standing ones, and manages versions', async () => {
     const older = { ...version, id: 'tr-0', instructions: 'Shorter letter.', model: 'sonnet' };
     let leftovers = [
       {
@@ -321,7 +326,6 @@ describe('JOB-12 tailor API & job page', () => {
     const generate = screen.getByRole('button', { name: /Regenerate Docs/ });
     expect((generate as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(box, { target: { value: 'Warmer.' } });
-    fireEvent.click(screen.getByRole('radio', { name: 'Fast' }));
     fireEvent.click(generate);
     fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
     const alert = await screen.findByRole('alert');
@@ -345,9 +349,66 @@ describe('JOB-12 tailor API & job page', () => {
       {
         method: 'POST',
         url: '/api/jobs/job-1/tailor',
-        body: { tier: 'fast', instructions: 'Warmer.' },
+        body: { instructions: 'Warmer.' },
       },
       { method: 'DELETE', url: '/api/jobs/job-1/tailor/leftovers/orphan-1', body: null },
     ]);
+  });
+
+  it('holds a flagged version back until Export anyway is confirmed', async () => {
+    const flag = { doc: 'resume', item: 'At Globex since 2019.', reason: 'not in the cited facts: 2019, Globex' };
+    const held = {
+      ...version,
+      resume_doc_url: null,
+      cover_letter_doc_url: null,
+      exported: false,
+      grounding_flags: [flag],
+    };
+    let exported = false;
+    const posts: { url: string; headers: Record<string, string> }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        const now = exported ? { ...version, grounding_flags: [flag] } : held;
+        if (url === '/api/jobs/job-1') return json(emptyDetail);
+        if (url === '/api/jobs/job-1/tailor/runs') {
+          return json({ versions: [now], leftovers: [] });
+        }
+        if (url === '/api/jobs/job-1/tailor/runs/tr-1/export' && init.method === 'POST') {
+          posts.push({ url, headers: init.headers as Record<string, string> });
+          exported = true;
+          return json({ ...version, grounding_flags: [flag] });
+        }
+        if (url === '/api/jobs/job-1/tailor/runs/tr-1') return json({ ...versionDetail, ...now });
+        return json({ error: 'not found' }, 404);
+      }),
+    );
+
+    renderWithQuery(<JobPageHarness jobId="job-1" />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
+
+    await screen.findByRole('heading', { name: 'Held back for review' });
+    expect(screen.getByText('No Docs yet')).toBeTruthy();
+    expect(screen.getByText('Resume: not in the cited facts: 2019, Globex')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Open Tailored Resume Doc/ })).toBeNull();
+
+    // The first click only opens the confirm, which lists the flags again.
+    fireEvent.click(screen.getByRole('button', { name: 'Export anyway' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.textContent).toContain('At Globex since 2019.');
+    expect(posts).toEqual([]);
+    // The safe action has the focus, so a stray Enter exports nothing.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Cancel'));
+
+    const confirm = [...dialog.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Export anyway',
+    )!;
+    fireEvent.click(confirm);
+
+    await screen.findByRole('heading', { name: 'Exported with flagged claims' });
+    expect(screen.getByRole('link', { name: /Open Tailored Resume Doc/ })).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]!.headers['X-CareerOS-Confirm']).toBe('true');
+    expect(posts[0]!.headers['Idempotency-Key']).toBeTruthy();
   });
 });
