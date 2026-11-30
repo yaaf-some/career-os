@@ -22,7 +22,7 @@ use tower_http::{
 };
 use utoipa_swagger_ui::SwaggerUi;
 
-use crate::{middleware::auth::tailscale_auth_middleware, state::AppState};
+use crate::{middleware::auth::auth_user_middleware, state::AppState};
 
 /// HTTP client for tests that call the full router: it sends the client header
 /// every write needs (EVO-2), as the web app does.
@@ -70,7 +70,7 @@ pub fn build_router(state: AppState) -> Router {
         ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
-            tailscale_auth_middleware,
+            auth_user_middleware,
         ))
         .layer(TraceLayer::new_for_http())
         .with_state(state)
