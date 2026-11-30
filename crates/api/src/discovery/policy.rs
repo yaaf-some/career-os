@@ -68,6 +68,8 @@ pub fn is_denied(url: &Url) -> bool {
             && !url.path().starts_with("/jobs/api/"))
         // Remotive is dropped: its terms bar automated access.
         || under("remotive.com")
+        // Y Combinator's terms forbid scraping the site. Its API is elsewhere.
+        || under("news.ycombinator.com")
 }
 
 /// What one `robots.txt` means for us.
@@ -519,13 +521,15 @@ mod tests {
             https://himalayas.app/companies/acme/jobs/1 https://www.himalayas.app/jobs \
             https://himalayas.app/jobs/apiary https://remotive.com/remote-jobs/devops \
             https://www.remotive.com/ https://remotive.com/sitemap.xml \
-            https://remotive.com/remote-jobs/feed https://remotive.com/api/remote-jobs"
+            https://remotive.com/remote-jobs/feed https://remotive.com/api/remote-jobs \
+            https://news.ycombinator.com/item?id=1"
             .split_whitespace()
         {
             assert!(is_denied(&url(denied)), "{denied}");
         }
         for open in "https://example.com/linkedin https://notlinkedin.example/ \
-            https://himalayas.app/jobs/api https://himalayas.app/jobs/api/search?q=sre"
+            https://himalayas.app/jobs/api https://himalayas.app/jobs/api/search?q=sre \
+            https://hacker-news.firebaseio.com/v0/item/1.json https://www.ycombinator.com/companies"
             .split_whitespace()
         {
             assert!(!is_denied(&url(open)), "{open}");

@@ -1,0 +1,62 @@
+{
+  "user/whoishiring": {
+    "id": "whoishiring",
+    "submitted": [300, 200, 100, 90, 80, 70, 60]
+  },
+  "item/300": {
+    "id": 300,
+    "type": "story",
+    "by": "whoishiring",
+    "title": "Ask HN: Who wants to be hired? (January 2099)",
+    "kids": [901, 902]
+  },
+  "item/200": {
+    "id": 200,
+    "type": "story",
+    "by": "whoishiring",
+    "title": "Ask HN: Freelancer? Seeking freelancer? (January 2099)",
+    "kids": [903]
+  },
+  "item/100": {
+    "id": 100,
+    "type": "story",
+    "by": "whoishiring",
+    "title": "Ask HN: Who is hiring? (January 2099)",
+    "kids": [105, 102, 106, 101, 104, 103]
+  },
+  "item/101": {
+    "id": 101,
+    "type": "comment",
+    "by": "zed-author",
+    "parent": 100,
+    "text": "Acme | Platform Engineer | REMOTE<p>We need 2+ years of experience. <a href=\"https:&#x2F;&#x2F;jobs.ashbyhq.com&#x2F;acme\" rel=\"nofollow\">Apply here</a>"
+  },
+  "item/102": {
+    "id": 102,
+    "type": "comment",
+    "by": "zed-author",
+    "parent": 100,
+    "text": "Example Co | Senior DevOps Engineer | Springfield | ONSITE<p>An invented post."
+  },
+  "item/104": {
+    "id": 104,
+    "type": "comment",
+    "parent": 100,
+    "deleted": true
+  },
+  "item/105": {
+    "id": 105,
+    "type": "comment",
+    "by": "zed-author",
+    "parent": 100,
+    "dead": true,
+    "text": "Acme | DevOps | REMOTE"
+  },
+  "item/106": {
+    "id": 106,
+    "type": "comment",
+    "by": "zed-author",
+    "parent": 999,
+    "text": "Acme | DevOps | REMOTE"
+  }
+}
