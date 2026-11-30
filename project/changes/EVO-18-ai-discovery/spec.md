@@ -263,7 +263,7 @@ EVO-19 adds filter and weight proposals to the same tables.
 - **User agent:** an honest `career-os-discovery/<version>`, with no personal contact. EVO-7's board scans keep theirs.
 - **Content-Signal:** some `robots.txt` files carry this line (`jobs.lever.co` does: `search=yes, ai-train=no, use=reference`, stated as a reservation of rights). It is parsed with the rules. Where the group that applies says `ai-input=no`, code may still parse an allowed page, but **its text never reaches the model**. We never train on anything.
 - **No logins, cookies or stored sessions.** The only credentials are API keys for APIs that issue them (Adzuna, optionally Himalayas).
-- **Never fetched:** LinkedIn, Indeed, Wellfound, Telegram and Remotive pages, and Himalayas job pages. A deny list in code covers search results too.
+- **Never fetched:** LinkedIn, Indeed, Wellfound, Telegram, Remotive and Hacker News website pages (its API is another host), and Himalayas job pages. A deny list in code covers search results too.
 
 SearXNG sits at a private address, so the guarded client refuses it, correctly. A second small client talks only to the gateway's two fixed addresses from config, like today's sidecar client. No URL from data ever reaches it.
 

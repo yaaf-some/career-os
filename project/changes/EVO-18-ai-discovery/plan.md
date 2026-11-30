@@ -1,24 +1,24 @@
 # EVO-18 plan: small PRs
 
-**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time: work stops after each one for the owner's review.** In progress: PRs 1a (#75) and 1b (#77) are merged; PR 2 is next to be reviewed. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
+**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time.** Which PRs wait for the owner is under [Rules for every PR](#rules-for-every-pr). In progress: PRs 1a (#75), 1b (#77) and 2 (#78) are merged; PR 2b (Hacker News) is next to be reviewed. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
 
 Defaults: current roles; every source off until its PR is deployed. The owner fills in the targets file's `discovery:` block on the host. Telegram is dropped.
 
 ## Rules for every PR
 
-- Branch from `main`, one PR each, `CI Gate` green. No force-push, no auto-merge.
+- Branch from `main`, one PR each, `CI Gate` green. No force-push. **Auto-merge** (owner, 2026-11-30): once 2b is reviewed, a green PR that stays in scope may get the `automerge` label (`AGENTS.md` rule 5). Stop for the owner on terms, keys, personal data, scope changes, and anything touching the deploy, `.env` or the host.
 - Checks for each surface touched: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`; web: `npm run typecheck`, `npm test`, `npm run build`.
 - Tests use invented data ("Acme", `example.com`) and loopback mock servers, as in `scanner/mod.rs`. No network in CI. No Playwright and no screenshot tests.
 - Nothing real in git: no company, location, channel or instance names, no captured replies, no mail.
 - Each PR is inert until the owner turns it on, and updates the docs it makes true.
-- **Libraries:** `AGENTS.md` rule 6. Pin the version, and say in the PR what the library replaces.
-- **Line budget:** module plus tests, without fixtures, lock files and docs. **Stop and ask** before going more than 25% over (the EVO-7 lesson). Do one simplification pass before review.
+- **Libraries:** `AGENTS.md` rule 6: what works best, with the licence, upkeep, pinned version and audit gates. Say in the PR what was added and why.
+- **Line estimates:** module plus tests, without fixtures, lock files and docs. They are estimates, not budgets (owner, 2026-11-30): report a large overrun in the PR, and **stop to ask only past twice the estimate**. Do one simplification pass before review.
 - Before commit: search new and untracked files for PII.
 
 ## Order
 
 ```text
-1a ─► 1b ─┬─► 2 ──────────────┐
+1a ─► 1b ─┬─► 2 ─► 2b ────────┐
           └─► 3 ─► 4 ─► 5     ├─► 6 ─┬─► 7 (also 10c) ───────┐
             EVO-8 guard ──────┘      └─► 8 (also 10c) ─► 9 ──┴─► 10a ┄► 10b
 ```
@@ -30,10 +30,11 @@ PRs 1a–5 save no fetched posting text, so they don't wait for EVO-8. They alre
 | 1a | Fetch rules | — |
 | 1b | Settings, run config, title and level filter, roadmap note | 1a |
 | 2 | API sources, dry run | 1b |
+| 2b | Hacker News "Who is hiring", in the dry run | 2 |
 | 3 | Storage, nightly runner, queue API | 1b |
 | 4 | ATS index and board probe | 3 |
 | 5 | Web: Discovered queue | 3 |
-| 6 | Job suggestions from API sources and HN | 2, 5, **EVO-8 guard** |
+| 6 | Job suggestions from API sources and HN | 2b, 5, **EVO-8 guard** |
 | 7 | Job-alert emails, read by the local model | 6, **EVO-10c** |
 | 8 | Classify and plan tasks, bench | 6, **EVO-10c** |
 | 9 | Gateway and SearXNG | 8 |
@@ -59,13 +60,14 @@ The owner asked for a lean pass, and why the plan is so many lines, then decided
 
 ### Line budget per PR
 
-Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b and 2 are measured.** The other budgets assume the original estimates were about 1.5 times too low.
+Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b, 2 and 2b are measured.** The budgets of the PRs after them assume the original estimates were about 1.5 times too low.
 
 | PR | Original | Budget | How the budget was reached |
 |---|---|---|---|
 | 1a | 600 (all of PR 1) | 656, measured | `robotxt` saved about 80 |
 | 1b | | 710 (815 measured) | 450 for settings, and 260 for the title and level filter, which moved here from PR 2 with its code |
 | 2 | 900 | 1,090 (1,578 measured, without HN) | with Adzuna; stated years, location and drop counts; 260 moved to 1b |
+| 2b | | 400 (437 measured) | Hacker News, split from PR 2. The worker's estimate, set before any code |
 | 3 | 900 | 1,350 | |
 | 4 | 600 | 900 | |
 | 5 | 600 | 850 | |
@@ -75,10 +77,10 @@ Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b
 | 9 | 800 | 1,150 | our own gateway (A) |
 | 10a | 700 (all of PR 10) | 400 | |
 | 10b | | 650, only if built | |
-| **Total** | **7,600** | **about 10,300** | about 11,400 with 10b, and Bluesky and Mastodon (450) |
+| **Total** | **7,600** | **about 10,700** | about 11,800 with 10b, and Bluesky and Mastodon (450) |
 
-- **Checkpoint:** after PR 6, about 6,600 lines, the app finds boards and API jobs every night. Run numbers can then decide whether 7–10 are worth building.
-- **Stop and ask** before a PR goes more than 25% over its budget.
+- **Checkpoint:** after PR 6, about 7,000 lines, the app finds boards and API jobs every night. Run numbers can then decide whether 7–10 are worth building.
+- The figures are estimates (owner, 2026-11-30), which replaces the earlier 25% rule: report a large overrun in the PR, and **stop to ask only past twice a PR's figure**.
 
 ### Why so many lines
 
@@ -131,7 +133,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 ## PR 2: API sources and a dry run (saves nothing)
 
 - [x] `discovery/sources/{arbeitnow,himalayas,adzuna}.rs`, each returning one `RawHit` type, with its credit and apply-link rule. Apply is always the source's own link. Himalayas and Adzuna rows never seed a board (F6).
-- [ ] **HN is not built.** It was in this PR; the owner's PR 2 task of 2026-11-30 lists only the three APIs above. Decision D waits for HN counts. **Proposed, not yet approved by the owner:** its own small PR after this one and before PR 6, with its budget set then.
+- HN moved to [PR 2b](#pr-2b-hacker-news-who-is-hiring-in-the-dry-run-saves-nothing).
 - [x] API calls don't go through `Fetcher::page` (PR 1a), which applies robots.txt to every request: documented APIs follow their own terms (decision 3). `Fetcher::api` keeps the deny list, the address check, the pacer and the back-off, follows no redirect and retries nothing. Any failed call ends that source for the run.
 - [x] Limits a run, ours: Arbeitnow 3 pages, 5 s apart. Himalayas 20 calls, 2 s apart, up to 3 pages for each role and country. Adzuna 10 calls, 5 s apart, one page for each role and place. All first pages come before any second one. Roles are `roles.primary` then `roles.secondary`, else the role families.
 - [x] The rest of the deterministic target filter, added to PR 1b's title and level rules. Each dropped hit counts under **one** rule, the first in a fixed order that drops it (role family, level, exclusion, location, years), so a total can be explained. Only counts are kept, for EVO-11 and EVO-19 to reuse. EVO-11's other gates (work authorization, dealbreakers, the daily cap) are not built here.
@@ -151,9 +153,24 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 3. **Attribution:** each displayed ad carries an "Adzuna" label of at least 116×23 pixels, with "Adzuna" linked to adzuna.co.uk or the local domain.
 4. **"Direct all queries via Adzuna."** Contacting a third party, "even where they provide listings content", breaks the terms and ends access at once. The wording is broad. The safe reading: apply only through Adzuna's link, and don't contact the employer about an Adzuna listing by any other route. The app keeps that link and starts no contact.
 5. **One account:** more than one account for a person or entity is misuse. The terms don't say whether a household may share one key.
-6. **Confidential information:** Adzuna's definition includes its software, technology, specifications, guidelines and **documentation** about the programme, and performance statistics it gives you. This repository is public. It copies none of their documentation text, sample replies or real replies. `sources/adzuna.rs` does name the endpoint, the query parameters and the reply fields it reads, which come from their public documentation; the clause is worded widely enough to cover that, so **the owner decides whether to accept it**.
+6. **Confidential information:** Adzuna's definition includes its software, technology, specifications, guidelines and **documentation** about the programme, and performance statistics it gives you. This repository is public. It copies none of their documentation text, sample replies or real replies. `sources/adzuna.rs` does name the endpoint, the query parameters and the reply fields it reads, which come from their public documentation; the clause is worded widely enough to cover that. **Accepted** (owner, 2026-11-30): those names may stay. The owner reads the general terms when signing up for a key.
 7. **Ending:** Adzuna may suspend access at its discretion, and either side may end the agreement. Then all Adzuna data must be removed (`discovered_via` finds it).
 8. **Changes:** Adzuna may change the terms at any time.
+
+## PR 2b: Hacker News "Who is hiring", in the dry run (saves nothing)
+
+- [x] `discovery/sources/hn.rs`, through the official Firebase API only.
+  - **Thread:** the first of the 6 newest submissions of the `whoishiring` account that is a story by it, titled "Ask HN: Who is hiring?". No comment of its "Who wants to be hired?" thread (job seekers' own details) or its freelancer thread is requested. No such thread is an error, never "no jobs".
+  - **Comments:** the thread's top-level ones only, oldest first. A comment's author is never decoded, so it can't be kept or printed. Missing, deleted and dead ones are skipped, and so is a live one that can't be read (another parent, no headline). When a read finds such comments and no readable one, that is an error, as for a changed shape, and the cursor doesn't move.
+  - **New only:** a cursor holds the thread and the newest comment read. The cap or a failure leaves it at the last one read, so the next run goes on from there; a new thread starts afresh. The dry run starts from nothing. PR 3 stores the cursor.
+  - **Limits, ours** (the API states none): 1 s apart, 500 calls a run.
+- [x] **Matching by code only, until PR 8.** The first paragraph is the headline. The title and the location are the whole headline; the company is the text before its first `|`. A job is remote when the headline says "remote" other than after "no", "not" or "non". Years come from the whole comment. Apply is the comment's own page, which is never fetched.
+- [x] Links in a comment are kept, never fetched, so a post naming a known ATS board counts as one. HN rows may seed boards: F6 bars only Adzuna and Himalayas.
+- [x] `news.ycombinator.com` joins the deny list: Y Combinator's terms forbid scraping the website. The worker's addition.
+- [x] The dry run reads `sources.hn`.
+- **Known limits of code-only matching:** a post that offers a senior role beside others is dropped by the level rule, as is one whose headline merely uses an excluded word. A post whose headline names no searched role is dropped, even when the text below lists one. One that names neither remote nor a searched place is dropped by location. With `include_remote` off, a post offering both remote and a searched place is dropped. The company is a guess when the post doesn't follow the `|` form.
+- **Tests:** good, empty, changed shape, 401, 403, 429 and 503; the cap; only new comment ids; the other threads are never read into; no author or comment text in errors or output; fixtures are invented.
+- **Verify:** Rust checks. After an owner-approved deploy, one dry run of `hn`. Only counts go on the PR. Those counts decide Bluesky and Mastodon (D).
 
 ## PR 3: storage, nightly runner and queue API
 
@@ -182,8 +199,8 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 ## PR 6: job suggestions from API sources and HN
 
 - [ ] Pass all fetched text through **EVO-8's posting guard** before storage.
-- Only the sources the owner keeps after PR 2's dry run get job suggestions.
-- [ ] Hits, filter, dedupe and routing for PR 2's sources. A known ATS URL goes to the probe path, except Adzuna and Himalayas rows (spec F6).
+- Only the sources the owner keeps after the dry run get job suggestions.
+- [ ] Hits, filter, dedupe and routing for the sources of PRs 2 and 2b. A known ATS URL goes to the probe path, except Adzuna and Himalayas rows (spec F6).
 - [ ] Until PR 8, HN comments are matched by code only.
 - **Tests:** hidden and look-alike text is cleaned and flagged; nothing reaches `jobs` without approval; the Himalayas apply link survives approval unchanged; credits show; an Adzuna row never creates a board; the nightly caps.
 - **Verify:** Rust and web checks; a live night, counts only.
@@ -275,8 +292,16 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 **PR 2**
 
 - **Remotive dropped** (owner, 2026-11-30): the whole domain is denied, its API too; the `sources.remotive` switch is gone, so a file that has one imports it as lost; the research notes left this plan (they are in #77).
-- **HN** is not built, as above.
-- **Size:** 1,578 lines against 1,090 (1,240, less Remotive's 150): 912 code and 666 tests. The budget still counted HN. This is more than 25% over. The coordinator was asked, stopped without answering and told the worker to decide. **The worker's choice: no cuts. The owner has not approved it**, and decides at review. The first version was 1,599; the simplification pass cut it to 1,553, and two review fixes (Executive, the household key) added 25.
+- **HN** was not built here: it is PR 2b.
+- **Size:** 1,578 lines against 1,090 (1,240, less Remotive's 150): 912 code and 666 tests. The budget still counted HN. This is more than 25% over. The coordinator was asked, stopped without answering and told the worker to decide; the worker made no cuts. **The owner accepted the size as it is** (2026-11-30). The first version was 1,599; the simplification pass cut it to 1,553, and two review fixes (Executive, the household key) added 25.
 - **Never run against a live API.** Reply shapes come from the proposal's live checks (Arbeitnow, Himalayas) and from Adzuna's documentation. The Adzuna client has never had a real reply.
-- **Executive** joins the default excluded levels: Himalayas labels levels up to Executive, so a job labelled only that passed. A saved block keeps its own list. The worker's choice, for the owner to confirm.
+- **Executive** joins the default excluded levels: Himalayas labels levels up to Executive, so a job labelled only that passed. A saved block keeps its own list. **Confirmed** (owner, 2026-11-30).
 - **Himalayas** is read without a key, so it shares one allowance with every other caller without one. It is skipped when remote jobs are off.
+
+**PR 2b**
+
+- **Owner's answers on PR 2** (2026-11-30): (1) its size is accepted as it is, and the owner merged #78; (2) HN is this small PR, to be built and then reviewed; (3) "executive" stays in the default excluded levels; (4) Adzuna is accepted: the names from its public documentation may stay in the repository, and the owner reads the general terms when signing up for a key.
+- **Rules loosened** (owner, 2026-11-30, #80): line counts are estimates, with a stop to ask only past twice a figure; libraries are chosen for what works best; green in-scope PRs may auto-merge, from PR 3 on here. This plan's rules say so now. PR 2b still waits for the owner.
+- **Size:** 437 lines against 400: 220 code and 217 tests. No new crates.
+- **Never run against the live API.** The shapes come from the official API documentation and the proposal's live check of the account endpoint. No comment has been fetched from it. All fixtures are invented.
+- **The worker's choices, for review:** the title is the whole headline, so a post that leads with the role isn't lost (a company name can then match a rule); live comments of which none can be read are an error, even if there is only one, so nothing is passed over; `news.ycombinator.com` is denied; 500 calls a run.

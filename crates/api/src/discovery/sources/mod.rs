@@ -1,10 +1,11 @@
 //! The job APIs discovery reads. Each reply becomes `RawHit`s. API calls follow
-//! the API's own terms and limits (decision 3). Nothing a reply names is
+//! the API's own terms and limits (decision 3). No link a reply names is
 //! fetched.
 
 pub mod adzuna;
 pub mod arbeitnow;
 pub mod himalayas;
+pub mod hn;
 
 use std::collections::HashSet;
 
@@ -25,6 +26,7 @@ pub enum SourceId {
     Arbeitnow,
     Himalayas,
     Adzuna,
+    Hn,
 }
 
 /// What must show beside a source's job.
@@ -35,7 +37,7 @@ pub struct Credit {
 }
 
 impl SourceId {
-    pub const ALL: [Self; 3] = [Self::Arbeitnow, Self::Himalayas, Self::Adzuna];
+    pub const ALL: [Self; 4] = [Self::Arbeitnow, Self::Himalayas, Self::Adzuna, Self::Hn];
 
     /// The name of its switch in `discovery.sources`.
     pub fn name(self) -> &'static str {
@@ -43,6 +45,7 @@ impl SourceId {
             Self::Arbeitnow => "arbeitnow",
             Self::Himalayas => "himalayas",
             Self::Adzuna => "adzuna",
+            Self::Hn => "hn",
         }
     }
 
@@ -52,6 +55,7 @@ impl SourceId {
             Self::Arbeitnow => ("Arbeitnow", "https://www.arbeitnow.com/"),
             Self::Himalayas => ("Himalayas", "https://himalayas.app/"),
             Self::Adzuna => ("Adzuna", "https://www.adzuna.co.uk/"),
+            Self::Hn => ("Hacker News", "https://news.ycombinator.com/"),
         };
         Credit { text, link }
     }
@@ -62,12 +66,13 @@ impl SourceId {
             Self::Arbeitnow => arbeitnow::api(),
             Self::Himalayas => himalayas::api(),
             Self::Adzuna => adzuna::api(),
+            Self::Hn => hn::api(),
         }
     }
 
     /// False when a row's link must never start a board probe (spec F6).
     pub fn seeds_boards(self) -> bool {
-        matches!(self, Self::Arbeitnow)
+        matches!(self, Self::Arbeitnow | Self::Hn)
     }
 }
 
@@ -91,6 +96,8 @@ pub struct RawHit {
     /// Where Apply goes: the link the source requires, exactly as it sent it.
     /// It is never swapped for an ATS link.
     pub apply_url: String,
+    /// Other links the post names. None is fetched.
+    pub links: Vec<String>,
 }
 
 impl RawHit {
@@ -107,6 +114,7 @@ impl RawHit {
             seniority: Vec::new(),
             description: String::new(),
             apply_url: apply_url.to_string(),
+            links: Vec::new(),
         }
     }
 
@@ -335,6 +343,7 @@ pub(crate) mod tests {
             SourceId::Arbeitnow => arbeitnow::read(&fetcher, &api).await,
             SourceId::Himalayas => himalayas::read(&fetcher, &api, &search()).await,
             SourceId::Adzuna => adzuna::read(&fetcher, &api, &search(), &keys()).await,
+            SourceId::Hn => unreachable!("its replies differ: `hn.rs` tests them"),
         };
         let asked = asked.lock().unwrap().clone();
         (read, asked)
@@ -427,15 +436,16 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn each_source_has_its_credit_and_only_arbeitnow_seeds_boards() {
-        for source in SourceId::ALL {
+    fn each_source_has_its_credit_and_adzuna_and_himalayas_seed_no_board() {
+        let credits = ["Arbeitnow", "Himalayas", "Adzuna", "Hacker News"];
+        for (source, text) in SourceId::ALL.into_iter().zip(credits) {
             let credit = source.credit();
             assert!(credit.link.starts_with("https://"), "{}", source.name());
-            assert!(credit.text.eq_ignore_ascii_case(source.name()));
+            assert_eq!(credit.text, text);
         }
         assert_eq!(
             SourceId::ALL.map(SourceId::seeds_boards),
-            [true, false, false]
+            [true, false, false, true]
         );
     }
 }

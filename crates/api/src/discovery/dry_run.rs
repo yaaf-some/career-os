@@ -15,7 +15,7 @@ use super::{
     policy::Fetcher,
     settings,
     settings::DiscoverySources,
-    sources::{adzuna, arbeitnow, himalayas, Api, Read, Search, SourceId},
+    sources::{adzuna, arbeitnow, himalayas, hn, Api, Read, Search, SourceId},
 };
 use crate::{
     config::{AdzunaKeys, AppConfig},
@@ -104,6 +104,7 @@ fn skip(
         SourceId::Arbeitnow => on.arbeitnow,
         SourceId::Himalayas => on.himalayas,
         SourceId::Adzuna => on.adzuna,
+        SourceId::Hn => on.hn,
     };
     match source {
         _ if !switched_on => Some("its switch in discovery.sources is off"),
@@ -168,6 +169,8 @@ async fn report(
             (SourceId::Himalayas, _) => himalayas::read(fetcher, &api, &search).await,
             (SourceId::Adzuna, Ok(keys)) => adzuna::read(fetcher, &api, &search, keys).await,
             (SourceId::Adzuna, Err(_)) => continue,
+            // No run is stored yet, so the whole thread is new.
+            (SourceId::Hn, _) => hn::read(fetcher, &api, hn::Cursor::default()).await.0,
         };
         out.push_str(&counts(source, &read, &filter));
     }
@@ -187,7 +190,8 @@ fn counts(source: SourceId, read: &Read, filter: &TargetFilter) -> String {
             }
             None => {
                 matching += 1;
-                let on_a_board = board_url("", &hit.apply_url, None).is_some();
+                let mut links = std::iter::once(&hit.apply_url).chain(&hit.links);
+                let on_a_board = links.any(|link| board_url("", link, None).is_some());
                 known_ats += usize::from(source.seeds_boards() && on_a_board);
             }
         }
@@ -221,7 +225,10 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::*;
-    use crate::discovery::sources::tests::{keys, local, mock, ADZUNA, ARBEITNOW, HIMALAYAS};
+    use crate::discovery::sources::{
+        hn::tests as hn_api,
+        tests::{keys, local, mock, ADZUNA, ARBEITNOW, HIMALAYAS},
+    };
 
     fn targets(sources: Value, include_remote: bool) -> TargetingConfig {
         serde_json::from_value(json!({
@@ -235,7 +242,7 @@ mod tests {
         .unwrap()
     }
 
-    const ALL_ON: [&str; 3] = ["arbeitnow", "himalayas", "adzuna"];
+    const ALL_ON: [&str; 4] = ["arbeitnow", "himalayas", "adzuna", "hn"];
 
     fn all_on() -> Value {
         Value::Object(
@@ -252,15 +259,18 @@ mod tests {
         keys: Option<AdzunaKeys>,
         only: Option<&str>,
     ) -> (anyhow::Result<String>, usize) {
-        let (base, asked) = mock(|target| {
+        let hn: Value = serde_json::from_str(hn_api::FIXTURE).unwrap();
+        let (base, asked) = mock(move |target| {
             let body = if target.starts_with("/api/job-board-api") {
-                ARBEITNOW
+                ARBEITNOW.to_string()
             } else if target.starts_with("/jobs/api/search") {
-                HIMALAYAS
+                HIMALAYAS.to_string()
+            } else if target.starts_with("/v0/") {
+                hn_api::answer(&hn, target)
             } else {
-                ADZUNA
+                ADZUNA.to_string()
             };
-            (200, body.to_string())
+            (200, body)
         })
         .await;
         let fetcher = Fetcher::loopback();
@@ -275,8 +285,9 @@ mod tests {
     async fn counts_add_up_and_nothing_from_a_row_is_printed() {
         let (out, asked) = dry_run(targets(all_on(), true), Some(keys()), None).await;
         let out = out.unwrap();
-        // 1 page, then 2 roles at 1 page each, twice.
-        assert_eq!(asked, 5, "{out}");
+        // 1 page, then 2 roles at 1 page each, twice. Then HN's account, three
+        // posts and six comments.
+        assert_eq!(asked, 15, "{out}");
         assert_eq!(
             out,
             "discovery dry run: counts only, nothing is saved\n\
@@ -285,7 +296,9 @@ mod tests {
              himalayas: requests=2 rows=2 repeats=2 matching=1 matching_on_known_ats=not used\n\
              himalayas: dropped role_family=0 level=1 exclusion=0 location=0 years=0\n\
              adzuna: requests=2 rows=2 repeats=2 matching=1 matching_on_known_ats=not used\n\
-             adzuna: dropped role_family=1 level=0 exclusion=0 location=0 years=0\n"
+             adzuna: dropped role_family=1 level=0 exclusion=0 location=0 years=0\n\
+             hn: requests=10 rows=2 repeats=0 matching=1 matching_on_known_ats=1\n\
+             hn: dropped role_family=0 level=1 exclusion=0 location=0 years=0\n"
         );
     }
 
@@ -356,7 +369,7 @@ mod tests {
         assert!(out
             .unwrap_err()
             .to_string()
-            .contains("arbeitnow, himalayas, adzuna"));
+            .contains("arbeitnow, himalayas, adzuna, hn"));
         assert_eq!(asked, 0);
     }
 

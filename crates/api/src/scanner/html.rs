@@ -90,6 +90,19 @@ pub fn markup_to_text(content: &str) -> String {
     to_text(&decoded)
 }
 
+/// Where the fragment's links point, as written.
+pub fn links(html: &str) -> Vec<String> {
+    tokens(html)
+        .filter_map(|token| match token {
+            Token::StartTag(tag) if tag.name.as_slice() == b"a" => {
+                let href = tag.attributes.get(b"href".as_slice())?;
+                Some(String::from_utf8_lossy(href).into_owned())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// The contents of every `<script type="application/ld+json">`.
 pub fn ld_json_blocks(html: &str) -> Vec<String> {
     let mut blocks: Vec<String> = Vec::new();
