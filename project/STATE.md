@@ -17,6 +17,7 @@
 
 - Delete the stray root file `0` (tailscale output)? Never commit it.
 - modern-web-guidance plugin is out of date (reinstall from the `GoogleChrome/modern-web-guidance` marketplace).
+- **EVO-16 report-only week:** after deploying PR A, use the app on Mac + iPhone, then `docker compose -p career-os logs app | grep csp-report`; zero real reports → PR B (enforce, drop `/api/csp-report`). EVO-17 follow-up: a Lightpanda smoke test asserting no `securitypolicyviolation` on load, if Lightpanda reports them.
 
 ## Recent Decisions
 
@@ -26,6 +27,7 @@
 
 ## Standing Gotchas
 
+- **CSP (EVO-16):** no inline `<script>`/`<style>` in `index.html` (boot code is `web/public/boot.js`), no HTML sinks in `web/src` (`no-html-sinks.test.ts`); untrusted text only via `lib/untrusted`. Base UI runs under `CSPProvider disableStyleElements`.
 - **Writes need `X-CareerOS-Client`** (web sends it; Rust tests use `crate::test_client()`; e2e via `extraHTTPHeaders`, so a "no header" e2e test must use plain `fetch`). Google writes also need `X-CareerOS-Confirm: true` (`confirmedWrite()`; tests `Confirm::yes()`).
 - **Live instance:** `docker compose -p career-os ...`; localhost calls need the `AUTH_USER_HEADER` header (default `Tailscale-User-Login`). `/readyz` checks the DBs are writable.
 - **Stacked PRs + squash:** retarget the child to `main` *before* merging the parent with `--delete-branch`; never force-push.

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ProfileDocsPanel } from '@/features/files/profile-docs/ProfileDocsPanel';
-import { SafeMarkdown } from '@/features/files/profile-docs/SafeMarkdown';
+import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
@@ -82,8 +82,9 @@ describe('profile documents', () => {
 
   it('shows markup in a document as text', () => {
     const { container } = render(
-      <SafeMarkdown
-        markdown={'## Title\n- <img src=x onerror=alert(1)> **bold** [x](javascript:alert(1))'}
+      <UntrustedMarkdown
+        variant="document"
+        source={'## Title\n- <img src=x onerror=alert(1)> **bold** [x](javascript:alert(1))'}
       />,
     );
     expect(container.querySelector('img, a, script')).toBeNull();
