@@ -1,0 +1,124 @@
+# EVO-22 plan
+
+The work ships as five stacked PRs, each from its own branch (`yaaf-some/evo-22-<n>`). Each PR runs the web checks before it opens:
+
+```sh
+cd web && npm run typecheck && npm test && npm run build
+```
+
+Web tickets start with `npx -y modern-web-guidance@latest search "<task>"`. The guides found on 2026-11-30 are `visual-effects`, `card`, `tabs`, `css-layout`, `swipe-to-remove`, `stack-drill-down` and `navigation-drawer`. Each PR body ends with a `### Modern Web Guidance` section.
+
+The values marked *(mockup)* in spec.md are tuned after the owner reviews the mockup. Task 1.1 freezes them.
+
+## PR 1: Contract, tokens, accent presets
+
+- [ ] 1.1 Freeze token values from the mockup review in `docs/design/visual-system.md`.
+- [ ] 1.2 `web/src/index.css`:
+  - add `--bg-frame` and the tinted `--bg-canvas`
+  - add the neutral surfaces
+  - add the five `:root[data-accent=…]` presets, with Cobalt as the default on `:root`
+  - add `--shadow-card`, `--shadow-canvas`, `--shadow-floating` and `--bg-glass`
+  - set the radii to 6/10/16/22, set the new `--ease-spring`, and make `--fit-*` one accent ramp
+  - register the utilities in `@theme inline` (`bg-frame`, `bg-glass`, `shadow-card`, `shadow-canvas`, `shadow-floating`, `rounded-xl`)
+- [ ] 1.3 `web/src/__tests__/tokenContrast.test.ts`:
+  - parse every preset block and compute the frame and canvas as the `color-mix` result
+  - assert the AA pairs in spec AC 2, per preset and per scheme
+  - Verify: `npx vitest run tokenContrast`
+- [ ] 1.4 `web/src/__tests__/uiContract.test.ts`:
+  - shadows: allow `shadow-card` only in `components/ui/` (Card, PaperSheet) and `shadow-canvas`/`shadow-floating` only in `components/ui/` and `AppShell.tsx`; still ban raw `shadow-sm/md/lg/[…]`
+  - radii and weights: allow `rounded-xl`; ban `2xl` and above; allow `font-semibold`; ban `bold` and heavier
+  - type: allow `text-base`
+  - glass: allow `backdrop-blur*` and `.glass` only in `components/ui/` and `AppShell.tsx`
+  - remove `deckOwned`, marking the deck stamp lines `// EVO-22 PR4` with a temporary allow that PR 4 deletes
+  - add a failing-case test for each banned neighbour
+  - Verify: `npx vitest run uiContract`
+- [ ] 1.5 `web/src/components/ui/PaperSheet.tsx`: becomes a Tier 2 card with `rounded-lg`, `border-hairline` and `shadow-card` on `bg-surface`. Export `Card` as an alias, and update `.paper-sheet`/`.paper-floating` in `index.css` to match.
+- [ ] 1.6 Accent picker:
+  - `features/settings/appearance/prefs.ts`: add `ACCENT_KEY = 'career-os-accent'` and `saveAccent()`, which validates against the five presets
+  - `AppearanceSection.tsx`: add swatch radios (`role="radiogroup"`, `aria-label`s)
+  - `web/public/boot.js`: apply `data-accent` before paint, falling back to Cobalt
+  - Test: add to `primitivesAndShell.test.tsx` or a new `appearance.test.tsx`
+- [ ] 1.7 `AGENTS.md` § UI Design Contract: rewrite it to the spec's contract changes. Points 1, 2, 4, 5 and 6 change; 3, 7, 8 and 9 stay.
+- [ ] 1.8 Full web checks. Manual: walk the app in light and dark with each preset; nothing should be unreadable.
+
+## PR 2: Shell, routes, words
+
+- [ ] 2.1 `routes/router.tsx`:
+  - `/` → TodayView, `/jobs` → JobsView (with `parseJobsSearch`), `/new` → New, `/profile` → Profile
+  - redirects: `/today`, `/triage`, `/files`, `/tracker`, and `/` with Jobs search params → `/jobs`
+  - update `useOpenJob` and the back-navigation target (`/jobs`)
+  - Test: a new `routes.test.tsx` covers every redirect and checks that search params are kept
+- [ ] 2.2 Rename the folders with `git mv`: `features/triage` → `features/new`, and `features/files` → `features/profile`. Fix the imports and tests (`triageDeck.test.tsx` → `newDeck.test.tsx`, `filesMobile.test.tsx` → `profileMobile.test.tsx`).
+- [ ] 2.3 `components/AppShell.tsx`:
+  - desktop: `bg-frame` sidebar (no `border-r`) with two groups and the New count badge; `main` in a `rounded-xl` canvas (`m-2`, `bg-canvas`, `shadow-canvas`, `border-hairline`), `max-w-6xl`
+  - mobile: a minimal header (title and search); a floating glass dock with 4 tabs (`fixed`, `inset-x-3`, `bottom: calc(…+env(safe-area-inset-bottom))`, `rounded-full`) and a 52px `+` button; `main` gets bottom padding equal to the dock height plus the safe area
+  - More opens a `Sheet` with Profile, Sources and Settings
+  - Update `NavPath`
+- [ ] 2.4 Words. Update these files:
+  - `CommandPalette.tsx` and `paletteTargets.ts` (Navigate entries)
+  - `today/Charts.tsx` (stage labels; drop `found`)
+  - `new/TriageCard.tsx` (`PARTS` labels: Role, Level, Company, Logistics)
+  - `settings/rules/weights.tsx` (labels plus hints)
+  - `StageBadge.tsx`, plus any "Saved in triage" or "triage" copy
+
+  Then add `uiCopy.test.ts`, which greps string literals in `web/src` (not `__tests__`, not `api/types.ts`) for the banned words in spec AC 5.
+- [ ] 2.5 `docs/architecture.md:144`: update the web home and screen list.
+- [ ] 2.6 Full web checks. Manual: the shell on desktop and on the iPhone PWA, in light and dark:
+  - the dock clears the home indicator
+  - the last list item is not hidden behind the dock
+  - More works
+  - `+` works
+
+## PR 3: Today
+
+- [ ] 3.1 `today/TodayView.tsx`:
+  - a serif greeting and date
+  - a status strip of pills deep-linking to `/new`, `/jobs?…` and the follow-ups anchor, in place of the `StatTile` grid
+  - the Up next card, chosen from the `/api/today` data in this order: overdue follow-up, interview today, reply waiting, New count, saved to apply
+- [ ] 3.2 Layout: `lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]`. The stream (FollowUps, replies, saved to apply) goes left; agenda, `Momentum` and `GoalCard` go right. Add a calm empty state.
+- [ ] 3.3 Remove `StatTile` from `components/ui/` if nothing else uses it.
+- [ ] 3.4 Update `today.test.tsx` (Up next choice order, pills link targets). Run the full checks, then the manual pass in light and dark, on desktop and the phone.
+
+## PR 4: New
+
+- [ ] 4.1 `new/TriageCard.tsx` (renamed `NewCard.tsx`):
+  - anatomy per spec: the title at `text-base` serif, the rubric, and the dealbreaker callout
+  - remove the stamps and `border-[3px]`; add the edge glow (inset shadow from a status token) and a small glass Save/Skip pill whose opacity follows drag progress
+- [ ] 4.2 `new/useSwipeGesture.ts` and `CardStack.tsx`: tilt limited to ±6°, spring snap-back (`--ease-spring`), and throw-out. Under `prefers-reduced-motion`, a crossfade.
+- [ ] 4.3 `new/ActionDock.tsx`: a floating action bar (Undo, Skip, Open, Save) with 44px targets, glass on mobile.
+- [ ] 4.4 `new/TriageView.tsx` (renamed `NewView.tsx`):
+  - at `lg`, a split pane: a 340px rail (a restyled `TriageList`) and a preview card
+  - keys J/K/↑/↓ move, S saves, X skips, Z undoes, Enter opens
+  - drop the Deck/List toggle; below `lg` the deck stays
+- [ ] 4.5 Delete the temporary deck allowances from `uiContract.test.ts`. Update `newDeck.test.tsx` (keys, split pane at `lg`, no stamps).
+- [ ] 4.6 Full checks. Manual: swipe on the iPhone, keyboard on the Mac, reduced motion on both.
+
+## PR 5: Jobs and Job Detail
+
+- [ ] 5.1 `jobs/JobsView.tsx`:
+  - rows of at most 2 lines with at most 2 indicators (stage, dealbreaker or follow-up)
+  - a new `components/ui/FitPill.tsx` (tabular, semantic tint, `—` when unscored) in place of the row `ScoreRing`
+  - rows sit in one card with `divide-y`
+  - the toggle labels become List and Board
+- [ ] 5.2 `jobs/PipelineView.tsx`: Board styling with compact cards, stage dots and the Fit pill, keeping the drag behaviour.
+- [ ] 5.3 `job/JobPage.tsx`:
+  - at `lg`, two columns: the left has the header and the tabs (Overview, Activity, Documents); the right is a sticky 320px rail built from `job/fit/FitTab.tsx` parts plus Stage or Save/Skip, the posting link, an empty Company section and `CommuteBadge`
+  - on mobile, 4 segments
+  - `tabs.ts`: `fit` maps to `overview` at `lg`
+- [ ] 5.4 Drop the `max-w-[760px]`-style narrow wrapper. Long text stays within `max-w-[68ch]`. The contract may need an allowance for the `ch` measure, or use a `--measure` token.
+- [ ] 5.5 Update `jobsListBoard.test.tsx`, `workspace.test.tsx` and `jobOverviewFit.test.tsx`.
+- [ ] 5.6 Full checks plus the manual checklist below. Then run `project-verify-archive`.
+
+## Manual checklist (every PR, the views it touches)
+
+- Light, dark and System, with Cobalt plus one other preset.
+- Mac Safari or Chrome at 1440px and 900px. iPhone installed PWA, portrait.
+- Keyboard only: Tab order, a visible focus ring, and ⌘K.
+- VoiceOver on the iPhone: the dock tabs and `+` are announced.
+- `prefers-reduced-motion`: no tilt or spring, crossfades only.
+
+## Rollout
+
+- This change is web only, so there is no DB backup or migration.
+- Deploy after each PR merges, under the usual owner approval.
+- Rollback image tag: `career-os-app:pre-evo22-<n>`.
