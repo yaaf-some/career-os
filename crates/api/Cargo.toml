@@ -23,4 +23,5 @@ chrono = { workspace = true }
 uuid = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
+html5gum = { workspace = true }
 yaml-rust2 = { version = "0.13", default-features = false }

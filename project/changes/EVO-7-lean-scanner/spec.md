@@ -1,6 +1,6 @@
 # EVO-7: lean Rust static scanner
 
-**Status:** Proposed (2026-11-30). Needs owner approval.
+**Status:** Approved (2026-11-30; the owner accepted all 7 proposed answers).
 **Linear:** JOB-14 (roadmap id `EVO-7`, Track C). Direction: `project/evolution.md` as revised in PR #64.
 **Replaces:** the line-by-line Node port approved earlier, now discarded (about 8,000 lines for 3 providers).
 

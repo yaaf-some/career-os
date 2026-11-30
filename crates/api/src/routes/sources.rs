@@ -1,5 +1,5 @@
 use crate::users::UserState;
-mod board_link;
+pub(crate) mod board_link;
 pub mod filtered;
 pub mod presets;
 
@@ -96,7 +96,7 @@ impl SourceRecord {
         self
     }
 
-    fn sidecar_entry(&self) -> SidecarSource {
+    pub(crate) fn sidecar_entry(&self) -> SidecarSource {
         let mut entry =
             SidecarSource::new(&self.company, &self.careers_url, &self.provider).with_ref(&self.id);
         if self.ashby_embed {
@@ -141,7 +141,10 @@ const SOURCE_SELECT: &str = r#"
     FROM sources s
 "#;
 
-async fn load_sources(pool: &SqlitePool, filter: &str) -> Result<Vec<SourceRecord>, AppError> {
+pub(crate) async fn load_sources(
+    pool: &SqlitePool,
+    filter: &str,
+) -> Result<Vec<SourceRecord>, AppError> {
     Ok(
         sqlx::query_as::<_, SourceRecord>(sqlx::AssertSqlSafe(format!("{SOURCE_SELECT} {filter}")))
             .fetch_all(pool)
