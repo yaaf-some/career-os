@@ -41,7 +41,8 @@ AI work ran on the owner's `claude` and `agy` subscriptions through a host bridg
 **Trade-offs and residual risks**
 
 - Quality and speed are below the old subscription models. One call at a time means a long queue slows interactive work.
-- The grounding check compares numbers and names. It misses a claim made stronger in plain words ("led" for "helped"), a wrong combination of two true facts cited together, and a name written like an ordinary word at the start of a sentence. **Read a draft before sending it.**
+- The grounding check compares numbers and names. It misses a claim made stronger in plain words ("led" for "helped"), a wrong combination of two true facts cited together, a number written as a word ("seven years"), and a name written like an ordinary word at the start of a sentence. A real run passed "using Terraform modules", taken from the posting, because a Terraform skill was cited, and "open to discussing hybrid arrangements", which no fact says. **Read a draft before sending it.**
+- With `qwen3.5:9b`, most tailor runs are held (8 of 9 on invented input, 2026-11-30), mostly for a true claim whose fact was not cited. The user exports them by hand until the bench (EVO-10c) finds something better.
 - A flag can be wrong: a fair paraphrase that adds a capitalised term is flagged, and the user exports it by hand.
 - Ollama has no authentication. It listens on host loopback only, so any process on the Mac can use it. That is the same trust the app already gives the machine.
-- Ollama doesn't document that a schema's property order is kept. The ignored smoke test (`crates/api/tests/local_smoke.rs`) reports whether `reasoning` came first with the installed model.
+- Ollama doesn't document that a schema's property order is kept. Ollama 0.40.19 with `qwen3.5:9b` kept it and enforced the schema. The ignored smoke test (`crates/api/tests/local_smoke.rs`) reports whether `reasoning` came first with the installed model, so check again after an Ollama or model change.

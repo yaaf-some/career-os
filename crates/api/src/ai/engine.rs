@@ -203,7 +203,7 @@ pub async fn run_task<T: TaskOutput>(
                 } else {
                     Outcome::Ok
                 };
-                run.first_try_valid = !retried_invalid;
+                run.first_try_valid = run.calls == 1;
                 run.value = Some(value);
                 run.raw = Some(resp.content);
                 return run;

@@ -630,6 +630,8 @@ mod tests {
         let prompt = prompts::select(AiTask::JobScore, "m");
         let run = run_task::<JobScoreOutput>(&p, prompt, "sys", "user", &settings()).await;
         assert_eq!(run.outcome, Outcome::Ok);
+        // A retry for a cut-off reply is still a retry.
+        assert!(!run.first_try_valid);
         let reqs = fake.requests();
         assert_eq!(
             reqs[1]["options"]["num_predict"],

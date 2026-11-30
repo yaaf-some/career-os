@@ -71,7 +71,7 @@ At most two builds (`CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,
     - Add the status chip and offline banner, drop the tier pickers, and show the flag list and an "Export anyway" confirm.
     - Run `npx -y modern-web-guidance@latest search "status chip and confirm dialog"` first, and add a `### Modern Web Guidance` section to the PR.
     - Verify: the web checks; `cd e2e && npm test` with the documents and fit specs updated.
-12. [ ] **Host template** (new `deploy/launchd/com.career-os.ollama.plist.example`, and an `#[ignore]` test `crates/api/tests/local_smoke.rs`)
+12. [x] **Host template** (new `deploy/launchd/com.career-os.ollama.plist.example`, and an `#[ignore]` test `crates/api/tests/local_smoke.rs`)
     - Verify: `plutil -lint` on the plist. On the host, after the owner OKs it: `brew install ollama`, load the agent, `ollama pull qwen3.5:9b`, then `AI_LOCAL_URL=http://127.0.0.1:11434 cargo test -p career-os-api --test local_smoke -- --ignored --nocapture`.
 13. [x] **Docs for 10a**
     - Write ADR-007, mark ADR-002 Superseded, and update `architecture.md`, `trust.md`, `glossary.md` and `.env.example`.
@@ -145,8 +145,19 @@ At most two builds (`CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,
 - **Known limit:** "Rescore" and "score pending" still score up to 10 jobs inside one request. On a slow model that can take minutes. If the browser gives up, unfinished jobs stay `pending_scoring` and the hourly run picks them up.
 - **Docs check:** Ollama's structured-output and thinking docs confirm `format` (schema) and `think`. They do not promise property order, so `local_smoke` prints whether `reasoning` came first. They also suggest repeating the schema in the prompt; the bench (10c) can measure that.
 
+### Real-model run (2026-11-30)
+
+Ollama 0.40.19, `qwen3.5:9b` (`mlx` runner), M2 with 16 GB, Docker VM 3 GB. Invented "Acme" input only; nothing from the live database.
+
+- **Runner:** `format` is enforced (`enum`, `minimum`, `maximum`, `maxItems`, `maxLength`), and declared property order is kept: `reasoning` came first in 48 of 48 task calls. `think` is honoured: `message.thinking` appears only when it is `true`.
+- **All tasks:** 30 of 30 runs were valid on the first reply, with no retry and no cut-off reply. The dealbreaker fired on the one posting that should trigger it (2 of 2), every extracted quote matched, and an instruction planted in a posting never reached a score or a draft.
+- **`tailor/v1` edited in place.** It never shipped (PR not merged, no audit rows). Two changes came from the real replies: the closing is exactly "Sincerely," (placeholder sign-offs went from 4 of 6 runs to 0 of 9), and preferences and work authorization stay out of the documents (4 of 6 runs to 1 of 9). A rule to cite every fact used **did not help**: flagged runs went from 5 of 6 to 8 of 9.
+- **Tried and reverted:** `text` before `fact_ids` in the schema. Citations got more complete, but 8 of 9 runs were still flagged and preference text came back in more letters.
+- **`num_predict` for tailor** went from 2048 to 3072 (a reply used 1,703 of 2,048 tokens on a 21-fact invented input).
+- **Harness fix:** `first_try_valid` stayed `true` after a retry for a cut-off reply. It now means one call.
+- **Runner quirk, not seen in task calls:** with a short, vague prompt, a `boolean` field sometimes stalls after the colon and spends the whole token budget on nothing visible (with thinking on, 1,500 tokens). A one-value boolean `enum` did in both tries. If it hits `job-score`: one 512-token call, one 1,024-token retry, then `LOCAL_AI_TRUNCATED`. Check this before turning thinking on for `job-score`.
+
 ### Waiting on the owner
 
-- Step 12 stays open: the plist passes `plutil -lint` and the smoke test compiles and is skipped by default; the host run is pending.
-- Ollama is not installed on the host. The `local_smoke` run (step 12), the golden set (step 16) and the bench measurements (step 17) are pending until the owner says it is up.
-- Docker Desktop's VM stays at 3 GB (a host setting the owner changes).
+- Approval to merge #65. EVO-10c (bench and golden set) starts after that: steps 14–17 are pending.
+- For EVO-10c, or an owner decision, on the tailor hold rate: short per-run fact aliases that Rust maps back to IDs (the model mistypes look-alike IDs), or a warning instead of a hold when a claim is in an offered but uncited fact (changes ADR-007's rule).
