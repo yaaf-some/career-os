@@ -10,7 +10,7 @@
 | Area | Decision | What it corrects or overrides in the blueprint |
 |---|---|---|
 | Scope | Full overhaul (blueprints 01–03 and 05), with no time box. `stator` is out of scope. | 04's "1–2 weekends" |
-| Minimalism | Keep code and dependencies minimal. Challenge any blueprint item that adds code or dependencies without clear value. Write lean code instead of porting line by line. | — |
+| Minimalism | Keep code minimal. Challenge any blueprint item that adds code or dependencies without clear value. Write lean code instead of porting line by line.<br>**Libraries (owner, 2026-11-30):** prefer a well-maintained library or a small existing image over hand-written code wherever it genuinely helps: less code to own, better correctness or security, or easier operation. This applies across the whole project (see AGENTS.md rule 6). | — |
 | Security posture | Proportionate: the perimeter is the tailnet, with no break-glass paths and no ceremony. | 01 §C break-glass `127.0.0.1:8080` dropped |
 | Google OAuth | Testing mode and `drive.readonly` stay (projects sync needs it). | 05 layer 1 "drive.file only" |
 | Write guard (EVO-2, shipped) | The `X-CareerOS-Client` header is required on every write. `X-CareerOS-Confirm` stays Google-only, as a sign of intent. Confirm dialogs show the output folder's name. | — |
