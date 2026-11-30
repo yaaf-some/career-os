@@ -205,7 +205,7 @@ impl Pacer {
             .entry(host.to_string())
             .or_default()
             .clone();
-        let state = slot.lock_owned().await;
+        let mut state = slot.lock_owned().await;
         self.check_open(host)?;
         if state.requests >= rule.nightly_cap {
             return Err(refused("the host's nightly cap is used up"));
@@ -216,9 +216,8 @@ impl Pacer {
             tokio::time::sleep_until(done + gap).await;
             self.check_open(host)?;
         }
-        let mut turn = Turn(state);
-        turn.0.requests += 1;
-        Ok(turn)
+        state.requests += 1;
+        Ok(Turn(state))
     }
 
     fn check_open(&self, host: &str) -> Result<(), ScanError> {
