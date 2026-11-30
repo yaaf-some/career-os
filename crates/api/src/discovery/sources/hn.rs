@@ -46,7 +46,10 @@ struct Story {
     kind: Option<String>,
     by: Option<String>,
     title: Option<String>,
+    /// Left out, not empty, when there is no comment.
     kids: Option<Vec<u64>>,
+    /// How many comments the story has.
+    descendants: Option<u64>,
 }
 
 impl Story {
@@ -93,8 +96,11 @@ async fn hiring_thread(fetcher: &Fetcher, api: &Api) -> Result<(u64, Vec<u64>), 
         let Some(story) = story.filter(Story::is_hiring) else {
             continue;
         };
+        // A thread just posted has none. A count without a list is a changed
+        // shape.
+        let none_yet = (story.descendants == Some(0)).then(Vec::new);
         let missing = || changed("the hiring thread lists no comments");
-        let mut comments = story.kids.ok_or_else(missing)?;
+        let mut comments = story.kids.or(none_yet).ok_or_else(missing)?;
         // The API lists them as the site ranks them.
         comments.sort_unstable();
         comments.dedup();
@@ -261,6 +267,13 @@ pub(crate) mod tests {
             assert!(read.stopped.is_none() && read.rows.is_empty(), "{after}");
             assert_eq!(reached, at(100, 106));
         }
+        // A thread just posted.
+        let mut data = fixture();
+        data["item/100"] =
+            json!({ "type": "story", "by": ACCOUNT, "title": TITLE, "descendants": 0 });
+        let (read, reached, _) = read_from(data, at(90, 999), 50).await;
+        assert!(read.stopped.is_none() && read.rows.is_empty());
+        assert_eq!(reached, at(100, 0));
         // Last month's newer comment ids don't hide this thread's.
         let (read, ..) = read_from(fixture(), at(90, 999), 50).await;
         assert_eq!(read.rows.len(), 2);
@@ -298,7 +311,7 @@ pub(crate) mod tests {
             ),
             (
                 "item/100",
-                json!({ "type": "story", "by": ACCOUNT, "title": TITLE, "replies": [101] }),
+                json!({ "type": "story", "by": ACCOUNT, "title": TITLE, "descendants": 1, "replies": [101] }),
             ),
         ] {
             let mut data = fixture();

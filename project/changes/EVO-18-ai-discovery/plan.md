@@ -67,7 +67,7 @@ Lines are module plus tests, without fixtures, lock files and docs. **PRs 1a, 1b
 | 1a | 600 (all of PR 1) | 656, measured | `robotxt` saved about 80 |
 | 1b | | 710 (815 measured) | 450 for settings, and 260 for the title and level filter, which moved here from PR 2 with its code |
 | 2 | 900 | 1,090 (1,578 measured, without HN) | with Adzuna; stated years, location and drop counts; 260 moved to 1b |
-| 2b | | 400 (437 measured) | Hacker News, split from PR 2. The worker's estimate, set before any code |
+| 2b | | 400 (450 measured) | Hacker News, split from PR 2. The worker's estimate, set before any code |
 | 3 | 900 | 1,350 | |
 | 4 | 600 | 900 | |
 | 5 | 600 | 850 | |
@@ -160,7 +160,7 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 ## PR 2b: Hacker News "Who is hiring", in the dry run (saves nothing)
 
 - [x] `discovery/sources/hn.rs`, through the official Firebase API only.
-  - **Thread:** the first of the 6 newest submissions of the `whoishiring` account that is a story by it, titled "Ask HN: Who is hiring?". No comment of its "Who wants to be hired?" thread (job seekers' own details) or its freelancer thread is requested. No such thread is an error, never "no jobs".
+  - **Thread:** the first of the 6 newest submissions of the `whoishiring` account that is a story by it, titled "Ask HN: Who is hiring?". No comment of its "Who wants to be hired?" thread (job seekers' own details) or its freelancer thread is requested. No such thread is an error, never "no jobs". The API leaves out the comment list of a story without comments, so that is an empty thread only when its comment count is 0.
   - **Comments:** the thread's top-level ones only, oldest first. A comment's author is never decoded, so it can't be kept or printed. Missing, deleted and dead ones are skipped, and so is a live one that can't be read (another parent, no headline). When a read finds such comments and no readable one, that is an error, as for a changed shape, and the cursor doesn't move.
   - **New only:** a cursor holds the thread and the newest comment read. The cap or a failure leaves it at the last one read, so the next run goes on from there; a new thread starts afresh. The dry run starts from nothing. PR 3 stores the cursor.
   - **Limits, ours** (the API states none): 1 s apart, 500 calls a run.
@@ -302,6 +302,6 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 
 - **Owner's answers on PR 2** (2026-11-30): (1) its size is accepted as it is, and the owner merged #78; (2) HN is this small PR, to be built and then reviewed; (3) "executive" stays in the default excluded levels; (4) Adzuna is accepted: the names from its public documentation may stay in the repository, and the owner reads the general terms when signing up for a key.
 - **Rules loosened** (owner, 2026-11-30, #80): line counts are estimates, with a stop to ask only past twice a figure; libraries are chosen for what works best; green in-scope PRs may auto-merge, from PR 3 on here. This plan's rules say so now. PR 2b still waits for the owner.
-- **Size:** 437 lines against 400: 220 code and 217 tests. No new crates.
+- **Size:** 450 lines against 400: 226 code and 224 tests. No new crates.
 - **Never run against the live API.** The shapes come from the official API documentation and the proposal's live check of the account endpoint. No comment has been fetched from it. All fixtures are invented.
-- **The worker's choices, for review:** the title is the whole headline, so a post that leads with the role isn't lost (a company name can then match a rule); live comments of which none can be read are an error, even if there is only one, so nothing is passed over; `news.ycombinator.com` is denied; 500 calls a run.
+- **The worker's choices, for review:** the title is the whole headline, so a post that leads with the role isn't lost (a company name can then match a rule); live comments of which none can be read are an error, even if there is only one, so nothing is passed over (once PR 3 stores the cursor, such a night repeats the error until a readable comment follows); `news.ycombinator.com` is denied; 500 calls a run.
