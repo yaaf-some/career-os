@@ -72,7 +72,7 @@ async fn start() -> TestApp {
     let cfg = AppConfig {
         database_url: format!("sqlite://{}/admin.db?mode=rwc", dir.display()),
         data_dir: dir.join("profile"),
-        allowed_tailscale_user: Some(ADMIN.into()),
+        allowed_auth_user: Some(ADMIN.into()),
         auth_open: false,
         scheduler_enabled: false,
         ..AppConfig::default()

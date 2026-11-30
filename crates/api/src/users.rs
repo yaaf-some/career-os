@@ -106,7 +106,7 @@ impl Registry {
     }
 
     /// Makes sure the admin exists. The first start creates them from
-    /// `ALLOWED_TAILSCALE_USER` (or the open-mode login). Later starts refuse
+    /// `ALLOWED_AUTH_USER` / `ALLOWED_TAILSCALE_USER` (or the open-mode login). Later starts refuse
     /// a different login, so changing the env never hands over the data.
     pub async fn bootstrap(&self) -> anyhow::Result<User> {
         let config = &self.template.config;
@@ -115,10 +115,16 @@ impl Registry {
         } else {
             Some(
                 config
-                    .allowed_tailscale_user
+                    .allowed_auth_user
                     .as_deref()
                     .map(normalize_login)
-                    .ok_or_else(|| anyhow::anyhow!("ALLOWED_TAILSCALE_USER is not set"))?,
+                    .ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "{} (or {}) is not set",
+                            crate::config::ADMIN_LOGIN_VAR,
+                            crate::config::ADMIN_LOGIN_VAR_OLD
+                        )
+                    })?,
             )
         };
 
@@ -126,8 +132,9 @@ impl Registry {
             if let Some(wanted) = wanted {
                 if admin.tailscale_login != wanted {
                     anyhow::bail!(
-                        "ALLOWED_TAILSCALE_USER does not match the admin in the control database. \
-                         The admin can't be changed by editing the env."
+                        "{} does not match the admin in the control database. \
+                         The admin can't be changed by editing the env.",
+                        config.allowed_auth_user_var
                     );
                 }
             }

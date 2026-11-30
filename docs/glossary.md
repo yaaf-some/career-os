@@ -3,7 +3,8 @@
 - **agy:** The Antigravity CLI. One of the two CLIs the ai-bridge can run (the other is Claude Code, `claude`).
 - **ai-bridge:** Rust HTTP daemon (`crates/ai-bridge`) on the macOS host, managed by `launchd` (`127.0.0.1:8787`). Accepts authenticated prompts from `career-os-api` via `host.docker.internal` and runs `claude` or `agy` with no tools (see ADR-002).
 - **ai_routing:** Unified routing preference (`PUT /api/settings/ai_routing`): `{ "mode": "auto" | "prefer_claude" | "prefer_agy" }`. In `auto` (default), `ai-bridge` balances equally across `claude` and `agy` while avoiding cooldowns and high Claude quota (`>= 85%`), with automatic failover.
-- **ALLOWED_TAILSCALE_USER:** The admin's Tailscale login. The first start records it as the admin in the control database; changing it later can't hand the data to someone else (JOB-15).
+- **ALLOWED_AUTH_USER:** The admin's Tailscale login (older name `ALLOWED_TAILSCALE_USER`, still accepted; both set and different refuses start, EVO-3). The first start records it as the admin in the control database; changing it later can't hand the data to someone else (JOB-15).
+- **AUTH_USER_HEADER:** The request header that carries the caller's login (default `Tailscale-User-Login`, EVO-3). Only set to a header the proxy in front always replaces.
 - **ATS (Applicant Tracking System):** External recruiting platform (e.g., Greenhouse, Lever, Ashby) queried by `scanner` for open roles.
 - **career-os-api:** The Rust/Axum backend binary compiled in the `rust-builder` stage of `Dockerfile` and executed inside the distroless container.
 - **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, writing samples), mounted read-only into the `app` container at `/data`.
