@@ -89,12 +89,12 @@ export function ProfileDocsPanel() {
         <span>Candidate profile &amp; project docs</span>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={profileStatus?.loaded ? 'success' : 'warning'}>
-            {profileStatus?.loaded ? 'Profile Loaded' : 'Fallback Summary'}
+            {profileStatus?.loaded ? 'Profile loaded' : 'Using fallback summary'}
           </Badge>
           <Badge variant={profileStatus?.driveProjectsFolderConfigured ? 'success' : 'neutral'}>
             {profileStatus?.driveProjectsFolderConfigured
-              ? 'Drive Folder Configured'
-              : 'Drive Folder Unset'}
+              ? 'Drive folder set'
+              : 'Drive folder not set'}
           </Badge>
         </div>
       </div>

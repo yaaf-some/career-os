@@ -150,11 +150,11 @@ export function VersionPanel({
         <div className="grid gap-2 sm:grid-cols-2">
           <DocLink
             href={version.resume_doc_url}
-            label="Open Tailored Resume Doc"
+            label="Open resume"
           />
           <DocLink
             href={version.cover_letter_doc_url}
-            label="Open Tailored Cover Letter Doc"
+            label="Open cover letter"
           />
         </div>
 
@@ -192,7 +192,7 @@ export function VersionPanel({
           </PaperSheet>
 
           <PaperSheet className="space-y-2 p-4">
-            <div className="text-xs font-medium text-muted">Grounded Evidence</div>
+            <div className="text-xs font-medium text-muted">Grounded evidence</div>
             <div className="divide-y divide-hairline">
               {detail.data.grounded_bullets.map((b) => (
                 <div key={b.id} className="py-3 text-sm">

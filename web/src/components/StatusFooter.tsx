@@ -39,7 +39,7 @@ export function StatusFooter({
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="font-medium text-primary">System Status</span>
+          <span className="font-medium text-primary">System status</span>
           <span className="font-mono-meta text-2xs text-muted">
             {demoActive ? 'Demo' : 'Live'}
           </span>

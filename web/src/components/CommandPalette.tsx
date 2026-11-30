@@ -119,7 +119,7 @@ export function CommandPalette({
       },
       {
         id: 'nav-files',
-        label: 'Go to Your files',
+        label: 'Go to Files',
         group: 'Navigate',
         keywords: 'files profile documents resume cover letter drive',
         icon: FolderOpen,

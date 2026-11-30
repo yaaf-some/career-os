@@ -150,7 +150,7 @@ export function GoalCard({
             </div>
             <p className="text-xs text-secondary">
               {reached
-                ? 'Goal reached. Nice work.'
+                ? 'Goal reached.'
                 : `${goal - applied} to go before Monday.`}
             </p>
             {editing ? <GoalForm goal={goal} onClose={() => setEditing(false)} /> : null}

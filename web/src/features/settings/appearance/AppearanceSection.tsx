@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { InsetGroup, SegmentedControl, useToast } from '@/components/ui';
+import { InsetGroup, SegmentedControl } from '@/components/ui';
 import { useTheme, type ThemePreference } from '@/lib/theme';
 import { DENSITIES, readDensity, saveDensity, type Density } from './prefs';
 
@@ -11,7 +11,6 @@ const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
 
 export function AppearanceSection() {
   const { preference, setPreference } = useTheme();
-  const { showToast } = useToast();
   const [density, setDensity] = useState<Density>(readDensity);
 
   return (
@@ -26,10 +25,7 @@ export function AppearanceSection() {
         <SegmentedControl
           ariaLabel="Appearance theme"
           value={preference}
-          onValueChange={(next) => {
-            setPreference(next);
-            showToast({ message: `Theme set to ${next}` });
-          }}
+          onValueChange={setPreference}
           options={THEME_OPTIONS}
         />
       </div>

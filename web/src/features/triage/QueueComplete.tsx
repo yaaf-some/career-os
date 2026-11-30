@@ -32,7 +32,7 @@ export function QueueComplete({
         </h2>
         <p className="text-sm text-secondary">
           {total > 0
-            ? `You decided ${total} ${total === 1 ? 'job' : 'jobs'} this session. Nice work.`
+            ? `You decided ${total} ${total === 1 ? 'job' : 'jobs'} this session.`
             : 'No jobs are waiting. New ones appear after a scan.'}
         </p>
       </div>

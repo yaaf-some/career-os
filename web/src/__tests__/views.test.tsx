@@ -104,7 +104,7 @@ describe('TriageView deck', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Fit' }));
     await waitFor(() => {
-      expect(screen.getByText(/Deep Analysis \(Blocks A–G\)/i)).toBeTruthy();
+      expect(screen.getByText(/^Deep analysis$/)).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));

@@ -20,7 +20,7 @@ export function ProjectReports({
     <PaperSheet className="space-y-3 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-medium text-secondary">
-          Synced Google Drive Project Docs ({profileStatus?.projectDocs.length ?? 0})
+          Synced project docs ({profileStatus?.projectDocs.length ?? 0})
         </span>
         <Button
           size="sm"
@@ -43,7 +43,7 @@ export function ProjectReports({
           <FolderSync
             className={cn('h-4 w-4', syncDocsMutation.isPending && 'animate-spin')}
           />
-          <span>{syncDocsMutation.isPending ? 'Syncing Docs…' : 'Sync Project Docs'}</span>
+          <span>{syncDocsMutation.isPending ? 'Syncing docs…' : 'Sync project docs'}</span>
         </Button>
       </div>
 
@@ -84,8 +84,8 @@ export function ProjectReports({
         </ul>
       ) : (
         <p className="text-xs text-muted">
-          No Google Docs synced yet. Add Docs to your Project Reports folder and click Sync Project
-          Docs.
+          No Google Docs synced yet. Add Docs to your Project Reports folder and click Sync project
+          docs.
         </p>
       )}
       <p className="text-xs text-muted">

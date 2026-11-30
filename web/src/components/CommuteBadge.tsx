@@ -126,7 +126,7 @@ export function CommuteBadge({
         data-testid="commute-badge-loading"
       >
         <MapPin className="h-4 w-4" />
-        <span>Checking LA commute…</span>
+        <span>Checking commute…</span>
       </span>
     );
   }

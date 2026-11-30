@@ -166,7 +166,7 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
   const panel = tab.getByTestId('version-panel');
   const preview = tab.getByTestId('doc-preview');
   await expect(panel.getByRole('heading', { name: 'Version 2' })).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Open Tailored Resume Doc' })).toHaveAttribute(
+  await expect(panel.getByRole('link', { name: 'Open resume' })).toHaveAttribute(
     'href',
     /resume-2/,
   );
@@ -181,7 +181,7 @@ test('preview, switch, rename and regenerate versions', async ({ page }, info) =
   await expect(preview).toContainText('Letter for version 2.');
 
   await tab.getByRole('button', { name: /Version 1/ }).click();
-  await expect(panel.getByRole('link', { name: 'Open Tailored Cover Letter Doc' })).toHaveAttribute(
+  await expect(panel.getByRole('link', { name: 'Open cover letter' })).toHaveAttribute(
     'href',
     /cover-1/,
   );

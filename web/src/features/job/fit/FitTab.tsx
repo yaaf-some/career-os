@@ -167,7 +167,7 @@ export function FitTab({ job }: { job: JobDetail }) {
 
       <PaperSheet className="space-y-3 p-4">
         <div>
-          <h3 className="text-sm font-medium">Deep Analysis (Blocks A–G)</h3>
+          <h3 className="text-sm font-medium">Deep analysis</h3>
           <p className="text-xs text-muted">
             Auto uses Balanced, or Deep when the triage score is 75 or higher.
           </p>
@@ -234,7 +234,7 @@ export function FitTab({ job }: { job: JobDetail }) {
         <Skeleton className="h-24 w-full rounded-lg" />
       ) : (
         <PaperSheet className="p-6 text-center text-sm text-muted">
-          No A–G deep analysis yet. Run one to evaluate this role.
+          No deep analysis yet. Run one to evaluate this role.
         </PaperSheet>
       )}
     </div>

@@ -69,7 +69,7 @@ export function ReminderCard({ job }: { job: JobDetail }) {
   return (
     <Section
       id="activity-calendar"
-      title="Calendar Reminder"
+      title="Calendar reminder"
       icon={CalendarPlus}
     >
       <form onSubmit={submit} className="space-y-3">
@@ -115,7 +115,7 @@ export function ReminderCard({ job }: { job: JobDetail }) {
           type="submit"
           disabled={!title.trim() || !startsAtIso || mutation.isPending}
         >
-          {mutation.isPending ? 'Adding…' : 'Add Calendar Reminder'}
+          {mutation.isPending ? 'Adding…' : 'Add calendar reminder'}
         </Button>
         {mutation.isError ? <Notice tone="danger">{errorText(mutation.error)}</Notice> : null}
       </form>

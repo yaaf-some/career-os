@@ -7,7 +7,7 @@ import { ProfileDocsPanel } from './profile-docs/ProfileDocsPanel';
 export function FilesView() {
   return (
     <div className="mx-auto max-w-[760px] space-y-6" data-testid="files-view">
-      <PageHeader title="Your files" subtitle="What Career OS reads about you and what it writes for you" />
+      <PageHeader title="Files" subtitle="What Career OS reads about you and what it writes for you" />
       <div id="files-google" className="scroll-mt-4">
         <GoogleShortcuts />
       </div>

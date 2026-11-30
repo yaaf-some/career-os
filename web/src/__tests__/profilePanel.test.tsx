@@ -109,7 +109,7 @@ describe('Candidate profile on Files and Settings', () => {
       </QueryClientProvider>,
     );
 
-    await waitFor(() => expect(screen.getByText('Profile Loaded')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Profile loaded')).toBeTruthy());
     expect(screen.getByTestId('profile-status-card')).toBeTruthy();
     expect(screen.getByText('profile/targeting.yml')).toBeTruthy();
     expect(screen.getByText('Preview Platform Report')).toBeTruthy();

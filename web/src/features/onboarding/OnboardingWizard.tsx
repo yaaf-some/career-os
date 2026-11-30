@@ -31,7 +31,7 @@ const STEPS = [
   { id: 'google', label: 'Google' },
   { id: 'folders', label: 'Drive folders' },
   { id: 'rules', label: 'Targeting' },
-  { id: 'docs', label: 'Profile Docs' },
+  { id: 'docs', label: 'Profile docs' },
   { id: 'sources', label: 'Job boards' },
 ] as const;
 

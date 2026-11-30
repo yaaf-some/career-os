@@ -183,9 +183,9 @@ describe('JOB-12 tailor API & job page', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: /Open Tailored Resume Doc/ })).toBeTruthy(),
+      expect(screen.getByRole('link', { name: /Open resume/ })).toBeTruthy(),
     );
-    expect(screen.getByRole('link', { name: /Open Tailored Cover Letter Doc/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open cover letter/ })).toBeTruthy();
     expect(await screen.findByText('Cut p99 API latency by 40%.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Regenerate Docs/ })).toBeTruthy();
 
