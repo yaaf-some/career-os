@@ -2,9 +2,7 @@
 
 use serde::Deserialize;
 
-use super::{
-    html, iso_date, json, readable, text, words, workplace_field, Fields, Posting, ScanError,
-};
+use super::{html, json, postings, text, words, work_model, Fields, Posting, ScanError};
 
 #[derive(Deserialize)]
 struct Board {
@@ -86,14 +84,13 @@ fn location(job: &Job) -> String {
 
 pub(super) fn parse(body: &[u8], company: &str) -> Result<Vec<Posting>, ScanError> {
     let board: Board = json(body)?;
-    let rows = board.jobs.len();
-    let postings = board.jobs.into_iter().filter_map(|job| {
+    let rows = board.jobs.into_iter().map(|job| {
         let plain = text(&job.description_plain);
+        let model = work_model(text(&job.workplace_type))
+            .or((job.is_remote == Some(true)).then_some("remote"));
         Fields {
             location: location(&job),
-            workplace_type: workplace_field(text(&job.workplace_type))
-                .or((job.is_remote == Some(true)).then_some("remote")),
-            posted_at: job.published_at.as_deref().and_then(iso_date),
+            workplace_type: model.unwrap_or_default().to_string(),
             description: if plain.is_empty() {
                 html::to_text(text(&job.description_html))
             } else {
@@ -102,10 +99,10 @@ pub(super) fn parse(body: &[u8], company: &str) -> Result<Vec<Posting>, ScanErro
             ats_id: job.id,
             url: job.job_url.unwrap_or_default(),
             title: job.title.unwrap_or_default(),
+            posted_at: job.published_at.unwrap_or_default(),
         }
-        .into_posting(company)
     });
-    readable(rows, postings.collect())
+    postings(company, rows)
 }
 
 #[cfg(test)]
@@ -133,7 +130,12 @@ mod tests {
                 "workplaceType": "Hybrid", "isRemote": true,
                 "descriptionHtml": "<p>From HTML</p>"
             },
-            { "title": "Writer", "jobUrl": "https://jobs.ashbyhq.com/acme/a-3", "isRemote": true }
+            { "title": "Writer", "jobUrl": "https://jobs.ashbyhq.com/acme/a-3", "isRemote": true },
+            // A value ingest does not accept leaves the answer to `isRemote`.
+            {
+                "title": "Hybrid Cloud Lead", "jobUrl": "https://jobs.ashbyhq.com/acme/a-4",
+                "workplaceType": "Unspecified", "isRemote": true
+            }
         ]});
         let postings = parse(body.to_string().as_bytes(), "Acme").unwrap();
         let got: Vec<_> = postings
@@ -141,7 +143,7 @@ mod tests {
             .map(|p| {
                 let j = &p.job;
                 (
-                    j.location.as_deref().unwrap(),
+                    j.location.as_deref().unwrap_or_default(),
                     j.workplace_type.as_deref().unwrap(),
                     j.jd_text.as_deref(),
                 )
@@ -161,6 +163,7 @@ mod tests {
                     Some("From HTML")
                 ),
                 ("Remote", "remote", None),
+                ("", "remote", None),
             ]
         );
         assert_eq!(postings[0].ats_id.as_deref(), Some("a-1"));

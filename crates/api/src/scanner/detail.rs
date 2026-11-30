@@ -1,7 +1,7 @@
 //! One posting's description: from the ATS API when the URL names a posting
 //! there, else from the page's ld+json.
 
-use std::collections::HashMap;
+use std::collections::{hash_map::Entry, HashMap};
 
 use reqwest::Url;
 
@@ -28,35 +28,29 @@ enum Ats {
     Lever { eu: bool },
 }
 
-#[derive(Debug, PartialEq)]
-struct Reference {
-    ats: Ats,
-    board: String,
-    id: String,
-}
+/// A posting named by the board, then by its id there.
+type Reference = (Ats, String, String);
 
 /// The URL is untrusted. It is only read for a board and a posting id; the
 /// request then goes to a fixed API host.
 fn parse_reference(item: &PostingRequest) -> Option<Reference> {
     let url = Url::parse(&item.url).ok()?;
-    if !matches!(url.scheme(), "https" | "http") {
-        return None;
-    }
     let parts: Vec<&str> = url.path_segments()?.filter(|p| !p.is_empty()).collect();
     let query = |name: &str| {
         let found = url.query_pairs().find(|(key, _)| key == name);
         found.map(|(_, value)| value.into_owned())
     };
+    let named = |ats, board: &str, id: &str| (ats, board.to_string(), id.to_string());
     let (ats, board, id) = match (url.host_str()?, parts.as_slice()) {
         (host, path) if GREENHOUSE_HOSTS.contains(&host) => match path {
-            [board, "jobs", id, ..] => (Ats::Greenhouse, board.to_string(), id.to_string()),
+            [board, "jobs", id, ..] => named(Ats::Greenhouse, board, id),
             ["embed", ..] => (Ats::Greenhouse, query("for")?, query("token")?),
             _ => return None,
         },
-        ("jobs.ashbyhq.com", [board, id, ..]) => (Ats::Ashby, board.to_string(), id.to_string()),
+        ("jobs.ashbyhq.com", [board, id, ..]) => named(Ats::Ashby, board, id),
         (host @ ("jobs.lever.co" | "jobs.eu.lever.co"), [board, id, ..]) => {
             let eu = host == "jobs.eu.lever.co";
-            (Ats::Lever { eu }, board.to_string(), id.to_string())
+            named(Ats::Lever { eu }, board, id)
         }
         // A Greenhouse job on the company's own site, named by its source.
         _ if item.board_provider.as_deref() == Some("greenhouse") => {
@@ -64,29 +58,18 @@ fn parse_reference(item: &PostingRequest) -> Option<Reference> {
         }
         _ => return None,
     };
-    let valid_id = match ats {
-        Ats::Greenhouse => id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit()),
-        _ => id.len() <= 80 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'),
-    };
-    (valid_id && !id.is_empty() && is_slug(&board)).then_some(Reference { ats, board, id })
+    // Greenhouse ids are numbers. The others also use letters and dashes.
+    let numeric = ats == Ats::Greenhouse;
+    let max = if numeric { 20 } else { 80 };
+    let allowed =
+        |c: char| c.is_ascii_digit() || (!numeric && (c.is_ascii_alphabetic() || c == '-'));
+    // An empty id would turn a posting request into a board listing.
+    let valid_id = (1..=max).contains(&id.len()) && id.chars().all(allowed);
+    (valid_id && is_slug(&board)).then_some((ats, board, id))
 }
 
-fn outcome(found: Result<String, ScanError>) -> PostingResult {
-    let (status, jd_text) = match found {
-        Ok(text) if text.trim().is_empty() => ("empty", None),
-        Ok(text) => (
-            "ok",
-            Some(text.chars().take(MAX_DESCRIPTION_CHARS).collect()),
-        ),
-        Err(err) if err.is_gone() => ("gone", None),
-        Err(ScanError::Unsupported | ScanError::Refused(_)) => ("unsupported", None),
-        Err(_) => ("error", None),
-    };
-    PostingResult {
-        status: status.to_string(),
-        jd_text,
-    }
-}
+/// Reads the description from a single-posting response.
+type ReadDescription = fn(&[u8]) -> Result<String, ScanError>;
 
 /// Boards read during one batch: Ashby has no single-posting API.
 type AshbyBoards = HashMap<String, Result<Vec<Posting>, ScanError>>;
@@ -98,55 +81,67 @@ impl Scanner {
         let mut results = Vec::with_capacity(items.len());
         for item in items {
             let found = match parse_reference(item) {
-                Some(reference) => self.ats_description(&reference, &mut boards).await,
-                None => self.page_description(&item.url).await,
+                Some(reference) => self.ats_description(reference, &mut boards).await,
+                None => {
+                    let page = self.http.get(&item.url, http::PAGE_MAX_BYTES).await;
+                    page.and_then(|body| jsonld::description(&body, &item.url))
+                }
             };
-            results.push(outcome(found));
+            let (status, jd_text) = match found {
+                Ok(text) if text.trim().is_empty() => ("empty", None),
+                Ok(text) => (
+                    "ok",
+                    Some(text.chars().take(MAX_DESCRIPTION_CHARS).collect()),
+                ),
+                Err(
+                    ScanError::Gone
+                    | ScanError::Status {
+                        status: 404 | 410, ..
+                    },
+                ) => ("gone", None),
+                Err(ScanError::Unsupported | ScanError::Refused(_)) => ("unsupported", None),
+                Err(_) => ("error", None),
+            };
+            let status = status.to_string();
+            results.push(PostingResult { status, jd_text });
         }
         results
     }
 
-    async fn page_description(&self, url: &str) -> Result<String, ScanError> {
-        let body = self.http.get(url, http::PAGE_MAX_BYTES).await?;
-        jsonld::description(&body, url)
-    }
-
     async fn ats_description(
         &self,
-        Reference { ats, board, id }: &Reference,
+        (ats, board, id): Reference,
         boards: &mut AshbyBoards,
     ) -> Result<String, ScanError> {
-        let hosts = &self.hosts;
-        match *ats {
-            Ats::Greenhouse => {
-                let url = format!("{}/{board}/jobs/{id}", hosts.greenhouse);
-                greenhouse::detail(&self.http.get(&url, http::PAGE_MAX_BYTES).await?)
-            }
+        let api = &self.hosts;
+        let (url, read): (_, ReadDescription) = match ats {
+            Ats::Greenhouse => (
+                format!("{}/{board}/jobs/{id}", api.greenhouse),
+                greenhouse::detail,
+            ),
             Ats::Lever { eu } => {
-                let url = format!("{}/{board}/{id}", hosts.lever(eu));
-                lever::detail(&self.http.get(&url, http::PAGE_MAX_BYTES).await?)
+                let base = if eu { &api.lever_eu } else { &api.lever };
+                (format!("{base}/{board}/{id}"), lever::detail)
             }
             Ats::Ashby => {
-                let listed = match boards.remove(board) {
-                    Some(listed) => listed,
-                    None => {
-                        let url = format!("{}/{board}", hosts.ashby);
+                let listed = match boards.entry(board) {
+                    Entry::Occupied(read) => read.into_mut(),
+                    Entry::Vacant(unread) => {
+                        let url = format!("{}/{}", api.ashby, unread.key());
                         let body = self.http.get(&url, http::BOARD_MAX_BYTES).await;
-                        body.and_then(|body| ashby::parse(&body, ""))
+                        unread.insert(body.and_then(|body| ashby::parse(&body, "")))
                     }
                 };
-                let found = listed.as_ref().map_err(Clone::clone).and_then(|postings| {
-                    let wanted = postings.iter().find(|p| {
-                        let listed_id = p.ats_id.as_deref();
-                        listed_id.is_some_and(|listed| listed.eq_ignore_ascii_case(id))
-                    });
-                    let posting = wanted.ok_or(ScanError::Gone)?;
-                    Ok(posting.job.jd_text.clone().unwrap_or_default())
+                let postings = listed.as_ref().map_err(Clone::clone)?;
+                let posting = postings.iter().find(|p| {
+                    let listed_id = p.ats_id.as_deref();
+                    listed_id.is_some_and(|listed| listed.eq_ignore_ascii_case(&id))
                 });
-                boards.insert(board.clone(), listed);
-                found
+                let posting = posting.ok_or(ScanError::Gone)?;
+                return Ok(posting.job.jd_text.clone().unwrap_or_default());
             }
-        }
+        };
+        read(&self.http.get(&url, http::PAGE_MAX_BYTES).await?)
     }
 }
 
@@ -173,13 +168,7 @@ mod tests {
 
     #[test]
     fn reads_only_valid_posting_references() {
-        let found = |ats, id: &str| {
-            Some(Reference {
-                ats,
-                board: "acme".into(),
-                id: id.into(),
-            })
-        };
+        let found = |ats, id: &str| Some((ats, "acme".to_string(), id.to_string()));
         let lever = Ats::Lever { eu: true };
         for (url, expected) in [
             (
@@ -197,6 +186,10 @@ mod tests {
             ("https://jobs.eu.lever.co/acme/cd-2", found(lever, "cd-2")),
             ("https://boards.greenhouse.io/acme/jobs/12abc", None),
             ("https://boards.greenhouse.io/acme", None),
+            (
+                "https://boards.greenhouse.io/embed/job_app?for=acme&token=",
+                None,
+            ),
             ("https://jobs.lever.co/a%2F..%2Fb/cd-2", None),
             ("https://jobs.lever.co/acme/cd_2", None),
             ("https://jobs.ashbyhq.com.example.com/acme/ab-1", None),

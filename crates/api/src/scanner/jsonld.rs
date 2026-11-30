@@ -1,11 +1,13 @@
 //! schema.org `JobPosting` from the ld+json of any page. Node has no generic
 //! equivalent, so only these fixtures test it.
 
+use std::collections::HashSet;
+
 use serde_json::Value;
 
 use crate::integrations::scanner::canonicalize_url_key;
 
-use super::{html, id_text, is_web_url, iso_date, readable, words, Fields, Posting, ScanError};
+use super::{html, id_text, is_web_url, postings, words, Fields, Posting, ScanError};
 
 fn one_or_many(value: &Value) -> &[Value] {
     value
@@ -87,8 +89,8 @@ fn fields(posting: &Value, page_url: &str) -> Fields {
         url: url.to_string(),
         title: html::markup_to_text(string(&posting["title"])),
         location,
-        workplace_type: remote.then_some("remote"),
-        posted_at: iso_date(string(&posting["datePosted"])),
+        workplace_type: if remote { "remote" } else { "" }.to_string(),
+        posted_at: string(&posting["datePosted"]).to_string(),
         description: html::markup_to_text(string(&posting["description"])),
         ats_id: id_text(Some(identifier)).or_else(|| id_text(identifier.get("value"))),
     }
@@ -99,16 +101,12 @@ pub(super) fn parse(body: &[u8], page_url: &str, company: &str) -> Result<Vec<Po
     if found.is_empty() {
         return Err(ScanError::Format("no JobPosting data on this page".into()));
     }
-    let mut postings: Vec<Posting> = Vec::new();
-    for posting in &found {
-        if let Some(posting) = fields(posting, page_url).into_posting(company) {
-            let key = &posting.job.canonical_key;
-            if !postings.iter().any(|p| &p.job.canonical_key == key) {
-                postings.push(posting);
-            }
-        }
-    }
-    readable(found.len(), postings)
+    let rows = found.iter().map(|posting| fields(posting, page_url));
+    let mut listed = postings(company, rows)?;
+    // Postings without their own link all point at the page: keep one.
+    let mut seen = HashSet::new();
+    listed.retain(|p| seen.insert(p.job.canonical_key.clone()));
+    Ok(listed)
 }
 
 /// The description of the posting this page is about: the only one on it, or

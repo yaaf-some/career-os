@@ -5,7 +5,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{id_text, iso_date, readable, text, Fields, Posting, ScanError};
+use super::{id_text, postings, text, Fields, Posting, ScanError};
 
 /// A board that does not exist redirects to `JobNotFound`.
 pub(super) fn is_gone(err: &ScanError) -> bool {
@@ -65,14 +65,14 @@ fn page_data(html: &str) -> Result<PageData, ScanError> {
         .map_err(|e| ScanError::Format(e.to_string()))
 }
 
-/// How the board page labels a remote posting, and what that means.
-fn remote_label(row: &Row) -> Option<(&'static str, &'static str)> {
+/// How the board page labels a remote posting, which is also its work model.
+fn remote_label(row: &Row) -> Option<&'static str> {
     if row.is_remote != Some(true) {
         return None;
     }
     match id_text(row.indeed_remote_type.as_ref())?.as_str() {
-        "0" | "2" => Some(("Remote", "remote")),
-        "1" => Some(("Hybrid", "hybrid")),
+        "0" | "2" => Some("Remote"),
+        "1" => Some("Hybrid"),
         _ => None,
     }
 }
@@ -87,37 +87,33 @@ fn location(row: &Row) -> String {
             parts = place.map_or(Vec::new(), |p| vec![text(&p.city), text(&p.state)]);
         }
     }
-    parts.extend(remote_label(row).map(|(label, _)| label));
+    parts.extend(remote_label(row));
     parts.retain(|p| !p.is_empty());
     parts.join(", ")
 }
 
-fn posting_url(id: Option<&Value>) -> Option<(String, String)> {
-    let id = id_text(id)?;
-    let plain = id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    let url = format!("https://recruiting.paylocity.com/Recruiting/Jobs/Details/{id}");
-    plain.then_some((id, url))
-}
-
 pub(super) fn parse(body: &[u8], company: &str) -> Result<Vec<Posting>, ScanError> {
-    let mut rows = page_data(&String::from_utf8_lossy(body))?.jobs;
+    let jobs = page_data(&String::from_utf8_lossy(body))?.jobs;
     // Internal postings are for the employer's staff.
-    rows.retain(|row| row.is_internal != Some(true));
-    let count = rows.len();
-    let postings = rows.into_iter().filter_map(|row| {
-        let (id, url) = posting_url(row.job_id.as_ref())?;
+    let public = jobs.into_iter().filter(|row| row.is_internal != Some(true));
+    let rows = public.map(|row| {
+        // The id goes into the posting URL, so only a plain one is used.
+        let id = id_text(row.job_id.as_ref())
+            .filter(|id| id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
+        let url = id
+            .as_ref()
+            .map(|id| format!("https://recruiting.paylocity.com/Recruiting/Jobs/Details/{id}"));
         Fields {
             location: location(&row),
-            workplace_type: remote_label(&row).map(|(_, kind)| kind),
-            posted_at: row.published_date.as_deref().and_then(iso_date),
-            url,
+            workplace_type: remote_label(&row).unwrap_or_default().to_string(),
+            url: url.unwrap_or_default(),
             title: row.job_title.unwrap_or_default(),
+            posted_at: row.published_date.unwrap_or_default(),
             description: String::new(),
-            ats_id: Some(id),
+            ats_id: id,
         }
-        .into_posting(company)
     });
-    readable(count, postings.collect())
+    postings(company, rows)
 }
 
 #[cfg(test)]

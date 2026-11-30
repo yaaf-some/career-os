@@ -3,11 +3,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::{html, id_text, iso_date, json, readable, text, Fields, Posting, ScanError};
-
-pub(super) fn url(api: &str, board: &str) -> String {
-    format!("{api}/{board}/jobs?content=true")
-}
+use super::{html, id_text, json, postings, text, Fields, Posting, ScanError};
 
 #[derive(Deserialize)]
 struct Board {
@@ -71,20 +67,16 @@ fn description(job: &Job) -> String {
 
 pub(super) fn parse(body: &[u8], company: &str) -> Result<Vec<Posting>, ScanError> {
     let board: Board = json(body)?;
-    let rows = board.jobs.len();
-    let postings = board.jobs.into_iter().filter_map(|job| {
-        Fields {
-            location: location(&job),
-            description: description(&job),
-            posted_at: job.first_published.as_deref().and_then(iso_date),
-            ats_id: id_text(job.id.as_ref()),
-            url: job.absolute_url.unwrap_or_default(),
-            title: job.title.unwrap_or_default(),
-            workplace_type: None,
-        }
-        .into_posting(company)
+    let rows = board.jobs.into_iter().map(|job| Fields {
+        location: location(&job),
+        description: description(&job),
+        ats_id: id_text(job.id.as_ref()),
+        url: job.absolute_url.unwrap_or_default(),
+        title: job.title.unwrap_or_default(),
+        posted_at: job.first_published.unwrap_or_default(),
+        ..Fields::default()
     });
-    readable(rows, postings.collect())
+    postings(company, rows)
 }
 
 /// The description in one posting's own response.

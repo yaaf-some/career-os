@@ -3,7 +3,7 @@
 use chrono::DateTime;
 use serde::Deserialize;
 
-use super::{html, iso, json, readable, text, words, workplace_field, Fields, Posting, ScanError};
+use super::{html, iso, json, postings, text, words, Fields, Posting, ScanError};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -77,23 +77,19 @@ fn join_filled(parts: &[&str], separator: &str) -> String {
 
 pub(super) fn parse(body: &[u8], company: &str) -> Result<Vec<Posting>, ScanError> {
     let jobs: Vec<Job> = json(body)?;
-    let rows = jobs.len();
-    let postings = jobs.into_iter().filter_map(|job| {
+    let rows = jobs.into_iter().map(|job| {
+        let created = job.created_at.and_then(DateTime::from_timestamp_millis);
         Fields {
             location: location(&job),
-            workplace_type: workplace_field(text(&job.workplace_type)),
-            posted_at: job
-                .created_at
-                .and_then(DateTime::from_timestamp_millis)
-                .map(iso),
+            posted_at: created.map(iso).unwrap_or_default(),
             description: description(&job),
             ats_id: job.id,
             url: job.hosted_url.unwrap_or_default(),
             title: job.text.unwrap_or_default(),
+            workplace_type: job.workplace_type.unwrap_or_default(),
         }
-        .into_posting(company)
     });
-    readable(rows, postings.collect())
+    postings(company, rows)
 }
 
 /// The description in one posting's own response.

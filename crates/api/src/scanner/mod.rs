@@ -57,19 +57,6 @@ pub enum ScanError {
     Unsupported,
 }
 
-impl ScanError {
-    fn is_gone(&self) -> bool {
-        matches!(
-            self,
-            Self::Gone
-                | Self::Status {
-                    status: 404 | 410,
-                    ..
-                }
-        )
-    }
-}
-
 /// One scanned posting. `ats_id` is the board's own id, for EVO-8's dedupe.
 #[derive(Debug, Clone)]
 pub struct Posting {
@@ -77,18 +64,37 @@ pub struct Posting {
     pub ats_id: Option<String>,
 }
 
-/// What a provider reads from one posting, before the shared rules.
+/// What a provider reads from one posting, as the board sends it.
 #[derive(Default)]
 struct Fields {
     url: String,
     title: String,
     location: String,
-    /// The board's own answer; inferred from location and title when `None`.
-    workplace_type: Option<&'static str>,
-    posted_at: Option<String>,
+    /// The board's own work model, or "".
+    workplace_type: String,
+    posted_at: String,
     description: String,
     ats_id: Option<String>,
 }
+
+/// Work models ingest accepts, each with the words that name it, in the Node
+/// filter's order.
+const WORK_MODELS: [(&str, &[&str]); 3] = [
+    ("hybrid", &["hybrid"]),
+    (
+        "remote",
+        &[
+            "remote",
+            "work from home",
+            "wfh",
+            "distributed",
+            "telecommute",
+            "anywhere in the us",
+            "anywhere in us",
+        ],
+    ),
+    ("onsite", &["onsite", "on site", "in office", "inoffice"]),
+];
 
 impl Fields {
     /// `None` for a posting without a web URL or a title.
@@ -97,10 +103,14 @@ impl Fields {
         if title.is_empty() || !is_web_url(url) {
             return None;
         }
+        // The board's own answer, else what the location and title say.
+        let workplace = work_model(&self.workplace_type).unwrap_or_else(|| {
+            let said = words(&format!("{} {title}", self.location));
+            let names = |phrase: &&str| said.contains(&format!(" {phrase} "));
+            let named = WORK_MODELS.iter().find(|(_, p)| p.iter().any(names));
+            named.map_or("unknown", |(model, _)| model)
+        });
         let location = Some(self.location.trim().to_string()).filter(|l| !l.is_empty());
-        let workplace = self
-            .workplace_type
-            .unwrap_or_else(|| infer_workplace(&format!("{} {title}", self.location)));
         let description = self.description.trim();
         Some(Posting {
             ats_id: self.ats_id,
@@ -111,7 +121,7 @@ impl Fields {
                 title: title.to_string(),
                 location,
                 workplace_type: Some(workplace.to_string()),
-                posted_at: self.posted_at,
+                posted_at: iso_date(&self.posted_at),
                 source_type: "ats_board".to_string(),
                 jd_text: (!description.is_empty())
                     .then(|| description.chars().take(MAX_DESCRIPTION_CHARS).collect()),
@@ -121,22 +131,33 @@ impl Fields {
     }
 }
 
+/// A board's own work-model value, when it is one ingest accepts.
+fn work_model(raw: &str) -> Option<&'static str> {
+    let own = raw.trim().to_ascii_lowercase().replace('-', "");
+    let models = WORK_MODELS.iter().map(|(model, _)| *model);
+    models.into_iter().find(|model| *model == own)
+}
+
+/// A board's rows as postings. Rows of which none can be read mean the board
+/// changed its shape, not that it is empty.
+fn postings(company: &str, rows: impl Iterator<Item = Fields>) -> Result<Vec<Posting>, ScanError> {
+    let mut count = 0;
+    let found: Vec<Posting> = rows
+        .inspect(|_| count += 1)
+        .filter_map(|row| row.into_posting(company))
+        .collect();
+    if count > 0 && found.is_empty() {
+        let message = format!("none of {count} postings has a URL and a title");
+        return Err(ScanError::Format(message));
+    }
+    Ok(found)
+}
+
 fn is_web_url(url: &str) -> bool {
     Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "https" | "http"))
 }
 
-/// A board that lists rows of which none can be read has changed its shape.
-fn readable(rows: usize, postings: Vec<Posting>) -> Result<Vec<Posting>, ScanError> {
-    if rows > 0 && postings.is_empty() {
-        return Err(ScanError::Format(format!(
-            "none of {rows} postings has a URL and a title"
-        )));
-    }
-    Ok(postings)
-}
-
 fn json<T: DeserializeOwned>(body: &[u8]) -> Result<T, ScanError> {
-    let body = body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(body);
     serde_json::from_slice(body).map_err(|e| ScanError::Format(e.to_string()))
 }
 
@@ -164,39 +185,6 @@ fn words(value: &str) -> String {
     format!(" {} ", parts.join(" "))
 }
 
-/// A board's own work-model field, when it holds a value ingest accepts.
-fn workplace_field(raw: &str) -> Option<&'static str> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "remote" => Some("remote"),
-        "hybrid" => Some("hybrid"),
-        "onsite" | "on-site" => Some("onsite"),
-        _ => None,
-    }
-}
-
-/// The Node filter's order: hybrid, then remote, then onsite.
-fn infer_workplace(location_and_title: &str) -> &'static str {
-    let text = words(location_and_title);
-    let has = |phrases: &[&str]| phrases.iter().any(|p| text.contains(&format!(" {p} ")));
-    if has(&["hybrid"]) {
-        "hybrid"
-    } else if has(&[
-        "remote",
-        "work from home",
-        "wfh",
-        "distributed",
-        "telecommute",
-        "anywhere in the us",
-        "anywhere in us",
-    ]) {
-        "remote"
-    } else if has(&["onsite", "on site", "in office", "inoffice"]) {
-        "onsite"
-    } else {
-        "unknown"
-    }
-}
-
 /// UTC with milliseconds, the form saved rows hold. A time without an offset
 /// is read as UTC.
 fn iso(at: DateTime<Utc>) -> String {
@@ -210,6 +198,7 @@ fn iso_date(raw: &str) -> Option<String> {
     if let Ok(at) = with_offset {
         return Some(iso(at.with_timezone(&Utc)));
     }
+    // ld+json often gives a bare date, or a time without an offset.
     let naive = NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M:%S%.f")
         .ok()
         .or_else(|| {
@@ -230,57 +219,6 @@ pub struct Source {
     pub board_id: Option<String>,
 }
 
-#[derive(Debug, PartialEq)]
-enum Board {
-    Greenhouse(String),
-    Ashby(String),
-    Lever { slug: String, eu: bool },
-    Paylocity(String),
-    Page(String),
-}
-
-impl Board {
-    /// `board_link` holds the URL rules: it rebuilds a known board on its own
-    /// host. Anything else is read as a page with ld+json.
-    fn resolve(source: &Source) -> Result<Self, ScanError> {
-        let known = board_link::board_url(
-            &source.provider,
-            &source.careers_url,
-            source.board_id.as_deref(),
-        );
-        let Some(known) = known else {
-            return Ok(Self::Page(source.careers_url.trim().to_string()));
-        };
-        let url = Url::parse(&known).map_err(|_| ScanError::Unsupported)?;
-        let host = url.host_str().unwrap_or_default();
-        let mut path = url.path_segments().ok_or(ScanError::Unsupported)?;
-        let first = path.next().unwrap_or_default().to_string();
-        Ok(match host {
-            "job-boards.greenhouse.io" | "job-boards.eu.greenhouse.io" => Self::Greenhouse(first),
-            "jobs.ashbyhq.com" => Self::Ashby(first),
-            "jobs.lever.co" | "jobs.eu.lever.co" => Self::Lever {
-                slug: first,
-                eu: host == "jobs.eu.lever.co",
-            },
-            "recruiting.paylocity.com" => {
-                Self::Paylocity(path.next_back().unwrap_or_default().to_string())
-            }
-            // A board of a provider this scanner does not have.
-            _ => return Err(ScanError::Unsupported),
-        })
-    }
-
-    fn provider(&self) -> &'static str {
-        match self {
-            Self::Greenhouse(_) => "greenhouse",
-            Self::Ashby(_) => "ashby",
-            Self::Lever { .. } => "lever",
-            Self::Paylocity(_) => "paylocity",
-            Self::Page(_) => "page",
-        }
-    }
-}
-
 /// The fixed API hosts. Only tests point them somewhere else.
 #[derive(Clone)]
 struct Hosts {
@@ -289,26 +227,6 @@ struct Hosts {
     lever: String,
     lever_eu: String,
     paylocity: String,
-}
-
-impl Hosts {
-    fn live() -> Self {
-        Self {
-            greenhouse: "https://boards-api.greenhouse.io/v1/boards".into(),
-            ashby: "https://api.ashbyhq.com/posting-api/job-board".into(),
-            lever: "https://api.lever.co/v0/postings".into(),
-            lever_eu: "https://api.eu.lever.co/v0/postings".into(),
-            paylocity: "https://recruiting.paylocity.com".into(),
-        }
-    }
-
-    fn lever(&self, eu: bool) -> &str {
-        if eu {
-            &self.lever_eu
-        } else {
-            &self.lever
-        }
-    }
 }
 
 /// What one source's scan gave.
@@ -331,7 +249,13 @@ impl Scanner {
     pub fn new() -> Result<Self, ScanError> {
         Ok(Self {
             http: http::Http::new()?,
-            hosts: Arc::new(Hosts::live()),
+            hosts: Arc::new(Hosts {
+                greenhouse: "https://boards-api.greenhouse.io/v1/boards".into(),
+                ashby: "https://api.ashbyhq.com/posting-api/job-board".into(),
+                lever: "https://api.lever.co/v0/postings".into(),
+                lever_eu: "https://api.eu.lever.co/v0/postings".into(),
+                paylocity: "https://recruiting.paylocity.com".into(),
+            }),
         })
     }
 
@@ -351,60 +275,77 @@ impl Scanner {
         results.into_iter().map(|(_, result)| result).collect()
     }
 
+    /// The provider, and the one request that returns the source's whole
+    /// board. `board_link` holds the URL rules: it rebuilds a known board on
+    /// its own host, with the board name last. Anything else is read as a page
+    /// with ld+json.
+    fn board_request(&self, source: &Source) -> Result<(&'static str, String), ScanError> {
+        let known = board_link::board_url(
+            &source.provider,
+            &source.careers_url,
+            source.board_id.as_deref(),
+        );
+        let Some(known) = known else {
+            return Ok(("page", source.careers_url.trim().to_string()));
+        };
+        let mut parts = known.trim_start_matches("https://").split('/');
+        let host = parts.next().unwrap_or_default();
+        let name = parts.next_back().unwrap_or_default();
+        let api = &self.hosts;
+        let lever = |base: &str| ("lever", format!("{base}/{name}?mode=json"));
+        Ok(match host {
+            "job-boards.greenhouse.io" | "job-boards.eu.greenhouse.io" => (
+                "greenhouse",
+                format!("{}/{name}/jobs?content=true", api.greenhouse),
+            ),
+            "jobs.ashbyhq.com" => ("ashby", format!("{}/{name}", api.ashby)),
+            "jobs.lever.co" => lever(&api.lever),
+            "jobs.eu.lever.co" => lever(&api.lever_eu),
+            "recruiting.paylocity.com" => (
+                "paylocity",
+                format!("{}/Recruiting/Jobs/All/{name}", api.paylocity),
+            ),
+            // A board of a provider this scanner does not have.
+            _ => return Err(ScanError::Unsupported),
+        })
+    }
+
     async fn scan_board(&self, source: &Source) -> BoardResult {
         let started = Instant::now();
-        let mut bytes = 0;
-        let (provider, postings) = match Board::resolve(source) {
-            Ok(board) => (
-                board.provider(),
-                self.read(&board, &source.company, &mut bytes).await,
-            ),
+        let (provider, body) = match self.board_request(source) {
+            Ok((provider, url)) => {
+                // Paylocity is one HTML page: about 1.6 MB for 2,000 postings.
+                let max = match provider {
+                    "page" | "paylocity" => http::PAGE_MAX_BYTES,
+                    _ => http::BOARD_MAX_BYTES,
+                };
+                let body = self.http.get(&url, max).await.map_err(|err| {
+                    let gone = provider == "paylocity" && paylocity::is_gone(&err);
+                    if gone {
+                        ScanError::Gone
+                    } else {
+                        err
+                    }
+                });
+                (provider, body)
+            }
             Err(err) => ("unsupported", Err(err)),
         };
+        let bytes = body.as_ref().map_or(0, Vec::len);
+        let company = &source.company;
+        let postings = body.and_then(|body| match provider {
+            "greenhouse" => greenhouse::parse(&body, company),
+            "ashby" => ashby::parse(&body, company),
+            "lever" => lever::parse(&body, company),
+            "paylocity" => paylocity::parse(&body, company),
+            _ => jsonld::parse(&body, source.careers_url.trim(), company),
+        });
         BoardResult {
             source_id: source.id.clone(),
             provider,
             postings,
             bytes,
             elapsed: started.elapsed(),
-        }
-    }
-
-    async fn read(
-        &self,
-        board: &Board,
-        company: &str,
-        bytes: &mut usize,
-    ) -> Result<Vec<Posting>, ScanError> {
-        let hosts = &self.hosts;
-        let (url, max) = match board {
-            Board::Greenhouse(slug) => (
-                greenhouse::url(&hosts.greenhouse, slug),
-                http::BOARD_MAX_BYTES,
-            ),
-            Board::Ashby(slug) => (format!("{}/{slug}", hosts.ashby), http::BOARD_MAX_BYTES),
-            Board::Lever { slug, eu } => (
-                format!("{}/{slug}?mode=json", hosts.lever(*eu)),
-                http::BOARD_MAX_BYTES,
-            ),
-            // One HTML page, but 2,000 postings make it about 1.6 MB.
-            Board::Paylocity(guid) => (
-                format!("{}/Recruiting/Jobs/All/{guid}", hosts.paylocity),
-                http::PAGE_MAX_BYTES,
-            ),
-            Board::Page(url) => (url.clone(), http::PAGE_MAX_BYTES),
-        };
-        let body = self.http.get(&url, max).await.map_err(|err| match board {
-            Board::Paylocity(_) if paylocity::is_gone(&err) => ScanError::Gone,
-            _ => err,
-        })?;
-        *bytes = body.len();
-        match board {
-            Board::Greenhouse(_) => greenhouse::parse(&body, company),
-            Board::Ashby(_) => ashby::parse(&body, company),
-            Board::Lever { .. } => lever::parse(&body, company),
-            Board::Paylocity(_) => paylocity::parse(&body, company),
-            Board::Page(url) => jsonld::parse(&body, url, company),
         }
     }
 }
@@ -452,36 +393,45 @@ mod tests {
     const GUID: &str = "00000000-0000-4000-8000-000000000001";
 
     #[test]
-    fn resolves_boards_through_board_link() {
+    fn resolves_each_board_to_its_api_request() {
+        let scanner = Scanner::new().unwrap();
+        let request = |source: &Source| scanner.board_request(source).unwrap();
         let paylocity = format!("https://recruiting.paylocity.com/recruiting/jobs/All/{GUID}/Acme");
-        let lever = |slug: &str, eu| Board::Lever {
-            slug: slug.into(),
-            eu,
-        };
+        let paylocity_page = format!("https://recruiting.paylocity.com/Recruiting/Jobs/All/{GUID}");
         let page = "https://acme.example.com/careers";
-        let cases = [
+        for (url, provider, api) in [
             (
                 "https://boards.greenhouse.io/embed/job_board?for=acme",
-                Board::Greenhouse("acme".into()),
+                "greenhouse",
+                "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true",
             ),
-            ("https://jobs.ashbyhq.com/Acme", Board::Ashby("Acme".into())),
-            ("https://jobs.lever.co/acme/1", lever("acme", false)),
-            ("https://jobs.eu.lever.co/acme", lever("acme", true)),
-            (paylocity.as_str(), Board::Paylocity(GUID.into())),
-            (page, Board::Page(page.into())),
-        ];
-        for (url, board) in cases {
-            assert_eq!(Board::resolve(&source("s", "auto", url)).unwrap(), board);
+            (
+                "https://jobs.ashbyhq.com/Acme",
+                "ashby",
+                "https://api.ashbyhq.com/posting-api/job-board/Acme",
+            ),
+            (
+                "https://jobs.lever.co/acme/1",
+                "lever",
+                "https://api.lever.co/v0/postings/acme?mode=json",
+            ),
+            (
+                "https://jobs.eu.lever.co/acme",
+                "lever",
+                "https://api.eu.lever.co/v0/postings/acme?mode=json",
+            ),
+            (paylocity.as_str(), "paylocity", paylocity_page.as_str()),
+            (page, "page", page),
+        ] {
+            let got = request(&source("s", "auto", url));
+            assert_eq!(got, (provider, api.to_string()), "{url}");
         }
         let mut with_name = source("s", "greenhouse", page);
         with_name.board_id = Some("acme".into());
-        assert_eq!(
-            Board::resolve(&with_name).unwrap(),
-            Board::Greenhouse("acme".into())
-        );
+        assert_eq!(request(&with_name).0, "greenhouse");
         let dropped = source("s", "auto", "https://apply.workable.com/acme");
         assert!(matches!(
-            Board::resolve(&dropped),
+            scanner.board_request(&dropped),
             Err(ScanError::Unsupported)
         ));
     }
@@ -491,9 +441,9 @@ mod tests {
         for (raw, saved) in [
             ("2026-11-25T12:00:00Z", "2026-11-25T12:00:00.000Z"),
             ("2026-11-25T07:00:00.5-05:00", "2026-11-25T12:00:00.500Z"),
-            ("2026-11-25T12:00:00+0000", "2026-11-25T12:00:00.000Z"),
             ("2026-11-25T12:00:00.123456", "2026-11-25T12:00:00.123Z"),
             ("2026-11-25", "2026-11-25T00:00:00.000Z"),
+            ("2026-11-25T12:00:00+0000", "2026-11-25T12:00:00.000Z"),
         ] {
             assert_eq!(iso_date(raw).as_deref(), Some(saved), "{raw}");
         }
@@ -520,15 +470,24 @@ mod tests {
         assert!(fields("https://example.com", " ", "")
             .into_posting("Acme")
             .is_none());
-        for (text, expected) in [
-            ("Hybrid Remote", "hybrid"),
-            ("Remote - US", "remote"),
-            ("Work from home", "remote"),
-            ("On-site, Austin", "onsite"),
-            ("Remotely Operated Vehicles, Austin", "unknown"),
+        for (own, location, expected) in [
+            ("", "Hybrid Remote", "hybrid"),
+            ("", "Remote - US", "remote"),
+            ("", "Work from home", "remote"),
+            ("", "On-site, Austin", "onsite"),
+            ("", "Remotely Operated Vehicles, Austin", "unknown"),
+            (" OnSite ", "Remote", "onsite"),
+            ("on-site", "", "onsite"),
+            ("unspecified", "Remote", "remote"),
         ] {
-            assert_eq!(infer_workplace(text), expected, "{text}");
+            let mut row = fields("https://example.com", "Engineer", location);
+            row.workplace_type = own.into();
+            let job = row.into_posting("Acme").unwrap().job;
+            assert_eq!(job.workplace_type.as_deref(), Some(expected), "{location}");
         }
+        let unreadable = [fields("https://example.com", "", "")];
+        assert!(postings("Acme", unreadable.into_iter()).is_err());
+        assert!(postings("Acme", std::iter::empty()).unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -545,7 +504,10 @@ mod tests {
             .await;
         let ids: Vec<&str> = results.iter().map(|r| r.source_id.as_str()).collect();
         assert_eq!(ids, ["gone", "ok", "dropped"]);
-        assert!(results[0].postings.as_ref().is_err_and(ScanError::is_gone));
+        assert!(matches!(
+            results[0].postings,
+            Err(ScanError::Status { status: 404, .. })
+        ));
         assert_eq!(results[1].postings.as_ref().unwrap().len(), 1);
         assert_eq!(
             (results[1].provider, results[1].bytes),
