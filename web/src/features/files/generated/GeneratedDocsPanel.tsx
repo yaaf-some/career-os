@@ -53,9 +53,9 @@ function DocLink({ doc, email, name }: { doc: FilesDoc; email: string | null; na
       title={doc.title}
       className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-raised px-3 text-xs font-medium text-primary"
     >
-      <Icon className="h-3.5 w-3.5" />
+      <Icon className="h-4 w-4" />
       {label}
-      <ExternalLink className="h-3 w-3" />
+      <ExternalLink className="h-4 w-4" />
     </a>
   );
 }

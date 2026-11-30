@@ -131,7 +131,7 @@ export function ChipsInput({
                 onClick={() => onChange(values.filter((v) => v !== value))}
                 className="tap-control grid min-h-control-sm min-w-control-sm shrink-0 place-items-center rounded-full text-secondary hover:bg-raised"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </li>
           ))}

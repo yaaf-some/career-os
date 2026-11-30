@@ -102,7 +102,7 @@ export function RuleActions({
   return (
     <div className="flex flex-wrap gap-2 px-4 py-row">
       <Button size="sm" onClick={() => setDialog('history')}>
-        <History className="h-3.5 w-3.5" />
+        <History className="h-4 w-4" />
         <span>History</span>
       </Button>
       <Button
@@ -112,12 +112,12 @@ export function RuleActions({
           setDialog('yaml');
         }}
       >
-        <Copy className="h-3.5 w-3.5" />
+        <Copy className="h-4 w-4" />
         <span>Copy as YAML</span>
       </Button>
       {status.source === 'app' ? (
         <Button size="sm" variant="ghost" onClick={() => setDialog('revert')}>
-          <Undo2 className="h-3.5 w-3.5" />
+          <Undo2 className="h-4 w-4" />
           <span>Revert to files</span>
         </Button>
       ) : null}

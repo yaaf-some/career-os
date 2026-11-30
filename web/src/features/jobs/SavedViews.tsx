@@ -129,7 +129,7 @@ export function SavedViews({
             setNaming(true);
           }}
         >
-          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+          <Bookmark className="h-4 w-4" aria-hidden="true" />
           Save view
         </Button>
       ) : null}

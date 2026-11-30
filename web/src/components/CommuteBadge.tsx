@@ -57,7 +57,7 @@ export function CommuteBadgeDisplay({
       data-testid="commute-badge"
       title={title}
     >
-      <Icon className="h-3 w-3 shrink-0" />
+      <Icon className="h-4 w-4 shrink-0" />
       <span>{label}</span>
       {!compact && commute.originArea && !commute.isRemote ? (
         <span className="font-sans text-2xs opacity-80">from {commute.originArea}</span>
@@ -76,7 +76,7 @@ export function CommuteBadgeDisplay({
         title={`Open directions in Google Maps (${title})`}
       >
         {badge}
-        {!compact ? <ExternalLink className="h-3 w-3 text-muted" /> : null}
+        {!compact ? <ExternalLink className="h-4 w-4 text-muted" /> : null}
       </a>
     );
   }
@@ -125,7 +125,7 @@ export function CommuteBadge({
         className="inline-flex items-center gap-1 rounded-full border border-hairline bg-raised px-2 py-1 text-xs text-muted"
         data-testid="commute-badge-loading"
       >
-        <MapPin className="h-3 w-3" />
+        <MapPin className="h-4 w-4" />
         <span>Checking LA commute…</span>
       </span>
     );

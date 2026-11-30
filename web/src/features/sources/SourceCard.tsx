@@ -134,18 +134,18 @@ export function SourceCard({
               })
             }
           >
-            <Radar className={scanning ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+            <Radar className={scanning ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
             <span>{scanning ? 'Scanning…' : 'Scan now'}</span>
           </Button>
           {board ? (
             <a href={board} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
               <span>Job board</span>
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-4 w-4" />
             </a>
           ) : null}
           <div className="ml-auto flex items-center">
             <Button size="sm" variant="ghost" aria-label={`Edit ${source.company}`} onClick={onEdit}>
-              <Pencil className="h-3.5 w-3.5" />
+              <Pencil className="h-4 w-4" />
               <span>Edit</span>
             </Button>
             <Button
@@ -154,7 +154,7 @@ export function SourceCard({
               aria-label={`Delete ${source.company}`}
               onClick={onDelete}
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 className="h-4 w-4" />
             </Button>
           </div>
         </div>

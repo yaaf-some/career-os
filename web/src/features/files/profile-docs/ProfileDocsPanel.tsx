@@ -60,7 +60,7 @@ function MoveResults({
         );
       })}
       <Button size="sm" variant="ghost" onClick={onDismiss}>
-        <X className="h-3.5 w-3.5" />
+        <X className="h-4 w-4" />
         Dismiss
       </Button>
     </div>
@@ -146,7 +146,7 @@ export function ProfileDocsPanel() {
                   )
                 }
               >
-                <RefreshCw className={cn('h-3.5 w-3.5', syncAll.isPending && 'animate-spin')} />
+                <RefreshCw className={cn('h-4 w-4', syncAll.isPending && 'animate-spin')} />
                 Sync now
               </Button>
             ) : null}
@@ -157,7 +157,7 @@ export function ProfileDocsPanel() {
                 disabled={!googleConnected}
                 onClick={() => setMoveKeys(movable.map((d) => d.key))}
               >
-                <FileUp className="h-3.5 w-3.5" />
+                <FileUp className="h-4 w-4" />
                 Move all to Google Docs
               </Button>
             ) : null}

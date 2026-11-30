@@ -74,7 +74,7 @@ function EntryForm({
               }`}
               onClick={() => setKind(id)}
             >
-              <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+              <Icon aria-hidden="true" className="h-4 w-4" />
               {label}
             </button>
           );
@@ -257,7 +257,7 @@ export function TimelineCard({ job }: { job: JobDetail }) {
               setAdding(true);
             }}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             <span>Log activity</span>
           </Button>
         )

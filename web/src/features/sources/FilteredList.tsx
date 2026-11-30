@@ -141,7 +141,7 @@ function FilteredItem({
               })
             }
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
             <span>{add.isPending ? 'Adding…' : 'Add anyway'}</span>
           </Button>
         ) : null}
@@ -153,7 +153,7 @@ function FilteredItem({
             className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md px-2 text-xs font-medium text-accent-strong"
           >
             <span>View posting</span>
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-4 w-4" />
           </a>
         ) : null}
       </div>

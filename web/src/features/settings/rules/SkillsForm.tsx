@@ -65,7 +65,7 @@ function Categories({
         );
       })}
       <Button size="sm" onClick={() => onChange([...groups, { name: '', skills: [] }])}>
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="h-4 w-4" />
         <span>Add category</span>
       </Button>
     </div>

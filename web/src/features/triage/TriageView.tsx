@@ -236,7 +236,7 @@ export function TriageView({
         </p>
         <div className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={openQuickAdd} aria-label="Add job URL" className={headerButton}>
-            <Plus className="h-5 w-5" />
+            <Plus className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -244,7 +244,7 @@ export function TriageView({
             aria-label="Browse queue"
             className={headerButton}
           >
-            <List className="h-5 w-5" />
+            <List className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -252,7 +252,7 @@ export function TriageView({
             aria-label="Undo history"
             className={headerButton}
           >
-            <History className="h-5 w-5" />
+            <History className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -261,7 +261,7 @@ export function TriageView({
             aria-expanded={filtersOpen}
             className={headerButton}
           >
-            <SlidersHorizontal className="h-5 w-5" />
+            <SlidersHorizontal className="h-4 w-4" />
             {filtering || prefs.sort !== 'score' ? (
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent" />
             ) : null}

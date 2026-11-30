@@ -35,7 +35,7 @@ export function StatusFooter({
           <span className={cn('h-2 w-2 rounded-full', dotTone)} aria-hidden="true" />
           <span>{demoActive ? 'Demo Mode' : bridgeHealthy ? 'Auto AI · Live' : 'Bridge Offline'}</span>
         </span>
-        <ChevronRight className="h-3.5 w-3.5 opacity-60" />
+        <ChevronRight className="h-4 w-4 opacity-60" />
       </PopoverTrigger>
       <PopoverContent side="top" align="start" className="space-y-3">
         <div className="flex items-center justify-between">
@@ -89,7 +89,7 @@ export function StatusFooter({
           className="inline-flex items-center gap-1 font-medium text-accent-strong hover:underline"
         >
           <span>Open Settings</span>
-          <ChevronRight className="h-3 w-3" />
+          <ChevronRight className="h-4 w-4" />
         </Link>
       </PopoverContent>
     </PopoverRoot>

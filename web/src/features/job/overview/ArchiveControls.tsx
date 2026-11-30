@@ -38,7 +38,7 @@ export function ArchivedBanner({ job }: { job: JobDetail }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm">Archived. It is hidden from your job list.</span>
         <Button disabled={archive.pending} onClick={() => archive.set(false)}>
-          <ArchiveRestore className="h-3.5 w-3.5" />
+          <ArchiveRestore className="h-4 w-4" />
           <span>Unarchive</span>
         </Button>
       </div>
@@ -73,7 +73,7 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
           disabled={archive.pending}
           onClick={() => archive.set(!job.archivedAt)}
         >
-          {job.archivedAt ? <ArchiveRestore className="h-3.5 w-3.5" /> : <Archive className="h-3.5 w-3.5" />}
+          {job.archivedAt ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
           <span>{job.archivedAt ? 'Unarchive job' : 'Archive job'}</span>
         </Button>
         <Button
@@ -83,7 +83,7 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
             setConfirming(true);
           }}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 className="h-4 w-4" />
           <span>Delete permanently</span>
         </Button>
       </div>

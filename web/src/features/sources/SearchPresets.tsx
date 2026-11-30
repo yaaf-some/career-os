@@ -38,7 +38,7 @@ export function SearchPresets() {
           </p>
         </div>
         <Button size="sm" onClick={() => setEditing('new')}>
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           <span>New search</span>
         </Button>
       </div>
@@ -80,7 +80,7 @@ export function SearchPresets() {
                     aria-label={`Edit search ${preset.label}`}
                     onClick={() => setEditing(preset)}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-4 w-4" />
                   </Button>
                   <Button
                     size="icon"
@@ -88,7 +88,7 @@ export function SearchPresets() {
                     aria-label={`Delete search ${preset.label}`}
                     onClick={() => setDeleting(preset)}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -102,7 +102,7 @@ export function SearchPresets() {
                       className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md bg-raised px-3 text-xs font-medium text-primary"
                     >
                       <span>{link.label}</span>
-                      <ExternalLink className="h-3 w-3" />
+                      <ExternalLink className="h-4 w-4" />
                     </a>
                   ))}
                 </div>

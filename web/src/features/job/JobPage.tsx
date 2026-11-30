@@ -67,17 +67,17 @@ function JobActions({ job }: { job: JobDetail }) {
       ) : (
         <>
           <Button size="sm" variant="primary" disabled={busy} onClick={() => verdict('shortlist', `Saved ${job.company}`)}>
-            <Bookmark className="h-3.5 w-3.5" />
+            <Bookmark className="h-4 w-4" />
             <span>Save</span>
           </Button>
           {job.triageStatus === 'pending' ? (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('skip', `Skipped ${job.company}`)}>
-              <X className="h-3.5 w-3.5" />
+              <X className="h-4 w-4" />
               <span>Skip</span>
             </Button>
           ) : (
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('restore', `${job.company} is back in triage`)}>
-              <RotateCcw className="h-3.5 w-3.5" />
+              <RotateCcw className="h-4 w-4" />
               <span>Back to triage</span>
             </Button>
           )}
@@ -90,7 +90,7 @@ function JobActions({ job }: { job: JobDetail }) {
         className="tap-control inline-flex min-h-control-sm items-center gap-2 rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary hover:bg-raised"
       >
         <span>Posting</span>
-        <ExternalLink className="h-3.5 w-3.5" />
+        <ExternalLink className="h-4 w-4" />
       </a>
     </div>
   );

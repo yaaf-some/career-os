@@ -71,7 +71,7 @@ export function RescorePanel({ unsaved }: { unsaved: boolean }) {
             }
           >
             <RefreshCw
-              className={rescore.isPending ? 'h-3.5 w-3.5 motion-safe:animate-spin' : 'h-3.5 w-3.5'}
+              className={rescore.isPending ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'}
             />
             <span>
               {rescore.isPending

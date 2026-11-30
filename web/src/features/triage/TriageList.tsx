@@ -145,7 +145,7 @@ export function TriageList({
                 aria-label={`Skip ${job.title} at ${job.company}`}
                 className={`${rowButton} bg-bad-soft text-bad`}
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
               <button
                 type="button"
@@ -153,7 +153,7 @@ export function TriageList({
                 aria-label={`Save ${job.title} at ${job.company}`}
                 className={`${rowButton} bg-good-soft text-good`}
               >
-                <Bookmark className="h-5 w-5" />
+                <Bookmark className="h-4 w-4" />
               </button>
             </div>
           );

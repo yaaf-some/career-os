@@ -28,7 +28,7 @@ export function GoogleAuthPill({
         className="flex items-center gap-2 rounded-md border border-hairline bg-surface px-3 py-2 text-xs text-muted"
         data-testid="google-auth-pill-loading"
       >
-        <KeyRound className="h-3.5 w-3.5" />
+        <KeyRound className="h-4 w-4" />
         <span>Google OAuth…</span>
       </div>
     );
@@ -63,7 +63,7 @@ export function GoogleAuthPill({
       }
     >
       <Link to="/settings" className="flex items-center gap-2 hover:underline">
-        <KeyRound className="h-3.5 w-3.5 shrink-0" />
+        <KeyRound className="h-4 w-4 shrink-0" />
         <span>Google · {statusText}</span>
       </Link>
       {(status.needsReconnect || !status.connected) && onReconnect ? (
@@ -74,7 +74,7 @@ export function GoogleAuthPill({
           className="inline-flex items-center gap-1 rounded-md bg-surface px-2 py-1 text-2xs font-semibold text-primary hover:opacity-90 disabled:opacity-50"
           data-testid="google-auth-reconnect-btn"
         >
-          <RefreshCw className={cn('h-3 w-3', isReconnecting && 'animate-spin')} />
+          <RefreshCw className={cn('h-4 w-4', isReconnecting && 'animate-spin')} />
           <span>{isReconnecting ? 'Opening…' : 'Sign in'}</span>
         </button>
       ) : null}

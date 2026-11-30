@@ -60,7 +60,7 @@ export function OutsideLink({
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} className={LINK_CLASS}>
       <span>{children}</span>
-      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+      <ExternalLink aria-hidden="true" className="h-4 w-4" />
     </a>
   );
 }

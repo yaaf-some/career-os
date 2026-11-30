@@ -26,7 +26,7 @@ export function GoogleSyncPanel({ connected }: { connected: boolean }) {
           disabled={!connected || syncMutation.isPending}
           onClick={() => syncMutation.mutate()}
         >
-          <RefreshCw className={syncMutation.isPending ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+          <RefreshCw className={syncMutation.isPending ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
           <span>{syncMutation.isPending ? 'Syncing…' : 'Sync now'}</span>
         </Button>
       </div>

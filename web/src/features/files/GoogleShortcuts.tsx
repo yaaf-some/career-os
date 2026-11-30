@@ -68,10 +68,8 @@ export function GoogleShortcuts() {
                 className="paper-sheet tap-control flex h-full flex-col gap-2 rounded-lg p-3 hover:bg-raised/45"
               >
                 <span className="flex items-center justify-between">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised text-secondary">
-                    <Icon className="h-[18px] w-[18px]" />
-                  </span>
-                  <ExternalLink className="h-3.5 w-3.5 text-muted" />
+                  <Icon className="h-4 w-4 text-muted" />
+                  <ExternalLink className="h-4 w-4 text-muted" />
                 </span>
                 <span className="text-sm font-medium text-primary">{label}</span>
                 <span className="text-2xs leading-snug text-muted">{hint}</span>

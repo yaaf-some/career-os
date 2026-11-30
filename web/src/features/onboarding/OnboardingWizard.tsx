@@ -287,7 +287,7 @@ function DocsStep({ status }: { status: OnboardingStatus }) {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {r.key} <ExternalLink className="inline h-3 w-3" />
+                    {r.key} <ExternalLink className="inline h-4 w-4" />
                   </a>
                 ) : (
                   r.key

@@ -31,7 +31,7 @@ function OutsideLink({ href, children }: { href: string; children: string }) {
       rel="noopener noreferrer"
     >
       {children}
-      <ExternalLink className="h-3 w-3" />
+      <ExternalLink className="h-4 w-4" />
     </a>
   );
 }

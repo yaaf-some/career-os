@@ -36,7 +36,7 @@ export function AlertBanner({
         <div className="flex flex-wrap items-center gap-3">
           {googleNeedsAttention && googleStatus ? (
             <div className="flex items-center gap-2">
-              <KeyRound className="h-3.5 w-3.5 shrink-0 text-warn" />
+              <KeyRound className="h-4 w-4 shrink-0 text-warn" />
               <span>
                 {!googleStatus.connected
                   ? 'Google Workspace is disconnected — sign in for Gmail drafts & Calendar.'
@@ -49,7 +49,7 @@ export function AlertBanner({
 
           {bridgeOffline ? (
             <div className="flex items-center gap-2" data-testid="alert-bridge-offline">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-bad" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-bad" />
               <span>Host AI bridge is unreachable — check launchd service on Mac mini.</span>
             </div>
           ) : null}
@@ -63,7 +63,7 @@ export function AlertBanner({
               disabled={isReconnecting}
               onClick={onReconnect}
             >
-              <RefreshCw className={isReconnecting ? 'h-3 w-3 animate-spin' : 'h-3 w-3'} />
+              <RefreshCw className={isReconnecting ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
               <span>{isReconnecting ? 'Opening…' : googleStatus?.connected ? 'Reconnect' : 'Sign in'}</span>
             </Button>
           ) : null}

@@ -170,13 +170,13 @@ function ContactItem({ jobId, contact }: { jobId: string; contact: Contact }) {
           <div className="flex flex-wrap gap-2">
             {contact.email ? (
               <a className={CONTACT_LINK} href={mailtoHref(contact.email)}>
-                <Mail aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <Mail aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span className="truncate">{contact.email}</span>
               </a>
             ) : null}
             {contact.phone ? (
               <a className={CONTACT_LINK} href={telHref(contact.phone)}>
-                <Phone aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                <Phone aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span className="truncate">{contact.phone}</span>
               </a>
             ) : null}

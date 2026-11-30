@@ -51,7 +51,7 @@ function TriageCard({ job, detail }: { job: JobDetail; detail: TriageDetail }) {
           </p>
         </div>
         <Button disabled={rescore.isPending} onClick={run}>
-          <RefreshCw className={`h-3.5 w-3.5 ${rescore.isPending ? 'motion-safe:animate-spin' : ''}`} />
+          <RefreshCw className={`h-4 w-4 ${rescore.isPending ? 'motion-safe:animate-spin' : ''}`} />
           <span>{rescore.isPending ? 'Scoring…' : 'Rescore this job'}</span>
         </Button>
       </div>
@@ -181,7 +181,7 @@ export function FitTab({ job }: { job: JobDetail }) {
             options={TIER_OPTIONS}
           />
           <Button variant="primary" disabled={evaluate.isPending} onClick={run}>
-            <Sparkles className="h-3.5 w-3.5" />
+            <Sparkles className="h-4 w-4" />
             <span>
               {evaluate.isPending
                 ? 'Evaluating…'

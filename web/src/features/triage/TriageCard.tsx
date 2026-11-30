@@ -1,4 +1,4 @@
-import { Banknote, Bookmark, ChevronRight, Clock, ExternalLink, MapPin, X } from 'lucide-react';
+import { Banknote, Bookmark, ChevronRight, Clock, ExternalLink, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { JobSummary, ScoreBreakdown } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
@@ -53,7 +53,7 @@ function Chip({
   missing = false,
   children,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   missing?: boolean;
   children: ReactNode;
 }) {
@@ -205,18 +205,18 @@ export function TriageCard({
       >
         <div className="flex flex-wrap gap-2">
           <Chip
-            icon={<Banknote className="h-3.5 w-3.5 shrink-0" />}
+            icon={<Banknote className="h-4 w-4 shrink-0" />}
             missing={!job.compensation}
           >
             {job.compensation ?? 'Pay not listed'}
           </Chip>
           {posted ? (
-            <Chip icon={<Clock className="h-3.5 w-3.5 shrink-0" />}>
+            <Chip icon={<Clock className="h-4 w-4 shrink-0" />}>
               Posted {posted}
             </Chip>
           ) : null}
           {found ? (
-            <Chip icon={<MapPin className="h-3.5 w-3.5 shrink-0" />}>
+            <Chip>
               Found {found}
             </Chip>
           ) : null}
@@ -252,7 +252,7 @@ export function TriageCard({
             rel="noopener noreferrer"
             className="tap-control flex min-h-12 items-center gap-2 border-r border-hairline px-4 text-xs font-medium text-secondary hover:text-primary"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
+            <ExternalLink className="h-4 w-4" />
             Posting
           </a>
         ) : null}

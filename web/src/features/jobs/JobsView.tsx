@@ -224,7 +224,7 @@ export function JobsView({
               ]}
             />
             <Button variant="primary" size="sm" onClick={openQuickAdd}>
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span>Add job</span>
             </Button>
           </>

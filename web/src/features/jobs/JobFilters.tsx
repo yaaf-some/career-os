@@ -271,7 +271,7 @@ export function JobFilters({
               className="tap-control inline-flex max-w-full items-center gap-1 rounded-full bg-raised px-3 py-2 text-xs font-medium"
             >
               <span className="truncate">{chipLabel(key, search)}</span>
-              <X className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <X className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
           ))}
           <Button size="sm" variant="ghost" onClick={clearAll}>

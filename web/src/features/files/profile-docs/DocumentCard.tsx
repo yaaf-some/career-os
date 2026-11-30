@@ -1,13 +1,9 @@
 import {
-  BriefcaseBusiness,
   ChevronDown,
   ExternalLink,
   FileUp,
-  Hammer,
-  Heart,
   RefreshCw,
   Unlink,
-  UserRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { describeGoogleError } from '@/api/client';
@@ -21,13 +17,6 @@ import {
 } from './api';
 import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import { describeSync, formatWhen } from './format';
-
-const LOOKS = {
-  identity: { icon: UserRound },
-  experience: { icon: BriefcaseBusiness },
-  'psych-and-vibe': { icon: Heart },
-  project: { icon: Hammer },
-} as const;
 
 export function docLabel(doc: Pick<ProfileDocItem, 'key' | 'name'>): string {
   switch (doc.key) {
@@ -79,8 +68,6 @@ export function DocumentCard({
   const sync = useSyncDocsMutation();
   const setStatus = useDocStatusMutation();
   const { showToast } = useToast();
-  const look = LOOKS[doc.key as keyof typeof LOOKS] ?? LOOKS.project;
-  const Icon = look.icon;
   const label = docLabel(doc);
   const linked = doc.source === 'google_doc';
   const excluded = doc.status === 'tbd';
@@ -102,12 +89,6 @@ export function DocumentCard({
     <PaperSheet className="overflow-hidden">
       <article className="space-y-3 px-4 py-4" data-testid={`profile-doc-${doc.key}`}>
         <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-raised text-secondary"
-          >
-            <Icon className="h-5 w-5" />
-          </span>
           <div className="min-w-0 flex-1">
             <h3 className="font-serif-title text-xl leading-tight break-words">{label}</h3>
             <p className="font-mono-meta mt-1 text-xs break-all text-muted">
@@ -150,7 +131,7 @@ export function DocumentCard({
         <div className="flex flex-wrap items-center gap-2">
           {linked && doc.driveUrl ? (
             <a href={doc.driveUrl} target="_blank" rel="noopener noreferrer" className={LINK_BUTTON}>
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-4 w-4" />
               Open in Google Docs
             </a>
           ) : null}
@@ -162,7 +143,7 @@ export function DocumentCard({
                 onClick={() => runSync(false)}
                 aria-label={`Sync ${label}`}
               >
-                <RefreshCw className={cn('h-3.5 w-3.5', sync.isPending && 'animate-spin')} />
+                <RefreshCw className={cn('h-4 w-4', sync.isPending && 'animate-spin')} />
                 Sync
               </Button>
               <Select
@@ -180,7 +161,7 @@ export function DocumentCard({
                 size="sm"
               />
               <Button size="sm" variant="ghost" onClick={onUnlink} aria-label={`Unlink ${label}`}>
-                <Unlink className="h-3.5 w-3.5" />
+                <Unlink className="h-4 w-4" />
                 Unlink
               </Button>
             </>
@@ -191,7 +172,7 @@ export function DocumentCard({
               onClick={onMove}
               aria-label={`Move ${label} to Google Docs`}
             >
-              <FileUp className="h-3.5 w-3.5" />
+              <FileUp className="h-4 w-4" />
               Move to Google Docs
             </Button>
           ) : (

@@ -26,7 +26,7 @@ function DocLink({ href, label }: { href: string; label: string }) {
     >
       <FileText className="h-4 w-4 shrink-0 text-muted" />
       <span className="min-w-0 flex-1">{label}</span>
-      <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted" />
+      <ExternalLink className="h-4 w-4 shrink-0 text-muted" />
     </a>
   );
 }
@@ -38,7 +38,7 @@ function RenameForm({ jobId, version }: { jobId: string; version: TailorVersion 
   if (draft === null) {
     return (
       <Button size="sm" variant="ghost" onClick={() => setDraft(version.label ?? '')}>
-        <Pencil className="h-3.5 w-3.5" />
+        <Pencil className="h-4 w-4" />
         <span>{version.label ? 'Rename' : 'Name this version'}</span>
       </Button>
     );

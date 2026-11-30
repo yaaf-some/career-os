@@ -41,7 +41,7 @@ export function ProjectReports({
           }
         >
           <FolderSync
-            className={cn('h-3.5 w-3.5', syncDocsMutation.isPending && 'animate-spin')}
+            className={cn('h-4 w-4', syncDocsMutation.isPending && 'animate-spin')}
           />
           <span>{syncDocsMutation.isPending ? 'Syncing Docs…' : 'Sync Project Docs'}</span>
         </Button>
@@ -63,7 +63,7 @@ export function ProjectReports({
                     className="inline-flex min-h-control-sm max-w-full items-center gap-1 font-medium hover:text-accent-strong"
                   >
                     <span className="truncate">{doc.title}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0" />
+                    <ExternalLink className="h-4 w-4 shrink-0" />
                   </a>
                 ) : (
                   <span className="font-medium break-words">{doc.title}</span>

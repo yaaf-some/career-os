@@ -131,7 +131,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   title={`Command palette (${shortcutLabel()})`}
                   className="tap-control flex min-h-control-sm items-center gap-1 rounded-md bg-raised px-2 text-xs text-muted hover:text-primary"
                 >
-                  <Search className="h-3.5 w-3.5" />
+                  <Search className="h-4 w-4" />
                   <Kbd className="border-0 bg-transparent px-0">{shortcutLabel()}</Kbd>
                 </button>
                 <button
@@ -195,10 +195,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label="Search jobs and commands"
                 className={MOBILE_HEADER_BUTTON}
               >
-                <Search className="h-[18px] w-[18px]" />
+                <Search className="h-[1.125rem] w-[1.125rem]" />
               </button>
               <Link to="/sources" aria-label="Job boards and sources" className={MOBILE_HEADER_BUTTON}>
-                <Radio className="h-[18px] w-[18px]" />
+                <Radio className="h-[1.125rem] w-[1.125rem]" />
               </Link>
               <button
                 type="button"
@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label="Quick add a job"
                 className={MOBILE_HEADER_BUTTON}
               >
-                <Plus className="h-[18px] w-[18px]" />
+                <Plus className="h-[1.125rem] w-[1.125rem]" />
               </button>
             </div>
           </header>
@@ -240,7 +240,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   active ? 'text-accent-strong' : 'text-muted',
                 )}
               >
-                <Icon className="h-[18px] w-[18px]" />
+                <Icon className="h-[1.125rem] w-[1.125rem]" />
                 <span>{item.label}</span>
               </Link>
             );

@@ -76,7 +76,7 @@ export function ImportPanel({
           saved, and the files are never changed.
         </p>
         <Button size="sm" disabled={preview.isPending} onClick={() => preview.mutate()}>
-          <FileDown className="h-3.5 w-3.5" />
+          <FileDown className="h-4 w-4" />
           <span>{preview.isPending ? 'Reading…' : 'Import from my YAML files'}</span>
         </Button>
       </div>

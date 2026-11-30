@@ -95,7 +95,7 @@ export function LeftoverDocs({ jobId, docs }: { jobId: string; docs: TailorLefto
               className="flex items-start gap-2 text-sm font-medium text-accent-strong"
             >
               <span className="min-w-0 break-words">{doc.title}</span>
-              <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0" />
+              <ExternalLink className="mt-1 h-4 w-4 shrink-0" />
             </a>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs text-muted">{formatWhen(doc.created_at)}</span>

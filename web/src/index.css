@@ -156,6 +156,11 @@
 }
 
 @layer base {
+  /* One icon stroke. Icons that set their own weight (deck stamps) keep it. */
+  svg.lucide[stroke-width="2"] {
+    stroke-width: 1.5;
+  }
+
   * {
     border-color: var(--border-hairline);
   }

@@ -47,7 +47,7 @@ export function Select<T extends string>({
       >
         <BaseSelect.Value placeholder={placeholder} />
         <BaseSelect.Icon className="text-muted">
-          <ChevronDown className="h-3.5 w-3.5" />
+          <ChevronDown className="h-4 w-4" />
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
@@ -62,7 +62,7 @@ export function Select<T extends string>({
                 >
                   <BaseSelect.ItemText>{opt.label}</BaseSelect.ItemText>
                   <BaseSelect.ItemIndicator className="text-accent-strong">
-                    <Check className="h-3.5 w-3.5" />
+                    <Check className="h-4 w-4" />
                   </BaseSelect.ItemIndicator>
                 </BaseSelect.Item>
               ))}

@@ -1,13 +1,10 @@
-import { ChevronDown, SlidersHorizontal, Wrench } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Badge, PaperSheet } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { ProfileRulesView } from './api';
 
-const LOOKS = {
-  targeting: { label: 'Targeting', icon: SlidersHorizontal },
-  skills: { label: 'Skills', icon: Wrench },
-} as const;
+const LABELS = { targeting: 'Targeting', skills: 'Skills' } as const;
 
 function isEmpty(value: unknown): boolean {
   if (value === null || value === undefined || value === '') return true;
@@ -53,7 +50,7 @@ function Fields({ data }: { data: object }) {
 
 function RulesRow({ rules }: { rules: ProfileRulesView }) {
   const [open, setOpen] = useState(false);
-  const { label, icon: Icon } = LOOKS[rules.kind];
+  const label = LABELS[rules.kind];
   const path = `profile/${rules.kind}.yml`;
   return (
     <div>
@@ -63,12 +60,6 @@ function RulesRow({ rules }: { rules: ProfileRulesView }) {
         onClick={() => setOpen((v) => !v)}
         className="tap-control flex w-full items-center gap-3 px-4 py-row text-left hover:bg-raised"
       >
-        <span
-          aria-hidden="true"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-raised text-secondary"
-        >
-          <Icon className="h-4 w-4" />
-        </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{label}</span>
           {rules.source === 'file' ? (

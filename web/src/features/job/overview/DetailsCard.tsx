@@ -150,7 +150,7 @@ export function DetailsCard({ jobId }: { jobId: string }) {
         <h3 className="text-sm font-medium text-primary">Details</h3>
         {job && !editing ? (
           <Button variant="secondary" onClick={() => setEditing(true)}>
-            <Pencil className="h-3.5 w-3.5" />
+            <Pencil className="h-4 w-4" />
             <span>Edit details</span>
           </Button>
         ) : null}
