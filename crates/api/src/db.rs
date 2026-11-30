@@ -45,17 +45,21 @@ pub(crate) async fn open_pool(database_url: &str) -> anyhow::Result<SqlitePool> 
         .foreign_keys(true)
         .busy_timeout(Duration::from_secs(5));
 
-    let max_conns = if database_url.contains(":memory:") {
-        1
-    } else {
-        5
-    };
-
-    let pool = SqlitePoolOptions::new()
-        .max_connections(max_conns)
-        .connect_with(options)
-        .await?;
+    let pool = pool_options(database_url).connect_with(options).await?;
     Ok(pool)
+}
+
+fn pool_options(database_url: &str) -> SqlitePoolOptions {
+    if database_url.contains(":memory:") {
+        // The database lives in its one connection: a replaced one is empty.
+        // The pool's default age and idle limits would replace it.
+        SqlitePoolOptions::new()
+            .max_connections(1)
+            .max_lifetime(None)
+            .idle_timeout(None)
+    } else {
+        SqlitePoolOptions::new().max_connections(5)
+    }
 }
 
 fn ensure_parent_dir(database_url: &str) -> anyhow::Result<()> {
@@ -84,6 +88,22 @@ pub fn now_iso() -> String {
 
 pub fn new_id() -> String {
     uuid::Uuid::new_v4().to_string()
+}
+
+#[cfg(test)]
+mod pool_tests {
+    use super::*;
+
+    #[test]
+    fn an_in_memory_database_keeps_its_one_connection() {
+        let memory = pool_options("sqlite::memory:");
+        assert_eq!(memory.get_max_connections(), 1);
+        assert_eq!(memory.get_max_lifetime(), None);
+        assert_eq!(memory.get_idle_timeout(), None);
+        assert!(pool_options("sqlite://data.db")
+            .get_max_lifetime()
+            .is_some());
+    }
 }
 
 #[cfg(test)]
