@@ -4,6 +4,7 @@ import { formatCompensation } from '@/api/jobs';
 import { Button, Input, Notice, PaperSheet, Select, Skeleton, useToast } from '@/components/ui';
 import { errorText, useRawJobQuery, useUpdateJobMutation, type JobRow } from './api';
 import { WORKPLACE_OPTIONS, buildPatch, toForm, type DetailsForm } from './form';
+import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
 function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
@@ -125,7 +126,7 @@ function Details({ job }: { job: JobRow }) {
         <dt className="text-xs text-[var(--wp-muted)]">Posting URL</dt>
         <dd className="break-all">
           <a
-            href={/^https?:/i.test(job.url) ? job.url : undefined}
+            href={safeHttpUrl(job.url) ?? undefined}
             target="_blank"
             rel="noopener noreferrer"
             className="text-[var(--wp-accent)] underline-offset-2 hover:underline"

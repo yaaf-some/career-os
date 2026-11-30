@@ -1,6 +1,7 @@
 /** Wording and links for the sources screen. */
 import { buildXSearchUrl, DEFAULT_X_SEARCH_PRESETS } from '@/lib/twitterSearch';
 import type { ScanCounts } from './api';
+import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
 /** A scan error in plain words. The raw text stays available beside it. */
 export function plainScanError(raw: string): string {
@@ -60,13 +61,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
 
 /** The URL if it is an ordinary web link, else null. For links built from board data. */
 export function webLink(url: string | null | undefined): string | null {
-  if (!url) return null;
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:' ? url : null;
-  } catch {
-    return null;
-  }
+  return safeHttpUrl(url);
 }
 
 export function searchLinks(query: string): { label: string; href: string }[] {
