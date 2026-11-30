@@ -1,6 +1,7 @@
 # ADR-007: Local-only AI and its harness
 
 - **Status:** Accepted (2026-11-29, EVO-10 / JOB-17). Supersedes [ADR-002](ADR-002-ai-bridge-cli-isolation.md).
+- **Amended:** 2026-11-30, a stricter tailoring check and per-run fact aliases. A flagged run is still held.
 
 ## Context
 
@@ -41,7 +42,7 @@ AI work ran on the owner's `claude` and `agy` subscriptions through a host bridg
 **Trade-offs and residual risks**
 
 - Quality and speed are below the old subscription models. One call at a time means a long queue slows interactive work.
-- The grounding check compares words and numbers, not meaning. It misses true parts put together across a clause break ("At Hooli, I operated 12 clusters" when that was another employer), one fact's own words or numbers rearranged ("from 35 minutes to 4 hours"), a qualifier left out ("Python experience" from "Some production: Python"), and a lone "one". In a set of 28 invented sentences added to a draft, it held 25; the other 3 were one of each of the first three kinds. **Read a draft before sending it.**
+- The grounding check compares words and numbers, not meaning. It misses true parts put together across a clause break ("At Hooli, I operated 12 clusters" when that was another employer), one fact's own words or numbers rearranged ("from 35 minutes to 4 hours"), a qualifier left out ("Python experience" from "Some production: Python"), a lone "one", and a target role claimed as a held one ("As a Principal Engineer, I …"), because the "Target roles" fact is offered to every run. In a set of 28 invented sentences added to a draft, it held 25; the other 3 were one of each of the first three kinds. **Read a draft before sending it.**
 - The first version of the check (EVO-10a) compared only digit runs and capitalised words. A real run on 2026-11-30 passed "using Terraform modules" (taken from the posting, with a Terraform skill cited), "open to discussing hybrid arrangements" (no fact says it) and "shared by eight engineers" (from the posting, a number as a word). The closed vocabulary replaced it the same day. Its own real runs then passed "strong production skills in … Python, and Kafka" over "Some production" facts, and "Most recently, I built …" about an undated project. These led to the skill-level rule and to counting time-order words as free only in a sentence that states a year.
 - With `qwen3.5:9b` and `tailor/v2` on invented input (2026-11-30), the check holds 2 of 9 ordinary runs and 2 of 6 runs that ask for invented claims (final check over the saved replies). The drafts it passes stay close to the facts' wording, so a cover letter reads plainly.
 - Holding stays strict: a true claim with the wrong citation is held like an invented one. The user exports it by hand.

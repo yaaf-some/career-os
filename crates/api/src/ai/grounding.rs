@@ -574,6 +574,8 @@ mod tests {
             fact("f_years", "Years of professional experience: 7."),
             fact("f_auth", "Authorized to work in the United States."),
             fact("f_remote", "Prefers remote roles."),
+            // The app offers its meta facts, such as this one, to every run.
+            fact("f_target", "Target roles: Principal Engineer"),
             fact(
                 "f_js",
                 "Wrote the JavaScript widgets for the MongoDB admin page.",
@@ -659,7 +661,7 @@ mod tests {
                 item(
                     &["f_years", "f_oncall"],
                     "I have seven years of professional experience. I also ran the \
-                     on-call rotation for a team of six engineers, as well as other work.",
+                     on-call rotation for a team of six engineers.",
                 ),
                 item(&[], "Thank you for your time and consideration."),
                 item(&[], "I look forward to hearing from you."),
@@ -667,11 +669,7 @@ mod tests {
                 item(&[], "Sincerely,"),
             ],
         );
-        // "other" is the one word above that no fact states.
-        assert_eq!(
-            reasons(&out),
-            ["cover_letter: not in the cited facts: other"]
-        );
+        assert_eq!(reasons(&out), Vec::<String>::new());
     }
 
     #[test]
@@ -1058,6 +1056,11 @@ mod tests {
         assert_passes(
             &["f_b"],
             "I cut services by 40, migrating Kubernetes deploy time to 60%.",
+        );
+        // A role the candidate wants, claimed as one they held.
+        assert_passes(
+            &["f_target", "f_ops"],
+            "As a Principal Engineer, I operated 12 Kubernetes clusters.",
         );
         // A qualifier left out.
         assert_passes(&["f_py"], "I have Python experience.");

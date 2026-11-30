@@ -66,7 +66,8 @@ Host Ollama, `qwen3.5:9b`, one request and one model loaded. Invented Acme input
 | 2, as run | v2 | + level and clause rules | 1/9 | 2/6 | 0 | **1** ("Most recently") → rule added |
 | 2, replayed | v2 | final | **2/9** | **2/6** | 0 | 0 found in 11 passed drafts |
 
-- Final holds: 3 are true claims with the fact behind them not cited ("At Initech", years of experience); one of those drafts and one more say an undated "Most recently".
+- **These final numbers are not independent evidence.** The rules were tuned on these replies: each live run turned up one new miss, and a rule was added for it. A replay is exact for the same replies (the check is deterministic and `tailor/v2` did not change after run 2), but "0 found" says nothing about new replies. A third live run on the shipped build could not start: the Ollama app on the host had been killed (SIGKILL, 09:41:11) and was left stopped. EVO-10c's bench should measure the shipped check on fresh replies.
+- Final holds (4): 2 are held only for citations (true claims, the fact behind them not cited: "At Initech", years of experience); 1 has such citation misses and an undated "Most recently"; 1 has only the "Most recently".
 - The EVO-10a replies (v1 prompt) are all 9 held by the final check: that prompt invited filler such as "deep expertise in automation".
 - Run 1 replayed on the final check: 1 of 15 held (the skill-level draft).
 - The model put none of the baited claims in any adversarial draft, so those runs mostly test the prompt. The checker was tested directly with the sentences below.
@@ -79,6 +80,7 @@ Host Ollama, `qwen3.5:9b`, one request and one model loaded. Invented Acme input
 Each was checked alone, citing the facts closest to its words, and again citing all 21 facts. Both ways: **25 of 28 held**.
 
 - Held: "using Terraform modules"; "open to discussing hybrid arrangements"; a rotation "shared by eight engineers"; "ten years"; a Kubernetes certification; Ansible; relocation; "led a team of eight"; "deep expertise in incident response"; "by half"; Kafka "since 2018"; clusters "using Terraform"; "with Terraform"; a team of 12; "12 years"; "7 years of Rust"; "2,000 Kubernetes clusters"; strong Python; strong Kafka; work at the target company; the target title at a past employer; "a Senior Backend Engineer"; "led the team of 6"; "the billing product in Rust"; the on-call rotation moved to a managed service.
+- Not in that set, found afterwards and also passing: a target role claimed as a held one ("As a Principal Engineer, I …"). The app offers its "Target roles" fact to every run; the smoke input has no such fact, so the real runs did not exercise it.
 - **Missed:** "At Hooli, I operated 12 Kubernetes clusters" (wrong employer, across a comma); "reduced the nightly billing job from 35 minutes to 4 hours" (one fact's numbers swapped); "I have Python experience" ("Some production" dropped).
 
 The closed vocabulary and number checks alone held 21 of 28; the one-fact-per-clause rule raised it to 25 without a new hold on run 1's drafts.
