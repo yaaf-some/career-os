@@ -190,11 +190,23 @@ test('density sticks to the device and applies before the app loads', async ({
       .getByRole('button', { name: 'Save commute settings' })
       .evaluate((el) => el.getBoundingClientRect().height);
   const roomy = await height();
+  const rowPadding = () =>
+    page
+      .locator('.py-row')
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
+  const roomyRow = await rowPadding();
 
   // EVO-12 removed the accent picker.
   await expect(page.getByRole('radiogroup', { name: 'Accent color' })).toHaveCount(0);
   await page.getByRole('radiogroup', { name: 'Layout density' }).or(page.getByLabel('Layout density')).getByText('Compact').click();
-  await expect.poll(height).toBeLessThan(roomy);
+  await expect.poll(rowPadding).toBeLessThan(roomyRow);
+  if (info.project.name === 'mobile') {
+    // A fingertip keeps its 44px floor, so compact tightens only rows on touch.
+    expect(await height()).toBeGreaterThanOrEqual(44);
+  } else {
+    await expect.poll(height).toBeLessThan(roomy);
+  }
 
   // With scripts for the app blocked, only the inline script can set this.
   await page.route('**/assets/*.js', (route) => route.abort());

@@ -191,6 +191,9 @@ for (const scheme of ['light', 'dark'] as const) {
     const { sources } = await (await request.get('/api/sources')).json();
     expect(sources.map((s: { company: string }) => s.company)).not.toContain(COMPANY);
 
+    // A refetch can still be inside the /api/sources handler when the page closes.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
     await cleanUp(request);
   });
 }
