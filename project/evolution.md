@@ -71,6 +71,7 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
 - **Track D: AI**
   - **EVO-10** Local-only AI: Ollama backend and harness (10a, shipped), `ai-bench` + golden set with a per-task model table and task-to-model routing (10c), then removal of the `ai-bridge` (10b). [EVO-2]
   - **EVO-11** `ExtractedJobFacts` storage, the hard relevance gates (seniority and years, location and authorization, dealbreakers), the 4-part fit rubric tuned for early career, a broad role-family taxonomy in the targets file, the daily shortlist cap, and per-source quality counts. [EVO-10]
+  - **EVO-21** Company scout: a bounded local agent researches each company for the **Company** part of Fit (was Vibe/Culture). One research file per company, refreshed monthly, and weekly once a job is Saved. The model picks each next step from a fixed list of typed actions (`search`, `read` limited to result URLs or the company's own domain, `warn_notices`, `filings` from SEC EDGAR, `github_org`, `hn_mentions`, `our_history` for momentum, reposts and ghost jobs, `done`), at most about 8 steps. Rust runs every action under the EVO-18 fetch rules. A Reader extracts quoted, dated, sourced claims, a Skeptic pass marks weak ones, and Rust scores. Owner-pasted notes (such as a Glassdoor rating) count as a source; Glassdoor and Indeed themselves are never fetched. The UI shows cited signals, confidence, "ask in the interview" unknowns, and a Today watchlist for Applied jobs. **Owner decision (2026-11-30):** EVO-18's "the model has no tools" rule is loosened for this agent only: a fixed action list, no free-form URLs, no browser automation, no logins. [EVO-10, EVO-11, EVO-18]
 - **Track E: UX**
   - **EVO-12** Design tokens, `ui/` cleanup, the UI contract in AGENTS.md. [EVO-2]
   - **EVO-13** Triage Inbox: split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
@@ -82,4 +83,4 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
 
 ## Linear ID map
 
-EVO-1 = JOB-8, EVO-2 = JOB-9, EVO-3 = JOB-10, EVO-4 = JOB-11, EVO-5 = JOB-12, EVO-6 = JOB-13, EVO-7 = JOB-14, EVO-8 = JOB-15, EVO-9 = JOB-16, EVO-10 = JOB-17, EVO-11 = JOB-18, EVO-12 = JOB-19, EVO-16 = JOB-20, EVO-13 = JOB-21, EVO-14 = JOB-22, EVO-15 = JOB-23, EVO-17 = JOB-24, EVO-18 = JOB-25, EVO-19 = JOB-26, EVO-20 = JOB-27.
+EVO-1 = JOB-8, EVO-2 = JOB-9, EVO-3 = JOB-10, EVO-4 = JOB-11, EVO-5 = JOB-12, EVO-6 = JOB-13, EVO-7 = JOB-14, EVO-8 = JOB-15, EVO-9 = JOB-16, EVO-10 = JOB-17, EVO-11 = JOB-18, EVO-12 = JOB-19, EVO-16 = JOB-20, EVO-13 = JOB-21, EVO-14 = JOB-22, EVO-15 = JOB-23, EVO-17 = JOB-24, EVO-18 = JOB-25, EVO-19 = JOB-26, EVO-20 = JOB-27, EVO-21 = JOB-28.
