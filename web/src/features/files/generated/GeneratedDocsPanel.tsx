@@ -6,6 +6,7 @@ import { Badge, Button, Input, Monogram, Notice, PaperSheet, Skeleton } from '@/
 import { useGoogleAccountEmail } from '@/features/settings/connections/api';
 import { withGoogleAccount } from '@/features/settings/connections/google';
 import { useFilesIndexQuery, type FilesDoc, type FilesJob } from '../api';
+import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
 const PAGE_SIZE = 8;
 
@@ -40,7 +41,7 @@ function DocLink({ doc, email, name }: { doc: FilesDoc; email: string | null; na
   const Icon = doc.kind === 'cover_doc' ? Mail : FileText;
   const label = KIND_LABELS[doc.kind] ?? 'Document';
   // Only web links: a stored address is never trusted to be one.
-  if (!doc.url.startsWith('https://')) {
+  if (!safeHttpUrl(doc.url, { httpsOnly: true })) {
     return <span className="text-xs text-[var(--wp-muted)]">{label}: no link saved</span>;
   }
   return (

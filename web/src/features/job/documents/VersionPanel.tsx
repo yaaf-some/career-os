@@ -1,7 +1,7 @@
 import { ExternalLink, FileText, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Input, Notice, PaperSheet, SegmentedControl, Skeleton } from '@/components/ui';
-import { ReportMarkdown } from '../fit/ReportMarkdown';
+import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import { ReviewCard } from './ReviewCard';
 import {
   MAX_LABEL_CHARS,
@@ -110,7 +110,7 @@ function Preview({ resume, cover }: { resume: string; cover: string }) {
               : undefined
           }
         >
-          <ReportMarkdown source={text} />
+          <UntrustedMarkdown source={text} />
         </div>
       </div>
       {folds ? (

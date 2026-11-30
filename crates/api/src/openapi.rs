@@ -55,6 +55,7 @@ mod tests {
         let doc = spec();
         let json = serde_json::to_string(&doc).expect("serialize openapi");
         assert!(json.contains("/healthz"));
+        assert!(json.contains("/readyz"));
         assert!(json.contains("/api/jobs"));
         assert!(json.contains("/api/triage/{id}"));
         assert!(json.contains("/api/ai/evaluate/{job_id}"));

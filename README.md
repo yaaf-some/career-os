@@ -18,7 +18,7 @@ flowchart LR
 
 ## Key Features
 
-- **Single-user zero-trust ingress:** Binds exclusively to `127.0.0.1:8080` and authenticates requests via Tailscale identity headers (`ALLOWED_TAILSCALE_USER`).
+- **Single-user zero-trust ingress:** Binds exclusively to `127.0.0.1:8080` and authenticates requests via Tailscale identity headers (`AUTH_USER_HEADER`, admin `ALLOWED_AUTH_USER`).
 - **Rust + SQLite WAL backend:** Fast, low-footprint Axum service with encrypted OAuth token storage (`TOKEN_ENCRYPTION_KEY`) and structured pipeline/application state.
 - **Job workspace PWA:** A mobile-first React 19 app served by Axum (`STATIC_DIR=/app/static`): searchable job list and drag board, a page per job (overview, fit, activity, resume and letter versions), a swipe or list triage deck, a Today page with follow-ups and a weekly goal, sources and scoring rules edited in the app, and your files (generated Docs and profile Docs). Light and dark, accent colors, command palette.
 - **Isolated scanner sidecar:** Internal-only Node.js container (`scanner:8081`) for zero-LLM-cost portal and ATS scraping.
@@ -34,7 +34,8 @@ cp .env.example .env
 ```
 
 Edit `.env` and set at minimum:
-- `ALLOWED_TAILSCALE_USER` — your Tailscale login (`tailscale status --json` → your `LoginName`, e.g. `you@example.com`). Other users on your tailnet get 403.
+- `ALLOWED_AUTH_USER` — your Tailscale login (`tailscale status --json` → your `LoginName`, e.g. `you@example.com`). The older name `ALLOWED_TAILSCALE_USER` still works. Other users on your tailnet get 403 unless you add them in the app.
+- `AUTH_USER_HEADER` — optional, default `Tailscale-User-Login`. Change it only to a header your proxy always replaces (see `docs/trust.md`).
 - `AI_LOCAL_URL` — where the app reaches Ollama (step 3); the default `http://host.docker.internal:11434` fits Docker Desktop and OrbStack. Leave it empty to run with AI off
 - `TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte key (`openssl rand -base64 32`); needed for Google OAuth. Leave empty to run without it (an invalid value stops the app at startup)
 - `DATA_DIR` (optional) — host path to your private candidate data directory (mounted read-only at `/data`)

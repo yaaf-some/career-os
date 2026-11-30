@@ -1,4 +1,5 @@
 import type { JobPatch, JobRow } from './api';
+import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
 export interface DetailsForm {
   title: string;
@@ -67,7 +68,7 @@ export function buildPatch(
     patch[key] = form[key].trim();
   }
   if (changed('url')) {
-    if (!/^https?:\/\/\S+$/i.test(form.url.trim())) {
+    if (!safeHttpUrl(form.url) || /\s/.test(form.url.trim())) {
       return { error: 'The posting URL must start with http:// or https://.' };
     }
     patch.url = form.url.trim();

@@ -56,7 +56,11 @@ pub async fn same_origin_writes(
     req: Request,
     next: Next,
 ) -> Response {
-    if is_allowed_write(req.method(), req.headers(), cors_origin.as_deref()) {
+    // EVO-16 report-only phase: browsers can't add the client header to a CSP
+    // report. The route only logs; PR B (enforce) removes it and this line.
+    let csp_report = req.method() == Method::POST
+        && req.uri().path() == crate::routes::csp_report::CSP_REPORT_PATH;
+    if csp_report || is_allowed_write(req.method(), req.headers(), cors_origin.as_deref()) {
         next.run(req).await
     } else {
         AppError::Forbidden("cross-site request blocked".into()).into_response()

@@ -1,4 +1,5 @@
 import { toLocalInputValue } from '@/lib/datetime';
+import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
 export const GMAIL_DRAFTS_URL = 'https://mail.google.com/mail/u/0/#drafts';
 
@@ -8,7 +9,7 @@ export function gmailThreadUrl(threadId: string): string {
 
 /** Only web addresses become links. */
 export function webUrl(url: string | null | undefined): string | null {
-  return url && /^https?:\/\//i.test(url) ? url : null;
+  return safeHttpUrl(url);
 }
 
 /** Encoded, so an address can't add a subject or more recipients. */

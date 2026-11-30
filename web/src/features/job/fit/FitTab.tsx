@@ -15,7 +15,7 @@ import {
   type EvaluationView,
   type TriageDetail,
 } from './api';
-import { ReportMarkdown } from './ReportMarkdown';
+import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 
 const WHEN = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -116,7 +116,7 @@ function Evaluation({ evaluation }: { evaluation: EvaluationView }) {
       {evaluation.reportMd ? (
         <PaperSheet className="space-y-2 p-4">
           <h4 className="text-xs font-medium text-[var(--wp-muted)]">Full report</h4>
-          <ReportMarkdown source={evaluation.reportMd} />
+          <UntrustedMarkdown source={evaluation.reportMd} />
         </PaperSheet>
       ) : null}
     </div>

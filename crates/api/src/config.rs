@@ -1,12 +1,32 @@
 use std::{env, path::PathBuf};
 
+use axum::http::HeaderName;
+
+/// Default identity header: the one `tailscale serve` sets.
+pub const DEFAULT_AUTH_USER_HEADER: &str = "Tailscale-User-Login";
+/// Env names for the admin login (EVO-3). The new name wins; the old one
+/// still works.
+pub const ADMIN_LOGIN_VAR: &str = "ALLOWED_AUTH_USER";
+pub const ADMIN_LOGIN_VAR_OLD: &str = "ALLOWED_TAILSCALE_USER";
+
 #[derive(Debug, Clone)]
 pub struct AppConfig {
     pub bind_addr: String,
     pub database_url: String,
     pub static_dir: Option<String>,
     pub data_dir: PathBuf,
-    pub allowed_tailscale_user: Option<String>,
+    /// The admin's login (`ALLOWED_AUTH_USER`, or the older
+    /// `ALLOWED_TAILSCALE_USER`).
+    pub allowed_auth_user: Option<String>,
+    /// Which env name `allowed_auth_user` came from, for error messages.
+    pub allowed_auth_user_var: &'static str,
+    /// `AUTH_USER_HEADER` (EVO-3): the request header that carries the
+    /// caller's login. Only set it to a header the proxy in front always
+    /// replaces (see `docs/trust.md`).
+    pub auth_user_header: HeaderName,
+    /// An env problem found while reading the config (an invalid header name,
+    /// two different admin logins). `validate_startup` refuses to start.
+    pub env_error: Option<String>,
     pub exempt_local_google_callback: bool,
     pub token_encryption_key: Option<String>,
     pub ai_demo_mode: bool,
@@ -191,7 +211,10 @@ impl Default for AppConfig {
             database_url: "sqlite://./data/career-os.db".to_string(),
             static_dir: None,
             data_dir: PathBuf::from("/data"),
-            allowed_tailscale_user: None,
+            allowed_auth_user: None,
+            allowed_auth_user_var: ADMIN_LOGIN_VAR,
+            auth_user_header: HeaderName::from_static("tailscale-user-login"),
+            env_error: None,
             exempt_local_google_callback: true,
             token_encryption_key: None,
             ai_demo_mode: false,
@@ -228,6 +251,26 @@ impl AppConfig {
             .filter(|v| v == "DRIVE" || v == "TRANSIT")
             .unwrap_or_else(|| "DRIVE".to_string());
 
+        let mut env_errors = Vec::new();
+        let (allowed_auth_user, allowed_auth_user_var) = match admin_login_from(
+            env_non_empty(ADMIN_LOGIN_VAR),
+            env_non_empty(ADMIN_LOGIN_VAR_OLD),
+        ) {
+            Ok(found) => found,
+            Err(e) => {
+                env_errors.push(e);
+                (None, ADMIN_LOGIN_VAR)
+            }
+        };
+        let auth_user_header =
+            match parse_auth_user_header(env_non_empty("AUTH_USER_HEADER").as_deref()) {
+                Ok(h) => h,
+                Err(e) => {
+                    env_errors.push(e);
+                    HeaderName::from_static("tailscale-user-login")
+                }
+            };
+
         Self {
             bind_addr: env_non_empty("CAREER_OS_BIND")
                 .unwrap_or_else(|| "127.0.0.1:3000".to_string()),
@@ -237,7 +280,10 @@ impl AppConfig {
             data_dir: env_non_empty("CAREER_OS_DATA_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("/data")),
-            allowed_tailscale_user: env_non_empty("ALLOWED_TAILSCALE_USER"),
+            allowed_auth_user,
+            allowed_auth_user_var,
+            auth_user_header,
+            env_error: (!env_errors.is_empty()).then(|| env_errors.join("; ")),
             exempt_local_google_callback: env_bool("EXEMPT_LOCAL_GOOGLE_CALLBACK", true),
             token_encryption_key: env_non_empty("CAREER_OS_TOKEN_KEY")
                 .or_else(|| env_non_empty("TOKEN_ENCRYPTION_KEY")),
@@ -280,6 +326,9 @@ impl AppConfig {
     /// Fail-closed start-up rules (JOB-15). Returns the reason the app must
     /// not start.
     pub fn validate_startup(&self) -> Result<(), String> {
+        if let Some(err) = &self.env_error {
+            return Err(err.clone());
+        }
         let loopback = bind_is_loopback(&self.bind_addr);
         if self.auth_open && !loopback {
             return Err(format!(
@@ -291,15 +340,15 @@ impl AppConfig {
             return Err("CAREER_OS_TEST_LOGINS=true is only allowed on a loopback bind".into());
         }
         if !self.auth_open {
-            let Some(login) = self.allowed_tailscale_user.as_deref() else {
-                return Err(
-                    "ALLOWED_TAILSCALE_USER is not set. Set it to your Tailscale login (the admin)."
-                        .into(),
-                );
+            let Some(login) = self.allowed_auth_user.as_deref() else {
+                return Err(format!(
+                    "{ADMIN_LOGIN_VAR} (or {ADMIN_LOGIN_VAR_OLD}) is not set. Set it to your Tailscale login (the admin)."
+                ));
             };
             if !self.test_logins && is_placeholder_login(login) {
                 return Err(format!(
-                    "ALLOWED_TAILSCALE_USER is a placeholder ({login}). Set it to your real Tailscale login."
+                    "{} is a placeholder ({login}). Set it to your real Tailscale login.",
+                    self.allowed_auth_user_var
                 ));
             }
         }
@@ -319,6 +368,29 @@ impl AppConfig {
         }
         Ok(())
     }
+}
+
+/// The admin login from the new and old env names. Both set and different
+/// (case-insensitive) is an error, so a stale old value can't hide.
+pub fn admin_login_from(
+    new: Option<String>,
+    old: Option<String>,
+) -> Result<(Option<String>, &'static str), String> {
+    match (new, old) {
+        (Some(n), Some(o)) if !n.eq_ignore_ascii_case(&o) => Err(format!(
+            "{ADMIN_LOGIN_VAR} and {ADMIN_LOGIN_VAR_OLD} are both set and differ. Keep one."
+        )),
+        (Some(n), _) => Ok((Some(n), ADMIN_LOGIN_VAR)),
+        (None, Some(o)) => Ok((Some(o), ADMIN_LOGIN_VAR_OLD)),
+        (None, None) => Ok((None, ADMIN_LOGIN_VAR)),
+    }
+}
+
+/// `AUTH_USER_HEADER`, or `Tailscale-User-Login` when unset.
+pub fn parse_auth_user_header(raw: Option<&str>) -> Result<HeaderName, String> {
+    let raw = raw.unwrap_or(DEFAULT_AUTH_USER_HEADER);
+    HeaderName::from_bytes(raw.as_bytes())
+        .map_err(|_| format!("AUTH_USER_HEADER is not a valid header name ({raw})"))
 }
 
 /// Logins from docs and examples (`you@example.com`, `*.example.ts.net`).
@@ -370,6 +442,38 @@ pub fn sibling_database_url(database_url: &str, file_name: &str) -> String {
     }
 }
 
+/// The file path of a `sqlite:` URL (no scheme, no query). `None` for memory.
+pub fn database_file_path(database_url: &str) -> Option<std::path::PathBuf> {
+    if database_url.contains(":memory:") {
+        return None;
+    }
+    let rest = database_url
+        .strip_prefix("sqlite://")
+        .or_else(|| database_url.strip_prefix("sqlite:"))
+        .unwrap_or(database_url);
+    let path = rest.split('?').next().unwrap_or(rest);
+    (!path.is_empty()).then(|| std::path::PathBuf::from(path))
+}
+
+/// EVO-6: `database_url`'s file relative to the directory holding the admin
+/// database (the data volume), e.g. `users/<id>/data.db`. `None` when the
+/// file is outside that directory, so backups never name a path elsewhere.
+pub fn database_relative_path(admin_database_url: &str, database_url: &str) -> Option<String> {
+    let root = database_file_path(admin_database_url)?
+        .parent()?
+        .to_path_buf();
+    let file = database_file_path(database_url)?;
+    let rel = file.strip_prefix(&root).ok()?;
+    let parts: Vec<String> = rel
+        .components()
+        .map(|c| match c {
+            std::path::Component::Normal(s) => Some(s.to_string_lossy().to_string()),
+            _ => None,
+        })
+        .collect::<Option<_>>()?;
+    (!parts.is_empty()).then(|| parts.join("/"))
+}
+
 pub const DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS: u64 = 12;
 
 /// Twice daily by default; invalid values fall back to the default, out-of-range values clamp.
@@ -402,6 +506,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn database_relative_path_is_inside_the_volume() {
+        let admin = "sqlite:///var/lib/career-os/career-os.db?mode=rwc";
+        let control = sibling_database_url(admin, "career-os-control.db");
+        assert_eq!(
+            database_relative_path(admin, admin).as_deref(),
+            Some("career-os.db")
+        );
+        assert_eq!(
+            database_relative_path(admin, &control).as_deref(),
+            Some("career-os-control.db")
+        );
+        assert_eq!(
+            database_relative_path(
+                admin,
+                "sqlite:///var/lib/career-os/users/abc-1/data.db?mode=rwc"
+            )
+            .as_deref(),
+            Some("users/abc-1/data.db")
+        );
+        assert_eq!(
+            database_relative_path(admin, "sqlite:///elsewhere/data.db"),
+            None
+        );
+        assert_eq!(
+            database_relative_path(admin, "sqlite:///var/lib/career-os/../x.db"),
+            None
+        );
+        assert_eq!(database_relative_path(admin, "sqlite::memory:"), None);
+    }
+
+    #[test]
     fn sync_interval_defaults_to_twice_daily_and_clamps() {
         assert_eq!(parse_sync_interval(None), 12);
         assert_eq!(parse_sync_interval(Some("abc")), 12);
@@ -413,7 +548,7 @@ mod tests {
     fn prod(login: Option<&str>) -> AppConfig {
         AppConfig {
             bind_addr: "0.0.0.0:8080".into(),
-            allowed_tailscale_user: login.map(str::to_string),
+            allowed_auth_user: login.map(str::to_string),
             auth_open: false,
             ..AppConfig::default()
         }
@@ -503,6 +638,75 @@ mod tests {
             ..prod(Some("owner@household.invalid"))
         };
         assert!(cloud.validate_startup().is_err());
+    }
+
+    #[test]
+    fn admin_login_reads_the_new_name_then_the_old_one() {
+        let s = |v: &str| Some(v.to_string());
+        assert_eq!(
+            admin_login_from(s("a@x.invalid"), None).unwrap(),
+            (s("a@x.invalid"), ADMIN_LOGIN_VAR)
+        );
+        assert_eq!(
+            admin_login_from(None, s("a@x.invalid")).unwrap(),
+            (s("a@x.invalid"), ADMIN_LOGIN_VAR_OLD)
+        );
+        assert_eq!(
+            admin_login_from(s("A@x.invalid"), s("a@x.invalid")).unwrap(),
+            (s("A@x.invalid"), ADMIN_LOGIN_VAR)
+        );
+        assert_eq!(
+            admin_login_from(None, None).unwrap(),
+            (None, ADMIN_LOGIN_VAR)
+        );
+        let err = admin_login_from(s("a@x.invalid"), s("b@x.invalid")).unwrap_err();
+        assert!(err.contains(ADMIN_LOGIN_VAR) && err.contains(ADMIN_LOGIN_VAR_OLD));
+    }
+
+    #[test]
+    fn auth_user_header_defaults_and_rejects_bad_names() {
+        assert_eq!(
+            parse_auth_user_header(None).unwrap().as_str(),
+            "tailscale-user-login"
+        );
+        assert_eq!(
+            AppConfig::default().auth_user_header.as_str(),
+            parse_auth_user_header(None).unwrap().as_str()
+        );
+        assert_eq!(
+            parse_auth_user_header(Some("Remote-User"))
+                .unwrap()
+                .as_str(),
+            "remote-user"
+        );
+        let err = parse_auth_user_header(Some("bad header")).unwrap_err();
+        assert!(err.contains("AUTH_USER_HEADER"));
+    }
+
+    #[test]
+    fn startup_errors_name_the_variable_in_use() {
+        let missing = prod(None).validate_startup().unwrap_err();
+        assert!(missing.contains(ADMIN_LOGIN_VAR) && missing.contains(ADMIN_LOGIN_VAR_OLD));
+        let old = AppConfig {
+            allowed_auth_user_var: ADMIN_LOGIN_VAR_OLD,
+            ..prod(Some("you@example.com"))
+        };
+        assert!(old
+            .validate_startup()
+            .unwrap_err()
+            .starts_with(ADMIN_LOGIN_VAR_OLD));
+        let new = prod(Some("you@example.com"))
+            .validate_startup()
+            .unwrap_err();
+        assert!(new.starts_with(&format!("{ADMIN_LOGIN_VAR} ")));
+        let env_err = AppConfig {
+            env_error: Some("AUTH_USER_HEADER is not a valid header name (x y)".into()),
+            ..prod(Some("owner@household.invalid"))
+        };
+        assert!(env_err
+            .validate_startup()
+            .unwrap_err()
+            .contains("AUTH_USER_HEADER"));
     }
 
     #[test]
