@@ -49,7 +49,7 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
               disabled={running.length > 0 || enabled === 0}
               onClick={() => scanAll.mutate(null)}
             >
-              <Radar className={allRunning ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+              <Radar className={allRunning ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} />
               <span>{allRunning ? 'Scanning…' : 'Scan all'}</span>
             </Button>
           </>

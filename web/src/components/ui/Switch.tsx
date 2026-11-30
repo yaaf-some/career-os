@@ -29,7 +29,7 @@ export function Switch({
         className,
       )}
     >
-      <BaseSwitch.Thumb className="pointer-events-none block h-4 w-4 rounded-full bg-surface shadow-xs transition-transform data-[checked]:translate-x-5" />
+      <BaseSwitch.Thumb className="pointer-events-none block h-4 w-4 rounded-full bg-surface shadow-xs transition-transform motion-reduce:transition-none data-[checked]:translate-x-5" />
     </BaseSwitch.Root>
   );
 }

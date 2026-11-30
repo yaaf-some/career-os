@@ -45,7 +45,7 @@ export function WeightBar({ weights }: { weights: ScoringWeights }) {
       {WEIGHT_FIELDS.map((f) => (
         <span
           key={f.key}
-          className="h-full transition-[width]"
+          className="h-full transition-[width] motion-reduce:transition-none"
           style={{ width: `${(weights[f.key] / total) * 100}%`, background: f.color }}
         />
       ))}

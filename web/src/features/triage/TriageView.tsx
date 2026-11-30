@@ -305,7 +305,7 @@ export function TriageView({
         aria-valuenow={Math.round(progress)}
       >
         <div
-          className="h-full rounded-full bg-good [transition:width_300ms_var(--ease-calm)]"
+          className="h-full rounded-full bg-good [transition:width_300ms_var(--ease-calm)] motion-reduce:[transition:none]"
           style={{ width: `${progress}%` }}
         />
       </div>

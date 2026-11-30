@@ -40,7 +40,7 @@ export function Meter({
       ) : null}
       <BaseMeter.Track className="h-1.5 w-full overflow-hidden rounded-full bg-raised">
         <BaseMeter.Indicator
-          className={cn('h-full rounded-full transition-all', fillColor)}
+          className={cn('h-full rounded-full transition-[width] motion-reduce:transition-none', fillColor)}
           style={{ width: `${(clamped / Math.max(1, max)) * 100}%` }}
         />
       </BaseMeter.Track>

@@ -145,7 +145,7 @@ export function DocumentCard({
                 onClick={() => runSync(false)}
                 aria-label={`Sync ${label}`}
               >
-                <RefreshCw className={cn('h-4 w-4', sync.isPending && 'animate-spin')} />
+                <RefreshCw className={cn('h-4 w-4', sync.isPending && 'motion-safe:animate-spin')} />
                 Sync
               </Button>
               <Select
@@ -189,7 +189,7 @@ export function DocumentCard({
             onClick={() => setOpen((v) => !v)}
           >
             {open ? 'Hide' : 'Show'} text in use
-            <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
+            <ChevronDown className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
           </Button>
         </div>
       </article>

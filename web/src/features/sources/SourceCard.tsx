@@ -131,7 +131,7 @@ export function SourceCard({
               })
             }
           >
-            <Radar className={scanning ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+            <Radar className={scanning ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} />
             <span>{scanning ? 'Scanning…' : 'Scan now'}</span>
           </Button>
           {board ? (

@@ -41,7 +41,7 @@ export function Group({
           ) : null}
         </span>
         <ChevronDown
-          className={`h-4 w-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`h-4 w-4 shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
         />
       </button>
       {/* Hidden, not removed, so half-typed entries survive closing the group. */}

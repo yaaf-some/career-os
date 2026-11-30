@@ -41,7 +41,7 @@ export function ProjectReports({
           }
         >
           <FolderSync
-            className={cn('h-4 w-4', syncDocsMutation.isPending && 'animate-spin')}
+            className={cn('h-4 w-4', syncDocsMutation.isPending && 'motion-safe:animate-spin')}
           />
           <span>{syncDocsMutation.isPending ? 'Syncing docs…' : 'Sync project docs'}</span>
         </Button>

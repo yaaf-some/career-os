@@ -64,6 +64,15 @@ const RULES: Rule[] = [
     pattern: /(?<![\w-])min-h-(?:7|8|9|10|11)(?![\w-])/,
   },
   {
+    name: 'looping animation without motion-safe:',
+    pattern: /(?<![\w:-])animate-(?:spin|pulse|ping|bounce)(?![\w-])/,
+  },
+  { name: 'transition-all', pattern: /(?<![\w-])transition-all(?![\w-])/ },
+  {
+    name: 'moving transition without a reduced-motion variant',
+    pattern: /^(?!.*motion-reduce:).*(?<![\w-])(?:transition-transform|transition-\[(?:width|height|transform))/,
+  },
+  {
     // Three content sizes (text-2xl, text-sm, text-xs), so no view can use more.
     // The score figure is text-2xl, or a rem size computed by ScoreRing.
     name: 'font size outside the three content sizes',

@@ -146,7 +146,7 @@ export function ProfileDocsPanel() {
                   )
                 }
               >
-                <RefreshCw className={cn('h-4 w-4', syncAll.isPending && 'animate-spin')} />
+                <RefreshCw className={cn('h-4 w-4', syncAll.isPending && 'motion-safe:animate-spin')} />
                 Sync now
               </Button>
             ) : null}

@@ -63,7 +63,7 @@ export function AlertBanner({
               disabled={isReconnecting}
               onClick={onReconnect}
             >
-              <RefreshCw className={isReconnecting ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+              <RefreshCw className={isReconnecting ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'} />
               <span>{isReconnecting ? 'Opening…' : googleStatus?.connected ? 'Reconnect' : 'Sign in'}</span>
             </Button>
           ) : null}

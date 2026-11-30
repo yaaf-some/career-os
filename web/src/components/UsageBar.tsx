@@ -40,7 +40,7 @@ function WindowMeter({
       <span className="font-medium text-muted">{label}</span>
       <div className="h-1.5 w-14 overflow-hidden rounded-full bg-raised" aria-hidden="true">
         <div
-          className={cn('h-full rounded-full transition-all', SEVERITY_BAR[severity])}
+          className={cn('h-full rounded-full transition-[width] motion-reduce:transition-none', SEVERITY_BAR[severity])}
           style={{ width: `${clamped}%` }}
         />
       </div>
@@ -74,7 +74,7 @@ export function UsageBar({
         className="flex items-center gap-2 text-xs text-muted"
         data-testid="usage-bar-loading"
       >
-        <Cpu className="h-3.5 w-3.5 animate-pulse" />
+        <Cpu className="h-3.5 w-3.5 motion-safe:animate-pulse" />
         <span>Loading AI quota telemetry…</span>
       </div>
     );
