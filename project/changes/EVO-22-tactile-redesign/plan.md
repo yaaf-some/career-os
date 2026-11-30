@@ -73,13 +73,13 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## PR 3: Today
 
-- [ ] 3.1 `today/TodayView.tsx`:
+- [x] 3.1 `today/TodayView.tsx`:
   - a serif greeting and date
   - a status strip of pills deep-linking to `/new`, `/saved?…` and the follow-ups anchor, in place of the `StatTile` grid
   - the Up next card, chosen from the `/api/today` data in this order: overdue follow-up, interview today, reply waiting, New count, saved to apply
-- [ ] 3.2 Layout: `lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]`. The stream (FollowUps, replies, saved to apply) goes left; agenda, `Momentum` and `GoalCard` go right. Add a calm empty state.
-- [ ] 3.3 Remove `StatTile` from `components/ui/` if nothing else uses it.
-- [ ] 3.4 Update `today.test.tsx` (Up next choice order, pills link targets). Run the full checks, then the manual pass in light and dark, on desktop and the phone.
+- [x] 3.2 Layout: `lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]`. The stream (FollowUps, replies, saved to apply) goes left; agenda, `Momentum` and `GoalCard` go right. Add a calm empty state.
+- [x] 3.3 Remove `StatTile` from `components/ui/` if nothing else uses it.
+- [x] 3.4 Update `today.test.tsx` (Up next choice order, pills link targets). Run the full checks, then the manual pass in light and dark, on desktop and the phone.
 
 ## PR 4: New
 
@@ -136,3 +136,5 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 - PR 2: the archived stage label is now "Archived" (it was "Closed"), and the Fit tab's "Triage score" is now "First-pass score".
 - PR 2: `theme-color` and the manifest colours now use the Cobalt frame (`#e6e8ed` / `#161922`), because the phone backdrop is the frame. They are static, so other accents keep the Cobalt status-bar tint.
 - PR 2: the old `/jobs` (no id) redirects to `/saved`, and `/` carrying any Jobs filter redirects to `/saved` with the same filters.
+- PR 3: `StatTile` stays in `components/ui/`; the Saved list still uses it, so it goes with PR 5. The Up next choice order has its own test file (`todayUpNext.test.tsx`) beside `today.test.tsx`.
+- PR 3: the header "Add job" button left Today; the sidebar and the phone `+` button already add a job. The unit-9 e2e now clicks the "saved to apply" pill instead of the old stat tile.

@@ -158,7 +158,10 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
     await expect(page).toHaveURL(new RegExp(`/jobs/${second}\\?tab=activity`));
 
     await page.goto('/');
-    await page.getByRole('button', { name: /Saved, not applied/ }).click();
+    await page
+      .getByRole('navigation', { name: 'Today at a glance' })
+      .getByRole('button', { name: /saved to apply/ })
+      .click();
     await expectNoSidewaysScroll(page, 'today');
     expect(errors).toEqual([]);
   } finally {
