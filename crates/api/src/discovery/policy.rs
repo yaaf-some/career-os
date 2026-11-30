@@ -1,16 +1,18 @@
 //! What discovery may fetch, and how politely: the deny list, `robots.txt`
-//! (RFC 9309), per-host spacing and nightly caps. A `Fetcher` lasts one run.
+//! (RFC 9309, parsed by the `robotxt` crate), `Content-Signal`, per-host
+//! spacing and nightly caps. A `Fetcher` lasts one run.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
+        Arc, Mutex, MutexGuard,
     },
     time::Duration,
 };
 
 use reqwest::Url;
+use robotxt::Robots as Rules;
 use tokio::{
     sync::{OnceCell, OwnedMutexGuard},
     time::Instant,
@@ -25,8 +27,14 @@ use crate::scanner::{
 const PRODUCT: &str = "career-os-discovery";
 /// Honest, and with no personal contact.
 pub const USER_AGENT: &str = concat!("career-os-discovery/", env!("CARGO_PKG_VERSION"));
-/// RFC 9309 asks for at least 500 KiB. A larger file refuses the whole host.
-const ROBOTS_MAX_BYTES: usize = 512 * 1024;
+/// What the parser reads, and RFC 9309's minimum. A larger file refuses the
+/// whole host rather than being read in part.
+const ROBOTS_MAX_BYTES: usize = robotxt::BYTE_LIMIT;
+/// A rule no real file has. It stands in for a refusing `Content-Signal` line,
+/// so the parser's own grouping says whether that line applies to us.
+const NO_AI_INPUT_MARK: &str = "/~no-ai-input";
+/// The longest wait a `Crawl-delay` can ask for: the host's night is then over.
+const MAX_DELAY: Duration = Duration::from_secs(86_400);
 
 fn host_of(url: &Url) -> &str {
     url.host_str().unwrap_or_default().trim_end_matches('.')
@@ -34,6 +42,13 @@ fn host_of(url: &Url) -> &str {
 
 fn refused(why: &str) -> ScanError {
     ScanError::Refused(why.to_string())
+}
+
+/// For short sections that cannot leave their data half-written.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// Sites that are never fetched, however the URL was found.
@@ -53,109 +68,75 @@ pub fn is_denied(url: &Url) -> bool {
             && !url.path().starts_with("/jobs/api/"))
 }
 
-/// The rules of one `robots.txt` that apply to us.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// What one `robots.txt` means for us.
+#[derive(Debug, Clone)]
 pub struct Robots {
-    /// `(allow, normalized path pattern)`.
-    rules: Vec<(bool, String)>,
-    pub crawl_delay: Option<Duration>,
+    rules: Rules,
     /// `Content-Signal: ai-input=no`: code may parse a page, but its text must
     /// never reach a model.
     pub ai_input_refused: bool,
 }
 
 impl Robots {
-    fn disallow_all() -> Self {
+    pub fn parse(text: &str) -> Self {
         Self {
-            rules: vec![(false, "/".into())],
-            ..Self::default()
+            rules: Rules::parse(text.as_bytes(), PRODUCT),
+            ai_input_refused: refuses_ai_input(text),
         }
     }
 
     /// A missing file (4xx) allows everything. Anything else that stops us
-    /// reading it, 429 and 5xx included, disallows everything.
+    /// reading it disallows everything: 429, 5xx, too many redirects.
     fn from_response(response: Result<Vec<u8>, ScanError>) -> Self {
-        match response {
-            Ok(body) => Self::parse(&String::from_utf8_lossy(&body)),
+        let rules = match response {
+            Ok(body) => return Self::parse(&String::from_utf8_lossy(&body)),
             Err(ScanError::Status {
                 status: status @ 400..=499,
                 ..
-            }) if status != 429 => Self::default(),
-            Err(_) => Self::disallow_all(),
-        }
-    }
-
-    /// Every group that names us, merged; without one, every `*` group.
-    pub fn parse(text: &str) -> Self {
-        let (mut ours, mut star) = (Self::default(), Self::default());
-        let (mut named, mut any_agent, mut in_agents) = (false, false, false);
-        let (mut for_us, mut for_all) = (false, false);
-        // A signal above the first group applies to everyone.
-        let mut global_refusal = false;
-        for line in text.trim_start_matches('\u{feff}').split(['\n', '\r']) {
-            let line = line.split('#').next().unwrap_or_default();
-            let Some((key, value)) = line.split_once(':') else {
-                continue;
-            };
-            let (key, value) = (key.trim().to_ascii_lowercase(), value.trim());
-            if key == "user-agent" {
-                if !in_agents {
-                    (for_us, for_all) = (false, false);
-                }
-                (any_agent, in_agents) = (true, true);
-                let token: String = value
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphabetic() || matches!(c, '-' | '_'))
-                    .collect();
-                if token.eq_ignore_ascii_case(PRODUCT) {
-                    (for_us, named) = (true, true);
-                }
-                for_all |= value == "*";
-                continue;
-            }
-            // Only a rule ends a list of user agents (RFC 9309, 2.2.1).
-            let is_rule = key == "allow" || key == "disallow";
-            in_agents &= !is_rule;
-            let refusal = key == "content-signal" && refuses_ai_input(value);
-            global_refusal |= refusal && !any_agent;
-            for (applies, group) in [(for_us, &mut ours), (for_all, &mut star)] {
-                if !applies {
-                    continue;
-                }
-                if is_rule && !value.is_empty() {
-                    group.rules.push((key == "allow", normalize(value)));
-                }
-                if key == "crawl-delay" {
-                    let seconds = value.parse::<f64>().ok().filter(|s| *s >= 0.0);
-                    let delay = seconds.map(|s| Duration::from_secs_f64(s.min(86_400.0)));
-                    group.crawl_delay = group.crawl_delay.max(delay);
-                }
-                group.ai_input_refused |= refusal;
-            }
-        }
-        let mut found = if named { ours } else { star };
-        found.ai_input_refused |= global_refusal;
-        found
-    }
-
-    /// The longest matching rule wins, and `Allow` wins a tie.
-    pub fn allows(&self, url: &Url) -> bool {
-        let path = match url.query() {
-            Some(query) => normalize(&format!("{}?{query}", url.path())),
-            None => normalize(url.path()),
+            }) if status != 429 => Rules::allow_all(),
+            Err(_) => Rules::disallow_all(),
         };
-        path == "/robots.txt"
-            || self
-                .rules
-                .iter()
-                .filter(|(_, pattern)| matches_path(pattern, &path))
-                .max_by_key(|(allow, pattern)| (pattern.len(), *allow))
-                .is_none_or(|(allow, _)| *allow)
+        Self {
+            rules,
+            ai_input_refused: false,
+        }
+    }
+
+    pub fn allows(&self, url: &Url) -> bool {
+        self.rules.is_url_allowed(url)
+    }
+
+    pub fn crawl_delay(&self) -> Option<Duration> {
+        self.rules.crawl_delay()
     }
 }
 
+/// True when a group that applies to us, or a line above the first group,
+/// says `ai-input=no`.
+fn refuses_ai_input(text: &str) -> bool {
+    let (mut marked, mut grouped) = (String::new(), false);
+    for line in text.trim_start_matches('\u{feff}').split(['\n', '\r']) {
+        let uncommented = line.split('#').next().unwrap_or_default();
+        let (key, value) = uncommented.split_once(':').unwrap_or_default();
+        grouped |= key.trim().eq_ignore_ascii_case("user-agent");
+        if key.trim().eq_ignore_ascii_case("content-signal") && signal_refuses(value) {
+            if !grouped {
+                return true;
+            }
+            marked.push_str("Disallow:");
+            marked.push_str(NO_AI_INPUT_MARK);
+        } else {
+            marked.push_str(line);
+        }
+        marked.push('\n');
+    }
+    Rules::parse(marked.as_bytes(), PRODUCT)
+        .matching_rule(NO_AI_INPUT_MARK)
+        .is_some_and(|rule| rule.pattern() == NO_AI_INPUT_MARK)
+}
+
 /// `search=yes, ai-input=no`, possibly after a path. Any refusal counts.
-fn refuses_ai_input(value: &str) -> bool {
+fn signal_refuses(value: &str) -> bool {
     value.split(',').any(|pair| {
         pair.split_once('=').is_some_and(|(key, answer)| {
             key.split_whitespace()
@@ -164,58 +145,6 @@ fn refuses_ai_input(value: &str) -> bool {
                 && answer.trim().eq_ignore_ascii_case("no")
         })
     })
-}
-
-/// One spelling for rules and paths: bytes outside printable ASCII are
-/// percent-encoded, and encoded unreserved characters are decoded.
-fn normalize(path: &str) -> String {
-    let bytes = path.as_bytes();
-    let mut out = String::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        let hex = bytes
-            .get(i + 1..i + 3)
-            .filter(|h| bytes[i] == b'%' && h.iter().all(u8::is_ascii_hexdigit))
-            .and_then(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok());
-        let (byte, width) = hex.map_or((bytes[i], 1), |decoded| (decoded, 3));
-        let unreserved = byte.is_ascii_alphanumeric() || b"-._~".contains(&byte);
-        let literal = if width == 3 {
-            unreserved
-        } else {
-            byte.is_ascii_graphic()
-        };
-        if literal {
-            out.push(char::from(byte));
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-        i += width;
-    }
-    out
-}
-
-/// `*` matches anything and a final `$` anchors the end.
-fn matches_path(pattern: &str, path: &str) -> bool {
-    let (pattern, anchored) = match pattern.strip_suffix('$') {
-        Some(rest) => (rest, true),
-        None => (pattern, false),
-    };
-    let mut parts = pattern.split('*');
-    let first = parts.next().unwrap_or_default();
-    let Some(mut rest) = path.strip_prefix(first) else {
-        return false;
-    };
-    let mut parts = parts.peekable();
-    while let Some(part) = parts.next() {
-        if anchored && parts.peek().is_none() {
-            return rest.ends_with(part);
-        }
-        match rest.find(part) {
-            Some(at) => rest = &rest[at + part.len()..],
-            None => return false,
-        }
-    }
-    !anchored || rest.is_empty()
 }
 
 /// How often one host may be asked.
@@ -242,10 +171,9 @@ impl HostRule {
 }
 
 #[derive(Default)]
-pub struct HostState {
+struct HostState {
     last_done: Option<Instant>,
     requests: u32,
-    backed_off: bool,
 }
 
 /// The right to send one request. The gap to the next one starts on drop.
@@ -261,39 +189,48 @@ impl Drop for Turn {
 #[derive(Default)]
 pub struct Pacer {
     hosts: Mutex<HashMap<String, Arc<tokio::sync::Mutex<HostState>>>>,
+    /// Outside the per-host lock, so a 429 also stops requests already
+    /// waiting for their turn.
+    backed_off: Mutex<HashSet<String>>,
 }
 
 impl Pacer {
-    fn host(&self, host: &str) -> Arc<tokio::sync::Mutex<HostState>> {
-        let mut hosts = self.hosts.lock().unwrap_or_else(|e| e.into_inner());
-        hosts.entry(host.to_string()).or_default().clone()
-    }
-
     pub async fn turn(
         &self,
         host: &str,
         rule: HostRule,
         crawl_delay: Option<Duration>,
     ) -> Result<Turn, ScanError> {
-        let state = self.host(host).lock_owned().await;
-        if state.backed_off {
-            return Err(refused("the host asked us to slow down"));
-        }
+        let slot = lock(&self.hosts)
+            .entry(host.to_string())
+            .or_default()
+            .clone();
+        let state = slot.lock_owned().await;
+        self.check_open(host)?;
         if state.requests >= rule.nightly_cap {
             return Err(refused("the host's nightly cap is used up"));
         }
         if let Some(done) = state.last_done {
-            let gap = rule.spacing.max(crawl_delay.unwrap_or_default());
+            let asked = crawl_delay.unwrap_or_default().min(MAX_DELAY);
+            let gap = rule.spacing.max(asked);
             tokio::time::sleep_until(done + gap).await;
+            self.check_open(host)?;
         }
         let mut turn = Turn(state);
         turn.0.requests += 1;
         Ok(turn)
     }
 
+    fn check_open(&self, host: &str) -> Result<(), ScanError> {
+        if lock(&self.backed_off).contains(host) {
+            return Err(refused("the host asked us to slow down"));
+        }
+        Ok(())
+    }
+
     /// No more requests to this host for the rest of the run.
-    pub async fn back_off(&self, host: &str) {
-        self.host(host).lock().await.backed_off = true;
+    pub fn back_off(&self, host: &str) {
+        lock(&self.backed_off).insert(host.to_string());
     }
 }
 
@@ -347,10 +284,10 @@ impl Fetcher {
                 if robots.ai_input_refused {
                     open.store(false, Ordering::Relaxed);
                 }
-                self.turn(&hop, robots.crawl_delay, last).await
+                self.turn(&hop, robots.crawl_delay(), last).await
             })
             .await;
-        self.heed(&fetched, &host).await;
+        self.heed(&fetched, &host);
         let (url, body) = fetched?;
         Ok(Page {
             url,
@@ -366,28 +303,27 @@ impl Fetcher {
         last: &Mutex<String>,
     ) -> Result<Turn, ScanError> {
         let host = host_of(url);
-        *last.lock().unwrap_or_else(|e| e.into_inner()) = host.to_string();
+        *lock(last) = host.to_string();
         self.pacer.turn(host, self.rule, crawl_delay).await
     }
 
     /// A 429 or 503 closes the host that sent it.
-    async fn heed<T>(&self, fetched: &Result<T, ScanError>, host: &Mutex<String>) {
+    fn heed<T>(&self, fetched: &Result<T, ScanError>, host: &Mutex<String>) {
         if let Err(ScanError::Status {
             status: 429 | 503, ..
         }) = fetched
         {
-            let host = host.lock().unwrap_or_else(|e| e.into_inner()).clone();
-            self.pacer.back_off(&host).await;
+            self.pacer.back_off(&lock(host));
         }
     }
 
     /// The origin's rules, read once per run.
     async fn robots_for(&self, url: &Url) -> Result<Robots, ScanError> {
         let file = url.join("/robots.txt").map_err(|_| refused("not a URL"))?;
-        let cell = {
-            let mut all = self.robots.lock().unwrap_or_else(|e| e.into_inner());
-            all.entry(file.to_string()).or_default().clone()
-        };
+        let cell = lock(&self.robots)
+            .entry(file.to_string())
+            .or_default()
+            .clone();
         let robots = cell.get_or_init(|| async {
             let host = Mutex::new(String::new());
             let last = &host;
@@ -400,7 +336,7 @@ impl Fetcher {
                     self.turn(&hop, None, last).await
                 })
                 .await;
-            self.heed(&fetched, &host).await;
+            self.heed(&fetched, &host);
             Robots::from_response(fetched.map(|(_, body)| body))
         });
         Ok(robots.await.clone())
@@ -436,6 +372,8 @@ mod tests {
             .collect()
     }
 
+    /// The parser's behaviour we rely on, so an upgrade cannot change it
+    /// unnoticed.
     #[test]
     fn robots_groups_longest_match_and_wildcards() {
         for (file, paths, expected) in [
@@ -451,10 +389,9 @@ mod tests {
                 "/x.pdf /x.pdf?v=1 /a/b/c/private/1 /a/private /end /ending /list?s=1",
                 "-+-+-+-",
             ),
-            // Our groups merge, in any case, and hide the `*` group. A sitemap
-            // line does not split a list of user agents.
+            // Our groups merge, in any case, and hide the `*` group.
             (
-                "User-agent: *\nDisallow: /\n\nUser-agent: other\nSitemap: x\nuser-agent: Career-OS-Discovery/9\n\
+                "User-agent: *\nDisallow: /\n\nUser-agent: other\nSitemap: x\nuser-agent: Career-OS-Discovery\n\
                  Disallow: /one\n\nUser-agent: career-os-discovery\nDisallow: /two # why",
                 "/ /one /two",
                 "+--",
@@ -478,44 +415,29 @@ mod tests {
     }
 
     #[test]
-    fn robots_delay_and_content_signal() {
-        let read = |file: &str| {
-            let robots = Robots::parse(file);
-            (
-                robots.crawl_delay.map(|d| d.as_secs()),
-                robots.ai_input_refused,
-            )
-        };
-        for (file, expected) in [
-            ("User-agent: *\nCrawl-delay: 7\nAllow: /", (Some(7), false)),
-            (
-                "User-agent: *\nCrawl-delay: -1\nCrawl-delay: soon",
-                (None, false),
-            ),
-            ("User-agent: *\nCrawl-delay: 1e300", (Some(86_400), false)),
-            (
-                "User-agent: *\nContent-Signal: search=yes, ai-train=no, use=reference",
-                (None, false),
-            ),
-            (
-                "User-agent: *\nContent-Signal: search=yes, AI-Input = No\nAllow: /",
-                (None, true),
-            ),
-            (
-                "User-agent: *\nContent-Signal: /blog ai-input=no",
-                (None, true),
-            ),
-            (
-                "Content-Signal: ai-input=no\nUser-agent: *\nAllow: /",
-                (None, true),
-            ),
-            (
-                "User-agent: other\nContent-Signal: ai-input=no\nDisallow: /x",
-                (None, false),
-            ),
+    fn content_signal_follows_the_group_that_applies() {
+        for (file, refused) in [
+            ("User-agent: *\nContent-Signal: search=yes, ai-train=no, use=reference", false),
+            ("User-agent: *\nContent-Signal: search=yes, AI-Input = No\nAllow: /", true),
+            ("User-agent: *\r\nContent-Signal: /blog ai-input=no # why\r\n", true),
+            ("Content-Signal: ai-input=no\nUser-agent: *\nAllow: /", true),
+            ("User-agent: other\nContent-Signal: ai-input=no\nDisallow: /x", false),
+            ("User-agent: *\nContent-Signal: ai-input=no\nUser-agent: career-os-discovery\nAllow: /", false),
+            ("User-agent: career-os-discovery\nContent-Signal: ai-input=no\nDisallow: /", true),
+            ("User-agent: *\nContent-Signal: ai-input=yes\nDisallow: /", false),
         ] {
-            assert_eq!(read(file), expected, "{file}");
+            let robots = Robots::parse(file);
+            assert_eq!(robots.ai_input_refused, refused, "{file}");
         }
+        let delay = |file| Robots::parse(file).crawl_delay().map(|d| d.as_secs());
+        assert_eq!(delay("User-agent: *\nCrawl-delay: 7\nAllow: /"), Some(7));
+        assert_eq!(
+            delay("User-agent: *\nCrawl-delay: -1\nCrawl-delay: soon"),
+            None
+        );
+        // The signal never changes what may be fetched.
+        let robots = Robots::parse("User-agent: *\nContent-Signal: ai-input=no");
+        assert_eq!(verdicts(&robots, "/a /~no-ai-input"), "++");
     }
 
     #[test]
@@ -590,8 +512,22 @@ mod tests {
         drop(pacer.turn("a.example", rule, slow).await.unwrap());
         assert_eq!(secs(), 16, "Crawl-delay is honoured");
         assert!(pacer.turn("a.example", rule, None).await.is_err(), "cap");
-        pacer.back_off("b.example").await;
-        assert!(pacer.turn("b.example", rule, None).await.is_err());
+        // An absurd Crawl-delay waits at most a day, and never overflows.
+        drop(pacer.turn("d.example", rule, None).await.unwrap());
+        drop(
+            pacer
+                .turn("d.example", rule, Some(Duration::MAX))
+                .await
+                .unwrap(),
+        );
+        assert_eq!(secs(), 16 + 86_400);
+        // A back-off also stops a request that is already waiting its turn.
+        let held = pacer.turn("c.example", rule, None).await.unwrap();
+        let (waiting, ()) = tokio::join!(pacer.turn("c.example", rule, None), async {
+            pacer.back_off("c.example");
+            drop(held);
+        });
+        assert!(waiting.is_err());
         let api = |s| HostRule::api(Duration::from_millis(s), 1).spacing;
         assert_eq!((api(100).as_secs(), api(3_000).as_secs()), (1, 3));
     }

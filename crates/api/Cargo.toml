@@ -28,6 +28,8 @@ yaml-rust2 = { version = "0.13", default-features = false }
 # EVO-10: fact IDs and cache keys; quote normalization. Both already in Cargo.lock.
 sha2 = { version = "0.11", default-features = false }
 unicode-normalization = "0.1"
+# EVO-18: robots.txt (RFC 9309). Pinned: one maintainer, so upgrade on purpose.
+robotxt = { version = "=0.7.0", default-features = false, features = ["parser"] }
 
 [dev-dependencies]
 # Paused-clock tests for per-host spacing (EVO-18).
