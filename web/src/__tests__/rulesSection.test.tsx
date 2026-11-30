@@ -88,6 +88,51 @@ const rules: RulesResponse = {
 };
 
 describe('Scoring and search rules', () => {
+  it('saves a half-typed entry without blurring the field on mouse-down', async () => {
+    let saved: RulesResponse['targeting']['rules'] | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/rules') return json(rules);
+        if (url === '/api/rules/targeting' && init?.method === 'PUT') {
+          saved = JSON.parse(init.body as string);
+          return json({
+            ...rules,
+            targeting: { status: { ...status, source: 'app' }, rules: saved },
+          });
+        }
+        return json({ error: 'not found' }, 404);
+      }),
+    );
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ToastProvider>
+          <RulesSection />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /search filters/i }));
+    const keyword = screen.getByLabelText('Target title keywords');
+    fireEvent.change(keyword, { target: { value: 'First entry' } });
+    fireEvent.keyDown(keyword, { key: 'Enter' });
+    const fields = screen.getByLabelText('Excluded fields');
+    fields.focus();
+    fireEvent.change(fields, { target: { value: 'Half typed' } });
+
+    const save = screen.getByRole('button', { name: 'Save targeting' });
+    // A blur here would move the button before the click: mouse-down is cancelled.
+    expect(fireEvent.mouseDown(save)).toBe(false);
+    expect(document.activeElement).toBe(fields);
+
+    fireEvent.click(save);
+    await waitFor(() => expect(saved).not.toBeNull());
+    expect(saved!.scanner_filters.excluded_domains).toEqual(['Half typed']);
+    expect(saved!.scanner_filters.target_title_keywords).toEqual(['First entry']);
+  });
+
   it('shows defaults, holds Save until weights total 100, and keeps unedited settings', async () => {
     let saved: RulesResponse['targeting']['rules'] | null = null;
     vi.stubGlobal(

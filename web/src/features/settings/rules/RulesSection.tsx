@@ -112,6 +112,30 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
   const total = weightTotal(targeting.scoring_weights);
   const blocked = tab === 'targeting' && total !== 100;
 
+  // Leaving a chip field adds what is half typed, which can change the page
+  // height. If a mouse-down on the save bar did that, the button would move
+  // before the click landed. So the bar keeps focus where it is, and the click
+  // leaves the field itself, then acts once the entry is in the draft.
+  const leaveField = () => {
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
+  };
+  const [saveRequested, setSaveRequested] = useState(false);
+  useEffect(() => {
+    if (!saveRequested) return;
+    setSaveRequested(false);
+    save.mutate(
+      { kind: tab, rules: tab === 'targeting' ? targeting : skills },
+      {
+        onSuccess: () => {
+          drop([tab]);
+          setJustSaved(true);
+          showToast({ tone: 'success', message: `Saved ${tab}` });
+        },
+      },
+    );
+  }, [saveRequested]);
+
   return (
     <>
       <Overview rules={rules} />
@@ -178,12 +202,15 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
             >
               {blocked ? `Score weights total ${total}; they must total 100` : 'Unsaved changes'}
             </span>
-            <div className="flex gap-2">
+            <div className="flex gap-2" onMouseDown={(e) => e.preventDefault()}>
               <Button
                 size="sm"
                 variant="ghost"
                 disabled={save.isPending}
-                onClick={() => drop([tab])}
+                onClick={() => {
+                  leaveField();
+                  drop([tab]);
+                }}
               >
                 Discard
               </Button>
@@ -191,18 +218,10 @@ function Editor({ rules, compact }: { rules: RulesResponse; compact: boolean }) 
                 size="sm"
                 variant="primary"
                 disabled={blocked || save.isPending}
-                onClick={() =>
-                  save.mutate(
-                    { kind: tab, rules: tab === 'targeting' ? targeting : skills },
-                    {
-                      onSuccess: () => {
-                        drop([tab]);
-                        setJustSaved(true);
-                        showToast({ tone: 'success', message: `Saved ${tab}` });
-                      },
-                    },
-                  )
-                }
+                onClick={() => {
+                  leaveField();
+                  setSaveRequested(true);
+                }}
               >
                 {save.isPending ? 'Saving…' : `Save ${tab}`}
               </Button>
