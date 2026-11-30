@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "id": "1001",
+      "title": "Junior <strong>DevOps</strong> Engineer",
+      "company": { "display_name": "Acme" },
+      "location": { "display_name": "Springfield, Example County", "area": ["XX", "Springfield"] },
+      "description": "An invented opening…",
+      "redirect_url": "https://example.com/adzuna/land/1?v=abc",
+      "created": "2026-01-02T03:04:05Z"
+    },
+    {
+      "id": "1002",
+      "title": "Office Manager",
+      "company": null,
+      "location": {},
+      "description": "Another invented opening.",
+      "redirect_url": "https://example.com/adzuna/land/2"
+    },
+    { "id": "1003", "redirect_url": "https://example.com/adzuna/land/3" }
+  ]
+}
