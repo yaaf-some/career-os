@@ -21,7 +21,7 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - set the radii to 6/10/16/22, set the new `--ease-spring`, and make `--fit-*` one accent ramp
   - register the utilities in `@theme inline` (`bg-frame`, `bg-glass`, `shadow-card`, `shadow-canvas`, `shadow-floating`, `rounded-xl`)
 - [ ] 1.3 `web/src/__tests__/tokenContrast.test.ts`:
-  - parse every preset block and compute the frame and canvas as the `color-mix` result
+  - parse every preset block and compute the frame and canvas as the `color-mix` result **in oklab** (the same space as the CSS)
   - assert the AA pairs in spec AC 2, per preset and per scheme
   - Verify: `npx vitest run tokenContrast`
 - [ ] 1.4 `web/src/__tests__/uiContract.test.ts`:
@@ -47,6 +47,7 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - `/` → TodayView, `/jobs` → JobsView (with `parseJobsSearch`), `/new` → New, `/profile` → Profile
   - redirects: `/today`, `/triage`, `/files`, `/tracker`, and `/` with Jobs search params → `/jobs`
   - update `useOpenJob` and the back-navigation target (`/jobs`)
+  - grep every `navigate({ to: '/'` and `<Link to="/"` in `web/src` (4 non-router hits on 2026-11-30, e.g. `CommandPalette.tsx:95`), plus Today deep links and saved views, and point each at its new home
   - Test: a new `routes.test.tsx` covers every redirect and checks that search params are kept
 - [ ] 2.2 Rename the folders with `git mv`: `features/triage` → `features/new`, and `features/files` → `features/profile`. Fix the imports and tests (`triageDeck.test.tsx` → `newDeck.test.tsx`, `filesMobile.test.tsx` → `profileMobile.test.tsx`).
 - [ ] 2.3 `components/AppShell.tsx`:
@@ -61,8 +62,9 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - `settings/rules/weights.tsx` (labels plus hints)
   - `StageBadge.tsx`, plus any "Saved in triage" or "triage" copy
 
-  Then add `uiCopy.test.ts`, which greps string literals in `web/src` (not `__tests__`, not `api/types.ts`) for the banned words in spec AC 5.
+  Then add `uiCopy.test.ts`, which matches whole quoted label strings in `web/src` case-sensitively (not `__tests__`, not `api/types.ts`) against the banned labels in spec AC 5.
 - [ ] 2.5 `docs/architecture.md:144`: update the web home and screen list.
+- [ ] 2.5a e2e: update the specs that use the moved routes or words (`basics`, `workspace`, `household`, `unit-1-jobs-list-board`, `unit-5-triage-deck`, `unit-7-profile-docs`, `unit-9-today`, `unit-10-files-mobile`). Verify: `cd e2e && npm test` (needs `web` built, unsandboxed, ports 18100+).
 - [ ] 2.6 Full web checks. Manual: the shell on desktop and on the iPhone PWA, in light and dark:
   - the dock clears the home indicator
   - the last list item is not hidden behind the dock
@@ -81,7 +83,7 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## PR 4: New
 
-- [ ] 4.1 `new/TriageCard.tsx` (renamed `NewCard.tsx`):
+- [ ] 4.1 `new/TriageCard.tsx` (renamed `NewCard.tsx`), with rubric maxima read from the API:
   - anatomy per spec: the title at `text-base` serif, the rubric, and the dealbreaker callout
   - remove the stamps and `border-[3px]`; add the edge glow (inset shadow from a status token) and a small glass Save/Skip pill whose opacity follows drag progress
 - [ ] 4.2 `new/useSwipeGesture.ts` and `CardStack.tsx`: tilt limited to ±6°, spring snap-back (`--ease-spring`), and throw-out. Under `prefers-reduced-motion`, a crossfade.
@@ -119,6 +121,6 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## Rollout
 
-- This change is web only, so there is no DB backup or migration.
+- This change is web only, so there is no DB backup or migration. The server's SPA fallback (`crates/api/src/lib.rs:52`) already serves `index.html` for `/new`, `/jobs` and `/profile`.
 - Deploy after each PR merges, under the usual owner approval.
 - Rollback image tag: `career-os-app:pre-evo22-<n>`.

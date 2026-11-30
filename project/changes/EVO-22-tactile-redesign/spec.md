@@ -43,21 +43,21 @@
 | `--bg-frame` | accent 6% over `#f2f1ee` | accent 8% over `#0f1013` | sidebar and phone backdrop *(mockup)* |
 | `--bg-canvas` | accent 2.5% over `#fbfaf8` | accent 4% over `#15161a` | desktop canvas *(mockup)* |
 | `--bg-surface` / `--bg-raised` | `#ffffff` / `#f3f2ef` | `#1c1e23` / `#24262c` | neutral |
-| `--text-muted` | `#5f5f67` | `#8e929b` | ≥4.5:1 on the tinted frame |
+| `--text-muted` | `#5f5f67` | `#8e929b` | lowest 5.10 (light) / 4.85 (dark) across presets and backgrounds |
 | `--shadow-card`, `--shadow-canvas`, `--shadow-floating`, `--elevation-overlay` | two-layer soft shadows | deeper in dark | utilities `shadow-card`, `shadow-canvas`, `shadow-floating`, `shadow-overlay` |
 | `--bg-glass` | white 72% | `#22242a` 68% | plus `blur(18px) saturate(160%)` |
 | Radii | `sm` 6px, `md` 10px, `lg` 16px, `xl` 22px | | plus `full` |
 | `--ease-spring` | `cubic-bezier(0.34, 1.35, 0.64, 1)` | | |
 
-**Accent presets** (`--accent` / `--accent-strong`, light then dark). Contrast was checked on 2026-11-30 against the frame, canvas, surface and raised backgrounds:
+**Accent presets** (`--accent` / `--accent-strong`, light then dark). Contrast was checked on 2026-11-30 against the frame, canvas, surface and raised backgrounds, with the frame and canvas mixed in **oklab**, as the CSS does:
 
 | Preset | Light | Dark | Lowest `--accent-strong` text contrast (light / dark) |
 |---|---|---|---|
-| Cobalt (default) | `#3a5ccc` / `#2f4fb8` | `#7d9bff` / `#9db4ff` | 5.85 / 7.49 |
-| Terracotta | `#c85a32` / `#a8452a` | `#f0a585` / `#f0a585` | 4.88 / 7.51 |
-| Sage | `#2f7d5b` / `#226548` | `#6fcf9f` / `#8ad9b0` | 5.72 / 9.10 |
+| Cobalt (default) | `#3a5ccc` / `#2f4fb8` | `#7d9bff` / `#9db4ff` | 5.86 / 7.49 |
+| Terracotta | `#c85a32` / `#a8452a` | `#f0a585` / `#f0a585` | 4.90 / 7.51 |
+| Sage | `#2f7d5b` / `#226548` | `#6fcf9f` / `#8ad9b0` | 5.71 / 9.10 |
 | Plum | `#7a4cc2` / `#6a3db0` | `#b496f5` / `#c4abf7` | 5.91 / 7.57 |
-| Graphite | `#4a5260` / `#3a414d` | `#a8b0bd` / `#c3c9d2` | 8.34 / 9.08 |
+| Graphite | `#4a5260` / `#3a414d` | `#a8b0bd` / `#c3c9d2` | 8.28 / 9.08 |
 
 **Fit hues.** `--fit-*` becomes one accent ramp, and the parts are told apart by their labels. That follows the rule that colour means status. The Fit pill's tint is semantic: good at 80 and above, warn at 65–79, neutral below 65.
 
@@ -72,6 +72,7 @@
 - **Weights:** `font-semibold` is allowed for section headings, Fit figures and the monogram. `bold` and heavier stay banned.
 - **Type:** `text-2xl` (serif titles), `text-base` (job title in the New card and the Up next headline), `text-sm`, `text-xs`, and `text-2xs` (dock labels and keycaps). No more than 4 content sizes per view.
 - **Glass:** the `backdrop-blur*` utilities and `.glass` are allowed only in `components/ui/` and `components/AppShell.tsx`.
+- **Fit maxima** come from the API for each part (no hardcoded 35/25/25/15), so EVO-11's retune needs no UI change.
 - **Removed:** the `deckOwned` exception, because the stamps go.
 - **Kept:** no raw colours, the token utilities, the 4/8px grid, control heights, motion-reduce variants, sentence case, and no nested bordered cards.
 
@@ -109,13 +110,13 @@ The patterns follow `docs/design/views-and-patterns.md`:
    - all text tokens ≥4.5:1 on the tinted frame and canvas
 3. The accent picker in Settings → Appearance persists `career-os-accent`. `web/public/boot.js` applies it before first paint, and an unknown value falls back to Cobalt.
 4. The routes in G3 work. Every redirect listed above has a test, and old Jobs search params survive the move to `/jobs`.
-5. No user-facing string says Triage, Files, Vibe, Culture (as a Fit part), Interviewing, Recruiter screen or Found. A test greps the UI copy for these words.
+5. No user-facing label says Triage, Files, Vibe, Culture (as a Fit part), Interviewing, Recruiter screen or Found. A test matches whole quoted label strings case-sensitively, so a phrase like "Not found" passes.
 6. The desktop sidebar has two groups. The mobile dock has 4 tabs plus `+`. More opens Profile, Sources and Settings. Every control has a 44px floor on coarse pointers and an `aria-label` when it shows only an icon.
 7. **Today:** no `StatTile` grid, an Up next card, and the 2-column layout from `lg` up.
 8. **New:** split pane at `lg` with J/K/↑/↓/S/X/Z/Enter. On mobile the deck has no stamps, a spring snap-back, and a reduced-motion crossfade.
 9. **Jobs:** rows are at most 2 lines with at most 2 indicators plus the Fit pill, and lists contain no `ScoreRing`.
 10. **Job Detail:** at `lg` the rail is sticky and the Fit rubric shows Role, Level, Company and Logistics. On mobile there are 4 segments.
-11. All checks pass: `npm run typecheck`, `npm test`, `npm run build`, plus the manual checklist (plan.md) in light and dark, on desktop and on the installed iPhone PWA.
+11. All checks pass: `npm run typecheck`, `npm test`, `npm run build`, the e2e specs that touch the moved routes (`cd e2e && npm test`; not in CI, so they're run by hand), plus the manual checklist (plan.md) in light and dark, on desktop and on the installed iPhone PWA.
 
 ## Docs impact
 
