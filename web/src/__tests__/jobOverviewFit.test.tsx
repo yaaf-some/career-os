@@ -1,12 +1,26 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState, type ReactElement } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/api/core';
+import { FitHorizon } from '@/components/FitHorizon';
+import { ToastProvider } from '@/components/ui';
+import { JobPage } from '@/features/job/JobPage';
 import { evaluationViews, guardFlagLines, triageDetail } from '@/features/job/fit/api';
-import { UntrustedMarkdown as ReportMarkdown, parseMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
 import { annotationRequest, errorText, type JobRow } from '@/features/job/overview/api';
 import { buildPatch, parseSalary, toForm } from '@/features/job/overview/form';
-import { ApiError } from '@/api/core';
+import { effectiveJobTab, type JobTab } from '@/features/job/tabs';
+import { UntrustedMarkdown as ReportMarkdown, parseMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
+import jobFixture from './fixtures/jobs.json';
 
-afterEach(cleanup);
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 const row = {
   title: 'Platform Engineer',
@@ -130,5 +144,161 @@ describe('fit details', () => {
     expect(container.textContent).toContain('click (javascript:alert(1)');
     expect(container.textContent).toContain('<img src=x onerror=alert(1)>');
     expect(container.textContent).toContain('snake_case_name');
+  });
+});
+
+function stubMatchMedia(isDesktop: boolean) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: isDesktop && query === '(min-width: 1024px)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+}
+
+function renderWithQuery(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <ToastProvider>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </ToastProvider>,
+  );
+}
+
+function JobPageControlled({ initialTab = 'overview' }: { initialTab?: JobTab }) {
+  const [tab, setTab] = useState<JobTab>(initialTab);
+  return <JobPage jobId="job-1" tab={tab} onTabChange={setTab} onBack={() => {}} />;
+}
+
+describe('JobPage adaptive layout', () => {
+  it('effectiveJobTab maps fit to overview on desktop and keeps fit on mobile', () => {
+    expect(effectiveJobTab('fit', true)).toBe('overview');
+    expect(effectiveJobTab('fit', false)).toBe('fit');
+    expect(effectiveJobTab('overview', true)).toBe('overview');
+    expect(effectiveJobTab('activity', true)).toBe('activity');
+    expect(effectiveJobTab('documents', true)).toBe('documents');
+  });
+
+  it('FitHorizon adapts to custom and zero scoring weights without dividing by zero', () => {
+    render(
+      <FitHorizon
+        score={82}
+        breakdown={{ roleStack: 40, levelReachability: 20, vibeCulture: 22, logisticsComp: 0 }}
+        weights={{ role_stack: 50, level_reachability: 25, vibe_culture: 25, logistics_comp: 0 }}
+      />,
+    );
+    const horizon = screen.getByTestId('fit-horizon');
+    expect(within(horizon).getByText('Role 40/50')).toBeTruthy();
+    expect(within(horizon).getByText('Level 20/25')).toBeTruthy();
+    expect(within(horizon).getByText('Company 22/25')).toBeTruthy();
+    expect(within(horizon).getByText('Logistics 0/0')).toBeTruthy();
+  });
+
+  it('renders 3 tabs and sticky right rail on desktop', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    stubMatchMedia(true);
+    const detailWithBreakdown = {
+      ...jobFixture.detail,
+      job: {
+        ...jobFixture.detail.job,
+        tier1_score: 88,
+        tier1_json: JSON.stringify({
+          job_id: 'job-1',
+          score: 88,
+          breakdown: {
+            role_stack: 36,
+            level_reachability: 18,
+            vibe_culture: 21,
+            logistics_comp: 13,
+          },
+          recommended_status: 'pending_triage',
+          rationale: 'Strong platform match.',
+          archetype: 'Platform',
+        }),
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/jobs/job-1') return json(detailWithBreakdown);
+        if (url === '/api/jobs/job-1/annotations') return json({ notes: [], tags: [] });
+        if (url === '/api/jobs/job-1/tailor/runs') return json({ versions: [], leftovers: [], generating: false });
+        if (url === '/api/rules') {
+          return json({
+            defaultWeights: { role_stack: 35, level_reachability: 25, vibe_culture: 25, logistics_comp: 15 },
+            targeting: {
+              status: { source: 'files', updatedAt: null, fileFound: true, problem: null },
+              rules: {
+                scoring_weights: { role_stack: 40, level_reachability: 20, vibe_culture: 25, logistics_comp: 15 },
+              },
+            },
+          });
+        }
+        return json({ error: 'not found' }, 404);
+      }),
+    );
+
+    renderWithQuery(<JobPageControlled initialTab="fit" />);
+
+    await waitFor(() => expect(screen.getByTestId('job-rail')).toBeTruthy());
+
+    // 3 tabs on desktop; tab="fit" falls back to Overview.
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Overview',
+      'Activity',
+      'Documents',
+    ]);
+    expect(screen.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('tab', { name: 'Fit' })).toBeNull();
+
+    // Right rail carries FitHorizon and CompanyScoutCard.
+    const rail = screen.getByTestId('job-rail');
+    expect(within(rail).getByTestId('company-scout-card')).toBeTruthy();
+    expect(within(rail).getByTestId('fit-horizon')).toBeTruthy();
+    await waitFor(() => expect(within(rail).getByText('Role 36/40')).toBeTruthy());
+    expect(within(rail).getByText('Level 18/20')).toBeTruthy();
+    expect(within(rail).getByText('Company 21/25')).toBeTruthy();
+    expect(within(rail).getByText('Logistics 13/15')).toBeTruthy();
+
+    // Overview omits duplicate Fit breakdown card and shows Deep analysis inline.
+    expect(screen.queryByText('Fit breakdown')).toBeNull();
+    expect(screen.getByText('Deep analysis')).toBeTruthy();
+  });
+
+  it('renders 4 tabs including Fit and single-column layout on mobile', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    stubMatchMedia(false);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/jobs/job-1') return json(jobFixture.detail);
+        if (url === '/api/jobs/job-1/annotations') return json({ notes: [], tags: [] });
+        if (url === '/api/jobs/job-1/tailor/runs') return json({ versions: [], leftovers: [], generating: false });
+        return json({ error: 'not found' }, 404);
+      }),
+    );
+
+    renderWithQuery(<JobPageControlled />);
+
+    await waitFor(() => expect(screen.getByText('Staff Platform Engineer')).toBeTruthy());
+
+    expect(screen.queryByTestId('job-rail')).toBeNull();
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Overview',
+      'Fit',
+      'Activity',
+      'Documents',
+    ]);
+    expect(screen.getByTestId('fit-pill')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Fit' }));
+    await waitFor(() => expect(screen.getByTestId('company-scout-card')).toBeTruthy());
   });
 });

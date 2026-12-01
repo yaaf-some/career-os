@@ -58,7 +58,7 @@ test('a job has its own address, tabs and a stage once saved', async ({ page }, 
   // Polled because the color fades in.
   const underline = () => active.evaluate((el) => getComputedStyle(el).borderBottomColor);
   const idle = await job
-    .getByRole('tab', { name: 'Fit' })
+    .getByRole('tab', { name: 'Overview' })
     .evaluate((el) => getComputedStyle(el).borderBottomColor);
   await expect.poll(underline, { message: await active.evaluate((el) => el.outerHTML) }).not.toBe(idle);
   await page.waitForTimeout(300);

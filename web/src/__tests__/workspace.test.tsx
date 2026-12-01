@@ -162,8 +162,11 @@ describe('live Today / Tracker / quick-add / sync', () => {
     expect(screen.getByText('Dentist')).toBeTruthy();
     expect(screen.getByText('Site Reliability Engineer')).toBeTruthy();
     cleanup();
-    renderWithQuery(<TrackerView onSelectRole={() => {}} />);
+    const { container } = renderWithQuery(<TrackerView onSelectRole={() => {}} />);
     await waitFor(() => expect(screen.getByText(/Globex application received/)).toBeTruthy());
+    expect(screen.getAllByTestId('fit-pill').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('img', { name: /Fit score/ })).toBeNull();
+    expect(container.querySelector('svg[viewBox="0 0 40 40"]')).toBeNull();
   });
 
   it('Settings sync panel shows the last run and a clear 409 message', async () => {

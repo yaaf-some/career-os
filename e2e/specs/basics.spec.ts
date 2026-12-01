@@ -13,6 +13,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 test('the card follows a drag, and releasing it far right saves', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'swipe deck is mobile-only');
   await page.goto('/new');
   const card = page.getByTestId('focus-card');
   await expect(card).toBeVisible();
@@ -35,9 +36,13 @@ test('the card follows a drag, and releasing it far right saves', async ({ page 
 
 test('a missing description can be pasted in and is cleaned', async ({ page }, info) => {
   await page.goto('/new');
-  await page.getByRole('button', { name: 'Browse queue' }).click();
-  await page.getByRole('button', { name: /DevOps Engineer/ }).click();
-  await page.getByRole('button', { name: /Read posting/ }).click();
+  if (info.project.name === 'mobile') {
+    await page.getByRole('button', { name: 'Browse queue' }).click();
+    await page.getByRole('button', { name: /DevOps Engineer/ }).click();
+  } else {
+    await page.getByTestId('triage-list').getByRole('button', { name: /^DevOps Engineer/ }).click();
+  }
+  await page.getByTestId('focus-card').getByRole('button', { name: /Read posting/ }).click();
   await expect(page).toHaveURL(/\/jobs\//);
   const sheet = page.getByTestId('job-page');
 

@@ -2,11 +2,9 @@
 import type { JobSummary } from '@/api/types';
 import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
-export type TriageMode = 'deck' | 'list';
 export type SortKey = 'score' | 'newest';
 
 export interface QueuePrefs {
-  mode: TriageMode;
   sort: SortKey;
   hideDealbreakers: boolean;
 }
@@ -18,13 +16,12 @@ export interface QueueFilters {
 }
 
 const PREFS_KEY = 'career-os-triage';
-const DEFAULT_PREFS: QueuePrefs = { mode: 'deck', sort: 'score', hideDealbreakers: false };
+const DEFAULT_PREFS: QueuePrefs = { sort: 'score', hideDealbreakers: false };
 
 export function readPrefs(): QueuePrefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<QueuePrefs>;
     return {
-      mode: raw.mode === 'list' ? 'list' : 'deck',
       sort: raw.sort === 'newest' ? 'newest' : 'score',
       hideDealbreakers: raw.hideDealbreakers === true,
     };

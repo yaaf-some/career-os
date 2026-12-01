@@ -5,7 +5,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTrackerQuery, useUpdateTrackerMutation } from '@/api/queries';
 import type { GmailThreadStatus, PipelineStage, TrackerEntry } from '@/api/types';
-import { Button, Empty, Monogram, Notice, ScoreRing, Skeleton, useToast } from '@/components/ui';
+import { Button, Empty, FitPill, Monogram, Notice, Skeleton, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { STAGES, stageStyle, tint } from '@/lib/stages';
 import { refreshJobData, useStageMove, type StageMove } from './api';
@@ -60,7 +60,7 @@ function Card({
             </span>
             <span className="block truncate text-xs text-muted">{entry.company}</span>
           </span>
-          <ScoreRing score={entry.matchScore} size={30} />
+          <FitPill score={entry.matchScore} size="sm" />
         </button>
         {/* Pointer only: the stage menu below does the same for everyone else. */}
         <span

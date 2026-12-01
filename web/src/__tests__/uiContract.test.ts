@@ -34,10 +34,6 @@ interface Rule {
   allow?: (rel: string, line: string) => boolean;
 }
 
-/** The deck's swipe stamps until EVO-22 PR 4 replaces them with an edge glow. */
-const deckStamps = (rel: string, line: string) =>
-  rel === 'features/new/TriageCard.tsx' && line.includes('border-[3px]');
-
 /** The shell may use the canvas and floating elevation and the glass. */
 const uiOrShell = (rel: string) => rel.startsWith('components/ui/') || rel === 'components/AppShell.tsx';
 
@@ -79,7 +75,6 @@ const RULES: Rule[] = [
     // text-xs. The score figure is text-2xl, or a rem size computed by ScoreRing.
     name: 'font size outside the content sizes',
     pattern: /(?<![\w-])text-(?:lg|xl|[3-9]xl)(?![\w-])/,
-    allow: deckStamps,
   },
   {
     // Named exception: tab-bar (dock) labels. Keycaps use the .keycap class.
@@ -90,12 +85,10 @@ const RULES: Rule[] = [
   {
     name: 'font weight other than 400, 500 or 600',
     pattern: /(?<![\w-])font-(?:thin|extralight|light|bold|extrabold|black)(?![\w-])/,
-    allow: deckStamps,
   },
   {
     name: 'uppercase label',
     pattern: /(?<![\w:-])uppercase(?![\w-])/,
-    allow: deckStamps,
   },
   {
     name: 'serif outside a page or job title (text-2xl)',

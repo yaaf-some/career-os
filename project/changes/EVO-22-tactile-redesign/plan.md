@@ -83,33 +83,33 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 
 ## PR 4: New
 
-- [ ] 4.1 `new/TriageCard.tsx` (renamed `NewCard.tsx`), with rubric maxima read from the API:
+- [x] 4.1 `new/TriageCard.tsx` (renamed `NewCard.tsx`), with rubric maxima read from the API:
   - anatomy per spec: the title at `text-base` serif, the rubric, and the dealbreaker callout
   - remove the stamps and `border-[3px]`; add the edge glow (inset shadow from a status token) and a small glass Save/Skip pill whose opacity follows drag progress
-- [ ] 4.2 `new/useSwipeGesture.ts` and `CardStack.tsx`: tilt limited to ±6°, spring snap-back (`--ease-spring`), and throw-out. Under `prefers-reduced-motion`, a crossfade.
-- [ ] 4.3 `new/ActionDock.tsx`: a floating action bar (Undo, Skip, Open, Save) with 44px targets, glass on mobile.
-- [ ] 4.4 `new/TriageView.tsx` (renamed `NewView.tsx`):
+- [x] 4.2 `new/useSwipeGesture.ts` and `CardStack.tsx`: tilt limited to ±6°, spring snap-back (`--ease-spring`), and throw-out. Under `prefers-reduced-motion`, a crossfade.
+- [x] 4.3 `new/ActionDock.tsx`: a floating action bar (Undo, Skip, Open, Save) with 44px targets, glass on mobile.
+- [x] 4.4 `new/TriageView.tsx` (renamed `NewView.tsx`):
   - at `lg`, a split pane: a 340px rail (a restyled `TriageList`) and a preview card
   - keys J/K/↑/↓ move, S saves, X skips, Z undoes, Enter opens
   - drop the Deck/List toggle; below `lg` the deck stays
-- [ ] 4.5 Delete the temporary deck allowances from `uiContract.test.ts`. Update `newDeck.test.tsx` (keys, split pane at `lg`, no stamps).
-- [ ] 4.6 Full checks. Manual: swipe on the iPhone, keyboard on the Mac, reduced motion on both.
+- [x] 4.5 Delete the temporary deck allowances from `uiContract.test.ts`. Update `newDeck.test.tsx` (keys, split pane at `lg`, no stamps).
+- [ ] 4.6 Full automated checks pass (web + e2e). Manual pending owner walk: swipe on the iPhone, keyboard on the Mac, reduced motion on both.
 
 ## PR 5: Saved and Job Detail
 
-- [ ] 5.1 `jobs/JobsView.tsx`:
+- [x] 5.1 `jobs/JobsView.tsx`:
   - rows of at most 2 lines with at most 2 indicators (stage, dealbreaker or follow-up)
   - a new `components/ui/FitPill.tsx` (tabular, semantic tint, `—` when unscored) in place of the row `ScoreRing`
   - rows sit in one card with `divide-y`
   - the toggle labels become List and Board
-- [ ] 5.2 `jobs/PipelineView.tsx`: Board styling with compact cards, stage dots and the Fit pill, keeping the drag behaviour.
-- [ ] 5.3 `job/JobPage.tsx`:
+- [x] 5.2 `jobs/PipelineView.tsx`: Board styling with compact cards, stage dots and the Fit pill, keeping the drag behaviour.
+- [x] 5.3 `job/JobPage.tsx`:
   - at `lg`, two columns: the left has the header and the tabs (Overview, Activity, Documents); the right is a sticky 320px rail built from `job/fit/FitTab.tsx` parts plus Stage or Save/Skip, the posting link, an empty Company section and `CommuteBadge`
   - on mobile, 4 segments
   - `tabs.ts`: `fit` maps to `overview` at `lg`
-- [ ] 5.4 Drop the `max-w-[760px]`-style narrow wrapper. Long text stays within `max-w-[68ch]`. The contract may need an allowance for the `ch` measure, or use a `--measure` token.
-- [ ] 5.5 Update `jobsListBoard.test.tsx`, `workspace.test.tsx` and `jobOverviewFit.test.tsx`.
-- [ ] 5.6 Full checks plus the manual checklist below. Then run `project-verify-archive`.
+- [x] 5.4 Drop the `max-w-[760px]`-style narrow wrapper. Long text stays within `max-w-[68ch]`. The contract may need an allowance for the `ch` measure, or use a `--measure` token.
+- [x] 5.5 Update `jobsListBoard.test.tsx`, `workspace.test.tsx` and `jobOverviewFit.test.tsx`.
+- [ ] 5.6 Full automated checks pass (web + e2e). Manual checklist below + `project-verify-archive` pending owner review.
 
 ## Manual checklist (every PR, the views it touches)
 
@@ -138,3 +138,8 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
 - PR 2: the old `/jobs` (no id) redirects to `/saved`, and `/` carrying any Jobs filter redirects to `/saved` with the same filters.
 - PR 3: `StatTile` stays in `components/ui/`; the Saved list still uses it, so it goes with PR 5. The Up next choice order has its own test file (`todayUpNext.test.tsx`) beside `today.test.tsx`.
 - PR 3: the header "Add job" button left Today; the sidebar and the phone `+` button already add a job. The unit-9 e2e now clicks the "saved to apply" pill instead of the old stat tile.
+- PRs 4–5 (consolidated onto `yaaf-some/evo-22-complete` with PRs 1–3 and merged `origin/main`):
+  - Shared `GlassPill` and `FloatingBar` (`components/ui/Glass.tsx`) own `.glass` inside `components/ui/` per the UI contract.
+  - `NewCard` keeps `text-2xl font-serif-title` on the card title so `uiContract.test.ts`'s serif rule stays intact.
+  - `StatTile` remains in `components/ui/` because `QueueComplete` and `RescorePanel` still use it; `JobsView` replaced its 4-tile grid with horizontal status filter pills.
+  - Desktop `JobPage` surfaces `DeepAnalysisSection` below `OverviewTab` (`hideFitSummary`) while keeping `FitScoreCard` and `CompanyScoutCard` in the sticky 320px right rail.

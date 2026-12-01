@@ -15,7 +15,7 @@ import { AccessGate } from '@/features/onboarding/AccessGate';
 import { JobPage } from '@/features/job/JobPage';
 import { toJobTab, type JobTab } from '@/features/job/tabs';
 import { parseJobsSearch } from '@/features/jobs/filters';
-import { TriageView as NewView } from '@/features/new/TriageView';
+import { NewView } from '@/features/new/NewView';
 import { JobsView } from '@/features/jobs/JobsView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { SourcesView } from '@/features/sources/SourcesView';

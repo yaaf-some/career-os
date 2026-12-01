@@ -26,6 +26,8 @@ export { TabsList, TabsPanel, TabsRoot, TabsTab } from './Tabs';
 export { ToastProvider, useToast, type ToastInput, type ToastTone } from './Toast';
 export { Tooltip, TooltipProvider } from './Tooltip';
 export { Confetti } from './Confetti';
+export { FitPill, type FitPillSize } from './FitPill';
+export { FloatingBar, GlassPill } from './Glass';
 export { Monogram } from './Monogram';
 export { Notice } from './Notice';
 export { PageHeader } from './PageHeader';

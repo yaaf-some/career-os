@@ -1,32 +1,31 @@
-import { Bookmark, ChevronLeft, ChevronRight, Undo2, X } from 'lucide-react';
+import { ArrowUpRight, Bookmark, ChevronLeft, ChevronRight, Undo2, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Kbd } from '@/components/ui';
+import { FloatingBar, Kbd } from '@/components/ui';
 
 const arrowClass =
-  'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-lg text-secondary hover:bg-raised disabled:opacity-30';
-
-const verdictClass =
-  'tap-control flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg text-base font-semibold';
+  'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-md text-secondary hover:bg-raised disabled:opacity-30';
 
 function Key({ children, solid = false }: { children: string; solid?: boolean }) {
   return (
     <span aria-hidden="true" className="hidden md:inline-flex">
-      <Kbd className={solid ? 'border-current !bg-transparent !text-inherit' : undefined}>
+      <Kbd className={solid ? 'border-current bg-transparent text-inherit' : undefined}>
         {children}
       </Kbd>
     </span>
   );
 }
 
-/** Every gesture has a button here, within reach of a thumb. */
+/** Every action has a button here, floating on mobile and inline on desktop. */
 export function ActionDock({
   status,
   position,
   total,
   canUndo,
+  floating = true,
   onPrevious,
   onNext,
   onSkip,
+  onOpen,
   onSave,
   onUndo,
 }: {
@@ -36,14 +35,16 @@ export function ActionDock({
   position: number;
   total: number;
   canUndo: boolean;
+  floating?: boolean;
   onPrevious: () => void;
   onNext: () => void;
   onSkip: () => void;
+  onOpen: () => void;
   onSave: () => void;
   onUndo: () => void;
 }) {
   return (
-    <div className="space-y-2">
+    <FloatingBar glass={floating} className="space-y-2 p-3">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -71,17 +72,7 @@ export function ActionDock({
         </button>
       </div>
 
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onSkip}
-          aria-keyshortcuts="X"
-          className={`${verdictClass} border-2 border-bad bg-bad-soft text-bad`}
-        >
-          <X className="h-5 w-5" strokeWidth={2.5} />
-          <span>Skip</span>
-          <Key>X</Key>
-        </button>
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={onUndo}
@@ -89,21 +80,43 @@ export function ActionDock({
           aria-label="Undo"
           aria-keyshortcuts="Z"
           title="Undo (Z)"
-          className="tap-control paper-sheet flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-warn disabled:opacity-35"
+          className="tap-control flex min-h-12 min-w-12 shrink-0 items-center justify-center gap-1 rounded-full bg-raised px-3 text-sm font-medium text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-35"
         >
-          <Undo2 className="h-5 w-5" />
+          <Undo2 className="h-4 w-4" />
+          <Key>Z</Key>
+        </button>
+        <button
+          type="button"
+          onClick={onSkip}
+          aria-keyshortcuts="X"
+          className="tap-control flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-bad-soft px-3 text-sm font-semibold text-bad focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <X className="h-4 w-4" strokeWidth={2} />
+          <span>Skip</span>
+          <Key>X</Key>
+        </button>
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label="Open"
+          aria-keyshortcuts="Enter"
+          className="tap-control flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-raised px-4 text-sm font-medium text-primary hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <ArrowUpRight className="h-4 w-4" />
+          <span>Open</span>
+          <Key>Enter</Key>
         </button>
         <button
           type="button"
           onClick={onSave}
           aria-keyshortcuts="S"
-          className={`${verdictClass} border-2 border-good bg-good text-surface`}
+          className="tap-control flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-good px-3 text-sm font-semibold text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          <Bookmark className="h-5 w-5" strokeWidth={2.5} />
+          <Bookmark className="h-4 w-4" strokeWidth={2} />
           <span>Save</span>
           <Key solid>S</Key>
         </button>
       </div>
-    </div>
+    </FloatingBar>
   );
 }

@@ -13,7 +13,7 @@ import type { ApiJobRecord } from '@/api/jobs';
 import { ToastProvider } from '@/components/ui';
 import { relativeAge, safeExternalUrl, sortAndFilter } from '@/features/new/queue';
 import { commitDistance, decideSwipe, lockAxis, releaseVelocity } from '@/features/new/swipe';
-import { TriageView } from '@/features/new/TriageView';
+import { NewView } from '@/features/new/NewView';
 import fixture from './fixtures/jobs.json';
 
 describe('swipe decisions', () => {
@@ -146,12 +146,32 @@ async function renderDeck(undoDelayMs = 60_000) {
   const view = render(
     <ToastProvider>
       <QueryClientProvider client={client}>
-        <TriageView onSelectRole={onSelectRole} undoDelayMs={undoDelayMs} />
+        <NewView onSelectRole={onSelectRole} undoDelayMs={undoDelayMs} />
       </QueryClientProvider>
     </ToastProvider>,
   );
   await screen.findByTestId('focus-card');
   return { ...view, onSelectRole };
+}
+
+function stubMatchMedia({ desktop = false, reduced = false }: { desktop?: boolean; reduced?: boolean }) {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query.includes('1024px')
+        ? desktop
+        : query.includes('prefers-reduced-motion')
+          ? reduced
+          : false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      onchange: null,
+      dispatchEvent: vi.fn(),
+    })),
+  );
 }
 
 const topTitle = () =>
@@ -180,12 +200,16 @@ describe('deck gesture', () => {
   it('follows the finger and springs back from a slow, short drag', async () => {
     await renderDeck();
     const card = screen.getByTestId('focus-card');
+    expect(card.querySelector('[data-stamp]')).toBeNull();
     pointer(card, 'pointerDown', 0, { x: 100 });
     pointer(card, 'pointerMove', 300, { x: 160 });
     expect(card.style.transform).toContain('translate3d(52px');
-    expect(card.querySelector<HTMLElement>('[data-stamp="shortlist"]')!.style.opacity).not.toBe('');
+    expect(card.querySelector<HTMLElement>('[data-glow="shortlist"]')!.style.opacity).not.toBe('');
+    expect(card.querySelector<HTMLElement>('[data-badge="shortlist"]')!.style.opacity).not.toBe('');
     pointer(card, 'pointerUp', 700, { x: 160 });
     expect(card.style.transform).toBe('');
+    expect(card.querySelector<HTMLElement>('[data-glow="shortlist"]')!.style.opacity).toBe('');
+    expect(card.querySelector<HTMLElement>('[data-badge="shortlist"]')!.style.opacity).toBe('');
     expect(topTitle()).toBe('Alpha Engineer');
     expect(screen.queryByText('Saved Alpha')).toBeNull();
   });
@@ -231,17 +255,57 @@ describe('deck gesture', () => {
     expect(topTitle()).toBe('Charlie Engineer');
     expect(screen.queryByText('Saved Charlie')).toBeNull();
   });
+
+  it('caps tilt at 6deg, and under reduced motion omits tilt and crossfades card changes', async () => {
+    await renderDeck();
+    let card = screen.getByTestId('focus-card');
+    pointer(card, 'pointerDown', 0, { x: 100 });
+    pointer(card, 'pointerMove', 30, { x: 500 });
+    expect(card.style.transform).toContain('rotate(6deg)');
+    pointer(card, 'pointerCancel', 40, { x: 500 });
+    cleanup();
+
+    stubMatchMedia({ reduced: true });
+    await renderDeck();
+    card = screen.getByTestId('focus-card');
+    pointer(card, 'pointerDown', 0, { x: 100 });
+    pointer(card, 'pointerMove', 30, { x: 260 });
+    expect(card.style.transform).toContain('rotate(0deg)');
+    pointer(card, 'pointerCancel', 40, { x: 260 });
+
+    const beforeFade = card.parentElement;
+    fireEvent.keyDown(window, { key: 's' });
+    await waitFor(() => expect(topTitle()).toBe('Bravo Engineer'));
+    const nextCard = screen.getByTestId('focus-card');
+    expect(nextCard.parentElement).not.toBe(beforeFade);
+    expect(nextCard.parentElement?.className).toContain('calm-rise');
+    expect(screen.getByTestId('card-stack').querySelectorAll(':scope > :not([data-layer])')).toHaveLength(
+      0,
+    );
+  });
 });
 
 describe('deck keys', () => {
-  it('browses with arrows, opens with Enter and ignores keys while typing', async () => {
+  it('browses with j/k/arrows, opens with Enter or Open button, and ignores keys while typing', async () => {
     const { onSelectRole } = await renderDeck();
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(topTitle()).toBe('Bravo Engineer');
     fireEvent.keyDown(window, { key: 'ArrowLeft' });
     expect(topTitle()).toBe('Alpha Engineer');
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(topTitle()).toBe('Bravo Engineer');
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(topTitle()).toBe('Alpha Engineer');
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(topTitle()).toBe('Bravo Engineer');
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(topTitle()).toBe('Alpha Engineer');
+
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(onSelectRole).toHaveBeenCalledWith('a');
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(onSelectRole).toHaveBeenCalledTimes(2);
+    expect(onSelectRole).toHaveBeenLastCalledWith('a');
 
     fireEvent.click(screen.getByRole('button', { name: 'Sort and filter' }));
     screen.getByRole('searchbox', { name: 'Search the queue' }).focus();
@@ -329,24 +393,38 @@ describe('held verdicts and undo history', () => {
   });
 });
 
-describe('list mode', () => {
-  it('is remembered, bulk decides and surfaces per-job failures', async () => {
+describe('desktop split-pane inbox', () => {
+  it('shows rail and preview together without Deck/List toggle, updates focus, and supports bulk actions + undo', async () => {
     failing.add('b');
-    const first = await renderDeck();
-    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
-    first.unmount();
+    stubMatchMedia({ desktop: true });
+    const { onSelectRole } = await renderDeck();
 
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <ToastProvider>
-        <QueryClientProvider client={client}>
-          <TriageView onSelectRole={() => {}} />
-        </QueryClientProvider>
-      </ToastProvider>,
-    );
-    await screen.findByTestId('triage-list');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Skip 3' }));
+    expect(screen.queryByRole('radio', { name: 'Deck' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'List' })).toBeNull();
+
+    const list = await screen.findByTestId('triage-list');
+    expect(screen.getByTestId('focus-card')).toBeTruthy();
+    expect(topTitle()).toBe('Alpha Engineer');
+
+    // Clicking a row in the rail focuses it in the preview card
+    const bravoRow = within(list).getByRole('button', { name: /^Bravo Engineer/ });
+    fireEvent.click(bravoRow);
+    expect(topTitle()).toBe('Bravo Engineer');
+    expect(bravoRow.getAttribute('aria-current')).toBe('true');
+
+    // Keyboard shortcuts work in split-pane mode
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(topTitle()).toBe('Alpha Engineer');
+    fireEvent.keyDown(window, { key: 'j' });
+    expect(topTitle()).toBe('Bravo Engineer');
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(topTitle()).toBe('Alpha Engineer');
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(onSelectRole).toHaveBeenCalledWith('a');
+
+    // Bulk skip surfaces per-job failures and Undo restores
+    fireEvent.click(within(list).getByRole('checkbox', { name: 'Select all' }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Skip 3' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Bravo Engineer at Bravo: job b not found');
@@ -364,5 +442,66 @@ describe('list mode', () => {
       expect(screen.getByTestId('triage-counts').textContent).toContain('3 left0 decided'),
     );
     expect(posts[1].body).toEqual({ action: 'restore', job_ids: ['a', 'c'] });
+
+    // Bulk save also updates the queue and supports undo
+    failing.clear();
+    const freshList = screen.getByTestId('triage-list');
+    expect(within(freshList).queryByRole('button', { name: /Skip \d+/ })).toBeNull();
+    fireEvent.click(within(freshList).getByRole('checkbox', { name: 'Select Alpha Engineer at Alpha' }));
+    fireEvent.click(within(freshList).getByRole('button', { name: 'Save 1' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('triage-counts').textContent).toContain('2 left1 decided'),
+    );
+    expect(posts[2]).toEqual({ url: '/api/triage/batch', body: { action: 'shortlist', job_ids: ['a'] } });
+  });
+
+  it('reads dynamic scoring weights from rules API for fit breakdown maxima', async () => {
+    jobs = [
+      row('a', 'Alpha', 90, {
+        tier1_json: JSON.stringify({
+          breakdown: {
+            role_stack: 32,
+            level_reachability: 18,
+            vibe_culture: 21,
+            logistics_comp: 14,
+          },
+        }),
+      }),
+    ];
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/rules') {
+          return json({
+            targeting: {
+              rules: {
+                scoring_weights: {
+                  role_stack: 40,
+                  level_reachability: 20,
+                  vibe_culture: 25,
+                  logistics_comp: 15,
+                },
+              },
+            },
+            defaultWeights: {
+              role_stack: 35,
+              level_reachability: 25,
+              vibe_culture: 25,
+              logistics_comp: 15,
+            },
+          });
+        }
+        return (baseFetch as typeof fetch)(url, init);
+      }),
+    );
+
+    stubMatchMedia({ desktop: true });
+    await renderDeck();
+    const breakdown = await screen.findByTestId('fit-breakdown');
+    await waitFor(() => expect(breakdown.textContent).toContain('Role 32/40'));
+    expect(breakdown.textContent).toContain('Level 18/20');
+    expect(breakdown.textContent).toContain('Company 21/25');
+    expect(breakdown.textContent).toContain('Logistics 14/15');
   });
 });

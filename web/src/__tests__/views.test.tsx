@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JobPageHarness } from './jobPageHarness';
 import { ToastProvider } from '@/components/ui';
 import { ThemeProvider } from '@/lib/theme';
-import { TriageView } from '@/features/new/TriageView';
+import { NewView } from '@/features/new/NewView';
 
 function renderWithProviders(ui: ReactElement) {
   const client = new QueryClient({
@@ -33,10 +33,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('TriageView deck', () => {
+describe('NewView deck', () => {
   it('renders single-role Focus Sheet, supports Queue Browser, Bookmark, Undo & Skip', async () => {
     const onSelectRole = vi.fn();
-    renderWithProviders(<TriageView onSelectRole={onSelectRole} undoDelayMs={50} />);
+    renderWithProviders(<NewView onSelectRole={onSelectRole} undoDelayMs={50} />);
 
     expect(screen.getByTestId('triage-view')).toBeTruthy();
 
@@ -82,7 +82,7 @@ describe('TriageView deck', () => {
   };
 
   it('a cancelled drag decides nothing; a released one saves', async () => {
-    renderWithProviders(<TriageView onSelectRole={vi.fn()} undoDelayMs={5000} />);
+    renderWithProviders(<NewView onSelectRole={vi.fn()} undoDelayMs={5000} />);
     await waitFor(() => expect(screen.getByTestId('focus-card')).toBeTruthy());
     // The entrance animation lives on a wrapper so it cannot override the drag transform.
     expect(screen.getByTestId('focus-card').className).not.toContain('calm-rise');

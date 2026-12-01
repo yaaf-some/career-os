@@ -86,7 +86,7 @@ export function DescriptionSection({ jobId, text }: { jobId: string; text: strin
       ) : (
         <>
           <p
-            className={`whitespace-pre-line break-words text-sm leading-relaxed text-secondary sm:text-sm ${
+            className={`max-w-[68ch] whitespace-pre-line break-words text-sm leading-relaxed text-secondary sm:text-sm ${
               foldable && !expanded
                 ? 'max-h-96 overflow-hidden [mask-image:linear-gradient(to_bottom,black_75%,transparent)]'
                 : ''
