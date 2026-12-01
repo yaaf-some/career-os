@@ -4,9 +4,9 @@
 //! may ingest it before the Tier 0 guard exists (EVO-8).
 
 mod ashby;
-mod detail;
+pub(crate) mod detail;
 mod greenhouse;
-mod html;
+pub(crate) mod html;
 pub mod http;
 mod jsonld;
 mod lever;

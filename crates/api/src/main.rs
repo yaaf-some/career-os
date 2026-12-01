@@ -9,6 +9,7 @@ use career_os_api::{
     config::AppConfig,
     crypto::TokenCipher,
     db::init_pool,
+    discovery::dry_run,
     integrations::{
         calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, linear::LinearClient,
         maps::MapsClient, scanner::ScannerClient,
@@ -42,6 +43,15 @@ async fn main() -> anyhow::Result<()> {
         let verbose = std::env::args().any(|a| a == "--verbose");
         let config = AppConfig::from_env();
         let report = shadow::run(&config, arg_value("--db").as_deref(), verbose).await?;
+        print!("{report}");
+        return Ok(());
+    }
+
+    // EVO-18: read the switched-on job APIs, print counts, save nothing.
+    if std::env::args().skip(1).any(|a| a == "--discovery-dry-run") {
+        let config = AppConfig::from_env();
+        let (db, source) = (arg_value("--db"), arg_value("--source"));
+        let report = dry_run::run(&config, db.as_deref(), source.as_deref()).await?;
         print!("{report}");
         return Ok(());
     }

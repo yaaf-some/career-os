@@ -1,7 +1,13 @@
-//! AI-led discovery (EVO-18). So far the rules every fetch will follow, the
-//! settings in the targets file and the title filter. Nothing runs them yet, so
-//! the app makes no new request.
+//! AI-led discovery (EVO-18): the fetch rules, the settings in the targets
+//! file, the target filter, the job APIs, the discovery tables and the nightly
+//! run. The run has no source yet, so it makes no request: only the
+//! `--discovery-dry-run` host command calls the APIs.
 
+pub mod dry_run;
 pub mod filter;
 pub mod policy;
+pub mod runner;
 pub mod settings;
+pub mod sources;
+pub mod store;
+pub mod years;

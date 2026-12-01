@@ -1,10 +1,10 @@
-//! The title filter: role families and levels, both from the targets file.
-//! It is deterministic, and a dropped title names the one rule that dropped it,
-//! so counts per rule explain a total. The scoring gates (EVO-11) and the
-//! learning loop (EVO-19) can reuse those counts. The live board scan keeps its
-//! own filter.
+//! The target filter: role families, levels, places and years, all from the
+//! targets file. It is deterministic, and a dropped job names the one rule that
+//! dropped it, so counts per rule explain a total. The scoring gates (EVO-11)
+//! and the learning loop (EVO-19) can reuse those counts. The live board scan
+//! keeps its own filter.
 
-use super::settings::DiscoveryFilter;
+use super::{settings::DiscoveryFilter, sources::RawHit, years};
 use crate::profile::TargetingConfig;
 
 /// The rules, in the order they are tried.
@@ -12,19 +12,34 @@ use crate::profile::TargetingConfig;
 pub enum DropRule {
     /// No role family is in the title.
     RoleFamily,
-    /// An excluded level word, or a level number above the highest kept.
+    /// An excluded level word, a level number above the highest kept, or only
+    /// excluded levels in the source's own labels.
     Level,
     /// An exclusion from `scanner_filters`.
     Exclusion,
+    /// Remote when remote jobs are off, or a stated place that isn't searched.
+    Location,
+    /// More years asked for than the candidate has, plus the tolerance.
+    Years,
 }
 
 impl DropRule {
+    pub const ALL: [Self; 5] = [
+        Self::RoleFamily,
+        Self::Level,
+        Self::Exclusion,
+        Self::Location,
+        Self::Years,
+    ];
+
     /// The name counts are stored under.
     pub fn id(self) -> &'static str {
         match self {
             Self::RoleFamily => "role_family",
             Self::Level => "level",
             Self::Exclusion => "exclusion",
+            Self::Location => "location",
+            Self::Years => "years",
         }
     }
 }
@@ -89,20 +104,29 @@ fn lowest_level(title: &[String]) -> Option<u32> {
         .min()
 }
 
-pub struct TitleFilter {
+pub struct TargetFilter {
     families: Vec<Vec<String>>,
     excluded_levels: Vec<Vec<String>>,
     max_level: u32,
     exclusions: Vec<Vec<String>>,
+    /// Each search location's name, without what follows a comma.
+    places: Vec<Vec<String>>,
+    include_remote: bool,
+    /// The most years a posting may ask for. `None` turns the rule off: the
+    /// candidate's years aren't set.
+    max_years: Option<f64>,
 }
 
-impl TitleFilter {
+impl TargetFilter {
     pub fn new(targeting: &TargetingConfig) -> Self {
         let defaults = DiscoveryFilter::default();
-        let filter = targeting
-            .discovery
-            .as_ref()
-            .map_or(&defaults, |block| &block.filter);
+        let block = targeting.discovery.as_ref();
+        let filter = block.map_or(&defaults, |block| &block.filter);
+        let places = block.map(|block| block.search_locations.as_slice());
+        let names = places.unwrap_or_default().iter().map(|place| {
+            let name = place.label.split(',').next().unwrap_or_default();
+            words(name)
+        });
         let mut families = phrases(&filter.role_families);
         if families.is_empty() {
             let roles = &targeting.roles;
@@ -119,21 +143,52 @@ impl TitleFilter {
                     .iter()
                     .chain(&scanner.excluded_domains),
             ),
+            places: names.filter(|name| !name.is_empty()).collect(),
+            include_remote: block.is_none_or(|block| block.include_remote),
+            max_years: targeting
+                .candidate
+                .years_of_experience
+                .map(|has| has + f64::from(filter.years_tolerance)),
         }
     }
 
-    /// The first rule that drops the title, or `None` to keep it. With no role
-    /// family and no target role, nothing is kept.
-    pub fn dropped_by(&self, title: &str) -> Option<DropRule> {
-        let title = words(title);
+    pub fn checks_years(&self) -> bool {
+        self.max_years.is_some()
+    }
+
+    /// The first rule that drops the job, or `None` to keep it. With no role
+    /// family and no target role, nothing is kept. What a job doesn't state (a
+    /// place, a number of years) never drops it.
+    pub fn dropped_by(&self, hit: &RawHit) -> Option<DropRule> {
+        let title = words(&hit.title);
         if !has_any(&title, &self.families) {
             return Some(DropRule::RoleFamily);
         }
         let too_high = lowest_level(&title).is_some_and(|level| level > self.max_level);
-        if too_high || has_any(&title, &self.excluded_levels) {
+        // A job also open to a kept level stays.
+        let labelled_too_high = !hit.seniority.is_empty()
+            && (hit.seniority.iter()).all(|label| has_any(&words(label), &self.excluded_levels));
+        if too_high || labelled_too_high || has_any(&title, &self.excluded_levels) {
             return Some(DropRule::Level);
         }
-        has_any(&title, &self.exclusions).then_some(DropRule::Exclusion)
+        if has_any(&title, &self.exclusions) {
+            return Some(DropRule::Exclusion);
+        }
+        if !self.place_fits(hit) {
+            return Some(DropRule::Location);
+        }
+        let asks_too_much = self.max_years.is_some_and(|most| {
+            years::stated(&hit.description).is_some_and(|asked| f64::from(asked) > most)
+        });
+        asks_too_much.then_some(DropRule::Years)
+    }
+
+    fn place_fits(&self, hit: &RawHit) -> bool {
+        if hit.remote {
+            return self.include_remote;
+        }
+        let at = words(&hit.location);
+        hit.place_checked || self.places.is_empty() || at.is_empty() || has_any(&at, &self.places)
     }
 }
 
@@ -142,20 +197,26 @@ mod tests {
     use serde_json::{json, Value};
 
     use super::*;
+    use crate::discovery::sources::SourceId;
 
-    fn filter(targeting: Value) -> TitleFilter {
-        TitleFilter::new(&serde_json::from_value(targeting).unwrap())
+    fn filter(targeting: Value) -> TargetFilter {
+        TargetFilter::new(&serde_json::from_value(targeting).unwrap())
+    }
+
+    /// A job that states nothing but its title.
+    fn hit(title: &str) -> RawHit {
+        RawHit::new(SourceId::Arbeitnow, title, "https://example.com/job")
     }
 
     /// The default levels, with a broad list of families.
-    fn broad() -> TitleFilter {
+    fn broad() -> TargetFilter {
         filter(json!({ "discovery": { "filter": { "role_families":
             ["devops", "sre", "site reliability", "cloud", "platform", "CI/CD"] } } }))
     }
 
-    fn assert_verdicts(filter: &TitleFilter, expected: Option<DropRule>, titles: &[&str]) {
+    fn assert_verdicts(filter: &TargetFilter, expected: Option<DropRule>, titles: &[&str]) {
         for title in titles {
-            assert_eq!(filter.dropped_by(title), expected, "{title}");
+            assert_eq!(filter.dropped_by(&hit(title)), expected, "{title}");
         }
     }
 
@@ -257,7 +318,111 @@ mod tests {
         assert_verdicts(&roles_only, None, &["DevOps Engineer II"]);
         assert_verdicts(&roles_only, Some(DropRule::Level), &["Lead DevOps"]);
         assert_verdicts(&filter(json!({})), Some(DropRule::RoleFamily), &["DevOps"]);
-        let ids = [DropRule::RoleFamily, DropRule::Level, DropRule::Exclusion].map(DropRule::id);
-        assert_eq!(ids, ["role_family", "level", "exclusion"]);
+        assert_eq!(
+            DropRule::ALL.map(DropRule::id),
+            ["role_family", "level", "exclusion", "location", "years"]
+        );
+    }
+
+    #[test]
+    fn the_sources_level_labels_drop_only_when_all_are_excluded() {
+        let labelled = |labels: &[&str]| RawHit {
+            seniority: labels.iter().map(ToString::to_string).collect(),
+            ..hit("DevOps Engineer")
+        };
+        let level = Some(DropRule::Level);
+        for (labels, expected) in [
+            (&["Senior"][..], level),
+            (&["Manager", "Director"], level),
+            (&["Executive"], level),
+            (&["Senior", "Executive"], level),
+            (&["Director", "Executive"], level),
+            (&["Mid-level", "Senior"], None),
+            (&["Entry-level"], None),
+            (&[], None),
+        ] {
+            assert_eq!(
+                broad().dropped_by(&labelled(labels)),
+                expected,
+                "{labels:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn places_drop_only_what_is_stated_and_not_searched() {
+        let targets = |remote: bool, places: Value| {
+            filter(json!({ "roles": { "primary": ["DevOps"] }, "discovery": {
+                "include_remote": remote, "search_locations": places } }))
+        };
+        let at = |location: &str, remote, place_checked| RawHit {
+            location: location.into(),
+            remote,
+            place_checked,
+            ..hit("DevOps Engineer")
+        };
+        let here = json!([{ "label": "Springfield, XX", "country": "xx" }]);
+        let (near, no_remote) = (targets(true, here.clone()), targets(false, here));
+        let away = Some(DropRule::Location);
+        for (hit, kept_near, kept_without_remote) in [
+            (at("Springfield", false, false), None, None),
+            (at("Greater Springfield Area", false, false), None, None),
+            (at("Shelbyville, XX", false, false), away, away),
+            (at("", false, false), None, None),
+            // The source was asked for the place.
+            (at("A suburb", false, true), None, None),
+            (at("Shelbyville", true, false), None, away),
+            (at("", true, true), None, away),
+        ] {
+            assert_eq!(near.dropped_by(&hit), kept_near, "{}", hit.location);
+            assert_eq!(
+                no_remote.dropped_by(&hit),
+                kept_without_remote,
+                "{}",
+                hit.location
+            );
+        }
+        // With no search location, no place is wrong.
+        let anywhere = targets(true, json!([]));
+        assert_eq!(anywhere.dropped_by(&at("Shelbyville", false, false)), None);
+    }
+
+    #[test]
+    fn stated_years_above_the_candidates_plus_the_tolerance_drop() {
+        let targets = |candidate: Value, tolerance: u32| {
+            filter(
+                json!({ "candidate": candidate, "roles": { "primary": ["DevOps"] },
+                "discovery": { "filter": { "years_tolerance": tolerance } } }),
+            )
+        };
+        let asking = |text: &str| RawHit {
+            description: text.into(),
+            ..hit("DevOps Engineer")
+        };
+        let two = targets(json!({ "years_of_experience": 2 }), 1);
+        assert!(two.checks_years());
+        for (text, expected) in [
+            ("3+ years of experience", None),
+            ("4+ years of experience", Some(DropRule::Years)),
+            ("Terraform and AWS.", None),
+        ] {
+            assert_eq!(two.dropped_by(&asking(text)), expected, "{text}");
+        }
+        // Part years count, and the tolerance is the file's.
+        let part = targets(json!({ "years_of_experience": 2.5 }), 0);
+        assert_eq!(
+            part.dropped_by(&asking("3 years of experience")),
+            Some(DropRule::Years)
+        );
+        // Without the candidate's years, nothing is dropped for years.
+        let unset = targets(json!({}), 1);
+        assert!(!unset.checks_years());
+        assert_eq!(unset.dropped_by(&asking("20 years of experience")), None);
+        // The title rules come first.
+        let senior = RawHit {
+            title: "Senior DevOps".into(),
+            ..asking("9 years of experience")
+        };
+        assert_eq!(two.dropped_by(&senior), Some(DropRule::Level));
     }
 }

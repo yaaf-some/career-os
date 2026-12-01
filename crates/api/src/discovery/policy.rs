@@ -5,7 +5,7 @@
 use std::{
     collections::{HashMap, HashSet},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU32, Ordering},
         Arc, Mutex, MutexGuard,
     },
     time::Duration,
@@ -66,9 +66,10 @@ pub fn is_denied(url: &Url) -> bool {
         || (under("himalayas.app")
             && url.path() != "/jobs/api"
             && !url.path().starts_with("/jobs/api/"))
-        // Remotive's terms forbid automated access to its site. Its documented
-        // API invites it.
-        || (under("remotive.com") && url.path() != "/api/remote-jobs")
+        // Remotive is dropped: its terms bar automated access.
+        || under("remotive.com")
+        // Y Combinator's terms forbid scraping the site. Its API is elsewhere.
+        || under("news.ycombinator.com")
 }
 
 /// What one `robots.txt` means for us.
@@ -195,6 +196,8 @@ pub struct Pacer {
     /// Outside the per-host lock, so a 429 also stops requests already
     /// waiting for their turn.
     backed_off: Mutex<HashSet<String>>,
+    /// No request starts at or after this: the night's window closes.
+    until: Option<Instant>,
 }
 
 impl Pacer {
@@ -213,10 +216,15 @@ impl Pacer {
         if state.requests >= rule.nightly_cap {
             return Err(refused("the host's nightly cap is used up"));
         }
-        if let Some(done) = state.last_done {
-            let asked = crawl_delay.unwrap_or_default().min(MAX_DELAY);
-            let gap = rule.spacing.max(asked);
-            tokio::time::sleep_until(done + gap).await;
+        let asked = crawl_delay.unwrap_or_default().min(MAX_DELAY);
+        let gap = rule.spacing.max(asked);
+        let due = state.last_done.map(|done| done + gap);
+        let starts = due.unwrap_or_else(Instant::now).max(Instant::now());
+        if self.until.is_some_and(|until| starts >= until) {
+            return Err(refused("the night's window is over"));
+        }
+        if let Some(due) = due {
+            tokio::time::sleep_until(due).await;
             self.check_open(host)?;
         }
         state.requests += 1;
@@ -252,6 +260,7 @@ pub struct Fetcher {
     rule: HostRule,
     pacer: Pacer,
     robots: Mutex<HashMap<String, Arc<OnceCell<Robots>>>>,
+    api_calls: AtomicU32,
 }
 
 impl Fetcher {
@@ -265,7 +274,20 @@ impl Fetcher {
             rule: HostRule::PAGE,
             pacer: Pacer::default(),
             robots: Mutex::default(),
+            api_calls: AtomicU32::new(0),
         }
+    }
+
+    /// Starts no request at or after `deadline`. A source then stops as it
+    /// does at a cap, keeping what it read.
+    pub fn until(mut self, deadline: Instant) -> Self {
+        self.pacer.until = Some(deadline);
+        self
+    }
+
+    /// API calls sent so far.
+    pub fn api_calls(&self) -> u32 {
+        self.api_calls.load(Ordering::Relaxed)
     }
 
     /// A page, if the deny list, `robots.txt` and the host's limits allow it,
@@ -296,6 +318,37 @@ impl Fetcher {
             body,
             model_may_read: model_open.load(Ordering::Relaxed),
         })
+    }
+
+    /// One call to a documented API. It follows its own terms and limits
+    /// (decision 3), so robots.txt isn't read. The deny list, the address
+    /// check, `rule` and the back-off still apply, and no redirect is followed.
+    pub async fn api(&self, url: &str, rule: HostRule) -> Result<Vec<u8>, ScanError> {
+        let (sent, host) = (AtomicBool::new(false), Mutex::new(String::new()));
+        let (first, last) = (&sent, &host);
+        let fetched = self
+            .http
+            .get_following(url, PAGE_MAX_BYTES, |hop| async move {
+                if first.swap(true, Ordering::Relaxed) {
+                    return Err(refused("the API sent a redirect"));
+                }
+                if is_denied(&hop) {
+                    return Err(refused("the site is on the deny list"));
+                }
+                *lock(last) = host_of(&hop).to_string();
+                let turn = self.pacer.turn(host_of(&hop), rule, None).await?;
+                self.api_calls.fetch_add(1, Ordering::Relaxed);
+                Ok(turn)
+            })
+            .await;
+        self.heed(&fetched, &host);
+        fetched.map(|(_, body)| body)
+    }
+
+    /// A fetcher that reaches loopback mock servers.
+    #[cfg(test)]
+    pub(crate) fn loopback() -> Self {
+        Self::with(Http::loopback_as(USER_AGENT))
     }
 
     async fn turn(
@@ -482,18 +535,44 @@ mod tests {
             https://himalayas.app/companies/acme/jobs/1 https://www.himalayas.app/jobs \
             https://himalayas.app/jobs/apiary https://remotive.com/remote-jobs/devops \
             https://www.remotive.com/ https://remotive.com/sitemap.xml \
-            https://remotive.com/remote-jobs/feed"
+            https://remotive.com/remote-jobs/feed https://remotive.com/api/remote-jobs \
+            https://news.ycombinator.com/item?id=1"
             .split_whitespace()
         {
             assert!(is_denied(&url(denied)), "{denied}");
         }
         for open in "https://example.com/linkedin https://notlinkedin.example/ \
             https://himalayas.app/jobs/api https://himalayas.app/jobs/api/search?q=sre \
-            https://remotive.com/api/remote-jobs?limit=1"
+            https://hacker-news.firebaseio.com/v0/item/1.json https://www.ycombinator.com/companies"
             .split_whitespace()
         {
             assert!(!is_denied(&url(open)), "{open}");
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_request_starts_at_or_after_the_deadline() {
+        let rule = HostRule {
+            spacing: Duration::from_secs(5),
+            nightly_cap: 20,
+        };
+        let start = Instant::now();
+        let pacer = Pacer {
+            until: Some(start + Duration::from_secs(12)),
+            ..Pacer::default()
+        };
+        // At 0, 5 and 10 seconds. The next would start at 15.
+        for _ in 0..3 {
+            drop(pacer.turn("a.example", rule, None).await.unwrap());
+        }
+        let late = pacer.turn("a.example", rule, None).await.err().unwrap();
+        assert!(late.to_string().contains("window is over"), "{late}");
+        // It is refused at once rather than after the wait.
+        assert_eq!(start.elapsed(), Duration::from_secs(10));
+        // Another host still has time, until the window closes for all.
+        drop(pacer.turn("b.example", rule, None).await.unwrap());
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert!(pacer.turn("c.example", rule, None).await.is_err());
     }
 
     #[tokio::test(start_paused = true)]
@@ -584,6 +663,29 @@ mod tests {
             let err = fetcher.page(&format!("{base}{path}")).await.unwrap_err();
             assert!(err.to_string().contains(why), "{path}: {err}");
         }
+    }
+
+    #[tokio::test]
+    async fn an_api_call_skips_robots_but_follows_no_redirect_and_backs_off() {
+        let (fetcher, base) = mock("User-agent: *\nDisallow: /").await;
+        let rule = HostRule {
+            spacing: Duration::ZERO,
+            nightly_cap: 4,
+        };
+        let get = |path: &str| {
+            let url = format!("{base}{path}");
+            let fetcher = &fetcher;
+            async move { fetcher.api(&url, rule).await }
+        };
+        assert_eq!(get("/page").await.unwrap(), USER_AGENT.as_bytes());
+        let moved = get("/hop1").await.unwrap_err();
+        assert!(moved.to_string().contains("redirect"), "{moved}");
+        let denied = fetcher.api("https://remotive.com/api/remote-jobs", rule);
+        let denied = denied.await.unwrap_err();
+        assert!(denied.to_string().contains("deny list"), "{denied}");
+        assert!(get("/busy").await.is_err());
+        let next = get("/page").await.unwrap_err();
+        assert!(next.to_string().contains("slow down"), "{next}");
     }
 
     #[tokio::test]

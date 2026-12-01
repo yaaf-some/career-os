@@ -188,7 +188,20 @@ impl LocalAiConfig {
     }
 }
 
-/// The nightly discovery run (EVO-18). Nothing runs it yet.
+/// Adzuna's API key, from `.env`. It never shows in `Debug` output.
+#[derive(Clone, PartialEq, Eq)]
+pub struct AdzunaKeys {
+    pub id: String,
+    pub key: String,
+}
+
+impl std::fmt::Debug for AdzunaKeys {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AdzunaKeys(hidden)")
+    }
+}
+
+/// The nightly discovery run (EVO-18).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveryRunConfig {
     /// `DISCOVERY_ENABLED`, the kill switch.
@@ -197,6 +210,8 @@ pub struct DiscoveryRunConfig {
     pub start_minute_utc: u16,
     /// `DISCOVERY_WINDOW_MINUTES`: how long a run may take.
     pub window_minutes: u16,
+    /// `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`, when both are set.
+    pub adzuna: Option<AdzunaKeys>,
     /// Bad settings, which hold discovery off. They name variables, not values.
     pub problems: Vec<String>,
 }
@@ -207,6 +222,7 @@ impl Default for DiscoveryRunConfig {
             enabled: false,
             start_minute_utc: 30,
             window_minutes: 120,
+            adzuna: None,
             problems: Vec::new(),
         }
     }
@@ -246,6 +262,10 @@ impl DiscoveryRunConfig {
             },
         );
         config.enabled &= config.problems.is_empty();
+        let key = |name| get(name).map(|value| value.trim().to_string());
+        config.adzuna = key("ADZUNA_APP_ID")
+            .zip(key("ADZUNA_APP_KEY"))
+            .map(|(id, key)| AdzunaKeys { id, key });
         config
     }
 }
