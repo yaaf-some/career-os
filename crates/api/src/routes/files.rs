@@ -1,7 +1,7 @@
 //! Index of generated documents and linked folders (unit 10). Read-only: it
 //! lists what the app has recorded and never calls Drive.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use std::collections::{HashMap, HashSet};
 
 use axum::Json;

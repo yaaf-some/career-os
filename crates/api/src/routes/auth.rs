@@ -1,4 +1,4 @@
-use crate::users::{Caller, UserState};
+use crate::state::UserState;
 use axum::{
     extract::{Query, State},
     response::Redirect,
@@ -100,8 +100,6 @@ pub async fn google_auth_status(
     tag = "auth"
 )]
 pub async fn google_auth_url(
-    State(base): State<AppState>,
-    Caller(caller): Caller,
     UserState(state): UserState,
 ) -> Result<Json<GoogleAuthUrlResponse>, AppError> {
     let client = state.build_google_oauth_client().ok_or_else(|| {
@@ -123,10 +121,6 @@ pub async fn google_auth_url(
     .bind(now_iso())
     .execute(&state.pool)
     .await?;
-    // JOB-15: the callback finds the user from this state, not the login.
-    if let Some(registry) = &base.users {
-        registry.save_oauth_state(&caller.id, &csrf_state).await?;
-    }
 
     let url = client.build_authorization_url(&csrf_state, DEFAULT_GOOGLE_SCOPES)?;
     Ok(Json(GoogleAuthUrlResponse {
@@ -145,44 +139,14 @@ pub async fn google_auth_url(
     tag = "auth"
 )]
 pub async fn google_auth_callback(
-    State(base): State<AppState>,
+    State(state): State<AppState>,
     Query(query): Query<GoogleAuthCallbackQuery>,
 ) -> Redirect {
-    let result = match callback_state(&base, &query).await {
-        Ok(state) => complete_google_callback(&state, &query).await,
-        Err(err) => Err(err),
-    };
+    let result = complete_google_callback(&state, &query).await;
     if let Err(err) = &result {
         tracing::warn!(error = %err, "google oauth callback failed");
     }
     callback_redirect(&result)
-}
-
-/// The state of the user who asked for this sign-in (JOB-15). The OAuth
-/// `state` decides, never the login of whoever's browser lands here, so a
-/// sign-in can only ever be saved to the user who started it.
-async fn callback_state(
-    base: &AppState,
-    query: &GoogleAuthCallbackQuery,
-) -> Result<AppState, CallbackError> {
-    let Some(registry) = &base.users else {
-        return Ok(base.clone());
-    };
-    let invalid = || {
-        CallbackError::from(AppError::BadRequest(
-            "invalid or expired OAuth state".into(),
-        ))
-    };
-    let Some(state_param) = query.state.as_deref().filter(|s| !s.is_empty()) else {
-        return Err(invalid());
-    };
-    let Some(user) = registry.take_oauth_state(state_param).await? else {
-        return Err(invalid());
-    };
-    if user.status == crate::users::STATUS_DISABLED {
-        return Err(invalid());
-    }
-    Ok(registry.state_for(&user).await?)
 }
 
 /// Maps the callback outcome to a Settings URL. Fixed reason codes only: raw
@@ -366,16 +330,18 @@ pub struct MeResponse {
     ),
     tag = "auth"
 )]
-pub async fn me(
-    Caller(caller): Caller,
-    UserState(state): UserState,
-) -> Result<Json<MeResponse>, AppError> {
+pub async fn me(UserState(state): UserState) -> Result<Json<MeResponse>, AppError> {
     let google_connected = load_google_token_row(&state.pool).await?.is_some();
+    let login = state
+        .config
+        .allowed_auth_user
+        .clone()
+        .unwrap_or_else(|| "local-dev".to_string());
     Ok(Json(MeResponse {
-        login: caller.tailscale_login,
-        display_name: caller.display_name,
-        role: caller.role,
-        status: caller.status,
+        login,
+        display_name: "Owner".to_string(),
+        role: "admin".to_string(),
+        status: "active".to_string(),
         google_connected,
     }))
 }
@@ -457,7 +423,6 @@ mod tests {
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
             sync_lock: Default::default(),
-            users: None,
         }
     }
 

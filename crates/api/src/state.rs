@@ -33,9 +33,21 @@ pub struct AppState {
     pub calendar: CalendarClient,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
-    /// Household users (JOB-15). Set on the router's base state only; the
-    /// per-user states that handlers see have `None`.
-    pub users: Option<Arc<crate::users::Registry>>,
+}
+
+/// Extractor yielding the application's single-user [`AppState`].
+#[derive(Clone)]
+pub struct UserState(pub AppState);
+
+impl axum::extract::FromRequestParts<AppState> for UserState {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(
+        _parts: &mut axum::http::request::Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        Ok(Self(state.clone()))
+    }
 }
 
 pub type ScannerClientRef = crate::integrations::scanner::ScannerClient;
@@ -55,7 +67,6 @@ impl AppState {
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
             sync_lock: Default::default(),
-            users: None,
         }
     }
 }

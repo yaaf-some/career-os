@@ -1,7 +1,7 @@
 //! Filling job descriptions: on demand, in bulk, or pasted by the user.
 //! All text passes through the scanner sidecar's posting guard before storage.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -350,7 +350,6 @@ mod tests {
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
             sync_lock: Default::default(),
-            users: None,
         }
     }
 

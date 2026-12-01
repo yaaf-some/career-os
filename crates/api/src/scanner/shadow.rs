@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{bail, Context};
+use anyhow::Context;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqlitePoolOptions},
     SqlitePool,
@@ -24,7 +24,6 @@ use crate::{
         canonicalize_url_key, scan_via_sidecar, ScannedJob, ScannerClient, SidecarAccepted,
     },
     routes::sources::{load_sources, SourceRecord},
-    users::ROLE_ADMIN,
 };
 
 use super::{iso_date, Scanner, Source};
@@ -48,21 +47,8 @@ async fn open_read_only(url: &str) -> anyhow::Result<SqlitePool> {
     Ok(pool.connect_with(options).await?)
 }
 
-async fn database_url(config: &AppConfig, user: Option<&str>) -> anyhow::Result<String> {
-    let Some(id) = user else {
-        return Ok(config.database_url.clone());
-    };
-    let control = open_read_only(&config.control_database_url()).await?;
-    let found: Option<(String, Option<String>)> =
-        sqlx::query_as("SELECT role, db_url FROM users WHERE id = ?1")
-            .bind(id)
-            .fetch_optional(&control)
-            .await?;
-    match found {
-        Some((role, _)) if role == ROLE_ADMIN => Ok(config.database_url.clone()),
-        Some((_, Some(url))) => Ok(url),
-        _ => bail!("no database for user {id}"),
-    }
+async fn database_url(config: &AppConfig, _user: Option<&str>) -> anyhow::Result<String> {
+    Ok(config.database_url.clone())
 }
 
 #[derive(Default)]

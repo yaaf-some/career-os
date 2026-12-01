@@ -1,6 +1,5 @@
 import { ChevronRight } from 'lucide-react';
 import { describeAiError } from '@/api/client';
-import { useMeQuery } from '@/features/onboarding/api';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
 import { AppearanceSection } from './appearance/AppearanceSection';
@@ -8,7 +7,6 @@ import { GoogleCallbackNotice } from './connections/ConnectionsSection';
 import { DriveFoldersCard } from './connections/DriveFoldersCard';
 import { GoogleCard } from './connections/GoogleCard';
 import { OutsideWritesCard } from './connections/OutsideWritesCard';
-import { HouseholdSection } from './household/HouseholdSection';
 import { RulesSection } from './rules/RulesSection';
 
 /** Composition only: each section lives in its own folder. */
@@ -16,7 +14,6 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
   const settingsQuery = useSettingsQuery();
   const sourcesQuery = useSourcesQuery();
   const settings = settingsQuery.data;
-  const isAdmin = useMeQuery().data?.role === 'admin';
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6" data-testid="settings-view">
@@ -84,11 +81,6 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
           <div id="settings-outside-writes" className="scroll-mt-4">
             <OutsideWritesCard />
           </div>
-          {isAdmin ? (
-            <div id="settings-household" className="scroll-mt-4">
-              <HouseholdSection />
-            </div>
-          ) : null}
         </div>
       )}
     </div>

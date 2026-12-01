@@ -22,7 +22,6 @@ use crate::{
     profile::{load_effective_profile, TargetingConfig},
     routes::sources::board_link::board_url,
     scanner::ScanError,
-    users::ROLE_ADMIN,
 };
 
 /// The whole command. `user` is a household user's id; the default is the
@@ -74,23 +73,9 @@ fn adzuna_keys(config: &AppConfig, admin: bool) -> Result<&AdzunaKeys, &'static 
 /// whether they are the admin's.
 async fn user_paths(
     config: &AppConfig,
-    user: Option<&str>,
+    _user: Option<&str>,
 ) -> anyhow::Result<(String, PathBuf, bool)> {
-    let admin = || (config.database_url.clone(), config.data_dir.clone(), true);
-    let Some(id) = user else {
-        return Ok(admin());
-    };
-    let control = open_read_only(&config.control_database_url()).await?;
-    let found: Option<(String, Option<String>, Option<String>)> =
-        sqlx::query_as("SELECT role, db_url, data_dir FROM users WHERE id = ?1")
-            .bind(id)
-            .fetch_optional(&control)
-            .await?;
-    match found {
-        Some((role, _, _)) if role == ROLE_ADMIN => Ok(admin()),
-        Some((_, Some(database), Some(dir))) => Ok((database, dir.into(), false)),
-        _ => bail!("no database and profile folder for user {id}"),
-    }
+    Ok((config.database_url.clone(), config.data_dir.clone(), true))
 }
 
 /// Why a source won't be asked anything.
@@ -374,7 +359,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_reads_the_admins_and_a_users_database_without_writing() {
+    async fn it_reads_the_database_without_writing() {
         let dir = std::env::temp_dir().join(format!("career-os-dry-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(dir.join("profile")).unwrap();
         let file = |name: &str| format!("sqlite://{}/{name}?mode=rwc", dir.display());
@@ -382,38 +367,20 @@ mod tests {
         std::fs::write(dir.join("profile/targeting.yml"), "status: verified\n").unwrap();
         let admin = crate::db::init_pool(&file("admin.db")).await.unwrap();
         admin.close().await;
-        let control = crate::db::init_control_pool(&file("control.db"))
-            .await
-            .unwrap();
-        sqlx::query(
-            "INSERT INTO users (id, tailscale_login, display_name, role, status, db_url, data_dir, created_at) \
-             VALUES ('u1', 'you@example.com', 'U', 'user', 'active', ?1, ?2, '2026-01-01')",
-        )
-        .bind(file("admin.db"))
-        .bind(dir.to_string_lossy().as_ref())
-        .execute(&control)
-        .await
-        .unwrap();
-        control.close().await;
         let mut config = AppConfig {
             database_url: file("admin.db"),
-            control_database_url: Some(file("control.db")),
             data_dir: dir.clone(),
             ..AppConfig::default()
         };
         // The kill switch stops the command before it opens anything.
-        let off = run(&config, Some("nobody"), None).await.unwrap();
+        let off = run(&config, None, None).await.unwrap();
         assert!(off.starts_with("DISCOVERY_ENABLED is not true"), "{off}");
         config.discovery.enabled = true;
-        // Only the admin's run gets the key.
         config.discovery.adzuna = Some(keys());
-        for (user, admin) in [(None, true), (Some("u1"), false)] {
-            assert_eq!(user_paths(&config, user).await.unwrap().2, admin);
-            assert_eq!(adzuna_keys(&config, admin).is_ok(), admin);
-            let out = run(&config, user, None).await.unwrap();
-            assert!(out.starts_with("discovery.enabled is not true"), "{out}");
-        }
-        assert!(run(&config, Some("nobody"), None).await.is_err());
+        assert!(user_paths(&config, None).await.unwrap().2);
+        assert!(adzuna_keys(&config, true).is_ok());
+        let out = run(&config, None, None).await.unwrap();
+        assert!(out.starts_with("discovery.enabled is not true"), "{out}");
         // A missing database is an error, never a new empty one.
         config.database_url = file("missing.db");
         assert!(run(&config, None, None).await.is_err());

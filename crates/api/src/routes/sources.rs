@@ -1,4 +1,4 @@
-use crate::users::UserState;
+use crate::state::UserState;
 pub(crate) mod board_link;
 pub mod filtered;
 pub mod presets;
@@ -864,7 +864,6 @@ mod sidecar_tests {
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
             sync_lock: Default::default(),
-            users: None,
         }
     }
 

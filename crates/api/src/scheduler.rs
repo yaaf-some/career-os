@@ -162,20 +162,9 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
     }
 }
 
-/// The states a scheduled job runs for (JOB-15): each active user's, one at a
-/// time, or the base state when there is no user registry (tests). One user's
-/// failure is logged by id and never stops the others.
+/// Single-user scheduled state (EVO-24).
 pub async fn scheduled_states(state: &AppState) -> Vec<(String, AppState)> {
-    match &state.users {
-        Some(registry) => match registry.active_states().await {
-            Ok(states) => states.into_iter().map(|(u, s)| (u.id, s)).collect(),
-            Err(err) => {
-                tracing::warn!(error = %err, "could not list users for the scheduler");
-                Vec::new()
-            }
-        },
-        None => vec![("single".to_string(), state.clone())],
-    }
+    vec![("owner".to_string(), state.clone())]
 }
 
 async fn google_connected(state: &AppState) -> bool {

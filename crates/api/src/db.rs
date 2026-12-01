@@ -28,13 +28,6 @@ pub async fn init_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-/// The control database (JOB-15): household users and pending Google sign-ins.
-pub async fn init_control_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
-    let pool = open_pool(database_url).await?;
-    sqlx::migrate!("./migrations-control").run(&pool).await?;
-    Ok(pool)
-}
-
 pub(crate) async fn open_pool(database_url: &str) -> anyhow::Result<SqlitePool> {
     ensure_parent_dir(database_url)?;
 

@@ -3,7 +3,7 @@
 //! A later scan never overwrites these edits: ingest does nothing on a known
 //! `canonical_key` apart from completing a missing or cut-off description.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{
     extract::{Path, Query},
     Json,

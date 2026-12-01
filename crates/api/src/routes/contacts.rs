@@ -2,7 +2,7 @@
 //! Contacts and activity entries are the user's own records. Synced email and
 //! calendar text is only listed here: it is never sent to an AI model.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{
     extract::{Path, Query},
     Json,

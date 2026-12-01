@@ -1,7 +1,7 @@
 //! Marking a follow-up done. Snoozing is `PATCH /api/tracker` with a new date.
 //! Neither one changes a Google Calendar reminder.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

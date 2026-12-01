@@ -12,7 +12,6 @@ import { AppShell } from '@/components/AppShell';
 import { Button, Empty } from '@/components/ui';
 import { LocalAiView } from '@/features/ai/LocalAiView';
 import { FilesView } from '@/features/profile/FilesView';
-import { AccessGate } from '@/features/onboarding/AccessGate';
 import { JobPage } from '@/features/job/JobPage';
 import { toJobTab, type JobTab } from '@/features/job/tabs';
 import { parseJobsSearch } from '@/features/jobs/filters';
@@ -24,11 +23,9 @@ import { TodayView } from '@/features/today/TodayView';
 
 function RootLayout() {
   return (
-    <AccessGate>
-      <AppShell>
-        <Outlet />
-      </AppShell>
-    </AccessGate>
+    <AppShell>
+      <Outlet />
+    </AppShell>
   );
 }
 
