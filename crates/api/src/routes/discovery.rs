@@ -20,7 +20,7 @@ use crate::{
     integrations::scanner::{canonicalize_url_key, ScannedJob},
     routes::sources::{create_source, load_sources, CreateSourceRequest},
     state::AppState,
-    users::UserState,
+    state::UserState,
 };
 
 /// One decision at a time, so two requests can't both act on one suggestion.

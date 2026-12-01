@@ -9,7 +9,7 @@
 use crate::integrations::drive::AppTags;
 use crate::middleware::confirm::Confirm;
 use crate::outside_writes;
-use crate::users::UserState;
+use crate::state::UserState;
 use std::{
     collections::{HashMap, HashSet},
     sync::{LazyLock, Mutex, MutexGuard},
@@ -1297,7 +1297,6 @@ mod tests {
             drive: DriveClient::new().with_bases(drive_base.into(), drive_base.into()),
             calendar: CalendarClient::new(),
             sync_lock: Default::default(),
-            users: None,
         }
     }
 

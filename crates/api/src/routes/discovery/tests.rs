@@ -19,16 +19,13 @@ use crate::{
     },
     middleware::auth::TAILSCALE_USER_HEADER,
     state::AppState,
-    users::{Registry, STATUS_ACTIVE},
 };
 
 const ADMIN: &str = "admin@household.invalid";
-const MEMBER: &str = "member@household.invalid";
 
 struct TestApp {
     base: String,
     admin: AppState,
-    member: AppState,
     dir: PathBuf,
 }
 
@@ -50,23 +47,8 @@ async fn start() -> TestApp {
         ..AppConfig::default()
     };
     let pool = init_pool(&cfg.database_url).await.unwrap();
-    let template = AppState::for_test(pool, cfg, Arc::new(MockAiProvider));
-    let registry = Registry::open(template.clone()).await.unwrap();
-    registry.bootstrap().await.unwrap();
-    let member = registry.create_user(MEMBER, "Member", None).await.unwrap();
-    registry
-        .set_status(&member.id, STATUS_ACTIVE)
-        .await
-        .unwrap();
-    let admin = registry.find_by_login(ADMIN).await.unwrap().unwrap();
-    let admin = registry.state_for(&admin).await.unwrap();
-    let member = registry.find_by_login(MEMBER).await.unwrap().unwrap();
-    let member = registry.state_for(&member).await.unwrap();
-
-    let app = build_router(AppState {
-        users: Some(registry),
-        ..template
-    });
+    let admin = AppState::for_test(pool, cfg, Arc::new(MockAiProvider));
+    let app = build_router(admin.clone());
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
@@ -76,7 +58,6 @@ async fn start() -> TestApp {
     TestApp {
         base: format!("http://{addr}"),
         admin,
-        member,
         dir,
     }
 }
@@ -158,28 +139,26 @@ async fn text(user: &AppState, sql: &'static str) -> Option<String> {
 }
 
 #[tokio::test]
-async fn each_user_sees_and_decides_only_their_own_queue() {
+async fn owner_sees_queue_and_unknown_login_is_refused() {
     let app = start().await;
-    let theirs = queued(&app.admin, "himalayas", job("https://example.com/1", "SRE")).await;
-    let mine = queued(&app.member, "hn", job("https://example.com/2", "DevOps")).await;
+    let id = queued(&app.admin, "himalayas", job("https://example.com/1", "SRE")).await;
 
-    let seen = queue(&app, MEMBER).await;
-    let ids: Vec<&Value> = seen["suggestions"].as_array().unwrap().iter().collect();
-    assert_eq!(ids.len(), 1);
-    assert_eq!(ids[0]["id"], mine.as_str());
-    assert_eq!(ids[0]["kind"], "job");
-    assert_eq!(ids[0]["job"]["title"], "DevOps");
-    assert_eq!(ids[0]["quotes"][0]["field"], "title");
-    assert!(ids[0]["board"].is_null() && seen["last_run"].is_null());
+    let unauth = crate::test_client()
+        .get(format!("{}/api/discovery", app.base))
+        .header(TAILSCALE_USER_HEADER, "other@household.invalid")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), StatusCode::FORBIDDEN);
 
-    for verdict in ["approve", "reject"] {
-        let (status, body) = decide(&app, MEMBER, &theirs, verdict).await;
-        assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
-    }
-    assert_eq!(count(&app.admin, "jobs").await, 0);
-    assert_eq!(count(&app.member, "jobs").await, 0);
     let admins = queue(&app, ADMIN).await;
-    assert_eq!(admins["suggestions"][0]["id"], theirs.as_str());
+    let ids: Vec<&Value> = admins["suggestions"].as_array().unwrap().iter().collect();
+    assert_eq!(ids.len(), 1);
+    assert_eq!(ids[0]["id"], id.as_str());
+    assert_eq!(ids[0]["kind"], "job");
+    assert_eq!(ids[0]["job"]["title"], "SRE");
+    assert_eq!(ids[0]["quotes"][0]["field"], "title");
+    assert!(ids[0]["board"].is_null() && admins["last_run"].is_null());
     // A source whose terms ask for a credit carries it.
     assert!(
         admins["suggestions"][0]["credit"]["text"].is_string(),

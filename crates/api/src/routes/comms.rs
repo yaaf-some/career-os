@@ -4,7 +4,7 @@
 
 use crate::middleware::confirm::Confirm;
 use crate::outside_writes;
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
 use serde::Deserialize;
@@ -414,7 +414,6 @@ mod tests {
             ),
             calendar: CalendarClient::new().with_base_url(google_base.to_string()),
             sync_lock: Default::default(),
-            users: None,
         }
     }
 

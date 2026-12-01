@@ -50,9 +50,6 @@ pub struct AppConfig {
     /// login check. Local tests and dev only; refused unless bound to loopback.
     /// `Default` (unit tests) has it on; `from_env` has it off unless set.
     pub auth_open: bool,
-    /// `CAREER_OS_CONTROL_DATABASE_URL`: the database that lists household
-    /// users. Defaults to `career-os-control.db` next to `DATABASE_URL`.
-    pub control_database_url: Option<String>,
     /// `CAREER_OS_TEST_LOGINS` (JOB-15): accept `example.com`-style logins.
     /// E2E only; refused unless bound to loopback.
     pub test_logins: bool,
@@ -319,7 +316,6 @@ impl Default for AppConfig {
             google_sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
             scanner_url: None,
             auth_open: true,
-            control_database_url: None,
             test_logins: false,
             outside_write_limits: OutsideWriteLimits::default(),
             // Tests and dev builds write to fake Google; `from_env` is off by default.
@@ -382,20 +378,10 @@ impl AppConfig {
                 env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
             ),
             auth_open: env_bool("CAREER_OS_AUTH_OPEN", false),
-            control_database_url: env_non_empty("CAREER_OS_CONTROL_DATABASE_URL"),
             test_logins: env_bool("CAREER_OS_TEST_LOGINS", false),
             outside_write_limits: OutsideWriteLimits::from_env(),
             google_writes_enabled: env_bool("GOOGLE_WRITES_ENABLED", false),
         }
-    }
-
-    /// The control database URL: the configured one, or
-    /// `career-os-control.db` next to the user database.
-    pub fn control_database_url(&self) -> String {
-        if let Some(url) = &self.control_database_url {
-            return url.clone();
-        }
-        sibling_database_url(&self.database_url, "career-os-control.db")
     }
 
     /// Fail-closed start-up rules (JOB-15). Returns the reason the app must
@@ -830,15 +816,7 @@ mod tests {
     }
 
     #[test]
-    fn control_database_sits_next_to_the_user_database() {
-        let c = AppConfig {
-            database_url: "sqlite:///var/lib/career-os/career-os.db?mode=rwc".into(),
-            ..AppConfig::default()
-        };
-        assert_eq!(
-            c.control_database_url(),
-            "sqlite:///var/lib/career-os/career-os-control.db?mode=rwc"
-        );
+    fn sibling_database_url_maps_paths() {
         assert_eq!(
             sibling_database_url("sqlite://./data/career-os.db", "x.db"),
             "sqlite://./data/x.db?mode=rwc"

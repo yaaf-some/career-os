@@ -1,12 +1,13 @@
-use crate::users::{
-    Caller, Registry, UserState, DRIVE_OUTPUT_FOLDER_KEY, DRIVE_PROJECTS_FOLDER_KEY,
-};
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
 
 use crate::{db::now_iso, error::AppError, state::AppState};
+
+pub const DRIVE_OUTPUT_FOLDER_KEY: &str = "google_drive_output_folder_id";
+pub const DRIVE_PROJECTS_FOLDER_KEY: &str = "google_drive_projects_folder_id";
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct SettingRecord {
@@ -282,8 +283,6 @@ pub async fn get_drive_folders(
 )]
 pub async fn put_drive_folders(
     UserState(state): UserState,
-    Caller(caller): Caller,
-    registry: Option<axum::Extension<std::sync::Arc<Registry>>>,
     Json(req): Json<DriveFoldersRequest>,
 ) -> Result<Json<DriveFoldersResponse>, AppError> {
     let current_out = state.config.google_drive_output_folder_id.clone();
@@ -328,20 +327,12 @@ pub async fn put_drive_folders(
             }
         }
     }
-    let fresh = match registry {
-        Some(axum::Extension(registry)) => {
-            registry.invalidate(&caller.id).await;
-            registry.state_for(&caller).await?
-        }
-        None => {
-            let mut config = (*state.config).clone();
-            config.google_drive_output_folder_id = out;
-            config.google_drive_projects_folder_id = proj;
-            AppState {
-                config: std::sync::Arc::new(config),
-                ..state
-            }
-        }
+    let mut config = (*state.config).clone();
+    config.google_drive_output_folder_id = out;
+    config.google_drive_projects_folder_id = proj;
+    let fresh = AppState {
+        config: std::sync::Arc::new(config),
+        ..state
     };
     Ok(Json(folders_response(&fresh).await?))
 }

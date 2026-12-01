@@ -1,7 +1,7 @@
 //! Scoring and search rules edited in the app: read, save, history, YAML
 //! import and export, and how many jobs a rescore would touch.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;

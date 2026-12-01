@@ -17,7 +17,6 @@ use career_os_api::{
     scanner::shadow,
     scheduler::spawn_scheduler,
     state::AppState,
-    users::Registry,
 };
 
 #[tokio::main]
@@ -103,13 +102,6 @@ async fn main() -> anyhow::Result<()> {
         drive: DriveClient::new(),
         calendar: CalendarClient::new(),
         sync_lock: Default::default(),
-        users: None,
-    };
-    let registry = Registry::open(state.clone()).await?;
-    registry.bootstrap().await?;
-    let state = AppState {
-        users: Some(registry),
-        ..state
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
@@ -142,61 +134,26 @@ fn arg_value(name: &str) -> Option<String> {
     None
 }
 
-/// Database URLs by backup id: `control`, then each user's id.
-async fn backup_urls(config: &AppConfig) -> anyhow::Result<Vec<(String, String, String)>> {
-    let control_url = config.control_database_url();
-    let control = career_os_api::db::init_control_pool(&control_url).await?;
-    let rows: Vec<(String, String, Option<String>)> =
-        sqlx::query_as("SELECT id, role, db_url FROM users ORDER BY created_at")
-            .fetch_all(&control)
-            .await?;
-    control.close().await;
-    let mut out = vec![("control".to_string(), "control".to_string(), control_url)];
-    for (id, role, db_url) in rows {
-        let url = if role == career_os_api::users::ROLE_ADMIN {
-            config.database_url.clone()
-        } else {
-            match db_url {
-                Some(url) => url,
-                None => continue,
-            }
-        };
-        out.push((id, role, url));
-    }
-    Ok(out)
-}
-
 async fn list_dbs(with_paths: bool) -> anyhow::Result<()> {
     let config = AppConfig::from_env();
-    for (id, kind, url) in backup_urls(&config).await? {
-        if !with_paths {
-            println!("{id}\t{kind}");
-            continue;
-        }
-        let path = career_os_api::config::database_relative_path(&config.database_url, &url)
-            .ok_or_else(|| anyhow::anyhow!("database {id} is outside the data directory"))?;
-        println!("{id}\t{kind}\t{path}");
+    if !with_paths {
+        println!("owner\tadmin");
+        return Ok(());
     }
+    let path =
+        career_os_api::config::database_relative_path(&config.database_url, &config.database_url)
+            .ok_or_else(|| anyhow::anyhow!("database is outside the data directory"))?;
+    println!("owner\tadmin\t{path}");
     Ok(())
 }
 
-/// Streams a snapshot to stdout: the admin's database by default, or the one
-/// named by `--db control|<user id>`.
-async fn backup_to_stdout(db: Option<String>) -> anyhow::Result<()> {
+/// Streams a snapshot of the single SQLite database to stdout.
+async fn backup_to_stdout(_db: Option<String>) -> anyhow::Result<()> {
     use std::io::Write;
     let config = AppConfig::from_env();
-    let url = match db.as_deref() {
-        None => config.database_url.clone(),
-        Some(id) => backup_urls(&config)
-            .await?
-            .into_iter()
-            .find(|(k, _, _)| k == id)
-            .map(|(_, _, url)| url)
-            .ok_or_else(|| anyhow::anyhow!("no database with id {id}"))?,
-    };
     let tmp = std::env::temp_dir().join(format!("career-os-backup-{}.db", std::process::id()));
     let _ = std::fs::remove_file(&tmp);
-    career_os_api::db::backup_into(&url, &tmp).await?;
+    career_os_api::db::backup_into(&config.database_url, &tmp).await?;
     let bytes = std::fs::read(&tmp);
     let _ = std::fs::remove_file(&tmp);
     let mut out = std::io::stdout().lock();

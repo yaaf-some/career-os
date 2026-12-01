@@ -406,7 +406,7 @@ pub struct OutsideWritesQuery {
     tag = "outside-writes"
 )]
 pub async fn list_outside_writes(
-    crate::users::UserState(state): crate::users::UserState,
+    crate::state::UserState(state): crate::state::UserState,
     axum::extract::Query(q): axum::extract::Query<OutsideWritesQuery>,
 ) -> Result<axum::Json<OutsideWritesResponse>, AppError> {
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
@@ -550,7 +550,7 @@ mod tests {
             .unwrap();
         r.release_rest().await;
         let res = list_outside_writes(
-            crate::users::UserState(st.clone()),
+            crate::state::UserState(st.clone()),
             axum::extract::Query(OutsideWritesQuery { limit: None }),
         )
         .await

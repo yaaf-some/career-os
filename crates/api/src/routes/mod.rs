@@ -7,10 +7,8 @@ pub mod descriptions;
 pub mod discovery;
 pub mod files;
 pub mod health;
-pub mod household;
 pub mod job_edit;
 pub mod jobs;
-pub mod onboarding;
 pub mod profile;
 pub mod profile_docs;
 pub mod rules;
@@ -48,10 +46,8 @@ route_modules!(
     discovery,
     files,
     health,
-    household,
     job_edit,
     jobs,
-    onboarding,
     outside_writes,
     profile,
     profile_docs,

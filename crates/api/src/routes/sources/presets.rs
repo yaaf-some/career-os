@@ -1,7 +1,7 @@
 //! Saved search queries. The web app opens them on search sites; the server
 //! never fetches them.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;

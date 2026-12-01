@@ -3,7 +3,7 @@
 //! and weeks, because only it knows the user's time zone. Archived jobs are left
 //! out of everything here.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use std::collections::HashMap;
 
 use axum::Json;

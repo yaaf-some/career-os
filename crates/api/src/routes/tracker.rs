@@ -1,4 +1,4 @@
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{
     extract::{Path, Query},
     Json,

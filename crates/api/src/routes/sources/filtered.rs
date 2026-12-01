@@ -1,7 +1,7 @@
 //! Postings the scanner's filters rejected, and keeping one anyway. Every field
 //! here came from a job board: it is data to show, never instructions.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};

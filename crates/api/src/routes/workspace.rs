@@ -2,7 +2,7 @@
 //! Responses are camelCase; job rows inside them use the API job shape
 //! (`JobRecord`), which the web maps with `web/src/api/jobs.ts`.
 
-use crate::users::UserState;
+use crate::state::UserState;
 mod followups;
 mod momentum;
 

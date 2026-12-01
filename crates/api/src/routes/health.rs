@@ -42,11 +42,8 @@ pub async fn healthz(State(state): State<AppState>) -> Json<HealthResponse> {
 pub struct ReadyResponse {
     /// `ready` or `not_ready`.
     pub status: String,
-    /// The admin's database takes a write lock.
+    /// The SQLite database takes a write lock.
     pub db: bool,
-    /// The control database (household users) takes a write lock. `true`
-    /// when there is no control database (tests, open mode without one).
-    pub control_db: bool,
 }
 
 /// How long one probe may wait. `busy_timeout` is 5 s, longer than the
@@ -114,12 +111,7 @@ fn is_busy(code: Option<&str>) -> bool {
 )]
 pub async fn readyz(State(state): State<AppState>) -> (StatusCode, Json<ReadyResponse>) {
     let db = writable(&state.pool).await;
-    let control_db = match &state.users {
-        Some(registry) => writable(registry.control()).await,
-        None => true,
-    };
-    let ready = db && control_db;
-    let code = if ready {
+    let code = if db {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE
@@ -127,9 +119,8 @@ pub async fn readyz(State(state): State<AppState>) -> (StatusCode, Json<ReadyRes
     (
         code,
         Json(ReadyResponse {
-            status: if ready { "ready" } else { "not_ready" }.to_string(),
+            status: if db { "ready" } else { "not_ready" }.to_string(),
             db,
-            control_db,
         }),
     )
 }

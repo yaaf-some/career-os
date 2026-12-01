@@ -1,7 +1,7 @@
 //! Saved job list views: a name and the filter state the web app encodes in the
 //! URL. The server stores the filters as an opaque, size-limited JSON object.
 
-use crate::users::UserState;
+use crate::state::UserState;
 use axum::{extract::Path, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
