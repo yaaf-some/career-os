@@ -1,9 +1,9 @@
 # career-os evolution (EVO): roadmap and decisions
 
-**Status:** The owner recorded these decisions on 2026-11-29 and revised them the same day (local-only AI, a lean scanner, no Playwright). Revised 2026-11-30: discovery (EVO-18) is AI-led, and its source list and rules are narrowed in `project/changes/EVO-18-ai-discovery/`.
-**Linear:** team `JOB`, project "career-os evolution". Issue titles start with `EVO-n` (see the ID map at the end).
+**Status:** The owner recorded these decisions on 2026-11-29 and revised them on 2026-11-30 (discovery narrowed in `project/changes/EVO-18-ai-discovery/`) and **2026-12-01 (Platform & Rules Reset):** single-user only, container-first on OrbStack, replace Google Workspace / Maps / Linear with self-hosted & Apple-native tools (built-in live Docs editor, Radicale CalDAV, IMAP Apple Mail, Apple-native alerting), drop passkey step-up & Google write-guard ceremony, and defer hybrid AI backend design (subscriptions + `llama.cpp`/Ollama/MLX) to a dedicated AI session.
+**Linear:** Dropped as an app integration (2026-12-01); historical `JOB` IDs stay in the ID map for reference.
 **Source blueprints:** `docs/specs/01`–`05` (scrubbed in EVO-1). They are background only: where they disagree with this file, this file wins.
-**Execution:** parallel Orca workers, one worktree and PR per ticket. Every ticket still needs an approved `project/changes/<id>-<slug>/spec.md` + `plan.md` (AGENTS.md rule 4). Workers run on Sonnet (high effort); any sub-workers they start run on Haiku.
+**Execution:** One branch and PR per ticket. Major architectural/schema changes use `spec.md` + `plan.md`; smaller scoped changes and cleanups skip OpenSpec ceremony (`AGENTS.md` rule 4).
 
 ## Decisions
 
@@ -12,10 +12,15 @@
 | Scope | Full overhaul (blueprints 01–03 and 05), with no time box. `stator` is out of scope. | 04's "1–2 weekends" |
 | Build for quality | Build what makes the app perform and work best. Challenge blueprint items with no clear value, and write lean code instead of porting line by line, but don't trade quality for fewer lines or fewer dependencies.<br>**Owner, 2026-11-30:** libraries, images and new code are all fine when they improve performance, functionality or operation (AGENTS.md rule 6). Plan line counts are estimates: report big overruns and stop only past 2×. Inside an approved plan, green in-scope PRs may auto-merge (AGENTS.md rule 5). | — |
 | Security posture | Proportionate: the perimeter is the tailnet, with no break-glass paths and no ceremony. | 01 §C break-glass `127.0.0.1:8080` dropped |
-| Google OAuth | Testing mode and `drive.readonly` stay (projects sync needs it). | 05 layer 1 "drive.file only" |
-| Write guard (EVO-2, shipped) | The `X-CareerOS-Client` header is required on every write. `X-CareerOS-Confirm` stays Google-only, as a sign of intent. Confirm dialogs show the output folder's name. | — |
-| Content preview, one Doc per job | Move to the Application Studio: draft, then review, then export. Export updates one Doc per (job, doc type) in place. Versions stay in SQLite; Drive revisions keep the history. | 05 layer 3 |
-| Step-up | A passkey (WebAuthn) unlocks writes. It comes **after** the domain move, because passkeys are bound to the domain. | 05 layer 5 passphrase/TOTP; `READ_ONLY_DEMO` dropped (household users write) |
+| Container runtime | **Container-first on OrbStack (2026-12-01).** Keep app services in Docker Compose on OrbStack (`career-os-app`, `garage`, `litestream`, `radicale`, `caddy`, `searxng`). Run natively on macOS only when native is genuinely better (Metal GPU inference via `llama.cpp`/Ollama/MLX, host subscription bridges). | — |
+| Household / single-user | **Single-user only (2026-12-01).** Delete Household Users (ADR-005 / JOB-15) and collapse back to one SQLite database (EVO-24). Simplifies backups and auth. | JOB-15 multi-user DBs |
+| Docs (replaces Google Docs) | **Built-in live rich-text/Markdown editor inside Career OS + PDF export (2026-12-01, EVO-25).** Mount a writable profile/project docs folder (`~/career-data/docs` or `~/career-data`) so edits stay git-friendly for `claude`/`agy`; tailored resumes/cover letters + versions live in SQLite. Zero extra containers, OIDC, or Postgres/Redis RAM tax on the 16 GB Mac mini. | Google Drive/Docs OAuth, Outline/suitenumerique |
+| Calendar & Reminders | **Self-hosted Radicale CalDAV container on OrbStack (2026-12-01, EVO-26).** ~20 MB file-backed container over Tailscale; native bidirectional `VEVENT` + `VTODO` sync in Apple Calendar & Apple Reminders on Mac and iPhone, zero Apple ID app-specific passwords. | Google Calendar OAuth |
+| Mail & Alerting | **Direct IMAP for Apple Mail + tiered Apple-native alerting (2026-12-01, EVO-27).** IMAP (app password) reads recruiter replies & job-alert emails and appends drafts to IMAP `Drafts` (ready in Apple Mail; never auto-sends). Alerting: CalDAV alarms + built-in PWA Web Push (iOS/macOS Safari) + optional SMTP morning digest. | Gmail OAuth |
+| Maps & Linear | **Remove both completely (2026-12-01, EVO-24).** Drop Google Maps/Commute and Linear issue creation. | Maps/Commute, Linear |
+| Write guards & Step-up | **Simplified for single-user tailnet (2026-12-01).** Drop Google write guards (`X-CareerOS-Confirm`, `GOOGLE_WRITES_ENABLED`, daily/hourly `outside_writes` caps) and planned EVO-5 WebAuthn passkey step-up. Keep lightweight `X-CareerOS-Client` CSRF header and "never auto-send email". | EVO-2/JOB-16 Google guards, EVO-5 passkey |
+| CSP / Trusted Types | **Pragmatic CSP (2026-12-01).** Relax `worker-src` to `'self'` (for PWA Web Push service worker) and relax `trusted-types 'none'` as needed for the built-in rich-text editor. Keep `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, and `UntrustedMarkdown` for untrusted postings/emails. | Strict `worker-src 'none'` / `trusted-types 'none'` |
+| AI direction | **Revisited in dedicated AI session (2026-12-01, EVO-28).** The `/ai` UI (shipped in EVO-22 #90) frames connected subscriptions (Claude, ChatGPT/Codex, Antigravity) + local runtimes (`llama.cpp` / Ollama / MLX with start/stop & models folder) + per-task routing; backend wiring and AI boundary rules will be finalized in that session. | Local-only-forever assumption |
 | Edge | Tailscale SaaS (Headscale can come later). A custom Caddy build (Cloudflare DNS-01 + `tailscale/caddy-tailscale`) joins the tailnet as its own node. A grey-cloud A record points to that node's tailnet IP, so the app is tailnet-only. | 01 Headscale/Pangolin/Authentik deferred |
 | Identity | Caddy's `tailscale_auth` passes the user's identity upstream with `header_up`. The app reads the header named in `AUTH_USER_HEADER` (EVO-3). The app gets **no host port**: only Caddy reaches it, over the Docker network. | 01 hardcoded header |
 | Browser support | Baseline Newly Available features are allowed when they are feature-detected and degrade gracefully. No polyfills. Everything must work on current iOS Safari (as a PWA). This goes into AGENTS.md with EVO-12. | — |
@@ -50,7 +55,7 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
 - **Track A: Edge and auth**
   - **EVO-3** Configurable `AUTH_USER_HEADER` + `/readyz`. [EVO-2]
   - **EVO-4** Caddy tailnet node (xcaddy build, DNS-01), compose with no app host port, docs for the OAuth redirect and CORS origin. [EVO-3]
-  - **EVO-5** Passkey step-up to unlock outside writes. [EVO-4]
+  - **EVO-5** ~~Passkey step-up to unlock outside writes.~~ *Dropped (2026-12-01): unnecessary for single-user tailnet without Google OAuth.*
 - **Track B: Backups**
   - **EVO-6** Litestream to Garage for the control DB and per-user DBs, a restore drill, third-party images in Trivy. [EVO-2]
 - **Track C: Scanner**
@@ -81,13 +86,20 @@ Every ticket that touches the web app starts with `npx -y modern-web-guidance@la
     - **Rules:** train only on owner-authored labels and on data the verified terms allow. Treat posting text as untrusted (a poisoning risk), and never train on instructions found in it. Publish a numbers-only results trend as project evidence. [EVO-10, EVO-11, EVO-13, EVO-19]
 - **Track E: UX**
   - **EVO-12** Design tokens, `ui/` cleanup, the UI contract in AGENTS.md. [EVO-2]
-  - **EVO-22** Tactile redesign (`project/changes/EVO-22-tactile-redesign/`): contract, tokens and accent presets, shell and routes (Today `/`, New, Saved, Profile), Today, New, Saved and Job Detail, in five PRs. It replaces the EVO-12 look and the UI scope of EVO-13 and EVO-14. [EVO-12]
+  - **EVO-22** Tactile redesign (`project/changes/EVO-22-tactile-redesign/`): contract, tokens and accent presets, shell and routes (Today `/`, New, Saved, Profile, Sources, AI `/ai`, Settings), Today, New, Saved, Job Detail, and the tabbed `/ai` control center UI. *Done (#90).* It replaces the EVO-12 look and the UI scope of EVO-13 and EVO-14. [EVO-12]
   - **EVO-13** *(UI superseded by EVO-22)* Triage Inbox: split pane, mobile swipe, J/K/E/X/S/Z, undo, Today's Focus. [EVO-11, EVO-12]
   - **EVO-14** *(UI superseded by EVO-22; the context drawer API stays)* Pipeline Hub (grouped TanStack table) + Google context drawer (`/api/jobs/:id/context`). [EVO-12]
   - **EVO-15** Application Studio: draft, then review, then export, one Doc per job and doc type, a model + duration pill. [EVO-11, EVO-14]
 - **Track F: Web security and tests**
   - **EVO-16** Strict CSP (report-only first), Trusted Types, one renderer for untrusted text. [EVO-2]
   - **EVO-17** Lightpanda smoke tests in CI, replacing the Playwright suite. [EVO-12]
+
+- **Track G: Self-Hosted & Apple-Native Platform Reset (2026-12-01)**
+  - **EVO-24** Cleanup & single-user collapse: delete Linear integration, Google Maps/Commute (`CommuteCard`, `CommuteBadge`, Maps client), and Household Users (ADR-005 / JOB-15). Collapse control DB + per-user DBs back to one SQLite database, remove `/api/household/*` and onboarding UI, and simplify Litestream/Garage config to one DB.
+  - **EVO-25** Built-in live Docs editor & writable profile docs: replace Google Docs & Drive sync with a live rich-text/Markdown editor inside Career OS + PDF export. Mount a writable profile/project docs folder under `DATA_DIR` (git-friendly for `claude`/`agy`); keep tailored resumes/cover letters + versions in SQLite; relax CSP/Trusted Types for the editor. [EVO-24]
+  - **EVO-26** Apple Calendar & Reminders via Radicale CalDAV: add a self-hosted Radicale container (~20 MB, file-backed) to Docker Compose on OrbStack, exposed over Tailscale for native bidirectional `VEVENT` (interviews) and `VTODO` (follow-up reminders) sync in Apple Calendar & Reminders on Mac and iPhone. Remove Google Calendar integration. [EVO-24]
+  - **EVO-27** Apple Mail via IMAP & Apple-native alerting: replace Gmail OAuth with direct IMAP (app password) for reading recruiter replies & job-alert emails and appending follow-up drafts to IMAP `Drafts` (ready in Apple Mail; never auto-sends). Add tiered alerting: CalDAV alarms + built-in PWA Web Push (iOS/macOS Safari, `worker-src 'self'`) + optional SMTP morning digest. Delete remaining Google OAuth, write guards, and `outside_writes` caps. [EVO-26]
+  - **EVO-28** Hybrid AI backend & boundary review: dedicated AI session to wire the `/ai` control center UI (connected subscriptions: Claude, ChatGPT/Codex, Antigravity; local runtimes: `llama.cpp`/Ollama/MLX start/stop & models folder; per-task routing; AI scanning/writing/grounding rules).
 
 ## Linear ID map
 

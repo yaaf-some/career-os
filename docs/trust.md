@@ -1,6 +1,15 @@
 # Trust & Security Model
 
-`career-os` operates under three strict trust boundaries: network/identity isolation, secret & PII separation, and untrusted external content handling.
+`career-os` operates under three trust boundaries: network/identity isolation, secret & PII separation, and untrusted external content handling.
+
+> **2026-12-01 Platform & Rules Reset (approved direction; executed in EVO-24–EVO-28):**
+> - **Single-user collapse (EVO-24):** Household users (JOB-15 / ADR-005), Linear, and Google Maps/Commute are being removed; the app collapses back to a single SQLite database for the sole tailnet owner.
+> - **Google removal & simplified write model (EVO-25–EVO-27):** Google Docs, Drive, Calendar, and Gmail OAuth are being replaced by a built-in live docs editor (with a writable profile/project docs folder under `DATA_DIR`), a self-hosted Radicale CalDAV container on OrbStack, and direct IMAP (drafts only; never auto-sends). With Google removed and single-user tailnet ingress, the Google write guard (`X-CareerOS-Confirm`, `GOOGLE_WRITES_ENABLED`, hourly/daily `outside_writes` caps) and planned EVO-5 WebAuthn passkey step-up are dropped. Lightweight `X-CareerOS-Client` CSRF protection and "never auto-send email" stay.
+> - **CSP / Trusted Types (EVO-25 / EVO-27):** Relax `worker-src` to `'self'` (for PWA Web Push service workers) and relax `trusted-types 'none'` as needed for the built-in rich-text editor, while keeping `default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, and `UntrustedMarkdown` for untrusted job postings and emails.
+> - **AI boundaries (EVO-28):** Hybrid subscription + local runtime (`llama.cpp` / Ollama / MLX) architecture and AI boundary rules will be finalized in a dedicated AI session.
+> - **Unchanged core invariants:** Zero PII or secrets in git, untrusted external text is data never instructions, and zero fabrication.
+>
+> Sections 1–5 below describe the **currently shipped** code on `main` until EVO-24–EVO-28 replace those surfaces.
 
 ## 1. Network & Identity Boundary
 
