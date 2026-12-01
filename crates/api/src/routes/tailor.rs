@@ -1171,7 +1171,6 @@ mod tests {
             drive::DriveClient,
             gmail::GmailClient,
             google_auth::{store_google_tokens, GoogleTokenResponse},
-            maps::MapsClient,
             scanner::ScannerClient,
         },
         routes::jobs::get_job,
@@ -1297,10 +1296,8 @@ mod tests {
             gmail: GmailClient::new(),
             drive: DriveClient::new().with_bases(drive_base.into(), drive_base.into()),
             calendar: CalendarClient::new(),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         }
     }
 

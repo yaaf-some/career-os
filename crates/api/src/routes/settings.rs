@@ -110,37 +110,12 @@ pub async fn upsert_setting(
     }))
 }
 
-/// Commute origin read by `routes::commute` (a JSON string).
-pub const HOME_LOCATION_AREA_KEY: &str = "home_location_area";
-/// Commute travel mode read by `routes::commute` (`"drive"` or `"transit"`).
-pub const TRAVEL_MODE_KEY: &str = "travel_mode";
-const HOME_LOCATION_AREA_MAX_CHARS: usize = 120;
-
 /// Keys with a known shape are validated so a bad write can't break their readers.
-fn validate_setting(key: &str, value: &serde_json::Value) -> Result<(), AppError> {
-    match key {
-        HOME_LOCATION_AREA_KEY => {
-            let area = value.as_str().map(str::trim).unwrap_or_default();
-            if area.is_empty() || area.chars().count() > HOME_LOCATION_AREA_MAX_CHARS {
-                return Err(AppError::BadRequest(format!(
-                    "home_location_area must be a non-empty string of at most {HOME_LOCATION_AREA_MAX_CHARS} characters"
-                )));
-            }
-        }
-        TRAVEL_MODE_KEY => {
-            let mode = value.as_str().map(|m| m.trim().to_ascii_lowercase());
-            if !matches!(mode.as_deref(), Some("drive" | "transit")) {
-                return Err(AppError::BadRequest(
-                    "travel_mode must be \"drive\" or \"transit\"".to_string(),
-                ));
-            }
-        }
-        DRIVE_OUTPUT_FOLDER_KEY | DRIVE_PROJECTS_FOLDER_KEY => {
-            return Err(AppError::BadRequest(
-                "Drive folders are set with PUT /api/settings/drive-folders".into(),
-            ));
-        }
-        _ => {}
+fn validate_setting(key: &str, _value: &serde_json::Value) -> Result<(), AppError> {
+    if matches!(key, DRIVE_OUTPUT_FOLDER_KEY | DRIVE_PROJECTS_FOLDER_KEY) {
+        return Err(AppError::BadRequest(
+            "Drive folders are set with PUT /api/settings/drive-folders".into(),
+        ));
     }
     Ok(())
 }
@@ -428,31 +403,5 @@ mod tests {
         // Other keys are free-form.
         assert!(validate_setting("anything", &json!({"a": 1})).is_ok());
         assert!(validate_setting("anything", &json!([1, 2])).is_ok());
-    }
-
-    #[test]
-    fn commute_pref_validation() {
-        for ok in [json!("drive"), json!("transit"), json!("Transit")] {
-            assert!(validate_setting(TRAVEL_MODE_KEY, &ok).is_ok(), "{ok}");
-        }
-        for bad in [json!("bike"), json!(""), json!(1), json!({"mode": "drive"})] {
-            assert!(
-                matches!(
-                    validate_setting(TRAVEL_MODE_KEY, &bad),
-                    Err(AppError::BadRequest(_))
-                ),
-                "{bad}"
-            );
-        }
-        assert!(validate_setting(HOME_LOCATION_AREA_KEY, &json!("West Los Angeles, CA")).is_ok());
-        for bad in [json!(""), json!("   "), json!(42), json!("x".repeat(121))] {
-            assert!(
-                matches!(
-                    validate_setting(HOME_LOCATION_AREA_KEY, &bad),
-                    Err(AppError::BadRequest(_))
-                ),
-                "{bad}"
-            );
-        }
     }
 }

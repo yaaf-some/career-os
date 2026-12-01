@@ -8,8 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CommuteInfo, GoogleAuthStatusResponse } from '@/api/types';
-import { CommuteBadgeDisplay } from '@/components/CommuteBadge';
+import type { GoogleAuthStatusResponse } from '@/api/types';
 import { GoogleAuthPill } from '@/components/GoogleAuthPill';
 
 afterEach(() => {
@@ -96,64 +95,5 @@ describe('GoogleAuthPill (Testing-mode 7d countdown)', () => {
     const pill = await screen.findByTestId('google-auth-pill');
     expect(pill.textContent).toContain('Sign in');
     expect(await screen.findByTestId('google-auth-reconnect-btn')).toBeTruthy();
-  });
-});
-
-describe('CommuteBadgeDisplay (LA Commute)', () => {
-  it('renders Remote badge without distance', () => {
-    const commute: CommuteInfo = {
-      isRemote: true,
-      configured: true,
-      originArea: 'West Los Angeles, CA',
-      destinationQuery: 'Remote',
-      resolvedAddress: null,
-      distanceMiles: null,
-      durationMinutes: null,
-      travelMode: 'drive',
-      estimateSource: 'remote',
-      cached: false,
-      mapsUrl: null,
-    };
-    render(<CommuteBadgeDisplay commute={commute} />);
-    expect(screen.getByTestId('commute-badge').textContent).toContain('Remote');
-  });
-
-  it('renders Routes API drive duration, miles, and origin area', () => {
-    const commute: CommuteInfo = {
-      isRemote: false,
-      configured: true,
-      originArea: 'West Los Angeles, CA',
-      destinationQuery: 'Santa Monica, CA',
-      resolvedAddress: 'Santa Monica, CA',
-      distanceMiles: 4.6,
-      durationMinutes: 14,
-      travelMode: 'drive',
-      estimateSource: 'routes_api',
-      cached: true,
-      mapsUrl: 'https://www.google.com/maps/dir/?api=1&origin=West+LA&destination=Santa+Monica',
-    };
-    render(<CommuteBadgeDisplay commute={commute} />);
-    const badge = screen.getByTestId('commute-badge');
-    expect(badge.textContent).toContain('~14 min');
-    expect(badge.textContent).toContain('4.6 mi');
-    expect(badge.textContent).toContain('West Los Angeles, CA');
-  });
-
-  it('marks Haversine fallback estimates as est.', () => {
-    const commute: CommuteInfo = {
-      isRemote: false,
-      configured: true,
-      originArea: 'West Los Angeles, CA',
-      destinationQuery: 'Culver City, CA',
-      resolvedAddress: 'Culver City, CA',
-      distanceMiles: 5.2,
-      durationMinutes: 16,
-      travelMode: 'drive',
-      estimateSource: 'places_haversine',
-      cached: false,
-      mapsUrl: null,
-    };
-    render(<CommuteBadgeDisplay commute={commute} compact />);
-    expect(screen.getByTestId('commute-badge').textContent).toContain('est.');
   });
 });

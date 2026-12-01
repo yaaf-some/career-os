@@ -429,7 +429,7 @@ mod tests {
         crypto::TokenCipher,
         db::init_pool,
         integrations::{
-            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, maps::MapsClient,
+            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient,
             scanner::ScannerClient,
         },
     };
@@ -456,10 +456,8 @@ mod tests {
             gmail: GmailClient::new(),
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         }
     }
 

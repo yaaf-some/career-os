@@ -1,7 +1,6 @@
 import { ArrowLeft, Bookmark, ExternalLink, RotateCcw, X } from 'lucide-react';
 import { useJobDetailQuery, useTriageMutation, useUpdateTrackerMutation } from '@/api/queries';
 import type { JobDetail, TriageActionRequest } from '@/api/types';
-import { CommuteBadge } from '@/components/CommuteBadge';
 import {
   Badge,
   Button,
@@ -136,9 +135,6 @@ function JobHeader({ job, compact = false }: { job: JobDetail; compact?: boolean
         {job.dealbreakerReason ? (
           <Badge variant="danger">Dealbreaker: {job.dealbreakerReason}</Badge>
         ) : null}
-        {compact ? null : (
-          <CommuteBadge jobId={job.id} remotePolicy={job.remotePolicy} compact />
-        )}
       </div>
       {compact ? null : <JobActions job={job} />}
     </header>
@@ -209,9 +205,6 @@ function JobWorkspace({
       <aside data-testid="job-rail" className="sticky top-6 space-y-4">
         <PaperSheet className="space-y-3 p-4">
           <JobActions job={job} />
-          <div>
-            <CommuteBadge jobId={job.id} remotePolicy={job.remotePolicy} compact />
-          </div>
         </PaperSheet>
         <FitScoreCard job={job} detail={detail} />
         <GuardFlagsNotice lines={guardLines} />

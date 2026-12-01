@@ -155,7 +155,7 @@ export function CommandPalette({
         id: 'nav-settings',
         label: 'Go to Settings',
         group: 'Navigate',
-        keywords: 'appearance theme google maps linear rules',
+        keywords: 'appearance theme google rules',
         icon: Settings,
         run: () => {
           onOpenChange(false);

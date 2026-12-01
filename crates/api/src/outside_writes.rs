@@ -29,18 +29,16 @@ pub enum Kind {
     Doc,
     Draft,
     Event,
-    Linear,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Doc, Kind::Draft, Kind::Event, Kind::Linear];
+    pub const ALL: [Kind; 3] = [Kind::Doc, Kind::Draft, Kind::Event];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::Doc => "doc",
             Kind::Draft => "draft",
             Kind::Event => "event",
-            Kind::Linear => "linear",
         }
     }
 
@@ -52,8 +50,6 @@ impl Kind {
             (Kind::Draft, false) => "Gmail drafts",
             (Kind::Event, true) => "Calendar event",
             (Kind::Event, false) => "Calendar events",
-            (Kind::Linear, true) => "Linear issue",
-            (Kind::Linear, false) => "Linear issues",
         }
     }
 
@@ -63,13 +59,12 @@ impl Kind {
             Kind::Doc => l.docs,
             Kind::Draft => l.drafts,
             Kind::Event => l.events,
-            Kind::Linear => l.linear,
         }
     }
 
-    /// Docs, drafts and events go to Google; Linear doesn't.
+    /// Every remaining outside write kind goes to Google until EVO-25–27 replace Google.
     pub fn is_google(self) -> bool {
-        !matches!(self, Kind::Linear)
+        true
     }
 }
 
@@ -587,8 +582,6 @@ mod tests {
             assert_eq!(code(err), "GOOGLE_WRITES_DISABLED");
         }
         assert_eq!(rows(&st).await, 0);
-        // Linear isn't Google.
-        assert!(reserve(&st, Kind::Linear, 1, None, "Applied").await.is_ok());
     }
 
     #[tokio::test]

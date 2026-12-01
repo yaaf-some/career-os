@@ -41,7 +41,6 @@ fn config(dir: &std::path::Path, admin: Option<&str>, open: bool) -> AppConfig {
         auth_open: open,
         scheduler_enabled: false,
         google_drive_output_folder_id: Some("admin-out".into()),
-        home_location_area: Some("Admin Town".into()),
         profile_summary: Some("admin summary".into()),
         ..AppConfig::default()
     }
@@ -414,9 +413,7 @@ async fn each_user_sees_only_their_own_data() {
     // Personal env values stay with the admin.
     let member_state = app.registry.state_for(&member).await.unwrap();
     assert!(member_state.config.google_drive_output_folder_id.is_none());
-    assert!(member_state.config.home_location_area.is_none());
     assert!(member_state.config.profile_summary.is_none());
-    assert!(member_state.linear.is_none());
     assert_ne!(member_state.config.data_dir, app.dir.join("profile"));
     let admin = app.registry.admin().await.unwrap().unwrap();
     let admin_state = app.registry.state_for(&admin).await.unwrap();

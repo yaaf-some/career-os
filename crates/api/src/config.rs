@@ -38,11 +38,6 @@ pub struct AppConfig {
     pub google_redirect_uri: Option<String>,
     pub google_drive_projects_folder_id: Option<String>,
     pub google_drive_output_folder_id: Option<String>,
-    pub google_maps_api_key: Option<String>,
-    pub home_location_area: Option<String>,
-    pub default_travel_mode: String,
-    pub linear_api_key: Option<String>,
-    pub linear_team_id: Option<String>,
     pub cors_origin: Option<String>,
     pub scheduler_enabled: bool,
     pub profile_summary: Option<String>,
@@ -69,14 +64,13 @@ pub struct AppConfig {
     pub google_writes_enabled: bool,
 }
 
-/// `OUTSIDE_WRITE_LIMIT_{DOCS,DRAFTS,EVENTS,LINEAR}`: writes per rolling 24
+/// `OUTSIDE_WRITE_LIMIT_{DOCS,DRAFTS,EVENTS}`: writes per rolling 24
 /// hours, per user. `0` turns that kind off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutsideWriteLimits {
     pub docs: u32,
     pub drafts: u32,
     pub events: u32,
-    pub linear: u32,
     /// `OUTSIDE_WRITE_HOURLY_DOCS` (JOB-16): Docs per rolling hour, on top of
     /// the daily limit. `0` turns Docs off.
     pub docs_hourly: u32,
@@ -88,7 +82,6 @@ impl Default for OutsideWriteLimits {
             docs: 12,
             drafts: 30,
             events: 10,
-            linear: 20,
             docs_hourly: 5,
         }
     }
@@ -107,7 +100,6 @@ impl OutsideWriteLimits {
             docs: read("OUTSIDE_WRITE_LIMIT_DOCS", d.docs),
             drafts: read("OUTSIDE_WRITE_LIMIT_DRAFTS", d.drafts),
             events: read("OUTSIDE_WRITE_LIMIT_EVENTS", d.events),
-            linear: read("OUTSIDE_WRITE_LIMIT_LINEAR", d.linear),
             docs_hourly: read("OUTSIDE_WRITE_HOURLY_DOCS", d.docs_hourly),
         }
     }
@@ -321,11 +313,6 @@ impl Default for AppConfig {
             google_redirect_uri: None,
             google_drive_projects_folder_id: None,
             google_drive_output_folder_id: None,
-            google_maps_api_key: None,
-            home_location_area: None,
-            default_travel_mode: "DRIVE".to_string(),
-            linear_api_key: None,
-            linear_team_id: None,
             cors_origin: None,
             scheduler_enabled: true,
             profile_summary: None,
@@ -343,11 +330,6 @@ impl Default for AppConfig {
 
 impl AppConfig {
     pub fn from_env() -> Self {
-        let travel_mode = env_non_empty("DEFAULT_TRAVEL_MODE")
-            .map(|v| v.to_ascii_uppercase())
-            .filter(|v| v == "DRIVE" || v == "TRANSIT")
-            .unwrap_or_else(|| "DRIVE".to_string());
-
         let mut env_errors = Vec::new();
         let (allowed_auth_user, allowed_auth_user_var) = match admin_login_from(
             env_non_empty(ADMIN_LOGIN_VAR),
@@ -392,11 +374,6 @@ impl AppConfig {
             google_redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
             google_drive_projects_folder_id: env_non_empty("GOOGLE_DRIVE_PROJECTS_FOLDER_ID"),
             google_drive_output_folder_id: env_non_empty("GOOGLE_DRIVE_OUTPUT_FOLDER_ID"),
-            google_maps_api_key: env_non_empty("GOOGLE_MAPS_API_KEY"),
-            home_location_area: env_non_empty("HOME_LOCATION_AREA"),
-            default_travel_mode: travel_mode,
-            linear_api_key: env_non_empty("LINEAR_API_KEY"),
-            linear_team_id: env_non_empty("LINEAR_TEAM_ID"),
             cors_origin: env_non_empty("CAREER_OS_CORS_ORIGIN"),
             scheduler_enabled: env_bool("CAREER_OS_SCHEDULER_ENABLED", true),
             profile_summary: env_non_empty("CAREER_OS_PROFILE_SUMMARY"),

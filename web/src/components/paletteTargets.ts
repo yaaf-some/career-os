@@ -24,8 +24,6 @@ export const SECTIONS = [
   { page: '/ai', id: 'ai-providers', label: 'AI: Subscriptions and local runtimes', keywords: 'claude codex chatgpt antigravity llama cpp ollama mlx model' },
   { page: '/ai', id: 'ai-tabs', label: 'AI: Routing, tuning and activity', keywords: 'routing fallback standing instructions grounding cache status' },
   { page: '/settings', id: 'settings-google', label: 'Settings: Google account', keywords: 'oauth connect reconnect disconnect sync' },
-  { page: '/settings', id: 'settings-commute', label: 'Settings: Commute and Maps', keywords: 'home travel drive transit' },
-  { page: '/settings', id: 'settings-linear', label: 'Settings: Linear', keywords: 'issues tickets' },
 ] as const;
 
 /**

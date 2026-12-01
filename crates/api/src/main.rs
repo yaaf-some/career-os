@@ -11,8 +11,7 @@ use career_os_api::{
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, linear::LinearClient,
-        maps::MapsClient, scanner::ScannerClient,
+        calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
     scanner::shadow,
@@ -103,13 +102,8 @@ async fn main() -> anyhow::Result<()> {
         gmail: GmailClient::new(),
         drive: DriveClient::new(),
         calendar: CalendarClient::new(),
-        maps: MapsClient::new(config.google_maps_api_key.clone()),
         sync_lock: Default::default(),
         users: None,
-        linear: match (&config.linear_api_key, &config.linear_team_id) {
-            (Some(key), Some(_)) => Some(LinearClient::new(key.clone())),
-            _ => None,
-        },
     };
     let registry = Registry::open(state.clone()).await?;
     registry.bootstrap().await?;

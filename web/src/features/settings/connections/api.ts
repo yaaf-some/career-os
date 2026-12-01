@@ -2,31 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { request } from '@/api/core';
 import { queryKeys, useGoogleAuthStatusQuery } from '@/api/queries';
 
-export interface CommuteStatus {
-  maps_configured: boolean;
-  home_location_area: string | null;
-  travel_mode: 'drive' | 'transit';
-}
-
-const commuteStatusKey = ['commute', 'status'] as const;
-
-export function useCommuteStatusQuery() {
-  return useQuery({
-    queryKey: commuteStatusKey,
-    queryFn: () => request<CommuteStatus>('/api/commute/status'),
-  });
-}
-
-/** Refreshes what depends on the saved commute settings. */
-export function useRefreshCommute() {
-  const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: commuteStatusKey }),
-      qc.invalidateQueries({ queryKey: queryKeys.jobs }),
-    ]);
-}
-
 /** The connected account's address, or null while unknown or not connected. */
 export function useGoogleAccountEmail(): string | null {
   const status = useGoogleAuthStatusQuery().data;

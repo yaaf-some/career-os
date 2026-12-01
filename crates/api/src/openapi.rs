@@ -22,7 +22,6 @@ use utoipa::OpenApi;
         (name = "ai", description = "Local AI scoring, evaluation and status"),
         (name = "profile", description = "Read-only candidate profile and project docs"),
         (name = "auth", description = "Google OAuth integration"),
-        (name = "commute", description = "Google Maps & Places LA commute distance"),
         (name = "settings", description = "Settings and sync run logs")
     )
 )]
@@ -59,10 +58,7 @@ mod tests {
         assert!(json.contains("/api/jobs"));
         assert!(json.contains("/api/triage/{id}"));
         assert!(json.contains("/api/ai/evaluate/{job_id}"));
-        assert!(json.contains("/api/jobs/{id}/commute"));
         assert!(json.contains("/api/jobs/{id}/tailor"));
-        assert!(json.contains("/api/commute/preview"));
-        assert!(json.contains("/api/integrations/linear"));
         assert!(json.contains("/api/ai/status") && json.contains("AiStatusResponse"));
     }
 }
