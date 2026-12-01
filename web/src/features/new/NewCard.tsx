@@ -1,7 +1,6 @@
 import { Banknote, Bookmark, ChevronRight, Clock, ExternalLink, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { JobSummary, ScoreBreakdown } from '@/api/types';
-import { CommuteBadge } from '@/components/CommuteBadge';
 import { GlassPill, Monogram, Notice, ScoreRing, SourceLine } from '@/components/ui';
 import { sourceLabel } from '@/features/jobs/filters';
 import { useRulesQuery, type ScoringWeights } from '@/features/settings/rules/api';
@@ -200,7 +199,6 @@ export function NewCard({
   const postingUrl = safeExternalUrl(job.url);
   const posted = relativeAge(job.postedAt);
   const found = relativeAge(job.discoveredAt);
-  const remote = job.remotePolicy.toLowerCase().includes('remote');
   const place = [
     job.company,
     job.location,
@@ -250,10 +248,6 @@ export function NewCard({
           </Chip>
           {posted ? (
             <Chip icon={<Clock className="h-4 w-4 shrink-0" />}>Posted {posted}</Chip>
-          ) : null}
-          {/* One commute lookup at a time: only for the card being decided. */}
-          {isTop && !remote ? (
-            <CommuteBadge jobId={job.id} remotePolicy={job.remotePolicy} compact />
           ) : null}
         </div>
 

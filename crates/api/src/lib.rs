@@ -93,7 +93,7 @@ mod tests {
         config::AppConfig,
         db::init_pool,
         integrations::{
-            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, maps::MapsClient,
+            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient,
             scanner::ScannerClient,
         },
     };
@@ -117,10 +117,8 @@ mod tests {
             gmail: GmailClient::new(),
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         };
 
         let app = build_router(state);
@@ -237,10 +235,8 @@ mod tests {
             gmail: GmailClient::new(),
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         };
         let app = build_router(state.clone());
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -898,10 +894,8 @@ mod tests {
             gmail: GmailClient::new(),
             drive: DriveClient::new().with_bases(drive_base.clone(), drive_base),
             calendar: CalendarClient::new(),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         };
 
         let app = build_router(state);

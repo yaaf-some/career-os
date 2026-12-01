@@ -334,10 +334,7 @@ impl Registry {
             // Personal env values belong to the admin only.
             config.google_drive_output_folder_id = None;
             config.google_drive_projects_folder_id = None;
-            config.home_location_area = None;
             config.profile_summary = None;
-            config.linear_api_key = None;
-            config.linear_team_id = None;
             init_pool(url).await?
         };
 
@@ -358,11 +355,6 @@ impl Registry {
         Ok(AppState {
             pool,
             config: Arc::new(config),
-            linear: if user.is_admin() {
-                base.linear.clone()
-            } else {
-                None
-            },
             sync_lock: Default::default(),
             users: None,
             ..base.clone()

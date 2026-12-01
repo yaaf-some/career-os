@@ -1,7 +1,6 @@
 pub mod ai;
 pub mod auth;
 pub mod comms;
-pub mod commute;
 pub mod contacts;
 pub mod csp_report;
 pub mod descriptions;
@@ -9,7 +8,6 @@ pub mod discovery;
 pub mod files;
 pub mod health;
 pub mod household;
-pub mod integrations;
 pub mod job_edit;
 pub mod jobs;
 pub mod onboarding;
@@ -44,7 +42,6 @@ route_modules!(
     ai,
     auth,
     comms,
-    commute,
     contacts,
     csp_report,
     descriptions,
@@ -52,7 +49,6 @@ route_modules!(
     files,
     health,
     household,
-    integrations,
     job_edit,
     jobs,
     onboarding,

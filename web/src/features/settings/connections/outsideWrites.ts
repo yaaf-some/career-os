@@ -5,7 +5,7 @@ import { request } from '@/api/core';
 export interface OutsideWrite {
   id: string;
   created_at: string;
-  kind: 'doc' | 'draft' | 'event' | 'linear';
+  kind: 'doc' | 'draft' | 'event';
   job_id: string | null;
   title: string;
   status: 'started' | 'done' | 'failed';
@@ -72,7 +72,6 @@ export const KIND_LABELS: Record<OutsideWrite['kind'], string> = {
   doc: 'Google Docs',
   draft: 'Gmail drafts',
   event: 'Calendar events',
-  linear: 'Linear issues',
 };
 
 export function folderUrl(id: string | null): string | null {

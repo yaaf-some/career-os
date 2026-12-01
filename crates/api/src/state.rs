@@ -17,7 +17,6 @@ use crate::{
         drive::DriveClient,
         gmail::GmailClient,
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
-        maps::MapsClient,
         scanner::ScannedJob,
     },
 };
@@ -32,11 +31,8 @@ pub struct AppState {
     pub gmail: GmailClient,
     pub drive: DriveClient,
     pub calendar: CalendarClient,
-    pub maps: MapsClient,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
-    /// Set when `LINEAR_API_KEY` and `LINEAR_TEAM_ID` are configured (JOB-6 PR C).
-    pub linear: Option<crate::integrations::linear::LinearClient>,
     /// Household users (JOB-15). Set on the router's base state only; the
     /// per-user states that handlers see have `None`.
     pub users: Option<Arc<crate::users::Registry>>,
@@ -46,7 +42,7 @@ pub type ScannerClientRef = crate::integrations::scanner::ScannerClient;
 
 #[cfg(test)]
 impl AppState {
-    /// State with default integration clients and no Google or Linear. New
+    /// State with default integration clients and no Google. New
     /// tests should start here and override fields as needed.
     pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
         Self {
@@ -58,10 +54,8 @@ impl AppState {
             gmail: GmailClient::new(),
             drive: DriveClient::new(),
             calendar: CalendarClient::new(),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         }
     }
 }

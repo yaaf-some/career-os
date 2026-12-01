@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { careerApi } from './client';
 import type {
   CalendarReminder,
-  CommutePreviewRequest,
   CreateSourceRequest,
   GmailDraft,
   QuickAddJobRequest,
@@ -19,11 +18,9 @@ export const queryKeys = {
   today: ['today'] as const,
   jobs: ['jobs'] as const,
   jobDetail: (id: string) => ['jobs', id] as const,
-  jobCommute: (id: string) => ['jobs', id, 'commute'] as const,
   tracker: ['tracker'] as const,
   sources: ['sources'] as const,
   settings: ['settings'] as const,
-  linearStatus: ['integrations', 'linear'] as const,
   syncRuns: ['sync-runs'] as const,
   profileStatus: ['profile', 'status'] as const,
 };
@@ -245,13 +242,6 @@ export function useSettingsQuery() {
   });
 }
 
-export function useLinearStatusQuery() {
-  return useQuery({
-    queryKey: queryKeys.linearStatus,
-    queryFn: () => careerApi.getLinearStatus(),
-  });
-}
-
 export function useUpdateSettingsMutation() {
   const qc = useQueryClient();
   return useMutation({
@@ -299,21 +289,6 @@ export function useGoogleAuthMutation() {
       void qc.invalidateQueries({ queryKey: queryKeys.googleAuthStatus });
       void qc.invalidateQueries({ queryKey: queryKeys.settings });
     },
-  });
-}
-
-export function useJobCommuteQuery(jobId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.jobCommute(jobId ?? 'none'),
-    queryFn: () => careerApi.getJobCommute(jobId as string),
-    enabled: Boolean(jobId) && enabled,
-    staleTime: 300_000,
-  });
-}
-
-export function useCommutePreviewMutation() {
-  return useMutation({
-    mutationFn: (payload: CommutePreviewRequest) => careerApi.previewCommute(payload),
   });
 }
 

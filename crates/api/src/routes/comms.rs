@@ -324,7 +324,6 @@ mod tests {
             drive::DriveClient,
             gmail::GmailClient,
             google_auth::{store_google_tokens, GoogleTokenResponse},
-            maps::MapsClient,
             scanner::ScannerClient,
         },
     };
@@ -414,10 +413,8 @@ mod tests {
                 format!("{google_base}/upload"),
             ),
             calendar: CalendarClient::new().with_base_url(google_base.to_string()),
-            maps: MapsClient::new(None),
             sync_lock: Default::default(),
             users: None,
-            linear: None,
         }
     }
 
