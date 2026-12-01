@@ -87,15 +87,7 @@ mod tests {
 
     use tokio::net::TcpListener;
 
-    use crate::{
-        ai::MockAiProvider,
-        config::AppConfig,
-        db::init_pool,
-        integrations::{
-            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient,
-            scanner::ScannerClient,
-        },
-    };
+    use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool};
 
     use axum::routing::get;
 
@@ -104,20 +96,14 @@ mod tests {
     #[tokio::test]
     async fn end_to_end_pipeline_ingest_score_triage_evaluate() {
         let pool = init_pool("sqlite::memory:").await.unwrap();
-        let state = AppState {
+        let state = AppState::for_test(
             pool,
-            config: Arc::new(AppConfig {
+            AppConfig {
                 scheduler_enabled: false,
                 ..AppConfig::default()
-            }),
-            ai: Arc::new(MockAiProvider),
-            cipher: None,
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new(),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        };
+            },
+            Arc::new(MockAiProvider),
+        );
 
         let app = build_router(state);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -224,17 +210,7 @@ mod tests {
         config: AppConfig,
     ) -> (String, sqlx::SqlitePool, AppState) {
         let pool = init_pool("sqlite::memory:").await.unwrap();
-        let state = AppState {
-            pool: pool.clone(),
-            config: Arc::new(config),
-            ai,
-            cipher: None,
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new(),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        };
+        let state = AppState::for_test(pool.clone(), config, ai);
         let app = build_router(state.clone());
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
@@ -873,26 +849,24 @@ mod tests {
         .await
         .unwrap();
 
-        let state = AppState {
-            pool: pool.clone(),
-            config: Arc::new(AppConfig {
-                scheduler_enabled: false,
-                data_dir: dir.clone(),
-                google_drive_projects_folder_id: Some("proj-folder-1".into()),
-                ..AppConfig::default()
-            }),
-            ai: Arc::new(crate::ai::local::OllamaProvider::new(
+        let mut config = AppConfig {
+            scheduler_enabled: false,
+            data_dir: dir.clone(),
+            ..AppConfig::default()
+        };
+        config.google.drive_projects_folder_id = Some("proj-folder-1".into());
+        let mut state = AppState::for_test(
+            pool.clone(),
+            config,
+            Arc::new(crate::ai::local::OllamaProvider::new(
                 ollama_url,
                 "qwen3.5:9b".into(),
                 1,
             )),
-            cipher: Some(cipher),
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new().with_bases(drive_base.clone(), drive_base),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        };
+        );
+        state.cipher = Some(cipher);
+        state.drive = crate::integrations::drive::DriveClient::new()
+            .with_bases(drive_base.clone(), drive_base);
 
         let app = build_router(state);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

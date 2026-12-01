@@ -7,7 +7,11 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::{IntoParams, ToSchema};
 
-use crate::{db::now_iso, error::AppError, state::AppState};
+use crate::{
+    db::{new_id, now_iso},
+    error::AppError,
+    state::AppState,
+};
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -450,6 +454,42 @@ pub async fn patch_tracker(
     Ok(Json(TrackerResponse {
         entries: list_tracker_entries(&state.pool).await?,
     }))
+}
+
+pub(crate) async fn ensure_job(state: &AppState, job_id: &str) -> Result<(), AppError> {
+    let exists: Option<String> = sqlx::query_scalar("SELECT id FROM jobs WHERE id = ?1")
+        .bind(job_id)
+        .fetch_optional(&state.pool)
+        .await?;
+    if exists.is_none() {
+        return Err(AppError::NotFound(format!("job {job_id} not found")));
+    }
+    Ok(())
+}
+
+/// The application for a job, created at `shortlisted` if missing.
+pub(crate) async fn ensure_application(state: &AppState, job_id: &str) -> Result<String, AppError> {
+    ensure_job(state, job_id).await?;
+    let inserted = sqlx::query(
+        "INSERT INTO applications (id, job_id, stage, updated_at) VALUES (?1, ?2, 'shortlisted', ?3)
+         ON CONFLICT(job_id) DO NOTHING",
+    )
+    .bind(new_id())
+    .bind(job_id)
+    .bind(now_iso())
+    .execute(&state.pool)
+    .await?;
+    if inserted.rows_affected() > 0 {
+        state
+            .record_job_event(job_id, "stage", None, "shortlisted")
+            .await?;
+    }
+    Ok(
+        sqlx::query_scalar("SELECT id FROM applications WHERE job_id = ?1")
+            .bind(job_id)
+            .fetch_one(&state.pool)
+            .await?,
+    )
 }
 
 pub fn router() -> axum::Router<AppState> {

@@ -45,7 +45,7 @@ pub async fn auth_user_middleware(
 
     if path == GOOGLE_CALLBACK_PATH
         && login.is_none()
-        && state.config.exempt_local_google_callback
+        && state.config.google.exempt_local_callback
         && remote_loopback
     {
         return next.run(req).await;

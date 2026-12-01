@@ -11,10 +11,16 @@ pub const ADMIN_LOGIN_VAR_OLD: &str = "ALLOWED_TAILSCALE_USER";
 
 #[derive(Debug, Clone)]
 pub struct AppConfig {
+    // ---- Server & storage ----
     pub bind_addr: String,
     pub database_url: String,
     pub static_dir: Option<String>,
     pub data_dir: PathBuf,
+    pub cors_origin: Option<String>,
+    pub scheduler_enabled: bool,
+    pub profile_summary: Option<String>,
+
+    // ---- Access & encryption ----
     /// The admin's login (`ALLOWED_AUTH_USER`, or the older
     /// `ALLOWED_TAILSCALE_USER`).
     pub allowed_auth_user: Option<String>,
@@ -27,25 +33,7 @@ pub struct AppConfig {
     /// An env problem found while reading the config (an invalid header name,
     /// two different admin logins). `validate_startup` refuses to start.
     pub env_error: Option<String>,
-    pub exempt_local_google_callback: bool,
     pub token_encryption_key: Option<String>,
-    pub ai_demo_mode: bool,
-    /// Local model settings (EVO-10). `AI_LOCAL_URL` unset means AI is off.
-    pub ai_local: LocalAiConfig,
-    pub discovery: DiscoveryRunConfig,
-    pub google_client_id: Option<String>,
-    pub google_client_secret: Option<String>,
-    pub google_redirect_uri: Option<String>,
-    pub google_drive_projects_folder_id: Option<String>,
-    pub google_drive_output_folder_id: Option<String>,
-    pub cors_origin: Option<String>,
-    pub scheduler_enabled: bool,
-    pub profile_summary: Option<String>,
-    /// Hours between scheduled Google syncs (`GOOGLE_SYNC_INTERVAL_HOURS`, 1–168, default 12).
-    pub google_sync_interval_hours: u64,
-    /// Scanner sidecar base URL (`SCANNER_URL`, e.g. `http://scanner:8081`).
-    /// ATS scans go through it so its title/location/experience filters apply.
-    pub scanner_url: Option<String>,
     /// `CAREER_OS_AUTH_OPEN` (JOB-15): every request acts as the admin, with no
     /// login check. Local tests and dev only; refused unless bound to loopback.
     /// `Default` (unit tests) has it on; `from_env` has it off unless set.
@@ -53,12 +41,84 @@ pub struct AppConfig {
     /// `CAREER_OS_TEST_LOGINS` (JOB-15): accept `example.com`-style logins.
     /// E2E only; refused unless bound to loopback.
     pub test_logins: bool,
+
+    // ---- AI ----
+    pub ai_demo_mode: bool,
+    /// Local model settings (EVO-10). `AI_LOCAL_URL` unset means AI is off.
+    pub ai_local: LocalAiConfig,
+
+    // ---- Discovery & scanner ----
+    pub discovery: DiscoveryRunConfig,
+    /// Scanner sidecar base URL (`SCANNER_URL`, e.g. `http://scanner:8081`).
+    /// ATS scans go through it so its title/location/experience filters apply.
+    pub scanner_url: Option<String>,
+
+    // ---- Google integration ----
+    pub google: GoogleConfig,
     /// Daily limits per user for writes outside the app (JOB-15 PR B).
     pub outside_write_limits: OutsideWriteLimits,
+}
+
+/// Google OAuth, Drive folders, and sync settings (JOB-6, JOB-15, JOB-16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GoogleConfig {
+    pub client_id: Option<String>,
+    pub client_secret: Option<String>,
+    pub redirect_uri: Option<String>,
+    pub drive_projects_folder_id: Option<String>,
+    pub drive_output_folder_id: Option<String>,
+    /// Hours between scheduled Google syncs (`GOOGLE_SYNC_INTERVAL_HOURS`, 1–168, default 12).
+    pub sync_interval_hours: u64,
     /// `GOOGLE_WRITES_ENABLED` (JOB-16): the kill switch for every write to
     /// Google (Docs, Gmail drafts, Calendar events, folders). Off unless the
     /// env value is `true`.
-    pub google_writes_enabled: bool,
+    pub writes_enabled: bool,
+    pub exempt_local_callback: bool,
+}
+
+impl Default for GoogleConfig {
+    fn default() -> Self {
+        Self {
+            client_id: None,
+            client_secret: None,
+            redirect_uri: None,
+            drive_projects_folder_id: None,
+            drive_output_folder_id: None,
+            sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
+            // Tests and dev builds write to fake Google; `from_env` is off by default.
+            writes_enabled: true,
+            exempt_local_callback: true,
+        }
+    }
+}
+
+impl GoogleConfig {
+    fn from_env() -> Self {
+        Self {
+            client_id: env_non_empty("GOOGLE_CLIENT_ID"),
+            client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
+            redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
+            drive_projects_folder_id: env_non_empty("GOOGLE_DRIVE_PROJECTS_FOLDER_ID"),
+            drive_output_folder_id: env_non_empty("GOOGLE_DRIVE_OUTPUT_FOLDER_ID"),
+            sync_interval_hours: parse_sync_interval(
+                env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
+            ),
+            writes_enabled: env_bool("GOOGLE_WRITES_ENABLED", false),
+            exempt_local_callback: env_bool("EXEMPT_LOCAL_GOOGLE_CALLBACK", true),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if let (Some(out), Some(projects)) = (
+            self.drive_output_folder_id.as_deref(),
+            self.drive_projects_folder_id.as_deref(),
+        ) {
+            if out == projects {
+                return Err("GOOGLE_DRIVE_OUTPUT_FOLDER_ID must differ from GOOGLE_DRIVE_PROJECTS_FOLDER_ID: generated Docs would be read back as your own reports".into());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// `OUTSIDE_WRITE_LIMIT_{DOCS,DRAFTS,EVENTS}`: writes per rolling 24
@@ -174,6 +234,16 @@ impl LocalAiConfig {
                 .map(|v| v.clamp(5, 100) as usize)
                 .unwrap_or(d.facts_top_k),
         }
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if is_cloud_model(&self.model) {
+            return Err(format!(
+                "AI_LOCAL_MODEL={} is an Ollama cloud model: prompts would leave this machine. Use a local model.",
+                self.model
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -296,30 +366,22 @@ impl Default for AppConfig {
             database_url: "sqlite://./data/career-os.db".to_string(),
             static_dir: None,
             data_dir: PathBuf::from("/data"),
+            cors_origin: None,
+            scheduler_enabled: true,
+            profile_summary: None,
             allowed_auth_user: None,
             allowed_auth_user_var: ADMIN_LOGIN_VAR,
             auth_user_header: HeaderName::from_static("tailscale-user-login"),
             env_error: None,
-            exempt_local_google_callback: true,
             token_encryption_key: None,
+            auth_open: true,
+            test_logins: false,
             ai_demo_mode: false,
             ai_local: LocalAiConfig::default(),
             discovery: DiscoveryRunConfig::default(),
-            google_client_id: None,
-            google_client_secret: None,
-            google_redirect_uri: None,
-            google_drive_projects_folder_id: None,
-            google_drive_output_folder_id: None,
-            cors_origin: None,
-            scheduler_enabled: true,
-            profile_summary: None,
-            google_sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
             scanner_url: None,
-            auth_open: true,
-            test_logins: false,
+            google: GoogleConfig::default(),
             outside_write_limits: OutsideWriteLimits::default(),
-            // Tests and dev builds write to fake Google; `from_env` is off by default.
-            google_writes_enabled: true,
         }
     }
 }
@@ -355,38 +417,36 @@ impl AppConfig {
             data_dir: env_non_empty("CAREER_OS_DATA_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from("/data")),
+            cors_origin: env_non_empty("CAREER_OS_CORS_ORIGIN"),
+            scheduler_enabled: env_bool("CAREER_OS_SCHEDULER_ENABLED", true),
+            profile_summary: env_non_empty("CAREER_OS_PROFILE_SUMMARY"),
             allowed_auth_user,
             allowed_auth_user_var,
             auth_user_header,
             env_error: (!env_errors.is_empty()).then(|| env_errors.join("; ")),
-            exempt_local_google_callback: env_bool("EXEMPT_LOCAL_GOOGLE_CALLBACK", true),
             token_encryption_key: env_non_empty("CAREER_OS_TOKEN_KEY")
                 .or_else(|| env_non_empty("TOKEN_ENCRYPTION_KEY")),
+            auth_open: env_bool("CAREER_OS_AUTH_OPEN", false),
+            test_logins: env_bool("CAREER_OS_TEST_LOGINS", false),
             ai_demo_mode: env_bool("AI_DEMO_MODE", false),
             ai_local: LocalAiConfig::from_env(),
             discovery: DiscoveryRunConfig::from_env(),
-            google_client_id: env_non_empty("GOOGLE_CLIENT_ID"),
-            google_client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
-            google_redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
-            google_drive_projects_folder_id: env_non_empty("GOOGLE_DRIVE_PROJECTS_FOLDER_ID"),
-            google_drive_output_folder_id: env_non_empty("GOOGLE_DRIVE_OUTPUT_FOLDER_ID"),
-            cors_origin: env_non_empty("CAREER_OS_CORS_ORIGIN"),
-            scheduler_enabled: env_bool("CAREER_OS_SCHEDULER_ENABLED", true),
-            profile_summary: env_non_empty("CAREER_OS_PROFILE_SUMMARY"),
             scanner_url: env_non_empty("SCANNER_URL"),
-            google_sync_interval_hours: parse_sync_interval(
-                env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
-            ),
-            auth_open: env_bool("CAREER_OS_AUTH_OPEN", false),
-            test_logins: env_bool("CAREER_OS_TEST_LOGINS", false),
+            google: GoogleConfig::from_env(),
             outside_write_limits: OutsideWriteLimits::from_env(),
-            google_writes_enabled: env_bool("GOOGLE_WRITES_ENABLED", false),
         }
     }
 
     /// Fail-closed start-up rules (JOB-15). Returns the reason the app must
     /// not start.
     pub fn validate_startup(&self) -> Result<(), String> {
+        self.validate_auth()?;
+        self.ai_local.validate()?;
+        self.google.validate()?;
+        Ok(())
+    }
+
+    fn validate_auth(&self) -> Result<(), String> {
         if let Some(err) = &self.env_error {
             return Err(err.clone());
         }
@@ -411,20 +471,6 @@ impl AppConfig {
                     "{} is a placeholder ({login}). Set it to your real Tailscale login.",
                     self.allowed_auth_user_var
                 ));
-            }
-        }
-        if is_cloud_model(&self.ai_local.model) {
-            return Err(format!(
-                "AI_LOCAL_MODEL={} is an Ollama cloud model: prompts would leave this machine. Use a local model.",
-                self.ai_local.model
-            ));
-        }
-        if let (Some(out), Some(projects)) = (
-            self.google_drive_output_folder_id.as_deref(),
-            self.google_drive_projects_folder_id.as_deref(),
-        ) {
-            if out == projects {
-                return Err("GOOGLE_DRIVE_OUTPUT_FOLDER_ID must differ from GOOGLE_DRIVE_PROJECTS_FOLDER_ID: generated Docs would be read back as your own reports".into());
             }
         }
         Ok(())
@@ -655,8 +701,11 @@ mod tests {
         assert!(test_logins_local.validate_startup().is_ok());
 
         let same_folders = AppConfig {
-            google_drive_output_folder_id: Some("f1".into()),
-            google_drive_projects_folder_id: Some("f1".into()),
+            google: GoogleConfig {
+                drive_output_folder_id: Some("f1".into()),
+                drive_projects_folder_id: Some("f1".into()),
+                ..GoogleConfig::default()
+            },
             ..prod(Some("owner@household.invalid"))
         };
         assert!(same_folders.validate_startup().is_err());

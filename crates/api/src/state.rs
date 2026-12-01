@@ -4,9 +4,8 @@ use sqlx::SqlitePool;
 
 use crate::{
     ai::{
-        doc_digest_user, job_score_user, job_score_vars, AiProvider, AiTask, DocDigestOutput,
-        JobScoreOutput, Outcome, ProjectDocDigest, Routed, TriageJobInput, TriageScoreItem, Wait,
-        AI_DISABLED_MESSAGE,
+        job_score_user, job_score_vars, AiProvider, AiTask, JobScoreOutput, Outcome,
+        ProjectDocDigest, Routed, TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
     },
     config::AppConfig,
     crypto::TokenCipher,
@@ -135,9 +134,9 @@ pub struct ScoreBatchOutcome {
 
 impl AppState {
     pub fn build_google_oauth_client(&self) -> Option<GoogleOAuthClient> {
-        let client_id = self.config.google_client_id.clone()?;
-        let client_secret = self.config.google_client_secret.clone()?;
-        let redirect_uri = self.config.google_redirect_uri.clone()?;
+        let client_id = self.config.google.client_id.clone()?;
+        let client_secret = self.config.google.client_secret.clone()?;
+        let redirect_uri = self.config.google.redirect_uri.clone()?;
         Some(GoogleOAuthClient::new(
             client_id,
             client_secret,
@@ -502,153 +501,10 @@ impl AppState {
             return Ok((0, 0));
         };
 
-        let threads = self
-            .gmail
-            .list_and_fetch_threads(
-                &access_token,
-                "label:inbox (interview OR application OR recruiter)",
-                20,
-            )
-            .await?;
-
-        let now = now_iso();
-        let mut gmail_count = 0_i64;
-        for thr in &threads {
-            let labels_json = serde_json::to_string(&thr.labels)
-                .map_err(|e| AppError::Internal(anyhow::anyhow!(e)))?;
-            sqlx::query(
-                r#"
-                INSERT INTO gmail_threads (
-                    id, thread_id, subject, from_email, labels_json, snippet,
-                    needs_reply, last_message_at, synced_at
-                )
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-                ON CONFLICT(thread_id) DO UPDATE SET
-                    subject = excluded.subject,
-                    from_email = excluded.from_email,
-                    labels_json = excluded.labels_json,
-                    snippet = excluded.snippet,
-                    needs_reply = excluded.needs_reply,
-                    last_message_at = excluded.last_message_at,
-                    synced_at = excluded.synced_at
-                "#,
-            )
-            .bind(new_id())
-            .bind(&thr.thread_id)
-            .bind(&thr.subject)
-            .bind(&thr.from_email)
-            .bind(labels_json)
-            .bind(&thr.snippet)
-            .bind(if thr.needs_reply { 1_i64 } else { 0_i64 })
-            .bind(&thr.last_message_at)
-            .bind(&now)
-            .execute(&self.pool)
-            .await?;
-            gmail_count += 1;
-        }
-
-        let time_min = now_iso();
-        let events = self
-            .calendar
-            .list_upcoming_events(&access_token, &time_min, CALENDAR_PAGE as u32)
-            .await?;
-
-        const CALENDAR_PAGE: usize = 20;
-        let mut cal_count = 0_i64;
-        let mut last_start: Option<String> = None;
-        for evt in &events {
-            let starts_at = crate::sync::calendar::normalize_event_time(
-                &evt.start
-                    .date_time
-                    .clone()
-                    .or_else(|| evt.start.date.clone())
-                    .unwrap_or_else(|| now.clone()),
-            );
-            let ends_at = crate::sync::calendar::normalize_event_time(
-                &evt.end
-                    .date_time
-                    .clone()
-                    .or_else(|| evt.end.date.clone())
-                    .unwrap_or_else(|| starts_at.clone()),
-            );
-            last_start = Some(starts_at.clone());
-            let title = evt
-                .summary
-                .clone()
-                .unwrap_or_else(|| "Calendar Event".to_string());
-            let kind = if title.to_ascii_lowercase().contains("prep") {
-                "prep"
-            } else if title.to_ascii_lowercase().contains("follow") {
-                "followup"
-            } else {
-                "interview"
-            };
-
-            sqlx::query(
-                r#"
-                INSERT INTO calendar_events (
-                    id, gcal_event_id, kind, title, starts_at, ends_at, html_link, created_at
-                )
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
-                ON CONFLICT(gcal_event_id) DO UPDATE SET
-                    title = excluded.title,
-                    starts_at = excluded.starts_at,
-                    ends_at = excluded.ends_at,
-                    html_link = excluded.html_link
-                "#,
-            )
-            .bind(new_id())
-            .bind(&evt.id)
-            .bind(kind)
-            .bind(title)
-            .bind(starts_at)
-            .bind(ends_at)
-            .bind(&evt.html_link)
-            .bind(&now)
-            .execute(&self.pool)
-            .await?;
-            cal_count += 1;
-        }
-
-        // Events deleted/cancelled in Google drop out of the list; remove them
-        // from the window Google actually returned (all upcoming if the page
-        // wasn't full, otherwise up to the last returned start).
-        let kept: Vec<String> = events.iter().map(|e| e.id.clone()).collect();
-        let window_end = (events.len() >= CALENDAR_PAGE)
-            .then_some(last_start)
-            .flatten();
-        crate::sync::calendar::prune_missing_events(
-            &self.pool,
-            &kept,
-            &time_min,
-            window_end.as_deref(),
-        )
-        .await?;
-
+        let gmail_count = crate::sync::gmail::sync_threads(self, &access_token).await?;
+        let cal_count = crate::sync::calendar::sync_events(self, &access_token).await?;
         crate::sync::link::relink_all(&self.pool).await?;
-
-        if let Err(err) =
-            crate::profile::drive_docs::sync_linked(self, &access_token, None, false).await
-        {
-            tracing::warn!(
-                error = %err,
-                "profile docs sync failed during google workspace sync"
-            );
-        }
-
-        if self
-            .config
-            .google_drive_projects_folder_id
-            .as_deref()
-            .is_some_and(|s| !s.trim().is_empty())
-        {
-            if let Err(err) = self.sync_project_docs(&access_token).await {
-                tracing::warn!(
-                    error = %err,
-                    "project docs sync failed during google workspace sync"
-                );
-            }
-        }
+        crate::sync::drive_docs::sync_workspace_docs(self, &access_token).await;
 
         Ok((gmail_count, cal_count))
     }
@@ -659,148 +515,7 @@ impl AppState {
         &self,
         access_token: &str,
     ) -> Result<ProjectDocsSyncOutcome, AppError> {
-        let Some(folder_id) = self
-            .config
-            .google_drive_projects_folder_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        else {
-            return Ok(ProjectDocsSyncOutcome::default());
-        };
-
-        let mut files = self
-            .drive
-            .list_files_in_folder(access_token, folder_id)
-            .await?;
-
-        // A linked profile doc has its own rules (psych-and-vibe never reaches a
-        // resume), so it is not also a project report if it sits in this folder.
-        let profile_doc_ids: Vec<String> =
-            sqlx::query_scalar("SELECT drive_file_id FROM profile_docs")
-                .fetch_all(&self.pool)
-                .await?;
-        // JOB-16: the app's own output never feeds back in as the owner's
-        // report. Tagged files are dropped by tag; older untagged ones by the
-        // IDs the app recorded when it made them.
-        let app_made_ids: Vec<String> = sqlx::query_scalar(
-            "SELECT drive_file_id FROM drive_artifacts
-             UNION SELECT target_id FROM outside_writes WHERE kind = 'doc' AND target_id IS NOT NULL",
-        )
-        .fetch_all(&self.pool)
-        .await?;
-        files.retain(|f| {
-            f.mime_type.as_deref() == Some("application/vnd.google-apps.document")
-                && !profile_doc_ids.contains(&f.id)
-                && !f.is_app_created()
-                && !app_made_ids.contains(&f.id)
-        });
-        // The listing above is complete (it errors otherwise), so anything not
-        // in it has left the folder and must stop feeding scoring and tailoring.
-        let keep: Vec<String> = files.iter().map(|f| f.id.clone()).collect();
-        crate::profile::drive_docs::prune_project_docs(&self.pool, &keep).await?;
-
-        let mut outcome = ProjectDocsSyncOutcome::default();
-        // Once the local model is down, the remaining digests wait for the next sync.
-        let mut ai_queued = false;
-
-        for file in files {
-            let existing: Option<(Option<String>, Option<String>)> = sqlx::query_as(
-                "SELECT modified_time, digest_json FROM project_docs WHERE drive_file_id = ?1",
-            )
-            .bind(&file.id)
-            .fetch_optional(&self.pool)
-            .await?;
-
-            let now = now_iso();
-            if let Some((prev_mod, prev_digest)) = &existing {
-                if *prev_mod == file.modified_time && prev_digest.is_some() {
-                    sqlx::query(
-                        "UPDATE project_docs SET title = ?1, drive_url = ?2, synced_at = ?3 WHERE drive_file_id = ?4",
-                    )
-                    .bind(&file.name)
-                    .bind(&file.web_view_link)
-                    .bind(&now)
-                    .bind(&file.id)
-                    .execute(&self.pool)
-                    .await?;
-                    outcome.skipped_unchanged += 1;
-                    continue;
-                }
-            }
-
-            let raw_markdown = self
-                .drive
-                .export_doc_markdown(access_token, &file.id)
-                .await?;
-            let modified_changed = existing
-                .as_ref()
-                .is_some_and(|(prev_mod, _)| *prev_mod != file.modified_time);
-
-            sqlx::query(
-                r#"
-                INSERT INTO project_docs (
-                    id, drive_file_id, title, drive_url, modified_time, raw_markdown, synced_at
-                )
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-                ON CONFLICT(drive_file_id) DO UPDATE SET
-                    title = excluded.title,
-                    drive_url = excluded.drive_url,
-                    modified_time = excluded.modified_time,
-                    raw_markdown = excluded.raw_markdown,
-                    digest_json = CASE WHEN ?8 THEN NULL ELSE project_docs.digest_json END,
-                    digested_at = CASE WHEN ?8 THEN NULL ELSE project_docs.digested_at END,
-                    synced_at = excluded.synced_at
-                "#,
-            )
-            .bind(new_id())
-            .bind(&file.id)
-            .bind(&file.name)
-            .bind(&file.web_view_link)
-            .bind(&file.modified_time)
-            .bind(&raw_markdown)
-            .bind(&now)
-            .bind(modified_changed)
-            .execute(&self.pool)
-            .await?;
-            outcome.docs_synced += 1;
-
-            let needs_digest = existing.is_none()
-                || modified_changed
-                || existing.is_some_and(|(_, d)| d.is_none());
-            if needs_digest && !ai_queued && self.ai.is_enabled() && !raw_markdown.trim().is_empty()
-            {
-                let user = doc_digest_user(&file.name, &raw_markdown);
-                match self
-                    .ai_complete::<DocDigestOutput>(&[], &user, None, Wait::Batch)
-                    .await
-                {
-                    Ok(Routed::Done(done)) => {
-                        let digest = ProjectDocDigest::from(done.value);
-                        if let Ok(digest_json) = serde_json::to_string(&digest) {
-                            sqlx::query(
-                                "UPDATE project_docs SET digest_json = ?1, digested_at = ?2 WHERE drive_file_id = ?3",
-                            )
-                            .bind(digest_json)
-                            .bind(now_iso())
-                            .bind(&file.id)
-                            .execute(&self.pool)
-                            .await?;
-                            outcome.docs_digested += 1;
-                        }
-                    }
-                    Ok(Routed::QueuedLocal { reason }) => {
-                        tracing::info!(%reason, "local AI unavailable; project doc digests wait for the next sync");
-                        ai_queued = true;
-                    }
-                    Err(err) => {
-                        tracing::warn!(title = %file.name, error = %err, "failed to digest project doc");
-                    }
-                }
-            }
-        }
-
-        Ok(outcome)
+        crate::sync::drive_docs::sync_project_docs(self, access_token).await
     }
 
     pub async fn load_project_doc_digests(&self) -> Vec<String> {

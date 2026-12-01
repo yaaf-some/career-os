@@ -4,7 +4,91 @@
 use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use sqlx::SqlitePool;
 
-use crate::error::AppError;
+use crate::{
+    db::{new_id, now_iso},
+    error::AppError,
+    state::AppState,
+};
+
+const CALENDAR_PAGE: usize = 20;
+
+/// Pulls upcoming Google Calendar events into `calendar_events` and prunes
+/// events deleted/cancelled in Google inside the returned window.
+pub async fn sync_events(state: &AppState, access_token: &str) -> Result<i64, AppError> {
+    let now = now_iso();
+    let time_min = now_iso();
+    let events = state
+        .calendar
+        .list_upcoming_events(access_token, &time_min, CALENDAR_PAGE as u32)
+        .await?;
+
+    let mut cal_count = 0_i64;
+    let mut last_start: Option<String> = None;
+    for evt in &events {
+        let starts_at = normalize_event_time(
+            &evt.start
+                .date_time
+                .clone()
+                .or_else(|| evt.start.date.clone())
+                .unwrap_or_else(|| now.clone()),
+        );
+        let ends_at = normalize_event_time(
+            &evt.end
+                .date_time
+                .clone()
+                .or_else(|| evt.end.date.clone())
+                .unwrap_or_else(|| starts_at.clone()),
+        );
+        last_start = Some(starts_at.clone());
+        let title = evt
+            .summary
+            .clone()
+            .unwrap_or_else(|| "Calendar Event".to_string());
+        let kind = if title.to_ascii_lowercase().contains("prep") {
+            "prep"
+        } else if title.to_ascii_lowercase().contains("follow") {
+            "followup"
+        } else {
+            "interview"
+        };
+
+        sqlx::query(
+            r#"
+            INSERT INTO calendar_events (
+                id, gcal_event_id, kind, title, starts_at, ends_at, html_link, created_at
+            )
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+            ON CONFLICT(gcal_event_id) DO UPDATE SET
+                title = excluded.title,
+                starts_at = excluded.starts_at,
+                ends_at = excluded.ends_at,
+                html_link = excluded.html_link
+            "#,
+        )
+        .bind(new_id())
+        .bind(&evt.id)
+        .bind(kind)
+        .bind(title)
+        .bind(starts_at)
+        .bind(ends_at)
+        .bind(&evt.html_link)
+        .bind(&now)
+        .execute(&state.pool)
+        .await?;
+        cal_count += 1;
+    }
+
+    // Events deleted/cancelled in Google drop out of the list; remove them
+    // from the window Google actually returned (all upcoming if the page
+    // wasn't full, otherwise up to the last returned start).
+    let kept: Vec<String> = events.iter().map(|e| e.id.clone()).collect();
+    let window_end = (events.len() >= CALENDAR_PAGE)
+        .then_some(last_start)
+        .flatten();
+    prune_missing_events(&state.pool, &kept, &time_min, window_end.as_deref()).await?;
+
+    Ok(cal_count)
+}
 
 /// Google returns `dateTime` with the calendar's offset (`…T19:00:00+02:00`) or
 /// an all-day `date` (`2026-11-29`). Stored times are UTC `…Z` so they compare

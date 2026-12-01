@@ -390,14 +390,8 @@ mod tests {
 
     use super::*;
     use crate::{
-        ai::MockAiProvider,
-        config::AppConfig,
-        crypto::TokenCipher,
-        db::init_pool,
-        integrations::{
-            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient,
-            scanner::ScannerClient,
-        },
+        ai::MockAiProvider, config::AppConfig, crypto::TokenCipher, db::init_pool,
+        integrations::drive::DriveClient,
     };
 
     async fn state_with_oauth_state(value: Option<&str>) -> AppState {
@@ -410,20 +404,14 @@ mod tests {
                 .await
                 .unwrap();
         }
-        AppState {
+        AppState::for_test(
             pool,
-            config: Arc::new(AppConfig {
+            AppConfig {
                 scheduler_enabled: false,
                 ..AppConfig::default()
-            }),
-            ai: Arc::new(MockAiProvider),
-            cipher: None,
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new(),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        }
+            },
+            Arc::new(MockAiProvider),
+        )
     }
 
     async fn location(state: AppState, query: GoogleAuthCallbackQuery) -> (u16, String) {

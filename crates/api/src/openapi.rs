@@ -59,6 +59,9 @@ mod tests {
         assert!(json.contains("/api/triage/{id}"));
         assert!(json.contains("/api/ai/evaluate/{job_id}"));
         assert!(json.contains("/api/jobs/{id}/tailor"));
+        assert!(json.contains("/api/jobs/{id}/email-draft"));
+        assert!(json.contains("/api/jobs/{id}/calendar-reminder"));
+        assert!(json.contains("CalendarReminderRequest"));
         assert!(json.contains("/api/ai/status") && json.contains("AiStatusResponse"));
     }
 }
