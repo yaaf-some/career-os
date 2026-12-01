@@ -74,12 +74,22 @@ export function AlertBanner({
               <span>{isReconnecting ? 'Opening…' : googleStatus?.connected ? 'Reconnect' : 'Sign in'}</span>
             </Button>
           ) : null}
-          <Link
-            to="/settings"
-            className="text-xs font-medium text-accent-strong hover:underline"
-          >
-            Settings
-          </Link>
+          {aiProblem ? (
+            <Link
+              to="/ai"
+              className="text-xs font-medium text-accent-strong hover:underline"
+            >
+              AI
+            </Link>
+          ) : null}
+          {googleNeedsAttention ? (
+            <Link
+              to="/settings"
+              className="text-xs font-medium text-accent-strong hover:underline"
+            >
+              Settings
+            </Link>
+          ) : null}
         </div>
       </div>
     </div>

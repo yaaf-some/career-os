@@ -114,8 +114,8 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
 
-    const section = await screen.findByTestId('local-ai-section');
-    expect(section.textContent).toContain('qwen3.5:9b');
+    // Local AI lives on its own /ai page now, not inside Settings.
+    expect(screen.queryByTestId('local-ai-section')).toBeNull();
     // Read-only: showing it writes nothing.
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
   });

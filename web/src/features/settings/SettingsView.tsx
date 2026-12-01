@@ -3,7 +3,6 @@ import { describeAiError } from '@/api/client';
 import { useMeQuery } from '@/features/onboarding/api';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
-import { LocalAiSection } from './ai/LocalAiSection';
 import { AppearanceSection } from './appearance/AppearanceSection';
 import { CommuteCard } from './connections/CommuteCard';
 import { GoogleCallbackNotice } from './connections/ConnectionsSection';
@@ -23,7 +22,7 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6" data-testid="settings-view">
-      <PageHeader title="Settings" subtitle="Look, scoring rules, AI and connections" />
+      <PageHeader title="Settings" subtitle="Look, scoring rules and connections" />
       <GoogleCallbackNotice />
       <div id="settings-appearance" className="scroll-mt-4">
         <AppearanceSection />
@@ -43,10 +42,7 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
           <div id="settings-rules" className="scroll-mt-4">
             <RulesSection />
           </div>
-          <div id="settings-ai" className="scroll-mt-4">
-            <LocalAiSection />
-          </div>
-                    <InsetGroup label="Job boards">
+          <InsetGroup label="Job boards">
             {onOpenSources ? (
               <button
                 type="button"

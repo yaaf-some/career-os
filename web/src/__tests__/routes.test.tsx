@@ -17,6 +17,7 @@ describe('routes', () => {
     ['/saved', '/saved'],
     ['/profile', '/profile'],
     ['/sources', '/sources'],
+    ['/ai', '/ai'],
     ['/settings', '/settings'],
     ['/jobs/abc', '/jobs/abc'],
   ])('%s stays at %s', async (href, pathname) => {

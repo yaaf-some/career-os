@@ -143,3 +143,4 @@ The values marked *(mockup)* in spec.md are tuned after the owner reviews the mo
   - `NewCard` keeps `text-2xl font-serif-title` on the card title so `uiContract.test.ts`'s serif rule stays intact.
   - `StatTile` remains in `components/ui/` because `QueueComplete` and `RescorePanel` still use it; `JobsView` replaced its 4-tile grid with horizontal status filter pills.
   - Desktop `JobPage` surfaces `DeepAnalysisSection` below `OverviewTab` (`hideFitSummary`) while keeping `FitScoreCard` and `CompanyScoutCard` in the sticky 320px right rail.
+  - AI control center moved out of `SettingsView` into its own `/ai` view (`features/ai/LocalAiView.tsx`) in `SECONDARY_NAV` (sidebar + mobile More sheet, Command Palette, StatusFooter, AlertBanner) with tabs for Providers (Claude, ChatGPT/Codex, Antigravity + `llama.cpp`/Ollama/MLX local runtime controls & models folder), Routing, Tuning, and live Activity per owner review.

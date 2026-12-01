@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   Briefcase,
   ChevronRight,
+  Cpu,
   Ellipsis,
   FolderOpen,
   Inbox,
@@ -37,7 +38,7 @@ import { Kbd, Sheet, SheetTitle } from '@/components/ui';
 import { goToGoogleSignIn } from '@/features/settings/connections/google';
 import { cn } from '@/lib/cn';
 
-export type NavPath = '/' | '/new' | '/saved' | '/profile' | '/sources' | '/settings';
+export type NavPath = '/' | '/new' | '/saved' | '/profile' | '/sources' | '/ai' | '/settings';
 
 interface NavItem {
   to: NavPath;
@@ -56,6 +57,7 @@ const PRIMARY_NAV: readonly NavItem[] = [
 const SECONDARY_NAV: readonly NavItem[] = [
   { to: '/profile', label: 'Profile', icon: FolderOpen },
   { to: '/sources', label: 'Sources', icon: Radio },
+  { to: '/ai', label: 'AI', icon: Cpu },
   { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
 ];
 
