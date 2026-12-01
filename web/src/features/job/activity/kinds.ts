@@ -37,11 +37,11 @@ export const REMINDER_STYLES: Record<ReminderKind, KindStyle> = {
 };
 
 const TRIAGE_TITLES: Record<string, string> = {
-  shortlisted: 'Saved in triage',
-  skipped: 'Skipped in triage',
-  blacklisted: 'Blocked in triage',
-  pending_triage: 'Sent back to triage',
-  pending_scoring: 'Sent back to triage',
+  shortlisted: 'Saved from New',
+  skipped: 'Skipped in New',
+  blacklisted: 'Blocked in New',
+  pending_triage: 'Sent back to New',
+  pending_scoring: 'Sent back to New',
 };
 
 const UNKNOWN: KindStyle = { label: 'Update', icon: Sparkles };
@@ -73,7 +73,7 @@ export function describeItem(item: TimelineItem): KindStyle & { title: string } 
         return { label: 'Follow-up', icon: Check, title: 'Follow-up done' };
       }
       return {
-        label: 'Triage',
+        label: 'New',
         icon: Bookmark,
         title: TRIAGE_TITLES[to] ?? `Triage: ${to.replaceAll('_', ' ')}`,
       };

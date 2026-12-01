@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, careerApi, describeAiError, toTriageRequest } from '@/api/client';
 import { jobDetailFromApi, type ApiJobDetailResponse } from '@/api/jobs';
 import type { AiStatusResponse } from '@/api/types';
 import { StatusFooter } from '@/components/StatusFooter';
-import { LocalAiSection } from '@/features/settings/ai/LocalAiSection';
+import { ToastProvider } from '@/components/ui';
+import { AI_CONFIG_KEY, readAiConfig } from '@/features/ai/aiConfig';
+import { LocalAiSection } from '@/features/ai/LocalAiSection';
+import { LocalAiView } from '@/features/ai/LocalAiView';
 import { aiState, formatDuration } from '@/lib/ai';
 import jobFixture from './fixtures/jobs.json';
 
@@ -53,12 +56,24 @@ function renderSection() {
   );
 }
 
+function renderView() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <ToastProvider>
+      <QueryClientProvider client={client}>
+        <LocalAiView />
+      </QueryClientProvider>
+    </ToastProvider>,
+  );
+}
+
 beforeEach(() => {
   vi.stubEnv('VITE_DEMO_MODE', 'false');
 });
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -88,15 +103,65 @@ describe('local model state', () => {
     expect(screen.getByTestId('status-footer-chip').textContent).toBe('Local AI: checking…');
   });
 
-  it('shows the model and the last day in Settings', async () => {
-    const calls = mockFetch(() => json(ready));
-    renderSection();
+  it('renders Providers, Routing, Tuning and Activity tabs on /ai and persists preferences', async () => {
+    const calls = mockFetch((url) => {
+      if (url === '/api/ai/status') return json(ready);
+      if (url === '/api/tailor/preferences') {
+        return json({ standing_instructions: 'Lead with Kubernetes metrics.' });
+      }
+      return json({});
+    });
+
+    renderView();
+    expect(screen.getByTestId('local-ai-view')).toBeTruthy();
+
+    // Providers tab: subscriptions + local runtime controls
+    expect(screen.getByTestId('ai-provider-claude')).toBeTruthy();
+    expect(screen.getByTestId('ai-provider-codex')).toBeTruthy();
+    expect(screen.getByTestId('ai-provider-antigravity')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'llama.cpp' }));
+    expect(readAiConfig().local.runtime).toBe('llama-cpp');
+    expect(readAiConfig().local.endpoint).toBe('http://127.0.0.1:8081');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Enable ChatGPT / Codex' }));
+    expect(JSON.parse(window.localStorage.getItem(AI_CONFIG_KEY) ?? '{}').subscriptions.codex.enabled).toBe(
+      true,
+    );
+
+    // Routing tab
+    fireEvent.click(screen.getByRole('tab', { name: 'Routing' }));
+    expect(await screen.findByTestId('ai-routing-tab')).toBeTruthy();
+    expect(screen.getByTestId('ai-route-tailor')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Use fallback' }));
+    expect(readAiConfig().busyPolicy).toBe('fallback');
+
+    // Tuning tab: live standing tailoring instructions
+    fireEvent.click(screen.getByRole('tab', { name: 'Tuning' }));
+    expect(await screen.findByTestId('ai-tuning-tab')).toBeTruthy();
+    const box = await screen.findByLabelText('Standing tailoring instructions');
+    await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe('Lead with Kubernetes metrics.'));
+    fireEvent.change(box, { target: { value: 'Lead with Rust and K8s metrics.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save instructions' }));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.url === '/api/tailor/preferences' &&
+            c.method === 'PUT' &&
+            (c.body as { standing_instructions?: string })?.standing_instructions ===
+              'Lead with Rust and K8s metrics.',
+        ),
+      ).toBe(true),
+    );
+
+    // Activity tab: live 24h status section
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
     const section = await screen.findByTestId('local-ai-section');
     expect(section.textContent).toContain('qwen3.5:9b');
     expect(section.textContent).toContain('Loaded · 6.5 GB');
     expect(section.textContent).toContain('job-score/v1, tailor/v1');
     expect(section.textContent).toContain('42 s');
-    expect(calls[0]).toMatchObject({ url: '/api/ai/status', method: 'GET' });
   });
 
   it('says how to turn AI on when it is off', async () => {

@@ -69,7 +69,7 @@ test.afterEach(async ({ request }, info) => {
 test('quick add takes a description and says when a job already exists', async ({ page }, info) => {
   const project = info.project.name;
   const company = companyFor(project);
-  await page.goto('/');
+  await page.goto('/saved');
   const open = () =>
     page.getByTestId('jobs-view').getByRole('button', { name: 'Add job', exact: true }).click();
   const fill = async (description: string) => {
@@ -90,7 +90,7 @@ test('quick add takes a description and says when a job already exists', async (
   await expect(page).toHaveURL(/\/jobs\//);
   await expect(page.getByTestId('job-page').getByText('Run the queue.')).toBeVisible();
 
-  await page.goto('/');
+  await page.goto('/saved');
   await open();
   await fill('A different description.');
   await page.getByRole('button', { name: 'Add to queue' }).click();
@@ -108,7 +108,7 @@ test('filters live in the URL, can be saved as a view, and survive Back', async 
   const project = info.project.name;
   const company = companyFor(project);
   await addJobs(request, company, project);
-  await page.goto('/');
+  await page.goto('/saved');
 
   await page.getByRole('searchbox', { name: 'Search jobs' }).fill(company);
   await expect(page.getByText(/^3 of \d+ jobs$/)).toBeVisible();
@@ -136,7 +136,7 @@ test('filters live in the URL, can be saved as a view, and survive Back', async 
   const chip = page.getByRole('button', { name: `${company} Lisbon`, exact: true });
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
 
-  await page.goto('/');
+  await page.goto('/saved');
   await chip.click();
   await expect(page).toHaveURL(/loc=lisbon/);
   await expect(page.getByText(/^1 of \d+ jobs$/)).toBeVisible();
@@ -158,7 +158,7 @@ test('bulk changes confirm, report, and archived jobs can be restored', async ({
   const project = info.project.name;
   const company = companyFor(project);
   await addJobs(request, company, project);
-  await page.goto(`/?q=${encodeURIComponent(company)}`);
+  await page.goto(`/saved?q=${encodeURIComponent(company)}`);
   await expect(page.getByText(/^3 of \d+ jobs$/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Select', exact: true }).click();
@@ -200,11 +200,11 @@ test('bulk changes confirm, report, and archived jobs can be restored', async ({
   await expect(page.getByText(/^0 of \d+ jobs$/)).toBeVisible();
 
   // Archived jobs leave the board too.
-  await page.goto(`/?view=pipeline&q=${encodeURIComponent(company)}`);
+  await page.goto(`/saved?view=pipeline&q=${encodeURIComponent(company)}`);
   await expect(page.getByTestId('tracker-view')).toBeVisible();
   await expect(page.getByTestId('board-card')).toHaveCount(0);
 
-  await page.goto(`/?archived=true&q=${encodeURIComponent(company)}`);
+  await page.goto(`/saved?archived=true&q=${encodeURIComponent(company)}`);
   await expect(page.getByText('3 of 3 archived jobs')).toBeVisible();
   await page.getByRole('button', { name: `Restore Alpha Engineer at ${company}` }).click();
   await expect(page.getByText('2 of 2 archived jobs')).toBeVisible();
@@ -254,28 +254,28 @@ test('cards move between stages by drag or menu, and a refused move rolls back',
     await request.patch('/api/tracker', { data: { jobId: job.id, stage: 'shortlisted' } });
   }
 
-  await page.goto(`/?view=pipeline&q=${encodeURIComponent(company)}`);
+  await page.goto(`/saved?view=pipeline&q=${encodeURIComponent(company)}`);
   const column = (name: string) => page.getByRole('region', { name: `${name} column` });
-  await expect(column('Saved').getByTestId('board-card')).toHaveCount(3);
+  await expect(column('Jobs').getByTestId('board-card')).toHaveCount(3);
   await shoot(page, 'board', project);
 
-  const card = column('Saved').getByTestId('board-card').filter({ hasText: 'Alpha Engineer' });
+  const card = column('Jobs').getByTestId('board-card').filter({ hasText: 'Alpha Engineer' });
   const handle = card.getByTestId('drag-handle');
   // Centred: "scroll if needed" would leave a handle under the phone's tab bar.
   await handle.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await handle.boundingBox())!;
   await drag(page, phone, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, async () => {
     // The dock appears once the drag starts, with every stage in reach.
-    const target = page.getByTestId('drop-dock').getByText('Interviewing');
+    const target = page.getByTestId('drop-dock').getByText('Interview');
     await expect(target).toBeVisible();
     await page.screenshot({ path: `artifacts/u1-dragging-${project}.png` });
     const t = (await target.boundingBox())!;
     return { x: t.x + t.width / 2, y: t.y + t.height / 2 };
   });
-  await expect(column('Interviewing').getByTestId('board-card')).toHaveCount(1);
+  await expect(column('Interview').getByTestId('board-card')).toHaveCount(1);
   await expect(page.getByTestId('drop-dock')).toHaveCount(0);
   await page.reload();
-  await expect(column('Interviewing').getByText('Alpha Engineer')).toBeVisible();
+  await expect(column('Interview').getByText('Alpha Engineer')).toBeVisible();
 
   // The stage menu does the same without dragging.
   await page
@@ -292,7 +292,7 @@ test('cards move between stages by drag or menu, and a refused move rolls back',
     .getByRole('combobox', { name: `Change stage for Gamma Analyst at ${company}` })
     .selectOption('offer');
   await expect(page.getByRole('alert')).toContainText('database is busy');
-  await expect(column('Saved').getByText('Gamma Analyst')).toBeVisible();
+  await expect(column('Jobs').getByText('Gamma Analyst')).toBeVisible();
   await expect(column('Offer').getByTestId('board-card')).toHaveCount(0);
   await page.unroute('**/api/tracker');
 
@@ -301,7 +301,7 @@ test('cards move between stages by drag or menu, and a refused move rolls back',
     const scroller = page.getByTestId('board-scroller');
     await scroller.evaluate((el) => el.scrollTo({ left: 0 }));
     await scroller.scrollIntoViewIfNeeded();
-    const area = (await column('Saved').boundingBox())!;
+    const area = (await column('Jobs').boundingBox())!;
     const from = { x: area.x + area.width - 60, y: area.y + 20 };
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.synthesizeScrollGesture', {

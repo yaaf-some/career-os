@@ -151,7 +151,7 @@ describe('activity helpers', () => {
     expect(describeItem(activity.timeline[1]).title).toBe('Moved to Applied');
     expect(
       describeItem({ ...activity.timeline[1], kind: 'triage', toValue: 'skipped' }).title,
-    ).toBe('Skipped in triage');
+    ).toBe('Skipped in New');
   });
 });
 

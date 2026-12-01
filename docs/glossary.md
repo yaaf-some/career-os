@@ -15,7 +15,13 @@
 - **App rules:** Targeting or skills saved from the app's forms (`profile_rules`, with revisions). They replace the matching YAML file.
 - **Linked Doc:** A Google Doc the app created from a profile file and now reads in its place (`profile_docs`).
 - **canonical_key:** A job's identity for deduplication, normally derived from its posting URL.
-- **Save / Skip:** The two triage verdicts. Applied is a pipeline stage set later.
+- **New (was Triage):** The queue of newly found jobs you decide on, at `/new`. UI words are agreed in `docs/design/README.md` § Terminology.
+- **Save / Skip:** The two verdicts in New. Save puts the job in the Jobs stage (verdict stored as `shortlisted`, stage as `saved`). Applied is a pipeline stage set later.
+- **Stage:** Where a saved job is in the pipeline: Jobs (API `saved`), Applied, Screen, Interview, Offer, or Archived. The pipeline is the jobs that have a stage. The **Saved** tab (`/saved`) lists every job as a List, or the pipeline as a Board.
+- **Fit:** A job's 0–100 match score, made of four parts: Role, Level, Company and Logistics. Company covers culture and researched company signals.
+- **Company scout (EVO-21):** The local agent that researches each company for the Company part of Fit. It picks its next step from a fixed list of actions, and code runs each one under the discovery fetch rules.
+- **Dealbreaker:** A rule in `targeting.yml` that rules a job out whatever its Fit.
+- **Profile:** The user's own sources (master resume, profile Docs, project digests) that tailoring writes from. Was the Files page.
 - **Version:** One tailoring run: the generated text, cited facts, model, prompt version, instructions and an optional label, with its two Google Docs. A flagged version has no Docs until you export it.
 - **Standing instructions:** Saved style preferences applied to every new version.
 - **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.

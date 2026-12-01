@@ -1,13 +1,13 @@
 import { Bookmark, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { formatMatchScore } from '@/api/jobs';
 import type { JobSummary } from '@/api/types';
-import { Monogram, PaperSheet } from '@/components/ui';
-import { scoreColor } from '@/lib/stages';
+import { FitPill, Monogram, PaperSheet } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import type { VerdictAction } from './api';
 import { relativeAge } from './queue';
 
-const rowButton = 'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-md';
+const rowButton =
+  'tap-control flex min-h-control min-w-control shrink-0 items-center justify-center rounded-md';
 const checkboxClass = 'h-5 w-5 accent-accent';
 
 function SelectAll({
@@ -39,7 +39,7 @@ function SelectAll({
   );
 }
 
-/** The fast way through: one tap per job, or select many and decide at once. */
+/** Queue list / desktop split-pane rail with quick actions and bulk selection. */
 export function TriageList({
   jobs,
   selected,
@@ -47,6 +47,9 @@ export function TriageList({
   onVerdict,
   onBulk,
   onOpen,
+  rail = false,
+  activeId = null,
+  onFocus,
 }: {
   jobs: JobSummary[];
   selected: ReadonlySet<string>;
@@ -54,6 +57,9 @@ export function TriageList({
   onVerdict: (action: VerdictAction, jobId: string) => void;
   onBulk: (action: VerdictAction, jobs: JobSummary[]) => void;
   onOpen: (jobId: string) => void;
+  rail?: boolean;
+  activeId?: string | null;
+  onFocus?: (jobId: string) => void;
 }) {
   // Only what is on screen: a filter must not leave hidden jobs selected for a bulk action.
   const chosen = jobs.filter((j) => selected.has(j.id));
@@ -63,6 +69,19 @@ export function TriageList({
     else next.delete(id);
     onSelectedChange(next);
   };
+
+  const activeRowRef = useRef<HTMLDivElement>(null);
+  const prevActiveId = useRef<string | null>(activeId);
+  useEffect(() => {
+    if (!rail || !activeId) {
+      prevActiveId.current = activeId;
+      return;
+    }
+    if (prevActiveId.current !== activeId) {
+      prevActiveId.current = activeId;
+      activeRowRef.current?.scrollIntoView?.({ block: 'nearest' });
+    }
+  }, [activeId, rail]);
 
   return (
     <div className="space-y-2" data-testid="triage-list">
@@ -95,9 +114,16 @@ export function TriageList({
       <PaperSheet className="divide-y divide-hairline overflow-hidden">
         {jobs.map((job) => {
           const age = relativeAge(job.postedAt ?? job.discoveredAt);
-          const color = scoreColor(job.matchScore);
+          const active = rail && job.id === activeId;
           return (
-            <div key={job.id} className="flex items-center gap-1 py-row pl-1 pr-2">
+            <div
+              key={job.id}
+              ref={active ? activeRowRef : undefined}
+              className={cn(
+                'flex items-center gap-1 py-row pl-1 pr-2 transition-colors',
+                active ? 'bg-accent-soft' : 'hover:bg-raised/45',
+              )}
+            >
               <label className="flex min-h-control min-w-control shrink-0 cursor-pointer items-center justify-center">
                 <input
                   type="checkbox"
@@ -109,26 +135,22 @@ export function TriageList({
               </label>
               <button
                 type="button"
-                onClick={() => onOpen(job.id)}
+                aria-current={active ? 'true' : undefined}
+                onClick={() => (rail ? onFocus?.(job.id) : onOpen(job.id))}
                 className="flex min-h-control-sm min-w-0 flex-1 items-center gap-3 text-left"
               >
-                <span className="hidden sm:block">
-                  <Monogram company={job.company} size="sm" />
-                </span>
+                {!rail ? (
+                  <span className="hidden sm:block">
+                    <Monogram company={job.company} size="sm" />
+                  </span>
+                ) : null}
                 <span className="block min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{job.title}</span>
                   <span className="block truncate text-xs text-muted">
                     {[job.company, job.location].filter(Boolean).join(' · ')}
                   </span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                    <span className="font-mono-meta inline-flex items-center gap-1 rounded-full bg-raised px-2 py-1 font-medium text-primary">
-                      <span
-                        aria-hidden="true"
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: color }}
-                      />
-                      {formatMatchScore(job.matchScore)}
-                    </span>
+                    <FitPill score={job.matchScore} size="sm" />
                     {job.dealbreakerReason ? (
                       <span className="font-medium text-bad">Dealbreaker</span>
                     ) : null}

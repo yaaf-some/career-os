@@ -16,12 +16,13 @@ export function searchJobs(jobs: JobSummary[], query: string): JobSummary[] {
 
 /** Sections the palette can jump to; each id is on the page's own wrapper. */
 export const SECTIONS = [
-  { page: '/files', id: 'files-google', label: 'Files: Google folders and inboxes', keywords: 'drive gmail drafts calendar output project reports folder' },
-  { page: '/files', id: 'files-generated', label: 'Files: Resumes and cover letters', keywords: 'generated documents tailored cv' },
-  { page: '/files', id: 'files-profile', label: 'Files: Your profile documents', keywords: 'profile identity project docs google docs' },
+  { page: '/profile', id: 'files-google', label: 'Profile: Google folders and inboxes', keywords: 'drive gmail drafts calendar output project reports folder' },
+  { page: '/profile', id: 'files-generated', label: 'Profile: Resumes and cover letters', keywords: 'generated documents tailored cv' },
+  { page: '/profile', id: 'files-profile', label: 'Profile: Your profile documents', keywords: 'profile identity project docs google docs' },
   { page: '/settings', id: 'settings-appearance', label: 'Settings: Appearance', keywords: 'theme accent color density compact dark light' },
   { page: '/settings', id: 'settings-rules', label: 'Settings: Scoring and search rules', keywords: 'targeting skills filter' },
-  { page: '/settings', id: 'settings-ai', label: 'Settings: Local AI', keywords: 'ollama model prompt status' },
+  { page: '/ai', id: 'ai-providers', label: 'AI: Subscriptions and local runtimes', keywords: 'claude codex chatgpt antigravity llama cpp ollama mlx model' },
+  { page: '/ai', id: 'ai-tabs', label: 'AI: Routing, tuning and activity', keywords: 'routing fallback standing instructions grounding cache status' },
   { page: '/settings', id: 'settings-google', label: 'Settings: Google account', keywords: 'oauth connect reconnect disconnect sync' },
   { page: '/settings', id: 'settings-commute', label: 'Settings: Commute and Maps', keywords: 'home travel drive transit' },
   { page: '/settings', id: 'settings-linear', label: 'Settings: Linear', keywords: 'issues tickets' },

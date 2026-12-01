@@ -7,10 +7,10 @@ export const WEIGHT_FIELDS: readonly {
   hint: string;
   color: string;
 }[] = [
-  { key: 'role_stack', label: 'Role and stack', hint: 'The work and tools match', color: 'var(--hue-1)' },
+  { key: 'role_stack', label: 'Role', hint: 'The work and the tools match', color: 'var(--hue-1)' },
   { key: 'level_reachability', label: 'Level', hint: 'You can realistically get it', color: 'var(--hue-3)' },
-  { key: 'vibe_culture', label: 'Culture', hint: 'How the team works', color: 'var(--hue-5)' },
-  { key: 'logistics_comp', label: 'Logistics and pay', hint: 'Location, visa, salary', color: 'var(--hue-7)' },
+  { key: 'vibe_culture', label: 'Company', hint: 'How the team works, and how the company is doing', color: 'var(--hue-5)' },
+  { key: 'logistics_comp', label: 'Logistics', hint: 'Location, visa and pay', color: 'var(--hue-7)' },
 ];
 
 export function weightTotal(weights: ScoringWeights): number {

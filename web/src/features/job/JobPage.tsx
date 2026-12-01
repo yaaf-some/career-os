@@ -2,15 +2,41 @@ import { ArrowLeft, Bookmark, ExternalLink, RotateCcw, X } from 'lucide-react';
 import { useJobDetailQuery, useTriageMutation, useUpdateTrackerMutation } from '@/api/queries';
 import type { JobDetail, TriageActionRequest } from '@/api/types';
 import { CommuteBadge } from '@/components/CommuteBadge';
-import { Badge, Button, Empty, Monogram, ScoreRing, Select, Skeleton, StageBadge, TabsList, TabsPanel, TabsRoot, TabsTab, useToast, ButtonLink, SourceLine } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  ButtonLink,
+  Empty,
+  FitPill,
+  Monogram,
+  PaperSheet,
+  Select,
+  Skeleton,
+  SourceLine,
+  StageBadge,
+  TabsList,
+  TabsPanel,
+  TabsRoot,
+  TabsTab,
+  useToast,
+} from '@/components/ui';
 import { sourceLabel } from '@/features/jobs/filters';
-import { relativeAge } from '@/features/triage/queue';
+import { relativeAge } from '@/features/new/queue';
 import { STAGES } from '@/lib/stages';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { ActivityTab } from './activity/ActivityTab';
 import { DocumentsTab } from './documents/DocumentsTab';
-import { FitTab } from './fit/FitTab';
+import { guardFlagLines, triageDetail } from './fit/api';
+import {
+  CompanyScoutCard,
+  DeepAnalysisSection,
+  FitScoreCard,
+  FitTab,
+  GuardFlagsNotice,
+} from './fit/FitTab';
+import { useRawJobQuery } from './overview/api';
 import { OverviewTab } from './overview/OverviewTab';
-import { JOB_TABS, type JobTab } from './tabs';
+import { DESKTOP_JOB_TABS, JOB_TABS, effectiveJobTab, type JobTab } from './tabs';
 
 const TAB_LABELS: Record<JobTab, string> = {
   overview: 'Overview',
@@ -64,9 +90,9 @@ function JobActions({ job }: { job: JobDetail }) {
               <span>Skip</span>
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('restore', `${job.company} is back in triage`)}>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => verdict('restore', `${job.company} is back in New`)}>
               <RotateCcw className="h-4 w-4" />
-              <span>Back to triage</span>
+              <span>Back to New</span>
             </Button>
           )}
         </>
@@ -79,7 +105,7 @@ function JobActions({ job }: { job: JobDetail }) {
   );
 }
 
-function JobHeader({ job }: { job: JobDetail }) {
+function JobHeader({ job, compact = false }: { job: JobDetail; compact?: boolean }) {
   const found = relativeAge(job.discoveredAt);
   return (
     <header className="paper-sheet space-y-4 rounded-lg p-4">
@@ -99,9 +125,9 @@ function JobHeader({ job }: { job: JobDetail }) {
             className="mt-1"
           />
         </div>
-        <ScoreRing score={job.matchScore} size={56} />
+        {compact ? null : <FitPill score={job.matchScore} />}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
         {job.inPipeline ? <StageBadge stage={job.stage} /> : null}
         {!job.inPipeline && job.triageStatus === 'skipped' ? <Badge>Skipped</Badge> : null}
         {!job.inPipeline && job.triageStatus === 'pending' ? (
@@ -110,10 +136,88 @@ function JobHeader({ job }: { job: JobDetail }) {
         {job.dealbreakerReason ? (
           <Badge variant="danger">Dealbreaker: {job.dealbreakerReason}</Badge>
         ) : null}
-        <CommuteBadge jobId={job.id} remotePolicy={job.remotePolicy} compact />
+        {compact ? null : (
+          <CommuteBadge jobId={job.id} remotePolicy={job.remotePolicy} compact />
+        )}
       </div>
-      <JobActions job={job} />
+      {compact ? null : <JobActions job={job} />}
     </header>
+  );
+}
+
+function JobWorkspace({
+  job,
+  tab,
+  isDesktop,
+  onTabChange,
+  onBack,
+}: {
+  job: JobDetail;
+  tab: JobTab;
+  isDesktop: boolean;
+  onTabChange: (tab: JobTab) => void;
+  onBack: () => void;
+}) {
+  const raw = useRawJobQuery(job.id);
+  const activeTab = effectiveJobTab(tab, isDesktop);
+  const visibleTabs = isDesktop ? DESKTOP_JOB_TABS : JOB_TABS;
+  const detail = triageDetail(raw.data?.job);
+  const guardLines = guardFlagLines(raw.data?.job.guard_flags_json);
+
+  const mainColumn = (
+    <div className="min-w-0 space-y-6">
+      <JobHeader job={job} compact={isDesktop} />
+      <TabsRoot value={activeTab} onValueChange={(next) => onTabChange(next as JobTab)}>
+        <TabsList className="overflow-x-auto">
+          {visibleTabs.map((id) => (
+            <TabsTab key={id} value={id} className="shrink-0 px-1 text-sm">
+              {TAB_LABELS[id]}
+            </TabsTab>
+          ))}
+        </TabsList>
+        {/* Panels stay mounted so unsaved drafts survive switching tabs. */}
+        <TabsPanel value="overview" keepMounted className="pt-5">
+          {isDesktop ? (
+            <div className="space-y-4">
+              <OverviewTab job={job} onDeleted={onBack} hideFitSummary />
+              <DeepAnalysisSection job={job} />
+            </div>
+          ) : (
+            <OverviewTab job={job} onDeleted={onBack} />
+          )}
+        </TabsPanel>
+        {isDesktop ? null : (
+          <TabsPanel value="fit" keepMounted className="pt-5">
+            <FitTab job={job} />
+          </TabsPanel>
+        )}
+        <TabsPanel value="activity" keepMounted className="pt-5">
+          <ActivityTab job={job} />
+        </TabsPanel>
+        <TabsPanel value="documents" keepMounted className="pt-5">
+          <DocumentsTab job={job} />
+        </TabsPanel>
+      </TabsRoot>
+    </div>
+  );
+
+  if (!isDesktop) return mainColumn;
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-6">
+      {mainColumn}
+      <aside data-testid="job-rail" className="sticky top-6 space-y-4">
+        <PaperSheet className="space-y-3 p-4">
+          <JobActions job={job} />
+          <div>
+            <CommuteBadge jobId={job.id} remotePolicy={job.remotePolicy} compact />
+          </div>
+        </PaperSheet>
+        <FitScoreCard job={job} detail={detail} />
+        <GuardFlagsNotice lines={guardLines} />
+        <CompanyScoutCard />
+      </aside>
+    </div>
   );
 }
 
@@ -129,10 +233,11 @@ export function JobPage({
   onBack: () => void;
 }) {
   const detailQuery = useJobDetailQuery(jobId);
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const job = detailQuery.data;
 
   return (
-    <div className="mx-auto max-w-[760px] space-y-6" data-testid="job-page">
+    <div className="space-y-6" data-testid="job-page">
       <button
         type="button"
         onClick={onBack}
@@ -152,31 +257,14 @@ export function JobPage({
         />
       ) : (
         // Keyed by job so no form or mutation state carries to another job.
-        <div key={job.id} className="space-y-6">
-          <JobHeader job={job} />
-          <TabsRoot value={tab} onValueChange={(next) => onTabChange(next as JobTab)}>
-            <TabsList className="overflow-x-auto">
-              {JOB_TABS.map((id) => (
-                <TabsTab key={id} value={id} className="shrink-0 px-1 text-sm">
-                  {TAB_LABELS[id]}
-                </TabsTab>
-              ))}
-            </TabsList>
-            {/* Panels stay mounted so unsaved drafts survive switching tabs. */}
-            <TabsPanel value="overview" keepMounted className="pt-5">
-              <OverviewTab job={job} onDeleted={onBack} />
-            </TabsPanel>
-            <TabsPanel value="fit" keepMounted className="pt-5">
-              <FitTab job={job} />
-            </TabsPanel>
-            <TabsPanel value="activity" keepMounted className="pt-5">
-              <ActivityTab job={job} />
-            </TabsPanel>
-            <TabsPanel value="documents" keepMounted className="pt-5">
-              <DocumentsTab job={job} />
-            </TabsPanel>
-          </TabsRoot>
-        </div>
+        <JobWorkspace
+          key={job.id}
+          job={job}
+          tab={tab}
+          isDesktop={isDesktop}
+          onTabChange={onTabChange}
+          onBack={onBack}
+        />
       )}
     </div>
   );

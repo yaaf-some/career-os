@@ -3,24 +3,34 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useJobsQuery } from '@/api/queries';
 import type { JobSummary } from '@/api/types';
 import { useAppActions } from '@/components/AppShell';
-import { Button, Empty, Input, Notice, PageHeader, ScoreRing, SegmentedControl, Sheet, SheetClose, SheetTitle, Skeleton, Switch, buttonClass } from '@/components/ui';
+import {
+  Button,
+  Empty,
+  FitPill,
+  Input,
+  Notice,
+  PageHeader,
+  SegmentedControl,
+  Sheet,
+  SheetClose,
+  SheetTitle,
+  Skeleton,
+  Switch,
+  buttonClass,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { ActionDock } from './ActionDock';
 import type { VerdictAction } from './api';
 import { canAnimate, CardStack, type CardExit } from './CardStack';
-import {
-  readPrefs,
-  sortAndFilter,
-  writePrefs,
-  type QueuePrefs,
-  type SortKey,
-  type TriageMode,
-} from './queue';
+import { NewCard } from './NewCard';
+import { readPrefs, sortAndFilter, writePrefs, type QueuePrefs, type SortKey } from './queue';
 import { QueueComplete } from './QueueComplete';
 import { TriageList } from './TriageList';
 import { UndoHistory } from './UndoHistory';
 import { describeEntry, useVerdicts, type BulkFailure } from './verdictStore';
 
-const headerButton = buttonClass('secondary', 'icon', 'relative h-control w-control');
+const headerButton = buttonClass('secondary', 'icon', 'relative min-h-control min-w-control');
 
 /** True while a keystroke belongs to a field, a dialog or the browser. */
 function shortcutBlocked(e: KeyboardEvent): boolean {
@@ -33,13 +43,14 @@ function shortcutBlocked(e: KeyboardEvent): boolean {
   return Boolean(document.querySelector('[role="dialog"], [role="alertdialog"]'));
 }
 
-export function TriageView({
+export function NewView({
   onSelectRole,
   undoDelayMs = 3500,
 }: {
   onSelectRole: (jobId: string) => void;
   undoDelayMs?: number;
 }) {
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
   const jobsQuery = useJobsQuery();
   const { openQuickAdd } = useAppActions();
   const { hidden, history, saved, skipped, commit, commitBulk, undo } = useVerdicts();
@@ -67,6 +78,10 @@ export function TriageView({
     lastIndex.current = 0;
     setFocusId(null);
   };
+
+  useEffect(() => {
+    if (isDesktop) setExits([]);
+  }, [isDesktop]);
 
   const queue = useMemo(
     () =>
@@ -100,14 +115,13 @@ export function TriageView({
     if (currentId !== focusId) setFocusId(currentId);
   }, [currentId, focusId, index]);
 
-  const mode: TriageMode = prefs.mode;
   const decidedCount = saved + skipped;
   const progress =
     decidedCount + queue.length > 0 ? (decidedCount / (decidedCount + queue.length)) * 100 : 0;
   const latest = history.find((e) => e.status !== 'undoing');
   const filtering = query.trim() !== '' || prefs.hideDealbreakers;
-  // The last card still gets to fly off before anything replaces the stack.
-  const flying = mode === 'deck' && exits.length > 0;
+  // On mobile, the last card still gets to fly off before anything replaces the stack.
+  const flying = !isDesktop && exits.length > 0;
 
   const decide = useCallback(
     (action: VerdictAction, jobId: string, offset = 0) => {
@@ -116,12 +130,12 @@ export function TriageView({
       setFailures([]);
       if (jobId !== currentId) return;
       setFocusId(nextId);
-      if (mode === 'deck' && canAnimate()) {
+      if (!isDesktop && canAnimate()) {
         const exit = { key: ++exitKey.current, job, action, offset };
         setExits((prev) => [...prev.slice(-2), exit]);
       }
     },
-    [commit, currentId, jobs, mode, nextId, undoDelayMs],
+    [commit, currentId, isDesktop, jobs, nextId, undoDelayMs],
   );
   const removeExit = useCallback(
     (key: number) => setExits((prev) => prev.filter((e) => e.key !== key)),
@@ -164,16 +178,20 @@ export function TriageView({
         undoLatest();
         return;
       }
-      if (mode !== 'deck' || !currentId) return;
+      if (!currentId) return;
       if (key === 's' || key === 'x') {
         e.preventDefault();
         decide(key === 's' ? 'shortlist' : 'skip', currentId);
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      } else if (key === 'j' || e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         e.preventDefault();
-        browse(e.key === 'ArrowRight' ? 1 : -1);
+        browse(1);
+      } else if (key === 'k' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        browse(-1);
       } else if (e.key === 'Enter') {
-        // On a focused button or link, Enter already means that control.
-        const control = 'button, a, summary, [role="button"], [role="switch"]';
+        // On a focused control, Enter already triggers that control.
+        const control =
+          'button, a, input, summary, [role="button"], [role="switch"], [role="checkbox"]';
         if (document.activeElement?.closest(control)) return;
         e.preventDefault();
         onSelectRole(currentId);
@@ -181,10 +199,12 @@ export function TriageView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [browse, currentId, decide, mode, onSelectRole, undoLatest]);
+  }, [browse, currentId, decide, onSelectRole, undoLatest]);
 
   const left =
-    jobs.length === queue.length ? `${queue.length} left` : `${jobs.length} of ${queue.length} shown`;
+    jobs.length === queue.length
+      ? `${queue.length} left`
+      : `${jobs.length} of ${queue.length} shown`;
   const lastVerdict = latest ? (
     <p role="status" className="min-w-0 truncate text-sm text-secondary">
       {describeEntry(latest)}
@@ -192,25 +212,11 @@ export function TriageView({
   ) : null;
 
   return (
-    <div className="mx-auto flex max-w-[680px] flex-col gap-3" data-testid="triage-view">
-      <PageHeader
-        title="Triage"
-        actions={
-          <SegmentedControl<TriageMode>
-            ariaLabel="Triage view mode"
-            value={mode}
-            onValueChange={(m) => {
-              setExits([]);
-              changePrefs({ mode: m });
-            }}
-            options={[
-              { value: 'deck', label: 'Deck' },
-              { value: 'list', label: 'List' },
-            ]}
-            className="[&>button]:min-w-16"
-          />
-        }
-      />
+    <div
+      className={cn('flex flex-col gap-3', !isDesktop && 'mx-auto max-w-xl')}
+      data-testid="triage-view"
+    >
+      <PageHeader title="New jobs" />
 
       <div className="flex items-center justify-between gap-2">
         <p className="min-w-0 text-xs text-secondary" data-testid="triage-counts">
@@ -222,17 +228,24 @@ export function TriageView({
           ) : null}
         </p>
         <div className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={openQuickAdd} aria-label="Add job URL" className={headerButton}>
-            <Plus className="h-4 w-4" />
-          </button>
           <button
             type="button"
-            onClick={() => setBrowserOpen(true)}
-            aria-label="Browse queue"
+            onClick={openQuickAdd}
+            aria-label="Add job URL"
             className={headerButton}
           >
-            <List className="h-4 w-4" />
+            <Plus className="h-4 w-4" />
           </button>
+          {!isDesktop ? (
+            <button
+              type="button"
+              onClick={() => setBrowserOpen(true)}
+              aria-label="Browse queue"
+              className={headerButton}
+            >
+              <List className="h-4 w-4" />
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => setHistoryOpen(true)}
@@ -320,14 +333,25 @@ export function TriageView({
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setFailures([])} className="mt-1 min-h-control-sm font-medium underline">
+          <button
+            type="button"
+            onClick={() => setFailures([])}
+            className="mt-1 min-h-control-sm font-medium underline"
+          >
             Dismiss
           </button>
         </Notice>
       ) : null}
 
       {jobsQuery.isLoading ? (
-        <Skeleton className="h-96 w-full rounded-lg" />
+        isDesktop ? (
+          <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-4">
+            <Skeleton className="h-96 w-full rounded-lg" />
+            <Skeleton className="h-96 w-full rounded-lg" />
+          </div>
+        ) : (
+          <Skeleton className="h-96 w-full rounded-lg" />
+        )
       ) : jobsQuery.isError && !jobsQuery.data ? (
         <Empty
           title="Could not load your jobs"
@@ -368,26 +392,47 @@ export function TriageView({
             </Button>
           }
         />
-      ) : mode === 'list' ? (
-        <>
-          <TriageList
-            jobs={jobs}
-            selected={selected}
-            onSelectedChange={setSelected}
-            onVerdict={decide}
-            onBulk={(action, chosen) => void decideMany(action, chosen)}
-            onOpen={onSelectRole}
-          />
-          {latest ? (
-            <div className="paper-sheet sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-lg py-2 pl-4 pr-2 md:bottom-3">
-              {lastVerdict}
-              <Button className="shrink-0" onClick={undoLatest} aria-label="Undo">
-                <Undo2 className="h-4 w-4" />
-                Undo
-              </Button>
-            </div>
-          ) : null}
-        </>
+      ) : isDesktop ? (
+        <div className="grid grid-cols-[340px_minmax(0,1fr)] items-start gap-4">
+          <div className="max-h-[calc(100dvh-13rem)] overflow-y-auto pr-1">
+            <TriageList
+              rail
+              activeId={currentId}
+              jobs={jobs}
+              selected={selected}
+              onSelectedChange={setSelected}
+              onFocus={setFocusId}
+              onVerdict={decide}
+              onBulk={(action, chosen) => void decideMany(action, chosen)}
+              onOpen={onSelectRole}
+            />
+          </div>
+          <div className="space-y-3">
+            {current ? (
+              <>
+                <NewCard
+                  job={current}
+                  isTop
+                  draggable={false}
+                  onOpen={() => onSelectRole(current.id)}
+                />
+                <ActionDock
+                  floating={false}
+                  status={lastVerdict}
+                  position={index + 1}
+                  total={jobs.length}
+                  canUndo={Boolean(latest)}
+                  onPrevious={() => browse(-1)}
+                  onNext={() => browse(1)}
+                  onSkip={() => decide('skip', current.id)}
+                  onOpen={() => onSelectRole(current.id)}
+                  onSave={() => decide('shortlist', current.id)}
+                  onUndo={undoLatest}
+                />
+              </>
+            ) : null}
+          </div>
+        </div>
       ) : current || flying ? (
         <>
           {/* Cards slide to the screen edge without making the page scroll sideways. */}
@@ -405,9 +450,10 @@ export function TriageView({
           {current ? (
             <div
               ref={dockRef}
-              className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 -mx-2 bg-canvas px-2 pb-1 md:bottom-0"
+              className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 md:bottom-4"
             >
               <ActionDock
+                floating
                 status={lastVerdict}
                 position={index + 1}
                 total={jobs.length}
@@ -415,6 +461,7 @@ export function TriageView({
                 onPrevious={() => browse(-1)}
                 onNext={() => browse(1)}
                 onSkip={() => decide('skip', current.id)}
+                onOpen={() => onSelectRole(current.id)}
                 onSave={() => decide('shortlist', current.id)}
                 onUndo={undoLatest}
               />
@@ -430,49 +477,46 @@ export function TriageView({
         onUndo={(key) => void takeBack(key)}
       />
 
-      <Sheet
-        open={browserOpen}
-        onOpenChange={setBrowserOpen}
-        ariaLabel="Queue browser"
-        maxWidthClass="md:max-w-md"
-      >
-        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-          <div className="flex items-center justify-between">
-            <SheetTitle className="text-sm font-medium">Queue browser</SheetTitle>
-            <SheetClose className={buttonClass('tonal')}>
-              Done
-            </SheetClose>
-          </div>
-          <div className="paper-sheet min-h-0 flex-1 divide-y divide-hairline overflow-y-auto rounded-lg">
-            {jobs.length === 0 ? (
-              <div className="p-6 text-center text-xs text-muted">
-                No jobs waiting for review
-              </div>
-            ) : (
-              jobs.map((j) => (
-                <button
-                  key={j.id}
-                  type="button"
-                  onClick={() => {
-                    setFocusId(j.id);
-                    changePrefs({ mode: 'deck' });
-                    setBrowserOpen(false);
-                  }}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-row text-left hover:bg-raised/45"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{j.title}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {[j.company, j.location].filter(Boolean).join(' · ')}
+      {!isDesktop ? (
+        <Sheet
+          open={browserOpen}
+          onOpenChange={setBrowserOpen}
+          ariaLabel="Queue browser"
+          maxWidthClass="md:max-w-md"
+        >
+          <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+            <div className="flex items-center justify-between">
+              <SheetTitle className="text-sm font-medium">Queue browser</SheetTitle>
+              <SheetClose className={buttonClass('tonal')}>Done</SheetClose>
+            </div>
+            <div className="paper-sheet min-h-0 flex-1 divide-y divide-hairline overflow-y-auto rounded-lg">
+              {jobs.length === 0 ? (
+                <div className="p-6 text-center text-xs text-muted">No jobs waiting for review</div>
+              ) : (
+                jobs.map((j) => (
+                  <button
+                    key={j.id}
+                    type="button"
+                    onClick={() => {
+                      setFocusId(j.id);
+                      setBrowserOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-row text-left hover:bg-raised/45"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{j.title}</span>
+                      <span className="block truncate text-xs text-muted">
+                        {[j.company, j.location].filter(Boolean).join(' · ')}
+                      </span>
                     </span>
-                  </span>
-                  <ScoreRing score={j.matchScore} size={36} />
-                </button>
-              ))
-            )}
+                    <FitPill score={j.matchScore} size="sm" />
+                  </button>
+                ))
+              )}
+            </div>
           </div>
-        </div>
-      </Sheet>
+        </Sheet>
+      ) : null}
     </div>
   );
 }

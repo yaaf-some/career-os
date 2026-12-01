@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useJobsQuery } from '@/api/queries';
 import type { JobSummary } from '@/api/types';
 import { useAppActions } from '@/components/AppShell';
@@ -7,16 +7,16 @@ import {
   Badge,
   Button,
   Empty,
+  FitPill,
   Monogram,
   Notice,
   PageHeader,
-  ScoreRing,
   SegmentedControl,
   Skeleton,
   StageBadge,
-  StatTile,
   useToast,
 } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { BulkBar, type BulkPlan } from './BulkBar';
 import { JobFilters } from './JobFilters';
 import { TrackerView } from './PipelineView';
@@ -57,6 +57,31 @@ function followUpLabel(iso: string): string {
 }
 
 function JobRowBody({ job }: { job: JobSummary }) {
+  const indicators: ReactNode[] = [];
+  if (job.inPipeline) {
+    indicators.push(<StageBadge key="stage" stage={job.stage} />);
+  } else if (job.archivedAt) {
+    indicators.push(<Badge key="archived">Archived</Badge>);
+  } else if (job.triageStatus === 'skipped') {
+    indicators.push(<Badge key="skipped">Skipped</Badge>);
+  } else if (job.triageStatus === 'rejected') {
+    indicators.push(<Badge key="rejected">Blacklisted</Badge>);
+  }
+  if (job.dealbreakerReason) {
+    indicators.push(
+      <Badge key="dealbreaker" variant="danger">
+        Dealbreaker
+      </Badge>,
+    );
+  } else if (job.nextFollowUpAt) {
+    indicators.push(
+      <Badge key="followup">Follow up {followUpLabel(job.nextFollowUpAt)}</Badge>,
+    );
+  }
+  if (job.inPipeline && job.archivedAt) {
+    indicators.push(<Badge key="archived">Archived</Badge>);
+  }
+
   return (
     <>
       <Monogram company={job.company} />
@@ -67,21 +92,11 @@ function JobRowBody({ job }: { job: JobSummary }) {
         <span className="block truncate text-xs text-muted">
           {[job.company, job.location, job.compensation].filter(Boolean).join(' · ')}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-2 empty:hidden">
-          {job.inPipeline ? <StageBadge stage={job.stage} /> : null}
-          {!job.inPipeline && job.triageStatus === 'skipped' ? <Badge>Skipped</Badge> : null}
-          {!job.inPipeline && job.triageStatus === 'rejected' ? <Badge>Blacklisted</Badge> : null}
-          {job.archivedAt ? <Badge>Archived</Badge> : null}
-          {job.dealbreakerReason ? <Badge variant="danger">Dealbreaker</Badge> : null}
-          {job.nextFollowUpAt ? <Badge>Follow up {followUpLabel(job.nextFollowUpAt)}</Badge> : null}
-          {job.tags.map((tag) => (
-            <Badge key={tag} variant="brand">
-              {tag}
-            </Badge>
-          ))}
-        </span>
       </span>
-      <ScoreRing score={job.matchScore} />
+      <span className="flex shrink-0 items-center gap-2">
+        {indicators.slice(0, 2)}
+        <FitPill score={job.matchScore} />
+      </span>
     </>
   );
 }
@@ -197,13 +212,10 @@ export function JobsView({
     });
 
   return (
-    <div
-      className={`mx-auto space-y-4 ${board ? 'max-w-full' : 'max-w-[860px]'}`}
-      data-testid="jobs-view"
-    >
+    <div className="w-full space-y-4" data-testid="jobs-view">
       <PageHeader
-        title="Jobs"
-        subtitle={loadedJobs ? `${loadedJobs.length} roles you are tracking` : undefined}
+        title="Saved"
+        subtitle={loadedJobs ? `${loadedJobs.length} jobs you are tracking` : undefined}
         actions={
           <>
             <SegmentedControl<JobsViewMode>
@@ -232,16 +244,30 @@ export function JobsView({
       />
 
       {board || archived ? null : (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {TILES.map((tile) => (
-            <StatTile
-              key={tile.label}
-              label={tile.label}
-              value={narrowed.filter((j) => matchesStatus(j, tile.id)).length}
-              active={search.status === tile.id}
-              onClick={() => change(parseJobsSearch({ ...search, status: tile.id }))}
-            />
-          ))}
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by status">
+          {TILES.map((tile) => {
+            const active = search.status === tile.id;
+            const count = narrowed.filter((j) => matchesStatus(j, tile.id)).length;
+            return (
+              <button
+                key={tile.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() => change(parseJobsSearch({ ...search, status: tile.id }))}
+                className={cn(
+                  'tap-control inline-flex min-h-control-sm items-center gap-2 rounded-full border px-3 text-xs font-medium',
+                  active
+                    ? 'border-accent bg-accent-soft text-accent-strong'
+                    : 'border-hairline bg-surface text-secondary hover:text-primary',
+                )}
+              >
+                <span>{tile.label}</span>
+                <span className={cn('font-mono-meta', active ? 'text-accent-strong' : 'text-muted')}>
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -312,7 +338,7 @@ export function JobsView({
                   {visible.slice(0, shown).map((job) => (
                     <li key={job.id} className="flex items-center">
                       {selecting ? (
-                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-3 has-[:checked]:bg-accent-soft">
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-row has-[:checked]:bg-accent-soft">
                           <input
                             type="checkbox"
                             aria-label={`Select ${job.title} at ${job.company}`}
@@ -326,7 +352,7 @@ export function JobsView({
                         <button
                           type="button"
                           onClick={() => onSelectRole(job.id)}
-                          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-raised/60"
+                          className="flex min-w-0 flex-1 items-center gap-3 px-4 py-row text-left hover:bg-raised/60"
                         >
                           <JobRowBody job={job} />
                         </button>

@@ -12,11 +12,11 @@ test('every screen renders without errors in light and dark', async ({ page }, i
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   const screens = [
-    ['jobs', '/', 'jobs-view'],
-    ['pipeline', '/?view=pipeline', 'tracker-view'],
-    ['triage', '/triage', 'triage-view'],
-    ['today', '/today', 'today-view'],
-    ['files', '/files', 'files-view'],
+    ['today', '/', 'today-view'],
+    ['new', '/new', 'triage-view'],
+    ['saved', '/saved', 'jobs-view'],
+    ['board', '/saved?view=pipeline', 'tracker-view'],
+    ['profile', '/profile', 'files-view'],
     ['sources', '/sources', 'sources-view'],
     ['settings', '/settings', 'settings-view'],
   ] as const;
@@ -38,7 +38,7 @@ test('every screen renders without errors in light and dark', async ({ page }, i
 });
 
 test('a job has its own address, tabs and a stage once saved', async ({ page }, info) => {
-  await page.goto('/');
+  await page.goto('/saved');
   await page.getByRole('searchbox', { name: 'Search jobs' }).fill('Example Cloud');
   await page.getByRole('button', { name: /Platform Engineer/ }).first().click();
   await expect(page).toHaveURL(/\/jobs\//);
@@ -49,7 +49,7 @@ test('a job has its own address, tabs and a stage once saved', async ({ page }, 
   await expect(save.or(stage)).toBeVisible();
   if (await save.isVisible()) await save.click();
   await expect(stage).toBeVisible();
-  await expect(stage).toContainText('Saved');
+  await expect(stage).toContainText('Jobs');
 
   const active = job.getByRole('tab', { name: 'Documents' });
   await active.click();
@@ -58,7 +58,7 @@ test('a job has its own address, tabs and a stage once saved', async ({ page }, 
   // Polled because the color fades in.
   const underline = () => active.evaluate((el) => getComputedStyle(el).borderBottomColor);
   const idle = await job
-    .getByRole('tab', { name: 'Fit' })
+    .getByRole('tab', { name: 'Overview' })
     .evaluate((el) => getComputedStyle(el).borderBottomColor);
   await expect.poll(underline, { message: await active.evaluate((el) => el.outerHTML) }).not.toBe(idle);
   await page.waitForTimeout(300);

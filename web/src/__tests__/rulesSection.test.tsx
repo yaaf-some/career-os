@@ -174,7 +174,7 @@ describe('Scoring and search rules', () => {
     expect(screen.queryByText('Built-in keyword')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /score weights/i }));
-    const slider = screen.getByLabelText('Role and stack weight');
+    const slider = screen.getByLabelText('Role weight');
     fireEvent.change(slider, { target: { value: '60' } });
     const save = screen.getByRole('button', { name: 'Save targeting' });
     expect(save).toHaveProperty('disabled', true);

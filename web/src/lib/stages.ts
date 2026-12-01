@@ -9,12 +9,12 @@ export interface StageStyle {
 
 /** Pipeline stages in order. The single source for stage names and colors. */
 export const STAGES: readonly StageStyle[] = [
-  { id: 'saved', label: 'Saved', color: 'var(--stage-saved)' },
+  { id: 'saved', label: 'Jobs', color: 'var(--stage-saved)' },
   { id: 'applied', label: 'Applied', color: 'var(--stage-applied)' },
-  { id: 'screen', label: 'Recruiter screen', color: 'var(--stage-screen)' },
-  { id: 'interview', label: 'Interviewing', color: 'var(--stage-interview)' },
+  { id: 'screen', label: 'Screen', color: 'var(--stage-screen)' },
+  { id: 'interview', label: 'Interview', color: 'var(--stage-interview)' },
   { id: 'offer', label: 'Offer', color: 'var(--stage-offer)' },
-  { id: 'archived', label: 'Closed', color: 'var(--stage-archived)' },
+  { id: 'archived', label: 'Archived', color: 'var(--stage-archived)' },
 ];
 
 export function stageStyle(stage: PipelineStage): StageStyle {

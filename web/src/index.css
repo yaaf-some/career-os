@@ -1,11 +1,13 @@
 @import "tailwindcss";
 
 /*
- * Design tokens (EVO-12). Refined Warm Paper light; Linear Monochrome
- * surfaces with a warm terracotta accent in dark.
+ * Design tokens (EVO-22, tactile). A softly tinted frame and canvas carry the
+ * accent; content surfaces stay neutral. The accent comes from one of five
+ * presets (`data-accent` on <html>, applied before paint by public/boot.js);
+ * Cobalt is the default on :root.
  * Every color is defined once as light-dark(light, dark); the theme only
  * switches `color-scheme`. Components use the Tailwind utilities mapped in
- * `@theme inline` below (`bg-surface`, `text-muted`, `border-hairline`), never
+ * `@theme inline` below (`bg-surface`, `text-muted`, `shadow-card`), never
  * raw values. `src/__tests__/uiContract.test.ts` and `tokenContrast.test.ts`
  * enforce this. Custom rules live in @layer base or @layer components so
  * utilities can always override them.
@@ -17,35 +19,39 @@
   --font-serif: "New York", "Iowan Old Style", Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
   --ease-calm: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.45, 0.5, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
 
-  /* Surfaces */
-  --bg-canvas: light-dark(#faf8f5, #0f1012);
-  --bg-surface: light-dark(#ffffff, #16181c);
-  --bg-raised: light-dark(#f3f0ea, #1d2025);
-  --bg-sidebar: light-dark(#f5f2ed, #0c0d0f);
-  --bg-backdrop: light-dark(rgb(31 27 22 / 0.35), rgb(0 0 0 / 0.55));
+  /* Accent (Cobalt preset). Fills, focus rings, icons and the frame tint use
+     --accent; accent text and the primary button use --accent-strong. */
+  --accent: light-dark(#3a5ccc, #7d9bff);
+  --accent-strong: light-dark(#2f4fb8, #9db4ff);
+  --accent-ink: light-dark(#ffffff, #15161a);
+  --accent-soft: color-mix(in oklab, var(--accent) 13%, transparent);
+
+  /* Frame (sidebar, phone backdrop) and canvas carry a little of the accent,
+     mixed in oklab. Surfaces stay neutral. */
+  --bg-frame: light-dark(color-mix(in oklab, var(--accent) 6%, #f2f1ee), color-mix(in oklab, var(--accent) 8%, #0f1013));
+  --bg-canvas: light-dark(color-mix(in oklab, var(--accent) 2.5%, #fbfaf8), color-mix(in oklab, var(--accent) 4%, #15161a));
+  --bg-surface: light-dark(#ffffff, #1c1e23);
+  --bg-raised: light-dark(#f3f2ef, #24262c);
+  --bg-sidebar: var(--bg-frame);
+  --bg-glass: light-dark(rgb(255 255 255 / 0.72), rgb(34 36 42 / 0.68));
+  --bg-backdrop: light-dark(rgb(28 28 30 / 0.32), rgb(0 0 0 / 0.55));
 
   /* Lines: hairlines divide, control borders outline inputs (3:1) */
-  --border-hairline: light-dark(#e7e4dd, #262930);
-  --border-control: light-dark(#8f877b, #626873);
+  --border-hairline: light-dark(#e6e4e0, #2b2e35);
+  --border-control: light-dark(#8a867f, #6e7480);
+  --border-glass: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.09));
 
   /* Text */
-  --text-primary: light-dark(#1f1b16, #e8e9ec);
-  --text-secondary: light-dark(#574f45, #b4b8c0);
-  --text-muted: light-dark(#6f675c, #8a8f98);
-
-  /* Accent: fills, focus rings and icons use --accent; accent text and the
-     primary button use --accent-strong (4.5:1 for text). */
-  --accent: light-dark(#c85a32, #f0a585);
-  --accent-strong: light-dark(#b0492a, #f0a585);
-  --accent-ink: light-dark(#ffffff, #0f1012);
-  --accent-soft: color-mix(in oklab, var(--accent) 12%, transparent);
+  --text-primary: light-dark(#1c1c1e, #ececf0);
+  --text-secondary: light-dark(#55555c, #b3b6bd);
+  --text-muted: light-dark(#5f5f67, #8e929b);
 
   /* Status */
   --status-good: light-dark(#1f7a50, #55d199);
   --status-good-soft: color-mix(in oklab, var(--status-good) 12%, transparent);
-  --status-bad: light-dark(#b8362f, #ec5f69);
+  --status-bad: light-dark(#b8362f, #ef6a73);
   --status-bad-soft: color-mix(in oklab, var(--status-bad) 12%, transparent);
   --status-warn: light-dark(#94590f, #f2b75a);
   --status-warn-soft: color-mix(in oklab, var(--status-warn) 14%, transparent);
@@ -59,11 +65,11 @@
   --stage-offer: light-dark(#1f7a50, #55d199);
   --stage-archived: light-dark(#7a7268, #918a80);
 
-  /* Fit score segments (EVO-11 replaces these with the 4-part rubric) */
-  --fit-role: light-dark(#c4522e, #ee8f68);
-  --fit-level: light-dark(#2f74c8, #74b0f5);
-  --fit-vibe: light-dark(#8055d6, #ac8cf5);
-  --fit-logistics: light-dark(#0f948b, #4fd0c6);
+  /* Fit parts: one accent ramp; labels tell the parts apart. */
+  --fit-role: var(--accent);
+  --fit-level: color-mix(in oklab, var(--accent) 78%, var(--bg-surface));
+  --fit-company: color-mix(in oklab, var(--accent) 58%, var(--bg-surface));
+  --fit-logistics: color-mix(in oklab, var(--accent) 40%, var(--bg-surface));
 
   /* Company monogram hues (text color; backgrounds are a tint of it) */
   --hue-1: light-dark(#b0492a, #ee8f68);
@@ -75,8 +81,15 @@
   --hue-7: light-dark(#a83a86, #ee86cd);
   --hue-8: light-dark(#a8324a, #f2879a);
 
-  /* Only top-layer UI (dialog, sheet, popover, tooltip, toast) is elevated. */
-  --elevation-overlay: 0 12px 32px light-dark(rgb(31 27 22 / 0.14), rgb(0 0 0 / 0.55));
+  /* Elevation tiers: cards (2), the desktop canvas (1), floating chrome (3)
+     and top-layer UI. */
+  --elevation-card: 0 1px 2px light-dark(rgb(20 20 30 / 0.05), rgb(0 0 0 / 0.35)),
+    0 4px 14px light-dark(rgb(20 20 30 / 0.05), rgb(0 0 0 / 0.25));
+  --elevation-canvas: 0 1px 3px light-dark(rgb(20 20 30 / 0.06), rgb(0 0 0 / 0.4)),
+    0 10px 30px light-dark(rgb(20 20 30 / 0.06), rgb(0 0 0 / 0.3));
+  --elevation-floating: 0 8px 28px light-dark(rgb(20 20 30 / 0.16), rgb(0 0 0 / 0.55)),
+    0 1px 2px light-dark(rgb(20 20 30 / 0.08), rgb(0 0 0 / 0.4));
+  --elevation-overlay: 0 12px 32px light-dark(rgb(20 20 30 / 0.14), rgb(0 0 0 / 0.55));
 
   /* Density: compact tightens rows and controls, always on the 4px grid. */
   --row-py: 0.75rem;
@@ -84,6 +97,37 @@
   --control-min-h-sm: 2rem;
   /* Smallest target for the input in use; raised for touch below. */
   --target-floor: 0px;
+}
+
+/* Accent presets. Each one passes tokenContrast.test.ts in both schemes.
+   `data-accent-swatch` lets a picker swatch show its own preset. */
+[data-accent-swatch="cobalt"] {
+  --accent: light-dark(#3a5ccc, #7d9bff);
+  --accent-strong: light-dark(#2f4fb8, #9db4ff);
+}
+
+:root[data-accent="terracotta"],
+[data-accent-swatch="terracotta"] {
+  --accent: light-dark(#c85a32, #f0a585);
+  --accent-strong: light-dark(#a8452a, #f0a585);
+}
+
+:root[data-accent="sage"],
+[data-accent-swatch="sage"] {
+  --accent: light-dark(#2f7d5b, #6fcf9f);
+  --accent-strong: light-dark(#226548, #8ad9b0);
+}
+
+:root[data-accent="plum"],
+[data-accent-swatch="plum"] {
+  --accent: light-dark(#7a4cc2, #b496f5);
+  --accent-strong: light-dark(#6a3db0, #c4abf7);
+}
+
+:root[data-accent="graphite"],
+[data-accent-swatch="graphite"] {
+  --accent: light-dark(#4a5260, #a8b0bd);
+  --accent-strong: light-dark(#3a414d, #c3c9d2);
 }
 
 /*
@@ -112,11 +156,14 @@
 }
 
 @theme inline {
+  --color-frame: var(--bg-frame);
   --color-canvas: var(--bg-canvas);
   --color-surface: var(--bg-surface);
   --color-raised: var(--bg-raised);
   --color-sidebar: var(--bg-sidebar);
   --color-backdrop: var(--bg-backdrop);
+  --color-glass: var(--bg-glass);
+  --color-glass-edge: var(--border-glass);
   --color-hairline: var(--border-hairline);
   --color-control: var(--border-control);
   --color-primary: var(--text-primary);
@@ -139,6 +186,9 @@
   --color-stage-interview: var(--stage-interview);
   --color-stage-offer: var(--stage-offer);
   --color-stage-archived: var(--stage-archived);
+  --shadow-card: var(--elevation-card);
+  --shadow-canvas: var(--elevation-canvas);
+  --shadow-floating: var(--elevation-floating);
   --shadow-overlay: var(--elevation-overlay);
   --spacing-row: var(--row-py);
   --spacing-control: max(var(--control-min-h), var(--target-floor));
@@ -146,10 +196,11 @@
 }
 
 @theme {
-  /* Three radii plus `rounded-full`. */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  /* Four radii plus `rounded-full`: badges, controls, cards, the canvas. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
   /* Keycaps and small meta text. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
@@ -172,7 +223,7 @@
 
   html,
   body {
-    background-color: var(--bg-canvas);
+    background-color: var(--bg-frame);
     color: var(--text-primary);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -220,10 +271,21 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Flat sheet: one hairline, no shadow. Never nest one inside another. */
+  /* Tier 2 card: neutral surface, soft border, gentle ambient shadow.
+     Never nest one inside another. */
   .paper-sheet {
     background-color: var(--bg-surface);
     border: 1px solid var(--border-hairline);
+    box-shadow: var(--elevation-card);
+  }
+
+  /* Tier 3 floating chrome (dock, sticky bars): frosted, only where it floats. */
+  .glass {
+    background-color: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--elevation-floating);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
   }
 
   /* Top-layer surfaces only. */

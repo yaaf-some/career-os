@@ -75,13 +75,22 @@ export function StatusFooter({
 
         <Separator />
 
-        <Link
-          to="/settings"
-          className="inline-flex items-center gap-1 font-medium text-accent-strong hover:underline"
-        >
-          <span>Open Settings</span>
-          <ChevronRight className="h-4 w-4" />
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            to="/ai"
+            className="inline-flex items-center gap-1 font-medium text-accent-strong hover:underline"
+          >
+            <span>Open AI</span>
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/settings"
+            className="inline-flex items-center gap-1 font-medium text-secondary hover:text-primary hover:underline"
+          >
+            <span>Settings</span>
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+        </div>
       </PopoverContent>
     </PopoverRoot>
   );

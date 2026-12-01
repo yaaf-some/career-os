@@ -96,7 +96,7 @@ test('the files page answers from the real API with nothing generated', async ({
     account_email: null,
   });
 
-  await page.goto('/files');
+  await page.goto('/profile');
   const shortcuts = page.getByTestId('google-shortcuts');
   await expect(shortcuts.getByRole('link', { name: /Gmail drafts/ })).toBeVisible();
   await expect(shortcuts.getByRole('link', { name: /Calendar/ })).toHaveAttribute(
@@ -112,7 +112,7 @@ test('documents are grouped by job, searchable, and open as the account', async 
   await page.route('**/api/files', (route) => route.fulfill({ json: filesIndex }));
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto('/files');
+    await page.goto('/profile');
     const panel = page.getByTestId('generated-docs');
     await expect(
       panel.getByRole('link', { name: /Open resume, Senior Platform Engineer.*version 2/ }),
@@ -225,7 +225,7 @@ test('density sticks to the device and applies before the app loads', async ({
 
 test('the palette finds jobs and jumps to sections', async ({ page }, info) => {
   const mobile = info.project.name === 'mobile';
-  await page.goto('/');
+  await page.goto('/saved');
   await expect(page.getByTestId('jobs-view')).toBeVisible();
   const open = async () => {
     if (mobile) await page.getByRole('button', { name: 'Search jobs and commands' }).click();
@@ -257,12 +257,14 @@ test('phones reach every screen, and the installed app has its icons', async ({
   }
   const manifest = JSON.parse(await (await request.get('/manifest.webmanifest')).text());
   expect(manifest.orientation).toBeUndefined();
-  expect(manifest.theme_color).toBe('#faf8f5');
+  expect(manifest.theme_color).toBe('#e6e8ed');
 
   await page.goto('/');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
   if (info.project.name !== 'mobile') return;
-  await page.getByRole('link', { name: 'Job boards and sources' }).click();
+  // Sources lives in the More sheet of the floating dock (EVO-22).
+  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' }).click();
+  await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Sources' }).click();
   await expect(page.getByTestId('sources-view')).toBeVisible();
   await noSidewaysScroll(page, 'sources');
   await page.screenshot({ path: 'artifacts/unit10-mobile-header.png' });

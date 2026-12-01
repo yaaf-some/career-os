@@ -86,7 +86,7 @@ function StreakLine({ streak }: { streak: Streak }) {
         <span>{text}</span>
       </p>
       <p className="text-xs text-muted">
-        A day counts when you triage a job, move a stage, finish a follow-up or log activity.
+        A day counts when you save or skip a job, move a stage, finish a follow-up or log activity.
       </p>
     </div>
   );

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerApi } from '@/api/client';
@@ -12,7 +12,7 @@ import {
   type ApiListJobsResponse,
 } from '@/api/jobs';
 import { JobPageHarness } from './jobPageHarness';
-import { TriageView } from '@/features/triage/TriageView';
+import { NewView } from '@/features/new/NewView';
 // Written by the API's `jobs_fixture_matches_web` test.
 import fixture from './fixtures/jobs.json';
 
@@ -235,18 +235,35 @@ describe('live API job routes', () => {
     expect(detail.deepEval?.provider).toBe('claude');
   });
 
-  it('TriageView renders live jobs, unscored last, without fake breakdowns', async () => {
-    renderWithQuery(<TriageView onSelectRole={() => {}} />);
-    await waitFor(() => expect(screen.getByText('Staff Platform Engineer')).toBeTruthy());
-    expect(screen.getByText('88')).toBeTruthy();
-    expect(screen.queryByText(/Role \d+\/35/)).toBeNull();
+  it('NewView renders live jobs, unscored last, without fake breakdowns', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query.includes('1024px'),
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        onchange: null,
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    renderWithQuery(<NewView onSelectRole={() => {}} />);
+    await waitFor(() => expect(screen.getByTestId('focus-card')).toBeTruthy());
+    const card = within(screen.getByTestId('focus-card'));
+    expect(card.getByText('Staff Platform Engineer')).toBeTruthy();
+    expect(card.getByText('88')).toBeTruthy();
+    expect(card.queryByText(/Role \d+\/35/)).toBeNull();
 
-    // Switch to List mode to verify scored-before-unscored ordering across all rows
-    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
-    await waitFor(() => expect(screen.getByText('Backend Engineer')).toBeTruthy());
-    expect(screen.getByText('88/100')).toBeTruthy();
-    expect(screen.getByText('unscored')).toBeTruthy();
-    const titles = screen
+    // Split-pane rail renders scored-before-unscored ordering with FitPill
+    const list = screen.getByTestId('triage-list');
+    await waitFor(() => expect(within(list).getByText('Backend Engineer')).toBeTruthy());
+    expect(within(list).getAllByTestId('fit-pill').map((el) => el.textContent)).toEqual([
+      '88',
+      '—',
+    ]);
+    const titles = within(list)
       .getAllByRole('button', { name: /Engineer/ })
       .map((b) => b.querySelector('.truncate')?.textContent)
       .filter(Boolean);
@@ -290,7 +307,7 @@ describe('live API job routes', () => {
   it('job page shows the live job detail and deep evaluation', async () => {
     renderWithQuery(<JobPageHarness jobId="job-1" />);
     await waitFor(() => expect(screen.getAllByText('88').length).toBeGreaterThan(0));
-    expect(screen.getAllByText('Interviewing').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Interview').length).toBeGreaterThan(0);
     // On the overview and on the fit tab.
     expect(screen.getAllByText('Strong platform match.').length).toBeGreaterThan(0);
     expect(screen.getByText(/Build the platform\./)).toBeTruthy();

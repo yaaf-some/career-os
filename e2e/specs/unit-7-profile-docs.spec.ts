@@ -19,7 +19,7 @@ test('shows the profile files the app reads, and offers nothing without Google',
   });
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.goto('/files');
+    await page.goto('/profile');
     const identity = page.getByTestId('profile-doc-identity');
     await expect(identity.getByText('File on your Mac')).toBeVisible();
     await expect(identity.getByRole('button', { name: /move identity/i })).toBeDisabled();
@@ -158,7 +158,7 @@ test('moves, syncs, relabels and unlinks documents', async ({ page }, info) => {
     }
   };
 
-  await page.goto('/files');
+  await page.goto('/profile');
   const experience = page.getByTestId('profile-doc-experience');
   await expect(experience.getByText(/still using the last good copy/)).toBeVisible();
   await expect(experience.getByRole('link', { name: 'Open in Google Docs' })).toBeVisible();

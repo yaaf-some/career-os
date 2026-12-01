@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FilesView } from '@/features/files/FilesView';
+import { FilesView } from '@/features/profile/FilesView';
 import { SettingsView } from '@/features/settings/SettingsView';
 
 const json = (body: unknown, status = 200) =>

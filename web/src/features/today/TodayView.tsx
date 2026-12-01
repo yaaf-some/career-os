@@ -4,12 +4,11 @@ import {
   CalendarDays,
   Inbox,
   Layers,
-  Plus,
   Send,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { stageFromApi } from '@/api/jobs';
-import { useAppActions } from '@/components/AppShell';
-import { Button, PageHeader, ScoreRing, Skeleton, StageBadge, StatTile } from '@/components/ui';
+import { Button, PageHeader, PaperSheet, ScoreRing, Skeleton, StageBadge } from '@/components/ui';
 import { decodeEntities, formatWhen } from '@/features/job/activity/format';
 import { LoadFailure, OutsideLink, Section } from '@/features/job/activity/parts';
 import type { JobTab } from '@/features/job/tabs';
@@ -45,50 +44,148 @@ function agendaTime(item: AgendaItem): string {
     : formatWhen(item.startsAt);
 }
 
-function summary(data: TodayBoard): string {
-  const parts: string[] = [];
-  const due = data.followUpsDue.length;
-  const replies = data.unreadReplies.length;
-  if (due > 0) {
-    parts.push(`${capped(due, FOLLOW_UP_LIMIT)} follow-up${due === 1 ? '' : 's'} due`);
-  }
-  if (replies > 0) {
-    parts.push(`${capped(replies, REPLY_LIMIT)} ${replies === 1 ? 'email' : 'emails'} to answer`);
-  }
-  return parts.length > 0 ? parts.join(' · ') : 'No follow-ups due and no emails waiting.';
-}
-
 function scrollTo(id: string) {
   document.getElementById(id)?.scrollIntoView?.({ block: 'start' });
 }
 
-/** The counts, first on the screen. Each one jumps to its list. */
-function Counts({ data }: { data: TodayBoard }) {
+function greeting(now: Date): string {
+  const hour = now.getHours();
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** The counts as a quiet strip of pills (EVO-22). Each one jumps to its list. */
+function StatusStrip({ data, onOpenNew }: { data: TodayBoard; onOpenNew?: () => void }) {
+  const due = data.followUpsDue.length;
+  const replies = data.unreadReplies.length;
+  const pills: { key: string; count: string; label: string; onClick: () => void }[] = [
+    {
+      key: 'followups',
+      count: capped(due, FOLLOW_UP_LIMIT),
+      label: plural(due, 'follow-up due', 'follow-ups due'),
+      onClick: () => scrollTo('today-followups'),
+    },
+    {
+      key: 'replies',
+      count: capped(replies, REPLY_LIMIT),
+      label: plural(replies, 'reply waiting', 'replies waiting'),
+      onClick: () => scrollTo('today-replies'),
+    },
+    {
+      key: 'new',
+      count: String(data.triageWaiting),
+      label: plural(data.triageWaiting, 'new job', 'new jobs'),
+      onClick: () => (onOpenNew ? onOpenNew() : scrollTo('today-triage')),
+    },
+    {
+      key: 'apply',
+      count: String(data.toApplyTotal),
+      label: 'saved to apply',
+      onClick: () => scrollTo('today-apply'),
+    },
+  ];
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      <StatTile
-        label="Follow-ups due"
-        value={capped(data.followUpsDue.length, FOLLOW_UP_LIMIT)}
-        dot={data.followUpsDue.length > 0 ? 'warn' : undefined}
-        onClick={() => scrollTo('today-followups')}
-      />
-      <StatTile
-        label="Emails to answer"
-        value={capped(data.unreadReplies.length, REPLY_LIMIT)}
-        onClick={() => scrollTo('today-replies')}
-      />
-      <StatTile
-        label="In triage"
-        value={data.triageWaiting}
-        onClick={() => scrollTo('today-triage')}
-      />
-      <StatTile
-        label="Saved, not applied"
-        value={data.toApplyTotal}
-        dot="saved"
-        onClick={() => scrollTo('today-apply')}
-      />
-    </div>
+    <nav aria-label="Today at a glance" className="flex flex-wrap gap-2">
+      {pills.map((pill) => (
+        <button
+          key={pill.key}
+          type="button"
+          onClick={pill.onClick}
+          className="tap-control inline-flex min-h-control-sm items-center gap-1 rounded-full border border-hairline bg-surface px-3 text-xs text-secondary hover:text-primary focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <span className="font-mono-meta font-semibold text-primary">{pill.count}</span>
+          <span>{pill.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+interface NextStep {
+  headline: string;
+  detail: string;
+  action: string;
+  run: () => void;
+}
+
+/** The one thing worth doing first, in this order: an overdue follow-up, an
+ * interview today, a reply waiting, new jobs to review, a saved job to apply to. */
+export function pickNextStep(
+  data: TodayBoard,
+  now: Date,
+  onOpenJob: OpenJob,
+  onOpenNew?: () => void,
+): NextStep | null {
+  const followUp = data.followUpsDue[0];
+  if (followUp) {
+    return {
+      headline: `Follow up with ${followUp.company}`,
+      detail: `${followUp.role} · due ${formatWhen(followUp.dueAt)}`,
+      action: 'Open follow-up',
+      run: () => onOpenJob(followUp.jobId, 'activity'),
+    };
+  }
+  const today = now.toDateString();
+  const interview = data.agenda.find(
+    (item) => item.jobId && new Date(item.startsAt).toDateString() === today,
+  );
+  if (interview?.jobId) {
+    const jobId = interview.jobId;
+    return {
+      headline: interview.title,
+      detail: agendaTime(interview),
+      action: 'Open job',
+      run: () => onOpenJob(jobId, 'activity'),
+    };
+  }
+  const reply = data.unreadReplies[0];
+  if (reply) {
+    return {
+      headline: `Reply to ${reply.company}`,
+      detail: reply.subject || '(no subject)',
+      action: 'Open job',
+      run: () => onOpenJob(reply.jobId, 'activity'),
+    };
+  }
+  if (data.triageWaiting > 0 && onOpenNew) {
+    return {
+      headline: `Review ${data.triageWaiting} new ${plural(data.triageWaiting, 'job', 'jobs')}`,
+      detail: 'Save the ones worth applying to and skip the rest.',
+      action: 'Review new jobs',
+      run: onOpenNew,
+    };
+  }
+  const apply = data.toApply[0];
+  if (apply) {
+    return {
+      headline: `Apply to ${apply.company}`,
+      detail: apply.role,
+      action: 'Open documents',
+      run: () => onOpenJob(apply.jobId, 'documents'),
+    };
+  }
+  return null;
+}
+
+function UpNext({ step }: { step: NextStep | null }) {
+  return (
+    <PaperSheet className="flex flex-wrap items-center gap-4 p-5" data-testid="today-up-next">
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="text-xs text-muted">Up next</p>
+        <p className="break-words text-base font-medium text-primary">
+          {step ? step.headline : 'You’re all caught up'}
+        </p>
+        <p className="break-words text-sm text-secondary">
+          {step ? step.detail : 'Nothing is waiting on you. New jobs arrive after the next scan.'}
+        </p>
+      </div>
+      {step ? (
+        <Button variant="primary" onClick={step.run}>
+          {step.action}
+        </Button>
+      ) : null}
+    </PaperSheet>
   );
 }
 
@@ -96,14 +193,17 @@ function Board({
   data,
   onOpenJob,
   onOpenTriage,
+  sideExtra,
 }: {
   data: TodayBoard;
   onOpenJob: OpenJob;
   onOpenTriage?: () => void;
+  /** Goal and progress, which sit in the side column. */
+  sideExtra: ReactNode;
 }) {
   const email = useGoogleAccountEmail();
   const upcoming = data.followUpsUpcoming.length + data.agenda.length;
-  return (
+  const stream = (
     <>
       <Section id="today-followups" title="Follow-ups due" icon={AlarmClock}>
         {data.followUpsDue.length === 0 ? (
@@ -185,9 +285,9 @@ function Board({
         )}
       </Section>
 
-      <Section id="today-triage" title="Waiting in triage" icon={Layers}>
+      <Section id="today-triage" title="Waiting in New" icon={Layers}>
         {data.triageWaiting === 0 ? (
-          <Quiet>The triage queue is clear.</Quiet>
+          <Quiet>Nothing new to review.</Quiet>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -195,9 +295,7 @@ function Board({
                 {data.triageWaiting} {data.triageWaiting === 1 ? 'job' : 'jobs'} to decide on
               </p>
               {onOpenTriage ? (
-                <Button variant="primary" onClick={onOpenTriage}>
-                  Open triage
-                </Button>
+                <Button onClick={onOpenTriage}>Open New</Button>
               ) : null}
             </div>
             {data.topMatches.length > 0 ? (
@@ -249,6 +347,10 @@ function Board({
         </Section>
       ) : null}
 
+    </>
+  );
+  const side = (
+    <>
       {upcoming > 0 ? (
         <Section id="today-upcoming" title="Coming up" icon={CalendarDays}>
           <Rows>
@@ -295,7 +397,14 @@ function Board({
           </Rows>
         </Section>
       ) : null}
+      {sideExtra}
     </>
+  );
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
+      <div className="min-w-0 space-y-4">{stream}</div>
+      <div className="min-w-0 space-y-4">{side}</div>
+    </div>
   );
 }
 
@@ -307,40 +416,41 @@ export function TodayView({
   onOpenTriage?: () => void;
 }) {
   const query = useTodayBoardQuery();
-  const { openQuickAdd } = useAppActions();
   const data = query.data;
-  const dateLabel = new Date().toLocaleDateString(undefined, {
+  const now = new Date();
+  const dateLabel = now.toLocaleDateString(undefined, {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
   });
+  const momentum = (
+    <>
+      <GoalBlock />
+      <ProgressBlock onOpenJob={onSelectRole} />
+    </>
+  );
 
   return (
-    <div className="mx-auto max-w-[640px] space-y-4" data-testid="today-view">
+    <div className="mx-auto max-w-5xl space-y-4" data-testid="today-view">
       <PageHeader
-        title={dateLabel}
-        subtitle={data ? summary(data) : query.isError ? 'Today did not load.' : 'Loading…'}
-        actions={
-          <Button aria-label="Add job posting" onClick={openQuickAdd}>
-            <Plus aria-hidden="true" className="h-4 w-4" />
-            <span>Add job</span>
-          </Button>
-        }
+        title={greeting(now)}
+        subtitle={query.isError ? 'Today did not load.' : dateLabel}
       />
-      {data ? <Counts data={data} /> : null}
-      <GoalBlock />
+      {data ? <StatusStrip data={data} onOpenNew={onOpenTriage} /> : null}
+      {data ? <UpNext step={pickNextStep(data, now, onSelectRole, onOpenTriage)} /> : null}
       {query.isError ? (
         <LoadFailure what="Today" error={query.error} retry={() => void query.refetch()} />
       ) : null}
       {data ? (
-        <Board data={data} onOpenJob={onSelectRole} onOpenTriage={onOpenTriage} />
-      ) : query.isError ? null : (
+        <Board data={data} onOpenJob={onSelectRole} onOpenTriage={onOpenTriage} sideExtra={momentum} />
+      ) : query.isError ? (
+        momentum
+      ) : (
         <div className="space-y-4">
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-36 w-full" />
         </div>
       )}
-      <ProgressBlock onOpenJob={onSelectRole} />
     </div>
   );
 }

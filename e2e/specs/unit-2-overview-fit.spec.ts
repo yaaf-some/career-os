@@ -108,12 +108,14 @@ test('edit, tag, note, score, evaluate, archive and delete one job', async ({ pa
   await expect(job.getByRole('button', { name: 'Rename tag warm intro' })).toBeVisible();
 
   // Fit: rescore this job only, then run two evaluations.
-  await job.getByRole('tab', { name: 'Fit' }).click();
+  if (info.project.name === 'mobile') {
+    await job.getByRole('tab', { name: 'Fit' }).click();
+  }
   await job.getByRole('button', { name: 'Rescore this job' }).click();
   await expect(page.getByTestId('toast-viewport')).toContainText('Rescored: 78 of 100');
-  await expect(
-    job.getByRole('tabpanel', { name: 'Fit' }).getByText('Mock triage match on systems and backend scope.'),
-  ).toBeVisible();
+  const fitArea =
+    info.project.name === 'mobile' ? job.getByRole('tabpanel', { name: 'Fit' }) : job.getByTestId('job-rail');
+  await expect(fitArea.getByText('Mock triage match on systems and backend scope.')).toBeVisible();
 
   await job.getByRole('button', { name: 'Run deep analysis' }).click();
   await expect(job.getByTestId('report-markdown')).toContainText('Mock Evaluation');
@@ -128,7 +130,9 @@ test('edit, tag, note, score, evaluate, archive and delete one job', async ({ pa
   await snapshot(page, 'fit', info.project.name);
 
   // Archive hides it from the list; unarchive brings it back.
-  await job.getByRole('tab', { name: 'Overview' }).click();
+  if (info.project.name === 'mobile') {
+    await job.getByRole('tab', { name: 'Overview' }).click();
+  }
   await job.getByRole('button', { name: 'Archive job' }).click();
   await expect(job.getByText('Archived. It is hidden from your job list.')).toBeVisible();
   const listed = async () =>

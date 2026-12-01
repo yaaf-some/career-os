@@ -93,7 +93,7 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
   try {
     await mockGoogle(page, first);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await page.goto('/today');
+    await page.goto('/');
     const today = page.getByTestId('today-view');
     const gmail = today.getByRole('link', { name: /Open in Gmail/ });
     await expect(gmail).toHaveAttribute('href', 'https://mail.google.com/mail/u/0/#all/18c0ffee');
@@ -150,15 +150,18 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
     await expect(page.getByTestId('job-page').getByText('Follow-up done')).toBeVisible();
 
     // A Today row opens the job on the matching tab.
-    await page.goto('/today');
+    await page.goto('/');
     await page
       .locator('#today-moves')
       .getByRole('button', { name: new RegExp(finished) })
       .click();
     await expect(page).toHaveURL(new RegExp(`/jobs/${second}\\?tab=activity`));
 
-    await page.goto('/today');
-    await page.getByRole('button', { name: /Saved, not applied/ }).click();
+    await page.goto('/');
+    await page
+      .getByRole('navigation', { name: 'Today at a glance' })
+      .getByRole('button', { name: /saved to apply/ })
+      .click();
     await expectNoSidewaysScroll(page, 'today');
     expect(errors).toEqual([]);
   } finally {
