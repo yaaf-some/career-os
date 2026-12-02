@@ -203,7 +203,7 @@ export function useUnlinkedThreadsQuery(search: string) {
       const params = new URLSearchParams({ limit: '20' });
       if (search) params.set('q', search);
       return request<{ threads: UnlinkedThread[]; total: number }>(
-        `/api/gmail-threads/unlinked?${params}`,
+        `/api/mail-threads/unlinked?${params}`,
       );
     },
   });
@@ -215,7 +215,7 @@ export function useLinkThreadMutation() {
   return useMutation({
     mutationFn: ({ threadRowId, applicationId }: { threadRowId: string; applicationId: string | null }) =>
       request<unknown>(
-        `/api/gmail-threads/${encodeURIComponent(threadRowId)}/application`,
+        `/api/mail-threads/${encodeURIComponent(threadRowId)}/application`,
         send('PUT', { applicationId }),
       ),
     onSuccess: () =>

@@ -3,7 +3,8 @@
   "unreadReplies": [
     {
       "threadId": "thr-1",
-      "gmailThreadId": "g1",
+      "mailThreadId": "g1",
+      "provider": "imap",
       "jobId": "job-1",
       "company": "Example Co",
       "role": "Staff Platform Engineer",

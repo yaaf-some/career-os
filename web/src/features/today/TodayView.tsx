@@ -227,7 +227,7 @@ function Board({
         ) : (
           <Rows>
             {data.unreadReplies.map((reply) => {
-              const href = gmailLink(reply.gmailThreadId, email);
+              const href = reply.provider === 'gmail_legacy' ? gmailLink(reply.mailThreadId, email) : null;
               const subject = reply.subject || '(no subject)';
               return (
                 <li key={reply.threadId} className="space-y-2 py-3 first:pt-0 last:pb-0">

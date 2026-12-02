@@ -152,7 +152,7 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
     expect(d.gmailThreads).toEqual([
       {
         id: 'thr-1',
-        threadId: 'gmail-thread-1',
+        threadId: 'mail-thread-1',
         subject: 'Example Co: next steps',
         from: 'Recruiter <recruiting@example.com>',
         snippet: 'Thanks for applying to Example Co. Are you free Tuesday?',
@@ -202,9 +202,9 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
       ...apiDetail,
       application: null,
       evaluations: [],
-      gmail_threads: [],
+      mail_threads: [],
       calendar_events: [],
-      email_draft: null,
+      mail_draft: null,
     });
     expect(noApp).toMatchObject({
       stage: 'saved',

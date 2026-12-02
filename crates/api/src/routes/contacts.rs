@@ -15,7 +15,7 @@ use utoipa::{IntoParams, ToSchema};
 use crate::{
     db::{new_id, now_iso},
     error::{AppError, ErrorResponse},
-    routes::jobs::GmailThreadRecord,
+    routes::jobs::MailThreadRecord,
     state::AppState,
 };
 
@@ -109,10 +109,10 @@ pub struct ActivityInput {
 #[serde(rename_all = "camelCase")]
 pub struct TimelineItem {
     pub id: String,
-    /// `activity` (the user's, editable), `event` (automatic), `calendar` or `gmail`.
+    /// `activity` (the user's, editable), `event` (automatic), `calendar` or `mail`.
     pub source: String,
     /// Activity: its kind. Event: `triage` or `stage`. Calendar:
-    /// `followup`, `prep` or `interview`. Gmail: `thread`.
+    /// `followup`, `prep` or `interview`. Mail: `thread`.
     pub kind: String,
     /// Empty for automatic events, which are described by their values.
     pub title: String,
@@ -125,7 +125,7 @@ pub struct TimelineItem {
     pub from_value: Option<String>,
     #[sqlx(default)]
     pub to_value: Option<String>,
-    /// Gmail thread id, for an open-in-Gmail link.
+    /// Canonical mail thread identifier (no webmail deep link).
     #[sqlx(default)]
     pub thread_id: Option<String>,
     #[sqlx(default)]
@@ -156,7 +156,7 @@ pub struct UnlinkedThreadsQuery {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct UnlinkedThreadsResponse {
-    pub threads: Vec<GmailThreadRecord>,
+    pub threads: Vec<MailThreadRecord>,
     /// How many match, which may be more than are returned.
     pub total: i64,
 }
@@ -398,11 +398,11 @@ async fn activity_of(
         }));
         timeline.extend(
             sqlx::query_as::<_, TimelineItem>(
-                "SELECT id, 'gmail' AS source, 'thread' AS kind, \
+                "SELECT id, 'mail' AS source, 'thread' AS kind, \
                         COALESCE(subject, '(no subject)') AS title, snippet AS detail, \
                         COALESCE(last_message_at, synced_at) AS occurred_at, thread_id, \
                         from_email AS sender, needs_reply \
-                 FROM gmail_threads WHERE application_id = ?1",
+                 FROM mail_threads WHERE application_id = ?1",
             )
             .bind(app_id)
             .fetch_all(&state.pool)
@@ -780,7 +780,7 @@ pub async fn delete_activity(
 
 #[utoipa::path(
     get,
-    path = "/api/gmail-threads/unlinked",
+    path = "/api/mail-threads/unlinked",
     params(UnlinkedThreadsQuery),
     responses((status = 200, description = "Synced threads linked to no job, newest first", body = UnlinkedThreadsResponse)),
     tag = "activity"
@@ -798,14 +798,15 @@ pub async fn list_unlinked_threads(
         .unwrap_or(DEFAULT_THREAD_LIMIT)
         .clamp(1, MAX_THREAD_LIMIT);
     let total = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM gmail_threads WHERE {MATCHES}"
+        "SELECT COUNT(*) FROM mail_threads WHERE {MATCHES}"
     )))
     .bind(&pattern)
     .fetch_one(&state.pool)
     .await?;
-    let threads = sqlx::query_as::<_, GmailThreadRecord>(sqlx::AssertSqlSafe(format!(
-        "SELECT id, thread_id, subject, from_email, snippet, needs_reply, last_message_at, link_source \
-         FROM gmail_threads WHERE {MATCHES} \
+    let threads = sqlx::query_as::<_, MailThreadRecord>(sqlx::AssertSqlSafe(format!(
+        "SELECT id, thread_id, subject, from_email, snippet, needs_reply, last_message_at, \
+                link_source, provider, imap_uid, message_id \
+         FROM mail_threads WHERE {MATCHES} \
          ORDER BY COALESCE(last_message_at, synced_at) DESC, id LIMIT ?2"
     )))
     .bind(&pattern)
@@ -837,7 +838,7 @@ pub fn router() -> axum::Router<AppState> {
             "/api/jobs/{id}/activities/{activity_id}",
             put(update_activity).delete(delete_activity),
         )
-        .route("/api/gmail-threads/unlinked", get(list_unlinked_threads))
+        .route("/api/mail-threads/unlinked", get(list_unlinked_threads))
 }
 
 #[derive(utoipa::OpenApi)]

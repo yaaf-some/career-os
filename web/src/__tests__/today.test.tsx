@@ -197,9 +197,8 @@ describe('Today', () => {
     const replies = document.getElementById('today-replies')!;
     fireEvent.click(within(replies).getByRole('button', { name: /Staff Platform Engineer/ }));
     expect(onSelectRole).toHaveBeenLastCalledWith('job-1', 'activity');
-    expect(
-      within(replies).getByRole('link', { name: /Open in Gmail/ }).getAttribute('href'),
-    ).toBe('https://mail.google.com/mail/u/0/#all/g1');
+    // IMAP threads have no web URL; only legacy Gmail rows link out.
+    expect(within(replies).queryByRole('link', { name: /Open in Gmail/ })).toBeNull();
     // CalDAV events do not render Google Calendar links.
     expect(screen.queryByRole('link', { name: /Calendar/ })).toBeNull();
 

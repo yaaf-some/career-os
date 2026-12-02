@@ -155,9 +155,9 @@ export interface ApiJobDetailResponse {
   evaluations: ApiEvaluationRecord[];
   application: ApiApplicationRecord | null;
   latest_tailor?: ApiTailorRunSummary | null;
-  gmail_threads: ApiGmailThreadRecord[];
+  mail_threads: ApiGmailThreadRecord[];
   calendar_events: ApiCalendarEventRecord[];
-  email_draft: ApiEmailDraftRecord | null;
+  mail_draft: ApiEmailDraftRecord | null;
 }
 
 const TRIAGE_STATUS: Record<string, TriageStatus> = {
@@ -448,17 +448,17 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
       groundedBullets: tailorBulletsFromApi(latestTailor?.grounded_bullets),
     },
     gmailStatus: gmailStatusFrom(
-      res.gmail_threads.map((t) => ({ needsReply: t.needs_reply })),
-      res.email_draft !== null,
+      res.mail_threads.map((t) => ({ needsReply: t.needs_reply })),
+      res.mail_draft !== null,
     ),
-    gmailDraft: res.email_draft
+    gmailDraft: res.mail_draft
       ? {
-          id: res.email_draft.id,
-          to: res.email_draft.to_email,
-          subject: res.email_draft.subject,
-          body: res.email_draft.body,
-          confirmed: res.email_draft.confirmed,
-          updatedAt: res.email_draft.updated_at,
+          id: res.mail_draft.id,
+          to: res.mail_draft.to_email,
+          subject: res.mail_draft.subject,
+          body: res.mail_draft.body,
+          confirmed: res.mail_draft.confirmed,
+          updatedAt: res.mail_draft.updated_at,
         }
       : null,
     calendarReminders: res.calendar_events.map((e) => ({
@@ -473,7 +473,7 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
       syncState: e.sync_state ?? 'synced',
       htmlLink: e.html_link ?? null,
     })),
-    gmailThreads: res.gmail_threads.map((t) => ({
+    gmailThreads: res.mail_threads.map((t) => ({
       id: t.id,
       threadId: t.thread_id,
       subject: t.subject ?? '(no subject)',
