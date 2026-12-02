@@ -7,7 +7,7 @@
 - **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, project write-ups), mounted at `/data` with confined read/write access under `DATA_DIR/profile` (`profile/store.rs`) for UID `65532`.
 - **Disabled AI mode:** API state when `AI_LOCAL_URL` is unset and demo mode is off: AI routes return `503 LOCAL_AI_UNAVAILABLE` and the scheduler skips scoring (no silent mock).
 - **Elephant / Goldfish workflow:** Cross-session project discipline where `project/STATE.md` holds compact handoff context (Elephant) while implementation tasks execute in focused, bounded contexts (Goldfish).
-- **Linking:** Matching a synced Gmail thread or Calendar event to an application by company name and sender domain (`crates/api/src/sync/link.rs`). `link_source` is `auto` (recomputed each sync) or `manual` (set via `PUT /api/gmail-threads/{id}/application`, never overwritten).
+- **Linking:** Matching a synced mail thread or Calendar event to an application by company name and sender domain (`crates/api/src/sync/link.rs`). `link_source` is `auto` (recomputed each sync) or `manual` (set via `PUT /api/mail-threads/{id}/application`, never overwritten).
 - **project_doc_digests:** Local SQLite cache (`0013_live_docs_editor.sql`) storing a local AI summary digest (`digest_md`, `triage_digest`) keyed by project `slug` and file `source_sha256` from `${DATA_DIR}/profile/projects/<slug>.md`.
 - **scanner:** The isolated `node:26-alpine` sidecar container (`scanner.Dockerfile`, port `8081`) dedicated to deterministic job-portal fetching and liveness checks.
 - **Sync now / sync interval:** Google sync runs every `GOOGLE_SYNC_INTERVAL_HOURS` (default 12); Settings → Sync now calls `POST /api/sync/google`.
@@ -45,3 +45,7 @@
 - **Fact alias:** The short ID (`F1`, `F2`, …) one tailor run's prompt shows for each offered fact. Rust maps it back to the stable ID; aliases are never stored.
 - **Grounding flag:** A resume or cover letter item that cites no offered fact, states a word or number its cited facts don't, or combines parts that no one cited fact says together. A flagged version is saved without Docs.
 - **Verbatim quote:** The exact posting text an extracted fact must carry. A fact whose quote isn't in the posting is dropped.
+
+- **Mail sync:** Reading the inbox and Sent over IMAP (`sync/imap.rs`) into `mail_threads`; headers and a short snippet only, nothing marked read. Appends drafts to Drafts and never sends.
+- **VALARM:** The iCalendar alarm inside an event or to-do (RFC 5545) that makes Apple Calendar or Reminders alert on the device, with no push needed.
+- **VAPID:** The key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) that signs Web Push requests so a push service accepts them. Make one with `career-os-api --generate-vapid-keys`; the private key stays in `.env`.
