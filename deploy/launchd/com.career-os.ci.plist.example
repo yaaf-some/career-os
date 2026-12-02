@@ -28,6 +28,9 @@
     <string>/opt/homebrew/opt/rustup/bin:/Users/your-user/.orbstack/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
   </dict>
 
+  <key>WorkingDirectory</key>
+  <string>/Users/your-user/Code/career-os</string>
+
   <key>StartInterval</key>
   <integer>120</integer>
 
