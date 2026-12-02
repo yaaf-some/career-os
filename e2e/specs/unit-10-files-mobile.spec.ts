@@ -163,20 +163,13 @@ test('the Google card shows the account and window, and disconnects after a yes'
   await expect(card.getByRole('button', { name: 'Connect Google' })).toBeVisible();
 });
 
-test('commute settings save with a button, and Maps status is reported', async ({ page }, info) => {
+test('CalDAV card shows unconfigured status and collection paths', async ({ page }) => {
   await page.goto('/settings');
-  const card = page.getByTestId('la-commute-card');
-  await expect(card.getByText('Maps not configured')).toBeVisible();
-  await expect(card.getByLabel('Try a destination (saves nothing)')).toHaveValue('');
-  const home = card.getByLabel('Home area');
-  const area = `Example City ${info.project.name} ${Date.now()}`;
-  await home.fill(area);
-  const save = card.getByRole('button', { name: 'Save commute settings' });
-  await save.click();
-  await expect(save).toBeDisabled();
-  await expect(card.getByText('Not saved yet.')).toHaveCount(0);
-  await page.reload();
-  await expect(home).toHaveValue(area);
+  const card = page.locator('#settings-caldav');
+  await expect(card.getByText('Not configured')).toBeVisible();
+  await expect(card.getByText('/interviews/')).toBeVisible();
+  await expect(card.getByText('/followups/')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Sync now' })).toBeDisabled();
 });
 
 test('density sticks to the device and applies before the app loads', async ({
@@ -187,7 +180,8 @@ test('density sticks to the device and applies before the app loads', async ({
   await expect(button).toBeVisible();
   const height = () =>
     page
-      .getByRole('button', { name: 'Save commute settings' })
+      .getByTestId('drive-folders-card')
+      .getByRole('button', { name: 'Save folders' })
       .evaluate((el) => el.getBoundingClientRect().height);
   const roomy = await height();
   const rowPadding = () =>
@@ -241,10 +235,12 @@ test('the palette finds jobs and jumps to sections', async ({ page }, info) => {
   await expect(page).toHaveURL(/\/jobs\//);
 
   palette = await open();
-  await palette.getByLabel('Search commands').fill('settings: linear');
-  await palette.getByRole('option', { name: 'Settings: Linear' }).click();
+  await palette.getByLabel('Search commands').fill('apple calendar');
+  await palette
+    .getByRole('option', { name: 'Settings: Apple Calendar & Reminders (CalDAV)' })
+    .click();
   await expect(page).toHaveURL(/\/settings/);
-  await expect(page.getByTestId('linear-card')).toBeInViewport();
+  await expect(page.getByTestId('settings-caldav-card')).toBeInViewport();
 });
 
 test('phones reach every screen, and the installed app has its icons', async ({

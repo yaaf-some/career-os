@@ -52,6 +52,7 @@ pub struct TodayAgendaItem {
     pub starts_at: String,
     pub ends_at: String,
     pub html_link: Option<String>,
+    pub location: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, FromRow, ToSchema, PartialEq)]
@@ -187,11 +188,12 @@ pub async fn build_today(
 
     let agenda = sqlx::query_as::<_, TodayAgendaItem>(
         r#"
-        SELECT e.id, a.job_id, e.kind, e.title, e.starts_at, e.ends_at, e.html_link
+        SELECT e.id, a.job_id, e.kind, e.title, e.starts_at, e.ends_at, e.html_link, e.location
         FROM calendar_events e
         LEFT JOIN applications a ON a.id = e.application_id
         LEFT JOIN jobs j ON j.id = a.job_id
         WHERE e.ends_at >= ?1 AND e.starts_at <= ?2 AND j.archived_at IS NULL
+          AND e.sync_state <> 'pending_delete'
         ORDER BY e.starts_at ASC
         LIMIT 30
         "#,
@@ -435,7 +437,6 @@ pub(crate) mod tests {
         let mut state = AppState::for_test(pool, config, ai);
         // Nothing here may reach Google.
         state.gmail = state.gmail.with_base_url("http://127.0.0.1:9".into());
-        state.calendar = state.calendar.with_base_url("http://127.0.0.1:9".into());
         state.drive = state
             .drive
             .with_bases("http://127.0.0.1:9".into(), "http://127.0.0.1:9".into());

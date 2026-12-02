@@ -103,6 +103,18 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
         }
         if (url === '/api/sources') return json({ sources: [], filtered_audit: [] });
         if (url === '/api/sync-runs') return json({ runs: [] });
+        if (url === '/api/caldav/status') {
+          return json({
+            configured: false,
+            eventsCollection: 'interviews',
+            todosCollection: 'followups',
+            publicUrl: null,
+            syncIntervalMinutes: 15,
+            pendingPushCount: 0,
+            problems: [],
+            lastRun: null,
+          });
+        }
         return json({ error: 'not found' }, 404);
       }),
     );

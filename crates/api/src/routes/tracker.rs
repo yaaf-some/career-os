@@ -451,6 +451,24 @@ pub async fn patch_tracker(
         }
     }
 
+    if let Some(ref maybe_due) = req.next_follow_up_at {
+        let app_id: String = sqlx::query_scalar("SELECT id FROM applications WHERE job_id = ?1")
+            .bind(&req.job_id)
+            .fetch_one(&state.pool)
+            .await?;
+        if let Some(todo_id) = crate::sync::caldav::upsert_open_todo_for_followup(
+            &state.pool,
+            &app_id,
+            maybe_due.as_deref(),
+            None,
+            None,
+        )
+        .await?
+        {
+            crate::sync::caldav::push_or_delete_todo_best_effort(&state, &todo_id).await;
+        }
+    }
+
     Ok(Json(TrackerResponse {
         entries: list_tracker_entries(&state.pool).await?,
     }))
@@ -585,5 +603,53 @@ mod tracker_tests {
         assert!(after.by_triage_status.is_empty());
         assert!(after.by_application_stage.is_empty());
         assert_eq!((after.gmail_needs_reply, after.pending_followups), (1, 0));
+    }
+
+    #[tokio::test]
+    async fn patch_tracker_followup_queues_and_deletes_caldav_todo() {
+        let st = state().await;
+        let _ = patch_tracker(
+            UserState(st.clone()),
+            Json(UpdateTrackerRequest {
+                job_id: "job-1".into(),
+                stage: None,
+                next_follow_up_at: Some(Some("2026-12-10T17:00:00Z".into())),
+                notes: None,
+            }),
+        )
+        .await
+        .unwrap();
+
+        let (due_at, sync_state): (Option<String>, String) =
+            sqlx::query_as("SELECT due_at, sync_state FROM caldav_todos")
+                .fetch_one(&st.pool)
+                .await
+                .unwrap();
+        assert_eq!(due_at.as_deref(), Some("2026-12-10T17:00:00Z"));
+        assert_eq!(sync_state, "pending_push");
+
+        // Clearing an unpushed todo removes it; clearing a pushed one queues pending_delete.
+        sqlx::query(
+            "UPDATE caldav_todos SET caldav_href = '/u/followups/t1.ics', sync_state = 'synced'",
+        )
+        .execute(&st.pool)
+        .await
+        .unwrap();
+        let _ = patch_tracker(
+            UserState(st.clone()),
+            Json(UpdateTrackerRequest {
+                job_id: "job-1".into(),
+                stage: None,
+                next_follow_up_at: Some(None),
+                notes: None,
+            }),
+        )
+        .await
+        .unwrap();
+        let state_after: String = sqlx::query_scalar("SELECT sync_state FROM caldav_todos")
+            .fetch_one(&st.pool)
+            .await
+            .unwrap();
+        assert_eq!(state_after, "pending_delete");
     }
 }

@@ -18,7 +18,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { careerApi } from '@/api/client';
-import { queryKeys, useScanSourcesMutation, useSyncGoogleMutation } from '@/api/queries';
+import {
+  queryKeys,
+  useScanSourcesMutation,
+  useSyncCaldavMutation,
+  useSyncGoogleMutation,
+} from '@/api/queries';
 import { SECTIONS, scrollToSection, searchJobs } from '@/components/paletteTargets';
 import {
   DialogContent,
@@ -53,6 +58,7 @@ export function CommandPalette({
   const navigate = useNavigate();
   const scanMutation = useScanSourcesMutation();
   const syncGoogleMutation = useSyncGoogleMutation();
+  const syncCaldavMutation = useSyncCaldavMutation();
   const { resolved, toggleLightDark } = useTheme();
   const { showToast } = useToast();
 
@@ -182,10 +188,29 @@ export function CommandPalette({
         },
       },
       {
-        id: 'sync-google',
-        label: 'Sync Gmail & Calendar',
+        id: 'sync-caldav',
+        label: 'Sync Apple Calendar & Reminders',
         group: 'Actions',
-        keywords: 'google oauth workspace sync',
+        keywords: 'caldav radicale apple calendar reminders sync',
+        icon: CalendarCheck2,
+        run: () => {
+          onOpenChange(false);
+          syncCaldavMutation.mutate(undefined, {
+            onSuccess: (res) =>
+              showToast({
+                tone: res.status === 'partial' || res.status === 'failed' ? 'warning' : 'success',
+                message: `CalDAV sync ${res.status} · ${res.eventsPulled + res.todosPulled} pulled, ${res.eventsPushed + res.todosPushed} pushed`,
+              }),
+            onError: () =>
+              showToast({ tone: 'warning', message: 'CalDAV sync unavailable — check Settings' }),
+          });
+        },
+      },
+      {
+        id: 'sync-google',
+        label: 'Sync Gmail now',
+        group: 'Actions',
+        keywords: 'google oauth gmail email workspace sync',
         icon: RefreshCw,
         run: () => {
           onOpenChange(false);
@@ -212,7 +237,7 @@ export function CommandPalette({
         },
       },
     ],
-    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncGoogleMutation, toggleLightDark],
+    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncCaldavMutation, syncGoogleMutation, toggleLightDark],
   );
 
   const sectionItems = useMemo<CommandItem[]>(

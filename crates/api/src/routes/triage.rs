@@ -82,6 +82,7 @@ const REMOVE_UNTOUCHED_TRIAGE_APPLICATION: &str = r#"
       AND linear_issue_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM gmail_threads WHERE application_id = applications.id)
       AND NOT EXISTS (SELECT 1 FROM calendar_events WHERE application_id = applications.id)
+      AND NOT EXISTS (SELECT 1 FROM caldav_todos WHERE application_id = applications.id)
       AND NOT EXISTS (SELECT 1 FROM email_drafts WHERE application_id = applications.id)
       AND NOT EXISTS (
           SELECT 1 FROM job_events
@@ -385,6 +386,8 @@ mod tests {
             "INSERT INTO calendar_events (id, gcal_event_id, application_id, kind, title, starts_at, ends_at) \
              SELECT 'e1', 'c1', id, 'prep', 'Prep', '2026-11-01T00:00:00Z', '2026-11-01T01:00:00Z' \
              FROM applications",
+            "INSERT INTO caldav_todos (id, caldav_uid, application_id, title) \
+             SELECT 'td1', 'u1', id, 'Follow up' FROM applications",
             "INSERT INTO email_drafts (id, application_id) SELECT 'd1', id FROM applications",
             // Moved on and back again: the history still protects it.
             "INSERT INTO job_events (id, job_id, kind, from_value, to_value) \

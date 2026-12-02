@@ -23,7 +23,6 @@ use crate::{
     crypto::TokenCipher,
     db::{init_pool, new_id},
     integrations::{
-        calendar::CalendarClient,
         drive::DriveClient,
         gmail::GmailClient,
         google_auth::{store_google_tokens, GoogleTokenResponse},
@@ -198,7 +197,6 @@ async fn setup(connected: bool, config: AppConfig) -> (AppState, Fake) {
     state.cipher = Some(cipher);
     state.drive = DriveClient::new().with_bases(base.clone(), base.clone());
     state.gmail = GmailClient::new().with_base_url(base.clone());
-    state.calendar = CalendarClient::new().with_base_url(base);
     (state, fake)
 }
 

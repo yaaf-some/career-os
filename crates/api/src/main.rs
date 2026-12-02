@@ -11,7 +11,7 @@ use career_os_api::{
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, scanner::ScannerClient,
+        caldav::CaldavClient, drive::DriveClient, gmail::GmailClient, scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
     scanner::shadow,
@@ -82,6 +82,9 @@ async fn main() -> anyhow::Result<()> {
     for problem in &config.discovery.problems {
         tracing::warn!(%problem, "discovery stays off until this setting is fixed");
     }
+    for problem in &config.caldav.problems {
+        tracing::warn!(%problem, "CalDAV sync stays off until this setting is fixed");
+    }
 
     let legacy = career_os_api::config::legacy_ai_env_set();
     if !legacy.is_empty() {
@@ -100,8 +103,9 @@ async fn main() -> anyhow::Result<()> {
         scanner: ScannerClient::new(),
         gmail: GmailClient::new(),
         drive: DriveClient::new(),
-        calendar: CalendarClient::new(),
+        caldav: CaldavClient::from_config(&config.caldav),
         sync_lock: Default::default(),
+        caldav_sync_lock: Default::default(),
     };
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);

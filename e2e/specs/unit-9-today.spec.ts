@@ -64,7 +64,8 @@ async function mockGoogle(page: Page, jobId: string) {
             title: 'Interview with Reply Fixtures',
             startsAt: inTwoDays,
             endsAt: inTwoDays,
-            htmlLink: 'https://www.google.com/calendar/event?eid=example',
+            location: 'Zoom Meeting Room 4',
+            htmlLink: null,
           },
         ],
       },
@@ -98,10 +99,9 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
     const gmail = today.getByRole('link', { name: /Open in Gmail/ });
     await expect(gmail).toHaveAttribute('href', 'https://mail.google.com/mail/u/0/#all/18c0ffee');
     await expect(gmail).toHaveAttribute('target', '_blank');
-    await expect(today.getByRole('link', { name: /Open in Calendar/ })).toHaveAttribute(
-      'href',
-      'https://www.google.com/calendar/event?eid=example',
-    );
+    await expect(today.getByText('Interview with Reply Fixtures')).toBeVisible();
+    await expect(today.getByText('Zoom Meeting Room 4')).toBeVisible();
+    await expect(today.getByRole('link', { name: /Open in Calendar/ })).toHaveCount(0);
     await expect(today.getByText('<b>not bold</b>', { exact: false })).toBeVisible();
 
     // Setting a goal that is already met celebrates once, not on every visit.

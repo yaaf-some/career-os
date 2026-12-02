@@ -59,6 +59,7 @@ jobs:
               - '.github/workflows/ci.yml'
             docker_thirdparty:
               - 'docker-compose.yml'
+              - 'deploy/trivy/**'
               - '.github/workflows/ci.yml'
 
   rust:
@@ -267,9 +268,9 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-  # EVO-6: the pinned third-party images in docker-compose.yml (Garage,
-  # Litestream). A fixable HIGH/CRITICAL CVE fails the gate; the fix is a
-  # digest bump. The Caddy image joins this job when EVO-4 adds it.
+  # EVO-6 / EVO-26: the pinned third-party images in docker-compose.yml (Garage,
+  # Litestream, Radicale). A fixable HIGH/CRITICAL CVE fails the gate; the fix
+  # is a digest bump. The Caddy image joins this job when EVO-4 adds it.
   docker-thirdparty:
     name: Container Third-Party (Trivy)
     needs: [changes]
@@ -286,9 +287,13 @@ jobs:
         run: |
           garage=$(sed -n 's|^ *image: *\(dxflrs/garage:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
           litestream=$(sed -n 's|^ *image: *\(litestream/litestream:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
-          [ -n "$garage" ] && [ -n "$litestream" ] || { echo "Garage or Litestream image is missing or not pinned by digest"; exit 1; }
-          echo "garage=$garage" >> "$GITHUB_OUTPUT"
-          echo "litestream=$litestream" >> "$GITHUB_OUTPUT"
+          radicale=$(sed -n 's|^ *image: *\(ghcr\.io/kozea/radicale:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
+          [ -n "$garage" ] && [ -n "$litestream" ] && [ -n "$radicale" ] || { echo "Garage, Litestream, or Radicale image is missing or not pinned by digest"; exit 1; }
+          {
+            echo "garage=$garage"
+            echo "litestream=$litestream"
+            echo "radicale=$radicale"
+          } >> "$GITHUB_OUTPUT"
       - name: Scan Garage image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -309,6 +314,17 @@ jobs:
           exit-code: "1"
           # Narrow, expiring ignores for Litestream's Go dependencies.
           trivyignores: deploy/trivy/litestream.trivyignore
+      - name: Scan Radicale image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: ${{ steps.images.outputs.radicale }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          # Narrow, expiring ignores for unused OpenSSL QUIC & pip packaging CVEs.
+          trivyignores: deploy/trivy/radicale.trivyignore
 
   security:
     name: Security (gitleaks, actionlint, zizmor)

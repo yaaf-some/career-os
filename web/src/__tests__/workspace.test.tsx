@@ -231,12 +231,10 @@ describe('live Today / Tracker / quick-add / sync', () => {
       .saveEmailDraft('job-1', { to: 'a@example.com', subject: 's', body: 'b', confirmed: true })
       .catch((e: unknown) => e);
     expect(describeGoogleError(err)).toBe(
-      'Reconnect Google in Settings to allow Gmail drafts and Calendar events.',
+      'Reconnect Google in Settings to allow Gmail drafts and Google Docs.',
     );
     mockFetch(() => json({ error: 'no google', code: 'GOOGLE_NOT_CONNECTED' }, 409));
-    const err2 = await careerApi
-      .addCalendarReminder('job-1', { title: 't', startsAt: '2026-12-01T17:00:00Z', notes: '' })
-      .catch((e: unknown) => e);
+    const err2 = await careerApi.tailorJob('job-1').catch((e: unknown) => e);
     expect(describeGoogleError(err2)).toBe('Connect Google in Settings first.');
   });
 

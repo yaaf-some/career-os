@@ -16,7 +16,7 @@ import { useGoogleAccountEmail } from '@/features/settings/connections/api';
 import { stageStyle } from '@/lib/stages';
 import { useTodayBoardQuery, type AgendaItem, type TodayBoard } from './api';
 import { FollowUpRow } from './FollowUps';
-import { calendarLink, gmailLink } from './links';
+import { gmailLink } from './links';
 import { GoalBlock, ProgressBlock } from './Momentum';
 import { Quiet, RowTitle, Rows } from './parts';
 import { isAllDay } from './time';
@@ -214,7 +214,6 @@ function Board({
               <FollowUpRow
                 key={`${item.jobId}-${item.dueAt}`}
                 item={item}
-                email={email}
                 onOpen={() => onOpenJob(item.jobId, 'activity')}
               />
             ))}
@@ -367,7 +366,6 @@ function Board({
               </li>
             ))}
             {data.agenda.map((item) => {
-              const href = calendarLink(item.htmlLink, email);
               const jobId = item.jobId;
               return (
                 <li key={item.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
@@ -375,8 +373,11 @@ function Board({
                     {item.title}
                   </p>
                   <p className="text-xs text-muted">{agendaTime(item)}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {jobId ? (
+                  {item.location ? (
+                    <p className="break-words text-xs text-secondary">{item.location}</p>
+                  ) : null}
+                  {jobId ? (
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
                         aria-label={`Open job for ${item.title}`}
@@ -384,13 +385,8 @@ function Board({
                       >
                         Open job
                       </Button>
-                    ) : null}
-                    {href ? (
-                      <OutsideLink href={href} label={`Open in Calendar: ${item.title}`}>
-                        Open in Calendar
-                      </OutsideLink>
-                    ) : null}
-                  </div>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

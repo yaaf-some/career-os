@@ -19,7 +19,7 @@ test('cancelling a confirm sends nothing to Google', async ({ page, request }) =
   const outside: string[] = [];
   page.on('request', (req) => {
     const url = req.url();
-    if (req.method() === 'POST' && /\/(tailor|calendar-reminder)$/.test(url)) outside.push(url);
+    if (req.method() === 'POST' && /\/(tailor|email-draft)$/.test(url)) outside.push(url);
   });
 
   await page.goto(`/jobs/${id}`);
@@ -29,11 +29,6 @@ test('cancelling a confirm sends nothing to Google', async ({ page, request }) =
   await expect(dialog).toContainText('Create 2 new Google Docs?');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
-
-  await page.getByRole('tab', { name: 'Activity' }).click();
-  await page.getByRole('button', { name: 'Add calendar reminder' }).click();
-  await expect(page.getByRole('dialog')).toContainText('creates 1 event');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
   await page.waitForTimeout(300);
   expect(outside).toEqual([]);
@@ -70,9 +65,7 @@ test('settings show daily limits and refuse the same folder twice', async ({ pag
 // JOB-16: Google writes need the confirm header and an output folder.
 test('a Google write without the confirm header is refused', async ({ request }) => {
   const id = await addJob(request, `noconfirm-${Date.now()}`);
-  const res = await request.post(`/api/jobs/${id}/calendar-reminder`, {
-    data: { title: 'Follow up', startsAt: '2030-01-01T17:00:00Z', notes: '' },
-  });
+  const res = await request.post(`/api/jobs/${id}/tailor`, { data: {} });
   expect(res.status()).toBe(428);
   expect((await res.json()).code).toBe('CONFIRM_REQUIRED');
   const writes = await (await request.get('/api/outside-writes')).json();

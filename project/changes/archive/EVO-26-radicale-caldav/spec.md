@@ -1,6 +1,6 @@
 # EVO-26: Apple Calendar & Reminders via Radicale CalDAV
 
-**Status:** Approved
+**Status:** Verified (2026-12-02)
 **Track:** G (Self-Hosted & Apple-Native Platform Reset, 2026-12-01)
 **Depends on:** EVO-24 (merged in `#92`, `#93`) and the behavior-preserving seams refactor PR (`refactor/evo-25-27-seams`).
 **Related:** [project/evolution.md](../../evolution.md), [docs/charter.md](../../../docs/charter.md), [docs/trust.md](../../../docs/trust.md), [docs/architecture.md](../../../docs/architecture.md), reserved **ADR-010** (`docs/adr/ADR-010-radicale-caldav.md`), reserved migration **`0014_*.sql`**.
@@ -163,17 +163,17 @@ Apple Calendar and Apple Reminders require distinct collections advertising narr
 
 ## Acceptance Criteria
 
-- [ ] `ALLOWED_TAILSCALE_USER=you@example.com docker compose config -q` passes; `radicale` runs with `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, dedicated `radicale_data` volume, loopback-only port `127.0.0.1:${RADICALE_HOST_PORT:-5232}:5232`, and `app` has no `depends_on` on `radicale`.
-- [ ] `scripts/radicale-init.sh` is idempotent (run twice cleanly, passes `shellcheck`), sets bcrypt `htpasswd` auth in `/var/lib/radicale/users` inside `radicale_data`, and never prints secrets or hashes.
-- [ ] `.github/workflows/ci.yml` `docker-thirdparty` extracts the digest-pinned Radicale image from `docker-compose.yml` and runs Trivy (`CRITICAL,HIGH`, `ignore-unfixed: true`, `exit-code: 1`); `actionlint` and `zizmor` pass.
-- [ ] Isolated Compose rehearsal (`docker compose -p career-os-evo26` with non-default ports) starts `radicale` healthy, initializes credentials, and completes real `MKCALENDAR` + `PUT` + `PROPFIND` + `REPORT` + `DELETE` round-trips for both `VEVENT` (`interviews`) and `VTODO` (`followups`) from `career-os-api`.
-- [ ] Bidirectional `VEVENT` sync: creating an `interview` or `prep` event via `POST /api/jobs/{id}/calendar-reminder` writes a valid `VEVENT` to Radicale; events added/edited/deleted in Radicale sync into `calendar_events`, normalize to UTC, auto-link by company without overwriting manual links, and prune deleted `source = 'caldav'` rows while preserving legacy `'gcal'` rows.
-- [ ] Bidirectional `VTODO` sync: setting/snoozing/clearing `next_followup_at` or marking `follow-up/done` updates `caldav_todos` and syncs `VTODO` (`NEEDS-ACTION` / `DUE` / `COMPLETED` / delete) to Radicale; completing, rescheduling, adding, or deleting a `VTODO` in Radicale updates `caldav_todos`, `applications.next_followup_at`, `followup_count`, and `job_events` in Career OS.
-- [ ] When Radicale is unconfigured or stopped, Career OS stays healthy and writable, all local reminder/follow-up operations succeed (`200`), and dirty rows flush automatically once Radicale returns.
-- [ ] `EventSpec` and `TodoSpec` expose `alarms: Vec<AlarmSpec>` and `render_*_ics` emits valid RFC 5545 `VALARM` blocks when populated (verified by unit tests), with EVO-26 defaulting to empty `Vec::new()` for EVO-27a.
-- [ ] Google Calendar consumers (`integrations/calendar.rs`, post-seams `sync/calendar.rs`, `AppState.calendar`, `Kind::Event` calls, Google Calendar links/dialogs in web & e2e) are removed, while Google OAuth (`google_auth.rs`, `auth.rs`), Gmail/Drive sync, `outside_writes.rs`, `confirm.rs`, and `GOOGLE_CLIENT_*` env vars remain intact.
-- [ ] Migration `0014_caldav_radicale.sql` uses `ADD COLUMN` only on shared tables (`calendar_events`) and preserves existing rows cleanly.
-- [ ] All verification suites pass: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo audit`, OpenAPI export), Web (`npm run typecheck`, `npm test` including `uiContract.test.ts` and `uiCopy.test.ts`, `npm run build`), Scripts (`shellcheck`), E2E (`E2E_PORT=18200`), and PII/secret scan.
+- [x] `ALLOWED_TAILSCALE_USER=you@example.com docker compose config -q` passes; `radicale` runs with `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, dedicated `radicale_data` volume, loopback-only port `127.0.0.1:${RADICALE_HOST_PORT:-5232}:5232`, and `app` has no `depends_on` on `radicale`.
+- [x] `scripts/radicale-init.sh` is idempotent (run twice cleanly, passes `shellcheck`), sets bcrypt `htpasswd` auth in `/var/lib/radicale/users` inside `radicale_data`, and never prints secrets or hashes.
+- [x] `.github/workflows/ci.yml` `docker-thirdparty` extracts the digest-pinned Radicale image from `docker-compose.yml` and runs Trivy (`CRITICAL,HIGH`, `ignore-unfixed: true`, `exit-code: 1`); `actionlint` and `zizmor` pass.
+- [x] Isolated Compose rehearsal (`docker compose -p career-os-evo26` with non-default ports) starts `radicale` healthy, initializes credentials, and completes real `MKCALENDAR` + `PUT` + `PROPFIND` + `REPORT` + `DELETE` round-trips for both `VEVENT` (`interviews`) and `VTODO` (`followups`) from `career-os-api`.
+- [x] Bidirectional `VEVENT` sync: creating an `interview` or `prep` event via `POST /api/jobs/{id}/calendar-reminder` writes a valid `VEVENT` to Radicale; events added/edited/deleted in Radicale sync into `calendar_events`, normalize to UTC, auto-link by company without overwriting manual links, and prune deleted `source = 'caldav'` rows while preserving legacy `'gcal'` rows.
+- [x] Bidirectional `VTODO` sync: setting/snoozing/clearing `next_followup_at` or marking `follow-up/done` updates `caldav_todos` and syncs `VTODO` (`NEEDS-ACTION` / `DUE` / `COMPLETED` / delete) to Radicale; completing, rescheduling, adding, or deleting a `VTODO` in Radicale updates `caldav_todos`, `applications.next_followup_at`, `followup_count`, and `job_events` in Career OS.
+- [x] When Radicale is unconfigured or stopped, Career OS stays healthy and writable, all local reminder/follow-up operations succeed (`200`), and dirty rows flush automatically once Radicale returns.
+- [x] `EventSpec` and `TodoSpec` expose `alarms: Vec<AlarmSpec>` and `render_*_ics` emits valid RFC 5545 `VALARM` blocks when populated (verified by unit tests), with EVO-26 defaulting to empty `Vec::new()` for EVO-27a.
+- [x] Google Calendar consumers (`integrations/calendar.rs`, post-seams `sync/calendar.rs`, `AppState.calendar`, `Kind::Event` calls, Google Calendar links/dialogs in web & e2e) are removed, while Google OAuth (`google_auth.rs`, `auth.rs`), Gmail/Drive sync, `outside_writes.rs`, `confirm.rs`, and `GOOGLE_CLIENT_*` env vars remain intact.
+- [x] Migration `0014_caldav_radicale.sql` uses `ADD COLUMN` only on shared tables (`calendar_events`) and preserves existing rows cleanly.
+- [x] All verification suites pass: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `cargo audit`, OpenAPI export), Web (`npm run typecheck`, `npm test` including `uiContract.test.ts` and `uiCopy.test.ts`, `npm run build`), Scripts (`shellcheck`), E2E (`E2E_PORT=18200`), and PII/secret scan.
 
 ## Docs Impact
 

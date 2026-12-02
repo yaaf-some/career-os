@@ -159,8 +159,12 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
         id: 'evt-1',
         title: 'Example Co interview',
         startsAt: '2026-11-26T17:00:00Z',
+        endsAt: '2026-11-26T18:00:00Z',
         notes: '',
+        location: null,
         kind: 'interview',
+        source: 'gcal',
+        syncState: 'synced',
         htmlLink: 'https://calendar.example.com/event/1',
       },
     ]);

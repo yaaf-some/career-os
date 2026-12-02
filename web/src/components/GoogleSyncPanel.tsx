@@ -10,7 +10,7 @@ const STATUS_VARIANT = {
   running: 'neutral',
 } as const;
 
-/** Last Gmail/Calendar sync and a "Sync now" button (scheduled runs are twice daily). */
+/** Last Gmail sync and a "Sync now" button (scheduled runs are twice daily). */
 export function GoogleSyncPanel({ connected }: { connected: boolean }) {
   const runsQuery = useSyncRunsQuery();
   const syncMutation = useSyncGoogleMutation();
@@ -19,7 +19,7 @@ export function GoogleSyncPanel({ connected }: { connected: boolean }) {
   return (
     <div className="space-y-2 rounded-md bg-raised p-3 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-secondary">Gmail & Calendar sync (twice daily)</span>
+        <span className="text-secondary">Gmail sync (twice daily)</span>
         <Button
           size="sm"
           variant="secondary"

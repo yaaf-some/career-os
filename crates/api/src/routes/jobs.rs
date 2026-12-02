@@ -175,6 +175,9 @@ pub struct CalendarEventRecord {
     pub ends_at: String,
     pub html_link: Option<String>,
     pub notes: Option<String>,
+    pub location: Option<String>,
+    pub source: String,
+    pub sync_state: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
@@ -406,9 +409,9 @@ pub async fn get_job(
             .await?,
             sqlx::query_as::<_, CalendarEventRecord>(
                 r#"
-                SELECT id, kind, title, starts_at, ends_at, html_link, notes
+                SELECT id, kind, title, starts_at, ends_at, html_link, notes, location, source, sync_state
                 FROM calendar_events
-                WHERE application_id = ?1
+                WHERE application_id = ?1 AND sync_state <> 'pending_delete'
                 ORDER BY starts_at ASC
                 "#,
             )
@@ -837,6 +840,9 @@ mod tests {
                 ends_at: "2026-11-26T18:00:00Z".into(),
                 html_link: Some("https://calendar.example.com/event/1".into()),
                 notes: None,
+                location: None,
+                source: "gcal".into(),
+                sync_state: "synced".into(),
             }],
             email_draft: Some(EmailDraftRecord {
                 id: "draft-1".into(),

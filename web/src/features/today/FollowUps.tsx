@@ -4,9 +4,7 @@ import { stageFromApi } from '@/api/jobs';
 import { Badge, Button, Input, Notice, StageBadge, useToast } from '@/components/ui';
 import { errorText } from '@/features/job/activity/api';
 import { formatWhen, inputToIso, isAfterNow, morningIn } from '@/features/job/activity/format';
-import { OutsideLink } from '@/features/job/activity/parts';
 import { useCompleteFollowUpMutation, useSnoozeMutation, type FollowUpItem } from './api';
-import { calendarLink } from './links';
 import { RowTitle } from './parts';
 
 const SNOOZE = [
@@ -17,11 +15,9 @@ const SNOOZE = [
 
 export function FollowUpRow({
   item,
-  email,
   onOpen,
 }: {
   item: FollowUpItem;
-  email: string | null;
   onOpen: () => void;
 }) {
   const done = useCompleteFollowUpMutation();
@@ -34,18 +30,16 @@ export function FollowUpRow({
   const name = `${item.company} follow-up`;
   const customIso = inputToIso(custom);
   const customOk = customIso !== null && isAfterNow(customIso);
-  const eventLink = calendarLink(item.calendarLink, email);
 
   // `mutateAsync`: the row can leave the list before the request settles, and
   // `mutate` callbacks don't run for a row that is gone.
   const snoozeTo = (until: string | null) => {
     if (!until || busy) return;
     done.reset();
-    const unchanged = item.calendarStartsAt ? '. The Calendar reminder did not move.' : '';
     snooze.mutateAsync({ jobId: item.jobId, until }).then(
       () => {
         setChoosing(false);
-        const message = `Snoozed ${item.company} to ${formatWhen(until)}${unchanged}`;
+        const message = `Snoozed ${item.company} to ${formatWhen(until)}`;
         showToast({ tone: 'success', message });
       },
       () => {},
@@ -77,19 +71,6 @@ export function FollowUpRow({
         </span>
         {item.followupCount > 0 ? <span>· {item.followupCount} done before</span> : null}
       </div>
-      {item.calendarStartsAt ? (
-        <div className="space-y-2 rounded-md bg-raised px-3 py-2 text-xs text-secondary">
-          <p>
-            Calendar reminder: {formatWhen(item.calendarStartsAt)}. Done and Snooze don’t change
-            it; move or delete it in Google Calendar.
-          </p>
-          {eventLink ? (
-            <OutsideLink href={eventLink} label={`Open reminder in Calendar: ${item.company}`}>
-              Open in Calendar
-            </OutsideLink>
-          ) : null}
-        </div>
-      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"

@@ -18,8 +18,11 @@
         "html_link": "https://calendar.example.com/event/1",
         "id": "evt-1",
         "kind": "interview",
+        "location": null,
         "notes": null,
+        "source": "gcal",
         "starts_at": "2026-11-26T17:00:00Z",
+        "sync_state": "synced",
         "title": "Example Co interview"
       }
     ],

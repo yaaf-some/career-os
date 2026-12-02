@@ -1,5 +1,7 @@
 import type {
   AiStatusResponse,
+  CaldavStatusResponse,
+  CaldavSyncRun,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -223,7 +225,7 @@ const INITIAL_JOBS: JobDetail[] = [
           title: 'Posting Integrity & Recommendation',
           rating: 'Verified Clean',
           summary: 'Recruiter replied to schedule technical screen.',
-          highlights: ['Active Gmail thread', 'Confirm interview slot in Calendar'],
+          highlights: ['Active Gmail thread', 'Schedule interview slot in Apple Calendar'],
         },
       ],
     },
@@ -254,7 +256,12 @@ const INITIAL_JOBS: JobDetail[] = [
         id: 'cal-102',
         title: 'Example Cloud — Prep Systems Architecture Notes',
         startsAt: hoursFromNowIso(4),
+        endsAt: hoursFromNowIso(4.5),
         notes: 'Review Experience List.md platform stories before screen.',
+        location: 'Video Call',
+        kind: 'prep',
+        source: 'caldav',
+        syncState: 'synced',
       },
     ],
     gmailThreads: [],
@@ -436,7 +443,7 @@ const DEMO_LINEAR_STATUS: LinearStatus = {
 
 const INITIAL_SETTINGS: SettingsState = {
   googleOAuthConnected: true,
-  googleScopes: ['gmail.compose', 'gmail.readonly', 'calendar.events', 'documents'],
+  googleScopes: ['gmail.compose', 'gmail.readonly', 'documents'],
   homeLocationArea: 'West Los Angeles, CA',
   defaultTravelMode: 'drive',
   mapsConfigured: true,
@@ -499,7 +506,8 @@ class DemoStore {
         title: 'Example Cloud — Platform Engineering Screen Prep',
         startsAt: hoursFromNowIso(4),
         endsAt: hoursFromNowIso(4.5),
-        locationOrLink: 'Google Meet (Demo)',
+        location: 'Video Call',
+        locationOrLink: 'Video Call',
       },
       {
         id: 'ag-2',
@@ -507,6 +515,7 @@ class DemoStore {
         title: 'Daily Triage & Follow-up Block',
         startsAt: hoursFromNowIso(7),
         endsAt: hoursFromNowIso(7.5),
+        location: 'Local Workspace',
         locationOrLink: 'Local Workspace',
       },
     ];
@@ -724,16 +733,83 @@ class DemoStore {
     return structuredClone(job);
   }
 
-  addCalendarReminder(id: string, reminder: Pick<CalendarReminder, 'title' | 'startsAt' | 'notes'>): JobDetail {
+  addCalendarReminder(
+    id: string,
+    reminder: Pick<CalendarReminder, 'title' | 'startsAt' | 'notes'> & {
+      location?: string | null;
+      kind?: CalendarReminder['kind'];
+    },
+  ): JobDetail {
     const job = this.jobs.find((j) => j.id === id);
     if (!job) throw new Error(`Job ${id} not found`);
-    job.calendarReminders.push({
-      id: `cal-${Date.now()}`,
-      title: reminder.title,
-      startsAt: reminder.startsAt,
-      notes: reminder.notes,
-    });
+    if (reminder.kind === 'followup') {
+      job.nextFollowUpAt = reminder.startsAt;
+    } else {
+      job.calendarReminders.push({
+        id: `cal-${Date.now()}`,
+        title: reminder.title,
+        startsAt: reminder.startsAt,
+        notes: reminder.notes,
+        location: reminder.location ?? null,
+        kind: reminder.kind ?? 'interview',
+        source: 'caldav',
+        syncState: 'synced',
+      });
+    }
     return structuredClone(job);
+  }
+
+  deleteCalendarReminder(id: string): { deleted: string } {
+    for (const job of this.jobs) {
+      const idx = job.calendarReminders.findIndex((r) => r.id === id);
+      if (idx !== -1) {
+        job.calendarReminders.splice(idx, 1);
+        return { deleted: id };
+      }
+    }
+    return { deleted: id };
+  }
+
+  getCaldavStatus(): CaldavStatusResponse {
+    return {
+      configured: true,
+      eventsCollection: 'interviews',
+      todosCollection: 'followups',
+      publicUrl: 'https://your-mac-mini.your-tailnet.ts.net:5232',
+      syncIntervalMinutes: 15,
+      pendingPushCount: 0,
+      problems: [],
+      lastRun: {
+        id: 'demo-caldav-sync',
+        status: 'succeeded',
+        eventsPushed: 0,
+        eventsPulled: 1,
+        eventsPruned: 0,
+        todosPushed: 0,
+        todosPulled: 1,
+        todosCompleted: 0,
+        errorMessage: null,
+        startedAt: daysAgoIso(0.05),
+        finishedAt: daysAgoIso(0.05),
+      },
+    };
+  }
+
+  syncCaldavNow(): CaldavSyncRun {
+    const now = new Date().toISOString();
+    return {
+      id: `demo-caldav-${Date.now()}`,
+      status: 'succeeded',
+      eventsPushed: 0,
+      eventsPulled: 0,
+      eventsPruned: 0,
+      todosPushed: 0,
+      todosPulled: 0,
+      todosCompleted: 0,
+      errorMessage: null,
+      startedAt: now,
+      finishedAt: now,
+    };
   }
 
   getTracker(): TrackerResponse {
@@ -850,7 +926,7 @@ class DemoStore {
     this.settings.googleOAuthConnected = true;
     return {
       authUrl:
-        'https://accounts.google.com/o/oauth2/v2/auth?client_id=demo-client&scope=gmail.compose+calendar.events+documents',
+        'https://accounts.google.com/o/oauth2/v2/auth?client_id=demo-client&scope=gmail.compose+documents',
       state: 'demo-oauth-state',
     };
   }

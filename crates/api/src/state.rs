@@ -12,7 +12,7 @@ use crate::{
     db::{new_id, now_iso},
     error::AppError,
     integrations::{
-        calendar::CalendarClient,
+        caldav::CaldavClient,
         drive::DriveClient,
         gmail::GmailClient,
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
@@ -29,9 +29,11 @@ pub struct AppState {
     pub scanner: ScannerClientRef,
     pub gmail: GmailClient,
     pub drive: DriveClient,
-    pub calendar: CalendarClient,
+    pub caldav: CaldavClient,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Held while a CalDAV sync runs so scheduled and manual syncs never overlap.
+    pub caldav_sync_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// Extractor yielding the application's single-user [`AppState`].
@@ -56,6 +58,7 @@ impl AppState {
     /// State with default integration clients and no Google. New
     /// tests should start here and override fields as needed.
     pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
+        let caldav = CaldavClient::from_config(&config.caldav);
         Self {
             pool,
             config: Arc::new(config),
@@ -64,8 +67,9 @@ impl AppState {
             scanner: crate::integrations::scanner::ScannerClient::new(),
             gmail: GmailClient::new(),
             drive: DriveClient::new(),
-            calendar: CalendarClient::new(),
+            caldav,
             sync_lock: Default::default(),
+            caldav_sync_lock: Default::default(),
         }
     }
 }
@@ -502,11 +506,10 @@ impl AppState {
         };
 
         let gmail_count = crate::sync::gmail::sync_threads(self, &access_token).await?;
-        let cal_count = crate::sync::calendar::sync_events(self, &access_token).await?;
         crate::sync::link::relink_all(&self.pool).await?;
         crate::sync::drive_docs::sync_workspace_docs(self, &access_token).await;
 
-        Ok((gmail_count, cal_count))
+        Ok((gmail_count, 0))
     }
 
     /// Syncs Google Docs inside `GOOGLE_DRIVE_PROJECTS_FOLDER_ID` into SQLite `project_docs`

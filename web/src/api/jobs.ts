@@ -93,6 +93,9 @@ export interface ApiCalendarEventRecord {
   title: string;
   starts_at: string;
   ends_at: string;
+  location?: string | null;
+  source?: string;
+  sync_state?: string;
   html_link: string | null;
   notes: string | null;
 }
@@ -472,8 +475,12 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
       id: e.id,
       title: e.title,
       startsAt: e.starts_at,
+      endsAt: e.ends_at,
       notes: e.notes ?? '',
+      location: e.location ?? null,
       kind: e.kind === 'prep' || e.kind === 'interview' ? e.kind : 'followup',
+      source: e.source ?? 'caldav',
+      syncState: e.sync_state ?? 'synced',
       htmlLink: e.html_link ?? null,
     })),
     gmailThreads: res.gmail_threads.map((t) => ({
@@ -510,6 +517,7 @@ export interface ApiTodayResponse {
     title: string;
     startsAt: string;
     endsAt: string;
+    location?: string | null;
     htmlLink: string | null;
   }[];
   followUpsDue: {
@@ -552,7 +560,8 @@ export function todayFromApi(res: ApiTodayResponse): TodayResponse {
       title: e.title,
       startsAt: e.startsAt,
       endsAt: e.endsAt,
-      locationOrLink: e.htmlLink ?? '',
+      location: e.location ?? null,
+      locationOrLink: e.location ?? e.htmlLink ?? '',
     })),
     followUpsDue: res.followUpsDue.map((f) => ({
       jobId: f.jobId,

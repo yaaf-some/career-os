@@ -22,6 +22,7 @@ use utoipa::OpenApi;
         (name = "ai", description = "Local AI scoring, evaluation and status"),
         (name = "profile", description = "Read-only candidate profile and project docs"),
         (name = "auth", description = "Google OAuth integration"),
+        (name = "caldav", description = "Self-hosted Radicale CalDAV sync"),
         (name = "settings", description = "Settings and sync run logs")
     )
 )]

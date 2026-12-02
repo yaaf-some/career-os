@@ -161,14 +161,12 @@ mod tests {
         crypto::TokenCipher,
         db::init_pool,
         integrations::{
-            calendar::CalendarClient,
             gmail::GmailClient,
             google_auth::{store_google_tokens, GoogleTokenResponse},
         },
-        routes::calendar::{create_calendar_reminder, CalendarReminderRequest},
     };
 
-    /// Fake Gmail + Calendar. Records every request line; never implements send.
+    /// Fake Gmail. Records every request line; never implements send.
     async fn fake_google() -> (String, Arc<Mutex<Vec<String>>>) {
         let seen: Arc<Mutex<Vec<String>>> = Arc::default();
         let log = seen.clone();
@@ -184,13 +182,6 @@ mod tests {
                     "PUT /users/me/drafts/draft-1" => {
                         axum::Json(serde_json::json!({"id": "draft-1"})).into_response()
                     }
-                    "POST /calendars/primary/events" => axum::Json(serde_json::json!({
-                        "id": "gcal-1",
-                        "htmlLink": "https://calendar.example.com/event/gcal-1",
-                        "start": {"dateTime": "2026-12-01T17:00:00Z"},
-                        "end": {"dateTime": "2026-12-01T17:30:00Z"}
-                    }))
-                    .into_response(),
                     _ => StatusCode::NOT_FOUND.into_response(),
                 }
             }
@@ -237,7 +228,6 @@ mod tests {
         );
         st.cipher = Some(cipher);
         st.gmail = GmailClient::new().with_base_url(google_base.to_string());
-        st.calendar = CalendarClient::new().with_base_url(google_base.to_string());
         st
     }
 
@@ -390,39 +380,15 @@ mod tests {
         assert_eq!(rows, 0);
     }
 
-    /// JOB-15: every reminder and Gmail draft is recorded with its outcome,
+    /// JOB-15: Gmail drafts are recorded with their outcome,
     /// and at the daily limit nothing reaches Google.
     #[tokio::test]
-    async fn reminders_and_drafts_are_recorded_and_stop_at_the_limit() {
+    async fn drafts_are_recorded_and_stop_at_the_limit() {
         let (base, seen) = fake_google().await;
         let mut st = state(&base, true).await;
         let mut cfg = (*st.config).clone();
-        cfg.outside_write_limits.events = 1;
         cfg.outside_write_limits.drafts = 1;
         st.config = Arc::new(cfg);
-        let reminder = || CalendarReminderRequest {
-            title: "Follow up".into(),
-            starts_at: "2026-12-01T09:00:00-08:00".into(),
-            notes: String::new(),
-            kind: None,
-        };
-        let _ = create_calendar_reminder(
-            UserState(st.clone()),
-            Path("job-1".into()),
-            Confirm::yes(),
-            Json(reminder()),
-        )
-        .await
-        .unwrap();
-        let err = create_calendar_reminder(
-            UserState(st.clone()),
-            Path("job-1".into()),
-            Confirm::yes(),
-            Json(reminder()),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
 
         let _ = save_email_draft(
             UserState(st.clone()),
@@ -442,11 +408,8 @@ mod tests {
         .unwrap_err();
         assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
 
-        // One call each reached Google; the refused ones never did.
-        assert_eq!(
-            seen.lock().unwrap().as_slice(),
-            ["POST /calendars/primary/events", "POST /users/me/drafts"]
-        );
+        // One call reached Google; the refused one never did.
+        assert_eq!(seen.lock().unwrap().as_slice(), ["POST /users/me/drafts"]);
         let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
             "SELECT kind, status, target_id FROM outside_writes ORDER BY created_at",
         )
@@ -455,18 +418,11 @@ mod tests {
         .unwrap();
         assert_eq!(
             rows,
-            vec![
-                (
-                    "event".to_string(),
-                    "done".to_string(),
-                    Some("gcal-1".to_string())
-                ),
-                (
-                    "draft".to_string(),
-                    "done".to_string(),
-                    Some("draft-1".to_string())
-                ),
-            ]
+            vec![(
+                "draft".to_string(),
+                "done".to_string(),
+                Some("draft-1".to_string())
+            )]
         );
         // The text refused at the limit is still saved locally.
         let body: String = sqlx::query_scalar("SELECT body FROM email_drafts")
