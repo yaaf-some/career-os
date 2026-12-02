@@ -26,6 +26,7 @@ long="$(printf 'x%.0s' $(seq 1 200))"
 assert_eq "status description is cut to 140" "140" "$(describe "$long" | wc -c | tr -d ' ')"
 assert_eq "short description unchanged" "Passed: rust in 2m" "$(describe 'Passed: rust in 2m')"
 
+# Samples are built from pieces so this file does not trip the scan itself.
 # --- pii-scan.sh in a scratch repo -------------------------------------------
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp" "${deny:-}"' EXIT
@@ -38,13 +39,14 @@ scan() { (cd "$tmp" && CAREER_OS_PII_DENYLIST="${DENY:-/nonexistent}" "$OLDPWD/s
 
 printf 'mail you@example.com or host your-mac-mini.your-tailnet.ts.net\n' >"$tmp/ok.txt"
 assert_eq "placeholders pass" "0" "$(scan)"
-printf 'owner is jane.doe@gmail.com\n' >"$tmp/bad.txt"
+at='@'
+printf 'owner is jane.doe%sgmail.com\n' "$at" >"$tmp/bad.txt"
 assert_eq "a real-looking email fails" "1" "$(scan)"
 rm "$tmp/bad.txt"
-printf 'reach me on foo.tailabc123.ts.net\n' >"$tmp/bad.txt"
+printf 'reach me on foo.tailabc123.%s\n' 'ts.net' >"$tmp/bad.txt"
 assert_eq "a tailnet name fails" "1" "$(scan)"
 rm "$tmp/bad.txt"
-printf 'call 415-555-0134\n' >"$tmp/bad.txt"
+printf 'call 415-555-%s\n' '0134' >"$tmp/bad.txt"
 assert_eq "a phone number fails" "1" "$(scan)"
 rm "$tmp/bad.txt"
 deny="$(mktemp)"

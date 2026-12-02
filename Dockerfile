@@ -1,4 +1,3 @@
-
 # Base images are pinned by tag + digest for reproducible builds; Dependabot (docker ecosystem)
 # bumps both together. Builds run natively per-arch (no QEMU) in CI/release.
 

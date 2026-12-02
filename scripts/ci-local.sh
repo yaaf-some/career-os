@@ -225,10 +225,11 @@ acquire_lock() {
 release_lock() { rm -rf "$LOCK_DIR"; }
 
 # ---------------------------------------------------------------------- main --
-usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local pr="" here=0
+  local -a original_args=("$@")
   while [ $# -gt 0 ]; do
     case "$1" in
       --pr) pr="${2:?}"; shift ;;
@@ -242,7 +243,7 @@ main() {
   [ -n "$pr" ] || [ "$here" = 1 ] || { usage >&2; exit 2; }
 
   if [ "${CI_NICE_DONE:-}" != 1 ]; then
-    CI_NICE_DONE=1 exec nice -n 15 "$0" "$@"
+    CI_NICE_DONE=1 exec nice -n 15 "$0" "${original_args[@]}"
   fi
 
   mkdir -p "$LOG_DIR"
