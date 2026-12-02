@@ -4,6 +4,7 @@ import { CaldavCard } from './CaldavCard';
 import { GoogleCard } from './GoogleCard';
 import { MailCard } from './MailCard';
 import { OutsideWritesCard } from './OutsideWritesCard';
+import { AccountCard } from '@/features/setup/AccountCard';
 
 export { GoogleCallbackNotice } from './GoogleCallbackNotice';
 
@@ -24,6 +25,7 @@ function MailAlertsCards() {
 
 /** Registry of Settings connection cards; add or remove a card in one line. */
 export const CONNECTION_CARDS: readonly ConnectionCardEntry[] = [
+  { id: 'settings-account', Component: AccountCard },
   { id: 'settings-caldav', Component: CaldavCard },
   { id: 'settings-mail-alerts', Component: MailAlertsCards },
   { id: 'settings-google', Component: GoogleCard },
