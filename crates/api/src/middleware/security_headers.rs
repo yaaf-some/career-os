@@ -26,11 +26,23 @@ use axum::{
 use crate::routes::csp_report::CSP_REPORT_PATH;
 
 /// The strict policy for the app, its assets and the API.
-pub const APP_CSP: &str = "default-src 'self'; script-src 'self' 'report-sample'; \
-style-src 'self' 'report-sample'; img-src 'self'; font-src 'self'; connect-src 'self'; \
-manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; \
-frame-ancestors 'none'; form-action 'self'; worker-src 'none'; \
-require-trusted-types-for 'script'; trusted-types 'none'";
+pub const APP_CSP: &str = concat!(
+    "default-src 'self'; ",
+    "script-src 'self' 'report-sample'; ",
+    "style-src 'self' 'report-sample'; ",
+    "img-src 'self'; ",
+    "font-src 'self'; ",
+    "connect-src 'self'; ",
+    "manifest-src 'self'; ",
+    "object-src 'none'; ",
+    "base-uri 'none'; ",
+    "frame-src 'none'; ",
+    "frame-ancestors 'none'; ",
+    "form-action 'self'; ",
+    "worker-src 'none'; ",
+    "require-trusted-types-for 'script'; ",
+    "trusted-types 'none'",
+);
 
 /// The policy for Swagger UI under `/docs`.
 pub const DOCS_CSP: &str = "default-src 'self'; script-src 'self' 'report-sample'; \
@@ -143,5 +155,9 @@ mod tests {
         assert!(!APP_CSP.contains("data:"));
         assert!(!DOCS_CSP.contains("unsafe-eval"));
         assert!(!DOCS_CSP.contains("script-src 'self' 'unsafe-inline'"));
+        assert_eq!(
+            APP_CSP,
+            "default-src 'self'; script-src 'self' 'report-sample'; style-src 'self' 'report-sample'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+        );
     }
 }

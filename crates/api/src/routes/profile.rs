@@ -56,7 +56,8 @@ pub async fn get_profile_status(
     let targeting = profile.targeting_summary();
     let drive_projects_folder_configured = state
         .config
-        .google_drive_projects_folder_id
+        .google
+        .drive_projects_folder_id
         .as_deref()
         .is_some_and(|s| !s.trim().is_empty());
 
@@ -101,7 +102,8 @@ pub async fn sync_project_docs_now(
 ) -> Result<Json<SyncProjectDocsResponse>, AppError> {
     if state
         .config
-        .google_drive_projects_folder_id
+        .google
+        .drive_projects_folder_id
         .as_deref()
         .is_none_or(|s| s.trim().is_empty())
     {

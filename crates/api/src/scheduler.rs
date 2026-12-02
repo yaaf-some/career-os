@@ -29,9 +29,9 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         return;
     }
 
-    let sync_secs = state.config.google_sync_interval_hours * 3600;
+    let sync_secs = state.config.google.sync_interval_hours * 3600;
     tracing::info!(
-        google_sync_hours = state.config.google_sync_interval_hours,
+        google_sync_hours = state.config.google.sync_interval_hours,
         "spawning background scheduler (google sync, hourly scoring, daily reddit, 3-day ATS)"
     );
 

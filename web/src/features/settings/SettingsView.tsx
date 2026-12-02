@@ -3,10 +3,7 @@ import { describeAiError } from '@/api/client';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
 import { AppearanceSection } from './appearance/AppearanceSection';
-import { GoogleCallbackNotice } from './connections/ConnectionsSection';
-import { DriveFoldersCard } from './connections/DriveFoldersCard';
-import { GoogleCard } from './connections/GoogleCard';
-import { OutsideWritesCard } from './connections/OutsideWritesCard';
+import { ConnectionsSection, GoogleCallbackNotice } from './connections/ConnectionsSection';
 import { RulesSection } from './rules/RulesSection';
 
 /** Composition only: each section lives in its own folder. */
@@ -72,15 +69,7 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
             )}
           </InsetGroup>
 
-          <div id="settings-google" className="scroll-mt-4">
-            <GoogleCard />
-          </div>
-          <div id="settings-drive-folders" className="scroll-mt-4">
-            <DriveFoldersCard />
-          </div>
-          <div id="settings-outside-writes" className="scroll-mt-4">
-            <OutsideWritesCard />
-          </div>
+          <ConnectionsSection />
         </div>
       )}
     </div>

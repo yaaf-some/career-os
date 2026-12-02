@@ -242,8 +242,8 @@ async fn folders_response(state: &AppState) -> Result<DriveFoldersResponse, AppE
     };
     let saved_out = saved_folder(state, DRIVE_OUTPUT_FOLDER_KEY).await?;
     let saved_proj = saved_folder(state, DRIVE_PROJECTS_FOLDER_KEY).await?;
-    let out = state.config.google_drive_output_folder_id.clone();
-    let proj = state.config.google_drive_projects_folder_id.clone();
+    let out = state.config.google.drive_output_folder_id.clone();
+    let proj = state.config.google.drive_projects_folder_id.clone();
     let output_folder_name = match &out {
         Some(id) => output_folder_name(state, id).await,
         None => None,
@@ -285,8 +285,8 @@ pub async fn put_drive_folders(
     UserState(state): UserState,
     Json(req): Json<DriveFoldersRequest>,
 ) -> Result<Json<DriveFoldersResponse>, AppError> {
-    let current_out = state.config.google_drive_output_folder_id.clone();
-    let current_proj = state.config.google_drive_projects_folder_id.clone();
+    let current_out = state.config.google.drive_output_folder_id.clone();
+    let current_proj = state.config.google.drive_projects_folder_id.clone();
     let out = match &req.output_folder {
         Some(raw) => parse_folder_id(raw)?,
         None => current_out,
@@ -328,8 +328,8 @@ pub async fn put_drive_folders(
         }
     }
     let mut config = (*state.config).clone();
-    config.google_drive_output_folder_id = out;
-    config.google_drive_projects_folder_id = proj;
+    config.google.drive_output_folder_id = out;
+    config.google.drive_projects_folder_id = proj;
     let fresh = AppState {
         config: std::sync::Arc::new(config),
         ..state

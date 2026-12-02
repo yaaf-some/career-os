@@ -795,15 +795,7 @@ mod sidecar_tests {
     use tokio::net::TcpListener;
 
     use super::*;
-    use crate::{
-        ai::MockAiProvider,
-        config::AppConfig,
-        db::init_pool,
-        integrations::{
-            calendar::CalendarClient, drive::DriveClient, gmail::GmailClient,
-            scanner::ScannerClient,
-        },
-    };
+    use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool};
 
     async fn fake_sidecar() -> (String, Arc<Mutex<Option<serde_json::Value>>>) {
         let seen: Arc<Mutex<Option<serde_json::Value>>> = Arc::default();
@@ -850,21 +842,15 @@ mod sidecar_tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState {
+        AppState::for_test(
             pool,
-            config: Arc::new(AppConfig {
+            AppConfig {
                 scheduler_enabled: false,
                 scanner_url,
                 ..AppConfig::default()
-            }),
-            ai: Arc::new(MockAiProvider),
-            cipher: None,
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new(),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        }
+            },
+            Arc::new(MockAiProvider),
+        )
     }
 
     #[tokio::test]

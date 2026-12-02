@@ -74,14 +74,16 @@ impl Kind {
 pub fn require_output_folder(state: &AppState) -> Result<String, AppError> {
     state
         .config
-        .google_drive_output_folder_id
+        .google
+        .drive_output_folder_id
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .filter(|out| {
             state
                 .config
-                .google_drive_projects_folder_id
+                .google
+                .drive_projects_folder_id
                 .as_deref()
                 .map(str::trim)
                 != Some(*out)
@@ -100,7 +102,7 @@ pub fn require_output_folder(state: &AppState) -> Result<String, AppError> {
 /// Refuses with `403 GOOGLE_WRITES_DISABLED` while the kill switch is off.
 /// Called before anything is reserved, so a refusal uses up no limit.
 pub fn ensure_google_writes(state: &AppState) -> Result<(), AppError> {
-    if state.config.google_writes_enabled {
+    if state.config.google.writes_enabled {
         Ok(())
     } else {
         Err(AppError::ForbiddenCode(
@@ -575,7 +577,7 @@ mod tests {
     async fn the_kill_switch_refuses_google_writes_before_reserving() {
         let mut st = state(12).await;
         let mut config = (*st.config).clone();
-        config.google_writes_enabled = false;
+        config.google.writes_enabled = false;
         st.config = Arc::new(config);
         for kind in [Kind::Doc, Kind::Draft, Kind::Event] {
             let err = reserve(&st, kind, 1, None, "x").await.err().unwrap();

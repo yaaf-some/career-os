@@ -229,9 +229,9 @@ pub async fn files_index(
     Ok(Json(FilesIndexResponse {
         jobs: group_by_job(artifacts, runs, &held),
         folders: FilesFolders {
-            output_folder_url: folder_url(state.config.google_drive_output_folder_id.as_deref()),
+            output_folder_url: folder_url(state.config.google.drive_output_folder_id.as_deref()),
             projects_folder_url: folder_url(
-                state.config.google_drive_projects_folder_id.as_deref(),
+                state.config.google.drive_projects_folder_id.as_deref(),
             ),
         },
     }))
@@ -285,11 +285,9 @@ mod tests {
 
     #[tokio::test]
     async fn groups_versions_by_job_and_marks_loose_docs() {
-        let st = state(AppConfig {
-            google_drive_output_folder_id: Some("outfolder".into()),
-            ..AppConfig::default()
-        })
-        .await;
+        let mut config = AppConfig::default();
+        config.google.drive_output_folder_id = Some("outfolder".into());
+        let st = state(config).await;
         exec(
             &st,
             "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status) VALUES

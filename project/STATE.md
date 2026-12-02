@@ -1,17 +1,18 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-12-01 · **Main:** `9644523` (PR #90 merged).
+**Last updated:** 2026-12-01 · **Main:** `7f7b317` (PRs #90, #91, #92, #93 merged; EVO-24 complete).
 **Host:** **M2 Mac mini (16 GB, arm64)** running **OrbStack** (container-first for all app services; native macOS only when genuinely better, e.g. Metal GPU inference).
 
 ## Current Focus
 
-- **Platform & Rules Reset (branch `docs/roadmap-and-rules-reset`):** Updated `AGENTS.md`, `docs/charter.md`, `docs/trust.md`, and `project/evolution.md` to lock in the 2026-12-01 decisions (`EVO-24`–`EVO-28`):
-  - **EVO-24:** Delete Linear, Maps/Commute, and Household Users (collapse back to a single SQLite DB).
+- **Active work:** EVO-25/26/27 specs (`docs/evo-25-26-27-specs`) and the behavior-preserving seams refactor (`refactor/evo-25-27-seams`) so EVO-25, EVO-26, and EVO-27 can land cleanly without merge conflicts.
+- **Upcoming Track G (`EVO-25`–`EVO-28`):**
   - **EVO-25:** Built-in live rich-text/Markdown Docs editor + PDF export + writable profile/project docs folder (replaces Google Docs/Drive).
   - **EVO-26:** Self-hosted Radicale CalDAV container on OrbStack for native Apple Calendar & Reminders sync (replaces Google Calendar).
-  - **EVO-27:** Direct IMAP for Apple Mail (replies, job alerts, `Drafts` append; never auto-sends) + Apple-native alerting (CalDAV alarms, PWA Web Push, optional SMTP digest). Drop Google OAuth, Google write guards, `outside_writes` caps, and EVO-5 passkey step-up.
+  - **EVO-27:** Split into **27a** (direct IMAP for Apple Mail + CalDAV alarms, PWA Web Push, optional SMTP digest; `[EVO-26]`) and **27b** (final Google OAuth, write guards & `outside_writes` teardown; `[EVO-25, EVO-26, EVO-27a]`).
   - **EVO-28:** Dedicated future AI session for hybrid subscriptions (Claude, ChatGPT/Codex, Antigravity) + local runtimes (`llama.cpp`/Ollama/MLX start/stop & models folder) + AI scanning/writing rules.
 - **Recently shipped on `main`:**
+  - **EVO-24 (#92, #93):** Removed Linear, Google Maps/Commute, and Household Users; collapsed back to a single SQLite database.
   - **EVO-22 (#90):** Full tactile redesign + dedicated tabbed `/ai` control center UI.
   - **EVO-18 (#75, #77, #78, #81, #88):** Discovery fetch rules, API/HN dry run, storage, nightly runner & queue API (PR 4 ATS probe & PR 5 Web queue next).
   - **EVO-11 (#85):** Approved spec & plan for relevance gates & deterministic 4-part fit rubric (PR 1 ready).
@@ -20,9 +21,9 @@
 
 ## Next
 
-1. Merge `docs/roadmap-and-rules-reset`.
-2. Execute **EVO-24** (remove Linear, Maps/Commute, Household Users → single SQLite DB) first so EVO-25–27 build on a clean single-user base.
-3. Continue **EVO-25** (live Docs editor), **EVO-26** (Radicale CalDAV), **EVO-27** (IMAP + Web Push), and schedule the dedicated **EVO-28** AI session (plus EVO-11 / EVO-18).
+1. Merge `refactor/evo-25-27-seams` and `docs/evo-25-26-27-specs` (EVO-25/26/27 specs).
+2. Execute **EVO-25** (live Docs editor) and **EVO-26** (Radicale CalDAV) on the clean single-user base.
+3. Execute **EVO-27a** (IMAP + Apple-native alerting), then **EVO-27b** (final Google OAuth/guard teardown), and schedule **EVO-28** (plus EVO-11 / EVO-18).
 
 ## Standing Gotchas
 

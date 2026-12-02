@@ -298,15 +298,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        ai::MockAiProvider,
-        config::AppConfig,
-        db::init_pool,
-        integrations::{
-            calendar::CalendarClient,
-            drive::DriveClient,
-            gmail::GmailClient,
-            scanner::{ScannedJob, ScannerClient},
-        },
+        ai::MockAiProvider, config::AppConfig, db::init_pool, integrations::scanner::ScannedJob,
     };
 
     /// Fills URLs ending in `/ok`, reports every other posting as gone.
@@ -336,21 +328,15 @@ mod tests {
     }
 
     async fn state_with_sidecar(url: String) -> AppState {
-        AppState {
-            pool: init_pool("sqlite::memory:").await.unwrap(),
-            config: Arc::new(AppConfig {
+        AppState::for_test(
+            init_pool("sqlite::memory:").await.unwrap(),
+            AppConfig {
                 scheduler_enabled: false,
                 scanner_url: Some(url),
                 ..AppConfig::default()
-            }),
-            ai: Arc::new(MockAiProvider),
-            cipher: None,
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new(),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        }
+            },
+            Arc::new(MockAiProvider),
+        )
     }
 
     async fn insert(state: &AppState, id: &str, url: &str, status: &str, tier1: Option<&str>) {

@@ -186,15 +186,14 @@ async fn setup(connected: bool, config: AppConfig) -> (AppState, Fake) {
             .await
             .unwrap();
     }
-    let config = AppConfig {
+    let mut config = AppConfig {
         data_dir: data_dir(),
-        // JOB-16: Docs always need an output folder.
-        google_drive_output_folder_id: config
-            .google_drive_output_folder_id
-            .clone()
-            .or_else(|| Some("out-folder".into())),
         ..config
     };
+    // JOB-16: Docs always need an output folder.
+    if config.google.drive_output_folder_id.is_none() {
+        config.google.drive_output_folder_id = Some("out-folder".into());
+    }
     let mut state = AppState::for_test(pool, config, Arc::new(MockAiProvider));
     state.cipher = Some(cipher);
     state.drive = DriveClient::new().with_bases(base.clone(), base.clone());
@@ -314,11 +313,9 @@ async fn the_google_sync_pulls_linked_docs() {
 
 #[tokio::test]
 async fn move_links_once_strips_frontmatter_and_never_touches_the_projects_folder() {
-    let config = AppConfig {
-        google_drive_projects_folder_id: Some("projects-folder".into()),
-        google_drive_output_folder_id: Some("out-folder".into()),
-        ..AppConfig::default()
-    };
+    let mut config = AppConfig::default();
+    config.google.drive_projects_folder_id = Some("projects-folder".into());
+    config.google.drive_output_folder_id = Some("out-folder".into());
     let (state, fake) = setup(true, config).await;
     let original = fs::read_to_string(state.config.data_dir.join("profile/identity.md")).unwrap();
     let before = tailoring(&state).await;
@@ -570,10 +567,8 @@ async fn unreadable_links_fail_closed() {
 
 #[tokio::test]
 async fn project_docs_are_pruned_only_after_a_complete_listing() {
-    let config = AppConfig {
-        google_drive_projects_folder_id: Some("projects-folder".into()),
-        ..AppConfig::default()
-    };
+    let mut config = AppConfig::default();
+    config.google.drive_projects_folder_id = Some("projects-folder".into());
     let (state, fake) = setup(true, config).await;
     move_keys(&state, &["psych-and-vibe"]).await;
     {
@@ -666,7 +661,7 @@ async fn move_needs_a_confirm_and_google_writes_on() {
 
     let mut off = state.clone();
     let mut config = (*off.config).clone();
-    config.google_writes_enabled = false;
+    config.google.writes_enabled = false;
     off.config = Arc::new(config);
     let (status, res) = call(&off, "POST", "/api/profile/docs/move", body).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{res}");
@@ -683,11 +678,9 @@ async fn move_needs_a_confirm_and_google_writes_on() {
 #[tokio::test]
 async fn move_refuses_without_a_usable_output_folder() {
     // An output folder equal to the projects folder is no output folder.
-    let config = AppConfig {
-        google_drive_projects_folder_id: Some("projects-folder".into()),
-        google_drive_output_folder_id: Some("projects-folder".into()),
-        ..AppConfig::default()
-    };
+    let mut config = AppConfig::default();
+    config.google.drive_projects_folder_id = Some("projects-folder".into());
+    config.google.drive_output_folder_id = Some("projects-folder".into());
     let (state, fake) = setup(true, config).await;
     let (status, res) = call(
         &state,
@@ -708,10 +701,8 @@ async fn move_refuses_without_a_usable_output_folder() {
 /// tagged or made before tagging (known by the IDs the app recorded).
 #[tokio::test]
 async fn app_made_docs_in_the_projects_folder_are_skipped() {
-    let config = AppConfig {
-        google_drive_projects_folder_id: Some("projects-folder".into()),
-        ..AppConfig::default()
-    };
+    let mut config = AppConfig::default();
+    config.google.drive_projects_folder_id = Some("projects-folder".into());
     let (state, fake) = setup(true, config).await;
     sqlx::query(
         "INSERT INTO outside_writes (id, created_at, kind, title, status, target_id)

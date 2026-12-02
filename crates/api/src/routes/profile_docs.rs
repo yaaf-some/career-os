@@ -147,8 +147,8 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 
 /// Where new Docs go. The projects folder is read-only, so it is never used.
 fn output_folder(config: &AppConfig) -> Option<&str> {
-    non_empty(config.google_drive_output_folder_id.as_deref())
-        .filter(|out| Some(*out) != non_empty(config.google_drive_projects_folder_id.as_deref()))
+    non_empty(config.google.drive_output_folder_id.as_deref())
+        .filter(|out| Some(*out) != non_empty(config.google.drive_projects_folder_id.as_deref()))
 }
 
 async fn destination(state: &AppState) -> DocDestination {

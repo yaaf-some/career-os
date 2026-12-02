@@ -1167,11 +1167,8 @@ mod tests {
         crypto::TokenCipher,
         db::init_pool,
         integrations::{
-            calendar::CalendarClient,
             drive::DriveClient,
-            gmail::GmailClient,
             google_auth::{store_google_tokens, GoogleTokenResponse},
-            scanner::ScannerClient,
         },
         routes::jobs::get_job,
     };
@@ -1282,22 +1279,16 @@ mod tests {
             .unwrap();
         }
 
-        AppState {
-            pool,
-            config: Arc::new(AppConfig {
-                data_dir,
-                scheduler_enabled: false,
-                google_drive_output_folder_id: Some("out-dir-1".into()),
-                ..AppConfig::default()
-            }),
-            ai,
-            cipher: Some(cipher),
-            scanner: ScannerClient::new(),
-            gmail: GmailClient::new(),
-            drive: DriveClient::new().with_bases(drive_base.into(), drive_base.into()),
-            calendar: CalendarClient::new(),
-            sync_lock: Default::default(),
-        }
+        let mut config = AppConfig {
+            data_dir,
+            scheduler_enabled: false,
+            ..AppConfig::default()
+        };
+        config.google.drive_output_folder_id = Some("out-dir-1".into());
+        let mut st = AppState::for_test(pool, config, ai);
+        st.cipher = Some(cipher);
+        st.drive = DriveClient::new().with_bases(drive_base.into(), drive_base.into());
+        st
     }
 
     #[tokio::test]
@@ -1359,7 +1350,7 @@ mod tests {
         );
         let mut no_folder = st.clone();
         let mut config = (*no_folder.config).clone();
-        config.google_drive_output_folder_id = None;
+        config.google.drive_output_folder_id = None;
         no_folder.config = Arc::new(config);
         let err = tailor_job(
             UserState(no_folder),
