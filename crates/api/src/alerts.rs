@@ -23,6 +23,8 @@ const MAX_FAILURES: i64 = 5;
 /// Pushes only for things this recent, so turning alerts on never floods.
 const FRESH_HOURS: i64 = 48;
 const INTERVIEW_LEAD_MINUTES: i64 = 60;
+/// A job must have been found this recently to alert as a new match.
+pub const MATCH_MAX_AGE_DAYS: i64 = 7;
 /// At most this many pushes per kind per run.
 const PER_KIND_LIMIT: i64 = 5;
 
@@ -365,10 +367,13 @@ pub async fn dispatch_due_at(state: &AppState, now: DateTime<Utc>) -> Result<u32
         let rows = sqlx::query_as::<_, MatchRow>(
             "SELECT id, company, title FROM jobs \
              WHERE triage_status = 'pending_triage' AND tier1_score >= ?1 AND updated_at >= ?2 \
-             ORDER BY tier1_score DESC LIMIT ?3",
+               AND created_at >= ?3 \
+             ORDER BY tier1_score DESC LIMIT ?4",
         )
         .bind(f64::from(prefs.high_fit_min_score))
         .bind(&fresh_after)
+        // A bulk rescore or edit touches `updated_at` on old jobs; only recent finds alert.
+        .bind(stamp(now - Duration::days(MATCH_MAX_AGE_DAYS)))
         .bind(PER_KIND_LIMIT)
         .fetch_all(&state.pool)
         .await?;
@@ -443,6 +448,16 @@ mod tests {
         .execute(&state.pool)
         .await
         .unwrap();
+        // Found a month ago, then rescored today: not a new match.
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, tier1_score, created_at, updated_at) \
+             VALUES ('j-old','k4','https://jobs.example/4','Old Co','Infra','manual','pending_triage',99,?1,?2)",
+        )
+        .bind(stamp(now - Duration::days(30)))
+        .bind(stamp(now))
+        .execute(&state.pool)
+        .await
+        .unwrap();
         sqlx::query(
             "INSERT INTO applications (id, job_id, stage, next_followup_at) VALUES \
              ('app-1','j-app','applied',?1)",
@@ -493,6 +508,7 @@ mod tests {
         assert!(keys.iter().any(|k| k.starts_with("reply:t-1:")));
         assert!(keys.contains(&"interview:ev-1:1h".to_string()));
         assert!(keys.contains(&"highfit:j-hi".to_string()));
+        assert!(!keys.contains(&"highfit:j-old".to_string()));
         assert!(keys.iter().any(|k| k.starts_with("followup:j-app:")));
     }
 
