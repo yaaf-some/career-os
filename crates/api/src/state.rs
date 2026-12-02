@@ -15,10 +15,12 @@ use crate::{
         caldav::CaldavClient,
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
         imap::ImapClient,
+        live::{IntegrationSet, LiveIntegrations},
         scanner::ScannedJob,
         smtp::SmtpDigestClient,
         web_push::WebPushClient,
     },
+    secrets::SecretStore,
 };
 
 #[derive(Clone)]
@@ -28,12 +30,13 @@ pub struct AppState {
     pub ai: Arc<dyn AiProvider>,
     pub cipher: Option<TokenCipher>,
     pub scanner: ScannerClientRef,
-    pub imap: ImapClient,
-    /// `None` until the VAPID keys are set in `.env`.
-    pub push: Option<WebPushClient>,
-    /// `None` until SMTP host, from and to are set in `.env`. Owner-only.
-    pub smtp: Option<SmtpDigestClient>,
-    pub caldav: CaldavClient,
+    /// Mail, digest, calendar and push clients. Settings saved in the app (or
+    /// `.env`) rebuild them while the app runs (EVO-29); read through
+    /// [`AppState::imap`], [`AppState::push`], [`AppState::smtp`] and
+    /// [`AppState::caldav`], never hold the result across a save.
+    pub live: LiveIntegrations,
+    /// Key source for secrets saved in the app.
+    pub secrets: Arc<SecretStore>,
     pub google_userinfo_url: String,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
@@ -41,6 +44,41 @@ pub struct AppState {
     pub mail_sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Held while a CalDAV sync runs so scheduled and manual syncs never overlap.
     pub caldav_sync_lock: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl AppState {
+    /// The current clients and the settings they were built from.
+    pub fn integrations(&self) -> Arc<IntegrationSet> {
+        self.live.current()
+    }
+
+    pub fn imap(&self) -> ImapClient {
+        self.live.current().imap.clone()
+    }
+
+    /// `None` until VAPID keys are set (in the app or `.env`).
+    pub fn push(&self) -> Option<WebPushClient> {
+        self.live.current().push.clone()
+    }
+
+    /// `None` until SMTP host, from and to are set. Owner-only.
+    pub fn smtp(&self) -> Option<SmtpDigestClient> {
+        self.live.current().smtp.clone()
+    }
+
+    pub fn caldav(&self) -> CaldavClient {
+        self.live.current().caldav.clone()
+    }
+
+    /// Rebuilds the clients from `.env` plus what is saved in the app. Call
+    /// after saving or clearing a connection group.
+    pub async fn reload_integrations(&self) -> Result<(), AppError> {
+        let overrides =
+            crate::integrations::live::load_overrides(&self.pool, &self.secrets).await?;
+        self.live
+            .replace(IntegrationSet::build(&self.config, &overrides));
+        Ok(())
+    }
 }
 
 /// Extractor yielding the application's single-user [`AppState`].
@@ -65,20 +103,18 @@ impl AppState {
     /// State with default integration clients and no Google. New
     /// tests should start here and override fields as needed.
     pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
-        let caldav = CaldavClient::from_config(&config.caldav);
-        let imap = ImapClient::from_config(&config.imap);
-        let push = WebPushClient::from_config(&config.web_push);
-        let smtp = SmtpDigestClient::from_config(&config.smtp);
+        let live = LiveIntegrations::new(IntegrationSet::from_env_config(&config));
+        let secrets_dir =
+            std::env::temp_dir().join(format!("career-os-test-{}", uuid::Uuid::new_v4()));
+        let _ = std::fs::create_dir_all(&secrets_dir);
         Self {
             pool,
             config: Arc::new(config),
             ai,
             cipher: None,
             scanner: crate::integrations::scanner::ScannerClient::new(),
-            imap,
-            push,
-            smtp,
-            caldav,
+            live,
+            secrets: Arc::new(SecretStore::for_test(&secrets_dir)),
             google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
                 .to_string(),
             sync_lock: Default::default(),

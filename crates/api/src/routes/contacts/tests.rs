@@ -429,8 +429,9 @@ async fn manual_links_and_unlinks_survive_a_sync() {
     let server_state = Arc::new(Mutex::new(mock_state));
     let (port, handle) = spawn_mock_imap(server_state).await;
 
-    let mut st = state().await;
-    st.imap = ImapClient::from_loopback_config(loopback_config(port));
+    let st = state().await;
+    st.live
+        .update(|set| set.imap = ImapClient::from_loopback_config(loopback_config(port)));
 
     // Link a thread by hand to another job, and unlink one the matcher would
     // attach to Example Co.

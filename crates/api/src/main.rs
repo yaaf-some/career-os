@@ -11,12 +11,14 @@ use career_os_api::{
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        caldav::CaldavClient, google_auth::GOOGLE_USERINFO_ENDPOINT, imap::ImapClient,
-        scanner::ScannerClient, smtp::SmtpDigestClient, web_push::WebPushClient,
+        google_auth::GOOGLE_USERINFO_ENDPOINT,
+        live::{load_overrides, IntegrationSet, LiveIntegrations},
+        scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
     scanner::shadow,
     scheduler::spawn_scheduler,
+    secrets::SecretStore,
     state::AppState,
 };
 
@@ -93,10 +95,17 @@ async fn main() -> anyhow::Result<()> {
     for problem in &config.discovery.problems {
         tracing::warn!(%problem, "discovery stays off until this setting is fixed");
     }
-    for problem in &config.caldav.problems {
+    // EVO-29: settings saved in the app are layered over `.env`.
+    let secrets = SecretStore::from_env(config.token_encryption_key.as_deref(), &config.data_dir)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let overrides = load_overrides(&pool, &secrets)
+        .await
+        .map_err(|e| anyhow::anyhow!("reading saved connection settings: {e}"))?;
+    let integrations = IntegrationSet::build(&config, &overrides);
+    for problem in &integrations.caldav_cfg.problems {
         tracing::warn!(%problem, "CalDAV sync stays off until this setting is fixed");
     }
-    for problem in &config.imap.config_errors {
+    for problem in &integrations.imap_cfg.config_errors {
         tracing::warn!(%problem, "Apple Mail IMAP stays off until this setting is fixed");
     }
 
@@ -115,10 +124,8 @@ async fn main() -> anyhow::Result<()> {
         ai,
         cipher,
         scanner: ScannerClient::new(),
-        imap: ImapClient::from_config(&config.imap),
-        push: WebPushClient::from_config(&config.web_push),
-        smtp: SmtpDigestClient::from_config(&config.smtp),
-        caldav: CaldavClient::from_config(&config.caldav),
+        live: LiveIntegrations::new(integrations),
+        secrets: Arc::new(secrets),
         google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
         sync_lock: Default::default(),
         mail_sync_lock: Default::default(),

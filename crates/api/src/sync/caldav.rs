@@ -268,7 +268,7 @@ pub async fn complete_open_todo_for_followup(
 
 /// Best-effort immediate push for a single `calendar_events` row; failures leave `pending_push`.
 pub async fn push_event_best_effort(state: &AppState, event_id: &str) {
-    if !state.caldav.is_configured() {
+    if !state.caldav().is_configured() {
         return;
     }
     let row = match fetch_event_for_push(&state.pool, event_id).await {
@@ -279,7 +279,11 @@ pub async fn push_event_best_effort(state: &AppState, event_id: &str) {
             return;
         }
     };
-    if let Err(err) = state.caldav.ensure_collection(CollectionKind::Events).await {
+    if let Err(err) = state
+        .caldav()
+        .ensure_collection(CollectionKind::Events)
+        .await
+    {
         tracing::warn!(event_id, error = %err, "Radicale unavailable; event queued for next sync");
         return;
     }
@@ -310,10 +314,10 @@ pub async fn delete_event_best_effort(state: &AppState, event_id: &str) -> Resul
         return Ok(true);
     }
 
-    if state.caldav.is_configured() {
+    if state.caldav().is_configured() {
         if let Some(uid_ref) = uid.as_deref() {
             if let Ok(DeleteOutcome::Deleted) = state
-                .caldav
+                .caldav()
                 .delete_ics(
                     CollectionKind::Events,
                     href.as_deref(),
@@ -343,7 +347,7 @@ pub async fn delete_event_best_effort(state: &AppState, event_id: &str) -> Resul
 
 /// Best-effort immediate push or delete for a `caldav_todos` row; failures stay queued.
 pub async fn push_or_delete_todo_best_effort(state: &AppState, todo_id: &str) {
-    if !state.caldav.is_configured() {
+    if !state.caldav().is_configured() {
         return;
     }
     let row = match fetch_todo_for_push(&state.pool, todo_id).await {
@@ -354,7 +358,11 @@ pub async fn push_or_delete_todo_best_effort(state: &AppState, todo_id: &str) {
             return;
         }
     };
-    if let Err(err) = state.caldav.ensure_collection(CollectionKind::Todos).await {
+    if let Err(err) = state
+        .caldav()
+        .ensure_collection(CollectionKind::Todos)
+        .await
+    {
         tracing::warn!(todo_id, error = %err, "Radicale unavailable; todo queued for next sync");
         return;
     }
@@ -369,7 +377,7 @@ pub async fn push_or_delete_todo_best_effort(state: &AppState, todo_id: &str) {
 
 /// Runs a full bidirectional Radicale CalDAV sync and records the result in `caldav_sync_runs`.
 pub async fn sync_caldav(state: &AppState) -> Result<CaldavSyncRunRecord, AppError> {
-    if !state.caldav.is_configured() {
+    if !state.caldav().is_configured() {
         return Err(AppError::ConflictCode(
             "CALDAV_NOT_CONFIGURED",
             "Radicale CalDAV is not configured; set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD".into(),
@@ -435,7 +443,7 @@ pub async fn sync_caldav(state: &AppState) -> Result<CaldavSyncRunRecord, AppErr
 }
 
 async fn sync_caldav_inner(state: &AppState, counts: &mut SyncCounts) -> Result<(), AppError> {
-    state.caldav.ensure_collections().await?;
+    state.caldav().ensure_collections().await?;
     backfill_missing_followup_todos(&state.pool).await?;
 
     let event_conflicts = flush_dirty_events(state, counts).await?;
@@ -544,7 +552,7 @@ async fn push_event_row(state: &AppState, row: &DirtyEventRow) -> Result<PutOutc
             minted
         }
     };
-    let Some(spec) = build_event_spec(row, &uid, &state.config.caldav) else {
+    let Some(spec) = build_event_spec(row, &uid, &state.integrations().caldav_cfg) else {
         return Err(AppError::BadRequest(format!(
             "invalid starts_at on calendar event {}",
             row.id
@@ -552,7 +560,7 @@ async fn push_event_row(state: &AppState, row: &DirtyEventRow) -> Result<PutOutc
     };
     let ics = render_event_ics(&spec);
     let outcome = state
-        .caldav
+        .caldav()
         .put_ics(
             CollectionKind::Events,
             row.caldav_href.as_deref(),
@@ -579,10 +587,10 @@ async fn push_event_row(state: &AppState, row: &DirtyEventRow) -> Result<PutOutc
 }
 
 async fn push_todo_row(state: &AppState, row: &DirtyTodoRow) -> Result<PutOutcome, AppError> {
-    let spec = build_todo_spec(row, &state.config.caldav);
+    let spec = build_todo_spec(row, &state.integrations().caldav_cfg);
     let ics = render_todo_ics(&spec);
     let outcome = state
-        .caldav
+        .caldav()
         .put_ics(
             CollectionKind::Todos,
             row.caldav_href.as_deref(),
@@ -616,7 +624,7 @@ async fn delete_todo_row(state: &AppState, row: &DirtyTodoRow) -> Result<DeleteO
         return Ok(DeleteOutcome::Deleted);
     }
     let outcome = state
-        .caldav
+        .caldav()
         .delete_ics(
             CollectionKind::Todos,
             row.caldav_href.as_deref(),
@@ -659,7 +667,7 @@ async fn flush_dirty_events(
                 continue;
             };
             match state
-                .caldav
+                .caldav()
                 .delete_ics(
                     CollectionKind::Events,
                     row.caldav_href.as_deref(),
@@ -769,7 +777,7 @@ async fn pull_events(
     conflicts: &HashSet<String>,
     counts: &mut SyncCounts,
 ) -> Result<(), AppError> {
-    let remote_ctag = state.caldav.get_ctag(CollectionKind::Events).await?;
+    let remote_ctag = state.caldav().get_ctag(CollectionKind::Events).await?;
     let stored_ctag = load_cursor(&state.pool, CURSOR_EVENTS_CTAG).await?;
     let missing_etags: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM calendar_events WHERE source = 'caldav' AND caldav_etag IS NULL",
@@ -785,7 +793,7 @@ async fn pull_events(
         return Ok(());
     }
 
-    let remote_refs = state.caldav.list_etags(CollectionKind::Events).await?;
+    let remote_refs = state.caldav().list_etags(CollectionKind::Events).await?;
     let local_rows: Vec<LocalEventMeta> = sqlx::query_as(
         "SELECT id, caldav_uid, caldav_href, caldav_etag, sync_state, updated_at \
          FROM calendar_events WHERE source = 'caldav'",
@@ -822,7 +830,7 @@ async fn pull_events(
     }
 
     let objects = state
-        .caldav
+        .caldav()
         .fetch_multiget(CollectionKind::Events, &to_fetch)
         .await?;
     for obj in objects {
@@ -956,7 +964,7 @@ async fn pull_todos(
     conflicts: &HashSet<String>,
     counts: &mut SyncCounts,
 ) -> Result<(), AppError> {
-    let remote_ctag = state.caldav.get_ctag(CollectionKind::Todos).await?;
+    let remote_ctag = state.caldav().get_ctag(CollectionKind::Todos).await?;
     let stored_ctag = load_cursor(&state.pool, CURSOR_TODOS_CTAG).await?;
     let missing_etags: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM caldav_todos WHERE caldav_etag IS NULL")
@@ -971,7 +979,7 @@ async fn pull_todos(
         return Ok(());
     }
 
-    let remote_refs = state.caldav.list_etags(CollectionKind::Todos).await?;
+    let remote_refs = state.caldav().list_etags(CollectionKind::Todos).await?;
     let local_rows: Vec<LocalTodoMeta> = sqlx::query_as(
         "SELECT id, caldav_uid, caldav_href, caldav_etag, application_id, \
                 due_at, status, sync_state, local_updated_at \
@@ -1006,7 +1014,7 @@ async fn pull_todos(
     }
 
     let objects = state
-        .caldav
+        .caldav()
         .fetch_multiget(CollectionKind::Todos, &to_fetch)
         .await?;
     for obj in objects {
@@ -1440,14 +1448,16 @@ mod tests {
             scheduler_enabled: false,
             ..AppConfig::default()
         };
-        let mut state = AppState::for_test(pool, cfg, Arc::new(MockAiProvider));
-        state.caldav = CaldavClient::from_config(&caldav_cfg);
+        let state = AppState::for_test(pool, cfg, Arc::new(MockAiProvider));
+        state
+            .live
+            .update(|set| set.caldav = CaldavClient::from_config(&caldav_cfg));
         (state, mock)
     }
 
     #[tokio::test]
     async fn unconfigured_sync_returns_409_and_offline_writes_recover_on_sync() {
-        let (mut state, mock) = setup().await;
+        let (state, mock) = setup().await;
         let unconfigured = AppState::for_test(
             state.pool.clone(),
             AppConfig::default(),
@@ -1487,7 +1497,9 @@ mod tests {
         assert_eq!(run2.events_pulled, 0);
         assert_eq!(run2.todos_pulled, 0);
         assert_eq!(mock.lock().unwrap().multiget_calls, before_multiget);
-        state.caldav = CaldavClient::new_unconfigured();
+        state
+            .live
+            .update(|set| set.caldav = CaldavClient::new_unconfigured());
     }
 
     #[tokio::test]

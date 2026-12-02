@@ -50,13 +50,14 @@ pub async fn get_mail_status(
     .fetch_optional(&state.pool)
     .await?;
 
-    let cfg = &state.config.imap;
+    let live = state.integrations();
+    let cfg = &live.imap_cfg;
     let last_sync = last_run
         .as_ref()
         .and_then(|r| r.finished_at.clone().or_else(|| Some(r.started_at.clone())));
 
     Ok(Json(MailStatusResponse {
-        configured: state.imap.is_configured(),
+        configured: state.imap().is_configured(),
         host: cfg.host.clone(),
         inbox_mailbox: cfg.inbox_mailbox.clone(),
         drafts_mailbox: cfg.drafts_mailbox.clone(),
@@ -150,8 +151,9 @@ mod tests {
         let server_state = Arc::new(Mutex::new(mock_state));
         let (port, handle) = spawn_mock_imap(server_state).await;
 
-        let mut live = AppState::for_test(pool, AppConfig::default(), Arc::new(MockAiProvider));
-        live.imap = ImapClient::from_loopback_config(loopback_config(port));
+        let live = AppState::for_test(pool, AppConfig::default(), Arc::new(MockAiProvider));
+        live.live
+            .update(|set| set.imap = ImapClient::from_loopback_config(loopback_config(port)));
 
         let run = sync_mail_now(UserState(live.clone())).await.unwrap().0;
         assert_eq!(run.run_type, "mail_sync");

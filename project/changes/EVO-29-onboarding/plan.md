@@ -6,11 +6,16 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 ## P1 · Secrets and live config (about 800 lines)
 
-- [ ] `crates/api/migrations/0016_onboarding.sql`: `account`, `passkeys`, `unlock_sessions`, `integration_config`.
-- [ ] `crates/api/src/secrets.rs`: key source order (`SECRETS_KEY`, `TOKEN_ENCRYPTION_KEY`, `{DATA_DIR}/secrets.key` created 0600 on first use), seal and open over the existing `TokenCipher`, redacted `Debug`.
-- [ ] `crates/api/src/integrations/live.rs`: an `Integrations` holder (imap, push, smtp, caldav and their configs) built from `.env` plus stored overrides, with `reload()`. Replace the fixed fields in `state.rs` and `main.rs`; update the 12 call sites in `scheduler.rs`, `sync/caldav.rs`, `routes/{mail,alerts,caldav,calendar}.rs`, `digest.rs`, `alerts.rs`.
-- [ ] Tests: override beats `.env`; reload changes the next call; a planted secret never appears in `Debug`, logs or `GET` responses.
+- [x] `crates/api/migrations/0016_onboarding.sql`: `account`, `passkeys`, `unlock_sessions`, `integration_config`.
+- [x] `crates/api/src/secrets.rs`: key source order (`SECRETS_KEY`, `TOKEN_ENCRYPTION_KEY`, `{DATA_DIR}/secrets.key` created 0600 on first use), seal and open over the existing `TokenCipher`, redacted `Debug`.
+- [x] `crates/api/src/integrations/live.rs`: an `Integrations` holder (imap, push, smtp, caldav and their configs) built from `.env` plus stored overrides, with `reload()`. Replace the fixed fields in `state.rs` and `main.rs`; update the 12 call sites in `scheduler.rs`, `sync/caldav.rs`, `routes/{mail,alerts,caldav,calendar}.rs`, `digest.rs`, `alerts.rs`.
+- [x] Tests: override beats `.env`; reload changes the next call; a planted secret never appears in `Debug`, logs or `GET` responses.
 - Verify: `cargo test -p career-os-api secrets integrations`, full Rust checks.
+- Execution notes (deviations, none change scope or acceptance):
+  - Settings are stored as env-style names (`IMAP_HOST`, `IMAP_PASSWORD`, ...) per group, so the existing `from_lookup` parsers are reused and an in-app value simply wins over `.env`. A group with no in-app values reuses the config parsed from `.env` unchanged.
+  - The fixed `AppState` fields `imap`, `push`, `smtp` and `caldav` are now methods reading the live set (`state.imap()` and so on); settings structs are read through `state.integrations()`.
+  - The Web Push and digest loops in `scheduler.rs` now always run and check the live settings on each tick, so turning them on in the app needs no restart. The mail and calendar sync intervals are still read once at startup (they are not connection settings the wizard edits); changing an interval applies after a restart.
+  - Migration `0016` also creates the P2 tables (`account`, `passkeys`, `unlock_sessions`) so the schema changes once.
 
 ## P2 · Account, passkey and unlock (about 1,000 lines)
 

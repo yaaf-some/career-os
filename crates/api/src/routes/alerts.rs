@@ -61,8 +61,9 @@ pub async fn get_alerts_status(
     )
     .fetch_all(&state.pool)
     .await?;
-    let web_push = &state.config.web_push;
-    let smtp = &state.config.smtp;
+    let live = state.integrations();
+    let web_push = &live.web_push_cfg;
+    let smtp = &live.smtp_cfg;
     let problems = web_push
         .config_errors
         .iter()
@@ -70,8 +71,8 @@ pub async fn get_alerts_status(
         .cloned()
         .collect();
     Ok(Json(AlertsStatusResponse {
-        vapid_configured: state.push.is_some(),
-        vapid_public_key: state.push.as_ref().map(|p| p.public_key().to_string()),
+        vapid_configured: state.push().is_some(),
+        vapid_public_key: state.push().map(|p| p.public_key().to_string()),
         subscription_count: subscriptions.len() as i64,
         subscriptions,
         smtp_configured: smtp.is_configured(),
@@ -134,7 +135,7 @@ pub async fn subscribe_push(
     UserState(state): UserState,
     Json(req): Json<SubscribeRequest>,
 ) -> Result<Json<SubscribeResponse>, AppError> {
-    if state.push.is_none() {
+    if state.push().is_none() {
         return Err(AppError::ConflictCode(
             "PUSH_NOT_CONFIGURED",
             "Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in .env first".into(),
@@ -242,7 +243,8 @@ pub async fn delete_push_subscription(
     tag = "alerts"
 )]
 pub async fn send_test_push(UserState(state): UserState) -> Result<Json<PushSummary>, AppError> {
-    let Some(client) = state.push.as_ref() else {
+    let push_client = state.push();
+    let Some(client) = push_client.as_ref() else {
         return Err(AppError::ConflictCode(
             "PUSH_NOT_CONFIGURED",
             "Set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in .env first".into(),
@@ -338,9 +340,11 @@ mod tests {
             },
             ..Default::default()
         };
-        let mut state = AppState::for_test(pool, config.clone(), Arc::new(MockAiProvider));
+        let state = AppState::for_test(pool, config.clone(), Arc::new(MockAiProvider));
         if push {
-            state.push = WebPushClient::loopback(&config.web_push);
+            state
+                .live
+                .update(|set| set.push = WebPushClient::loopback(&config.web_push));
         }
         state
     }
@@ -418,7 +422,13 @@ mod tests {
         );
         assert!(status.vapid_configured);
         let json = serde_json::to_string(&status).unwrap();
-        assert!(!json.contains(st.config.web_push.vapid_private_key.as_deref().unwrap()));
+        assert!(!json.contains(
+            st.integrations()
+                .web_push_cfg
+                .vapid_private_key
+                .as_deref()
+                .unwrap()
+        ));
         assert!(!json.contains("endpoint"));
 
         delete_push_subscription(UserState(st.clone()), Path(a.id.clone()))

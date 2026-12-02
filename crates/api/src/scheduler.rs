@@ -31,11 +31,11 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         return;
     }
 
-    let mail_sync_secs = state.config.imap.sync_interval_hours * 3600;
-    let caldav_secs = state.config.caldav.sync_interval_minutes * 60;
+    let mail_sync_secs = state.integrations().imap_cfg.sync_interval_hours * 3600;
+    let caldav_secs = state.integrations().caldav_cfg.sync_interval_minutes * 60;
     tracing::info!(
-        mail_sync_hours = state.config.imap.sync_interval_hours,
-        caldav_sync_minutes = state.config.caldav.sync_interval_minutes,
+        mail_sync_hours = state.integrations().imap_cfg.sync_interval_hours,
+        caldav_sync_minutes = state.integrations().caldav_cfg.sync_interval_minutes,
         "spawning background scheduler (mail sync, caldav sync, hourly scoring, daily reddit, 3-day ATS)"
     );
 
@@ -51,7 +51,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                 tokio::select! {
                     _ = ticker.tick() => {
                         for (user_id, user_state) in scheduled_states(&st).await {
-                            if !user_state.imap.is_configured() {
+                            if !user_state.imap().is_configured() {
                                 continue;
                             }
                             if let Err(err) = run_mail_sync(&user_state).await {
@@ -82,7 +82,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                 tokio::select! {
                     _ = ticker.tick() => {
                         for (user_id, user_state) in scheduled_states(&st).await {
-                            if !user_state.caldav.is_configured() {
+                            if !user_state.caldav().is_configured() {
                                 continue;
                             }
                             if let Err(err) = crate::sync::caldav::sync_caldav(&user_state).await {
@@ -102,7 +102,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
 
     // Every 5 minutes: Web Push for interviews and follow-ups that came due.
     // Replies and high-fit matches also go out right after their own jobs.
-    if state.push.is_some() {
+    {
         let st = state.clone();
         let mut rx = shutdown_rx.clone();
         tokio::spawn(async move {
@@ -126,8 +126,10 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
-    // Once a day at SMTP_DIGEST_UTC: the owner-only morning digest.
-    if state.smtp.is_some() && state.config.smtp.digest_enabled {
+    // Once a day at SMTP_DIGEST_UTC: the owner-only morning digest. The loop
+    // always runs and checks the live settings each minute, so turning the
+    // digest on in the app needs no restart.
+    {
         let st = state.clone();
         let mut rx = shutdown_rx.clone();
         tokio::spawn(async move {
@@ -138,10 +140,14 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             loop {
                 tokio::select! {
                     _ = ticker.tick() => {
+                        let live = st.integrations();
+                        if live.smtp.is_none() || !live.smtp_cfg.digest_enabled {
+                            continue;
+                        }
                         let now = chrono::Utc::now();
                         let day = now.date_naive();
                         if done_day == Some(day)
-                            || !crate::digest::is_due(now, st.config.smtp.digest_utc_minute)
+                            || !crate::digest::is_due(now, live.smtp_cfg.digest_utc_minute)
                         {
                             continue;
                         }
@@ -282,7 +288,7 @@ pub async fn scheduled_states(state: &AppState) -> Vec<(String, AppState)> {
 /// Runs one Apple Mail IMAP sync (+ deterministic linking) and records it in `sync_runs`.
 /// Returns 409 `MAIL_NOT_CONFIGURED` if IMAP is unconfigured or 409 `SYNC_IN_PROGRESS` if locked.
 pub async fn run_mail_sync(state: &AppState) -> Result<SyncRunRecord, AppError> {
-    if !state.imap.is_configured() {
+    if !state.imap().is_configured() {
         return Err(AppError::ConflictCode(
             "MAIL_NOT_CONFIGURED",
             "Configure Apple Mail (IMAP) in .env first".into(),

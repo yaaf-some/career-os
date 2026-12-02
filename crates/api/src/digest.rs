@@ -131,7 +131,8 @@ pub fn is_due(now: DateTime<Utc>, digest_utc_minute: u16) -> bool {
 
 /// Handles today's digest once: claim, build, send, record.
 pub async fn run_daily_digest(state: &AppState, now: DateTime<Utc>) -> Result<DigestRun, AppError> {
-    let Some(client) = state.smtp.as_ref() else {
+    let smtp_client = state.smtp();
+    let Some(client) = smtp_client.as_ref() else {
         return Err(AppError::ConflictCode(
             "SMTP_NOT_CONFIGURED",
             "Set SMTP_HOST, SMTP_FROM and SMTP_TO in .env first".into(),
@@ -164,7 +165,7 @@ pub async fn run_daily_digest(state: &AppState, now: DateTime<Utc>) -> Result<Di
             return Err(err);
         }
     };
-    if digest.is_empty() && !state.config.smtp.send_empty {
+    if digest.is_empty() && !state.integrations().smtp_cfg.send_empty {
         return Ok(DigestRun::Empty);
     }
 
@@ -212,7 +213,8 @@ pub async fn run_daily_digest(state: &AppState, now: DateTime<Utc>) -> Result<Di
 /// Sends today's digest now, whatever the clock and the dedup say. Backs the
 /// Settings test button; still goes only to `SMTP_TO`.
 pub async fn send_test_digest(state: &AppState) -> Result<MorningDigest, AppError> {
-    let Some(client) = state.smtp.as_ref() else {
+    let smtp_client = state.smtp();
+    let Some(client) = smtp_client.as_ref() else {
         return Err(AppError::ConflictCode(
             "SMTP_NOT_CONFIGURED",
             "Set SMTP_HOST, SMTP_FROM and SMTP_TO in .env first".into(),
@@ -247,13 +249,15 @@ mod tests {
             },
             ..Default::default()
         };
-        let mut state = AppState::for_test(pool, config, Arc::new(MockAiProvider));
+        let state = AppState::for_test(pool, config, Arc::new(MockAiProvider));
         let stub = AsyncStubTransport::new_ok();
-        state.smtp = Some(SmtpDigestClient::stub(
-            "career-os@example.com",
-            "you@example.com",
-            stub.clone(),
-        ));
+        state.live.update(|set| {
+            set.smtp = Some(SmtpDigestClient::stub(
+                "career-os@example.com",
+                "you@example.com",
+                stub.clone(),
+            ))
+        });
         (state, stub)
     }
 
@@ -368,12 +372,14 @@ mod tests {
 
     #[tokio::test]
     async fn a_failed_send_is_recorded_and_can_be_retried() {
-        let (mut state, _) = state(true).await;
-        state.smtp = Some(SmtpDigestClient::stub(
-            "career-os@example.com",
-            "you@example.com",
-            AsyncStubTransport::new_error(),
-        ));
+        let (state, _) = state(true).await;
+        state.live.update(|set| {
+            set.smtp = Some(SmtpDigestClient::stub(
+                "career-os@example.com",
+                "you@example.com",
+                AsyncStubTransport::new_error(),
+            ))
+        });
         let now = Utc::now();
         assert!(run_daily_digest(&state, now).await.is_err());
         let (claims, failed): (i64, i64) = sqlx::query_as(
@@ -386,11 +392,13 @@ mod tests {
         assert_eq!((claims, failed), (0, 1));
 
         let ok = AsyncStubTransport::new_ok();
-        state.smtp = Some(SmtpDigestClient::stub(
-            "career-os@example.com",
-            "you@example.com",
-            ok.clone(),
-        ));
+        state.live.update(|set| {
+            set.smtp = Some(SmtpDigestClient::stub(
+                "career-os@example.com",
+                "you@example.com",
+                ok.clone(),
+            ))
+        });
         assert_eq!(
             run_daily_digest(&state, now).await.unwrap(),
             DigestRun::Sent
