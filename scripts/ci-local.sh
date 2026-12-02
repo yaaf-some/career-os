@@ -138,11 +138,11 @@ check_rust() {
 }
 
 check_web() {
-  (cd web && npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build)
+  (cd web && npm ci --no-audit --no-fund && npm audit --omit=dev --audit-level=high && npm run typecheck && npm test && npm run build)
 }
 
 check_scanner() {
-  (cd scanner && npm ci --no-audit --no-fund && npm test)
+  (cd scanner && npm ci --no-audit --no-fund && npm audit --omit=dev --audit-level=high && npm test)
 }
 
 check_ai_bridge() {
