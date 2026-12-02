@@ -75,7 +75,7 @@
 - **Tests:** Loopback mock IMAP server tests covering `BODY.PEEK` read, `\Drafts` special-use discovery, `APPEND` + superseded draft cleanup, `In-Reply-To`/`References` reply threading, `needs_reply` filtering, `Sent` reply detection, `409 MAIL_NOT_CONFIGURED` keeping local draft text, and assertion that zero SMTP/send paths exist on `ImapClient`. Regenerate fixtures (`UPDATE_FIXTURES=1 cargo test -p career-os-api workspace_fixtures jobs_fixture`).
 - **Verify:** Rust checks + OpenAPI export.
 
-### Task A3: Job-Alert Emails via IMAP (`EVO-18` Integration)
+### Task A3: Job-Alert Emails via IMAP (`EVO-18` Integration) — DEFERRED (see Execution Notes)
 - [ ] Implement `crates/api/src/discovery/sources/alert_mail.rs` (and `discovery/mail_input.rs` + `--alert-mail-check` CLI flag in `main.rs`):
   - Wire IMAP raw fetch (`<= 1 MiB`, no attachments) -> exact allowlisted sender check -> topmost `Authentication-Results` DMARC/DKIM check (`IMAP_AUTH_SERV_ID` optional) -> PII/URL scrubbing (`html5gum` via `scanner/html.rs`, stripping `IMAP_USER`, recipient headers, display names, `discovery.redact`, footers, and tracking params) -> untrusted `discovery_suggestions` (`discovered_via = 'job_alert_email'`).
   - Wire into `discovery/runner.rs` when `DISCOVERY_ENABLED=true` and `discovery.sources.job_alert_email=true`.
@@ -83,8 +83,8 @@
 - **Verify:** Rust checks.
 
 ### Task A4: Tier 1 CalDAV `VALARM` Triggers
-- [ ] Populate EVO-26's `default_alarms` extension hook (`AlarmSpec { trigger_offset_minutes: i64, description: String }`) in `crates/api/src/integrations/caldav/ics.rs` and wire `EventSpec.alarms` / `TodoSpec.alarms` in `crates/api/src/routes/calendar.rs`, `routes/tracker.rs`, and `sync/caldav.rs` (`interview`: `[-60, -15]` -> `-PT60M`, `-PT15M`; `prep`: `[-15]` -> `-PT15M`; `followup` `VEVENT` & due `VTODO`: `[0]` -> `PT0S`).
-- [ ] Add optional `CALDAV_ALARM_INTERVIEW_MINUTES` / `CALDAV_ALARM_PREP_MINUTES` settings on `CaldavConfig` in `crates/api/src/config.rs` + `.env.example` + `docker-compose.yml`.
+- [x] Populate EVO-26's `default_alarms` extension hook (`AlarmSpec { trigger_offset_minutes: i64, description: String }`) in `crates/api/src/integrations/caldav/ics.rs` and wire `EventSpec.alarms` / `TodoSpec.alarms` in `crates/api/src/routes/calendar.rs`, `routes/tracker.rs`, and `sync/caldav.rs` (`interview`: `[-60, -15]` -> `-PT60M`, `-PT15M`; `prep`: `[-15]` -> `-PT15M`; `followup` `VEVENT` & due `VTODO`: `[0]` -> `PT0S`).
+- [x] Add optional `CALDAV_ALARM_INTERVIEW_MINUTES` / `CALDAV_ALARM_PREP_MINUTES` settings on `CaldavConfig` in `crates/api/src/config.rs` + `.env.example` + `docker-compose.yml`.
 - **Tests:** Unit tests in `integrations/caldav/ics.rs` and `sync/caldav.rs` parsing generated `.ics` payloads for valid `BEGIN:VALARM`, `ACTION:DISPLAY`, `TRIGGER`, `DESCRIPTION` across `VEVENT` and `VTODO` kinds.
 - **Verify:** Rust checks.
 
@@ -200,3 +200,5 @@ Test on a real iPhone running current iOS Safari against the tailnet HTTPS URL (
 
 - **Task A1 (`web-push-native` -> `sad-web-push`):** `web-push-native = "0.5"` failed `cargo audit` because its `p256 0.13` / `jwt-simple 0.12` transitive dependency pulls `crypto-bigint 0.5.5` (**RUSTSEC-2026-0387**: multiple timing variability issues, fixed in `>=0.7.6`). Per `AGENTS.md` Rule 7, replaced `web-push-native` with `sad-web-push = { version = "0.12", default-features = false }` (`Apache-2.0`, maintained fork of `web-push` using `p256 0.14` / `crypto-bigint 0.7.11`, `aes-gcm 0.11`, `hkdf 0.13`, `sha2 0.11`), plus `p256 = "0.14"` (`ecdh`, `ecdsa`, `getrandom`, `std`). With `default-features = false`, `sad-web-push` compiles zero HTTP/TLS/OpenSSL/curl dependencies and builds pure-Rust VAPID ES256 + `aes128gcm` `http::Request<Vec<u8>>` payloads dispatched via our `reqwest` `PublicOnly` SSRF-safe client; `cargo audit` reports **0 vulnerabilities**.
 - **Task A1 (ADR-011 path):** Created `docs/adr/ADR-011-imap-drafts-and-owner-digest.md` as requested.
+- **Task A3 (deferred):** Blocked on unbuilt EVO-18 work, not on EVO-27a. `discovery_suggestions` exists, but the posting guard and hits (EVO-18 PR 6) and the `DiscoveryRead` model task (PR 7) do not. EVO-18 PR 7 also needs the owner to run `--alert-mail-check` on real mail and confirm the alert sender addresses. A3 should land as part of EVO-18 PR 7 over `ImapClient::fetch_alert_messages`, which A2 already provides. 27b does not depend on it.
+- **Task A4 (`P0D`):** The `icalendar` crate renders a zero trigger as `TRIGGER:P0D` (`;RELATED=END` for due `VTODO`s), not `PT0S`. Both are valid RFC 5545 durations. Negative leads render as `-PT3600S` / `-PT900S`. `default_alarms` now takes `&CaldavConfig`; `CALDAV_ALARM_*` settings were already added in EVO-26. An empty list disables that kind's alarms.

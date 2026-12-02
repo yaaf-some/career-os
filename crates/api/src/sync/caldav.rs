@@ -8,6 +8,7 @@ use sqlx::{FromRow, SqlitePool};
 use utoipa::ToSchema;
 
 use crate::{
+    config::CaldavConfig,
     db::{new_id, now_iso},
     error::AppError,
     integrations::caldav::{
@@ -111,7 +112,7 @@ fn parse_utc(raw: &str) -> Option<DateTime<Utc>> {
         .map(|dt| dt.with_timezone(&Utc))
 }
 
-fn build_event_spec(row: &DirtyEventRow, uid: &str) -> Option<EventSpec> {
+fn build_event_spec(row: &DirtyEventRow, uid: &str, cfg: &CaldavConfig) -> Option<EventSpec> {
     let starts_at = parse_utc(&row.starts_at)?;
     let ends_at = parse_utc(&row.ends_at).unwrap_or(starts_at + chrono::Duration::minutes(30));
     Some(EventSpec {
@@ -123,11 +124,11 @@ fn build_event_spec(row: &DirtyEventRow, uid: &str) -> Option<EventSpec> {
         ends_at,
         location: row.location.clone(),
         notes: row.notes.clone(),
-        alarms: default_alarms(&row.kind),
+        alarms: default_alarms(&row.kind, cfg),
     })
 }
 
-fn build_todo_spec(row: &DirtyTodoRow) -> TodoSpec {
+fn build_todo_spec(row: &DirtyTodoRow, cfg: &CaldavConfig) -> TodoSpec {
     TodoSpec {
         uid: row.caldav_uid.clone(),
         job_id: row.job_id.clone(),
@@ -136,7 +137,7 @@ fn build_todo_spec(row: &DirtyTodoRow) -> TodoSpec {
         notes: row.notes.clone(),
         status: TodoStatusSpec::from_db(&row.status),
         completed_at: row.completed_at.as_deref().and_then(parse_utc),
-        alarms: default_alarms("followup"),
+        alarms: default_alarms("followup", cfg),
     }
 }
 
@@ -543,7 +544,7 @@ async fn push_event_row(state: &AppState, row: &DirtyEventRow) -> Result<PutOutc
             minted
         }
     };
-    let Some(spec) = build_event_spec(row, &uid) else {
+    let Some(spec) = build_event_spec(row, &uid, &state.config.caldav) else {
         return Err(AppError::BadRequest(format!(
             "invalid starts_at on calendar event {}",
             row.id
@@ -578,7 +579,7 @@ async fn push_event_row(state: &AppState, row: &DirtyEventRow) -> Result<PutOutc
 }
 
 async fn push_todo_row(state: &AppState, row: &DirtyTodoRow) -> Result<PutOutcome, AppError> {
-    let spec = build_todo_spec(row);
+    let spec = build_todo_spec(row, &state.config.caldav);
     let ics = render_todo_ics(&spec);
     let outcome = state
         .caldav

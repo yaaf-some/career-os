@@ -1,5 +1,5 @@
 //! Pure RFC 5545 iCalendar rendering & parsing for CalDAV `VEVENT` and
-//! `VTODO` items, plus the `AlarmSpec` extension point for EVO-27a `VALARM`s.
+//! `VTODO` items, plus the `VALARM` display alarms (`AlarmSpec`).
 
 use std::str::FromStr;
 
@@ -9,6 +9,7 @@ use icalendar::{
     EventLike, EventStatus, Related, Todo, TodoStatus,
 };
 
+use crate::config::CaldavConfig;
 use crate::error::AppError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,7 +57,7 @@ impl EventKind {
 }
 
 /// RFC 5545 `VALARM` specification attached to `EventSpec` / `TodoSpec`.
-/// Populated via [`default_alarms`] (empty in EVO-26; wired in EVO-27a).
+/// Built by [`default_alarms`] from the `CALDAV_ALARM_*` settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AlarmSpec {
     /// Offset in minutes relative to the event start / todo due time (e.g. `-15`).
@@ -64,9 +65,29 @@ pub struct AlarmSpec {
     pub description: String,
 }
 
-/// Extension hook for EVO-27a `VALARM` push triggers; returns empty in EVO-26.
-pub fn default_alarms(_kind: &str) -> Vec<AlarmSpec> {
-    Vec::new()
+/// Display alarms for an event kind, from the configured lead times.
+///
+/// `interview` and `prep` events alert that many minutes before the start
+/// (`-PT..`), and an empty list turns them off. `followup` events and due
+/// `VTODO`s alert at the moment they are due (`PT0S`).
+pub fn default_alarms(kind: &str, config: &CaldavConfig) -> Vec<AlarmSpec> {
+    let leads = |minutes: &[i64], what: &str| {
+        minutes
+            .iter()
+            .map(|&m| AlarmSpec {
+                trigger_offset_minutes: -m,
+                description: format!("{what} in {m}m"),
+            })
+            .collect()
+    };
+    match kind {
+        "interview" => leads(&config.alarm_interview_minutes, "Interview"),
+        "prep" => leads(&config.alarm_prep_minutes, "Interview prep"),
+        _ => vec![AlarmSpec {
+            trigger_offset_minutes: 0,
+            description: "Follow-up due".into(),
+        }],
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -398,9 +419,74 @@ mod tests {
     }
 
     #[test]
-    fn event_round_trip_and_valarm_hook() {
-        assert!(default_alarms("interview").is_empty());
+    fn default_alarms_follow_the_configured_lead_times() {
+        let cfg = CaldavConfig::default();
+        let offsets = |kind: &str, cfg: &CaldavConfig| -> Vec<i64> {
+            default_alarms(kind, cfg)
+                .iter()
+                .map(|a| a.trigger_offset_minutes)
+                .collect()
+        };
+        assert_eq!(offsets("interview", &cfg), vec![-60, -15]);
+        assert_eq!(offsets("prep", &cfg), vec![-15]);
+        assert_eq!(offsets("followup", &cfg), vec![0]);
 
+        let custom = CaldavConfig {
+            alarm_interview_minutes: vec![30],
+            alarm_prep_minutes: vec![],
+            ..CaldavConfig::default()
+        };
+        assert_eq!(offsets("interview", &custom), vec![-30]);
+        assert!(offsets("prep", &custom).is_empty());
+    }
+
+    #[test]
+    fn generated_ics_carries_display_alarms_for_each_kind() {
+        let cfg = CaldavConfig::default();
+        let event = |kind: EventKind, name: &str| EventSpec {
+            uid: format!("career-os-evt-{name}"),
+            kind,
+            job_id: None,
+            title: name.into(),
+            starts_at: dt("2026-12-10T15:00:00Z"),
+            ends_at: dt("2026-12-10T15:45:00Z"),
+            location: None,
+            notes: None,
+            alarms: default_alarms(kind.as_str(), &cfg),
+        };
+        let interview = render_event_ics(&event(EventKind::Interview, "interview"));
+        assert_eq!(interview.matches("BEGIN:VALARM").count(), 2);
+        assert!(interview.contains("TRIGGER:-PT3600S"));
+        assert!(interview.contains("TRIGGER:-PT900S"));
+        assert!(interview.contains("ACTION:DISPLAY"));
+        assert!(interview.contains("DESCRIPTION:Interview in 60m"));
+
+        let prep = render_event_ics(&event(EventKind::Prep, "prep"));
+        assert_eq!(prep.matches("BEGIN:VALARM").count(), 1);
+        assert!(prep.contains("TRIGGER:-PT900S"));
+
+        let followup = render_event_ics(&event(EventKind::Followup, "followup"));
+        assert_eq!(followup.matches("BEGIN:VALARM").count(), 1);
+        assert!(followup.contains("TRIGGER:P0D"));
+
+        let todo = render_todo_ics(&TodoSpec {
+            uid: "career-os-todo-1".into(),
+            job_id: None,
+            title: "Follow up".into(),
+            due_at: Some(dt("2026-12-10T15:00:00Z")),
+            notes: None,
+            status: TodoStatusSpec::NeedsAction,
+            completed_at: None,
+            alarms: default_alarms("followup", &cfg),
+        });
+        assert_eq!(todo.matches("BEGIN:VALARM").count(), 1);
+        assert!(todo.contains("ACTION:DISPLAY"));
+        assert!(todo.contains("TRIGGER;RELATED=END:P0D"));
+        assert!(todo.contains("DESCRIPTION:Follow-up due"));
+    }
+
+    #[test]
+    fn event_round_trip_and_valarm_hook() {
         let spec = EventSpec {
             uid: "career-os-evt-1".into(),
             kind: EventKind::Interview,
