@@ -1,6 +1,6 @@
 # Glossary
 
-- **ALLOWED_AUTH_USER:** The admin's Tailscale login (older name `ALLOWED_TAILSCALE_USER`, still accepted; both set and different refuses start, EVO-3). The first start records it as the admin in the control database; changing it later can't hand the data to someone else (JOB-15).
+- **ALLOWED_AUTH_USER:** The sole owner's Tailscale login (older name `ALLOWED_TAILSCALE_USER`, still accepted; both set and different refuses start, EVO-3). Other tailnet logins receive `403 NOT_A_USER`.
 - **AUTH_USER_HEADER:** The request header that carries the caller's login (default `Tailscale-User-Login`, EVO-3). Only set to a header the proxy in front always replaces.
 - **ATS (Applicant Tracking System):** External recruiting platform (e.g., Greenhouse, Lever, Ashby) queried by `scanner` for open roles.
 - **career-os-api:** The Rust/Axum backend binary compiled in the `rust-builder` stage of `Dockerfile` and executed inside the distroless container.
@@ -25,20 +25,23 @@
 - **Version:** One tailoring run or manual draft (`tailor_runs` row): immutable original `resume_md`/`cover_letter_md` plus live-editable `edited_resume_md`/`edited_cover_letter_md`, cited facts, instructions, optional label, and one-click **Revert to AI draft** or PDF print export.
 - **Standing instructions:** Saved style preferences applied to every new version.
 - **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.
-- **Household user:** A person the admin added in Settings → Household. Each has their own SQLite database, profile folder and Google connection; nobody sees anyone else's data. Statuses: `invited` (still onboarding), `active`, `disabled`.
-- **Control database:** `career-os-control.db`, next to the admin's database. It lists household users and pending Google sign-ins, and holds no job data.
-- **Onboarding:** The setup wizard an invited user sees first: welcome, connect Google, Drive folders, targeting and skills, profile Docs, job boards. Only Google is needed to finish.
+- **Household user / Control database (retired in EVO-24):** Pre-EVO-24 multi-user isolation (`career-os-control.db`, `users/<id>/data.db`) collapsed back into the single `career-os.db` for the sole owner ([ADR-005](adr/ADR-005-household-users.md), updated in [ADR-013](adr/ADR-013-onboarding-and-secrets.md)).
+- **Setup / Onboarding (EVO-29):** The first-run `/setup` wizard (`passkey`, `mail`, `digest`, `alerts`, `calendar`, `done`) for claiming the owner passkey and configuring connections in the app without `.env` edits or restarts; resettable from the host via `career-os-api --reset-setup`.
+- **Passkey / Unlock (EVO-29):** WebAuthn credential (`passkeys` table) used to create a 15-minute non-sliding `unlock_sessions` entry (`__Host-career_os_unlock` over HTTPS, `career_os_unlock` on HTTP localhost). Required by `Unlocked` (`401 UNLOCK_REQUIRED`) before changing connection settings, testing probes, generating push keys, managing extra passkeys, or downloading the Apple `.mobileconfig` profile.
+- **SECRETS_KEY / secrets.key:** Key source for sealing in-app connection secrets (`integration_config`) with AES-256-GCM (`TokenCipher`). `SecretStore` checks `SECRETS_KEY`, then `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`, else generates `{DATA_DIR}/secrets.key` (`0600`) on first secret save.
+- **Live integrations:** `LiveIntegrations` (`integrations/live.rs`) merges encrypted/plain in-app settings over `.env` (`App` > `Env` > `Unset`) and reloads without restarting when settings change.
+- **local-ci/gate (EVO-30):** Required commit status posted by the local Mac gate (`scripts/ci-local.sh`) and enforced by the `main` ruleset and `scripts/merge-pr.sh`.
 - **Outside write:** Anything the app creates outside itself in the user's accounts: a Google Doc, Gmail draft, Calendar event or Linear issue. Each is counted against a daily limit and recorded (`outside_writes`).
 - **Google write guard (JOB-16):** The checks every write to Google passes before any outside call: the confirm header (`X-CareerOS-Confirm`), the kill switch (`GOOGLE_WRITES_ENABLED`), the output folder, the repeat key (`Idempotency-Key`) and the hourly/daily limits.
 - **App tags:** Private Drive `appProperties` (`created_by=career-os`, `doc_type`, `job_id`) on every file the app creates, so reads can tell the app's output from the owner's own files.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
-- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt Google OAuth refresh/access tokens at rest in SQLite.
+- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt legacy Google OAuth refresh/access tokens at rest in SQLite, and used as the fallback key for sealing `integration_config` secrets when `SECRETS_KEY` is unset (EVO-29).
 - **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (EVO-18). Hits expire after 90 days.
 - **Suggestion:** A job, board or search query that discovery proposes. It waits in the approval queue; only an approval adds it to `jobs` or `sources`, or lets the query run.
 - **Seed query:** A search built by code from the owner's targets file, which needs no approval. A model's query does.
 - **Discovery gateway:** The planned proxy that would be the only way out for the search engine and the browser (ADR-008). Not built yet.
 - **Local AI / Ollama:** The only AI backend: a model served by Ollama on the host (ADR-007).
-- **Slot:** The limit on model calls running at once (`LOCAL_LLM_CONCURRENCY`, default 1), shared by every household user. Batch work waits for a later run; a call you started gets `503 LOCAL_AI_BUSY`.
+- **Slot:** The limit on model calls running at once (`LOCAL_LLM_CONCURRENCY`, default 1). Batch work waits for a later run; an interactive call gets `503 LOCAL_AI_BUSY` if the slot wait expires.
 - **queued_local:** Audit outcome of a batch call left for the next run because the model was down or busy. The job stays `pending_scoring`.
 - **Prompt version:** The prompt file a call used, such as `tailor/v1` (`crates/api/prompts/`). Released files are never edited in place.
 - **Fact bank:** The user's own profile sources split into single facts, each with a stable ID (`f_` plus a hash of its source, section and text). Tailoring may only cite these.
@@ -48,4 +51,4 @@
 
 - **Mail sync:** Reading the inbox and Sent over IMAP (`sync/imap.rs`) into `mail_threads`; headers and a short snippet only, nothing marked read. Appends drafts to Drafts and never sends.
 - **VALARM:** The iCalendar alarm inside an event or to-do (RFC 5545) that makes Apple Calendar or Reminders alert on the device, with no push needed.
-- **VAPID:** The key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) that signs Web Push requests so a push service accepts them. Make one with `career-os-api --generate-vapid-keys`; the private key stays in `.env`.
+- **VAPID:** The key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) that signs Web Push requests so a push service accepts them. Generated in-app from `/setup` (sealed in `integration_config`), or on the host with `career-os-api --generate-vapid-keys` for `.env`.

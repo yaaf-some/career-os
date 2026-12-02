@@ -83,8 +83,14 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 ## P6 · Docs and rollout (about 300 lines)
 
-- [ ] `docs/adr/ADR-012-onboarding-and-secrets.md`, `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, README setup section, `.env.example`, `project/STATE.md`.
-- [ ] Rollout notes: backup first (`scripts/backup-db.sh`), run the wizard on the live stack, then remove the hand-set values from `.env` once the app shows them as "set".
+- [x] `docs/adr/ADR-013-onboarding-and-secrets.md`, `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, README setup section, `.env.example`, `project/STATE.md`.
+- [x] Rollout notes: backup first (`scripts/backup-db.sh`), run the wizard on the live stack, then remove the hand-set values from `.env` once the app shows them as "set".
 - Verify: link check by reading; PII scan including untracked files.
 
-- P5c (Calendar step): wizard step 5 calls `POST /api/integrations/caldav/provision`, shows the Mac `tailscale serve` command with Copy, links the `.mobileconfig` profile, and warns in the installed app that iOS installs profiles from Safari. Done row added. Needs PR #112 on main to work live.
+- Execution notes (P6):
+  - `ADR-012` was taken by EVO-31 (`ADR-012-rustical-caldav.md`), so onboarding and secrets landed as `docs/adr/ADR-013-onboarding-and-secrets.md`.
+  - P5c Calendar step note below ("Needs PR #112 on main") was fulfilled by EVO-31 (`#117`/`#118`, RustiCal + `scripts/rustical-init.sh` + `--set-caldav`).
+  - **Rollout (owner, on live stack):**
+    1. Take a pre-change backup (`scripts/backup-db.sh`, or deploy via `bash scripts/deploy.sh --slug <name>` which backs up first).
+    2. Run `/setup` (or Settings → Connections) on the live stack so Mail, Morning email, Web Push, and Calendar (`scripts/rustical-init.sh`) save encrypted into `integration_config`.
+    3. Verify Settings shows `"Set in the app"` for each configured connection, then remove superseded `IMAP_*`, `SMTP_*`, and `VAPID_*` entries from `.env` (and keep a backup copy of `SECRETS_KEY` or `${DATA_DIR}/secrets.key` alongside `.env`, because live secrets currently sealed with `TOKEN_ENCRYPTION_KEY` or `secrets.key` stay encrypted in SQLite backups).
