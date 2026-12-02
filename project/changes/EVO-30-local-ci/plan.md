@@ -18,7 +18,7 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
 ## L2 · Watcher, merge and protection (about 250 lines)
 
 - [x] `deploy/launchd/com.career-os.ci.plist.example` and `scripts/ci-watch.sh`: poll open PRs every 2 minutes, run the gate for any head SHA without a final status.
-- [x] `scripts/merge-pr.sh N`: refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges; applies the `automerge` rule from AGENTS.
+- [x] `scripts/merge-pr.sh N`: refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges. It does not read labels; the `automerge` label is no longer acted on (spec Goal 4 said it would be, which is an owner decision to revisit).
 - [ ] Owner step (needs approval): protect `main` (require PR and `local-ci/gate`, no force-push, no deletion, include admins) via `gh api`; record the exact call in the PR.
 - [x] Tests: merge refused on failure, on a stale SHA, and on a missing status.
 - Verify: open a PR with a deliberately failing test, confirm the merge button and `gh pr merge` are blocked; fix it and merge through the script.
@@ -32,7 +32,7 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
 
 - [x] `scripts/deploy.sh`: backup (`scripts/backup-db.sh`), build images on OrbStack, tag current as `:rollback`, `docker compose up -d`, wait for `/readyz`, roll back on failure; prints image revisions. (L3a; test: `scripts/deploy.test.sh`, run by the `scripts` stack.)
 - [x] `docker-compose.yml`: `image:` names stay, `pull_policy: never` for `app` and `scanner` (touches compose: owner review; owner approved 2026-12-02).
-- [ ] Delete `.github/workflows/ci.yml`, `release-images.yml`, `auto-merge.yml`; keep `.github/dependabot.yml`.
+- [x] Delete `.github/workflows/ci.yml`, `release-images.yml`, `auto-merge.yml`; keep `.github/dependabot.yml`.
 - [ ] Docs: AGENTS.md, README, `docs/trust.md`, `docs/architecture.md`, STATE.
 - Verify: deploy once for real on the live stack with a backup; run a deliberate bad-image deploy and confirm rollback.
 - Execution notes (L3a):
@@ -45,3 +45,9 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
   - `/readyz` is checked on every service that publishes a port (`app`); the scanner is checked through its Docker healthcheck.
   - Stale-container bug, found on the first live deploy (2026-12-02, merge `2b94699`): the script reported success, but `app` and `scanner` still ran the old images. `up -d` keeps a container whose compose config is unchanged even when the image name now points at a new build, and the report read the container's image, not the name's. The live stack was never switched and stayed healthy on the old code; no rollback was needed. Fix (`fix/evo30-deploy-recreate`): the forward and rollback `up` use `--force-recreate`; after each `up` every container's image ID must equal the ID of the image the compose file names (for a rollback, the `:rollback` ID), otherwise the run fails and rolls back (or prints the restore hint); the success report prints both IDs; the script ends with `deploy.sh exit N`. Tests cover a stale container on the forward and on the rollback `up`.
   - Self-update bug, found on the live deploy (2026-12-02): the checkout check fast-forwards `scripts/deploy.sh`, and bash kept running the code it had loaded, so that deploy ran the previous version (no `--force-recreate`, no image check) and reported success. Fix (`fix/evo30-deploy-reexec`): when the fast-forward changes `scripts/deploy.sh`, the run re-executes the new script with the same arguments, once (`DEPLOY_REEXECED=1` stops a second re-exec), before the lock, backup, tags, build or up. A failed rollback retag now prints `ROLLBACK FAILED: could not retag <image>` and the restore hint, then exits non-zero.
+  - Execution notes (L3b):
+    - Parity: every check in the retired `ci.yml` maps to a function in `scripts/ci-local.sh` (full table in the L3b PR body). Two gaps remain, for the owner. (1) `on: push` to `main` is not run locally, so the gate covers PR heads only. The ruleset sets `strict_required_status_checks_policy`, so a PR must be up to date with `main` before it merges, which makes the post-merge run mostly redundant. (2) actionlint and zizmor have no workflow files left to lint. `check_workflows` stays and runs only if a workflow file comes back.
+    - Added `npm audit --omit=dev --audit-level=high` after `npm ci` in `check_web` and `check_scanner`. Both returned 0 vulnerabilities on 2026-12-02.
+    - AGENTS.md rules 3 and 6 now name the local gate, `local-ci/gate` and `scripts/merge-pr.sh`. `merge-pr.sh` never reads labels, so the `automerge` label does nothing now. Spec goal 4 and L2 say the script applies that label. That is wrong and is not corrected here.
+    - Docs still open for the docs PR: README, `docs/trust.md`, `docs/architecture.md`, `project/STATE.md`. Only AGENTS is done, so the Docs item above stays unticked.
+>
