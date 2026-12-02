@@ -67,15 +67,89 @@ assert_eq "watcher: pending with no run is stale and reruns" "yes" "$(needs_run 
 
 fakebin="$(mktemp -d)"
 calllog="$(mktemp)"
-trap 'rm -rf "$tmp" "${deny:-}" "$fakebin" "$calllog"' EXIT
+watchdir="$(mktemp -d)"
+statusdir="$(mktemp -d)"
+watch_holder=""
+# shellcheck disable=SC2329 # run by EXIT trap
+cleanup_test() {
+  [ -n "$watch_holder" ] && kill "$watch_holder" 2>/dev/null || true
+  rm -rf "$tmp" "${deny:-}" "$fakebin" "$calllog" "$watchdir" "$statusdir"
+}
+trap cleanup_test EXIT
+mkdir -p "$watchdir/scripts"
+cp scripts/ci-watch.sh scripts/merge-pr.sh "$watchdir/scripts/"
+cat >"$watchdir/scripts/ci-local.sh" <<'FAKE'
+#!/usr/bin/env bash
+echo "ci-local $*" >>"$FAKE_CALLS"
+if [ -n "${FAKE_CI_LOCAL_POST:-}" ] && [ "${1:-}" = "--pr" ] && [ -n "${2:-}" ]; then
+  sha="$(gh pr view "$2" --json headRefOid --jq .headRefOid 2>/dev/null || true)"
+  [ -n "$sha" ] && [ -n "${FAKE_STATUS_DIR:-}" ] && printf '%s' "$FAKE_CI_LOCAL_POST" >"$FAKE_STATUS_DIR/$sha"
+fi
+exit "${FAKE_GATE_EXIT:-0}"
+FAKE
+chmod +x "$watchdir/scripts/ci-local.sh"
+
 cat >"$fakebin/gh" <<'FAKE'
 #!/usr/bin/env bash
 echo "gh $*" >>"$FAKE_CALLS"
+jq_expr=""
+prev=""
+for arg in "$@"; do
+  if [ "$prev" = "--jq" ]; then jq_expr="$arg"; prev=""; continue; fi
+  [ "$arg" = "--jq" ] && prev="--jq"
+done
+apply_jq() {
+  if [ -n "$jq_expr" ]; then jq -r "$jq_expr"; else cat; fi
+}
 case "$1 $2" in
   "repo view") echo "owner/repo" ;;
-  "pr view") printf '%s\t%s\t%s\n' "${FAKE_PR_STATE:-OPEN}" "${FAKE_SHA:-abc123}" "${FAKE_DRAFT:-false}" ;;
-  "api repos/owner/repo/commits/abc123/status") echo "${FAKE_GATE_STATE:-}" ;;
-  "pr merge") exit 0 ;;
+  "pr list")
+    printf '%s\n' "${FAKE_PR_LIST_JSON:-[]}" | apply_jq
+    ;;
+  "pr view")
+    pr="$3"
+    if [ -n "${FAKE_PR_LIST_JSON:-}" ]; then
+      printf '%s\n' "$FAKE_PR_LIST_JSON" | jq -c --argjson n "$pr" 'map(select(.number == $n)) | first | ({state: (.state // "OPEN")} + .)' | apply_jq
+    else
+      jq -nc \
+        --arg state "${FAKE_PR_STATE:-OPEN}" \
+        --arg sha "${FAKE_SHA:-abc123}" \
+        --argjson draft "${FAKE_DRAFT:-false}" \
+        --argjson fork "${FAKE_FORK:-false}" \
+        --arg author "${FAKE_AUTHOR-owner}" \
+        --arg author_null "${FAKE_AUTHOR_NULL:-0}" \
+        --arg labels "${FAKE_LABELS:-}" \
+        '{
+          state: $state,
+          headRefOid: $sha,
+          isDraft: $draft,
+          isCrossRepository: $fork,
+          author: (if $author_null == "1" then null else {login: $author} end),
+          labels: ($labels | split(",") | map(select(length > 0) | {name: .}))
+        }' | apply_jq
+    fi
+    ;;
+  "api repos/owner/repo/commits/"*"/status")
+    rest="${2#repos/owner/repo/commits/}"
+    sha="${rest%/status}"
+    st="${FAKE_GATE_STATE:-}"
+    if [ -n "${FAKE_STATUS_DIR:-}" ] && [ -f "$FAKE_STATUS_DIR/$sha" ]; then
+      st="$(cat "$FAKE_STATUS_DIR/$sha")"
+    fi
+    if [ -n "$st" ]; then
+      jq -nc --arg s "$st" '{statuses:[{context:"local-ci/gate",state:$s}]}' | apply_jq
+    else
+      printf '{"statuses":[]}\n' | apply_jq
+    fi
+    ;;
+  "pr merge")
+    pr="$3"
+    case " ${FAKE_MERGE_FAIL_PRS:-} " in
+      *" $pr "*) exit 1 ;;
+    esac
+    [ "${FAKE_MERGE_FAIL:-0}" = 1 ] && exit 1
+    exit 0
+    ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 FAKE
@@ -163,6 +237,126 @@ assert_eq "pin_node_26_path: falls back to brew node@26 when fnm has no v26" \
 assert_eq "pin_node_26_path: leaves PATH unchanged when no Node 26 exists" \
   "/opt/homebrew/bin:/usr/bin" \
   "$(pin_node_26_path "/opt/homebrew/bin:/usr/bin" "$fnm_v27_only" "$node_tmp/missing-brew")"
+
+# --- automerge (--automerge and ci-watch.sh) ----------------------------------
+automerge_run() { # env... -> exit code for main --automerge 7
+  : >"$calllog"
+  (PATH="$fakebin:$PATH" FAKE_CALLS="$calllog" env "$@" bash -c 'source scripts/merge-pr.sh; main --automerge 7' >/dev/null 2>&1; echo $?)
+}
+assert_eq "automerge: green owner PR with label merges" "0" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge)"
+assert_eq "automerge: pins the head commit" "1" "$(grep -c 'match-head-commit abc123' "$calllog")"
+assert_eq "automerge: matches label among multiple labels" "0" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=bug,automerge,docs)"
+assert_eq "automerge: flag after PR number also works" "0" "$(: >"$calllog"; PATH="$fakebin:$PATH" FAKE_CALLS="$calllog" FAKE_GATE_STATE=success FAKE_LABELS=automerge bash -c 'source scripts/merge-pr.sh; main 7 --automerge' >/dev/null 2>&1; echo $?)"
+assert_eq "automerge: rejects missing label" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=)"
+assert_eq "automerge: missing label means no merge call" "0" "$(merged)"
+assert_eq "automerge: rejects non-automerge label" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge-later)"
+assert_eq "automerge: rejects fork" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge FAKE_FORK=true)"
+assert_eq "automerge: rejects non-owner" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge FAKE_AUTHOR=dependabot)"
+assert_eq "automerge: rejects null author" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge FAKE_AUTHOR_NULL=1)"
+assert_eq "automerge: rejects draft" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge FAKE_DRAFT=true)"
+assert_eq "automerge: rejects failed gate" "1" "$(automerge_run FAKE_GATE_STATE=failure FAKE_LABELS=automerge)"
+assert_eq "automerge: rejects missing gate status" "1" "$(automerge_run FAKE_GATE_STATE= FAKE_LABELS=automerge)"
+assert_eq "automerge: rejects pending gate" "1" "$(automerge_run FAKE_GATE_STATE=pending FAKE_LABELS=automerge)"
+assert_eq "automerge: rejects closed PR" "1" "$(automerge_run FAKE_GATE_STATE=success FAKE_LABELS=automerge FAKE_PR_STATE=CLOSED)"
+
+gated() { grep -c '^ci-local' "$calllog"; }
+watch_run() { # env... -> exit code
+  : >"$calllog"
+  (PATH="$fakebin:$PATH" FAKE_CALLS="$calllog" FAKE_STATUS_DIR="$statusdir" CAREER_OS_CI_LOCK="$watchdir/lock" env "$@" bash "$watchdir/scripts/ci-watch.sh" >/dev/null 2>&1; echo $?)
+}
+reset_statuses() { rm -f "$statusdir"/*; }
+
+reset_statuses
+printf 'success' >"$statusdir/sha10"
+printf 'success' >"$statusdir/sha11"
+pr_list='[
+  {"number":10,"headRefOid":"sha10","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]},
+  {"number":11,"headRefOid":"sha11","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]}
+]'
+assert_eq "watch: green automerge PR exits 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list")"
+assert_eq "watch: green automerge PR merges one PR" "1" "$(merged)"
+assert_eq "watch: merged PR 10 with pinned head" "1" "$(grep -c '^gh pr merge 10 --squash --match-head-commit sha10$' "$calllog")"
+assert_eq "watch: green automerge PR skips running gate" "0" "$(gated)"
+
+reset_statuses
+printf 'success' >"$statusdir/sha12"
+pr_list='[
+  {"number":12,"headRefOid":"sha12","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"docs"}]}
+]'
+assert_eq "watch: green PR without automerge exits 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list")"
+assert_eq "watch: green PR without automerge does not merge" "0" "$(merged)"
+assert_eq "watch: green PR without automerge does not rerun gate" "0" "$(gated)"
+
+reset_statuses
+printf 'success' >"$statusdir/sha10"
+pr_list='[
+  {"number":10,"headRefOid":"sha10","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]},
+  {"number":11,"headRefOid":"sha11","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[]}
+]'
+assert_eq "watch: failed merge still continues to next PR" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list" FAKE_MERGE_FAIL_PRS=10)"
+assert_eq "watch: attempted merge on PR 10" "1" "$(grep -c '^gh pr merge 10 ' "$calllog")"
+assert_eq "watch: gated PR 11 after PR 10 merge failed" "1" "$(grep -c '^ci-local --pr 11$' "$calllog")"
+
+reset_statuses
+printf 'success' >"$statusdir/sha21"
+printf 'success' >"$statusdir/sha22"
+pr_list='[
+  {"number":21,"headRefOid":"sha21","isCrossRepository":true,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]},
+  {"number":22,"headRefOid":"sha22","isCrossRepository":false,"isDraft":false,"author":{"login":"dependabot"},"labels":[{"name":"automerge"}]},
+  {"number":23,"headRefOid":"sha23","isCrossRepository":false,"isDraft":true,"author":{"login":"owner"},"labels":[{"name":"automerge"}]},
+  {"number":24,"headRefOid":"sha24","isCrossRepository":false,"isDraft":false,"author":null,"labels":[{"name":"automerge"}]}
+]'
+assert_eq "watch: skipped PRs exit 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list")"
+assert_eq "watch: fork, non-owner, draft, null-author never merge" "0" "$(merged)"
+assert_eq "watch: fork, non-owner, draft, null-author never gate" "0" "$(gated)"
+
+reset_statuses
+printf 'success' >"$statusdir/sha10"
+mkdir -p "$watchdir/lock"
+sleep 30 &
+watch_holder=$!
+echo "$watch_holder" >"$watchdir/lock/pid"
+pr_list='[
+  {"number":10,"headRefOid":"sha10","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]},
+  {"number":11,"headRefOid":"sha11","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[]}
+]'
+assert_eq "watch: active gate lock exits 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list")"
+assert_eq "watch: active gate lock skips merge" "0" "$(merged)"
+assert_eq "watch: active gate lock skips gate" "0" "$(gated)"
+kill "$watch_holder" 2>/dev/null || true
+wait "$watch_holder" 2>/dev/null || true
+watch_holder=""
+rm -rf "$watchdir/lock"
+
+reset_statuses
+pr_list='[
+  {"number":10,"headRefOid":"sha10","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]}
+]'
+assert_eq "watch: newly gated automerge PR exits 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list" FAKE_CI_LOCAL_POST=success FAKE_GATE_EXIT=0)"
+assert_eq "watch: newly gated automerge PR ran gate" "1" "$(grep -c '^ci-local --pr 10$' "$calllog")"
+assert_eq "watch: newly gated automerge PR immediately merges" "1" "$(grep -c '^gh pr merge 10 --squash --match-head-commit sha10$' "$calllog")"
+
+reset_statuses
+assert_eq "watch: failed gate on automerge PR exits 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list" FAKE_CI_LOCAL_POST=failure FAKE_GATE_EXIT=1)"
+assert_eq "watch: failed gate on automerge PR ran gate" "1" "$(gated)"
+assert_eq "watch: failed gate on automerge PR does not merge" "0" "$(merged)"
+
+reset_statuses
+pr_list='[
+  {"number":11,"headRefOid":"sha11","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[]}
+]'
+assert_eq "watch: newly gated non-automerge PR exits 0" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list" FAKE_CI_LOCAL_POST=success FAKE_GATE_EXIT=0)"
+assert_eq "watch: newly gated non-automerge PR ran gate" "1" "$(gated)"
+assert_eq "watch: newly gated non-automerge PR does not merge" "0" "$(merged)"
+
+reset_statuses
+pr_list='[
+  {"number":10,"headRefOid":"sha10","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[{"name":"automerge"}]},
+  {"number":11,"headRefOid":"sha11","isCrossRepository":false,"isDraft":false,"author":{"login":"owner"},"labels":[]}
+]'
+assert_eq "watch: post-gate merge failure still stops after one gated PR" "0" "$(watch_run FAKE_PR_LIST_JSON="$pr_list" FAKE_CI_LOCAL_POST=success FAKE_GATE_EXIT=0 FAKE_MERGE_FAIL_PRS=10)"
+assert_eq "watch: only PR 10 ran gate" "1" "$(gated)"
+assert_eq "watch: attempted merge on PR 10" "1" "$(grep -c '^gh pr merge 10 ' "$calllog")"
 
 # --- queue.sh: heavy runs take turns with the gate ---------------------------
 qlock="$(mktemp -d)/lock"

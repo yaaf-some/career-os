@@ -18,7 +18,7 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
 ## L2 · Watcher, merge and protection (about 250 lines)
 
 - [x] `deploy/launchd/com.career-os.ci.plist.example` and `scripts/ci-watch.sh`: poll open PRs every 2 minutes, run the gate for any head SHA without a final status.
-- [x] `scripts/merge-pr.sh N`: refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges. It does not read labels; the `automerge` label is no longer acted on (spec Goal 4 said it would be, which is an owner decision to revisit).
+- [x] `scripts/merge-pr.sh N` (and `--automerge`): refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges. `scripts/ci-watch.sh` + `scripts/merge-pr.sh --automerge` act on the `automerge` label for green owner non-fork non-draft PRs (spec Goal 4).
 - [ ] Owner step (needs approval): protect `main` (require PR and `local-ci/gate`, no force-push, no deletion, include admins) via `gh api`; record the exact call in the PR.
 - [x] Tests: merge refused on failure, on a stale SHA, and on a missing status.
 - Verify: open a PR with a deliberately failing test, confirm the merge button and `gh pr merge` are blocked; fix it and merge through the script.
@@ -48,5 +48,5 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
   - Execution notes (L3b):
     - Parity: every check in the retired `ci.yml` maps to a function in `scripts/ci-local.sh` (full table in the L3b PR body). Two gaps remain, for the owner. (1) `on: push` to `main` is not run locally, so the gate covers PR heads only. The ruleset sets `strict_required_status_checks_policy`, so a PR must be up to date with `main` before it merges, which makes the post-merge run mostly redundant. (2) actionlint and zizmor have no workflow files left to lint. `check_workflows` stays and runs only if a workflow file comes back.
     - Added `npm audit --omit=dev --audit-level=high` after `npm ci` in `check_web` and `check_scanner`. Both returned 0 vulnerabilities on 2026-12-02.
-    - AGENTS.md rules 3 and 6 now name the local gate, `local-ci/gate` and `scripts/merge-pr.sh`. `merge-pr.sh` never reads labels, so the `automerge` label does nothing now. Spec goal 4 and L2 say the script applies that label. That is wrong and is not corrected here.
+    - AGENTS.md rules 3 and 6 now name the local gate, `local-ci/gate` and `scripts/merge-pr.sh`. (Previously `merge-pr.sh` ignored labels; Goal 4 was subsequently implemented so `scripts/ci-watch.sh` + `scripts/merge-pr.sh --automerge` act on the `automerge` label for green owner non-fork non-draft PRs.)
     - Docs still open for the docs PR: README, `docs/trust.md`, `docs/architecture.md`, `project/STATE.md`. Only AGENTS is done, so the Docs item above stays unticked.
