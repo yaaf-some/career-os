@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Tests for scripts/ci-local.sh and scripts/pii-scan.sh. No network, no Docker.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+# shellcheck disable=SC1091
+source scripts/ci-local.sh
+
+fail=0
+assert_eq() { # name expected actual
+  if [ "$2" != "$3" ]; then echo "FAIL $1: expected '$2', got '$3'"; fail=1; else echo "ok   $1"; fi
+}
+stacks() { printf '%s\n' "$@" | select_stacks | tr '\n' ' ' | sed 's/ $//'; }
+
+assert_eq "docs only runs only the security checks" "security" "$(stacks docs/trust.md README.md)"
+assert_eq "no changes still runs security" "security" "$(printf '' | select_stacks | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "rust change also builds the app image" "security rust docker-app" "$(stacks crates/api/src/a.rs)"
+assert_eq "ai-bridge crate" "security rust ai-bridge docker-app" "$(stacks crates/ai-bridge/src/main.rs)"
+assert_eq "web change builds the app image" "security web docker-app" "$(stacks web/src/App.tsx)"
+assert_eq "scanner change builds the scanner image" "security scanner docker-scanner" "$(stacks scanner/src/server.mjs)"
+assert_eq "compose change scans every image" "security docker-app docker-scanner docker-thirdparty" "$(stacks docker-compose.yml)"
+assert_eq "trivy ignore files scan third-party images" "security ai-bridge docker-thirdparty" "$(stacks deploy/trivy/radicale.trivyignore)"
+assert_eq "workflow change lints workflows" "security workflows" "$(stacks .github/workflows/x.yml)"
+assert_eq "script change runs the script tests" "security scripts" "$(stacks scripts/ci-local.sh)"
+
+long="$(printf 'x%.0s' $(seq 1 200))"
+assert_eq "status description is cut to 140" "140" "$(describe "$long" | wc -c | tr -d ' ')"
+assert_eq "short description unchanged" "Passed: rust in 2m" "$(describe 'Passed: rust in 2m')"
+
+# Samples are built from pieces so this file does not trip the scan itself.
+# --- pii-scan.sh in a scratch repo -------------------------------------------
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp" "${deny:-}"' EXIT
+(
+  cd "$tmp" && git init -q . && git config user.email a@example.com && git config user.name t
+  echo base >base.txt && git add . && git commit -q -m base && git branch -M main
+  git update-ref refs/remotes/origin/main HEAD
+) >/dev/null
+scan() { (cd "$tmp" && CAREER_OS_PII_DENYLIST="${DENY:-/nonexistent}" "$OLDPWD/scripts/pii-scan.sh" origin/main >/dev/null 2>&1; echo $?); }
+
+printf 'mail you@example.com or host your-mac-mini.your-tailnet.ts.net\n' >"$tmp/ok.txt"
+assert_eq "placeholders pass" "0" "$(scan)"
+at='@'
+printf 'owner is jane.doe%sgmail.com\n' "$at" >"$tmp/bad.txt"
+assert_eq "a real-looking email fails" "1" "$(scan)"
+rm "$tmp/bad.txt"
+printf 'reach me on foo.tailabc123.%s\n' 'ts.net' >"$tmp/bad.txt"
+assert_eq "a tailnet name fails" "1" "$(scan)"
+rm "$tmp/bad.txt"
+printf 'call 415-555-%s\n' '0134' >"$tmp/bad.txt"
+assert_eq "a phone number fails" "1" "$(scan)"
+rm "$tmp/bad.txt"
+deny="$(mktemp)"
+printf 'secret-nickname\n' >"$deny"
+printf 'my pet is secret-nickname\n' >"$tmp/bad.txt"
+assert_eq "a deny-list entry fails" "1" "$(DENY="$deny" scan)"
+rm "$tmp/bad.txt"
+assert_eq "clean again passes" "0" "$(DENY="$deny" scan)"
+
+exit "$fail"

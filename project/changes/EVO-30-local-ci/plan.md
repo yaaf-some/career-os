@@ -4,12 +4,16 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
 
 ## L1 · Local gate and status (about 450 lines)
 
-- [ ] `scripts/ci-local.sh`: argument `--pr N` or `--ref`; fetch PR head into `~/Code/career-os-ci`; path detection copied from `.github/workflows/ci.yml`; runs only the changed stacks (Rust, web, scanner, ai-bridge, containers, docs-only); lock file, `nice`, load check; logs under `~/Library/Logs/career-os-ci/`; posts `local-ci/gate` (`pending` then `success` or `failure`) through `gh api`.
-- [ ] `scripts/ci-checks/` small functions for each check so the script stays readable (rust, web, scanner, containers, secrets, pii).
-- [ ] `scripts/pii-scan.sh`: the PII and secret scan from the repo rules (real emails, tailnet names, tokens), also used as a git pre-push hook.
-- [ ] Remove `# syntax=docker/dockerfile:1` from `Dockerfile` and `scanner/Dockerfile` and confirm the builds.
-- [ ] Tests: `scripts/ci-local.test.sh` with a fake `gh` and a tiny fixture repo covering path selection, stale-status reset and the failure path.
+- [x] `scripts/ci-local.sh`: argument `--pr N` or `--ref`; fetch PR head into `~/Code/career-os-ci`; path detection copied from `.github/workflows/ci.yml`; runs only the changed stacks (Rust, web, scanner, ai-bridge, containers, docs-only); lock file, `nice`, load check; logs under `~/Library/Logs/career-os-ci/`; posts `local-ci/gate` (`pending` then `success` or `failure`) through `gh api`.
+- [x] `scripts/ci-checks/` small functions for each check so the script stays readable (rust, web, scanner, containers, secrets, pii).
+- [x] `scripts/pii-scan.sh`: the PII and secret scan from the repo rules (real emails, tailnet names, tokens), also used as a git pre-push hook.
+- [x] Remove `# syntax=docker/dockerfile:1` from `Dockerfile` and `scanner.Dockerfile` and confirm the builds.
+- [x] Tests: `scripts/ci-local.test.sh` with a fake `gh` and a tiny fixture repo covering path selection, stale-status reset and the failure path.
 - Verify: run on three real PRs of different kinds (docs, Rust, container); compare results with the GitHub run on the same SHA.
+- Execution notes:
+  - Docker pulls hung in background jobs because the macOS keychain credential helper blocks outside a GUI session (this also caused the `docker compose build` timeout on 2026-12-02). `scripts/lib/docker-env.sh` gives Docker a private config with a no-op helper; `deploy.sh` (L3) uses it too.
+  - The scanner Dockerfile is `scanner.Dockerfile` at the repo root, not `scanner/Dockerfile`.
+  - Added a `scripts` stack (shell syntax check and `scripts/ci-local.test.sh`) so changes to these scripts are gated too.
 
 ## L2 · Watcher, merge and protection (about 250 lines)
 
