@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Input, Notice } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { useUnlock } from '../unlock';
 import {
   CheckFailed,
@@ -13,7 +13,7 @@ import {
 } from '../integrations';
 import { Field, StepFrame } from '../StepFrame';
 import type { WizardDraft } from '../draft';
-import { AppPasswordField, ImapServerFields } from '../fields';
+import { AppPasswordField, EmailInput, ImapServerFields, MailConnectedNotice } from '../fields';
 
 function loginFor(email: string, form: 'address' | 'local-part' | undefined): string {
   if (form === 'local-part') return email.split('@')[0] ?? email;
@@ -138,13 +138,7 @@ export function MailStep({
       onBack={onBack}
     >
       <Field label="Email address" hint="Only the part after the @ is used to look up your server.">
-        <Input
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
+        <EmailInput
           value={draft.email}
           onChange={(e) => update({ email: e.target.value, detected: null, manual: false })}
         />
@@ -197,10 +191,7 @@ export function MailStep({
       ) : null}
 
       {report?.ok ? (
-        <Notice tone="success">
-          Connected. Drafts go to {report.draftsFolder ?? 'Drafts'}; sent mail is read from{' '}
-          {report.sentFolder ?? 'Sent'}.
-        </Notice>
+        <MailConnectedNotice report={report} />
       ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
     </StepFrame>

@@ -1,21 +1,35 @@
 import type { FormEvent, ReactNode } from 'react';
 import { Button, Notice, Sheet, SheetDescription, SheetTitle, Skeleton } from '@/components/ui';
-import { describeIntegrationError } from '@/features/setup/integrations';
+import { AppPasswordField } from '@/features/setup/fields';
+import {
+  describeIntegrationError,
+  useIntegrationsQuery,
+  type GroupName,
+  type GroupView,
+  type SettingView,
+} from '@/features/setup/integrations';
+import { groupOf, secretHint } from './helpers';
 
-/** One edit sheet: a title, a scrolling body, and the actions in a bar at the bottom. */
-export function EditSheet({
+/**
+ * One edit sheet: a title, then the form for one connection once its saved
+ * values have loaded (always with a way out), with the actions in a bar at the bottom.
+ */
+export function IntegrationSheet({
   open,
   onClose,
   title,
   description,
+  group,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   description: string;
-  children: ReactNode;
+  group: GroupName;
+  children: (group: GroupView | undefined) => ReactNode;
 }) {
+  const integrations = useIntegrationsQuery();
   return (
     <Sheet
       open={open}
@@ -29,27 +43,44 @@ export function EditSheet({
         <SheetTitle className="text-base font-semibold text-primary">{title}</SheetTitle>
         <SheetDescription className="text-xs text-muted">{description}</SheetDescription>
       </div>
-      {children}
+      {integrations.data ? (
+        children(groupOf(integrations.data, group))
+      ) : (
+        <div className="space-y-3 px-4 pb-4 pt-2">
+          {integrations.error ? (
+            <Notice tone="danger">{describeIntegrationError(integrations.error)}</Notice>
+          ) : (
+            <>
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </>
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+        </div>
+      )}
     </Sheet>
   );
 }
 
-/** While the saved values load, or if they could not: always a way out. */
-export function EditSheetPending({ error, onClose }: { error: unknown; onClose: () => void }) {
+/** The password field of an edit sheet: never filled in, empty means "keep what is saved". */
+export function SavedPasswordField({
+  setting,
+  value,
+  onChange,
+}: {
+  setting: SettingView | null;
+  value: string;
+  onChange: (next: string) => void;
+}) {
   return (
-    <div className="space-y-3 px-4 pb-4 pt-2">
-      {error ? (
-        <Notice tone="danger">{describeIntegrationError(error)}</Notice>
-      ) : (
-        <>
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-        </>
-      )}
-      <Button variant="ghost" onClick={onClose}>
-        Cancel
-      </Button>
-    </div>
+    <AppPasswordField
+      value={value}
+      onChange={onChange}
+      placeholder={setting?.set ? 'Saved' : undefined}
+      hint={secretHint(setting)}
+    />
   );
 }
 

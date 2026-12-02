@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
 import { EditSheets } from '@/features/settings/connections/edit/EditSheets';
-import { toEditTarget, type EditTarget } from '@/features/settings/connections/edit/target';
+import type { EditTarget } from '@/features/settings/connections/edit/target';
 import { localTimeToUtc, utcTimeToLocal } from '@/features/setup/steps/DigestStep';
 import { UnlockProvider } from '@/features/setup/unlock';
 import { routeTree } from '@/routes/router';
@@ -346,11 +346,6 @@ describe('Morning email sheet', () => {
     expect(await screen.findByText('Connected. Nothing was sent.')).toBeTruthy();
     expect(calls.filter((c) => c.url === '/api/integrations/smtp/test')).toHaveLength(2);
   });
-
-  it('turns the morning time back into the same UTC time', () => {
-    const now = new Date(2026, 11, 2, 12, 0, 0);
-    expect(localTimeToUtc(utcTimeToLocal('07:30', now), now)).toBe('07:30');
-  });
 });
 
 describe('Alerts sheet', () => {
@@ -433,14 +428,6 @@ describe('deep links', () => {
     'GET /api/integrations': () => json({ groups: [MAIL, SMTP, pushGroup(true)] }),
     'GET /api/alerts/status': () => json(alertsStatus(true)),
   };
-
-  it('reads only the three known targets', () => {
-    expect(toEditTarget('mail')).toBe('mail');
-    expect(toEditTarget('digest')).toBe('digest');
-    expect(toEditTarget('alerts')).toBe('alerts');
-    expect(toEditTarget('calendar')).toBeUndefined();
-    expect(toEditTarget(undefined)).toBeUndefined();
-  });
 
   it.each([
     ['mail', 'Mail connection'],

@@ -1,5 +1,6 @@
 import { Bell } from 'lucide-react';
 import { Button, Notice } from '@/components/ui';
+import { PushSupportNotice } from '../fields';
 import { StepFrame } from '../StepFrame';
 import { useAlertsSetup } from '../useAlertsSetup';
 
@@ -43,14 +44,7 @@ export function AlertsStep({
           kinds you get in Settings.
         </p>
       </div>
-      {support === 'needs-install' ? (
-        <Notice tone="warning">
-          On iPhone, alerts work from the installed app. Tap Share, then Add to Home Screen, and open
-          Career OS from there to finish this step.
-        </Notice>
-      ) : support === 'unsupported' ? (
-        <Notice tone="warning">This browser cannot receive alerts. Use the installed iPhone app.</Notice>
-      ) : null}
+      <PushSupportNotice support={support} ending=" to finish this step" />
       {hasKeys && !subscribed && support === 'supported' ? (
         <Notice tone="success">Keys are ready. The next tap asks to allow notifications.</Notice>
       ) : null}

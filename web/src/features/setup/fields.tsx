@@ -1,6 +1,78 @@
-import type { ReactNode } from 'react';
-import { Input, SegmentedControl } from '@/components/ui';
+import type { ComponentProps, ReactNode } from 'react';
+import { Input, Notice, SegmentedControl } from '@/components/ui';
+import type { PushSupport } from '@/lib/push';
+import type { ProbeReport } from './integrations';
 import { Field } from './StepFrame';
+
+/** An email field: the right keyboard, no autocorrect. */
+export function EmailInput(props: Omit<ComponentProps<typeof Input>, 'type'>) {
+  return (
+    <Input
+      type="email"
+      inputMode="email"
+      autoComplete="email"
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      {...props}
+    />
+  );
+}
+
+/** A login name field (the mail server's or the sending server's). */
+export function UserNameField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <Field label="User name">
+      <Input
+        autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </Field>
+  );
+}
+
+/** What a passing mail test found. */
+export function MailConnectedNotice({ report }: { report: ProbeReport }) {
+  return (
+    <Notice tone="success">
+      Connected. Drafts go to {report.draftsFolder ?? 'Drafts'}; sent mail is read from{' '}
+      {report.sentFolder ?? 'Sent'}.
+    </Notice>
+  );
+}
+
+/** Why alerts cannot be turned on here, if they cannot. */
+export function PushSupportNotice({
+  support,
+  ending = '',
+}: {
+  support: PushSupport;
+  /** Words after "from there", for where this appears (the wizard adds "to finish this step"). */
+  ending?: string;
+}) {
+  if (support === 'needs-install') {
+    return (
+      <Notice tone="warning">
+        On iPhone, alerts work from the installed app. Tap Share, then Add to Home Screen, and open
+        Career OS from there{ending}.
+      </Notice>
+    );
+  }
+  if (support === 'unsupported') {
+    return <Notice tone="warning">This browser cannot receive alerts. Use the installed iPhone app.</Notice>;
+  }
+  return null;
+}
 
 /** The password field for a mail login. Pasting works; spaces are removed. */
 export function AppPasswordField({
@@ -61,16 +133,7 @@ export function ImapServerFields({
       <Field label="Port">
         <Input inputMode="numeric" value={port} onChange={(e) => onPort(e.target.value)} />
       </Field>
-      <Field label="User name">
-        <Input
-          autoComplete="username"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          value={user}
-          onChange={(e) => onUser(e.target.value)}
-        />
-      </Field>
+      <UserNameField value={user} onChange={onUser} />
     </div>
   );
 }

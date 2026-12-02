@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Button, Input, Notice } from '@/components/ui';
-import { useIntegrationsQuery, type GroupView } from '@/features/setup/integrations';
+import { Button, Notice } from '@/components/ui';
+import { EmailInput, PushSupportNotice } from '@/features/setup/fields';
+import type { GroupView } from '@/features/setup/integrations';
 import { Field } from '@/features/setup/StepFrame';
 import { useAlertsSetup } from '@/features/setup/useAlertsSetup';
-import { EditForm, EditSheet, EditSheetPending, type EditAction } from './EditSheet';
-import { groupOf, sourceLabel, valueOf } from './helpers';
+import { SourceNote } from './EditButton';
+import { EditForm, IntegrationSheet, type EditAction } from './EditSheet';
+import { sourceLabel, valueOf } from './helpers';
 
 function AlertsForm({ group, onClose }: { group: GroupView | undefined; onClose: () => void }) {
   const { data, support, hasKeys, subscribed, tested, busy, error, makeKeys, allow, sendTest } =
@@ -26,25 +28,15 @@ function AlertsForm({ group, onClose }: { group: GroupView | undefined; onClose:
       ? { label: tested ? 'Send another test' : 'Send a test alert', onClick: () => void sendTest() }
       : undefined;
 
-  const label = sourceLabel(group);
   return (
     <EditForm busy={busy} onCancel={onClose} cancelLabel="Done" primary={primary} test={test}>
-      {label ? <p className="text-xs text-muted">{label}</p> : null}
+      <SourceNote label={sourceLabel(group)} />
       {!hasKeys ? (
         <Field
           label="Contact address"
           hint="Push services use it to reach you if something goes wrong. Leave empty to use your sign-in address."
         >
-          <Input
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-          />
+          <EmailInput value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>
       ) : (
         <Notice tone="success">
@@ -52,14 +44,7 @@ function AlertsForm({ group, onClose }: { group: GroupView | undefined; onClose:
           {subscribed ? 'This device gets alerts.' : 'The next tap asks to allow notifications.'}
         </Notice>
       )}
-      {support === 'needs-install' ? (
-        <Notice tone="warning">
-          On iPhone, alerts work from the installed app. Tap Share, then Add to Home Screen, and open
-          Career OS from there.
-        </Notice>
-      ) : support === 'unsupported' ? (
-        <Notice tone="warning">This browser cannot receive alerts. Use the installed iPhone app.</Notice>
-      ) : null}
+      <PushSupportNotice support={support} />
       {tested ? (
         <Notice tone="success">Test sent. It should show up on this device in a moment.</Notice>
       ) : null}
@@ -100,19 +85,15 @@ function AlertsForm({ group, onClose }: { group: GroupView | undefined; onClose:
 
 /** Settings → Alerts: the push keys and this device, edited in place. */
 export function AlertsEditSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const integrations = useIntegrationsQuery();
   return (
-    <EditSheet
+    <IntegrationSheet
       open={open}
       onClose={onClose}
       title="Alerts"
       description="A quiet nudge when a recruiter replies, an interview is an hour away, or a strong match arrives."
+      group="push"
     >
-      {integrations.data ? (
-        <AlertsForm group={groupOf(integrations.data, 'push')} onClose={onClose} />
-      ) : (
-        <EditSheetPending error={integrations.error} onClose={onClose} />
-      )}
-    </EditSheet>
+      {(group) => <AlertsForm group={group} onClose={onClose} />}
+    </IntegrationSheet>
   );
 }
