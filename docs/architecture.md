@@ -13,8 +13,8 @@ flowchart TB
     App -->|Internal Docker network\nhttp://scanner:8081| Scanner["scanner container (node:26-alpine)\nsrc/server.mjs"]
     App -->|host.docker.internal:11434\n/api/chat, JSON schema, no tools| Ollama["Host launchd Ollama\n127.0.0.1:11434, local model"]
     App -->|OAuth2 + AES-GCM encrypted tokens| Google["Google Gmail API"]
-    App -->|Internal Docker network\nhttp://radicale:5232| Radicale["radicale container (3.9.2)\nCalDAV (interviews VEVENT + followups VTODO)"]
-    Apple["Apple Calendar & Reminders\n(macOS / iOS)"] -->|HTTPS Tailnet :5232\ntailscale serve (bcrypt htpasswd)| Radicale
+    App -->|Internal Docker network\nhttp://rustical:4000| Radicale["rustical container (0.20.1)\nCalDAV (interviews VEVENT + followups VTODO)"]
+    Apple["Apple Calendar & Reminders\n(macOS / iOS)"] -->|HTTPS Tailnet :5232\ntailscale serve (app token)| Radicale
 ```
 
 ## Components
@@ -24,13 +24,13 @@ flowchart TB
 | `career-os-api` | Rust (`crates/`), `gcr.io/distroless/cc-debian13:nonroot` (digest-pinned, UID 65532, `--healthcheck` probe, SIGTERM-graceful) | HTTP API, static PWA serving, SQLite WAL state, Tailscale user verification, OAuth token encryption (`TOKEN_ENCRYPTION_KEY`), scanner orchestration and the local AI harness. |
 | `web` | React 19 + Vite + TypeScript (`web/`) | Compiled into `/app/static` at image build time; a mobile-first, warm and colorful PWA built on `@base-ui/react` (`coss ui` copy-and-own primitives): Jobs (list and drag board), a workspace per job, triage deck, Today, Files, Sources and Settings, with a command palette, Quick add, light and dark themes and density. Styling uses one semantic token layer in `web/src/index.css` (Warm Paper light, Monochrome dark) exposed as Tailwind utilities; `uiContract.test.ts` and `tokenContrast.test.ts` enforce the UI contract in `AGENTS.md` (EVO-12). |
 | `scanner` | Node.js 26 LTS (`scanner/`, `node:26-alpine`) | Internal-only sidecar on port `8081` (no host port binding) handling ATS API polling and HTML job-board fetching. |
-| `radicale` | Radicale `3.9.2` (`ghcr.io/kozea/radicale`, digest-pinned, `read_only`, UID 1000) | Self-hosted CalDAV server (`127.0.0.1:${RADICALE_HOST_PORT:-5232}:5232`, `radicale_data` volume) holding separate `/interviews/` (`VEVENT`) and `/followups/` (`VTODO`) collections for Apple Calendar & Reminders ([ADR-010](adr/ADR-010-radicale-caldav.md)). |
+| `rustical` | RustiCal `0.20.1` (`ghcr.io/lennart-k/rustical`, digest-pinned, `FROM scratch`, `read_only`) | Self-hosted CalDAV server (`127.0.0.1:${RADICALE_HOST_PORT:-5232}:4000`, `rustical_data` volume) holding separate `interviews` (`VEVENT`) and `followups` (`VTODO`) collections for Apple Calendar & Reminders ([ADR-012](adr/ADR-012-rustical-caldav.md), replaced Radicale from [ADR-010](adr/ADR-010-radicale-caldav.md)). |
 | Ollama | Host process (`launchd`, `deploy/launchd/com.career-os.ollama.plist.example`) | Serves the local model on `127.0.0.1:11434`: one call at a time, one model in memory, unloaded after 5 idle minutes. The only AI backend. See [ADR-007](adr/ADR-007-local-only-ai.md). |
 
 ## Network & Storage Boundaries
 
-- **Ingress:** Only `127.0.0.1:8080` (app) and `127.0.0.1:${RADICALE_HOST_PORT:-5232}` (Radicale) are published on the host loopback. Remote access is mediated exclusively by `tailscale serve`.
-- **Internal network:** `scanner` (`http://scanner:8081`) and `radicale` (`http://radicale:5232`) are reachable to `app` on the Compose bridge network, alongside `garage` (S3 on `3900`) and `litestream` (no ports), the backup services (EVO-6). `app` has no `depends_on` on `radicale`.
+- **Ingress:** Only `127.0.0.1:8080` (app) and `127.0.0.1:${RADICALE_HOST_PORT:-5232}` (RustiCal) are published on the host loopback. Remote access is mediated exclusively by `tailscale serve`.
+- **Internal network:** `scanner` (`http://scanner:8081`) and `rustical` (`http://rustical:4000`) are reachable to `app` on the Compose bridge network, alongside `garage` (S3 on `3900`) and `litestream` (no ports), the backup services (EVO-6). `app` has no `depends_on` on `radicale`.
 
 ## Local AI (EVO-10)
 
@@ -90,10 +90,10 @@ See [ADR-005](adr/ADR-005-household-users.md).
 ## Google & CalDAV Sync & Linking (JOB-6, EVO-26)
 
 - **Mail sync (EVO-27a, [ADR-011](adr/ADR-011-imap-drafts-and-owner-digest.md)):** `sync/imap.rs` reads the inbox and Sent over IMAP every `MAIL_SYNC_INTERVAL_HOURS` (default 12; Settings → **Sync mail now**, `POST /api/sync/mail`) under `mail_sync_lock`, records a `mail_sync` run, and links threads to applications. Gmail OAuth sync is gone.
-- **Apple Calendar & Reminders via Radicale CalDAV (EVO-26, [ADR-010](adr/ADR-010-radicale-caldav.md)):**
-  - `crates/api/src/integrations/caldav/` (`icalendar` `0.17.17` + `roxmltree` `0.21.2`) provisions two collections with explicit `C:supported-calendar-component-set` filters for Apple compatibility: `/<username>/interviews/` (`VEVENT`) and `/<username>/followups/` (`VTODO`), using `PROPFIND` `getctag` / `getetag`, `REPORT calendar-multiget`, and `If-Match` `PUT`s.
+- **Apple Calendar & Reminders via RustiCal CalDAV (EVO-26, server swapped in EVO-31, [ADR-012](adr/ADR-012-rustical-caldav.md)):**
+  - `crates/api/src/integrations/caldav/` (`icalendar` `0.17.17` + `roxmltree` `0.21.2`) provisions two collections with explicit `C:supported-calendar-component-set` filters for Apple compatibility under the base address `http://rustical:4000/caldav/principal`: `/<username>/interviews/` (`VEVENT`) and `/<username>/followups/` (`VTODO`), using `PROPFIND` `getctag` / `getetag`, `REPORT calendar-multiget`, and `If-Match` `PUT`s.
   - Background sync runs every `CALDAV_SYNC_INTERVAL_MINUTES` (default `15`, clamped `1..=1440`) and manually via Settings → **Apple Calendar & Reminders** (`POST /api/sync/caldav`, `GET /api/caldav/status`) under a dedicated `caldav_sync_lock` (`caldav_sync_runs` + `caldav_todos` + `0014_caldav_radicale.sql`).
-  - All local writes (`POST /api/jobs/{id}/calendar-reminder`, `DELETE /api/calendar-events/{id}`, `PATCH /api/tracker`, `POST /api/jobs/{id}/follow-up/done`) commit in SQLite first (`pending_push` / `pending_delete`) and flush to Radicale best-effort; if Radicale is unconfigured or offline, the app stays healthy and dirty rows flush when Radicale returns. `EventSpec` and `TodoSpec` expose `alarms: Vec<AlarmSpec>` and `default_alarms()` as an extension hook for EVO-27a `VALARM` notifications.
+  - All local writes (`POST /api/jobs/{id}/calendar-reminder`, `DELETE /api/calendar-events/{id}`, `PATCH /api/tracker`, `POST /api/jobs/{id}/follow-up/done`) commit in SQLite first (`pending_push` / `pending_delete`) and flush to the CalDAV server best-effort; if it is unconfigured or offline, the app stays healthy and dirty rows flush when it returns. When the server itself changes (a different address or user, as in the Radicale to RustiCal swap), the sync stores a server fingerprint, forgets hrefs, etags and ctags, and queues every synced row to be pushed again, so a new empty server can never make the first pull delete local rows. `EventSpec` and `TodoSpec` expose `alarms: Vec<AlarmSpec>` and `default_alarms()` as an extension hook for EVO-27a `VALARM` notifications.
   - Expose host port `127.0.0.1:5232` over HTTPS on the tailnet via `tailscale serve --bg --https=5232 http://127.0.0.1:5232` and add one CalDAV account in macOS/iOS Internet Accounts.
 - **Linking** (`crates/api/src/sync/link.rs`, no AI): after each sync, a mail thread links when the company name appears in the subject, or when the sender is the company/job-board/ATS and the company appears in the snippet. An event or follow-up `VTODO` links via `relink_caldav` when its title names the company. Event times normalize to UTC; deleted Radicale `VEVENT`s prune only `source = 'caldav' AND sync_state = 'synced'` rows (preserving historical `'gcal'` rows). Manual links (`link_source='manual'`) are never overwritten.
 - **Read surfaces:**

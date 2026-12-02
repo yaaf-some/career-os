@@ -60,8 +60,6 @@ services:
     volumes:
       - career_os_db:/var/lib/career-os
       - ${DATA_DIR:-./example-data}:/data
-      # EVO-29: the calendar login file. The app writes it; Radicale only reads it.
-      - radicale_auth:/radicale-auth
     healthcheck:
       test: ["CMD", "/app/career-os-api", "--healthcheck"]
       interval: 30s
@@ -156,38 +154,28 @@ services:
     stop_grace_period: 15s
     restart: unless-stopped
 
-  # EVO-26: self-hosted CalDAV server for Apple Calendar (VEVENT) & Reminders (VTODO).
-  # `app` never depends_on `radicale`; local writes queue when Radicale is down.
-  radicale:
-    image: ghcr.io/kozea/radicale:3.9.2@sha256:c74545ef669a3166646ec13438a31b5d0bfff198d8ba7ecd214c0a5f40f03fb4
-    entrypoint:
-      [
-        "/bin/sh",
-        "-c",
-        "umask 077; f=/etc/radicale/auth/users; [ -s $$f ] || echo 'radicale: waiting for a calendar login (setup wizard or scripts/radicale-init.sh)'; while [ ! -s $$f ]; do sleep 2; done; exec /app/bin/python /app/bin/radicale",
-      ]
+  # EVO-31: self-hosted CalDAV server for Apple Calendar (VEVENT) & Reminders (VTODO).
+  # RustiCal is one static Rust binary in a `FROM scratch` image (no shell, no
+  # BusyBox). It runs as root with no capabilities because a scratch image cannot
+  # chown a fresh volume; the root filesystem is read-only. Its own web login is
+  # off: the owner never needs it. Make the login with scripts/rustical-init.sh.
+  # `app` never depends_on `rustical`; local writes queue when it is down.
+  rustical:
+    image: ghcr.io/lennart-k/rustical:0.20.1@sha256:516985c734c6b159279199a28bf80e11bc3f61761fcfb9bbeeabe9086bcf9f28
+    environment:
+      RUSTICAL_HTTP__BIND: 0.0.0.0:4000
+      RUSTICAL_FRONTEND__ENABLED: "false"
     ports:
-      - "127.0.0.1:${RADICALE_HOST_PORT:-5232}:5232"
+      - "127.0.0.1:${RADICALE_HOST_PORT:-5232}:4000"
     volumes:
-      - ./deploy/radicale/config:/etc/radicale/config:ro
-      - radicale_data:/var/lib/radicale
-      # EVO-29: logins (htpasswd). Read-only here; the app or scripts/radicale-init.sh writes it.
-      - radicale_auth:/etc/radicale/auth:ro
+      - rustical_data:/var/lib/rustical
     healthcheck:
-      test:
-        [
-          "CMD",
-          "/app/bin/python",
-          "-c",
-          "import http.client,sys; c=http.client.HTTPConnection('127.0.0.1',5232,timeout=3); c.request('GET','/.web/'); sys.exit(0 if c.getresponse().status in (200,302,401) else 1)",
-        ]
+      test: ["CMD", "/usr/local/bin/rustical", "health"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 10s
     read_only: true
-    tmpfs:
-      - /tmp:uid=1000,gid=1000,mode=0700
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 10s
@@ -197,5 +185,4 @@ volumes:
   career_os_db:
   garage_meta:
   garage_data:
-  radicale_data:
-  radicale_auth:
+  rustical_data:

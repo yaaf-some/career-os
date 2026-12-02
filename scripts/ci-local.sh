@@ -199,17 +199,17 @@ check_docker_scanner() {
 }
 
 check_docker_thirdparty() {
-  local garage litestream radicale
+  local garage litestream rustical
   garage=$(sed -n 's|^ *image: *\(dxflrs/garage:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
   litestream=$(sed -n 's|^ *image: *\(litestream/litestream:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
-  radicale=$(sed -n 's|^ *image: *\(ghcr\.io/kozea/radicale:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
-  if [ -z "$garage" ] || [ -z "$litestream" ] || [ -z "$radicale" ]; then
-    echo "Garage, Litestream or Radicale image is missing or not pinned by digest"
+  rustical=$(sed -n 's|^ *image: *\(ghcr\.io/lennart-k/rustical:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
+  if [ -z "$garage" ] || [ -z "$litestream" ] || [ -z "$rustical" ]; then
+    echo "Garage, Litestream or RustiCal image is missing or not pinned by digest"
     return 1
   fi
   trivy_scan "$garage" || return 1
   trivy_scan "$litestream" deploy/trivy/litestream.trivyignore || return 1
-  trivy_scan "$radicale" deploy/trivy/radicale.trivyignore
+  trivy_scan "$rustical"
 }
 
 # ---------------------------------------------------------------------- main --

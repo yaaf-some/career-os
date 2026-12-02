@@ -15,6 +15,7 @@
 - **EVO-18:** discovery fetch rules, API/HN dry run, storage, nightly runner & queue API shipped (#75, #77, #78, #81, #88); PR 4 (ATS probe) and PR 5 (web queue) are next, then PR 6 (suggestions + guard) and PR 7 (alert mail), which A3 waits on.
 - **EVO-11:** approved spec & plan for relevance gates and a deterministic 4-part fit rubric (#85); PR 1 is ready.
 - **Recently shipped:** EVO-26 Radicale CalDAV (#96), EVO-25 live Docs editor (#95), seams refactor (#94), EVO-24 single-user collapse (#92, #93), EVO-22 tactile redesign (#90), EVO-6 Litestream→Garage, EVO-7 lean scanner, EVO-10a local Ollama harness, EVO-12 tokens.
+- **EVO-31 (RustiCal replaces Radicale, owner-approved 2026-12-02):** code is on `main` (#117: login hand-off, client paths, server-change safety, wizard step). The compose, init script, scan and docs PR is open for owner review (edits `docker-compose.yml`). Verified against the real image in a throwaway project; **not yet tried on an iPhone or Mac**. Deploy: backup first, `docker compose up -d`, `scripts/rustical-init.sh`, `tailscale serve --bg --https=5232 http://127.0.0.1:5232`, install the profile. Keep the old `radicale_data` volume until the owner confirms.
 - **Live deploy:** `4e14cb2` images pulled from GHCR; migration `0015` applied; Radicale added and initialised; VAPID keys generated in `.env`. Pre-upgrade backup and `.env` copy are in `~/Backups/career-os/` (`env-pre-evo27a.bak`).
 
 ## Standing Gotchas
