@@ -11,7 +11,7 @@ import {
 import type { WizardDraft } from '../draft';
 import { AppPasswordField, SmtpServerFields } from '../fields';
 import { Field, StepFrame } from '../StepFrame';
-import { localTimeToUtc } from '../time';
+import { DEFAULT_DIGEST_LOCAL, localTimeToUtc } from '../time';
 
 /** Step 3: one email a day, to you only. Reuses the mail login when it is the same provider. */
 export function DigestStep({
@@ -30,7 +30,7 @@ export function DigestStep({
   const test = useTestSmtpMutation();
   const save = useSaveIntegrationMutation();
   const { withUnlock } = useUnlock();
-  const [time, setTime] = useState('08:00');
+  const [time, setTime] = useState(DEFAULT_DIGEST_LOCAL);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);

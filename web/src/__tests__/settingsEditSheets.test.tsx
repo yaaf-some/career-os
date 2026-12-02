@@ -329,7 +329,7 @@ describe('Morning email sheet', () => {
     });
   });
 
-  it('with no saved time, an untouched Save sends the server default 13:00 UTC', async () => {
+  it('with no saved time, defaults to 08:00 local and saves its UTC equivalent', async () => {
     const unset = {
       ...SMTP,
       settings: SMTP.settings.map((s) => (s.key === 'SMTP_DIGEST_UTC' ? plain(s.key, null, 'unset') : s)),
@@ -340,9 +340,10 @@ describe('Morning email sheet', () => {
     });
     const onClose = renderSheet('digest');
     await screen.findByDisplayValue('smtp.example.com');
+    expect(input(/^Send at/).value).toBe('08:00');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(calls.find((c) => c.method === 'PUT')!.body.settings.SMTP_DIGEST_UTC).toBe('13:00');
+    expect(calls.find((c) => c.method === 'PUT')!.body.settings.SMTP_DIGEST_UTC).toBe(localTimeToUtc('08:00'));
   });
 
   it('asks for the passkey when the test is locked, then tests once more', async () => {
