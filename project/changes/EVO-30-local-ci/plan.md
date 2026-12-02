@@ -30,8 +30,16 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
 
 ## L3 · Local deploy, workflow removal, docs (about 350 lines)
 
-- [ ] `scripts/deploy.sh`: backup (`scripts/backup-db.sh`), build images on OrbStack, tag current as `:rollback`, `docker compose up -d`, wait for `/readyz`, roll back on failure; prints image revisions.
-- [ ] `docker-compose.yml`: `image:` names stay, `pull_policy: never` for `app` and `scanner` (touches compose: owner review).
+- [x] `scripts/deploy.sh`: backup (`scripts/backup-db.sh`), build images on OrbStack, tag current as `:rollback`, `docker compose up -d`, wait for `/readyz`, roll back on failure; prints image revisions. (L3a; test: `scripts/deploy.test.sh`, run by the `scripts` stack.)
+- [x] `docker-compose.yml`: `image:` names stay, `pull_policy: never` for `app` and `scanner` (touches compose: owner review; owner approved 2026-12-02).
 - [ ] Delete `.github/workflows/ci.yml`, `release-images.yml`, `auto-merge.yml`; keep `.github/dependabot.yml`.
 - [ ] Docs: AGENTS.md, README, `docs/trust.md`, `docs/architecture.md`, STATE.
 - Verify: deploy once for real on the live stack with a backup; run a deliberate bad-image deploy and confirm rollback.
+- Execution notes (L3a):
+  - Drill in a throwaway project (`-p career-os-drill`, own images `career-os-drill-*`, app on `127.0.0.1:18380`, no `.env`, real `backup-db.sh` against the drill's own container): a good deploy returned `/readyz` 200 on the new image. A deploy whose binary exits at start ("restarting") was rolled back automatically, exit 1, and `/readyz` was 200 again on the old image. The live `career-os` project (same container IDs and uptime) and its image tags were untouched. The drill override is not committed.
+  - Rollback tags are named after the project (`<project>-<svc>:rollback`), so a drill can never overwrite the live `career-os-*` rollback tags. Compose image names are retagged from `:rollback`, then the services are recreated with `up -d --no-deps --force-recreate`.
+  - A rollback that cannot start (for example a migration left the database newer than the old image accepts) never restores the database by itself: the script exits non-zero and prints the restore command (the README steps) with the exact backup file from step 2. Take the restore decision by hand; with Litestream running, follow `docs/architecture.md`.
+  - A failed build restarts nothing and puts the compose image names back on the running images. The checkout checks (on `main`, clean, fast-forward to `origin/main`) can only be skipped with `--no-pull-check`, for drills.
+  - No `org.opencontainers.image.revision` label exists in the Dockerfiles, so none was added; the script prints the git SHA and each service's image ID and created time.
+  - Review fixes: `deploy.sh` takes the CI lock itself, once, before the backup, and holds it through build, restart, check and rollback (so do not run it under `scripts/queue.sh`); the release trap is set only after the lock is ours, and SIGINT/SIGTERM go through it. A signal after the restart but before the check finishes prints that the new containers are unverified and the exact retag and `up` commands to roll back by hand; the trap never rolls back itself. For the live project `career-os`, `--no-pull-check` and `DEPLOY_BACKUP_CMD` are refused. Container lookups use `ps -a`, so an exited container's image still gets the rollback tag.
+  - `/readyz` is checked on every service that publishes a port (`app`); the scanner is checked through its Docker healthcheck.
