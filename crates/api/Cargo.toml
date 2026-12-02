@@ -47,6 +47,7 @@ futures-util = { workspace = true }
 
 # EVO-29: passkeys (WebAuthn). Pure Rust (no OpenSSL), MPL-2.0, actively maintained.
 webauthn-rs = { version = "0.6", default-features = false }
+bcrypt = { version = "0.19.3", default-features = false, features = ["std", "alloc"] }
 
 [dev-dependencies]
 # EVO-29: drive a router in-process to prove guarded routes refuse a locked request. Already in Cargo.lock via axum.

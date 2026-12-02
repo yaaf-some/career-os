@@ -34,7 +34,7 @@ COPY crates ./crates
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     cargo build --release --locked --bin career-os-api \
-    && mkdir -p /rootfs/var/lib/career-os
+    && mkdir -p /rootfs/var/lib/career-os /rootfs/radicale-auth
 
 # Stage 5: Minimal Distroless Debian 13 runtime (glibc + libgcc + CA certs + tzdata;
 # no shell, no package manager, non-root UID/GID 65532)
@@ -52,13 +52,15 @@ WORKDIR /app
 COPY --from=rust-builder /build/target/release/career-os-api /app/career-os-api
 COPY --from=web-builder /web/dist /app/static
 COPY --from=rust-builder --chown=65532:65532 /rootfs/var/lib/career-os /var/lib/career-os
+# EVO-29: the calendar login file lives here (a volume shared read-only with Radicale).
+COPY --from=rust-builder --chown=65532:65532 /rootfs/radicale-auth /radicale-auth
 
 USER 65532:65532
 ENV STATIC_DIR=/app/static \
     CAREER_OS_BIND=0.0.0.0:8080 \
     DATABASE_URL="sqlite:///var/lib/career-os/career-os.db?mode=rwc"
 
-VOLUME ["/var/lib/career-os"]
+VOLUME ["/var/lib/career-os", "/radicale-auth"]
 EXPOSE 8080
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \

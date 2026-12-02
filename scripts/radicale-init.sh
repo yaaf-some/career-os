@@ -6,9 +6,10 @@
 #   scripts/radicale-init.sh
 #
 # Reads RADICALE_USERNAME and RADICALE_PASSWORD from the environment or .env,
-# writes a bcrypt htpasswd entry to /var/lib/radicale/users (mode 0600) using
-# Radicale's bundled Python bcrypt via stdin, and verifies an authenticated
-# PROPFIND returns 207. Secrets and hashes are never printed.
+# writes a bcrypt htpasswd entry to the radicale_auth volume (EVO-29; the app
+# can also do this from the setup wizard) using Radicale's bundled Python bcrypt
+# via stdin, and verifies an authenticated PROPFIND returns 207. Secrets and
+# hashes are never printed.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -44,18 +45,21 @@ if [[ -z "$("$DOCKER" compose -p "$PROJECT" ps -q radicale)" ]]; then
   exit 1
 fi
 
-# Update /var/lib/radicale/users idempotently via stdin so the password never
-# appears in process arguments or logs.
+# Radicale mounts the login folder read-only, so a one-off container with the
+# same image writes it. The file is readable by Radicale and writable by the
+# app (uid 65532). The password goes in by stdin, never in arguments or logs.
+image="$("$DOCKER" compose -p "$PROJECT" config --images radicale | head -n 1)"
 result="$(
-  printf '%s' "$password" | "$DOCKER" compose -p "$PROJECT" exec -T \
+  printf '%s' "$password" | "$DOCKER" run --rm -i --user 0:0 \
     -e RADICALE_INIT_USER="$username" \
-    radicale /app/bin/python -c '
+    -v "${PROJECT}_radicale_auth:/auth" \
+    --entrypoint /app/bin/python "$image" -c '
 import bcrypt, os, sys
 
 user = os.environ["RADICALE_INIT_USER"]
 password = sys.stdin.read().encode("utf-8")
-users_path = "/var/lib/radicale/users"
-tmp_path = "/var/lib/radicale/.users.tmp"
+users_path = "/auth/users"
+tmp_path = "/auth/.users.tmp"
 
 existing_lines = []
 already_matches = False
@@ -76,14 +80,18 @@ if os.path.exists(users_path):
             existing_lines.append(stripped)
 
 if already_matches:
-    os.chmod(users_path, 0o600)
+    os.chmod(users_path, 0o644)
+    os.chown("/auth", 65532, 65532)
+    os.chown(users_path, 65532, 65532)
     print("unchanged")
 else:
     hashed = bcrypt.hashpw(password, bcrypt.gensalt()).decode("ascii")
     existing_lines.append(f"{user}:{hashed}")
     with open(tmp_path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(existing_lines) + "\n")
-    os.chmod(tmp_path, 0o600)
+    os.chmod(tmp_path, 0o644)
+    os.chown(tmp_path, 65532, 65532)
+    os.chown("/auth", 65532, 65532)
     os.replace(tmp_path, users_path)
     print("updated")
 '
@@ -96,7 +104,9 @@ else
 fi
 
 # Verify authenticated CalDAV PROPFIND against the running Radicale container.
-status="$(
+# A Radicale that was waiting for its first login needs a few seconds to start,
+# so a refused connection is retried.
+verify() {
   printf '%s' "$password" | "$DOCKER" compose -p "$PROJECT" exec -T \
     -e RADICALE_INIT_USER="$username" \
     -e RADICALE_HTTP_HOST="$HTTP_HOST" \
@@ -125,7 +135,14 @@ resp = conn.getresponse()
 resp.read()
 print(resp.status)
 '
-)"
+
+}
+status=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  status="$(verify 2>/dev/null || true)"
+  [[ "$status" == "207" ]] && break
+  sleep 2
+done
 
 if [[ "$status" != "207" ]]; then
   echo "radicale PROPFIND /${username}/ returned HTTP ${status} (expected 207)" >&2

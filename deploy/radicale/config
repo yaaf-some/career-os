@@ -3,7 +3,7 @@ hosts = 0.0.0.0:5232
 
 [auth]
 type = htpasswd
-htpasswd_filename = /var/lib/radicale/users
+htpasswd_filename = /etc/radicale/auth/users
 htpasswd_encryption = bcrypt
 
 [rights]

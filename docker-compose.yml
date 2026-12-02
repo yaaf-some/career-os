@@ -60,6 +60,8 @@ services:
     volumes:
       - career_os_db:/var/lib/career-os
       - ${DATA_DIR:-./example-data}:/data
+      # EVO-29: the calendar login file. The app writes it; Radicale only reads it.
+      - radicale_auth:/radicale-auth
     healthcheck:
       test: ["CMD", "/app/career-os-api", "--healthcheck"]
       interval: 30s
@@ -162,13 +164,15 @@ services:
       [
         "/bin/sh",
         "-c",
-        "umask 077; [ -e /var/lib/radicale/users ] || : > /var/lib/radicale/users; exec /app/bin/python /app/bin/radicale",
+        "umask 077; f=/etc/radicale/auth/users; [ -s $$f ] || echo 'radicale: waiting for a calendar login (setup wizard or scripts/radicale-init.sh)'; while [ ! -s $$f ]; do sleep 2; done; exec /app/bin/python /app/bin/radicale",
       ]
     ports:
       - "127.0.0.1:${RADICALE_HOST_PORT:-5232}:5232"
     volumes:
       - ./deploy/radicale/config:/etc/radicale/config:ro
       - radicale_data:/var/lib/radicale
+      # EVO-29: logins (htpasswd). Read-only here; the app or scripts/radicale-init.sh writes it.
+      - radicale_auth:/etc/radicale/auth:ro
     healthcheck:
       test:
         [
@@ -194,3 +198,4 @@ volumes:
   garage_meta:
   garage_data:
   radicale_data:
+  radicale_auth:
