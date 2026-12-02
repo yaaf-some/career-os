@@ -1,5 +1,8 @@
 import { RefreshCw } from 'lucide-react';
 import { Badge, Button, InsetGroup, Notice, Skeleton, useToast } from '@/components/ui';
+import { useIntegrationsQuery } from '@/features/setup/integrations';
+import { EditButton, SourceNote } from './edit/EditButton';
+import { groupOf, sourceLabel } from './edit/helpers';
 import { describeMailError, useMailStatusQuery, useSyncMailMutation } from './mail';
 
 function when(iso: string | null): string {
@@ -11,6 +14,7 @@ function when(iso: string | null): string {
 export function MailCard() {
   const statusQuery = useMailStatusQuery();
   const sync = useSyncMailMutation();
+  const integrations = useIntegrationsQuery();
   const { showToast } = useToast();
   const data = statusQuery.data;
 
@@ -53,21 +57,25 @@ export function MailCard() {
                 <p className="text-xs text-muted">
                   {data.configured
                     ? `Reads ${data.inboxMailbox} on ${data.host ?? 'your mail server'} every ${data.syncIntervalHours} h. Drafts go to ${data.draftsMailbox ?? 'Drafts'}; you send them.`
-                    : 'Set IMAP_HOST, IMAP_USER and IMAP_PASSWORD (an app-specific password) in .env and restart.'}
+                    : 'Not set up yet. Connect your mailbox with an app-specific password.'}
                 </p>
+                <SourceNote label={sourceLabel(groupOf(integrations.data, 'mail'))} />
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!data.configured || sync.isPending}
-                onClick={handleSync}
-              >
-                <RefreshCw
-                  aria-hidden="true"
-                  className={sync.isPending ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'}
-                />
-                <span>{sync.isPending ? 'Syncing…' : 'Sync mail now'}</span>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <EditButton target="mail" configured={data.configured} />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!data.configured || sync.isPending}
+                  onClick={handleSync}
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={sync.isPending ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'}
+                  />
+                  <span>{sync.isPending ? 'Syncing…' : 'Sync mail now'}</span>
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-2 px-4 py-3">

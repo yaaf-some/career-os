@@ -52,7 +52,7 @@ export function describeMailError(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'MAIL_NOT_CONFIGURED':
-        return 'Apple Mail is not configured. Set IMAP_HOST, IMAP_USER and IMAP_PASSWORD in .env and restart.';
+        return 'Apple Mail is not set up. Connect it in Settings.';
       case 'SYNC_IN_PROGRESS':
         return 'A mail sync is already running.';
       default:
