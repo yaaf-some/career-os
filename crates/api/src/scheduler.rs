@@ -70,7 +70,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
-    // Every CALDAV_SYNC_INTERVAL_MINUTES (default 15): Radicale VEVENT + VTODO sync
+    // Every CALDAV_SYNC_INTERVAL_MINUTES (default 15): CalDAV (RustiCal) VEVENT + VTODO sync
     {
         let st = state.clone();
         let mut rx = shutdown_rx.clone();
@@ -82,6 +82,10 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                 tokio::select! {
                     _ = ticker.tick() => {
                         for (user_id, user_state) in scheduled_states(&st).await {
+                            // A login saved from the host (`--set-caldav`) is a separate process.
+                            if let Err(err) = user_state.reload_integrations().await {
+                                tracing::warn!(error = %err, "reloading saved connection settings failed");
+                            }
                             if !user_state.caldav().is_configured() {
                                 continue;
                             }

@@ -442,8 +442,59 @@ pub async fn sync_caldav(state: &AppState) -> Result<CaldavSyncRunRecord, AppErr
     Ok(run)
 }
 
+/// EVO-31: when the CalDAV server changes (Radicale to RustiCal, or a new
+/// address or user), the saved hrefs, etags and change markers describe a
+/// server that no longer holds them. Left alone, the first pull would read
+/// "gone from the server" as "deleted" and drop local rows. Instead forget
+/// them and queue every synced row to be pushed again. Returns true on a reset.
+async fn reset_if_server_changed(state: &AppState) -> Result<bool, AppError> {
+    const CURSOR_SERVER: &str = "caldav_server_fp";
+    let fp = state.caldav().server_fingerprint();
+    let stored = load_cursor(&state.pool, CURSOR_SERVER).await?;
+    if stored.as_deref() == Some(fp.as_str()) {
+        return Ok(false);
+    }
+    let known: i64 = sqlx::query_scalar(
+        "SELECT (SELECT COUNT(*) FROM calendar_events WHERE source = 'caldav') \
+              + (SELECT COUNT(*) FROM caldav_todos)",
+    )
+    .fetch_one(&state.pool)
+    .await?;
+    let reset = stored.is_some() || known > 0;
+    if reset {
+        let mut tx = state.pool.begin().await?;
+        sqlx::query(
+            "UPDATE calendar_events \
+             SET caldav_href = NULL, caldav_etag = NULL, \
+                 sync_state = CASE WHEN sync_state = 'synced' THEN 'pending_push' ELSE sync_state END \
+             WHERE source = 'caldav'",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "UPDATE caldav_todos \
+             SET caldav_href = NULL, caldav_etag = NULL, \
+                 sync_state = CASE WHEN sync_state = 'synced' THEN 'pending_push' ELSE sync_state END",
+        )
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("DELETE FROM sync_cursors WHERE cursor_key IN (?1, ?2)")
+            .bind(CURSOR_EVENTS_CTAG)
+            .bind(CURSOR_TODOS_CTAG)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        tracing::info!(
+            "CalDAV server changed: queued every event and follow-up to be pushed again"
+        );
+    }
+    save_cursor(&state.pool, CURSOR_SERVER, &fp).await?;
+    Ok(reset)
+}
+
 async fn sync_caldav_inner(state: &AppState, counts: &mut SyncCounts) -> Result<(), AppError> {
     state.caldav().ensure_collections().await?;
+    reset_if_server_changed(state).await?;
     backfill_missing_followup_todos(&state.pool).await?;
 
     let event_conflicts = flush_dirty_events(state, counts).await?;
@@ -1646,5 +1697,57 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(status, "completed");
+    }
+
+    #[tokio::test]
+    async fn a_new_server_never_prunes_local_rows_and_queues_them_to_be_pushed_again() {
+        let (state, _mock) = setup().await;
+        // A row that was synced with the old server, with its markers.
+        sqlx::query(
+            "INSERT INTO calendar_events (id, gcal_event_id, caldav_uid, caldav_href, caldav_etag, application_id, kind, title, starts_at, ends_at, source, sync_state, updated_at)
+             VALUES ('ev-old','caldav:old-uid','old-uid','/demo_user/interviews/old-uid.ics','\"e1\"','app-1','interview','Phone interview','2026-12-18T10:00:00Z','2026-12-18T11:00:00Z','caldav','synced','2026-12-01T10:00:00Z')",
+        )
+        .execute(&state.pool)
+        .await
+        .unwrap();
+        save_cursor(&state.pool, CURSOR_EVENTS_CTAG, "\"old-ctag\"")
+            .await
+            .unwrap();
+        save_cursor(&state.pool, "caldav_server_fp", "0123456789abcdef")
+            .await
+            .unwrap();
+
+        assert!(reset_if_server_changed(&state).await.unwrap());
+        let (state_after, href, etag): (String, Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT sync_state, caldav_href, caldav_etag FROM calendar_events WHERE id = 'ev-old'",
+        )
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+        assert_eq!(state_after, "pending_push");
+        assert!(href.is_none() && etag.is_none());
+        assert!(load_cursor(&state.pool, CURSOR_EVENTS_CTAG)
+            .await
+            .unwrap()
+            .is_none());
+        // The Google row is not touched.
+        let legacy: String =
+            sqlx::query_scalar("SELECT sync_state FROM calendar_events WHERE id = 'legacy-1'")
+                .fetch_one(&state.pool)
+                .await
+                .unwrap();
+        assert_eq!(legacy, "synced");
+        // The same server again does nothing.
+        assert!(!reset_if_server_changed(&state).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn the_first_sync_with_nothing_to_forget_just_remembers_the_server() {
+        let (state, _mock) = setup().await;
+        assert!(!reset_if_server_changed(&state).await.unwrap());
+        assert!(load_cursor(&state.pool, "caldav_server_fp")
+            .await
+            .unwrap()
+            .is_some());
     }
 }

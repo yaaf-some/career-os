@@ -424,37 +424,31 @@ describe('CalendarStep', () => {
     groups: [{ name: 'caldav', configured, savedInApp: configured, secretsLocked: false, problems: [], settings: [] }],
   });
 
-  it('makes the login, shows the Mac command and links the profile', async () => {
+  it('asks for the Mac command until the server is set up, then shows the https command and profile', async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const onNext = vi.fn();
-    const calls = stubFetch({
-      'GET /api/integrations': () => json(caldav(false)),
-      'POST /api/integrations/caldav/provision': () =>
-        json({
-          ...caldav(true),
-          publicUrl: 'https://career.example.ts.net:5232',
-          tailscaleCommand: 'tailscale serve --bg --https=5232 http://127.0.0.1:5232',
-        }),
-    });
+    stubFetch({ 'GET /api/integrations': [() => json(caldav(false)), () => json(caldav(true))] });
     renderStep(<CalendarStep onNext={onNext} onSkip={vi.fn()} onBack={vi.fn()} />);
 
-    await tap('Make calendar login');
+    expect(await screen.findByText('scripts/rustical-init.sh')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Download calendar profile' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy scripts/rustical-init.sh' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('scripts/rustical-init.sh'));
+
+    await tap('Check again');
     expect(await screen.findByText(/tailscale serve --bg --https=5232/)).toBeTruthy();
     expect(
       (screen.getByRole('link', { name: 'Download calendar profile' }) as HTMLAnchorElement).getAttribute('href'),
     ).toBe('/api/integrations/caldav/profile.mobileconfig');
-    fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith('tailscale serve --bg --https=5232 http://127.0.0.1:5232'));
     await tap('Continue');
     expect(onNext).toHaveBeenCalled();
-    expect(calls.filter((c) => c.url === '/api/integrations/caldav/provision')).toHaveLength(1);
   });
 
-  it('offers the profile when a login already exists', async () => {
+  it('goes straight to the profile when the server is already set up', async () => {
     stubFetch({ 'GET /api/integrations': () => json(caldav(true)) });
     renderStep(<CalendarStep onNext={vi.fn()} onSkip={vi.fn()} onBack={vi.fn()} />);
     expect(await screen.findByRole('link', { name: 'Download calendar profile' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Make calendar login' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   });
 });

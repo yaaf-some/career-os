@@ -56,7 +56,7 @@ export function CaldavCard() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0 space-y-1">
-                <p className="text-sm font-medium text-primary">Radicale CalDAV sync</p>
+                <p className="text-sm font-medium text-primary">Calendar and reminders sync</p>
                 <p className="text-xs text-muted">
                   {data.configured
                     ? `Syncs every ${data.syncIntervalMinutes} min · ${data.pendingPushCount} pending local changes`

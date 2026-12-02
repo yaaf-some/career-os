@@ -170,6 +170,8 @@ async fn all_groups(state: &AppState) -> Result<IntegrationsResponse, AppError> 
 pub async fn list_integrations(
     UserState(state): UserState,
 ) -> Result<Json<IntegrationsResponse>, AppError> {
+    // A login saved from the host (`--set-caldav`) is written by another process.
+    state.reload_integrations().await?;
     Ok(Json(all_groups(&state).await?))
 }
 
@@ -449,136 +451,11 @@ pub async fn generate_push_keys(
 
 // ------------------------------------------------------------ calendar login --
 
-#[derive(Debug, Default, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProvisionRequest {
-    /// The https address phones use for the calendar. Defaults to this
-    /// address's host on port 5232.
-    pub public_url: Option<String>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProvisionResponse {
-    pub groups: Vec<GroupView>,
-    pub public_url: String,
-    /// The one command that needs the Mac: serve the calendar over https.
-    pub tailscale_command: String,
-}
-
-async fn wait_for_login(state: &AppState) -> Result<(), AppError> {
-    // Radicale re-reads its login file on use; give it a moment on first try.
-    let mut last = None;
-    for _ in 0..5 {
-        match state.caldav().ensure_collections().await {
-            Ok(()) => return Ok(()),
-            Err(err) => last = Some(err),
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(400)).await;
-    }
-    tracing::info!(error = ?last, "calendar login was not accepted");
-    Err(AppError::ConflictCode(
-        "CALDAV_LOGIN_UNCONFIRMED",
-        "The login was created but the calendar server did not accept it yet. Try again in a moment.".into(),
-    ))
-}
-
-async fn provision_with(
-    state: &AppState,
-    headers: &HeaderMap,
-    req: ProvisionRequest,
-    auth_file: &std::path::Path,
-    confirm: bool,
-) -> Result<ProvisionResponse, AppError> {
-    let overrides = load_overrides(&state.pool, &state.secrets).await?;
-    let username = overrides
-        .lookup("RADICALE_USERNAME")
-        .filter(|u| calendar_login::valid_username(u))
-        .unwrap_or_else(|| calendar_login::DEFAULT_USERNAME.to_string());
-    let url = overrides
-        .lookup("RADICALE_URL")
-        .unwrap_or_else(|| calendar_login::DEFAULT_URL.to_string());
-    let public_url = req
-        .public_url
-        .map(|u| u.trim().trim_end_matches('/').to_string())
-        .filter(|u| !u.is_empty())
-        .or_else(|| overrides.lookup("RADICALE_PUBLIC_URL"))
-        .or_else(|| {
-            headers
-                .get(header::HOST)
-                .and_then(|h| h.to_str().ok())
-                .and_then(calendar_login::public_url_from_host)
-        })
-        .ok_or_else(|| AppError::BadRequest("Enter the https address for your calendar.".into()))?;
-    if !public_url.starts_with("https://") || reqwest::Url::parse(&public_url).is_err() {
-        return Err(AppError::BadRequest(
-            "The calendar address must be an https address.".into(),
-        ));
-    }
-
-    let password = calendar_login::generate_password()?;
-    let hash = {
-        let password = password.clone();
-        tokio::task::spawn_blocking(move || calendar_login::hash_password(&password))
-            .await
-            .map_err(|_| AppError::Internal(anyhow::anyhow!("hashing task failed")))??
-    };
-    calendar_login::write_users_file(auth_file, &username, &hash)?;
-
-    let plain = BTreeMap::from([
-        ("RADICALE_URL".to_string(), url),
-        ("RADICALE_USERNAME".to_string(), username),
-        ("RADICALE_PUBLIC_URL".to_string(), public_url.clone()),
-    ]);
-    let secrets = BTreeMap::from([("RADICALE_PASSWORD".to_string(), password)]);
-    let body = SettingsBody {
-        settings: plain.clone(),
-        secrets: secrets.clone(),
-    };
-    let problems = problems_of(state, Group::Caldav, &body, &overrides)?;
-    if !problems.is_empty() {
-        return Err(AppError::BadRequest(problems.join("; ")));
-    }
-    save_group(&state.pool, &state.secrets, Group::Caldav, &plain, &secrets).await?;
-    state.reload_integrations().await?;
-    if confirm {
-        wait_for_login(state).await?;
-    }
-    Ok(ProvisionResponse {
-        groups: all_groups(state).await?.groups,
-        public_url,
-        tailscale_command: calendar_login::tailscale_command(),
-    })
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/integrations/caldav/provision",
-    request_body = ProvisionRequest,
-    responses(
-        (status = 200, description = "Calendar login made, saved and checked. It replaces any earlier calendar password, so phones need the profile again", body = ProvisionResponse),
-        (status = 401, description = "Locked", body = ErrorResponse),
-        (status = 409, description = "The login folder is not mounted, or the server did not accept the login yet", body = ErrorResponse)
-    ),
-    tag = "integrations"
-)]
-pub async fn provision_caldav(
-    UserState(state): UserState,
-    _unlocked: Unlocked,
-    headers: HeaderMap,
-    Json(req): Json<ProvisionRequest>,
-) -> Result<Json<ProvisionResponse>, AppError> {
-    let path = calendar_login::auth_file_path();
-    Ok(Json(
-        provision_with(&state, &headers, req, &path, true).await?,
-    ))
-}
-
 #[utoipa::path(
     get,
     path = "/api/integrations/caldav/profile.mobileconfig",
     responses(
-        (status = 200, description = "An Apple configuration profile that adds Calendar and Reminders. It holds the calendar password, so it needs the unlock and is never cached", content_type = "application/x-apple-aspen-config", body = String),
+        (status = 200, description = "An Apple configuration profile that adds Calendar and Reminders. It holds the calendar token, so it needs the unlock and is never cached", content_type = "application/x-apple-aspen-config", body = String),
         (status = 401, description = "Locked", body = ErrorResponse),
         (status = 409, description = "No calendar login yet", body = ErrorResponse)
     ),
@@ -587,6 +464,7 @@ pub async fn provision_caldav(
 pub async fn caldav_profile(
     UserState(state): UserState,
     _unlocked: Unlocked,
+    headers: HeaderMap,
 ) -> Result<Response, AppError> {
     let overrides = load_overrides(&state.pool, &state.secrets).await?;
     let (Some(username), Some(password)) = (
@@ -595,13 +473,20 @@ pub async fn caldav_profile(
     ) else {
         return Err(AppError::ConflictCode(
             "CALDAV_NOT_SET",
-            "Make the calendar login first.".into(),
+            "Set up the calendar server first: run scripts/rustical-init.sh on your Mac.".into(),
         ));
     };
-    let Some(public_url) = overrides.lookup("RADICALE_PUBLIC_URL") else {
+    // The address phones use: the saved one, else this page's own host (you
+    // are on the tailnet name when you download the profile).
+    let Some(public_url) = overrides.lookup("RADICALE_PUBLIC_URL").or_else(|| {
+        headers
+            .get(header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .and_then(calendar_login::public_url_from_host)
+    }) else {
         return Err(AppError::ConflictCode(
             "CALDAV_PUBLIC_URL_MISSING",
-            "Make the calendar login first so it has an address.".into(),
+            "Open this page on your tailnet address to download the profile.".into(),
         ));
     };
     let xml = calendar_login::mobileconfig(&ProfileInput {
@@ -635,7 +520,6 @@ pub fn router() -> axum::Router<AppState> {
         .route("/api/integrations/mail/test", post(test_mail))
         .route("/api/integrations/smtp/test", post(test_smtp))
         .route("/api/integrations/push/generate", post(generate_push_keys))
-        .route("/api/integrations/caldav/provision", post(provision_caldav))
         .route(
             "/api/integrations/caldav/profile.mobileconfig",
             get(caldav_profile),
@@ -651,7 +535,6 @@ pub fn router() -> axum::Router<AppState> {
     test_mail,
     test_smtp,
     generate_push_keys,
-    provision_caldav,
     caldav_profile
 ))]
 pub struct Doc;
@@ -960,7 +843,6 @@ mod tests {
             (Method::POST, "/api/integrations/mail/test"),
             (Method::POST, "/api/integrations/smtp/test"),
             (Method::POST, "/api/integrations/push/generate"),
-            (Method::POST, "/api/integrations/caldav/provision"),
             (Method::GET, "/api/integrations/caldav/profile.mobileconfig"),
         ] {
             let res = app
@@ -996,163 +878,47 @@ mod tests {
         assert!(state.imap().is_configured());
     }
 
-    fn temp_auth_dir() -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("career-os-auth-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     fn host_headers(host: &str) -> HeaderMap {
         let mut h = HeaderMap::new();
         h.insert(header::HOST, host.parse().unwrap());
         h
     }
 
-    #[tokio::test]
-    async fn the_calendar_login_is_made_hashed_saved_and_never_returned() {
-        let state = state().await;
-        let dir = temp_auth_dir();
-        let file = dir.join("users");
-        let made = provision_with(
-            &state,
-            &host_headers("career.example.ts.net"),
-            ProvisionRequest::default(),
-            &file,
-            false,
-        )
-        .await
-        .unwrap();
-        assert_eq!(made.public_url, "https://career.example.ts.net:5232");
-        assert!(made.tailscale_command.contains("--https=5232"));
-
-        let cfg = state.integrations().caldav_cfg.clone();
-        assert!(state.caldav().is_configured());
-        assert_eq!(cfg.username.as_deref(), Some("career_os"));
-        let password = cfg.password.clone().unwrap();
-        // The file holds a hash that matches, and no plain password.
-        let written = std::fs::read_to_string(&file).unwrap();
-        let (user, hash) = written.trim().split_once(':').unwrap();
-        assert_eq!(user, "career_os");
-        assert!(bcrypt::verify(&password, hash).unwrap());
-        assert!(!written.contains(&password));
-        // Nothing the API returns holds the password.
-        assert!(!serde_json::to_string(&made).unwrap().contains(&password));
-        let listed =
-            serde_json::to_string(&list_integrations(UserState(state.clone())).await.unwrap().0)
-                .unwrap();
-        assert!(!listed.contains(&password));
-
-        // Making it again replaces the password and keeps one line for the user.
-        provision_with(
-            &state,
-            &host_headers("other.example.ts.net"),
-            ProvisionRequest::default(),
-            &file,
-            false,
-        )
-        .await
-        .unwrap();
-        let newer = state.integrations().caldav_cfg.password.clone().unwrap();
-        assert_ne!(newer, password);
-        assert_eq!(std::fs::read_to_string(&file).unwrap().lines().count(), 1);
-        // The address chosen first is kept.
-        assert_eq!(
-            state.integrations().caldav_cfg.public_url.as_deref(),
-            Some("https://career.example.ts.net:5232")
-        );
-        std::fs::remove_dir_all(dir).ok();
-    }
-
-    #[tokio::test]
-    async fn the_calendar_address_must_be_https_and_the_folder_must_exist() {
-        let state = state().await;
-        let dir = temp_auth_dir();
-        let http = provision_with(
-            &state,
-            &host_headers("career.example.ts.net"),
-            ProvisionRequest {
-                public_url: Some("http://career.example.ts.net:5232".into()),
-            },
-            &dir.join("users"),
-            false,
-        )
-        .await;
-        assert!(matches!(http, Err(AppError::BadRequest(_))));
-        assert!(!dir.join("users").exists());
-        let missing = provision_with(
-            &state,
-            &host_headers("career.example.ts.net"),
-            ProvisionRequest::default(),
-            std::path::Path::new("/not/mounted/users"),
-            false,
-        )
-        .await;
-        assert!(matches!(
-            missing,
-            Err(AppError::ConflictCode("CALDAV_AUTH_UNAVAILABLE", _))
-        ));
-        // A failed write saves nothing.
-        assert!(!state.caldav().is_configured());
-        std::fs::remove_dir_all(dir).ok();
-    }
-
-    #[tokio::test]
-    async fn a_login_the_server_does_not_accept_is_reported_plainly() {
-        let state = state().await;
-        // Nothing listens here, so the check cannot succeed.
-        put(
-            &state,
-            "caldav",
-            SettingsBody {
-                settings: map(&[
-                    ("RADICALE_URL", "http://127.0.0.1:9"),
-                    ("RADICALE_USERNAME", "career_os"),
-                ]),
-                secrets: map(&[("RADICALE_PASSWORD", "x")]),
-            },
-        )
-        .await
-        .unwrap();
-        let dir = temp_auth_dir();
-        let err = provision_with(
-            &state,
-            &host_headers("career.example.ts.net"),
-            ProvisionRequest::default(),
-            &dir.join("users"),
-            true,
-        )
-        .await
-        .unwrap_err();
-        assert!(matches!(
-            err,
-            AppError::ConflictCode("CALDAV_LOGIN_UNCONFIRMED", _)
-        ));
-        std::fs::remove_dir_all(dir).ok();
-    }
+    const TOKEN: &str = "df82_iH5CHeW9e26z8VDkaTCNox27WqcatQdQsVdVYKQOsg9m2NmJjt";
 
     #[tokio::test]
     async fn the_apple_profile_holds_the_login_and_is_never_cached() {
         let state = state().await;
-        let none = caldav_profile(UserState(state.clone()), unlocked()).await;
+        let none = caldav_profile(
+            UserState(state.clone()),
+            unlocked(),
+            host_headers("career.example.ts.net"),
+        )
+        .await;
         assert!(matches!(
             none.unwrap_err(),
             AppError::ConflictCode("CALDAV_NOT_SET", _)
         ));
 
-        let dir = temp_auth_dir();
-        provision_with(
-            &state,
-            &host_headers("career.example.ts.net"),
-            ProvisionRequest::default(),
-            &dir.join("users"),
-            false,
+        crate::onboarding::caldav::save_login(
+            &state.pool,
+            &state.secrets,
+            "career_os",
+            TOKEN,
+            None,
         )
         .await
         .unwrap();
-        let password = state.integrations().caldav_cfg.password.clone().unwrap();
-        let res = caldav_profile(UserState(state.clone()), unlocked())
-            .await
-            .unwrap();
+        state.reload_integrations().await.unwrap();
+        assert!(state.caldav().is_configured());
+
+        let res = caldav_profile(
+            UserState(state.clone()),
+            unlocked(),
+            host_headers("career.example.ts.net"),
+        )
+        .await
+        .unwrap();
         assert_eq!(
             res.headers()[header::CONTENT_TYPE],
             "application/x-apple-aspen-config"
@@ -1166,8 +932,58 @@ mod tests {
             .await
             .unwrap();
         let xml = String::from_utf8(body.to_vec()).unwrap();
-        assert!(xml.contains(&password));
+        assert!(xml.contains(TOKEN));
         assert!(xml.contains("career.example.ts.net"));
-        std::fs::remove_dir_all(dir).ok();
+        assert!(xml.contains("/caldav-compat/principal/career_os/"));
+
+        // Without a usable host there is no address to put in the profile.
+        let no_host = caldav_profile(UserState(state.clone()), unlocked(), HeaderMap::new()).await;
+        assert!(matches!(
+            no_host.unwrap_err(),
+            AppError::ConflictCode("CALDAV_PUBLIC_URL_MISSING", _)
+        ));
+    }
+
+    #[tokio::test]
+    async fn the_saved_token_is_sealed_and_never_listed() {
+        let state = state().await;
+        crate::onboarding::caldav::save_login(
+            &state.pool,
+            &state.secrets,
+            "career_os",
+            TOKEN,
+            None,
+        )
+        .await
+        .unwrap();
+        let listed =
+            serde_json::to_string(&list_integrations(UserState(state.clone())).await.unwrap().0)
+                .unwrap();
+        assert!(!listed.contains(TOKEN));
+        let stored: String =
+            sqlx::query_scalar("SELECT config_json FROM integration_config WHERE name = 'caldav'")
+                .fetch_one(&state.pool)
+                .await
+                .unwrap();
+        assert!(!stored.contains(TOKEN));
+        // A bad name or token saves nothing more.
+        assert!(crate::onboarding::caldav::save_login(
+            &state.pool,
+            &state.secrets,
+            "a b",
+            TOKEN,
+            None
+        )
+        .await
+        .is_err());
+        assert!(crate::onboarding::caldav::save_login(
+            &state.pool,
+            &state.secrets,
+            "career_os",
+            "short",
+            None
+        )
+        .await
+        .is_err());
     }
 }
