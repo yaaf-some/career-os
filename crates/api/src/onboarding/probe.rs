@@ -198,6 +198,31 @@ mod tests {
         );
     }
 
+    /// What goes over the wire matters for iCloud: the user and the app
+    /// password must arrive exactly as given, in both of the forms Apple allows.
+    #[tokio::test]
+    async fn the_login_command_carries_the_user_and_app_password_unchanged() {
+        for user in ["you", "you@example.com"] {
+            let state = Arc::new(Mutex::new(MockImapServerState::default()));
+            let (port, _server) = spawn_mock_imap(Arc::clone(&state)).await;
+            let mut cfg = loopback_cfg(port);
+            cfg.user = Some(user.into());
+            cfg.password = Some("abcd-efgh-ijkl-mnop".into());
+            let report = probe_imap(&ImapClient::from_loopback_config(cfg)).await;
+            assert!(report.ok, "{report:?}");
+            let commands = state.lock().unwrap().commands.clone();
+            let login = commands
+                .iter()
+                .find(|c| c.to_ascii_uppercase().contains("LOGIN"))
+                .unwrap();
+            let args = login.split_once(' ').unwrap().1;
+            assert_eq!(
+                args.split_once(' ').unwrap().1,
+                format!("\"{user}\" \"abcd-efgh-ijkl-mnop\"")
+            );
+        }
+    }
+
     #[tokio::test]
     async fn a_closed_port_is_unreachable_and_leaks_nothing() {
         // Bind then drop to get a port nothing listens on.
