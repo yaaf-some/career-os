@@ -16,6 +16,7 @@ use crate::{
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
         imap::ImapClient,
         scanner::ScannedJob,
+        smtp::SmtpDigestClient,
         web_push::WebPushClient,
     },
 };
@@ -30,6 +31,8 @@ pub struct AppState {
     pub imap: ImapClient,
     /// `None` until the VAPID keys are set in `.env`.
     pub push: Option<WebPushClient>,
+    /// `None` until SMTP host, from and to are set in `.env`. Owner-only.
+    pub smtp: Option<SmtpDigestClient>,
     pub caldav: CaldavClient,
     pub google_userinfo_url: String,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
@@ -65,6 +68,7 @@ impl AppState {
         let caldav = CaldavClient::from_config(&config.caldav);
         let imap = ImapClient::from_config(&config.imap);
         let push = WebPushClient::from_config(&config.web_push);
+        let smtp = SmtpDigestClient::from_config(&config.smtp);
         Self {
             pool,
             config: Arc::new(config),
@@ -73,6 +77,7 @@ impl AppState {
             scanner: crate::integrations::scanner::ScannerClient::new(),
             imap,
             push,
+            smtp,
             caldav,
             google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
                 .to_string(),

@@ -258,6 +258,35 @@ pub async fn send_test_push(UserState(state): UserState) -> Result<Json<PushSumm
     Ok(Json(push_to_all(&state, client, &payload).await?))
 }
 
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DigestTestResponse {
+    /// Items in the digest that was sent (0 means "nothing today").
+    pub items: usize,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/alerts/digest/test",
+    responses(
+        (status = 200, description = "Today's digest sent to SMTP_TO, and to no one else", body = DigestTestResponse),
+        (status = 409, description = "SMTP_NOT_CONFIGURED", body = ErrorResponse),
+        (status = 502, description = "The SMTP server did not accept the message", body = ErrorResponse)
+    ),
+    tag = "alerts"
+)]
+pub async fn send_test_digest(
+    UserState(state): UserState,
+) -> Result<Json<DigestTestResponse>, AppError> {
+    let digest = crate::digest::send_test_digest(&state).await?;
+    Ok(Json(DigestTestResponse {
+        items: digest.replies.len()
+            + digest.events.len()
+            + digest.followups.len()
+            + digest.matches.len(),
+    }))
+}
+
 pub fn router() -> axum::Router<AppState> {
     use axum::routing::{delete, get, post, put};
     axum::Router::new()
@@ -269,6 +298,7 @@ pub fn router() -> axum::Router<AppState> {
             delete(delete_push_subscription),
         )
         .route("/api/alerts/push/test", post(send_test_push))
+        .route("/api/alerts/digest/test", post(send_test_digest))
 }
 
 #[derive(utoipa::OpenApi)]
@@ -277,7 +307,8 @@ pub fn router() -> axum::Router<AppState> {
     put_alert_preferences,
     subscribe_push,
     delete_push_subscription,
-    send_test_push
+    send_test_push,
+    send_test_digest
 ))]
 pub struct Doc;
 

@@ -12,7 +12,7 @@ use career_os_api::{
     discovery::dry_run,
     integrations::{
         caldav::CaldavClient, google_auth::GOOGLE_USERINFO_ENDPOINT, imap::ImapClient,
-        scanner::ScannerClient, web_push::WebPushClient,
+        scanner::ScannerClient, smtp::SmtpDigestClient, web_push::WebPushClient,
     },
     openapi::export_openapi_to_file,
     scanner::shadow,
@@ -117,6 +117,7 @@ async fn main() -> anyhow::Result<()> {
         scanner: ScannerClient::new(),
         imap: ImapClient::from_config(&config.imap),
         push: WebPushClient::from_config(&config.web_push),
+        smtp: SmtpDigestClient::from_config(&config.smtp),
         caldav: CaldavClient::from_config(&config.caldav),
         google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
         sync_lock: Default::default(),

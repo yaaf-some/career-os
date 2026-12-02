@@ -92,7 +92,7 @@
 - [x] Create `crates/api/src/integrations/web_push.rs` (A5a):
   - `web-push-native` VAPID ES256 signer + `aes128gcm` encryption + `reqwest` client configured with `scanner::http::PublicOnly` DNS resolver, `redirect::Policy::none()`, `https://` default port validation, and `64 KiB` response cap (test-only loopback bypass under `#[cfg(test)]`).
   - Auto-delete `push_subscriptions` on `404`/`410`, increment `failure_count` on `429`/`5xx`.
-- [ ] Create `crates/api/src/integrations/smtp.rs` (A5b):
+- [x] Create `crates/api/src/integrations/smtp.rs` (A5b):
   - `SmtpDigestClient` using `lettre::AsyncSmtpTransport` (`tokio1-rustls`, `ring`, `webpki-roots`), exposing **only** `send_digest(&self, digest: &MorningDigest)` addressed exclusively to `self.to` (`SMTP_TO`).
   - Plain-text `MorningDigest` builder summarizing replies needing response, today's events, due follow-ups, and top new high-fit matches (no raw email bodies or JD prose).
 - [x] Create `crates/api/src/routes/alerts.rs` (A5a; `POST /api/alerts/digest/test` moves to A5b with the digest):
@@ -102,7 +102,7 @@
   - `DELETE /api/alerts/push/subscriptions/{id}`
   - `POST /api/alerts/push/test`
   - `POST /api/alerts/digest/test`
-- [~] Wire scheduler dispatches (`crates/api/src/scheduler.rs`). A5a: push dispatch (done). A5b: the daily digest clock:
+- [x] Wire scheduler dispatches (`crates/api/src/scheduler.rs`). A5a: push dispatch. A5b: the daily digest clock:
   - Push dispatch hooks after IMAP sync (unread replies), hourly scoring (high-fit matches), and periodic check for upcoming interviews (`<= 60m`) & due follow-ups, all deduplicated via `alert_deliveries`.
   - Daily UTC clock trigger for `SMTP_DIGEST_UTC` deduplicated via `('smtp_digest', 'digest:YYYY-MM-DD')`.
 - [x] Update `crates/api/src/middleware/security_headers.rs` (A5a):
@@ -204,3 +204,4 @@ Test on a real iPhone running current iOS Safari against the tailnet HTTPS URL (
 - **Task A4 (`P0D`):** The `icalendar` crate renders a zero trigger as `TRIGGER:P0D` (`;RELATED=END` for due `VTODO`s), not `PT0S`. Both are valid RFC 5545 durations. Negative leads render as `-PT3600S` / `-PT900S`. `default_alarms` now takes `&CaldavConfig`; `CALDAV_ALARM_*` settings were already added in EVO-26. An empty list disables that kind's alarms.
 - **Task A5 (split):** A5a = Web Push client, `alerts` module, routes and CSP; A5b = SMTP digest and its daily trigger. `web-push-native` is replaced by `sad-web-push` (see A1 note): it builds the VAPID signature and the `aes128gcm` body, and `scanner::http::Http::post` (new, same guard as `get`) sends it. The CSP change is `APP_CSP` only; `DOCS_CSP` keeps `worker-src 'none'`.
 - **Task A5a (dispatch):** One `alerts::dispatch_due` claims `('web_push', key)` with `INSERT OR IGNORE` before sending, so overlapping ticks and restarts cannot double-send. If no device receives a push, the claim is released so the next run retries. Pushes only cover items from the last 48 hours, up to 5 per kind per run, so enabling alerts never floods. It runs every 5 minutes, after each mail sync and after hourly scoring. A device is dropped on `404`/`410`, or after 5 failures in a row.
+- **Task A5b (digest):** `digest.rs` claims `('smtp_digest', 'digest:YYYY-MM-DD')` before building, so it never runs twice in a UTC day. A failed send releases the claim and the scheduler retries at most 3 times a day, 10 minutes apart. An empty morning keeps the claim and sends nothing unless `SMTP_DIGEST_SEND_EMPTY=true`. Lines carry company, role and counts only (a test seeds mail subject and snippet text and asserts neither appears). `POST /api/alerts/digest/test` bypasses the clock and the dedup but still sends only to `SMTP_TO`.
