@@ -13,3 +13,7 @@ GHSA-6v7p-g79w-8964 exp:2027-01-31
 CVE-2025-47273 exp:2027-01-31
 CVE-2026-97687 exp:2027-01-31
 CVE-2026-97689 exp:2027-01-31
+# BusyBox information disclosure in the pinned image (fixed in busybox 1.37.0-r32,
+# not yet in a Radicale release). Radicale is reachable only through tailscale
+# serve over HTTP and never passes request data to a shell.
+CVE-2026-140044 exp:2027-01-31
