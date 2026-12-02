@@ -265,8 +265,9 @@ main() {
         || { echo "cannot create worktree $CI_DIR" >&2; exit 2; }
     fi
     workdir="$CI_DIR"
-    git -C "$workdir" fetch -q origin main "pull/$pr/head" || { echo "cannot fetch PR $pr" >&2; exit 2; }
-    HEAD_SHA="$(git -C "$workdir" rev-parse FETCH_HEAD)"
+    git -C "$workdir" fetch -q origin main || { echo "cannot fetch main" >&2; exit 2; }
+    git -C "$workdir" fetch -q -f origin "pull/$pr/head:refs/ci/pr-$pr" || { echo "cannot fetch PR $pr" >&2; exit 2; }
+    HEAD_SHA="$(git -C "$workdir" rev-parse "refs/ci/pr-$pr")"
     git -C "$workdir" checkout -q --detach "$HEAD_SHA" && git -C "$workdir" clean -fdq -e node_modules -e target
   fi
   cd "$workdir" || exit 2
