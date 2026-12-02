@@ -143,24 +143,30 @@ impl std::fmt::Debug for SmtpDigestClient {
     }
 }
 
+/// The SMTP transport for a host, port, TLS mode and optional login. `None`
+/// when there is no host or it is not a valid name. Sends nothing by itself.
+pub fn build_transport(config: &SmtpConfig) -> Option<AsyncSmtpTransport<Tokio1Executor>> {
+    let host = config.host.as_deref()?;
+    let builder = match config.tls_mode {
+        SmtpTlsMode::Starttls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host),
+        SmtpTlsMode::Smtps => AsyncSmtpTransport::<Tokio1Executor>::relay(host),
+    }
+    .ok()?;
+    let mut builder = builder.port(config.port).timeout(Some(TIMEOUT));
+    if let (Some(user), Some(password)) = (&config.user, &config.password) {
+        builder = builder.credentials(Credentials::new(user.clone(), password.clone()));
+    }
+    Some(builder.build())
+}
+
 impl SmtpDigestClient {
     /// `None` unless host, `SMTP_FROM` and a single valid `SMTP_TO` are set.
     pub fn from_config(config: &SmtpConfig) -> Option<Self> {
         if !config.is_configured() {
             return None;
         }
-        let host = config.host.as_deref()?;
-        let builder = match config.tls_mode {
-            SmtpTlsMode::Starttls => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(host),
-            SmtpTlsMode::Smtps => AsyncSmtpTransport::<Tokio1Executor>::relay(host),
-        }
-        .ok()?;
-        let mut builder = builder.port(config.port).timeout(Some(TIMEOUT));
-        if let (Some(user), Some(password)) = (&config.user, &config.password) {
-            builder = builder.credentials(Credentials::new(user.clone(), password.clone()));
-        }
         Some(Self {
-            transport: std::sync::Arc::new(Transport::Smtp(builder.build())),
+            transport: std::sync::Arc::new(Transport::Smtp(build_transport(config)?)),
             from: config.from.as_deref()?.parse().ok()?,
             to: config.to.as_deref()?.parse().ok()?,
         })

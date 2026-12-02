@@ -11,6 +11,7 @@ pub mod descriptions;
 pub mod discovery;
 pub mod files;
 pub mod health;
+pub mod integrations;
 pub mod job_edit;
 pub mod jobs;
 pub mod mail;
@@ -55,6 +56,7 @@ route_modules!(
     discovery,
     files,
     health,
+    integrations,
     job_edit,
     jobs,
     mail,
