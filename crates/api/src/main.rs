@@ -72,6 +72,31 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // EVO-31: save the calendar login that `scripts/rustical-init.sh` made.
+    // Reads the user name, the token and (optionally) the public https address
+    // from stdin, one per line, so nothing shows in a process list:
+    // `docker compose exec -T app /app/career-os-api --set-caldav`.
+    if std::env::args().skip(1).any(|a| a == "--set-caldav") {
+        let config = AppConfig::from_env();
+        let pool = init_pool(&config.database_url).await?;
+        let secrets =
+            SecretStore::from_env(config.token_encryption_key.as_deref(), &config.data_dir)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
+        let mut input = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut input)?;
+        let mut lines = input.lines().map(str::trim);
+        let username = lines.next().unwrap_or_default();
+        let token = lines.next().unwrap_or_default();
+        let public_url = lines.next().filter(|u| !u.is_empty());
+        career_os_api::onboarding::caldav::save_login(&pool, &secrets, username, token, public_url)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        println!(
+            "Calendar login saved for {username}. The running app uses it from its next sync."
+        );
+        return Ok(());
+    }
+
     // EVO-29: forget passkeys, unlock sessions and the account claim so setup
     // starts again. Run on the host: `docker exec <app> /app/career-os-api --reset-setup`.
     if std::env::args().skip(1).any(|a| a == "--reset-setup") {

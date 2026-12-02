@@ -1,4 +1,4 @@
-//! Self-hosted Radicale CalDAV HTTP client (`VEVENT` and `VTODO`).
+//! Self-hosted CalDAV (RustiCal) HTTP client (`VEVENT` and `VTODO`).
 
 pub mod ics;
 pub mod xml;
@@ -122,7 +122,7 @@ impl CaldavClient {
         ) else {
             return Err(AppError::ConflictCode(
                 "CALDAV_NOT_CONFIGURED",
-                "Radicale CalDAV is not configured; set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD".into(),
+                "CalDAV is not configured; run scripts/rustical-init.sh, or set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD".into(),
             ));
         };
         Ok((base, user, pass))
@@ -135,9 +135,43 @@ impl CaldavClient {
         }
     }
 
+    /// A short stable name for the server this client talks to (address and
+    /// user), used to notice when the server was swapped.
+    pub fn server_fingerprint(&self) -> String {
+        use sha2::{Digest, Sha256};
+        let raw = format!(
+            "{}|{}",
+            self.base_url
+                .as_deref()
+                .unwrap_or_default()
+                .trim_end_matches('/'),
+            self.username.as_deref().unwrap_or_default()
+        );
+        Sha256::digest(raw.as_bytes())
+            .iter()
+            .take(8)
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    /// The path part of the base address, without a trailing slash: empty for
+    /// `http://radicale:5232`, `/caldav/principal` for RustiCal.
+    fn base_prefix(&self) -> String {
+        self.base_url
+            .as_deref()
+            .and_then(|b| reqwest::Url::parse(b).ok())
+            .map(|u| u.path().trim_end_matches('/').to_string())
+            .unwrap_or_default()
+    }
+
     pub fn collection_path(&self, kind: CollectionKind) -> Result<String, AppError> {
         let (_, user, _) = self.require_creds()?;
-        Ok(format!("/{}/{}/", user, self.collection_slug(kind)))
+        Ok(format!(
+            "{}/{}/{}/",
+            self.base_prefix(),
+            user,
+            self.collection_slug(kind)
+        ))
     }
 
     fn collection_url(&self, kind: CollectionKind) -> Result<String, AppError> {
@@ -590,6 +624,36 @@ mod tests {
             }
             _ => StatusCode::METHOD_NOT_ALLOWED.into_response(),
         }
+    }
+
+    #[test]
+    fn collection_paths_keep_the_base_address_prefix() {
+        let cfg = |base: &str| CaldavConfig {
+            url: Some(base.to_string()),
+            username: Some("owner".into()),
+            password: Some("secret".into()),
+            ..CaldavConfig::default()
+        };
+        let plain = CaldavClient::from_config(&cfg("http://radicale:5232"));
+        assert_eq!(
+            plain.collection_path(CollectionKind::Events).unwrap(),
+            "/owner/interviews/"
+        );
+        let rustical = CaldavClient::from_config(&cfg("http://rustical:4000/caldav/principal/"));
+        assert_eq!(
+            rustical.collection_path(CollectionKind::Todos).unwrap(),
+            "/caldav/principal/owner/followups/"
+        );
+        assert_eq!(
+            rustical.item_path(CollectionKind::Events, "abc").unwrap(),
+            "/caldav/principal/owner/interviews/abc.ics"
+        );
+        // Another address or user is a different server.
+        assert_ne!(plain.server_fingerprint(), rustical.server_fingerprint());
+        assert_eq!(
+            plain.server_fingerprint(),
+            CaldavClient::from_config(&cfg("http://radicale:5232/")).server_fingerprint()
+        );
     }
 
     #[tokio::test]

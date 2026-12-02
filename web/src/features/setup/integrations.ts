@@ -118,23 +118,6 @@ export function useGeneratePushMutation() {
   });
 }
 
-export interface CaldavProvisioned {
-  groups: GroupView[];
-  publicUrl: string;
-  tailscaleCommand: string;
-}
-
-/** Makes the calendar login, saves it and checks it. A new one replaces the old password. */
-export function useProvisionCaldavMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => send<CaldavProvisioned>('POST', '/api/integrations/caldav/provision', {}),
-    onSuccess: (res) => {
-      qc.setQueryData(setupKeys.integrations, res.groups);
-    },
-  });
-}
-
 /** A failed check (the server answered, but the connection did not work). */
 export class CheckFailed extends Error {
   constructor(message: string) {
@@ -150,8 +133,6 @@ export function describeIntegrationError(err: unknown): string {
     switch (err.code) {
       case 'PUSH_ALREADY_SET':
         return 'Alert keys already exist.';
-      case 'CALDAV_LOGIN_UNCONFIRMED':
-        return 'The calendar login was made, but the calendar server did not accept it yet. Try again in a moment.';
       case 'PUSH_SUBJECT_NEEDED':
         return 'Enter an email address that push services can reach you at.';
       default:
