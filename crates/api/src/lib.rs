@@ -1,3 +1,4 @@
+pub mod account;
 pub mod ai;
 pub mod alerts;
 pub mod config;

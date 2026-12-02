@@ -37,6 +37,8 @@ pub struct AppState {
     pub live: LiveIntegrations,
     /// Key source for secrets saved in the app.
     pub secrets: Arc<SecretStore>,
+    /// Passkey ceremonies in progress and the unlock attempt limiter (EVO-29).
+    pub ceremonies: Arc<crate::account::Ceremonies>,
     pub google_userinfo_url: String,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
@@ -115,6 +117,7 @@ impl AppState {
             scanner: crate::integrations::scanner::ScannerClient::new(),
             live,
             secrets: Arc::new(SecretStore::for_test(&secrets_dir)),
+            ceremonies: Default::default(),
             google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
                 .to_string(),
             sync_lock: Default::default(),
