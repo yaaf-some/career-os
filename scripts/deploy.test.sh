@@ -115,6 +115,14 @@ chmod +x "$tmp/work/scripts/backup-db.sh"
   git checkout -q -b main && git add . && git commit -q -m base && git push -q origin main
 ) >/dev/null 2>&1
 work="$tmp/work"
+# A commit on origin's main, made in a scratch clone: push_upstream NAME FILE TEXT
+push_upstream() {
+  git clone -q "$tmp/origin.git" "$tmp/$1" 2>/dev/null
+  (cd "$tmp/$1" && git config user.email a@example.com && git config user.name t &&
+    echo "$3" >>"$2" && git add -A && git commit -q -m "upstream $1" && git push -q origin main) >/dev/null 2>&1
+}
+# 1-based line number of the first match of PATTERN in FILE (empty when none)
+line_of() { grep -n -- "$1" "$2" | head -n 1 | cut -d: -f1; }
 
 # --- scenario runner -----------------------------------------------------------
 reset_state() {
@@ -254,6 +262,17 @@ assert_eq "tag failure: nothing restarted" "0" "$(calls_matching 'compose .* up 
 assert_eq "tag failure: the CI lock is released" "yes" "$(lock_gone)"
 assert_eq "tag failure: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
 
+# 5c. the rollback's retag fails: ROLLBACK FAILED names the image, the restore hint, non-zero
+reset_state
+FAKE_BAD_IDS="sha256:new"
+FAKE_TAG_FAIL=ghcr.io/x/career-os-app:latest
+assert_eq "rollback retag failure: non-zero exit" "1" "$(deploy --slug retag)"
+assert_eq "rollback retag failure: names the image it could not retag" "yes" "$(has "ROLLBACK FAILED: could not retag ghcr.io/x/career-os-app:latest" "$tmp/out")"
+assert_eq "rollback retag failure: prints the restore hint" "yes" "$(has "cp /b/" "$tmp/out")"
+assert_eq "rollback retag failure: no rollback up was attempted" "1" "$(calls_matching 'compose .* up ')"
+assert_eq "rollback retag failure: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "rollback retag failure: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
+
 # 6. a failed backup stops before any tag or build
 reset_state
 DEPLOY_BACKUP_CMD='echo no space left; exit 1'
@@ -295,6 +314,40 @@ git clone -q "$tmp/origin.git" "$tmp/other" 2>/dev/null
 assert_eq "behind origin: fast-forwards and deploys" "0" "$(deploy)"
 assert_eq "behind origin: says it fast-forwarded" "yes" "$(has "fast-forwarding" "$tmp/out")"
 assert_eq "behind origin: checkout now matches origin/main" "$(git -C "$work" rev-parse origin/main)" "$(git -C "$work" rev-parse HEAD)"
+
+# 7b. the update changes scripts/deploy.sh: the run re-executes the new script once,
+# before the lock, backup, build and up, and keeps its arguments
+reset_state
+push_upstream up-reexec scripts/deploy.sh "# upstream change"
+# shellcheck disable=SC2016
+DEPLOY_BACKUP_CMD='echo "${DEPLOY_REEXECED:-0}" >>"$FAKE_STATE/backups"; echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"'
+assert_eq "self-update: exit 0" "0" "$(deploy --slug reexec1)"
+assert_eq "self-update: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "self-update: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
+assert_eq "self-update: the backup ran once" "1" "$(wc -l <"$FAKE_STATE/backups" | tr -d ' ')"
+assert_eq "self-update: the backup ran in the re-executed process (DEPLOY_REEXECED=1)" "1" "$(cat "$FAKE_STATE/backups")"
+assert_eq "self-update: one build (no build before the re-exec)" "1" "$(calls_matching 'build app scanner')"
+assert_eq "self-update: one forward up" "1" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
+assert_eq "self-update: the arguments were kept (--slug reexec1, --project)" "sha256:old" "$(tagged career-os-drill-scanner_rollback-pre-reexec1)"
+assert_eq "self-update: one exit line (the first process did not run its EXIT trap)" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
+assert_eq "self-update: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "self-update: the CI lock is released" "yes" "$(lock_gone)"
+
+# 7c. same, on the live project with no arguments (the usual call)
+reset_state
+push_upstream up-zero scripts/deploy.sh "# upstream change 2"
+assert_eq "self-update, no arguments: live project exit 0" "0" "$(deploy_live)"
+assert_eq "self-update, no arguments: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "self-update, no arguments: the live rollback tag is the old image" "sha256:old" "$(tagged career-os-app_rollback)"
+assert_eq "self-update, no arguments: the CI lock is released" "yes" "$(lock_gone)"
+
+# 7d. HEAD moves but scripts/deploy.sh does not: no re-exec
+reset_state
+push_upstream up-plain NOTES.txt "an unrelated note"
+assert_eq "other file changed: exit 0" "0" "$(deploy)"
+assert_eq "other file changed: it fast-forwarded" "yes" "$(has "fast-forwarding" "$tmp/out")"
+assert_eq "other file changed: no re-exec" "0" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "other file changed: one exit line" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
 
 # 8. arguments
 reset_state
