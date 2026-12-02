@@ -13,7 +13,6 @@ use crate::{
     crypto::TokenCipher,
     db::init_pool,
     integrations::{
-        drive::DriveClient,
         gmail::GmailClient,
         google_auth::{store_google_tokens, GoogleTokenResponse},
     },
@@ -406,7 +405,6 @@ async fn fake_google() -> String {
             "/users/me/threads/g1" => thread("g1", "Example Co: next steps"),
             "/users/me/threads/g2" => thread("g2", "Example Co: coffee chat"),
             "/calendars/primary/events" => json!({"items": []}),
-            "/drive/files" => json!({"files": []}),
             _ => return StatusCode::NOT_FOUND.into_response(),
         };
         axum::Json(body).into_response()
@@ -438,7 +436,6 @@ async fn manual_links_and_unlinks_survive_a_sync() {
     .unwrap();
     st.cipher = Some(cipher);
     st.gmail = GmailClient::new().with_base_url(base.clone());
-    st.drive = DriveClient::new().with_bases(format!("{base}/drive"), format!("{base}/upload"));
 
     // Link a thread by hand to another job, and unlink one the matcher would
     // attach to Example Co.

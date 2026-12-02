@@ -14,6 +14,13 @@ export { Kbd } from './Kbd';
 export { Meter } from './Meter';
 export { Card, InsetGroup, PaperSheet } from './PaperSheet';
 export { PopoverContent, PopoverRoot, PopoverTrigger } from './Popover';
+export {
+  PrintDocument,
+  stripFrontmatter,
+  usePrintDocument,
+  type PrintDocumentProps,
+} from './PrintDocument';
+export { RichTextEditor, type RichTextEditorProps } from './RichTextEditor';
 export { SegmentedControl, type SegmentedOption } from './SegmentedControl';
 export { Select, type SelectOption } from './Select';
 export { Separator } from './Separator';

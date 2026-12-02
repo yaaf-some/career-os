@@ -222,19 +222,16 @@ fn sanitize_collection_slug(raw: &str) -> Option<String> {
     Some(slug.to_string())
 }
 
-/// Google OAuth, Drive folders, and sync settings (JOB-6, JOB-15, JOB-16).
+/// Google OAuth and sync settings (JOB-6, JOB-15, JOB-16).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GoogleConfig {
     pub client_id: Option<String>,
     pub client_secret: Option<String>,
     pub redirect_uri: Option<String>,
-    pub drive_projects_folder_id: Option<String>,
-    pub drive_output_folder_id: Option<String>,
     /// Hours between scheduled Google syncs (`GOOGLE_SYNC_INTERVAL_HOURS`, 1–168, default 12).
     pub sync_interval_hours: u64,
     /// `GOOGLE_WRITES_ENABLED` (JOB-16): the kill switch for every write to
-    /// Google (Docs, Gmail drafts, Calendar events, folders). Off unless the
-    /// env value is `true`.
+    /// Google (Gmail drafts, Calendar events). Off unless the env value is `true`.
     pub writes_enabled: bool,
     pub exempt_local_callback: bool,
 }
@@ -245,8 +242,6 @@ impl Default for GoogleConfig {
             client_id: None,
             client_secret: None,
             redirect_uri: None,
-            drive_projects_folder_id: None,
-            drive_output_folder_id: None,
             sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
             // Tests and dev builds write to fake Google; `from_env` is off by default.
             writes_enabled: true,
@@ -261,8 +256,6 @@ impl GoogleConfig {
             client_id: env_non_empty("GOOGLE_CLIENT_ID"),
             client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
             redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
-            drive_projects_folder_id: env_non_empty("GOOGLE_DRIVE_PROJECTS_FOLDER_ID"),
-            drive_output_folder_id: env_non_empty("GOOGLE_DRIVE_OUTPUT_FOLDER_ID"),
             sync_interval_hours: parse_sync_interval(
                 env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
             ),
@@ -272,37 +265,23 @@ impl GoogleConfig {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        if let (Some(out), Some(projects)) = (
-            self.drive_output_folder_id.as_deref(),
-            self.drive_projects_folder_id.as_deref(),
-        ) {
-            if out == projects {
-                return Err("GOOGLE_DRIVE_OUTPUT_FOLDER_ID must differ from GOOGLE_DRIVE_PROJECTS_FOLDER_ID: generated Docs would be read back as your own reports".into());
-            }
-        }
         Ok(())
     }
 }
 
-/// `OUTSIDE_WRITE_LIMIT_{DOCS,DRAFTS,EVENTS}`: writes per rolling 24
+/// `OUTSIDE_WRITE_LIMIT_{DRAFTS,EVENTS}`: writes per rolling 24
 /// hours, per user. `0` turns that kind off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OutsideWriteLimits {
-    pub docs: u32,
     pub drafts: u32,
     pub events: u32,
-    /// `OUTSIDE_WRITE_HOURLY_DOCS` (JOB-16): Docs per rolling hour, on top of
-    /// the daily limit. `0` turns Docs off.
-    pub docs_hourly: u32,
 }
 
 impl Default for OutsideWriteLimits {
     fn default() -> Self {
         Self {
-            docs: 12,
             drafts: 30,
             events: 10,
-            docs_hourly: 5,
         }
     }
 }
@@ -317,10 +296,8 @@ impl OutsideWriteLimits {
                 .unwrap_or(default)
         };
         Self {
-            docs: read("OUTSIDE_WRITE_LIMIT_DOCS", d.docs),
             drafts: read("OUTSIDE_WRITE_LIMIT_DRAFTS", d.drafts),
             events: read("OUTSIDE_WRITE_LIMIT_EVENTS", d.events),
-            docs_hourly: read("OUTSIDE_WRITE_HOURLY_DOCS", d.docs_hourly),
         }
     }
 }
@@ -864,16 +841,6 @@ mod tests {
             ..prod(Some("a@example.com"))
         };
         assert!(test_logins_local.validate_startup().is_ok());
-
-        let same_folders = AppConfig {
-            google: GoogleConfig {
-                drive_output_folder_id: Some("f1".into()),
-                drive_projects_folder_id: Some("f1".into()),
-                ..GoogleConfig::default()
-            },
-            ..prod(Some("owner@household.invalid"))
-        };
-        assert!(same_folders.validate_startup().is_err());
     }
 
     #[test]

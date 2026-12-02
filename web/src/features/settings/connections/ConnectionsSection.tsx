@@ -1,6 +1,5 @@
 import type { ComponentType } from 'react';
 import { CaldavCard } from './CaldavCard';
-import { DriveFoldersCard } from './DriveFoldersCard';
 import { GoogleCard } from './GoogleCard';
 import { OutsideWritesCard } from './OutsideWritesCard';
 
@@ -15,7 +14,6 @@ export interface ConnectionCardEntry {
 export const CONNECTION_CARDS: readonly ConnectionCardEntry[] = [
   { id: 'settings-caldav', Component: CaldavCard },
   { id: 'settings-google', Component: GoogleCard },
-  { id: 'settings-drive-folders', Component: DriveFoldersCard },
   { id: 'settings-outside-writes', Component: OutsideWritesCard },
 ];
 

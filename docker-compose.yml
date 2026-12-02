@@ -24,8 +24,6 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/auth/google/callback}
-      GOOGLE_DRIVE_PROJECTS_FOLDER_ID: ${GOOGLE_DRIVE_PROJECTS_FOLDER_ID:-}
-      GOOGLE_DRIVE_OUTPUT_FOLDER_ID: ${GOOGLE_DRIVE_OUTPUT_FOLDER_ID:-}
       GOOGLE_SYNC_INTERVAL_HOURS: ${GOOGLE_SYNC_INTERVAL_HOURS:-12}
       RADICALE_URL: ${RADICALE_URL:-}
       RADICALE_USERNAME: ${RADICALE_USERNAME:-}
@@ -37,7 +35,7 @@ services:
       STATIC_DIR: /app/static
     volumes:
       - career_os_db:/var/lib/career-os
-      - ${DATA_DIR:-./example-data}:/data:ro
+      - ${DATA_DIR:-./example-data}:/data
     healthcheck:
       test: ["CMD", "/app/career-os-api", "--healthcheck"]
       interval: 30s

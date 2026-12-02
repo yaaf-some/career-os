@@ -1,5 +1,5 @@
-//! Writes the app makes outside itself (JOB-15 PR B): Google Docs, Gmail
-//! drafts, Calendar events and Linear issues.
+//! Writes the app makes outside itself (JOB-15 PR B): Gmail drafts and
+//! Calendar events.
 //!
 //! Every such write reserves a row first. The reservation counts the caller's
 //! rows of that kind in the last 24 hours (failures count too, so retries
@@ -9,8 +9,9 @@
 //! user's own database and are listed in Settings.
 //!
 //! JOB-16 adds, in this order before the daily check: the Google kill switch
-//! (`GOOGLE_WRITES_ENABLED`), a repeated `Idempotency-Key` (the first write's
-//! links come back instead of a second write), and the hourly Doc cap.
+//! (`GOOGLE_WRITES_ENABLED`) and a repeated `Idempotency-Key` (the first write's
+//! links come back instead of a second write). Historical `kind = 'doc'` rows
+//! remain safely readable in the audit feed.
 
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
@@ -26,17 +27,15 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    Doc,
     Draft,
     Event,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 3] = [Kind::Doc, Kind::Draft, Kind::Event];
+    pub const ALL: [Kind; 2] = [Kind::Draft, Kind::Event];
 
     pub fn as_str(self) -> &'static str {
         match self {
-            Kind::Doc => "doc",
             Kind::Draft => "draft",
             Kind::Event => "event",
         }
@@ -44,8 +43,6 @@ impl Kind {
 
     fn noun(self, n: u32) -> &'static str {
         match (self, n == 1) {
-            (Kind::Doc, true) => "Google Doc",
-            (Kind::Doc, false) => "Google Docs",
             (Kind::Draft, true) => "Gmail draft",
             (Kind::Draft, false) => "Gmail drafts",
             (Kind::Event, true) => "Calendar event",
@@ -56,47 +53,15 @@ impl Kind {
     pub fn limit(self, state: &AppState) -> u32 {
         let l = state.config.outside_write_limits;
         match self {
-            Kind::Doc => l.docs,
             Kind::Draft => l.drafts,
             Kind::Event => l.events,
         }
     }
 
-    /// Every remaining outside write kind goes to Google until EVO-25–27 replace Google.
+    /// Every remaining outside write kind goes to Google until EVO-26–27 replace Google.
     pub fn is_google(self) -> bool {
         true
     }
-}
-
-/// JOB-16: where new Docs go. Never the top of My Drive: with no output
-/// folder (the per-user overlay already drops one equal to the projects
-/// folder), Doc writes refuse with `409 OUTPUT_FOLDER_REQUIRED`.
-pub fn require_output_folder(state: &AppState) -> Result<String, AppError> {
-    state
-        .config
-        .google
-        .drive_output_folder_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .filter(|out| {
-            state
-                .config
-                .google
-                .drive_projects_folder_id
-                .as_deref()
-                .map(str::trim)
-                != Some(*out)
-        })
-        .map(str::to_string)
-        .ok_or_else(|| {
-            AppError::ConflictCode(
-                "OUTPUT_FOLDER_REQUIRED",
-                "Choose an output folder in Settings \u{2192} Connections first. \
-                 Docs are never created at the top of My Drive."
-                    .into(),
-            )
-        })
 }
 
 /// Refuses with `403 GOOGLE_WRITES_DISABLED` while the kill switch is off.
@@ -219,22 +184,6 @@ pub async fn reserve_keyed(
     if let Some(key) = key {
         if let Some(msg) = earlier_write(state, kind, key).await? {
             return Err(AppError::ConflictCode("ALREADY_WRITTEN", msg));
-        }
-    }
-    if kind == Kind::Doc {
-        let hourly = state.config.outside_write_limits.docs_hourly;
-        let used_hour = used_within(state, kind, 1).await?;
-        if used_hour + n > hourly {
-            let frees_at = next_free_at(state, kind, 1, used_hour + n - hourly).await?;
-            return Err(AppError::RateLimitedCode(
-                "OUTSIDE_WRITE_LIMIT",
-                format!(
-                    "Hourly limit reached: {hourly} {} per hour. This needs {n}; {} left. \
-                     The next one frees up at {frees_at}.",
-                    kind.noun(hourly),
-                    hourly.saturating_sub(used_hour)
-                ),
-            ));
         }
     }
     let used = used_today(state, kind).await?;
@@ -452,13 +401,13 @@ mod tests {
         db::init_pool,
     };
 
-    async fn state(docs: u32) -> AppState {
+    async fn state(drafts: u32) -> AppState {
         let pool = init_pool("sqlite::memory:").await.unwrap();
         AppState::for_test(
             pool,
             AppConfig {
                 outside_write_limits: OutsideWriteLimits {
-                    docs,
+                    drafts,
                     ..OutsideWriteLimits::default()
                 },
                 ..AppConfig::default()
@@ -474,35 +423,35 @@ mod tests {
     #[tokio::test]
     async fn counts_failures_releases_and_refuses_at_the_limit() {
         let st = state(3).await;
-        let r = reserve(&st, Kind::Doc, 2, Some("job-1"), "Tailor")
+        let r = reserve(&st, Kind::Draft, 2, Some("job-1"), "Outreach")
             .await
             .unwrap();
         r.done(
             0,
-            "Resume",
+            "Draft 1",
             Some("d1"),
-            Some("https://docs.google.com/document/d/d1"),
+            Some("https://mail.google.com/mail/#drafts/d1"),
         )
         .await;
-        r.failed(1, "drive said no").await;
-        assert_eq!(used_today(&st, Kind::Doc).await.unwrap(), 2);
+        r.failed(1, "gmail said no").await;
+        assert_eq!(used_today(&st, Kind::Draft).await.unwrap(), 2);
 
         // Needs 2 with only 1 left: refused before anything is written.
-        let err = reserve(&st, Kind::Doc, 2, None, "Tailor")
+        let err = reserve(&st, Kind::Draft, 2, None, "Outreach")
             .await
             .err()
             .unwrap();
         assert_eq!(code(err), "OUTSIDE_WRITE_LIMIT");
-        assert_eq!(used_today(&st, Kind::Doc).await.unwrap(), 2);
+        assert_eq!(used_today(&st, Kind::Draft).await.unwrap(), 2);
 
         // A slot never attempted stops counting.
-        let r = reserve(&st, Kind::Doc, 1, None, "Profile").await.unwrap();
+        let r = reserve(&st, Kind::Draft, 1, None, "Draft").await.unwrap();
         r.release_rest().await;
-        assert_eq!(used_today(&st, Kind::Doc).await.unwrap(), 2);
+        assert_eq!(used_today(&st, Kind::Draft).await.unwrap(), 2);
 
-        let r = reserve(&st, Kind::Doc, 1, None, "Profile").await.unwrap();
-        r.done(0, "Profile", None, None).await;
-        let err = reserve(&st, Kind::Doc, 1, None, "One more")
+        let r = reserve(&st, Kind::Draft, 1, None, "Draft").await.unwrap();
+        r.done(0, "Draft", None, None).await;
+        let err = reserve(&st, Kind::Draft, 1, None, "One more")
             .await
             .err()
             .unwrap();
@@ -511,7 +460,7 @@ mod tests {
             axum::http::StatusCode::TOO_MANY_REQUESTS
         );
         assert!(
-            err.to_string().contains("3 Google Docs per 24 hours"),
+            err.to_string().contains("3 Gmail drafts per 24 hours"),
             "{err}"
         );
 
@@ -520,18 +469,18 @@ mod tests {
 
         // Rows older than 24 hours stop counting.
         sqlx::query(
-            "UPDATE outside_writes SET created_at = '2020-01-01T00:00:00.000Z' WHERE kind = 'doc'",
+            "UPDATE outside_writes SET created_at = '2020-01-01T00:00:00.000Z' WHERE kind = 'draft'",
         )
         .execute(&st.pool)
         .await
         .unwrap();
-        assert_eq!(used_today(&st, Kind::Doc).await.unwrap(), 0);
+        assert_eq!(used_today(&st, Kind::Draft).await.unwrap(), 0);
     }
 
     #[tokio::test]
     async fn a_zero_limit_turns_a_kind_off() {
         let st = state(0).await;
-        let err = reserve(&st, Kind::Doc, 1, None, "x").await.err().unwrap();
+        let err = reserve(&st, Kind::Draft, 1, None, "x").await.err().unwrap();
         assert_eq!(code(err), "OUTSIDE_WRITE_LIMIT");
         let n: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM outside_writes")
             .fetch_one(&st.pool)
@@ -541,13 +490,20 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_list_shows_rows_and_usage() {
+    async fn the_list_shows_rows_usage_and_historical_doc_rows() {
         let st = state(12).await;
+        sqlx::query(
+            "INSERT INTO outside_writes (id, created_at, kind, title, status, target_url)
+             VALUES ('legacy-doc', '2026-11-01T00:00:00.000Z', 'doc', 'Legacy Google Doc', 'done', 'https://docs.google.com/document/d/old')",
+        )
+        .execute(&st.pool)
+        .await
+        .unwrap();
         let r = reserve(&st, Kind::Draft, 1, Some("job-9"), "Follow-up")
             .await
             .unwrap();
         r.done(0, "Follow-up", Some("draft-1"), None).await;
-        let r = reserve(&st, Kind::Doc, 1, None, "Never tried")
+        let r = reserve(&st, Kind::Event, 1, None, "Never tried")
             .await
             .unwrap();
         r.release_rest().await;
@@ -558,12 +514,16 @@ mod tests {
         .await
         .unwrap()
         .0;
-        assert_eq!(res.writes.len(), 1);
+        assert_eq!(res.writes.len(), 2);
         assert_eq!(res.writes[0].kind, "draft");
+        assert_eq!(res.writes[1].kind, "doc");
         let draft = res.usage.iter().find(|u| u.kind == Kind::Draft).unwrap();
-        assert_eq!((draft.used, draft.limit), (1, 30));
-        let doc = res.usage.iter().find(|u| u.kind == Kind::Doc).unwrap();
-        assert_eq!((doc.used, doc.limit), (0, 12));
+        assert_eq!((draft.used, draft.limit), (1, 12));
+        assert!(res
+            .usage
+            .iter()
+            .all(|u| u.kind != Kind::Draft || u.limit == 12));
+        assert_eq!(res.usage.len(), 2);
     }
 
     async fn rows(st: &AppState) -> i64 {
@@ -579,7 +539,7 @@ mod tests {
         let mut config = (*st.config).clone();
         config.google.writes_enabled = false;
         st.config = Arc::new(config);
-        for kind in [Kind::Doc, Kind::Draft, Kind::Event] {
+        for kind in [Kind::Draft, Kind::Event] {
             let err = reserve(&st, kind, 1, None, "x").await.err().unwrap();
             assert_eq!(code(err), "GOOGLE_WRITES_DISABLED");
         }
@@ -587,56 +547,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_hourly_cap_limits_docs_before_the_daily_one() {
-        let st = state(12).await;
-        let r = reserve(&st, Kind::Doc, 4, None, "Move").await.unwrap();
-        r.done(0, "a", None, None).await;
-        // 1 of 5 left this hour: a 2-Doc tailor is refused before either Doc.
-        let err = reserve(&st, Kind::Doc, 2, Some("job-1"), "Tailor")
-            .await
-            .err()
-            .unwrap();
-        assert!(err.to_string().contains("Hourly limit reached"), "{err}");
-        assert_eq!(code(err), "OUTSIDE_WRITE_LIMIT");
-        assert_eq!(rows(&st).await, 4);
-        assert!(reserve(&st, Kind::Doc, 1, None, "One").await.is_ok());
-        // Rows older than an hour stop counting toward the hourly cap only.
-        sqlx::query("UPDATE outside_writes SET created_at = ?1")
-            .bind(hours_ago(2))
-            .execute(&st.pool)
-            .await
-            .unwrap();
-        assert!(reserve(&st, Kind::Doc, 2, None, "Tailor").await.is_ok());
-        assert_eq!(used_today(&st, Kind::Doc).await.unwrap(), 7);
-    }
-
-    #[tokio::test]
     async fn a_repeated_key_returns_the_first_write() {
         let st = state(12).await;
-        let r = reserve_keyed(&st, Kind::Doc, 2, Some("job-1"), "Tailor", Some("k-1"))
+        let r = reserve_keyed(&st, Kind::Draft, 1, Some("job-1"), "Draft", Some("k-1"))
             .await
             .unwrap();
         r.done(
             0,
-            "Resume",
+            "Draft",
             Some("d1"),
-            Some("https://docs.google.com/document/d/d1"),
+            Some("https://mail.google.com/mail/#drafts/d1"),
         )
         .await;
-        r.done(
-            1,
-            "Cover",
-            Some("d2"),
-            Some("https://docs.google.com/document/d/d2"),
-        )
-        .await;
-        let err = reserve_keyed(&st, Kind::Doc, 2, Some("job-1"), "Tailor", Some("k-1"))
+        let err = reserve_keyed(&st, Kind::Draft, 1, Some("job-1"), "Draft", Some("k-1"))
             .await
             .err()
             .unwrap();
-        assert!(err.to_string().contains("document/d/d2"), "{err}");
+        assert!(err.to_string().contains("#drafts/d1"), "{err}");
         assert_eq!(code(err), "ALREADY_WRITTEN");
-        assert_eq!(rows(&st).await, 2);
+        assert_eq!(rows(&st).await, 1);
         // A failed write can be retried with the same key.
         let r = reserve_keyed(&st, Kind::Draft, 1, None, "Draft", Some("k-f"))
             .await
@@ -658,7 +587,7 @@ mod tests {
                 .is_ok()
         );
         assert!(
-            reserve_keyed(&st, Kind::Doc, 1, None, "Profile", Some("k-3"))
+            reserve_keyed(&st, Kind::Event, 1, None, "Reminder", Some("k-3"))
                 .await
                 .is_ok()
         );

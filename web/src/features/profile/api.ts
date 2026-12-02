@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { request } from '@/api/core';
 
-export interface FilesDoc {
-  artifact_id: string;
-  kind: 'resume_doc' | 'cover_doc' | 'jd_doc' | 'resume_pdf';
-  title: string;
-  url: string;
-  created_at: string;
+export interface FilesGroundingFlag {
+  doc: string;
+  item: string;
+  reason: string;
 }
 
 export interface FilesVersion {
@@ -14,9 +12,17 @@ export interface FilesVersion {
   number: number;
   label: string | null;
   tier: string;
+  provider: string;
+  model: string;
+  resume_title: string;
+  cover_letter_title: string;
+  resume_markdown: string;
+  cover_letter_markdown: string;
+  has_resume_edits: boolean;
+  has_cover_letter_edits: boolean;
+  grounding_flags: FilesGroundingFlag[];
   created_at: string;
-  resume: FilesDoc;
-  cover_letter: FilesDoc;
+  updated_at: string | null;
 }
 
 export interface FilesJob {
@@ -26,19 +32,16 @@ export interface FilesJob {
   archived: boolean;
   latest_at: string;
   versions: FilesVersion[];
-  loose_docs: FilesDoc[];
 }
 
 export interface FilesIndex {
   jobs: FilesJob[];
-  folders: { output_folder_url: string | null; projects_folder_url: string | null };
 }
 
 export function useFilesIndexQuery() {
   return useQuery({
     queryKey: ['files', 'index'],
     queryFn: () => request<FilesIndex>('/api/files'),
-    // Documents are made on job pages, so the list is read again on each visit.
     staleTime: 0,
   });
 }

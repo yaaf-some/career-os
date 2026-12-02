@@ -1,21 +1,20 @@
 import { useRouter } from '@tanstack/react-router';
-import { ExternalLink, FileText, Mail } from 'lucide-react';
+import { FileText, Mail, Printer } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import { describeAiError } from '@/api/client';
-import { Badge, Button, Input, Monogram, Notice, PaperSheet, Skeleton, ButtonLink } from '@/components/ui';
-import { useGoogleAccountEmail } from '@/features/settings/connections/api';
-import { withGoogleAccount } from '@/features/settings/connections/google';
-import { useFilesIndexQuery, type FilesDoc, type FilesJob } from '../api';
-import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
+import {
+  Badge,
+  Button,
+  Input,
+  Monogram,
+  Notice,
+  PaperSheet,
+  Skeleton,
+  usePrintDocument,
+} from '@/components/ui';
+import { useFilesIndexQuery, type FilesJob, type FilesVersion } from '../api';
 
 const PAGE_SIZE = 8;
-
-const KIND_LABELS: Record<FilesDoc['kind'], string> = {
-  resume_doc: 'Resume',
-  cover_doc: 'Cover letter',
-  jd_doc: 'Job description',
-  resume_pdf: 'Resume PDF',
-};
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
@@ -28,8 +27,11 @@ export function matchJobs(jobs: FilesJob[], query: string): FilesJob[] {
     const text = [
       job.company,
       job.title,
-      ...job.versions.flatMap((v) => [v.label ?? '', v.resume.title, v.cover_letter.title]),
-      ...job.loose_docs.map((d) => d.title),
+      ...job.versions.flatMap((v) => [
+        v.label ?? '',
+        v.resume_title,
+        v.cover_letter_title,
+      ]),
     ]
       .join(' ')
       .toLowerCase();
@@ -37,31 +39,13 @@ export function matchJobs(jobs: FilesJob[], query: string): FilesJob[] {
   });
 }
 
-function DocLink({ doc, email, name }: { doc: FilesDoc; email: string | null; name: string }) {
-  const Icon = doc.kind === 'cover_doc' ? Mail : FileText;
-  const label = KIND_LABELS[doc.kind] ?? 'Document';
-  // Only web links: a stored address is never trusted to be one.
-  if (!safeHttpUrl(doc.url, { httpsOnly: true })) {
-    return <span className="text-xs text-muted">{label}: no link saved</span>;
-  }
-  return (
-    <ButtonLink
-      href={withGoogleAccount(doc.url, email)}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Open ${label.toLowerCase()}, ${name}`}
-      title={doc.title}
-      variant="tonal"
-      size="sm"
-    >
-      <Icon className="h-4 w-4" />
-      {label}
-      <ExternalLink className="h-4 w-4" />
-    </ButtonLink>
-  );
-}
-
-function JobDocs({ job, email }: { job: FilesJob; email: string | null }) {
+function JobDocs({
+  job,
+  onPrint,
+}: {
+  job: FilesJob;
+  onPrint: (title: string, markdown: string) => void;
+}) {
   const router = useRouter({ warn: false });
   const openDocuments = (e: MouseEvent) => {
     if (!router || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -94,58 +78,71 @@ function JobDocs({ job, email }: { job: FilesJob; email: string | null }) {
         </a>
 
         {job.versions.length > 0 ? (
-          <ul className="space-y-2">
-            {job.versions.map((version) => {
-              const name = `${job.title} at ${job.company}, version ${version.number}`;
-              return (
-                <li
-                  key={version.run_id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2"
-                >
-                  <span className="min-w-0 break-words text-xs text-secondary">
-                    <span className="font-medium">v{version.number}</span>
-                    {version.label ? ` · ${version.label}` : ''} · {day(version.created_at)}
-                  </span>
-                  <span className="flex flex-wrap gap-2">
-                    <DocLink doc={version.resume} email={email} name={name} />
-                    <DocLink doc={version.cover_letter} email={email} name={name} />
-                  </span>
-                </li>
-              );
-            })}
+          <ul className="divide-y divide-hairline">
+            {job.versions.map((version: FilesVersion) => (
+              <li
+                key={version.run_id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-secondary">
+                    <span className="font-medium text-primary">v{version.number}</span>
+                    {version.label ? <span>· {version.label}</span> : null}
+                    <span>· {day(version.updated_at ?? version.created_at)}</span>
+                    {version.has_resume_edits || version.has_cover_letter_edits ? (
+                      <Badge variant="success">Edited</Badge>
+                    ) : null}
+                    {version.grounding_flags.length > 0 ? (
+                      <Badge variant="warning">Review flagged</Badge>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="tonal"
+                    aria-label={`Print resume for ${job.company} v${version.number}`}
+                    onClick={() => onPrint(version.resume_title, version.resume_markdown)}
+                  >
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                    <Printer className="h-4 w-4" aria-hidden="true" />
+                    <span>Resume PDF</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="tonal"
+                    aria-label={`Print cover letter for ${job.company} v${version.number}`}
+                    onClick={() =>
+                      onPrint(version.cover_letter_title, version.cover_letter_markdown)
+                    }
+                  >
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                    <Printer className="h-4 w-4" aria-hidden="true" />
+                    <span>Cover letter PDF</span>
+                  </Button>
+                  <a
+                    href={`/jobs/${encodeURIComponent(job.job_id)}?tab=documents`}
+                    onClick={openDocuments}
+                    className="tap-control px-2 text-xs font-medium text-accent-strong hover:underline"
+                  >
+                    Edit in job
+                  </a>
+                </div>
+              </li>
+            ))}
           </ul>
-        ) : null}
-
-        {job.loose_docs.length > 0 ? (
-          <details className="border-t border-hairline pt-2 text-xs">
-            <summary className="cursor-pointer py-1 font-medium text-warn">
-              {job.loose_docs.length} not part of any version
-            </summary>
-            <p className="py-1 text-muted">
-              Usually left by a run that did not finish. Check one before you use it. You can remove
-              it from the list on the job&apos;s Documents tab.
-            </p>
-            <ul className="space-y-2">
-              {job.loose_docs.map((doc) => (
-                <li key={doc.artifact_id} className="flex flex-wrap items-center gap-2">
-                  <DocLink doc={doc} email={email} name={`${doc.title}, not part of a version`} />
-                  <span className="min-w-0 break-words text-secondary">
-                    {doc.title}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </details>
         ) : null}
       </PaperSheet>
     </li>
   );
 }
 
-/** Resumes and cover letters Career OS has created, grouped by job. */
+/** Resumes and cover letters saved per job, ready to print or open in the live editor. */
 export function GeneratedDocsPanel() {
   const query = useFilesIndexQuery();
-  const email = useGoogleAccountEmail();
+  const { printDocument, printPortal } = usePrintDocument();
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
   const jobs = query.data?.jobs ?? [];
@@ -154,6 +151,7 @@ export function GeneratedDocsPanel() {
 
   return (
     <section className="space-y-2" data-testid="generated-docs">
+      {printPortal}
       <div className="flex items-center justify-between gap-2 px-1 text-xs font-medium text-muted">
         <h2>Resumes and cover letters</h2>
         {jobs.length > 0 ? (
@@ -172,7 +170,7 @@ export function GeneratedDocsPanel() {
         <Skeleton className="h-32 w-full" />
       ) : jobs.length === 0 ? (
         <PaperSheet className="px-4 py-4 text-sm text-secondary">
-          Nothing yet. Open a job and use its Documents tab to make a tailored resume and cover
+          Nothing yet. Open a job and use its Documents tab to tailor or draft a resume and cover
           letter.
         </PaperSheet>
       ) : (
@@ -185,14 +183,14 @@ export function GeneratedDocsPanel() {
               setLimit(PAGE_SIZE);
             }}
             aria-label="Search generated documents"
-            placeholder="Search by company, role or file name"
+            placeholder="Search by company, role or version name"
           />
           {matches.length === 0 ? (
             <p className="px-1 py-3 text-sm text-muted">No documents match.</p>
           ) : (
             <ul className="space-y-2">
               {matches.slice(0, limit).map((job) => (
-                <JobDocs key={job.job_id} job={job} email={email} />
+                <JobDocs key={job.job_id} job={job} onPrint={printDocument} />
               ))}
             </ul>
           )}

@@ -1,5 +1,5 @@
-pub mod drive_docs;
 pub mod rules;
+pub mod store;
 pub mod yaml;
 
 use std::{collections::BTreeMap, fs, path::Path};
@@ -166,6 +166,8 @@ pub struct MarkdownFrontmatter {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
     pub status: Option<String>,
     #[serde(default)]
     pub priority: Option<String>,
@@ -185,8 +187,12 @@ pub struct MarkdownFrontmatter {
 pub struct ProfileFileRecord {
     pub name: String,
     pub path: String,
+    pub slug: Option<String>,
+    pub sha256: String,
     pub frontmatter: MarkdownFrontmatter,
     pub body: String,
+    pub digest_md: Option<String>,
+    pub triage_digest: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -226,12 +232,42 @@ pub struct LoadedProfile {
 }
 
 /// The profile every feature should use: the `DATA_DIR` files, with app rules
-/// and linked Google Docs taking their place where they exist.
+/// applied and matching local `project_doc_digests` attached where `source_sha256` matches disk.
 pub async fn load_effective_profile(pool: &sqlx::SqlitePool, data_dir: &Path) -> LoadedProfile {
     let mut profile = load_profile(data_dir);
     rules::apply(pool, &mut profile).await;
-    drive_docs::apply(pool, &mut profile).await;
+    attach_project_digests(pool, &mut profile).await;
     profile
+}
+
+async fn attach_project_digests(pool: &sqlx::SqlitePool, profile: &mut LoadedProfile) {
+    if profile.projects.is_empty() {
+        return;
+    }
+    let rows: Vec<(String, String, String, Option<String>)> = match sqlx::query_as(
+        "SELECT slug, source_sha256, digest_md, triage_digest FROM project_doc_digests",
+    )
+    .fetch_all(pool)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(err) => {
+            tracing::warn!(error = %err, "failed reading project_doc_digests");
+            return;
+        }
+    };
+    for proj in &mut profile.projects {
+        let Some(slug) = proj.slug.as_deref() else {
+            continue;
+        };
+        if let Some((_, sha, digest_md, triage_digest)) = rows.iter().find(|(s, _, _, _)| s == slug)
+        {
+            if sha == &proj.sha256 {
+                proj.digest_md = Some(digest_md.clone());
+                proj.triage_digest = triage_digest.clone();
+            }
+        }
+    }
 }
 
 /// Parses optional leading `--- ... ---` YAML frontmatter from Markdown.
@@ -315,6 +351,15 @@ fn heading_level(trimmed: &str) -> Option<usize> {
     }
 }
 
+fn non_empty_lines(markdown: &str) -> usize {
+    markdown.lines().filter(|l| !l.trim().is_empty()).count()
+}
+
+/// How many non-empty lines are excluded as TBD.
+pub fn count_tbd_lines(markdown: &str) -> usize {
+    non_empty_lines(markdown).saturating_sub(non_empty_lines(&strip_tbd_sections(markdown)))
+}
+
 fn contains_tbd_marker(heading: &str) -> bool {
     let lower = heading.to_ascii_lowercase();
     lower.contains("tbd") || lower.contains("status: tbd")
@@ -327,6 +372,10 @@ fn read_yaml_file<T: for<'de> Deserialize<'de>>(
     files: &mut Vec<ProfileFileStatus>,
     warnings: &mut Vec<String>,
 ) -> Option<T> {
+    if let Err(err) = store::check_not_symlink(path) {
+        warnings.push(format!("{rel_path}: {err}"));
+        return None;
+    }
     let raw = match fs::read_to_string(path) {
         Ok(s) => s,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
@@ -385,14 +434,27 @@ fn read_markdown_file(
     path: &Path,
     default_name: &str,
     rel_path: &str,
+    slug: Option<String>,
     files: &mut Vec<ProfileFileStatus>,
     warnings: &mut Vec<String>,
 ) -> Option<ProfileFileRecord> {
-    let raw = match fs::read_to_string(path) {
-        Ok(s) => s,
+    if let Err(err) = store::check_not_symlink(path) {
+        warnings.push(format!("{rel_path}: {err}"));
+        return None;
+    }
+    let bytes = match fs::read(path) {
+        Ok(b) => b,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return None,
         Err(err) => {
             warnings.push(format!("failed reading {rel_path}: {err}"));
+            return None;
+        }
+    };
+    let sha256 = store::sha256_hex(&bytes);
+    let raw = match String::from_utf8(bytes) {
+        Ok(s) => s,
+        Err(err) => {
+            warnings.push(format!("invalid UTF-8 in {rel_path}: {err}"));
             return None;
         }
     };
@@ -410,7 +472,11 @@ fn read_markdown_file(
         .status
         .clone()
         .unwrap_or_else(|| "unspecified".to_string());
-    let name = fm.name.clone().unwrap_or_else(|| default_name.to_string());
+    let name = fm
+        .name
+        .clone()
+        .or_else(|| fm.title.clone())
+        .unwrap_or_else(|| default_name.to_string());
 
     files.push(ProfileFileStatus {
         name: name.clone(),
@@ -423,8 +489,12 @@ fn read_markdown_file(
     Some(ProfileFileRecord {
         name,
         path: rel_path.to_string(),
+        slug,
+        sha256,
         frontmatter: fm,
         body: body.trim().to_string(),
+        digest_md: None,
+        triage_digest: None,
     })
 }
 
@@ -433,6 +503,17 @@ fn read_markdown_file(
 pub fn load_profile(data_dir: &Path) -> LoadedProfile {
     let profile_dir = data_dir.join("profile");
     let data_dir_str = data_dir.display().to_string();
+
+    if store::check_not_symlink(data_dir).is_err()
+        || store::check_not_symlink(&profile_dir).is_err()
+    {
+        return LoadedProfile {
+            loaded: false,
+            data_dir: data_dir_str,
+            warnings: vec!["refusing symlink in profile directory".to_string()],
+            ..LoadedProfile::default()
+        };
+    }
 
     if !profile_dir.is_dir() {
         return LoadedProfile {
@@ -467,6 +548,7 @@ pub fn load_profile(data_dir: &Path) -> LoadedProfile {
         &profile_dir.join("identity.md"),
         "identity",
         "profile/identity.md",
+        None,
         &mut files,
         &mut warnings,
     );
@@ -474,6 +556,7 @@ pub fn load_profile(data_dir: &Path) -> LoadedProfile {
         &profile_dir.join("psych-and-vibe.md"),
         "psych-and-vibe",
         "profile/psych-and-vibe.md",
+        None,
         &mut files,
         &mut warnings,
     );
@@ -481,13 +564,16 @@ pub fn load_profile(data_dir: &Path) -> LoadedProfile {
         &profile_dir.join("experience.md"),
         "experience",
         "profile/experience.md",
+        None,
         &mut files,
         &mut warnings,
     );
 
     let mut projects = Vec::new();
     let projects_dir = profile_dir.join("projects");
-    if projects_dir.is_dir() {
+    if let Err(err) = store::check_not_symlink(&projects_dir) {
+        warnings.push(format!("profile/projects: {err}"));
+    } else if projects_dir.is_dir() {
         match fs::read_dir(&projects_dir) {
             Ok(entries) => {
                 let mut paths: Vec<_> = entries
@@ -500,9 +586,13 @@ pub fn load_profile(data_dir: &Path) -> LoadedProfile {
                         .file_name()
                         .and_then(|s| s.to_str())
                         .unwrap_or("project.md");
+                    let stem = path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .map(str::to_string);
                     let rel = format!("profile/projects/{fname}");
                     if let Some(rec) =
-                        read_markdown_file(&path, fname, &rel, &mut files, &mut warnings)
+                        read_markdown_file(&path, fname, &rel, stem, &mut files, &mut warnings)
                     {
                         projects.push(rec);
                     }
@@ -805,20 +895,27 @@ impl LoadedProfile {
             let mut lines = vec!["## Key Projects".to_string()];
             for p in active_projects {
                 let clean = strip_tbd_sections(&p.body);
-                let one_liner = extract_markdown_section(&clean, "One-Liner")
-                    .unwrap_or_else(|| truncate_chars(&clean, 240));
+                let summary = p
+                    .triage_digest
+                    .as_deref()
+                    .filter(|s| !s.trim().is_empty())
+                    .map(str::to_string)
+                    .unwrap_or_else(|| {
+                        extract_markdown_section(&clean, "One-Liner")
+                            .unwrap_or_else(|| truncate_chars(&clean, 240))
+                    });
                 let wip_tag = if p.frontmatter.wip == Some(true) {
                     " [WIP]"
                 } else {
                     ""
                 };
-                lines.push(format!("- **{}{wip_tag}:** {one_liner}", p.name));
+                lines.push(format!("- **{}{wip_tag}:** {summary}", p.name));
             }
             sections.push(lines.join("\n"));
         }
 
         if !cached_doc_digests.is_empty() {
-            let mut lines = vec!["## Synced Google Drive Project Cards".to_string()];
+            let mut lines = vec!["## Project Digests".to_string()];
             for digest in cached_doc_digests {
                 lines.push(format!("- {digest}"));
             }
@@ -889,7 +986,7 @@ impl LoadedProfile {
 
         for (title, raw_md) in cached_docs {
             parts.push(format!(
-                "## Synced Project Report (Google Doc): {title}\n{}",
+                "## Project Digest: {title}\n{}",
                 truncate_chars(raw_md.trim(), 2_500)
             ));
         }
@@ -1012,7 +1109,7 @@ impl LoadedProfile {
             let clean = strip_tbd_sections(raw_md.trim());
             if !clean.is_empty() {
                 parts.push(format!(
-                    "## Synced Project Report: {title} (source_file: project_doc:{title})\n{}",
+                    "## Project Report: {title} (source_file: project_doc:{title})\n{}",
                     truncate_chars(&clean, 3_000)
                 ));
             }
@@ -1199,6 +1296,55 @@ not_my_lane:
         assert!(!tailor_dossier.contains("Aerospace MBSE"));
         assert!(!tailor_dossier.contains("Secret TBD Project"));
         assert!(!tailor_dossier.contains("secret undecided timeline"));
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn attaches_local_project_doc_digest_only_when_sha256_matches() {
+        let pool = crate::db::init_pool("sqlite::memory:").await.unwrap();
+        let root = temp_profile_dir("digest-cache");
+        let proj_path = root.join("profile/projects/alpha.md");
+        let bytes = b"---\nname: Alpha\nstatus: verified\n---\n\nBuilt Alpha.";
+        fs::write(&proj_path, bytes).unwrap();
+        let sha = store::sha256_hex(bytes);
+
+        sqlx::query(
+            "INSERT INTO project_doc_digests (slug, title, source_sha256, digest_md, triage_digest)
+             VALUES ('alpha', 'Alpha', ?1, 'Cached digest md', 'Cached triage card')",
+        )
+        .bind(&sha)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let effective = load_effective_profile(&pool, &root).await;
+        assert_eq!(
+            effective.projects[0].digest_md.as_deref(),
+            Some("Cached digest md")
+        );
+        assert_eq!(
+            effective.projects[0].triage_digest.as_deref(),
+            Some("Cached triage card")
+        );
+        assert!(effective
+            .build_triage_digest(&[])
+            .unwrap()
+            .contains("Cached triage card"));
+
+        // Modifying disk invalidates stale digest attachment cleanly.
+        fs::write(
+            &proj_path,
+            b"---\nname: Alpha\nstatus: verified\n---\n\nEdited Alpha.",
+        )
+        .unwrap();
+        let stale = load_effective_profile(&pool, &root).await;
+        assert!(stale.projects[0].digest_md.is_none());
+        assert!(stale.projects[0].triage_digest.is_none());
+        assert!(stale
+            .build_triage_digest(&[])
+            .unwrap()
+            .contains("Edited Alpha."));
 
         let _ = fs::remove_dir_all(root);
     }

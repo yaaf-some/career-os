@@ -1,39 +1,39 @@
-//! Index of generated documents and linked folders (unit 10). Read-only: it
-//! lists what the app has recorded and never calls Drive.
+//! Index of tailored and manual job documents (EVO-25).
+//! Lists saved `tailor_runs` grouped by job with effective Markdown and edit state.
 
-use crate::state::UserState;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use axum::Json;
 use serde::Serialize;
 use sqlx::FromRow;
 use utoipa::ToSchema;
 
-use crate::{error::AppError, routes::tailor::held_artifacts, state::AppState};
-
-const DRIVE_FOLDER_URL: &str = "https://drive.google.com/drive/folders/";
+use crate::{
+    ai::grounding::GroundingFlag,
+    error::AppError,
+    state::{AppState, UserState},
+};
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub struct FilesDoc {
-    pub artifact_id: String,
-    /// `resume_doc`, `cover_doc`, `jd_doc` or `resume_pdf`.
-    pub kind: String,
-    pub title: String,
-    pub url: String,
-    pub created_at: String,
-}
-
-/// One tailor run: a resume and a cover letter.
-#[derive(Debug, Serialize, ToSchema)]
 pub struct FilesVersion {
     pub run_id: String,
-    /// 1 for the job's first version, as on its Documents tab.
+    /// 1 for the job's first version, matching the job's Documents tab.
     pub number: i64,
     pub label: Option<String>,
     pub tier: String,
+    pub provider: String,
+    pub model: String,
+    pub resume_title: String,
+    pub cover_letter_title: String,
+    /// Effective resume Markdown (`edited_resume_md ?? resume_md`).
+    pub resume_markdown: String,
+    /// Effective cover letter Markdown (`edited_cover_letter_md ?? cover_letter_md`).
+    pub cover_letter_markdown: String,
+    pub has_resume_edits: bool,
+    pub has_cover_letter_edits: bool,
+    pub grounding_flags: Vec<GroundingFlag>,
     pub created_at: String,
-    pub resume: FilesDoc,
-    pub cover_letter: FilesDoc,
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -42,143 +42,94 @@ pub struct FilesJob {
     pub company: String,
     pub title: String,
     pub archived: bool,
-    /// When the newest document listed here was made.
+    /// Timestamp of the most recently created or edited document for this job.
     pub latest_at: String,
     /// Newest first.
     pub versions: Vec<FilesVersion>,
-    /// Documents that belong to no version (usually left by a failed run), newest first.
-    pub loose_docs: Vec<FilesDoc>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct FilesFolders {
-    /// Where tailored Docs are created, when a folder is configured.
-    pub output_folder_url: Option<String>,
-    /// The Project Reports folder the app reads, when configured.
-    pub projects_folder_url: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct FilesIndexResponse {
-    /// Jobs with documents, the most recently written first.
+    /// Jobs with tailored or manual document versions, most recently updated first.
     pub jobs: Vec<FilesJob>,
-    pub folders: FilesFolders,
 }
 
 #[derive(FromRow)]
-struct ArtifactRow {
-    artifact_id: String,
+struct FileRunRow {
+    run_id: String,
     job_id: String,
-    kind: String,
-    title: String,
-    url: String,
-    created_at: String,
     company: String,
     job_title: String,
     archived_at: Option<String>,
-}
-
-#[derive(FromRow)]
-struct RunRow {
-    id: String,
-    job_id: String,
     label: Option<String>,
     tier: String,
+    provider: String,
+    model: String,
+    resume_title: String,
+    cover_letter_title: String,
+    resume_markdown: String,
+    cover_letter_markdown: String,
+    has_resume_edits: bool,
+    has_cover_letter_edits: bool,
+    grounding_flags_json: Option<String>,
     created_at: String,
-    /// Null while a flagged version waits for export (EVO-10).
-    resume_artifact_id: Option<String>,
-    cover_artifact_id: Option<String>,
+    updated_at: Option<String>,
 }
 
-fn folder_url(id: Option<&str>) -> Option<String> {
-    let id = id?;
-    let safe = !id.is_empty()
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
-    safe.then(|| format!("{DRIVE_FOLDER_URL}{id}"))
-}
-
-/// `artifacts` newest first; `runs` oldest first within each job. Jobs come out
-/// in the order their newest artifact appears.
-fn group_by_job(
-    artifacts: Vec<ArtifactRow>,
-    runs: Vec<RunRow>,
-    held: &HashSet<String>,
-) -> Vec<FilesJob> {
+fn group_runs_by_job(rows: Vec<FileRunRow>) -> Vec<FilesJob> {
     let mut jobs: Vec<FilesJob> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
-    let mut docs: HashMap<String, FilesDoc> = HashMap::new();
-    let mut order: Vec<(String, usize)> = Vec::new();
 
-    for row in artifacts {
-        if held.contains(&row.artifact_id) {
-            continue;
-        }
-        let at = *index.entry(row.job_id).or_insert_with_key(|job_id| {
+    // Rows arrive oldest-first per job so numbering matches the job's Documents tab.
+    for row in rows {
+        let activity_at = row
+            .updated_at
+            .clone()
+            .unwrap_or_else(|| row.created_at.clone());
+        let at = *index.entry(row.job_id.clone()).or_insert_with(|| {
             jobs.push(FilesJob {
-                job_id: job_id.clone(),
-                company: row.company,
-                title: row.job_title,
+                job_id: row.job_id.clone(),
+                company: row.company.clone(),
+                title: row.job_title.clone(),
                 archived: row.archived_at.is_some(),
-                latest_at: row.created_at.clone(),
+                latest_at: activity_at.clone(),
                 versions: Vec::new(),
-                loose_docs: Vec::new(),
             });
             jobs.len() - 1
         });
-        order.push((row.artifact_id.clone(), at));
-        docs.insert(
-            row.artifact_id.clone(),
-            FilesDoc {
-                artifact_id: row.artifact_id,
-                kind: row.kind,
-                title: row.title,
-                url: row.url,
-                created_at: row.created_at,
-            },
-        );
+        let job = &mut jobs[at];
+        if activity_at > job.latest_at {
+            job.latest_at = activity_at;
+        }
+        let number = (job.versions.len() + 1) as i64;
+        let grounding_flags = row
+            .grounding_flags_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str(raw).ok())
+            .unwrap_or_default();
+        job.versions.push(FilesVersion {
+            run_id: row.run_id,
+            number,
+            label: row.label,
+            tier: row.tier,
+            provider: row.provider,
+            model: row.model,
+            resume_title: row.resume_title,
+            cover_letter_title: row.cover_letter_title,
+            resume_markdown: row.resume_markdown,
+            cover_letter_markdown: row.cover_letter_markdown,
+            has_resume_edits: row.has_resume_edits,
+            has_cover_letter_edits: row.has_cover_letter_edits,
+            grounding_flags,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        });
     }
 
-    // Numbered like the Documents tab: oldest run is 1.
-    let mut numbers: HashMap<String, i64> = HashMap::new();
-    let mut used: HashSet<String> = HashSet::new();
-    for run in runs {
-        let Some(&at) = index.get(&run.job_id) else {
-            continue;
-        };
-        // Every run counts, so numbers match even when one has no Docs yet.
-        let number = numbers.entry(run.job_id).or_insert(0);
-        *number += 1;
-        let (Some(resume_id), Some(cover_id)) = (run.resume_artifact_id, run.cover_artifact_id)
-        else {
-            continue;
-        };
-        let (Some(resume), Some(cover)) = (docs.get(&resume_id), docs.get(&cover_id)) else {
-            continue;
-        };
-        jobs[at].versions.push(FilesVersion {
-            run_id: run.id,
-            number: *number,
-            label: run.label,
-            tier: run.tier,
-            created_at: run.created_at,
-            resume: resume.clone(),
-            cover_letter: cover.clone(),
-        });
-        used.insert(resume_id);
-        used.insert(cover_id);
-    }
     for job in &mut jobs {
         job.versions.reverse();
     }
-    for (id, at) in order {
-        if !used.contains(&id) {
-            if let Some(doc) = docs.remove(&id) {
-                jobs[at].loose_docs.push(doc);
-            }
-        }
-    }
+    jobs.sort_by(|a, b| b.latest_at.cmp(&a.latest_at));
     jobs
 }
 
@@ -186,63 +137,52 @@ fn group_by_job(
     get,
     path = "/api/files",
     responses(
-        (status = 200, description = "Every generated document by job, and the linked Drive folders", body = FilesIndexResponse)
+        (status = 200, description = "Tailored and manual document versions grouped by job", body = FilesIndexResponse)
     ),
-    tag = "files"
+    tag = "jobs"
 )]
-pub async fn files_index(
-    UserState(state): UserState,
-) -> Result<Json<FilesIndexResponse>, AppError> {
-    // Read on both sides of the queries: a run may record a Doc or finish meanwhile.
-    let mut held = held_artifacts();
-    let artifacts = sqlx::query_as::<_, ArtifactRow>(
+pub async fn get_files(UserState(state): UserState) -> Result<Json<FilesIndexResponse>, AppError> {
+    let rows = sqlx::query_as::<_, FileRunRow>(
         r#"
-        SELECT a.id AS artifact_id, a.job_id, a.kind, a.title, a.drive_url AS url, a.created_at,
-               j.company, j.title AS job_title, j.archived_at
-        FROM drive_artifacts a
-        JOIN jobs j ON j.id = a.job_id
-        ORDER BY a.created_at DESC, a.rowid DESC
+        SELECT r.id AS run_id,
+               r.job_id,
+               j.company,
+               j.title AS job_title,
+               j.archived_at,
+               r.label,
+               r.tier,
+               r.provider,
+               r.model,
+               COALESCE(r.resume_title, ra.title, 'Resume') AS resume_title,
+               COALESCE(r.cover_letter_title, ca.title, 'Cover Letter') AS cover_letter_title,
+               COALESCE(r.edited_resume_md, r.resume_md) AS resume_markdown,
+               COALESCE(r.edited_cover_letter_md, r.cover_letter_md) AS cover_letter_markdown,
+               (r.edited_resume_md IS NOT NULL) AS has_resume_edits,
+               (r.edited_cover_letter_md IS NOT NULL) AS has_cover_letter_edits,
+               r.grounding_flags_json,
+               r.created_at,
+               r.updated_at
+        FROM tailor_runs r
+        JOIN jobs j ON j.id = r.job_id
+        LEFT JOIN drive_artifacts ra ON ra.id = r.resume_artifact_id
+        LEFT JOIN drive_artifacts ca ON ca.id = r.cover_artifact_id
+        ORDER BY r.created_at ASC, r.rowid ASC
         "#,
     )
     .fetch_all(&state.pool)
     .await?;
-    held.extend(held_artifacts());
-    let runs = sqlx::query_as::<_, RunRow>(
-        r#"
-        SELECT id, job_id, label, tier, created_at, resume_artifact_id, cover_artifact_id
-        FROM tailor_runs
-        ORDER BY job_id, created_at ASC, rowid ASC
-        "#,
-    )
-    .fetch_all(&state.pool)
-    .await?;
-    // A Doc that already belongs to a version is never hidden.
-    for run in &runs {
-        for id in [&run.resume_artifact_id, &run.cover_artifact_id]
-            .into_iter()
-            .flatten()
-        {
-            held.remove(id);
-        }
-    }
 
     Ok(Json(FilesIndexResponse {
-        jobs: group_by_job(artifacts, runs, &held),
-        folders: FilesFolders {
-            output_folder_url: folder_url(state.config.google.drive_output_folder_id.as_deref()),
-            projects_folder_url: folder_url(
-                state.config.google.drive_projects_folder_id.as_deref(),
-            ),
-        },
+        jobs: group_runs_by_job(rows),
     }))
 }
 
 pub fn router() -> axum::Router<AppState> {
-    axum::Router::new().route("/api/files", axum::routing::get(files_index))
+    axum::Router::new().route("/api/files", axum::routing::get(get_files))
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(files_index))]
+#[openapi(paths(get_files))]
 pub struct Doc;
 
 #[cfg(test)]
@@ -252,101 +192,52 @@ mod tests {
     use super::*;
     use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool};
 
-    async fn exec(state: &AppState, sql: &'static str) {
-        sqlx::query(sql).execute(&state.pool).await.unwrap();
-    }
-
-    async fn state(config: AppConfig) -> AppState {
+    #[tokio::test]
+    async fn files_groups_versions_newest_first_with_effective_markdown() {
         let pool = init_pool("sqlite::memory:").await.unwrap();
-        AppState::for_test(pool, config, Arc::new(MockAiProvider))
-    }
-
-    #[tokio::test]
-    async fn empty_index_has_no_folders_without_config() {
-        let res = files_index(UserState(state(AppConfig::default()).await))
-            .await
-            .unwrap()
-            .0;
-        assert!(res.jobs.is_empty());
-        assert!(res.folders.output_folder_url.is_none());
-        assert!(res.folders.projects_folder_url.is_none());
-    }
-
-    #[test]
-    fn folder_urls_are_built_only_from_plain_ids() {
-        assert_eq!(
-            folder_url(Some("abc-123_X")).as_deref(),
-            Some("https://drive.google.com/drive/folders/abc-123_X")
-        );
-        for bad in [None, Some(""), Some("a/b"), Some("a?x=1"), Some("a b")] {
-            assert!(folder_url(bad).is_none(), "{bad:?}");
-        }
-    }
-
-    #[tokio::test]
-    async fn groups_versions_by_job_and_marks_loose_docs() {
-        let mut config = AppConfig::default();
-        config.google.drive_output_folder_id = Some("outfolder".into());
-        let st = state(config).await;
-        exec(
-            &st,
-            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status) VALUES
-             ('j1','k1','https://example.com/1','Acme','Engineer','manual','shortlisted'),
-             ('j2','k2','https://example.com/2','Globex','Analyst','manual','shortlisted'),
-             ('j3','k3','https://example.com/3','NoDocs','Role','manual','shortlisted')",
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, archived_at) VALUES
+             ('j1', 'k1', 'https://jobs.example.com/1', 'Example Co', 'Staff Engineer', 'manual', NULL),
+             ('j2', 'k2', 'https://jobs.example.com/2', 'Archive Co', 'Engineer', 'manual', '2026-01-01T00:00:00Z')",
         )
-        .await;
-        exec(
-            &st,
-            "INSERT INTO drive_artifacts (id, job_id, kind, drive_file_id, drive_url, title, created_at) VALUES
-             ('r1','j1','resume_doc','f1','https://docs.google.com/d/f1','R1','2026-01-01T00:00:00Z'),
-             ('c1','j1','cover_doc','f2','https://docs.google.com/d/f2','C1','2026-01-01T00:00:01Z'),
-             ('r2','j1','resume_doc','f3','https://docs.google.com/d/f3','R2','2026-01-03T00:00:00Z'),
-             ('c2','j1','cover_doc','f4','https://docs.google.com/d/f4','C2','2026-01-03T00:00:01Z'),
-             ('x1','j1','resume_doc','f5','https://docs.google.com/d/f5','Left over','2026-01-02T00:00:00Z'),
-             ('y1','j2','cover_doc','f6','https://docs.google.com/d/f6','Only','2026-01-05T00:00:00Z')",
-        )
-        .await;
-        exec(
-            &st,
-            "INSERT INTO tailor_runs (id, job_id, tier, provider, model, resume_artifact_id, cover_artifact_id, resume_md, cover_letter_md, grounded_bullets_json, created_at) VALUES
-             ('run1','j1','balanced','p','m','r1','c1','a','b','[]','2026-01-01T00:00:02Z'),
-             ('run2','j1','deep','p','m','r2','c2','a','b','[]','2026-01-03T00:00:02Z')",
-        )
-        .await;
+        .execute(&pool)
+        .await
+        .unwrap();
 
-        let res = files_index(UserState(st)).await.unwrap().0;
-        let ids: Vec<&str> = res.jobs.iter().map(|j| j.job_id.as_str()).collect();
-        assert_eq!(ids, ["j2", "j1"]);
-        let j1 = &res.jobs[1];
-        let numbers: Vec<i64> = j1.versions.iter().map(|v| v.number).collect();
-        assert_eq!(numbers, [2, 1]);
-        assert_eq!(j1.versions[0].resume.title, "R2");
-        assert_eq!(j1.versions[0].cover_letter.title, "C2");
-        assert_eq!(j1.loose_docs.len(), 1);
-        assert_eq!(j1.loose_docs[0].artifact_id, "x1");
-        assert!(res.jobs[0].versions.is_empty());
-        assert_eq!(res.jobs[0].loose_docs.len(), 1);
-        assert_eq!(
-            res.folders.output_folder_url.as_deref(),
-            Some("https://drive.google.com/drive/folders/outfolder")
-        );
-    }
+        sqlx::query(
+            r#"
+            INSERT INTO tailor_runs (
+                id, job_id, tier, provider, model, resume_md, cover_letter_md,
+                edited_resume_md, edited_cover_letter_md, grounded_bullets_json,
+                created_at, updated_at, resume_title, cover_letter_title, label
+            ) VALUES
+            ('r1', 'j1', 'local', 'mock', 'mock', 'AI r1', 'AI c1', 'Edited r1', NULL, '[]', '2026-01-01T00:00:00Z', '2026-01-05T00:00:00Z', 'Resume v1', 'Letter v1', 'Draft'),
+            ('r2', 'j1', 'local', 'manual', 'manual', 'Manual r2', 'Manual c2', NULL, NULL, '[]', '2026-01-02T00:00:00Z', '2026-01-02T00:00:00Z', 'Resume v2', 'Letter v2', NULL),
+            ('r3', 'j2', 'local', 'mock', 'mock', 'Archive r3', 'Archive c3', NULL, NULL, '[]', '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', 'Old Resume', 'Old Letter', NULL)
+            "#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
 
-    #[test]
-    fn docs_of_a_running_tailor_are_left_out() {
-        let row = ArtifactRow {
-            artifact_id: "a".into(),
-            job_id: "j".into(),
-            kind: "resume_doc".into(),
-            title: "t".into(),
-            url: "u".into(),
-            created_at: "c".into(),
-            company: "co".into(),
-            job_title: "jt".into(),
-            archived_at: None,
-        };
-        let held = HashSet::from(["a".to_string()]);
-        assert!(group_by_job(vec![row], Vec::new(), &held).is_empty());
+        let state = AppState::for_test(pool, AppConfig::default(), Arc::new(MockAiProvider));
+        let res = get_files(UserState(state)).await.unwrap().0;
+
+        // j1 has activity at 2026-01-05 (from edited r1), newer than j2's 2026-01-03.
+        assert_eq!(res.jobs.len(), 2);
+        assert_eq!(res.jobs[0].job_id, "j1");
+        assert!(!res.jobs[0].archived);
+        assert_eq!(res.jobs[0].versions.len(), 2);
+        assert_eq!(res.jobs[0].versions[0].run_id, "r2");
+        assert_eq!(res.jobs[0].versions[0].number, 2);
+        assert_eq!(res.jobs[0].versions[1].run_id, "r1");
+        assert_eq!(res.jobs[0].versions[1].number, 1);
+        assert!(res.jobs[0].versions[1].has_resume_edits);
+        assert!(!res.jobs[0].versions[1].has_cover_letter_edits);
+        assert_eq!(res.jobs[0].versions[1].resume_markdown, "Edited r1");
+        assert_eq!(res.jobs[0].versions[1].cover_letter_markdown, "AI c1");
+
+        assert_eq!(res.jobs[1].job_id, "j2");
+        assert!(res.jobs[1].archived);
     }
 }

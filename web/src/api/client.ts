@@ -44,7 +44,6 @@ import type {
   ScanSourcesResponse,
   SettingsState,
   SourcesResponse,
-  SyncProjectDocsResponse,
   SyncRun,
   TailorResponse,
   TodayResponse,
@@ -69,7 +68,7 @@ export function describeGoogleError(err: unknown): string {
       case 'GOOGLE_NOT_CONNECTED':
         return 'Connect Google in Settings first.';
       case 'GOOGLE_RECONNECT_REQUIRED':
-        return 'Reconnect Google in Settings to allow Gmail drafts and Google Docs.';
+        return 'Reconnect Google in Settings to allow Gmail drafts.';
       case 'SYNC_IN_PROGRESS':
         return 'A sync is already running.';
       case 'DRIVE_FOLDER_NOT_CONFIGURED':
@@ -98,16 +97,12 @@ export function describeAiError(err: unknown): string {
   return err instanceof Error ? err.message : 'AI request failed';
 }
 
-/** One-line message for a failed tailor call (profile, Google OAuth, or AI). */
+/** One-line message for a failed tailor call (profile or AI). */
 export function describeTailorError(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'PROFILE_NOT_LOADED':
-        return 'Candidate profile is not loaded; mount DATA_DIR/profile before tailoring.';
-      case 'GOOGLE_NOT_CONNECTED':
-        return 'Connect Google in Settings first to create tailored Google Docs.';
-      case 'GOOGLE_RECONNECT_REQUIRED':
-        return 'Reconnect Google in Settings to allow creating tailored Google Docs.';
+        return 'Candidate profile is not loaded; add profile markdown files before tailoring.';
       default:
         return describeAiError(err);
     }
@@ -354,12 +349,12 @@ export const careerApi = {
     return careerApi.getJob(id);
   },
 
-  /** Generates tailored Resume & Cover Letter Google Docs (`POST /api/jobs/{id}/tailor`). */
+  /** Generates tailored Resume & Cover Letter drafts locally (`POST /api/jobs/{id}/tailor`). */
   async tailorJob(id: string): Promise<TailorResponse> {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       `/api/jobs/${encodeURIComponent(id)}/tailor`,
-      confirmedWrite({ method: 'POST', body: JSON.stringify({}) }),
+      { method: 'POST', body: JSON.stringify({}) },
       () => {
         fellBack = true;
         return demoStore.tailorJob(id);
@@ -644,14 +639,6 @@ export const careerApi = {
       '/api/profile/status',
       { method: 'GET' },
       () => demoStore.getProfileStatus(),
-    );
-  },
-
-  syncProjectDocs(): Promise<SyncProjectDocsResponse> {
-    return requestWithFallback(
-      '/api/profile/sync-docs',
-      { method: 'POST' },
-      () => demoStore.syncProjectDocs(),
     );
   },
 

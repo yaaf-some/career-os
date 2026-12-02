@@ -11,7 +11,8 @@ use career_os_api::{
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        caldav::CaldavClient, drive::DriveClient, gmail::GmailClient, scanner::ScannerClient,
+        caldav::CaldavClient, gmail::GmailClient, google_auth::GOOGLE_USERINFO_ENDPOINT,
+        scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
     scanner::shadow,
@@ -102,8 +103,8 @@ async fn main() -> anyhow::Result<()> {
         cipher,
         scanner: ScannerClient::new(),
         gmail: GmailClient::new(),
-        drive: DriveClient::new(),
         caldav: CaldavClient::from_config(&config.caldav),
+        google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
         sync_lock: Default::default(),
         caldav_sync_lock: Default::default(),
     };

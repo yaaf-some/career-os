@@ -1,60 +1,67 @@
-//! Profile documents kept in Google Drive (unit 7).
+//! Disk-backed profile & project document editor API (EVO-25).
 //!
-//! Only `POST /api/profile/docs/move` creates Docs, and only for the keys the
-//! user confirmed. Requests name profile files by key, never by Drive id.
+//! Reads and atomically writes `{DATA_DIR}/profile/*.md` and
+//! `{DATA_DIR}/profile/projects/*.md` with strict path/symlink confinement,
+//! YAML frontmatter preservation, SHA-256 optimistic concurrency, local
+//! project digest caching, and pre-EVO-25 SQLite `profile_docs` transition.
 
-use crate::integrations::drive::AppTags;
-use crate::middleware::confirm::Confirm;
-use crate::outside_writes;
-use crate::state::UserState;
-use std::collections::HashSet;
-
-use axum::Json;
+use axum::{
+    extract::Path,
+    http::StatusCode,
+    response::{IntoResponse, Response},
+    Json,
+};
 use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
 use utoipa::ToSchema;
 
 use crate::{
-    config::AppConfig,
+    ai::{doc_digest_user, DocDigestOutput, ProjectDocDigest, Routed, Wait},
     db::now_iso,
     error::AppError,
-    integrations::drive::{google_doc_edit_url, profile_markdown_to_doc_html},
     profile::{
-        drive_docs::{self, ProfileDocRow, HELD_BACK_PREFIX, PSYCH_KEY, WRITE_LOCK},
-        load_effective_profile, load_profile, strip_tbd_sections, ProfileFileRecord,
+        load_effective_profile,
+        store::{
+            self, ConflictInfo, DiskDoc, DocTarget, StoreError, WritableStatus, WriteDocInput,
+        },
+        strip_tbd_sections,
     },
-    state::AppState,
+    state::{AppState, UserState},
 };
 
-/// More than any real profile; bounds one request's Drive calls.
-const MAX_MOVE_KEYS: usize = 100;
-
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct ProfileDocItem {
-    pub key: String,
-    pub name: String,
-    pub path: String,
-    /// `file` or `google_doc`.
-    pub source: String,
-    /// `verified`, `draft`, `tbd` or `unspecified`.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct LegacySqliteOverride {
+    pub file_key: String,
+    pub title: String,
     pub status: String,
+    pub markdown: String,
+    pub synced_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct ProfileDocDetail {
+    pub key: String,
+    pub title: String,
+    pub category: String,
+    pub slug: Option<String>,
+    pub filename: String,
+    pub path: String,
+    pub status: String,
+    pub markdown: String,
+    pub frontmatter_yaml: Option<String>,
+    pub body_markdown: String,
+    pub content_sha256: String,
+    pub updated_at: Option<String>,
+    pub exists_on_disk: bool,
+    pub editable: bool,
+    pub docs_writable: bool,
+    pub docs_writable_reason: Option<String>,
+    pub tbd_count: usize,
     pub never_in_resumes: bool,
-    /// The text the app uses: TBD parts removed, empty when the status is TBD.
-    pub content: String,
-    pub held_back_lines: usize,
-    pub file_exists: bool,
-    /// The file's own status, which applies again after unlinking.
-    pub file_status: Option<String>,
-    pub drive_url: Option<String>,
-    pub synced_at: Option<String>,
-    pub last_error: Option<String>,
-    pub can_accept_new_version: bool,
-    /// The title of the Doc that moving this file would create.
-    pub move_title: Option<String>,
+    pub legacy_sqlite_override: Option<LegacySqliteOverride>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ProfileRulesView {
     /// `targeting` or `skills`.
     pub kind: String,
@@ -65,179 +72,227 @@ pub struct ProfileRulesView {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct DocDestination {
-    pub label: String,
-    pub folder_url: Option<String>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
 pub struct ProfileDocsResponse {
-    pub documents: Vec<ProfileDocItem>,
+    pub documents: Vec<ProfileDocDetail>,
     pub rules: Vec<ProfileRulesView>,
-    pub destination: DocDestination,
+    pub docs_writable: bool,
+    pub docs_writable_reason: Option<String>,
     pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct MoveProfileDocsRequest {
-    pub keys: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, Serialize, ToSchema, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum MoveOutcome {
-    Created,
-    AlreadyLinked,
-    Skipped,
-    Failed,
-    /// The Doc exists in Drive but the app could not save the link.
-    CreatedNotLinked,
-    NotAttempted,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct MoveResult {
-    pub key: String,
-    pub outcome: MoveOutcome,
-    pub message: Option<String>,
-    pub drive_url: Option<String>,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct MoveProfileDocsResponse {
-    pub results: Vec<MoveResult>,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct SyncProfileDocsRequest {
-    /// One document; all linked documents when absent.
+pub struct UpdateProfileDocRequest {
+    pub body_markdown: String,
     #[serde(default)]
-    pub key: Option<String>,
-    /// Use a version that was held back for looking wrong. Needs `key`.
+    pub frontmatter_yaml: Option<String>,
     #[serde(default)]
-    pub accept_new_version: bool,
+    pub status: Option<String>,
+    #[serde(default)]
+    pub expected_hash: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct SyncProfileDocsResponse {
-    pub updated: i64,
-    pub unchanged: i64,
-    pub failed: i64,
+pub struct DocConflictResponse {
+    pub error: String,
+    pub code: String,
+    pub current_hash: String,
+    pub body_markdown: String,
+    pub frontmatter_yaml: Option<String>,
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct ProfileDocStatusRequest {
-    pub key: String,
-    /// `verified`, `draft` or `tbd`.
-    pub status: String,
+pub struct CreateProjectDocRequest {
+    pub slug: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub body_markdown: Option<String>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct UnlinkProfileDocRequest {
-    pub key: String,
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DeleteProjectDocResponse {
+    pub deleted: bool,
+    pub slug: String,
 }
 
-fn non_empty(value: Option<&str>) -> Option<&str> {
-    value.map(str::trim).filter(|s| !s.is_empty())
+#[derive(Debug, Serialize, ToSchema)]
+pub struct DigestProjectDocResponse {
+    pub slug: String,
+    pub title: String,
+    pub source_sha256: String,
+    pub digest_md: String,
+    pub triage_digest: String,
+    pub ai_generated: bool,
+    pub updated_at: String,
 }
 
-/// Where new Docs go. The projects folder is read-only, so it is never used.
-fn output_folder(config: &AppConfig) -> Option<&str> {
-    non_empty(config.google.drive_output_folder_id.as_deref())
-        .filter(|out| Some(*out) != non_empty(config.google.drive_projects_folder_id.as_deref()))
+#[derive(Debug, Clone, FromRow)]
+struct LegacyRow {
+    file_key: String,
+    title: String,
+    status: String,
+    markdown: String,
+    synced_at: String,
 }
 
-async fn destination(state: &AppState) -> DocDestination {
-    match output_folder(&state.config) {
-        Some(id) => DocDestination {
-            // EVO-2: name the folder when Drive tells us its name.
-            label: match crate::routes::settings::output_folder_name(state, id).await {
-                Some(name) => format!("your output folder \u{201c}{name}\u{201d} in Google Drive"),
-                None => "your Career OS output folder in Google Drive".to_string(),
-            },
-            folder_url: Some(format!("https://drive.google.com/drive/folders/{id}")),
-        },
-        None => DocDestination {
-            label: "no output folder yet (choose one in Settings)".to_string(),
-            folder_url: None,
-        },
+async fn load_legacy_rows(pool: &sqlx::SqlitePool) -> Vec<LegacyRow> {
+    sqlx::query_as::<_, LegacyRow>(
+        "SELECT file_key, title, status, markdown, synced_at FROM profile_docs ORDER BY file_key",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default()
+}
+
+fn find_legacy_override(
+    target: &DocTarget,
+    disk_body: &str,
+    disk_exists: bool,
+    rows: &[LegacyRow],
+) -> Option<LegacySqliteOverride> {
+    let keys = target.legacy_keys();
+    let row = rows
+        .iter()
+        .find(|r| keys.iter().any(|k| k == &r.file_key))?;
+    let trimmed = row.markdown.trim();
+    if trimmed.is_empty() {
+        return None;
     }
+    if disk_exists && trimmed == disk_body.trim() {
+        return None;
+    }
+    Some(LegacySqliteOverride {
+        file_key: row.file_key.clone(),
+        title: row.title.clone(),
+        status: row.status.clone(),
+        markdown: row.markdown.clone(),
+        synced_at: row.synced_at.clone(),
+    })
 }
 
-fn item(
-    key: String,
-    effective: &ProfileFileRecord,
-    file: Option<&ProfileFileRecord>,
-    row: Option<&ProfileDocRow>,
-) -> ProfileDocItem {
-    let status = match row {
-        Some(row) => row.status.clone(),
-        None => effective
-            .frontmatter
-            .status
-            .clone()
-            .unwrap_or_else(|| "unspecified".to_string()),
-    };
-    let excluded = effective.frontmatter.status.as_deref() == Some("tbd");
-    let content = if excluded {
-        String::new()
-    } else {
-        strip_tbd_sections(&effective.body)
-    };
-    let last_error = row.and_then(|r| r.last_error.clone());
-    ProfileDocItem {
-        never_in_resumes: key == PSYCH_KEY,
-        name: effective.name.clone(),
-        path: effective.path.clone(),
-        source: if row.is_some() { "google_doc" } else { "file" }.to_string(),
+fn to_detail(
+    doc: DiskDoc,
+    writable: &WritableStatus,
+    legacy: Option<LegacySqliteOverride>,
+) -> ProfileDocDetail {
+    let status = doc
+        .frontmatter
+        .status
+        .clone()
+        .unwrap_or_else(|| "unspecified".to_string());
+    ProfileDocDetail {
+        key: doc.key,
+        title: doc.title,
+        category: doc.category,
+        slug: doc.slug,
+        filename: doc.filename,
+        path: doc.rel_path,
         status,
-        content,
-        held_back_lines: drive_docs::held_back_lines(&effective.body),
-        file_exists: file.is_some(),
-        file_status: file.map(|f| {
-            f.frontmatter
-                .status
-                .clone()
-                .unwrap_or_else(|| "unspecified".to_string())
-        }),
-        drive_url: row.map(|r| r.drive_url.clone()),
-        synced_at: row.map(|r| r.synced_at.clone()),
-        can_accept_new_version: last_error
-            .as_deref()
-            .is_some_and(|e| e.starts_with(HELD_BACK_PREFIX)),
-        last_error,
-        move_title: file
-            .filter(|f| row.is_none() && !f.body.trim().is_empty())
-            .map(|f| drive_docs::doc_title(&key, f)),
-        key,
+        markdown: doc.markdown,
+        frontmatter_yaml: doc.frontmatter_yaml,
+        body_markdown: doc.body_markdown,
+        content_sha256: doc.content_sha256,
+        updated_at: doc.updated_at,
+        exists_on_disk: doc.exists_on_disk,
+        editable: true,
+        docs_writable: writable.writable,
+        docs_writable_reason: writable.reason.clone(),
+        tbd_count: doc.tbd_count,
+        never_in_resumes: doc.never_in_resumes,
+        legacy_sqlite_override: legacy,
     }
 }
 
-async fn build_response(state: &AppState) -> Result<ProfileDocsResponse, AppError> {
-    let rows = drive_docs::load_rows(&state.pool).await?;
-    let files = load_profile(&state.config.data_dir);
-    let file_records = drive_docs::prose_records(&files);
-    let effective = load_effective_profile(&state.pool, &state.config.data_dir).await;
+fn missing_project_detail(
+    slug: &str,
+    writable: &WritableStatus,
+    legacy: LegacySqliteOverride,
+) -> ProfileDocDetail {
+    let title = legacy.title.clone();
+    ProfileDocDetail {
+        key: format!("project:{slug}"),
+        title,
+        category: "project".to_string(),
+        slug: Some(slug.to_string()),
+        filename: format!("{slug}.md"),
+        path: format!("profile/projects/{slug}.md"),
+        status: legacy.status.clone(),
+        markdown: String::new(),
+        frontmatter_yaml: None,
+        body_markdown: String::new(),
+        content_sha256: String::new(),
+        updated_at: Some(legacy.synced_at.clone()),
+        exists_on_disk: false,
+        editable: true,
+        docs_writable: writable.writable,
+        docs_writable_reason: writable.reason.clone(),
+        tbd_count: 0,
+        never_in_resumes: false,
+        legacy_sqlite_override: Some(legacy),
+    }
+}
 
-    let documents = drive_docs::prose_records(&effective)
+#[utoipa::path(
+    get,
+    path = "/api/profile/docs",
+    responses(
+        (status = 200, description = "Disk-backed profile & project docs, rules, and legacy SQLite diff status", body = ProfileDocsResponse)
+    ),
+    tag = "profile"
+)]
+pub async fn list_profile_docs(
+    UserState(state): UserState,
+) -> Result<Json<ProfileDocsResponse>, AppError> {
+    let writable = store::probe_writable(&state.config.data_dir);
+    let (disk_docs, mut warnings) = store::list_docs(&state.config.data_dir)?;
+    let legacy_rows = load_legacy_rows(&state.pool).await;
+    let effective = load_effective_profile(&state.pool, &state.config.data_dir).await;
+    warnings.extend(effective.warnings);
+
+    let mut documents: Vec<ProfileDocDetail> = disk_docs
         .into_iter()
-        .map(|(key, record)| {
-            let file = file_records.iter().find(|(k, _)| *k == key).map(|f| f.1);
-            let row = rows.iter().find(|r| r.file_key == key);
-            item(key, record, file, row)
+        .map(|doc| {
+            let target = store::parse_doc_key(&doc.key).expect("listed doc key is valid");
+            let legacy = find_legacy_override(
+                &target,
+                &doc.body_markdown,
+                doc.exists_on_disk,
+                &legacy_rows,
+            );
+            to_detail(doc, &writable, legacy)
         })
         .collect();
+
+    // Surface pre-EVO-25 legacy SQLite project drafts that have no file on disk yet.
+    for row in &legacy_rows {
+        if row.markdown.trim().is_empty() {
+            continue;
+        }
+        let Ok(target) = store::parse_doc_key(&row.file_key) else {
+            continue;
+        };
+        if let DocTarget::Project { slug } = target {
+            let key = format!("project:{slug}");
+            if !documents.iter().any(|d| d.key == key) {
+                documents.push(missing_project_detail(
+                    &slug,
+                    &writable,
+                    LegacySqliteOverride {
+                        file_key: row.file_key.clone(),
+                        title: row.title.clone(),
+                        status: row.status.clone(),
+                        markdown: row.markdown.clone(),
+                        synced_at: row.synced_at.clone(),
+                    },
+                ));
+            }
+        }
+    }
 
     let app_rules: Vec<String> = sqlx::query_scalar("SELECT kind FROM profile_rules")
         .fetch_all(&state.pool)
         .await?;
-    let to_json = |value: Result<serde_json::Value, serde_json::Error>| {
-        value.map_err(|e| AppError::Internal(e.into()))
-    };
     let mut rules = Vec::new();
     for (kind, data) in [
         (
@@ -254,348 +309,389 @@ async fn build_response(state: &AppState) -> Result<ProfileDocsResponse, AppErro
             rules.push(ProfileRulesView {
                 kind: kind.to_string(),
                 source: if in_app { "app" } else { "file" }.to_string(),
-                data: to_json(data)?,
+                data: data.map_err(|e| AppError::Internal(e.into()))?,
             });
         }
     }
 
-    Ok(ProfileDocsResponse {
+    Ok(Json(ProfileDocsResponse {
         documents,
         rules,
-        destination: destination(state).await,
-        warnings: effective.warnings,
-    })
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/profile/docs",
-    responses((status = 200, description = "Profile prose, where it comes from and the text in use", body = ProfileDocsResponse)),
-    tag = "profile"
-)]
-pub async fn list_profile_docs(
-    UserState(state): UserState,
-) -> Result<Json<ProfileDocsResponse>, AppError> {
-    Ok(Json(build_response(&state).await?))
-}
-
-fn result(key: &str, outcome: MoveOutcome, message: Option<&str>) -> MoveResult {
-    MoveResult {
-        key: key.to_string(),
-        outcome,
-        message: message.map(str::to_string),
-        drive_url: None,
-    }
-}
-
-/// Creates one Doc per key and links it. Stops at the first failure, so what is
-/// linked and what is still a file stays easy to tell apart.
-async fn move_docs(
-    state: AppState,
-    token: String,
-    keys: Vec<String>,
-) -> Result<Vec<MoveResult>, AppError> {
-    let _guard = WRITE_LOCK.lock().await;
-    let rows = drive_docs::load_rows(&state.pool).await?;
-    let files = load_profile(&state.config.data_dir);
-    let records = drive_docs::prose_records(&files);
-    let folder = outside_writes::require_output_folder(&state)?;
-
-    let mut results = Vec::with_capacity(keys.len());
-    let mut stopped = false;
-    for key in &keys {
-        if let Some(row) = rows.iter().find(|r| r.file_key == *key) {
-            results.push(MoveResult {
-                drive_url: Some(row.drive_url.clone()),
-                ..result(key, MoveOutcome::AlreadyLinked, None)
-            });
-            continue;
-        }
-        if stopped {
-            results.push(result(key, MoveOutcome::NotAttempted, None));
-            continue;
-        }
-        let Some((_, record)) = records.iter().find(|(k, _)| k == key) else {
-            results.push(result(
-                key,
-                MoveOutcome::Skipped,
-                Some("The file can no longer be read."),
-            ));
-            continue;
-        };
-        if record.body.trim().is_empty() {
-            results.push(result(
-                key,
-                MoveOutcome::Skipped,
-                Some("The file is empty."),
-            ));
-            continue;
-        }
-
-        let title = drive_docs::doc_title(key, record);
-        let html = profile_markdown_to_doc_html(&title, &record.body);
-        // JOB-15: each Doc counts against the daily limit; at the limit the
-        // rest are not attempted.
-        let writes = match outside_writes::reserve(
-            &state,
-            outside_writes::Kind::Doc,
-            1,
-            None,
-            &format!("Profile: {title}"),
-        )
-        .await
-        {
-            Ok(writes) => writes,
-            Err(err) => {
-                results.push(result(key, MoveOutcome::Failed, Some(&err.to_string())));
-                stopped = true;
-                continue;
-            }
-        };
-        let created = state
-            .drive
-            .create_google_doc_from_html(
-                &token,
-                &title,
-                &folder,
-                AppTags {
-                    doc_type: "profile",
-                    job_id: None,
-                },
-                &html,
-            )
-            .await;
-        match &created {
-            Ok(file) => {
-                writes
-                    .done(0, &title, Some(&file.id), Some(&google_doc_edit_url(file)))
-                    .await
-            }
-            Err(err) => {
-                let cause: String = err.to_string().chars().take(300).collect();
-                writes.failed(0, &cause).await
-            }
-        }
-        let created = match created {
-            Ok(created) => created,
-            Err(err) => {
-                tracing::warn!(key = %key, error = %err, "creating a profile doc failed");
-                let reason: String = err.to_string().chars().take(300).collect();
-                results.push(result(
-                    key,
-                    MoveOutcome::Failed,
-                    Some(&format!(
-                        "{reason}. If the connection dropped, check Drive for a Doc titled \"{title}\" before trying again."
-                    )),
-                ));
-                stopped = true;
-                continue;
-            }
-        };
-        let url = google_doc_edit_url(&created);
-        let now = now_iso();
-        let saved = sqlx::query(
-            "INSERT INTO profile_docs
-                 (file_key, drive_file_id, drive_url, title, status, markdown, synced_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        )
-        .bind(key)
-        .bind(&created.id)
-        .bind(&url)
-        .bind(&title)
-        .bind(drive_docs::normalize_status(
-            record.frontmatter.status.as_deref(),
-        ))
-        .bind(&record.body)
-        .bind(&now)
-        .execute(&state.pool)
-        .await;
-        let (outcome, message) = match saved {
-            Ok(_) => (MoveOutcome::Created, None),
-            Err(err) => {
-                tracing::error!(key = %key, error = %err, "created a profile doc but could not link it");
-                stopped = true;
-                (
-                    MoveOutcome::CreatedNotLinked,
-                    Some("The Google Doc was created, but Career OS could not save the link. The app still uses the file. Delete that Doc before trying again, or you will have two."),
-                )
-            }
-        };
-        results.push(MoveResult {
-            drive_url: Some(url),
-            ..result(key, outcome, message)
-        });
-    }
-    Ok(results)
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/profile/docs/move",
-    request_body = MoveProfileDocsRequest,
-    responses(
-        (status = 200, description = "What happened to each file", body = MoveProfileDocsResponse),
-        (status = 400, description = "Unknown or missing keys", body = crate::error::ErrorResponse),
-        (status = 409, description = "GOOGLE_NOT_CONNECTED", body = crate::error::ErrorResponse)
-    ),
-    tag = "profile"
-)]
-pub async fn move_profile_docs(
-    UserState(state): UserState,
-    confirm: Confirm,
-    Json(request): Json<MoveProfileDocsRequest>,
-) -> Result<Json<MoveProfileDocsResponse>, AppError> {
-    // JOB-16. No idempotency key: a repeat finds each file already linked
-    // (under the write lock) and creates nothing.
-    confirm.require()?;
-    outside_writes::ensure_google_writes(&state)?;
-    let mut seen = HashSet::new();
-    let keys: Vec<String> = request
-        .keys
-        .into_iter()
-        .filter(|k| seen.insert(k.clone()))
-        .collect();
-    if keys.is_empty() || keys.len() > MAX_MOVE_KEYS {
-        return Err(AppError::BadRequest(
-            "choose which profile files to move".into(),
-        ));
-    }
-    let rows = drive_docs::load_rows(&state.pool).await?;
-    let files = load_profile(&state.config.data_dir);
-    let records = drive_docs::prose_records(&files);
-    if keys.iter().any(|key| {
-        !records.iter().any(|(k, _)| k == key) && !rows.iter().any(|r| r.file_key == *key)
-    }) {
-        return Err(AppError::BadRequest("unknown profile file".into()));
-    }
-    let token = state.require_google_access_token().await?;
-    outside_writes::require_output_folder(&state)?;
-    // Spawned so that a phone dropping the request can't stop the work between
-    // creating a Doc and saving its link.
-    let results = tokio::spawn(move_docs(state, token, keys))
-        .await
-        .map_err(|e| AppError::Internal(e.into()))??;
-    Ok(Json(MoveProfileDocsResponse { results }))
-}
-
-async fn require_linked(state: &AppState, key: &str) -> Result<(), AppError> {
-    let found: Option<i64> = sqlx::query_scalar("SELECT 1 FROM profile_docs WHERE file_key = ?1")
-        .bind(key)
-        .fetch_optional(&state.pool)
-        .await?;
-    found
-        .map(|_| ())
-        .ok_or_else(|| AppError::NotFound("that profile file has no linked Google Doc".into()))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/profile/docs/sync",
-    request_body = SyncProfileDocsRequest,
-    responses(
-        (status = 200, description = "Linked Docs pulled; failures keep the last good copy", body = SyncProfileDocsResponse),
-        (status = 404, description = "Not linked", body = crate::error::ErrorResponse),
-        (status = 409, description = "GOOGLE_NOT_CONNECTED", body = crate::error::ErrorResponse)
-    ),
-    tag = "profile"
-)]
-pub async fn sync_profile_docs(
-    UserState(state): UserState,
-    Json(request): Json<SyncProfileDocsRequest>,
-) -> Result<Json<SyncProfileDocsResponse>, AppError> {
-    match request.key.as_deref() {
-        Some(key) => require_linked(&state, key).await?,
-        None if request.accept_new_version => {
-            return Err(AppError::BadRequest("choose one document to accept".into()))
-        }
-        None => {}
-    }
-    let token = state.require_google_access_token().await?;
-    let outcome = drive_docs::sync_linked(
-        &state,
-        &token,
-        request.key.as_deref(),
-        request.accept_new_version,
-    )
-    .await?;
-    Ok(Json(SyncProfileDocsResponse {
-        updated: outcome.updated,
-        unchanged: outcome.unchanged,
-        failed: outcome.failed,
+        docs_writable: writable.writable,
+        docs_writable_reason: writable.reason,
+        warnings,
     }))
 }
 
 #[utoipa::path(
-    put,
-    path = "/api/profile/docs/status",
-    request_body = ProfileDocStatusRequest,
+    get,
+    path = "/api/profile/docs/{key}",
+    params(("key" = String, Path, description = "identity | experience | psych-and-vibe | project:<slug>")),
     responses(
-        (status = 200, description = "Status changed", body = ProfileDocsResponse),
-        (status = 400, description = "Unknown status", body = crate::error::ErrorResponse),
-        (status = 404, description = "Not linked", body = crate::error::ErrorResponse)
+        (status = 200, description = "Profile or project document with frontmatter, SHA-256 hash, and legacy SQLite check", body = ProfileDocDetail),
+        (status = 400, description = "Invalid key", body = crate::error::ErrorResponse),
+        (status = 404, description = "Project doc not found", body = crate::error::ErrorResponse),
+        (status = 409, description = "SYMLINK_REJECTED", body = crate::error::ErrorResponse)
     ),
     tag = "profile"
 )]
-pub async fn set_profile_doc_status(
+pub async fn get_profile_doc(
     UserState(state): UserState,
-    Json(request): Json<ProfileDocStatusRequest>,
-) -> Result<Json<ProfileDocsResponse>, AppError> {
-    if !["verified", "draft", "tbd"].contains(&request.status.as_str()) {
-        return Err(AppError::BadRequest(
-            "status must be verified, draft or tbd".into(),
-        ));
+    Path(key): Path<String>,
+) -> Result<Json<ProfileDocDetail>, AppError> {
+    let target = store::parse_doc_key(&key)?;
+    let writable = store::probe_writable(&state.config.data_dir);
+    let legacy_rows = load_legacy_rows(&state.pool).await;
+    match store::read_doc(&state.config.data_dir, &key) {
+        Ok(doc) => {
+            let legacy = find_legacy_override(
+                &target,
+                &doc.body_markdown,
+                doc.exists_on_disk,
+                &legacy_rows,
+            );
+            Ok(Json(to_detail(doc, &writable, legacy)))
+        }
+        Err(StoreError::NotFound(msg)) => {
+            if let DocTarget::Project { slug } = &target {
+                if let Some(legacy) = find_legacy_override(&target, "", false, &legacy_rows) {
+                    return Ok(Json(missing_project_detail(slug, &writable, legacy)));
+                }
+            }
+            Err(AppError::NotFound(msg))
+        }
+        Err(err) => Err(err.into()),
     }
-    require_linked(&state, &request.key).await?;
-    sqlx::query("UPDATE profile_docs SET status = ?1 WHERE file_key = ?2")
-        .bind(&request.status)
-        .bind(&request.key)
-        .execute(&state.pool)
-        .await?;
-    Ok(Json(build_response(&state).await?))
+}
+
+fn conflict_response(info: ConflictInfo) -> Response {
+    (
+        StatusCode::CONFLICT,
+        Json(DocConflictResponse {
+            error: "Document was modified on disk since you opened it.".to_string(),
+            code: "DOC_CONFLICT".to_string(),
+            current_hash: info.current_hash,
+            body_markdown: info.body_markdown,
+            frontmatter_yaml: info.frontmatter_yaml,
+            updated_at: info.updated_at,
+        }),
+    )
+        .into_response()
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/profile/docs/{key}",
+    params(("key" = String, Path, description = "identity | experience | psych-and-vibe | project:<slug>")),
+    request_body = UpdateProfileDocRequest,
+    responses(
+        (status = 200, description = "Saved atomically to disk", body = ProfileDocDetail),
+        (status = 400, description = "Invalid key or frontmatter", body = crate::error::ErrorResponse),
+        (status = 404, description = "Project doc not found", body = crate::error::ErrorResponse),
+        (status = 409, description = "DOC_CONFLICT, DOCS_READ_ONLY, or SYMLINK_REJECTED", body = DocConflictResponse)
+    ),
+    tag = "profile"
+)]
+pub async fn put_profile_doc(
+    UserState(state): UserState,
+    Path(key): Path<String>,
+    Json(req): Json<UpdateProfileDocRequest>,
+) -> Result<Response, AppError> {
+    let target = store::parse_doc_key(&key)?;
+    let writable = store::probe_writable(&state.config.data_dir);
+    let doc = match store::write_doc(
+        &state.config.data_dir,
+        &key,
+        WriteDocInput {
+            body_markdown: req.body_markdown,
+            frontmatter_yaml: req.frontmatter_yaml,
+            status: req.status,
+            expected_hash: req.expected_hash,
+        },
+    ) {
+        Ok(doc) => doc,
+        Err(StoreError::Conflict(info)) => return Ok(conflict_response(info)),
+        Err(err) => return Err(err.into()),
+    };
+
+    if let Some(slug) = doc.slug.as_deref() {
+        let _ =
+            sqlx::query("DELETE FROM project_doc_digests WHERE slug = ?1 AND source_sha256 != ?2")
+                .bind(slug)
+                .bind(&doc.content_sha256)
+                .execute(&state.pool)
+                .await;
+    }
+
+    let legacy_rows = load_legacy_rows(&state.pool).await;
+    let legacy = find_legacy_override(
+        &target,
+        &doc.body_markdown,
+        doc.exists_on_disk,
+        &legacy_rows,
+    );
+    Ok(Json(to_detail(doc, &writable, legacy)).into_response())
 }
 
 #[utoipa::path(
     post,
-    path = "/api/profile/docs/unlink",
-    request_body = UnlinkProfileDocRequest,
+    path = "/api/profile/projects",
+    request_body = CreateProjectDocRequest,
     responses(
-        (status = 200, description = "Back to the file; the Drive Doc is left alone", body = ProfileDocsResponse),
-        (status = 404, description = "Not linked", body = crate::error::ErrorResponse)
+        (status = 200, description = "Created project doc on disk", body = ProfileDocDetail),
+        (status = 400, description = "Invalid slug", body = crate::error::ErrorResponse),
+        (status = 409, description = "PROJECT_EXISTS, DOCS_READ_ONLY, or SYMLINK_REJECTED", body = crate::error::ErrorResponse)
     ),
     tag = "profile"
 )]
-pub async fn unlink_profile_doc(
+pub async fn create_project_doc(
     UserState(state): UserState,
-    Json(request): Json<UnlinkProfileDocRequest>,
-) -> Result<Json<ProfileDocsResponse>, AppError> {
-    {
-        let _guard = WRITE_LOCK.lock().await;
-        require_linked(&state, &request.key).await?;
-        sqlx::query("DELETE FROM profile_docs WHERE file_key = ?1")
-            .bind(&request.key)
-            .execute(&state.pool)
-            .await?;
+    Json(req): Json<CreateProjectDocRequest>,
+) -> Result<Json<ProfileDocDetail>, AppError> {
+    let slug = req.slug.trim().to_string();
+    let writable = store::probe_writable(&state.config.data_dir);
+    let doc = store::create_project_doc(
+        &state.config.data_dir,
+        &slug,
+        req.title.as_deref(),
+        req.body_markdown.as_deref(),
+    )?;
+    let target = DocTarget::Project { slug };
+    let legacy_rows = load_legacy_rows(&state.pool).await;
+    let legacy = find_legacy_override(
+        &target,
+        &doc.body_markdown,
+        doc.exists_on_disk,
+        &legacy_rows,
+    );
+    Ok(Json(to_detail(doc, &writable, legacy)))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/profile/projects/{slug}",
+    params(("slug" = String, Path, description = "Project slug")),
+    responses(
+        (status = 200, description = "Deleted project doc and cached digest", body = DeleteProjectDocResponse),
+        (status = 400, description = "Invalid slug", body = crate::error::ErrorResponse),
+        (status = 404, description = "Project doc not found", body = crate::error::ErrorResponse),
+        (status = 409, description = "DOCS_READ_ONLY or SYMLINK_REJECTED", body = crate::error::ErrorResponse)
+    ),
+    tag = "profile"
+)]
+pub async fn delete_project_doc(
+    UserState(state): UserState,
+    Path(slug): Path<String>,
+) -> Result<Json<DeleteProjectDocResponse>, AppError> {
+    store::delete_project_doc(&state.config.data_dir, &slug)?;
+    let _ = sqlx::query("DELETE FROM project_doc_digests WHERE slug = ?1")
+        .bind(&slug)
+        .execute(&state.pool)
+        .await;
+    Ok(Json(DeleteProjectDocResponse {
+        deleted: true,
+        slug,
+    }))
+}
+
+fn trim_prose(text: &str, max_chars: usize) -> String {
+    let compact: String = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    if compact.chars().count() <= max_chars {
+        compact
+    } else {
+        let mut out: String = compact.chars().take(max_chars).collect();
+        out.push_str("...");
+        out
     }
-    Ok(Json(build_response(&state).await?))
+}
+
+fn format_digest_markdown(title: &str, d: &ProjectDocDigest) -> (String, String) {
+    let mut md_lines = vec![format!("### {title}"), d.summary.clone()];
+    if !d.stack.is_empty() {
+        md_lines.push(format!("**Stack:** {}", d.stack.join(", ")));
+    }
+    if !d.verified_claims.is_empty() {
+        md_lines.push("**Claims:**".to_string());
+        for c in &d.verified_claims {
+            md_lines.push(format!("- {c}"));
+        }
+    }
+    let mut triage_parts = vec![d.summary.clone()];
+    if !d.stack.is_empty() {
+        triage_parts.push(format!("Stack: {}", d.stack.join(", ")));
+    }
+    if !d.verified_claims.is_empty() {
+        triage_parts.push(format!("Claims: {}", d.verified_claims.join("; ")));
+    }
+    (md_lines.join("\n\n"), triage_parts.join(" | "))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/profile/projects/{slug}/digest",
+    params(("slug" = String, Path, description = "Project slug")),
+    responses(
+        (status = 200, description = "Recomputed or fallback project digest stored in project_doc_digests", body = DigestProjectDocResponse),
+        (status = 400, description = "Invalid slug", body = crate::error::ErrorResponse),
+        (status = 404, description = "Project doc not found", body = crate::error::ErrorResponse)
+    ),
+    tag = "profile"
+)]
+pub async fn digest_project_doc(
+    UserState(state): UserState,
+    Path(slug): Path<String>,
+) -> Result<Json<DigestProjectDocResponse>, AppError> {
+    if !store::is_valid_project_slug(&slug) {
+        return Err(AppError::BadRequest(format!(
+            "invalid project slug: {slug}"
+        )));
+    }
+    let key = format!("project:{slug}");
+    let doc = store::read_doc(&state.config.data_dir, &key)?;
+    let clean = if doc.frontmatter.status.as_deref() == Some("tbd") {
+        String::new()
+    } else {
+        strip_tbd_sections(&doc.body_markdown)
+    };
+
+    let mut ai_generated = false;
+    let (digest_md, triage_digest) = if state.ai.is_enabled() && !clean.trim().is_empty() {
+        let user = doc_digest_user(&doc.title, &clean);
+        match state
+            .ai_complete::<DocDigestOutput>(&[], &user, None, Wait::Interactive)
+            .await
+        {
+            Ok(Routed::Done(done)) => {
+                ai_generated = true;
+                format_digest_markdown(&doc.title, &ProjectDocDigest::from(done.value))
+            }
+            Ok(Routed::QueuedLocal { .. }) | Err(_) => {
+                (trim_prose(&clean, 800), trim_prose(&clean, 240))
+            }
+        }
+    } else {
+        (trim_prose(&clean, 800), trim_prose(&clean, 240))
+    };
+
+    let updated_at = now_iso();
+    sqlx::query(
+        r#"
+        INSERT INTO project_doc_digests (slug, title, source_sha256, digest_md, triage_digest, updated_at)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        ON CONFLICT(slug) DO UPDATE SET
+            title = excluded.title,
+            source_sha256 = excluded.source_sha256,
+            digest_md = excluded.digest_md,
+            triage_digest = excluded.triage_digest,
+            updated_at = excluded.updated_at
+        "#,
+    )
+    .bind(&slug)
+    .bind(&doc.title)
+    .bind(&doc.content_sha256)
+    .bind(&digest_md)
+    .bind(&triage_digest)
+    .bind(&updated_at)
+    .execute(&state.pool)
+    .await?;
+
+    Ok(Json(DigestProjectDocResponse {
+        slug,
+        title: doc.title,
+        source_sha256: doc.content_sha256,
+        digest_md,
+        triage_digest,
+        ai_generated,
+        updated_at,
+    }))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/profile/docs/{key}/legacy",
+    params(("key" = String, Path, description = "identity | experience | psych-and-vibe | project:<slug>")),
+    responses(
+        (status = 200, description = "Dismissed pre-EVO-25 SQLite profile_docs draft", body = ProfileDocDetail),
+        (status = 400, description = "Invalid key", body = crate::error::ErrorResponse)
+    ),
+    tag = "profile"
+)]
+pub async fn dismiss_legacy_profile_doc(
+    UserState(state): UserState,
+    Path(key): Path<String>,
+) -> Result<Json<ProfileDocDetail>, AppError> {
+    let target = store::parse_doc_key(&key)?;
+    for legacy_key in target.legacy_keys() {
+        let _ = sqlx::query("DELETE FROM profile_docs WHERE file_key = ?1")
+            .bind(legacy_key)
+            .execute(&state.pool)
+            .await;
+    }
+    let writable = store::probe_writable(&state.config.data_dir);
+    let doc = match store::read_doc(&state.config.data_dir, &key) {
+        Ok(doc) => doc,
+        Err(StoreError::NotFound(_)) => {
+            return Ok(Json(ProfileDocDetail {
+                key: target.canonical_key(),
+                title: target.default_title(),
+                category: target.category().to_string(),
+                slug: target.slug().map(str::to_string),
+                filename: target.filename(),
+                path: target.rel_path(),
+                status: "unspecified".to_string(),
+                markdown: String::new(),
+                frontmatter_yaml: None,
+                body_markdown: String::new(),
+                content_sha256: String::new(),
+                updated_at: None,
+                exists_on_disk: false,
+                editable: true,
+                docs_writable: writable.writable,
+                docs_writable_reason: writable.reason,
+                tbd_count: 0,
+                never_in_resumes: target.never_in_resumes(),
+                legacy_sqlite_override: None,
+            }));
+        }
+        Err(err) => return Err(err.into()),
+    };
+    Ok(Json(to_detail(doc, &writable, None)))
 }
 
 pub fn router() -> axum::Router<AppState> {
-    use axum::routing::{get, post, put};
+    use axum::routing::{delete, get, post};
     axum::Router::new()
         .route("/api/profile/docs", get(list_profile_docs))
-        .route("/api/profile/docs/move", post(move_profile_docs))
-        .route("/api/profile/docs/sync", post(sync_profile_docs))
-        .route("/api/profile/docs/status", put(set_profile_doc_status))
-        .route("/api/profile/docs/unlink", post(unlink_profile_doc))
+        .route(
+            "/api/profile/docs/{key}",
+            get(get_profile_doc).put(put_profile_doc),
+        )
+        .route(
+            "/api/profile/docs/{key}/legacy",
+            delete(dismiss_legacy_profile_doc),
+        )
+        .route("/api/profile/projects", post(create_project_doc))
+        .route("/api/profile/projects/{slug}", delete(delete_project_doc))
+        .route(
+            "/api/profile/projects/{slug}/digest",
+            post(digest_project_doc),
+        )
 }
 
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
     list_profile_docs,
-    move_profile_docs,
-    sync_profile_docs,
-    set_profile_doc_status,
-    unlink_profile_doc
+    get_profile_doc,
+    put_profile_doc,
+    dismiss_legacy_profile_doc,
+    create_project_doc,
+    delete_project_doc,
+    digest_project_doc
 ))]
 pub struct Doc;
 

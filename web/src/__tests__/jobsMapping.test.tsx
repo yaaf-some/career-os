@@ -25,11 +25,10 @@ const tailorVersion = {
   instructions: null,
   standing_instructions: null,
   resume_title: 'Resume',
-  resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
   cover_letter_title: 'Cover Letter',
-  cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
+  has_resume_edits: false,
+  has_cover_letter_edits: false,
   prompt_version: null,
-  exported: true,
   grounding_flags: [],
 };
 
@@ -44,13 +43,18 @@ function mockApi() {
       if (url === '/api/jobs/job-1') return json(apiDetail);
       // The Documents tab reads its versions separately.
       if (url === '/api/jobs/job-1/tailor/runs') {
-        return json({ versions: [tailorVersion], leftovers: [] });
+        return json({ versions: [tailorVersion], generating: false });
       }
-      if (url === `/api/jobs/job-1/tailor/runs/${tailorVersion.id}`) {
+      if (
+        url === `/api/jobs/job-1/tailor/${tailorVersion.id}` ||
+        url === `/api/jobs/job-1/tailor/runs/${tailorVersion.id}`
+      ) {
         return json({
           ...tailorVersion,
           resume_markdown: '# Resume',
           cover_letter_markdown: 'Dear team,',
+          ai_resume_markdown: '# Resume',
+          ai_cover_letter_markdown: 'Dear team,',
           grounded_bullets: apiDetail.latest_tailor?.grounded_bullets ?? [],
         });
       }
@@ -126,9 +130,13 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
       { block: 'G', title: 'Posting integrity', rating: '', summary: 'Posting looks genuine.', highlights: [] },
     ]);
     expect(d.tailor).toEqual({
-      resumeDocUrl: 'https://docs.example.com/resume-1',
-      coverLetterDocUrl: null,
+      tailorRunId: 'tailor-1',
+      resumeTitle: 'Resume — Example Co',
+      coverLetterTitle: 'Cover Letter — Example Co',
+      hasResumeEdits: false,
+      hasCoverLetterEdits: false,
       generatedAt: '2026-11-22T12:00:00Z',
+      updatedAt: '2026-11-22T12:00:00Z',
       groundedBullets: [
         {
           id: 'b1',
@@ -194,7 +202,6 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
       ...apiDetail,
       application: null,
       evaluations: [],
-      drive_artifacts: [],
       gmail_threads: [],
       calendar_events: [],
       email_draft: null,
@@ -329,7 +336,7 @@ describe('live API job routes', () => {
     expect(screen.getByText('Example Co interview')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Documents' }));
-    const tailor = await screen.findByRole('button', { name: /Regenerate Docs/ });
+    const tailor = await screen.findByRole('button', { name: /Generate new AI version/ });
     expect((tailor as HTMLButtonElement).disabled).toBe(false);
     expect(
       await screen.findByText('Owned multi-cluster Kubernetes reliability and CI/CD pipelines.'),

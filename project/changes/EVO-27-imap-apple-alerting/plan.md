@@ -1,0 +1,195 @@
+# EVO-27 Implementation Plan: IMAP, Apple-Native Alerting, and Final Google Teardown
+
+- **Status:** Approved
+- **Spec:** [spec.md](./spec.md)
+- **Execution order:**
+  1. **Prerequisite:** Wait for the seams refactor PR + **EVO-26** to merge into `main` before starting **EVO-27a**.
+  2. **Phase 1 — EVO-27a:** IMAP + Apple-native alerting + Gmail consumer removal (PRs A1–A6, or logical small PRs keeping `CI Gate` green).
+  3. **Gate:** Wait until **EVO-25**, **EVO-26**, and **EVO-27a** are ALL merged into `main` before starting **EVO-27b**.
+  4. **Phase 2 — EVO-27b:** Final Google OAuth, `outside_writes`, `confirm.rs`, and `TOKEN_ENCRYPTION_KEY` teardown (PRs B1–B3).
+
+---
+
+## Ground Rules (Every PR)
+
+- **Branch & PR hygiene:** Branch from `main`, one PR per task group, never push to `main` or force-push (`AGENTS.md` rule 6). Use your configured git author (`your-github-handle`).
+- **PII & Secrets scan:** Run `rg -n` over new and untracked files before committing; use only placeholders (`you@example.com`, `imap.example.com`, `your-mac-mini.your-tailnet.ts.net`). Never commit real app passwords or VAPID keys.
+- **Build slots & E2E port:** Respect the two-slot Rust build convention (`CARGO_TARGET_DIR=~/Library/Caches/career-os-target/slot-{a,b}`). Run Playwright strictly on port **`18300`** (`E2E_PORT=18300`, scanner on `19300`)—never `8080`, `8787`, or `18100`.
+- **Frontend guidance:** Every PR touching `web/` starts with `npx -y modern-web-guidance@latest search "<task>"` and closes with a `### Modern Web Guidance` PR section (`project/evolution.md`).
+- **Rust verification:**
+  ```bash
+  cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+  cargo run --bin career-os-api -- --export-openapi /tmp/openapi.json && python3 -m json.tool /tmp/openapi.json > /dev/null
+  ```
+  Run `cargo audit` whenever `Cargo.toml` / `Cargo.lock` changes.
+- **Web verification:**
+  ```bash
+  cd web && npm run typecheck && npm test && npm run build
+  ```
+- **E2E verification (port `18300`):**
+  ```bash
+  (cd web && npm run build)
+  cd e2e && E2E_PORT=18300 npm test
+  ```
+
+---
+
+## Phase 1: EVO-27a (Runs After EVO-26 Merges)
+
+### Task A1: Dependencies, Config, Migration `0015`, and ADR-011
+- [ ] Add pinned crates to `Cargo.toml` and `crates/api/Cargo.toml`:
+  - `async-imap` (`0.12`, `default-features = false`, `features = ["runtime-tokio"]`)
+  - `mail-parser` (`1.0`, if not already added by EVO-18 PR 7)
+  - `lettre` (`0.11`, `default-features = false`, `features = ["smtp-transport", "builder", "hostname", "tokio1", "tokio1-rustls", "ring", "webpki-roots"]`)
+  - `web-push-native` (`0.5`)
+- [ ] `crates/api/src/config.rs`, `.env.example`, `docker-compose.yml`:
+  - Add `ImapConfig`, `WebPushConfig`, and `SmtpConfig` (all implementing custom redacted `Debug` so `password` and `vapid_private_key` never print).
+  - Add `MAIL_SYNC_INTERVAL_HOURS` (1–168, default `12`, fallback to `GOOGLE_SYNC_INTERVAL_HOURS` when unset during 27a).
+  - Add `validate_startup` checks: fail closed if `SMTP_DIGEST_ENABLED=true` without valid `SMTP_HOST`, `SMTP_FROM`, and single-email `SMTP_TO`; fail closed on invalid port or partial IMAP/VAPID key configuration.
+  - Add `--generate-vapid-keys` CLI command in `crates/api/src/main.rs`.
+- [ ] Create `crates/api/migrations/0015_imap_and_alerting.sql`:
+  - Rename leaf `gmail_threads` -> `mail_threads` + update indexes + add `message_id`, `imap_uid`, `mailbox`, `in_reply_to`, `references_header`, `provider` (backfilling existing rows `'gmail_legacy'`).
+  - `ALTER TABLE email_drafts` adding `imap_uid`, `imap_message_id`, `in_reply_to`.
+  - Rebuild leaf `sync_runs` (0006/0011 pattern) to allow `'mail_sync'` and `'digest_send'` in `run_type CHECK` (preserving `'gmail_sync'` for historical rows).
+  - Create `push_subscriptions` and `alert_deliveries` tables.
+- [ ] Write `docs/adr/ADR-011-imap-drafts-and-digest-never-auto-send.md` (amending ADR-003).
+- **Tests:** Migration test on a database seeded with `gmail_threads`, `email_drafts`, and `sync_runs` rows; config unit tests for redacted `Debug`, `SMTP_DIGEST_ENABLED` fail-closed checks, and VAPID key generation/parsing.
+- **Verify:** Rust checks + `cargo audit` + `docker compose config`.
+
+### Task A2: IMAP Client, Draft Append, and Gmail Consumer Removal
+- [ ] Create `crates/api/src/integrations/imap.rs`:
+  - TLS connection via `tokio-rustls` + `webpki-roots` (plus loopback stream helper under `#[cfg(test)]`).
+  - `list_special_use_mailboxes` (`\Drafts`, `\Sent`) with configurable fallbacks.
+  - `fetch_inbox_and_sent` (headers + bounded plain-text snippet via `mail-parser`, `BODY.PEEK` so unread flags stay untouched, `needs_reply` computation).
+  - `append_draft(&DraftMessage)` using `lettre::Message::builder()` (CR/LF stripped headers, UTF-8 plain text, optional `In-Reply-To`/`References`), appending with `\Draft \Seen` and returning `(imap_uid, message_id)` + best-effort cleanup of superseded draft UID. **No send method on `ImapClient`.**
+  - `fetch_alert_messages` (size check `<= 1 MiB`, attachment rejection via `BODYSTRUCTURE`, raw bytes for `alert_mail.rs`).
+- [ ] Create `crates/api/src/sync/imap.rs` and delete `crates/api/src/sync/gmail.rs` and `crates/api/src/integrations/gmail.rs`.
+- [ ] Update `crates/api/src/state.rs`, `main.rs`, `scheduler.rs`, `integrations/mod.rs`:
+  - Replace `gmail: GmailClient` on `AppState` and `AppState::for_test` with `imap: ImapClient` (or `Option<ImapConfig>`-backed client).
+  - Add `mail_sync_lock` and `run_mail_sync` in `scheduler.rs` (running every `MAIL_SYNC_INTERVAL_HOURS`). For `sync_google_workspace`, keep Drive-only `sync::drive_docs` until EVO-25 merges (or return zero counts cleanly if EVO-25 is already merged, preserving `POST /api/sync/google` until EVO-27b removes `GoogleSyncPanel.tsx`).
+- [ ] Update `crates/api/src/routes/comms.rs`:
+  - `POST /api/jobs/{id}/email-draft`: save locally first; when `confirmed: true`, append to IMAP `Drafts` via `state.imap` (removing `Confirm::require()` and `outside_writes::Kind::Draft` call; return `409 MAIL_NOT_CONFIGURED` if IMAP is unconfigured).
+- [ ] Update `crates/api/src/routes/workspace.rs`, `tracker.rs`, `jobs.rs`, `contacts.rs`, `triage.rs`, and `crates/api/src/sync/link.rs`:
+  - Query `mail_threads`; add `POST /api/sync/mail`, `GET /api/mail/status`, `GET /api/mail-threads/unlinked`, `PUT /api/mail-threads/{id}/application`.
+  - Update `TimelineItem` (`source = "mail"`), `JobDetailResponse` (`mail_threads`, `mail_draft` / compatibility fields), and `TodayReplyItem`.
+- **Tests:** Loopback mock IMAP server tests covering `BODY.PEEK` read, `\Drafts` special-use discovery, `APPEND` + superseded draft cleanup, `In-Reply-To`/`References` reply threading, `needs_reply` filtering, `Sent` reply detection, `409 MAIL_NOT_CONFIGURED` keeping local draft text, and assertion that zero SMTP/send paths exist on `ImapClient`. Regenerate fixtures (`UPDATE_FIXTURES=1 cargo test -p career-os-api workspace_fixtures jobs_fixture`).
+- **Verify:** Rust checks + OpenAPI export.
+
+### Task A3: Job-Alert Emails via IMAP (`EVO-18` Integration)
+- [ ] Implement `crates/api/src/discovery/sources/alert_mail.rs` (and `discovery/mail_input.rs` + `--alert-mail-check` CLI flag in `main.rs`):
+  - Wire IMAP raw fetch (`<= 1 MiB`, no attachments) -> exact allowlisted sender check -> topmost `Authentication-Results` DMARC/DKIM check (`IMAP_AUTH_SERV_ID` optional) -> PII/URL scrubbing (`html5gum` via `scanner/html.rs`, stripping `IMAP_USER`, recipient headers, display names, `discovery.redact`, footers, and tracking params) -> untrusted `discovery_suggestions` (`discovered_via = 'job_alert_email'`).
+  - Wire into `discovery/runner.rs` when `DISCOVERY_ENABLED=true` and `discovery.sources.job_alert_email=true`.
+- **Tests:** All `EVO-18` acceptance 13 checks over IMAP fixtures (forged lower `Authentication-Results` header, missing auth header, `dmarc=fail`, attachment skipped, oversized skipped, two `From` headers refused, redacted PII never reaching suggestion/model/logs, `--alert-mail-check` output privacy assertion).
+- **Verify:** Rust checks.
+
+### Task A4: Tier 1 CalDAV `VALARM` Triggers
+- [ ] Populate EVO-26's `default_alarms` extension hook (`AlarmSpec { trigger_offset_minutes: i64, description: String }`) in `crates/api/src/integrations/caldav/ics.rs` and wire `EventSpec.alarms` / `TodoSpec.alarms` in `crates/api/src/routes/calendar.rs`, `routes/tracker.rs`, and `sync/caldav.rs` (`interview`: `[-60, -15]` -> `-PT60M`, `-PT15M`; `prep`: `[-15]` -> `-PT15M`; `followup` `VEVENT` & due `VTODO`: `[0]` -> `PT0S`).
+- [ ] Add optional `CALDAV_ALARM_INTERVIEW_MINUTES` / `CALDAV_ALARM_PREP_MINUTES` settings on `CaldavConfig` in `crates/api/src/config.rs` + `.env.example` + `docker-compose.yml`.
+- **Tests:** Unit tests in `integrations/caldav/ics.rs` and `sync/caldav.rs` parsing generated `.ics` payloads for valid `BEGIN:VALARM`, `ACTION:DISPLAY`, `TRIGGER`, `DESCRIPTION` across `VEVENT` and `VTODO` kinds.
+- **Verify:** Rust checks.
+
+### Task A5: Tier 2 Built-in PWA Web Push & Tier 3 Optional SMTP Digest
+- [ ] Create `crates/api/src/integrations/web_push.rs`:
+  - `web-push-native` VAPID ES256 signer + `aes128gcm` encryption + `reqwest` client configured with `scanner::http::PublicOnly` DNS resolver, `redirect::Policy::none()`, `https://` default port validation, and `64 KiB` response cap (test-only loopback bypass under `#[cfg(test)]`).
+  - Auto-delete `push_subscriptions` on `404`/`410`, increment `failure_count` on `429`/`5xx`.
+- [ ] Create `crates/api/src/integrations/smtp.rs`:
+  - `SmtpDigestClient` using `lettre::AsyncSmtpTransport` (`tokio1-rustls`, `ring`, `webpki-roots`), exposing **only** `send_digest(&self, digest: &MorningDigest)` addressed exclusively to `self.to` (`SMTP_TO`).
+  - Plain-text `MorningDigest` builder summarizing replies needing response, today's events, due follow-ups, and top new high-fit matches (no raw email bodies or JD prose).
+- [ ] Create `crates/api/src/routes/alerts.rs` (register in `routes/mod.rs` and `openapi.rs`):
+  - `GET /api/alerts/status`
+  - `PUT /api/alerts/preferences`
+  - `POST /api/alerts/push/subscribe`
+  - `DELETE /api/alerts/push/subscriptions/{id}`
+  - `POST /api/alerts/push/test`
+  - `POST /api/alerts/digest/test`
+- [ ] Wire scheduler dispatches (`crates/api/src/scheduler.rs`):
+  - Push dispatch hooks after IMAP sync (unread replies), hourly scoring (high-fit matches), and periodic check for upcoming interviews (`<= 60m`) & due follow-ups, all deduplicated via `alert_deliveries`.
+  - Daily UTC clock trigger for `SMTP_DIGEST_UTC` deduplicated via `('smtp_digest', 'digest:YYYY-MM-DD')`.
+- [ ] Update `crates/api/src/middleware/security_headers.rs`:
+  - Change `worker-src 'none'` -> `worker-src 'self'`.
+  - If `require-trusted-types-for 'script'` / `trusted-types` remain active in `APP_CSP`, add explicit `career-os-sw` alongside EVO-25's policy (`trusted-types editor-paste career-os-sw`); preserve EVO-25's fallback unchanged if already applied.
+- **Tests:** Push endpoint SSRF refusal (loopback, RFC 1918, tailnet `100.64.0.0/10`, `http://`, redirect); mock push receiver asserting `410` deletes subscription and `alert_deliveries` prevents duplicates; SMTP `AsyncStubTransport` test asserting recipient is strictly `SMTP_TO` and digest never runs twice in one UTC day; CSP header unit tests.
+- **Verify:** Rust checks + OpenAPI export.
+
+### Task A6: Web Push Service Worker, Apple Mail & Alerts UI, and E2E
+- [ ] Start with `npx -y modern-web-guidance@latest search "web push service worker ios pwa"`.
+- [ ] Add `web/public/sw.js` (minimal `push` -> `showNotification` + safe relative-URL `notificationclick`).
+- [ ] Add `web/src/lib/push.ts` (Trusted Types `career-os-sw` policy, feature detection, iOS standalone detection, user-gesture `Notification.requestPermission()` + `pushManager.subscribe()`).
+- [ ] Update Apple Mail UI surfaces (`EmailDraftCard.tsx`, `ThreadsCard.tsx`, `TodayView.tsx`, `TimelineCard.tsx`, `kinds.ts`, `PipelineView.tsx`, `ArchiveControls.tsx`, `web/src/api/*`) to use `mail_threads` / `mail_draft` / `/api/mail-threads/*`, remove `mail.google.com` links, and use Apple Mail Drafts copy.
+- [ ] Add `MailCard` + `MailSyncPanel` + `AlertsCard` (plus `mail.ts` / `alerts.ts` connection hooks) in `web/src/features/settings/connections/` and wire into `ConnectionsSection.tsx` / `SettingsView.tsx` using `InsetGroup`, `Button`, `Badge`, `Notice`, and `bg-raised` wells per **EVO-22 UI Design Contract** (IMAP sync status, manual **Sync mail now**, Web Push enable/disable/test with iOS Home Screen instructions, alert preference toggles, and SMTP digest status/test button), plus `CommandPalette.tsx` / `paletteTargets.ts` entries (`settings-mail-alerts`, `"Sync Apple Mail"`).
+- [ ] Update Vitest suites (`workspace.test.tsx`, `activity.test.tsx`, `today.test.tsx`, `jobsMapping.test.tsx`) + add Vitest tests for `MailCard`, `AlertsCard`, and `push.ts` Trusted Types policy; verify `uiContract.test.ts`, `tokenContrast.test.ts`, `uiCopy.test.ts`, and `no-html-sinks.test.ts`.
+- [ ] Update Playwright specs (`unit-3-activity.spec.ts`, `unit-9-today.spec.ts`) for `/api/mail-threads/*` and IMAP Drafts copy, and add push/alerts Settings E2E coverage (mocking browser `Notification`/`PushManager` or testing `/api/alerts/status` + `/sw.js` 200 OK).
+- **Verify:**
+  ```bash
+  cd web && npm run typecheck && npm test && npm run build
+  cd ../e2e && E2E_PORT=18300 npm test
+  ```
+- **Manual check:** Walk the [iOS Safari PWA Web Push Checklist](#ios-safari-pwa-web-push-checklist) below + light/dark desktop and iPhone PWA review. End PR with `### Modern Web Guidance`.
+
+---
+
+## Phase 2: EVO-27b (Runs ONLY After EVO-25, EVO-26, and EVO-27a Are All Merged)
+
+- **Pre-flight check:** Confirm EVO-25, EVO-26, and EVO-27a are all on `main` and that Drive (`integrations/drive.rs`, `sync/drive_docs.rs`, `DriveFoldersCard.tsx`, `GoogleShortcuts.tsx`) and Google Calendar (`integrations/calendar.rs`, `sync/calendar.rs`) are already gone.
+
+### Task B1: Backend Google OAuth, `outside_writes`, `confirm.rs`, and `TOKEN_ENCRYPTION_KEY` Removal
+- [ ] Delete `crates/api/src/integrations/google_auth.rs`, `crates/api/src/outside_writes.rs`, `crates/api/src/middleware/confirm.rs`, and `crates/api/src/crypto.rs`.
+- [ ] Remove `aes-gcm` from `Cargo.toml` and `crates/api/Cargo.toml`.
+- [ ] Update `crates/api/src/integrations/mod.rs`, `middleware/mod.rs`, `routes/mod.rs`.
+- [ ] Update `crates/api/src/routes/auth.rs`: delete `/api/auth/google/*` handlers and schemas; update `MeResponse` to remove `google_connected`; update `openapi.rs` tag description.
+- [ ] Update `crates/api/src/routes/workspace.rs`, `scheduler.rs`, `state.rs`, `main.rs`, `config.rs`, `error.rs`:
+  - Remove `AppState.cipher`, `google_access_token`, `require_google_access_token`, `build_google_oauth_client`, deprecated `POST /api/sync/google`, `sync_google_workspace`, `sync_google_now`, `run_google_sync`, `OutsideWriteLimits`, `google_writes_enabled`, and all `GOOGLE_*` / `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY` / `OUTSIDE_WRITE_*` fields & startup checks.
+  - Verify `crates/api/src/middleware/csrf.rs` (`X-CareerOS-Client`) remains active and unchanged.
+- [ ] Create `crates/api/migrations/0016_drop_google_tables.sql`:
+  - `DROP TABLE IF EXISTS oauth_tokens;`
+  - `DROP TABLE IF EXISTS outside_writes;`
+  - Rebuild leaf `email_drafts` without `gmail_draft_id`.
+  - Clean `sync_cursors` (`google_oauth_state`) and `settings` (`google_drive_*`, `drive_output_folder_name`).
+- [ ] Clean `docker-compose.yml`, `.env.example`, `e2e/run-local.sh` (remove `GOOGLE_*`, `TOKEN_ENCRYPTION_KEY`, `OUTSIDE_WRITE_*`, `GOOGLE_WRITES_ENABLED`).
+- **Tests:** Verify `0016` migration on a seeded database (preserving `email_drafts`, `mail_threads`, `jobs`, `applications`, `push_subscriptions`); verify `csrf.rs` still rejects missing `X-CareerOS-Client` and cross-site writes with `403`.
+- **Verify:** Rust checks + OpenAPI export + `cargo audit` + `docker compose config`.
+
+### Task B2: Frontend & E2E Final Google Teardown
+- [ ] Start with `npx -y modern-web-guidance@latest search "settings connections cleanup"`.
+- [ ] Delete `web/src/components/GoogleAuthPill.tsx`, `web/src/components/GoogleSyncPanel.tsx`, `web/src/features/settings/connections/GoogleCard.tsx`, `OutsideWritesCard.tsx`, `outsideWrites.ts`, `google.ts`, `api.ts` (Google-only hooks), `web/src/__tests__/confirmedWrite.test.ts`, `web/src/__tests__/commuteAndAuth.test.tsx`, and `e2e/specs/outside-writes.spec.ts`.
+- [ ] Update `web/src/components/AppShell.tsx`, `AlertBanner.tsx`, `StatusFooter.tsx`, `CommandPalette.tsx` (remove stale `"Sync Google"` command), `paletteTargets.ts` (`settings-mail-alerts`), `web/src/features/settings/SettingsView.tsx`, and `ConnectionsSection.tsx` (remove `GoogleCallbackNotice`, `GoogleCard`, `OutsideWritesCard`; retain `CaldavCard`, `MailCard`, `AlertsCard`).
+- [ ] Remove `confirmedWrite` / `newIdempotencyKey` from `web/src/api/core.ts` (keep `'X-CareerOS-Client': 'web'`); add `web/src/__tests__/apiCore.test.ts` testing `X-CareerOS-Client` header injection.
+- [ ] Clean `web/src/api/client.ts`, `queries.ts`, `types.ts`, `demoData.ts` of all Google auth/sync/error helpers.
+- [ ] Update `e2e/specs/unit-10-files-mobile.spec.ts` (remove any leftover `/api/auth/google/*` mocks) and regenerate `web/src/__tests__/fixtures/*.json`.
+- **Verify:**
+  ```bash
+  cd web && npm run typecheck && npm test && npm run build
+  cd ../e2e && E2E_PORT=18300 npm test
+  ```
+  End PR with `### Modern Web Guidance`.
+
+### Task B3: Documentation Sync & Archive
+- [ ] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `README.md`, `project/evolution.md`, and `project/STATE.md` to reflect pure self-hosted/Apple-native state with zero Google dependencies.
+- [ ] Run `rg` sweep for leftover `GOOGLE_`, `TOKEN_ENCRYPTION_KEY`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
+- [ ] Verify full CI Gate (`rust`, `web`, `docker-app`, `security` gitleaks) and run `project-verify-archive`.
+
+---
+
+## iOS Safari PWA Web Push Checklist (Manual Verification in EVO-27a)
+
+Test on a real iPhone running current iOS Safari against the tailnet HTTPS URL (with `VAPID_*` set in `.env`), plus desktop macOS Safari in **Light** and **Dark** themes:
+
+1. **Before install (Safari tab):** Open Career OS in a normal iOS Safari tab → navigate to **Settings → Alerts**. Confirm no crash or auto-prompt occurs, and the UI displays the Home Screen installation instruction (*"Share → Add to Home Screen"*).
+2. **Install PWA:** Tap **Share → Add to Home Screen** on iPhone, launch Career OS from the Home Screen icon (confirm `standalone` display mode, safe-area inset clearance, and `manifest.webmanifest` icon/title).
+3. **Service worker & CSP:** Verify in Safari Web Inspector (or `/api/csp-report` logs) that `/sw.js` registers cleanly with **zero** CSP or Trusted Types violations (`worker-src 'self'`, `trusted-types career-os-sw`).
+4. **Opt-in via user gesture:** Tap **Enable push alerts** in Settings → confirm iOS displays the native notification permission sheet → tap **Allow** → confirm `POST /api/alerts/push/subscribe` succeeds and the device appears under registered devices.
+5. **Delivery & Lock Screen:** Tap **Send test push** → background or lock the iPhone → verify a visible notification banner appears on the Lock Screen/Notification Center (never silently dropped).
+6. **Tap deep-link:** Tap the notification (for a reply, interview, or test push) → confirm it opens/focuses the installed Career OS PWA directly at the target route (`/jobs/<id>?tab=activity` or `/`).
+7. **Persistence & Unsubscribe:** Force-quit and relaunch the PWA → verify subscription remains active in Settings; tap **Disable / Remove device** → confirm `DELETE /api/alerts/push/subscriptions/{id}` removes it and test pushes no longer arrive.
+8. **Stale subscription pruning:** Revoke notification permission in iOS **Settings → Notifications → Career OS**, send a test push from desktop, and confirm `career-os-api` receives `410 Gone` / `404` and deletes the dead `push_subscriptions` row automatically.
+9. **CalDAV `VALARM` & SMTP digest:** Create an interview reminder → confirm Apple Calendar on iPhone/Mac syncs it from Radicale with the `VALARM` alert attached; trigger `POST /api/alerts/digest/test` → confirm plain-text digest arrives in Apple Mail on Mac/iPhone addressed solely to `SMTP_TO`.
+
+---
+
+## Rollback Plan
+
+- **Before deploying `0015` or `0016`:** Take a manual snapshot via `scripts/backup-db.sh` (or verify Litestream replica via `scripts/restore-drill.sh`).
+- **EVO-27a runtime rollback:**
+  - Clearing `IMAP_HOST` / `VAPID_PRIVATE_KEY` / `SMTP_DIGEST_ENABLED=false` in `.env` and restarting disables IMAP, Web Push, and SMTP digest immediately without touching the database.
+  - Because `0015` preserves `email_drafts` and migrates `gmail_threads` rows to `mail_threads` (`provider = 'gmail_legacy'`), downgrading to the pre-27a image uses the pre-migration backup snapshot.
+- **EVO-27b rollback:** Restores the pre-27b SQLite backup and `.env` (`GOOGLE_*`, `TOKEN_ENCRYPTION_KEY`) if Google OAuth ever needed to be temporarily re-enabled.

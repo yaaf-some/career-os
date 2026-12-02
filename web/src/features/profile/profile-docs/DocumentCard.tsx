@@ -1,33 +1,38 @@
+import { Copy, FileDown, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { describeAiError } from '@/api/client';
 import {
-  ChevronDown,
-  ExternalLink,
-  FileUp,
-  RefreshCw,
-  Unlink,
-} from 'lucide-react';
-import { useState } from 'react';
-import { describeGoogleError } from '@/api/client';
-import { Badge, Button, Notice, PaperSheet, Select, useToast, type BadgeVariant, ButtonLink, SourceLine } from '@/components/ui';
-import { cn } from '@/lib/cn';
+  Badge,
+  Button,
+  Notice,
+  PaperSheet,
+  RichTextEditor,
+  Select,
+  usePrintDocument,
+  useToast,
+  type BadgeVariant,
+} from '@/components/ui';
 import {
-  useDocStatusMutation,
-  useSyncDocsMutation,
+  DocConflictError,
+  useDigestProjectDocMutation,
+  useDismissLegacyDocMutation,
+  useSaveProfileDocMutation,
+  type DocConflictPayload,
   type EditableStatus,
   type ProfileDocItem,
 } from './api';
-import { UntrustedMarkdown } from '@/lib/untrusted/UntrustedMarkdown';
-import { describeSync, formatWhen } from './format';
+import { formatWhen } from './format';
 
-export function docLabel(doc: Pick<ProfileDocItem, 'key' | 'name'>): string {
+export function docLabel(doc: Pick<ProfileDocItem, 'key' | 'title' | 'filename'>): string {
   switch (doc.key) {
     case 'identity':
       return 'Identity';
     case 'experience':
       return 'Experience';
     case 'psych-and-vibe':
-      return 'Voice and vibe';
+      return 'Communication & Style';
     default:
-      return doc.name.replace(/\.md$/, '');
+      return doc.title || doc.filename.replace(/\.md$/, '');
   }
 }
 
@@ -44,7 +49,7 @@ function statusVariant(status: string): BadgeVariant {
   return 'neutral';
 }
 
-const STATUS_OPTIONS: { value: EditableStatus | 'unspecified'; label: string }[] = [
+const STATUS_OPTIONS: { value: EditableStatus; label: string }[] = [
   { value: 'verified', label: 'Verified' },
   { value: 'draft', label: 'Draft' },
   { value: 'tbd', label: 'TBD (leave out)' },
@@ -52,183 +57,324 @@ const STATUS_OPTIONS: { value: EditableStatus | 'unspecified'; label: string }[]
 
 export function DocumentCard({
   doc,
-  googleConnected,
-  onMove,
-  onUnlink,
+  onDeleteProject,
 }: {
   doc: ProfileDocItem;
-  googleConnected: boolean;
-  onMove: () => void;
-  onUnlink: () => void;
+  onDeleteProject?: (slug: string, title: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const sync = useSyncDocsMutation();
-  const setStatus = useDocStatusMutation();
+  const saveMutation = useSaveProfileDocMutation();
+  const digestMutation = useDigestProjectDocMutation();
+  const dismissLegacyMutation = useDismissLegacyDocMutation();
+  const { printDocument, printPortal } = usePrintDocument();
   const { showToast } = useToast();
-  const label = docLabel(doc);
-  const linked = doc.source === 'google_doc';
-  const excluded = doc.status === 'tbd';
-  const error = sync.error ?? setStatus.error;
 
-  const runSync = (acceptNewVersion: boolean) =>
-    sync.mutate(
-      { key: doc.key, acceptNewVersion },
+  const [draftBody, setDraftBody] = useState(doc.body_markdown);
+  const [draftStatus, setDraftStatus] = useState(doc.status);
+  const [baseHash, setBaseHash] = useState(doc.content_sha256);
+  const [conflict, setConflict] = useState<DocConflictPayload | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
+
+  // Sync state when switching documents cleanly or after server save succeeds.
+  useEffect(() => {
+    setDraftBody(doc.body_markdown);
+    setDraftStatus(doc.status);
+    setBaseHash(doc.content_sha256);
+    setConflict(null);
+    setReloadNonce((n) => n + 1);
+  }, [doc.key, doc.content_sha256, doc.body_markdown, doc.status]);
+
+  const label = docLabel(doc);
+  const dirty = draftBody !== doc.body_markdown || draftStatus !== doc.status;
+  const writable = doc.docs_writable && doc.editable;
+
+  const handleSave = (overrideHash?: string) => {
+    if (!writable || saveMutation.isPending) return;
+    const expectedHash = overrideHash ?? (baseHash || undefined);
+    saveMutation.mutate(
       {
-        onSuccess: (res) =>
-          showToast({
-            tone: res.failed ? 'danger' : 'success',
-            message: `${label}: ${describeSync(res)}`,
-          }),
+        key: doc.key,
+        body_markdown: draftBody,
+        status: draftStatus === 'unspecified' ? undefined : draftStatus,
+        expected_hash: expectedHash,
+      },
+      {
+        onSuccess: (updated) => {
+          setConflict(null);
+          setBaseHash(updated.content_sha256);
+          setDraftBody(updated.body_markdown);
+          setDraftStatus(updated.status);
+          showToast({ tone: 'success', message: `${label} saved to disk` });
+        },
+        onError: (err) => {
+          if (err instanceof DocConflictError) {
+            setConflict(err.conflict);
+          }
+        },
       },
     );
+  };
+
+  const handleCopyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(draftBody);
+      showToast({ tone: 'success', message: `${label} Markdown copied` });
+    } catch {
+      showToast({ tone: 'danger', message: 'Clipboard access was blocked by the browser.' });
+    }
+  };
+
+  const handleReloadDisk = () => {
+    if (!conflict) return;
+    setDraftBody(conflict.body_markdown);
+    setBaseHash(conflict.current_hash);
+    setConflict(null);
+    setReloadNonce((n) => n + 1);
+    showToast({ message: `Reloaded ${doc.path} from disk` });
+  };
+
+  const handleUseLegacyDraft = () => {
+    if (!doc.legacy_sqlite_override) return;
+    setDraftBody(doc.legacy_sqlite_override.markdown);
+    setReloadNonce((n) => n + 1);
+    showToast({
+      message: writable
+        ? 'Loaded SQLite draft into editor — review and Save to write to disk'
+        : 'Loaded SQLite draft into editor preview',
+    });
+  };
+
+  const selectValue: EditableStatus | 'unspecified' =
+    draftStatus === 'verified' || draftStatus === 'draft' || draftStatus === 'tbd'
+      ? draftStatus
+      : 'unspecified';
+
+  const statusOptions =
+    selectValue === 'unspecified'
+      ? [{ value: 'unspecified', label: 'No status' }, ...STATUS_OPTIONS]
+      : STATUS_OPTIONS;
+
+  const saveError =
+    saveMutation.error && !(saveMutation.error instanceof DocConflictError)
+      ? saveMutation.error
+      : null;
 
   return (
-    <PaperSheet className="overflow-hidden">
-      <article className="space-y-3 px-4 py-4" data-testid={`profile-doc-${doc.key}`}>
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-medium break-words">{label}</h3>
-            <SourceLine source={doc.path} className="mt-1 break-all" />
-          </div>
-        </div>
+    <PaperSheet
+      className="space-y-4 p-4"
+      data-testid={`profile-doc-${doc.key}`}
+      onKeyDown={(e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          if (dirty && writable) {
+            handleSave();
+          }
+        }
+      }}
+    >
+      {printPortal}
 
-        <div className="flex flex-wrap gap-2">
-          <Badge>
-            {linked ? 'Google Doc' : 'File on your Mac'}
-          </Badge>
-          <Badge variant={statusVariant(doc.status)}>{statusLabel(doc.status)}</Badge>
-          {doc.neverInResumes ? <Badge>Never in resumes</Badge> : null}
-        </div>
-
-        {linked && doc.syncedAt ? (
-          <p className="text-xs text-muted">Last synced {formatWhen(doc.syncedAt)}</p>
-        ) : null}
-
-        {doc.lastError ? (
-          <Notice tone="danger">
-            <p className="break-words">{doc.lastError}</p>
-            <p className="mt-1 font-medium">Career OS is still using the last good copy.</p>
-            {doc.canAcceptNewVersion ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                className="mt-2"
-                disabled={!googleConnected || sync.isPending}
-                onClick={() => runSync(true)}
-              >
-                Use the new version
-              </Button>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-medium text-primary">{label}</h3>
+            <Badge variant={statusVariant(draftStatus)}>{statusLabel(draftStatus)}</Badge>
+            {doc.tbd_count > 0 ? (
+              <Badge variant="warning">
+                {doc.tbd_count} {doc.tbd_count === 1 ? 'TBD item' : 'TBD items'}
+              </Badge>
             ) : null}
-          </Notice>
-        ) : null}
-        {error ? <Notice tone="danger">{describeGoogleError(error)}</Notice> : null}
+            {!doc.exists_on_disk ? <Badge variant="neutral">Not created yet</Badge> : null}
+            {dirty ? (
+              <Badge variant="warning">Unsaved changes</Badge>
+            ) : saveMutation.isPending ? (
+              <Badge variant="neutral">Saving…</Badge>
+            ) : doc.exists_on_disk ? (
+              <Badge variant="success">Saved</Badge>
+            ) : null}
+          </div>
+          <p className="font-mono-meta text-xs break-all text-muted">
+            {doc.path}
+            {doc.updated_at ? ` · Updated ${formatWhen(doc.updated_at)}` : ''}
+          </p>
+          {doc.never_in_resumes ? (
+            <p className="text-xs text-muted">
+              Used for evaluation fit and cover letter tone; never copied into resumes.
+            </p>
+          ) : null}
+          {draftStatus === 'tbd' ? (
+            <p className="text-xs text-warn">
+              Marked TBD: excluded from scoring, evaluations, and tailoring until status changes.
+            </p>
+          ) : null}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {linked && doc.driveUrl ? (
-            <ButtonLink
-              href={doc.driveUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              variant="link"
+          {writable ? (
+            <Button
+              type="button"
               size="sm"
+              variant="primary"
+              disabled={!dirty || saveMutation.isPending}
+              onClick={() => handleSave()}
             >
-              <ExternalLink className="h-4 w-4" />
-              Open in Google Docs
-            </ButtonLink>
+              <Save className="h-4 w-4" aria-hidden="true" />
+              <span>{saveMutation.isPending ? 'Saving…' : 'Save'}</span>
+            </Button>
           ) : null}
-          {linked ? (
-            <>
+          <Button type="button" size="sm" variant="tonal" onClick={() => void handleCopyMarkdown()}>
+            <Copy className="h-4 w-4" aria-hidden="true" />
+            <span>Copy Markdown</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="tonal"
+            onClick={() => printDocument(label, draftBody)}
+          >
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+            <span>Print / Save PDF</span>
+          </Button>
+          {doc.slug ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={!doc.exists_on_disk || digestMutation.isPending}
+              onClick={() =>
+                doc.slug &&
+                digestMutation.mutate(doc.slug, {
+                  onSuccess: () =>
+                    showToast({ tone: 'success', message: `Refreshed digest for ${label}` }),
+                })
+              }
+            >
+              <RefreshCw
+                className={digestMutation.isPending ? 'h-4 w-4 motion-safe:animate-spin' : 'h-4 w-4'}
+                aria-hidden="true"
+              />
+              <span>Refresh digest</span>
+            </Button>
+          ) : null}
+          {doc.slug && onDeleteProject ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={!doc.docs_writable || !doc.exists_on_disk}
+              onClick={() => doc.slug && onDeleteProject(doc.slug, label)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span>Delete</span>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {!doc.docs_writable ? (
+        <Notice tone="warning">
+          <div className="space-y-1" data-testid="docs-readonly-banner">
+            <p className="font-medium">Read-only profile directory on disk</p>
+            <p className="text-xs">
+              {doc.docs_writable_reason ??
+                'Ensure the host profile directory is mounted writable (not :ro) and writable by UID 65532.'}
+            </p>
+          </div>
+        </Notice>
+      ) : null}
+
+      {doc.legacy_sqlite_override ? (
+        <Notice tone="warning">
+          <div className="space-y-2" data-testid="legacy-sqlite-banner">
+            <p className="text-xs">
+              A pre-migration SQLite draft from{' '}
+              <span className="font-mono-meta">profile_docs</span> differs from this disk file (last
+              updated {formatWhen(doc.legacy_sqlite_override.synced_at)}).
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="tonal" onClick={handleUseLegacyDraft}>
+                Copy SQLite draft to file
+              </Button>
               <Button
+                type="button"
                 size="sm"
                 variant="ghost"
-                disabled={!googleConnected || sync.isPending}
-                onClick={() => runSync(false)}
-                aria-label={`Sync ${label}`}
-              >
-                <RefreshCw className={cn('h-4 w-4', sync.isPending && 'motion-safe:animate-spin')} />
-                Sync
-              </Button>
-              <Select
-                ariaLabel={`Status of ${label}`}
-                value={doc.status as EditableStatus | 'unspecified'}
-                options={
-                  doc.status === 'unspecified'
-                    ? [{ value: 'unspecified', label: 'No status' }, ...STATUS_OPTIONS]
-                    : STATUS_OPTIONS
+                disabled={dismissLegacyMutation.isPending}
+                onClick={() =>
+                  dismissLegacyMutation.mutate(doc.key, {
+                    onSuccess: () =>
+                      showToast({ message: `Dismissed legacy SQLite draft for ${label}` }),
+                  })
                 }
-                disabled={setStatus.isPending}
-                onValueChange={(status) => {
-                  if (status !== 'unspecified') setStatus.mutate({ key: doc.key, status });
-                }}
-                size="sm"
-              />
-              <Button size="sm" variant="ghost" onClick={onUnlink} aria-label={`Unlink ${label}`}>
-                <Unlink className="h-4 w-4" />
-                Unlink
-              </Button>
-            </>
-          ) : doc.moveTitle ? (
-            <Button
-              size="sm"
-              disabled={!googleConnected}
-              onClick={onMove}
-              aria-label={`Move ${label} to Google Docs`}
-            >
-              <FileUp className="h-4 w-4" />
-              Move to Google Docs
-            </Button>
-          ) : (
-            <p className="text-xs text-muted">This file is empty.</p>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="ml-auto"
-            aria-expanded={open}
-            aria-label={`${open ? 'Hide' : 'Show'} text in use for ${label}`}
-            onClick={() => setOpen((v) => !v)}
-          >
-            {open ? 'Hide' : 'Show'} text in use
-            <ChevronDown className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
-          </Button>
-        </div>
-      </article>
-
-      {open ? (
-        <div className="space-y-3 border-t border-hairline px-4 py-3">
-          {excluded ? (
-            <p className="text-sm text-secondary">
-              Marked TBD, so Career OS leaves this whole document out.
-            </p>
-          ) : (
-            <>
-              {doc.neverInResumes ? (
-                <p className="text-xs text-muted">
-                  Used for scoring and evaluation tone only. Never in resumes or cover letters.
-                </p>
-              ) : null}
-              {doc.heldBackLines > 0 ? (
-                <Notice tone="warning">
-                  {doc.heldBackLines} TBD {doc.heldBackLines === 1 ? 'line is' : 'lines are'} hidden
-                  here because the app does not use {doc.heldBackLines === 1 ? 'it' : 'them'}.
-                </Notice>
-              ) : null}
-              <div
-                tabIndex={0}
-                role="region"
-                aria-label={`Text in use for ${label}`}
-                className="max-h-96 overflow-y-auto"
               >
-                {doc.content ? (
-                  <UntrustedMarkdown source={doc.content} variant="document" />
-                ) : (
-                  <p className="text-sm text-secondary">Nothing is in use.</p>
-                )}
-              </div>
-            </>
-          )}
-        </div>
+                {dismissLegacyMutation.isPending ? 'Discarding…' : 'Discard SQLite draft'}
+              </Button>
+            </div>
+          </div>
+        </Notice>
       ) : null}
+
+      {conflict ? (
+        <Notice tone="danger">
+          <div className="space-y-2" data-testid="doc-conflict-banner">
+            <p className="font-medium">
+              {conflict.error}{' '}
+              {conflict.updated_at ? `(${formatWhen(conflict.updated_at)})` : ''}
+            </p>
+            <p className="text-xs">
+              Another tool or tab modified <span className="font-mono-meta">{doc.path}</span> since
+              you loaded it. Choose whether to reload the disk version or overwrite it with your
+              current edits.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="tonal" onClick={handleReloadDisk}>
+                Reload disk
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={saveMutation.isPending}
+                onClick={() => handleSave(conflict.current_hash)}
+              >
+                Overwrite disk
+              </Button>
+            </div>
+          </div>
+        </Notice>
+      ) : null}
+
+      {saveError ? <Notice tone="danger">{describeAiError(saveError)}</Notice> : null}
+      {digestMutation.isError ? (
+        <Notice tone="danger">{describeAiError(digestMutation.error)}</Notice>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-48">
+          <Select
+            ariaLabel={`${label} status`}
+            value={selectValue}
+            onValueChange={(next) => {
+              if (next) setDraftStatus(next);
+            }}
+            disabled={!writable}
+            options={statusOptions}
+          />
+        </div>
+        {doc.frontmatter_yaml ? (
+          <span className="font-mono-meta text-xs text-muted">
+            Frontmatter YAML preserved automatically on save
+          </span>
+        ) : null}
+      </div>
+
+      <RichTextEditor
+        key={`${doc.key}-${reloadNonce}`}
+        value={draftBody}
+        onChange={setDraftBody}
+        readOnly={!writable || saveMutation.isPending}
+        ariaLabel={label}
+        placeholder={`Write ${label} notes in Markdown or rich text…`}
+      />
     </PaperSheet>
   );
 }

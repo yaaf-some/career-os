@@ -4,8 +4,8 @@ use sqlx::SqlitePool;
 
 use crate::{
     ai::{
-        job_score_user, job_score_vars, AiProvider, AiTask, JobScoreOutput, Outcome,
-        ProjectDocDigest, Routed, TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
+        job_score_user, job_score_vars, AiProvider, AiTask, JobScoreOutput, Outcome, Routed,
+        TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
     },
     config::AppConfig,
     crypto::TokenCipher,
@@ -13,7 +13,6 @@ use crate::{
     error::AppError,
     integrations::{
         caldav::CaldavClient,
-        drive::DriveClient,
         gmail::GmailClient,
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
         scanner::ScannedJob,
@@ -28,8 +27,8 @@ pub struct AppState {
     pub cipher: Option<TokenCipher>,
     pub scanner: ScannerClientRef,
     pub gmail: GmailClient,
-    pub drive: DriveClient,
     pub caldav: CaldavClient,
+    pub google_userinfo_url: String,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Held while a CalDAV sync runs so scheduled and manual syncs never overlap.
@@ -66,8 +65,9 @@ impl AppState {
             cipher: None,
             scanner: crate::integrations::scanner::ScannerClient::new(),
             gmail: GmailClient::new(),
-            drive: DriveClient::new(),
             caldav,
+            google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
+                .to_string(),
             sync_lock: Default::default(),
             caldav_sync_lock: Default::default(),
         }
@@ -117,13 +117,6 @@ pub struct AiUsageRecord<'a> {
     pub outcome: Outcome,
     pub error_message: Option<&'a str>,
     pub job_id: Option<&'a str>,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct ProjectDocsSyncOutcome {
-    pub docs_synced: i64,
-    pub docs_digested: i64,
-    pub skipped_unchanged: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -335,8 +328,7 @@ impl AppState {
         let profile =
             crate::profile::load_effective_profile(&self.pool, &self.config.data_dir).await;
         let weights = profile.scoring_weights();
-        let doc_digests = self.load_project_doc_digests().await;
-        let compiled_digest = profile.build_triage_digest(&doc_digests);
+        let compiled_digest = profile.build_triage_digest(&[]);
         let profile_summary = compiled_digest
             .as_deref()
             .or(self.config.profile_summary.as_deref())
@@ -507,71 +499,8 @@ impl AppState {
 
         let gmail_count = crate::sync::gmail::sync_threads(self, &access_token).await?;
         crate::sync::link::relink_all(&self.pool).await?;
-        crate::sync::drive_docs::sync_workspace_docs(self, &access_token).await;
 
         Ok((gmail_count, 0))
-    }
-
-    /// Syncs Google Docs inside `GOOGLE_DRIVE_PROJECTS_FOLDER_ID` into SQLite `project_docs`
-    /// and runs a compact fast digest pass for any new or modified Doc.
-    pub async fn sync_project_docs(
-        &self,
-        access_token: &str,
-    ) -> Result<ProjectDocsSyncOutcome, AppError> {
-        crate::sync::drive_docs::sync_project_docs(self, access_token).await
-    }
-
-    pub async fn load_project_doc_digests(&self) -> Vec<String> {
-        let rows: Vec<(String, String)> = match sqlx::query_as(
-            "SELECT title, digest_json FROM project_docs WHERE digest_json IS NOT NULL
-             AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
-        )
-        .fetch_all(&self.pool)
-        .await
-        {
-            Ok(r) => r,
-            Err(err) => {
-                tracing::warn!(error = %err, "failed loading project doc digests");
-                return Vec::new();
-            }
-        };
-
-        rows.into_iter()
-            .filter_map(|(title, raw)| {
-                let d: ProjectDocDigest = serde_json::from_str(&raw).ok()?;
-                let mut parts = vec![format!("{}: {}", title, d.summary)];
-                if !d.stack.is_empty() {
-                    parts.push(format!("Stack: {}", d.stack.join(", ")));
-                }
-                if !d.verified_claims.is_empty() {
-                    parts.push(format!("Claims: {}", d.verified_claims.join("; ")));
-                }
-                Some(parts.join(" | "))
-            })
-            .collect()
-    }
-
-    pub async fn load_project_docs_raw(&self) -> Vec<(String, String)> {
-        match sqlx::query_as::<_, (String, String)>(
-            "SELECT title, raw_markdown FROM project_docs WHERE length(trim(raw_markdown)) > 0
-             AND drive_file_id NOT IN (SELECT drive_file_id FROM profile_docs) ORDER BY title ASC",
-        )
-        .fetch_all(&self.pool)
-        .await
-        {
-            // Google's export escapes punctuation, which would hide `tbd:` lines.
-            Ok(r) => r
-                .into_iter()
-                .map(|(title, raw)| {
-                    let clean = crate::profile::drive_docs::normalize_google_markdown(&raw);
-                    (title, clean)
-                })
-                .collect(),
-            Err(err) => {
-                tracing::warn!(error = %err, "failed loading raw project docs");
-                Vec::new()
-            }
-        }
     }
 }
 

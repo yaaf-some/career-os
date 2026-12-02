@@ -17,7 +17,8 @@
     <script src="/boot.js"></script>
   </head>
   <body class="bg-background text-foreground antialiased selection:bg-accent-brand/20">
-    <div id="root"></div>
+    <div id="root" class="print:hidden"></div>
+    <div id="print-root" class="hidden print:block"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

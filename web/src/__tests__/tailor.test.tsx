@@ -1,414 +1,263 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { careerApi, isDemoModeActive } from '@/api/client';
-import { JobPageHarness } from './jobPageHarness';
-import { ToastProvider } from '@/components/ui';
-import apiFixtures from './fixtures/jobs.json';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { careerApi } from '@/api/client';
+import { ApiError } from '@/api/core';
+import type { JobDetail } from '@/api/types';
+import { ToastProvider, TooltipProvider } from '@/components/ui';
+import { DocumentsTab } from '@/features/job/documents/DocumentsTab';
+import type { TailorVersion } from '@/features/job/documents/api';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function renderWithQuery(ui: ReactElement) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+const SAMPLE_JOB: JobDetail = {
+  id: 'job-1',
+  title: 'Platform Engineer',
+  company: 'Example Co',
+  location: 'Remote',
+  remotePolicy: 'Remote',
+  compensation: null,
+  source: 'manual',
+  url: 'https://jobs.example.com/1',
+  triageStatus: 'shortlisted',
+  stage: 'saved',
+  matchScore: 86,
+  scoreBreakdown: null,
+  matchSummary: 'Strong match',
+  inPipeline: false,
+  tags: [],
+  postedAt: null,
+  archivedAt: null,
+  hasDescription: true,
+  hasDeepEval: true,
+  gmailStatus: 'none',
+  nextFollowUpAt: null,
+  discoveredAt: '2026-11-22T00:00:00Z',
+  descriptionText: 'Kubernetes and Rust.',
+  requirements: [],
+  deepEval: null,
+  tailor: {
+    tailorRunId: null,
+    generatedAt: null,
+    groundedBullets: [],
+  },
+  gmailDraft: null,
+  calendarReminders: [],
+  gmailThreads: [],
+};
+
+const renderTab = (job = SAMPLE_JOB) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <ToastProvider>
-      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
-    </ToastProvider>,
+    <TooltipProvider>
+      <ToastProvider>
+        <QueryClientProvider client={client}>
+          <DocumentsTab job={job} />
+        </QueryClientProvider>
+      </ToastProvider>
+    </TooltipProvider>,
   );
-}
-
-const emptyDetail = {
-  ...apiFixtures.detail,
-  drive_artifacts: [],
-  latest_tailor: null,
 };
-
-const version = {
-  id: 'tr-1',
-  number: 1,
-  tier: 'deep',
-  provider: 'claude',
-  model: 'opus',
-  created_at: '2026-11-28T20:00:00Z',
-  label: null,
-  instructions: null,
-  standing_instructions: null,
-  resume_title: 'Resume',
-  resume_doc_url: 'https://docs.google.com/document/d/d1/edit' as string | null,
-  cover_letter_title: 'Cover Letter',
-  cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit' as string | null,
-  prompt_version: 'tailor/v1',
-  exported: true,
-  grounding_flags: [] as { doc: string; item: string; reason: string }[],
-};
-
-const versionDetail = {
-  ...version,
-  resume_markdown: '# Candidate Resume\n<img src=x onerror=alert(1)> [site](javascript:alert(1))',
-  cover_letter_markdown: 'Dear Hiring Team,',
-  grounded_bullets: [
-    {
-      id: 'b1',
-      source_file: 'profile/experience.md',
-      section: 'Experience',
-      text: 'Cut p99 API latency by 40%.',
-      relevance_note: 'Directly matches reliability goal.',
-    },
-  ],
-};
-
-beforeEach(() => {
-  vi.stubEnv('VITE_DEMO_MODE', 'false');
-});
 
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-describe('JOB-12 tailor API & job page', () => {
+describe('tailor & live documents tab', () => {
   it('tailorJob rejects 500 and 409 without falling back to demo data', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => json({ error: 'profile missing', code: 'PROFILE_NOT_LOADED' }, 409)),
+      vi.fn(async () => json({ error: 'LOCAL_AI_UNAVAILABLE', code: 'LOCAL_AI_UNAVAILABLE' }, 500)),
     );
     await expect(careerApi.tailorJob('job-1')).rejects.toMatchObject({
-      name: 'ApiError',
-      status: 409,
-      code: 'PROFILE_NOT_LOADED',
-    });
-    expect(isDemoModeActive()).toBe(false);
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json({ error: 'boom', code: 'INTERNAL_ERROR' }, 500)),
-    );
-    await expect(careerApi.tailorJob('job-1')).rejects.toMatchObject({
-      name: 'ApiError',
       status: 500,
+      code: 'LOCAL_AI_UNAVAILABLE',
     });
-    expect(isDemoModeActive()).toBe(false);
-  });
 
-  it('triggers POST /api/jobs/{id}/tailor and renders returned Docs + grounded bullets', async () => {
-    let tailored = false;
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string, init: RequestInit = {}) => {
-        if (url === '/api/jobs/job-1' && (init.method ?? 'GET') === 'GET') {
-          return json(
-            tailored
-              ? {
-                  ...emptyDetail,
-                  drive_artifacts: [
-                    {
-                      id: 'a1',
-                      job_id: 'job-1',
-                      kind: 'resume_doc',
-                      drive_file_id: 'd1',
-                      drive_url: 'https://docs.google.com/document/d/d1/edit',
-                      title: 'Resume',
-                      created_at: '2026-11-28T20:00:00Z',
-                    },
-                    {
-                      id: 'a2',
-                      job_id: 'job-1',
-                      kind: 'cover_doc',
-                      drive_file_id: 'd2',
-                      drive_url: 'https://docs.google.com/document/d/d2/edit',
-                      title: 'Cover Letter',
-                      created_at: '2026-11-28T20:00:00Z',
-                    },
-                  ],
-                  latest_tailor: {
-                    id: 'tr-1',
-                    tier: 'deep',
-                    provider: 'claude',
-                    model: 'opus',
-                    created_at: '2026-11-28T20:00:00Z',
-                    grounded_bullets: [
-                      {
-                        id: 'b1',
-                        source_file: 'profile/experience.md',
-                        section: 'Experience',
-                        text: 'Cut p99 API latency by 40%.',
-                        relevance_note: 'Directly matches reliability goal.',
-                      },
-                    ],
-                  },
-                }
-              : emptyDetail,
-          );
-        }
-        if (url === '/api/jobs/job-1/tailor/runs') {
-          return json({ versions: tailored ? [version] : [], leftovers: [] });
-        }
-        if (url === '/api/jobs/job-1/tailor/runs/tr-1') return json(versionDetail);
-        if (url === '/api/jobs/job-1/tailor' && init.method === 'POST') {
-          tailored = true;
-          return json({
-            job_id: 'job-1',
-            tailor_run_id: 'tr-1',
-            provider: 'ollama',
-            model: 'qwen3.5:9b',
-            prompt_version: 'tailor/v1',
-            exported: true,
-            grounding_flags: [],
-            resume_doc_url: 'https://docs.google.com/document/d/d1/edit',
-            cover_letter_doc_url: 'https://docs.google.com/document/d/d2/edit',
-            generated_at: '2026-11-28T20:00:00Z',
-            grounded_bullets: [
-              {
-                id: 'b1',
-                source_file: 'profile/experience.md',
-                section: 'Experience',
-                text: 'Cut p99 API latency by 40%.',
-                relevance_note: 'Directly matches reliability goal.',
-              },
-            ],
-          });
-        }
-        return json({ error: 'not found' }, 404);
-      }),
+      vi.fn(async () =>
+        json({ error: 'Mount DATA_DIR/profile before tailoring', code: 'PROFILE_NOT_LOADED' }, 409),
+      ),
     );
-
-    renderWithQuery(<JobPageHarness jobId="job-1" />);
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Documents' })).toBeTruthy());
-    fireEvent.click(screen.getByRole('tab', { name: 'Documents' }));
-
-    const btn = await screen.findByRole('button', { name: /Tailor to Google Docs/ });
-    expect((btn as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(btn);
-    // JOB-15: Docs are created only after confirming.
-    fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: /Open resume/ })).toBeTruthy(),
-    );
-    expect(screen.getByRole('link', { name: /Open cover letter/ })).toBeTruthy();
-    expect(await screen.findByText('Cut p99 API latency by 40%.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Regenerate Docs/ })).toBeTruthy();
-
-    // The preview is text only: nothing generated becomes markup or a link.
-    const preview = screen.getByTestId('doc-preview');
-    expect(preview.querySelector('img, a')).toBeNull();
-    expect(preview.textContent).toContain('<img src=x onerror=alert(1)>');
-    expect(screen.getByText(/Edits you make in Google Docs are not shown here/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Cover letter' }));
-    expect(preview.textContent).toContain('Dear Hiring Team,');
+    await expect(careerApi.tailorJob('job-1')).rejects.toBeInstanceOf(ApiError);
   });
 
-  it('shows a run still working on the server and blocks a second one', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string) => {
-        if (url === '/api/jobs/job-1') return json(emptyDetail);
-        if (url === '/api/jobs/job-1/tailor/runs') {
-          return json({ versions: [], leftovers: [], generating: true });
-        }
-        return json({ error: 'not found' }, 404);
-      }),
-    );
+  it('generates locally, supports live Markdown editing, revert, manual blank version, print, and delete', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    const calls: Array<{ method: string; url: string; body?: unknown }> = [];
+    const printMock = vi.fn();
+    vi.stubGlobal('print', printMock);
 
-    renderWithQuery(<JobPageHarness jobId="job-1" />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
-
-    const btn = await screen.findByRole('button', { name: /Generating Docs/ });
-    expect((btn as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it('shows inline error alert when tailor returns 409 GOOGLE_NOT_CONNECTED', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit = {}) => {
-        if (url === '/api/jobs/job-1') return json(emptyDetail);
-        if (url === '/api/jobs/job-1/tailor' && init.method === 'POST') {
-          return json({ error: 'Google not connected', code: 'GOOGLE_NOT_CONNECTED' }, 409);
-        }
-        return json({ error: 'not found' }, 404);
-      }),
-    );
-
-    renderWithQuery(<JobPageHarness jobId="job-1" />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Tailor to Google Docs/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toMatch(/Connect Google in Settings first/i);
-  });
-
-  it('sends instructions, saves standing ones, and manages versions', async () => {
-    const older = { ...version, id: 'tr-0', instructions: 'Shorter letter.', model: 'sonnet' };
-    let leftovers = [
+    let versions: TailorVersion[] = [
       {
-        artifact_id: 'orphan-1',
-        kind: 'resume_doc',
-        title: 'Resume left behind',
-        url: 'https://docs.google.com/document/d/orphan/edit',
-        created_at: '2026-11-28T19:00:00Z',
+        id: 'run-1',
+        number: 1,
+        tier: 'local',
+        provider: 'ollama',
+        model: 'qwen3.5:9b',
+        prompt_version: 'tailor/v1',
+        created_at: '2026-12-01T10:00:00Z',
+        updated_at: '2026-12-01T10:00:00Z',
+        label: null,
+        instructions: 'Short bullets.',
+        standing_instructions: null,
+        resume_title: 'Resume — Example Co',
+        cover_letter_title: 'Cover Letter — Example Co',
+        has_resume_edits: false,
+        has_cover_letter_edits: false,
+        grounding_flags: [
+          {
+            doc: 'resume',
+            item: 'Claimed 99.99% SLA',
+            reason: 'not in the cited facts: 99.99%',
+          },
+        ],
       },
     ];
-    let label: string | null = null;
-    const sent: { method: string; url: string; body: unknown }[] = [];
+    let details: Record<string, unknown> = {
+      'run-1': {
+        ...versions[0],
+        resume_markdown: '# AI Resume\n\n- Built Rust pipelines.\n',
+        cover_letter_markdown: '# AI Cover\n\nDear Hiring Team,\n',
+        ai_resume_markdown: '# AI Resume\n\n- Built Rust pipelines.\n',
+        ai_cover_letter_markdown: '# AI Cover\n\nDear Hiring Team,\n',
+        grounded_bullets: [
+          {
+            id: 'f1',
+            source_file: 'profile/experience.md',
+            section: 'Acme',
+            text: 'Built Rust pipelines.',
+            relevance_note: 'Direct match.',
+          },
+        ],
+      },
+    };
+
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init: RequestInit = {}) => {
         const method = init.method ?? 'GET';
-        if (method !== 'GET') {
-          sent.push({ method, url, body: init.body ? JSON.parse(String(init.body)) : null });
-        }
-        if (url === '/api/jobs/job-1') return json(emptyDetail);
-        if (url === '/api/jobs/job-1/tailor/runs') {
-          return json({
-            versions: [{ ...version, number: 2 }, { ...older, label }],
-            leftovers,
-          });
-        }
-        if (url.startsWith('/api/jobs/job-1/tailor/runs/') && method === 'PATCH') {
-          label = 'Sent copy';
-          return json({ ...older, label });
-        }
-        if (url.startsWith('/api/jobs/job-1/tailor/runs/')) return json(versionDetail);
-        if (url === '/api/jobs/job-1/tailor/leftovers/orphan-1') {
-          leftovers = [];
-          return json({ versions: [], leftovers });
-        }
+        const body = init.body ? JSON.parse(String(init.body)) : undefined;
+        calls.push({ method, url, body });
+
         if (url === '/api/tailor/preferences') {
-          return json({
-            standing_instructions: method === 'PUT' ? 'Plain language.' : '',
-            updated_at: null,
-          });
+          return json({ standing_instructions: '', updated_at: null });
         }
-        if (url === '/api/jobs/job-1/tailor') {
-          return json(
-            {
-              error: 'No version was saved: delete the Doc \u201cResume\u201d in Drive.',
-              code: 'TAILOR_INCOMPLETE',
-            },
-            409,
+        if (url === '/api/jobs/job-1/tailor/runs' && method === 'GET') {
+          return json({ versions, generating: false });
+        }
+        if (url === '/api/jobs/job-1/tailor/run-1' && method === 'GET') {
+          return json(details['run-1']);
+        }
+        if (url === '/api/jobs/job-1/tailor/run-2' && method === 'GET') {
+          return json(details['run-2']);
+        }
+        if (url === '/api/jobs/job-1/tailor/run-1' && method === 'PATCH') {
+          const cur = details['run-1'] as Record<string, unknown>;
+          const patch = body as {
+            edited_resume_md?: string;
+            revert_resume?: boolean;
+          };
+          const nextResume = patch.revert_resume
+            ? (cur.ai_resume_markdown as string)
+            : (patch.edited_resume_md ?? (cur.resume_markdown as string));
+          const hasEdits = patch.revert_resume ? false : Boolean(patch.edited_resume_md);
+          const next = {
+            ...cur,
+            resume_markdown: nextResume,
+            has_resume_edits: hasEdits,
+            updated_at: '2026-12-01T11:00:00Z',
+          };
+          details['run-1'] = next;
+          versions = versions.map((v) =>
+            v.id === 'run-1' ? { ...v, has_resume_edits: hasEdits } : v,
           );
+          return json(next);
+        }
+        if (url === '/api/jobs/job-1/versions' && method === 'POST') {
+          const created = {
+            id: 'run-2',
+            number: 2,
+            tier: 'local',
+            provider: 'manual',
+            model: 'manual',
+            prompt_version: null,
+            created_at: '2026-12-01T12:00:00Z',
+            updated_at: '2026-12-01T12:00:00Z',
+            label: null,
+            instructions: null,
+            standing_instructions: null,
+            resume_title: 'Resume — Example Co (v2)',
+            cover_letter_title: 'Cover Letter — Example Co (v2)',
+            has_resume_edits: false,
+            has_cover_letter_edits: false,
+            grounding_flags: [],
+            resume_markdown: '# Manual Resume\n',
+            cover_letter_markdown: '# Manual Cover\n',
+            ai_resume_markdown: '# Manual Resume\n',
+            ai_cover_letter_markdown: '# Manual Cover\n',
+            grounded_bullets: [],
+          };
+          versions = [created, ...versions];
+          details['run-2'] = created;
+          return json(created);
+        }
+        if (url === '/api/jobs/job-1/tailor/run-2' && method === 'DELETE') {
+          versions = versions.filter((v) => v.id !== 'run-2');
+          return json({ deleted: true, id: 'run-2' });
         }
         return json({ error: 'not found' }, 404);
       }),
     );
 
-    renderWithQuery(<JobPageHarness jobId="job-1" />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
+    renderTab();
 
-    // Older version: its instructions can be reused.
-    fireEvent.click(await screen.findByRole('button', { name: /Version 1/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Reuse these instructions' }));
-    const box = screen.getByRole('textbox', { name: 'Instructions for this version' });
-    expect((box as HTMLTextAreaElement).value).toBe('Shorter letter.');
+    // Grounding flags stay visible alongside the live editor.
+    expect(await screen.findByTestId('grounding-flags')).toBeTruthy();
+    expect(screen.getByText(/Claimed 99.99% SLA/)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Name this version' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Version name' }), {
-      target: { value: 'Sent copy' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
-    await screen.findByRole('heading', { name: 'Sent copy' });
+    // Switch editor to Markdown, edit text, save, and verify Edited badge + revert.
+    fireEvent.click(await screen.findByRole('radio', { name: 'Markdown' }));
+    const box = await screen.findByRole('textbox', { name: /Tailored resume Markdown source/i });
+    fireEvent.change(box, { target: { value: '# Edited Resume\n\n- Tuned summary.\n' } });
 
-    fireEvent.click(screen.getByText('Standing instructions'));
-    const standing = screen.getByRole('textbox', { name: 'Standing instructions' });
-    await waitFor(() => expect((standing as HTMLTextAreaElement).disabled).toBe(false));
-    fireEvent.change(standing, { target: { value: 'Plain language.' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save standing instructions' }));
-    await screen.findByText('On for every job');
-
-    // Over the limit blocks generating.
-    fireEvent.change(box, { target: { value: 'x'.repeat(2001) } });
-    const generate = screen.getByRole('button', { name: /Regenerate Docs/ });
-    expect((generate as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(box, { target: { value: 'Warmer.' } });
-    fireEvent.click(generate);
-    fireEvent.click(await screen.findByRole('button', { name: 'Create Docs' }));
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe(
-      'No version was saved: delete the Doc \u201cResume\u201d in Drive.',
-    );
-
-    expect(screen.getByRole('link', { name: /Resume left behind/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from this list' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Save$/i }));
     await waitFor(() =>
-      expect(screen.queryByRole('link', { name: /Resume left behind/ })).toBeNull(),
+      expect(calls.some((c) => c.method === 'PATCH' && c.url === '/api/jobs/job-1/tailor/run-1')).toBe(true),
+    );
+    expect(await screen.findByRole('button', { name: /Revert to AI draft/i })).toBeTruthy();
+
+    // Print populates #print-root synchronously and invokes window.print().
+    fireEvent.click(screen.getByRole('button', { name: /Print \/ Save PDF/i }));
+    expect(printMock).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('print-root')?.textContent).toContain('Tuned summary.');
+
+    // Revert restores AI text.
+    fireEvent.click(screen.getByRole('button', { name: /Revert to AI draft/i }));
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (c) =>
+            c.method === 'PATCH' &&
+            (c.body as { revert_resume?: boolean })?.revert_resume === true,
+        ),
+      ).toBe(true),
     );
 
-    expect(sent).toEqual([
-      { method: 'PATCH', url: '/api/jobs/job-1/tailor/runs/tr-0', body: { label: 'Sent copy' } },
-      {
-        method: 'PUT',
-        url: '/api/tailor/preferences',
-        body: { standing_instructions: 'Plain language.' },
-      },
-      {
-        method: 'POST',
-        url: '/api/jobs/job-1/tailor',
-        body: { instructions: 'Warmer.' },
-      },
-      { method: 'DELETE', url: '/api/jobs/job-1/tailor/leftovers/orphan-1', body: null },
-    ]);
-  });
+    // Create a manual blank version and delete it via confirm dialog.
+    fireEvent.click(screen.getByRole('button', { name: /New blank version/i }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/jobs/job-1/versions')).toBe(true));
 
-  it('holds a flagged version back until Export anyway is confirmed', async () => {
-    const flag = { doc: 'resume', item: 'At Globex since 2019.', reason: 'not in the cited facts: 2019, Globex' };
-    const held = {
-      ...version,
-      resume_doc_url: null,
-      cover_letter_doc_url: null,
-      exported: false,
-      grounding_flags: [flag],
-    };
-    let exported = false;
-    const posts: { url: string; headers: Record<string, string> }[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init: RequestInit = {}) => {
-        const now = exported ? { ...version, grounding_flags: [flag] } : held;
-        if (url === '/api/jobs/job-1') return json(emptyDetail);
-        if (url === '/api/jobs/job-1/tailor/runs') {
-          return json({ versions: [now], leftovers: [] });
-        }
-        if (url === '/api/jobs/job-1/tailor/runs/tr-1/export' && init.method === 'POST') {
-          posts.push({ url, headers: init.headers as Record<string, string> });
-          exported = true;
-          return json({ ...version, grounding_flags: [flag] });
-        }
-        if (url === '/api/jobs/job-1/tailor/runs/tr-1') return json({ ...versionDetail, ...now });
-        return json({ error: 'not found' }, 404);
-      }),
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Delete version/i }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/jobs/job-1/tailor/run-2')).toBe(true),
     );
-
-    renderWithQuery(<JobPageHarness jobId="job-1" />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Documents' }));
-
-    await screen.findByRole('heading', { name: 'Held back for review' });
-    expect(screen.getByText('No Docs yet')).toBeTruthy();
-    expect(screen.getByText('Resume: not in the cited facts: 2019, Globex')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Open resume/ })).toBeNull();
-
-    // The first click only opens the confirm, which lists the flags again.
-    fireEvent.click(screen.getByRole('button', { name: 'Export anyway' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('At Globex since 2019.');
-    expect(posts).toEqual([]);
-    // The safe action has the focus, so a stray Enter exports nothing.
-    await waitFor(() => expect(document.activeElement?.textContent).toBe('Cancel'));
-
-    const confirm = [...dialog.querySelectorAll('button')].find(
-      (b) => b.textContent === 'Export anyway',
-    )!;
-    fireEvent.click(confirm);
-
-    await screen.findByRole('heading', { name: 'Exported with flagged claims' });
-    expect(screen.getByRole('link', { name: /Open resume/ })).toBeTruthy();
-    expect(posts).toHaveLength(1);
-    expect(posts[0]!.headers['X-CareerOS-Confirm']).toBe('true');
-    expect(posts[0]!.headers['Idempotency-Key']).toBeTruthy();
   });
 });

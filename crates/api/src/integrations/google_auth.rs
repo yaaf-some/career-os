@@ -10,6 +10,7 @@ use crate::{
 
 pub const GOOGLE_AUTH_ENDPOINT: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 pub const GOOGLE_TOKEN_ENDPOINT: &str = "https://oauth2.googleapis.com/token";
+pub const GOOGLE_USERINFO_ENDPOINT: &str = "https://openidconnect.googleapis.com/v1/userinfo";
 pub const GOOGLE_PROVIDER_NAME: &str = "google";
 pub const TESTING_TOKEN_LIFETIME_DAYS: i64 = 7;
 pub const TESTING_RECONNECT_WARN_HOURS: i64 = 24;
@@ -18,9 +19,6 @@ pub const DEFAULT_GOOGLE_SCOPES: &[&str] = &[
     "https://www.googleapis.com/auth/gmail.readonly",
     // Drafts only: the API calls drafts.create / drafts.update and never sends (JOB-6).
     "https://www.googleapis.com/auth/gmail.compose",
-    "https://www.googleapis.com/auth/drive.file",
-    // Read-only access restricted by DriveClient to the configured Project Reports folder (JOB-8).
-    "https://www.googleapis.com/auth/drive.readonly",
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/userinfo.email",
 ];
@@ -342,6 +340,42 @@ pub async fn get_valid_google_access_token(
     Ok(Some(access))
 }
 
+#[derive(Debug, Deserialize)]
+struct UserInfoResponse {
+    email: Option<String>,
+}
+
+/// Reads the connected Google account email from the OIDC `userinfo` endpoint
+/// using the `userinfo.email` scope.
+pub async fn fetch_userinfo_email(
+    endpoint: &str,
+    access_token: &str,
+) -> Result<Option<String>, AppError> {
+    let resp = reqwest::Client::new()
+        .get(endpoint)
+        .bearer_auth(access_token)
+        .send()
+        .await
+        .map_err(|e| AppError::Upstream(format!("google userinfo failed: {e}")))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        return Err(AppError::Upstream(format!(
+            "google userinfo returned {status}"
+        )));
+    }
+
+    let body = resp
+        .json::<UserInfoResponse>()
+        .await
+        .map_err(|e| AppError::Upstream(format!("invalid google userinfo JSON: {e}")))?;
+
+    Ok(body
+        .email
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -447,16 +481,14 @@ mod scope_tests {
 
     #[test]
     fn reports_scopes_missing_from_the_grant() {
-        let old = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events openid email";
+        let old = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.events openid email";
         assert_eq!(
             missing_scopes(Some(old)),
-            vec![
-                "https://www.googleapis.com/auth/gmail.compose".to_string(),
-                "https://www.googleapis.com/auth/drive.readonly".to_string(),
-            ]
+            vec!["https://www.googleapis.com/auth/gmail.compose".to_string()]
         );
         let all = DEFAULT_GOOGLE_SCOPES.join(" ");
         assert!(missing_scopes(Some(&all)).is_empty());
         assert!(missing_scopes(None).is_empty());
+        assert!(!DEFAULT_GOOGLE_SCOPES.iter().any(|s| s.contains("drive")));
     }
 }
