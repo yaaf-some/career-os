@@ -28,7 +28,10 @@ image_of() { jq -r --arg s "$1" '.services[$s].image' "$S/config.json"; }
 case "$1" in
   context) echo default ;;
   info) ;;
-  tag) resolve "$2" >"$S/tags/$(key "$3")" ;;
+  tag)
+    [ "$3" = "${FAKE_TAG_FAIL:-}" ] && exit 1
+    resolve "$2" >"$S/tags/$(key "$3")"
+    ;;
   inspect)
     cid="${4:-}"
     svc="${cid#cid-}"
@@ -129,7 +132,7 @@ JSON
   done
   : >"$FAKE_STATE/backup.db"
   : >"$FAKE_STATE/calls"
-  export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_STARTING_IDS="" FAKE_EXITED_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL="" FAKE_STALE=""
+  export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_STARTING_IDS="" FAKE_EXITED_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL="" FAKE_STALE="" FAKE_TAG_FAIL=""
   # The command runs in deploy.sh's shell, where FAKE_STATE is set: keep it unexpanded.
   # shellcheck disable=SC2016
   export DEPLOY_BACKUP_CMD='touch "$FAKE_STATE/backup-ran"; echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"'
@@ -241,6 +244,15 @@ assert_eq "build failure: says untouched" "yes" "$(has "BUILD FAILED" "$tmp/out"
 assert_eq "build failure: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
 assert_eq "build failure: app image name is back on the old image" "sha256:old" "$(tagged ghcr.io_x_career-os-app_latest)"
 assert_eq "build failure: the CI lock is released" "yes" "$(lock_gone)"
+
+# 5b. the second rollback tag cannot be made: the run stops before the build (set -e in main)
+reset_state
+FAKE_TAG_FAIL=career-os-drill-app:rollback
+assert_eq "tag failure: non-zero exit" "1" "$(deploy --slug tagfail)"
+assert_eq "tag failure: no build" "0" "$(calls_matching 'build')"
+assert_eq "tag failure: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
+assert_eq "tag failure: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "tag failure: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
 
 # 6. a failed backup stops before any tag or build
 reset_state

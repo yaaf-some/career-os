@@ -360,7 +360,10 @@ main() {
   roll_back
 }
 
-# Last line of every run, on every exit path (including signals): the exit status.
+# Last line of every run, on every exit path (including signals and errexit): the exit
+# status. It must read $? first. `main` is NOT called on the left of `||`: bash
+# suspends set -e for the whole body of a function in that position, so a failed
+# docker tag or cd would not stop the deploy.
 finish() {
   local rc=$?
   if [ "$LOCKED" = 1 ]; then release_lock; fi
@@ -369,10 +372,6 @@ finish() {
 
 if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
   trap finish EXIT
-  rc=0
-  main "$@" || rc=$?
-  if [ "$rc" = 0 ]; then
-    exit 0
-  fi
-  exit "$rc"
+  main "$@"
+  exit 0
 fi
