@@ -30,6 +30,7 @@ export function DoneStep({ onFinish, onBack }: { onFinish: () => void; onBack: (
 
   const mail = groups.data?.find((g) => g.name === 'mail')?.configured ?? false;
   const digest = settingOf(groups.data, 'smtp', 'SMTP_DIGEST_ENABLED')?.value === 'true';
+  const calendar = groups.data?.find((g) => g.name === 'caldav')?.configured ?? false;
   const devices = (alerts.data?.subscriptionCount ?? 0) > 0;
 
   const finish = () => {
@@ -51,6 +52,7 @@ export function DoneStep({ onFinish, onBack }: { onFinish: () => void; onBack: (
         <Row done={mail} label="Mail" />
         <Row done={digest} label="Morning email" />
         <Row done={devices} label="Alerts on this device" />
+        <Row done={calendar} label="Calendar and reminders" />
       </ul>
       {complete.isError ? <Notice tone="danger">{describeSetupError(complete.error)}</Notice> : null}
     </StepFrame>
