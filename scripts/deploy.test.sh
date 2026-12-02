@@ -10,10 +10,24 @@ assert_eq() { # name expected actual
 }
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+# Background processes a test starts (the decoy, the lock holder) die on every exit
+# path: the end, an interrupt, or a signal. A failed assertion does not exit, so the
+# end of the run covers it.
+decoy="" holder=""
+# shellcheck disable=SC2329 # run by the EXIT trap below
+cleanup() {
+  [ -n "$decoy" ] && kill "$decoy" 2>/dev/null
+  [ -n "$holder" ] && kill "$holder" 2>/dev/null
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 fakebin="$tmp/bin"
 mkdir -p "$fakebin"
 export CAREER_OS_CI_HOME="$tmp/ci-home" CAREER_OS_CI_LOCK="$tmp/lock" CAREER_OS_LOCK_POLL=1
+# A deploy that finds the lock held gives up after this many seconds instead of hanging.
+export CAREER_OS_LOCK_MAX_WAIT=60
 
 # --- fakes ---------------------------------------------------------------------
 # State lives in $FAKE_STATE: tags/<name> = image id, running/<svc> = image id the
@@ -273,6 +287,19 @@ assert_eq "rollback retag failure: no rollback up was attempted" "1" "$(calls_ma
 assert_eq "rollback retag failure: the CI lock is released" "yes" "$(lock_gone)"
 assert_eq "rollback retag failure: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
 
+# 5d. the build fails and the compose names cannot be put back: BUILD FAILED, then the
+# retag failure is reported with the restore hint, non-zero, nothing restarted, lock released
+reset_state
+FAKE_BUILD_FAIL=scanner
+FAKE_TAG_FAIL=ghcr.io/x/career-os-scanner:latest
+assert_eq "build failure, retag fails: non-zero exit" "1" "$(deploy --slug bfretag)"
+assert_eq "build failure, retag fails: says the build failed" "yes" "$(has "BUILD FAILED" "$tmp/out")"
+assert_eq "build failure, retag fails: names the image it could not retag" "yes" "$(has "ROLLBACK FAILED: could not retag ghcr.io/x/career-os-scanner:latest" "$tmp/out")"
+assert_eq "build failure, retag fails: prints the restore hint" "yes" "$(has "cp /b/" "$tmp/out")"
+assert_eq "build failure, retag fails: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
+assert_eq "build failure, retag fails: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "build failure, retag fails: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
+
 # 6. a failed backup stops before any tag or build
 reset_state
 DEPLOY_BACKUP_CMD='echo no space left; exit 1'
@@ -325,9 +352,10 @@ assert_eq "self-update: exit 0" "0" "$(deploy --slug reexec1)"
 assert_eq "self-update: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
 assert_eq "self-update: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
 assert_eq "self-update: the backup ran once" "1" "$(wc -l <"$FAKE_STATE/backups" | tr -d ' ')"
-assert_eq "self-update: the backup ran in the re-executed process (DEPLOY_REEXECED=1)" "1" "$(cat "$FAKE_STATE/backups")"
+assert_eq "self-update: the backup ran in the re-executed process, DEPLOY_REEXECED is the new commit" "$(git -C "$work" rev-parse HEAD)" "$(cat "$FAKE_STATE/backups")"
 assert_eq "self-update: one build (no build before the re-exec)" "1" "$(calls_matching 'build app scanner')"
 assert_eq "self-update: one forward up" "1" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
+assert_eq "self-update: docker tag ran 4 times (2 per service, once; none before the re-exec)" "4" "$(calls_matching 'docker tag')"
 assert_eq "self-update: the arguments were kept (--slug reexec1, --project)" "sha256:old" "$(tagged career-os-drill-scanner_rollback-pre-reexec1)"
 assert_eq "self-update: one exit line (the first process did not run its EXIT trap)" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
 assert_eq "self-update: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
@@ -348,6 +376,25 @@ assert_eq "other file changed: exit 0" "0" "$(deploy)"
 assert_eq "other file changed: it fast-forwarded" "yes" "$(has "fast-forwarding" "$tmp/out")"
 assert_eq "other file changed: no re-exec" "0" "$(grep -c 're-executing' "$tmp/out")"
 assert_eq "other file changed: one exit line" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
+
+# 7e. only a library the deploy sources changes: the run re-execs too
+reset_state
+push_upstream up-lib scripts/lib/docker-env.sh "# upstream library change"
+assert_eq "library change: exit 0" "0" "$(deploy --slug libre)"
+assert_eq "library change: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "library change: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
+assert_eq "library change: one build" "1" "$(calls_matching 'build app scanner')"
+assert_eq "library change: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "library change: the CI lock is released" "yes" "$(lock_gone)"
+
+# 7f. a stale DEPLOY_REEXECED (not the commit this update moved to) does not suppress the re-exec
+reset_state
+push_upstream up-stale scripts/deploy.sh "# upstream change 3"
+export DEPLOY_REEXECED=0000000000000000000000000000000000000000
+assert_eq "stale guard: exit 0" "0" "$(deploy --slug stale2)"
+unset DEPLOY_REEXECED
+assert_eq "stale guard: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "stale guard: one build (the re-executed run only)" "1" "$(calls_matching 'build app scanner')"
 
 # 8. arguments
 reset_state

@@ -26,7 +26,8 @@
 #
 # Why the re-exec: the checkout check fast-forwards this file. Bash keeps running the
 # code it loaded, so if the update changed this script, the run re-executes the new
-# one once, before the lock, and says so. DEPLOY_REEXECED stops a second re-exec.
+# one once, before the lock, and says so. DEPLOY_REEXECED=<sha> stops a second re-exec
+# into the same commit. The run also re-execs when a library it sources changed.
 #
 # The CI lock (scripts/lib/ci-lock.sh) is taken once, before the backup, and held to
 # the end, so the backup is no older than the deploy and no gate competes for the
@@ -108,10 +109,12 @@ check_checkout() {
   return 1
 }
 
-# 0 when the update from old HEAD to new HEAD changed scripts/deploy.sh. If git cannot
-# tell (a diff error), it also says 0: the new script is then the safer one to run.
+# 0 when the update from old HEAD to new HEAD changed scripts/deploy.sh or a library
+# it sources (scripts/lib/ci-lock.sh, scripts/lib/docker-env.sh): this process loaded
+# those already. If git cannot tell (a diff error), it also says 0: the new code is
+# then the safer one to run.
 needs_reexec() {
-  [ "$1" != "$2" ] && ! git diff --quiet "$1" "$2" -- scripts/deploy.sh
+  [ "$1" != "$2" ] && ! git diff --quiet "$1" "$2" -- scripts/deploy.sh scripts/lib/ci-lock.sh scripts/lib/docker-env.sh
 }
 
 run_backup() {
@@ -347,14 +350,18 @@ main() {
   career_os_docker_env
   command -v jq >/dev/null || { err "jq is required"; return 1; }
   if [ "$PULL_CHECK" = 1 ]; then
-    local before
+    local before now
     before="$(git rev-parse HEAD)"
     check_checkout || return 1
+    now="$(git rev-parse HEAD)"
     # Before the lock, the backup, the tags, the build and the up: the new script
-    # runs the whole deploy, and this process must not do any of it first.
-    if [ "${DEPLOY_REEXECED:-}" != 1 ] && needs_reexec "$before" "$(git rev-parse HEAD)"; then
-      log "scripts/deploy.sh changed in the update: re-executing the new version"
-      export DEPLOY_REEXECED=1
+    # runs the whole deploy, and this process must not do any of it first. The guard is
+    # the SHA this run was re-exec'd into, so a stale DEPLOY_REEXECED from another
+    # update cannot suppress a needed re-exec, and the re-exec'd run (HEAD == guard)
+    # never re-execs again.
+    if [ "${DEPLOY_REEXECED:-}" != "$now" ] && needs_reexec "$before" "$now"; then
+      log "scripts/deploy.sh or a library it sources changed in the update: re-executing the new version"
+      export DEPLOY_REEXECED="$now"
       exec bash "$REPO_DIR/scripts/deploy.sh" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
     fi
   fi
@@ -379,8 +386,10 @@ main() {
   run_backup || return 1
   tag_running
   if ! build_images; then
-    restore_tags
     err "BUILD FAILED: nothing was restarted; the running stack is untouched."
+    # Put the compose names back. A failed retag is reported by restore_tags
+    # (ROLLBACK FAILED and the restore hint) and makes the run fail with it.
+    restore_tags || return 1
     return 1
   fi
   UNVERIFIED=1
