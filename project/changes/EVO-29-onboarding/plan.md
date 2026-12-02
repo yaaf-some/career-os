@@ -50,11 +50,19 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 ## P4 · Calendar login and Apple profile (about 500 lines) — touches `docker-compose.yml`, owner review
 
-- [ ] `docker-compose.yml`: new volume `radicale_auth`, rw in `app`, ro in `radicale`; point Radicale's auth file at it (`deploy/radicale/config`). Keep `scripts/radicale-init.sh` working for `.env` users.
-- [ ] `onboarding/caldav.rs`: generate password, bcrypt entry (`bcrypt` crate, pinned), write the file atomically, verify with an authenticated `PROPFIND`, save the secret.
-- [ ] `GET /api/integrations/caldav/profile.mobileconfig`: unsigned CalDAV account payload from the request host and the stored login; guarded by `Unlocked`; `Cache-Control: no-store`.
-- [ ] Tests: file format, atomic write, profile payload fields, locked access refused.
+- [x] `docker-compose.yml`: new volume `radicale_auth`, rw in `app`, ro in `radicale`; point Radicale's auth file at it (`deploy/radicale/config`). Keep `scripts/radicale-init.sh` working for `.env` users.
+- [x] `onboarding/caldav.rs`: generate password, bcrypt entry (`bcrypt` crate, pinned), write the file atomically, verify with an authenticated `PROPFIND`, save the secret.
+- [x] `GET /api/integrations/caldav/profile.mobileconfig`: unsigned CalDAV account payload from the request host and the stored login; guarded by `Unlocked`; `Cache-Control: no-store`.
+- [x] Tests: file format, atomic write, profile payload fields, locked access refused.
 - Verify: Rust checks; `docker compose config`; Trivy and hadolint in CI; live check on the stack.
+- Execution notes (P4; the compose change was approved as Q6 A):
+  - Layout: the `radicale_auth` volume is mounted at `/radicale-auth` in `app` (writable by uid 65532, made in the image so a new volume inherits that owner) and at `/etc/radicale/auth` read-only in `radicale`, whose config now reads `/etc/radicale/auth/users`. `app` and `radicale` still do not depend on each other.
+  - Radicale refuses to start without its login file, so its entrypoint now waits until `/etc/radicale/auth/users` exists and then starts (no crash loop on a fresh install). Checked against a real Radicale in a throwaway compose project on another port: waits, starts within seconds of the file appearing, and picks up a changed password without a restart.
+  - `scripts/radicale-init.sh` still works for `.env` users: a one-off container with the same image writes the volume (mode 0644, owner 65532) and the script retries its check while Radicale starts.
+  - The file is mode 0644 (not 0600) because Radicale runs as another user and only reads it; it holds a salted bcrypt hash of a 192-bit random password.
+  - Making the login again replaces the password (phones need the profile again) and keeps the username, so existing calendar data stays reachable. The calendar address is chosen once (this address's host on port 5232 unless typed) and kept.
+  - The Apple profile is the one place the calendar password leaves the app, by necessity. It needs the unlock, is `no-store`, and uses stable identifiers so installing it again replaces the account.
+  - **Rollout (owner):** after the new compose is deployed, the old login file in `radicale_data` is no longer read. Run `scripts/radicale-init.sh` once (uses the `.env` login) or make the login from the setup wizard, then reinstall the profile on devices if the password changed.
 
 ## P5 · Wizard and Settings (about 1,100 lines)
 

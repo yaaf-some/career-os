@@ -100,6 +100,8 @@ After changing a model or prompt, the bench compares answers against a golden se
 
 **Apple Calendar & Reminders via Radicale CalDAV:**
 
+The setup wizard can make the calendar login for you and offer an Apple profile that adds Calendar and Reminders in one tap. The manual route, for `.env` users:
+
 1. Set `RADICALE_URL=http://radicale:5232`, `RADICALE_USERNAME`, `RADICALE_PASSWORD`, and optional `RADICALE_PUBLIC_URL=https://your-mac-mini.your-tailnet.ts.net:5232` in `.env`.
 2. Start the stack and initialize Radicale auth (idempotent, never prints secrets):
    ```bash
