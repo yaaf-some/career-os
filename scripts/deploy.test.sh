@@ -35,7 +35,12 @@ case "$1" in
     id="$(cat "$S/running/$svc" 2>/dev/null)"
     case "$3" in
       '{{.Image}}') echo "$id" ;;
-      *) case " $FAKE_UNHEALTHY_IDS " in *" $id "*) echo "running unhealthy" ;; *) echo "running healthy" ;; esac ;;
+      *)
+        case " $FAKE_UNHEALTHY_IDS " in *" $id "*) echo "running unhealthy"; exit 0 ;; esac
+        case " $FAKE_STARTING_IDS " in *" $id "*) echo "running starting"; exit 0 ;; esac
+        case " $FAKE_EXITED_IDS " in *" $id "*) echo "exited none"; exit 0 ;; esac
+        echo "running healthy"
+        ;;
     esac
     ;;
   image) echo "2026-12-02T00:00:00Z" ;;
@@ -45,7 +50,14 @@ case "$1" in
     shift
     case "$sub" in
       config) cat "$S/config.json" ;;
-      ps) svc="${*: -1}"; [ -f "$S/running/$svc" ] && echo "cid-$svc" ;;
+      ps)
+        svc="${*: -1}"
+        [ -f "$S/running/$svc" ] || exit 0
+        id="$(cat "$S/running/$svc")"
+        # An exited container is listed only with -a.
+        case " $FAKE_EXITED_IDS " in *" $id "*) case " $* " in *" -a "*) ;; *) exit 0 ;; esac ;; esac
+        echo "cid-$svc"
+        ;;
       build)
         for svc in "$@"; do
           [ "$svc" = "${FAKE_BUILD_FAIL:-}" ] && exit 1
@@ -79,6 +91,13 @@ git clone -q "$tmp/origin.git" "$tmp/work" 2>/dev/null
 mkdir -p "$tmp/work/scripts/lib"
 cp scripts/deploy.sh "$tmp/work/scripts/"
 cp scripts/lib/docker-env.sh scripts/lib/ci-lock.sh "$tmp/work/scripts/lib/"
+# Stand-in for the real backup script, used when DEPLOY_BACKUP_CMD is unset (live project).
+cat >"$tmp/work/scripts/backup-db.sh" <<'FAKE'
+#!/usr/bin/env bash
+touch "$FAKE_STATE/backup-ran"
+echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"
+FAKE
+chmod +x "$tmp/work/scripts/backup-db.sh"
 (
   cd "$tmp/work" && git config user.email a@example.com && git config user.name t
   git checkout -q -b main && git add . && git commit -q -m base && git push -q origin main
@@ -101,15 +120,20 @@ JSON
   done
   : >"$FAKE_STATE/backup.db"
   : >"$FAKE_STATE/calls"
-  export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL=""
+  export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_STARTING_IDS="" FAKE_EXITED_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL=""
   # The command runs in deploy.sh's shell, where FAKE_STATE is set: keep it unexpanded.
   # shellcheck disable=SC2016
   export DEPLOY_BACKUP_CMD='touch "$FAKE_STATE/backup-ran"; echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"'
   export DEPLOY_WAIT_SECS=1 DEPLOY_POLL_SECS=1
 }
+# Scenarios run in the drill project: the live one refuses the drill switches.
 deploy() { # args -> exit code; output in $tmp/out
-  (cd "$work" && PATH="$fakebin:$PATH" bash scripts/deploy.sh "$@" >"$tmp/out" 2>&1; echo $?)
+  (cd "$work" && PATH="$fakebin:$PATH" bash scripts/deploy.sh --project career-os-drill "$@" >"$tmp/out" 2>&1; echo $?)
 }
+deploy_live() { # the live project (the default), no drill environment
+  (cd "$work" && env -u DEPLOY_BACKUP_CMD PATH="$fakebin:$PATH" bash scripts/deploy.sh "$@" >"$tmp/out" 2>&1; echo $?)
+}
+lock_gone() { [ -e "$CAREER_OS_CI_LOCK" ] && echo no || echo yes; }
 has() { grep -q -- "$1" "$2" && echo yes || echo no; }
 running() { cat "$FAKE_STATE/running/$1"; }
 tagged() { cat "$FAKE_STATE/tags/$1" 2>/dev/null || echo none; }
@@ -119,13 +143,28 @@ calls_matching() { grep -c -- "$1" "$FAKE_STATE/calls" || true; }
 reset_state
 assert_eq "success: exit 0" "0" "$(deploy --slug t1)"
 assert_eq "success: new image is running" "sha256:new sha256:new" "$(running app) $(running scanner)"
-assert_eq "success: :rollback is the old image" "sha256:old" "$(tagged career-os-app_rollback)"
-assert_eq "success: :rollback-pre-slug is the old image" "sha256:old" "$(tagged career-os-scanner_rollback-pre-t1)"
+assert_eq "success: :rollback is the old image" "sha256:old" "$(tagged career-os-drill-app_rollback)"
+assert_eq "success: :rollback-pre-slug is the old image" "sha256:old" "$(tagged career-os-drill-scanner_rollback-pre-t1)"
 assert_eq "success: backup ran" "yes" "$([ -f "$FAKE_STATE/backup-ran" ] && echo yes || echo no)"
 assert_eq "success: backup path printed" "yes" "$(has "backup file: $FAKE_STATE/backup.db" "$tmp/out")"
-assert_eq "success: git sha and image reported" "yes" "$(has "deployed git .* to project career-os" "$tmp/out")"
+assert_eq "success: git sha and image reported" "yes" "$(has "deployed git .* to project career-os-drill" "$tmp/out")"
 assert_eq "success: /readyz was probed on the compose port" "1" "$(calls_matching 'curl .*127.0.0.1:18380/readyz')"
 assert_eq "success: the build ran" "1" "$(calls_matching 'build app scanner')"
+assert_eq "success: the CI lock is released" "yes" "$(lock_gone)"
+
+# 1b. the live project (default name) with no drill switches: real backup script, checkout checks
+reset_state
+assert_eq "live project: exit 0" "0" "$(deploy_live --slug live1)"
+assert_eq "live project: rollback tags use the career-os names" "sha256:old" "$(tagged career-os-app_rollback)"
+assert_eq "live project: the backup script ran" "yes" "$([ -f "$FAKE_STATE/backup-ran" ] && echo yes || echo no)"
+reset_state
+assert_eq "live project: --no-pull-check is refused" "2" "$(deploy_live --no-pull-check)"
+assert_eq "live project: --no-pull-check says why" "yes" "$(has "no-pull-check is for drills" "$tmp/out")"
+assert_eq "live project: --no-pull-check changed nothing" "0" "$(calls_matching 'build')"
+reset_state
+assert_eq "live project: DEPLOY_BACKUP_CMD is refused" "2" "$(cd "$work" && PATH="$fakebin:$PATH" bash scripts/deploy.sh >"$tmp/out" 2>&1; echo $?)"
+assert_eq "live project: DEPLOY_BACKUP_CMD says why" "yes" "$(has "DEPLOY_BACKUP_CMD is for drills" "$tmp/out")"
+assert_eq "live project: DEPLOY_BACKUP_CMD refusal ran no backup" "no" "$([ -f "$FAKE_STATE/backup-ran" ] && echo yes || echo no)"
 
 # 2. /readyz fails on the new image: rolled back
 reset_state
@@ -135,6 +174,7 @@ assert_eq "readyz failure: says rolled back" "yes" "$(has "ROLLED BACK" "$tmp/ou
 assert_eq "readyz failure: old image runs again" "sha256:old sha256:old" "$(running app) $(running scanner)"
 assert_eq "readyz failure: compose names point at the old image" "sha256:old" "$(tagged ghcr.io_x_career-os-app_latest)"
 assert_eq "readyz failure: no database restore was run" "0" "$(calls_matching 'docker run')"
+assert_eq "readyz failure: the CI lock is released" "yes" "$(lock_gone)"
 
 # 2b. an unhealthy container fails fast and rolls back too
 reset_state
@@ -148,7 +188,7 @@ FAKE_BAD_IDS="sha256:new sha256:old"
 assert_eq "failed rollback: non-zero exit" "1" "$(deploy --slug t3)"
 assert_eq "failed rollback: says so" "yes" "$(has "ROLLBACK FAILED" "$tmp/out")"
 assert_eq "failed rollback: prints the restore command with the backup file" "yes" "$(has "cp /b/backup.db /v/career-os.db" "$tmp/out")"
-assert_eq "failed rollback: names the project volume" "yes" "$(has "career-os_career_os_db" "$tmp/out")"
+assert_eq "failed rollback: names the project volume" "yes" "$(has "career-os-drill_career_os_db" "$tmp/out")"
 assert_eq "failed rollback: database is not restored automatically" "0" "$(calls_matching 'docker run')"
 
 # 4. docker compose up fails on the new image: rolled back
@@ -164,6 +204,7 @@ assert_eq "build failure: non-zero exit" "1" "$(deploy)"
 assert_eq "build failure: says untouched" "yes" "$(has "BUILD FAILED" "$tmp/out")"
 assert_eq "build failure: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
 assert_eq "build failure: app image name is back on the old image" "sha256:old" "$(tagged ghcr.io_x_career-os-app_latest)"
+assert_eq "build failure: the CI lock is released" "yes" "$(lock_gone)"
 
 # 6. a failed backup stops before any tag or build
 reset_state
@@ -171,7 +212,7 @@ DEPLOY_BACKUP_CMD='echo no space left; exit 1'
 assert_eq "backup failure: non-zero exit" "1" "$(deploy)"
 assert_eq "backup failure: says so" "yes" "$(has "backup failed" "$tmp/out")"
 assert_eq "backup failure: no build" "0" "$(calls_matching 'build')"
-assert_eq "backup failure: no rollback tags" "none" "$(tagged career-os-app_rollback)"
+assert_eq "backup failure: no rollback tags" "none" "$(tagged career-os-drill-app_rollback)"
 reset_state
 DEPLOY_BACKUP_CMD='echo "backup ok: /nonexistent/x.db (0 bytes, 1 jobs)"'
 assert_eq "backup file missing: non-zero exit" "1" "$(deploy)"
@@ -214,5 +255,57 @@ assert_eq "one service: only app is built" "1" "$(calls_matching 'build app$')"
 assert_eq "bad slug is a usage error" "2" "$(deploy --slug 'a b')"
 assert_eq "unknown argument is a usage error" "2" "$(deploy --nope)"
 assert_eq "--help prints the usage and exits 0" "0" "$(deploy --help)"
+assert_eq "--help says not to run it under queue.sh" "yes" "$(has "do NOT run it under scripts/queue.sh" "$tmp/out")"
+
+# 9. a first deploy: no earlier container, the new image fails to start
+reset_state
+rm "$FAKE_STATE/running/app" "$FAKE_STATE/running/scanner"
+FAKE_UP_FAIL=1
+assert_eq "first deploy failure: non-zero exit" "1" "$(deploy)"
+assert_eq "first deploy failure: says there is no earlier image" "yes" "$(has "no earlier image" "$tmp/out")"
+assert_eq "first deploy failure: no rollback tag was made" "none" "$(tagged career-os-drill-app_rollback)"
+assert_eq "first deploy failure: the CI lock is released" "yes" "$(lock_gone)"
+
+# 10. an exited container still gives its image a rollback tag (ps -a)
+reset_state
+FAKE_EXITED_IDS="sha256:old"
+assert_eq "exited container: deploy exits 0" "0" "$(deploy --services app)"
+assert_eq "exited container: its image was tagged as the rollback" "sha256:old" "$(tagged career-os-drill-app_rollback)"
+
+# 11. the lock is held for the whole deploy, backup included, and a held lock is not stolen
+reset_state
+mkdir -p "$CAREER_OS_CI_LOCK"
+sleep 30 &
+holder=$!
+echo "$holder" >"$CAREER_OS_CI_LOCK/pid"
+(cd "$work" && CAREER_OS_LOCK_MAX_WAIT=2 PATH="$fakebin:$PATH" bash scripts/deploy.sh --project career-os-drill >"$tmp/out" 2>&1; echo $? >"$tmp/code")
+assert_eq "held lock: gives up with a non-zero exit" "1" "$(cat "$tmp/code")"
+assert_eq "held lock: nothing was backed up or built" "no" "$([ -f "$FAKE_STATE/backup-ran" ] && echo yes || echo no)"
+assert_eq "held lock: the other holder's lock is still there" "$holder" "$(cat "$CAREER_OS_CI_LOCK/pid" 2>/dev/null)"
+kill "$holder" 2>/dev/null
+wait "$holder" 2>/dev/null
+rm -rf "$CAREER_OS_CI_LOCK"
+reset_state
+# shellcheck disable=SC2016
+DEPLOY_BACKUP_CMD='test -d "$CAREER_OS_CI_LOCK" && touch "$FAKE_STATE/lock-held-at-backup"; echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"'
+assert_eq "lock: taken before the backup" "0" "$(deploy)"
+assert_eq "lock: held when the backup ran" "yes" "$([ -f "$FAKE_STATE/lock-held-at-backup" ] && echo yes || echo no)"
+
+# 12. SIGTERM after the restart, before the check finishes: warn, release the lock, no rollback
+reset_state
+FAKE_STARTING_IDS="sha256:new"
+DEPLOY_WAIT_SECS=60
+(cd "$work" && PATH="$fakebin:$PATH" bash scripts/deploy.sh --project career-os-drill >"$tmp/out" 2>&1; echo $? >"$tmp/code") &
+runner=$!
+for _ in $(seq 1 40); do grep -q 'readyz\|up -d' "$FAKE_STATE/calls" 2>/dev/null && grep -q 'compose.* up ' "$FAKE_STATE/calls" && break; sleep 0.25; done
+sleep 1.5
+pkill -TERM -f 'scripts/deploy.sh --project career-os-drill' || true
+wait "$runner"
+assert_eq "SIGTERM: exits 143" "143" "$(cat "$tmp/code")"
+assert_eq "SIGTERM: warns the new containers are unverified" "yes" "$(has "NOT verified" "$tmp/out")"
+assert_eq "SIGTERM: shows the retag command" "yes" "$(has "docker tag career-os-drill-app:rollback ghcr.io/x/career-os-app:latest" "$tmp/out")"
+assert_eq "SIGTERM: shows the up command" "yes" "$(has "up -d --no-deps --force-recreate" "$tmp/out")"
+assert_eq "SIGTERM: no automatic rollback (new image still runs)" "sha256:new" "$(running app)"
+assert_eq "SIGTERM: the CI lock is released" "yes" "$(lock_gone)"
 
 exit "$fail"

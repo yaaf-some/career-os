@@ -9,19 +9,27 @@
 #                       (default: the short git SHA being deployed)
 #   --services "A B"    services to build and restart (default: "app scanner")
 #   --no-pull-check     skip the checkout checks (on main, clean, up to date with
-#                       origin). For drills in a throwaway project only.
+#                       origin). For drills in a throwaway project only: refused
+#                       for the live project (career-os).
 #
-# Steps: check the checkout, back up the database, tag the running images as the
-# rollback, build (behind the same lock as the CI gate, low priority), restart the
-# services, wait for them to be healthy and for /readyz to return 200. If that
-# fails, the old images are put back and checked the same way, and the exit status
-# is non-zero. The database is never restored automatically: if the old image
-# fails as well, the exact restore command is printed.
+# Steps: check the checkout, take the CI lock, back up the database, tag the running
+# images as the rollback, build (low priority), restart the services, wait for them
+# to be healthy and for /readyz to return 200. If that fails, the old images are put
+# back and checked the same way, and the exit status is non-zero. The database is
+# never restored automatically: if the old image fails as well, the exact restore
+# command is printed.
+#
+# The CI lock (scripts/lib/ci-lock.sh) is taken once, before the backup, and held to
+# the end, so the backup is no older than the deploy and no gate competes for the
+# CPU. deploy.sh takes the lock itself: do NOT run it under scripts/queue.sh (it
+# would wait on itself). Ctrl-C or SIGTERM releases the lock; if that happens after
+# the restart but before the check finishes, a warning says how to roll back by hand.
 #
 # Environment:
 #   COMPOSE_FILE         compose files (docker compose reads it), for example a drill override
 #   DEPLOY_BACKUP_CMD    backup command (default: scripts/backup-db.sh). It must print
 #                        a line "backup ok: <file> (...)" as backup-db.sh does.
+#                        Drills only: refused for the live project (career-os).
 #   DEPLOY_WAIT_SECS     how long to wait for health and /readyz (default 120)
 set -euo pipefail
 
@@ -34,7 +42,9 @@ source "$SELF_DIR/lib/ci-lock.sh"
 
 WAIT_SECS="${DEPLOY_WAIT_SECS:-120}"
 POLL_SECS="${DEPLOY_POLL_SECS:-2}"
-PROJECT="career-os"
+LIVE_PROJECT="career-os"
+PROJECT="$LIVE_PROJECT"
+UNVERIFIED=0 # 1 from the restart until the new (or rolled-back) containers are checked
 SLUG=""
 SERVICES_STR="app scanner"
 PULL_CHECK=1
@@ -45,7 +55,7 @@ SAVED="" # services whose running image was tagged as the rollback
 
 log() { printf '%s\n' "$*"; }
 err() { printf '%s\n' "$*" >&2; }
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; }
 
 compose() { docker compose -p "$PROJECT" "$@"; }
 
@@ -57,7 +67,8 @@ hostport_of() {
     | "\(if (.host_ip // "") == "" or .host_ip == "0.0.0.0" then "127.0.0.1" else .host_ip end):\(.published)"' <<<"$CFG"
 }
 
-container_of() { compose ps -q "$1" 2>/dev/null | head -n 1; }
+# -a: an exited container still tells which image to roll back to.
+container_of() { compose ps -a -q "$1" 2>/dev/null | head -n 1; }
 
 rollback_ref() { printf '%s-%s:rollback' "$PROJECT" "$1"; }
 
@@ -172,12 +183,32 @@ wait_all() {
   done
 }
 
-build_images() {
-  local status=0
-  acquire_lock || { err "could not take the build lock"; return 1; }
-  nice -n 10 docker compose -p "$PROJECT" build "${SERVICES[@]}" || status=$?
-  release_lock
-  return "$status"
+build_images() { nice -n 10 docker compose -p "$PROJECT" build "${SERVICES[@]}"; }
+
+# Run from the signal trap: say what state the stack may be in. Never rolls back itself.
+warn_unverified() {
+  local svc
+  err ""
+  err "INTERRUPTED after the restart: the new containers were NOT verified (health and /readyz)."
+  if [ -z "$SAVED" ]; then
+    err "There was no earlier image to roll back to. Check: docker compose -p $PROJECT ps"
+    return 0
+  fi
+  err "To roll back by hand to the images from before this deploy:"
+  for svc in $SAVED; do
+    err "  docker tag $(rollback_ref "$svc") $(image_of "$svc")"
+  done
+  err "  docker compose -p $PROJECT up -d --no-deps --force-recreate$SAVED"
+  err "To keep the new build instead, check: docker compose -p $PROJECT ps; curl http://127.0.0.1:<port>/readyz"
+  [ -n "$BACKUP_FILE" ] && err "Backup taken before this deploy: $BACKUP_FILE"
+  return 0
+}
+
+# INT/TERM: warn if the stack is unverified, then exit; the EXIT trap releases the lock.
+on_signal() {
+  trap - INT TERM
+  [ "$UNVERIFIED" = 1 ] && warn_unverified
+  exit "$1"
 }
 
 report() {
@@ -203,6 +234,7 @@ restore_hint() {
 
 roll_back() {
   if [ -z "$SAVED" ]; then
+    UNVERIFIED=0
     err "DEPLOY FAILED ($WHY) and there is no earlier image to roll back to."
     return 1
   fi
@@ -211,9 +243,11 @@ roll_back() {
   restore_tags
   # shellcheck disable=SC2086
   if compose up -d --no-deps --force-recreate $SAVED && wait_all; then
+    UNVERIFIED=0
     err "ROLLED BACK: the previous images are running and ready. Deploy failed, exit 1."
     return 1
   fi
+  UNVERIFIED=0
   err "ROLLBACK FAILED: $WHY"
   restore_hint
   return 1
@@ -234,6 +268,13 @@ main() {
   [ "${#SERVICES[@]}" -gt 0 ] || { err "no services given"; return 2; }
   case "$SLUG" in *[!A-Za-z0-9._-]*) err "--slug may only use letters, digits, . _ -"; return 2 ;; esac
 
+  # The drill switches must not be able to deploy a branch to the live stack
+  # or skip its real backup.
+  if [ "$PROJECT" = "$LIVE_PROJECT" ]; then
+    [ "$PULL_CHECK" = 1 ] || { err "refusing: --no-pull-check is for drills; the live project ($LIVE_PROJECT) is always checked"; return 2; }
+    [ -z "${DEPLOY_BACKUP_CMD:-}" ] || { err "refusing: DEPLOY_BACKUP_CMD is for drills; the live project ($LIVE_PROJECT) always uses scripts/backup-db.sh"; return 2; }
+  fi
+
   cd "$REPO_DIR"
   career_os_docker_env
   command -v jq >/dev/null || { err "jq is required"; return 1; }
@@ -247,6 +288,14 @@ main() {
   done
   export CAREER_OS_CONTAINER="${CAREER_OS_CONTAINER:-${PROJECT}-app-1}"
 
+  # One lock for the whole deploy, taken before the backup. The traps are set only
+  # after the lock is ours, so a timeout never deletes another holder's lock; EXIT
+  # also covers INT/TERM, which go through on_signal.
+  acquire_lock || { err "could not take the CI lock; nothing was changed"; return 1; }
+  trap release_lock EXIT
+  trap 'on_signal 130' INT
+  trap 'on_signal 143' TERM
+
   log "deploying git $SHA to project $PROJECT: ${SERVICES[*]}"
   run_backup || return 1
   tag_running
@@ -255,7 +304,9 @@ main() {
     err "BUILD FAILED: nothing was restarted; the running stack is untouched."
     return 1
   fi
+  UNVERIFIED=1
   if compose up -d --no-deps "${SERVICES[@]}" && wait_all; then
+    UNVERIFIED=0
     report
     return 0
   fi
