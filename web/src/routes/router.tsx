@@ -7,6 +7,7 @@ import {
   useCanGoBack,
   useNavigate,
   useRouter,
+  useRouterState,
 } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { Button, Empty } from '@/components/ui';
@@ -18,12 +19,18 @@ import { parseJobsSearch } from '@/features/jobs/filters';
 import { NewView } from '@/features/new/NewView';
 import { JobsView } from '@/features/jobs/JobsView';
 import { SettingsView } from '@/features/settings/SettingsView';
+import { FirstRunOffer } from '@/features/setup/FirstRunOffer';
+import { SetupView } from '@/features/setup/SetupView';
 import { SourcesView } from '@/features/sources/SourcesView';
 import { TodayView } from '@/features/today/TodayView';
 
 function RootLayout() {
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  // Setup is a focused flow: no sidebar or dock around it.
+  if (path === '/setup') return <Outlet />;
   return (
     <AppShell>
+      <FirstRunOffer />
       <Outlet />
     </AppShell>
   );
@@ -156,6 +163,13 @@ const settingsRoute = createRoute({
   },
 });
 
+/** First-run setup (EVO-29): passkey, mail, morning email and alerts. */
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/setup',
+  component: SetupView,
+});
+
 /** Old addresses (installed-PWA bookmarks, saved links) keep working. */
 const moved = (path: string, to: '/' | '/new' | '/profile' | '/saved', search?: { view: 'pipeline' }) =>
   createRoute({
@@ -183,6 +197,7 @@ export const routeTree = rootRoute.addChildren([
   sourcesRoute,
   aiRoute,
   settingsRoute,
+  setupRoute,
   ...movedRoutes,
 ]);
 
