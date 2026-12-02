@@ -1,0 +1,52 @@
+# EVO-29 plan
+
+Six PRs, each from `main` once the one before it has merged (no stacking, so CI runs on every PR). Line counts are estimates (about 3,900 in total); report a large overrun in the PR and stop to ask only past twice an estimate.
+
+Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`), Web (`npm run typecheck`, `npm test`, `npm run build` in `web/`), and the e2e suite for any user-visible change (`cd e2e && E2E_PORT=18300 npm test`).
+
+## P1 · Secrets and live config (about 800 lines)
+
+- [ ] `crates/api/migrations/0016_onboarding.sql`: `account`, `passkeys`, `unlock_sessions`, `integration_config`.
+- [ ] `crates/api/src/secrets.rs`: key source order (`SECRETS_KEY`, `TOKEN_ENCRYPTION_KEY`, `{DATA_DIR}/secrets.key` created 0600 on first use), seal and open over the existing `TokenCipher`, redacted `Debug`.
+- [ ] `crates/api/src/integrations/live.rs`: an `Integrations` holder (imap, push, smtp, caldav and their configs) built from `.env` plus stored overrides, with `reload()`. Replace the fixed fields in `state.rs` and `main.rs`; update the 12 call sites in `scheduler.rs`, `sync/caldav.rs`, `routes/{mail,alerts,caldav,calendar}.rs`, `digest.rs`, `alerts.rs`.
+- [ ] Tests: override beats `.env`; reload changes the next call; a planted secret never appears in `Debug`, logs or `GET` responses.
+- Verify: `cargo test -p career-os-api secrets integrations`, full Rust checks.
+
+## P2 · Account, passkey and unlock (about 1,000 lines)
+
+- [ ] `Cargo.toml`: add `webauthn-rs` (pinned; note licence MPL-2.0, maintenance and `cargo audit` result in the PR). Dev-dependency for a software authenticator in tests.
+- [ ] `crates/api/src/account.rs` and `routes/account.rs`: setup status, passkey start/finish, unlock start/finish, lock, list and delete passkeys. RP ID pinned at first registration.
+- [ ] `middleware/unlock.rs`: `Unlocked` extractor, `__Host-` cookie, 15 minute expiry, attempt rate limit.
+- [ ] CLI flag `--reset-setup` in `main.rs`.
+- [ ] Tests: claim only for the allowed login; wrong RP ID refused; locked route returns `401 UNLOCK_REQUIRED` and changes nothing; expiry; reset leaves data.
+- Verify: Rust checks; manual curl against the local stack with a software authenticator in the test.
+
+## P3 · Autodetect and connection routes (about 1,000 lines)
+
+- [ ] `crates/api/src/onboarding/detect.rs`: provider table, autoconfig XML fetch through `scanner::http::Http` (public https, no redirects, 64 KiB), XML parse, host policy (refuse loopback, link-local, metadata).
+- [ ] `onboarding/probe.rs`: IMAP connect, login, `CAPABILITY`, special-use folders; SMTP connect and auth without sending. Errors are plain reasons, never server text.
+- [ ] `routes/integrations.rs`: `GET /api/integrations` (source and "set" flags only), `PUT` for mail, smtp, push (guarded by `Unlocked`), test routes, in-app VAPID generation.
+- [ ] Tests: each provider; a local autoconfig server; no request goes to any other host; local part never sent; hosts refused; secrets write-only.
+- Verify: Rust checks; `cargo test -p career-os-api onboarding`.
+
+## P4 · Calendar login and Apple profile (about 500 lines) — touches `docker-compose.yml`, owner review
+
+- [ ] `docker-compose.yml`: new volume `radicale_auth`, rw in `app`, ro in `radicale`; point Radicale's auth file at it (`deploy/radicale/config`). Keep `scripts/radicale-init.sh` working for `.env` users.
+- [ ] `onboarding/caldav.rs`: generate password, bcrypt entry (`bcrypt` crate, pinned), write the file atomically, verify with an authenticated `PROPFIND`, save the secret.
+- [ ] `GET /api/integrations/caldav/profile.mobileconfig`: unsigned CalDAV account payload from the request host and the stored login; guarded by `Unlocked`; `Cache-Control: no-store`.
+- [ ] Tests: file format, atomic write, profile payload fields, locked access refused.
+- Verify: Rust checks; `docker compose config`; Trivy and hadolint in CI; live check on the stack.
+
+## P5 · Wizard and Settings (about 1,100 lines)
+
+- [ ] `web/src/features/setup/`: `/setup` route and steps (passkey, you, mail, digest, calendar, alerts) built from `components/ui/` primitives and tokens; progress saved per step; every step skippable.
+- [ ] `web/src/lib/passkey.ts`: feature-detected `parseCreationOptionsFromJSON` and `toJSON`; message when missing.
+- [ ] Mail and Alerts cards get Set up and Edit paths; Settings → Account card (passkeys, lock now, re-run setup); iPhone readiness checks.
+- [ ] Tests: Vitest for each step and the UI contract; e2e with a virtual authenticator for first-run setup, unlock and expiry.
+- Verify: Web checks, e2e, light and dark and installed iPhone walkthrough (manual checklist in the PR).
+
+## P6 · Docs and rollout (about 300 lines)
+
+- [ ] `docs/adr/ADR-012-onboarding-and-secrets.md`, `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, README setup section, `.env.example`, `project/STATE.md`.
+- [ ] Rollout notes: backup first (`scripts/backup-db.sh`), run the wizard on the live stack, then remove the hand-set values from `.env` once the app shows them as "set".
+- Verify: link check by reading; PII scan including untracked files.
