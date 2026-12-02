@@ -131,7 +131,7 @@ export function DigestStep({
               autoCorrect="off"
               spellCheck={false}
               value={draft.appPassword}
-              onChange={(e) => update({ appPassword: e.target.value })}
+              onChange={(e) => update({ appPassword: e.target.value.replace(/\s+/g, '') })}
             />
           </Field>
         ) : null}
