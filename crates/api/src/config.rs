@@ -1341,7 +1341,7 @@ pub fn parse_sync_interval(raw: Option<&str>) -> u64 {
         .unwrap_or(DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS)
 }
 
-fn env_non_empty(key: &str) -> Option<String> {
+pub(crate) fn env_non_empty(key: &str) -> Option<String> {
     env::var(key)
         .ok()
         .map(|s| s.trim().to_string())

@@ -14,6 +14,7 @@ pub mod profile;
 pub mod routes;
 pub mod scanner;
 pub mod scheduler;
+pub mod secrets;
 pub mod state;
 pub mod sync;
 

@@ -271,8 +271,9 @@ mod tests {
             caldav: caldav_cfg.clone(),
             ..AppConfig::default()
         };
-        let mut st = AppState::for_test(pool, cfg, Arc::new(MockAiProvider));
-        st.caldav = CaldavClient::from_config(&caldav_cfg);
+        let st = AppState::for_test(pool, cfg, Arc::new(MockAiProvider));
+        st.live
+            .update(|set| set.caldav = CaldavClient::from_config(&caldav_cfg));
         (st, fake)
     }
 
@@ -290,9 +291,10 @@ mod tests {
     #[tokio::test]
     async fn interview_writes_vevent_with_location_and_followup_writes_vtodo() {
         let (base, fake) = start_fake().await;
-        let (mut st, _) = state(Some(base)).await;
+        let (st, _) = state(Some(base)).await;
         let caldav_cfg = st.config.caldav.clone();
-        st.caldav = CaldavClient::from_config(&caldav_cfg);
+        st.live
+            .update(|set| set.caldav = CaldavClient::from_config(&caldav_cfg));
 
         // Interview -> VEVENT in calendar_events + pushed to Radicale.
         let d = create_calendar_reminder(

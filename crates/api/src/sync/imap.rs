@@ -12,7 +12,7 @@ use crate::{
 
 /// Pulls recent IMAP threads into `mail_threads`.
 pub async fn sync_threads(state: &AppState) -> Result<i64, AppError> {
-    let threads = state.imap.fetch_inbox_and_sent().await?;
+    let threads = state.imap().fetch_inbox_and_sent().await?;
     let now = now_iso();
     let mut synced_count = 0_i64;
 

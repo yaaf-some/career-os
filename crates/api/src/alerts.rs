@@ -263,7 +263,8 @@ pub async fn dispatch_due(state: &AppState) -> Result<u32, AppError> {
 }
 
 pub async fn dispatch_due_at(state: &AppState, now: DateTime<Utc>) -> Result<u32, AppError> {
-    let Some(client) = state.push.as_ref() else {
+    let push_client = state.push();
+    let Some(client) = push_client.as_ref() else {
         return Ok(0);
     };
     let prefs = load_preferences(&state.pool).await?;
@@ -416,8 +417,10 @@ mod tests {
             web_push: vapid_config(),
             ..Default::default()
         };
-        let mut state = AppState::for_test(pool, config.clone(), Arc::new(MockAiProvider));
-        state.push = WebPushClient::loopback(&config.web_push);
+        let state = AppState::for_test(pool, config.clone(), Arc::new(MockAiProvider));
+        state
+            .live
+            .update(|set| set.push = WebPushClient::loopback(&config.web_push));
         let (endpoint, received) = mock_push_service(201).await;
         add_device(&state, &endpoint).await;
         (state, received)
@@ -595,7 +598,7 @@ mod tests {
             .await
             .unwrap();
         add_device(&state, &down).await;
-        let client = state.push.clone().unwrap();
+        let client = state.push().unwrap();
         let payload = PushPayload::new("t", "b", "/");
         for round in 1..=MAX_FAILURES {
             let summary = push_to_all(&state, &client, &payload).await.unwrap();

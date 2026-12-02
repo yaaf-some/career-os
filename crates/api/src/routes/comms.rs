@@ -82,7 +82,7 @@ pub async fn save_email_draft(
     .await?;
 
     if req.confirmed {
-        if !state.imap.is_configured() {
+        if !state.imap().is_configured() {
             return Err(AppError::ConflictCode(
                 "MAIL_NOT_CONFIGURED",
                 "Configure Apple Mail (IMAP) in .env first".into(),
@@ -122,7 +122,7 @@ pub async fn save_email_draft(
             in_reply_to: in_reply_to.clone(),
             references,
         };
-        let appended = state.imap.append_draft(&msg, previous_uid).await?;
+        let appended = state.imap().append_draft(&msg, previous_uid).await?;
 
         sqlx::query(
             "UPDATE email_drafts \
@@ -176,7 +176,7 @@ mod tests {
         .await
         .unwrap();
 
-        let mut st = AppState::for_test(
+        let st = AppState::for_test(
             pool,
             AppConfig {
                 scheduler_enabled: false,
@@ -185,7 +185,8 @@ mod tests {
             Arc::new(MockAiProvider),
         );
         if let Some(port) = imap_port {
-            st.imap = ImapClient::from_loopback_config(loopback_config(port));
+            st.live
+                .update(|set| set.imap = ImapClient::from_loopback_config(loopback_config(port)));
         }
         st
     }

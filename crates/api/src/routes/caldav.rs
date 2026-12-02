@@ -55,9 +55,10 @@ pub async fn get_caldav_status(
     .fetch_optional(&state.pool)
     .await?;
 
-    let cfg = &state.config.caldav;
+    let live = state.integrations();
+    let cfg = &live.caldav_cfg;
     Ok(Json(CaldavStatusResponse {
-        configured: state.caldav.is_configured(),
+        configured: state.caldav().is_configured(),
         events_collection: cfg.events_collection.clone(),
         todos_collection: cfg.todos_collection.clone(),
         public_url: cfg.public_url.clone(),
