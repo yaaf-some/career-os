@@ -4,6 +4,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ToastProvider, TooltipProvider } from '@/components/ui';
+import { UnlockProvider } from '@/features/setup/unlock';
 import { ThemeProvider } from '@/lib/theme';
 import { router } from '@/routes/router';
 import '@/index.css';
@@ -30,7 +31,9 @@ createRoot(rootEl).render(
         <TooltipProvider>
           <ToastProvider>
             <QueryClientProvider client={queryClient}>
-              <RouterProvider router={router} />
+              <UnlockProvider>
+                <RouterProvider router={router} />
+              </UnlockProvider>
             </QueryClientProvider>
           </ToastProvider>
         </TooltipProvider>
