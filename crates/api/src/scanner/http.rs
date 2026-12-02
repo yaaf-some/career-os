@@ -1,5 +1,6 @@
 //! The only way the scanner reaches the network: a GET that can reach public
-//! https addresses and nothing else.
+//! https addresses and nothing else. `post` gives Web Push (EVO-27a) the same
+//! guard for its one outbound request.
 
 use std::{
     future::Future,
@@ -127,6 +128,21 @@ fn builder() -> reqwest::ClientBuilder {
         .no_proxy()
 }
 
+/// The status line of a `post` answer.
+#[derive(Debug, Clone)]
+pub struct PostAnswer {
+    pub status: u16,
+    pub retry_after: Option<String>,
+}
+
+/// Refuses a URL that `Http` would never dial: not https, a credential or an
+/// unusual port, or a non-public IP literal. Names are checked again, at
+/// connect time, by the resolver.
+pub fn check_public_https(url: &str) -> Result<(), ScanError> {
+    let url = Url::parse(url).map_err(|_| ScanError::Refused("not a URL".into()))?;
+    check_url(&url)
+}
+
 #[derive(Clone)]
 pub struct Http {
     client: reqwest::Client,
@@ -226,6 +242,47 @@ impl Http {
             }
         }
         Err(ScanError::Refused("too many redirects".into()))
+    }
+
+    /// Posts `body` and returns the status, without following redirects. The
+    /// answer body is read only to enforce `max_bytes`; a push service's
+    /// reply text is never kept. A non-2xx status is an answer, not an error.
+    pub async fn post(
+        &self,
+        url: &str,
+        headers: &[(String, Vec<u8>)],
+        body: Vec<u8>,
+        max_bytes: usize,
+    ) -> Result<PostAnswer, ScanError> {
+        let url = Url::parse(url).map_err(|_| ScanError::Refused("not a URL".into()))?;
+        self.check(&url)?;
+        let mut request = self.client.post(url).body(body);
+        for (name, value) in headers {
+            let value = header::HeaderValue::from_bytes(value)
+                .map_err(|_| ScanError::Refused("invalid header value".into()))?;
+            request = request.header(name.as_str(), value);
+        }
+        let mut resp = request.send().await.map_err(request_error)?;
+        let status = resp.status().as_u16();
+        let retry_after = resp
+            .headers()
+            .get(header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        if resp.content_length().is_some_and(|n| n > max_bytes as u64) {
+            return Err(ScanError::TooLarge(max_bytes));
+        }
+        let mut read = 0usize;
+        while let Some(chunk) = resp.chunk().await.map_err(request_error)? {
+            read += chunk.len();
+            if read > max_bytes {
+                return Err(ScanError::TooLarge(max_bytes));
+            }
+        }
+        Ok(PostAnswer {
+            status,
+            retry_after,
+        })
     }
 
     async fn get_once(&self, url: Url, max_bytes: usize) -> Result<Vec<u8>, ScanError> {
