@@ -75,8 +75,8 @@ Career OS is used daily on an installed iPhone app and on the Mac second (`docs/
 1. **Key file in `DATA_DIR`** when no key is in `.env` (zero config). Alternative: require `SECRETS_KEY` in `.env` first.
 2. **Shared `radicale_auth` volume** so the app can create the calendar login. Alternative: keep `scripts/radicale-init.sh` and show the command in the wizard.
 3. **No passkey fallback** on browsers without `parseCreationOptionsFromJSON`. Alternative: a small hand-written converter.
-5. **Calendar port.** The phone needs `tailscale serve` for port 5232 (one Mac command, shown in the wizard). Alternative for later, not in EVO-29: serve CalDAV through the app's own address with a `/dav/` proxy, which removes the Mac step but adds a proxy to review.
 4. **`TOKEN_ENCRYPTION_KEY`:** reuse its value as a key source now; EVO-27b keeps the key but renames the concept to `SECRETS_KEY`.
+5. **Calendar port.** The phone needs `tailscale serve` for port 5232 (one Mac command, shown in the wizard). Alternative for later, not in EVO-29: serve CalDAV through the app's own address with a `/dav/` proxy, which removes the Mac step but adds a proxy to review.
 
 ## Acceptance criteria
 
