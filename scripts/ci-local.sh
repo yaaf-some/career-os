@@ -123,7 +123,9 @@ check_workflows() {
 check_scripts() {
   local f
   for f in scripts/*.sh; do bash -n "$f" || return 1; done
-  [ -x scripts/ci-local.test.sh ] && scripts/ci-local.test.sh
+  [ -x scripts/ci-local.test.sh ] && { scripts/ci-local.test.sh || return 1; }
+  [ -x scripts/deploy.test.sh ] && { scripts/deploy.test.sh || return 1; }
+  return 0
 }
 
 check_rust() {
