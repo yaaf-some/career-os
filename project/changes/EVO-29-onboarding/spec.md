@@ -1,6 +1,6 @@
 # EVO-29 · Onboarding, owner account and in-app connections
 
-**Status:** Proposed (2026-12-02). Owner chose option A on 2026-12-02: Tailscale stays the login, a passkey unlocks secrets.
+**Status:** Approved (2026-12-02, owner approved with the recommended answers to all five decisions). Owner chose option A on 2026-12-02: Tailscale stays the login, a passkey unlocks secrets.
 **Linear:** to be created (EVO-29). Related: EVO-5 (passkey step-up, dropped in EVO-24; this is its smaller replacement), EVO-27a (the integrations being configured), EVO-27b (token key fate).
 
 ## Problem
