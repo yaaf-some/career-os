@@ -1,0 +1,28 @@
+# EVO-30 plan
+
+Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
+
+## L1 · Local gate and status (about 450 lines)
+
+- [ ] `scripts/ci-local.sh`: argument `--pr N` or `--ref`; fetch PR head into `~/Code/career-os-ci`; path detection copied from `.github/workflows/ci.yml`; runs only the changed stacks (Rust, web, scanner, ai-bridge, containers, docs-only); lock file, `nice`, load check; logs under `~/Library/Logs/career-os-ci/`; posts `local-ci/gate` (`pending` then `success` or `failure`) through `gh api`.
+- [ ] `scripts/ci-checks/` small functions for each check so the script stays readable (rust, web, scanner, containers, secrets, pii).
+- [ ] `scripts/pii-scan.sh`: the PII and secret scan from the repo rules (real emails, tailnet names, tokens), also used as a git pre-push hook.
+- [ ] Remove `# syntax=docker/dockerfile:1` from `Dockerfile` and `scanner/Dockerfile` and confirm the builds.
+- [ ] Tests: `scripts/ci-local.test.sh` with a fake `gh` and a tiny fixture repo covering path selection, stale-status reset and the failure path.
+- Verify: run on three real PRs of different kinds (docs, Rust, container); compare results with the GitHub run on the same SHA.
+
+## L2 · Watcher, merge and protection (about 250 lines)
+
+- [ ] `deploy/launchd/com.career-os.ci.plist.example` and `scripts/ci-watch.sh`: poll open PRs every 2 minutes, run the gate for any head SHA without a final status.
+- [ ] `scripts/merge-pr.sh N`: refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges; applies the `automerge` rule from AGENTS.
+- [ ] Owner step (needs approval): protect `main` (require PR and `local-ci/gate`, no force-push, no deletion, include admins) via `gh api`; record the exact call in the PR.
+- [ ] Tests: merge refused on failure, on a stale SHA, and on a missing status.
+- Verify: open a PR with a deliberately failing test, confirm the merge button and `gh pr merge` are blocked; fix it and merge through the script.
+
+## L3 · Local deploy, workflow removal, docs (about 350 lines)
+
+- [ ] `scripts/deploy.sh`: backup (`scripts/backup-db.sh`), build images on OrbStack, tag current as `:rollback`, `docker compose up -d`, wait for `/readyz`, roll back on failure; prints image revisions.
+- [ ] `docker-compose.yml`: `image:` names stay, `pull_policy: never` for `app` and `scanner` (touches compose: owner review).
+- [ ] Delete `.github/workflows/ci.yml`, `release-images.yml`, `auto-merge.yml`; keep `.github/dependabot.yml`.
+- [ ] Docs: AGENTS.md, README, `docs/trust.md`, `docs/architecture.md`, STATE.
+- Verify: deploy once for real on the live stack with a backup; run a deliberate bad-image deploy and confirm rollback.
