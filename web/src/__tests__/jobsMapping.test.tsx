@@ -148,8 +148,8 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
       ],
     });
     // Comms: a linked thread needs a reply, so that wins over the saved draft.
-    expect(d.gmailStatus).toBe('reply_received');
-    expect(d.gmailThreads).toEqual([
+    expect(d.mailStatus).toBe('reply_received');
+    expect(d.mailThreads).toEqual([
       {
         id: 'thr-1',
         threadId: 'mail-thread-1',
@@ -161,7 +161,7 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
         linkSource: 'auto',
       },
     ]);
-    expect(d.gmailDraft).toMatchObject({ to: 'recruiting@example.com', confirmed: false });
+    expect(d.mailDraft).toMatchObject({ to: 'recruiting@example.com', confirmed: false });
     expect(d.calendarReminders).toEqual([
       {
         id: 'evt-1',
@@ -211,8 +211,8 @@ describe('API job shape → web (fixture shared with crates/api)', () => {
       nextFollowUpAt: null,
       hasDeepEval: false,
       deepEval: null,
-      gmailStatus: 'none',
-      gmailThreads: [],
+      mailStatus: 'none',
+      mailThreads: [],
     });
   });
 

@@ -14,13 +14,12 @@ import {
 import {
   decodeEntities,
   formatWhen,
-  gmailThreadUrl,
   inputToIso,
   isAfterNow,
   isoToInput,
 } from './format';
 import { ACTIVITY_STYLES, describeItem } from './kinds';
-import { KindIcon, LoadFailure, OutsideLink, Section } from './parts';
+import { KindIcon, LoadFailure, Section } from './parts';
 
 const SHOWN_AT_FIRST = 8;
 
@@ -127,7 +126,7 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
   const [confirming, setConfirming] = useState(false);
   const { label, icon, title } = describeItem(item);
   // Email text comes from other people: plain text only.
-  const detail = item.source === 'gmail' ? decodeEntities(item.detail ?? '') : item.detail;
+  const detail = item.source === 'mail' ? decodeEntities(item.detail ?? '') : item.detail;
 
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
@@ -172,9 +171,6 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
               >
                 {detail}
               </p>
-            ) : null}
-            {item.source === 'gmail' && item.threadId ? (
-              <OutsideLink href={gmailThreadUrl(item.threadId)}>Open in Gmail</OutsideLink>
             ) : null}
             {item.source === 'activity' ? (
               <div className="flex flex-wrap gap-2">

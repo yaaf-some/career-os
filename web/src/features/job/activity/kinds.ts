@@ -57,8 +57,8 @@ export function describeItem(item: TimelineItem): KindStyle & { title: string } 
       const style = REMINDER_STYLES[item.kind as ReminderKind] ?? UNKNOWN;
       return { ...style, label: `Calendar · ${style.label}`, title: item.title };
     }
-    case 'gmail':
-      return { label: 'Gmail', icon: MailOpen, title: item.title };
+    case 'mail':
+      return { label: 'Mail', icon: MailOpen, title: item.title };
     case 'event': {
       const to = item.toValue ?? '';
       if (item.kind === 'stage') {

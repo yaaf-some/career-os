@@ -13,7 +13,7 @@ flowchart LR
     App -->|SQLite WAL| DB[("career-os.db\n(/var/lib/career-os)")]
     App -->|http://scanner:8081| Scanner["career-os-scanner (Docker)\nATS & Portal Scanner"]
     App -->|http://host.docker.internal:11434| Ollama["Ollama (macOS host / launchd)\nlocal model, loopback only"]
-    App -->|OAuth2 / encrypted tokens| Google["Google Workspace\n(Gmail / Drive)"]
+    App -->|OAuth2 / encrypted tokens| Google["Google OAuth\n(legacy, removed in EVO-27b)"]
     App -->|http://radicale:5232| Radicale["career-os-radicale (Docker)\nCalDAV Server"]
     Apple["Apple Calendar & Reminders"] -->|HTTPS Tailnet :5232| Radicale
 ```
@@ -108,11 +108,19 @@ After changing a model or prompt, the bench compares answers against a golden se
    ```
 3. In macOS or iOS **System Settings → Internet Accounts → Add Other Account → CalDAV Account**, enter `https://your-mac-mini.your-tailnet.ts.net:5232` (Manual) with your Radicale username and password, with both Calendars (`interviews`) and Reminders (`followups`) enabled. Career OS syncs automatically every 15 minutes (`CALDAV_SYNC_INTERVAL_MINUTES`) or immediately via Settings → **Sync now**.
 
-**Google OAuth (Testing Mode, for Gmail sync & drafts):**
+**Apple Mail (IMAP), alerts and the morning digest:**
+
+1. In `.env`, set `IMAP_HOST` (for example `imap.mail.me.com`), `IMAP_USER` and `IMAP_PASSWORD` (an app-specific password from your mail provider, never your main password). Career OS reads message headers and a short snippet every `MAIL_SYNC_INTERVAL_HOURS` (default `12`) without marking anything read; **Settings → Apple Mail → Sync mail now** runs it immediately. Confirmed email drafts are appended to your Drafts folder; you send them from Mail. Career OS never sends mail to anyone else.
+2. Interview and prep events and follow-ups carry device alarms (`CALDAV_ALARM_INTERVIEW_MINUTES=60,15`, `CALDAV_ALARM_PREP_MINUTES=15`), so Apple Calendar and Reminders alert on your devices.
+3. Push alerts: run `career-os-api --generate-vapid-keys` (for example `cargo run --bin career-os-api -- --generate-vapid-keys`), put the three `VAPID_*` values in `.env` (set `VAPID_SUBJECT` to an address you are happy to share with the push service), and restart. On an iPhone, open Career OS over the tailnet HTTPS URL, **Share → Add to Home Screen**, launch it from the Home Screen, then **Settings → Alerts → Enable push alerts**.
+4. Optional morning digest, sent to you only: set `SMTP_HOST`, `SMTP_FROM`, `SMTP_TO` (one address), usually `SMTP_USER` and `SMTP_PASSWORD`, and `SMTP_DIGEST_ENABLED=true`. `SMTP_DIGEST_UTC` (default `13:00`) sets the time; quiet mornings send nothing unless `SMTP_DIGEST_SEND_EMPTY=true`. **Settings → Alerts → Send test digest** checks it.
+
+**Google OAuth (legacy; no longer used for mail, removed in EVO-27b):**
+
 
 1. In your Google Cloud project (`Career-Ops`), keep the OAuth consent screen intentionally in **Testing mode** (add yourself as a test user; the PWA surfaces a 7-day countdown and `<24h` 1-click reconnect pill).
 2. Add your callback URL (`https://your-mac-mini.your-tailnet.ts.net/api/auth/google/callback` or `http://localhost:8080/api/auth/google/callback` for local dev) to Authorized Redirect URIs.
-3. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Gmail syncs every `GOOGLE_SYNC_INTERVAL_HOURS` (default `12`, twice daily); for an immediate run use **Sync now** in Settings. Scopes: `gmail.readonly`, `gmail.compose` (drafts only; Career OS never sends), `userinfo.email`. Profile docs, project write-ups, tailoring, and PDF export run locally inside Career OS without Google Drive, and Calendar & Reminders sync via Radicale CalDAV above.
+3. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Mail no longer goes through Google (see Apple Mail above), so you can skip this step. Profile docs, project write-ups, tailoring, and PDF export run locally inside Career OS without Google Drive, and Calendar & Reminders sync via Radicale CalDAV above.
 
 Optional Linear ops: set `LINEAR_API_KEY` and `LINEAR_TEAM_ID` (team UUID) and moving a job to **Applied** creates one Linear issue titled `Applied: <role> @ <company>` with the posting URL. Then restart:
 

@@ -27,7 +27,7 @@ import type {
   CommuteInfo,
   CommutePreviewRequest,
   CreateSourceRequest,
-  GmailDraft,
+  MailDraft,
   GoogleAuthStartResponse,
   GoogleAuthStatusResponse,
   HealthResponse,
@@ -366,7 +366,7 @@ export const careerApi = {
   /** Saves the draft; with `confirmed` it also goes to Gmail Drafts. Never sends. */
   async saveEmailDraft(
     id: string,
-    payload: Pick<GmailDraft, 'to' | 'subject' | 'body' | 'confirmed'>,
+    payload: Pick<MailDraft, 'to' | 'subject' | 'body' | 'confirmed'>,
   ): Promise<JobDetail> {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(

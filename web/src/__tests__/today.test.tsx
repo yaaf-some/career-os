@@ -7,7 +7,6 @@ import { describeItem } from '@/features/job/activity/kinds';
 import type { ApiTodayBoard, Momentum } from '@/features/today/api';
 import { Funnel } from '@/features/today/Charts';
 import { CELEBRATED_KEY, GoalCard } from '@/features/today/GoalCard';
-import { gmailLink } from '@/features/today/links';
 import {
   addDays,
   dayKey,
@@ -72,16 +71,6 @@ describe('days and weeks in the local time zone', () => {
     expect(dayKey(parseInstant('2026-11-27') as Date)).toBe('2026-11-27');
     expect(isAllDay('2026-11-27T00:00:00Z', '2026-11-28T00:00:00Z')).toBe(true);
     expect(isAllDay('2026-11-27T09:00:00Z', '2026-11-27T09:30:00Z')).toBe(false);
-  });
-});
-
-describe('Google links', () => {
-  it('opens the stored Gmail thread as the connected account', () => {
-    expect(gmailLink('18abc', null)).toBe('https://mail.google.com/mail/u/0/#all/18abc');
-    expect(gmailLink('18abc', 'you@example.com')).toBe(
-      'https://mail.google.com/mail/?authuser=you%40example.com#all/18abc',
-    );
-    expect(gmailLink('../x?y', null)).toBeNull();
   });
 });
 
@@ -197,7 +186,7 @@ describe('Today', () => {
     const replies = document.getElementById('today-replies')!;
     fireEvent.click(within(replies).getByRole('button', { name: /Staff Platform Engineer/ }));
     expect(onSelectRole).toHaveBeenLastCalledWith('job-1', 'activity');
-    // IMAP threads have no web URL; only legacy Gmail rows link out.
+    // Mail threads have no web URL, so nothing links out.
     expect(within(replies).queryByRole('link', { name: /Open in Gmail/ })).toBeNull();
     // CalDAV events do not render Google Calendar links.
     expect(screen.queryByRole('link', { name: /Calendar/ })).toBeNull();

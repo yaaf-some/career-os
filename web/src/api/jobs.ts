@@ -9,7 +9,7 @@ import type {
   JobSource,
   ScanSourcesResponse,
   SourcesResponse,
-  GmailThreadStatus,
+  MailThreadStatus,
   JobDetail,
   JobsListResponse,
   JobSummary,
@@ -70,7 +70,7 @@ export interface ApiListJobsResponse {
   total: number;
 }
 
-export interface ApiGmailThreadRecord {
+export interface ApiMailThreadRecord {
   id: string;
   thread_id: string;
   subject: string | null;
@@ -155,7 +155,7 @@ export interface ApiJobDetailResponse {
   evaluations: ApiEvaluationRecord[];
   application: ApiApplicationRecord | null;
   latest_tailor?: ApiTailorRunSummary | null;
-  mail_threads: ApiGmailThreadRecord[];
+  mail_threads: ApiMailThreadRecord[];
   calendar_events: ApiCalendarEventRecord[];
   mail_draft: ApiEmailDraftRecord | null;
 }
@@ -191,7 +191,7 @@ export function stageFromApi(stage: string): PipelineStage {
 }
 
 /** Reply waiting on you > draft saved > conversation exists > nothing. */
-function gmailStatusFrom(threads: { needsReply: boolean }[], hasDraft: boolean): GmailThreadStatus {
+function mailStatusFrom(threads: { needsReply: boolean }[], hasDraft: boolean): MailThreadStatus {
   if (threads.some((t) => t.needsReply)) return 'reply_received';
   if (hasDraft) return 'draft_ready';
   return threads.length > 0 ? 'awaiting_reply' : 'none';
@@ -303,7 +303,7 @@ export function jobSummaryFromApi(
     hasDescription: Boolean(job.jd_text?.trim()),
     descriptionText: job.jd_text ?? '',
     hasDeepEval: extra?.hasDeepEval ?? false,
-    gmailStatus: app?.gmail_thread_id ? 'awaiting_reply' : 'none',
+    mailStatus: app?.gmail_thread_id ? 'awaiting_reply' : 'none',
     nextFollowUpAt: app?.next_followup_at ?? job.next_followup_at ?? null,
     discoveredAt: job.created_at,
   };
@@ -447,11 +447,11 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
       updatedAt: latestTailor?.updated_at ?? latestTailor?.created_at ?? null,
       groundedBullets: tailorBulletsFromApi(latestTailor?.grounded_bullets),
     },
-    gmailStatus: gmailStatusFrom(
+    mailStatus: mailStatusFrom(
       res.mail_threads.map((t) => ({ needsReply: t.needs_reply })),
       res.mail_draft !== null,
     ),
-    gmailDraft: res.mail_draft
+    mailDraft: res.mail_draft
       ? {
           id: res.mail_draft.id,
           to: res.mail_draft.to_email,
@@ -473,7 +473,7 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
       syncState: e.sync_state ?? 'synced',
       htmlLink: e.html_link ?? null,
     })),
-    gmailThreads: res.mail_threads.map((t) => ({
+    mailThreads: res.mail_threads.map((t) => ({
       id: t.id,
       threadId: t.thread_id,
       subject: t.subject ?? '(no subject)',
@@ -589,7 +589,7 @@ export function trackerFromApi(res: { entries: ApiTrackerEntry[] }): TrackerResp
         title: e.title,
         stage: stageFromApi(e.stage),
         matchScore: e.matchScore,
-        gmailStatus: e.threadsNeedReply
+        mailStatus: e.threadsNeedReply
           ? 'reply_received'
           : e.threadCount > 0
             ? 'awaiting_reply'

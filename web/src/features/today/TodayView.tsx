@@ -10,13 +10,11 @@ import type { ReactNode } from 'react';
 import { stageFromApi } from '@/api/jobs';
 import { Button, PageHeader, PaperSheet, ScoreRing, Skeleton, StageBadge } from '@/components/ui';
 import { decodeEntities, formatWhen } from '@/features/job/activity/format';
-import { LoadFailure, OutsideLink, Section } from '@/features/job/activity/parts';
+import { LoadFailure, Section } from '@/features/job/activity/parts';
 import type { JobTab } from '@/features/job/tabs';
-import { useGoogleAccountEmail } from '@/features/settings/connections/api';
 import { stageStyle } from '@/lib/stages';
 import { useTodayBoardQuery, type AgendaItem, type TodayBoard } from './api';
 import { FollowUpRow } from './FollowUps';
-import { gmailLink } from './links';
 import { GoalBlock, ProgressBlock } from './Momentum';
 import { Quiet, RowTitle, Rows } from './parts';
 import { isAllDay } from './time';
@@ -201,7 +199,6 @@ function Board({
   /** Goal and progress, which sit in the side column. */
   sideExtra: ReactNode;
 }) {
-  const email = useGoogleAccountEmail();
   const upcoming = data.followUpsUpcoming.length + data.agenda.length;
   const stream = (
     <>
@@ -223,11 +220,10 @@ function Board({
 
       <Section id="today-replies" title="Needs a reply" icon={Inbox}>
         {data.unreadReplies.length === 0 ? (
-          <Quiet>No emails waiting on you, as of the last Google sync.</Quiet>
+          <Quiet>No emails waiting on you, as of the last mail sync.</Quiet>
         ) : (
           <Rows>
             {data.unreadReplies.map((reply) => {
-              const href = reply.provider === 'gmail_legacy' ? gmailLink(reply.mailThreadId, email) : null;
               const subject = reply.subject || '(no subject)';
               return (
                 <li key={reply.threadId} className="space-y-2 py-3 first:pt-0 last:pb-0">
@@ -244,11 +240,6 @@ function Board({
                     <p className="line-clamp-2 break-words text-xs text-secondary">
                       {decodeEntities(reply.snippet)}
                     </p>
-                  ) : null}
-                  {href ? (
-                    <OutsideLink href={href} label={`Open in Gmail: ${subject}`}>
-                      Open in Gmail
-                    </OutsideLink>
                   ) : null}
                 </li>
               );

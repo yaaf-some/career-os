@@ -46,7 +46,8 @@ async function mockGoogle(page: Page, jobId: string) {
         unreadReplies: [
           {
             threadId: 'row-1',
-            mailThreadId: '18c0ffee', provider: 'gmail_legacy',
+            mailThreadId: '18c0ffee',
+            provider: 'imap',
             jobId,
             company: 'Reply Fixtures',
             role: 'Platform Engineer',
@@ -96,9 +97,7 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
     const today = page.getByTestId('today-view');
-    const gmail = today.getByRole('link', { name: /Open in Gmail/ });
-    await expect(gmail).toHaveAttribute('href', 'https://mail.google.com/mail/u/0/#all/18c0ffee');
-    await expect(gmail).toHaveAttribute('target', '_blank');
+    await expect(today.getByRole('link', { name: /Open in Gmail/ })).toHaveCount(0);
     await expect(today.getByText('Interview with Reply Fixtures')).toBeVisible();
     await expect(today.getByText('Zoom Meeting Room 4')).toBeVisible();
     await expect(today.getByRole('link', { name: /Open in Calendar/ })).toHaveCount(0);

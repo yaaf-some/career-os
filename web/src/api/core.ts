@@ -49,6 +49,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
   if (!res.ok) throw await toApiError(res);
+  // A 204 (a delete) has no body.
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 

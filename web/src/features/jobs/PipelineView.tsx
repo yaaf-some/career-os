@@ -4,14 +4,14 @@ import { GripVertical } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTrackerQuery, useUpdateTrackerMutation } from '@/api/queries';
-import type { GmailThreadStatus, PipelineStage, TrackerEntry } from '@/api/types';
+import type { MailThreadStatus, PipelineStage, TrackerEntry } from '@/api/types';
 import { Button, Empty, FitPill, Monogram, Notice, Skeleton, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { STAGES, stageStyle, tint } from '@/lib/stages';
 import { refreshJobData, useStageMove, type StageMove } from './api';
 import { useBoardDrag } from './useBoardDrag';
 
-const GMAIL_DOT: Record<GmailThreadStatus, { dot: string; label: string } | null> = {
+const GMAIL_DOT: Record<MailThreadStatus, { dot: string; label: string } | null> = {
   reply_received: { dot: 'bg-good', label: 'Reply received' },
   awaiting_reply: { dot: 'bg-accent', label: 'Awaiting reply' },
   draft_ready: { dot: 'bg-accent', label: 'Draft ready' },
@@ -39,7 +39,7 @@ function Card({
   const followUp = useUpdateTrackerMutation();
   const qc = useQueryClient();
   const { showToast } = useToast();
-  const gmail = GMAIL_DOT[entry.gmailStatus];
+  const gmail = GMAIL_DOT[entry.mailStatus];
   const name = `${entry.title} at ${entry.company}`;
 
   return (
