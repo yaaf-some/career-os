@@ -4,7 +4,7 @@
 **Host:** M2 Mac mini (16 GB, arm64) running OrbStack (container-first; native macOS only for Metal GPU inference or host bridges).
 
 ## Paused (owner, 2026-12-02): next manager session starts here
-1. **Merge #128** if the owner hasn't already: `bash scripts/merge-pr.sh 128`. It is green on `96ccb15`, and a Paseo reviewer approved it on 2026-12-02; there is no GitHub review. The owner gave the manager merges through `merge-pr.sh`, but a permission check blocked the worker's merge. It changes host scripts only, so no deploy. If main moved: update-branch, re-gate.
+1. **#128:** green on `96ccb15`, and a Paseo reviewer approved it on 2026-12-02; there is no GitHub review. The owner merges it with `bash scripts/merge-pr.sh 128`. It changes host scripts only, so no deploy. If main moved: update-branch, re-gate.
 2. **Small PRs from the owner's 2026-12-02 decisions** (no OpenSpec needed):
    - **Digest default 08:00 local (owner).** The wizard (`DigestStep.tsx:33`) already starts at 08:00 device-local and converts to UTC.
      - The Settings `DigestEditSheet` must do the same, replacing `DEFAULT_DIGEST_UTC = '13:00'` in `web/src/features/setup/time.ts`.
