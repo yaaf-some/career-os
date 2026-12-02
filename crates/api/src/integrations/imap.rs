@@ -1608,11 +1608,11 @@ pub(crate) mod tests {
             MockMessage {
                 uid: 10,
                 rfc822: concat!(
-                    "From: Recruiter <recruiter@acme.com>\r\n",
+                    "From: Recruiter <recruiter@example.com>\r\n",
                     "To: you@example.com\r\n",
                     "Subject: Interview Availability\r\n",
                     "Date: Tue, 01 Dec 2026 10:00:00 +0000\r\n",
-                    "Message-ID: <msg-10@acme.com>\r\n\r\n",
+                    "Message-ID: <msg-10@example.com>\r\n\r\n",
                     "Can you meet Thursday morning?"
                 )
                 .as_bytes()
@@ -1624,11 +1624,11 @@ pub(crate) mod tests {
             MockMessage {
                 uid: 11,
                 rfc822: concat!(
-                    "From: Other Recruiter <other@beta.com>\r\n",
+                    "From: Other Recruiter <other@example.net>\r\n",
                     "To: you@example.com\r\n",
                     "Subject: Follow-up\r\n",
                     "Date: Tue, 01 Dec 2026 09:00:00 +0000\r\n",
-                    "Message-ID: <msg-11@beta.com>\r\n\r\n",
+                    "Message-ID: <msg-11@example.net>\r\n\r\n",
                     "Any update?"
                 )
                 .as_bytes()
@@ -1640,12 +1640,12 @@ pub(crate) mod tests {
             MockMessage {
                 uid: 12,
                 rfc822: concat!(
-                    "From: Workday <no-reply@myworkday.com>\r\n",
+                    "From: Notifier <no-reply@example.org>\r\n",
                     "To: you@example.com\r\n",
                     "Subject: Application received\r\n",
                     "Auto-Submitted: auto-generated\r\n",
                     "Date: Tue, 01 Dec 2026 11:00:00 +0000\r\n",
-                    "Message-ID: <msg-12@myworkday.com>\r\n\r\n",
+                    "Message-ID: <msg-12@example.org>\r\n\r\n",
                     "We received your application."
                 )
                 .as_bytes()
@@ -1680,11 +1680,11 @@ pub(crate) mod tests {
                 uid: 50,
                 rfc822: concat!(
                     "From: you@example.com\r\n",
-                    "To: other@beta.com\r\n",
+                    "To: other@example.net\r\n",
                     "Subject: Re: Follow-up\r\n",
                     "Date: Tue, 01 Dec 2026 13:00:00 +0000\r\n",
-                    "In-Reply-To: <msg-11@beta.com>\r\n",
-                    "References: <msg-11@beta.com>\r\n",
+                    "In-Reply-To: <msg-11@example.net>\r\n",
+                    "References: <msg-11@example.net>\r\n",
                     "Message-ID: <sent-50@example.com>\r\n\r\n",
                     "Thanks, still interested."
                 )
@@ -1718,7 +1718,7 @@ pub(crate) mod tests {
         assert_eq!(synced.len(), 4);
         let t10 = synced
             .iter()
-            .find(|t| t.message_id.as_deref() == Some("<msg-10@acme.com>"))
+            .find(|t| t.message_id.as_deref() == Some("<msg-10@example.com>"))
             .unwrap();
         assert!(t10.needs_reply);
         assert_eq!(
@@ -1727,12 +1727,12 @@ pub(crate) mod tests {
         );
         let t11 = synced
             .iter()
-            .find(|t| t.message_id.as_deref() == Some("<msg-11@beta.com>"))
+            .find(|t| t.message_id.as_deref() == Some("<msg-11@example.net>"))
             .unwrap();
         assert!(!t11.needs_reply, "Sent reply must clear needs_reply");
         let t12 = synced
             .iter()
-            .find(|t| t.message_id.as_deref() == Some("<msg-12@myworkday.com>"))
+            .find(|t| t.message_id.as_deref() == Some("<msg-12@example.org>"))
             .unwrap();
         assert!(
             !t12.needs_reply,
@@ -1759,10 +1759,10 @@ pub(crate) mod tests {
         let appended = client
             .append_draft(
                 &DraftMessage {
-                    to: "recruiter@acme.com".into(),
+                    to: "recruiter@example.com".into(),
                     subject: "Re: Interview\r\nBcc: evil@attacker.test — ÜTF8".into(),
                     body: "Thursday 10am UTC works.\n".into(),
-                    in_reply_to: Some("<msg-10@acme.com>".into()),
+                    in_reply_to: Some("<msg-10@example.com>".into()),
                     references: None,
                 },
                 Some(77),
@@ -1776,8 +1776,8 @@ pub(crate) mod tests {
         assert_eq!(drafts_now.len(), 1, "superseded UID 77 must be expunged");
         let raw_draft = String::from_utf8_lossy(&drafts_now[0].rfc822);
         assert!(!raw_draft.contains("\nBcc:"));
-        assert!(raw_draft.contains("In-Reply-To: <msg-10@acme.com>"));
-        assert!(raw_draft.contains("References: <msg-10@acme.com>"));
+        assert!(raw_draft.contains("In-Reply-To: <msg-10@example.com>"));
+        assert!(raw_draft.contains("References: <msg-10@example.com>"));
 
         // If APPEND fails, an existing draft must NOT be deleted.
         state.lock().unwrap().fail_append = true;
@@ -1785,7 +1785,7 @@ pub(crate) mod tests {
         let err = client
             .append_draft(
                 &DraftMessage {
-                    to: "recruiter@acme.com".into(),
+                    to: "recruiter@example.com".into(),
                     subject: "Will fail".into(),
                     body: "Body".into(),
                     in_reply_to: None,

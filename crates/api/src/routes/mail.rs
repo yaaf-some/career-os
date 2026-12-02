@@ -134,11 +134,11 @@ mod tests {
             .push(MockMessage {
                 uid: 1,
                 rfc822: concat!(
-                    "From: Jane <jane@acme.com>\r\n",
+                    "From: Jane <jane@example.com>\r\n",
                     "To: you@example.com\r\n",
                     "Subject: Example Co interview\r\n",
                     "Date: Tue, 01 Dec 2026 10:00:00 +0000\r\n",
-                    "Message-ID: <m1@acme.com>\r\n\r\n",
+                    "Message-ID: <m1@example.com>\r\n\r\n",
                     "Can we talk?"
                 )
                 .as_bytes()
