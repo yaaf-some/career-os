@@ -72,6 +72,18 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    // EVO-29: forget passkeys, unlock sessions and the account claim so setup
+    // starts again. Run on the host: `docker exec <app> /app/career-os-api --reset-setup`.
+    if std::env::args().skip(1).any(|a| a == "--reset-setup") {
+        let config = AppConfig::from_env();
+        let pool = init_pool(&config.database_url).await?;
+        career_os_api::account::reset_setup(&pool)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        println!("Setup reset: passkeys, unlock sessions and the account claim were removed. Your data and saved connection settings are untouched.");
+        return Ok(());
+    }
+
     init_tracing();
     let config = Arc::new(AppConfig::from_env());
     // JOB-15: fail closed. A missing or placeholder admin login, open mode on
@@ -126,6 +138,7 @@ async fn main() -> anyhow::Result<()> {
         scanner: ScannerClient::new(),
         live: LiveIntegrations::new(integrations),
         secrets: Arc::new(secrets),
+        ceremonies: Default::default(),
         google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
         sync_lock: Default::default(),
         mail_sync_lock: Default::default(),

@@ -19,12 +19,17 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 ## P2 · Account, passkey and unlock (about 1,000 lines)
 
-- [ ] `Cargo.toml`: add `webauthn-rs` (pinned; note licence MPL-2.0, maintenance and `cargo audit` result in the PR). Dev-dependency for a software authenticator in tests.
-- [ ] `crates/api/src/account.rs` and `routes/account.rs`: setup status, passkey start/finish, unlock start/finish, lock, list and delete passkeys. RP ID pinned at first registration.
-- [ ] `middleware/unlock.rs`: `Unlocked` extractor, `__Host-` cookie, 15 minute expiry, attempt rate limit.
-- [ ] CLI flag `--reset-setup` in `main.rs`.
-- [ ] Tests: claim only for the allowed login; wrong RP ID refused; locked route returns `401 UNLOCK_REQUIRED` and changes nothing; expiry; reset leaves data.
+- [x] `Cargo.toml`: add `webauthn-rs` (pinned; note licence MPL-2.0, maintenance and `cargo audit` result in the PR). Dev-dependency for a software authenticator in tests.
+- [x] `crates/api/src/account.rs` and `routes/account.rs`: setup status, passkey start/finish, unlock start/finish, lock, list and delete passkeys. RP ID pinned at first registration.
+- [x] `middleware/unlock.rs`: `Unlocked` extractor, `__Host-` cookie, 15 minute expiry, attempt rate limit.
+- [x] CLI flag `--reset-setup` in `main.rs`.
+- [x] Tests: claim only for the allowed login; wrong RP ID refused; locked route returns `401 UNLOCK_REQUIRED` and changes nothing; expiry; reset leaves data.
 - Verify: Rust checks; manual curl against the local stack with a software authenticator in the test.
+- Execution notes (P2, none change scope or acceptance):
+  - `webauthn-rs` 0.6.2 is MPL-2.0 and pure Rust (no OpenSSL). `cargo audit` shows the same four allowed warnings as before (chrono, chrono-tz, pin-utils, a yanked sha2); none come from the new crates. The software authenticator (`webauthn-authenticator-rs`, `softpasskey` feature) is a dev-dependency only.
+  - The `Unlocked` extractor and `unlock_left` live in `middleware/unlock.rs`. The cookie is `__Host-career_os_unlock` over https and `career_os_unlock` on http localhost. Unlock failures are counted in `Ceremonies` (10 per 5 minutes), in memory.
+  - The first passkey needs no unlock (nothing to unlock with); every later one does. The passkey host is pinned at the first claim, and any other host gets `PASSKEY_HOST_CHANGED`.
+  - Routes: `GET /api/setup/status`, `POST /api/setup/passkey/{start,finish}`, `POST /api/setup/complete` (Unlocked), `POST /api/unlock/{start,finish}`, `POST /api/lock`, `GET /api/passkeys`, `DELETE /api/passkeys/{id}` (Unlocked). Tests drive the handlers with a software passkey.
 
 ## P3 · Autodetect and connection routes (about 1,000 lines)
 

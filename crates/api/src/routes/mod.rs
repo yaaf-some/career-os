@@ -1,3 +1,4 @@
+pub mod account;
 pub mod ai;
 pub mod alerts;
 pub mod auth;
@@ -41,6 +42,7 @@ macro_rules! route_modules {
 }
 
 route_modules!(
+    account,
     ai,
     alerts,
     auth,

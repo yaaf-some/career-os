@@ -20,6 +20,10 @@ pub enum AppError {
     #[error("unauthorized: {0}")]
     Unauthorized(String),
 
+    /// 401 with a specific machine-readable code (e.g. `UNLOCK_REQUIRED`).
+    #[error("{1}")]
+    UnauthorizedCode(&'static str, String),
+
     #[error("forbidden: {0}")]
     Forbidden(String),
 
@@ -76,6 +80,7 @@ impl AppError {
         match self {
             Self::BadRequest(_) => (StatusCode::BAD_REQUEST, "BAD_REQUEST"),
             Self::Unauthorized(_) => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED"),
+            Self::UnauthorizedCode(code, _) => (StatusCode::UNAUTHORIZED, code),
             Self::Forbidden(_) => (StatusCode::FORBIDDEN, "FORBIDDEN"),
             Self::ForbiddenCode(code, _) => (StatusCode::FORBIDDEN, code),
             Self::NotFound(_) => (StatusCode::NOT_FOUND, "NOT_FOUND"),
