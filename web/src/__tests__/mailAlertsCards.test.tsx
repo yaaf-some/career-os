@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
 import { AlertsCard } from '@/features/settings/connections/AlertsCard';
 import { MailCard } from '@/features/settings/connections/MailCard';
+import { SettingsEditContext } from '@/features/settings/connections/edit/target';
 import { describeAlertsError } from '@/features/settings/connections/alerts';
 import { describeMailError } from '@/features/settings/connections/mail';
 import { ApiError } from '@/api/core';
@@ -98,19 +99,62 @@ describe('MailCard', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/sync/mail')).toBe(true));
   });
 
-  it('explains what to set when IMAP is off', async () => {
+  it('offers Set up when IMAP is off, and no .env instructions', async () => {
+    const open = vi.fn();
     stubFetch({
       'GET /api/mail/status': () =>
         json({ ...status, configured: false, host: null, lastRun: null, lastSync: null }),
+      'GET /api/integrations': () => json({ groups: [] }),
     });
-    renderWith(<MailCard />);
+    renderWith(
+      <SettingsEditContext.Provider value={{ open }}>
+        <MailCard />
+      </SettingsEditContext.Provider>,
+    );
     expect(await screen.findByText('Not configured')).toBeTruthy();
-    expect(screen.getByText(/IMAP_HOST, IMAP_USER and IMAP_PASSWORD/)).toBeTruthy();
+    expect(screen.getByText(/Not set up yet/)).toBeTruthy();
+    expect(screen.queryByText(/\.env/)).toBeNull();
     expect(screen.getByRole('button', { name: /Sync mail now/ }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Set up mail' }));
+    expect(open).toHaveBeenCalledWith('mail');
+  });
+
+  it('says where the values come from and offers Edit once connected', async () => {
+    const open = vi.fn();
+    const group = (savedInApp: boolean) => ({
+      name: 'mail',
+      configured: true,
+      savedInApp,
+      secretsLocked: false,
+      problems: [],
+      settings: [],
+    });
+    let groups = [group(false)];
+    stubFetch({
+      'GET /api/mail/status': () => json(status),
+      'GET /api/integrations': () => json({ groups }),
+    });
+    const first = renderWith(
+      <SettingsEditContext.Provider value={{ open }}>
+        <MailCard />
+      </SettingsEditContext.Provider>,
+    );
+    expect(await screen.findByText('From .env (server file)')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit mail' }));
+    expect(open).toHaveBeenCalledWith('mail');
+    first.unmount();
+
+    groups = [group(true)];
+    renderWith(
+      <SettingsEditContext.Provider value={{ open }}>
+        <MailCard />
+      </SettingsEditContext.Provider>,
+    );
+    expect(await screen.findByText('Set in the app')).toBeTruthy();
   });
 
   it('maps API error codes to plain text', () => {
-    expect(describeMailError(new ApiError('x', 409, 'MAIL_NOT_CONFIGURED'))).toMatch(/IMAP_HOST/);
+    expect(describeMailError(new ApiError('x', 409, 'MAIL_NOT_CONFIGURED'))).toMatch(/Connect it in Settings/);
     expect(describeMailError(new ApiError('x', 409, 'SYNC_IN_PROGRESS'))).toMatch(/already running/);
   });
 });
@@ -145,15 +189,50 @@ describe('AlertsCard', () => {
     expect(screen.queryByRole('button', { name: /Enable push alerts/ })).toBeNull();
   });
 
-  it('tells the owner to generate VAPID keys when push is off', async () => {
+  it('offers Set up for the keys and the morning email, with no .env instructions', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh)');
+    const open = vi.fn();
     stubFetch({
       'GET /api/alerts/status': () =>
-        json({ ...ALERTS, vapidConfigured: false, vapidPublicKey: null, subscriptionCount: 0, subscriptions: [] }),
+        json({
+          ...ALERTS,
+          vapidConfigured: false,
+          vapidPublicKey: null,
+          subscriptionCount: 0,
+          subscriptions: [],
+          smtpConfigured: false,
+          smtpDigestEnabled: false,
+        }),
+      'GET /api/integrations': () => json({ groups: [] }),
     });
-    renderWith(<AlertsCard />);
+    renderWith(
+      <SettingsEditContext.Provider value={{ open }}>
+        <AlertsCard />
+      </SettingsEditContext.Provider>,
+    );
     expect(await screen.findByText('Not configured')).toBeTruthy();
-    expect(screen.getByText(/--generate-vapid-keys/)).toBeTruthy();
+    expect(screen.queryByText(/\.env|VAPID|SMTP_/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Set up alerts' }));
+    expect(open).toHaveBeenLastCalledWith('alerts');
+    fireEvent.click(screen.getByRole('button', { name: 'Set up morning email' }));
+    expect(open).toHaveBeenLastCalledWith('digest');
+  });
+
+  it('offers Edit on the morning email row once it is set up but off', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh)');
+    const open = vi.fn();
+    stubFetch({
+      'GET /api/alerts/status': () => json({ ...ALERTS, smtpDigestEnabled: false }),
+      'GET /api/integrations': () => json({ groups: [] }),
+    });
+    renderWith(
+      <SettingsEditContext.Provider value={{ open }}>
+        <AlertsCard />
+      </SettingsEditContext.Provider>,
+    );
+    expect(await screen.findByText(/Set up, but off/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit morning email' }));
+    expect(open).toHaveBeenCalledWith('digest');
   });
 
   it('enables push from a click: permission, subscribe, then register the device', async () => {
@@ -211,7 +290,7 @@ describe('AlertsCard', () => {
 
   it('maps API error codes to plain text', () => {
     expect(describeAlertsError(new ApiError('x', 409, 'NO_DEVICES'))).toMatch(/Enable push/);
-    expect(describeAlertsError(new ApiError('x', 409, 'SMTP_NOT_CONFIGURED'))).toMatch(/SMTP_HOST/);
-    expect(describeAlertsError(new ApiError('x', 409, 'PUSH_NOT_CONFIGURED'))).toMatch(/VAPID/);
+    expect(describeAlertsError(new ApiError('x', 409, 'SMTP_NOT_CONFIGURED'))).toMatch(/morning email is not set up/);
+    expect(describeAlertsError(new ApiError('x', 409, 'PUSH_NOT_CONFIGURED'))).toMatch(/alert keys/);
   });
 });

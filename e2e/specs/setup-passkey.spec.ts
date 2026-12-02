@@ -96,4 +96,46 @@ test('a phone sets up a passkey, then unlock gates the settings', async ({ page 
   const card = page.getByTestId('settings-account-card');
   await expect(page.getByText(/Unlocked · \d+ min left/)).toBeVisible();
   await expect(card.getByText(/Added /)).toBeVisible();
+
+  // EVO-29 P5c: a deep link opens the Mail sheet, prefilled; the password is never shown.
+  await page.goto('/settings?edit=mail');
+  const sheet = page.getByRole('dialog', { name: 'Mail connection' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Mail server')).toHaveValue('imap.example.com');
+  await expect(sheet.getByLabel(/App password/)).toHaveValue('');
+  expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+
+  // Locked: Save asks for the passkey, then the same save goes through.
+  expect((await page.request.post('/api/lock')).status()).toBe(204);
+  await sheet.getByLabel('Mail server').fill('imap.edited.example.com');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Confirm it is you' });
+  await expect(confirm).toBeVisible();
+  // The edit sheet stays under the unlock sheet (the page hides it from the accessibility tree
+  // while the unlock sheet is open, so it is found by its label rather than by role).
+  const under = page.locator('[role="dialog"][aria-label="Mail connection"]');
+  await expect(under).toBeVisible();
+  await confirm.getByRole('button', { name: 'Use passkey' }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByText('Mail settings saved')).toBeVisible();
+  await expect(under).toBeHidden();
+  await expect(page).not.toHaveURL(/edit=/);
+  const after = await (await page.request.get('/api/integrations')).text();
+  expect(after).toContain('imap.edited.example.com');
+  expect(after).not.toContain(planted);
+  const unlockedAgain = await (await page.request.get('/api/setup/status')).json();
+  expect(unlockedAgain.unlocked).toBe(true);
+});
+
+test('desktop opens an edit sheet from a link and closes it with Escape', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'layout check for the desktop project');
+  await page.goto('/settings?edit=alerts');
+  const sheet = page.getByRole('dialog', { name: 'Alerts' });
+  await expect(sheet).toBeVisible();
+  // On a wide screen the sheet slides in from the right.
+  const box = await sheet.boundingBox();
+  expect(box!.x).toBeGreaterThan((page.viewportSize()!.width ?? 0) / 2);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(page).not.toHaveURL(/edit=/);
 });

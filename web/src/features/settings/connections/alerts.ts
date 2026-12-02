@@ -100,13 +100,13 @@ export function describeAlertsError(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'PUSH_NOT_CONFIGURED':
-        return 'Push is not configured. Run career-os-api --generate-vapid-keys and set VAPID_* in .env.';
+        return 'Alerts are not set up. Make the alert keys in Settings.';
       case 'NO_DEVICES':
         return 'Enable push alerts on a device first.';
       case 'TOO_MANY_DEVICES':
         return 'Too many devices are registered. Remove one first.';
       case 'SMTP_NOT_CONFIGURED':
-        return 'The morning digest is not configured. Set SMTP_HOST, SMTP_FROM and SMTP_TO in .env.';
+        return 'The morning email is not set up. Set it up in Settings.';
       default:
         return err.message;
     }

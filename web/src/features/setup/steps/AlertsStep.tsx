@@ -1,16 +1,7 @@
 import { Bell } from 'lucide-react';
-import { useEffect, useState } from 'react';
 import { Button, Notice } from '@/components/ui';
-import {
-  describeAlertsError,
-  useAlertsStatusQuery,
-  useRegisterDeviceMutation,
-  useTestPushMutation,
-} from '@/features/settings/connections/alerts';
-import { deviceLabel, hasPushSubscription, pushDeviceId, pushSupport, subscribeToPush } from '@/lib/push';
-import { describeIntegrationError, useGeneratePushMutation } from '../integrations';
 import { StepFrame } from '../StepFrame';
-import { useUnlock } from '../unlock';
+import { useAlertsSetup } from '../useAlertsSetup';
 
 /**
  * Step 4: alerts on this phone. Two taps on purpose: making the keys may ask
@@ -26,69 +17,9 @@ export function AlertsStep({
   onSkip: () => void;
   onBack: () => void;
 }) {
-  const status = useAlertsStatusQuery();
-  const generate = useGeneratePushMutation();
-  const register = useRegisterDeviceMutation();
-  const testPush = useTestPushMutation();
-  const { withUnlock } = useUnlock();
-  const support = pushSupport();
-  const [subscribed, setSubscribed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [tested, setTested] = useState(false);
-  const data = status.data;
+  const { data, support, hasKeys, subscribed, tested, busy, error, makeKeys, allow, sendTest } =
+    useAlertsSetup();
 
-  useEffect(() => {
-    let live = true;
-    void hasPushSubscription().then((has) => live && setSubscribed(has && pushDeviceId.get() !== null));
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const makeKeys = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await withUnlock(() => generate.mutateAsync({}));
-    } catch (err) {
-      if ((err as { reason?: string }).reason !== 'cancelled') setError(describeIntegrationError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const allow = async () => {
-    if (!data?.vapidPublicKey) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // First thing in the tap: iOS only prompts for a gesture.
-      const sub = await subscribeToPush(data.vapidPublicKey);
-      const { id } = await register.mutateAsync({ ...sub, deviceLabel: deviceLabel() });
-      pushDeviceId.set(id);
-      setSubscribed(true);
-    } catch (err) {
-      setError(describeAlertsError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const sendTest = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await testPush.mutateAsync();
-      setTested(true);
-    } catch (err) {
-      setError(describeAlertsError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const hasKeys = data?.vapidConfigured ?? false;
   const primary = !hasKeys
     ? { label: 'Make alert keys', onClick: () => void makeKeys(), disabled: !data }
     : !subscribed

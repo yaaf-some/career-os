@@ -60,7 +60,7 @@ export function CaldavCard() {
                 <p className="text-xs text-muted">
                   {data.configured
                     ? `Syncs every ${data.syncIntervalMinutes} min · ${data.pendingPushCount} pending local changes`
-                    : 'Set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD in .env and restart.'}
+                    : 'Not set up yet. Make the calendar login in setup (Account card, Open setup).'}
                 </p>
               </div>
               <Button

@@ -1,16 +1,34 @@
 import { ChevronRight } from 'lucide-react';
+import { useMemo } from 'react';
 import { describeAiError } from '@/api/client';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
 import { AppearanceSection } from './appearance/AppearanceSection';
 import { ConnectionsSection, GoogleCallbackNotice } from './connections/ConnectionsSection';
+import { EditSheets } from './connections/edit/EditSheets';
+import { SettingsEditContext, type EditTarget } from './connections/edit/target';
 import { RulesSection } from './rules/RulesSection';
 
-/** Composition only: each section lives in its own folder. */
-export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) {
+/**
+ * Composition only: each section lives in its own folder. `edit` is the sheet
+ * named in the address (`/settings?edit=mail`), and `onEditChange` changes it.
+ */
+export function SettingsView({
+  onOpenSources,
+  edit,
+  onEditChange,
+}: {
+  onOpenSources?: () => void;
+  edit?: EditTarget;
+  onEditChange?: (next: EditTarget | undefined) => void;
+}) {
   const settingsQuery = useSettingsQuery();
   const sourcesQuery = useSourcesQuery();
   const settings = settingsQuery.data;
+  const editApi = useMemo(
+    () => (onEditChange ? { open: (target: EditTarget) => onEditChange(target) } : null),
+    [onEditChange],
+  );
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6" data-testid="settings-view">
@@ -69,9 +87,12 @@ export function SettingsView({ onOpenSources }: { onOpenSources?: () => void }) 
             )}
           </InsetGroup>
 
-          <ConnectionsSection />
+          <SettingsEditContext.Provider value={editApi}>
+            <ConnectionsSection />
+          </SettingsEditContext.Provider>
         </div>
       )}
+      {onEditChange ? <EditSheets edit={edit} onClose={() => onEditChange(undefined)} /> : null}
     </div>
   );
 }

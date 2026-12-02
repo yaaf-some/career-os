@@ -44,15 +44,17 @@ test('alerts and mail status carry no secrets and report as not configured', asy
   expect((await digest.json()).code).toBe('SMTP_NOT_CONFIGURED');
 });
 
-test('settings explain how to turn on Apple Mail and push', async ({ page }) => {
+test('settings offer to set up Apple Mail and push', async ({ page }) => {
   await page.goto('/settings');
   const mail = page.getByTestId('settings-mail-card');
   await expect(page.getByText('Not configured').first()).toBeVisible();
-  await expect(mail).toContainText('IMAP_HOST');
+  await expect(mail).toContainText('Not set up yet');
+  await expect(mail.getByRole('button', { name: 'Set up mail' })).toBeVisible();
   await expect(mail.getByRole('button', { name: /Sync mail now/ })).toBeDisabled();
 
   const alerts = page.getByTestId('settings-alerts-card');
-  await expect(alerts).toContainText('--generate-vapid-keys');
+  await expect(alerts).toContainText('Alerts need keys first');
+  await expect(alerts.getByRole('button', { name: 'Set up alerts' })).toBeVisible();
   await expect(alerts.getByRole('button', { name: /Enable push alerts/ })).toHaveCount(0);
   await expect(alerts.getByRole('switch', { name: 'Replies' })).toBeChecked();
 });

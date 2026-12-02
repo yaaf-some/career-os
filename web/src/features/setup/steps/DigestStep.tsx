@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Input, Notice, SegmentedControl } from '@/components/ui';
+import { Input, Notice } from '@/components/ui';
 import { useUnlock } from '../unlock';
 import {
   CheckFailed,
@@ -9,6 +9,7 @@ import {
   type SettingsBody,
 } from '../integrations';
 import type { WizardDraft } from '../draft';
+import { AppPasswordField, SmtpServerFields } from '../fields';
 import { Field, StepFrame } from '../StepFrame';
 
 /** "08:00" in this device's time zone as the server's `HH:MM` in UTC. */
@@ -18,6 +19,15 @@ export function localTimeToUtc(local: string, now: Date = new Date()): string {
   at.setHours(Number.isFinite(h) ? (h as number) : 8, Number.isFinite(m) ? (m as number) : 0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(at.getUTCHours())}:${pad(at.getUTCMinutes())}`;
+}
+
+/** The server's `HH:MM` in UTC as "HH:MM" in this device's time zone (the inverse). */
+export function utcTimeToLocal(utc: string, now: Date = new Date()): string {
+  const [h, m] = utc.split(':').map((n) => Number.parseInt(n, 10));
+  const at = new Date(now);
+  at.setUTCHours(Number.isFinite(h) ? (h as number) : 8, Number.isFinite(m) ? (m as number) : 0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 /** Step 3: one email a day, to you only. Reuses the mail login when it is the same provider. */
@@ -94,48 +104,22 @@ export function DigestStep({
       <Field label="Send at" hint="Your local time.">
         <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
       </Field>
-      <div className="space-y-3 rounded-md bg-raised p-3">
-        <Field label="Outgoing server">
-          <Input
-            inputMode="url"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={draft.smtpHost}
-            onChange={(e) => update({ smtpHost: e.target.value })}
-          />
-        </Field>
-        <Field label="Port">
-          <Input
-            inputMode="numeric"
-            value={draft.smtpPort}
-            onChange={(e) => update({ smtpPort: e.target.value })}
-          />
-        </Field>
-        <SegmentedControl
-          ariaLabel="Connection security"
-          fullWidth
-          value={draft.smtpSecurity}
-          onValueChange={(smtpSecurity) => update({ smtpSecurity })}
-          options={[
-            { value: 'starttls', label: 'STARTTLS' },
-            { value: 'smtps', label: 'SSL' },
-          ]}
-        />
+      <SmtpServerFields
+        host={draft.smtpHost}
+        port={draft.smtpPort}
+        security={draft.smtpSecurity}
+        onHost={(smtpHost) => update({ smtpHost })}
+        onPort={(smtpPort) => update({ smtpPort })}
+        onSecurity={(smtpSecurity) => update({ smtpSecurity })}
+      >
         {!draft.appPassword ? (
-          <Field label="App password">
-            <Input
-              type="password"
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={draft.appPassword}
-              onChange={(e) => update({ appPassword: e.target.value.replace(/\s+/g, '') })}
-            />
-          </Field>
+          <AppPasswordField
+            hint=""
+            value={draft.appPassword}
+            onChange={(appPassword) => update({ appPassword })}
+          />
         ) : null}
-      </div>
+      </SmtpServerFields>
       {done ? <Notice tone="success">The morning email is on.</Notice> : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
     </StepFrame>

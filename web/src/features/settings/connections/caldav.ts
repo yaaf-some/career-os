@@ -5,7 +5,7 @@ export function describeCaldavError(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'CALDAV_NOT_CONFIGURED':
-        return 'CalDAV is not configured. Set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD in .env.';
+        return 'CalDAV is not set up. Make the calendar login in setup.';
       case 'SYNC_IN_PROGRESS':
         return 'A CalDAV sync is already running.';
       default:

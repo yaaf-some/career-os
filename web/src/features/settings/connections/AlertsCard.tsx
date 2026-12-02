@@ -9,6 +9,9 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
 } from '@/lib/push';
+import { useIntegrationsQuery } from '@/features/setup/integrations';
+import { EditButton, SourceNote } from './edit/EditButton';
+import { groupOf, sourceLabel } from './edit/helpers';
 import {
   describeAlertsError,
   useAlertsStatusQuery,
@@ -40,6 +43,7 @@ export function AlertsCard() {
   const savePrefs = useSavePreferencesMutation();
   const testPush = useTestPushMutation();
   const testDigest = useTestDigestMutation();
+  const integrations = useIntegrationsQuery();
   const { showToast } = useToast();
   const data = statusQuery.data;
   const support = pushSupport();
@@ -143,18 +147,20 @@ export function AlertsCard() {
                     Notifications carry company, role and what to do, never message text.
                   </p>
                 </div>
-                {support === 'supported' && data.vapidConfigured ? (
-                  <div className="flex flex-wrap gap-2">
-                    {subscribed ? (
-                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void disable()}>
-                        Turn off
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void enable()}>
-                        <BellRing aria-hidden="true" className="h-4 w-4" />
-                        <span>Enable push alerts</span>
-                      </Button>
-                    )}
+                <div className="flex flex-wrap gap-2">
+                  <EditButton target="alerts" configured={data.vapidConfigured} />
+                  {support === 'supported' && data.vapidConfigured && subscribed ? (
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => void disable()}>
+                      Turn off
+                    </Button>
+                  ) : null}
+                  {support === 'supported' && data.vapidConfigured && !subscribed ? (
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => void enable()}>
+                      <BellRing aria-hidden="true" className="h-4 w-4" />
+                      <span>Enable push alerts</span>
+                    </Button>
+                  ) : null}
+                  {support === 'supported' && data.vapidConfigured ? (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -173,13 +179,13 @@ export function AlertsCard() {
                     >
                       Send test push
                     </Button>
-                  </div>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
+              <SourceNote label={sourceLabel(groupOf(integrations.data, 'push'))} />
               {!data.vapidConfigured ? (
                 <Notice tone="warning">
-                  Run <span className="font-mono-meta">career-os-api --generate-vapid-keys</span> and
-                  set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT in .env, then restart.
+                  Alerts need keys first. Tap Set up to make them in the app.
                 </Notice>
               ) : support === 'needs-install' ? (
                 <Notice tone="warning">
@@ -267,28 +273,32 @@ export function AlertsCard() {
                   {data.smtpDigestEnabled
                     ? 'Sent once a day, to you only.'
                     : data.smtpConfigured
-                      ? 'Configured, but off. Set SMTP_DIGEST_ENABLED=true in .env to send it daily.'
-                      : 'Set SMTP_HOST, SMTP_FROM and SMTP_TO in .env, then SMTP_DIGEST_ENABLED=true.'}
+                      ? 'Set up, but off. Tap Edit to send it daily.'
+                      : 'Not set up yet. Tap Set up to choose when it arrives.'}
                 </p>
+                <SourceNote label={sourceLabel(groupOf(integrations.data, 'smtp'))} />
               </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!data.smtpConfigured || testDigest.isPending}
-                onClick={() =>
-                  testDigest.mutate(undefined, {
-                    onSuccess: (r) =>
-                      showToast({
-                        tone: 'success',
-                        message: `Digest sent to you · ${r.items} ${r.items === 1 ? 'item' : 'items'}`,
-                      }),
-                    onError: (err) =>
-                      showToast({ tone: 'danger', message: describeAlertsError(err) }),
-                  })
-                }
-              >
-                Send test digest
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <EditButton target="digest" configured={data.smtpConfigured} />
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!data.smtpConfigured || testDigest.isPending}
+                  onClick={() =>
+                    testDigest.mutate(undefined, {
+                      onSuccess: (r) =>
+                        showToast({
+                          tone: 'success',
+                          message: `Digest sent to you · ${r.items} ${r.items === 1 ? 'item' : 'items'}`,
+                        }),
+                      onError: (err) =>
+                        showToast({ tone: 'danger', message: describeAlertsError(err) }),
+                    })
+                  }
+                >
+                  Send test digest
+                </Button>
+              </div>
             </div>
           </>
         )}
