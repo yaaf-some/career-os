@@ -13,11 +13,16 @@
 #                       for the live project (career-os).
 #
 # Steps: check the checkout, take the CI lock, back up the database, tag the running
-# images as the rollback, build (low priority), restart the services, wait for them
-# to be healthy and for /readyz to return 200. If that fails, the old images are put
-# back and checked the same way, and the exit status is non-zero. The database is
-# never restored automatically: if the old image fails as well, the exact restore
-# command is printed.
+# images as the rollback, build (low priority), recreate the services with
+# --force-recreate, wait for them to be healthy and for /readyz to return 200, and
+# check that each container runs the image the compose file names. If that fails,
+# the old images are put back, recreated and checked the same way, and the exit
+# status is non-zero. The database is never restored automatically: if the old image
+# fails as well, the exact restore command is printed.
+#
+# Why the image check: `up` without --force-recreate keeps a container whose compose
+# config is unchanged, even when the image name now points at a new build. The first
+# live run reported success on the old containers; the check catches that.
 #
 # The CI lock (scripts/lib/ci-lock.sh) is taken once, before the backup, and held to
 # the end, so the backup is no older than the deploy and no gate competes for the
@@ -45,6 +50,8 @@ POLL_SECS="${DEPLOY_POLL_SECS:-2}"
 LIVE_PROJECT="career-os"
 PROJECT="$LIVE_PROJECT"
 UNVERIFIED=0 # 1 from the restart until the new (or rolled-back) containers are checked
+PHASE=forward # forward | rollback: which image the containers must run
+LOCKED=0      # 1 while this run holds the CI lock
 SLUG=""
 SERVICES_STR="app scanner"
 PULL_CHECK=1
@@ -55,7 +62,7 @@ SAVED="" # services whose running image was tagged as the rollback
 
 log() { printf '%s\n' "$*"; }
 err() { printf '%s\n' "$*" >&2; }
-usage() { sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '/^# /p; /^#$/p' "$0" | sed -n '1,/^# *DEPLOY_WAIT_SECS/p' | sed 's/^# \{0,1\}//'; }
 
 compose() { docker compose -p "$PROJECT" "$@"; }
 
@@ -139,9 +146,25 @@ restore_tags() {
   done
 }
 
-# 0 once the service is healthy and (when it publishes a port) /readyz returns 200.
+# The image the compose file names (forward), or the rollback image (rollback).
+expected_ref() {
+  if [ "$PHASE" = rollback ]; then rollback_ref "$1"; else image_of "$1"; fi
+}
+
+# Image ID behind a name or tag; empty if it does not exist.
+image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+
+# Image ID the service's container runs; empty when it has no container.
+running_id() {
+  local cid
+  cid="$(container_of "$1")"
+  if [ -n "$cid" ]; then docker inspect -f '{{.Image}}' "$cid" 2>/dev/null || true; fi
+}
+
+# 0 once the service runs the expected image, is healthy and (when it publishes a
+# port) /readyz returns 200.
 wait_ready() {
-  local svc="$1" cid state health hostport code deadline
+  local svc="$1" cid state health hostport code deadline have want
   hostport="$(hostport_of "$svc")"
   deadline=$((SECONDS + WAIT_SECS))
   while :; do
@@ -149,6 +172,13 @@ wait_ready() {
     state=missing health=none
     if [ -n "$cid" ]; then
       read -r state health <<<"$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid" 2>/dev/null || echo 'missing none')"
+      # A container that runs another image was not recreated: fail at once.
+      have="$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null || true)"
+      want="$(image_id "$(expected_ref "$svc")")"
+      if [ -z "$want" ] || [ "$have" != "$want" ]; then
+        WHY="$svc runs ${have#sha256:}, but $(expected_ref "$svc") is ${want#sha256:} (the container was not recreated)"
+        return 1
+      fi
     fi
     case "$state" in
       exited | dead | restarting)
@@ -176,9 +206,9 @@ wait_ready() {
   done
 }
 
-wait_all() {
+wait_all() { # service names as arguments
   local svc
-  for svc in "${SERVICES[@]}"; do
+  for svc in "$@"; do
     wait_ready "$svc" || return 1
   done
 }
@@ -211,13 +241,24 @@ on_signal() {
   exit "$1"
 }
 
+# Prints the image ID of each compose name and of the container running it. Returns
+# 1 (with WHY set) if they differ, so a stale container cannot be reported as deployed.
 report() {
-  local svc cid id
+  local svc name_id run_id cid
+  for svc in "${SERVICES[@]}"; do
+    name_id="$(image_id "$(image_of "$svc")")"
+    run_id="$(running_id "$svc")"
+    if [ -z "$name_id" ] || [ "$run_id" != "$name_id" ]; then
+      WHY="$svc: the container runs ${run_id#sha256:}, not $(image_of "$svc") (${name_id#sha256:})"
+      return 1
+    fi
+  done
   log "deployed git ${SHA} to project ${PROJECT}"
   for svc in "${SERVICES[@]}"; do
+    name_id="$(image_id "$(image_of "$svc")")"
+    run_id="$(running_id "$svc")"
     cid="$(container_of "$svc")"
-    id="$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null || true)"
-    log "  $svc: image ${id#sha256:} created $(docker image inspect -f '{{.Created}}' "$id" 2>/dev/null || echo unknown)"
+    log "  $svc: $(image_of "$svc") is ${name_id#sha256:} (created $(docker image inspect -f '{{.Created}}' "$name_id" 2>/dev/null || echo unknown)); container ${cid:0:12} runs ${run_id#sha256:}: equal"
   done
   log "backup: $BACKUP_FILE"
 }
@@ -233,16 +274,21 @@ restore_hint() {
 }
 
 roll_back() {
-  if [ -z "$SAVED" ]; then
+  local svc missing=""
+  for svc in "${SERVICES[@]}"; do
+    case " $SAVED " in *" $svc "*) ;; *) missing="$missing $svc" ;; esac
+  done
+  if [ -n "$missing" ]; then
     UNVERIFIED=0
-    err "DEPLOY FAILED ($WHY) and there is no earlier image to roll back to."
+    err "DEPLOY FAILED ($WHY) and there is no earlier image to roll back to for:$missing."
     return 1
   fi
   err "DEPLOY FAILED: $WHY"
   err "rolling back to the previous images:$SAVED"
   restore_tags
+  PHASE=rollback
   # shellcheck disable=SC2086
-  if compose up -d --no-deps --force-recreate $SAVED && wait_all; then
+  if compose up -d --no-deps --force-recreate $SAVED && wait_all $SAVED; then
     UNVERIFIED=0
     err "ROLLED BACK: the previous images are running and ready. Deploy failed, exit 1."
     return 1
@@ -288,11 +334,11 @@ main() {
   done
   export CAREER_OS_CONTAINER="${CAREER_OS_CONTAINER:-${PROJECT}-app-1}"
 
-  # One lock for the whole deploy, taken before the backup. The traps are set only
-  # after the lock is ours, so a timeout never deletes another holder's lock; EXIT
-  # also covers INT/TERM, which go through on_signal.
+  # One lock for the whole deploy, taken before the backup. The lock is released
+  # only by a run that took it (LOCKED), so a timeout never deletes another
+  # holder's lock. EXIT also covers INT/TERM, which go through on_signal.
   acquire_lock || { err "could not take the CI lock; nothing was changed"; return 1; }
-  trap release_lock EXIT
+  LOCKED=1
   trap 'on_signal 130' INT
   trap 'on_signal 143' TERM
 
@@ -305,16 +351,28 @@ main() {
     return 1
   fi
   UNVERIFIED=1
-  if compose up -d --no-deps "${SERVICES[@]}" && wait_all; then
+  PHASE=forward
+  if compose up -d --no-deps --force-recreate "${SERVICES[@]}" && wait_all "${SERVICES[@]}" && report; then
     UNVERIFIED=0
-    report
     return 0
   fi
   [ -n "$WHY" ] || WHY="docker compose up failed"
   roll_back
 }
 
+# Last line of every run, on every exit path (including signals): the exit status.
+finish() {
+  local rc=$?
+  if [ "$LOCKED" = 1 ]; then release_lock; fi
+  log "deploy.sh exit $rc"
+}
+
 if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
-  main "$@"
-  exit $?
+  trap finish EXIT
+  rc=0
+  main "$@" || rc=$?
+  if [ "$rc" = 0 ]; then
+    exit 0
+  fi
+  exit "$rc"
 fi

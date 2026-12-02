@@ -43,7 +43,13 @@ case "$1" in
         ;;
     esac
     ;;
-  image) echo "2026-12-02T00:00:00Z" ;;
+  image)
+    # image inspect -f FORMAT NAME
+    case "$4" in
+      '{{.Id}}') resolve "$5" ;;
+      *) echo "2026-12-02T00:00:00Z" ;;
+    esac
+    ;;
   compose)
     shift 3 # compose -p NAME
     sub="$1"
@@ -69,6 +75,9 @@ case "$1" in
           case "$svc" in -*) continue ;; esac
           id="$(resolve "$(image_of "$svc")")"
           [ "${FAKE_UP_FAIL:-}" = 1 ] && [ "$id" = sha256:new ] && exit 1
+          # FAKE_STALE=<id>: like a compose up that keeps the old container, the
+          # container is not switched to that image.
+          if [ -n "${FAKE_STALE:-}" ] && [ "$id" = "$FAKE_STALE" ]; then continue; fi
           echo "$id" >"$S/running/$svc"
         done
         ;;
@@ -120,7 +129,7 @@ JSON
   done
   : >"$FAKE_STATE/backup.db"
   : >"$FAKE_STATE/calls"
-  export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_STARTING_IDS="" FAKE_EXITED_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL=""
+  export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_STARTING_IDS="" FAKE_EXITED_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL="" FAKE_STALE=""
   # The command runs in deploy.sh's shell, where FAKE_STATE is set: keep it unexpanded.
   # shellcheck disable=SC2016
   export DEPLOY_BACKUP_CMD='touch "$FAKE_STATE/backup-ran"; echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"'
@@ -151,6 +160,9 @@ assert_eq "success: git sha and image reported" "yes" "$(has "deployed git .* to
 assert_eq "success: /readyz was probed on the compose port" "1" "$(calls_matching 'curl .*127.0.0.1:18380/readyz')"
 assert_eq "success: the build ran" "1" "$(calls_matching 'build app scanner')"
 assert_eq "success: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "success: forward up forces a recreate" "1" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
+assert_eq "success: both containers run the image the compose name points at" "2" "$(grep -c 'runs new: equal' "$tmp/out")"
+assert_eq "success: the script ends with its exit status" "deploy.sh exit 0" "$(tail -n 1 "$tmp/out")"
 
 # 1b. the live project (default name) with no drill switches: real backup script, checkout checks
 reset_state
@@ -175,6 +187,30 @@ assert_eq "readyz failure: old image runs again" "sha256:old sha256:old" "$(runn
 assert_eq "readyz failure: compose names point at the old image" "sha256:old" "$(tagged ghcr.io_x_career-os-app_latest)"
 assert_eq "readyz failure: no database restore was run" "0" "$(calls_matching 'docker run')"
 assert_eq "readyz failure: the CI lock is released" "yes" "$(lock_gone)"
+
+# 2a. stale container: up keeps the old container, the check fails, rolls back
+reset_state
+FAKE_STALE=sha256:new
+assert_eq "stale container: non-zero exit" "1" "$(deploy --slug stale1)"
+assert_eq "stale container: says the container was not recreated" "yes" "$(has "was not recreated" "$tmp/out")"
+assert_eq "stale container: names the image it runs and the one expected" "yes" "$(has "runs old, but .* is new" "$tmp/out")"
+assert_eq "stale container: rolled back" "yes" "$(has "ROLLED BACK" "$tmp/out")"
+assert_eq "stale container: old image runs" "sha256:old sha256:old" "$(running app) $(running scanner)"
+assert_eq "stale container: the forward and the rollback up both force a recreate" "2" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
+assert_eq "stale container: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
+assert_eq "stale container: the CI lock is released" "yes" "$(lock_gone)"
+
+# 2c. stale on the rollback too: the new build runs, the rollback is not applied,
+# so the run fails with the restore hint and never reports success
+reset_state
+FAKE_BAD_IDS="sha256:new"
+FAKE_STALE=sha256:old
+assert_eq "stale rollback: non-zero exit" "1" "$(deploy)"
+assert_eq "stale rollback: says the rollback failed" "yes" "$(has "ROLLBACK FAILED" "$tmp/out")"
+assert_eq "stale rollback: prints the restore hint" "yes" "$(has "cp /b/" "$tmp/out")"
+assert_eq "stale rollback: the new container still runs (not reported as rolled back)" "sha256:new" "$(running app)"
+assert_eq "stale rollback: no success line" "0" "$(grep -c 'deployed git' "$tmp/out")"
+assert_eq "stale rollback: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
 
 # 2b. an unhealthy container fails fast and rolls back too
 reset_state
