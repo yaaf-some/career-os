@@ -60,7 +60,7 @@ export function CaldavCard() {
                 <p className="text-xs text-muted">
                   {data.configured
                     ? `Syncs every ${data.syncIntervalMinutes} min · ${data.pendingPushCount} pending local changes`
-                    : 'Not set up yet. Make the calendar login in setup (Account card, Open setup).'}
+                    : 'Not set up yet. Make the calendar login in setup (Account card).'}
                 </p>
               </div>
               <Button

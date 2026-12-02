@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
@@ -43,9 +44,14 @@ afterEach(() => {
 
 function renderWith(node: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The card's `/setup` link is the router's Link, so the cards render inside a router.
+  const root = createRootRoute({ component: () => <>{node}</> });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/settings'] }) });
   return render(
     <QueryClientProvider client={client}>
-      <ToastProvider>{node}</ToastProvider>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

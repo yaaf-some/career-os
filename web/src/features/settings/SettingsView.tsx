@@ -1,5 +1,4 @@
 import { ChevronRight } from 'lucide-react';
-import { useMemo } from 'react';
 import { describeAiError } from '@/api/client';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
@@ -25,10 +24,8 @@ export function SettingsView({
   const settingsQuery = useSettingsQuery();
   const sourcesQuery = useSourcesQuery();
   const settings = settingsQuery.data;
-  const editApi = useMemo(
-    () => (onEditChange ? { open: (target: EditTarget) => onEditChange(target) } : null),
-    [onEditChange],
-  );
+  // Not memoized: the caller passes an inline `onEditChange`, so a memo would rebuild on every render anyway.
+  const editApi = onEditChange ? { open: (target: EditTarget) => onEditChange(target) } : null;
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6" data-testid="settings-view">

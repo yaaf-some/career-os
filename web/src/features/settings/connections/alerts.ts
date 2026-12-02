@@ -100,7 +100,7 @@ export function describeAlertsError(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case 'PUSH_NOT_CONFIGURED':
-        return 'Alerts are not set up. Make the alert keys in Settings.';
+        return 'Alerts are not set up. Make the alert keys in setup.';
       case 'NO_DEVICES':
         return 'Enable push alerts on a device first.';
       case 'TOO_MANY_DEVICES':

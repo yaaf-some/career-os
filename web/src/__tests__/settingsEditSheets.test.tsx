@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
 import { EditSheets } from '@/features/settings/connections/edit/EditSheets';
 import type { EditTarget } from '@/features/settings/connections/edit/target';
-import { localTimeToUtc, utcTimeToLocal } from '@/features/setup/steps/DigestStep';
+import { localTimeToUtc, utcTimeToLocal } from '@/features/setup/time';
 import { UnlockProvider } from '@/features/setup/unlock';
 import { routeTree } from '@/routes/router';
 
@@ -327,6 +327,22 @@ describe('Morning email sheet', () => {
       SMTP_DIGEST_UTC: localTimeToUtc(utcTimeToLocal(DIGEST_UTC)),
       SMTP_DIGEST_SEND_EMPTY: 'false',
     });
+  });
+
+  it('with no saved time, an untouched Save sends the server default 13:00 UTC', async () => {
+    const unset = {
+      ...SMTP,
+      settings: SMTP.settings.map((s) => (s.key === 'SMTP_DIGEST_UTC' ? plain(s.key, null, 'unset') : s)),
+    };
+    const calls = stubFetch({
+      'GET /api/integrations': () => json({ groups: [unset] }),
+      'PUT /api/integrations/smtp': () => json({ groups: [unset] }),
+    });
+    const onClose = renderSheet('digest');
+    await screen.findByDisplayValue('smtp.example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(calls.find((c) => c.method === 'PUT')!.body.settings.SMTP_DIGEST_UTC).toBe('13:00');
   });
 
   it('asks for the passkey when the test is locked, then tests once more', async () => {

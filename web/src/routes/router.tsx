@@ -158,7 +158,7 @@ const aiRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  // `?edit=mail|digest|alerts` opens that connection's edit sheet (EVO-29).
+  // `?edit=mail|digest` opens that connection's edit sheet (EVO-29).
   validateSearch: (search: Record<string, unknown>): { edit?: EditTarget } => {
     const edit = toEditTarget(search.edit);
     return edit ? { edit } : {};

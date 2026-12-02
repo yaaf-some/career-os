@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { BellRing, Smartphone, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Input, InsetGroup, Notice, Skeleton, Switch, useToast } from '@/components/ui';
@@ -185,9 +186,9 @@ export function AlertsCard() {
               {!data.vapidConfigured ? (
                 <Notice tone="warning">
                   Alerts need keys first. Make them in{' '}
-                  <a href="/setup" className="font-medium text-accent-strong underline-offset-2 hover:underline">
+                  <Link to="/setup" className="font-medium text-accent-strong underline-offset-2 hover:underline">
                     setup
-                  </a>
+                  </Link>
                   .
                 </Notice>
               ) : support === 'needs-install' ? (

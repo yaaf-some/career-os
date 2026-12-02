@@ -3,7 +3,7 @@ import { Input, Notice, Switch } from '@/components/ui';
 import { EmailInput, SmtpServerFields, UserNameField } from '@/features/setup/fields';
 import { useTestSmtpMutation, type GroupView, type SettingsBody } from '@/features/setup/integrations';
 import { Field } from '@/features/setup/StepFrame';
-import { localTimeToUtc, utcTimeToLocal } from '@/features/setup/steps/DigestStep';
+import { DEFAULT_DIGEST_UTC, localTimeToUtc, utcTimeToLocal } from '@/features/setup/time';
 import { SourceNote } from './EditButton';
 import { EditForm, IntegrationSheet, SavedPasswordField } from './EditSheet';
 import { plainBody, settingIn, sourceLabel, valueOf } from './helpers';
@@ -17,7 +17,8 @@ function DigestForm({ group, onClose }: { group: GroupView | undefined; onClose:
   // A first-time setup starts with the email on; an existing one keeps its choice.
   const [enabled, setEnabled] = useState(enabledValue ? isTrue(enabledValue) : !group?.configured);
   const [to, setTo] = useState(valueOf(group, 'SMTP_TO'));
-  const [time, setTime] = useState(utcTimeToLocal(valueOf(group, 'SMTP_DIGEST_UTC') || '08:00'));
+  // Unset means the server's default time, so an untouched Save keeps it.
+  const [time, setTime] = useState(utcTimeToLocal(valueOf(group, 'SMTP_DIGEST_UTC') || DEFAULT_DIGEST_UTC));
   const [host, setHost] = useState(valueOf(group, 'SMTP_HOST'));
   const [port, setPort] = useState(valueOf(group, 'SMTP_PORT') || '587');
   const [security, setSecurity] = useState<'starttls' | 'smtps'>(
@@ -73,7 +74,8 @@ function DigestForm({ group, onClose }: { group: GroupView | undefined; onClose:
       >
         <UserNameField value={user} onChange={setUser} />
         <Field label="From address" hint="Leave empty to use the address above.">
-          <EmailInput autoComplete={undefined} value={from} onChange={(e) => setFrom(e.target.value)} />
+          {/* A sender address is not the user's contact email, so do not offer the email autofill. */}
+          <EmailInput autoComplete="off" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
       </SmtpServerFields>
       <SavedPasswordField
