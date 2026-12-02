@@ -1,6 +1,6 @@
 # EVO-30 · Run CI on the Mac, retire the GitHub workflows
 
-**Status:** Proposed (2026-12-02). Owner asked on 2026-12-02: CI is too heavy and slow for GitHub's free tier; it should run on the Mac that deploys the app, and leave GitHub.
+**Status:** Approved (2026-12-02, owner approved all four recommended decisions). Owner asked on 2026-12-02: CI is too heavy and slow for GitHub's free tier; it should run on the Mac that deploys the app, and leave GitHub.
 **Linear:** to be created.
 
 ## Problem and facts
