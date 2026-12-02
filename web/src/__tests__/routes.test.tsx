@@ -19,6 +19,7 @@ describe('routes', () => {
     ['/sources', '/sources'],
     ['/ai', '/ai'],
     ['/settings', '/settings'],
+    ['/setup', '/setup'],
     ['/jobs/abc', '/jobs/abc'],
   ])('%s stays at %s', async (href, pathname) => {
     expect((await land(href)).pathname).toBe(pathname);
