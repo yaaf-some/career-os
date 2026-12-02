@@ -54,7 +54,7 @@ export function DigestStep({
         SMTP_HOST: draft.smtpHost.trim(),
         SMTP_PORT: draft.smtpPort.trim() || '587',
         SMTP_TLS_MODE: draft.smtpSecurity,
-        SMTP_USER: draft.imapUser.trim(),
+        SMTP_USER: (draft.smtpUser || draft.imapUser).trim(),
         SMTP_FROM: address,
         SMTP_TO: address,
         SMTP_DIGEST_ENABLED: 'true',

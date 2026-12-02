@@ -70,6 +70,11 @@ pub struct MailSettings {
     pub smtp_port: u16,
     pub smtp_security: SmtpSecurity,
     pub login: LoginName,
+    /// The login the mail sending server wants, when it differs from `login`
+    /// (iCloud reads mail with the name only but sends with the full address).
+    pub smtp_login: LoginName,
+    /// The login form is not certain: when the first one is refused, try the other.
+    pub alternate_login: bool,
     pub app_password: Option<AppPasswordHelp>,
     /// A caveat worth showing before the owner tries.
     pub note: Option<String>,
@@ -85,6 +90,9 @@ struct Provider {
     steps: &'static str,
     url: &'static str,
     note: Option<&'static str>,
+    login: LoginName,
+    smtp_login: LoginName,
+    alternate_login: bool,
 }
 
 const PROVIDERS: &[Provider] = &[
@@ -98,6 +106,11 @@ const PROVIDERS: &[Provider] = &[
         steps: "Create an app-specific password in your Apple Account under Sign-In and Security.",
         url: "https://support.apple.com/102654",
         note: None,
+        // Apple lists the name before the @ for mail and the full address for
+        // sending, and says to try the full address if the name is refused.
+        login: LoginName::LocalPart,
+        smtp_login: LoginName::Address,
+        alternate_login: true,
     },
     Provider {
         name: "Fastmail",
@@ -109,6 +122,9 @@ const PROVIDERS: &[Provider] = &[
         steps: "Create an app password in Fastmail settings under Privacy and Security.",
         url: "https://www.fastmail.help/hc/en-us/articles/360058752854",
         note: None,
+        login: LoginName::Address,
+        smtp_login: LoginName::Address,
+        alternate_login: false,
     },
     Provider {
         name: "Gmail",
@@ -120,6 +136,9 @@ const PROVIDERS: &[Provider] = &[
         steps: "Turn on 2-Step Verification, then create an app password in your Google Account.",
         url: "https://support.google.com/accounts/answer/185833",
         note: None,
+        login: LoginName::Address,
+        smtp_login: LoginName::Address,
+        alternate_login: false,
     },
     Provider {
         name: "Outlook",
@@ -131,6 +150,9 @@ const PROVIDERS: &[Provider] = &[
         steps: "Create an app password in your Microsoft account security settings.",
         url: "https://support.microsoft.com/account-billing/5896ed9b-4263-e681-128a-a6f2979a7944",
         note: Some("Microsoft has been turning off password sign-in for personal accounts, so this may be refused."),
+        login: LoginName::Address,
+        smtp_login: LoginName::Address,
+        alternate_login: false,
     },
     Provider {
         name: "Yahoo Mail",
@@ -142,6 +164,9 @@ const PROVIDERS: &[Provider] = &[
         steps: "Generate an app password in Yahoo Account Security.",
         url: "https://help.yahoo.com/kb/SLN15241.html",
         note: None,
+        login: LoginName::Address,
+        smtp_login: LoginName::Address,
+        alternate_login: false,
     },
 ];
 
@@ -179,7 +204,9 @@ fn builtin(domain: &str) -> Option<MailSettings> {
         smtp_host: p.smtp_host.to_string(),
         smtp_port: p.smtp_port,
         smtp_security: p.smtp_security,
-        login: LoginName::Address,
+        login: p.login,
+        smtp_login: p.smtp_login,
+        alternate_login: p.alternate_login,
         app_password: Some(AppPasswordHelp {
             steps: p.steps.to_string(),
             url: p.url.to_string(),
@@ -266,6 +293,8 @@ pub fn parse_autoconfig(xml: &[u8], domain: &str) -> Option<MailSettings> {
         smtp_port,
         smtp_security,
         login,
+        smtp_login: login,
+        alternate_login: false,
         app_password: None,
         note: None,
     })
@@ -456,6 +485,23 @@ mod tests {
             assert_eq!((found.imap_port, found.smtp_port), (993, smtp_port));
             assert!(found.app_password.is_some());
             assert!(seen.lock().unwrap().is_empty(), "{email} made a request");
+        }
+    }
+
+    #[tokio::test]
+    async fn icloud_reads_mail_with_the_name_and_sends_with_the_address() {
+        let (_, fetch) = recorder(None);
+        let found = detect_mail(&format!("you@{}", "icloud.com"), fetch)
+            .await
+            .unwrap();
+        assert_eq!(found.login, LoginName::LocalPart);
+        assert_eq!(found.smtp_login, LoginName::Address);
+        assert!(found.alternate_login);
+        for other in ["fastmail.com", "gmail.com", "outlook.com", "yahoo.com"] {
+            let (_, fetch) = recorder(None);
+            let found = detect_mail(&format!("you@{other}"), fetch).await.unwrap();
+            assert_eq!(found.login, LoginName::Address, "{other}");
+            assert!(!found.alternate_login, "{other}");
         }
     }
 
