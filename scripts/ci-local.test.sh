@@ -56,4 +56,42 @@ assert_eq "a deny-list entry fails" "1" "$(DENY="$deny" scan)"
 rm "$tmp/bad.txt"
 assert_eq "clean again passes" "0" "$(DENY="$deny" scan)"
 
+# --- ci-watch.sh and merge-pr.sh ----------------------------------------------
+# shellcheck disable=SC1091
+source scripts/ci-watch.sh
+assert_eq "watcher: no status yet runs the gate" "yes" "$(needs_run "" 0)"
+assert_eq "watcher: success is final" "no" "$(needs_run success 0)"
+assert_eq "watcher: failure is final until a new push" "no" "$(needs_run failure 0)"
+assert_eq "watcher: pending with a live run waits" "no" "$(needs_run pending 1)"
+assert_eq "watcher: pending with no run is stale and reruns" "yes" "$(needs_run pending 0)"
+
+fakebin="$(mktemp -d)"
+calllog="$(mktemp)"
+trap 'rm -rf "$tmp" "${deny:-}" "$fakebin" "$calllog"' EXIT
+cat >"$fakebin/gh" <<'FAKE'
+#!/usr/bin/env bash
+echo "gh $*" >>"$FAKE_CALLS"
+case "$1 $2" in
+  "repo view") echo "owner/repo" ;;
+  "pr view") printf '%s\t%s\t%s\n' "${FAKE_PR_STATE:-OPEN}" "${FAKE_SHA:-abc123}" "${FAKE_DRAFT:-false}" ;;
+  "api repos/owner/repo/commits/abc123/status") echo "${FAKE_GATE_STATE:-}" ;;
+  "pr merge") exit 0 ;;
+  *) echo "unexpected: $*" >&2; exit 9 ;;
+esac
+FAKE
+chmod +x "$fakebin/gh"
+merge_run() { # env... -> exit code; merge call count in $calllog
+  : >"$calllog"
+  (PATH="$fakebin:$PATH" FAKE_CALLS="$calllog" env "$@" bash -c 'source scripts/merge-pr.sh; main 7' >/dev/null 2>&1; echo $?)
+}
+merged() { grep -c '^gh pr merge' "$calllog"; }
+assert_eq "merge: green gate merges" "0" "$(merge_run FAKE_GATE_STATE=success)"
+assert_eq "merge: green gate pins the head commit" "1" "$(grep -c 'match-head-commit abc123' "$calllog")"
+assert_eq "merge: failed gate is refused" "1" "$(merge_run FAKE_GATE_STATE=failure)"
+assert_eq "merge: refused means no merge call" "0" "$(merged)"
+assert_eq "merge: no status yet is refused" "1" "$(merge_run FAKE_GATE_STATE=)"
+assert_eq "merge: running gate is refused" "1" "$(merge_run FAKE_GATE_STATE=pending)"
+assert_eq "merge: closed PR is refused" "1" "$(merge_run FAKE_GATE_STATE=success FAKE_PR_STATE=MERGED)"
+assert_eq "merge: draft PR is refused" "1" "$(merge_run FAKE_GATE_STATE=success FAKE_DRAFT=true)"
+
 exit "$fail"

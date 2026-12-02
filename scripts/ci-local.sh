@@ -102,10 +102,14 @@ export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
 # shellcheck disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]:-$0}")/lib/docker-env.sh"
 
+# The scanners come from the checkout that started the gate (main), never from
+# the PR under test, so a PR cannot weaken the checks that judge it.
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+
 check_security() {
   local range="$BASE_REF..HEAD"
-  gitleaks git --config .gitleaks.toml --log-opts="$range" --no-banner --redact . || return 1
-  scripts/pii-scan.sh "$BASE_REF" || return 1
+  gitleaks git --config "$SELF_DIR/../.gitleaks.toml" --log-opts="$range" --no-banner --redact . || return 1
+  "$SELF_DIR/pii-scan.sh" "$BASE_REF" || return 1
 }
 
 check_workflows() {
@@ -266,8 +270,15 @@ main() {
     fi
     workdir="$CI_DIR"
     git -C "$workdir" fetch -q origin main || { echo "cannot fetch main" >&2; exit 2; }
-    git -C "$workdir" fetch -q -f origin "pull/$pr/head:refs/ci/pr-$pr" || { echo "cannot fetch PR $pr" >&2; exit 2; }
-    HEAD_SHA="$(git -C "$workdir" rev-parse "refs/ci/pr-$pr")"
+    local expected="" tries=0
+    expected="$(gh pr view "$pr" --json headRefOid --jq .headRefOid 2>/dev/null)"
+    while :; do
+      git -C "$workdir" fetch -q -f origin "pull/$pr/head:refs/ci/pr-$pr" || { echo "cannot fetch PR $pr" >&2; exit 2; }
+      HEAD_SHA="$(git -C "$workdir" rev-parse "refs/ci/pr-$pr")"
+      [ -z "$expected" ] || [ "$HEAD_SHA" = "$expected" ] || [ "$tries" -ge 12 ] && break
+      tries=$((tries + 1))
+      sleep 5
+    done
     git -C "$workdir" checkout -q --detach "$HEAD_SHA" && git -C "$workdir" clean -fdq -e node_modules -e target
   fi
   cd "$workdir" || exit 2
