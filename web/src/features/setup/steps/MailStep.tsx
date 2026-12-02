@@ -163,7 +163,10 @@ export function MailStep({
               Could not find settings for this address. Enter your server below.
             </Notice>
           )}
-          <Field label="App password" hint="Not your normal password. Pasting works.">
+          <Field
+            label="App password"
+            hint="Not your normal password. Pasting works; spaces are removed."
+          >
             <Input
               type="password"
               autoComplete="current-password"
@@ -171,7 +174,7 @@ export function MailStep({
               autoCorrect="off"
               spellCheck={false}
               value={draft.appPassword}
-              onChange={(e) => update({ appPassword: e.target.value })}
+              onChange={(e) => update({ appPassword: e.target.value.replace(/\s+/g, '') })}
             />
           </Field>
           {detected?.appPassword ? (

@@ -266,6 +266,24 @@ describe('MailStep', () => {
     expect(users).toEqual(['you', 'you@example.com', 'you@example.com']);
   });
 
+  it('removes spaces and line breaks from a pasted app password', async () => {
+    const calls = stubFetch({
+      'POST /api/setup/detect/mail': () => json({ settings: ICLOUD }),
+      'POST /api/integrations/mail/test': () =>
+        json({ ok: true, failure: null, reason: null, draftsFolder: 'Drafts', sentFolder: 'Sent Messages' }),
+      'PUT /api/integrations/mail': () => json({ groups: [] }),
+    });
+    renderStep(<MailHarness onNext={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: 'you@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find settings' }));
+    await screen.findByText(/Found the settings/);
+    fireEvent.change(screen.getByLabelText(/App password/), { target: { value: 'abcd efgh-ijkl mnop \n' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PUT')).toBe(true));
+    const test = calls.find((c) => c.url === '/api/integrations/mail/test')!;
+    expect(test.body.secrets).toEqual({ IMAP_PASSWORD: 'abcdefgh-ijklmnop' });
+  });
+
   it('does not retry a refused login when the provider has one fixed form', async () => {
     const calls = stubFetch({
       'POST /api/setup/detect/mail': () => json({ settings: { ...ICLOUD, login: 'address', alternateLogin: false } }),
