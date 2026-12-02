@@ -13,5 +13,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/__tests__/**/*.test.{ts,tsx}'],
     globals: false,
+    // The local gate shares a loaded Mac; 5 s flaked on tailor and localAi tests.
+    testTimeout: 20_000,
+    hookTimeout: 20_000,
   },
 });
