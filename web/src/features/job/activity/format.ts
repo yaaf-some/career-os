@@ -1,12 +1,6 @@
 import { toLocalInputValue } from '@/lib/datetime';
 import { safeHttpUrl } from '@/lib/untrusted/safeHttpUrl';
 
-export const GMAIL_DRAFTS_URL = 'https://mail.google.com/mail/u/0/#drafts';
-
-export function gmailThreadUrl(threadId: string): string {
-  return `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(threadId)}`;
-}
-
 /** Only web addresses become links. */
 export function webUrl(url: string | null | undefined): string | null {
   return safeHttpUrl(url);
@@ -31,7 +25,7 @@ const ENTITIES: Record<string, string> = {
   '#39': "'",
 };
 
-/** Gmail sends snippets HTML-escaped. The result is only ever rendered as text. */
+/** Older (Gmail) snippets arrive HTML-escaped; IMAP ones are plain text. The result is only ever rendered as text. */
 export function decodeEntities(text: string): string {
   return text.replace(/&(amp|lt|gt|quot|#39);/g, (_, name: string) => ENTITIES[name]);
 }

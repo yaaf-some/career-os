@@ -1,6 +1,6 @@
 import { Inbox, Link2 } from 'lucide-react';
 import { useState } from 'react';
-import type { GmailThreadSummary, JobDetail } from '@/api/types';
+import type { MailThreadSummary, JobDetail } from '@/api/types';
 import { Badge, Button, Input, Notice, useToast } from '@/components/ui';
 import {
   errorText,
@@ -8,26 +8,19 @@ import {
   useLinkThreadMutation,
   useUnlinkedThreadsQuery,
 } from './api';
-import { decodeEntities, formatWhen, gmailThreadUrl } from './format';
-import { LoadFailure, OutsideLink, SaveJobPrompt, Section } from './parts';
+import { decodeEntities, formatWhen } from './format';
+import { LoadFailure, SaveJobPrompt, Section } from './parts';
 import { useDebounced } from './useDebounced';
 
 // Subjects, senders and snippets come from other people: plain text only.
 
-function LinkedThread({ thread }: { thread: GmailThreadSummary }) {
+function LinkedThread({ thread }: { thread: MailThreadSummary }) {
   const link = useLinkThreadMutation();
   const { showToast } = useToast();
   return (
     <li className="space-y-2 py-3 first:pt-0 last:pb-0">
       <div className="flex items-start justify-between gap-2">
-        <a
-          href={gmailThreadUrl(thread.threadId)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-w-0 break-words text-sm font-medium text-primary hover:text-accent-strong"
-        >
-          {thread.subject}
-        </a>
+        <p className="min-w-0 break-words text-sm font-medium text-primary">{thread.subject}</p>
         {thread.needsReply ? (
           <Badge variant="warning" className="shrink-0 whitespace-nowrap">
             Needs reply
@@ -44,12 +37,6 @@ function LinkedThread({ thread }: { thread: GmailThreadSummary }) {
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <OutsideLink
-          href={gmailThreadUrl(thread.threadId)}
-          label={`Open in Gmail: ${thread.subject}`}
-        >
-          Open in Gmail
-        </OutsideLink>
         <Button
           size="sm"
           variant="ghost"
@@ -157,14 +144,14 @@ export function ThreadsCard({ job }: { job: JobDetail }) {
   const applicationId = activity.data?.applicationId ?? null;
 
   return (
-    <Section id="activity-email" title="Linked Gmail threads" icon={Inbox}>
-      {job.gmailThreads.length === 0 ? (
+    <Section id="activity-email" title="Linked mail threads" icon={Inbox}>
+      {job.mailThreads.length === 0 ? (
         <p className="text-xs text-muted">
-          No Gmail threads linked yet. Sync runs twice daily or via Settings.
+          No mail threads linked yet. Apple Mail syncs on a schedule, or sync now in Settings.
         </p>
       ) : (
         <ul className="divide-y divide-hairline">
-          {job.gmailThreads.map((thread) => (
+          {job.mailThreads.map((thread) => (
             <LinkedThread key={thread.id} thread={thread} />
           ))}
         </ul>

@@ -3,7 +3,7 @@ import { careerApi } from './client';
 import type {
   CalendarReminder,
   CreateSourceRequest,
-  GmailDraft,
+  MailDraft,
   QuickAddJobRequest,
   RescoreRequest,
   TriageActionRequest,
@@ -150,7 +150,7 @@ export function useSaveEmailDraftMutation() {
       payload,
     }: {
       id: string;
-      payload: Pick<GmailDraft, 'to' | 'subject' | 'body' | 'confirmed'>;
+      payload: Pick<MailDraft, 'to' | 'subject' | 'body' | 'confirmed'>;
     }) => careerApi.saveEmailDraft(id, payload),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: queryKeys.jobDetail(vars.id) });

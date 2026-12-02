@@ -1,29 +1,15 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-12-01 · **Main:** `7f7b317` (PRs #90, #91, #92, #93 merged; EVO-24 complete).
+**Last updated:** 2026-12-02 · **Main:** `41c1a08` (EVO-25 #95 and EVO-26 #96 merged). EVO-27a is open as a stack of PRs.
 **Host:** **M2 Mac mini (16 GB, arm64)** running **OrbStack** (container-first for all app services; native macOS only when genuinely better, e.g. Metal GPU inference).
 
 ## Current Focus
 
-- **Active work:** EVO-25/26/27 specs (`docs/evo-25-26-27-specs`) and the behavior-preserving seams refactor (`refactor/evo-25-27-seams`) so EVO-25, EVO-26, and EVO-27 can land cleanly without merge conflicts.
-- **Upcoming Track G (`EVO-25`–`EVO-28`):**
-  - **EVO-25:** Built-in live rich-text/Markdown Docs editor + PDF export + writable profile/project docs folder (replaces Google Docs/Drive).
-  - **EVO-26:** Self-hosted Radicale CalDAV container on OrbStack for native Apple Calendar & Reminders sync (replaces Google Calendar).
-  - **EVO-27:** Split into **27a** (direct IMAP for Apple Mail + CalDAV alarms, PWA Web Push, optional SMTP digest; `[EVO-26]`) and **27b** (final Google OAuth, write guards & `outside_writes` teardown; `[EVO-25, EVO-26, EVO-27a]`).
-  - **EVO-28:** Dedicated future AI session for hybrid subscriptions (Claude, ChatGPT/Codex, Antigravity) + local runtimes (`llama.cpp`/Ollama/MLX start/stop & models folder) + AI scanning/writing rules.
-- **Recently shipped on `main`:**
-  - **EVO-24 (#92, #93):** Removed Linear, Google Maps/Commute, and Household Users; collapsed back to a single SQLite database.
-  - **EVO-22 (#90):** Full tactile redesign + dedicated tabbed `/ai` control center UI.
-  - **EVO-18 (#75, #77, #78, #81, #88):** Discovery fetch rules, API/HN dry run, storage, nightly runner & queue API (PR 4 ATS probe & PR 5 Web queue next).
-  - **EVO-11 (#85):** Approved spec & plan for relevance gates & deterministic 4-part fit rubric (PR 1 ready).
-  - **EVO-6 (#63)** Litestream → Garage, **EVO-7 (#66, #67)** lean Rust scanner, **EVO-10a (#65, #68)** local Ollama harness, **EVO-12 (#61)** tokens.
-- **Live deploy:** still on `ce3136c` (pre-overhaul). Backup `career-os-*-pre-job15.db`; image `career-os-app:pre-job15`.
-
-## Next
-
-1. Merge `refactor/evo-25-27-seams` and `docs/evo-25-26-27-specs` (EVO-25/26/27 specs).
-2. Execute **EVO-25** (live Docs editor) and **EVO-26** (Radicale CalDAV) on the clean single-user base.
-3. Execute **EVO-27a** (IMAP + Apple-native alerting), then **EVO-27b** (final Google OAuth/guard teardown), and schedule **EVO-28** (plus EVO-11 / EVO-18).
+- **Active work: EVO-27a**, a stack of PRs, each based on the one before. Review and merge in order, then retarget the next to `main`: **#97** (A1–A2 IMAP, drafts, mail rename) → **#98** (A4 `VALARM`) → **#99** (A5a Web Push, alerts routes, CSP) → **#100** (A5b owner-only SMTP digest) → A6 (web UI: `sw.js`, `push.ts`, Mail and Alerts cards, E2E).
+- **A3 (job-alert mail via IMAP) is deferred, an owner decision.** It needs EVO-18 PR 6 (posting guard, hits) and PR 7 (`DiscoveryRead` task, `--alert-mail-check` on real mail). `ImapClient::fetch_alert_messages` is ready for it. EVO-27b does not depend on it.
+- **Not yet verified on real hardware:** IMAP against iCloud/Fastmail, Web Push on an iPhone Home Screen app, SMTP. The manual checklist is in `project/changes/EVO-27-imap-apple-alerting/plan.md`.
+- **Next:** EVO-27b (final Google OAuth, `outside_writes`, `confirm.rs`, `TOKEN_ENCRYPTION_KEY` teardown) once EVO-27a is on `main`; then EVO-28, EVO-11, EVO-18.
+- **Live deploy:** still on `ce3136c` (pre-overhaul). Backup `career-os-*-pre-job15.db`; image `career-os-app:pre-job15`. Take a backup before deploying migration `0015`.
 
 ## Standing Gotchas
 

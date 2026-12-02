@@ -31,7 +31,7 @@ const SAMPLE_JOB: JobDetail = {
   archivedAt: null,
   hasDescription: true,
   hasDeepEval: true,
-  gmailStatus: 'none',
+  mailStatus: 'none',
   nextFollowUpAt: null,
   discoveredAt: '2026-11-22T00:00:00Z',
   descriptionText: 'Kubernetes and Rust.',
@@ -42,9 +42,9 @@ const SAMPLE_JOB: JobDetail = {
     generatedAt: null,
     groundedBullets: [],
   },
-  gmailDraft: null,
+  mailDraft: null,
   calendarReminders: [],
-  gmailThreads: [],
+  mailThreads: [],
 };
 
 const renderTab = (job = SAMPLE_JOB) => {

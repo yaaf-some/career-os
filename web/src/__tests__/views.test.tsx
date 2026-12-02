@@ -109,7 +109,7 @@ describe('NewView deck', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
     await waitFor(() => {
-      expect(screen.getByText('Linked Gmail threads')).toBeTruthy();
+      expect(screen.getByText('Linked mail threads')).toBeTruthy();
     });
   });
 });

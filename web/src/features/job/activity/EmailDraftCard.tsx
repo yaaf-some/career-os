@@ -6,10 +6,9 @@ import { queryKeys, useSaveEmailDraftMutation } from '@/api/queries';
 import type { JobDetail } from '@/api/types';
 import { Badge, Button, Input, Notice, Textarea, useToast } from '@/components/ui';
 import { errorText, useJobContactsQuery } from './api';
-import { GMAIL_DRAFTS_URL } from './format';
-import { OutsideLink, Section } from './parts';
+import { Section } from './parts';
 
-/** The API keeps the text before it calls Google, so only these failures lose nothing. */
+/** The API keeps the text before it calls the mail server, so only these failures lose nothing. */
 function wasKeptHere(err: unknown): boolean {
   return err instanceof ApiError && ![0, 400, 404].includes(err.status);
 }
@@ -22,10 +21,10 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
 
   // Seeded once per mount (the page keys tabs by job), so a background refetch
   // never discards unsaved edits.
-  const [to, setTo] = useState(job.gmailDraft?.to ?? '');
-  const [subject, setSubject] = useState(job.gmailDraft?.subject ?? `Application: ${job.title}`);
+  const [to, setTo] = useState(job.mailDraft?.to ?? '');
+  const [subject, setSubject] = useState(job.mailDraft?.subject ?? `Application: ${job.title}`);
   const [body, setBody] = useState(
-    job.gmailDraft?.body ??
+    job.mailDraft?.body ??
       `Hello ${job.company} team,\n\nI am writing to follow up regarding the ${job.title} role.\n\nBest regards,`,
   );
   // The confirmation covers the text as it was ticked: any edit clears it.
@@ -36,10 +35,10 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
     save.reset();
   };
 
-  const stored = job.gmailDraft;
+  const stored = job.mailDraft;
   const unchanged =
     stored !== null && stored.to === to.trim() && stored.subject === subject && stored.body === body;
-  const inGmail = unchanged && stored.confirmed;
+  const inDrafts = unchanged && stored.confirmed;
   const addresses = (contacts.data ?? []).filter((c) => c.email);
 
   const submit = (confirmed: boolean) =>
@@ -49,9 +48,9 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
         onSuccess: () =>
           showToast({
             tone: 'success',
-            message: confirmed ? 'Saved to Gmail Drafts' : 'Saved draft here',
+            message: confirmed ? 'Saved to Apple Mail Drafts' : 'Saved draft here',
           }),
-        // The text may be saved even though Google failed.
+        // The text may be saved even though the mail server failed.
         onError: () => void qc.invalidateQueries({ queryKey: queryKeys.jobs }),
       },
     );
@@ -62,8 +61,8 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
       title="Email draft"
       icon={MailPlus}
       trailing={
-        <Badge variant={inGmail ? 'success' : 'warning'}>
-          {inGmail ? 'In Gmail Drafts' : unchanged ? 'Draft here only' : 'Not saved yet'}
+        <Badge variant={inDrafts ? 'success' : 'warning'}>
+          {inDrafts ? 'In Apple Mail Drafts' : unchanged ? 'Draft here only' : 'Not saved yet'}
         </Badge>
       }
     >
@@ -112,8 +111,8 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
             className="mt-1 h-4 w-4 shrink-0 accent-accent"
           />
           <span>
-            I have reviewed the recipient, subject and claims. Career OS only saves it to Gmail
-            Drafts; you send it from Gmail.
+            I have reviewed the recipient, subject and claims. Career OS only saves it to Apple Mail
+            Drafts; you send it from Mail.
           </span>
         </label>
         {!job.inPipeline ? (
@@ -133,9 +132,8 @@ export function EmailDraftCard({ job }: { job: JobDetail }) {
           onClick={() => submit(true)}
         >
           <CheckCircle2 className="h-4 w-4" />
-          <span>Save to Gmail Drafts (you send it)</span>
+          <span>Save to Apple Mail Drafts (you send it)</span>
         </Button>
-        {inGmail ? <OutsideLink href={GMAIL_DRAFTS_URL}>Open Gmail drafts</OutsideLink> : null}
       </div>
 
       {save.isError ? (

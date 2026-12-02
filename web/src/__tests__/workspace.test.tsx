@@ -88,7 +88,7 @@ describe('Today / Tracker mapping (fixtures shared with crates/api)', () => {
 
   it('maps tracker rows and patches with API stage names', () => {
     const { entries } = trackerFromApi(apiTracker);
-    expect(entries.map((e) => [e.jobId, e.stage, e.gmailStatus, e.threadSubject])).toEqual([
+    expect(entries.map((e) => [e.jobId, e.stage, e.mailStatus, e.threadSubject])).toEqual([
       ['job-1', 'interview', 'reply_received', 'Example Co: next steps'],
       ['job-2', 'applied', 'awaiting_reply', 'Globex application received'],
     ]);
@@ -215,7 +215,7 @@ describe('live Today / Tracker / quick-add / sync', () => {
       method: 'POST',
       body: { to: 'recruiting@example.com', subject: 'Re: next steps', body: 'Tuesday works.', confirmed: true },
     });
-    expect(d.gmailDraft?.to).toBe('recruiting@example.com');
+    expect(d.mailDraft?.to).toBe('recruiting@example.com');
     const r = await careerApi.addCalendarReminder('job-1', {
       title: 'Follow up',
       startsAt: '2026-12-01T17:00:00.000Z',

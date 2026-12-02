@@ -7,7 +7,7 @@ import type {
   CommutePreviewRequest,
   CreateSourceRequest,
   FilteredAuditEntry,
-  GmailDraft,
+  MailDraft,
   GoogleAuthStartResponse,
   GoogleAuthStatusResponse,
   JobDetail,
@@ -77,7 +77,7 @@ const INITIAL_JOBS: JobDetail[] = [
     archivedAt: null,
     hasDescription: true,
     hasDeepEval: true,
-    gmailStatus: 'none',
+    mailStatus: 'none',
     nextFollowUpAt: null,
     discoveredAt: daysAgoIso(1),
     descriptionText:
@@ -167,9 +167,9 @@ const INITIAL_JOBS: JobDetail[] = [
         },
       ],
     },
-    gmailDraft: null,
+    mailDraft: null,
     calendarReminders: [],
-    gmailThreads: [],
+    mailThreads: [],
   },
   {
     id: 'job-102',
@@ -196,7 +196,7 @@ const INITIAL_JOBS: JobDetail[] = [
     archivedAt: null,
     hasDescription: true,
     hasDeepEval: true,
-    gmailStatus: 'reply_received',
+    mailStatus: 'reply_received',
     nextFollowUpAt: hoursFromNowIso(6),
     discoveredAt: daysAgoIso(5),
     descriptionText:
@@ -223,7 +223,7 @@ const INITIAL_JOBS: JobDetail[] = [
           title: 'Posting Integrity & Recommendation',
           rating: 'Verified Clean',
           summary: 'Recruiter replied to schedule technical screen.',
-          highlights: ['Active Gmail thread', 'Schedule interview slot in Apple Calendar'],
+          highlights: ['Active mail thread', 'Schedule interview slot in Apple Calendar'],
         },
       ],
     },
@@ -242,7 +242,7 @@ const INITIAL_JOBS: JobDetail[] = [
         },
       ],
     },
-    gmailDraft: {
+    mailDraft: {
       id: 'draft-102',
       to: 'recruiting@example.com',
       subject: 'Re: Senior Platform Engineer — Screen Availability',
@@ -263,7 +263,7 @@ const INITIAL_JOBS: JobDetail[] = [
         syncState: 'synced',
       },
     ],
-    gmailThreads: [],
+    mailThreads: [],
   },
   {
     id: 'job-103',
@@ -290,7 +290,7 @@ const INITIAL_JOBS: JobDetail[] = [
     archivedAt: null,
     hasDescription: true,
     hasDeepEval: false,
-    gmailStatus: 'none',
+    mailStatus: 'none',
     nextFollowUpAt: null,
     discoveredAt: daysAgoIso(2),
     descriptionText:
@@ -314,9 +314,9 @@ const INITIAL_JOBS: JobDetail[] = [
         },
       ],
     },
-    gmailDraft: null,
+    mailDraft: null,
     calendarReminders: [],
-    gmailThreads: [],
+    mailThreads: [],
   },
   {
     id: 'job-104',
@@ -343,7 +343,7 @@ const INITIAL_JOBS: JobDetail[] = [
     archivedAt: null,
     hasDescription: true,
     hasDeepEval: false,
-    gmailStatus: 'awaiting_reply',
+    mailStatus: 'awaiting_reply',
     nextFollowUpAt: daysAgoIso(1),
     discoveredAt: daysAgoIso(8),
     descriptionText: 'Build high-throughput ingestion pipelines and hybrid lexical/vector indexing services.',
@@ -356,9 +356,9 @@ const INITIAL_JOBS: JobDetail[] = [
       generatedAt: daysAgoIso(6),
       groundedBullets: [],
     },
-    gmailDraft: null,
+    mailDraft: null,
     calendarReminders: [],
-    gmailThreads: [],
+    mailThreads: [],
   },
 ];
 
@@ -476,7 +476,7 @@ class DemoStore {
       postedAt: job.postedAt,
       archivedAt: job.archivedAt,
       hasDeepEval: job.deepEval !== null,
-      gmailStatus: job.gmailStatus,
+      mailStatus: job.mailStatus,
       nextFollowUpAt: job.nextFollowUpAt,
       discoveredAt: job.discoveredAt,
     };
@@ -488,7 +488,7 @@ class DemoStore {
 
   getToday(): TodayResponse {
     const unreadReplies = this.jobs
-      .filter((j) => j.gmailStatus === 'reply_received')
+      .filter((j) => j.mailStatus === 'reply_received')
       .map((j) => ({
         jobId: j.id,
         company: j.company,
@@ -589,7 +589,7 @@ class DemoStore {
       archivedAt: null,
       hasDescription: true,
       hasDeepEval: false,
-      gmailStatus: 'none',
+      mailStatus: 'none',
       nextFollowUpAt: null,
       discoveredAt: new Date().toISOString(),
       descriptionText: `Imported from ${req.url}. Run deep analysis for full A–G rubric.`,
@@ -600,9 +600,9 @@ class DemoStore {
         generatedAt: null,
         groundedBullets: [],
       },
-      gmailDraft: null,
+      mailDraft: null,
       calendarReminders: [],
-      gmailThreads: [],
+      mailThreads: [],
     };
     this.jobs.unshift(created);
     return this.toSummary(created);
@@ -717,10 +717,10 @@ class DemoStore {
     };
   }
 
-  saveEmailDraft(id: string, draft: Pick<GmailDraft, 'to' | 'subject' | 'body' | 'confirmed'>): JobDetail {
+  saveEmailDraft(id: string, draft: Pick<MailDraft, 'to' | 'subject' | 'body' | 'confirmed'>): JobDetail {
     const job = this.jobs.find((j) => j.id === id);
     if (!job) throw new Error(`Job ${id} not found`);
-    job.gmailDraft = {
+    job.mailDraft = {
       id: `draft-${job.id}`,
       to: draft.to,
       subject: draft.subject,
@@ -728,7 +728,7 @@ class DemoStore {
       confirmed: draft.confirmed,
       updatedAt: new Date().toISOString(),
     };
-    job.gmailStatus = draft.confirmed ? 'awaiting_reply' : 'draft_ready';
+    job.mailStatus = draft.confirmed ? 'awaiting_reply' : 'draft_ready';
     return structuredClone(job);
   }
 
@@ -821,8 +821,8 @@ class DemoStore {
           title: j.title,
           stage: j.stage,
           matchScore: j.matchScore,
-          gmailStatus: j.gmailStatus,
-          threadSubject: j.gmailDraft?.subject ?? (j.gmailStatus !== 'none' ? `Application: ${j.title}` : null),
+          mailStatus: j.mailStatus,
+          threadSubject: j.mailDraft?.subject ?? (j.mailStatus !== 'none' ? `Application: ${j.title}` : null),
           lastActivityAt: j.discoveredAt,
           nextFollowUpAt: j.nextFollowUpAt,
           notes: j.matchSummary,

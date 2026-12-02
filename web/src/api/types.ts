@@ -8,7 +8,7 @@ export type PipelineStage =
   | 'offer'
   | 'archived';
 
-export type GmailThreadStatus = 'none' | 'awaiting_reply' | 'reply_received' | 'draft_ready';
+export type MailThreadStatus = 'none' | 'awaiting_reply' | 'reply_received' | 'draft_ready';
 
 export interface HealthResponse {
   ok: boolean;
@@ -80,7 +80,7 @@ export interface JobSummary {
   /** Cleaned posting text. Untrusted: render it as text only. */
   descriptionText?: string;
   hasDeepEval: boolean;
-  gmailStatus: GmailThreadStatus;
+  mailStatus: MailThreadStatus;
   nextFollowUpAt: string | null;
   discoveredAt: string;
 }
@@ -112,7 +112,7 @@ export interface TailorArtifacts {
   groundedBullets: TailorEvidenceBullet[];
 }
 
-export interface GmailDraft {
+export interface MailDraft {
   id: string;
   to: string;
   subject: string;
@@ -135,8 +135,8 @@ export interface CalendarReminder {
   htmlLink?: string | null;
 }
 
-/** A Gmail thread linked to the job's application (live API only). */
-export interface GmailThreadSummary {
+/** A mail thread linked to the job's application (live API only). */
+export interface MailThreadSummary {
   id: string;
   threadId: string;
   subject: string;
@@ -160,9 +160,9 @@ export interface JobDetail extends JobSummary {
     blocks: EvalBlock[];
   } | null;
   tailor: TailorArtifacts;
-  gmailDraft: GmailDraft | null;
+  mailDraft: MailDraft | null;
   calendarReminders: CalendarReminder[];
-  gmailThreads: GmailThreadSummary[];
+  mailThreads: MailThreadSummary[];
 }
 
 export interface TodayReplyItem {
@@ -237,7 +237,7 @@ export interface TrackerEntry {
   title: string;
   stage: PipelineStage;
   matchScore: number | null;
-  gmailStatus: GmailThreadStatus;
+  mailStatus: MailThreadStatus;
   threadSubject: string | null;
   lastActivityAt: string;
   nextFollowUpAt: string | null;

@@ -54,7 +54,7 @@ const activity: JobActivity = {
     {
       ...loose,
       id: 'g1',
-      source: 'gmail',
+      source: 'mail',
       kind: 'thread',
       title: 'About <b>next steps</b>',
       detail: 'It&#39;s <img src=x onerror=alert(1)>',
@@ -210,7 +210,7 @@ describe('ActivityTab', () => {
     renderTab();
     const tick = screen.getByRole('checkbox') as HTMLInputElement;
     const send = screen.getByRole('button', {
-      name: /Save to Gmail Drafts/,
+      name: /Save to Apple Mail Drafts/,
     }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     fireEvent.click(tick);
@@ -241,7 +241,7 @@ describe('ActivityTab', () => {
 
   it('offers to save a job that has no pipeline entry before linking', async () => {
     mockApi({ ...activity, applicationId: null });
-    renderTab({ ...detail, inPipeline: false, gmailThreads: [] });
+    renderTab({ ...detail, inPipeline: false, mailThreads: [] });
     expect(screen.getByRole('button', { name: 'Save this job' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Link a thread' })).toBeNull();
   });

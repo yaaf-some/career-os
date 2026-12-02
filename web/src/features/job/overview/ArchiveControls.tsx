@@ -97,7 +97,7 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
             tailoring history and links to its documents.
           </DialogDescription>
           <p className="text-sm text-secondary">
-            Google Docs and Gmail messages stay in your Google account. If a source still lists this
+            Your mail and calendar items stay in Apple Mail and Apple Calendar. If a source still lists this
             posting, a later scan can add it again; archive it to keep it hidden.
           </p>
           <p className="text-sm font-medium text-bad">This cannot be undone.</p>

@@ -11,7 +11,7 @@ export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export interface TimelineItem {
   id: string;
-  source: 'activity' | 'event' | 'calendar' | 'gmail';
+  source: 'activity' | 'event' | 'calendar' | 'mail';
   kind: string;
   title: string;
   detail: string | null;
@@ -92,6 +92,9 @@ const send = (method: string, body?: unknown): RequestInit => ({
 
 /** The API prefixes its messages with the error kind; people don't need it. */
 export function errorText(err: unknown): string {
+  if (err instanceof ApiError && err.code === 'MAIL_NOT_CONFIGURED') {
+    return 'Apple Mail is not set up (IMAP in .env), so nothing was added to Drafts.';
+  }
   if (err instanceof ApiError && err.code?.startsWith('GOOGLE_')) return describeGoogleError(err);
   const message = err instanceof Error ? err.message : '';
   return message.replace(/^(bad request|conflict|not found): /, '') || 'Something went wrong';

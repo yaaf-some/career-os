@@ -129,15 +129,14 @@ test('log activity, keep contacts, set the next step', async ({ page, request },
   await again.getByRole('button', { name: 'Link a thread' }).click();
   await expect(again.getByText('No unlinked threads.')).toBeVisible();
 
-  // Google isn't connected: the draft text is kept, and nothing is claimed sent.
+  // Apple Mail (IMAP) isn't configured: the draft text is kept, and nothing is claimed sent.
   await again.getByLabel('To', { exact: true }).fill('sam@example.com');
   await again.getByLabel('Body').fill('Thanks for the call today.');
   await again.getByRole('checkbox').check();
-  await again.getByRole('button', { name: /Save to Gmail Drafts/ }).click();
+  await again.getByRole('button', { name: /Save to Apple Mail Drafts/ }).click();
   await expect(again.locator('#activity-draft').getByRole('alert')).toContainText(
     'Your draft text is saved here.',
   );
-  await expect(again.getByRole('link', { name: 'Open Gmail drafts' })).toHaveCount(0);
   await expect(again.locator('#activity-draft')).toContainText('Draft here only');
 
   await page.reload();
@@ -189,7 +188,7 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
       response,
       json: {
         ...body,
-        gmail_threads: linked,
+        mail_threads: linked,
         calendar_events: [
           {
             id: 'evt-1',
@@ -229,10 +228,8 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
   const tab = await openActivity(page, id);
   await expect(tab.getByText('Needs reply')).toBeVisible();
   await expect(tab.getByText("It's <script>alert(1)</script> time to pick a slot")).toBeVisible();
-  await expect(tab.getByRole('link', { name: `Open in Gmail: ${subject}` })).toHaveAttribute(
-    'href',
-    'https://mail.google.com/mail/u/0/#all/thread-1',
-  );
+  // Mail threads have no web address, so nothing links out to a webmail site.
+  await expect(tab.getByRole('link', { name: /Open in Gmail/ })).toHaveCount(0);
   await expect(tab.getByText('Onsite interview', { exact: true })).toBeVisible();
   await expect(tab.getByText('https://video.example.com/call')).toBeVisible();
   await expect(tab.getByRole('link', { name: /Open in Calendar/ })).toHaveCount(0);
@@ -243,7 +240,7 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
   await expect.poll(() => links.length).toBe(1);
   await snapshot(page, 'picker', project);
   await tab.getByRole('button', { name: `Unlink ${subject}` }).click();
-  await expect(tab.getByText('No Gmail threads linked yet.', { exact: false })).toBeVisible();
+  await expect(tab.getByText('No mail threads linked yet.', { exact: false })).toBeVisible();
   expect(links).toEqual([
     { url: '/api/mail-threads/row-2/application', applicationId: expect.any(String) },
     { url: '/api/mail-threads/row-1/application', applicationId: null },

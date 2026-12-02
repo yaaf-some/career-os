@@ -45,7 +45,7 @@ function job(over: Partial<JobSummary>): JobSummary {
     matchSummary: '',
     hasDescription: true,
     hasDeepEval: false,
-    gmailStatus: 'none',
+    mailStatus: 'none',
     nextFollowUpAt: null,
     discoveredAt: '2026-11-01T00:00:00Z',
     ...over,

@@ -25,6 +25,7 @@ import {
   useSyncGoogleMutation,
 } from '@/api/queries';
 import { SECTIONS, scrollToSection, searchJobs } from '@/components/paletteTargets';
+import { useSyncMailMutation } from '@/features/settings/connections/mail';
 import {
   DialogContent,
   DialogRoot,
@@ -59,6 +60,7 @@ export function CommandPalette({
   const scanMutation = useScanSourcesMutation();
   const syncGoogleMutation = useSyncGoogleMutation();
   const syncCaldavMutation = useSyncCaldavMutation();
+  const syncMailMutation = useSyncMailMutation();
   const { resolved, toggleLightDark } = useTheme();
   const { showToast } = useToast();
 
@@ -207,6 +209,25 @@ export function CommandPalette({
         },
       },
       {
+        id: 'sync-mail',
+        label: 'Sync Apple Mail',
+        group: 'Actions',
+        keywords: 'mail imap email replies drafts sync',
+        icon: RefreshCw,
+        run: () => {
+          onOpenChange(false);
+          syncMailMutation.mutate(undefined, {
+            onSuccess: (run) =>
+              showToast({
+                tone: run.status === 'failed' ? 'warning' : 'success',
+                message: `Mail sync ${run.status} · ${run.items_fetched} threads`,
+              }),
+            onError: () =>
+              showToast({ tone: 'warning', message: 'Mail sync unavailable — check Settings' }),
+          });
+        },
+      },
+      {
         id: 'sync-google',
         label: 'Sync Gmail now',
         group: 'Actions',
@@ -237,7 +258,7 @@ export function CommandPalette({
         },
       },
     ],
-    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncCaldavMutation, syncGoogleMutation, toggleLightDark],
+    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncCaldavMutation, syncGoogleMutation, syncMailMutation, toggleLightDark],
   );
 
   const sectionItems = useMemo<CommandItem[]>(
