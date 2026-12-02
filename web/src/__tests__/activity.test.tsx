@@ -88,7 +88,7 @@ function mockApi(data: JobActivity = activity) {
       if (url.endsWith('/activity')) return json(data);
       if (url.endsWith('/activities')) return json(data);
       if (url.endsWith('/contacts')) return json({ contacts: [contact] });
-      if (url.startsWith('/api/gmail-threads/unlinked')) {
+      if (url.startsWith('/api/mail-threads/unlinked')) {
         return json({
           total: 1,
           threads: [
@@ -233,7 +233,7 @@ describe('ActivityTab', () => {
     await waitFor(() =>
       expect(calls.find((c) => c.method === 'PUT')).toEqual({
         method: 'PUT',
-        url: '/api/gmail-threads/row-9/application',
+        url: '/api/mail-threads/row-9/application',
         body: { applicationId: 'app-1' },
       }),
     );

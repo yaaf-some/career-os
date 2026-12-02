@@ -13,8 +13,8 @@ use crate::{
     error::AppError,
     integrations::{
         caldav::CaldavClient,
-        gmail::GmailClient,
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
+        imap::ImapClient,
         scanner::ScannedJob,
     },
 };
@@ -26,11 +26,13 @@ pub struct AppState {
     pub ai: Arc<dyn AiProvider>,
     pub cipher: Option<TokenCipher>,
     pub scanner: ScannerClientRef,
-    pub gmail: GmailClient,
+    pub imap: ImapClient,
     pub caldav: CaldavClient,
     pub google_userinfo_url: String,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Held while an Apple Mail IMAP sync runs so scheduled and manual syncs never overlap.
+    pub mail_sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Held while a CalDAV sync runs so scheduled and manual syncs never overlap.
     pub caldav_sync_lock: Arc<tokio::sync::Mutex<()>>,
 }
@@ -58,17 +60,19 @@ impl AppState {
     /// tests should start here and override fields as needed.
     pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
         let caldav = CaldavClient::from_config(&config.caldav);
+        let imap = ImapClient::from_config(&config.imap);
         Self {
             pool,
             config: Arc::new(config),
             ai,
             cipher: None,
             scanner: crate::integrations::scanner::ScannerClient::new(),
-            gmail: GmailClient::new(),
+            imap,
             caldav,
             google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
                 .to_string(),
             sync_lock: Default::default(),
+            mail_sync_lock: Default::default(),
             caldav_sync_lock: Default::default(),
         }
     }
@@ -493,14 +497,12 @@ impl AppState {
     }
 
     pub async fn sync_google_workspace(&self) -> Result<(i64, i64), AppError> {
-        let Some(access_token) = self.google_access_token().await? else {
+        let Some(_access_token) = self.google_access_token().await? else {
             return Ok((0, 0));
         };
 
-        let gmail_count = crate::sync::gmail::sync_threads(self, &access_token).await?;
-        crate::sync::link::relink_all(&self.pool).await?;
-
-        Ok((gmail_count, 0))
+        // Gmail sync replaced by IMAP in EVO-27a; keep legacy endpoint harmless until EVO-27b.
+        Ok((0, 0))
     }
 }
 

@@ -35,6 +35,15 @@ regex = "1.13"
 # EVO-26: Radicale CalDAV iCalendar builder/parser and XXE-safe XML reader.
 icalendar = { version = "0.17.17", default-features = false, features = ["parser", "chrono-tz"] }
 roxmltree = "0.21.2"
+# EVO-27a: Direct IMAP, MIME parsing, SMTP digest + RFC 5322 builder, and pure-Rust Web Push.
+async-imap = { workspace = true }
+mail-parser = { workspace = true }
+lettre = { workspace = true }
+sad-web-push = { workspace = true }
+p256 = { workspace = true }
+tokio-rustls = { workspace = true }
+webpki-roots = { workspace = true }
+futures-util = { workspace = true }
 
 [dev-dependencies]
 # Paused-clock tests for per-host spacing (EVO-18).

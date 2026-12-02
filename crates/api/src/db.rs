@@ -144,4 +144,125 @@ mod backup_tests {
         .unwrap();
         assert_eq!(tables, ["caldav_sync_runs", "caldav_todos"]);
     }
+
+    #[tokio::test]
+    async fn migration_0015_migrates_preseeded_mail_drafts_sync_runs_and_alert_tables() {
+        // Run migrations 0001..=0014 only, seed pre-27a rows, then apply 0015.
+        let pool = open_pool("sqlite::memory:").await.unwrap();
+        let migrator = sqlx::migrate!("./migrations");
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS _sqlx_migrations (
+                version BIGINT PRIMARY KEY,
+                description TEXT NOT NULL,
+                installed_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                success BOOLEAN NOT NULL,
+                checksum BLOB NOT NULL,
+                execution_time BIGINT NOT NULL
+            )",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+
+        for m in migrator.iter().filter(|m| m.version < 15) {
+            sqlx::raw_sql(m.sql.clone())
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+        }
+
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type)
+             VALUES ('job-1', 'k1', 'https://jobs.example/1', 'Example Co', 'Platform Engineer', 'manual')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO applications (id, job_id, stage) VALUES ('app-1', 'job-1', 'applied')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO gmail_threads (id, thread_id, application_id, subject, from_email, snippet, needs_reply, link_source)
+             VALUES ('t-legacy', 'g-1', 'app-1', 'Next steps', 'r@example.com', 'Hi', 1, 'manual')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO email_drafts (id, application_id, to_email, subject, body, confirmed, gmail_draft_id)
+             VALUES ('d-legacy', 'app-1', 'r@example.com', 'Re: Next steps', 'Body', 1, 'gd-1')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO sync_runs (id, run_type, status, items_fetched)
+             VALUES ('sr-1', 'gmail_sync', 'succeeded', 3)",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+
+        let m15 = migrator.iter().find(|m| m.version == 15).unwrap();
+        sqlx::raw_sql(m15.sql.clone())
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        drop(conn);
+
+        // Parent tables and rows survived intact, and legacy thread was tagged 'gmail_legacy'.
+        let (job_count, app_count): (i64, i64) = sqlx::query_as(
+            "SELECT (SELECT COUNT(*) FROM jobs), (SELECT COUNT(*) FROM applications)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!((job_count, app_count), (1, 1));
+
+        let (subject, provider, link_source): (String, String, String) = sqlx::query_as(
+            "SELECT subject, provider, link_source FROM mail_threads WHERE id = 't-legacy'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(subject, "Next steps");
+        assert_eq!(provider, "gmail_legacy");
+        assert_eq!(link_source, "manual");
+
+        let (gmail_draft_id, imap_uid): (Option<String>, Option<i64>) = sqlx::query_as(
+            "SELECT gmail_draft_id, imap_uid FROM email_drafts WHERE id = 'd-legacy'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(gmail_draft_id.as_deref(), Some("gd-1"));
+        assert_eq!(imap_uid, None);
+
+        // New run_types ('mail_sync', 'digest_send') and new tables work.
+        sqlx::query("INSERT INTO sync_runs (id, run_type, status) VALUES ('sr-2', 'mail_sync', 'succeeded'), ('sr-3', 'digest_send', 'succeeded')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let legacy_type: String =
+            sqlx::query_scalar("SELECT run_type FROM sync_runs WHERE id = 'sr-1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(legacy_type, "gmail_sync");
+
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('mail_threads', 'push_subscriptions', 'alert_deliveries') ORDER BY name",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            tables,
+            ["alert_deliveries", "mail_threads", "push_subscriptions"]
+        );
+    }
 }

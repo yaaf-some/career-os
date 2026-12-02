@@ -205,7 +205,7 @@ pub async fn relink_all(pool: &SqlitePool) -> Result<(i64, i64), AppError> {
     let candidates = load_candidates(pool).await?;
 
     let threads: Vec<ThreadRow> = sqlx::query_as(
-        "SELECT id, from_email, subject, snippet FROM gmail_threads WHERE link_source = 'auto'",
+        "SELECT id, from_email, subject, snippet FROM mail_threads WHERE link_source = 'auto'",
     )
     .fetch_all(pool)
     .await?;
@@ -221,7 +221,7 @@ pub async fn relink_all(pool: &SqlitePool) -> Result<(i64, i64), AppError> {
         if app.is_some() {
             thread_links += 1;
         }
-        sqlx::query("UPDATE gmail_threads SET application_id = ?1 WHERE id = ?2")
+        sqlx::query("UPDATE mail_threads SET application_id = ?1 WHERE id = ?2")
             .bind(app)
             .bind(&id)
             .execute(pool)
@@ -408,7 +408,7 @@ mod tests {
             .await
             .unwrap();
         sqlx::query(
-            "INSERT INTO gmail_threads (id, thread_id, subject, from_email, link_source, application_id) VALUES
+            "INSERT INTO mail_threads (id, thread_id, subject, from_email, link_source, application_id) VALUES
              ('t1','g1','Acme interview','r@x.com','auto',NULL),
              ('t2','g2','Acme interview','r@x.com','manual','a2'),
              ('t3','g3','Newsletter','n@x.com','auto','a1')",
@@ -426,7 +426,7 @@ mod tests {
 
         assert_eq!(relink_all(&pool).await.unwrap(), (1, 1));
         let links: Vec<(String, Option<String>)> =
-            sqlx::query_as("SELECT id, application_id FROM gmail_threads ORDER BY id")
+            sqlx::query_as("SELECT id, application_id FROM mail_threads ORDER BY id")
                 .fetch_all(&pool)
                 .await
                 .unwrap();

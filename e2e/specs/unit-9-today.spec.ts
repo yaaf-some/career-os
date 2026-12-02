@@ -46,7 +46,7 @@ async function mockGoogle(page: Page, jobId: string) {
         unreadReplies: [
           {
             threadId: 'row-1',
-            gmailThreadId: '18c0ffee',
+            mailThreadId: '18c0ffee', provider: 'gmail_legacy',
             jobId,
             company: 'Reply Fixtures',
             role: 'Platform Engineer',

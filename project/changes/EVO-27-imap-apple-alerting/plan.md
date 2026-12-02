@@ -37,39 +37,39 @@
 ## Phase 1: EVO-27a (Runs After EVO-26 Merges)
 
 ### Task A1: Dependencies, Config, Migration `0015`, and ADR-011
-- [ ] Add pinned crates to `Cargo.toml` and `crates/api/Cargo.toml`:
+- [x] Add pinned crates to `Cargo.toml` and `crates/api/Cargo.toml`:
   - `async-imap` (`0.12`, `default-features = false`, `features = ["runtime-tokio"]`)
   - `mail-parser` (`1.0`, if not already added by EVO-18 PR 7)
   - `lettre` (`0.11`, `default-features = false`, `features = ["smtp-transport", "builder", "hostname", "tokio1", "tokio1-rustls", "ring", "webpki-roots"]`)
-  - `web-push-native` (`0.5`)
-- [ ] `crates/api/src/config.rs`, `.env.example`, `docker-compose.yml`:
+  - `sad-web-push` (`0.12`, `default-features = false`) + `p26` (`0.14`) replacing `web-push-native` (`0.5`) — see Execution Notes below
+- [x] `crates/api/src/config.rs`, `.env.example`, `docker-compose.yml`:
   - Add `ImapConfig`, `WebPushConfig`, and `SmtpConfig` (all implementing custom redacted `Debug` so `password` and `vapid_private_key` never print).
   - Add `MAIL_SYNC_INTERVAL_HOURS` (1–168, default `12`, fallback to `GOOGLE_SYNC_INTERVAL_HOURS` when unset during 27a).
   - Add `validate_startup` checks: fail closed if `SMTP_DIGEST_ENABLED=true` without valid `SMTP_HOST`, `SMTP_FROM`, and single-email `SMTP_TO`; fail closed on invalid port or partial IMAP/VAPID key configuration.
   - Add `--generate-vapid-keys` CLI command in `crates/api/src/main.rs`.
-- [ ] Create `crates/api/migrations/0015_imap_and_alerting.sql`:
+- [x] Create `crates/api/migrations/0015_imap_and_alerting.sql`:
   - Rename leaf `gmail_threads` -> `mail_threads` + update indexes + add `message_id`, `imap_uid`, `mailbox`, `in_reply_to`, `references_header`, `provider` (backfilling existing rows `'gmail_legacy'`).
   - `ALTER TABLE email_drafts` adding `imap_uid`, `imap_message_id`, `in_reply_to`.
   - Rebuild leaf `sync_runs` (0006/0011 pattern) to allow `'mail_sync'` and `'digest_send'` in `run_type CHECK` (preserving `'gmail_sync'` for historical rows).
   - Create `push_subscriptions` and `alert_deliveries` tables.
-- [ ] Write `docs/adr/ADR-011-imap-drafts-and-digest-never-auto-send.md` (amending ADR-003).
+- [x] Write `docs/adr/ADR-011-imap-drafts-and-owner-digest.md` (amending ADR-003).
 - **Tests:** Migration test on a database seeded with `gmail_threads`, `email_drafts`, and `sync_runs` rows; config unit tests for redacted `Debug`, `SMTP_DIGEST_ENABLED` fail-closed checks, and VAPID key generation/parsing.
 - **Verify:** Rust checks + `cargo audit` + `docker compose config`.
 
 ### Task A2: IMAP Client, Draft Append, and Gmail Consumer Removal
-- [ ] Create `crates/api/src/integrations/imap.rs`:
+- [x] Create `crates/api/src/integrations/imap.rs`:
   - TLS connection via `tokio-rustls` + `webpki-roots` (plus loopback stream helper under `#[cfg(test)]`).
   - `list_special_use_mailboxes` (`\Drafts`, `\Sent`) with configurable fallbacks.
   - `fetch_inbox_and_sent` (headers + bounded plain-text snippet via `mail-parser`, `BODY.PEEK` so unread flags stay untouched, `needs_reply` computation).
   - `append_draft(&DraftMessage)` using `lettre::Message::builder()` (CR/LF stripped headers, UTF-8 plain text, optional `In-Reply-To`/`References`), appending with `\Draft \Seen` and returning `(imap_uid, message_id)` + best-effort cleanup of superseded draft UID. **No send method on `ImapClient`.**
   - `fetch_alert_messages` (size check `<= 1 MiB`, attachment rejection via `BODYSTRUCTURE`, raw bytes for `alert_mail.rs`).
-- [ ] Create `crates/api/src/sync/imap.rs` and delete `crates/api/src/sync/gmail.rs` and `crates/api/src/integrations/gmail.rs`.
-- [ ] Update `crates/api/src/state.rs`, `main.rs`, `scheduler.rs`, `integrations/mod.rs`:
+- [x] Create `crates/api/src/sync/imap.rs` and delete `crates/api/src/sync/gmail.rs` and `crates/api/src/integrations/gmail.rs`.
+- [x] Update `crates/api/src/state.rs`, `main.rs`, `scheduler.rs`, `integrations/mod.rs`:
   - Replace `gmail: GmailClient` on `AppState` and `AppState::for_test` with `imap: ImapClient` (or `Option<ImapConfig>`-backed client).
   - Add `mail_sync_lock` and `run_mail_sync` in `scheduler.rs` (running every `MAIL_SYNC_INTERVAL_HOURS`). For `sync_google_workspace`, keep Drive-only `sync::drive_docs` until EVO-25 merges (or return zero counts cleanly if EVO-25 is already merged, preserving `POST /api/sync/google` until EVO-27b removes `GoogleSyncPanel.tsx`).
-- [ ] Update `crates/api/src/routes/comms.rs`:
+- [x] Update `crates/api/src/routes/comms.rs`:
   - `POST /api/jobs/{id}/email-draft`: save locally first; when `confirmed: true`, append to IMAP `Drafts` via `state.imap` (removing `Confirm::require()` and `outside_writes::Kind::Draft` call; return `409 MAIL_NOT_CONFIGURED` if IMAP is unconfigured).
-- [ ] Update `crates/api/src/routes/workspace.rs`, `tracker.rs`, `jobs.rs`, `contacts.rs`, `triage.rs`, and `crates/api/src/sync/link.rs`:
+- [x] Update `crates/api/src/routes/workspace.rs`, `tracker.rs`, `jobs.rs`, `contacts.rs`, `triage.rs`, and `crates/api/src/sync/link.rs`:
   - Query `mail_threads`; add `POST /api/sync/mail`, `GET /api/mail/status`, `GET /api/mail-threads/unlinked`, `PUT /api/mail-threads/{id}/application`.
   - Update `TimelineItem` (`source = "mail"`), `JobDetailResponse` (`mail_threads`, `mail_draft` / compatibility fields), and `TodayReplyItem`.
 - **Tests:** Loopback mock IMAP server tests covering `BODY.PEEK` read, `\Drafts` special-use discovery, `APPEND` + superseded draft cleanup, `In-Reply-To`/`References` reply threading, `needs_reply` filtering, `Sent` reply detection, `409 MAIL_NOT_CONFIGURED` keeping local draft text, and assertion that zero SMTP/send paths exist on `ImapClient`. Regenerate fixtures (`UPDATE_FIXTURES=1 cargo test -p career-os-api workspace_fixtures jobs_fixture`).
@@ -193,3 +193,10 @@ Test on a real iPhone running current iOS Safari against the tailnet HTTPS URL (
   - Clearing `IMAP_HOST` / `VAPID_PRIVATE_KEY` / `SMTP_DIGEST_ENABLED=false` in `.env` and restarting disables IMAP, Web Push, and SMTP digest immediately without touching the database.
   - Because `0015` preserves `email_drafts` and migrates `gmail_threads` rows to `mail_threads` (`provider = 'gmail_legacy'`), downgrading to the pre-27a image uses the pre-migration backup snapshot.
 - **EVO-27b rollback:** Restores the pre-27b SQLite backup and `.env` (`GOOGLE_*`, `TOKEN_ENCRYPTION_KEY`) if Google OAuth ever needed to be temporarily re-enabled.
+
+---
+
+## Execution Notes / Deviations
+
+- **Task A1 (`web-push-native` -> `sad-web-push`):** `web-push-native = "0.5"` failed `cargo audit` because its `p256 0.13` / `jwt-simple 0.12` transitive dependency pulls `crypto-bigint 0.5.5` (**RUSTSEC-2026-0387**: multiple timing variability issues, fixed in `>=0.7.6`). Per `AGENTS.md` Rule 7, replaced `web-push-native` with `sad-web-push = { version = "0.12", default-features = false }` (`Apache-2.0`, maintained fork of `web-push` using `p256 0.14` / `crypto-bigint 0.7.11`, `aes-gcm 0.11`, `hkdf 0.13`, `sha2 0.11`), plus `p256 = "0.14"` (`ecdh`, `ecdsa`, `getrandom`, `std`). With `default-features = false`, `sad-web-push` compiles zero HTTP/TLS/OpenSSL/curl dependencies and builds pure-Rust VAPID ES256 + `aes128gcm` `http::Request<Vec<u8>>` payloads dispatched via our `reqwest` `PublicOnly` SSRF-safe client; `cargo audit` reports **0 vulnerabilities**.
+- **Task A1 (ADR-011 path):** Created `docs/adr/ADR-011-imap-drafts-and-owner-digest.md` as requested.

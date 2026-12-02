@@ -1,8 +1,7 @@
-//! Google is always a fake local server here.
+//! Mail is mocked via a loopback IMAP server here.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use axum::{extract::Request, http::StatusCode, response::IntoResponse, Router};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
@@ -10,13 +9,13 @@ use super::*;
 use crate::{
     ai::MockAiProvider,
     config::AppConfig,
-    crypto::TokenCipher,
     db::init_pool,
-    integrations::{
-        gmail::GmailClient,
-        google_auth::{store_google_tokens, GoogleTokenResponse},
+    integrations::imap::{
+        tests::{loopback_config, spawn_mock_imap, MockImapServerState, MockMessage},
+        ImapClient,
     },
     routes::workspace::{link_thread, LinkThreadRequest},
+    scheduler::run_mail_sync,
 };
 
 async fn state() -> AppState {
@@ -27,10 +26,10 @@ async fn state() -> AppState {
          ('job-2','k2','https://jobs.example.com/2','Globex','Analyst','manual')",
         "INSERT INTO applications (id, job_id, stage, next_followup_at, notes, updated_at) VALUES
          ('app-1','job-1','applied','2026-12-03T09:00:00Z','Referred by Sam','2026-11-20T09:00:00Z')",
-        "INSERT INTO gmail_threads (id, thread_id, application_id, subject, from_email, snippet, needs_reply, last_message_at, synced_at, link_source) VALUES
-         ('t-linked','g1','app-1','Example Co: next steps','recruiting@example.com','Tuesday?',1,'2026-11-26T15:00:00.000Z','2026-11-26T16:00:00Z','auto'),
-         ('t-free','g2',NULL,'Coffee chat','Sam Rivers <sam@example.com>','100% remote',0,'2026-11-25T10:00:00.000Z','2026-11-26T16:00:00Z','auto'),
-         ('t-old','g3',NULL,'Old digest','news@example.org','Weekly',0,'2026-11-01T10:00:00.000Z','2026-11-26T16:00:00Z','auto')",
+        "INSERT INTO mail_threads (id, thread_id, application_id, subject, from_email, snippet, needs_reply, last_message_at, synced_at, link_source, provider) VALUES
+         ('t-linked','<g1@example.com>','app-1','Example Co: next steps','recruiting@example.com','Tuesday?',1,'2026-11-26T15:00:00.000Z','2026-11-26T16:00:00Z','auto','imap'),
+         ('t-free','<g2@example.com>',NULL,'Coffee chat','Sam Rivers <sam@example.com>','100% remote',0,'2026-11-25T10:00:00.000Z','2026-11-26T16:00:00Z','auto','imap'),
+         ('t-old','<g3@example.com>',NULL,'Old digest','news@example.org','Weekly',0,'2026-11-01T10:00:00.000Z','2026-11-26T16:00:00Z','auto','imap')",
     ] {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
@@ -258,7 +257,7 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
         [
             ("calendar", "interview"),
             ("activity", "call"),
-            ("gmail", "thread"),
+            ("mail", "thread"),
             ("calendar", "prep"),
             ("event", "stage"),
         ]
@@ -271,7 +270,10 @@ async fn timeline_merges_entries_events_calendar_and_threads_by_time() {
     assert_eq!(added.timeline[1].title, "Intro call");
     assert_eq!(added.timeline[1].occurred_at, "2026-11-26T16:00:00.000Z");
     assert!(added.timeline[2].needs_reply);
-    assert_eq!(added.timeline[2].thread_id.as_deref(), Some("g1"));
+    assert_eq!(
+        added.timeline[2].thread_id.as_deref(),
+        Some("<g1@example.com>")
+    );
     assert_eq!(added.timeline[4].to_value.as_deref(), Some("applied"));
 
     let id = added.timeline[1].id.clone();
@@ -386,56 +388,49 @@ async fn unlinked_threads_are_searchable_and_limited() {
     assert_eq!(code(list(Some(&long), None).await), "BAD_REQUEST");
 }
 
-/// Gmail returns both threads again; Drive and Calendar are empty.
-async fn fake_google() -> String {
-    let app = Router::new().fallback(|req: Request| async move {
-        let thread = |id: &str, subject: &str| {
-            json!({"id": id, "messages": [{
-                "labelIds": ["INBOX"],
-                "snippet": "Example Co application update",
-                "internalDate": "1795000000000",
-                "payload": {"headers": [
-                    {"name": "Subject", "value": subject},
-                    {"name": "From", "value": "Sam <sam@example.com>"}
-                ]}
-            }]})
-        };
-        let body: Value = match req.uri().path() {
-            "/users/me/threads" => json!({"threads": [{"id": "g1"}, {"id": "g2"}]}),
-            "/users/me/threads/g1" => thread("g1", "Example Co: next steps"),
-            "/users/me/threads/g2" => thread("g2", "Example Co: coffee chat"),
-            "/calendars/primary/events" => json!({"items": []}),
-            _ => return StatusCode::NOT_FOUND.into_response(),
-        };
-        axum::Json(body).into_response()
-    });
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    format!("http://{addr}")
-}
-
+/// IMAP sync returns both threads again via loopback mock.
 #[tokio::test]
 async fn manual_links_and_unlinks_survive_a_sync() {
-    let base = fake_google().await;
-    let mut st = state().await;
-    let cipher = TokenCipher::from_encoded_key(&TokenCipher::generate_random_key_b64()).unwrap();
-    store_google_tokens(
-        &st.pool,
-        &cipher,
-        Some("you@example.com"),
-        &GoogleTokenResponse {
-            access_token: "test-access".into(),
-            refresh_token: None,
-            expires_in: Some(3600),
-            token_type: Some("Bearer".into()),
-            scope: None,
+    let mut mock_state = MockImapServerState::default();
+    mock_state.mailboxes.get_mut("INBOX").unwrap().extend([
+        MockMessage {
+            uid: 1,
+            rfc822: concat!(
+                "From: Sam <sam@example.com>\r\n",
+                "To: you@example.com\r\n",
+                "Subject: Example Co: next steps\r\n",
+                "Date: Tue, 01 Dec 2026 10:00:00 +0000\r\n",
+                "Message-ID: <g1@example.com>\r\n\r\n",
+                "Example Co application update"
+            )
+            .as_bytes()
+            .to_vec(),
+            flags: Vec::new(),
+            has_attachment_bodystructure: false,
+            declared_size: None,
         },
-    )
-    .await
-    .unwrap();
-    st.cipher = Some(cipher);
-    st.gmail = GmailClient::new().with_base_url(base.clone());
+        MockMessage {
+            uid: 2,
+            rfc822: concat!(
+                "From: Sam <sam@example.com>\r\n",
+                "To: you@example.com\r\n",
+                "Subject: Example Co: coffee chat\r\n",
+                "Date: Tue, 01 Dec 2026 11:00:00 +0000\r\n",
+                "Message-ID: <g2@example.com>\r\n\r\n",
+                "Example Co application update"
+            )
+            .as_bytes()
+            .to_vec(),
+            flags: Vec::new(),
+            has_attachment_bodystructure: false,
+            declared_size: None,
+        },
+    ]);
+    let server_state = Arc::new(Mutex::new(mock_state));
+    let (port, handle) = spawn_mock_imap(server_state).await;
+
+    let mut st = state().await;
+    st.imap = ImapClient::from_loopback_config(loopback_config(port));
 
     // Link a thread by hand to another job, and unlink one the matcher would
     // attach to Example Co.
@@ -457,11 +452,11 @@ async fn manual_links_and_unlinks_survive_a_sync() {
         .unwrap();
     }
 
-    st.sync_google_workspace().await.unwrap();
+    run_mail_sync(&st).await.unwrap();
 
     let rows: Vec<(String, Option<String>, String, String)> = sqlx::query_as(
-        "SELECT id, application_id, link_source, subject FROM gmail_threads \
-         WHERE thread_id IN ('g1','g2') ORDER BY thread_id",
+        "SELECT id, application_id, link_source, subject FROM mail_threads \
+         WHERE thread_id IN ('<g1@example.com>','<g2@example.com>') ORDER BY thread_id",
     )
     .fetch_all(&st.pool)
     .await
@@ -484,6 +479,8 @@ async fn manual_links_and_unlinks_survive_a_sync() {
             ),
         ]
     );
+
+    handle.abort();
 }
 
 #[tokio::test]
@@ -516,7 +513,7 @@ async fn routes_are_registered() {
         "/api/contacts?q=sam&exclude_job=job-2",
         "/api/jobs/job-1/contacts",
         "/api/jobs/job-1/activity",
-        "/api/gmail-threads/unlinked?q=coffee&limit=5",
+        "/api/mail-threads/unlinked?q=coffee&limit=5",
     ] {
         let res = client.get(format!("{base}{path}")).send().await.unwrap();
         assert_eq!(res.status(), 200, "{path}");

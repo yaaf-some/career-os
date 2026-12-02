@@ -207,7 +207,7 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
       },
     });
   });
-  await page.route('**/api/gmail-threads/unlinked*', (route) =>
+  await page.route('**/api/mail-threads/unlinked*', (route) =>
     route.fulfill({
       json: {
         total: 1,
@@ -215,7 +215,7 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
       },
     }),
   );
-  await page.route('**/api/gmail-threads/*/application', async (route) => {
+  await page.route('**/api/mail-threads/*/application', async (route) => {
     const body = route.request().postDataJSON();
     links.push({ url: new URL(route.request().url()).pathname, ...body });
     if (body.applicationId === null) linked = [];
@@ -245,8 +245,8 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
   await tab.getByRole('button', { name: `Unlink ${subject}` }).click();
   await expect(tab.getByText('No Gmail threads linked yet.', { exact: false })).toBeVisible();
   expect(links).toEqual([
-    { url: '/api/gmail-threads/row-2/application', applicationId: expect.any(String) },
-    { url: '/api/gmail-threads/row-1/application', applicationId: null },
+    { url: '/api/mail-threads/row-2/application', applicationId: expect.any(String) },
+    { url: '/api/mail-threads/row-1/application', applicationId: null },
   ]);
 
   await expect(tab.getByText('also sets this job’s follow-up date')).toBeVisible();

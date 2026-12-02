@@ -29,10 +29,11 @@ use crate::{
 #[derive(Debug, Serialize, Deserialize, FromRow, ToSchema, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct TodayReplyItem {
-    /// Row id in `gmail_threads`.
+    /// Row id in `mail_threads`.
     pub thread_id: String,
-    /// Gmail's own thread id, for opening the thread.
-    pub gmail_thread_id: String,
+    /// Mail thread key (`Message-ID` root or legacy Gmail thread id).
+    pub mail_thread_id: String,
+    pub provider: String,
     pub job_id: String,
     pub company: String,
     pub role: String,
@@ -170,12 +171,12 @@ pub async fn build_today(
 
     let unread_replies = sqlx::query_as::<_, TodayReplyItem>(
         r#"
-        SELECT t.id AS thread_id, t.thread_id AS gmail_thread_id,
+        SELECT t.id AS thread_id, t.thread_id AS mail_thread_id, t.provider,
                j.id AS job_id, j.company, j.title AS role,
                COALESCE(t.from_email, '') AS sender, COALESCE(t.subject, '') AS subject,
                COALESCE(t.snippet, '') AS snippet,
                COALESCE(t.last_message_at, t.synced_at) AS received_at
-        FROM gmail_threads t
+        FROM mail_threads t
         JOIN applications a ON a.id = t.application_id
         JOIN jobs j ON j.id = a.job_id
         WHERE t.needs_reply = 1 AND j.archived_at IS NULL
@@ -353,8 +354,8 @@ pub struct LinkThreadResponse {
 
 #[utoipa::path(
     put,
-    path = "/api/gmail-threads/{id}/application",
-    params(("id" = String, Path, description = "gmail_threads row id")),
+    path = "/api/mail-threads/{id}/application",
+    params(("id" = String, Path, description = "mail_threads row id")),
     request_body = LinkThreadRequest,
     responses(
         (status = 200, description = "Thread linked manually (kept across syncs)", body = LinkThreadResponse),
@@ -380,7 +381,7 @@ pub async fn link_thread(
         }
     }
     let res = sqlx::query(
-        "UPDATE gmail_threads SET application_id = ?1, link_source = 'manual' WHERE id = ?2",
+        "UPDATE mail_threads SET application_id = ?1, link_source = 'manual' WHERE id = ?2",
     )
     .bind(&req.application_id)
     .bind(&id)
@@ -414,10 +415,10 @@ pub(crate) mod tests {
             r#"INSERT INTO applications (id, job_id, stage, next_followup_at, notes, updated_at) VALUES
                ('app-1','job-1','interviewing','2026-11-27T09:00:00Z','Panel next week','2026-11-24T10:00:00Z'),
                ('app-2','job-2','applied',NULL,NULL,'2026-11-22T10:00:00Z')"#,
-            r#"INSERT INTO gmail_threads (id, thread_id, application_id, subject, from_email, snippet, needs_reply, last_message_at, synced_at) VALUES
-               ('thr-1','g1','app-1','Example Co: next steps','Recruiter <recruiting@example.com>','Are you free Tuesday?',1,'2026-11-26T15:00:00Z','2026-11-26T16:00:00Z'),
-               ('thr-2','g2','app-2','Globex application received','no-reply@greenhouse.io','Thanks for applying to Globex',0,'2026-11-23T08:00:00Z','2026-11-26T16:00:00Z'),
-               ('thr-3','g3',NULL,'Newsletter','news@example.org','Weekly digest',1,'2026-11-26T07:00:00Z','2026-11-26T16:00:00Z')"#,
+            r#"INSERT INTO mail_threads (id, thread_id, application_id, subject, from_email, snippet, needs_reply, last_message_at, synced_at, provider) VALUES
+               ('thr-1','g1','app-1','Example Co: next steps','Recruiter <recruiting@example.com>','Are you free Tuesday?',1,'2026-11-26T15:00:00Z','2026-11-26T16:00:00Z','imap'),
+               ('thr-2','g2','app-2','Globex application received','no-reply@greenhouse.io','Thanks for applying to Globex',0,'2026-11-23T08:00:00Z','2026-11-26T16:00:00Z','imap'),
+               ('thr-3','g3',NULL,'Newsletter','news@example.org','Weekly digest',1,'2026-11-26T07:00:00Z','2026-11-26T16:00:00Z','imap')"#,
             r#"INSERT INTO calendar_events (id, gcal_event_id, application_id, kind, title, starts_at, ends_at, html_link) VALUES
                ('evt-1','c1','app-1','interview','Example Co interview','2026-11-29T17:00:00Z','2026-11-29T18:00:00Z','https://calendar.example.com/event/1'),
                ('evt-2','c2',NULL,'interview','Dentist','2026-11-28T09:00:00Z','2026-11-28T10:00:00Z',NULL),
@@ -434,10 +435,7 @@ pub(crate) mod tests {
             ..Default::default()
         };
         let ai = std::sync::Arc::new(crate::ai::MockAiProvider);
-        let mut state = AppState::for_test(pool, config, ai);
-        // Nothing here may reach Google.
-        state.gmail = state.gmail.with_base_url("http://127.0.0.1:9".into());
-        state
+        AppState::for_test(pool, config, ai)
     }
 
     async fn today_at_fixed_now(pool: &sqlx::SqlitePool) -> TodayResponse {
@@ -506,7 +504,7 @@ pub(crate) mod tests {
         // job-3 is scored, job-4 is still waiting for a score.
         assert_eq!(today.triage_waiting, 2);
         assert_eq!(today.to_apply_total, 0);
-        assert_eq!(today.unread_replies[0].gmail_thread_id, "g1");
+        assert_eq!(today.unread_replies[0].mail_thread_id, "g1");
     }
 
     async fn run(pool: &sqlx::SqlitePool, sql: &'static str) {
@@ -661,7 +659,7 @@ pub fn router() -> axum::Router<AppState> {
         .route("/api/today", axum::routing::get(get_today))
         .route("/api/sync/google", axum::routing::post(sync_google_now))
         .route(
-            "/api/gmail-threads/{id}/application",
+            "/api/mail-threads/{id}/application",
             axum::routing::put(link_thread),
         )
         .merge(followups::router())

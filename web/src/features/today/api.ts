@@ -7,7 +7,8 @@ import { endOfDay } from './time';
 
 export interface ReplyItem {
   threadId: string;
-  gmailThreadId: string;
+  mailThreadId: string;
+  provider: string;
   jobId: string;
   company: string;
   role: string;

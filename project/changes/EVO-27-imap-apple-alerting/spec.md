@@ -1,6 +1,6 @@
 # EVO-27: Apple Mail via IMAP, Apple-native Alerting, and Final Google Teardown
 
-- **Status:** Approved
+- **Status:** In Progress
 - **Date:** 2026-12-01
 - **Direction:** `project/evolution.md` (2026-12-01 Platform & Rules Reset), `docs/charter.md`, `docs/trust.md`
 - **Depends on:**

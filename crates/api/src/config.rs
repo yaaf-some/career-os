@@ -60,11 +60,22 @@ pub struct AppConfig {
 
     // ---- Radicale CalDAV (EVO-26) ----
     pub caldav: CaldavConfig,
+
+    // ---- IMAP Apple Mail & Tiered Alerting (EVO-27a) ----
+    pub imap: ImapConfig,
+    pub web_push: WebPushConfig,
+    pub smtp: SmtpConfig,
 }
 
 pub const DEFAULT_CALDAV_EVENTS_COLLECTION: &str = "interviews";
 pub const DEFAULT_CALDAV_TODOS_COLLECTION: &str = "followups";
 pub const DEFAULT_CALDAV_SYNC_INTERVAL_MINUTES: u64 = 15;
+pub const DEFAULT_CALDAV_ALARM_INTERVIEW_MINUTES: [i64; 2] = [60, 15];
+pub const DEFAULT_CALDAV_ALARM_PREP_MINUTES: [i64; 1] = [15];
+pub const DEFAULT_IMAP_PORT: u16 = 993;
+pub const DEFAULT_IMAP_INBOX_MAILBOX: &str = "INBOX";
+pub const DEFAULT_SMTP_PORT: u16 = 587;
+pub const DEFAULT_SMTP_DIGEST_UTC_MINUTE: u16 = 13 * 60;
 
 /// Self-hosted Radicale CalDAV connection and sync settings (EVO-26).
 #[derive(Clone, PartialEq, Eq)]
@@ -81,6 +92,10 @@ pub struct CaldavConfig {
     pub public_url: Option<String>,
     /// Minutes between background CalDAV sync runs (`1..=1440`, default `15`).
     pub sync_interval_minutes: u64,
+    /// Lead-time minutes for `interview` `VALARM` triggers (default `[60, 15]`).
+    pub alarm_interview_minutes: Vec<i64>,
+    /// Lead-time minutes for `prep` `VALARM` triggers (default `[15]`).
+    pub alarm_prep_minutes: Vec<i64>,
     /// Non-blocking configuration problems that keep CalDAV off until fixed.
     pub problems: Vec<String>,
 }
@@ -95,6 +110,8 @@ impl std::fmt::Debug for CaldavConfig {
             .field("todos_collection", &self.todos_collection)
             .field("public_url", &self.public_url)
             .field("sync_interval_minutes", &self.sync_interval_minutes)
+            .field("alarm_interview_minutes", &self.alarm_interview_minutes)
+            .field("alarm_prep_minutes", &self.alarm_prep_minutes)
             .field("problems", &self.problems)
             .finish()
     }
@@ -110,6 +127,8 @@ impl Default for CaldavConfig {
             todos_collection: DEFAULT_CALDAV_TODOS_COLLECTION.to_string(),
             public_url: None,
             sync_interval_minutes: DEFAULT_CALDAV_SYNC_INTERVAL_MINUTES,
+            alarm_interview_minutes: DEFAULT_CALDAV_ALARM_INTERVIEW_MINUTES.to_vec(),
+            alarm_prep_minutes: DEFAULT_CALDAV_ALARM_PREP_MINUTES.to_vec(),
             problems: Vec::new(),
         }
     }
@@ -188,6 +207,24 @@ impl CaldavConfig {
                     .push("CALDAV_SYNC_INTERVAL_MINUTES: expected an integer (1..=1440)".into()),
             }
         }
+        if let Some(raw) = get("CALDAV_ALARM_INTERVIEW_MINUTES") {
+            match parse_alarm_minutes(&raw) {
+                Some(mins) => config.alarm_interview_minutes = mins,
+                None => config.problems.push(
+                    "CALDAV_ALARM_INTERVIEW_MINUTES: expected comma-separated minutes (0..=10080)"
+                        .into(),
+                ),
+            }
+        }
+        if let Some(raw) = get("CALDAV_ALARM_PREP_MINUTES") {
+            match parse_alarm_minutes(&raw) {
+                Some(mins) => config.alarm_prep_minutes = mins,
+                None => config.problems.push(
+                    "CALDAV_ALARM_PREP_MINUTES: expected comma-separated minutes (0..=10080)"
+                        .into(),
+                ),
+            }
+        }
 
         config
     }
@@ -222,7 +259,569 @@ fn sanitize_collection_slug(raw: &str) -> Option<String> {
     Some(slug.to_string())
 }
 
-/// Google OAuth and sync settings (JOB-6, JOB-15, JOB-16).
+fn parse_alarm_minutes(raw: &str) -> Option<Vec<i64>> {
+    let mut mins = Vec::new();
+    for part in raw.split(',') {
+        let trimmed = part.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let val = trimmed.parse::<i64>().ok()?;
+        if !(0..=10_080).contains(&val) {
+            return None;
+        }
+        if !mins.contains(&val) {
+            mins.push(val);
+        }
+    }
+    (!mins.is_empty()).then_some(mins)
+}
+
+/// Direct IMAP configuration for Apple Mail sync, Drafts append, and job-alert reading (EVO-27a).
+/// `password` lives strictly in `.env` and is redacted from `Debug` output.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ImapConfig {
+    pub host: Option<String>,
+    pub port: u16,
+    pub user: Option<String>,
+    pub password: Option<String>,
+    pub inbox_mailbox: String,
+    pub sent_mailbox: Option<String>,
+    pub drafts_mailbox: Option<String>,
+    /// Hours between scheduled IMAP mail syncs (`MAIL_SYNC_INTERVAL_HOURS`, 1–168, default 12).
+    pub sync_interval_hours: u64,
+    /// Optional expected `Authentication-Results` authserv-id for job-alert verification.
+    pub auth_serv_id: Option<String>,
+    /// Invalid port/host or partial configuration detected at env parse time.
+    pub config_errors: Vec<String>,
+}
+
+impl std::fmt::Debug for ImapConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImapConfig")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .field("password", &self.password.as_ref().map(|_| "[redacted]"))
+            .field("inbox_mailbox", &self.inbox_mailbox)
+            .field("sent_mailbox", &self.sent_mailbox)
+            .field("drafts_mailbox", &self.drafts_mailbox)
+            .field("sync_interval_hours", &self.sync_interval_hours)
+            .field("auth_serv_id", &self.auth_serv_id)
+            .field("config_errors", &self.config_errors)
+            .finish()
+    }
+}
+
+impl Default for ImapConfig {
+    fn default() -> Self {
+        Self {
+            host: None,
+            port: DEFAULT_IMAP_PORT,
+            user: None,
+            password: None,
+            inbox_mailbox: DEFAULT_IMAP_INBOX_MAILBOX.to_string(),
+            sent_mailbox: None,
+            drafts_mailbox: None,
+            sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
+            auth_serv_id: None,
+            config_errors: Vec::new(),
+        }
+    }
+}
+
+impl ImapConfig {
+    pub fn from_env() -> Self {
+        Self::from_lookup(env_non_empty)
+    }
+
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
+        let mut config = Self {
+            sync_interval_hours: parse_sync_interval(
+                get("MAIL_SYNC_INTERVAL_HOURS")
+                    .or_else(|| get("GOOGLE_SYNC_INTERVAL_HOURS"))
+                    .as_deref(),
+            ),
+            ..Self::default()
+        };
+
+        if let Some(raw_host) = get("IMAP_HOST") {
+            match sanitize_mail_host(&raw_host) {
+                Some(host) => config.host = Some(host),
+                None => config
+                    .config_errors
+                    .push("IMAP_HOST: expected a hostname or IP address without scheme".into()),
+            }
+        }
+        if let Some(raw_port) = get("IMAP_PORT") {
+            match raw_port.trim().parse::<u16>().ok().filter(|p| *p > 0) {
+                Some(port) => config.port = port,
+                None => config
+                    .config_errors
+                    .push("IMAP_PORT: expected a port number between 1 and 65535".into()),
+            }
+        }
+        config.user = get("IMAP_USER").and_then(|u| {
+            let clean = strip_header_crlf(&u);
+            if clean.is_empty() {
+                config
+                    .config_errors
+                    .push("IMAP_USER: must not be empty or contain control characters".into());
+                None
+            } else {
+                Some(clean)
+            }
+        });
+        config.password = get("IMAP_PASSWORD");
+
+        let any_auth_set =
+            config.host.is_some() || config.user.is_some() || config.password.is_some();
+        if any_auth_set
+            && (config.host.is_none() || config.user.is_none() || config.password.is_none())
+        {
+            config.config_errors.push(
+                "IMAP_HOST, IMAP_USER, and IMAP_PASSWORD must all be set together to enable IMAP"
+                    .into(),
+            );
+        }
+
+        if let Some(raw_inbox) = get("IMAP_INBOX_MAILBOX") {
+            let clean = strip_header_crlf(&raw_inbox);
+            if clean.is_empty() {
+                config
+                    .config_errors
+                    .push("IMAP_INBOX_MAILBOX: expected a valid mailbox name".into());
+            } else {
+                config.inbox_mailbox = clean;
+            }
+        }
+        if let Some(raw_sent) = get("IMAP_SENT_MAILBOX") {
+            let clean = strip_header_crlf(&raw_sent);
+            if !clean.is_empty() {
+                config.sent_mailbox = Some(clean);
+            }
+        }
+        if let Some(raw_drafts) = get("IMAP_DRAFTS_MAILBOX") {
+            let clean = strip_header_crlf(&raw_drafts);
+            if !clean.is_empty() {
+                config.drafts_mailbox = Some(clean);
+            }
+        }
+        if let Some(raw_serv_id) = get("IMAP_AUTH_SERV_ID") {
+            let clean = strip_header_crlf(&raw_serv_id).to_ascii_lowercase();
+            if !clean.is_empty() {
+                config.auth_serv_id = Some(clean);
+            }
+        }
+
+        config
+    }
+
+    pub fn is_configured(&self) -> bool {
+        self.config_errors.is_empty()
+            && self.host.is_some()
+            && self.user.is_some()
+            && self.password.is_some()
+    }
+
+    pub fn validate(&self, auth_open: bool, test_logins: bool) -> Result<(), String> {
+        if !self.config_errors.is_empty() {
+            return Err(self.config_errors.join("; "));
+        }
+        if !auth_open && !test_logins {
+            if let Some(user) = self.user.as_deref() {
+                if is_placeholder_login(user) {
+                    return Err(
+                        "IMAP_USER is a placeholder address; set it to your real mailbox login"
+                            .into(),
+                    );
+                }
+            }
+            if let Some(host) = self.host.as_deref() {
+                if is_placeholder_host(host) {
+                    return Err(
+                        "IMAP_HOST is a placeholder hostname; set it to your real IMAP server"
+                            .into(),
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Pure-Rust VAPID Web Push configuration (EVO-27a).
+/// `vapid_private_key` lives strictly in `.env` and is redacted from `Debug` output.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct WebPushConfig {
+    pub vapid_public_key: Option<String>,
+    pub vapid_private_key: Option<String>,
+    pub vapid_subject: Option<String>,
+    pub config_errors: Vec<String>,
+}
+
+impl std::fmt::Debug for WebPushConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WebPushConfig")
+            .field("vapid_public_key", &self.vapid_public_key)
+            .field(
+                "vapid_private_key",
+                &self.vapid_private_key.as_ref().map(|_| "[redacted]"),
+            )
+            .field("vapid_subject", &self.vapid_subject)
+            .field("config_errors", &self.config_errors)
+            .finish()
+    }
+}
+
+impl WebPushConfig {
+    pub fn from_env(allowed_auth_user: Option<&str>) -> Self {
+        Self::from_lookup(env_non_empty, allowed_auth_user)
+    }
+
+    pub fn from_lookup(
+        get: impl Fn(&str) -> Option<String>,
+        allowed_auth_user: Option<&str>,
+    ) -> Self {
+        let mut config = Self {
+            vapid_public_key: get("VAPID_PUBLIC_KEY"),
+            vapid_private_key: get("VAPID_PRIVATE_KEY"),
+            vapid_subject: get("VAPID_SUBJECT"),
+            config_errors: Vec::new(),
+        };
+
+        if config.vapid_subject.is_none() {
+            if let Some(login) = allowed_auth_user
+                .map(str::trim)
+                .filter(|s| is_single_email(s))
+            {
+                config.vapid_subject = Some(format!("mailto:{login}"));
+            }
+        }
+
+        match (&config.vapid_public_key, &config.vapid_private_key) {
+            (Some(_), None) | (None, Some(_)) => {
+                config.config_errors.push(
+                    "VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY must both be set together".into(),
+                );
+            }
+            (Some(pub_b64), Some(priv_b64)) => {
+                if let Err(reason) = validate_vapid_pair(pub_b64, priv_b64) {
+                    config.config_errors.push(reason);
+                }
+                match config.vapid_subject.as_deref() {
+                    Some(subj) if is_valid_vapid_subject(subj) => {}
+                    _ => config.config_errors.push(
+                        "VAPID_SUBJECT must be a mailto:... or https://... URI when VAPID keys are set"
+                            .into(),
+                    ),
+                }
+            }
+            (None, None) => {}
+        }
+
+        config
+    }
+
+    pub fn is_configured(&self) -> bool {
+        self.config_errors.is_empty()
+            && self.vapid_public_key.is_some()
+            && self.vapid_private_key.is_some()
+            && self.vapid_subject.is_some()
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if !self.config_errors.is_empty() {
+            return Err(self.config_errors.join("; "));
+        }
+        Ok(())
+    }
+}
+
+/// Generates a fresh P-256 VAPID keypair encoded as unpadded base64url strings:
+/// `(VAPID_PUBLIC_KEY [65-byte SEC1], VAPID_PRIVATE_KEY [32-byte raw scalar])`.
+pub fn generate_vapid_keypair() -> (String, String) {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+    use p256::{
+        elliptic_curve::{sec1::ToSec1Point, Generate},
+        SecretKey,
+    };
+
+    let secret = SecretKey::generate();
+    let priv_b64 = URL_SAFE_NO_PAD.encode(secret.to_bytes());
+    let pub_b64 = URL_SAFE_NO_PAD.encode(secret.public_key().to_sec1_point(false).as_bytes());
+    (pub_b64, priv_b64)
+}
+
+fn validate_vapid_pair(pub_b64: &str, priv_b64: &str) -> Result<(), String> {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+    use p256::{elliptic_curve::sec1::ToSec1Point, PublicKey, SecretKey};
+
+    let priv_bytes = URL_SAFE_NO_PAD.decode(priv_b64.trim()).map_err(|_| {
+        "VAPID_PRIVATE_KEY must be valid base64url (unpadded 32-byte P-256 scalar)".to_string()
+    })?;
+    if priv_bytes.len() != 32 {
+        return Err("VAPID_PRIVATE_KEY must decode to 32 bytes".into());
+    }
+    let secret = SecretKey::from_slice(&priv_bytes)
+        .map_err(|_| "VAPID_PRIVATE_KEY is not a valid P-256 private key".to_string())?;
+
+    let pub_bytes = URL_SAFE_NO_PAD.decode(pub_b64.trim()).map_err(|_| {
+        "VAPID_PUBLIC_KEY must be valid base64url (unpadded 65-byte SEC1 key)".to_string()
+    })?;
+    if pub_bytes.len() != 65 || pub_bytes[0] != 0x04 {
+        return Err("VAPID_PUBLIC_KEY must decode to a 65-byte uncompressed SEC1 point".into());
+    }
+    let public = PublicKey::from_sec1_bytes(&pub_bytes)
+        .map_err(|_| "VAPID_PUBLIC_KEY is not a valid P-256 public key".to_string())?;
+
+    if secret.public_key().to_sec1_point(false).as_bytes() != public.to_sec1_point(false).as_bytes()
+    {
+        return Err("VAPID_PUBLIC_KEY does not match VAPID_PRIVATE_KEY".into());
+    }
+    Ok(())
+}
+
+fn is_valid_vapid_subject(subject: &str) -> bool {
+    let trimmed = subject.trim();
+    if trimmed.is_empty() || trimmed.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    if let Some(email) = trimmed.strip_prefix("mailto:") {
+        return is_single_email(email);
+    }
+    reqwest::Url::parse(trimmed).is_ok_and(|u| u.scheme() == "https" && u.host_str().is_some())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SmtpTlsMode {
+    #[default]
+    Starttls,
+    Smtps,
+}
+
+/// Optional owner-only SMTP morning digest configuration (EVO-27a, ADR-011).
+/// `password` lives strictly in `.env` and is redacted from `Debug` output.
+#[derive(Clone, PartialEq, Eq)]
+pub struct SmtpConfig {
+    pub digest_enabled: bool,
+    pub host: Option<String>,
+    pub port: u16,
+    pub tls_mode: SmtpTlsMode,
+    pub user: Option<String>,
+    pub password: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    /// `SMTP_DIGEST_UTC` (`HH:MM`), in minutes after midnight UTC (default `13:00`).
+    pub digest_utc_minute: u16,
+    pub send_empty: bool,
+    pub config_errors: Vec<String>,
+}
+
+impl std::fmt::Debug for SmtpConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SmtpConfig")
+            .field("digest_enabled", &self.digest_enabled)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("tls_mode", &self.tls_mode)
+            .field("user", &self.user)
+            .field("password", &self.password.as_ref().map(|_| "[redacted]"))
+            .field("from", &self.from)
+            .field("to", &self.to)
+            .field("digest_utc_minute", &self.digest_utc_minute)
+            .field("send_empty", &self.send_empty)
+            .field("config_errors", &self.config_errors)
+            .finish()
+    }
+}
+
+impl Default for SmtpConfig {
+    fn default() -> Self {
+        Self {
+            digest_enabled: false,
+            host: None,
+            port: DEFAULT_SMTP_PORT,
+            tls_mode: SmtpTlsMode::Starttls,
+            user: None,
+            password: None,
+            from: None,
+            to: None,
+            digest_utc_minute: DEFAULT_SMTP_DIGEST_UTC_MINUTE,
+            send_empty: false,
+            config_errors: Vec::new(),
+        }
+    }
+}
+
+impl SmtpConfig {
+    pub fn from_env() -> Self {
+        Self::from_lookup(env_non_empty)
+    }
+
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
+        let mut config = Self::default();
+        if let Some(raw) = get("SMTP_DIGEST_ENABLED") {
+            match parse_bool(&raw) {
+                Some(on) => config.digest_enabled = on,
+                None => config
+                    .config_errors
+                    .push("SMTP_DIGEST_ENABLED: expected true or false".into()),
+            }
+        }
+        if let Some(raw_host) = get("SMTP_HOST") {
+            match sanitize_mail_host(&raw_host) {
+                Some(host) => config.host = Some(host),
+                None => config
+                    .config_errors
+                    .push("SMTP_HOST: expected a hostname or IP address without scheme".into()),
+            }
+        }
+        if let Some(raw_port) = get("SMTP_PORT") {
+            match raw_port.trim().parse::<u16>().ok().filter(|p| *p > 0) {
+                Some(port) => config.port = port,
+                None => config
+                    .config_errors
+                    .push("SMTP_PORT: expected a port number between 1 and 65535".into()),
+            }
+        }
+        if let Some(raw_mode) = get("SMTP_TLS_MODE") {
+            match raw_mode.trim().to_ascii_lowercase().as_str() {
+                "starttls" => config.tls_mode = SmtpTlsMode::Starttls,
+                "smtps" => config.tls_mode = SmtpTlsMode::Smtps,
+                _ => config
+                    .config_errors
+                    .push("SMTP_TLS_MODE: expected starttls or smtps".into()),
+            }
+        }
+        config.user = get("SMTP_USER").and_then(|u| {
+            let clean = strip_header_crlf(&u);
+            if clean.is_empty() {
+                config
+                    .config_errors
+                    .push("SMTP_USER: must not be empty or contain control characters".into());
+                None
+            } else {
+                Some(clean)
+            }
+        });
+        config.password = get("SMTP_PASSWORD");
+        if config.user.is_some() ^ config.password.is_some() {
+            config.config_errors.push(
+                "SMTP_USER and SMTP_PASSWORD must both be set together when authenticating".into(),
+            );
+        }
+
+        if let Some(raw_from) = get("SMTP_FROM") {
+            let trimmed = raw_from.trim();
+            if is_single_email(trimmed) {
+                config.from = Some(trimmed.to_string());
+            } else {
+                config
+                    .config_errors
+                    .push("SMTP_FROM: expected a single valid email address".into());
+            }
+        }
+        if let Some(raw_to) = get("SMTP_TO") {
+            let trimmed = raw_to.trim();
+            if is_single_email(trimmed) {
+                config.to = Some(trimmed.to_string());
+            } else {
+                config
+                    .config_errors
+                    .push("SMTP_TO: expected a single valid email address".into());
+            }
+        }
+        if let Some(raw_utc) = get("SMTP_DIGEST_UTC") {
+            match parse_clock(raw_utc.trim()) {
+                Some(min) => config.digest_utc_minute = min,
+                None => config
+                    .config_errors
+                    .push("SMTP_DIGEST_UTC: expected HH:MM in 24-hour UTC time".into()),
+            }
+        }
+        if let Some(raw_empty) = get("SMTP_DIGEST_SEND_EMPTY") {
+            match parse_bool(&raw_empty) {
+                Some(on) => config.send_empty = on,
+                None => config
+                    .config_errors
+                    .push("SMTP_DIGEST_SEND_EMPTY: expected true or false".into()),
+            }
+        }
+
+        config
+    }
+
+    pub fn is_configured(&self) -> bool {
+        self.config_errors.is_empty()
+            && self.host.is_some()
+            && self.from.is_some()
+            && self.to.is_some()
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if !self.config_errors.is_empty() {
+            return Err(self.config_errors.join("; "));
+        }
+        if self.digest_enabled && !self.is_configured() {
+            return Err(
+                "SMTP_DIGEST_ENABLED=true requires valid SMTP_HOST, SMTP_FROM, and a single SMTP_TO"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+fn sanitize_mail_host(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.contains("://")
+        || trimmed.chars().any(|c| {
+            c.is_whitespace() || c.is_control() || matches!(c, '/' | '\\' | '?' | '#' | '@')
+        })
+    {
+        return None;
+    }
+    Some(trimmed.to_string())
+}
+
+fn strip_header_crlf(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| !c.is_control())
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+pub fn is_single_email(value: &str) -> bool {
+    if value.is_empty()
+        || value.len() > 320
+        || value
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || "<>(),;:\"[]\\?".contains(c))
+    {
+        return false;
+    }
+    let Some((user, domain)) = value.split_once('@') else {
+        return false;
+    };
+    !user.is_empty()
+        && domain.contains('.')
+        && domain
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(|c| c.is_alphanumeric() || c == '-'))
+        && value.parse::<lettre::Address>().is_ok()
+}
+
+fn is_placeholder_host(host: &str) -> bool {
+    let lower = host.trim().to_ascii_lowercase();
+    lower == "imap.example.com"
+        || lower == "smtp.example.com"
+        || lower == "example.com"
+        || lower.ends_with(".example.com")
+        || lower.contains("your-")
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GoogleConfig {
     pub client_id: Option<String>,
@@ -523,6 +1122,9 @@ impl Default for AppConfig {
             google: GoogleConfig::default(),
             outside_write_limits: OutsideWriteLimits::default(),
             caldav: CaldavConfig::default(),
+            imap: ImapConfig::default(),
+            web_push: WebPushConfig::default(),
+            smtp: SmtpConfig::default(),
         }
     }
 }
@@ -548,6 +1150,7 @@ impl AppConfig {
                     HeaderName::from_static("tailscale-user-login")
                 }
             };
+        let web_push = WebPushConfig::from_env(allowed_auth_user.as_deref());
 
         Self {
             bind_addr: env_non_empty("CAREER_OS_BIND")
@@ -576,15 +1179,21 @@ impl AppConfig {
             google: GoogleConfig::from_env(),
             outside_write_limits: OutsideWriteLimits::from_env(),
             caldav: CaldavConfig::from_env(),
+            imap: ImapConfig::from_env(),
+            web_push,
+            smtp: SmtpConfig::from_env(),
         }
     }
 
-    /// Fail-closed start-up rules (JOB-15). Returns the reason the app must
+    /// Fail-closed start-up rules (JOB-15, EVO-27a). Returns the reason the app must
     /// not start.
     pub fn validate_startup(&self) -> Result<(), String> {
         self.validate_auth()?;
         self.ai_local.validate()?;
         self.google.validate()?;
+        self.imap.validate(self.auth_open, self.test_logins)?;
+        self.web_push.validate()?;
+        self.smtp.validate()?;
         Ok(())
     }
 
@@ -1064,5 +1673,162 @@ mod tests {
         ]);
         assert!(!same_col.is_configured());
         assert_eq!(same_col.problems.len(), 1);
+    }
+
+    #[test]
+    fn imap_config_redacts_password_and_fails_closed_on_partial_or_bad_port() {
+        let read = |pairs: &[(&str, &str)]| {
+            ImapConfig::from_lookup(|key| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| v.to_string())
+            })
+        };
+
+        let empty = read(&[]);
+        assert!(!empty.is_configured());
+        assert!(empty.validate(false, false).is_ok());
+
+        let configured = read(&[
+            ("IMAP_HOST", "imap.mail.me.com"),
+            ("IMAP_PORT", "993"),
+            ("IMAP_USER", "owner@household.invalid"),
+            ("IMAP_PASSWORD", "super-secret-imap-pass"),
+            ("MAIL_SYNC_INTERVAL_HOURS", "6"),
+            ("IMAP_AUTH_SERV_ID", "mx.mail.icloud.com"),
+        ]);
+        assert!(configured.is_configured());
+        assert!(configured.validate(false, false).is_ok());
+        assert_eq!(configured.sync_interval_hours, 6);
+        assert_eq!(
+            configured.auth_serv_id.as_deref(),
+            Some("mx.mail.icloud.com")
+        );
+        let debug = format!("{configured:?}");
+        assert!(!debug.contains("super-secret-imap-pass"));
+        assert!(debug.contains("[redacted]"));
+
+        // Falls back to GOOGLE_SYNC_INTERVAL_HOURS during 27a transition when unset.
+        let fallback_interval = read(&[("GOOGLE_SYNC_INTERVAL_HOURS", "24")]);
+        assert_eq!(fallback_interval.sync_interval_hours, 24);
+
+        // Partial config and invalid ports fail closed.
+        let partial = read(&[("IMAP_HOST", "imap.mail.me.com")]);
+        assert!(!partial.is_configured());
+        assert!(partial.validate(false, false).is_err());
+
+        let bad_port = read(&[
+            ("IMAP_HOST", "imap.mail.me.com"),
+            ("IMAP_PORT", "0"),
+            ("IMAP_USER", "owner@household.invalid"),
+            ("IMAP_PASSWORD", "secret"),
+        ]);
+        assert!(bad_port.validate(false, false).is_err());
+
+        // Placeholder mailbox login refused in production startup.
+        let placeholder = read(&[
+            ("IMAP_HOST", "imap.example.com"),
+            ("IMAP_USER", "you@example.com"),
+            ("IMAP_PASSWORD", "secret"),
+        ]);
+        assert!(placeholder.validate(false, false).is_err());
+        assert!(placeholder.validate(true, false).is_ok());
+    }
+
+    #[test]
+    fn web_push_config_generates_validates_and_redacts_private_key() {
+        let (pub_k, priv_k) = generate_vapid_keypair();
+        assert_eq!(pub_k.len(), 87);
+        assert_eq!(priv_k.len(), 43);
+
+        let cfg = WebPushConfig::from_lookup(
+            |key| match key {
+                "VAPID_PUBLIC_KEY" => Some(pub_k.clone()),
+                "VAPID_PRIVATE_KEY" => Some(priv_k.clone()),
+                _ => None,
+            },
+            Some("owner@household.invalid"),
+        );
+        assert!(cfg.is_configured());
+        assert_eq!(
+            cfg.vapid_subject.as_deref(),
+            Some("mailto:owner@household.invalid")
+        );
+        assert!(cfg.validate().is_ok());
+        let debug = format!("{cfg:?}");
+        assert!(!debug.contains(&priv_k));
+        assert!(debug.contains("[redacted]"));
+
+        // Partial or mismatched keys fail closed.
+        let partial = WebPushConfig::from_lookup(
+            |key| (key == "VAPID_PUBLIC_KEY").then(|| pub_k.clone()),
+            Some("owner@household.invalid"),
+        );
+        assert!(!partial.is_configured());
+        assert!(partial.validate().is_err());
+
+        let (other_pub, _) = generate_vapid_keypair();
+        let mismatch = WebPushConfig::from_lookup(
+            |key| match key {
+                "VAPID_PUBLIC_KEY" => Some(other_pub.clone()),
+                "VAPID_PRIVATE_KEY" => Some(priv_k.clone()),
+                _ => None,
+            },
+            Some("owner@household.invalid"),
+        );
+        assert!(mismatch.validate().is_err());
+    }
+
+    #[test]
+    fn smtp_config_enforces_required_fields_when_enabled_and_redacts_password() {
+        let read = |pairs: &[(&str, &str)]| {
+            SmtpConfig::from_lookup(|key| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| v.to_string())
+            })
+        };
+
+        let disabled = read(&[]);
+        assert!(!disabled.digest_enabled);
+        assert!(disabled.validate().is_ok());
+
+        let missing_to = read(&[
+            ("SMTP_DIGEST_ENABLED", "true"),
+            ("SMTP_HOST", "smtp.mail.me.com"),
+            ("SMTP_FROM", "bot@household.invalid"),
+        ]);
+        assert!(missing_to.validate().is_err());
+
+        let multi_to = read(&[
+            ("SMTP_DIGEST_ENABLED", "true"),
+            ("SMTP_HOST", "smtp.mail.me.com"),
+            ("SMTP_FROM", "bot@household.invalid"),
+            ("SMTP_TO", "a@household.invalid, b@household.invalid"),
+        ]);
+        assert!(multi_to.validate().is_err());
+
+        let valid = read(&[
+            ("SMTP_DIGEST_ENABLED", "true"),
+            ("SMTP_HOST", "smtp.mail.me.com"),
+            ("SMTP_PORT", "465"),
+            ("SMTP_TLS_MODE", "smtps"),
+            ("SMTP_USER", "bot@household.invalid"),
+            ("SMTP_PASSWORD", "super-secret-smtp-pass"),
+            ("SMTP_FROM", "bot@household.invalid"),
+            ("SMTP_TO", "owner@household.invalid"),
+            ("SMTP_DIGEST_UTC", "14:15"),
+            ("SMTP_DIGEST_SEND_EMPTY", "true"),
+        ]);
+        assert!(valid.is_configured());
+        assert!(valid.validate().is_ok());
+        assert_eq!(valid.tls_mode, SmtpTlsMode::Smtps);
+        assert_eq!(valid.digest_utc_minute, 14 * 60 + 15);
+        assert!(valid.send_empty);
+        let debug = format!("{valid:?}");
+        assert!(!debug.contains("super-secret-smtp-pass"));
+        assert!(debug.contains("[redacted]"));
     }
 }

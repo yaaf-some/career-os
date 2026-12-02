@@ -67,7 +67,7 @@ pub struct StageCount {
 pub struct TrackerStatsResponse {
     pub by_triage_status: Vec<StageCount>,
     pub by_application_stage: Vec<StageCount>,
-    pub gmail_needs_reply: i64,
+    pub mail_needs_reply: i64,
     pub pending_followups: i64,
 }
 
@@ -249,8 +249,8 @@ pub async fn tracker_stats(
     .await?;
 
     // A thread with no application still counts; one for an archived job does not.
-    let gmail_needs_reply = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM gmail_threads t WHERE t.needs_reply = 1 AND NOT EXISTS \
+    let mail_needs_reply = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM mail_threads t WHERE t.needs_reply = 1 AND NOT EXISTS \
          (SELECT 1 FROM applications a INNER JOIN jobs j ON j.id = a.job_id \
           WHERE a.id = t.application_id AND j.archived_at IS NOT NULL)",
     )
@@ -282,7 +282,7 @@ pub async fn tracker_stats(
                 count: r.count,
             })
             .collect(),
-        gmail_needs_reply,
+        mail_needs_reply,
         pending_followups,
     }))
 }
@@ -338,12 +338,12 @@ pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<Tracker
         r#"
         SELECT a.id AS application_id, j.id AS job_id, j.company, j.title, a.stage,
                j.tier1_score AS match_score,
-               (SELECT t.subject FROM gmail_threads t WHERE t.application_id = a.id
+               (SELECT t.subject FROM mail_threads t WHERE t.application_id = a.id
                 ORDER BY t.last_message_at DESC LIMIT 1) AS thread_subject,
-               (SELECT COUNT(*) FROM gmail_threads t WHERE t.application_id = a.id) AS thread_count,
-               EXISTS (SELECT 1 FROM gmail_threads t
+               (SELECT COUNT(*) FROM mail_threads t WHERE t.application_id = a.id) AS thread_count,
+               EXISTS (SELECT 1 FROM mail_threads t
                        WHERE t.application_id = a.id AND t.needs_reply = 1) AS threads_need_reply,
-               MAX(a.updated_at, COALESCE((SELECT MAX(t.last_message_at) FROM gmail_threads t
+               MAX(a.updated_at, COALESCE((SELECT MAX(t.last_message_at) FROM mail_threads t
                                            WHERE t.application_id = a.id), '')) AS last_activity_at,
                a.next_followup_at AS next_follow_up_at,
                COALESCE(a.notes, '') AS notes
@@ -359,7 +359,7 @@ pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<Tracker
 #[utoipa::path(
     get,
     path = "/api/tracker",
-    responses((status = 200, description = "Applications with job and Gmail activity", body = TrackerResponse)),
+    responses((status = 200, description = "Applications with job and mail activity", body = TrackerResponse)),
     tag = "tracker"
 )]
 pub async fn get_tracker(UserState(state): UserState) -> Result<Json<TrackerResponse>, AppError> {
@@ -574,15 +574,15 @@ mod tracker_tests {
             .unwrap();
         for sql in [
             "UPDATE applications SET next_followup_at = '2020-01-01T00:00:00Z'",
-            "INSERT INTO gmail_threads (id, thread_id, application_id, needs_reply) \
+            "INSERT INTO mail_threads (id, thread_id, application_id, needs_reply) \
              SELECT 't1', 'g1', id, 1 FROM applications",
-            "INSERT INTO gmail_threads (id, thread_id, application_id, needs_reply) \
+            "INSERT INTO mail_threads (id, thread_id, application_id, needs_reply) \
              VALUES ('t2', 'g2', NULL, 1)",
         ] {
             sqlx::query(sql).execute(&st.pool).await.unwrap();
         }
         let before = tracker_stats(UserState(st.clone())).await.unwrap().0;
-        assert_eq!((before.gmail_needs_reply, before.pending_followups), (2, 1));
+        assert_eq!((before.mail_needs_reply, before.pending_followups), (2, 1));
 
         sqlx::query("UPDATE jobs SET archived_at = '2026-11-01T00:00:00Z'")
             .execute(&st.pool)
@@ -602,7 +602,7 @@ mod tracker_tests {
         let after = tracker_stats(UserState(st.clone())).await.unwrap().0;
         assert!(after.by_triage_status.is_empty());
         assert!(after.by_application_stage.is_empty());
-        assert_eq!((after.gmail_needs_reply, after.pending_followups), (1, 0));
+        assert_eq!((after.mail_needs_reply, after.pending_followups), (1, 0));
     }
 
     #[tokio::test]

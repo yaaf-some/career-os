@@ -453,9 +453,9 @@ mod tests {
         assert_eq!(json["code"], "LOCAL_AI_UNAVAILABLE");
     }
 
-    /// Outside writes (Gmail Drafts) still require the confirm header; Drive export is removed and Calendar reminders are local-first CalDAV.
+    /// Confirmed email drafts save locally and require IMAP configuration (never auto-sent); Drive export is removed and Calendar reminders are local-first CalDAV.
     #[tokio::test]
-    async fn drive_export_route_is_removed_and_email_draft_keeps_confirm_header() {
+    async fn drive_export_route_is_removed_and_email_draft_uses_imap_config() {
         let (base, _, _) = serve_with(Arc::new(MockAiProvider)).await;
         let client = crate::test_client();
 
@@ -490,12 +490,9 @@ mod tests {
             .send()
             .await
             .unwrap();
-        assert_eq!(
-            draft_resp.status(),
-            reqwest::StatusCode::PRECONDITION_REQUIRED
-        );
+        assert_eq!(draft_resp.status(), reqwest::StatusCode::CONFLICT);
         let json: serde_json::Value = draft_resp.json().await.unwrap();
-        assert_eq!(json["code"], "CONFIRM_REQUIRED");
+        assert_eq!(json["code"], "MAIL_NOT_CONFIGURED");
 
         let cal_resp = client
             .post(format!("{base}/api/jobs/{job_id}/calendar-reminder"))
@@ -619,13 +616,14 @@ mod tests {
             .await
             .unwrap();
         sqlx::query(
-            "INSERT INTO gmail_threads (id, thread_id, subject, from_email, snippet, needs_reply) VALUES ('t1','g1','Coffee chat?','pat@example.org','Hi there',1)",
+            "INSERT INTO mail_threads (id, thread_id, subject, from_email, snippet, needs_reply) \
+             VALUES ('t1','<g1@example.org>','Coffee chat?','pat@example.org','Hi there',1)",
         )
         .execute(&pool)
         .await
         .unwrap();
         let linked: serde_json::Value = client
-            .put(format!("{base}/api/gmail-threads/t1/application"))
+            .put(format!("{base}/api/mail-threads/t1/application"))
             .json(&serde_json::json!({"applicationId": app_id}))
             .send()
             .await
@@ -643,25 +641,31 @@ mod tests {
             .json()
             .await
             .unwrap();
-        assert_eq!(detail["gmail_threads"][0]["subject"], "Coffee chat?");
-        assert_eq!(detail["gmail_threads"][0]["needs_reply"], true);
+        assert_eq!(detail["mail_threads"][0]["subject"], "Coffee chat?");
+        assert_eq!(detail["mail_threads"][0]["needs_reply"], true);
         let missing = client
-            .put(format!("{base}/api/gmail-threads/t1/application"))
+            .put(format!("{base}/api/mail-threads/t1/application"))
             .json(&serde_json::json!({"applicationId": "nope"}))
             .send()
             .await
             .unwrap();
         assert_eq!(missing.status(), reqwest::StatusCode::NOT_FOUND);
 
-        // AC7: sync now needs Google; an in-flight sync blocks a second one.
+        // AC7: sync/mail needs IMAP; an in-flight mail sync blocks a second one.
         let resp = client
-            .post(format!("{base}/api/sync/google"))
+            .post(format!("{base}/api/sync/mail"))
             .send()
             .await
             .unwrap();
         assert_eq!(resp.status(), reqwest::StatusCode::CONFLICT);
         let body: serde_json::Value = resp.json().await.unwrap();
-        assert_eq!(body["code"], "GOOGLE_NOT_CONNECTED");
+        assert_eq!(body["code"], "MAIL_NOT_CONFIGURED");
+        let resp_google = client
+            .post(format!("{base}/api/sync/google"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp_google.status(), reqwest::StatusCode::CONFLICT);
         let guard = state.sync_lock.lock().await;
         let err = crate::scheduler::run_google_sync(&state).await.unwrap_err();
         assert_eq!(err.status_and_code().1, "SYNC_IN_PROGRESS");

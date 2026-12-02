@@ -11,7 +11,7 @@ use career_os_api::{
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        caldav::CaldavClient, gmail::GmailClient, google_auth::GOOGLE_USERINFO_ENDPOINT,
+        caldav::CaldavClient, google_auth::GOOGLE_USERINFO_ENDPOINT, imap::ImapClient,
         scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
@@ -60,6 +60,16 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    if std::env::args()
+        .skip(1)
+        .any(|a| a == "--generate-vapid-keys")
+    {
+        let (public_key, private_key) = career_os_api::config::generate_vapid_keypair();
+        println!("VAPID_PUBLIC_KEY={public_key}");
+        println!("VAPID_PRIVATE_KEY={private_key}");
+        return Ok(());
+    }
+
     init_tracing();
     let config = Arc::new(AppConfig::from_env());
     // JOB-15: fail closed. A missing or placeholder admin login, open mode on
@@ -86,6 +96,9 @@ async fn main() -> anyhow::Result<()> {
     for problem in &config.caldav.problems {
         tracing::warn!(%problem, "CalDAV sync stays off until this setting is fixed");
     }
+    for problem in &config.imap.config_errors {
+        tracing::warn!(%problem, "Apple Mail IMAP stays off until this setting is fixed");
+    }
 
     let legacy = career_os_api::config::legacy_ai_env_set();
     if !legacy.is_empty() {
@@ -102,10 +115,11 @@ async fn main() -> anyhow::Result<()> {
         ai,
         cipher,
         scanner: ScannerClient::new(),
-        gmail: GmailClient::new(),
+        imap: ImapClient::from_config(&config.imap),
         caldav: CaldavClient::from_config(&config.caldav),
         google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
         sync_lock: Default::default(),
+        mail_sync_lock: Default::default(),
         caldav_sync_lock: Default::default(),
     };
 

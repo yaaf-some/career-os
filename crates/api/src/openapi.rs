@@ -23,6 +23,7 @@ use utoipa::OpenApi;
         (name = "profile", description = "Disk-backed candidate profile and project docs"),
         (name = "auth", description = "Google OAuth integration"),
         (name = "caldav", description = "Self-hosted Radicale CalDAV sync"),
+        (name = "mail", description = "Apple Mail IMAP sync and status (no send)"),
         (name = "settings", description = "Settings and sync run logs")
     )
 )]

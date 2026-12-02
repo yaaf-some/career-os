@@ -26,15 +26,6 @@
         "title": "Example Co interview"
       }
     ],
-    "email_draft": {
-      "body": "Tuesday works for me.",
-      "confirmed": false,
-      "gmail_draft_id": null,
-      "id": "draft-1",
-      "subject": "Re: Example Co: next steps",
-      "to_email": "recruiting@example.com",
-      "updated_at": "2026-11-24T16:00:00Z"
-    },
     "evaluations": [
       {
         "archetype": "Staff Platform Engineer",
@@ -61,18 +52,6 @@
         "report_md": "## Summary\n\nGood fit.",
         "rubric_score": null,
         "tier": "balanced"
-      }
-    ],
-    "gmail_threads": [
-      {
-        "from_email": "Recruiter <recruiting@example.com>",
-        "id": "thr-1",
-        "last_message_at": "2026-11-24T15:00:00Z",
-        "link_source": "auto",
-        "needs_reply": true,
-        "snippet": "Thanks for applying to Example Co. Are you free Tuesday?",
-        "subject": "Example Co: next steps",
-        "thread_id": "gmail-thread-1"
       }
     ],
     "job": {
@@ -126,7 +105,34 @@
       "resume_title": "Resume — Example Co",
       "tier": "deep",
       "updated_at": "2026-11-22T12:00:00Z"
-    }
+    },
+    "mail_draft": {
+      "body": "Tuesday works for me.",
+      "confirmed": false,
+      "gmail_draft_id": null,
+      "id": "draft-1",
+      "imap_message_id": null,
+      "imap_uid": null,
+      "in_reply_to": null,
+      "subject": "Re: Example Co: next steps",
+      "to_email": "recruiting@example.com",
+      "updated_at": "2026-11-24T16:00:00Z"
+    },
+    "mail_threads": [
+      {
+        "from_email": "Recruiter <recruiting@example.com>",
+        "id": "thr-1",
+        "imap_uid": 42,
+        "last_message_at": "2026-11-24T15:00:00Z",
+        "link_source": "auto",
+        "message_id": "<msg-1@example.com>",
+        "needs_reply": true,
+        "provider": "imap",
+        "snippet": "Thanks for applying to Example Co. Are you free Tuesday?",
+        "subject": "Example Co: next steps",
+        "thread_id": "mail-thread-1"
+      }
+    ]
   },
   "list": {
     "jobs": [

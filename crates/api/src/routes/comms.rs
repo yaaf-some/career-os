@@ -1,6 +1,8 @@
-//! Gmail drafts for a job (JOB-6 PR B).
-//! Gmail is **drafts only**: this module never sends mail; the user reviews and
-//! sends from Gmail.
+//! Apple Mail drafts for a job (`EVO-27a`, `ADR-011`).
+//!
+//! IMAP is **drafts only**: this module never sends email; confirmed drafts
+//! append to the user's IMAP `\Drafts` mailbox (`\Draft \Seen`) so the user
+//! can review and send from Apple Mail.
 
 use axum::{extract::Path, Json};
 use serde::Deserialize;
@@ -9,9 +11,7 @@ use utoipa::ToSchema;
 use crate::{
     db::{new_id, now_iso},
     error::AppError,
-    integrations::gmail::DraftMessage,
-    middleware::confirm::Confirm,
-    outside_writes,
+    integrations::imap::DraftMessage,
     routes::{
         contacts::is_email,
         jobs::{get_job, JobDetailResponse},
@@ -25,7 +25,7 @@ pub struct EmailDraftRequest {
     pub to: String,
     pub subject: String,
     pub body: String,
-    /// When true (and Google is connected), save it to Gmail Drafts. Never sends.
+    /// When true (and IMAP is configured), append the draft to IMAP `\Drafts`. Never sends.
     #[serde(default)]
     pub confirmed: bool,
 }
@@ -36,17 +36,16 @@ pub struct EmailDraftRequest {
     params(("id" = String, Path, description = "Job UUID")),
     request_body = EmailDraftRequest,
     responses(
-        (status = 200, description = "Draft saved (and, if confirmed, saved to Gmail Drafts; never sent)", body = JobDetailResponse),
+        (status = 200, description = "Draft saved (and, if confirmed, appended to Apple Mail Drafts; never sent)", body = JobDetailResponse),
         (status = 400, description = "Invalid recipient or too long", body = crate::error::ErrorResponse),
         (status = 404, description = "Job not found", body = crate::error::ErrorResponse),
-        (status = 409, description = "GOOGLE_NOT_CONNECTED / GOOGLE_RECONNECT_REQUIRED (draft kept locally)", body = crate::error::ErrorResponse)
+        (status = 409, description = "MAIL_NOT_CONFIGURED (draft text kept locally)", body = crate::error::ErrorResponse)
     ),
     tag = "tracker"
 )]
 pub async fn save_email_draft(
     UserState(state): UserState,
     Path(job_id): Path<String>,
-    confirm: Confirm,
     Json(req): Json<EmailDraftRequest>,
 ) -> Result<Json<JobDetailResponse>, AppError> {
     if req.subject.len() > 998 || req.body.len() > 100_000 || req.to.len() > 320 {
@@ -59,6 +58,7 @@ pub async fn save_email_draft(
     }
     let app_id = ensure_application(&state, &job_id).await?;
 
+    // Save locally first so any IMAP refusal or network error never loses the user's text.
     sqlx::query(
         r#"
         INSERT INTO email_drafts (id, application_id, to_email, subject, body, confirmed, updated_at)
@@ -76,58 +76,62 @@ pub async fn save_email_draft(
     .bind(req.to.trim())
     .bind(&req.subject)
     .bind(&req.body)
-    // Only becomes true once Gmail has this exact text.
     .bind(false)
     .bind(now_iso())
     .execute(&state.pool)
     .await?;
 
     if req.confirmed {
-        // Saved locally first, so a refusal here never loses the text. JOB-16:
-        // only the Gmail step needs the confirm header and the kill switch.
-        let idempotency_key = confirm.require()?;
-        outside_writes::ensure_google_writes(&state)?;
-        let token = state.require_google_access_token().await?;
-        let existing: Option<String> =
-            sqlx::query_scalar("SELECT gmail_draft_id FROM email_drafts WHERE application_id = ?1")
+        if !state.imap.is_configured() {
+            return Err(AppError::ConflictCode(
+                "MAIL_NOT_CONFIGURED",
+                "Configure Apple Mail (IMAP) in .env first".into(),
+            ));
+        }
+
+        let existing_uid: Option<i64> =
+            sqlx::query_scalar("SELECT imap_uid FROM email_drafts WHERE application_id = ?1")
                 .bind(&app_id)
                 .fetch_one(&state.pool)
                 .await?;
-        let msg = DraftMessage {
-            to: req.to.trim(),
-            subject: &req.subject,
-            body: &req.body,
-        };
-        // JOB-15: counts against the daily draft limit.
-        let writes = outside_writes::reserve_keyed(
-            &state,
-            outside_writes::Kind::Draft,
-            1,
-            Some(&job_id),
-            &format!("Draft: {}", req.subject),
-            idempotency_key,
+        let previous_uid = existing_uid.and_then(|u| u32::try_from(u).ok());
+
+        let reply_headers: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT message_id, references_header FROM mail_threads \
+             WHERE application_id = ?1 AND message_id IS NOT NULL \
+             ORDER BY last_message_at DESC, rowid DESC LIMIT 1",
         )
+        .bind(&app_id)
+        .fetch_optional(&state.pool)
         .await?;
-        let sent = match existing {
-            Some(id) => state.gmail.update_draft(&token, &id, &msg).await,
-            None => state.gmail.create_draft(&token, &msg).await,
-        };
-        let draft_id = match sent {
-            Ok(id) => {
-                writes
-                    .done(0, &format!("Draft: {}", req.subject), Some(&id), None)
-                    .await;
-                id
+        let (in_reply_to, references) = match reply_headers {
+            Some((Some(mid), refs)) => {
+                let chained_refs = match refs {
+                    Some(existing) if !existing.trim().is_empty() => format!("{existing} {mid}"),
+                    _ => mid.clone(),
+                };
+                (Some(mid), Some(chained_refs))
             }
-            Err(err) => {
-                writes.failed(0, &err.to_string()).await;
-                return Err(err);
-            }
+            _ => (None, None),
         };
+
+        let msg = DraftMessage {
+            to: req.to.trim().to_string(),
+            subject: req.subject.clone(),
+            body: req.body.clone(),
+            in_reply_to: in_reply_to.clone(),
+            references,
+        };
+        let appended = state.imap.append_draft(&msg, previous_uid).await?;
+
         sqlx::query(
-            "UPDATE email_drafts SET gmail_draft_id = ?1, confirmed = 1 WHERE application_id = ?2",
+            "UPDATE email_drafts \
+             SET imap_uid = ?1, imap_message_id = ?2, in_reply_to = ?3, confirmed = 1 \
+             WHERE application_id = ?4",
         )
-        .bind(&draft_id)
+        .bind(appended.uid.map(i64::from))
+        .bind(&appended.message_id)
+        .bind(&in_reply_to)
         .bind(&app_id)
         .execute(&state.pool)
         .await?;
@@ -151,73 +155,27 @@ pub struct Doc;
 mod tests {
     use std::sync::{Arc, Mutex};
 
-    use axum::{extract::Request, http::StatusCode, response::IntoResponse, Router};
-    use tokio::net::TcpListener;
-
     use super::*;
     use crate::{
         ai::MockAiProvider,
         config::AppConfig,
-        crypto::TokenCipher,
         db::init_pool,
-        integrations::{
-            gmail::GmailClient,
-            google_auth::{store_google_tokens, GoogleTokenResponse},
+        integrations::imap::{
+            tests::{loopback_config, spawn_mock_imap, MockImapServerState, MockMessage},
+            ImapClient,
         },
     };
 
-    /// Fake Gmail. Records every request line; never implements send.
-    async fn fake_google() -> (String, Arc<Mutex<Vec<String>>>) {
-        let seen: Arc<Mutex<Vec<String>>> = Arc::default();
-        let log = seen.clone();
-        let app = Router::new().fallback(move |req: Request| {
-            let log = log.clone();
-            async move {
-                let line = format!("{} {}", req.method(), req.uri().path());
-                log.lock().unwrap().push(line.clone());
-                match line.as_str() {
-                    "POST /users/me/drafts" => {
-                        axum::Json(serde_json::json!({"id": "draft-1"})).into_response()
-                    }
-                    "PUT /users/me/drafts/draft-1" => {
-                        axum::Json(serde_json::json!({"id": "draft-1"})).into_response()
-                    }
-                    _ => StatusCode::NOT_FOUND.into_response(),
-                }
-            }
-        });
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        (format!("http://{addr}"), seen)
-    }
-
-    async fn state(google_base: &str, connected: bool) -> AppState {
+    async fn state(imap_port: Option<u16>) -> AppState {
         let pool = init_pool("sqlite::memory:").await.unwrap();
         sqlx::query(
-            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('job-1','k1','https://jobs.example.com/1','Example Co','Engineer','manual')",
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) \
+             VALUES ('job-1','k1','https://jobs.example.com/1','Example Co','Engineer','manual')",
         )
         .execute(&pool)
         .await
         .unwrap();
-        let cipher =
-            TokenCipher::from_encoded_key(&TokenCipher::generate_random_key_b64()).unwrap();
-        if connected {
-            store_google_tokens(
-                &pool,
-                &cipher,
-                Some("you@example.com"),
-                &GoogleTokenResponse {
-                    access_token: "test-access".into(),
-                    refresh_token: None,
-                    expires_in: Some(3600),
-                    token_type: Some("Bearer".into()),
-                    scope: None,
-                },
-            )
-            .await
-            .unwrap();
-        }
+
         let mut st = AppState::for_test(
             pool,
             AppConfig {
@@ -226,8 +184,9 @@ mod tests {
             },
             Arc::new(MockAiProvider),
         );
-        st.cipher = Some(cipher);
-        st.gmail = GmailClient::new().with_base_url(google_base.to_string());
+        if let Some(port) = imap_port {
+            st.imap = ImapClient::from_loopback_config(loopback_config(port));
+        }
         st
     }
 
@@ -241,194 +200,109 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn email_draft_saves_locally_then_to_gmail_drafts_never_sends() {
-        let (base, seen) = fake_google().await;
-        let st = state(&base, true).await;
+    async fn email_draft_saves_locally_then_appends_to_imap_drafts_never_sends() {
+        let server_state = Arc::new(Mutex::new(MockImapServerState::default()));
+        let (port, handle) = spawn_mock_imap(Arc::clone(&server_state)).await;
+        let st = state(Some(port)).await;
 
-        // Unconfirmed: local only, no Google call.
+        // Unconfirmed: local only, no IMAP call.
         let d = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
-            Confirm::yes(),
             Json(draft(false, "v1")),
         )
         .await
         .unwrap()
         .0;
-        assert_eq!(d.email_draft.as_ref().unwrap().body, "v1");
-        assert!(d.email_draft.as_ref().unwrap().gmail_draft_id.is_none());
-        assert!(seen.lock().unwrap().is_empty());
+        let saved_v1 = d.mail_draft.as_ref().unwrap();
+        assert_eq!(saved_v1.body, "v1");
+        assert!(!saved_v1.confirmed);
+        assert!(saved_v1.imap_uid.is_none());
+        assert!(server_state.lock().unwrap().commands.is_empty());
 
-        // Confirmed: create, then update the same Gmail draft.
-        let d = save_email_draft(
+        // Seed a linked mail thread with Message-ID so confirmed draft attaches In-Reply-To.
+        let app_id = d.application.as_ref().unwrap().id.clone();
+        sqlx::query(
+            "INSERT INTO mail_threads (id, thread_id, application_id, message_id, references_header) \
+             VALUES ('mt-1', '<root@example.com>', ?1, '<latest@example.com>', '<root@example.com>')",
+        )
+        .bind(&app_id)
+        .execute(&st.pool)
+        .await
+        .unwrap();
+
+        // Confirmed: append to Drafts, then supersede on update.
+        let d2 = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
-            Confirm::yes(),
             Json(draft(true, "v2")),
         )
         .await
         .unwrap()
         .0;
+        let saved_v2 = d2.mail_draft.as_ref().unwrap();
+        assert!(saved_v2.confirmed);
+        assert!(saved_v2.imap_uid.is_some());
         assert_eq!(
-            d.email_draft.as_ref().unwrap().gmail_draft_id.as_deref(),
-            Some("draft-1")
+            saved_v2.in_reply_to.as_deref(),
+            Some("<latest@example.com>")
         );
-        let _ = save_email_draft(
+
+        let d3 = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
-            Confirm::yes(),
             Json(draft(true, "v3")),
         )
         .await
-        .unwrap();
-        let seen = seen.lock().unwrap().clone();
-        assert_eq!(
-            seen,
-            ["POST /users/me/drafts", "PUT /users/me/drafts/draft-1"]
-        );
-        assert!(seen.iter().all(|l| !l.contains("send")));
+        .unwrap()
+        .0;
+        assert_ne!(d3.mail_draft.as_ref().unwrap().imap_uid, saved_v2.imap_uid);
 
-        // Bad recipient rejected when sending to Gmail; unknown job is 404.
+        {
+            let guard = server_state.lock().unwrap();
+            assert_eq!(guard.mailboxes["Apple Drafts"].len(), 1);
+            let raw = String::from_utf8_lossy(&guard.mailboxes["Apple Drafts"][0].rfc822);
+            assert!(raw.contains("v3"));
+            assert!(raw.contains("In-Reply-To: <latest@example.com>"));
+            assert!(raw.contains("References: <root@example.com> <latest@example.com>"));
+            assert!(guard.commands.iter().all(|c| !c.contains("SEND")));
+            let _: &MockMessage = &guard.mailboxes["Apple Drafts"][0];
+        }
+
+        // Bad recipient rejected; unknown job is 404.
         let mut bad = draft(true, "x");
         bad.to = "not an email".into();
-        let err = save_email_draft(
-            UserState(st.clone()),
-            Path("job-1".into()),
-            Confirm::yes(),
-            Json(bad),
-        )
-        .await
-        .unwrap_err();
+        let err = save_email_draft(UserState(st.clone()), Path("job-1".into()), Json(bad))
+            .await
+            .unwrap_err();
         assert_eq!(err.status_and_code().1, "BAD_REQUEST");
-        let err = save_email_draft(
-            UserState(st),
-            Path("nope".into()),
-            Confirm::yes(),
-            Json(draft(false, "x")),
-        )
-        .await
-        .unwrap_err();
+
+        let err = save_email_draft(UserState(st), Path("nope".into()), Json(draft(false, "x")))
+            .await
+            .unwrap_err();
         assert_eq!(err.status_and_code().1, "NOT_FOUND");
+
+        handle.abort();
     }
 
     #[tokio::test]
-    async fn email_draft_without_google_keeps_text_and_returns_409() {
-        let (base, seen) = fake_google().await;
-        let st = state(&base, false).await;
+    async fn email_draft_without_imap_keeps_text_and_returns_409() {
+        let st = state(None).await;
         let err = save_email_draft(
             UserState(st.clone()),
             Path("job-1".into()),
-            Confirm::yes(),
             Json(draft(true, "keep me")),
         )
         .await
         .unwrap_err();
-        assert_eq!(err.status_and_code().1, "GOOGLE_NOT_CONNECTED");
-        let body: String = sqlx::query_scalar("SELECT body FROM email_drafts")
-            .fetch_one(&st.pool)
-            .await
-            .unwrap();
-        assert_eq!(body, "keep me");
-        let confirmed: bool = sqlx::query_scalar("SELECT confirmed FROM email_drafts")
-            .fetch_one(&st.pool)
-            .await
-            .unwrap();
-        assert!(!confirmed, "Gmail never got it");
-        assert!(seen.lock().unwrap().is_empty());
-    }
+        assert_eq!(err.status_and_code().1, "MAIL_NOT_CONFIGURED");
 
-    /// JOB-16: the kill switch and a missing confirm stop only the Gmail step;
-    /// the text is still saved locally.
-    #[tokio::test]
-    async fn a_refused_gmail_step_still_keeps_the_draft_text() {
-        let (base, seen) = fake_google().await;
-        let st = state(&base, true).await;
-        let mut off = st.clone();
-        let mut config = (*off.config).clone();
-        config.google.writes_enabled = false;
-        off.config = Arc::new(config);
-        let err = save_email_draft(
-            UserState(off),
-            Path("job-1".into()),
-            Confirm::yes(),
-            Json(draft(true, "kept while off")),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(err.status_and_code().1, "GOOGLE_WRITES_DISABLED");
-        let err = save_email_draft(
-            UserState(st.clone()),
-            Path("job-1".into()),
-            Confirm::default(),
-            Json(draft(true, "kept without confirm")),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(err.status_and_code().1, "CONFIRM_REQUIRED");
         let (body, confirmed): (String, bool) =
             sqlx::query_as("SELECT body, confirmed FROM email_drafts")
                 .fetch_one(&st.pool)
                 .await
                 .unwrap();
-        assert_eq!(body, "kept without confirm");
-        assert!(!confirmed, "Gmail never got it");
-        assert!(seen.lock().unwrap().is_empty());
-        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM outside_writes")
-            .fetch_one(&st.pool)
-            .await
-            .unwrap();
-        assert_eq!(rows, 0);
-    }
-
-    /// JOB-15: Gmail drafts are recorded with their outcome,
-    /// and at the daily limit nothing reaches Google.
-    #[tokio::test]
-    async fn drafts_are_recorded_and_stop_at_the_limit() {
-        let (base, seen) = fake_google().await;
-        let mut st = state(&base, true).await;
-        let mut cfg = (*st.config).clone();
-        cfg.outside_write_limits.drafts = 1;
-        st.config = Arc::new(cfg);
-
-        let _ = save_email_draft(
-            UserState(st.clone()),
-            Path("job-1".into()),
-            Confirm::yes(),
-            Json(draft(true, "Hi")),
-        )
-        .await
-        .unwrap();
-        let err = save_email_draft(
-            UserState(st.clone()),
-            Path("job-1".into()),
-            Confirm::yes(),
-            Json(draft(true, "Hi again")),
-        )
-        .await
-        .unwrap_err();
-        assert_eq!(err.status_and_code().1, "OUTSIDE_WRITE_LIMIT");
-
-        // One call reached Google; the refused one never did.
-        assert_eq!(seen.lock().unwrap().as_slice(), ["POST /users/me/drafts"]);
-        let rows: Vec<(String, String, Option<String>)> = sqlx::query_as(
-            "SELECT kind, status, target_id FROM outside_writes ORDER BY created_at",
-        )
-        .fetch_all(&st.pool)
-        .await
-        .unwrap();
-        assert_eq!(
-            rows,
-            vec![(
-                "draft".to_string(),
-                "done".to_string(),
-                Some("draft-1".to_string())
-            )]
-        );
-        // The text refused at the limit is still saved locally.
-        let body: String = sqlx::query_scalar("SELECT body FROM email_drafts")
-            .fetch_one(&st.pool)
-            .await
-            .unwrap();
-        assert_eq!(body, "Hi again");
+        assert_eq!(body, "keep me");
+        assert!(!confirmed);
     }
 }

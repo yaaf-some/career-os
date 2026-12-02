@@ -142,15 +142,15 @@ pub struct JobDetailResponse {
     pub application: Option<ApplicationRecord>,
     /// Latest tailor run metadata + grounded bullets (EVO-25), if tailored.
     pub latest_tailor: Option<TailorRunSummary>,
-    /// Gmail threads linked to the application (newest first).
-    pub gmail_threads: Vec<GmailThreadRecord>,
+    /// Mail threads linked to the application (newest first).
+    pub mail_threads: Vec<MailThreadRecord>,
     /// Calendar events linked to the application (soonest first).
     pub calendar_events: Vec<CalendarEventRecord>,
-    pub email_draft: Option<EmailDraftRecord>,
+    pub mail_draft: Option<EmailDraftRecord>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
-pub struct GmailThreadRecord {
+pub struct MailThreadRecord {
     pub id: String,
     pub thread_id: String,
     pub subject: Option<String>,
@@ -159,6 +159,9 @@ pub struct GmailThreadRecord {
     pub needs_reply: bool,
     pub last_message_at: Option<String>,
     pub link_source: String,
+    pub provider: String,
+    pub imap_uid: Option<i64>,
+    pub message_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
@@ -183,6 +186,9 @@ pub struct EmailDraftRecord {
     pub body: String,
     pub confirmed: bool,
     pub gmail_draft_id: Option<String>,
+    pub imap_uid: Option<i64>,
+    pub imap_message_id: Option<String>,
+    pub in_reply_to: Option<String>,
     pub updated_at: String,
 }
 
@@ -398,13 +404,13 @@ pub async fn get_job(
         updated_at: row.updated_at,
     });
 
-    let (gmail_threads, calendar_events, email_draft) = match &application {
+    let (mail_threads, calendar_events, mail_draft) = match &application {
         Some(app) => (
-            sqlx::query_as::<_, GmailThreadRecord>(
+            sqlx::query_as::<_, MailThreadRecord>(
                 r#"
                 SELECT id, thread_id, subject, from_email, snippet, needs_reply,
-                       last_message_at, link_source
-                FROM gmail_threads
+                       last_message_at, link_source, provider, imap_uid, message_id
+                FROM mail_threads
                 WHERE application_id = ?1
                 ORDER BY last_message_at DESC
                 "#,
@@ -425,7 +431,8 @@ pub async fn get_job(
             .await?,
             sqlx::query_as::<_, EmailDraftRecord>(
                 r#"
-                SELECT id, to_email, subject, body, confirmed, gmail_draft_id, updated_at
+                SELECT id, to_email, subject, body, confirmed, gmail_draft_id,
+                       imap_uid, imap_message_id, in_reply_to, updated_at
                 FROM email_drafts
                 WHERE application_id = ?1
                 "#,
@@ -442,9 +449,9 @@ pub async fn get_job(
         evaluations,
         application,
         latest_tailor,
-        gmail_threads,
+        mail_threads,
         calendar_events,
-        email_draft,
+        mail_draft,
     }))
 }
 
@@ -824,15 +831,18 @@ mod tests {
                 created_at: "2026-11-22T12:00:00Z".into(),
                 updated_at: Some("2026-11-22T12:00:00Z".into()),
             }),
-            gmail_threads: vec![GmailThreadRecord {
+            mail_threads: vec![MailThreadRecord {
                 id: "thr-1".into(),
-                thread_id: "gmail-thread-1".into(),
+                thread_id: "mail-thread-1".into(),
                 subject: Some("Example Co: next steps".into()),
                 from_email: Some("Recruiter <recruiting@example.com>".into()),
                 snippet: Some("Thanks for applying to Example Co. Are you free Tuesday?".into()),
                 needs_reply: true,
                 last_message_at: Some("2026-11-24T15:00:00Z".into()),
                 link_source: "auto".into(),
+                provider: "imap".into(),
+                imap_uid: Some(42),
+                message_id: Some("<msg-1@example.com>".into()),
             }],
             calendar_events: vec![CalendarEventRecord {
                 id: "evt-1".into(),
@@ -846,13 +856,16 @@ mod tests {
                 source: "gcal".into(),
                 sync_state: "synced".into(),
             }],
-            email_draft: Some(EmailDraftRecord {
+            mail_draft: Some(EmailDraftRecord {
                 id: "draft-1".into(),
                 to_email: "recruiting@example.com".into(),
                 subject: "Re: Example Co: next steps".into(),
                 body: "Tuesday works for me.".into(),
                 confirmed: false,
                 gmail_draft_id: None,
+                imap_uid: None,
+                imap_message_id: None,
+                in_reply_to: None,
                 updated_at: "2026-11-24T16:00:00Z".into(),
             }),
         }

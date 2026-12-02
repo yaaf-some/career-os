@@ -11,6 +11,7 @@ pub mod files;
 pub mod health;
 pub mod job_edit;
 pub mod jobs;
+pub mod mail;
 pub mod profile;
 pub mod profile_docs;
 pub mod rules;
@@ -52,6 +53,7 @@ route_modules!(
     health,
     job_edit,
     jobs,
+    mail,
     outside_writes,
     profile,
     profile_docs,
