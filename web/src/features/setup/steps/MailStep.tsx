@@ -1,6 +1,6 @@
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
-import { Button, Input, Notice } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { useUnlock } from '../unlock';
 import {
   CheckFailed,
@@ -13,6 +13,7 @@ import {
 } from '../integrations';
 import { Field, StepFrame } from '../StepFrame';
 import type { WizardDraft } from '../draft';
+import { AppPasswordField, EmailInput, ImapServerFields, MailConnectedNotice } from '../fields';
 
 function loginFor(email: string, form: 'address' | 'local-part' | undefined): string {
   if (form === 'local-part') return email.split('@')[0] ?? email;
@@ -137,13 +138,7 @@ export function MailStep({
       onBack={onBack}
     >
       <Field label="Email address" hint="Only the part after the @ is used to look up your server.">
-        <Input
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
+        <EmailInput
           value={draft.email}
           onChange={(e) => update({ email: e.target.value, detected: null, manual: false })}
         />
@@ -163,20 +158,10 @@ export function MailStep({
               Could not find settings for this address. Enter your server below.
             </Notice>
           )}
-          <Field
-            label="App password"
-            hint="Not your normal password. Pasting works; spaces are removed."
-          >
-            <Input
-              type="password"
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={draft.appPassword}
-              onChange={(e) => update({ appPassword: e.target.value.replace(/\s+/g, '') })}
-            />
-          </Field>
+          <AppPasswordField
+            value={draft.appPassword}
+            onChange={(appPassword) => update({ appPassword })}
+          />
           {detected?.appPassword ? (
             <a
               href={detected.appPassword.url}
@@ -189,35 +174,14 @@ export function MailStep({
             </a>
           ) : null}
           {showServer || draft.manual ? (
-            <div className="space-y-3 rounded-md bg-raised p-3">
-              <Field label="Mail server">
-                <Input
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={draft.imapHost}
-                  onChange={(e) => update({ imapHost: e.target.value })}
-                />
-              </Field>
-              <Field label="Port">
-                <Input
-                  inputMode="numeric"
-                  value={draft.imapPort}
-                  onChange={(e) => update({ imapPort: e.target.value })}
-                />
-              </Field>
-              <Field label="User name">
-                <Input
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  value={draft.imapUser}
-                  onChange={(e) => update({ imapUser: e.target.value })}
-                />
-              </Field>
-            </div>
+            <ImapServerFields
+              host={draft.imapHost}
+              port={draft.imapPort}
+              user={draft.imapUser}
+              onHost={(imapHost) => update({ imapHost })}
+              onPort={(imapPort) => update({ imapPort })}
+              onUser={(imapUser) => update({ imapUser })}
+            />
           ) : (
             <Button variant="link" size="sm" onClick={() => setShowServer(true)}>
               Edit server details
@@ -227,10 +191,7 @@ export function MailStep({
       ) : null}
 
       {report?.ok ? (
-        <Notice tone="success">
-          Connected. Drafts go to {report.draftsFolder ?? 'Drafts'}; sent mail is read from{' '}
-          {report.sentFolder ?? 'Sent'}.
-        </Notice>
+        <MailConnectedNotice report={report} />
       ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
     </StepFrame>
