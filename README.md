@@ -14,8 +14,8 @@ flowchart LR
     App -->|http://scanner:8081| Scanner["career-os-scanner (Docker)\nATS & Portal Scanner"]
     App -->|http://host.docker.internal:11434| Ollama["Ollama (macOS host / launchd)\nlocal model, loopback only"]
     App -->|OAuth2 / encrypted tokens| Google["Google OAuth\n(legacy, removed in EVO-27b)"]
-    App -->|http://radicale:5232| Radicale["career-os-radicale (Docker)\nCalDAV Server"]
-    Apple["Apple Calendar & Reminders"] -->|HTTPS Tailnet :5232| Radicale
+    App -->|http://rustical:4000| RustiCal["career-os-rustical (Docker)\nCalDAV Server"]
+    Apple["Apple Calendar & Reminders"] -->|HTTPS Tailnet :5232| RustiCal
 ```
 
 ## Key Features
@@ -96,19 +96,23 @@ App settings (`.env`):
 
 After changing a model or prompt, the bench compares answers against a golden set: see `crates/api/prompts/README.md`.
 
-### 4. Apple Calendar & Reminders (Radicale CalDAV) & Google OAuth (optional)
+### 4. Apple Calendar & Reminders (RustiCal CalDAV) & Google OAuth (optional)
 
-**Apple Calendar & Reminders via Radicale CalDAV:**
+**Apple Calendar & Reminders via RustiCal CalDAV:**
 
-The setup wizard can make the calendar login for you and offer an Apple profile that adds Calendar and Reminders in one tap. The manual route, for `.env` users:
+RustiCal ([lennart-k/rustical](https://github.com/lennart-k/rustical), AGPL-3.0, run unmodified as its own container) is one static binary with no shell. The setup wizard's Calendar step walks through this; the same steps by hand:
 
-1. Set `RADICALE_URL=http://radicale:5232`, `RADICALE_USERNAME`, `RADICALE_PASSWORD`, and optional `RADICALE_PUBLIC_URL=https://your-mac-mini.your-tailnet.ts.net:5232` in `.env`.
-2. Start the stack and initialize Radicale auth (idempotent, never prints secrets):
+1. Start the stack, then make the login on the Mac that hosts it (idempotent, replaces the token when repeated, never prints it):
    ```bash
-   ./scripts/radicale-init.sh
+   docker compose -p career-os up -d
+   ./scripts/rustical-init.sh
    tailscale serve --bg --https=5232 http://127.0.0.1:5232
    ```
-3. In macOS or iOS **System Settings → Internet Accounts → Add Other Account → CalDAV Account**, enter `https://your-mac-mini.your-tailnet.ts.net:5232` (Manual) with your Radicale username and password, with both Calendars (`interviews`) and Reminders (`followups`) enabled. Career OS syncs automatically every 15 minutes (`CALDAV_SYNC_INTERVAL_MINUTES`) or immediately via Settings → **Sync now**.
+   The script makes a calendar user with no password, makes an app token, and gives both to the app, which keeps the token sealed. Optional: `CALDAV_USER` (default `career_os`) and `CALDAV_PUBLIC_URL=https://your-mac-mini.your-tailnet.ts.net:5232`.
+2. On your iPhone or Mac, open Career OS over the tailnet address, unlock with your passkey, and download the **calendar profile** from the wizard's Calendar step or Settings. Installing it adds Calendar (`interviews`) and Reminders (`followups`) in one go. On iPhone, install it from Safari: iOS does not install profiles from the Home Screen app.
+3. Career OS syncs every 15 minutes (`CALDAV_SYNC_INTERVAL_MINUTES`) or immediately via Settings → **Sync now**.
+
+Upgrading from the old Radicale setup: after `docker compose up -d`, run `./scripts/rustical-init.sh`. The first sync sees a new server and pushes every event and follow-up again; nothing is deleted. The old `radicale_data` volume is kept until you remove it.
 
 **Apple Mail (IMAP), alerts and the morning digest:**
 
@@ -122,7 +126,7 @@ The setup wizard can make the calendar login for you and offer an Apple profile 
 
 1. In your Google Cloud project (`Career-Ops`), keep the OAuth consent screen intentionally in **Testing mode** (add yourself as a test user; the PWA surfaces a 7-day countdown and `<24h` 1-click reconnect pill).
 2. Add your callback URL (`https://your-mac-mini.your-tailnet.ts.net/api/auth/google/callback` or `http://localhost:8080/api/auth/google/callback` for local dev) to Authorized Redirect URIs.
-3. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Mail no longer goes through Google (see Apple Mail above), so you can skip this step. Profile docs, project write-ups, tailoring, and PDF export run locally inside Career OS without Google Drive, and Calendar & Reminders sync via Radicale CalDAV above.
+3. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Mail no longer goes through Google (see Apple Mail above), so you can skip this step. Profile docs, project write-ups, tailoring, and PDF export run locally inside Career OS without Google Drive, and Calendar & Reminders sync via RustiCal CalDAV above.
 
 Optional Linear ops: set `LINEAR_API_KEY` and `LINEAR_TEAM_ID` (team UUID) and moving a job to **Applied** creates one Linear issue titled `Applied: <role> @ <company>` with the posting URL. Then restart:
 

@@ -377,10 +377,13 @@ pub async fn push_or_delete_todo_best_effort(state: &AppState, todo_id: &str) {
 
 /// Runs a full bidirectional Radicale CalDAV sync and records the result in `caldav_sync_runs`.
 pub async fn sync_caldav(state: &AppState) -> Result<CaldavSyncRunRecord, AppError> {
+    // A login saved from the host (`career-os-api --set-caldav`) is written by
+    // another process, so look at the saved settings before every run.
+    state.reload_integrations().await?;
     if !state.caldav().is_configured() {
         return Err(AppError::ConflictCode(
             "CALDAV_NOT_CONFIGURED",
-            "Radicale CalDAV is not configured; set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD".into(),
+            "CalDAV is not configured; run scripts/rustical-init.sh, or set RADICALE_URL, RADICALE_USERNAME, and RADICALE_PASSWORD".into(),
         ));
     }
     let Ok(_guard) = state.caldav_sync_lock.try_lock() else {
@@ -1749,5 +1752,38 @@ mod tests {
             .await
             .unwrap()
             .is_some());
+    }
+
+    #[tokio::test]
+    async fn a_login_saved_by_another_process_is_used_by_the_next_sync() {
+        // The app started with no CalDAV login; the host script saves one afterwards.
+        let state = AppState::for_test(
+            init_pool("sqlite::memory:").await.unwrap(),
+            AppConfig {
+                scheduler_enabled: false,
+                ..AppConfig::default()
+            },
+            Arc::new(MockAiProvider),
+        );
+        assert!(!state.caldav().is_configured());
+        crate::onboarding::caldav::save_login(
+            &state.pool,
+            &state.secrets,
+            "career_os",
+            "df82_iH5CHeW9e26z8VDkaTCNox27WqcatQdQsVdVYKQOsg9m2NmJjt",
+            None,
+        )
+        .await
+        .unwrap();
+        // It may fail to reach the server, but it must no longer say "not configured".
+        let result = sync_caldav(&state).await;
+        assert!(
+            !matches!(
+                result,
+                Err(AppError::ConflictCode("CALDAV_NOT_CONFIGURED", _))
+            ),
+            "{result:?}"
+        );
+        assert!(state.caldav().is_configured());
     }
 }

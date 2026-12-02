@@ -18,7 +18,7 @@ assert_eq "ai-bridge crate" "security rust ai-bridge docker-app" "$(stacks crate
 assert_eq "web change builds the app image" "security web docker-app" "$(stacks web/src/App.tsx)"
 assert_eq "scanner change builds the scanner image" "security scanner docker-scanner" "$(stacks scanner/src/server.mjs)"
 assert_eq "compose change scans every image" "security docker-app docker-scanner docker-thirdparty" "$(stacks docker-compose.yml)"
-assert_eq "trivy ignore files scan third-party images" "security ai-bridge docker-thirdparty" "$(stacks deploy/trivy/radicale.trivyignore)"
+assert_eq "trivy ignore files scan third-party images" "security ai-bridge docker-thirdparty" "$(stacks deploy/trivy/litestream.trivyignore)"
 assert_eq "workflow change lints workflows" "security workflows" "$(stacks .github/workflows/x.yml)"
 assert_eq "script change runs the script tests" "security scripts" "$(stacks scripts/ci-local.sh)"
 
