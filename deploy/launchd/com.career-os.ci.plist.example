@@ -23,7 +23,8 @@
 
   <key>EnvironmentVariables</key>
   <dict>
-    <!-- cargo/rustup, node, gh, trivy, gitleaks: Homebrew; docker: OrbStack. -->
+    <!-- cargo/rustup, gh, trivy, gitleaks (and fallback node@26): Homebrew; docker: OrbStack.
+         ci-local.sh pins Node 26 ahead of Homebrew from fnm (~/.local/share/fnm) or /opt/homebrew/opt/node@26/bin. -->
     <key>PATH</key>
     <string>/opt/homebrew/opt/rustup/bin:/Users/your-user/.orbstack/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
   </dict>

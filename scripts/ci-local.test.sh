@@ -94,6 +94,76 @@ assert_eq "merge: running gate is refused" "1" "$(merge_run FAKE_GATE_STATE=pend
 assert_eq "merge: closed PR is refused" "1" "$(merge_run FAKE_GATE_STATE=success FAKE_PR_STATE=MERGED)"
 assert_eq "merge: draft PR is refused" "1" "$(merge_run FAKE_GATE_STATE=success FAKE_DRAFT=true)"
 
+# --- Node 26 pinning and verification ----------------------------------------
+make_fake_node() { # dir version -> creates executable $dir/node printing $version
+  mkdir -p "$1"
+  cat >"$1/node" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' '$2'
+EOF
+  chmod +x "$1/node"
+}
+
+node_tmp="$tmp/node"
+make_fake_node "$node_tmp/n26/bin" "v26.13.1"
+make_fake_node "$node_tmp/n26_14/bin" "v26.14.0"
+make_fake_node "$node_tmp/n27/bin" "v27.0.0-alpha.0.1.0"
+make_fake_node "$node_tmp/n260/bin" "v260.0.0"
+mkdir -p "$node_tmp/empty"
+
+assert_eq "require_node_26: v26.13.1 passes" "0" "$(PATH="$node_tmp/n26/bin:/usr/bin:/bin" require_node_26 >/dev/null 2>&1; echo $?)"
+assert_eq "require_node_26: logs version on pass" "Using Node v26.13.1 ($node_tmp/n26/bin/node)" "$(PATH="$node_tmp/n26/bin:/usr/bin:/bin" require_node_26 2>/dev/null)"
+assert_eq "require_node_26: v26.14.0 passes" "0" "$(PATH="$node_tmp/n26_14/bin:/usr/bin:/bin" require_node_26 >/dev/null 2>&1; echo $?)"
+assert_eq "require_node_26: v27.0.0-alpha.0.1.0 fails" "1" "$(PATH="$node_tmp/n27/bin:/usr/bin:/bin" require_node_26 >/dev/null 2>&1; echo $?)"
+assert_eq "require_node_26: writes failure to stderr" "1" "$(err="$(PATH="$node_tmp/n27/bin:/usr/bin:/bin" require_node_26 2>&1 >/dev/null)"; [ -n "$err" ] && echo 1 || echo 0)"
+assert_eq "require_node_26: v260.0.0 fails" "1" "$(PATH="$node_tmp/n260/bin:/usr/bin:/bin" require_node_26 >/dev/null 2>&1; echo $?)"
+assert_eq "require_node_26: missing node fails" "1" "$(PATH="$node_tmp/empty:/usr/bin:/bin" require_node_26 >/dev/null 2>&1; echo $?)"
+assert_eq "check_web: fails fast under Node 27" "1" "$(PATH="$node_tmp/n27/bin:/usr/bin:/bin" check_web >/dev/null 2>&1; echo $?)"
+assert_eq "check_scanner: fails fast under Node 27" "1" "$(PATH="$node_tmp/n27/bin:/usr/bin:/bin" check_scanner >/dev/null 2>&1; echo $?)"
+
+fnm_pref="$node_tmp/fnm-pref"
+make_fake_node "$fnm_pref/node-versions/v26.13.1/installation/bin" "v26.13.1"
+make_fake_node "$fnm_pref/node-versions/v26.14.0/installation/bin" "v26.14.0"
+make_fake_node "$fnm_pref/node-versions/v27.0.0-alpha.0.1.0/installation/bin" "v27.0.0-alpha.0.1.0"
+brew_26="$node_tmp/brew/opt/node@26/bin"
+make_fake_node "$brew_26" "v26.14.0"
+
+assert_eq "pin_node_26_path: prefers fnm v26.13.1 over newer v26 and v27" \
+  "$fnm_pref/node-versions/v26.13.1/installation/bin:/opt/homebrew/bin:/usr/bin" \
+  "$(pin_node_26_path "/opt/homebrew/bin:/usr/bin" "$fnm_pref" "$brew_26")"
+
+assert_eq "pin_node_26_path: respects FNM_DIR when fnm_dir arg omitted" \
+  "$fnm_pref/node-versions/v26.13.1/installation/bin:/opt/homebrew/bin:/usr/bin" \
+  "$(FNM_DIR="$fnm_pref" pin_node_26_path "/opt/homebrew/bin:/usr/bin")"
+
+home_fnm="$node_tmp/home/.local/share/fnm"
+make_fake_node "$home_fnm/node-versions/v26.13.1/installation/bin" "v26.13.1"
+assert_eq "pin_node_26_path: defaults to HOME/.local/share/fnm when FNM_DIR is unset" \
+  "$home_fnm/node-versions/v26.13.1/installation/bin:/opt/homebrew/bin:/usr/bin" \
+  "$(env -u FNM_DIR HOME="$node_tmp/home" bash -c 'source scripts/ci-local.sh; pin_node_26_path "/opt/homebrew/bin:/usr/bin"')"
+
+assert_eq "pin_node_26_path: promotes v26.13.1 ahead of /opt/homebrew/bin without duplicate" \
+  "$fnm_pref/node-versions/v26.13.1/installation/bin:/opt/homebrew/bin:/usr/bin" \
+  "$(pin_node_26_path "/opt/homebrew/bin:$fnm_pref/node-versions/v26.13.1/installation/bin:/usr/bin" "$fnm_pref" "$brew_26")"
+
+fnm_newest="$node_tmp/fnm-newest"
+make_fake_node "$fnm_newest/node-versions/v26.9.0/installation/bin" "v26.9.0"
+make_fake_node "$fnm_newest/node-versions/v26.14.0/installation/bin" "v26.14.0"
+make_fake_node "$fnm_newest/node-versions/v27.0.0-alpha.0.1.0/installation/bin" "v27.0.0-alpha.0.1.0"
+assert_eq "pin_node_26_path: falls back to newest fnm v26.* via version sort" \
+  "$fnm_newest/node-versions/v26.14.0/installation/bin:/opt/homebrew/bin:/usr/bin" \
+  "$(pin_node_26_path "/opt/homebrew/bin:/usr/bin" "$fnm_newest" "$brew_26")"
+
+fnm_v27_only="$node_tmp/fnm-v27"
+make_fake_node "$fnm_v27_only/node-versions/v27.0.0-alpha.0.1.0/installation/bin" "v27.0.0-alpha.0.1.0"
+assert_eq "pin_node_26_path: falls back to brew node@26 when fnm has no v26" \
+  "$brew_26:/opt/homebrew/bin:/usr/bin" \
+  "$(pin_node_26_path "/opt/homebrew/bin:/usr/bin" "$fnm_v27_only" "$brew_26")"
+
+assert_eq "pin_node_26_path: leaves PATH unchanged when no Node 26 exists" \
+  "/opt/homebrew/bin:/usr/bin" \
+  "$(pin_node_26_path "/opt/homebrew/bin:/usr/bin" "$fnm_v27_only" "$node_tmp/missing-brew")"
+
 # --- queue.sh: heavy runs take turns with the gate ---------------------------
 qlock="$(mktemp -d)/lock"
 qlog="$(mktemp)"
