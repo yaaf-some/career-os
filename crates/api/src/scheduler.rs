@@ -126,6 +126,49 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
+    // Once a day at SMTP_DIGEST_UTC: the owner-only morning digest.
+    if state.smtp.is_some() && state.config.smtp.digest_enabled {
+        let st = state.clone();
+        let mut rx = shutdown_rx.clone();
+        tokio::spawn(async move {
+            let mut ticker = interval(Duration::from_secs(60));
+            ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            let mut done_day = None;
+            let mut failures = (None, 0u8, chrono::Utc::now());
+            loop {
+                tokio::select! {
+                    _ = ticker.tick() => {
+                        let now = chrono::Utc::now();
+                        let day = now.date_naive();
+                        if done_day == Some(day)
+                            || !crate::digest::is_due(now, st.config.smtp.digest_utc_minute)
+                        {
+                            continue;
+                        }
+                        // Up to 3 tries a day, 10 minutes apart.
+                        let (failed_day, count, retry_at) = failures;
+                        if failed_day == Some(day) && (count >= 3 || now < retry_at) {
+                            continue;
+                        }
+                        match crate::digest::run_daily_digest(&st, now).await {
+                            Ok(_) => done_day = Some(day),
+                            Err(err) => {
+                                let count = if failed_day == Some(day) { count + 1 } else { 1 };
+                                failures = (Some(day), count, now + chrono::Duration::minutes(10));
+                                tracing::warn!(error = %err, attempt = count, "morning digest failed");
+                            }
+                        }
+                    }
+                    _ = rx.changed() => {
+                        if *rx.borrow() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     // Hourly: fast batched triage scoring
     {
         let st = state.clone();
