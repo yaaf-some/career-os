@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import { EMPTY_DRAFT, type WizardDraft } from './draft';
 import { AlertsStep } from './steps/AlertsStep';
+import { CalendarStep } from './steps/CalendarStep';
 import { DigestStep } from './steps/DigestStep';
 import { DoneStep } from './steps/DoneStep';
 import { MailStep } from './steps/MailStep';
@@ -14,6 +15,7 @@ const STEPS = [
   { id: 'mail', label: 'Mail' },
   { id: 'digest', label: 'Morning email' },
   { id: 'alerts', label: 'Alerts' },
+  { id: 'calendar', label: 'Calendar' },
   { id: 'done', label: 'Done' },
 ] as const;
 
@@ -91,6 +93,7 @@ export function SetupView() {
           <DigestStep draft={draft} update={update} onNext={next} onSkip={next} onBack={back} />
         ) : null}
         {step === 'alerts' ? <AlertsStep onNext={next} onSkip={next} onBack={back} /> : null}
+        {step === 'calendar' ? <CalendarStep onNext={next} onSkip={next} onBack={back} /> : null}
         {step === 'done' ? <DoneStep onFinish={home} onBack={back} /> : null}
       </main>
     </div>

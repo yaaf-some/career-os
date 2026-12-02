@@ -57,6 +57,8 @@ test('a phone sets up a passkey, then unlock gates the settings', async ({ page 
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'Alerts on this phone' })).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(page.getByRole('heading', { name: 'Calendar and reminders' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect(page.getByRole('heading', { name: 'You are set' })).toBeVisible();
   await expect(page.getByRole('main').getByText('Passkey', { exact: true })).toBeVisible();
 

@@ -74,3 +74,5 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 - [ ] `docs/adr/ADR-012-onboarding-and-secrets.md`, `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, README setup section, `.env.example`, `project/STATE.md`.
 - [ ] Rollout notes: backup first (`scripts/backup-db.sh`), run the wizard on the live stack, then remove the hand-set values from `.env` once the app shows them as "set".
 - Verify: link check by reading; PII scan including untracked files.
+
+- P5c (Calendar step): wizard step 5 calls `POST /api/integrations/caldav/provision`, shows the Mac `tailscale serve` command with Copy, links the `.mobileconfig` profile, and warns in the installed app that iOS installs profiles from Safari. Done row added. Needs PR #112 on main to work live.

@@ -14,6 +14,7 @@ import { EMPTY_DRAFT, type WizardDraft } from '@/features/setup/draft';
 import { FirstRunOffer } from '@/features/setup/FirstRunOffer';
 import { SETUP_DISMISSED_KEY } from '@/features/setup/SetupView';
 import { AlertsStep } from '@/features/setup/steps/AlertsStep';
+import { CalendarStep } from '@/features/setup/steps/CalendarStep';
 import { DigestStep, localTimeToUtc } from '@/features/setup/steps/DigestStep';
 import { DoneStep } from '@/features/setup/steps/DoneStep';
 import { MailStep } from '@/features/setup/steps/MailStep';
@@ -382,7 +383,7 @@ describe('DoneStep', () => {
     });
     renderStep(<DoneStep onFinish={vi.fn()} onBack={vi.fn()} />);
     await waitFor(() => expect(screen.getAllByText('On')).toHaveLength(2));
-    expect(screen.getAllByText('Skipped')).toHaveLength(2);
+    expect(screen.getAllByText('Skipped')).toHaveLength(3);
   });
 });
 
@@ -415,5 +416,45 @@ describe('FirstRunOffer', () => {
     stubFetch({ 'GET /api/setup/status': () => json(STATUS) });
     renderOffer();
     await waitFor(() => expect(screen.queryByTestId('first-run-offer')).toBeNull());
+  });
+});
+
+describe('CalendarStep', () => {
+  const caldav = (configured: boolean) => ({
+    groups: [{ name: 'caldav', configured, savedInApp: configured, secretsLocked: false, problems: [], settings: [] }],
+  });
+
+  it('makes the login, shows the Mac command and links the profile', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const onNext = vi.fn();
+    const calls = stubFetch({
+      'GET /api/integrations': () => json(caldav(false)),
+      'POST /api/integrations/caldav/provision': () =>
+        json({
+          ...caldav(true),
+          publicUrl: 'https://career.example.ts.net:5232',
+          tailscaleCommand: 'tailscale serve --bg --https=5232 http://127.0.0.1:5232',
+        }),
+    });
+    renderStep(<CalendarStep onNext={onNext} onSkip={vi.fn()} onBack={vi.fn()} />);
+
+    await tap('Make calendar login');
+    expect(await screen.findByText(/tailscale serve --bg --https=5232/)).toBeTruthy();
+    expect(
+      (screen.getByRole('link', { name: 'Download calendar profile' }) as HTMLAnchorElement).getAttribute('href'),
+    ).toBe('/api/integrations/caldav/profile.mobileconfig');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy command' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('tailscale serve --bg --https=5232 http://127.0.0.1:5232'));
+    await tap('Continue');
+    expect(onNext).toHaveBeenCalled();
+    expect(calls.filter((c) => c.url === '/api/integrations/caldav/provision')).toHaveLength(1);
+  });
+
+  it('offers the profile when a login already exists', async () => {
+    stubFetch({ 'GET /api/integrations': () => json(caldav(true)) });
+    renderStep(<CalendarStep onNext={vi.fn()} onSkip={vi.fn()} onBack={vi.fn()} />);
+    expect(await screen.findByRole('link', { name: 'Download calendar profile' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Make calendar login' })).toBeNull();
   });
 });
