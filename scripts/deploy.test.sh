@@ -10,10 +10,24 @@ assert_eq() { # name expected actual
 }
 
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+# Background processes a test starts (the decoy, the lock holder) die on every exit
+# path: the end, an interrupt, or a signal. A failed assertion does not exit, so the
+# end of the run covers it.
+decoy="" holder=""
+# shellcheck disable=SC2329 # run by the EXIT trap below
+cleanup() {
+  [ -n "$decoy" ] && kill "$decoy" 2>/dev/null
+  [ -n "$holder" ] && kill "$holder" 2>/dev/null
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 fakebin="$tmp/bin"
 mkdir -p "$fakebin"
 export CAREER_OS_CI_HOME="$tmp/ci-home" CAREER_OS_CI_LOCK="$tmp/lock" CAREER_OS_LOCK_POLL=1
+# A deploy that finds the lock held gives up after this many seconds instead of hanging.
+export CAREER_OS_LOCK_MAX_WAIT=60
 
 # --- fakes ---------------------------------------------------------------------
 # State lives in $FAKE_STATE: tags/<name> = image id, running/<svc> = image id the
@@ -115,6 +129,14 @@ chmod +x "$tmp/work/scripts/backup-db.sh"
   git checkout -q -b main && git add . && git commit -q -m base && git push -q origin main
 ) >/dev/null 2>&1
 work="$tmp/work"
+# A commit on origin's main, made in a scratch clone: push_upstream NAME FILE TEXT
+push_upstream() {
+  git clone -q "$tmp/origin.git" "$tmp/$1" 2>/dev/null
+  (cd "$tmp/$1" && git config user.email a@example.com && git config user.name t &&
+    echo "$3" >>"$2" && git add -A && git commit -q -m "upstream $1" && git push -q origin main) >/dev/null 2>&1
+}
+# 1-based line number of the first match of PATTERN in FILE (empty when none)
+line_of() { grep -n -- "$1" "$2" | head -n 1 | cut -d: -f1; }
 
 # --- scenario runner -----------------------------------------------------------
 reset_state() {
@@ -254,6 +276,30 @@ assert_eq "tag failure: nothing restarted" "0" "$(calls_matching 'compose .* up 
 assert_eq "tag failure: the CI lock is released" "yes" "$(lock_gone)"
 assert_eq "tag failure: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
 
+# 5c. the rollback's retag fails: ROLLBACK FAILED names the image, the restore hint, non-zero
+reset_state
+FAKE_BAD_IDS="sha256:new"
+FAKE_TAG_FAIL=ghcr.io/x/career-os-app:latest
+assert_eq "rollback retag failure: non-zero exit" "1" "$(deploy --slug retag)"
+assert_eq "rollback retag failure: names the image it could not retag" "yes" "$(has "ROLLBACK FAILED: could not retag ghcr.io/x/career-os-app:latest" "$tmp/out")"
+assert_eq "rollback retag failure: prints the restore hint" "yes" "$(has "cp /b/" "$tmp/out")"
+assert_eq "rollback retag failure: no rollback up was attempted" "1" "$(calls_matching 'compose .* up ')"
+assert_eq "rollback retag failure: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "rollback retag failure: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
+
+# 5d. the build fails and the compose names cannot be put back: BUILD FAILED, then the
+# retag failure is reported with the restore hint, non-zero, nothing restarted, lock released
+reset_state
+FAKE_BUILD_FAIL=scanner
+FAKE_TAG_FAIL=ghcr.io/x/career-os-scanner:latest
+assert_eq "build failure, retag fails: non-zero exit" "1" "$(deploy --slug bfretag)"
+assert_eq "build failure, retag fails: says the build failed" "yes" "$(has "BUILD FAILED" "$tmp/out")"
+assert_eq "build failure, retag fails: names the image it could not retag" "yes" "$(has "ROLLBACK FAILED: could not retag ghcr.io/x/career-os-scanner:latest" "$tmp/out")"
+assert_eq "build failure, retag fails: prints the restore hint" "yes" "$(has "cp /b/" "$tmp/out")"
+assert_eq "build failure, retag fails: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
+assert_eq "build failure, retag fails: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "build failure, retag fails: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
+
 # 6. a failed backup stops before any tag or build
 reset_state
 DEPLOY_BACKUP_CMD='echo no space left; exit 1'
@@ -295,6 +341,60 @@ git clone -q "$tmp/origin.git" "$tmp/other" 2>/dev/null
 assert_eq "behind origin: fast-forwards and deploys" "0" "$(deploy)"
 assert_eq "behind origin: says it fast-forwarded" "yes" "$(has "fast-forwarding" "$tmp/out")"
 assert_eq "behind origin: checkout now matches origin/main" "$(git -C "$work" rev-parse origin/main)" "$(git -C "$work" rev-parse HEAD)"
+
+# 7b. the update changes scripts/deploy.sh: the run re-executes the new script once,
+# before the lock, backup, build and up, and keeps its arguments
+reset_state
+push_upstream up-reexec scripts/deploy.sh "# upstream change"
+# shellcheck disable=SC2016
+DEPLOY_BACKUP_CMD='echo "${DEPLOY_REEXECED:-0}" >>"$FAKE_STATE/backups"; echo "backup ok: $FAKE_STATE/backup.db (0 bytes, 1 jobs)"'
+assert_eq "self-update: exit 0" "0" "$(deploy --slug reexec1)"
+assert_eq "self-update: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "self-update: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
+assert_eq "self-update: the backup ran once" "1" "$(wc -l <"$FAKE_STATE/backups" | tr -d ' ')"
+assert_eq "self-update: the backup ran in the re-executed process, DEPLOY_REEXECED is the new commit" "$(git -C "$work" rev-parse HEAD)" "$(cat "$FAKE_STATE/backups")"
+assert_eq "self-update: one build (no build before the re-exec)" "1" "$(calls_matching 'build app scanner')"
+assert_eq "self-update: one forward up" "1" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
+assert_eq "self-update: docker tag ran 4 times (2 per service, once; none before the re-exec)" "4" "$(calls_matching 'docker tag')"
+assert_eq "self-update: the arguments were kept (--slug reexec1, --project)" "sha256:old" "$(tagged career-os-drill-scanner_rollback-pre-reexec1)"
+assert_eq "self-update: one exit line (the first process did not run its EXIT trap)" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
+assert_eq "self-update: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "self-update: the CI lock is released" "yes" "$(lock_gone)"
+
+# 7c. same, on the live project with no arguments (the usual call)
+reset_state
+push_upstream up-zero scripts/deploy.sh "# upstream change 2"
+assert_eq "self-update, no arguments: live project exit 0" "0" "$(deploy_live)"
+assert_eq "self-update, no arguments: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "self-update, no arguments: the live rollback tag is the old image" "sha256:old" "$(tagged career-os-app_rollback)"
+assert_eq "self-update, no arguments: the CI lock is released" "yes" "$(lock_gone)"
+
+# 7d. HEAD moves but scripts/deploy.sh does not: no re-exec
+reset_state
+push_upstream up-plain NOTES.txt "an unrelated note"
+assert_eq "other file changed: exit 0" "0" "$(deploy)"
+assert_eq "other file changed: it fast-forwarded" "yes" "$(has "fast-forwarding" "$tmp/out")"
+assert_eq "other file changed: no re-exec" "0" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "other file changed: one exit line" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
+
+# 7e. only a library the deploy sources changes: the run re-execs too
+reset_state
+push_upstream up-lib scripts/lib/docker-env.sh "# upstream library change"
+assert_eq "library change: exit 0" "0" "$(deploy --slug libre)"
+assert_eq "library change: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "library change: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
+assert_eq "library change: one build" "1" "$(calls_matching 'build app scanner')"
+assert_eq "library change: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "library change: the CI lock is released" "yes" "$(lock_gone)"
+
+# 7f. a stale DEPLOY_REEXECED (not the commit this update moved to) does not suppress the re-exec
+reset_state
+push_upstream up-stale scripts/deploy.sh "# upstream change 3"
+export DEPLOY_REEXECED=0000000000000000000000000000000000000000
+assert_eq "stale guard: exit 0" "0" "$(deploy --slug stale2)"
+unset DEPLOY_REEXECED
+assert_eq "stale guard: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
+assert_eq "stale guard: one build (the re-executed run only)" "1" "$(calls_matching 'build app scanner')"
 
 # 8. arguments
 reset_state
@@ -343,17 +443,28 @@ assert_eq "lock: held when the backup ran" "yes" "$([ -f "$FAKE_STATE/lock-held-
 reset_state
 FAKE_STARTING_IDS="sha256:new"
 DEPLOY_WAIT_SECS=60
-(cd "$work" && PATH="$fakebin:$PATH" bash scripts/deploy.sh --project career-os-drill >"$tmp/out" 2>&1; echo $? >"$tmp/code") &
+# Decoy: a deploy.sh drill of ANOTHER run, with the same command line. Only this run's
+# deploy may get the SIGTERM below; the decoy must still be alive afterwards.
+bash -c 'sleep 120; :' scripts/deploy.sh --project career-os-drill &
+decoy=$!
+# exec makes the subshell become the deploy, so $runner is this deploy's own pid. The
+# signal goes to that pid only. A name match (pkill -f) would also hit any other run's
+# deploy.sh on this machine, and it did: a gate's deploy exited 143 that way.
+(cd "$work" && PATH="$fakebin:$PATH" exec bash scripts/deploy.sh --project career-os-drill >"$tmp/out" 2>&1) &
 runner=$!
 for _ in $(seq 1 40); do grep -q 'readyz\|up -d' "$FAKE_STATE/calls" 2>/dev/null && grep -q 'compose.* up ' "$FAKE_STATE/calls" && break; sleep 0.25; done
 sleep 1.5
-pkill -TERM -f 'scripts/deploy.sh --project career-os-drill' || true
+kill -TERM "$runner" 2>/dev/null || true
 wait "$runner"
+echo $? >"$tmp/code"
 assert_eq "SIGTERM: exits 143" "143" "$(cat "$tmp/code")"
 assert_eq "SIGTERM: warns the new containers are unverified" "yes" "$(has "NOT verified" "$tmp/out")"
 assert_eq "SIGTERM: shows the retag command" "yes" "$(has "docker tag career-os-drill-app:rollback ghcr.io/x/career-os-app:latest" "$tmp/out")"
 assert_eq "SIGTERM: shows the up command" "yes" "$(has "up -d --no-deps --force-recreate" "$tmp/out")"
 assert_eq "SIGTERM: no automatic rollback (new image still runs)" "sha256:new" "$(running app)"
 assert_eq "SIGTERM: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "SIGTERM: a deploy.sh drill outside this run survives (decoy alive)" "yes" "$(kill -0 "$decoy" 2>/dev/null && echo yes || echo no)"
+kill "$decoy" 2>/dev/null
+wait "$decoy" 2>/dev/null
 
 exit "$fail"
