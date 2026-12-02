@@ -13,6 +13,8 @@ export interface WizardDraft {
   imapHost: string;
   imapPort: string;
   imapUser: string;
+  /** The sending server's login, when it differs from the mail login. */
+  smtpUser: string;
   appPassword: string;
   smtpHost: string;
   smtpPort: string;
@@ -26,6 +28,7 @@ export const EMPTY_DRAFT: WizardDraft = {
   imapHost: '',
   imapPort: '993',
   imapUser: '',
+  smtpUser: '',
   appPassword: '',
   smtpHost: '',
   smtpPort: '587',

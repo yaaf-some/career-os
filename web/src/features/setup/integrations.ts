@@ -32,6 +32,9 @@ export interface DetectedMail {
   smtpPort: number;
   smtpSecurity: 'starttls' | 'smtps';
   login: 'address' | 'local-part';
+  smtpLogin: 'address' | 'local-part';
+  /** The first login form may be refused: try the other one. */
+  alternateLogin: boolean;
   appPassword: { steps: string; url: string } | null;
   note: string | null;
 }

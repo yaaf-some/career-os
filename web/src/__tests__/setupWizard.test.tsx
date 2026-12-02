@@ -58,7 +58,9 @@ const ICLOUD = {
   smtpHost: 'smtp.mail.me.com',
   smtpPort: 587,
   smtpSecurity: 'starttls',
-  login: 'address',
+  login: 'local-part',
+  smtpLogin: 'address',
+  alternateLogin: true,
   appPassword: { steps: 'Create an app-specific password.', url: 'https://support.apple.com/102654' },
   note: null,
 };
@@ -208,7 +210,7 @@ describe('MailStep', () => {
     await waitFor(() => expect(onNext).toHaveBeenCalled());
     const test = calls.find((c) => c.url === '/api/integrations/mail/test')!;
     expect(test.body).toEqual({
-      settings: { IMAP_HOST: 'imap.mail.me.com', IMAP_PORT: '993', IMAP_USER: 'you@example.com' },
+      settings: { IMAP_HOST: 'imap.mail.me.com', IMAP_PORT: '993', IMAP_USER: 'you' },
       secrets: { IMAP_PASSWORD: 'abcd-efgh-ijkl-mnop' },
     });
     expect(calls.map((c) => c.method + c.url)).toEqual([
@@ -240,6 +242,44 @@ describe('MailStep', () => {
     expect(await screen.findByText(/refused that login/)).toBeTruthy();
     expect(onNext).not.toHaveBeenCalled();
     expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  it('tries the other login form when the first is refused, and saves the one that works', async () => {
+    const onNext = vi.fn();
+    const refused = json({ ok: false, failure: 'login', reason: 'The server refused that login.', draftsFolder: null, sentFolder: null });
+    const fine = json({ ok: true, failure: null, reason: null, draftsFolder: 'Drafts', sentFolder: 'Sent Messages' });
+    const calls = stubFetch({
+      'POST /api/setup/detect/mail': () => json({ settings: ICLOUD }),
+      'POST /api/integrations/mail/test': [() => refused.clone(), () => fine.clone()],
+      'PUT /api/integrations/mail': () => json({ groups: [] }),
+    });
+    renderStep(<MailHarness onNext={onNext} />);
+    fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: 'you@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find settings' }));
+    await screen.findByText(/Found the settings/);
+    fireEvent.change(screen.getByLabelText(/App password/), { target: { value: 'abcd-efgh-ijkl-mnop' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => expect(onNext).toHaveBeenCalled());
+    const users = calls
+      .filter((c) => c.url === '/api/integrations/mail/test' || c.method === 'PUT')
+      .map((c) => c.body.settings.IMAP_USER);
+    expect(users).toEqual(['you', 'you@example.com', 'you@example.com']);
+  });
+
+  it('does not retry a refused login when the provider has one fixed form', async () => {
+    const calls = stubFetch({
+      'POST /api/setup/detect/mail': () => json({ settings: { ...ICLOUD, login: 'address', alternateLogin: false } }),
+      'POST /api/integrations/mail/test': () =>
+        json({ ok: false, failure: 'login', reason: 'The server refused that login.', draftsFolder: null, sentFolder: null }),
+    });
+    renderStep(<MailHarness onNext={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: 'you@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Find settings' }));
+    await screen.findByText(/Found the settings/);
+    fireEvent.change(screen.getByLabelText(/App password/), { target: { value: 'x' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await screen.findByText(/refused that login/);
+    expect(calls.filter((c) => c.url === '/api/integrations/mail/test')).toHaveLength(1);
   });
 
   it('falls back to typing the server when nothing is found', async () => {
@@ -299,7 +339,8 @@ describe('DigestStep', () => {
     const draft: WizardDraft = {
       ...EMPTY_DRAFT,
       email: 'you@example.com',
-      imapUser: 'you@example.com',
+      imapUser: 'you',
+      smtpUser: 'you@example.com',
       appPassword: 'abcd-efgh-ijkl-mnop',
       smtpHost: 'smtp.mail.me.com',
       smtpPort: '587',
@@ -311,6 +352,7 @@ describe('DigestStep', () => {
     expect(put.body.settings).toMatchObject({
       SMTP_HOST: 'smtp.mail.me.com',
       SMTP_TLS_MODE: 'starttls',
+      SMTP_USER: 'you@example.com',
       SMTP_FROM: 'you@example.com',
       SMTP_TO: 'you@example.com',
       SMTP_DIGEST_ENABLED: 'true',

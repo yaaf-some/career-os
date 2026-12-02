@@ -8,16 +8,21 @@ import {
   useDetectMailMutation,
   useSaveIntegrationMutation,
   useTestMailMutation,
-  type DetectedMail,
   type ProbeReport,
   type SettingsBody,
 } from '../integrations';
 import { Field, StepFrame } from '../StepFrame';
 import type { WizardDraft } from '../draft';
 
-function loginFor(email: string, detected: DetectedMail | null): string {
-  if (detected?.login === 'local-part') return email.split('@')[0] ?? email;
+function loginFor(email: string, form: 'address' | 'local-part' | undefined): string {
+  if (form === 'local-part') return email.split('@')[0] ?? email;
   return email;
+}
+
+/** The other way to write the same login: the full address or just the name. */
+function otherLogin(email: string, current: string): string {
+  const name = email.split('@')[0] ?? email;
+  return current === email ? name : email;
 }
 
 /** Step 2: the mailbox. Finds the server from the address, tests it, then saves. */
@@ -58,12 +63,13 @@ export function MailStep({
           ? {
               imapHost: settings.imapHost,
               imapPort: String(settings.imapPort),
-              imapUser: loginFor(email, settings),
+              imapUser: loginFor(email, settings.login),
+              smtpUser: loginFor(email, settings.smtpLogin),
               smtpHost: settings.smtpHost,
               smtpPort: String(settings.smtpPort),
               smtpSecurity: settings.smtpSecurity,
             }
-          : { imapUser: email, imapPort: '993' }),
+          : { imapUser: email, smtpUser: '', imapPort: '993' }),
       });
     } catch (err) {
       setError(describeIntegrationError(err));
@@ -74,20 +80,32 @@ export function MailStep({
     setBusy(true);
     setError(null);
     setReport(null);
-    const body: SettingsBody = {
+    const bodyFor = (user: string): SettingsBody => ({
       settings: {
         IMAP_HOST: draft.imapHost.trim(),
         IMAP_PORT: draft.imapPort.trim() || '993',
-        IMAP_USER: draft.imapUser.trim(),
+        IMAP_USER: user,
       },
       secrets: draft.appPassword ? { IMAP_PASSWORD: draft.appPassword } : {},
-    };
+    });
     try {
       await withUnlock(async () => {
-        const result = await test.mutateAsync(body);
+        let user = draft.imapUser.trim();
+        let result = await test.mutateAsync(bodyFor(user));
+        // Some providers (iCloud) take the name or the full address; if the
+        // first is refused, try the other once before giving up.
+        if (!result.ok && result.failure === 'login' && detected?.alternateLogin) {
+          const other = otherLogin(email, user);
+          const second = await test.mutateAsync(bodyFor(other));
+          if (second.ok) {
+            user = other;
+            result = second;
+            update({ imapUser: other });
+          }
+        }
         setReport(result);
         if (!result.ok) throw new CheckFailed(result.reason ?? 'The connection did not work.');
-        await save.mutateAsync({ group: 'mail', body });
+        await save.mutateAsync({ group: 'mail', body: bodyFor(user) });
       });
       onNext();
     } catch (err) {
