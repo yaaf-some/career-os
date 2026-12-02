@@ -94,20 +94,23 @@ pub async fn build_digest(
     .fetch_all(pool)
     .await?;
 
-    let matches = if prefs.high_fit {
-        sqlx::query_as::<_, LabelRow>(
+    let matches =
+        if prefs.high_fit {
+            sqlx::query_as::<_, LabelRow>(
             "SELECT company, title, CAST(CAST(tier1_score AS INTEGER) AS TEXT) AS extra FROM jobs \
              WHERE triage_status = 'pending_triage' AND tier1_score >= ?1 AND updated_at >= ?2 \
-             ORDER BY tier1_score DESC LIMIT ?3",
+               AND created_at >= ?3 \
+             ORDER BY tier1_score DESC LIMIT ?4",
         )
         .bind(f64::from(prefs.high_fit_min_score))
         .bind(stamp(now - Duration::hours(36)))
+        .bind(stamp(now - Duration::days(crate::alerts::MATCH_MAX_AGE_DAYS)))
         .bind(LIMIT + 1)
         .fetch_all(pool)
         .await?
-    } else {
-        Vec::new()
-    };
+        } else {
+            Vec::new()
+        };
 
     let lines = |rows: Vec<LabelRow>, detail: &dyn Fn(&str) -> String| -> Vec<DigestLine> {
         rows.iter().map(|row| row.line(detail)).collect()
