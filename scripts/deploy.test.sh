@@ -396,17 +396,28 @@ assert_eq "lock: held when the backup ran" "yes" "$([ -f "$FAKE_STATE/lock-held-
 reset_state
 FAKE_STARTING_IDS="sha256:new"
 DEPLOY_WAIT_SECS=60
-(cd "$work" && PATH="$fakebin:$PATH" bash scripts/deploy.sh --project career-os-drill >"$tmp/out" 2>&1; echo $? >"$tmp/code") &
+# Decoy: a deploy.sh drill of ANOTHER run, with the same command line. Only this run's
+# deploy may get the SIGTERM below; the decoy must still be alive afterwards.
+bash -c 'sleep 120; :' scripts/deploy.sh --project career-os-drill &
+decoy=$!
+# exec makes the subshell become the deploy, so $runner is this deploy's own pid. The
+# signal goes to that pid only. A name match (pkill -f) would also hit any other run's
+# deploy.sh on this machine, and it did: a gate's deploy exited 143 that way.
+(cd "$work" && PATH="$fakebin:$PATH" exec bash scripts/deploy.sh --project career-os-drill >"$tmp/out" 2>&1) &
 runner=$!
 for _ in $(seq 1 40); do grep -q 'readyz\|up -d' "$FAKE_STATE/calls" 2>/dev/null && grep -q 'compose.* up ' "$FAKE_STATE/calls" && break; sleep 0.25; done
 sleep 1.5
-pkill -TERM -f 'scripts/deploy.sh --project career-os-drill' || true
+kill -TERM "$runner" 2>/dev/null || true
 wait "$runner"
+echo $? >"$tmp/code"
 assert_eq "SIGTERM: exits 143" "143" "$(cat "$tmp/code")"
 assert_eq "SIGTERM: warns the new containers are unverified" "yes" "$(has "NOT verified" "$tmp/out")"
 assert_eq "SIGTERM: shows the retag command" "yes" "$(has "docker tag career-os-drill-app:rollback ghcr.io/x/career-os-app:latest" "$tmp/out")"
 assert_eq "SIGTERM: shows the up command" "yes" "$(has "up -d --no-deps --force-recreate" "$tmp/out")"
 assert_eq "SIGTERM: no automatic rollback (new image still runs)" "sha256:new" "$(running app)"
 assert_eq "SIGTERM: the CI lock is released" "yes" "$(lock_gone)"
+assert_eq "SIGTERM: a deploy.sh drill outside this run survives (decoy alive)" "yes" "$(kill -0 "$decoy" 2>/dev/null && echo yes || echo no)"
+kill "$decoy" 2>/dev/null
+wait "$decoy" 2>/dev/null
 
 exit "$fail"
