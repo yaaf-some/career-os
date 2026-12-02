@@ -60,9 +60,11 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 - [ ] `web/src/features/setup/`: `/setup` route and steps (passkey, you, mail, digest, calendar, alerts) built from `components/ui/` primitives and tokens, phone first (one decision per screen, sticky bottom action bar, `Sheet` for editing, correct keyboards and autofill hints), then a two-pane desktop layout; progress saved per step; every step skippable.
 - [ ] Settings connection rows (`InsetGroup`) open a `Sheet` to edit; an unlock sheet appears at the moment of need and resumes the tapped action.
-- [ ] `web/src/lib/passkey.ts`: feature-detected `parseCreationOptionsFromJSON` and `toJSON`; message when missing.
+- [x] `web/src/lib/passkey.ts`: feature-detected `parseCreationOptionsFromJSON` and `toJSON`; message when missing.
 - [ ] Mail and Alerts cards get Set up and Edit paths; Settings → Account card (passkeys, lock now, re-run setup); iPhone readiness checks.
 - [ ] Tests: Vitest for each step and the UI contract; e2e with a virtual authenticator for first-run setup, unlock and expiry.
+- P5 ships in three PRs so each is reviewable: **P5a** (passkey helper, unlock sheet, Settings Account card), **P5b** (the `/setup` wizard), **P5c** (Edit sheets on the Mail, Digest and Alerts rows, e2e with a virtual authenticator). The Calendar step waits for Q6 (P4).
+- Execution notes (P5a): the unlock sheet is one provider (`features/setup/unlock.tsx`). `withUnlock(action)` runs the action, and if the server answers `UNLOCK_REQUIRED` it asks for the passkey and runs the action once more, so the tap that started it is not lost. Without a provider (a bare component in a test) the action just runs. The server wraps WebAuthn options as `{ publicKey }`; the browser helpers get the inside.
 - Verify: Web checks; e2e at 390 x 844 first, then desktop, with a virtual authenticator; light and dark on an installed iPhone (manual checklist in the PR, including passkey, profile download and push permission inside the installed app).
 
 ## P6 · Docs and rollout (about 300 lines)
