@@ -18,7 +18,7 @@ Three PRs from `main`. Until the new gate is live, PRs still use GitHub CI.
 ## L2 · Watcher, merge and protection (about 250 lines)
 
 - [x] `deploy/launchd/com.career-os.ci.plist.example` and `scripts/ci-watch.sh`: poll open PRs every 2 minutes, run the gate for any head SHA without a final status.
-- [x] `scripts/merge-pr.sh N`: refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges; applies the `automerge` rule from AGENTS.
+- [x] `scripts/merge-pr.sh N`: refuses unless `local-ci/gate` is success for the current head SHA, then squash-merges. It does not read labels; the `automerge` label is no longer acted on (spec Goal 4 said it would be, which is an owner decision to revisit).
 - [ ] Owner step (needs approval): protect `main` (require PR and `local-ci/gate`, no force-push, no deletion, include admins) via `gh api`; record the exact call in the PR.
 - [x] Tests: merge refused on failure, on a stale SHA, and on a missing status.
 - Verify: open a PR with a deliberately failing test, confirm the merge button and `gh pr merge` are blocked; fix it and merge through the script.
