@@ -9,6 +9,7 @@ pub mod discovery;
 pub mod error;
 pub mod integrations;
 pub mod middleware;
+pub mod onboarding;
 pub mod openapi;
 pub mod outside_writes;
 pub mod profile;

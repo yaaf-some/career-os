@@ -49,6 +49,8 @@ futures-util = { workspace = true }
 webauthn-rs = { version = "0.6", default-features = false }
 
 [dev-dependencies]
+# EVO-29: drive a router in-process to prove guarded routes refuse a locked request. Already in Cargo.lock via axum.
+tower = { version = "0.5", default-features = false, features = ["util"] }
 # EVO-29: a software authenticator for registration and unlock tests (no hardware, no OpenSSL).
 webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }
 # Paused-clock tests for per-host spacing (EVO-18).

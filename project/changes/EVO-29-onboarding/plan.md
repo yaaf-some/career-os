@@ -33,11 +33,20 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 ## P3 · Autodetect and connection routes (about 1,000 lines)
 
-- [ ] `crates/api/src/onboarding/detect.rs`: provider table, autoconfig XML fetch through `scanner::http::Http` (public https, no redirects, 64 KiB), XML parse, host policy (refuse loopback, link-local, metadata).
-- [ ] `onboarding/probe.rs`: IMAP connect, login, `CAPABILITY`, special-use folders; SMTP connect and auth without sending. Errors are plain reasons, never server text.
-- [ ] `routes/integrations.rs`: `GET /api/integrations` (source and "set" flags only), `PUT` for mail, smtp, push (guarded by `Unlocked`), test routes, in-app VAPID generation.
-- [ ] Tests: each provider; a local autoconfig server; no request goes to any other host; local part never sent; hosts refused; secrets write-only.
+- [x] `crates/api/src/onboarding/detect.rs`: provider table, autoconfig XML fetch through `scanner::http::Http` (public https, no redirects, 64 KiB), XML parse, host policy (refuse loopback, link-local, metadata).
+- [x] `onboarding/probe.rs`: IMAP connect, login, `CAPABILITY`, special-use folders; SMTP connect and auth without sending. Errors are plain reasons, never server text.
+- [x] `routes/integrations.rs`: `GET /api/integrations` (source and "set" flags only), `PUT` for mail, smtp, push (guarded by `Unlocked`), test routes, in-app VAPID generation.
+- [x] Tests: each provider; a local autoconfig server; no request goes to any other host; local part never sent; hosts refused; secrets write-only.
 - Verify: Rust checks; `cargo test -p career-os-api onboarding`.
+- Execution notes (P3, none change scope or acceptance):
+  - Size: about 1,700 lines with tests against the 1,000 estimate (1.7x); the tests are roughly half.
+  - Built-in providers: iCloud, Fastmail, Gmail, Outlook, Yahoo. Autoconfig is read only from `autoconfig.<domain>` and `/.well-known/autoconfig/` on the address's own domain, parsed with `roxmltree` (already a dependency; DOCTYPE refused). Only IMAP servers offering implicit TLS are taken, because the IMAP client connects that way.
+  - Host policy (`detect::check_host`, `probe::resolve_allowed`): refuses loopback, link-local (cloud metadata), unspecified, multicast and the Alibaba/Oracle/AWS-IPv6 metadata addresses; names are checked again after they resolve. Private LAN and tailnet addresses are allowed.
+  - `GET /api/integrations` returns plain values (hosts, user names) so the edit sheet can prefill, and only `set` and `source` for secrets. The plan said "flags only"; plain values are not secrets and the owner already sees them in Settings.
+  - Save, delete, tests and VAPID generation all need `Unlocked`; a router test proves a locked request changes nothing. Test routes take a candidate (request values over saved secrets over `.env`), so a password can be tried before it is saved.
+  - Mail test reports connect, login and the Drafts and Sent folders. It does not list `CAPABILITY` separately. SMTP test connects and logs in with lettre's `test_connection` and sends nothing.
+  - Generating push keys refuses to replace existing keys unless `rotate` is true, because replacing them makes every phone turn alerts on again.
+  - Dev-dependency `tower` (util feature, MIT, already in Cargo.lock through axum) drives the router in the locked-request test.
 
 ## P4 · Calendar login and Apple profile (about 500 lines) — touches `docker-compose.yml`, owner review
 

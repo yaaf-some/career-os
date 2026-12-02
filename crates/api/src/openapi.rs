@@ -24,6 +24,7 @@ use utoipa::OpenApi;
         (name = "auth", description = "Google OAuth integration"),
         (name = "caldav", description = "Self-hosted Radicale CalDAV sync"),
         (name = "account", description = "Owner account, passkeys and the 15-minute unlock"),
+        (name = "integrations", description = "Mail, digest, calendar and push connections, set up from the app"),
         (name = "alerts", description = "Web Push devices, alert preferences and the owner-only digest"),
         (name = "mail", description = "Apple Mail IMAP sync and status (no send)"),
         (name = "settings", description = "Settings and sync run logs")
