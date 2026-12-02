@@ -342,8 +342,7 @@ pub async fn score_job(
     let scored_text = job.jd_text.clone();
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
     let weights = profile.scoring_weights();
-    let doc_digests = state.load_project_doc_digests().await;
-    let compiled_digest = profile.build_triage_digest(&doc_digests);
+    let compiled_digest = profile.build_triage_digest(&[]);
     let profile_summary = compiled_digest
         .as_deref()
         .or(state.config.profile_summary.as_deref())
@@ -473,9 +472,7 @@ pub async fn evaluate_job(
     .ok_or_else(|| AppError::NotFound(format!("job {job_id} not found")))?;
 
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
-    let raw_docs = state.load_project_docs_raw().await;
-    let compiled_dossier =
-        profile.build_deep_eval_dossier(&raw_docs, crate::ai::EVAL_DOSSIER_CAP_CHARS);
+    let compiled_dossier = profile.build_deep_eval_dossier(&[], crate::ai::EVAL_DOSSIER_CAP_CHARS);
     let profile_summary = compiled_dossier
         .as_deref()
         .or(state.config.profile_summary.as_deref())

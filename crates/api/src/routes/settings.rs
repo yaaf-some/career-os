@@ -6,9 +6,6 @@ use utoipa::ToSchema;
 
 use crate::{db::now_iso, error::AppError, state::AppState};
 
-pub const DRIVE_OUTPUT_FOLDER_KEY: &str = "google_drive_output_folder_id";
-pub const DRIVE_PROJECTS_FOLDER_KEY: &str = "google_drive_projects_folder_id";
-
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
 pub struct SettingRecord {
     pub key: String,
@@ -112,229 +109,8 @@ pub async fn upsert_setting(
 }
 
 /// Keys with a known shape are validated so a bad write can't break their readers.
-fn validate_setting(key: &str, _value: &serde_json::Value) -> Result<(), AppError> {
-    if matches!(key, DRIVE_OUTPUT_FOLDER_KEY | DRIVE_PROJECTS_FOLDER_KEY) {
-        return Err(AppError::BadRequest(
-            "Drive folders are set with PUT /api/settings/drive-folders".into(),
-        ));
-    }
+fn validate_setting(_key: &str, _value: &serde_json::Value) -> Result<(), AppError> {
     Ok(())
-}
-
-// ---- Drive folders (JOB-15 PR B) ----
-
-#[derive(Debug, Serialize, ToSchema)]
-pub struct DriveFoldersResponse {
-    /// Where generated Docs go. Null means Docs are refused until one is set.
-    pub output_folder_id: Option<String>,
-    /// The output folder's name in Drive, for confirm dialogs (EVO-2). Null
-    /// when Google isn't connected or the lookup failed.
-    pub output_folder_name: Option<String>,
-    /// Read-only folder of your own project reports.
-    pub projects_folder_id: Option<String>,
-    /// `settings`, `env` (admin only) or `none`.
-    pub output_source: String,
-    pub projects_source: String,
-}
-
-#[derive(Debug, Deserialize, ToSchema)]
-pub struct DriveFoldersRequest {
-    /// A Drive folder link or id; empty clears it. Omitted keeps it.
-    pub output_folder: Option<String>,
-    pub projects_folder: Option<String>,
-}
-
-/// A folder id from a Drive link (`.../folders/<id>`, `?id=<id>`) or a bare id.
-pub fn parse_folder_id(raw: &str) -> Result<Option<String>, AppError> {
-    let raw = raw.trim();
-    if raw.is_empty() {
-        return Ok(None);
-    }
-    let id = if let Some((_, rest)) = raw.split_once("/folders/") {
-        rest.split(['/', '?', '#']).next().unwrap_or("")
-    } else if let Some((_, rest)) = raw.split_once("id=") {
-        rest.split(['&', '#']).next().unwrap_or("")
-    } else {
-        raw
-    };
-    let valid = (10..=100).contains(&id.len())
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !valid {
-        return Err(AppError::BadRequest(
-            "That doesn't look like a Google Drive folder link or id.".into(),
-        ));
-    }
-    Ok(Some(id.to_string()))
-}
-
-async fn saved_folder(state: &AppState, key: &str) -> Result<Option<String>, AppError> {
-    let raw: Option<String> = sqlx::query_scalar("SELECT value_json FROM settings WHERE key = ?1")
-        .bind(key)
-        .fetch_optional(&state.pool)
-        .await?;
-    Ok(raw.and_then(|v| serde_json::from_str::<String>(&v).ok()))
-}
-
-/// Settings key caching `{id, name}` of the output folder, so dialogs can name
-/// it without a Drive call each time.
-const DRIVE_OUTPUT_FOLDER_NAME_KEY: &str = "drive_output_folder_name";
-
-#[derive(Serialize, Deserialize)]
-struct CachedFolderName {
-    id: String,
-    name: String,
-}
-
-/// The output folder's name: cached when the id matches, otherwise looked up
-/// in Drive and cached. Any failure just leaves the name out.
-pub(crate) async fn output_folder_name(state: &AppState, folder_id: &str) -> Option<String> {
-    let cached: Option<String> =
-        sqlx::query_scalar("SELECT value_json FROM settings WHERE key = ?1")
-            .bind(DRIVE_OUTPUT_FOLDER_NAME_KEY)
-            .fetch_optional(&state.pool)
-            .await
-            .ok()
-            .flatten();
-    if let Some(hit) = cached
-        .and_then(|v| serde_json::from_str::<CachedFolderName>(&v).ok())
-        .filter(|c| c.id == folder_id)
-    {
-        return Some(hit.name);
-    }
-    let token = state.google_access_token().await.ok().flatten()?;
-    let name = match state.drive.file_name(&token, folder_id).await {
-        Ok(name) => name?,
-        Err(err) => {
-            tracing::warn!(error = %err, "could not look up the output folder name");
-            return None;
-        }
-    };
-    let value = serde_json::to_string(&CachedFolderName {
-        id: folder_id.to_string(),
-        name: name.clone(),
-    })
-    .unwrap_or_default();
-    let saved = sqlx::query(
-        "INSERT INTO settings (key, value_json, updated_at) VALUES (?1, ?2, ?3)
-         ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
-    )
-    .bind(DRIVE_OUTPUT_FOLDER_NAME_KEY)
-    .bind(value)
-    .bind(now_iso())
-    .execute(&state.pool)
-    .await;
-    if let Err(err) = saved {
-        tracing::warn!(error = %err, "could not cache the output folder name");
-    }
-    Some(name)
-}
-
-async fn folders_response(state: &AppState) -> Result<DriveFoldersResponse, AppError> {
-    let source = |saved: &Option<String>, effective: &Option<String>| {
-        match (saved.is_some(), effective.is_some()) {
-            (true, _) => "settings",
-            (false, true) => "env",
-            (false, false) => "none",
-        }
-        .to_string()
-    };
-    let saved_out = saved_folder(state, DRIVE_OUTPUT_FOLDER_KEY).await?;
-    let saved_proj = saved_folder(state, DRIVE_PROJECTS_FOLDER_KEY).await?;
-    let out = state.config.google.drive_output_folder_id.clone();
-    let proj = state.config.google.drive_projects_folder_id.clone();
-    let output_folder_name = match &out {
-        Some(id) => output_folder_name(state, id).await,
-        None => None,
-    };
-    Ok(DriveFoldersResponse {
-        output_folder_name,
-        output_source: source(&saved_out, &out),
-        projects_source: source(&saved_proj, &proj),
-        output_folder_id: out,
-        projects_folder_id: proj,
-    })
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/settings/drive-folders",
-    responses(
-        (status = 200, description = "Your Drive folders", body = DriveFoldersResponse)
-    ),
-    tag = "settings"
-)]
-pub async fn get_drive_folders(
-    UserState(state): UserState,
-) -> Result<Json<DriveFoldersResponse>, AppError> {
-    Ok(Json(folders_response(&state).await?))
-}
-
-#[utoipa::path(
-    put,
-    path = "/api/settings/drive-folders",
-    request_body = DriveFoldersRequest,
-    responses(
-        (status = 200, description = "Saved", body = DriveFoldersResponse),
-        (status = 400, description = "Not a folder link, or the two folders are the same", body = crate::error::ErrorResponse)
-    ),
-    tag = "settings"
-)]
-pub async fn put_drive_folders(
-    UserState(state): UserState,
-    Json(req): Json<DriveFoldersRequest>,
-) -> Result<Json<DriveFoldersResponse>, AppError> {
-    let current_out = state.config.google.drive_output_folder_id.clone();
-    let current_proj = state.config.google.drive_projects_folder_id.clone();
-    let out = match &req.output_folder {
-        Some(raw) => parse_folder_id(raw)?,
-        None => current_out,
-    };
-    let proj = match &req.projects_folder {
-        Some(raw) => parse_folder_id(raw)?,
-        None => current_proj,
-    };
-    if out.is_some() && out == proj {
-        return Err(AppError::BadRequest(
-            "The output folder must be different from the projects folder: generated Docs would be read back as your own reports.".into(),
-        ));
-    }
-    for (key, raw, value) in [
-        (DRIVE_OUTPUT_FOLDER_KEY, &req.output_folder, &out),
-        (DRIVE_PROJECTS_FOLDER_KEY, &req.projects_folder, &proj),
-    ] {
-        if raw.is_none() {
-            continue;
-        }
-        match value {
-            Some(id) => {
-                sqlx::query(
-                    "INSERT INTO settings (key, value_json, updated_at) VALUES (?1, ?2, ?3)
-                     ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
-                )
-                .bind(key)
-                .bind(serde_json::to_string(id).unwrap_or_default())
-                .bind(now_iso())
-                .execute(&state.pool)
-                .await?;
-            }
-            None => {
-                sqlx::query("DELETE FROM settings WHERE key = ?1")
-                    .bind(key)
-                    .execute(&state.pool)
-                    .await?;
-            }
-        }
-    }
-    let mut config = (*state.config).clone();
-    config.google.drive_output_folder_id = out;
-    config.google.drive_projects_folder_id = proj;
-    let fresh = AppState {
-        config: std::sync::Arc::new(config),
-        ..state
-    };
-    Ok(Json(folders_response(&fresh).await?))
 }
 
 #[utoipa::path(
@@ -368,20 +144,10 @@ pub fn router() -> axum::Router<AppState> {
         .route("/api/settings", axum::routing::get(list_settings))
         .route("/api/settings/{key}", axum::routing::put(upsert_setting))
         .route("/api/sync-runs", axum::routing::get(list_sync_runs))
-        .route(
-            "/api/settings/drive-folders",
-            axum::routing::get(get_drive_folders).put(put_drive_folders),
-        )
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(
-    list_settings,
-    upsert_setting,
-    list_sync_runs,
-    get_drive_folders,
-    put_drive_folders
-))]
+#[openapi(paths(list_settings, upsert_setting, list_sync_runs))]
 pub struct Doc;
 
 #[cfg(test)]

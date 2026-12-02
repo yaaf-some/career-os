@@ -1,42 +1,30 @@
-import { ConfirmDialog } from '@/features/jobs/ConfirmDialog';
-import { FileText } from 'lucide-react';
-import { useRef, useState } from 'react';
-import { newIdempotencyKey } from '@/api/core';
+import { FilePlus2, FileText } from 'lucide-react';
+import { useState } from 'react';
 import { describeTailorError } from '@/api/client';
 import { ApiError } from '@/api/core';
 import type { JobDetail } from '@/api/types';
-import {
-  Button,
-  Confetti,
-  Notice,
-  PaperSheet,
-  Skeleton,
-  useToast,
-} from '@/components/ui';
-import { useDriveFoldersQuery } from '@/features/settings/connections/outsideWrites';
+import { Button, Confetti, Notice, PaperSheet, Skeleton, useToast } from '@/components/ui';
 import { OneOffInstructions, StandingInstructions } from './InstructionFields';
-import { LeftoverDocs, VersionList } from './VersionList';
+import { VersionList } from './VersionList';
 import { VersionPanel } from './VersionPanel';
 import {
   MAX_INSTRUCTION_CHARS,
   charCount,
+  useCreateManualVersionMutation,
   useGenerateVersionMutation,
   useTailorVersionsQuery,
 } from './api';
 
 function describeGenerateError(err: Error): string {
-  if (err instanceof ApiError) {
-    // The server's message already names any Doc it left in Drive.
-    if (err.code === 'TAILOR_INCOMPLETE') return err.message;
-    if (err.code === 'NETWORK_ERROR') {
-      return 'Lost the connection. If generation had started, it carries on and the new version appears here. Check the versions before trying again.';
-    }
+  if (err instanceof ApiError && err.code === 'NETWORK_ERROR') {
+    return 'Lost the connection. If generation started, it continues locally and appears in versions.';
   }
   return describeTailorError(err);
 }
 
 export function DocumentsTab({ job }: { job: JobDetail }) {
   const generate = useGenerateVersionMutation(job.id);
+  const createManual = useCreateManualVersionMutation(job.id);
   const connectionLost =
     generate.error instanceof ApiError && generate.error.code === 'NETWORK_ERROR';
   const versionsQuery = useTailorVersionsQuery(job.id, connectionLost);
@@ -48,40 +36,36 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
 
   const versions = versionsQuery.data?.versions ?? [];
   const selected = versions.find((v) => v.id === pickedId) ?? versions[0] ?? null;
-  const hasDocs = versionsQuery.data
-    ? versions.length > 0
-    : Boolean(job.tailor.resumeDocUrl || job.tailor.coverLetterDocUrl);
 
-  const [confirming, setConfirming] = useState(false);
-  // JOB-16: one key per confirm dialog, so a double-fired confirm makes nothing new.
-  const confirmKey = useRef('');
-  const askToConfirm = () => {
-    confirmKey.current = newIdempotencyKey();
-    setConfirming(true);
-  };
-
-  // EVO-2: the dialog names the folder the Docs go to.
-  const folders = useDriveFoldersQuery();
-  const folderName = folders.data?.output_folder_name;
-  const where = folderName ? `your output folder “${folderName}”` : 'your output folder';
-
-  // JOB-15: new Docs are created only after you confirm.
-  const run = () => {
-    setConfirming(false);
+  const runTailor = () => {
     generate.mutate(
-      { instructions, idempotencyKey: confirmKey.current },
+      { instructions },
       {
         onSuccess: (res) => {
           setPickedId(res.tailor_run_id);
-          if (res.exported) {
-            setNewId(res.tailor_run_id);
-            showToast({
-              tone: 'success',
-              message: `Tailored Google Docs ready for ${job.company}`,
-            });
-          } else {
-            showToast({ tone: 'warning', message: 'Saved for review. No Docs were created yet.' });
-          }
+          setNewId(res.tailor_run_id);
+          showToast({
+            tone: res.grounding_flags.length > 0 ? 'warning' : 'success',
+            message:
+              res.grounding_flags.length > 0
+                ? 'Draft saved with grounding notes to review below.'
+                : `Tailored resume & cover letter ready for ${job.company}`,
+          });
+        },
+      },
+    );
+  };
+
+  const runManual = (seedFromProfile: boolean) => {
+    createManual.mutate(
+      { seed_from_profile: seedFromProfile },
+      {
+        onSuccess: (created) => {
+          setPickedId(created.id);
+          showToast({
+            tone: 'success',
+            message: seedFromProfile ? 'Created version seeded from profile' : 'Created blank version',
+          });
         },
       },
     );
@@ -89,47 +73,60 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
 
   return (
     <div className="relative space-y-4" data-testid="documents-tab">
-      <ConfirmDialog
-        open={confirming}
-        title="Create 2 new Google Docs?"
-        description={`This writes a resume and a cover letter for ${job.company} as 2 new Docs in ${where} (set in Settings → Connections; Docs never go to the top of My Drive). Your existing Docs are not changed. If the draft claims something your profile facts do not support, it is saved for you to review and no Docs are made.`}
-        confirmLabel="Create Docs"
-        onConfirm={run}
-        onCancel={() => setConfirming(false)}
-      />
       {newId ? <Confetti key={newId} /> : null}
 
       <PaperSheet className="space-y-4 p-4">
         <div>
           <h3 className="text-sm font-medium">Tailor Resume &amp; Cover Letter</h3>
           <p className="text-xs text-muted">
-            Written by your local model from your own facts in{' '}
-            <code className="font-mono-meta">profile/</code> &amp; synced project docs.
+            Written by your local model from your facts in <code className="font-mono-meta">profile/</code>{' '}
+            and project notes, or drafted manually directly in the live editor.
           </p>
         </div>
 
         <OneOffInstructions value={instructions} onChange={setInstructions} />
         <StandingInstructions />
 
-        <Button
-          variant="primary"
-          className="w-full"
-          disabled={generating || charCount(instructions) > MAX_INSTRUCTION_CHARS}
-          onClick={askToConfirm}
-        >
-          <FileText className="h-4 w-4" />
-          <span>
-            {generating
-              ? 'Generating Docs…'
-              : hasDocs
-                ? 'Regenerate Docs'
-                : 'Tailor to Google Docs'}
-          </span>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="primary"
+            className="flex-1"
+            disabled={generating || charCount(instructions) > MAX_INSTRUCTION_CHARS}
+            onClick={runTailor}
+          >
+            <FileText className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {generating
+                ? 'Generating drafts…'
+                : versions.length > 0
+                  ? 'Generate new AI version'
+                  : 'Tailor with AI'}
+            </span>
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={createManual.isPending}
+            onClick={() => runManual(false)}
+          >
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+            <span>New blank version</span>
+          </Button>
+          <Button
+            type="button"
+            variant="tonal"
+            disabled={createManual.isPending}
+            onClick={() => runManual(true)}
+          >
+            <span>Draft from profile</span>
+          </Button>
+        </div>
+
         <p role="status" className="text-xs text-muted">
           {generating
-            ? 'Writing your resume and cover letter. This can take a few minutes.'
-            : 'A draft that passes the fact check becomes two new Google Docs. Earlier Docs are never changed.'}
+            ? 'Writing your resume and cover letter locally. This can take a moment.'
+            : 'Every version stays editable here with automatic draft saving, revert to AI draft, and PDF print export.'}
         </p>
 
         {generate.isError ? (
@@ -140,6 +137,9 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
             {describeGenerateError(generate.error)}
           </p>
         ) : null}
+        {createManual.isError ? (
+          <Notice tone="danger">{describeTailorError(createManual.error)}</Notice>
+        ) : null}
       </PaperSheet>
 
       {versionsQuery.isLoading ? (
@@ -147,7 +147,7 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
       ) : versionsQuery.isError && !versionsQuery.data ? (
         <PaperSheet className="space-y-2 p-4">
           <Notice tone="warning">Could not load versions: {versionsQuery.error.message}</Notice>
-          <Button size="sm" onClick={() => void versionsQuery.refetch()}>
+          <Button type="button" size="sm" onClick={() => void versionsQuery.refetch()}>
             Try again
           </Button>
         </PaperSheet>
@@ -162,18 +162,16 @@ export function DocumentsTab({ job }: { job: JobDetail }) {
               setInstructions(text);
               showToast({ message: 'Instructions copied to the box above' });
             }}
+            onSelectVersion={setPickedId}
           />
         </>
       ) : (
         <PaperSheet className="p-4">
           <p className="text-sm text-muted">
-            Not yet tailored. Your drafts will appear here to preview, with the evidence from your
-            profile behind them.
+            No versions yet. Tailor with local AI or start a blank version to edit and print cleanly.
           </p>
         </PaperSheet>
       )}
-
-      <LeftoverDocs jobId={job.id} docs={versionsQuery.data?.leftovers ?? []} />
     </div>
   );
 }

@@ -89,8 +89,6 @@ mod tests {
 
     use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool};
 
-    use axum::routing::get;
-
     use super::*;
 
     #[tokio::test]
@@ -455,18 +453,33 @@ mod tests {
         assert_eq!(json["code"], "LOCAL_AI_UNAVAILABLE");
     }
 
-    /// "Export anyway" writes to Google, so the route needs the JOB-16 confirm
-    /// header before it looks at anything else.
+    /// Outside writes (Calendar) still require the confirm header; Drive export route is removed.
     #[tokio::test]
-    async fn exporting_a_held_version_needs_the_confirm_header() {
+    async fn drive_export_route_is_removed_and_calendar_keeps_confirm_header() {
         let (base, _, _) = serve_with(Arc::new(MockAiProvider)).await;
-        let resp = crate::test_client()
+        let client = crate::test_client();
+
+        let export_resp = client
             .post(format!("{base}/api/jobs/any/tailor/runs/any/export"))
             .send()
             .await
             .unwrap();
-        assert_eq!(resp.status(), reqwest::StatusCode::PRECONDITION_REQUIRED);
-        let json: serde_json::Value = resp.json().await.unwrap();
+        assert_eq!(export_resp.status(), reqwest::StatusCode::NOT_FOUND);
+
+        let cal_resp = client
+            .post(format!("{base}/api/jobs/any/calendar-reminder"))
+            .json(&serde_json::json!({
+                "title": "Follow up",
+                "startsAt": "2026-12-01T10:00:00Z"
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            cal_resp.status(),
+            reqwest::StatusCode::PRECONDITION_REQUIRED
+        );
+        let json: serde_json::Value = cal_resp.json().await.unwrap();
         assert_eq!(json["code"], "CONFIRM_REQUIRED");
     }
 
@@ -757,73 +770,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn drive_project_docs_sync_digests_once_and_feeds_prompts() {
-        use std::{collections::HashMap, sync::Mutex};
-
-        use axum::{extract::Query, http::StatusCode, response::IntoResponse};
-
-        use crate::{
-            ai::local::fake_ollama::{self, prompt_text, Reply},
-            crypto::TokenCipher,
-            integrations::google_auth::{store_google_tokens, GoogleTokenResponse},
-        };
-
-        let mod_time = Arc::new(Mutex::new("2026-11-28T10:00:00Z".to_string()));
-        let doc_text = Arc::new(Mutex::new(
-            "# Migration Report\n\nReduced latency by 40%.".to_string(),
-        ));
-        let export_calls = Arc::new(Mutex::new(0usize));
-
-        let mt = mod_time.clone();
-        let dt = doc_text.clone();
-        let ec = export_calls.clone();
-
-        let drive_app = Router::new()
-            .route(
-                "/files",
-                get(move |Query(q): Query<HashMap<String, String>>| {
-                    let mt = mt.clone();
-                    async move {
-                        assert!(q.get("q").unwrap().contains("'proj-folder-1' in parents"));
-                        axum::Json(serde_json::json!({
-                            "files": [{
-                                "id": "gdoc-1",
-                                "name": "Migration Report",
-                                "webViewLink": "https://docs.google.com/document/d/gdoc-1/edit",
-                                "mimeType": "application/vnd.google-apps.document",
-                                "modifiedTime": *mt.lock().unwrap()
-                            }, {
-                                "id": "pdf-ignore",
-                                "name": "Ignore.pdf",
-                                "mimeType": "application/pdf"
-                            }]
-                        }))
-                    }
-                }),
-            )
-            .route(
-                "/files/gdoc-1/export",
-                get(move |Query(q): Query<HashMap<String, String>>| {
-                    let dt = dt.clone();
-                    let ec = ec.clone();
-                    async move {
-                        if q.get("mimeType").map(String::as_str) == Some("text/markdown") {
-                            *ec.lock().unwrap() += 1;
-                            dt.lock().unwrap().clone().into_response()
-                        } else {
-                            StatusCode::BAD_REQUEST.into_response()
-                        }
-                    }
-                }),
-            );
-
-        let drive_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let drive_addr = drive_listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(drive_listener, drive_app).await.unwrap() });
-        let drive_base = format!("http://{drive_addr}");
+    async fn local_project_docs_digest_caches_by_sha256_and_feeds_prompts() {
+        use crate::ai::local::fake_ollama::{self, prompt_text, Reply};
 
         let dir = std::env::temp_dir().join(format!("api-docs-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir_all(dir.join("profile")).unwrap();
+        std::fs::create_dir_all(dir.join("profile/projects")).unwrap();
         std::fs::write(
             dir.join("profile/targeting.yml"),
             "schema_version: 1\nstatus: verified\nroles:\n  primary: [\"Platform Engineer\"]\n",
@@ -832,30 +783,13 @@ mod tests {
 
         let (ollama_url, fake) = fake_ollama::start(vec![Reply::Mock]).await;
         let pool = init_pool("sqlite::memory:").await.unwrap();
-        let cipher =
-            TokenCipher::from_encoded_key(&TokenCipher::generate_random_key_b64()).unwrap();
-        store_google_tokens(
-            &pool,
-            &cipher,
-            Some("you@example.com"),
-            &GoogleTokenResponse {
-                access_token: "test-access".into(),
-                refresh_token: None,
-                expires_in: Some(3600),
-                token_type: Some("Bearer".into()),
-                scope: Some("https://www.googleapis.com/auth/drive.readonly".into()),
-            },
-        )
-        .await
-        .unwrap();
 
-        let mut config = AppConfig {
+        let config = AppConfig {
             scheduler_enabled: false,
             data_dir: dir.clone(),
             ..AppConfig::default()
         };
-        config.google.drive_projects_folder_id = Some("proj-folder-1".into());
-        let mut state = AppState::for_test(
+        let state = AppState::for_test(
             pool.clone(),
             config,
             Arc::new(crate::ai::local::OllamaProvider::new(
@@ -864,9 +798,6 @@ mod tests {
                 1,
             )),
         );
-        state.cipher = Some(cipher);
-        state.drive = crate::integrations::drive::DriveClient::new()
-            .with_bases(drive_base.clone(), drive_base);
 
         let app = build_router(state);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -882,52 +813,37 @@ mod tests {
         let base = format!("http://{addr}");
         let client = crate::test_client();
 
-        // First sync exports and runs Hydrogen digest once.
-        let s1: serde_json::Value = client
-            .post(format!("{base}/api/profile/sync-docs"))
+        // Create local project doc and compute its local AI digest.
+        let created: serde_json::Value = client
+            .post(format!("{base}/api/profile/projects"))
+            .json(&serde_json::json!({
+                "slug": "migration-report",
+                "title": "Migration Report",
+                "body_markdown": "# Migration Report\n\nReduced latency by 55%."
+            }))
             .send()
             .await
             .unwrap()
             .json()
             .await
             .unwrap();
-        assert_eq!(s1["docsSynced"], 1);
-        assert_eq!(s1["docsDigested"], 1);
-        assert_eq!(s1["skippedUnchanged"], 0);
-        assert_eq!(*export_calls.lock().unwrap(), 1);
+        assert_eq!(created["key"], "project:migration-report");
+
+        let digested: serde_json::Value = client
+            .post(format!(
+                "{base}/api/profile/projects/migration-report/digest"
+            ))
+            .json(&serde_json::json!({}))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(digested["source_sha256"], created["content_sha256"]);
         assert_eq!(fake.requests().len(), 1);
 
-        // Second sync with unchanged modifiedTime skips export and AI digest.
-        let s2: serde_json::Value = client
-            .post(format!("{base}/api/profile/sync-docs"))
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert_eq!(s2["docsSynced"], 0);
-        assert_eq!(s2["docsDigested"], 0);
-        assert_eq!(s2["skippedUnchanged"], 1);
-        assert_eq!(*export_calls.lock().unwrap(), 1);
-        assert_eq!(fake.requests().len(), 1);
-
-        // Updated modifiedTime re-exports and refreshes digest.
-        *mod_time.lock().unwrap() = "2026-11-28T11:00:00Z".into();
-        *doc_text.lock().unwrap() = "# Migration Report\n\nReduced latency by 55%.".into();
-        let s3: serde_json::Value = client
-            .post(format!("{base}/api/profile/sync-docs"))
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        assert_eq!(s3["docsSynced"], 1);
-        assert_eq!(s3["docsDigested"], 1);
-        assert_eq!(*export_calls.lock().unwrap(), 2);
-
-        // Profile status shows synced & digested doc.
+        // Profile status shows local project doc as digested.
         let status: serde_json::Value = client
             .get(format!("{base}/api/profile/status"))
             .send()
@@ -936,11 +852,11 @@ mod tests {
             .json()
             .await
             .unwrap();
-        assert_eq!(status["driveProjectsFolderConfigured"], true);
+        assert_eq!(status["docs_writable"], true);
         assert_eq!(status["projectDocs"][0]["title"], "Migration Report");
         assert_eq!(status["projectDocs"][0]["digested"], true);
 
-        // Score & evaluate inject the doc digest and full raw markdown.
+        // Score & evaluate inject the cached project doc digest and raw markdown.
         sqlx::query(
             "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, jd_text) VALUES \
              ('jd-1','kd1','https://example.com/jd1','Example Co','Platform Engineer','manual','pending_scoring','Build Kubernetes platforms.')",
@@ -963,9 +879,9 @@ mod tests {
             .unwrap();
 
         let reqs = fake.requests();
-        assert_eq!(reqs.len(), 4);
-        assert!(prompt_text(&reqs[2]).contains("Mock summarized project report."));
-        assert!(prompt_text(&reqs[3]).contains("Reduced latency by 55%."));
+        assert_eq!(reqs.len(), 3);
+        assert!(prompt_text(&reqs[1]).contains("Mock summarized project report."));
+        assert!(prompt_text(&reqs[2]).contains("Reduced latency by 55%."));
 
         let _ = std::fs::remove_dir_all(dir);
     }

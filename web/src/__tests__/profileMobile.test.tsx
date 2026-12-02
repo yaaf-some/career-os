@@ -40,21 +40,37 @@ describe('Google links', () => {
 });
 
 describe('search', () => {
-  const doc = { artifact_id: 'a', kind: 'resume_doc' as const, url: 'https://x', created_at: 'x' };
   const job: FilesJob = {
     job_id: '1',
     company: 'Acme',
     title: 'Platform Engineer',
     archived: false,
-    latest_at: 'x',
-    versions: [],
-    loose_docs: [{ ...doc, title: 'Spare draft' }],
+    latest_at: '2026-12-01T00:00:00Z',
+    versions: [
+      {
+        run_id: 'run-1',
+        number: 1,
+        label: 'Principal pitch',
+        tier: 'local',
+        provider: 'manual',
+        model: 'manual',
+        resume_title: 'Resume — Acme',
+        cover_letter_title: 'Cover Letter — Acme',
+        resume_markdown: '# Resume',
+        cover_letter_markdown: '# Cover Letter',
+        has_resume_edits: false,
+        has_cover_letter_edits: false,
+        grounding_flags: [],
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      },
+    ],
   };
 
-  it('matches documents by company, role or file name', () => {
+  it('matches documents by company, role or version label', () => {
     expect(matchJobs([job], '')).toHaveLength(1);
     expect(matchJobs([job], 'acme engineer')).toHaveLength(1);
-    expect(matchJobs([job], 'spare')).toHaveLength(1);
+    expect(matchJobs([job], 'principal')).toHaveLength(1);
     expect(matchJobs([job], 'acme designer')).toHaveLength(0);
   });
 

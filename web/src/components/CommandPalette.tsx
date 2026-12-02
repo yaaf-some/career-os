@@ -122,7 +122,7 @@ export function CommandPalette({
         id: 'nav-profile',
         label: 'Go to Profile',
         group: 'Navigate',
-        keywords: 'profile documents resume cover letter drive files',
+        keywords: 'profile documents resume cover letter markdown print pdf',
         icon: FolderOpen,
         run: () => {
           onOpenChange(false);

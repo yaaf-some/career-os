@@ -97,17 +97,6 @@ pub struct ApplicationRecord {
     pub updated_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
-pub struct DriveArtifactRecord {
-    pub id: String,
-    pub job_id: String,
-    pub kind: String,
-    pub drive_file_id: String,
-    pub drive_url: String,
-    pub title: String,
-    pub created_at: String,
-}
-
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct ListJobsQuery {
@@ -135,8 +124,15 @@ pub struct TailorRunSummary {
     pub tier: String,
     pub provider: String,
     pub model: String,
+    pub label: Option<String>,
+    pub resume_title: String,
+    pub cover_letter_title: String,
+    pub has_resume_edits: bool,
+    pub has_cover_letter_edits: bool,
+    pub has_grounding_flags: bool,
     pub grounded_bullets: Vec<TailorEvidenceBullet>,
     pub created_at: String,
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -144,8 +140,7 @@ pub struct JobDetailResponse {
     pub job: JobRecord,
     pub evaluations: Vec<EvaluationRecord>,
     pub application: Option<ApplicationRecord>,
-    pub drive_artifacts: Vec<DriveArtifactRecord>,
-    /// Latest tailor run metadata + grounded bullets (JOB-12), if tailored.
+    /// Latest tailor run metadata + grounded bullets (EVO-25), if tailored.
     pub latest_tailor: Option<TailorRunSummary>,
     /// Gmail threads linked to the application (newest first).
     pub gmail_threads: Vec<GmailThreadRecord>,
@@ -347,34 +342,37 @@ pub async fn get_job(
     .fetch_optional(&state.pool)
     .await?;
 
-    let drive_artifacts = sqlx::query_as::<_, DriveArtifactRecord>(
-        r#"
-        SELECT id, job_id, kind, drive_file_id, drive_url, title, created_at
-        FROM drive_artifacts
-        WHERE job_id = ?1
-        ORDER BY created_at DESC
-        "#,
-    )
-    .bind(&id)
-    .fetch_all(&state.pool)
-    .await?;
-
     #[derive(FromRow)]
     struct TailorRunRow {
         id: String,
         tier: String,
         provider: String,
         model: String,
+        label: Option<String>,
+        resume_title: String,
+        cover_letter_title: String,
+        has_resume_edits: bool,
+        has_cover_letter_edits: bool,
+        has_grounding_flags: bool,
         grounded_bullets_json: String,
         created_at: String,
+        updated_at: Option<String>,
     }
 
     let latest_tailor = sqlx::query_as::<_, TailorRunRow>(
         r#"
-        SELECT id, tier, provider, model, grounded_bullets_json, created_at
-        FROM tailor_runs
-        WHERE job_id = ?1
-        ORDER BY created_at DESC
+        SELECT r.id, r.tier, r.provider, r.model, r.label,
+               COALESCE(r.resume_title, ra.title, 'Resume') AS resume_title,
+               COALESCE(r.cover_letter_title, ca.title, 'Cover Letter') AS cover_letter_title,
+               (r.edited_resume_md IS NOT NULL) AS has_resume_edits,
+               (r.edited_cover_letter_md IS NOT NULL) AS has_cover_letter_edits,
+               (r.grounding_flags_json IS NOT NULL AND r.grounding_flags_json != '[]') AS has_grounding_flags,
+               r.grounded_bullets_json, r.created_at, r.updated_at
+        FROM tailor_runs r
+        LEFT JOIN drive_artifacts ra ON ra.id = r.resume_artifact_id
+        LEFT JOIN drive_artifacts ca ON ca.id = r.cover_artifact_id
+        WHERE r.job_id = ?1
+        ORDER BY r.created_at DESC, r.rowid DESC
         LIMIT 1
         "#,
     )
@@ -386,8 +384,15 @@ pub async fn get_job(
         tier: row.tier,
         provider: row.provider,
         model: row.model,
+        label: row.label,
+        resume_title: row.resume_title,
+        cover_letter_title: row.cover_letter_title,
+        has_resume_edits: row.has_resume_edits,
+        has_cover_letter_edits: row.has_cover_letter_edits,
+        has_grounding_flags: row.has_grounding_flags,
         grounded_bullets: serde_json::from_str(&row.grounded_bullets_json).unwrap_or_default(),
         created_at: row.created_at,
+        updated_at: row.updated_at,
     });
 
     let (gmail_threads, calendar_events, email_draft) = match &application {
@@ -433,7 +438,6 @@ pub async fn get_job(
         job,
         evaluations,
         application,
-        drive_artifacts,
         latest_tailor,
         gmail_threads,
         calendar_events,
@@ -796,20 +800,17 @@ mod tests {
                 linear_issue_id: None,
                 updated_at: "2026-11-23T00:00:00Z".into(),
             }),
-            drive_artifacts: vec![DriveArtifactRecord {
-                id: "art-1".into(),
-                job_id: "job-1".into(),
-                kind: "resume_doc".into(),
-                drive_file_id: "drive-file-1".into(),
-                drive_url: "https://docs.example.com/resume-1".into(),
-                title: "Resume — Example Co".into(),
-                created_at: "2026-11-22T12:00:00Z".into(),
-            }],
             latest_tailor: Some(TailorRunSummary {
                 id: "tailor-1".into(),
                 tier: "deep".into(),
                 provider: "claude".into(),
                 model: "opus".into(),
+                label: None,
+                resume_title: "Resume — Example Co".into(),
+                cover_letter_title: "Cover Letter — Example Co".into(),
+                has_resume_edits: false,
+                has_cover_letter_edits: false,
+                has_grounding_flags: false,
                 grounded_bullets: vec![TailorEvidenceBullet {
                     id: "b1".into(),
                     source_file: "profile/experience.md".into(),
@@ -818,6 +819,7 @@ mod tests {
                     relevance_note: "Matches platform reliability requirements.".into(),
                 }],
                 created_at: "2026-11-22T12:00:00Z".into(),
+                updated_at: Some("2026-11-22T12:00:00Z".into()),
             }),
             gmail_threads: vec![GmailThreadRecord {
                 id: "thr-1".into(),

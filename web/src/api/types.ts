@@ -102,9 +102,13 @@ export interface TailorEvidenceBullet {
 }
 
 export interface TailorArtifacts {
-  resumeDocUrl: string | null;
-  coverLetterDocUrl: string | null;
+  tailorRunId?: string | null;
+  resumeTitle?: string | null;
+  coverLetterTitle?: string | null;
+  hasResumeEdits?: boolean;
+  hasCoverLetterEdits?: boolean;
   generatedAt: string | null;
+  updatedAt?: string | null;
   groundedBullets: TailorEvidenceBullet[];
 }
 
@@ -391,28 +395,24 @@ export interface ProfileTargetingSummary {
 }
 
 export interface ProjectDocSummary {
-  id: string;
+  slug: string;
   title: string;
-  driveUrl: string | null;
-  modifiedTime: string | null;
+  path: string;
+  status: string;
+  wip: boolean;
   digested: boolean;
-  syncedAt: string;
+  updatedAt: string | null;
 }
 
 export interface ProfileStatusResponse {
   loaded: boolean;
   dataDir: string;
-  driveProjectsFolderConfigured: boolean;
+  docs_writable: boolean;
+  docs_writable_reason?: string | null;
   files: ProfileFileStatus[];
   targeting: ProfileTargetingSummary | null;
   projectDocs: ProjectDocSummary[];
   warnings: string[];
-}
-
-export interface SyncProjectDocsResponse {
-  docsSynced: number;
-  docsDigested: number;
-  skippedUnchanged: number;
 }
 
 export interface RescoreRequest {

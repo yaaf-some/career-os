@@ -1,107 +1,100 @@
-import { ExternalLink, FolderSync } from 'lucide-react';
-import { describeGoogleError } from '@/api/client';
-import { useSyncProjectDocsMutation } from '@/api/queries';
+import { Plus, RefreshCw } from 'lucide-react';
+import { describeAiError } from '@/api/client';
 import type { ProfileStatusResponse } from '@/api/types';
 import { Badge, Button, PaperSheet, useToast } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { useDigestProjectDocMutation } from './api';
 
-/** Reports the owner writes in the read-only Drive projects folder. */
+/** Summary list of local Markdown project write-ups and their AI digest state. */
 export function ProjectReports({
   profileStatus,
-  googleConnected,
+  onSelectKey,
+  onNewProject,
 }: {
   profileStatus: ProfileStatusResponse | undefined;
-  googleConnected: boolean;
+  onSelectKey: (key: string) => void;
+  onNewProject: () => void;
 }) {
-  const syncDocsMutation = useSyncProjectDocsMutation();
+  const digestMutation = useDigestProjectDocMutation();
   const { showToast } = useToast();
+  const projectDocs = profileStatus?.projectDocs ?? [];
 
   return (
     <PaperSheet className="space-y-3 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-medium text-secondary">
-          Synced project docs ({profileStatus?.projectDocs.length ?? 0})
+          Project documents ({projectDocs.length})
         </span>
         <Button
+          type="button"
           size="sm"
           variant="secondary"
-          disabled={
-            !googleConnected ||
-            !profileStatus?.driveProjectsFolderConfigured ||
-            syncDocsMutation.isPending
-          }
-          onClick={() =>
-            syncDocsMutation.mutate(undefined, {
-              onSuccess: (res) =>
-                showToast({
-                  tone: 'success',
-                  message: `Synced ${res.docsSynced} · Digested ${res.docsDigested}`,
-                }),
-            })
-          }
+          disabled={!profileStatus?.docs_writable}
+          onClick={onNewProject}
         >
-          <FolderSync
-            className={cn('h-4 w-4', syncDocsMutation.isPending && 'motion-safe:animate-spin')}
-          />
-          <span>{syncDocsMutation.isPending ? 'Syncing docs…' : 'Sync project docs'}</span>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>New project doc</span>
         </Button>
       </div>
 
-      {profileStatus && profileStatus.projectDocs.length > 0 ? (
+      {projectDocs.length > 0 ? (
         <ul className="divide-y divide-hairline text-xs">
-          {profileStatus.projectDocs.map((doc) => (
+          {projectDocs.map((doc) => (
             <li
-              key={doc.id}
+              key={doc.slug}
               className="flex flex-wrap items-center justify-between gap-2 py-row"
             >
-              <div className="min-w-0">
-                {doc.driveUrl ? (
-                  <a
-                    href={doc.driveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-control-sm max-w-full items-center gap-1 font-medium hover:text-accent-strong"
-                  >
-                    <span className="truncate">{doc.title}</span>
-                    <ExternalLink className="h-4 w-4 shrink-0" />
-                  </a>
-                ) : (
-                  <span className="font-medium break-words">{doc.title}</span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSelectKey(`project:${doc.slug}`)}
+                className="tap-control min-w-0 text-left font-medium text-primary hover:text-accent-strong"
+              >
+                <span className="break-words">{doc.title}</span>
+                <span className="font-mono-meta block text-xs text-muted">{doc.path}</span>
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {doc.wip ? <Badge variant="warning">WIP</Badge> : null}
                 <Badge variant={doc.digested ? 'success' : 'neutral'}>
-                  {doc.digested ? 'Digested' : 'Raw cached'}
+                  {doc.digested ? 'Digested' : 'Raw prose'}
                 </Badge>
-                {doc.modifiedTime ? (
-                  <span className="font-mono-meta text-muted">
-                    {new Date(doc.modifiedTime).toLocaleDateString()}
-                  </span>
-                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Refresh digest for ${doc.title}`}
+                  disabled={digestMutation.isPending}
+                  onClick={() =>
+                    digestMutation.mutate(doc.slug, {
+                      onSuccess: () =>
+                        showToast({
+                          tone: 'success',
+                          message: `Updated local digest for ${doc.title}`,
+                        }),
+                    })
+                  }
+                >
+                  <RefreshCw
+                    className={cn(
+                      'h-4 w-4',
+                      digestMutation.isPending && 'motion-safe:animate-spin',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>Re-digest</span>
+                </Button>
               </div>
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-xs text-muted">
-          No Google Docs synced yet. Add Docs to your Project Reports folder and click Sync project
-          docs.
+          No project write-ups yet under <code className="font-mono-meta">profile/projects/</code>.
         </p>
       )}
-      <p className="text-xs text-muted">
-        The folder is only read. A Doc you take out of it is dropped here at the next sync.
-      </p>
 
-      {syncDocsMutation.data ? (
-        <p className="text-xs text-good">
-          Synced {syncDocsMutation.data.docsSynced} · Digested{' '}
-          {syncDocsMutation.data.docsDigested} · Unchanged{' '}
-          {syncDocsMutation.data.skippedUnchanged}
-        </p>
-      ) : null}
-      {syncDocsMutation.isError ? (
+      {digestMutation.isError ? (
         <p role="alert" className="text-xs text-bad">
-          {describeGoogleError(syncDocsMutation.error)}
+          {describeAiError(digestMutation.error)}
         </p>
       ) : null}
     </PaperSheet>

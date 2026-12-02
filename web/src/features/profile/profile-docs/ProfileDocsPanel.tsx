@@ -1,197 +1,149 @@
-import { FileUp, RefreshCw, X } from 'lucide-react';
+import { FileText, FolderKanban, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { describeGoogleError } from '@/api/client';
-import { useGoogleAuthStatusQuery, useProfileStatusQuery } from '@/api/queries';
-import { Badge, Button, Meter, Notice, PaperSheet, Skeleton, useToast } from '@/components/ui';
+import { describeAiError } from '@/api/client';
+import { useProfileStatusQuery } from '@/api/queries';
+import { Badge, Button, Notice, PaperSheet, Skeleton } from '@/components/ui';
 import { cn } from '@/lib/cn';
-import {
-  useMoveDocsMutation,
-  useProfileDocsQuery,
-  useSyncDocsMutation,
-  type MoveResult,
-  type ProfileDocItem,
-} from './api';
-import { MoveDialog, UnlinkDialog } from './dialogs';
-import { docLabel, DocumentCard } from './DocumentCard';
-import { describeSync } from './format';
+import { useProfileDocsQuery } from './api';
+import { DeleteProjectDialog, NewProjectDialog } from './dialogs';
+import { docLabel, DocumentCard, statusLabel } from './DocumentCard';
 import { ProjectReports } from './ProjectReports';
 import { RulesCard } from './RulesCard';
 
-const OUTCOMES: Record<MoveResult['outcome'], { tone: 'success' | 'warning' | 'danger'; text: string }> =
-  {
-    created: { tone: 'success', text: 'Google Doc created and linked.' },
-    already_linked: { tone: 'success', text: 'Already linked, so nothing new was created.' },
-    skipped: { tone: 'warning', text: 'Skipped.' },
-    failed: { tone: 'danger', text: 'Could not create the Doc. The file is still in use.' },
-    created_not_linked: { tone: 'danger', text: 'Created but not linked.' },
-    not_attempted: { tone: 'warning', text: 'Not attempted after the error above.' },
-  };
-
-function MoveResults({
-  results,
-  documents,
-  onDismiss,
-}: {
-  results: MoveResult[];
-  documents: ProfileDocItem[];
-  onDismiss: () => void;
-}) {
-  return (
-    <div className="space-y-2" data-testid="move-results">
-      {results.map((r) => {
-        const doc = documents.find((d) => d.key === r.key);
-        const outcome = OUTCOMES[r.outcome];
-        return (
-          <Notice key={r.key} tone={outcome.tone}>
-            <span className="font-medium">{docLabel(doc ?? { key: r.key, name: r.key })}: </span>
-            {outcome.text}
-            {r.message ? <span className="mt-1 block break-words">{r.message}</span> : null}
-            {r.driveUrl ? (
-              <a
-                href={r.driveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-1 block font-medium underline"
-              >
-                Open the Doc
-              </a>
-            ) : null}
-          </Notice>
-        );
-      })}
-      <Button size="sm" variant="ghost" onClick={onDismiss}>
-        <X className="h-4 w-4" />
-        Dismiss
-      </Button>
-    </div>
-  );
-}
-
 export function ProfileDocsPanel() {
   const profileStatus = useProfileStatusQuery().data;
-  const googleConnected = Boolean(useGoogleAuthStatusQuery().data?.connected);
   const docsQuery = useProfileDocsQuery();
-  const move = useMoveDocsMutation();
-  const syncAll = useSyncDocsMutation();
-  const { showToast } = useToast();
-  const [moveKeys, setMoveKeys] = useState<string[]>([]);
-  const [unlinkKey, setUnlinkKey] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string>('identity');
+  const [newOpen, setNewOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ slug: string; title: string } | null>(null);
 
   const data = docsQuery.data;
   const documents = data?.documents ?? [];
-  const linked = documents.filter((d) => d.source === 'google_doc').length;
-  const movable = documents.filter((d) => d.moveTitle);
-  const unlinking = documents.find((d) => d.key === unlinkKey && d.source === 'google_doc');
+  const coreDocs = documents.filter((d) => d.category !== 'project');
+  const projectDocs = documents.filter((d) => d.category === 'project');
+  const activeDoc = documents.find((d) => d.key === selectedKey) ?? documents[0] ?? null;
+
+  const docsWritable = data?.docs_writable ?? profileStatus?.docs_writable ?? true;
 
   return (
-    <section className="space-y-3" data-testid="profile-status-card">
+    <section className="space-y-4" data-testid="profile-status-card">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-muted">
         <span>Candidate profile &amp; project docs</span>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={profileStatus?.loaded ? 'success' : 'warning'}>
             {profileStatus?.loaded ? 'Profile loaded' : 'Using fallback summary'}
           </Badge>
-          <Badge variant={profileStatus?.driveProjectsFolderConfigured ? 'success' : 'neutral'}>
-            {profileStatus?.driveProjectsFolderConfigured
-              ? 'Drive folder set'
-              : 'Drive folder not set'}
+          <Badge variant={docsWritable ? 'success' : 'warning'}>
+            {docsWritable ? 'Disk writable' : 'Read-only disk'}
           </Badge>
         </div>
       </div>
 
       {docsQuery.isError ? (
         <Notice tone="danger">
-          Your profile documents could not be loaded: {describeGoogleError(docsQuery.error)}
+          Your profile documents could not be loaded: {describeAiError(docsQuery.error)}
         </Notice>
-      ) : null}
-      {docsQuery.isLoading ? (
+      ) : docsQuery.isLoading ? (
         <>
           <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-48 w-full" />
         </>
       ) : null}
 
-      {documents.length > 0 ? (
-        <PaperSheet className="space-y-3 px-4 py-4">
-          <div>
-            <p className="text-sm font-medium">
-              {linked} of {documents.length} in Google Docs
-            </p>
-            <Meter
-              value={linked}
-              max={documents.length}
-              label="Moved to Google Docs"
-              className="mt-2"
-            />
-          </div>
-          <p className="text-xs text-secondary">
-            Edit linked documents in Google Docs, then sync. Career OS keeps the last copy it could
-            read, and never changes the files on your Mac.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {linked > 0 ? (
-              <Button
-                size="sm"
-                disabled={!googleConnected || syncAll.isPending}
-                onClick={() =>
-                  syncAll.mutate(
-                    {},
-                    {
-                      onSuccess: (res) =>
-                        showToast({
-                          tone: res.failed ? 'danger' : 'success',
-                          message: describeSync(res),
-                        }),
-                    },
-                  )
-                }
-              >
-                <RefreshCw className={cn('h-4 w-4', syncAll.isPending && 'motion-safe:animate-spin')} />
-                Sync now
-              </Button>
-            ) : null}
-            {movable.length > 0 ? (
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!googleConnected}
-                onClick={() => setMoveKeys(movable.map((d) => d.key))}
-              >
-                <FileUp className="h-4 w-4" />
-                Move all to Google Docs
-              </Button>
-            ) : null}
-          </div>
-          {!googleConnected ? (
-            <Notice tone="warning">
-              <a href="/settings" className="font-medium underline">
-                Connect Google in Settings
-              </a>{' '}
-              to move or sync documents.
-            </Notice>
-          ) : null}
-          {syncAll.error ? (
-            <Notice tone="danger">{describeGoogleError(syncAll.error)}</Notice>
-          ) : null}
-        </PaperSheet>
+      {documents.length > 0 && activeDoc ? (
+        <div className="grid gap-4 lg:grid-cols-[240px_1fr] lg:items-start">
+          <PaperSheet className="space-y-3 p-3">
+            <div className="space-y-1">
+              <div className="px-2 text-xs font-medium text-muted">Core notes</div>
+              <ul className="space-y-1">
+                {coreDocs.map((doc) => {
+                  const selected = doc.key === activeDoc.key;
+                  return (
+                    <li key={doc.key}>
+                      <button
+                        type="button"
+                        aria-current={selected ? 'true' : undefined}
+                        onClick={() => setSelectedKey(doc.key)}
+                        className={cn(
+                          'tap-control flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors',
+                          selected
+                            ? 'bg-accent-soft font-medium text-accent-strong'
+                            : 'text-primary hover:bg-raised',
+                        )}
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+                        <span className="min-w-0 flex-1 truncate">{docLabel(doc)}</span>
+                        {doc.legacy_sqlite_override ? (
+                          <Badge variant="warning">Draft</Badge>
+                        ) : (
+                          <span className="text-xs text-muted">{statusLabel(doc.status)}</span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="space-y-1 border-t border-hairline pt-3">
+              <div className="flex items-center justify-between gap-2 px-2">
+                <span className="text-xs font-medium text-muted">Projects</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label="New project doc"
+                  disabled={!docsWritable}
+                  onClick={() => setNewOpen(true)}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>New</span>
+                </Button>
+              </div>
+              {projectDocs.length === 0 ? (
+                <p className="px-2 py-1 text-xs text-muted">No project docs yet.</p>
+              ) : (
+                <ul className="space-y-1">
+                  {projectDocs.map((doc) => {
+                    const selected = doc.key === activeDoc.key;
+                    return (
+                      <li key={doc.key}>
+                        <button
+                          type="button"
+                          aria-current={selected ? 'true' : undefined}
+                          onClick={() => setSelectedKey(doc.key)}
+                          className={cn(
+                            'tap-control flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors',
+                            selected
+                              ? 'bg-accent-soft font-medium text-accent-strong'
+                              : 'text-primary hover:bg-raised',
+                          )}
+                        >
+                          <FolderKanban
+                            className="h-4 w-4 shrink-0 text-muted"
+                            aria-hidden="true"
+                          />
+                          <span className="min-w-0 flex-1 truncate">{docLabel(doc)}</span>
+                          {doc.tbd_count > 0 ? (
+                            <Badge variant="warning">{doc.tbd_count}</Badge>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </PaperSheet>
+
+          <DocumentCard
+            doc={activeDoc}
+            onDeleteProject={(slug, title) => setDeleteTarget({ slug, title })}
+          />
+        </div>
       ) : data ? (
-        <Notice tone="warning">No profile documents were found on your Mac.</Notice>
+        <Notice tone="warning">No profile documents were found under DATA_DIR/profile.</Notice>
       ) : null}
-
-      {move.error ? <Notice tone="danger">{describeGoogleError(move.error)}</Notice> : null}
-      {move.data ? (
-        <MoveResults results={move.data.results} documents={documents} onDismiss={move.reset} />
-      ) : null}
-
-      {documents.map((doc) => (
-        <DocumentCard
-          key={doc.key}
-          doc={doc}
-          googleConnected={googleConnected}
-          onMove={() => setMoveKeys([doc.key])}
-          onUnlink={() => setUnlinkKey(doc.key)}
-        />
-      ))}
 
       {data && data.warnings.length > 0 ? (
         <Notice tone="warning">
@@ -206,24 +158,23 @@ export function ProfileDocsPanel() {
       ) : null}
 
       <RulesCard rules={data?.rules ?? []} />
-      <ProjectReports profileStatus={profileStatus} googleConnected={googleConnected} />
+      <ProjectReports
+        profileStatus={profileStatus}
+        onSelectKey={(key) => setSelectedKey(key)}
+        onNewProject={() => setNewOpen(true)}
+      />
 
-      {data ? (
-        <MoveDialog
-          docs={movable.filter((d) => moveKeys.includes(d.key))}
-          destination={data.destination}
-          busy={move.isPending}
-          onCancel={() => setMoveKeys([])}
-          onConfirm={() =>
-            // Exactly the documents the dialog listed.
-            move.mutate(
-              movable.filter((d) => moveKeys.includes(d.key)).map((d) => d.key),
-              { onSettled: () => setMoveKeys([]) },
-            )
-          }
-        />
-      ) : null}
-      {unlinking ? <UnlinkDialog doc={unlinking} onClose={() => setUnlinkKey(null)} /> : null}
+      <NewProjectDialog
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        onCreated={(key) => setSelectedKey(key)}
+      />
+      <DeleteProjectDialog
+        slug={deleteTarget?.slug ?? null}
+        title={deleteTarget?.title ?? ''}
+        onClose={() => setDeleteTarget(null)}
+        onDeleted={() => setSelectedKey('identity')}
+      />
     </section>
   );
 }

@@ -11,7 +11,8 @@ use career_os_api::{
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        calendar::CalendarClient, drive::DriveClient, gmail::GmailClient, scanner::ScannerClient,
+        calendar::CalendarClient, gmail::GmailClient, google_auth::GOOGLE_USERINFO_ENDPOINT,
+        scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
     scanner::shadow,
@@ -99,8 +100,8 @@ async fn main() -> anyhow::Result<()> {
         cipher,
         scanner: ScannerClient::new(),
         gmail: GmailClient::new(),
-        drive: DriveClient::new(),
         calendar: CalendarClient::new(),
+        google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
         sync_lock: Default::default(),
     };
 

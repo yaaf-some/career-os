@@ -299,16 +299,6 @@ export function useProfileStatusQuery() {
   });
 }
 
-export function useSyncProjectDocsMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => careerApi.syncProjectDocs(),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.profileStatus });
-    },
-  });
-}
-
 export function useRescoreJobsMutation() {
   const qc = useQueryClient();
   return useMutation({

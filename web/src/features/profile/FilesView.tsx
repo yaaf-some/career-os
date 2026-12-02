@@ -1,16 +1,15 @@
 import { PageHeader } from '@/components/ui';
 import { GeneratedDocsPanel } from './generated/GeneratedDocsPanel';
-import { GoogleShortcuts } from './GoogleShortcuts';
 import { ProfileDocsPanel } from './profile-docs/ProfileDocsPanel';
 
-/** Everything of yours that Career OS reads or writes. */
+/** Everything of yours that Career OS reads from disk or saves per job. */
 export function FilesView() {
   return (
-    <div className="mx-auto max-w-[760px] space-y-6" data-testid="files-view">
-      <PageHeader title="Profile" subtitle="What Career OS reads about you and what it writes for you" />
-      <div id="files-google" className="scroll-mt-4">
-        <GoogleShortcuts />
-      </div>
+    <div className="mx-auto max-w-[960px] space-y-6" data-testid="files-view">
+      <PageHeader
+        title="Profile"
+        subtitle="Edit your profile notes on disk and review tailored resumes or cover letters"
+      />
       <div id="files-generated" className="scroll-mt-4">
         <GeneratedDocsPanel />
       </div>

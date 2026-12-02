@@ -1,9 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-// Google can't run here. Empty and unconfigured states use the real API;
-// connected states are mocked, and the API side is covered by Rust tests.
-
 const seed = JSON.parse(readFileSync(new URL('../fixtures/jobs.json', import.meta.url), 'utf8'));
 
 test.beforeEach(async ({ request }) => {
@@ -17,19 +14,7 @@ async function noSidewaysScroll(page: Page, name: string) {
   expect(overflow, `${name} overflows horizontally`).toBeLessThanOrEqual(0);
 }
 
-const doc = (id: string, kind: string, title: string) => ({
-  artifact_id: id,
-  kind,
-  title,
-  url: `https://docs.google.com/document/d/${id}/edit`,
-  created_at: '2026-11-28T12:00:00.000Z',
-});
-
 const filesIndex = {
-  folders: {
-    output_folder_url: 'https://drive.google.com/drive/folders/exampleoutput',
-    projects_folder_url: 'https://drive.google.com/drive/folders/exampleprojects',
-  },
   jobs: [
     {
       job_id: 'example-job',
@@ -42,13 +27,20 @@ const filesIndex = {
           run_id: 'r2',
           number: 2,
           label: 'Shorter summary',
-          tier: 'balanced',
+          tier: 'local',
+          provider: 'ollama',
+          model: 'qwen3.5:9b',
+          resume_title: 'Resume — Example Cloud',
+          cover_letter_title: 'Cover Letter — Example Cloud',
+          resume_markdown: '# Resume v2\n\n- Reduced latency.',
+          cover_letter_markdown: '# Cover Letter v2\n\nDear Hiring Team,',
+          has_resume_edits: true,
+          has_cover_letter_edits: false,
+          grounding_flags: [],
           created_at: '2026-11-28T12:00:00.000Z',
-          resume: doc('r2', 'resume_doc', 'Resume (v2)'),
-          cover_letter: doc('c2', 'cover_doc', 'Cover letter (v2)'),
+          updated_at: '2026-11-28T12:15:00.000Z',
         },
       ],
-      loose_docs: [doc('x1', 'resume_doc', 'Resume from a run that stopped')],
     },
     {
       job_id: 'other-job',
@@ -56,8 +48,25 @@ const filesIndex = {
       title: 'Data Analyst',
       archived: true,
       latest_at: '2026-11-20T12:00:00.000Z',
-      versions: [],
-      loose_docs: [doc('y1', 'cover_doc', 'Letter')],
+      versions: [
+        {
+          run_id: 'r1',
+          number: 1,
+          label: null,
+          tier: 'local',
+          provider: 'manual',
+          model: 'manual',
+          resume_title: 'Resume — Sample Labs',
+          cover_letter_title: 'Cover Letter — Sample Labs',
+          resume_markdown: '# Data Analyst Resume',
+          cover_letter_markdown: '# Cover Letter',
+          has_resume_edits: false,
+          has_cover_letter_edits: false,
+          grounding_flags: [],
+          created_at: '2026-11-20T12:00:00.000Z',
+          updated_at: '2026-11-20T12:00:00.000Z',
+        },
+      ],
     },
   ],
 };
@@ -88,45 +97,46 @@ async function mockGoogle(page: Page) {
   });
 }
 
-test('the files page answers from the real API with nothing generated', async ({ page, request }) => {
+test('the profile page answers from the real files API without Drive', async ({ page, request }) => {
   const index = await (await request.get('/api/files')).json();
-  expect(index.folders).toEqual({ output_folder_url: null, projects_folder_url: null });
+  expect(index.folders).toBeUndefined();
   expect(Array.isArray(index.jobs)).toBe(true);
   expect(await (await request.get('/api/auth/google/account')).json()).toEqual({
     account_email: null,
   });
 
   await page.goto('/profile');
-  const shortcuts = page.getByTestId('google-shortcuts');
-  await expect(shortcuts.getByRole('link', { name: /Gmail drafts/ })).toBeVisible();
-  await expect(shortcuts.getByRole('link', { name: /Calendar/ })).toHaveAttribute(
-    'href',
-    'https://calendar.google.com/calendar/r',
-  );
-  await expect(shortcuts.getByText('GOOGLE_DRIVE_OUTPUT_FOLDER_ID')).toBeVisible();
+  await expect(page.getByTestId('google-shortcuts')).toHaveCount(0);
   await expect(page.getByTestId('generated-docs')).toBeVisible();
 });
 
-test('documents are grouped by job, searchable, and open as the account', async ({ page }, info) => {
-  await mockGoogle(page);
+test('documents are grouped by job, searchable, and printable from Profile', async ({ page }, info) => {
   await page.route('**/api/files', (route) => route.fulfill({ json: filesIndex }));
+  await page.addInitScript(() => {
+    (window as unknown as { __printed: number }).__printed = 0;
+    window.print = () => {
+      (window as unknown as { __printed: number }).__printed += 1;
+    };
+  });
+
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/profile');
     const panel = page.getByTestId('generated-docs');
     await expect(
-      panel.getByRole('link', { name: /Open resume, Senior Platform Engineer.*version 2/ }),
-    ).toHaveAttribute('href', /authuser=you%40example\.com/);
-    await panel.getByText('1 not part of any version').first().click();
-    await expect(panel.getByText('Resume from a run that stopped')).toBeVisible();
-    await expect(
-      page.getByTestId('google-shortcuts').getByRole('link', { name: /Output folder/ }),
-    ).toHaveAttribute('href', /folders\/exampleoutput\?authuser=/);
-    await page.waitForTimeout(450);
+      panel.getByRole('button', { name: /Print resume for Example Cloud/i }),
+    ).toBeVisible();
+    await page.waitForTimeout(350);
     await noSidewaysScroll(page, `files ${scheme}`);
     await page.screenshot({ path: `artifacts/unit10-files-${info.project.name}-${scheme}.png` });
   }
+
   const panel = page.getByTestId('generated-docs');
+  await panel
+    .getByRole('button', { name: /Print resume for Example Cloud/i })
+    .click();
+  expect(await page.evaluate(() => (window as unknown as { __printed: number }).__printed)).toBe(1);
+
   await panel.getByRole('searchbox', { name: 'Search generated documents' }).fill('sample analyst');
   await expect(panel.getByText('Data Analyst')).toBeVisible();
   await expect(panel.getByText(/Senior Platform Engineer/)).toHaveCount(0);
@@ -163,32 +173,13 @@ test('the Google card shows the account and window, and disconnects after a yes'
   await expect(card.getByRole('button', { name: 'Connect Google' })).toBeVisible();
 });
 
-test('commute settings save with a button, and Maps status is reported', async ({ page }, info) => {
-  await page.goto('/settings');
-  const card = page.getByTestId('la-commute-card');
-  await expect(card.getByText('Maps not configured')).toBeVisible();
-  await expect(card.getByLabel('Try a destination (saves nothing)')).toHaveValue('');
-  const home = card.getByLabel('Home area');
-  const area = `Example City ${info.project.name} ${Date.now()}`;
-  await home.fill(area);
-  const save = card.getByRole('button', { name: 'Save commute settings' });
-  await save.click();
-  await expect(save).toBeDisabled();
-  await expect(card.getByText('Not saved yet.')).toHaveCount(0);
-  await page.reload();
-  await expect(home).toHaveValue(area);
-});
-
 test('density sticks to the device and applies before the app loads', async ({
   page,
 }, info) => {
   await page.goto('/settings');
   const button = page.getByTestId('google-card').getByRole('button').first();
   await expect(button).toBeVisible();
-  const height = () =>
-    page
-      .getByRole('button', { name: 'Save commute settings' })
-      .evaluate((el) => el.getBoundingClientRect().height);
+  const height = () => button.evaluate((el) => el.getBoundingClientRect().height);
   const roomy = await height();
   const rowPadding = () =>
     page
@@ -197,18 +188,19 @@ test('density sticks to the device and applies before the app loads', async ({
       .evaluate((el) => parseFloat(getComputedStyle(el).paddingTop));
   const roomyRow = await rowPadding();
 
-  // EVO-12 removed the accent picker.
   await expect(page.getByRole('radiogroup', { name: 'Accent color' })).toHaveCount(0);
-  await page.getByRole('radiogroup', { name: 'Layout density' }).or(page.getByLabel('Layout density')).getByText('Compact').click();
+  await page
+    .getByRole('radiogroup', { name: 'Layout density' })
+    .or(page.getByLabel('Layout density'))
+    .getByText('Compact')
+    .click();
   await expect.poll(rowPadding).toBeLessThan(roomyRow);
   if (info.project.name === 'mobile') {
-    // A fingertip keeps its 44px floor, so compact tightens only rows on touch.
     expect(await height()).toBeGreaterThanOrEqual(44);
   } else {
     await expect.poll(height).toBeLessThan(roomy);
   }
 
-  // With scripts for the app blocked, only the inline script can set this.
   await page.route('**/assets/*.js', (route) => route.abort());
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
@@ -217,7 +209,7 @@ test('density sticks to the device and applies before the app loads', async ({
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('/settings');
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(350);
     await noSidewaysScroll(page, `appearance ${scheme}`);
     await page.screenshot({ path: `artifacts/unit10-appearance-${info.project.name}-${scheme}.png` });
   }
@@ -241,10 +233,10 @@ test('the palette finds jobs and jumps to sections', async ({ page }, info) => {
   await expect(page).toHaveURL(/\/jobs\//);
 
   palette = await open();
-  await palette.getByLabel('Search commands').fill('settings: linear');
-  await palette.getByRole('option', { name: 'Settings: Linear' }).click();
+  await palette.getByLabel('Search commands').fill('settings: google');
+  await palette.getByRole('option', { name: 'Settings: Google account' }).click();
   await expect(page).toHaveURL(/\/settings/);
-  await expect(page.getByTestId('linear-card')).toBeInViewport();
+  await expect(page.getByTestId('google-card')).toBeInViewport();
 });
 
 test('phones reach every screen, and the installed app has its icons', async ({
@@ -262,10 +254,10 @@ test('phones reach every screen, and the installed app has its icons', async ({
   await page.goto('/');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
   if (info.project.name !== 'mobile') return;
-  // Sources lives in the More sheet of the floating dock (EVO-22).
-  await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('button', { name: 'More' }).click();
-  await page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Sources' }).click();
-  await expect(page.getByTestId('sources-view')).toBeVisible();
-  await noSidewaysScroll(page, 'sources');
-  await page.screenshot({ path: 'artifacts/unit10-mobile-header.png' });
+  const dock = page.getByRole('navigation', { name: 'Mobile navigation' });
+  for (const label of ['Today', 'New', 'Saved']) {
+    await expect(dock.getByRole('link', { name: label })).toBeVisible();
+  }
+  await dock.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('navigation', { name: 'More' }).getByRole('link', { name: 'Profile' })).toBeVisible();
 });

@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { request } from '@/api/core';
 
-/** JOB-15: a write the app made outside itself, in your own account. */
+/** External account writes kept in SQLite audit log (Gmail drafts, Calendar events, historical Docs). */
 export interface OutsideWrite {
   id: string;
   created_at: string;
@@ -34,46 +34,8 @@ export function useOutsideWritesQuery() {
   });
 }
 
-export interface DriveFolders {
-  output_folder_id: string | null;
-  /** EVO-2: the folder's name in Drive, when Google could tell us. */
-  output_folder_name?: string | null;
-  projects_folder_id: string | null;
-  output_source: 'settings' | 'env' | 'none';
-  projects_source: 'settings' | 'env' | 'none';
-}
-
-const driveFoldersKey = ['settings', 'drive-folders'] as const;
-
-export function useDriveFoldersQuery() {
-  return useQuery({
-    queryKey: driveFoldersKey,
-    queryFn: () => request<DriveFolders>('/api/settings/drive-folders'),
-  });
-}
-
-export function useSaveDriveFoldersMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { output_folder?: string; projects_folder?: string }) =>
-      request<DriveFolders>('/api/settings/drive-folders', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(input),
-      }),
-    onSuccess: (data) => {
-      qc.setQueryData(driveFoldersKey, data);
-      return qc.invalidateQueries({ queryKey: ['files'] });
-    },
-  });
-}
-
 export const KIND_LABELS: Record<OutsideWrite['kind'], string> = {
-  doc: 'Google Docs',
+  doc: 'Google Docs (historical)',
   draft: 'Gmail drafts',
   event: 'Calendar events',
 };
-
-export function folderUrl(id: string | null): string | null {
-  return id ? `https://drive.google.com/drive/folders/${encodeURIComponent(id)}` : null;
-}

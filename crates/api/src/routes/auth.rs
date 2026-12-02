@@ -12,8 +12,9 @@ use crate::{
     db::now_iso,
     error::AppError,
     integrations::google_auth::{
-        compute_testing_status, get_valid_google_access_token, load_google_token_row,
-        missing_scopes, store_google_tokens, DEFAULT_GOOGLE_SCOPES, GOOGLE_PROVIDER_NAME,
+        compute_testing_status, fetch_userinfo_email, get_valid_google_access_token,
+        load_google_token_row, missing_scopes, store_google_tokens, DEFAULT_GOOGLE_SCOPES,
+        GOOGLE_PROVIDER_NAME,
     },
     state::AppState,
 };
@@ -239,7 +240,7 @@ pub struct GoogleAccountResponse {
     get,
     path = "/api/auth/google/account",
     responses(
-        (status = 200, description = "Connected account address, asked once through Drive and then stored", body = GoogleAccountResponse)
+        (status = 200, description = "Connected account address, asked once through OIDC userinfo and then stored", body = GoogleAccountResponse)
     ),
     tag = "auth"
 )]
@@ -273,7 +274,7 @@ async fn fetch_account_email(
     else {
         return Ok(None);
     };
-    let email = state.drive.account_email(&token).await?;
+    let email = fetch_userinfo_email(&state.google_userinfo_url, &token).await?;
     if let Some(email) = email.as_deref() {
         // Skipped if the connection changed while Google was answering.
         sqlx::query(
@@ -389,10 +390,7 @@ mod tests {
     use axum::{http::header::LOCATION, response::IntoResponse};
 
     use super::*;
-    use crate::{
-        ai::MockAiProvider, config::AppConfig, crypto::TokenCipher, db::init_pool,
-        integrations::drive::DriveClient,
-    };
+    use crate::{ai::MockAiProvider, config::AppConfig, crypto::TokenCipher, db::init_pool};
 
     async fn state_with_oauth_state(value: Option<&str>) -> AppState {
         let pool = init_pool("sqlite::memory:").await.unwrap();
@@ -434,17 +432,17 @@ mod tests {
         }
     }
 
-    async fn fake_drive_about(status: axum::http::StatusCode) -> (String, Arc<AtomicUsize>) {
+    async fn fake_userinfo(status: axum::http::StatusCode) -> (String, Arc<AtomicUsize>) {
         let hits = Arc::new(AtomicUsize::new(0));
         let counter = hits.clone();
         let app = axum::Router::new().route(
-            "/about",
+            "/userinfo",
             axum::routing::get(move || {
                 counter.fetch_add(1, Ordering::SeqCst);
                 async move {
                     (
                         status,
-                        Json(serde_json::json!({"user": {"emailAddress": "you@example.com"}})),
+                        Json(serde_json::json!({"email": "you@example.com"})),
                     )
                 }
             }),
@@ -452,10 +450,10 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        (format!("http://{addr}"), hits)
+        (format!("http://{addr}/userinfo"), hits)
     }
 
-    async fn connected_state(drive_base: String) -> AppState {
+    async fn connected_state(userinfo_url: String) -> AppState {
         let mut state = state_with_oauth_state(None).await;
         let cipher =
             TokenCipher::from_encoded_key(&TokenCipher::generate_random_key_b64()).unwrap();
@@ -467,14 +465,14 @@ mod tests {
             .await
             .unwrap();
         state.cipher = Some(cipher);
-        state.drive = DriveClient::new().with_bases(drive_base.clone(), drive_base);
+        state.google_userinfo_url = userinfo_url;
         state
     }
 
     #[tokio::test]
     async fn account_email_is_asked_once_then_stored() {
-        let (base, hits) = fake_drive_about(axum::http::StatusCode::OK).await;
-        let state = connected_state(base).await;
+        let (userinfo_url, hits) = fake_userinfo(axum::http::StatusCode::OK).await;
+        let state = connected_state(userinfo_url).await;
         for _ in 0..2 {
             let res = google_account(UserState(state.clone())).await.unwrap().0;
             assert_eq!(res.account_email.as_deref(), Some("you@example.com"));
@@ -493,8 +491,8 @@ mod tests {
 
     #[tokio::test]
     async fn account_lookup_failure_is_not_an_error() {
-        let (base, _) = fake_drive_about(axum::http::StatusCode::FORBIDDEN).await;
-        let res = google_account(UserState(connected_state(base).await))
+        let (userinfo_url, _) = fake_userinfo(axum::http::StatusCode::FORBIDDEN).await;
+        let res = google_account(UserState(connected_state(userinfo_url).await))
             .await
             .unwrap()
             .0;

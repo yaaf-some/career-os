@@ -4,11 +4,11 @@
 - **AUTH_USER_HEADER:** The request header that carries the caller's login (default `Tailscale-User-Login`, EVO-3). Only set to a header the proxy in front always replaces.
 - **ATS (Applicant Tracking System):** External recruiting platform (e.g., Greenhouse, Lever, Ashby) queried by `scanner` for open roles.
 - **career-os-api:** The Rust/Axum backend binary compiled in the `rust-builder` stage of `Dockerfile` and executed inside the distroless container.
-- **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, writing samples), mounted read-only into the `app` container at `/data`.
+- **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, project write-ups), mounted at `/data` with confined read/write access under `DATA_DIR/profile` (`profile/store.rs`) for UID `65532`.
 - **Disabled AI mode:** API state when `AI_LOCAL_URL` is unset and demo mode is off: AI routes return `503 LOCAL_AI_UNAVAILABLE` and the scheduler skips scoring (no silent mock).
 - **Elephant / Goldfish workflow:** Cross-session project discipline where `project/STATE.md` holds compact handoff context (Elephant) while implementation tasks execute in focused, bounded contexts (Goldfish).
 - **Linking:** Matching a synced Gmail thread or Calendar event to an application by company name and sender domain (`crates/api/src/sync/link.rs`). `link_source` is `auto` (recomputed each sync) or `manual` (set via `PUT /api/gmail-threads/{id}/application`, never overwritten).
-- **project_docs:** SQLite cache of user-authored Google Docs exported from `GOOGLE_DRIVE_PROJECTS_FOLDER_ID`, with a short Project Card digest from the local model (`digest_json`), refreshed only when `modifiedTime` changes.
+- **project_doc_digests:** Local SQLite cache (`0013_live_docs_editor.sql`) storing a local AI summary digest (`digest_md`, `triage_digest`) keyed by project `slug` and file `source_sha256` from `${DATA_DIR}/profile/projects/<slug>.md`.
 - **scanner:** The isolated `node:26-alpine` sidecar container (`scanner.Dockerfile`, port `8081`) dedicated to deterministic job-portal fetching and liveness checks.
 - **Sync now / sync interval:** Google sync runs every `GOOGLE_SYNC_INTERVAL_HOURS` (default 12); Settings → Sync now calls `POST /api/sync/google`.
 - **targeting.yml:** Candidate targeting configuration in `${CAREER_OS_DATA_DIR}/profile/targeting.yml` defining target roles, YOE band, 4-dimension scoring weights, hard dealbreakers, boosts, and `scanner_filters` forwarded to `scanner`. Rules saved in the app replace it.
@@ -21,8 +21,8 @@
 - **Fit:** A job's 0–100 match score, made of four parts: Role, Level, Company and Logistics. Company covers culture and researched company signals.
 - **Company scout (EVO-21):** The local agent that researches each company for the Company part of Fit. It picks its next step from a fixed list of actions, and code runs each one under the discovery fetch rules.
 - **Dealbreaker:** A rule in `targeting.yml` that rules a job out whatever its Fit.
-- **Profile:** The user's own sources (master resume, profile Docs, project digests) that tailoring writes from. Was the Files page.
-- **Version:** One tailoring run: the generated text, cited facts, model, prompt version, instructions and an optional label, with its two Google Docs. A flagged version has no Docs until you export it.
+- **Profile:** The user's own on-disk Markdown notes (`identity.md`, `experience.md`, `psych-and-vibe.md`, `projects/<slug>.md`) edited directly in Career OS and saved atomically under `DATA_DIR/profile/`.
+- **Version:** One tailoring run or manual draft (`tailor_runs` row): immutable original `resume_md`/`cover_letter_md` plus live-editable `edited_resume_md`/`edited_cover_letter_md`, cited facts, instructions, optional label, and one-click **Revert to AI draft** or PDF print export.
 - **Standing instructions:** Saved style preferences applied to every new version.
 - **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.
 - **Household user:** A person the admin added in Settings → Household. Each has their own SQLite database, profile folder and Google connection; nobody sees anyone else's data. Statuses: `invited` (still onboarding), `active`, `disabled`.
