@@ -1,19 +1,20 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-12-02 · **Main:** `41c1a08` (EVO-25 #95 and EVO-26 #96 merged). EVO-27a is open as a stack of PRs.
+**Last updated:** 2026-12-02 · **Main:** `4e14cb2` (EVO-27a merged: #97–#101). **Live:** running this build, started locally for owner testing.
 **Host:** **M2 Mac mini (16 GB, arm64)** running **OrbStack** (container-first for all app services; native macOS only when genuinely better, e.g. Metal GPU inference).
 
 ## Current Focus
 
-- **Active work: EVO-27a**, a stack of PRs, each based on the one before. Review and merge in order: **#97** (A1–A2 IMAP, drafts, mail rename) → **#98** (A4 `VALARM`) → **#99** (A5a Web Push, alerts routes, CSP) → **#100** (A5b owner-only SMTP digest) → **#101** (A6 web UI, `sw.js`, docs, E2E). CI has run on #97 only; the others run once retargeted to `main`.
+- **EVO-27a is on `main`** (IMAP Apple Mail and drafts, `VALARM`, Web Push, owner-only SMTP digest, Settings cards). Owner is testing it live: mail and SMTP need real credentials in `.env`; push needs the installed iPhone PWA.
 - **A3 (job-alert mail via IMAP) is deferred, an owner decision.** It needs EVO-18 PR 6 (posting guard, hits) and PR 7 (`DiscoveryRead` task, `--alert-mail-check` on real mail). `ImapClient::fetch_alert_messages` is ready for it. EVO-27b does not depend on it.
 - **Not verified on real hardware:** IMAP against iCloud/Fastmail, Web Push on an iPhone Home Screen app, SMTP, light/dark review of the Mail and Alerts cards. The manual checklist is in `project/changes/EVO-27-imap-apple-alerting/plan.md`. Take a backup before deploying migration `0015`.
+- **Open decision:** older Linear tickets (EVO-5, 14, 15, 18, 10, plus status fixes for 6, 16, 22 and missing 24–28) are out of date; owner chooses how to update them.
 - **Next:** EVO-27b (final Google OAuth, `outside_writes` incl. `Kind::Draft`, `confirm.rs`, `TOKEN_ENCRYPTION_KEY` teardown) once EVO-27a is on `main`; then EVO-28, EVO-11, EVO-18.
 - **EVO-28:** dedicated AI session for hybrid subscriptions (Claude, ChatGPT/Codex, Antigravity) + local runtimes (`llama.cpp`/Ollama/MLX start/stop & models folder) + AI scanning/writing rules.
 - **EVO-18:** discovery fetch rules, API/HN dry run, storage, nightly runner & queue API shipped (#75, #77, #78, #81, #88); PR 4 (ATS probe) and PR 5 (web queue) are next, then PR 6 (suggestions + guard) and PR 7 (alert mail), which A3 waits on.
 - **EVO-11:** approved spec & plan for relevance gates and a deterministic 4-part fit rubric (#85); PR 1 is ready.
 - **Recently shipped:** EVO-26 Radicale CalDAV (#96), EVO-25 live Docs editor (#95), seams refactor (#94), EVO-24 single-user collapse (#92, #93), EVO-22 tactile redesign (#90), EVO-6 Litestream→Garage, EVO-7 lean scanner, EVO-10a local Ollama harness, EVO-12 tokens.
-- **Live deploy:** still on `ce3136c` (pre-overhaul). Backup `career-os-*-pre-job15.db`; image `career-os-app:pre-job15`.
+- **Live deploy:** `4e14cb2` images pulled from GHCR; migration `0015` applied; Radicale added and initialised; VAPID keys generated in `.env`. Pre-upgrade backup and `.env` copy are in `~/Backups/career-os/` (`env-pre-evo27a.bak`).
 
 ## Standing Gotchas
 
