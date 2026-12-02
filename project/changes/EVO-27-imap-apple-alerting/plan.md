@@ -89,23 +89,23 @@
 - **Verify:** Rust checks.
 
 ### Task A5: Tier 2 Built-in PWA Web Push & Tier 3 Optional SMTP Digest
-- [ ] Create `crates/api/src/integrations/web_push.rs`:
+- [x] Create `crates/api/src/integrations/web_push.rs` (A5a):
   - `web-push-native` VAPID ES256 signer + `aes128gcm` encryption + `reqwest` client configured with `scanner::http::PublicOnly` DNS resolver, `redirect::Policy::none()`, `https://` default port validation, and `64 KiB` response cap (test-only loopback bypass under `#[cfg(test)]`).
   - Auto-delete `push_subscriptions` on `404`/`410`, increment `failure_count` on `429`/`5xx`.
-- [ ] Create `crates/api/src/integrations/smtp.rs`:
+- [ ] Create `crates/api/src/integrations/smtp.rs` (A5b):
   - `SmtpDigestClient` using `lettre::AsyncSmtpTransport` (`tokio1-rustls`, `ring`, `webpki-roots`), exposing **only** `send_digest(&self, digest: &MorningDigest)` addressed exclusively to `self.to` (`SMTP_TO`).
   - Plain-text `MorningDigest` builder summarizing replies needing response, today's events, due follow-ups, and top new high-fit matches (no raw email bodies or JD prose).
-- [ ] Create `crates/api/src/routes/alerts.rs` (register in `routes/mod.rs` and `openapi.rs`):
+- [x] Create `crates/api/src/routes/alerts.rs` (A5a; `POST /api/alerts/digest/test` moves to A5b with the digest):
   - `GET /api/alerts/status`
   - `PUT /api/alerts/preferences`
   - `POST /api/alerts/push/subscribe`
   - `DELETE /api/alerts/push/subscriptions/{id}`
   - `POST /api/alerts/push/test`
   - `POST /api/alerts/digest/test`
-- [ ] Wire scheduler dispatches (`crates/api/src/scheduler.rs`):
+- [~] Wire scheduler dispatches (`crates/api/src/scheduler.rs`). A5a: push dispatch (done). A5b: the daily digest clock:
   - Push dispatch hooks after IMAP sync (unread replies), hourly scoring (high-fit matches), and periodic check for upcoming interviews (`<= 60m`) & due follow-ups, all deduplicated via `alert_deliveries`.
   - Daily UTC clock trigger for `SMTP_DIGEST_UTC` deduplicated via `('smtp_digest', 'digest:YYYY-MM-DD')`.
-- [ ] Update `crates/api/src/middleware/security_headers.rs`:
+- [x] Update `crates/api/src/middleware/security_headers.rs` (A5a):
   - Change `worker-src 'none'` -> `worker-src 'self'`.
   - If `require-trusted-types-for 'script'` / `trusted-types` remain active in `APP_CSP`, add explicit `career-os-sw` alongside EVO-25's policy (`trusted-types editor-paste career-os-sw`); preserve EVO-25's fallback unchanged if already applied.
 - **Tests:** Push endpoint SSRF refusal (loopback, RFC 1918, tailnet `100.64.0.0/10`, `http://`, redirect); mock push receiver asserting `410` deletes subscription and `alert_deliveries` prevents duplicates; SMTP `AsyncStubTransport` test asserting recipient is strictly `SMTP_TO` and digest never runs twice in one UTC day; CSP header unit tests.
@@ -202,3 +202,5 @@ Test on a real iPhone running current iOS Safari against the tailnet HTTPS URL (
 - **Task A1 (ADR-011 path):** Created `docs/adr/ADR-011-imap-drafts-and-owner-digest.md` as requested.
 - **Task A3 (deferred):** Blocked on unbuilt EVO-18 work, not on EVO-27a. `discovery_suggestions` exists, but the posting guard and hits (EVO-18 PR 6) and the `DiscoveryRead` model task (PR 7) do not. EVO-18 PR 7 also needs the owner to run `--alert-mail-check` on real mail and confirm the alert sender addresses. A3 should land as part of EVO-18 PR 7 over `ImapClient::fetch_alert_messages`, which A2 already provides. 27b does not depend on it.
 - **Task A4 (`P0D`):** The `icalendar` crate renders a zero trigger as `TRIGGER:P0D` (`;RELATED=END` for due `VTODO`s), not `PT0S`. Both are valid RFC 5545 durations. Negative leads render as `-PT3600S` / `-PT900S`. `default_alarms` now takes `&CaldavConfig`; `CALDAV_ALARM_*` settings were already added in EVO-26. An empty list disables that kind's alarms.
+- **Task A5 (split):** A5a = Web Push client, `alerts` module, routes and CSP; A5b = SMTP digest and its daily trigger. `web-push-native` is replaced by `sad-web-push` (see A1 note): it builds the VAPID signature and the `aes128gcm` body, and `scanner::http::Http::post` (new, same guard as `get`) sends it. The CSP change is `APP_CSP` only; `DOCS_CSP` keeps `worker-src 'none'`.
+- **Task A5a (dispatch):** One `alerts::dispatch_due` claims `('web_push', key)` with `INSERT OR IGNORE` before sending, so overlapping ticks and restarts cannot double-send. If no device receives a push, the claim is released so the next run retries. Pushes only cover items from the last 48 hours, up to 5 per kind per run, so enabling alerts never floods. It runs every 5 minutes, after each mail sync and after hourly scoring. A device is dropped on `404`/`410`, or after 5 failures in a row.

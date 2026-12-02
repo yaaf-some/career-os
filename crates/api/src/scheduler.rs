@@ -16,6 +16,8 @@ use crate::{
 const HOURLY_SECS: u64 = 3600;
 const DAILY_SECS: u64 = 86_400;
 const THREE_DAYS_SECS: u64 = 259_200;
+/// How often due alerts (interviews, follow-ups) are looked for.
+const ALERT_CHECK_SECS: u64 = 300;
 
 #[derive(Debug, Deserialize)]
 struct RedditFeedConfig {
@@ -55,6 +57,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                             if let Err(err) = run_mail_sync(&user_state).await {
                                 tracing::warn!(user_id = %user_id, error = %err, "scheduled IMAP mail sync failed");
                             }
+                            run_alert_dispatch(&user_state).await;
                         }
                     }
                     _ = rx.changed() => {
@@ -97,6 +100,32 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
+    // Every 5 minutes: Web Push for interviews and follow-ups that came due.
+    // Replies and high-fit matches also go out right after their own jobs.
+    if state.push.is_some() {
+        let st = state.clone();
+        let mut rx = shutdown_rx.clone();
+        tokio::spawn(async move {
+            let mut ticker = interval(Duration::from_secs(ALERT_CHECK_SECS));
+            ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            ticker.tick().await; // skip immediate t=0 tick
+            loop {
+                tokio::select! {
+                    _ = ticker.tick() => {
+                        for (_, user_state) in scheduled_states(&st).await {
+                            run_alert_dispatch(&user_state).await;
+                        }
+                    }
+                    _ = rx.changed() => {
+                        if *rx.borrow() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     // Hourly: fast batched triage scoring
     {
         let st = state.clone();
@@ -112,6 +141,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                             if let Err(err) = run_hourly_scoring(&user_state).await {
                                 tracing::error!(user_id = %user_id, error = %err, "hourly scoring failed");
                             }
+                            run_alert_dispatch(&user_state).await;
                         }
                     }
                     _ = rx.changed() => {
@@ -191,6 +221,13 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                 }
             }
         });
+    }
+}
+
+/// Sends any Web Push alerts that are due. Never fails the job that called it.
+async fn run_alert_dispatch(state: &AppState) {
+    if let Err(err) = crate::alerts::dispatch_due(state).await {
+        tracing::warn!(error = %err, "alert dispatch failed");
     }
 }
 
