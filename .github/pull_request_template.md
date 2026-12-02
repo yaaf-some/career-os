@@ -14,4 +14,4 @@
 
 - [ ] No PII (real emails, phone numbers, addresses, personal domains) or secrets
 - [ ] Local checks passed for touched stacks
-- [ ] `CI Gate` is green (no force-pushes; linear squash history)
+- [ ] `local-ci/gate` is green (no force-pushes; linear squash history)
