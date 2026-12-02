@@ -58,11 +58,24 @@ Manual hosts the owner types are refused if they are loopback, link-local or a c
 
 **API (new).** `GET /api/setup/status`; `POST /api/setup/passkey/{start,finish}`; `POST /api/unlock/{start,finish}`; `POST /api/lock`; `GET|DELETE /api/passkeys`; `POST /api/setup/detect/mail`; `GET /api/integrations`; `PUT /api/integrations/{mail,smtp,caldav,push}` (write-only secrets); `POST /api/integrations/{mail,smtp}/test`; `POST /api/integrations/caldav/provision`; `GET /api/integrations/caldav/profile.mobileconfig`. Migration `0016_onboarding.sql`.
 
+## Phone first, desktop second
+
+Career OS is used daily on an installed iPhone app and on the Mac second (`docs/design/README.md`). Setup and Settings follow that order.
+
+* **Everything is doable on the phone.** The passkey, mail, digest, alerts and the Apple Calendar profile are all completed from the installed iPhone app. The only step that needs the Mac is `tailscale serve` for the calendar port; the wizard shows that one command with a Copy button and says plainly that it is the only Mac step. Everything else works without it.
+* **One decision per screen.** Single column, a sticky bottom action bar in the thumb zone (frosted, safe-area aware), large controls (`min-h-control`, 44px floor), a progress dots header, Back always available. On desktop the same steps sit in a centred two-pane layout (step list left, step right); no desktop-only features.
+* **Phone input quality.** Correct keyboards (`inputmode="email"`, `autocapitalize="none"`, `autocorrect="off"`, `spellcheck=false`), 16px fields, paste-friendly app password fields with a show toggle, and `autocomplete` hints so iCloud Keychain and Passwords can fill. Detect values the phone already knows (timezone, installed state, notification permission).
+* **Settings are rows and sheets.** On the phone each connection is an `InsetGroup` row (status, source, last sync) that opens a `Sheet` to edit; the desktop shows the same rows with a side panel. No wide forms, no horizontal scrolling.
+* **Unlock at the moment of need.** There is no global lock screen. When an edit needs the passkey, a small sheet asks for Face ID, then continues the action the owner just tapped. A lock chip in Settings shows the time left.
+* **Passkeys follow the owner.** Registered on the phone, the passkey syncs through iCloud Keychain to the Mac for the same address, so the desktop needs no second registration. The Account card still allows several.
+* **Phone caveats checked on a real device:** passkey sign-in inside the installed app, the profile download (offer "Open in Safari" if the installed app cannot hand a profile to Settings), and the push permission prompt from a tap.
+
 ## Decisions to confirm at approval
 
 1. **Key file in `DATA_DIR`** when no key is in `.env` (zero config). Alternative: require `SECRETS_KEY` in `.env` first.
 2. **Shared `radicale_auth` volume** so the app can create the calendar login. Alternative: keep `scripts/radicale-init.sh` and show the command in the wizard.
 3. **No passkey fallback** on browsers without `parseCreationOptionsFromJSON`. Alternative: a small hand-written converter.
+5. **Calendar port.** The phone needs `tailscale serve` for port 5232 (one Mac command, shown in the wizard). Alternative for later, not in EVO-29: serve CalDAV through the app's own address with a `/dav/` proxy, which removes the Mac step but adds a proxy to review.
 4. **`TOKEN_ENCRYPTION_KEY`:** reuse its value as a key source now; EVO-27b keeps the key but renames the concept to `SECRETS_KEY`.
 
 ## Acceptance criteria
@@ -76,9 +89,9 @@ Manual hosts the owner types are refused if they are loopback, link-local or a c
 7. The mail test reports connect, login and the Drafts/Sent folders; failures show a plain reason without echoing server text or credentials.
 8. Manual host entry rejects loopback, link-local and metadata addresses.
 9. The Apple profile imports on an iPhone and Mac and creates a working Calendar and Reminders account (manual check).
-10. Wizard works on an installed iPhone Home Screen app: passkey, push permission requested from a tap, test push arrives (manual check).
+10. The whole wizard, except the one `tailscale serve` command, can be completed on an installed iPhone Home Screen app: passkey, push permission requested from a tap, test push arrives, Apple profile installs (manual check).
 11. `career-os-api --reset-setup` removes passkeys and unlock sessions and leaves all other data.
-12. UI contract and accessibility tests pass; every control has a keyboard path.
+12. UI contract and accessibility tests pass; every control has a keyboard path. The wizard and the connection sheets are built and tested at phone width (390 px) first, then desktop; no horizontal scroll at 320 px; touch targets meet the 44 px floor; the sticky action bar clears the home indicator.
 13. `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm run typecheck`, `npm test`, `npm run build` and the e2e suite (using a virtual authenticator) pass.
 
 ## Docs impact

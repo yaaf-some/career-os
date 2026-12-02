@@ -39,11 +39,12 @@ Checks for every PR: Rust (`cargo fmt --check`, `cargo clippy --all-targets -- -
 
 ## P5 · Wizard and Settings (about 1,100 lines)
 
-- [ ] `web/src/features/setup/`: `/setup` route and steps (passkey, you, mail, digest, calendar, alerts) built from `components/ui/` primitives and tokens; progress saved per step; every step skippable.
+- [ ] `web/src/features/setup/`: `/setup` route and steps (passkey, you, mail, digest, calendar, alerts) built from `components/ui/` primitives and tokens, phone first (one decision per screen, sticky bottom action bar, `Sheet` for editing, correct keyboards and autofill hints), then a two-pane desktop layout; progress saved per step; every step skippable.
+- [ ] Settings connection rows (`InsetGroup`) open a `Sheet` to edit; an unlock sheet appears at the moment of need and resumes the tapped action.
 - [ ] `web/src/lib/passkey.ts`: feature-detected `parseCreationOptionsFromJSON` and `toJSON`; message when missing.
 - [ ] Mail and Alerts cards get Set up and Edit paths; Settings → Account card (passkeys, lock now, re-run setup); iPhone readiness checks.
 - [ ] Tests: Vitest for each step and the UI contract; e2e with a virtual authenticator for first-run setup, unlock and expiry.
-- Verify: Web checks, e2e, light and dark and installed iPhone walkthrough (manual checklist in the PR).
+- Verify: Web checks; e2e at 390 x 844 first, then desktop, with a virtual authenticator; light and dark on an installed iPhone (manual checklist in the PR, including passkey, profile download and push permission inside the installed app).
 
 ## P6 · Docs and rollout (about 300 lines)
 
