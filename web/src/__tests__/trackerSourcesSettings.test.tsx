@@ -79,7 +79,7 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
           return json({
             loaded: false,
             dataDir: '/data',
-            driveProjectsFolderConfigured: false,
+            docs_writable: false,
             files: [],
             targeting: null,
             projectDocs: [],
@@ -116,6 +116,8 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
 
     // Local AI lives on its own /ai page now, not inside Settings.
     expect(screen.queryByTestId('local-ai-section')).toBeNull();
+    // Drive folders card was removed in EVO-25.
+    expect(screen.queryByTestId('drive-folders-card')).toBeNull();
     // Read-only: showing it writes nothing.
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);
   });

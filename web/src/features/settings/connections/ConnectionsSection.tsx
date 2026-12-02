@@ -1,5 +1,4 @@
 import type { ComponentType } from 'react';
-import { DriveFoldersCard } from './DriveFoldersCard';
 import { GoogleCard } from './GoogleCard';
 import { OutsideWritesCard } from './OutsideWritesCard';
 
@@ -13,7 +12,6 @@ export interface ConnectionCardEntry {
 /** Registry of Settings connection cards; add or remove a card in one line. */
 export const CONNECTION_CARDS: readonly ConnectionCardEntry[] = [
   { id: 'settings-google', Component: GoogleCard },
-  { id: 'settings-drive-folders', Component: DriveFoldersCard },
   { id: 'settings-outside-writes', Component: OutsideWritesCard },
 ];
 

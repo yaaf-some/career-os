@@ -41,7 +41,7 @@ pub const APP_CSP: &str = concat!(
     "form-action 'self'; ",
     "worker-src 'none'; ",
     "require-trusted-types-for 'script'; ",
-    "trusted-types 'none'",
+    "trusted-types editor-paste",
 );
 
 /// The policy for Swagger UI under `/docs`.
@@ -146,7 +146,7 @@ mod tests {
             "frame-ancestors 'none'",
             "worker-src 'none'",
             "require-trusted-types-for 'script'",
-            "trusted-types 'none'",
+            "trusted-types editor-paste",
         ] {
             assert!(APP_CSP.contains(directive), "missing {directive}");
         }
@@ -157,7 +157,7 @@ mod tests {
         assert!(!DOCS_CSP.contains("script-src 'self' 'unsafe-inline'"));
         assert_eq!(
             APP_CSP,
-            "default-src 'self'; script-src 'self' 'report-sample'; style-src 'self' 'report-sample'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'"
+            "default-src 'self'; script-src 'self' 'report-sample'; style-src 'self' 'report-sample'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'; form-action 'self'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types editor-paste"
         );
     }
 }

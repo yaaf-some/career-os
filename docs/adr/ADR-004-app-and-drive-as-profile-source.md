@@ -1,6 +1,6 @@
 # ADR-004: Google Docs and app rules as the profile source of truth
 
-**Status:** Accepted (2026-11-28, JOB-14). Implemented by the profile-docs and rules units.
+**Status:** Superseded by [ADR-009](ADR-009-built-in-live-docs-editor.md) (2026-12-02, EVO-25). Historically accepted 2026-11-28 (JOB-14).
 
 ## Context
 

@@ -1,6 +1,6 @@
 # EVO-25: Built-in Live Docs Editor & Writable Profile/Project Docs
 
-- **Status:** `Approved`
+- **Status:** `Verified`
 - **Branch / Base Assumptions:** Designed against `main` after EVO-24 and after the behavior-preserving seams refactor PR (`refactor/evo-25-27-seams`), which splits `sync_google_workspace` into `crates/api/src/sync/{gmail,calendar,drive_docs}.rs`, centralizes `AppState::for_test`, formats `APP_CSP` one directive per line, modularizes `web/src/features/settings/connections/ConnectionsSection.tsx`, and groups `crates/api/src/config.rs` per integration.
 - **Reserved Migration:** `crates/api/migrations/0013_live_docs_editor.sql` (`ADD COLUMN` only on shared tables; new `project_doc_digests` table).
 - **Reserved ADR:** `docs/adr/ADR-009-built-in-live-docs-editor.md` (replaces `docs/adr/ADR-004-app-and-drive-as-profile-source.md`).

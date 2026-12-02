@@ -229,7 +229,7 @@ describe('JobPage adaptive layout', () => {
       vi.fn(async (url: string) => {
         if (url === '/api/jobs/job-1') return json(detailWithBreakdown);
         if (url === '/api/jobs/job-1/annotations') return json({ notes: [], tags: [] });
-        if (url === '/api/jobs/job-1/tailor/runs') return json({ versions: [], leftovers: [], generating: false });
+        if (url === '/api/jobs/job-1/tailor/runs') return json({ versions: [], generating: false });
         if (url === '/api/rules') {
           return json({
             defaultWeights: { role_stack: 35, level_reachability: 25, vibe_culture: 25, logistics_comp: 15 },
@@ -280,7 +280,7 @@ describe('JobPage adaptive layout', () => {
       vi.fn(async (url: string) => {
         if (url === '/api/jobs/job-1') return json(jobFixture.detail);
         if (url === '/api/jobs/job-1/annotations') return json({ notes: [], tags: [] });
-        if (url === '/api/jobs/job-1/tailor/runs') return json({ versions: [], leftovers: [], generating: false });
+        if (url === '/api/jobs/job-1/tailor/runs') return json({ versions: [], generating: false });
         return json({ error: 'not found' }, 404);
       }),
     );

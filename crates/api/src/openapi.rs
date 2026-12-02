@@ -20,7 +20,7 @@ use utoipa::OpenApi;
         (name = "tracker", description = "Application tracker and stats"),
         (name = "sources", description = "ATS and social job sources"),
         (name = "ai", description = "Local AI scoring, evaluation and status"),
-        (name = "profile", description = "Read-only candidate profile and project docs"),
+        (name = "profile", description = "Disk-backed candidate profile and project docs"),
         (name = "auth", description = "Google OAuth integration"),
         (name = "settings", description = "Settings and sync run logs")
     )

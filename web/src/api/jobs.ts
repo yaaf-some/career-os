@@ -65,12 +65,6 @@ export interface ApiApplicationRecord {
   gmail_thread_id: string | null;
 }
 
-export interface ApiDriveArtifactRecord {
-  kind: string;
-  drive_url: string;
-  created_at: string;
-}
-
 export interface ApiListJobsResponse {
   jobs: ApiJobRecord[];
   total: number;
@@ -120,8 +114,15 @@ export interface ApiTailorRunSummary {
   tier: string;
   provider: string;
   model: string;
+  label?: string | null;
+  resume_title?: string;
+  cover_letter_title?: string;
+  has_resume_edits?: boolean;
+  has_cover_letter_edits?: boolean;
+  has_grounding_flags?: boolean;
   grounded_bullets: ApiTailorEvidenceBullet[];
   created_at: string;
+  updated_at?: string | null;
 }
 
 export interface ApiGroundingFlag {
@@ -137,10 +138,10 @@ export interface ApiTailorJobResponse {
   provider: string;
   model: string;
   prompt_version: string;
-  /** False when the grounding check held the run back: no Docs yet. */
-  exported: boolean;
-  resume_doc_url: string | null;
-  cover_letter_doc_url: string | null;
+  resume_title: string;
+  cover_letter_title: string;
+  resume_markdown: string;
+  cover_letter_markdown: string;
   generated_at: string;
   grounded_bullets: ApiTailorEvidenceBullet[];
   grounding_flags: ApiGroundingFlag[];
@@ -150,7 +151,6 @@ export interface ApiJobDetailResponse {
   job: ApiJobRecord;
   evaluations: ApiEvaluationRecord[];
   application: ApiApplicationRecord | null;
-  drive_artifacts: ApiDriveArtifactRecord[];
   latest_tailor?: ApiTailorRunSummary | null;
   gmail_threads: ApiGmailThreadRecord[];
   calendar_events: ApiCalendarEventRecord[];
@@ -388,16 +388,6 @@ function verdict(e: ApiEvaluationRecord): string {
   return parts.join(' · ') || 'Evaluated';
 }
 
-function artifactUrl(
-  arts: ApiDriveArtifactRecord[],
-  kind: string,
-): string | null {
-  const match = arts
-    .filter((a) => a.kind === kind)
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-  return match?.drive_url ?? null;
-}
-
 function tailorBulletsFromApi(bullets: ApiTailorEvidenceBullet[] | undefined): TailorEvidenceBullet[] {
   return (bullets ?? []).map((b) => ({
     id: b.id,
@@ -412,9 +402,13 @@ export function tailorResponseFromApi(res: ApiTailorJobResponse): TailorResponse
   return {
     jobId: res.job_id,
     tailor: {
-      resumeDocUrl: res.resume_doc_url,
-      coverLetterDocUrl: res.cover_letter_doc_url,
+      tailorRunId: res.tailor_run_id,
+      resumeTitle: res.resume_title,
+      coverLetterTitle: res.cover_letter_title,
+      hasResumeEdits: false,
+      hasCoverLetterEdits: false,
       generatedAt: res.generated_at,
+      updatedAt: res.generated_at,
       groundedBullets: tailorBulletsFromApi(res.grounded_bullets),
     },
   };
@@ -422,14 +416,6 @@ export function tailorResponseFromApi(res: ApiTailorJobResponse): TailorResponse
 
 export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
   const deep = newestDeepEval(res.evaluations);
-  const arts = res.drive_artifacts;
-  const resumeDocUrl = artifactUrl(arts, 'resume_doc');
-  const coverLetterDocUrl = artifactUrl(arts, 'cover_doc');
-  const generated = arts
-    .filter((a) => a.kind === 'resume_doc' || a.kind === 'cover_doc')
-    .map((a) => a.created_at)
-    .sort()
-    .at(-1);
   const latestTailor = res.latest_tailor ?? null;
   return {
     ...jobSummaryFromApi(res.job, {
@@ -449,9 +435,13 @@ export function jobDetailFromApi(res: ApiJobDetailResponse): JobDetail {
         }
       : null,
     tailor: {
-      resumeDocUrl,
-      coverLetterDocUrl,
-      generatedAt: generated ?? latestTailor?.created_at ?? null,
+      tailorRunId: latestTailor?.id ?? null,
+      resumeTitle: latestTailor?.resume_title ?? null,
+      coverLetterTitle: latestTailor?.cover_letter_title ?? null,
+      hasResumeEdits: latestTailor?.has_resume_edits ?? false,
+      hasCoverLetterEdits: latestTailor?.has_cover_letter_edits ?? false,
+      generatedAt: latestTailor?.created_at ?? null,
+      updatedAt: latestTailor?.updated_at ?? latestTailor?.created_at ?? null,
       groundedBullets: tailorBulletsFromApi(latestTailor?.grounded_bullets),
     },
     gmailStatus: gmailStatusFrom(

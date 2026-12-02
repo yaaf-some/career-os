@@ -18,7 +18,6 @@ import type {
   RescoreResponse,
   ScanSourcesResponse,
   SettingsState,
-  SyncProjectDocsResponse,
   TailorResponse,
   TodayResponse,
   TrackerResponse,
@@ -147,8 +146,7 @@ const INITIAL_JOBS: JobDetail[] = [
       ],
     },
     tailor: {
-      resumeDocUrl: null,
-      coverLetterDocUrl: null,
+      tailorRunId: null,
       generatedAt: null,
       groundedBullets: [
         {
@@ -228,8 +226,9 @@ const INITIAL_JOBS: JobDetail[] = [
       ],
     },
     tailor: {
-      resumeDocUrl: 'https://docs.google.com/document/d/demo-example-cloud-resume',
-      coverLetterDocUrl: 'https://docs.google.com/document/d/demo-example-cloud-cover',
+      tailorRunId: 'demo-tailor-cloud-1',
+      resumeTitle: 'Resume — Example Cloud',
+      coverLetterTitle: 'Cover Letter — Example Cloud',
       generatedAt: daysAgoIso(4),
       groundedBullets: [
         {
@@ -296,8 +295,7 @@ const INITIAL_JOBS: JobDetail[] = [
     ],
     deepEval: null,
     tailor: {
-      resumeDocUrl: null,
-      coverLetterDocUrl: null,
+      tailorRunId: null,
       generatedAt: null,
       groundedBullets: [
         {
@@ -345,8 +343,9 @@ const INITIAL_JOBS: JobDetail[] = [
     requirements: ['Rust or Go', 'Indexing & storage engines', 'Observability & benchmarking'],
     deepEval: null,
     tailor: {
-      resumeDocUrl: 'https://docs.google.com/document/d/demo-vertex-resume',
-      coverLetterDocUrl: null,
+      tailorRunId: 'demo-tailor-vertex-1',
+      resumeTitle: 'Resume — Vertex Data',
+      coverLetterTitle: 'Cover Letter — Vertex Data',
       generatedAt: daysAgoIso(6),
       groundedBullets: [],
     },
@@ -588,8 +587,7 @@ class DemoStore {
       requirements: ['Imported posting — run deep analysis to extract full rubric'],
       deepEval: null,
       tailor: {
-        resumeDocUrl: null,
-        coverLetterDocUrl: null,
+        tailorRunId: null,
         generatedAt: null,
         groundedBullets: [],
       },
@@ -687,8 +685,9 @@ class DemoStore {
     if (!job) throw new Error(`Job ${id} not found`);
 
     job.tailor = {
-      resumeDocUrl: `https://docs.google.com/document/d/demo-tailored-resume-${job.id}`,
-      coverLetterDocUrl: `https://docs.google.com/document/d/demo-tailored-cover-${job.id}`,
+      tailorRunId: `demo-tailor-${job.id}`,
+      resumeTitle: `Resume — ${job.company}`,
+      coverLetterTitle: `Cover Letter — ${job.company}`,
       generatedAt: new Date().toISOString(),
       groundedBullets:
         job.tailor.groundedBullets.length > 0
@@ -934,7 +933,7 @@ class DemoStore {
     return {
       loaded: true,
       dataDir: '/data',
-      driveProjectsFolderConfigured: true,
+      docs_writable: true,
       files: [
         {
           name: 'targeting',
@@ -967,20 +966,17 @@ class DemoStore {
       },
       projectDocs: [
         {
-          id: 'demo-doc-1',
+          slug: 'platform-preview',
           title: 'Platform Preview Architecture Report',
-          driveUrl: 'https://docs.google.com/document/d/demo-doc-1/edit',
-          modifiedTime: '2026-11-28T10:00:00Z',
+          path: 'profile/projects/platform-preview.md',
+          status: 'verified',
+          wip: false,
           digested: true,
-          syncedAt: '2026-11-28T12:00:00Z',
+          updatedAt: '2026-11-28T10:00:00Z',
         },
       ],
       warnings: [],
     };
-  }
-
-  syncProjectDocs(): SyncProjectDocsResponse {
-    return { docsSynced: 1, docsDigested: 1, skippedUnchanged: 0 };
   }
 
   rescoreJobs(req: RescoreRequest): RescoreResponse {

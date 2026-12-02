@@ -436,9 +436,6 @@ pub(crate) mod tests {
         // Nothing here may reach Google.
         state.gmail = state.gmail.with_base_url("http://127.0.0.1:9".into());
         state.calendar = state.calendar.with_base_url("http://127.0.0.1:9".into());
-        state.drive = state
-            .drive
-            .with_bases("http://127.0.0.1:9".into(), "http://127.0.0.1:9".into());
         state
     }
 

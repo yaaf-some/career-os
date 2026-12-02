@@ -7,19 +7,6 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
   expect(overflow, `${where} overflows horizontally`).toBeLessThanOrEqual(0);
 }
 
-async function snapshot(page: Page, name: string, project: string) {
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    await page.waitForTimeout(350);
-    await page.screenshot({
-      path: `artifacts/unit4-${name}-${project}-${scheme}.png`,
-      fullPage: true,
-    });
-    await expectNoSidewaysScroll(page, name);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
-}
-
 async function openDocuments(page: Page, jobId: string) {
   await page.goto(`/jobs/${jobId}`);
   await page.getByRole('tab', { name: 'Documents' }).click();
@@ -38,169 +25,127 @@ async function addJob(page: Page, slug: string) {
   return (await added.json()).id as string;
 }
 
-test('standing instructions are saved and a run fails fast without Google', async ({ page }, info) => {
+test('live tailoring works without Google, supports edit, revert, manual versions, paste, and print', async ({
+  page,
+}, info) => {
   const errors: string[] = [];
+  const cspErrors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  page.on('request', (req) => {
+    if (new URL(req.url()).pathname === '/api/csp-report') {
+      cspErrors.push(req.postData() ?? 'csp-report');
+    }
+  });
+
+  await page.addInitScript(() => {
+    (window as unknown as { __prints: string[] }).__prints = [];
+    window.print = () => {
+      const root = document.getElementById('print-root');
+      (window as unknown as { __prints: string[] }).__prints.push(
+        `${document.title}::${root?.textContent ?? ''}`,
+      );
+    };
+  });
+
   const id = await addJob(page, `unit4-live-${info.project.name}`);
 
   try {
     let tab = await openDocuments(page, id);
-    await expect(tab.getByText('Not yet tailored.')).toBeVisible();
+    await expect(tab.getByText('No versions yet.')).toBeVisible();
+
     await tab.getByText('Standing instructions', { exact: true }).click();
     const standing = tab.getByRole('textbox', { name: 'Standing instructions' });
     await standing.fill('Plain language, no buzzwords.');
     await tab.getByRole('button', { name: 'Save standing instructions' }).click();
     await expect(tab.getByText('On for every job')).toBeVisible();
 
-    tab = await openDocuments(page, id);
-    await tab.getByText('Standing instructions', { exact: true }).click();
-    await expect(tab.getByRole('textbox', { name: 'Standing instructions' })).toHaveValue(
-      'Plain language, no buzzwords.',
-    );
-
     await tab.getByRole('button', { name: '+ Keep the resume to one page' }).click();
     await expect(tab.getByRole('textbox', { name: 'Instructions for this version' })).toHaveValue(
       'Keep the resume to one page.',
     );
-    await tab.getByRole('button', { name: 'Tailor to Google Docs' }).click();
-    await page.getByRole('button', { name: 'Create Docs' }).click();
-    await expect(tab.getByRole('alert')).toContainText('Connect Google in Settings first');
-    await snapshot(page, 'empty', info.project.name);
+
+    // AI tailor persists locally without Google OAuth or confirmation dialog.
+    await tab.getByRole('button', { name: 'Tailor with AI' }).click();
+    const preview = tab.getByTestId('doc-preview');
+    await expect(preview).toBeVisible();
+    await expect(preview.getByText('AI draft')).toBeVisible();
+
+    // Verify Lexical rich-text editor mounted without Trusted Types errors and handles sanitized paste.
+    const richBox = preview.locator('[contenteditable="true"]');
+    await expect(richBox).toBeVisible();
+    await richBox.focus();
+    await richBox.evaluate((el) => {
+      const dt = new DataTransfer();
+      dt.setData(
+        'text/html',
+        '<p><strong>Sanitized Paste</strong><img src=x onerror="window.__pwned=true"><script>window.__pwned=true</script></p>',
+      );
+      dt.setData('text/plain', 'Sanitized Paste');
+      const evt = new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: dt,
+      });
+      el.dispatchEvent(evt);
+    });
+    expect(await page.evaluate(() => (window as { __pwned?: boolean }).__pwned)).toBeUndefined();
+
+    // Switch to Markdown mode, edit, save, and verify persistence across reload.
+    await preview.getByRole('radio', { name: 'Markdown' }).click();
+    const mdSource = preview.getByRole('textbox', { name: /Tailored resume Markdown source/i });
+    await mdSource.fill('# Edited Live Resume\n\n- Built resilient Rust workflows.\n');
+    await preview.getByRole('button', { name: /^Save$/i }).click();
+    await expect(preview.getByText('Edited', { exact: true })).toBeVisible();
+
+    await page.reload();
+    await page.getByRole('tab', { name: 'Documents' }).click();
+    tab = page.getByTestId('documents-tab');
+    await expect(tab.getByTestId('doc-preview')).toContainText('Built resilient Rust workflows.');
+    await expect(tab.getByTestId('doc-preview').getByText('Edited', { exact: true })).toBeVisible();
+
+    // Test synchronous PDF print portal.
+    await tab.getByTestId('doc-preview').getByRole('button', { name: /Print \/ Save PDF/i }).click();
+    const prints = await page.evaluate(
+      () => (window as unknown as { __prints: string[] }).__prints,
+    );
+    expect(prints.length).toBeGreaterThanOrEqual(1);
+    expect(prints.at(-1)).toContain('Built resilient Rust workflows.');
+
+    // Revert back to the original AI draft.
+    await tab.getByTestId('doc-preview').getByRole('button', { name: /Revert to AI draft/i }).click();
+    await expect(tab.getByTestId('doc-preview').getByText('AI draft')).toBeVisible();
+
+    // Create a manual blank version, rename it, then delete it.
+    await tab.getByRole('button', { name: /New blank version/i }).click();
+    const panel = tab.getByTestId('version-panel');
+    await expect(panel.getByRole('heading', { name: 'Version 2' })).toBeVisible();
+    await panel.getByRole('button', { name: 'Name version' }).click();
+    await panel.getByRole('textbox', { name: 'Version name' }).fill('Manual custom draft');
+    await panel.getByRole('button', { name: 'Save name' }).click();
+    await expect(panel.getByRole('heading', { name: 'Manual custom draft' })).toBeVisible();
+
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(300);
+      await expectNoSidewaysScroll(page, `documents ${scheme}`);
+      await page.screenshot({
+        path: `artifacts/unit4-editor-${info.project.name}-${scheme}.png`,
+        fullPage: true,
+      });
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+
+    await panel.getByRole('button', { name: /^Delete$/i }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete version' }).click();
+    await expect(panel.getByRole('heading', { name: 'Version 1' })).toBeVisible();
   } finally {
-    // Every spec shares one database, and a queued job would join the triage deck.
     expect((await page.request.delete(`/api/jobs/${id}?confirm=true`)).ok()).toBeTruthy();
     await page.request.put('/api/tailor/preferences', { data: { standing_instructions: '' } });
   }
-  expect(errors).toEqual([]);
-});
 
-// Google cannot run locally, so the versions below are answered by the test.
-test('preview, switch, rename and regenerate versions', async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(err.message));
-  const id = await addJob(page, `unit4-mock-${info.project.name}`);
-
-  const version = (number: number, extra: object = {}) => ({
-    id: `run-${number}`,
-    number,
-    tier: 'local',
-    provider: 'ollama',
-    model: 'a-rather-long-model-name-that-has-to-wrap',
-    prompt_version: 'tailor/v1',
-    exported: true,
-    grounding_flags: [],
-    created_at: `2026-11-2${number}T18:30:00Z`,
-    label: null,
-    instructions: null,
-    standing_instructions: null,
-    resume_title: `Resume ${number}`,
-    resume_doc_url: `https://docs.google.com/document/d/resume-${number}/edit`,
-    cover_letter_title: `Cover ${number}`,
-    cover_letter_doc_url: `https://docs.google.com/document/d/cover-${number}/edit`,
-    ...extra,
-  });
-  let versions = [
-    version(2, {
-      instructions: 'Lead with the platform work.\nKeep the letter short.',
-      standing_instructions: 'Plain language, no buzzwords.',
-    }),
-    version(1),
-  ];
-  const resume = [
-    '# Sample Candidate',
-    'you@example.com',
-    '## Experience',
-    ...Array.from({ length: 14 }, (_, i) => `- **Project ${i + 1}**: ran reliable platform systems for internal teams.`),
-    '<img src=x onerror="window.__pwned = true">',
-    `https://example.com/${'very-long-path-segment'.repeat(5)}`,
-  ].join('\n');
-
-  await page.route(`**/api/jobs/${id}/tailor**`, async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const runId = /\/runs\/([^/]+)$/.exec(path)?.[1];
-    if (path.endsWith('/tailor') && request.method() === 'POST') {
-      const body = request.postDataJSON();
-      expect(body).toEqual({ instructions: 'Warmer letter.' });
-      versions = [version(3, { instructions: body.instructions }), ...versions];
-      return route.fulfill({ json: { tailor_run_id: 'run-3', exported: true, grounding_flags: [] } });
-    }
-    if (path.endsWith('/runs')) {
-      return route.fulfill({
-        json: {
-          versions,
-          generating: false,
-          leftovers: [
-            {
-              artifact_id: 'orphan',
-              kind: 'resume_doc',
-              title: 'Resume — Studio Fixtures — Platform Engineer (v2)',
-              url: 'https://docs.google.com/document/d/orphan/edit',
-              created_at: '2026-11-20T10:00:00Z',
-            },
-          ],
-        },
-      });
-    }
-    const found = versions.find((v) => v.id === runId)!;
-    if (request.method() === 'PATCH') {
-      found.label = request.postDataJSON().label;
-      return route.fulfill({ json: found });
-    }
-    return route.fulfill({
-      json: {
-        ...found,
-        resume_markdown: resume,
-        cover_letter_markdown: `Dear Hiring Team,\n\nLetter for version ${found.number}.`,
-        grounded_bullets: [
-          {
-            id: 'b1',
-            source_file: 'profile/experience.md',
-            section: 'Experience',
-            text: 'Ran reliable platform systems.',
-            relevance_note: 'Matches the reliability focus.',
-          },
-        ],
-      },
-    });
-  });
-
-  const tab = await openDocuments(page, id);
-  const panel = tab.getByTestId('version-panel');
-  const preview = tab.getByTestId('doc-preview');
-  await expect(panel.getByRole('heading', { name: 'Version 2' })).toBeVisible();
-  await expect(panel.getByRole('link', { name: 'Open resume' })).toHaveAttribute(
-    'href',
-    /resume-2/,
-  );
-  await expect(preview).toContainText('Sample Candidate');
-  await expect(preview).toContainText('<img src=x');
-  await expect(preview.locator('img, a')).toHaveCount(0);
-  await expect(panel.getByText('Edits you make in Google Docs are not shown here.')).toBeVisible();
-  await snapshot(page, 'versions', info.project.name);
-
-  await panel.getByRole('button', { name: 'Show all of it' }).click();
-  await panel.getByRole('radio', { name: 'Cover letter' }).click();
-  await expect(preview).toContainText('Letter for version 2.');
-
-  await tab.getByRole('button', { name: /Version 1/ }).click();
-  await expect(panel.getByRole('link', { name: 'Open cover letter' })).toHaveAttribute(
-    'href',
-    /cover-1/,
-  );
-  await panel.getByRole('button', { name: 'Name this version' }).click();
-  await panel.getByRole('textbox', { name: 'Version name' }).fill('The copy I sent to the recruiter');
-  await panel.getByRole('button', { name: 'Save name' }).click();
-  await expect(
-    panel.getByRole('heading', { name: 'The copy I sent to the recruiter' }),
-  ).toBeVisible();
-
-  await tab.getByRole('textbox', { name: 'Instructions for this version' }).fill('Warmer letter.');
-  await tab.getByRole('button', { name: 'Regenerate Docs' }).click();
-  await page.getByRole('button', { name: 'Create Docs' }).click();
-  await expect(panel.getByRole('heading', { name: 'Version 3' })).toBeVisible();
-  expect(await page.evaluate(() => (window as { __pwned?: boolean }).__pwned)).toBeUndefined();
-  await expectNoSidewaysScroll(page, 'after regenerate');
-  expect((await page.request.delete(`/api/jobs/${id}?confirm=true`)).ok()).toBeTruthy();
+  expect(cspErrors).toEqual([]);
   expect(errors).toEqual([]);
 });
