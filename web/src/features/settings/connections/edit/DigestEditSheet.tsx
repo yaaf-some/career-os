@@ -3,7 +3,7 @@ import { Input, Notice, Switch } from '@/components/ui';
 import { EmailInput, SmtpServerFields, UserNameField } from '@/features/setup/fields';
 import { useTestSmtpMutation, type GroupView, type SettingsBody } from '@/features/setup/integrations';
 import { Field } from '@/features/setup/StepFrame';
-import { DEFAULT_DIGEST_UTC, localTimeToUtc, utcTimeToLocal } from '@/features/setup/time';
+import { DEFAULT_DIGEST_LOCAL, localTimeToUtc, utcTimeToLocal } from '@/features/setup/time';
 import { SourceNote } from './EditButton';
 import { EditForm, IntegrationSheet, SavedPasswordField } from './EditSheet';
 import { plainBody, settingIn, sourceLabel, valueOf } from './helpers';
@@ -17,8 +17,9 @@ function DigestForm({ group, onClose }: { group: GroupView | undefined; onClose:
   // A first-time setup starts with the email on; an existing one keeps its choice.
   const [enabled, setEnabled] = useState(enabledValue ? isTrue(enabledValue) : !group?.configured);
   const [to, setTo] = useState(valueOf(group, 'SMTP_TO'));
-  // Unset means the server's default time, so an untouched Save keeps it.
-  const [time, setTime] = useState(utcTimeToLocal(valueOf(group, 'SMTP_DIGEST_UTC') || DEFAULT_DIGEST_UTC));
+  // Unset defaults to 08:00 in this device's local time zone, matching the setup wizard.
+  const savedUtc = valueOf(group, 'SMTP_DIGEST_UTC');
+  const [time, setTime] = useState(savedUtc ? utcTimeToLocal(savedUtc) : DEFAULT_DIGEST_LOCAL);
   const [host, setHost] = useState(valueOf(group, 'SMTP_HOST'));
   const [port, setPort] = useState(valueOf(group, 'SMTP_PORT') || '587');
   const [security, setSecurity] = useState<'starttls' | 'smtps'>(

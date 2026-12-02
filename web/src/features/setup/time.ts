@@ -1,8 +1,5 @@
-/**
- * The morning email's time when `SMTP_DIGEST_UTC` is unset: 13:00 UTC, the same
- * as the server's default (`DEFAULT_SMTP_DIGEST_UTC_MINUTE` in crates/api/src/config.rs).
- */
-export const DEFAULT_DIGEST_UTC = '13:00';
+/** The morning email's default time in this device's local time zone when unset. */
+export const DEFAULT_DIGEST_LOCAL = '08:00';
 
 /** "08:00" in this device's time zone as the server's `HH:MM` in UTC. */
 export function localTimeToUtc(local: string, now: Date = new Date()): string {
