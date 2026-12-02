@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 
 # Zero-dependency Node service: no npm/npx/corepack shipped at runtime, non-root UID 10001.
 # Base pinned by tag + digest; Dependabot (docker ecosystem) bumps both together.
