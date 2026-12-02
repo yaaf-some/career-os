@@ -231,12 +231,13 @@ pub fn render_todo_ics(spec: &TodoSpec) -> String {
             todo.status(TodoStatus::Cancelled);
         }
     }
-    for alarm in &spec.alarms {
-        let offset = Duration::minutes(alarm.trigger_offset_minutes);
-        if spec.due_at.is_some() {
+    // A `VALARM` on a `VTODO` is relative to `DUE`; without one (or once the
+    // item is done) there is nothing to alert on, and a start-relative trigger
+    // with no `DTSTART` is invalid (RFC 5545 §3.6.6).
+    if spec.due_at.is_some() && spec.status == TodoStatusSpec::NeedsAction {
+        for alarm in &spec.alarms {
+            let offset = Duration::minutes(alarm.trigger_offset_minutes);
             todo.alarm(Alarm::display(&alarm.description, (offset, Related::End)));
-        } else {
-            todo.alarm(Alarm::display(&alarm.description, offset));
         }
     }
 
@@ -483,6 +484,24 @@ mod tests {
         assert!(todo.contains("ACTION:DISPLAY"));
         assert!(todo.contains("TRIGGER;RELATED=END:P0D"));
         assert!(todo.contains("DESCRIPTION:Follow-up due"));
+
+        for (due_at, status) in [
+            (None, TodoStatusSpec::NeedsAction),
+            (Some(dt("2026-12-10T15:00:00Z")), TodoStatusSpec::Completed),
+            (Some(dt("2026-12-10T15:00:00Z")), TodoStatusSpec::Cancelled),
+        ] {
+            let ics = render_todo_ics(&TodoSpec {
+                uid: "career-os-todo-2".into(),
+                job_id: None,
+                title: "Follow up".into(),
+                due_at,
+                notes: None,
+                status,
+                completed_at: None,
+                alarms: default_alarms("followup", &cfg),
+            });
+            assert!(!ics.contains("BEGIN:VALARM"), "{due_at:?} {status:?}");
+        }
     }
 
     #[test]
@@ -525,7 +544,7 @@ mod tests {
     }
 
     #[test]
-    fn todo_round_trip_with_valarm_and_completion() {
+    fn todo_round_trip_with_valarm_until_completed() {
         let spec = TodoSpec {
             uid: "career-os-todo-1".into(),
             job_id: Some("job-2".into()),
@@ -543,8 +562,16 @@ mod tests {
         let ics = render_todo_ics(&spec);
         assert!(ics.contains("BEGIN:VTODO"));
         assert!(ics.contains("STATUS:COMPLETED"));
-        assert!(ics.contains("BEGIN:VALARM"));
-        assert!(ics.contains("TRIGGER;RELATED=END:-PT1800S"));
+        // A completed item no longer alerts.
+        assert!(!ics.contains("BEGIN:VALARM"));
+
+        let open = render_todo_ics(&TodoSpec {
+            status: TodoStatusSpec::NeedsAction,
+            completed_at: None,
+            ..spec.clone()
+        });
+        assert!(open.contains("BEGIN:VALARM"));
+        assert!(open.contains("TRIGGER;RELATED=END:-PT1800S"));
 
         let parsed = parse_calendar_ics(&ics).unwrap();
         assert_eq!(parsed.todos.len(), 1);
