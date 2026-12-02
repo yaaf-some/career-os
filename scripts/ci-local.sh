@@ -99,6 +99,8 @@ run_step() { # name command...
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/career-os-target/ci}"
 export PATH="/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:$PATH"
+# shellcheck disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]:-$0}")/lib/docker-env.sh"
 
 check_security() {
   local range="$BASE_REF..HEAD"
@@ -247,6 +249,7 @@ main() {
   fi
 
   mkdir -p "$LOG_DIR"
+  career_os_docker_env
   REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || exit 2
   acquire_lock || exit 2
   trap release_lock EXIT
