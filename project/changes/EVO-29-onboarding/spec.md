@@ -96,4 +96,4 @@ Career OS is used daily on an installed iPhone app and on the Mac second (`docs/
 
 ## Docs impact
 
-New `ADR-012-onboarding-and-secrets.md`; `docs/trust.md` (account, unlock, secrets at rest, key file, recovery, autodetect network use); `docs/architecture.md` (live integrations holder, new routes); `docs/glossary.md` (passkey, unlock, setup); README setup section (wizard first, `.env` as the advanced path); `.env.example` comments; `project/STATE.md`.
+New `ADR-013-onboarding-and-secrets.md`; `docs/trust.md` (account, unlock, secrets at rest, key file, recovery, autodetect network use); `docs/architecture.md` (live integrations holder, new routes); `docs/glossary.md` (passkey, unlock, setup); README setup section (wizard first, `.env` as the advanced path); `.env.example` comments; `project/STATE.md`.

@@ -21,7 +21,7 @@ flowchart LR
 ## Key Features
 
 - **Single-user zero-trust ingress:** Binds exclusively to `127.0.0.1:8080` and authenticates requests via Tailscale identity headers (`AUTH_USER_HEADER`, admin `ALLOWED_AUTH_USER`).
-- **Rust + SQLite WAL backend:** Fast, low-footprint Axum service with encrypted OAuth token storage (`TOKEN_ENCRYPTION_KEY`) and structured pipeline/application state.
+- **Rust + SQLite WAL backend:** Fast, low-footprint Axum service with AES-256-GCM sealed connection settings (`SECRETS_KEY` / `{DATA_DIR}/secrets.key` / `TOKEN_ENCRYPTION_KEY`), passkey-guarded `/setup` & Settings unlock (`Unlocked`), and structured pipeline/application state.
 - **Job workspace PWA:** A mobile-first React 19 app served by Axum (`STATIC_DIR=/app/static`): searchable job list and drag board, a page per job (overview, fit, activity, live resume and cover letter editor with manual versions & PDF print export), a swipe or list triage deck, a Today page with follow-ups and a weekly goal, sources and scoring rules edited in the app, and the Profile studio (editable Markdown docs on disk and saved job drafts). Light and dark themes, accent presets, and command palette.
 - **Isolated scanner sidecar:** Internal-only Node.js container (`scanner:8081`) for zero-LLM-cost portal and ATS scraping.
 - **Local AI only:** Scoring, evaluation, digests and tailoring run on a local model in Ollama ([ADR-007](docs/adr/ADR-007-local-only-ai.md)). Answers are schema-checked, and a tailored resume must cite your own profile facts or it is held back for review.
@@ -36,19 +36,20 @@ cp .env.example .env
 ```
 
 Edit `.env` and set at minimum:
-- `ALLOWED_AUTH_USER` — your Tailscale login (`tailscale status --json` → your `LoginName`, e.g. `you@example.com`). The older name `ALLOWED_TAILSCALE_USER` still works. Other users on your tailnet get 403 unless you add them in the app.
+- `ALLOWED_AUTH_USER` — your Tailscale login (`tailscale status --json` → your `LoginName`, e.g. `you@example.com`). The older name `ALLOWED_TAILSCALE_USER` still works. Other tailnet logins receive 403.
 - `AUTH_USER_HEADER` — optional, default `Tailscale-User-Login`. Change it only to a header your proxy always replaces (see `docs/trust.md`).
 - `AI_LOCAL_URL` — where the app reaches Ollama (step 3); the default `http://host.docker.internal:11434` fits Docker Desktop and OrbStack. Leave it empty to run with AI off
-- `TOKEN_ENCRYPTION_KEY` — base64-encoded 32-byte key (`openssl rand -base64 32`); needed for Google OAuth. Leave empty to run without it (an invalid value stops the app at startup)
-- `DATA_DIR` (optional) — host path to your private candidate data directory (mounted at `/data` so built-in profile and project doc editing can write back safely to `profile/*.md` and `profile/projects/*.md` for UID `65532`)
+- `SECRETS_KEY` (optional) — 32-byte base64 key (`openssl rand -base64 32`) used to seal in-app mail, digest, Web Push, and CalDAV secrets in SQLite. When both `SECRETS_KEY` and `TOKEN_ENCRYPTION_KEY` are empty, the app generates `{DATA_DIR}/secrets.key` (`0600`) automatically on first secret save.
+- `TOKEN_ENCRYPTION_KEY` (optional) — legacy key for Google OAuth (`openssl rand -base64 32`) and fallback when `SECRETS_KEY` is unset (an invalid value stops the app at startup).
+- `DATA_DIR` (optional) — host path to your private candidate data directory (mounted at `/data` so built-in profile/project doc editing writes safely under `profile/` and `secrets.key` persists for UID `65532`).
 
 ### 2. Start containers
 
 ```bash
-docker compose -p career-os pull && docker compose -p career-os up -d
+docker compose -p career-os up -d --build
 ```
 
-Published GHCR images are `linux/arm64` only (Apple Silicon / ARM Linux). On an x86_64 host, build locally instead: `docker compose up -d --build`.
+`app` and `scanner` use `pull_policy: never` and build locally on OrbStack (or Docker); third-party images (`garage`, `litestream`, `rustical`) are digest-pinned and pull automatically. For subsequent updates on `main`, use `bash scripts/deploy.sh --slug <name>` (see Operate).
 
 Expose the local port privately on your tailnet:
 
@@ -79,7 +80,7 @@ curl -s http://127.0.0.1:11434/api/tags
 
 Use the LaunchAgent or the Ollama desktop app, not both: both listen on port 11434. Ollama listens on host loopback only; the app container reaches it at `host.docker.internal:11434` (`extra_hosts: host-gateway`). Settings → AI shows whether the app can reach it and whether the model is loaded.
 
-**Memory.** On a 16 GB Mac the model needs about 6.5 GB while loaded and unloads after 5 idle minutes. Keep the Docker VM at its 3 GB setting. One call runs at a time for the whole household (`LOCAL_LLM_CONCURRENCY=1`); hourly scoring waits for the next hour when the model is busy or down.
+**Memory.** On a 16 GB Mac the model needs about 6.5 GB while loaded and unloads after 5 idle minutes. Keep the Docker VM at its 3 GB setting. One call runs at a time (`LOCAL_LLM_CONCURRENCY=1`); hourly scoring waits for the next hour when the model is busy or down.
 
 App settings (`.env`):
 
@@ -96,30 +97,26 @@ App settings (`.env`):
 
 After changing a model or prompt, the bench compares answers against a golden set: see `crates/api/prompts/README.md`.
 
-### 4. Apple Calendar & Reminders (RustiCal CalDAV) & Google OAuth (optional)
+### 4. First-run Setup Wizard (Passkey, Mail, Morning Email, Alerts, Calendar)
 
-**Apple Calendar & Reminders via RustiCal CalDAV:**
+Open Career OS over your tailnet HTTPS URL (on iPhone, **Share → Add to Home Screen** first, then launch it). On first visit, the `/setup` **wizard** walks through every connection in order—with zero `.env` edits or container restarts required:
 
-RustiCal ([lennart-k/rustical](https://github.com/lennart-k/rustical), AGPL-3.0, run unmodified as its own container) is one static binary with no shell. The setup wizard's Calendar step walks through this; the same steps by hand:
-
-1. Start the stack, then make the login on the Mac that hosts it (idempotent, replaces the token when repeated, never prints it):
+1. **Passkey:** Register a passkey (Face ID / Touch ID). It unlocks editing secrets, testing connections, generating push keys, and downloading the Apple Calendar profile for 15 minutes (`__Host-career_os_unlock`), while Tailscale remains the login gate.
+2. **Apple Mail (IMAP):** Enter your address (autodetect fills provider host/port/TLS from a built-in table or your domain's HTTPS `autoconfig` XML without sending the local part) and an app-specific password. Career OS reads headers and a short snippet every `MAIL_SYNC_INTERVAL_HOURS` (default `12`) without marking anything read, and **Settings → Apple Mail** edits or syncs (`Sync mail now`) in place. Confirmed email drafts append to your Drafts folder; Career OS never sends mail to anyone else.
+3. **Morning email (SMTP, optional):** Defaults to `08:00` in your device's local time zone (`SMTP_DIGEST_UTC` on the server), reusing your app password from step 2 and sending a brief plain-text summary solely to you (`SMTP_TO`). Edit anytime in **Settings → Morning email** (`Send test digest` verifies delivery).
+4. **Alerts & Web Push:** Interview/prep events and follow-ups automatically carry offline `VALARM` reminders. For push alerts on iPhone, generate VAPID keys in the wizard (one tap) and allow notifications (second tap), then use **Settings → Alerts** to tune alert toggles and quiet hours (if keys are missing later, Settings → Alerts links back to `/setup`).
+5. **Apple Calendar & Reminders (RustiCal CalDAV):**
+   Run the one Mac host step to create the RustiCal app token and expose port `5232` over tailnet TLS (idempotent; seals the token directly into the app with no restart):
    ```bash
    docker compose -p career-os up -d
    ./scripts/rustical-init.sh
    tailscale serve --bg --https=5232 http://127.0.0.1:5232
    ```
-   The script makes a calendar user with no password, makes an app token, and gives both to the app, which keeps the token sealed. Optional: `CALDAV_USER` (default `career_os`) and `CALDAV_PUBLIC_URL=https://your-mac-mini.your-tailnet.ts.net:5232`.
-2. On your iPhone or Mac, open Career OS over the tailnet address, unlock with your passkey, and download the **calendar profile** from the wizard's Calendar step or Settings. Installing it adds Calendar (`interviews`) and Reminders (`followups`) in one go. On iPhone, install it from Safari: iOS does not install profiles from the Home Screen app.
-3. Career OS syncs every 15 minutes (`CALDAV_SYNC_INTERVAL_MINUTES`) or immediately via Settings → **Sync now**.
+   Then return to the wizard (or Settings) to download the **calendar profile** (`.mobileconfig`, adding `interviews` and `followups` in one tap). On iPhone, open that link in **Safari** rather than the Home Screen app so iOS installs the profile.
 
-Upgrading from the old Radicale setup: after `docker compose up -d`, run `./scripts/rustical-init.sh`. The first sync sees a new server and pushes every event and follow-up again; nothing is deleted. The old `radicale_data` volume is kept until you remove it.
+   Upgrading from the old Radicale setup: after `docker compose up -d`, run `./scripts/rustical-init.sh`. The first sync sees a new server and pushes every event and follow-up again; nothing is deleted. The old `radicale_data` volume stays until you remove it.
 
-**Apple Mail (IMAP), alerts and the morning digest:**
-
-1. In `.env`, set `IMAP_HOST` (for example `imap.mail.me.com`), `IMAP_USER` and `IMAP_PASSWORD` (an app-specific password from your mail provider, never your main password). Career OS reads message headers and a short snippet every `MAIL_SYNC_INTERVAL_HOURS` (default `12`) without marking anything read; **Settings → Apple Mail → Sync mail now** runs it immediately. Confirmed email drafts are appended to your Drafts folder; you send them from Mail. Career OS never sends mail to anyone else.
-2. Interview and prep events and follow-ups carry device alarms (`CALDAV_ALARM_INTERVIEW_MINUTES=60,15`, `CALDAV_ALARM_PREP_MINUTES=15`), so Apple Calendar and Reminders alert on your devices.
-3. Push alerts: run `career-os-api --generate-vapid-keys` (for example `cargo run --bin career-os-api -- --generate-vapid-keys`), put the three `VAPID_*` values in `.env` (set `VAPID_SUBJECT` to an address you are happy to share with the push service), and restart. On an iPhone, open Career OS over the tailnet HTTPS URL, **Share → Add to Home Screen**, launch it from the Home Screen, then **Settings → Alerts → Enable push alerts**.
-4. Optional morning digest, sent to you only: set `SMTP_HOST`, `SMTP_FROM`, `SMTP_TO` (one address), usually `SMTP_USER` and `SMTP_PASSWORD`, and `SMTP_DIGEST_ENABLED=true`. `SMTP_DIGEST_UTC` (default `13:00`) sets the time; quiet mornings send nothing unless `SMTP_DIGEST_SEND_EMPTY=true`. **Settings → Alerts → Send test digest** checks it.
+**Advanced / `.env` fallback:** Every connection setting can still be supplied in `.env` (see `.env.example`, or `career-os-api --generate-vapid-keys` for CLI VAPID keygen). Values saved in the app take precedence over `.env`, and Settings labels each group as **Set in the app** or **From .env (server file)**.
 
 **Google OAuth (legacy; no longer used for mail, removed in EVO-27b):**
 
@@ -138,7 +135,12 @@ docker compose up -d
 
 | Task | Command |
 | --- | --- |
-| Update to the latest images | `docker compose -p career-os pull && docker compose -p career-os up -d` |
+| Build and deploy `main` locally | `bash scripts/deploy.sh --slug <name>` (backs up DB, builds on OrbStack, tags `:rollback`, checks `/readyz`, auto-rolls back on failure) |
+| Run local CI gate on a PR | `scripts/ci-local.sh --pr N` (posts `local-ci/gate`; logs in `~/Library/Logs/career-os-ci/`) |
+| Local CI watcher (launchd) | `cp deploy/launchd/com.career-os.ci.plist.example ~/Library/LaunchAgents/com.career-os.ci.plist` (replace `your-user`, `launchctl bootstrap gui/$(id -u) ...`) |
+| Merge a green PR | `scripts/merge-pr.sh N` (squash-merges pinned to current green head; owner PRs labelled `automerge` merge via `ci-watch.sh`) |
+| Queue heavy local checks | `scripts/queue.sh <command>` (shares the CI lock with gates and deploys) |
+| Reset passkey setup (recovery) | `docker compose -p career-os exec app /app/career-os-api --reset-setup` (clears passkeys/account claim only; keeps secrets and data) |
 | Status / logs | `docker compose -p career-os ps` · `docker compose -p career-os logs -f app` |
 | Import an old career-ops data dir (sources are created **disabled**) | `node scanner/tools/import-career-ops.mjs ~/career-data https://your-mac-mini.your-tailnet.ts.net:8080` (`--dry-run` to preview, `--enable-sources` to enable) |
 | Back up now | `scripts/backup-db.sh` (snapshot → `~/Backups/career-os/`, integrity-checked, 14 days kept) |
@@ -156,17 +158,7 @@ docker run --rm -v career-os_career_os_db:/v -v ~/Backups/career-os:/b:ro alpine
 docker compose -p career-os start app
 ```
 
-Restores need the same `TOKEN_ENCRYPTION_KEY` to read stored Google tokens (otherwise reconnect Google).
-
-### 6. Add a household user
-
-Each person gets their own data and their own Google account ([ADR-005](docs/adr/ADR-005-household-users.md)). The admin does three steps; the app can only check the last one.
-
-1. **Tailscale:** invite them to your tailnet from the [Tailscale admin console](https://login.tailscale.com/admin/users). Note their login (for example `name@example.com`).
-2. **Google Cloud:** while the OAuth app is in Testing mode, add their Google address as a test user on the [Audience page](https://console.cloud.google.com/auth/audience).
-3. **Career OS:** Settings → **Household** → enter their name, Tailscale login and Google email → **Add person**. They show as *Setting up*, with these steps as a checklist.
-
-Then send them the app link. They see a setup wizard: connect Google, pick or create a Drive folder, set targeting and skills, create blank profile Docs, and add job boards. Finishing makes them *Active*. **Turn off** blocks them on their next click and keeps their data. An unknown login sees a "not set up yet" page.
+Restores need the same `SECRETS_KEY` / `${DATA_DIR}/secrets.key` (and `TOKEN_ENCRYPTION_KEY` if used) to read sealed connection secrets and legacy Google tokens.
 
 ## Repository Structure
 
@@ -176,12 +168,13 @@ career-os/
 ├── web/                    # React 19 + TypeScript + Vite PWA
 ├── scanner/                # Node.js 26 ATS & job-board scanner service
 ├── deploy/
-│   └── launchd/            # macOS launchd plist templates (Ollama, backup)
+│   └── launchd/            # macOS launchd templates (CI watcher, backup, restore drill, Ollama, AI bridge)
+├── scripts/                # Local CI gate, watcher, merge, deploy + rollback, queue, backup, PII scan, rustical-init
 ├── docs/                   # Charter, architecture, glossary, trust model, ADRs
 ├── project/                # Session handoff state and OpenSpec change proposals
 ├── .agents/skills/         # Cross-agent workflow skills (OpenSpec + GSD)
 ├── .claude/skills/         # Symlinks to .agents/skills/ for Claude Code parity
-├── .github/workflows/      # Stack-filtered CI Gate, auto-merge, and GHCR release workflows
+├── .github/                # Dependabot config, CODEOWNERS, PR template (CI workflows retired)
 ├── Dockerfile              # Multi-stage build (Node 26 web + cargo-chef Trixie + Distroless Debian 13)
 ├── scanner.Dockerfile      # Minimal node:26-alpine image for scanner sidecar
 ├── docker-compose.yml      # Local single-user stack (app + scanner)
