@@ -27,6 +27,8 @@ gate_running() { [ -f "${CAREER_OS_CI_LOCK:-$HOME/.career-os-ci/lock}/pid" ] && 
 
 main() {
   local repo owner
+  # launchd starts in `/`; `gh` needs to be inside the repository.
+  cd "$SELF_DIR/.." || exit 1
   repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || exit 1
   owner="${repo%%/*}"
   [ "$(gate_running)" = 1 ] && exit 0
