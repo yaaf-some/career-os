@@ -8,7 +8,8 @@
 - **EVO-27a is on `main`** (IMAP Apple Mail and drafts, `VALARM`, Web Push, owner-only SMTP digest, Settings cards). Owner is testing it live: mail and SMTP need real credentials in `.env`; push needs the installed iPhone PWA.
 - **A3 (job-alert mail via IMAP) is deferred, an owner decision.** It needs EVO-18 PR 6 (posting guard, hits) and PR 7 (`DiscoveryRead` task, `--alert-mail-check` on real mail). `ImapClient::fetch_alert_messages` is ready for it. EVO-27b does not depend on it.
 - **Not verified on real hardware:** IMAP against iCloud/Fastmail, Web Push on an iPhone Home Screen app, SMTP, light/dark review of the Mail and Alerts cards. The manual checklist is in `project/changes/EVO-27-imap-apple-alerting/plan.md`. Take a backup before deploying migration `0015`.
-- **Open decision:** older Linear tickets (EVO-5, 14, 15, 18, 10, plus status fixes for 6, 16, 22 and missing 24–28) are out of date; owner chooses how to update them.
+- **Linear:** older tickets brought up to date 2026-12-02 (EVO-24 to 28 are JOB-30 to JOB-35; EVO-29 is JOB-36; EVO-5 cancelled).
+- **Active work: EVO-29 onboarding** (approved 2026-12-02, `project/changes/EVO-29-onboarding/`): six PRs, P1 secrets and live config first. P4 edits `docker-compose.yml`: stop for owner review there. Phone first, desktop second.
 - **Next:** EVO-27b (final Google OAuth, `outside_writes` incl. `Kind::Draft`, `confirm.rs`, `TOKEN_ENCRYPTION_KEY` teardown) once EVO-27a is on `main`; then EVO-28, EVO-11, EVO-18.
 - **EVO-28:** dedicated AI session for hybrid subscriptions (Claude, ChatGPT/Codex, Antigravity) + local runtimes (`llama.cpp`/Ollama/MLX start/stop & models folder) + AI scanning/writing rules.
 - **EVO-18:** discovery fetch rules, API/HN dry run, storage, nightly runner & queue API shipped (#75, #77, #78, #81, #88); PR 4 (ATS probe) and PR 5 (web queue) are next, then PR 6 (suggestions + guard) and PR 7 (alert mail), which A3 waits on.
