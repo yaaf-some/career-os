@@ -189,7 +189,7 @@ describe('AlertsCard', () => {
     expect(screen.queryByRole('button', { name: /Enable push alerts/ })).toBeNull();
   });
 
-  it('offers Set up for the keys and the morning email, with no .env instructions', async () => {
+  it('sends the missing alert keys to setup, and offers Set up for the morning email', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh)');
     const open = vi.fn();
     stubFetch({
@@ -212,8 +212,8 @@ describe('AlertsCard', () => {
     );
     expect(await screen.findByText('Not configured')).toBeTruthy();
     expect(screen.queryByText(/\.env|VAPID|SMTP_/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Set up alerts' }));
-    expect(open).toHaveBeenLastCalledWith('alerts');
+    expect(screen.getByRole('link', { name: 'setup' }).getAttribute('href')).toBe('/setup');
+    expect(screen.queryByRole('button', { name: 'Set up alerts' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Set up morning email' }));
     expect(open).toHaveBeenLastCalledWith('digest');
   });

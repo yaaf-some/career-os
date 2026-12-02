@@ -1,4 +1,3 @@
-import { AlertsEditSheet } from './AlertsEditSheet';
 import { DigestEditSheet } from './DigestEditSheet';
 import { MailEditSheet } from './MailEditSheet';
 import type { EditTarget } from './target';
@@ -9,7 +8,6 @@ export function EditSheets({ edit, onClose }: { edit: EditTarget | undefined; on
     <>
       <MailEditSheet open={edit === 'mail'} onClose={onClose} />
       <DigestEditSheet open={edit === 'digest'} onClose={onClose} />
-      <AlertsEditSheet open={edit === 'alerts'} onClose={onClose} />
     </>
   );
 }

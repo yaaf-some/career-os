@@ -90,50 +90,37 @@ export interface EditAction {
   disabled?: boolean;
 }
 
-/** The fields and the bar. Enter in a field does what the primary button does. */
+/** The fields and the bar. Enter in a field does what Save does. */
 export function EditForm({
-  primary,
+  save,
   test,
   onCancel,
-  cancelLabel = 'Cancel',
   busy,
   children,
 }: {
-  /** The one main action (Save; for alerts, the next step). Left out when there is none. */
-  primary: EditAction | null;
-  /** Left out where there is nothing to test. */
-  test?: EditAction;
+  save: EditAction;
+  test: EditAction;
   onCancel: () => void;
-  cancelLabel?: string;
   busy: boolean;
   children: ReactNode;
 }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (primary && !primary.disabled && !busy) primary.onClick();
+    if (!save.disabled && !busy) save.onClick();
   };
   return (
     <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4 pt-2">{children}</div>
       <div className="flex items-center gap-2 border-t border-hairline p-4">
         <Button variant="ghost" onClick={onCancel}>
-          {cancelLabel}
+          Cancel
         </Button>
-        {test ? (
-          <Button variant="secondary" disabled={busy || test.disabled} onClick={test.onClick}>
-            {test.label}
-          </Button>
-        ) : null}
-        {primary ? (
-          <Button
-            type="submit"
-            variant="primary"
-            className="ml-auto"
-            disabled={busy || primary.disabled}
-          >
-            {primary.label}
-          </Button>
-        ) : null}
+        <Button variant="secondary" disabled={busy || test.disabled} onClick={test.onClick}>
+          {test.label}
+        </Button>
+        <Button type="submit" variant="primary" className="ml-auto" disabled={busy || save.disabled}>
+          {save.label}
+        </Button>
       </div>
     </form>
   );

@@ -71,7 +71,7 @@ export function useConnectionEdit({
     }
   };
 
-  const primary: EditAction = {
+  const saveAction: EditAction = {
     label: running === 'save' ? 'Saving…' : 'Save',
     onClick: () => void doSave(),
     disabled: incomplete,
@@ -86,6 +86,6 @@ export function useConnectionEdit({
     report,
     error,
     /** Props for `EditForm`. */
-    form: { busy: running !== null, onCancel: onClose, primary, test: testAction },
+    form: { busy: running !== null, onCancel: onClose, save: saveAction, test: testAction },
   };
 }

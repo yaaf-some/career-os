@@ -129,8 +129,8 @@ test('a phone sets up a passkey, then unlock gates the settings', async ({ page 
 
 test('desktop opens an edit sheet from a link and closes it with Escape', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'layout check for the desktop project');
-  await page.goto('/settings?edit=alerts');
-  const sheet = page.getByRole('dialog', { name: 'Alerts' });
+  await page.goto('/settings?edit=digest');
+  const sheet = page.getByRole('dialog', { name: 'Morning email' });
   await expect(sheet).toBeVisible();
   // On a wide screen the sheet slides in from the right.
   const box = await sheet.boundingBox();

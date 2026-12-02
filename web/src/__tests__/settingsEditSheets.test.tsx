@@ -348,70 +348,6 @@ describe('Morning email sheet', () => {
   });
 });
 
-describe('Alerts sheet', () => {
-  it('with keys, offers the permission tap and never rotates on its own', async () => {
-    const calls = stubFetch({
-      'GET /api/integrations': () => json({ groups: [pushGroup(true)] }),
-      'GET /api/alerts/status': () => json(alertsStatus(true)),
-    });
-    renderSheet('alerts');
-    expect(await screen.findByText(/Alert keys are ready/)).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'Allow alerts here' })).toBeTruthy();
-    expect(calls.some((c) => c.url === '/api/integrations/push/generate')).toBe(false);
-  });
-
-  it('replaces the keys only after a warning that every device turns alerts on again', async () => {
-    const calls = stubFetch({
-      'GET /api/integrations': () => json({ groups: [pushGroup(true)] }),
-      'GET /api/alerts/status': () => json(alertsStatus(true)),
-      'POST /api/integrations/push/generate': () => json({ groups: [pushGroup(true)] }),
-    });
-    renderSheet('alerts');
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace alert keys…' }));
-    expect(screen.getByText(/Every phone and computer must turn alerts on again/)).toBeTruthy();
-    expect(calls.some((c) => c.url === '/api/integrations/push/generate')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Replace keys' }));
-    await waitFor(() => expect(calls.some((c) => c.url === '/api/integrations/push/generate')).toBe(true));
-    expect(calls.find((c) => c.url === '/api/integrations/push/generate')!.body).toMatchObject({
-      rotate: true,
-    });
-  });
-
-  it('keeps the keys when the warning is dismissed', async () => {
-    const calls = stubFetch({
-      'GET /api/integrations': () => json({ groups: [pushGroup(true)] }),
-      'GET /api/alerts/status': () => json(alertsStatus(true)),
-    });
-    renderSheet('alerts');
-    fireEvent.click(await screen.findByRole('button', { name: 'Replace alert keys…' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Keep my keys' }));
-    expect(screen.getByRole('button', { name: 'Replace alert keys…' })).toBeTruthy();
-    expect(calls.some((c) => c.url === '/api/integrations/push/generate')).toBe(false);
-  });
-
-  it('makes the first keys without rotate; a locked answer asks for the passkey and retries once', async () => {
-    stubPasskeys();
-    const calls = stubFetch({
-      'GET /api/integrations': () => json({ groups: [pushGroup(false)] }),
-      'GET /api/alerts/status': () => json(alertsStatus(false)),
-      'POST /api/integrations/push/generate': [locked, () => json({ groups: [pushGroup(true)] })],
-      ...UNLOCK_ROUTES,
-    });
-    renderSheet('alerts');
-    await screen.findByLabelText(/^Contact address/);
-    const make = await screen.findByRole('button', { name: 'Make alert keys' });
-    await waitFor(() => expect((make as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(make);
-    fireEvent.click(await screen.findByRole('button', { name: 'Use passkey' }));
-    await waitFor(() =>
-      expect(calls.filter((c) => c.url === '/api/integrations/push/generate')).toHaveLength(2),
-    );
-    for (const c of calls.filter((c) => c.url === '/api/integrations/push/generate')) {
-      expect(c.body.rotate).toBeUndefined();
-    }
-  });
-});
-
 describe('deep links', () => {
   function mount(href: string) {
     const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
@@ -432,7 +368,6 @@ describe('deep links', () => {
   it.each([
     ['mail', 'Mail connection'],
     ['digest', 'Morning email'],
-    ['alerts', 'Alerts'],
   ])('/settings?edit=%s opens the %s sheet', async (edit, title) => {
     stubFetch(routes);
     mount(`/settings?edit=${edit}`);
@@ -440,9 +375,9 @@ describe('deep links', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
-  it('an unknown target opens nothing', async () => {
+  it.each(['calendar', 'alerts'])('an unknown target such as ?edit=%s opens nothing', async (edit) => {
     stubFetch(routes);
-    mount('/settings?edit=calendar');
+    mount(`/settings?edit=${edit}`);
     await screen.findByTestId('settings-view');
     expect(screen.queryByRole('dialog')).toBeNull();
   });

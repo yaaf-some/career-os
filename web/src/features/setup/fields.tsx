@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { Input, Notice, SegmentedControl } from '@/components/ui';
-import type { PushSupport } from '@/lib/push';
 import type { ProbeReport } from './integrations';
 import { Field } from './StepFrame';
 
@@ -51,30 +50,6 @@ export function MailConnectedNotice({ report }: { report: ProbeReport }) {
   );
 }
 
-/** Why alerts cannot be turned on here, if they cannot. */
-export function PushSupportNotice({
-  support,
-  ending = '',
-}: {
-  support: PushSupport;
-  /** Words after "from there", for where this appears (the wizard adds "to finish this step"). */
-  ending?: string;
-}) {
-  if (support === 'needs-install') {
-    return (
-      <Notice tone="warning">
-        On iPhone, alerts work from the installed app. Tap Share, then Add to Home Screen, and open
-        Career OS from there{ending}.
-      </Notice>
-    );
-  }
-  if (support === 'unsupported') {
-    return <Notice tone="warning">This browser cannot receive alerts. Use the installed iPhone app.</Notice>;
-  }
-  return null;
-}
-
-/** The password field for a mail login. Pasting works; spaces are removed. */
 export function AppPasswordField({
   value,
   onChange,

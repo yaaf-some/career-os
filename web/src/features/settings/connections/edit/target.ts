@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react';
 
-/** Which Settings row has its edit sheet open: `/settings?edit=mail|digest|alerts`. */
-export type EditTarget = 'mail' | 'digest' | 'alerts';
+/** Which Settings row has its edit sheet open: `/settings?edit=mail|digest`. */
+export type EditTarget = 'mail' | 'digest';
 
-const TARGETS: readonly EditTarget[] = ['mail', 'digest', 'alerts'];
+const TARGETS: readonly EditTarget[] = ['mail', 'digest'];
 
 /** Anything else in the address (a typo, an old link) means no sheet. */
 export function toEditTarget(value: unknown): EditTarget | undefined {

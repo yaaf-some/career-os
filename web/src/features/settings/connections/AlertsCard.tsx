@@ -148,7 +148,6 @@ export function AlertsCard() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <EditButton target="alerts" configured={data.vapidConfigured} />
                   {support === 'supported' && data.vapidConfigured && subscribed ? (
                     <Button size="sm" variant="secondary" disabled={busy} onClick={() => void disable()}>
                       Turn off
@@ -185,7 +184,11 @@ export function AlertsCard() {
               <SourceNote label={sourceLabel(groupOf(integrations.data, 'push'))} />
               {!data.vapidConfigured ? (
                 <Notice tone="warning">
-                  Alerts need keys first. Tap Set up to make them in the app.
+                  Alerts need keys first. Make them in{' '}
+                  <a href="/setup" className="font-medium text-accent-strong underline-offset-2 hover:underline">
+                    setup
+                  </a>
+                  .
                 </Notice>
               ) : support === 'needs-install' ? (
                 <Notice tone="warning">

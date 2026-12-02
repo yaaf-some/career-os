@@ -54,7 +54,7 @@ test('settings offer to set up Apple Mail and push', async ({ page }) => {
 
   const alerts = page.getByTestId('settings-alerts-card');
   await expect(alerts).toContainText('Alerts need keys first');
-  await expect(alerts.getByRole('button', { name: 'Set up alerts' })).toBeVisible();
+  await expect(alerts.getByRole('link', { name: 'setup' })).toHaveAttribute('href', '/setup');
   await expect(alerts.getByRole('button', { name: /Enable push alerts/ })).toHaveCount(0);
   await expect(alerts.getByRole('switch', { name: 'Replies' })).toBeChecked();
 });
