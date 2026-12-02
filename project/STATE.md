@@ -4,9 +4,11 @@
 **Host:** M2 Mac mini (16 GB, arm64) running OrbStack (container-first; native macOS only for Metal GPU inference or host bridges).
 
 ## Paused (owner, 2026-12-02): next manager session starts here
-1. **Merge #128** if the owner hasn't already (`bash scripts/merge-pr.sh 128`; green on `96ccb15`, approved). The auto-mode classifier denied the worker's merge. Host scripts only, so no deploy. If main moved: update-branch, re-gate.
+1. **Merge #128** if the owner hasn't already: `bash scripts/merge-pr.sh 128`. It is green on `96ccb15`, and a Paseo reviewer approved it on 2026-12-02; there is no GitHub review. The owner gave the manager merges through `merge-pr.sh`, but a permission check blocked the worker's merge. It changes host scripts only, so no deploy. If main moved: update-branch, re-gate.
 2. **Small PRs from the owner's 2026-12-02 decisions** (no OpenSpec needed):
-   - **Digest default 08:00 local everywhere.** The wizard (`DigestStep`) already uses 08:00 local. The Settings `DigestEditSheet` (`DEFAULT_DIGEST_UTC` in `web/src/features/setup/time.ts`) and the server's unset fallback (13:00 UTC) must match.
+   - **Digest default 08:00 local (owner).** The wizard (`DigestStep.tsx:33`) already starts at 08:00 device-local and converts to UTC.
+     - The Settings `DigestEditSheet` must do the same, replacing `DEFAULT_DIGEST_UTC = '13:00'` in `web/src/features/setup/time.ts`.
+     - The server's fallback (`config.rs:78`, 13:00 UTC) applies only when no time was ever saved, and it is a fixed UTC value. Ask the owner whether to change it.
    - **Remove codegen.** Drop `@hey-api/openapi-ts`, the `codegen` script, its config, and the `overrides` added in #123, if nothing else needs them. Check first whether generated client files are committed and imported.
    - **Automerge label (EVO-30 spec Goal 4).** A green owner PR labelled `automerge` is merged by the local tooling through `merge-pr.sh`. Update AGENTS rule 6 and `plan.md:21` to match.
    - **Pin the gate's Node to 26** (the Dockerfile's `node:26.13.1`). The gate uses host Node 27 alpha today. Installing a host Node version is a host change, so ask the owner first.
@@ -36,7 +38,7 @@
   - The `com.career-os.ci` watcher can be slow; run the gate by hand after about 5 minutes.
 - **Deploy:**
   - Only through `bash scripts/deploy.sh --slug <x>`, from the clean main checkout. It handles the backup, rollback tags, force-recreate, the image-ID check, `/readyz` and automatic rollback.
-  - Compose images are local builds (`pull_policy: never`); GHCR is no longer published.
+  - Compose images are local builds (`pull_policy: never`); the `ghcr.io/...` names in compose are local tags, and nothing is published to GHCR any more.
   - A dirty main checkout blocks deploys, so never edit files there.
 - **Heavy checks:** use `scripts/queue.sh`. It shares the CI lock with gates and deploys.
 - **npm is build-time only for `web/`** (Vite, Vitest, tsc). The app image has no Node. The scanner still runs Node until EVO-9 retires it.
