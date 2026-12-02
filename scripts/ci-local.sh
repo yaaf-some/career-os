@@ -7,14 +7,16 @@
 #   scripts/ci-local.sh --pr 123 --no-status
 #
 # Politeness (the live app and Ollama run on this machine): one gate at a time
-# (lock), low priority, two cargo jobs. Logs: ~/Library/Logs/career-os-ci/.
+# (lock shared with scripts/queue.sh), low priority, two cargo jobs. Logs: ~/Library/Logs/career-os-ci/.
 set -uo pipefail
 # Sourcing this file (for tests) defines functions and runs nothing.
 
 STATUS_CONTEXT="${CI_STATUS_CONTEXT:-local-ci/gate}"
 CI_DIR="${CAREER_OS_CI_DIR:-$HOME/Code/career-os-ci}"
+SELF_LIB="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)/lib"
+# shellcheck disable=SC1091
+source "$SELF_LIB/ci-lock.sh"
 LOG_DIR="${CAREER_OS_CI_LOG_DIR:-$HOME/Library/Logs/career-os-ci}"
-LOCK_DIR="${CAREER_OS_CI_LOCK:-$HOME/.career-os-ci/lock}"
 BASE_REF="${CI_BASE_REF:-origin/main}"
 HADOLINT_IMAGE='hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d'
 
@@ -209,26 +211,6 @@ check_docker_thirdparty() {
   trivy_scan "$litestream" deploy/trivy/litestream.trivyignore || return 1
   trivy_scan "$radicale" deploy/trivy/radicale.trivyignore
 }
-
-# --------------------------------------------------------------------- locks --
-acquire_lock() {
-  mkdir -p "$(dirname "$LOCK_DIR")"
-  local waited=0
-  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
-    local pid
-    pid="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
-    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
-      rm -rf "$LOCK_DIR" # the holder died
-      continue
-    fi
-    [ "$waited" -ge 3600 ] && { echo "gave up waiting for another gate" >&2; return 1; }
-    sleep 5
-    waited=$((waited + 5))
-  done
-  echo $$ >"$LOCK_DIR/pid"
-}
-
-release_lock() { rm -rf "$LOCK_DIR"; }
 
 # ---------------------------------------------------------------------- main --
 usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; }

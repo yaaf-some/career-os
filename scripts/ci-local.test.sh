@@ -94,4 +94,19 @@ assert_eq "merge: running gate is refused" "1" "$(merge_run FAKE_GATE_STATE=pend
 assert_eq "merge: closed PR is refused" "1" "$(merge_run FAKE_GATE_STATE=success FAKE_PR_STATE=MERGED)"
 assert_eq "merge: draft PR is refused" "1" "$(merge_run FAKE_GATE_STATE=success FAKE_DRAFT=true)"
 
+# --- queue.sh: heavy runs take turns with the gate ---------------------------
+qlock="$(mktemp -d)/lock"
+qlog="$(mktemp)"
+q() { CAREER_OS_CI_LOCK="$qlock" CAREER_OS_LOCK_POLL=1 scripts/queue.sh "$@"; }
+q sh -c 'sleep 2; echo first >>"$0"' "$qlog" &
+sleep 0.5
+q sh -c 'echo second >>"$0"' "$qlog"
+wait
+assert_eq "queue: runs take turns in order" "first second" "$(tr '\n' ' ' <"$qlog" | sed 's/ $//')"
+assert_eq "queue: lock is released afterwards" "no" "$([ -d "$qlock" ] && echo yes || echo no)"
+assert_eq "queue: exit status of the command is kept" "3" "$(q sh -c 'exit 3'; echo $?)"
+mkdir -p "$qlock" && echo 999999 >"$qlock/pid"
+assert_eq "queue: a dead holder does not block" "ok" "$(q echo ok)"
+assert_eq "queue: no command is a usage error" "2" "$(q >/dev/null 2>&1; echo $?)"
+
 exit "$fail"
