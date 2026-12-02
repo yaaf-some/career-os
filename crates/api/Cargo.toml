@@ -32,6 +32,9 @@ unicode-normalization = "0.1"
 robotxt = { version = "=0.7.0", default-features = false, features = ["parser"] }
 # EVO-18: stated years of experience. Already in Cargo.lock.
 regex = "1.13"
+# EVO-26: Radicale CalDAV iCalendar builder/parser and XXE-safe XML reader.
+icalendar = { version = "0.17.17", default-features = false, features = ["parser", "chrono-tz"] }
+roxmltree = "0.21.2"
 
 [dev-dependencies]
 # Paused-clock tests for per-host spacing (EVO-18).

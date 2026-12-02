@@ -173,6 +173,15 @@ test('the Google card shows the account and window, and disconnects after a yes'
   await expect(card.getByRole('button', { name: 'Connect Google' })).toBeVisible();
 });
 
+test('CalDAV card shows unconfigured status and collection paths', async ({ page }) => {
+  await page.goto('/settings');
+  const card = page.locator('#settings-caldav');
+  await expect(card.getByText('Not configured')).toBeVisible();
+  await expect(card.getByText('/interviews/')).toBeVisible();
+  await expect(card.getByText('/followups/')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Sync now' })).toBeDisabled();
+});
+
 test('density sticks to the device and applies before the app loads', async ({
   page,
 }, info) => {
@@ -233,10 +242,12 @@ test('the palette finds jobs and jumps to sections', async ({ page }, info) => {
   await expect(page).toHaveURL(/\/jobs\//);
 
   palette = await open();
-  await palette.getByLabel('Search commands').fill('settings: google');
-  await palette.getByRole('option', { name: 'Settings: Google account' }).click();
+  await palette.getByLabel('Search commands').fill('apple calendar');
+  await palette
+    .getByRole('option', { name: 'Settings: Apple Calendar & Reminders (CalDAV)' })
+    .click();
   await expect(page).toHaveURL(/\/settings/);
-  await expect(page.getByTestId('google-card')).toBeInViewport();
+  await expect(page.getByTestId('settings-caldav-card')).toBeInViewport();
 });
 
 test('phones reach every screen, and the installed app has its icons', async ({

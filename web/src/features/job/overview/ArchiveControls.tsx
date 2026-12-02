@@ -97,8 +97,8 @@ export function ManageCard({ job, onDeleted }: { job: JobDetail; onDeleted: () =
             tailoring history and links to its documents.
           </DialogDescription>
           <p className="text-sm text-secondary">
-            Google Docs, Gmail messages and calendar events stay in your Google account. If a source
-            still lists this posting, a later scan can add it again; archive it to keep it hidden.
+            Google Docs and Gmail messages stay in your Google account. If a source still lists this
+            posting, a later scan can add it again; archive it to keep it hidden.
           </p>
           <p className="text-sm font-medium text-bad">This cannot be undone.</p>
           {remove.isError ? <Notice tone="danger">{errorText(remove.error)}</Notice> : null}

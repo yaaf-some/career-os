@@ -377,9 +377,17 @@ async fn activity_of(
     );
     if let Some(app_id) = &application_id {
         let events: Vec<TimelineItem> = sqlx::query_as(
-            "SELECT id, 'calendar' AS source, kind, title, notes AS detail, \
-                    starts_at AS occurred_at, html_link AS url \
-             FROM calendar_events WHERE application_id = ?1",
+            "SELECT id, 'calendar' AS source, kind, title, \
+                    CASE \
+                        WHEN COALESCE(TRIM(location), '') <> '' AND COALESCE(TRIM(notes), '') <> '' \
+                            THEN location || char(10) || notes \
+                        WHEN COALESCE(TRIM(location), '') <> '' \
+                            THEN location \
+                        ELSE notes \
+                    END AS detail, \
+                    starts_at AS occurred_at, \
+                    CASE WHEN source = 'caldav' THEN NULL ELSE html_link END AS url \
+             FROM calendar_events WHERE application_id = ?1 AND sync_state <> 'pending_delete'",
         )
         .bind(app_id)
         .fetch_all(&state.pool)

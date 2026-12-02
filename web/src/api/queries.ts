@@ -22,6 +22,7 @@ export const queryKeys = {
   sources: ['sources'] as const,
   settings: ['settings'] as const,
   syncRuns: ['sync-runs'] as const,
+  caldavStatus: ['caldav', 'status'] as const,
   profileStatus: ['profile', 'status'] as const,
 };
 
@@ -167,11 +168,29 @@ export function useCalendarReminderMutation() {
       payload,
     }: {
       id: string;
-      payload: Pick<CalendarReminder, 'title' | 'startsAt' | 'notes'>;
+      payload: Pick<CalendarReminder, 'title' | 'startsAt' | 'notes'> & {
+        location?: string | null;
+        kind?: CalendarReminder['kind'];
+      };
     }) => careerApi.addCalendarReminder(id, payload),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: queryKeys.jobDetail(vars.id) });
       void qc.invalidateQueries({ queryKey: queryKeys.today });
+      void qc.invalidateQueries({ queryKey: queryKeys.tracker });
+      void qc.invalidateQueries({ queryKey: queryKeys.caldavStatus });
+    },
+  });
+}
+
+export function useDeleteCalendarReminderMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId }: { eventId: string; jobId?: string }) =>
+      careerApi.deleteCalendarReminder(eventId),
+    onSuccess: (_data, vars) => {
+      if (vars.jobId) void qc.invalidateQueries({ queryKey: queryKeys.jobDetail(vars.jobId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.today });
+      void qc.invalidateQueries({ queryKey: queryKeys.caldavStatus });
     },
   });
 }
@@ -274,6 +293,28 @@ export function useSyncGoogleMutation() {
     mutationFn: () => careerApi.syncGoogleNow(),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.syncRuns });
+      void qc.invalidateQueries({ queryKey: queryKeys.today });
+      void qc.invalidateQueries({ queryKey: queryKeys.tracker });
+      void qc.invalidateQueries({ queryKey: queryKeys.jobs });
+    },
+  });
+}
+
+export function useCaldavStatusQuery() {
+  return useQuery({
+    queryKey: queryKeys.caldavStatus,
+    queryFn: () => careerApi.getCaldavStatus(),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+}
+
+export function useSyncCaldavMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => careerApi.syncCaldavNow(),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.caldavStatus });
       void qc.invalidateQueries({ queryKey: queryKeys.today });
       void qc.invalidateQueries({ queryKey: queryKeys.tracker });
       void qc.invalidateQueries({ queryKey: queryKeys.jobs });

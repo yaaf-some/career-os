@@ -21,6 +21,8 @@ import type {
 } from './jobs';
 import type {
   AiStatusResponse,
+  CaldavStatusResponse,
+  CaldavSyncRun,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -66,7 +68,7 @@ export function describeGoogleError(err: unknown): string {
       case 'GOOGLE_NOT_CONNECTED':
         return 'Connect Google in Settings first.';
       case 'GOOGLE_RECONNECT_REQUIRED':
-        return 'Reconnect Google in Settings to allow Gmail drafts and Calendar events.';
+        return 'Reconnect Google in Settings to allow Gmail drafts.';
       case 'SYNC_IN_PROGRESS':
         return 'A sync is already running.';
       case 'DRIVE_FOLDER_NOT_CONFIGURED':
@@ -381,21 +383,33 @@ export const careerApi = {
     return fellBack ? (res as JobDetail) : jobDetailFromApi(res as ApiJobDetailResponse);
   },
 
-  /** Creates a Google Calendar event (30 min) linked to the job. */
+  /** Creates an interview/prep event (VEVENT) or follow-up reminder (VTODO) synced to Radicale. */
   async addCalendarReminder(
     id: string,
-    payload: Pick<CalendarReminder, 'title' | 'startsAt' | 'notes'>,
+    payload: Pick<CalendarReminder, 'title' | 'startsAt' | 'notes'> & {
+      location?: string | null;
+      kind?: CalendarReminder['kind'];
+    },
   ): Promise<JobDetail> {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       `/api/jobs/${encodeURIComponent(id)}/calendar-reminder`,
-      confirmedWrite({ method: 'POST', body: JSON.stringify(payload) }),
+      { method: 'POST', body: JSON.stringify(payload) },
       () => {
         fellBack = true;
         return demoStore.addCalendarReminder(id, payload);
       },
     );
     return fellBack ? (res as JobDetail) : jobDetailFromApi(res as ApiJobDetailResponse);
+  },
+
+  /** Deletes a scheduled calendar event locally and from Radicale. */
+  async deleteCalendarReminder(id: string): Promise<{ deleted: string }> {
+    return requestWithFallback<{ deleted: string }>(
+      `/api/calendar-events/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+      () => demoStore.deleteCalendarReminder(id),
+    );
   },
 
   async getTracker(): Promise<TrackerResponse> {
@@ -413,7 +427,7 @@ export const careerApi = {
       : trackerFromApi(res as { entries: ApiTrackerEntry[] });
   },
 
-  /** `POST /api/sync/google`: one Gmail/Calendar sync now (409 when not connected or busy). */
+  /** `POST /api/sync/google`: one Gmail sync now (409 when not connected or busy). */
   async syncGoogleNow(): Promise<SyncRun> {
     const raw = await requestWithFallback<ApiSyncRun>(
       '/api/sync/google',
@@ -421,6 +435,24 @@ export const careerApi = {
       () => demoSyncRun(),
     );
     return syncRunFromApi(raw);
+  },
+
+  /** `GET /api/caldav/status`: Radicale CalDAV configuration, collections, and latest sync run. */
+  getCaldavStatus(): Promise<CaldavStatusResponse> {
+    return requestWithFallback<CaldavStatusResponse>(
+      '/api/caldav/status',
+      { method: 'GET' },
+      () => demoStore.getCaldavStatus(),
+    );
+  },
+
+  /** `POST /api/sync/caldav`: triggers an immediate bidirectional CalDAV sync. */
+  syncCaldavNow(): Promise<CaldavSyncRun> {
+    return requestWithFallback<CaldavSyncRun>(
+      '/api/sync/caldav',
+      { method: 'POST' },
+      () => demoStore.syncCaldavNow(),
+    );
   },
 
   async getSyncRuns(): Promise<SyncRun[]> {

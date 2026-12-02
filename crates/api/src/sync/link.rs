@@ -166,17 +166,43 @@ pub fn match_event<'a>(title: &str, candidates: &'a [LinkCandidate]) -> Option<&
         .max_by(|a, b| a.updated_at.cmp(&b.updated_at))
 }
 
-/// Re-links every auto-linked thread and every unlinked event. Manual links are
-/// never touched. Returns (threads linked, events linked).
-pub async fn relink_all(pool: &SqlitePool) -> Result<(i64, i64), AppError> {
-    let candidates: Vec<LinkCandidate> = sqlx::query_as(
+async fn load_candidates(pool: &SqlitePool) -> Result<Vec<LinkCandidate>, AppError> {
+    Ok(sqlx::query_as(
         r#"
         SELECT a.id AS application_id, j.company, j.url AS job_url, a.updated_at
         FROM applications a JOIN jobs j ON j.id = a.job_id
         "#,
     )
     .fetch_all(pool)
-    .await?;
+    .await?)
+}
+
+async fn link_unlinked_events(
+    pool: &SqlitePool,
+    candidates: &[LinkCandidate],
+) -> Result<i64, AppError> {
+    let events: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, title FROM calendar_events WHERE application_id IS NULL")
+            .fetch_all(pool)
+            .await?;
+    let mut event_links = 0_i64;
+    for (id, title) in events {
+        if let Some(c) = match_event(&title, candidates) {
+            sqlx::query("UPDATE calendar_events SET application_id = ?1 WHERE id = ?2")
+                .bind(&c.application_id)
+                .bind(&id)
+                .execute(pool)
+                .await?;
+            event_links += 1;
+        }
+    }
+    Ok(event_links)
+}
+
+/// Re-links every auto-linked thread and every unlinked event. Manual links are
+/// never touched. Returns (threads linked, events linked).
+pub async fn relink_all(pool: &SqlitePool) -> Result<(i64, i64), AppError> {
+    let candidates = load_candidates(pool).await?;
 
     let threads: Vec<ThreadRow> = sqlx::query_as(
         "SELECT id, from_email, subject, snippet FROM gmail_threads WHERE link_source = 'auto'",
@@ -202,22 +228,34 @@ pub async fn relink_all(pool: &SqlitePool) -> Result<(i64, i64), AppError> {
             .await?;
     }
 
-    let events: Vec<(String, String)> =
-        sqlx::query_as("SELECT id, title FROM calendar_events WHERE application_id IS NULL")
-            .fetch_all(pool)
-            .await?;
-    let mut event_links = 0_i64;
-    for (id, title) in events {
+    let event_links = link_unlinked_events(pool, &candidates).await?;
+    Ok((thread_links, event_links))
+}
+
+/// Links unlinked `calendar_events` and auto-linkable `caldav_todos` (`link_source = 'auto'`)
+/// to matching applications by company name. Never overwrites existing or manual links.
+/// Returns `(events_linked, todos_linked)`.
+pub async fn relink_caldav(pool: &SqlitePool) -> Result<(i64, i64), AppError> {
+    let candidates = load_candidates(pool).await?;
+    let event_links = link_unlinked_events(pool, &candidates).await?;
+
+    let todos: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id, title FROM caldav_todos WHERE application_id IS NULL AND link_source = 'auto'",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut todo_links = 0_i64;
+    for (id, title) in todos {
         if let Some(c) = match_event(&title, &candidates) {
-            sqlx::query("UPDATE calendar_events SET application_id = ?1 WHERE id = ?2")
+            sqlx::query("UPDATE caldav_todos SET application_id = ?1 WHERE id = ?2")
                 .bind(&c.application_id)
                 .bind(&id)
                 .execute(pool)
                 .await?;
-            event_links += 1;
+            todo_links += 1;
         }
     }
-    Ok((thread_links, event_links))
+    Ok((event_links, todo_links))
 }
 
 #[cfg(test)]
@@ -406,5 +444,40 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(evt.as_deref(), Some("a2"));
+    }
+
+    #[tokio::test]
+    async fn relink_caldav_links_todos_and_preserves_manual_unlink() {
+        let pool = crate::db::init_pool("sqlite::memory:").await.unwrap();
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES
+             ('j1','k1','https://acme.example/1','Acme','Eng','manual')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO applications (id, job_id) VALUES ('a1','j1')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO caldav_todos (id, caldav_uid, title, link_source, application_id) VALUES
+             ('td1','u1','Follow up with Acme','auto',NULL),
+             ('td2','u2','Follow up with Acme','manual',NULL)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        assert_eq!(relink_caldav(&pool).await.unwrap(), (0, 1));
+        let linked: Vec<(String, Option<String>)> =
+            sqlx::query_as("SELECT id, application_id FROM caldav_todos ORDER BY id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            linked,
+            [("td1".into(), Some("a1".into())), ("td2".into(), None)]
+        );
     }
 }

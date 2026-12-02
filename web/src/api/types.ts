@@ -125,9 +125,13 @@ export interface CalendarReminder {
   id: string;
   title: string;
   startsAt: string;
+  endsAt?: string;
   notes: string;
+  location?: string | null;
   /** Live API only. */
   kind?: 'followup' | 'prep' | 'interview';
+  source?: 'caldav' | 'gcal' | string;
+  syncState?: 'synced' | 'pending_push' | 'pending_delete' | string;
   htmlLink?: string | null;
 }
 
@@ -176,6 +180,7 @@ export interface TodayAgendaItem {
   title: string;
   startsAt: string;
   endsAt: string;
+  location: string | null;
   locationOrLink: string;
 }
 
@@ -425,4 +430,29 @@ export interface RescoreResponse {
   scored: number;
   provider: string | null;
   model: string | null;
+}
+
+export interface CaldavSyncRun {
+  id: string;
+  status: 'running' | 'succeeded' | 'partial' | 'failed';
+  eventsPushed: number;
+  eventsPulled: number;
+  eventsPruned: number;
+  todosPushed: number;
+  todosPulled: number;
+  todosCompleted: number;
+  errorMessage: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface CaldavStatusResponse {
+  configured: boolean;
+  eventsCollection: string;
+  todosCollection: string;
+  publicUrl: string | null;
+  syncIntervalMinutes: number;
+  pendingPushCount: number;
+  problems: string[];
+  lastRun: CaldavSyncRun | null;
 }

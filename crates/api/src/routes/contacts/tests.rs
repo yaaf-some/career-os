@@ -13,7 +13,6 @@ use crate::{
     crypto::TokenCipher,
     db::init_pool,
     integrations::{
-        calendar::CalendarClient,
         gmail::GmailClient,
         google_auth::{store_google_tokens, GoogleTokenResponse},
     },
@@ -437,7 +436,6 @@ async fn manual_links_and_unlinks_survive_a_sync() {
     .unwrap();
     st.cipher = Some(cipher);
     st.gmail = GmailClient::new().with_base_url(base.clone());
-    st.calendar = CalendarClient::new().with_base_url(base);
 
     // Link a thread by hand to another job, and unlink one the matcher would
     // attach to Example Co.

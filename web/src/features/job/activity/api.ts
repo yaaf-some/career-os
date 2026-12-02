@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { describeGoogleError } from '@/api/client';
-import { ApiError, confirmedWrite, request } from '@/api/core';
+import { ApiError, request } from '@/api/core';
 import { queryKeys } from '@/api/queries';
 
 export const ACTIVITY_KINDS = ['note', 'call', 'email', 'interview', 'other'] as const;
@@ -75,6 +75,7 @@ export interface ReminderInput {
   title: string;
   startsAt: string;
   notes: string;
+  location?: string | null;
 }
 
 /** Only the fields that are sent change; `null` clears the follow-up date. */
@@ -245,17 +246,30 @@ export function useNextStepMutation(jobId: string) {
 export function useReminderMutation(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ idempotencyKey, ...input }: ReminderInput & { idempotencyKey: string }) =>
-      request<unknown>(
-        `${jobPath(jobId)}/calendar-reminder`,
-        confirmedWrite(send('POST', input), idempotencyKey),
-      ),
+    mutationFn: (input: ReminderInput) =>
+      request<unknown>(`${jobPath(jobId)}/calendar-reminder`, send('POST', input)),
     onSuccess: () =>
       Promise.all([
-        // A reminder can add the job to the pipeline and move the follow-up date.
+        // A reminder can add the job to the pipeline, move the follow-up date, or queue CalDAV push.
+        qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) }),
         qc.invalidateQueries({ queryKey: queryKeys.jobs }),
         qc.invalidateQueries({ queryKey: queryKeys.today }),
         qc.invalidateQueries({ queryKey: queryKeys.tracker }),
+        qc.invalidateQueries({ queryKey: queryKeys.caldavStatus }),
+      ]),
+  });
+}
+
+export function useDeleteCalendarReminderMutation(jobId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (eventId: string) =>
+      request<{ deleted: string }>(`/api/calendar-events/${encodeURIComponent(eventId)}`, send('DELETE')),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) }),
+        qc.invalidateQueries({ queryKey: queryKeys.today }),
+        qc.invalidateQueries({ queryKey: queryKeys.caldavStatus }),
       ]),
   });
 }

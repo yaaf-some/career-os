@@ -7,7 +7,7 @@ import { describeItem } from '@/features/job/activity/kinds';
 import type { ApiTodayBoard, Momentum } from '@/features/today/api';
 import { Funnel } from '@/features/today/Charts';
 import { CELEBRATED_KEY, GoalCard } from '@/features/today/GoalCard';
-import { calendarLink, gmailLink } from '@/features/today/links';
+import { gmailLink } from '@/features/today/links';
 import {
   addDays,
   dayKey,
@@ -82,24 +82,6 @@ describe('Google links', () => {
       'https://mail.google.com/mail/?authuser=you%40example.com#all/18abc',
     );
     expect(gmailLink('../x?y', null)).toBeNull();
-  });
-
-  it('only offers https Google Calendar links', () => {
-    expect(calendarLink('https://www.google.com/calendar/event?eid=1', 'you@example.com')).toBe(
-      'https://www.google.com/calendar/event?eid=1&authuser=you%40example.com',
-    );
-    expect(calendarLink('https://calendar.google.com/event?eid=1', null)).not.toBeNull();
-    for (const bad of [
-      null,
-      'javascript:alert(1)',
-      'http://www.google.com/calendar/event?eid=1',
-      'https://www.google.com/url?q=https://example.com',
-      'https://calendar.google.com.example.com/event',
-      'https://user@calendar.google.com/event',
-      'https://calendar.example.com/event/1',
-    ]) {
-      expect(calendarLink(bad, null), String(bad)).toBeNull();
-    }
   });
 });
 
@@ -195,14 +177,14 @@ describe('Today', () => {
 
   function renderToday(onSelectRole = vi.fn(), onOpenTriage = vi.fn()) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    const result = render(
       <QueryClientProvider client={client}>
         <ToastProvider>
           <TodayView onSelectRole={onSelectRole} onOpenTriage={onOpenTriage} />
         </ToastProvider>
       </QueryClientProvider>,
     );
-    return { onSelectRole, onOpenTriage };
+    return { onSelectRole, onOpenTriage, container: result.container };
   }
 
   it('asks for the local day and opens jobs on the right tab', async () => {
@@ -218,7 +200,7 @@ describe('Today', () => {
     expect(
       within(replies).getByRole('link', { name: /Open in Gmail/ }).getAttribute('href'),
     ).toBe('https://mail.google.com/mail/u/0/#all/g1');
-    // The fixture's calendar link is not a Google address, so it isn't offered.
+    // CalDAV events do not render Google Calendar links.
     expect(screen.queryByRole('link', { name: /Calendar/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open New' }));
@@ -252,21 +234,21 @@ describe('Today', () => {
     await screen.findByText('This follow-up was already done or moved');
   });
 
-  it('snoozes to 9:00 local and is honest about the calendar reminder', async () => {
+  it('snoozes to 9:00 local and shows plain-text agenda locations', async () => {
     const calls = mockApi({
-      followUpsDue: [
+      agenda: [
         {
-          ...board.followUpsDue[0],
-          calendarStartsAt: '2026-11-27T09:00:00Z',
-          calendarLink: 'https://www.google.com/calendar/event?eid=1',
+          ...board.agenda[0],
+          location: '<b>Room 404</b>',
         },
       ],
     });
-    renderToday();
-    await screen.findByText(/Done and Snooze don’t change it/);
+    const { container } = renderToday();
+    await screen.findByText('<b>Room 404</b>');
+    expect(container.querySelector('b')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Snooze Example Co follow-up' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }));
-    await screen.findByText(/The Calendar reminder did not move/);
+    await screen.findByText(/Snoozed Example Co to/);
     const tomorrow = addDays(new Date(), 1);
     tomorrow.setHours(9, 0, 0, 0);
     expect(calls.find((c) => c.method === 'PATCH')?.body).toEqual({

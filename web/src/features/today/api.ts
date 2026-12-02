@@ -26,8 +26,6 @@ export interface FollowUpItem {
   overdue: boolean;
   stage: string;
   followupCount: number;
-  calendarStartsAt: string | null;
-  calendarLink: string | null;
 }
 
 export interface AgendaItem {
@@ -37,6 +35,7 @@ export interface AgendaItem {
   title: string;
   startsAt: string;
   endsAt: string;
+  location: string | null;
   htmlLink: string | null;
 }
 
@@ -131,7 +130,7 @@ export function useCompleteFollowUpMutation() {
   });
 }
 
-/** Moves the follow-up date in the app only; Google Calendar is not touched. */
+/** Updates the follow-up date in Career OS and queues Apple Reminders sync (Radicale VTODO). */
 export function useSnoozeMutation() {
   const refresh = useRefreshFollowUps();
   return useMutation({

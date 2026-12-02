@@ -25,6 +25,13 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8080/api/auth/google/callback}
       GOOGLE_SYNC_INTERVAL_HOURS: ${GOOGLE_SYNC_INTERVAL_HOURS:-12}
+      RADICALE_URL: ${RADICALE_URL:-}
+      RADICALE_USERNAME: ${RADICALE_USERNAME:-}
+      RADICALE_PASSWORD: ${RADICALE_PASSWORD:-}
+      RADICALE_EVENTS_COLLECTION: ${RADICALE_EVENTS_COLLECTION:-interviews}
+      RADICALE_TODOS_COLLECTION: ${RADICALE_TODOS_COLLECTION:-followups}
+      RADICALE_PUBLIC_URL: ${RADICALE_PUBLIC_URL:-}
+      CALDAV_SYNC_INTERVAL_MINUTES: ${CALDAV_SYNC_INTERVAL_MINUTES:-15}
       STATIC_DIR: /app/static
     volumes:
       - career_os_db:/var/lib/career-os
@@ -123,7 +130,43 @@ services:
     stop_grace_period: 15s
     restart: unless-stopped
 
+  # EVO-26: self-hosted CalDAV server for Apple Calendar (VEVENT) & Reminders (VTODO).
+  # `app` never depends_on `radicale`; local writes queue when Radicale is down.
+  radicale:
+    image: ghcr.io/kozea/radicale:3.9.2@sha256:c74545ef669a3166646ec13438a31b5d0bfff198d8ba7ecd214c0a5f40f03fb4
+    entrypoint:
+      [
+        "/bin/sh",
+        "-c",
+        "umask 077; [ -e /var/lib/radicale/users ] || : > /var/lib/radicale/users; exec /app/bin/python /app/bin/radicale",
+      ]
+    ports:
+      - "127.0.0.1:${RADICALE_HOST_PORT:-5232}:5232"
+    volumes:
+      - ./deploy/radicale/config:/etc/radicale/config:ro
+      - radicale_data:/var/lib/radicale
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/bin/python",
+          "-c",
+          "import http.client,sys; c=http.client.HTTPConnection('127.0.0.1',5232,timeout=3); c.request('GET','/.web/'); sys.exit(0 if c.getresponse().status in (200,302,401) else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 10s
+    restart: unless-stopped
+
 volumes:
   career_os_db:
   garage_meta:
   garage_data:
+  radicale_data:

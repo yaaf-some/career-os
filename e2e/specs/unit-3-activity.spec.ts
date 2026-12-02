@@ -197,7 +197,10 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
             title: 'Onsite interview',
             starts_at: '2099-01-05T17:00:00Z',
             ends_at: '2099-01-05T18:00:00Z',
-            html_link: 'https://calendar.example.com/event/1',
+            location: 'https://video.example.com/call',
+            source: 'caldav',
+            sync_state: 'synced',
+            html_link: null,
             notes: 'Bring questions',
           },
         ],
@@ -230,9 +233,9 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
     'href',
     'https://mail.google.com/mail/u/0/#all/thread-1',
   );
-  await expect(
-    tab.getByRole('link', { name: 'Open in Calendar: Onsite interview' }),
-  ).toHaveAttribute('href', 'https://calendar.example.com/event/1');
+  await expect(tab.getByText('Onsite interview', { exact: true })).toBeVisible();
+  await expect(tab.getByText('https://video.example.com/call')).toBeVisible();
+  await expect(tab.getByRole('link', { name: /Open in Calendar/ })).toHaveCount(0);
   await snapshot(page, 'linked', project);
 
   await tab.getByRole('button', { name: 'Link a thread' }).click();
@@ -248,8 +251,8 @@ test('linked email, calendar events and reminder kinds', async ({ page, request 
 
   await expect(tab.getByText('also sets this job’s follow-up date')).toBeVisible();
   await tab.getByRole('radio', { name: 'Prep' }).click();
+  await tab.getByLabel('Location (optional)').fill('Zoom');
   await tab.getByRole('button', { name: 'Add calendar reminder' }).click();
-  await page.getByRole('button', { name: 'Add to Calendar' }).click();
   await expect.poll(() => reminders.map((r) => r.kind)).toEqual(['prep']);
 
   await remove(request, [id]);

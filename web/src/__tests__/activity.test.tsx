@@ -106,6 +106,7 @@ function mockApi(data: JobActivity = activity) {
       }
       if (url.endsWith('/application')) return json({});
       if (url.endsWith('/calendar-reminder')) return json(fixture.detail);
+      if (url.includes('/calendar-events/')) return json({ deleted: 'evt-1' });
       if (url === '/api/tracker') return json({ entries: [] });
       return json({ error: 'not found', code: 'NOT_FOUND' }, 404);
     }),
@@ -169,19 +170,38 @@ describe('ActivityTab', () => {
     );
   });
 
-  it('only the reminder kind picked is sent', async () => {
+  it('sends chosen reminder kind and location without a Google confirm dialog', async () => {
     const calls = mockApi();
-    renderTab();
+    renderTab({
+      ...detail,
+      calendarReminders: [
+        {
+          ...detail.calendarReminders[0],
+          location: 'Zoom Room 7',
+          source: 'caldav',
+          syncState: 'pending_push',
+        },
+      ],
+    });
     expect(screen.getByText(/also sets this job’s follow-up date/)).toBeTruthy();
+    expect(screen.getByText('Pending sync')).toBeTruthy();
+    expect(screen.getByText('Zoom Room 7')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Prep' }));
     expect(screen.getByText(/leaves the follow-up date as it is/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Location (optional)'), {
+      target: { value: 'Conference Room B' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Add calendar reminder' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add to Calendar' }));
     await waitFor(() =>
       expect(calls.find((c) => c.url.endsWith('/calendar-reminder'))?.body).toMatchObject({
         kind: 'prep',
         title: expect.stringContaining('Interview prep'),
+        location: 'Conference Room B',
       }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Example Co interview' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === 'DELETE' && c.url.endsWith('/calendar-events/evt-1'))).toBeTruthy(),
     );
   });
 

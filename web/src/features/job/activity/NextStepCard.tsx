@@ -121,7 +121,7 @@ export function NextStepCard({ job }: { job: JobDetail }) {
           {save.isPending ? 'Saving…' : 'Save next step'}
         </Button>
         <p className="text-xs text-muted">
-          Saving the date doesn’t create a calendar event; add a reminder below for that.
+          Saving a follow-up date syncs to Apple Reminders via CalDAV; add dated interviews below.
         </p>
         {save.isError ? <Notice tone="danger">{errorText(save.error)}</Notice> : null}
       </form>

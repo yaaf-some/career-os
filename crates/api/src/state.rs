@@ -12,7 +12,7 @@ use crate::{
     db::{new_id, now_iso},
     error::AppError,
     integrations::{
-        calendar::CalendarClient,
+        caldav::CaldavClient,
         gmail::GmailClient,
         google_auth::{get_valid_google_access_token, GoogleOAuthClient},
         scanner::ScannedJob,
@@ -27,10 +27,12 @@ pub struct AppState {
     pub cipher: Option<TokenCipher>,
     pub scanner: ScannerClientRef,
     pub gmail: GmailClient,
-    pub calendar: CalendarClient,
+    pub caldav: CaldavClient,
     pub google_userinfo_url: String,
     /// Held while a Google sync runs so scheduled and manual syncs never overlap.
     pub sync_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Held while a CalDAV sync runs so scheduled and manual syncs never overlap.
+    pub caldav_sync_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// Extractor yielding the application's single-user [`AppState`].
@@ -55,6 +57,7 @@ impl AppState {
     /// State with default integration clients and no Google. New
     /// tests should start here and override fields as needed.
     pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
+        let caldav = CaldavClient::from_config(&config.caldav);
         Self {
             pool,
             config: Arc::new(config),
@@ -62,10 +65,11 @@ impl AppState {
             cipher: None,
             scanner: crate::integrations::scanner::ScannerClient::new(),
             gmail: GmailClient::new(),
-            calendar: CalendarClient::new(),
+            caldav,
             google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
                 .to_string(),
             sync_lock: Default::default(),
+            caldav_sync_lock: Default::default(),
         }
     }
 }
@@ -494,10 +498,9 @@ impl AppState {
         };
 
         let gmail_count = crate::sync::gmail::sync_threads(self, &access_token).await?;
-        let cal_count = crate::sync::calendar::sync_events(self, &access_token).await?;
         crate::sync::link::relink_all(&self.pool).await?;
 
-        Ok((gmail_count, cal_count))
+        Ok((gmail_count, 0))
     }
 }
 

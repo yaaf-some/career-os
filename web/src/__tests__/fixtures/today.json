@@ -21,7 +21,8 @@
       "title": "Dentist",
       "startsAt": "2026-11-28T09:00:00Z",
       "endsAt": "2026-11-28T10:00:00Z",
-      "htmlLink": null
+      "htmlLink": null,
+      "location": null
     },
     {
       "id": "evt-1",
@@ -30,7 +31,8 @@
       "title": "Example Co interview",
       "startsAt": "2026-11-29T17:00:00Z",
       "endsAt": "2026-11-29T18:00:00Z",
-      "htmlLink": "https://calendar.example.com/event/1"
+      "htmlLink": "https://calendar.example.com/event/1",
+      "location": null
     }
   ],
   "followUpsDue": [

@@ -13,7 +13,9 @@ flowchart LR
     App -->|SQLite WAL| DB[("career-os.db\n(/var/lib/career-os)")]
     App -->|http://scanner:8081| Scanner["career-os-scanner (Docker)\nATS & Portal Scanner"]
     App -->|http://host.docker.internal:11434| Ollama["Ollama (macOS host / launchd)\nlocal model, loopback only"]
-    App -->|OAuth2 / encrypted tokens| Google["Google Workspace\n(Gmail / Calendar)"]
+    App -->|OAuth2 / encrypted tokens| Google["Google Workspace\n(Gmail / Drive)"]
+    App -->|http://radicale:5232| Radicale["career-os-radicale (Docker)\nCalDAV Server"]
+    Apple["Apple Calendar & Reminders"] -->|HTTPS Tailnet :5232| Radicale
 ```
 
 ## Key Features
@@ -94,12 +96,23 @@ App settings (`.env`):
 
 After changing a model or prompt, the bench compares answers against a golden set: see `crates/api/prompts/README.md`.
 
-### 4. Configure Google OAuth (Testing Mode) & LA Commute Maps (optional)
+### 4. Apple Calendar & Reminders (Radicale CalDAV) & Google OAuth (optional)
+
+**Apple Calendar & Reminders via Radicale CalDAV:**
+
+1. Set `RADICALE_URL=http://radicale:5232`, `RADICALE_USERNAME`, `RADICALE_PASSWORD`, and optional `RADICALE_PUBLIC_URL=https://your-mac-mini.your-tailnet.ts.net:5232` in `.env`.
+2. Start the stack and initialize Radicale auth (idempotent, never prints secrets):
+   ```bash
+   ./scripts/radicale-init.sh
+   tailscale serve --bg --https=5232 http://127.0.0.1:5232
+   ```
+3. In macOS or iOS **System Settings → Internet Accounts → Add Other Account → CalDAV Account**, enter `https://your-mac-mini.your-tailnet.ts.net:5232` (Manual) with your Radicale username and password, with both Calendars (`interviews`) and Reminders (`followups`) enabled. Career OS syncs automatically every 15 minutes (`CALDAV_SYNC_INTERVAL_MINUTES`) or immediately via Settings → **Sync now**.
+
+**Google OAuth (Testing Mode, for Gmail sync & drafts):**
 
 1. In your Google Cloud project (`Career-Ops`), keep the OAuth consent screen intentionally in **Testing mode** (add yourself as a test user; the PWA surfaces a 7-day countdown and `<24h` 1-click reconnect pill).
 2. Add your callback URL (`https://your-mac-mini.your-tailnet.ts.net/api/auth/google/callback` or `http://localhost:8080/api/auth/google/callback` for local dev) to Authorized Redirect URIs.
-3. Optionally enable **Places API (New)** and **Routes API** and set `GOOGLE_MAPS_API_KEY`, `HOME_LOCATION_AREA` (neighborhood/city only, e.g. `West Los Angeles, CA`), and `DEFAULT_TRAVEL_MODE` (`drive` or `transit`) in `.env` to compute cached commute estimates for non-remote roles.
-4. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Gmail and Calendar sync every `GOOGLE_SYNC_INTERVAL_HOURS` (default `12`, twice daily); for an immediate run use **Sync now** in Settings. Scopes: `gmail.readonly`, `gmail.compose` (drafts only; Career OS never sends), `calendar.events`, `userinfo.email`. Profile docs, project write-ups, tailoring, and PDF export run completely locally inside Career OS without Google Drive.
+3. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Gmail syncs every `GOOGLE_SYNC_INTERVAL_HOURS` (default `12`, twice daily); for an immediate run use **Sync now** in Settings. Scopes: `gmail.readonly`, `gmail.compose` (drafts only; Career OS never sends), `userinfo.email`. Profile docs, project write-ups, tailoring, and PDF export run locally inside Career OS without Google Drive, and Calendar & Reminders sync via Radicale CalDAV above.
 
 Optional Linear ops: set `LINEAR_API_KEY` and `LINEAR_TEAM_ID` (team UUID) and moving a job to **Applied** creates one Linear issue titled `Applied: <role> @ <company>` with the posting URL. Then restart:
 

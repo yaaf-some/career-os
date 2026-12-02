@@ -18,7 +18,6 @@ import {
   inputToIso,
   isAfterNow,
   isoToInput,
-  webUrl,
 } from './format';
 import { ACTIVITY_STYLES, describeItem } from './kinds';
 import { KindIcon, LoadFailure, OutsideLink, Section } from './parts';
@@ -129,7 +128,6 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
   const { label, icon, title } = describeItem(item);
   // Email text comes from other people: plain text only.
   const detail = item.source === 'gmail' ? decodeEntities(item.detail ?? '') : item.detail;
-  const calendarUrl = item.source === 'calendar' ? webUrl(item.url) : null;
 
   return (
     <li className="relative flex gap-3 pb-4 last:pb-0">
@@ -177,9 +175,6 @@ function TimelineRow({ jobId, item, last }: { jobId: string; item: TimelineItem;
             ) : null}
             {item.source === 'gmail' && item.threadId ? (
               <OutsideLink href={gmailThreadUrl(item.threadId)}>Open in Gmail</OutsideLink>
-            ) : null}
-            {calendarUrl ? (
-              <OutsideLink href={calendarUrl}>Open in Calendar</OutsideLink>
             ) : null}
             {item.source === 'activity' ? (
               <div className="flex flex-wrap gap-2">

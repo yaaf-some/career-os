@@ -1,5 +1,6 @@
 pub mod ai;
 pub mod auth;
+pub mod caldav;
 pub mod calendar;
 pub mod comms;
 pub mod contacts;
@@ -40,6 +41,7 @@ macro_rules! route_modules {
 route_modules!(
     ai,
     auth,
+    caldav,
     calendar,
     comms,
     contacts,

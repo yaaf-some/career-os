@@ -31,8 +31,8 @@ function DisconnectDialog({
       <DialogContent className="max-h-[85dvh] space-y-3 overflow-y-auto">
         <DialogTitle className="text-sm font-medium">Disconnect Google?</DialogTitle>
         <DialogDescription className="text-sm text-secondary">
-          Career OS deletes its saved Google sign-in. Gmail and Calendar sync, drafts, reminders and
-          Google Docs stop until you connect again. Nothing in your Google account is deleted.
+          Career OS deletes its saved Google sign-in. Gmail sync and drafts stop until you connect
+          again. Nothing in your Google account is deleted.
         </DialogDescription>
         <p className="text-xs text-muted">
           To also withdraw the permission, remove the app under{' '}
@@ -100,8 +100,8 @@ export function GoogleCard() {
       >
         <div className="space-y-3 px-4 py-4">
           <p className="text-xs text-muted">
-            Powers Gmail drafts, Calendar reminders and Google Docs. The app stays in Google&apos;s
-            Testing mode for privacy, so you sign in again every 7 days.
+            Powers Gmail sync and drafts. The app stays in Google&apos;s Testing mode for privacy,
+            so you sign in again every 7 days.
           </p>
 
           {connected && status ? (

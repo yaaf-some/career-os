@@ -1,5 +1,5 @@
 //! Marking a follow-up done. Snoozing is `PATCH /api/tracker` with a new date.
-//! Neither one changes a Google Calendar reminder.
+//! Both update the linked Radicale CalDAV `VTODO` (Apple Reminders).
 
 use crate::state::UserState;
 use axum::{extract::Path, Json};
@@ -10,6 +10,7 @@ use crate::{
     db::{new_id, now_iso},
     error::{AppError, ErrorResponse},
     state::AppState,
+    sync::caldav::{complete_open_todo_for_followup, push_or_delete_todo_best_effort},
 };
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -45,19 +46,19 @@ pub async fn complete_follow_up(
     let now = now_iso();
     let mut tx = state.pool.begin().await?;
     // Matching the date makes a double tap or a stale screen count nothing.
-    let count: Option<i64> = sqlx::query_scalar(
+    let updated: Option<(String, i64)> = sqlx::query_as(
         "UPDATE applications \
          SET next_followup_at = NULL, followup_count = followup_count + 1, updated_at = ?1 \
          WHERE job_id = ?2 AND next_followup_at = ?3 \
            AND job_id IN (SELECT id FROM jobs WHERE archived_at IS NULL) \
-         RETURNING followup_count",
+         RETURNING id, followup_count",
     )
     .bind(&now)
     .bind(&job_id)
     .bind(&req.due_at)
     .fetch_optional(&mut *tx)
     .await?;
-    let Some(followup_count) = count else {
+    let Some((app_id, followup_count)) = updated else {
         return Err(AppError::ConflictCode(
             "FOLLOWUP_CHANGED",
             "This follow-up was already done or moved".into(),
@@ -74,6 +75,12 @@ pub async fn complete_follow_up(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
+
+    let todo_ids = complete_open_todo_for_followup(&state.pool, &app_id, &now).await?;
+    for todo_id in todo_ids {
+        push_or_delete_todo_best_effort(&state, &todo_id).await;
+    }
+
     Ok(Json(CompleteFollowUpResponse {
         job_id,
         followup_count,
@@ -126,6 +133,29 @@ mod tests {
                 "done".into()
             )]
         );
+    }
+
+    #[tokio::test]
+    async fn done_marks_open_caldav_todo_completed() {
+        let state = test_state(seeded_pool().await);
+        sqlx::query(
+            "INSERT INTO caldav_todos (id, caldav_uid, application_id, title, due_at, status, sync_state)
+             VALUES ('td-1','career-os-todo-1','app-1','Example Co: Follow up','2026-11-27T09:00:00Z','needs_action','synced')",
+        )
+        .execute(&state.pool)
+        .await
+        .unwrap();
+
+        assert_eq!(done(&state, "2026-11-27T09:00:00Z").await.unwrap(), 1);
+        let (status, sync_state, completed_at): (String, String, Option<String>) = sqlx::query_as(
+            "SELECT status, sync_state, completed_at FROM caldav_todos WHERE id = 'td-1'",
+        )
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+        assert_eq!(status, "completed");
+        assert_eq!(sync_state, "pending_push");
+        assert!(completed_at.is_some());
     }
 
     #[tokio::test]

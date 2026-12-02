@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-// Google Drive Docs export & folders were removed in EVO-25; Gmail drafts and
-// Calendar event confirm gates remain active until EVO-27b.
+// Google Drive Docs (EVO-25) and Google Calendar (EVO-26) outside writes were removed;
+// confirmed Gmail drafts remain guarded until EVO-27b.
+
+const tempJobIds: string[] = [];
 
 async function addJob(request: import('@playwright/test').APIRequestContext, slug: string) {
   const added = await request.post('/api/jobs', {
@@ -12,34 +14,48 @@ async function addJob(request: import('@playwright/test').APIRequestContext, slu
     },
   });
   expect(added.ok()).toBeTruthy();
-  return (await added.json()).id as string;
+  const id = (await added.json()).id as string;
+  tempJobIds.push(id);
+  return id;
 }
 
-test('cancelling a Calendar confirm sends nothing to Google', async ({ page, request }) => {
-  const id = await addJob(request, `cancel-${Date.now()}`);
-  const outside: string[] = [];
+test.afterEach(async ({ request }) => {
+  // Remove throwaway jobs (and their email_drafts) so shared triage specs see a clean queue.
+  for (const id of tempJobIds.splice(0)) {
+    await request.delete(`/api/jobs/${id}?confirm=true`);
+  }
+});
+
+test('unconfirmed email draft saves locally without triggering a Google write', async ({
+  page,
+  request,
+}) => {
+  const id = await addJob(request, `unconfirmed-${Date.now()}`);
+  const confirmedDrafts: unknown[] = [];
   page.on('request', (req) => {
-    const url = req.url();
-    if (req.method() === 'POST' && /\/calendar-reminder$/.test(url)) outside.push(url);
+    if (req.method() === 'POST' && /\/email-draft$/.test(req.url())) {
+      const body = req.postDataJSON();
+      if (body?.confirmed) confirmedDrafts.push(body);
+    }
   });
 
   await page.goto(`/jobs/${id}`);
   await page.getByRole('tab', { name: 'Activity' }).click();
-  await page.getByRole('button', { name: 'Add calendar reminder' }).click();
-  await expect(page.getByRole('dialog')).toContainText('creates 1 event');
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('textbox', { name: 'To', exact: true }).fill('recruiting@example.com');
+  await expect(page.getByRole('button', { name: /Save to Gmail Drafts/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Save draft here' }).click();
+  await expect(page.getByText('Draft here only')).toBeVisible();
 
   await page.waitForTimeout(300);
-  expect(outside).toEqual([]);
+  expect(confirmedDrafts).toEqual([]);
   const writes = await (await request.get('/api/outside-writes')).json();
   expect(writes.writes).toEqual([]);
 });
 
-test('settings show Gmail/Calendar limits and no Drive folders card', async ({ page, request }) => {
+test('settings show Gmail limits and no Drive folders card', async ({ page, request }) => {
   await page.goto('/settings');
   const writes = page.getByTestId('outside-writes-card');
   await expect(writes).toContainText('Gmail drafts');
-  await expect(writes).toContainText('Calendar events');
   await expect(writes).not.toContainText('today (Docs)');
   await expect(page.getByTestId('drive-folders-card')).toHaveCount(0);
 
@@ -47,13 +63,40 @@ test('settings show Gmail/Calendar limits and no Drive folders card', async ({ p
   expect([404, 405]).toContain(driveRoute.status());
 });
 
-test('a Calendar Google write without the confirm header is refused', async ({ request }) => {
+test('a confirmed Gmail draft write without the confirm header is refused', async ({ request }) => {
   const id = await addJob(request, `noconfirm-${Date.now()}`);
-  const res = await request.post(`/api/jobs/${id}/calendar-reminder`, {
-    data: { title: 'Follow up', startsAt: '2030-01-01T17:00:00Z', notes: '' },
+  const res = await request.post(`/api/jobs/${id}/email-draft`, {
+    data: {
+      to: 'recruiting@example.com',
+      subject: 'Hello',
+      body: 'Follow up',
+      confirmed: true,
+    },
   });
   expect(res.status()).toBe(428);
   expect((await res.json()).code).toBe('CONFIRM_REQUIRED');
   const writes = await (await request.get('/api/outside-writes')).json();
   expect(writes.writes).toEqual([]);
+});
+
+test('confirming a Gmail draft write sends the confirm header and idempotency key', async ({
+  page,
+  request,
+}) => {
+  const id = await addJob(request, `confirm-${Date.now()}`);
+  const headers: Record<string, string>[] = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && /\/email-draft$/.test(req.url())) headers.push(req.headers());
+  });
+
+  await page.goto(`/jobs/${id}`);
+  await page.getByRole('tab', { name: 'Activity' }).click();
+  await page.getByRole('textbox', { name: 'To', exact: true }).fill('recruiting@example.com');
+  await page.getByRole('checkbox', { name: /I have reviewed the recipient/ }).check();
+  await page.getByRole('button', { name: /Save to Gmail Drafts/ }).click();
+
+  await expect(page.getByText('Connect Google in Settings first').first()).toBeVisible();
+  expect(headers).toHaveLength(1);
+  expect(headers[0]['x-careeros-confirm']).toBe('true');
+  expect(headers[0]['idempotency-key']).toBeTruthy();
 });

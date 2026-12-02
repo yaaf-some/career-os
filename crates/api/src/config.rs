@@ -57,6 +57,169 @@ pub struct AppConfig {
     pub google: GoogleConfig,
     /// Daily limits per user for writes outside the app (JOB-15 PR B).
     pub outside_write_limits: OutsideWriteLimits,
+
+    // ---- Radicale CalDAV (EVO-26) ----
+    pub caldav: CaldavConfig,
+}
+
+pub const DEFAULT_CALDAV_EVENTS_COLLECTION: &str = "interviews";
+pub const DEFAULT_CALDAV_TODOS_COLLECTION: &str = "followups";
+pub const DEFAULT_CALDAV_SYNC_INTERVAL_MINUTES: u64 = 15;
+
+/// Self-hosted Radicale CalDAV connection and sync settings (EVO-26).
+#[derive(Clone, PartialEq, Eq)]
+pub struct CaldavConfig {
+    /// Internal Radicale base URL, e.g. `http://radicale:5232`.
+    pub url: Option<String>,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    /// Calendar collection holding `VEVENT` interviews and prep blocks.
+    pub events_collection: String,
+    /// Task list collection holding `VTODO` follow-up reminders.
+    pub todos_collection: String,
+    /// Optional tailnet HTTPS URL displayed in Settings for Apple onboarding.
+    pub public_url: Option<String>,
+    /// Minutes between background CalDAV sync runs (`1..=1440`, default `15`).
+    pub sync_interval_minutes: u64,
+    /// Non-blocking configuration problems that keep CalDAV off until fixed.
+    pub problems: Vec<String>,
+}
+
+impl std::fmt::Debug for CaldavConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CaldavConfig")
+            .field("url", &self.url)
+            .field("username", &self.username)
+            .field("password", &self.password.as_ref().map(|_| "[redacted]"))
+            .field("events_collection", &self.events_collection)
+            .field("todos_collection", &self.todos_collection)
+            .field("public_url", &self.public_url)
+            .field("sync_interval_minutes", &self.sync_interval_minutes)
+            .field("problems", &self.problems)
+            .finish()
+    }
+}
+
+impl Default for CaldavConfig {
+    fn default() -> Self {
+        Self {
+            url: None,
+            username: None,
+            password: None,
+            events_collection: DEFAULT_CALDAV_EVENTS_COLLECTION.to_string(),
+            todos_collection: DEFAULT_CALDAV_TODOS_COLLECTION.to_string(),
+            public_url: None,
+            sync_interval_minutes: DEFAULT_CALDAV_SYNC_INTERVAL_MINUTES,
+            problems: Vec::new(),
+        }
+    }
+}
+
+impl CaldavConfig {
+    pub fn from_env() -> Self {
+        Self::from_lookup(env_non_empty)
+    }
+
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
+        let mut config = Self::default();
+        if let Some(raw_url) = get("RADICALE_URL") {
+            match parse_http_base_url(&raw_url) {
+                Some(clean) => config.url = Some(clean),
+                None => config
+                    .problems
+                    .push("RADICALE_URL: expected an http:// or https:// URL".into()),
+            }
+        }
+        config.username = get("RADICALE_USERNAME").and_then(|u| {
+            let trimmed = u.trim().to_string();
+            if trimmed.is_empty() || trimmed.contains(['/', '\\', ':', '?', '#']) {
+                config
+                    .problems
+                    .push("RADICALE_USERNAME: invalid username characters".into());
+                None
+            } else {
+                Some(trimmed)
+            }
+        });
+        config.password = get("RADICALE_PASSWORD");
+        if config.url.is_some() && (config.username.is_none() || config.password.is_none()) {
+            config.problems.push(
+                "RADICALE_USERNAME and RADICALE_PASSWORD are required when RADICALE_URL is set"
+                    .into(),
+            );
+        }
+
+        if let Some(raw_events) = get("RADICALE_EVENTS_COLLECTION") {
+            match sanitize_collection_slug(&raw_events) {
+                Some(slug) => config.events_collection = slug,
+                None => config
+                    .problems
+                    .push("RADICALE_EVENTS_COLLECTION: expected a single path segment".into()),
+            }
+        }
+        if let Some(raw_todos) = get("RADICALE_TODOS_COLLECTION") {
+            match sanitize_collection_slug(&raw_todos) {
+                Some(slug) => config.todos_collection = slug,
+                None => config
+                    .problems
+                    .push("RADICALE_TODOS_COLLECTION: expected a single path segment".into()),
+            }
+        }
+        if config.events_collection == config.todos_collection {
+            config.problems.push(
+                "RADICALE_EVENTS_COLLECTION and RADICALE_TODOS_COLLECTION must be distinct".into(),
+            );
+        }
+
+        if let Some(raw_public) = get("RADICALE_PUBLIC_URL") {
+            match parse_http_base_url(&raw_public) {
+                Some(clean) => config.public_url = Some(clean),
+                None => config
+                    .problems
+                    .push("RADICALE_PUBLIC_URL: expected an http:// or https:// URL".into()),
+            }
+        }
+
+        if let Some(raw_interval) = get("CALDAV_SYNC_INTERVAL_MINUTES") {
+            match raw_interval.trim().parse::<u64>() {
+                Ok(mins) => config.sync_interval_minutes = mins.clamp(1, 1440),
+                Err(_) => config
+                    .problems
+                    .push("CALDAV_SYNC_INTERVAL_MINUTES: expected an integer (1..=1440)".into()),
+            }
+        }
+
+        config
+    }
+
+    pub fn is_configured(&self) -> bool {
+        self.url.is_some()
+            && self.username.is_some()
+            && self.password.is_some()
+            && !self.events_collection.is_empty()
+            && !self.todos_collection.is_empty()
+            && self.events_collection != self.todos_collection
+    }
+}
+
+fn parse_http_base_url(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    let parsed = reqwest::Url::parse(trimmed).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return None;
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return None;
+    }
+    Some(trimmed.trim_end_matches('/').to_string())
+}
+
+fn sanitize_collection_slug(raw: &str) -> Option<String> {
+    let slug = raw.trim().trim_matches('/');
+    if slug.is_empty() || slug == "." || slug == ".." || slug.contains(['/', '\\', '?', '#', ' ']) {
+        return None;
+    }
+    Some(slug.to_string())
 }
 
 /// Google OAuth and sync settings (JOB-6, JOB-15, JOB-16).
@@ -359,6 +522,7 @@ impl Default for AppConfig {
             scanner_url: None,
             google: GoogleConfig::default(),
             outside_write_limits: OutsideWriteLimits::default(),
+            caldav: CaldavConfig::default(),
         }
     }
 }
@@ -411,6 +575,7 @@ impl AppConfig {
             scanner_url: env_non_empty("SCANNER_URL"),
             google: GoogleConfig::from_env(),
             outside_write_limits: OutsideWriteLimits::from_env(),
+            caldav: CaldavConfig::from_env(),
         }
     }
 
@@ -841,5 +1006,63 @@ mod tests {
             sibling_database_url("sqlite::memory:", "x.db"),
             "sqlite::memory:"
         );
+    }
+
+    #[test]
+    fn caldav_config_parses_clamps_and_redacts_password() {
+        let read = |pairs: &[(&str, &str)]| {
+            CaldavConfig::from_lookup(|key| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| v.to_string())
+            })
+        };
+
+        let empty = read(&[]);
+        assert!(!empty.is_configured());
+        assert!(empty.problems.is_empty());
+        assert_eq!(empty.events_collection, "interviews");
+        assert_eq!(empty.todos_collection, "followups");
+        assert_eq!(empty.sync_interval_minutes, 15);
+
+        let configured = read(&[
+            ("RADICALE_URL", "http://radicale:5232/"),
+            ("RADICALE_USERNAME", "demo_user"),
+            ("RADICALE_PASSWORD", "super-secret-password"),
+            ("RADICALE_EVENTS_COLLECTION", "/interviews/"),
+            ("RADICALE_TODOS_COLLECTION", "followups"),
+            (
+                "RADICALE_PUBLIC_URL",
+                "https://your-mac-mini.your-tailnet.ts.net:5232/demo_user/",
+            ),
+            ("CALDAV_SYNC_INTERVAL_MINUTES", "5000"),
+        ]);
+        assert!(configured.is_configured());
+        assert!(configured.problems.is_empty());
+        assert_eq!(configured.url.as_deref(), Some("http://radicale:5232"));
+        assert_eq!(configured.sync_interval_minutes, 1440);
+        let debug = format!("{configured:?}");
+        assert!(!debug.contains("super-secret-password"));
+        assert!(debug.contains("[redacted]"));
+
+        let bad_url = read(&[
+            ("RADICALE_URL", "ftp://radicale:5232"),
+            ("RADICALE_USERNAME", "demo_user"),
+            ("RADICALE_PASSWORD", "secret"),
+        ]);
+        assert!(!bad_url.is_configured());
+        assert_eq!(bad_url.problems.len(), 1);
+        assert!(!bad_url.problems[0].contains("secret"));
+
+        let same_col = read(&[
+            ("RADICALE_URL", "http://radicale:5232"),
+            ("RADICALE_USERNAME", "demo_user"),
+            ("RADICALE_PASSWORD", "secret"),
+            ("RADICALE_EVENTS_COLLECTION", "shared"),
+            ("RADICALE_TODOS_COLLECTION", "shared"),
+        ]);
+        assert!(!same_col.is_configured());
+        assert_eq!(same_col.problems.len(), 1);
     }
 }

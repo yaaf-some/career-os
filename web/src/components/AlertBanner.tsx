@@ -46,9 +46,9 @@ export function AlertBanner({
               <KeyRound className="h-4 w-4 shrink-0 text-warn" />
               <span>
                 {!googleStatus.connected
-                  ? 'Google Workspace is disconnected — sign in for Gmail drafts & Calendar.'
+                  ? 'Google Workspace is disconnected — sign in for Gmail sync & drafts.'
                   : googleMissingScopes
-                    ? 'Google permissions changed — reconnect to refresh Gmail & Calendar access.'
+                    ? 'Google permissions changed — reconnect to refresh Gmail access.'
                     : `Google Testing session expires soon (${Math.max(1, Math.round(googleStatus.hoursRemaining ?? 0))}h left).`}
               </span>
             </div>

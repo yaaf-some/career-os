@@ -453,9 +453,9 @@ mod tests {
         assert_eq!(json["code"], "LOCAL_AI_UNAVAILABLE");
     }
 
-    /// Outside writes (Calendar) still require the confirm header; Drive export route is removed.
+    /// Outside writes (Gmail Drafts) still require the confirm header; Drive export is removed and Calendar reminders are local-first CalDAV.
     #[tokio::test]
-    async fn drive_export_route_is_removed_and_calendar_keeps_confirm_header() {
+    async fn drive_export_route_is_removed_and_email_draft_keeps_confirm_header() {
         let (base, _, _) = serve_with(Arc::new(MockAiProvider)).await;
         let client = crate::test_client();
 
@@ -466,8 +466,39 @@ mod tests {
             .unwrap();
         assert_eq!(export_resp.status(), reqwest::StatusCode::NOT_FOUND);
 
+        let added: serde_json::Value = client
+            .post(format!("{base}/api/jobs"))
+            .json(&serde_json::json!({
+                "url": "https://jobs.example-co.com/careers/platform-engineer/99"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let job_id = added["id"].as_str().unwrap();
+
+        let draft_resp = client
+            .post(format!("{base}/api/jobs/{job_id}/email-draft"))
+            .json(&serde_json::json!({
+                "to": "recruiter@example.com",
+                "subject": "Follow up",
+                "body": "Checking in on my application.",
+                "confirmed": true
+            }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            draft_resp.status(),
+            reqwest::StatusCode::PRECONDITION_REQUIRED
+        );
+        let json: serde_json::Value = draft_resp.json().await.unwrap();
+        assert_eq!(json["code"], "CONFIRM_REQUIRED");
+
         let cal_resp = client
-            .post(format!("{base}/api/jobs/any/calendar-reminder"))
+            .post(format!("{base}/api/jobs/{job_id}/calendar-reminder"))
             .json(&serde_json::json!({
                 "title": "Follow up",
                 "startsAt": "2026-12-01T10:00:00Z"
@@ -475,12 +506,7 @@ mod tests {
             .send()
             .await
             .unwrap();
-        assert_eq!(
-            cal_resp.status(),
-            reqwest::StatusCode::PRECONDITION_REQUIRED
-        );
-        let json: serde_json::Value = cal_resp.json().await.unwrap();
-        assert_eq!(json["code"], "CONFIRM_REQUIRED");
+        assert_eq!(cal_resp.status(), reqwest::StatusCode::OK);
     }
 
     #[tokio::test]

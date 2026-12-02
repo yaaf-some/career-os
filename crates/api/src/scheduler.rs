@@ -30,12 +30,14 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
     }
 
     let sync_secs = state.config.google.sync_interval_hours * 3600;
+    let caldav_secs = state.config.caldav.sync_interval_minutes * 60;
     tracing::info!(
         google_sync_hours = state.config.google.sync_interval_hours,
-        "spawning background scheduler (google sync, hourly scoring, daily reddit, 3-day ATS)"
+        caldav_sync_minutes = state.config.caldav.sync_interval_minutes,
+        "spawning background scheduler (google sync, caldav sync, hourly scoring, daily reddit, 3-day ATS)"
     );
 
-    // Every GOOGLE_SYNC_INTERVAL_HOURS (default 12): Gmail/Calendar sync + linking
+    // Every GOOGLE_SYNC_INTERVAL_HOURS (default 12): Gmail + Drive sync + linking
     {
         let st = state.clone();
         let mut rx = shutdown_rx.clone();
@@ -52,6 +54,36 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                             }
                             if let Err(err) = run_google_sync(&user_state).await {
                                 tracing::warn!(user_id = %user_id, error = %err, "scheduled google sync failed");
+                            }
+                        }
+                    }
+                    _ = rx.changed() => {
+                        if *rx.borrow() {
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Every CALDAV_SYNC_INTERVAL_MINUTES (default 15): Radicale VEVENT + VTODO sync
+    {
+        let st = state.clone();
+        let mut rx = shutdown_rx.clone();
+        tokio::spawn(async move {
+            let mut ticker = interval(Duration::from_secs(caldav_secs));
+            ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            ticker.tick().await; // skip immediate t=0 tick
+            loop {
+                tokio::select! {
+                    _ = ticker.tick() => {
+                        for (user_id, user_state) in scheduled_states(&st).await {
+                            if !user_state.caldav.is_configured() {
+                                continue;
+                            }
+                            if let Err(err) = crate::sync::caldav::sync_caldav(&user_state).await {
+                                tracing::warn!(user_id = %user_id, error = %err, "scheduled caldav sync failed");
                             }
                         }
                     }

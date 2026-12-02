@@ -116,4 +116,32 @@ mod backup_tests {
         assert!(backup_into(&url, &out).await.is_err());
         std::fs::remove_dir_all(&dir).unwrap();
     }
+
+    #[tokio::test]
+    async fn migration_0014_adds_caldav_tables_and_preserves_gcal_defaults() {
+        let pool = init_pool("sqlite::memory:").await.unwrap();
+        sqlx::query(
+            "INSERT INTO calendar_events (id, gcal_event_id, kind, title, starts_at, ends_at)
+             VALUES ('e1', 'gcal-1', 'interview', 'Legacy Interview', '2026-11-01T10:00:00Z', '2026-11-01T11:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let (source, sync_state): (String, String) =
+            sqlx::query_as("SELECT source, sync_state FROM calendar_events WHERE id = 'e1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(source, "gcal");
+        assert_eq!(sync_state, "synced");
+
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('caldav_todos', 'caldav_sync_runs') ORDER BY name",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(tables, ["caldav_sync_runs", "caldav_todos"]);
+    }
 }
