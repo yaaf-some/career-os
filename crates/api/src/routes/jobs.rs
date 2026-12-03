@@ -185,7 +185,6 @@ pub struct EmailDraftRecord {
     pub subject: String,
     pub body: String,
     pub confirmed: bool,
-    pub gmail_draft_id: Option<String>,
     pub imap_uid: Option<i64>,
     pub imap_message_id: Option<String>,
     pub in_reply_to: Option<String>,
@@ -431,7 +430,7 @@ pub async fn get_job(
             .await?,
             sqlx::query_as::<_, EmailDraftRecord>(
                 r#"
-                SELECT id, to_email, subject, body, confirmed, gmail_draft_id,
+                SELECT id, to_email, subject, body, confirmed,
                        imap_uid, imap_message_id, in_reply_to, updated_at
                 FROM email_drafts
                 WHERE application_id = ?1
@@ -862,7 +861,6 @@ mod tests {
                 subject: "Re: Example Co: next steps".into(),
                 body: "Tuesday works for me.".into(),
                 confirmed: false,
-                gmail_draft_id: None,
                 imap_uid: None,
                 imap_message_id: None,
                 in_reply_to: None,

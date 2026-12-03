@@ -265,4 +265,197 @@ mod backup_tests {
             ["alert_deliveries", "mail_threads", "push_subscriptions"]
         );
     }
+
+    #[tokio::test]
+    async fn migration_0017_drops_google_tables_and_preserves_existing_data() {
+        let pool = open_pool("sqlite::memory:").await.unwrap();
+        let migrator = sqlx::migrate!("./migrations");
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS _sqlx_migrations (
+                version BIGINT PRIMARY KEY,
+                description TEXT NOT NULL,
+                installed_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                success BOOLEAN NOT NULL,
+                checksum BLOB NOT NULL,
+                execution_time BIGINT NOT NULL
+            )",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+
+        for m in migrator.iter().filter(|m| m.version < 17) {
+            sqlx::raw_sql(m.sql.clone())
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+        }
+
+        for sql in [
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type)
+             VALUES ('job-1', 'k1', 'https://jobs.example/1', 'Example Co', 'Platform Engineer', 'manual'),
+                    ('job-2', 'k2', 'https://jobs.example/2', 'Globex', 'SRE', 'manual')",
+            "INSERT INTO applications (id, job_id, stage, gmail_thread_id)
+             VALUES ('app-1', 'job-1', 'interviewing', 'legacy-gt-1'),
+                    ('app-2', 'job-2', 'applied', NULL)",
+            "INSERT INTO mail_threads (id, thread_id, application_id, subject, from_email, snippet, needs_reply, provider)
+             VALUES ('mt-legacy', 'g-1', 'app-1', 'Legacy', 'a@example.com', 'Hi', 0, 'gmail_legacy'),
+                    ('mt-imap', '<m1@example.com>', 'app-1', 'IMAP', 'b@example.com', 'Hello', 1, 'imap')",
+            "INSERT INTO email_drafts (id, application_id, to_email, subject, body, confirmed, gmail_draft_id, updated_at, imap_uid, imap_message_id, in_reply_to)
+             VALUES ('draft-1', 'app-1', 'r@example.com', 'Re: Legacy', 'Draft body', 1, 'gd-99', '2026-12-01T10:00:00Z', 42, '<d42@example.com>', '<m1@example.com>'),
+                    ('draft-2', 'app-2', 'g@example.com', 'Follow up', 'Cascade check', 0, NULL, '2026-12-01T11:00:00Z', NULL, NULL, NULL)",
+            "INSERT INTO push_subscriptions (id, endpoint, p256dh, auth, device_label)
+             VALUES ('ps-1', 'https://push.example/sub/1', 'pub', 'auth', 'iPhone')",
+            "INSERT INTO oauth_tokens (id, provider, account_email, access_token_enc)
+             VALUES ('ot-1', 'google', 'you@example.com', 'v1:sealed')",
+            "INSERT INTO outside_writes (id, created_at, kind, job_id, title, status)
+             VALUES ('ow-1', '2026-11-30T10:00:00Z', 'draft', 'job-1', 'Draft', 'done')",
+            "INSERT INTO sync_runs (id, run_type, status)
+             VALUES ('sr-gmail', 'gmail_sync', 'succeeded'), ('sr-mail', 'mail_sync', 'succeeded')",
+            "INSERT INTO sync_cursors (cursor_key, cursor_value)
+             VALUES ('google_oauth_state', 'state-1'), ('caldav_ctag', 'ctag-1')",
+            "INSERT INTO settings (key, value_json)
+             VALUES ('google_drive_output_folder_id', '\"f1\"'),
+                    ('google_drive_projects_folder_id', '\"f2\"'),
+                    ('drive_output_folder_name', '\"Career OS\"'),
+                    ('alert_preferences', '{\"replies\":true}')",
+        ] {
+            sqlx::query(sql).execute(&mut *conn).await.unwrap();
+        }
+
+        let m17 = migrator.iter().find(|m| m.version == 17).unwrap();
+        sqlx::raw_sql(m17.sql.clone())
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        drop(conn);
+
+        // oauth_tokens and outside_writes are dropped.
+        let dropped: Vec<String> = sqlx::query_scalar(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('oauth_tokens', 'outside_writes')",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert!(
+            dropped.is_empty(),
+            "expected tables dropped, found {dropped:?}"
+        );
+
+        // email_drafts lost gmail_draft_id but preserved every remaining column, data, unique index, and cascade FK.
+        let cols: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('email_drafts')")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert!(!cols.contains(&"gmail_draft_id".to_string()));
+        assert_eq!(
+            cols,
+            [
+                "id",
+                "application_id",
+                "to_email",
+                "subject",
+                "body",
+                "confirmed",
+                "updated_at",
+                "imap_uid",
+                "imap_message_id",
+                "in_reply_to"
+            ]
+        );
+
+        #[derive(sqlx::FromRow)]
+        struct DraftRow {
+            to_email: String,
+            subject: String,
+            body: String,
+            confirmed: bool,
+            updated_at: String,
+            imap_uid: Option<i64>,
+            imap_message_id: Option<String>,
+            in_reply_to: Option<String>,
+        }
+        let draft: DraftRow = sqlx::query_as(
+            "SELECT to_email, subject, body, confirmed, updated_at, imap_uid, imap_message_id, in_reply_to
+             FROM email_drafts WHERE id = 'draft-1'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(draft.to_email, "r@example.com");
+        assert_eq!(draft.subject, "Re: Legacy");
+        assert_eq!(draft.body, "Draft body");
+        assert!(draft.confirmed);
+        assert_eq!(draft.updated_at, "2026-12-01T10:00:00Z");
+        assert_eq!(draft.imap_uid, Some(42));
+        assert_eq!(draft.imap_message_id.as_deref(), Some("<d42@example.com>"));
+        assert_eq!(draft.in_reply_to.as_deref(), Some("<m1@example.com>"));
+
+        let uq_exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pragma_index_list('email_drafts') WHERE name = 'uq_email_drafts_application_id' AND \"unique\" = 1",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(uq_exists, 1);
+        assert!(sqlx::query(
+            "INSERT INTO email_drafts (id, application_id) VALUES ('dup', 'app-1')"
+        )
+        .execute(&pool)
+        .await
+        .is_err());
+
+        // Parent rows, historical columns, mail_threads, push_subscriptions, and sync_runs survived.
+        let (jobs_n, apps_n, threads_n, push_n, runs_n): (i64, i64, i64, i64, i64) =
+            sqlx::query_as(
+                "SELECT (SELECT COUNT(*) FROM jobs),
+                    (SELECT COUNT(*) FROM applications),
+                    (SELECT COUNT(*) FROM mail_threads),
+                    (SELECT COUNT(*) FROM push_subscriptions),
+                    (SELECT COUNT(*) FROM sync_runs)",
+            )
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!((jobs_n, apps_n, threads_n, push_n, runs_n), (2, 2, 2, 1, 2));
+
+        let legacy_gt: Option<String> =
+            sqlx::query_scalar("SELECT gmail_thread_id FROM applications WHERE id = 'app-1'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(legacy_gt.as_deref(), Some("legacy-gt-1"));
+
+        // Google cursors/settings deleted while non-Google rows remain.
+        let cursors: Vec<String> =
+            sqlx::query_scalar("SELECT cursor_key FROM sync_cursors ORDER BY cursor_key")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(cursors, ["caldav_ctag"]);
+        let settings: Vec<String> = sqlx::query_scalar("SELECT key FROM settings ORDER BY key")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(settings, ["alert_preferences"]);
+
+        // ON DELETE CASCADE FK to applications still fires and foreign_key_check is clean.
+        let fk_errors: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(fk_errors, 0);
+        sqlx::query("DELETE FROM applications WHERE id = 'app-2'")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let draft2_left: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM email_drafts WHERE id = 'draft-2'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(draft2_left, 0);
+    }
 }

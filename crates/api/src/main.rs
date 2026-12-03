@@ -7,11 +7,9 @@ use career_os_api::{
     ai::select_ai_provider,
     build_router,
     config::AppConfig,
-    crypto::TokenCipher,
     db::init_pool,
     discovery::dry_run,
     integrations::{
-        google_auth::GOOGLE_USERINFO_ENDPOINT,
         live::{load_overrides, IntegrationSet, LiveIntegrations},
         scanner::ScannerClient,
     },
@@ -121,13 +119,6 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let pool = init_pool(&config.database_url).await?;
-    let cipher = match &config.token_encryption_key {
-        Some(raw) => Some(
-            TokenCipher::from_encoded_key(raw)
-                .map_err(|e| anyhow::anyhow!("TOKEN_ENCRYPTION_KEY (or CAREER_OS_TOKEN_KEY) invalid: {e}; generate one with `openssl rand -base64 32`, or leave it unset to disable Google OAuth"))?,
-        ),
-        None => None,
-    };
 
     for problem in &config.discovery.problems {
         tracing::warn!(%problem, "discovery stays off until this setting is fixed");
@@ -159,13 +150,10 @@ async fn main() -> anyhow::Result<()> {
         pool,
         config: Arc::clone(&config),
         ai,
-        cipher,
         scanner: ScannerClient::new(),
         live: LiveIntegrations::new(integrations),
         secrets: Arc::new(secrets),
         ceremonies: Default::default(),
-        google_userinfo_url: GOOGLE_USERINFO_ENDPOINT.to_string(),
-        sync_lock: Default::default(),
         mail_sync_lock: Default::default(),
         caldav_sync_lock: Default::default(),
     };
