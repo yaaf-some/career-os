@@ -8,12 +8,10 @@ use crate::{
         TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
     },
     config::AppConfig,
-    crypto::TokenCipher,
     db::{new_id, now_iso},
     error::AppError,
     integrations::{
         caldav::CaldavClient,
-        google_auth::{get_valid_google_access_token, GoogleOAuthClient},
         imap::ImapClient,
         live::{IntegrationSet, LiveIntegrations},
         scanner::ScannedJob,
@@ -28,7 +26,6 @@ pub struct AppState {
     pub pool: SqlitePool,
     pub config: Arc<AppConfig>,
     pub ai: Arc<dyn AiProvider>,
-    pub cipher: Option<TokenCipher>,
     pub scanner: ScannerClientRef,
     /// Mail, digest, calendar and push clients. Settings saved in the app (or
     /// `.env`) rebuild them while the app runs (EVO-29); read through
@@ -39,9 +36,6 @@ pub struct AppState {
     pub secrets: Arc<SecretStore>,
     /// Passkey ceremonies in progress and the unlock attempt limiter (EVO-29).
     pub ceremonies: Arc<crate::account::Ceremonies>,
-    pub google_userinfo_url: String,
-    /// Held while a Google sync runs so scheduled and manual syncs never overlap.
-    pub sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Held while an Apple Mail IMAP sync runs so scheduled and manual syncs never overlap.
     pub mail_sync_lock: Arc<tokio::sync::Mutex<()>>,
     /// Held while a CalDAV sync runs so scheduled and manual syncs never overlap.
@@ -102,8 +96,8 @@ pub type ScannerClientRef = crate::integrations::scanner::ScannerClient;
 
 #[cfg(test)]
 impl AppState {
-    /// State with default integration clients and no Google. New
-    /// tests should start here and override fields as needed.
+    /// State with default integration clients. New tests should start here and
+    /// override fields as needed.
     pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
         let live = LiveIntegrations::new(IntegrationSet::from_env_config(&config));
         let secrets_dir =
@@ -113,14 +107,10 @@ impl AppState {
             pool,
             config: Arc::new(config),
             ai,
-            cipher: None,
             scanner: crate::integrations::scanner::ScannerClient::new(),
             live,
             secrets: Arc::new(SecretStore::for_test(&secrets_dir)),
             ceremonies: Default::default(),
-            google_userinfo_url: crate::integrations::google_auth::GOOGLE_USERINFO_ENDPOINT
-                .to_string(),
-            sync_lock: Default::default(),
             mail_sync_lock: Default::default(),
             caldav_sync_lock: Default::default(),
         }
@@ -183,17 +173,6 @@ pub struct ScoreBatchOutcome {
 }
 
 impl AppState {
-    pub fn build_google_oauth_client(&self) -> Option<GoogleOAuthClient> {
-        let client_id = self.config.google.client_id.clone()?;
-        let client_secret = self.config.google.client_secret.clone()?;
-        let redirect_uri = self.config.google.redirect_uri.clone()?;
-        Some(GoogleOAuthClient::new(
-            client_id,
-            client_secret,
-            redirect_uri,
-        ))
-    }
-
     pub async fn ingest_scanned_jobs(
         &self,
         jobs: &[ScannedJob],
@@ -523,35 +502,6 @@ impl AppState {
         .execute(&self.pool)
         .await?;
         Ok(())
-    }
-
-    /// A valid Google access token, refreshing it if needed; `None` when Google
-    /// isn't connected (or no encryption key is configured).
-    pub async fn google_access_token(&self) -> Result<Option<String>, AppError> {
-        let Some(cipher) = &self.cipher else {
-            return Ok(None);
-        };
-        let oauth = self.build_google_oauth_client();
-        get_valid_google_access_token(&self.pool, cipher, oauth.as_ref()).await
-    }
-
-    /// Like [`Self::google_access_token`] but 409 `GOOGLE_NOT_CONNECTED` when absent.
-    pub async fn require_google_access_token(&self) -> Result<String, AppError> {
-        self.google_access_token().await?.ok_or_else(|| {
-            AppError::ConflictCode(
-                "GOOGLE_NOT_CONNECTED",
-                "Google is not connected; connect it in Settings first".into(),
-            )
-        })
-    }
-
-    pub async fn sync_google_workspace(&self) -> Result<(i64, i64), AppError> {
-        let Some(_access_token) = self.google_access_token().await? else {
-            return Ok((0, 0));
-        };
-
-        // Gmail sync replaced by IMAP in EVO-27a; keep legacy endpoint harmless until EVO-27b.
-        Ok((0, 0))
     }
 }
 

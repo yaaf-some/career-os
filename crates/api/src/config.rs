@@ -53,11 +53,6 @@ pub struct AppConfig {
     /// ATS scans go through it so its title/location/experience filters apply.
     pub scanner_url: Option<String>,
 
-    // ---- Google integration ----
-    pub google: GoogleConfig,
-    /// Daily limits per user for writes outside the app (JOB-15 PR B).
-    pub outside_write_limits: OutsideWriteLimits,
-
     // ---- Radicale CalDAV (EVO-26) ----
     pub caldav: CaldavConfig,
 
@@ -323,7 +318,7 @@ impl Default for ImapConfig {
             inbox_mailbox: DEFAULT_IMAP_INBOX_MAILBOX.to_string(),
             sent_mailbox: None,
             drafts_mailbox: None,
-            sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
+            sync_interval_hours: DEFAULT_MAIL_SYNC_INTERVAL_HOURS,
             auth_serv_id: None,
             config_errors: Vec::new(),
         }
@@ -337,11 +332,7 @@ impl ImapConfig {
 
     pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
         let mut config = Self {
-            sync_interval_hours: parse_sync_interval(
-                get("MAIL_SYNC_INTERVAL_HOURS")
-                    .or_else(|| get("GOOGLE_SYNC_INTERVAL_HOURS"))
-                    .as_deref(),
-            ),
+            sync_interval_hours: parse_sync_interval(get("MAIL_SYNC_INTERVAL_HOURS").as_deref()),
             ..Self::default()
         };
 
@@ -822,84 +813,6 @@ fn is_placeholder_host(host: &str) -> bool {
         || lower.ends_with(".example.com")
         || lower.contains("your-")
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GoogleConfig {
-    pub client_id: Option<String>,
-    pub client_secret: Option<String>,
-    pub redirect_uri: Option<String>,
-    /// Hours between scheduled Google syncs (`GOOGLE_SYNC_INTERVAL_HOURS`, 1–168, default 12).
-    pub sync_interval_hours: u64,
-    /// `GOOGLE_WRITES_ENABLED` (JOB-16): the kill switch for every write to
-    /// Google (Gmail drafts, Calendar events). Off unless the env value is `true`.
-    pub writes_enabled: bool,
-    pub exempt_local_callback: bool,
-}
-
-impl Default for GoogleConfig {
-    fn default() -> Self {
-        Self {
-            client_id: None,
-            client_secret: None,
-            redirect_uri: None,
-            sync_interval_hours: DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS,
-            // Tests and dev builds write to fake Google; `from_env` is off by default.
-            writes_enabled: true,
-            exempt_local_callback: true,
-        }
-    }
-}
-
-impl GoogleConfig {
-    fn from_env() -> Self {
-        Self {
-            client_id: env_non_empty("GOOGLE_CLIENT_ID"),
-            client_secret: env_non_empty("GOOGLE_CLIENT_SECRET"),
-            redirect_uri: env_non_empty("GOOGLE_REDIRECT_URI"),
-            sync_interval_hours: parse_sync_interval(
-                env_non_empty("GOOGLE_SYNC_INTERVAL_HOURS").as_deref(),
-            ),
-            writes_enabled: env_bool("GOOGLE_WRITES_ENABLED", false),
-            exempt_local_callback: env_bool("EXEMPT_LOCAL_GOOGLE_CALLBACK", true),
-        }
-    }
-
-    pub fn validate(&self) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-/// `OUTSIDE_WRITE_LIMIT_{DRAFTS,EVENTS}`: writes per rolling 24
-/// hours, per user. `0` turns that kind off.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct OutsideWriteLimits {
-    pub drafts: u32,
-    pub events: u32,
-}
-
-impl Default for OutsideWriteLimits {
-    fn default() -> Self {
-        Self {
-            drafts: 30,
-            events: 10,
-        }
-    }
-}
-
-impl OutsideWriteLimits {
-    fn from_env() -> Self {
-        let d = Self::default();
-        let read = |key: &str, default: u32| {
-            env_non_empty(key)
-                .and_then(|v| v.parse::<u32>().ok())
-                .map(|v| v.min(1000))
-                .unwrap_or(default)
-        };
-        Self {
-            drafts: read("OUTSIDE_WRITE_LIMIT_DRAFTS", d.drafts),
-            events: read("OUTSIDE_WRITE_LIMIT_EVENTS", d.events),
-        }
-    }
-}
 
 /// The local model (Ollama, native API) and the harness around it (EVO-10).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1119,8 +1032,6 @@ impl Default for AppConfig {
             ai_local: LocalAiConfig::default(),
             discovery: DiscoveryRunConfig::default(),
             scanner_url: None,
-            google: GoogleConfig::default(),
-            outside_write_limits: OutsideWriteLimits::default(),
             caldav: CaldavConfig::default(),
             imap: ImapConfig::default(),
             web_push: WebPushConfig::default(),
@@ -1176,8 +1087,6 @@ impl AppConfig {
             ai_local: LocalAiConfig::from_env(),
             discovery: DiscoveryRunConfig::from_env(),
             scanner_url: env_non_empty("SCANNER_URL"),
-            google: GoogleConfig::from_env(),
-            outside_write_limits: OutsideWriteLimits::from_env(),
             caldav: CaldavConfig::from_env(),
             imap: ImapConfig::from_env(),
             web_push,
@@ -1190,7 +1099,6 @@ impl AppConfig {
     pub fn validate_startup(&self) -> Result<(), String> {
         self.validate_auth()?;
         self.ai_local.validate()?;
-        self.google.validate()?;
         self.imap.validate(self.auth_open, self.test_logins)?;
         self.web_push.validate()?;
         self.smtp.validate()?;
@@ -1332,13 +1240,13 @@ pub fn database_relative_path(admin_database_url: &str, database_url: &str) -> O
     (!parts.is_empty()).then(|| parts.join("/"))
 }
 
-pub const DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS: u64 = 12;
+pub const DEFAULT_MAIL_SYNC_INTERVAL_HOURS: u64 = 12;
 
 /// Twice daily by default; invalid values fall back to the default, out-of-range values clamp.
 pub fn parse_sync_interval(raw: Option<&str>) -> u64 {
     raw.and_then(|v| v.trim().parse::<u64>().ok())
         .map(|h| h.clamp(1, 168))
-        .unwrap_or(DEFAULT_GOOGLE_SYNC_INTERVAL_HOURS)
+        .unwrap_or(DEFAULT_MAIL_SYNC_INTERVAL_HOURS)
 }
 
 pub(crate) fn env_non_empty(key: &str) -> Option<String> {
@@ -1709,9 +1617,9 @@ mod tests {
         assert!(!debug.contains("super-secret-imap-pass"));
         assert!(debug.contains("[redacted]"));
 
-        // Falls back to GOOGLE_SYNC_INTERVAL_HOURS during 27a transition when unset.
-        let fallback_interval = read(&[("GOOGLE_SYNC_INTERVAL_HOURS", "24")]);
-        assert_eq!(fallback_interval.sync_interval_hours, 24);
+        // GOOGLE_SYNC_INTERVAL_HOURS is no longer read after EVO-27b.
+        let legacy_interval = read(&[("GOOGLE_SYNC_INTERVAL_HOURS", "24")]);
+        assert_eq!(legacy_interval.sync_interval_hours, 12);
 
         // Partial config and invalid ports fail closed.
         let partial = read(&[("IMAP_HOST", "imap.mail.me.com")]);

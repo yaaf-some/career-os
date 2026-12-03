@@ -109,7 +109,6 @@
     "mail_draft": {
       "body": "Tuesday works for me.",
       "confirmed": false,
-      "gmail_draft_id": null,
       "id": "draft-1",
       "imap_message_id": null,
       "imap_uid": null,

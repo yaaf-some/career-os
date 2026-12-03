@@ -11,7 +11,6 @@ pub mod integrations;
 pub mod middleware;
 pub mod onboarding;
 pub mod openapi;
-pub mod outside_writes;
 pub mod profile;
 pub mod routes;
 pub mod scanner;
@@ -513,7 +512,7 @@ mod tests {
 
     #[tokio::test]
     async fn quick_add_tracker_patch_sync_and_link() {
-        let (base, pool, state) = serve_with(Arc::new(MockAiProvider)).await;
+        let (base, pool, _state) = serve_with(Arc::new(MockAiProvider)).await;
         let client = crate::test_client();
 
         // AC4: quick-add derives title/company, dedupes by canonical URL.
@@ -656,7 +655,7 @@ mod tests {
             .unwrap();
         assert_eq!(missing.status(), reqwest::StatusCode::NOT_FOUND);
 
-        // AC7: sync/mail needs IMAP; an in-flight mail sync blocks a second one.
+        // AC7: sync/mail needs IMAP; legacy /api/sync/google is removed.
         let resp = client
             .post(format!("{base}/api/sync/mail"))
             .send()
@@ -670,14 +669,13 @@ mod tests {
             .send()
             .await
             .unwrap();
-        assert_eq!(resp_google.status(), reqwest::StatusCode::CONFLICT);
-        let guard = state.sync_lock.lock().await;
-        let err = crate::scheduler::run_google_sync(&state).await.unwrap_err();
-        assert_eq!(err.status_and_code().1, "SYNC_IN_PROGRESS");
-        drop(guard);
-        let run = crate::scheduler::run_google_sync(&state).await.unwrap();
-        assert_eq!(run.run_type, "gmail_sync");
-        assert_eq!(run.status, "succeeded");
+        assert_eq!(resp_google.status(), reqwest::StatusCode::NOT_FOUND);
+        let resp_outside_writes = client
+            .get(format!("{base}/api/outside-writes"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp_outside_writes.status(), reqwest::StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
@@ -1026,6 +1024,29 @@ mod tests {
             .unwrap();
         assert_eq!(other.status().as_u16(), 403);
         check(&other, APP_CSP);
+
+        // Cross-site writes with the client header are also rejected with 403.
+        let cross_site = client
+            .post(format!("{base}/api/jobs/ingest"))
+            .header(login.0, login.1)
+            .header("sec-fetch-site", "cross-site")
+            .json(&serde_json::json!({ "jobs": [] }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(cross_site.status().as_u16(), 403);
+        check(&cross_site, APP_CSP);
+
+        let foreign_origin = client
+            .post(format!("{base}/api/jobs/ingest"))
+            .header(login.0, login.1)
+            .header("origin", "https://evil.example")
+            .json(&serde_json::json!({ "jobs": [] }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(foreign_origin.status().as_u16(), 403);
+        check(&foreign_origin, APP_CSP);
 
         std::fs::remove_dir_all(dir).ok();
     }

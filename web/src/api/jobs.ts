@@ -100,7 +100,6 @@ export interface ApiEmailDraftRecord {
   subject: string;
   body: string;
   confirmed: boolean;
-  gmail_draft_id: string | null;
   updated_at: string;
 }
 

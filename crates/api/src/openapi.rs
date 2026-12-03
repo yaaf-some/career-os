@@ -21,7 +21,7 @@ use utoipa::OpenApi;
         (name = "sources", description = "ATS and social job sources"),
         (name = "ai", description = "Local AI scoring, evaluation and status"),
         (name = "profile", description = "Disk-backed candidate profile and project docs"),
-        (name = "auth", description = "Google OAuth integration"),
+        (name = "auth", description = "Signed-in owner identity"),
         (name = "caldav", description = "Self-hosted Radicale CalDAV sync"),
         (name = "account", description = "Owner account, passkeys and the 15-minute unlock"),
         (name = "integrations", description = "Mail, digest, calendar and push connections, set up from the app"),
@@ -68,5 +68,9 @@ mod tests {
         assert!(json.contains("/api/jobs/{id}/calendar-reminder"));
         assert!(json.contains("CalendarReminderRequest"));
         assert!(json.contains("/api/ai/status") && json.contains("AiStatusResponse"));
+        assert!(!json.contains("/api/auth/google"));
+        assert!(!json.contains("/api/sync/google"));
+        assert!(!json.contains("/api/outside-writes"));
+        assert!(!json.contains("gmail_draft_id"));
     }
 }
