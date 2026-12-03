@@ -128,34 +128,36 @@
 
 ---
 
-## Phase 2: EVO-27b (Runs ONLY After EVO-25, EVO-26, and EVO-27a Are All Merged)
+## Phase 2: EVO-27b (Amended 2026-12-03 — Requires Owner Approval Before Execution)
 
-- **Pre-flight check:** Confirm EVO-25, EVO-26, and EVO-27a are all on `main` and that Drive (`integrations/drive.rs`, `sync/drive_docs.rs`, `DriveFoldersCard.tsx`, `GoogleShortcuts.tsx`) and Google Calendar (`integrations/calendar.rs`, `sync/calendar.rs`) are already gone.
+- **Pre-flight check:** Confirm EVO-25, EVO-26, EVO-27a, EVO-29, and EVO-31 are on `main`, and verify live `integration_config` key source (`SECRETS_KEY`, `TOKEN_ENCRYPTION_KEY`, or `{DATA_DIR}/secrets.key` — never drop decryption support for live sealed secrets).
 
-### Task B1: Backend Google OAuth, `outside_writes`, `confirm.rs`, and `TOKEN_ENCRYPTION_KEY` Removal
-- [ ] Delete `crates/api/src/integrations/google_auth.rs`, `crates/api/src/outside_writes.rs`, `crates/api/src/middleware/confirm.rs`, and `crates/api/src/crypto.rs`.
-- [ ] Remove `aes-gcm` from `Cargo.toml` and `crates/api/Cargo.toml`.
+### Task B1: Backend Google OAuth, `outside_writes`, and `confirm.rs` Removal
+- [ ] Delete `crates/api/src/integrations/google_auth.rs`, `crates/api/src/outside_writes.rs`, and `crates/api/src/middleware/confirm.rs` (**keep** `crates/api/src/crypto.rs`, `crates/api/src/secrets.rs`, and `aes-gcm` for EVO-29 `integration_config`).
 - [ ] Update `crates/api/src/integrations/mod.rs`, `middleware/mod.rs`, `routes/mod.rs`.
+- [ ] Update `crates/api/src/middleware/auth.rs`: remove `GOOGLE_CALLBACK_PATH` (`/api/auth/google/callback`) and the `exempt_local_callback` auth bypass.
 - [ ] Update `crates/api/src/routes/auth.rs`: delete `/api/auth/google/*` handlers and schemas; update `MeResponse` to remove `google_connected`; update `openapi.rs` tag description.
-- [ ] Update `crates/api/src/routes/workspace.rs`, `scheduler.rs`, `state.rs`, `main.rs`, `config.rs`, `error.rs`:
-  - Remove `AppState.cipher`, `google_access_token`, `require_google_access_token`, `build_google_oauth_client`, deprecated `POST /api/sync/google`, `sync_google_workspace`, `sync_google_now`, `run_google_sync`, `OutsideWriteLimits`, `google_writes_enabled`, and all `GOOGLE_*` / `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY` / `OUTSIDE_WRITE_*` fields & startup checks.
+- [ ] Update `crates/api/src/routes/workspace.rs`, `scheduler.rs`, `state.rs`, `main.rs`, `config.rs`, `error.rs`, `routes/jobs.rs`, `lib.rs`, `routes/tailor.rs`:
+  - Remove `AppState.cipher`, Google `TokenCipher` init in `main.rs`, `AppState.sync_lock`, `AppState.google_userinfo_url`, `google_access_token`, `POST /api/sync/google`, `sync_google_workspace`, `sync_google_now`, `run_google_sync`, `GoogleConfig`, `OutsideWriteLimits`, `GOOGLE_*` (including `IMAP_SYNC_INTERVAL_HOURS`'s `GOOGLE_SYNC_INTERVAL_HOURS` fallback and `self.google.validate()?`), `EXEMPT_LOCAL_GOOGLE_CALLBACK`, `GOOGLE_WRITES_ENABLED`, and `gmail_draft_id` from `EmailDraftRecord`.
+  - **Keep** `SecretStore` fallback reading `config.token_encryption_key` (`TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`) so live DB secrets (`caldav`, `mail`, `smtp`) continue decrypting; keep `RateLimitedCode` in `error.rs` (used by `UNLOCK_RATE_LIMITED`; remove unused `PreconditionRequiredCode`).
   - Verify `crates/api/src/middleware/csrf.rs` (`X-CareerOS-Client`) remains active and unchanged.
-- [ ] Create `crates/api/migrations/0016_drop_google_tables.sql`:
+- [ ] Create `crates/api/migrations/0017_drop_google_tables.sql` (`0016` is taken by `0016_onboarding.sql`):
   - `DROP TABLE IF EXISTS oauth_tokens;`
   - `DROP TABLE IF EXISTS outside_writes;`
-  - Rebuild leaf `email_drafts` without `gmail_draft_id`.
-  - Clean `sync_cursors` (`google_oauth_state`) and `settings` (`google_drive_*`, `drive_output_folder_name`).
-- [ ] Clean `docker-compose.yml`, `.env.example`, `e2e/run-local.sh` (remove `GOOGLE_*`, `TOKEN_ENCRYPTION_KEY`, `OUTSIDE_WRITE_*`, `GOOGLE_WRITES_ENABLED`).
-- **Tests:** Verify `0016` migration on a seeded database (preserving `email_drafts`, `mail_threads`, `jobs`, `applications`, `push_subscriptions`); verify `csrf.rs` still rejects missing `X-CareerOS-Client` and cross-site writes with `403`.
+  - Rebuild leaf `email_drafts` without `gmail_draft_id` (preserving columns, `ON DELETE CASCADE` FK to `applications`, and recreating `uq_email_drafts_application_id`).
+  - Clean `sync_cursors` (`google_oauth_state`) and `settings` (`google_drive_*`, `drive_output_folder_name`). Leave historical `sync_runs` (`'gmail_sync'`), `mail_threads` (`provider = 'gmail_legacy'`), and parent `applications.gmail_thread_id` untouched.
+- [ ] Clean `docker-compose.yml`, `.env.example`, `e2e/run-local.sh` (remove `GOOGLE_*`, `OUTSIDE_WRITE_*`, `GOOGLE_WRITES_ENABLED`; document `SECRETS_KEY` while preserving `TOKEN_ENCRYPTION_KEY` env passthrough for existing live DBs).
+- **Tests:** Verify `0017` migration on a seeded database (preserving `email_drafts`, `mail_threads`, `jobs`, `applications`, `push_subscriptions`); update `db.rs`, `routes/auth.rs`, `routes/jobs.rs`, `lib.rs`; verify `csrf.rs` still rejects missing `X-CareerOS-Client` and cross-site writes with `403`.
 - **Verify:** Rust checks + OpenAPI export + `cargo audit` + `docker compose config`.
 
 ### Task B2: Frontend & E2E Final Google Teardown
 - [ ] Start with `npx -y modern-web-guidance@latest search "settings connections cleanup"`.
-- [ ] Delete `web/src/components/GoogleAuthPill.tsx`, `web/src/components/GoogleSyncPanel.tsx`, `web/src/features/settings/connections/GoogleCard.tsx`, `OutsideWritesCard.tsx`, `outsideWrites.ts`, `google.ts`, `api.ts` (Google-only hooks), `web/src/__tests__/confirmedWrite.test.ts`, `web/src/__tests__/commuteAndAuth.test.tsx`, and `e2e/specs/outside-writes.spec.ts`.
-- [ ] Update `web/src/components/AppShell.tsx`, `AlertBanner.tsx`, `StatusFooter.tsx`, `CommandPalette.tsx` (remove stale `"Sync Google"` command), `paletteTargets.ts` (`settings-mail-alerts`), `web/src/features/settings/SettingsView.tsx`, and `ConnectionsSection.tsx` (remove `GoogleCallbackNotice`, `GoogleCard`, `OutsideWritesCard`; retain `CaldavCard`, `MailCard`, `AlertsCard`).
-- [ ] Remove `confirmedWrite` / `newIdempotencyKey` from `web/src/api/core.ts` (keep `'X-CareerOS-Client': 'web'`); add `web/src/__tests__/apiCore.test.ts` testing `X-CareerOS-Client` header injection.
-- [ ] Clean `web/src/api/client.ts`, `queries.ts`, `types.ts`, `demoData.ts` of all Google auth/sync/error helpers.
-- [ ] Update `e2e/specs/unit-10-files-mobile.spec.ts` (remove any leftover `/api/auth/google/*` mocks) and regenerate `web/src/__tests__/fixtures/*.json`.
+- [ ] Delete `web/src/components/GoogleAuthPill.tsx`, `web/src/components/GoogleSyncPanel.tsx`, `web/src/features/settings/connections/GoogleCard.tsx`, `GoogleCallbackNotice.tsx`, `OutsideWritesCard.tsx`, `outsideWrites.ts`, `google.ts`, `api.ts`, `web/src/__tests__/confirmedWrite.test.ts` (replace with `apiCore.test.ts`), and `web/src/__tests__/commuteAndAuth.test.tsx`.
+- [ ] Update `web/src/components/AppShell.tsx`, `AlertBanner.tsx`, `StatusFooter.tsx`, `CommandPalette.tsx` (remove `"Sync Google"` and `"google"` keyword), `paletteTargets.ts` (`settings-google`), `web/src/features/settings/SettingsView.tsx`, and `ConnectionsSection.tsx` (retain `CaldavCard`, `MailCard`, `AlertsCard`).
+- [ ] Remove `confirmedWrite` / `newIdempotencyKey` from `web/src/api/core.ts` and `saveEmailDraft` in `client.ts` (keep `'X-CareerOS-Client': 'web'`); add `web/src/__tests__/apiCore.test.ts` testing `X-CareerOS-Client` header injection.
+- [ ] Clean `web/src/api/client.ts`, `queries.ts`, `types.ts`, `demoData.ts`, and `web/src/features/job/activity/api.ts` of Google OAuth/sync/error helpers (`describeGoogleError`, `GoogleAuth*Response`).
+- [ ] Update `web/src/__tests__/primitivesAndShell.test.tsx`, `profilePanel.test.tsx`, and `workspace.test.tsx` to drop Google OAuth mocks and props.
+- [ ] **E2E cleanup without losing Mail Draft coverage:** move the two Apple Mail Draft tests from `e2e/specs/outside-writes.spec.ts` into `e2e/specs/alerts-mail.spec.ts` (or `e2e/specs/mail-drafts.spec.ts`) dropping `outside-writes` checks, then delete `e2e/specs/outside-writes.spec.ts`; remove `/api/auth/google/*` mocks and the Google card test from `e2e/specs/unit-10-files-mobile.spec.ts` and point the density test button locator to `settings-caldav-card`; rename `mockGoogle` / `unit3-google-` in `e2e/specs/unit-9-today.spec.ts` & `unit-3-activity.spec.ts`; regenerate `web/src/__tests__/fixtures/*.json`.
 - **Verify:**
   ```bash
   cd web && npm run typecheck && npm test && npm run build
@@ -164,9 +166,9 @@
   End PR with `### Modern Web Guidance`.
 
 ### Task B3: Documentation Sync & Archive
-- [ ] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `README.md`, `project/evolution.md`, and `project/STATE.md` to reflect pure self-hosted/Apple-native state with zero Google dependencies.
-- [ ] Run `rg` sweep for leftover `GOOGLE_`, `TOKEN_ENCRYPTION_KEY`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
-- [ ] Verify full CI Gate (`rust`, `web`, `docker-app`, `security` gitleaks) and run `project-verify-archive`.
+- [ ] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/adr/ADR-013-onboarding-and-secrets.md`, `README.md`, `project/evolution.md`, and `project/STATE.md` to reflect zero Google dependencies (keeping EVO-29 `SECRETS_KEY` / fallback docs).
+- [ ] Run `rg` sweep for leftover `GOOGLE_`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens`, `google_auth`, `confirm.rs` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
+- [ ] Verify full CI Gate (`rust`, `web`, `e2e`, `docker-app`, `security`) and run `project-verify-archive`.
 
 ---
 
@@ -209,3 +211,4 @@ Test on a real iPhone running current iOS Safari against the tailnet HTTPS URL (
 - **Deviation (acceptance 7, `Kind::Draft`):** `outside_writes::Kind::Draft` and `OUTSIDE_WRITE_LIMIT_DRAFTS` were left in place. Drafts no longer call `outside_writes`, but about 20 of that module's tests and the Settings "Writes to Google" card still use the kind, and EVO-27b deletes the whole module (B1/B2). Removing it in 27a would mean rewriting tests that 27b then deletes. Until 27b, the card still lists a "Gmail drafts" limit that nothing uses.
 - **Deviation (docs):** `docs/trust.md`, `architecture.md`, `glossary.md` and `README.md` got the 27a additions (IMAP, Web Push, digest, `VALARM`) in the A6 PR. Removing the remaining Google text stays in B3.
 - **Follow-up (high-fit alerts):** matches alert only for jobs created in the last 7 days and updated in the last 48 hours, at most 5 per kind per run, once per job ever (`highfit:<job_id>`). Keying alerts to the hourly batch's own scored set, as the spec words it, would need a scored-at timestamp on `jobs`.
+- **EVO-27a real-device check (2026-12-03):** Owner completed live iOS Safari PWA Web Push checklist, digest test send, and Light/Dark review against live deploy `472c2db`. Phase 2 (`EVO-27b`) amended 2026-12-03 after auditing post-EVO-29/31 callers (`crypto.rs`/`secrets.rs`/`aes-gcm`/`RateLimitedCode`/Mail Draft E2E preservation, `0017` migration number, `GOOGLE_CALLBACK_PATH` removal, and `TOKEN_ENCRYPTION_KEY` fallback).
