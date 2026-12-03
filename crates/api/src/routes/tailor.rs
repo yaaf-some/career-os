@@ -1220,7 +1220,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tailor_generates_persists_run_without_google_and_hydrates_job_detail() {
+    async fn tailor_generates_persists_run_and_hydrates_job_detail() {
         let profile_dir = synthetic_profile_dir();
         let st = build_state(Arc::new(MockAiProvider), profile_dir.clone()).await;
 

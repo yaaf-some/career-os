@@ -1,7 +1,5 @@
-use std::net::SocketAddr;
-
 use axum::{
-    extract::{ConnectInfo, Request, State},
+    extract::{Request, State},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -10,7 +8,6 @@ use crate::{error::AppError, state::AppState};
 
 /// The default identity header (`AUTH_USER_HEADER` unset).
 pub const TAILSCALE_USER_HEADER: &str = crate::config::DEFAULT_AUTH_USER_HEADER;
-pub const GOOGLE_CALLBACK_PATH: &str = "/api/auth/google/callback";
 
 /// Paths that need no login: liveness and readiness probes.
 fn is_probe(path: &str) -> bool {
@@ -31,25 +28,12 @@ pub async fn auth_user_middleware(
         return next.run(req).await;
     }
 
-    let remote_loopback = req
-        .extensions()
-        .get::<ConnectInfo<SocketAddr>>()
-        .map(|ci| ci.0.ip().is_loopback())
-        .unwrap_or(false);
     let login = req
         .headers()
         .get(&state.config.auth_user_header)
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|s| !s.is_empty());
-
-    if path == GOOGLE_CALLBACK_PATH
-        && login.is_none()
-        && state.config.google.exempt_local_callback
-        && remote_loopback
-    {
-        return next.run(req).await;
-    }
 
     let Some(login) = login else {
         return AppError::Unauthorized(format!("missing {} header", state.config.auth_user_header))

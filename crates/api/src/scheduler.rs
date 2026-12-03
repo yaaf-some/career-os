@@ -363,68 +363,6 @@ pub async fn run_mail_sync(state: &AppState) -> Result<SyncRunRecord, AppError> 
     Ok(run)
 }
 
-/// Runs one Google sync (legacy no-op until EVO-27b teardown) and records it in
-/// `sync_runs`. Returns 409 `SYNC_IN_PROGRESS` if another sync holds the lock.
-pub async fn run_google_sync(state: &AppState) -> Result<SyncRunRecord, AppError> {
-    let Ok(_guard) = state.sync_lock.try_lock() else {
-        return Err(AppError::ConflictCode(
-            "SYNC_IN_PROGRESS",
-            "a Google sync is already running".into(),
-        ));
-    };
-
-    let run_id = new_id();
-    sqlx::query(
-        "INSERT INTO sync_runs (id, run_type, status, started_at) VALUES (?1, 'gmail_sync', 'running', ?2)",
-    )
-    .bind(&run_id)
-    .bind(now_iso())
-    .execute(&state.pool)
-    .await?;
-
-    match state.sync_google_workspace().await {
-        Ok((gmail_count, cal_count)) => {
-            let meta = serde_json::json!({
-                "gmail_threads": gmail_count,
-                "calendar_events": cal_count
-            })
-            .to_string();
-            sqlx::query(
-                "UPDATE sync_runs SET status = 'succeeded', items_fetched = ?1, meta_json = ?2, finished_at = ?3 WHERE id = ?4",
-            )
-            .bind(gmail_count + cal_count)
-            .bind(meta)
-            .bind(now_iso())
-            .bind(&run_id)
-            .execute(&state.pool)
-            .await?;
-        }
-        Err(err) => {
-            sqlx::query(
-                "UPDATE sync_runs SET status = 'failed', error_message = ?1, finished_at = ?2 WHERE id = ?3",
-            )
-            .bind(err.to_string())
-            .bind(now_iso())
-            .bind(&run_id)
-            .execute(&state.pool)
-            .await?;
-            tracing::warn!(error = %err, "google workspace sync failed");
-        }
-    }
-
-    let run = sqlx::query_as::<_, SyncRunRecord>(
-        r#"
-        SELECT id, run_type, status, items_fetched, items_ingested, items_filtered,
-               items_errored, meta_json, error_message, started_at, finished_at
-        FROM sync_runs WHERE id = ?1
-        "#,
-    )
-    .bind(&run_id)
-    .fetch_one(&state.pool)
-    .await?;
-    Ok(run)
-}
-
 /// Hourly triage scoring of pending jobs on the local model (skipped when AI
 /// is off). When the model is down or busy the run ends `partial` and the
 /// jobs stay `pending_scoring` for the next hour.

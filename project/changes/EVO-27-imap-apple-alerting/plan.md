@@ -133,20 +133,20 @@
 - **Pre-flight check:** Confirm EVO-25, EVO-26, EVO-27a, EVO-29, and EVO-31 are on `main`, and verify live `integration_config` key source (`SECRETS_KEY`, `TOKEN_ENCRYPTION_KEY`, or `{DATA_DIR}/secrets.key` — never drop decryption support for live sealed secrets).
 
 ### Task B1: Backend Google OAuth, `outside_writes`, and `confirm.rs` Removal
-- [ ] Delete `crates/api/src/integrations/google_auth.rs`, `crates/api/src/outside_writes.rs`, and `crates/api/src/middleware/confirm.rs` (**keep** `crates/api/src/crypto.rs`, `crates/api/src/secrets.rs`, and `aes-gcm` for EVO-29 `integration_config`).
-- [ ] Update `crates/api/src/integrations/mod.rs`, `middleware/mod.rs`, `routes/mod.rs`.
-- [ ] Update `crates/api/src/middleware/auth.rs`: remove `GOOGLE_CALLBACK_PATH` (`/api/auth/google/callback`) and the `exempt_local_callback` auth bypass.
-- [ ] Update `crates/api/src/routes/auth.rs`: delete `/api/auth/google/*` handlers and schemas; update `MeResponse` to remove `google_connected`; update `openapi.rs` tag description.
-- [ ] Update `crates/api/src/routes/workspace.rs`, `scheduler.rs`, `state.rs`, `main.rs`, `config.rs`, `error.rs`, `routes/jobs.rs`, `lib.rs`, `routes/tailor.rs`:
+- [x] Delete `crates/api/src/integrations/google_auth.rs`, `crates/api/src/outside_writes.rs`, and `crates/api/src/middleware/confirm.rs` (**keep** `crates/api/src/crypto.rs`, `crates/api/src/secrets.rs`, and `aes-gcm` for EVO-29 `integration_config`).
+- [x] Update `crates/api/src/integrations/mod.rs`, `middleware/mod.rs`, `routes/mod.rs`.
+- [x] Update `crates/api/src/middleware/auth.rs`: remove `GOOGLE_CALLBACK_PATH` (`/api/auth/google/callback`) and the `exempt_local_callback` auth bypass.
+- [x] Update `crates/api/src/routes/auth.rs`: delete `/api/auth/google/*` handlers and schemas; update `MeResponse` to remove `google_connected`; update `openapi.rs` tag description.
+- [x] Update `crates/api/src/routes/workspace.rs`, `scheduler.rs`, `state.rs`, `main.rs`, `config.rs`, `error.rs`, `routes/jobs.rs`, `lib.rs`, `routes/tailor.rs`:
   - Remove `AppState.cipher`, Google `TokenCipher` init in `main.rs`, `AppState.sync_lock`, `AppState.google_userinfo_url`, `google_access_token`, `POST /api/sync/google`, `sync_google_workspace`, `sync_google_now`, `run_google_sync`, `GoogleConfig`, `OutsideWriteLimits`, `GOOGLE_*` (including `IMAP_SYNC_INTERVAL_HOURS`'s `GOOGLE_SYNC_INTERVAL_HOURS` fallback and `self.google.validate()?`), `EXEMPT_LOCAL_GOOGLE_CALLBACK`, `GOOGLE_WRITES_ENABLED`, and `gmail_draft_id` from `EmailDraftRecord`.
   - **Keep** `SecretStore` fallback reading `config.token_encryption_key` (`TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`) so live DB secrets (`caldav`, `mail`, `smtp`) continue decrypting; keep `RateLimitedCode` in `error.rs` (used by `UNLOCK_RATE_LIMITED`; remove unused `PreconditionRequiredCode`).
   - Verify `crates/api/src/middleware/csrf.rs` (`X-CareerOS-Client`) remains active and unchanged.
-- [ ] Create `crates/api/migrations/0017_drop_google_tables.sql` (`0016` is taken by `0016_onboarding.sql`):
+- [x] Create `crates/api/migrations/0017_drop_google_tables.sql` (`0016` is taken by `0016_onboarding.sql`):
   - `DROP TABLE IF EXISTS oauth_tokens;`
   - `DROP TABLE IF EXISTS outside_writes;`
   - Rebuild leaf `email_drafts` without `gmail_draft_id` (preserving columns, `ON DELETE CASCADE` FK to `applications`, and recreating `uq_email_drafts_application_id`).
   - Clean `sync_cursors` (`google_oauth_state`) and `settings` (`google_drive_*`, `drive_output_folder_name`). Leave historical `sync_runs` (`'gmail_sync'`), `mail_threads` (`provider = 'gmail_legacy'`), and parent `applications.gmail_thread_id` untouched.
-- [ ] Clean `docker-compose.yml`, `.env.example`, `e2e/run-local.sh` (remove `GOOGLE_*`, `OUTSIDE_WRITE_*`, `GOOGLE_WRITES_ENABLED`; document `SECRETS_KEY` while preserving `TOKEN_ENCRYPTION_KEY` env passthrough for existing live DBs).
+- [x] Clean `docker-compose.yml`, `.env.example`, `e2e/run-local.sh` (remove `GOOGLE_*`, `OUTSIDE_WRITE_*`, `GOOGLE_WRITES_ENABLED`; document `SECRETS_KEY` while preserving `TOKEN_ENCRYPTION_KEY` env passthrough for existing live DBs).
 - **Tests:** Verify `0017` migration on a seeded database (preserving `email_drafts`, `mail_threads`, `jobs`, `applications`, `push_subscriptions`); update `db.rs`, `routes/auth.rs`, `routes/jobs.rs`, `lib.rs`; verify `csrf.rs` still rejects missing `X-CareerOS-Client` and cross-site writes with `403`.
 - **Verify:** Rust checks + OpenAPI export + `cargo audit` + `docker compose config`.
 

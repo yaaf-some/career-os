@@ -37,7 +37,7 @@ pub enum AppError {
     #[error("conflict: {0}")]
     Conflict(String),
 
-    /// 409 with a specific machine-readable code (e.g. `GOOGLE_NOT_CONNECTED`).
+    /// 409 with a specific machine-readable code (e.g. `MAIL_NOT_CONFIGURED`).
     #[error("{1}")]
     ConflictCode(&'static str, String),
 
@@ -54,13 +54,9 @@ pub enum AppError {
     #[error("rate limited: {0}")]
     RateLimited(String),
 
-    /// 429 with a specific machine-readable code (e.g. `OUTSIDE_WRITE_LIMIT`).
+    /// 429 with a specific machine-readable code (e.g. `UNLOCK_RATE_LIMITED`).
     #[error("{1}")]
     RateLimitedCode(&'static str, String),
-
-    /// 428 with a specific machine-readable code (e.g. `CONFIRM_REQUIRED`).
-    #[error("{1}")]
-    PreconditionRequiredCode(&'static str, String),
 
     #[error("upstream timed out: {0}")]
     GatewayTimeout(String),
@@ -91,7 +87,6 @@ impl AppError {
             Self::ServiceUnavailableCode(code, _) => (StatusCode::SERVICE_UNAVAILABLE, code),
             Self::RateLimited(_) => (StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED"),
             Self::RateLimitedCode(code, _) => (StatusCode::TOO_MANY_REQUESTS, code),
-            Self::PreconditionRequiredCode(code, _) => (StatusCode::PRECONDITION_REQUIRED, code),
             Self::GatewayTimeout(_) => (StatusCode::GATEWAY_TIMEOUT, "GATEWAY_TIMEOUT"),
             Self::Config(_) => (StatusCode::INTERNAL_SERVER_ERROR, "CONFIG_ERROR"),
             Self::Database(_) => (StatusCode::INTERNAL_SERVER_ERROR, "DATABASE_ERROR"),

@@ -1,4 +1,4 @@
-//! Today view, manual Google sync and manual thread linking (JOB-6).
+//! Today view and manual thread linking (JOB-6).
 //! Responses are camelCase; job rows inside them use the API job shape
 //! (`JobRecord`), which the web maps with `web/src/api/jobs.ts`.
 
@@ -17,12 +17,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     error::AppError,
-    integrations::google_auth::load_google_token_row,
-    routes::{
-        jobs::{JobRecord, JOB_COLUMNS},
-        settings::SyncRunRecord,
-    },
-    scheduler::run_google_sync,
+    routes::jobs::{JobRecord, JOB_COLUMNS},
     state::AppState,
 };
 
@@ -316,25 +311,6 @@ pub async fn get_today(
     let now = Utc::now();
     let day_end = parse_day_end(params.day_end.as_deref(), now)?;
     Ok(Json(build_today(&state.pool, now, day_end).await?))
-}
-
-#[utoipa::path(
-    post,
-    path = "/api/sync/google",
-    responses(
-        (status = 200, description = "Ran one Gmail/Calendar sync; the recorded run", body = SyncRunRecord),
-        (status = 409, description = "GOOGLE_NOT_CONNECTED or SYNC_IN_PROGRESS", body = crate::error::ErrorResponse)
-    ),
-    tag = "settings"
-)]
-pub async fn sync_google_now(UserState(state): UserState) -> Result<Json<SyncRunRecord>, AppError> {
-    if state.cipher.is_none() || load_google_token_row(&state.pool).await?.is_none() {
-        return Err(AppError::ConflictCode(
-            "GOOGLE_NOT_CONNECTED",
-            "Google is not connected; connect it in Settings first".into(),
-        ));
-    }
-    Ok(Json(run_google_sync(&state).await?))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -657,7 +633,6 @@ pub(crate) mod tests {
 pub fn router() -> axum::Router<AppState> {
     axum::Router::new()
         .route("/api/today", axum::routing::get(get_today))
-        .route("/api/sync/google", axum::routing::post(sync_google_now))
         .route(
             "/api/mail-threads/{id}/application",
             axum::routing::put(link_thread),
@@ -669,7 +644,6 @@ pub fn router() -> axum::Router<AppState> {
 #[derive(utoipa::OpenApi)]
 #[openapi(paths(
     get_today,
-    sync_google_now,
     link_thread,
     followups::complete_follow_up,
     momentum::get_momentum,
