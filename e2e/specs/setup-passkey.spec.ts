@@ -125,6 +125,33 @@ test('a phone sets up a passkey, then unlock gates the settings', async ({ page 
   expect(after).not.toContain(planted);
   const unlockedAgain = await (await page.request.get('/api/setup/status')).json();
   expect(unlockedAgain.unlocked).toBe(true);
+
+  // Unlock-expiry + Alerts edit sheet: a stale/expired unlock cookie is rejected with
+  // 401 UNLOCK_REQUIRED, re-prompts for the passkey over the open Alerts sheet, and succeeds.
+  await page.goto('/settings?edit=alerts');
+  const alertsSheet = page.getByRole('dialog', { name: 'Push alerts' });
+  await expect(alertsSheet).toBeVisible();
+  await page.context().clearCookies({ name: 'career_os_unlock' });
+  await page.context().addCookies([
+    {
+      name: 'career_os_unlock',
+      value: 'expired-session-token-0000',
+      url: `http://localhost:${port}/`,
+    },
+  ]);
+  const expiredStatus = await (await page.request.get('/api/setup/status')).json();
+  expect(expiredStatus).toMatchObject({ unlocked: false, unlockSecondsLeft: 0 });
+
+  await alertsSheet.getByLabel('Contact address').fill('alerts@example.com');
+  await alertsSheet.getByRole('button', { name: 'Generate alert keys' }).click();
+  const reconfirm = page.getByRole('dialog', { name: 'Confirm it is you' });
+  await expect(reconfirm).toBeVisible();
+  await reconfirm.getByRole('button', { name: 'Use passkey' }).click();
+  await expect(reconfirm).toBeHidden();
+  await expect(page.getByText('Alert keys created')).toBeVisible();
+  await expect(page).not.toHaveURL(/edit=/);
+  const alertsAfter = await (await page.request.get('/api/alerts/status')).json();
+  expect(alertsAfter.vapidConfigured).toBe(true);
 });
 
 test('desktop opens an edit sheet from a link and closes it with Escape', async ({ page }, testInfo) => {

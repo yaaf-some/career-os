@@ -149,6 +149,7 @@ export function AlertsCard() {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <EditButton target="alerts" configured={data.vapidConfigured} />
                   {support === 'supported' && data.vapidConfigured && subscribed ? (
                     <Button size="sm" variant="secondary" disabled={busy} onClick={() => void disable()}>
                       Turn off

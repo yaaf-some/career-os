@@ -219,7 +219,8 @@ describe('AlertsCard', () => {
     expect(await screen.findByText('Not configured')).toBeTruthy();
     expect(screen.queryByText(/\.env|VAPID|SMTP_/)).toBeNull();
     expect(screen.getByRole('link', { name: 'setup' }).getAttribute('href')).toBe('/setup');
-    expect(screen.queryByRole('button', { name: 'Set up alerts' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Set up alerts' }));
+    expect(open).toHaveBeenLastCalledWith('alerts');
     fireEvent.click(screen.getByRole('button', { name: 'Set up morning email' }));
     expect(open).toHaveBeenLastCalledWith('digest');
   });

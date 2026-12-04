@@ -1,19 +1,17 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-12-04 · **Main:** EVO-27b complete (#137 B1, #140 B2, B3 docs/archive) + #141 (`app.trivyignore`). **Live:** `472c2db` (recreated with `DATA_DIR=./data` mount; ready for `scripts/deploy.sh --slug evo27b` when owner confirms).
+**Last updated:** 2026-12-04 · **Main:** EVO-27b complete (#137/#140/#142), #136/#138/#139 merged, EVO-29 P5c follow-ups complete. **Live:** `472c2db` (recreated with `DATA_DIR=./data` mount; ready for `scripts/deploy.sh --slug evo27b` when owner confirms).
 **Host:** M2 Mac mini (16 GB, arm64) running OrbStack (`fnm` default `v26.13.1` matching Dockerfile; native macOS only for Metal GPU inference or host bridges).
 
 ## Current Focus
 
-- **Shipped (2026-12-04):** EVO-27b complete (zero Google OAuth / `outside_writes` / `confirm.rs` dependencies remain; archived to `project/changes/archive/EVO-27-imap-apple-alerting/`); consolidated candidate data in gitignored `./data/` (`DATA_DIR=./data`); closed obsolete PR #69.
-- **Next:** merge #136 (EVO-17 proposal) + Dependabot #138/#139, then EVO-29 P5c follow-ups (Alerts edit sheet in Settings + unlock-expiry E2E coverage).
-- **Backlog, each needing owner go-ahead:** EVO-18 PR 4/5 → EVO-11 (confirm approval) → EVO-28 (new spec).
+- **Shipped (2026-12-04):** EVO-27b complete (zero Google OAuth / `outside_writes` / `confirm.rs` dependencies remain; archived to `project/changes/archive/EVO-27-imap-apple-alerting/`); consolidated candidate data in gitignored `./data/` (`DATA_DIR=./data`); merged #136 (EVO-17 proposal), #138 (`lucide-react`), #139 (`sha2`), and #141 (`app.trivyignore`); closed obsolete PR #69; shipped EVO-29 P5c follow-ups (Alerts edit sheet `/settings?edit=alerts` + unlock-expiry E2E coverage).
+- **Next deploy:** run `bash scripts/deploy.sh --slug evo27b` from clean `main` when ready to ship EVO-27b + EVO-29 P5c Alerts sheet to the live container.
+- **Backlog, each needing owner go-ahead:** EVO-17 (Chrome DevTools test pyramid) → EVO-18 PR 4/5 → EVO-11 (confirm approval) → EVO-28 (new spec).
 
 ## Open PRs
 
-- **#136 (EVO-17 Chrome DevTools proposal):** green on `local-ci/gate`; refresh & merge.
-- **#138 (`lucide-react`), #139 (`sha2`):** Dependabot PRs; refresh, gate & merge.
-- **Closed 2026-12-04:** #69 (`EVO-10c ai-bench`, no longer relevant).
+- None (closed #69 and merged #136/#138/#139 on 2026-12-04).
 
 ## Owner-only
 
