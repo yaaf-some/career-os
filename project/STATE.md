@@ -1,13 +1,13 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-12-04 · **Main:** EVO-27b complete (#137/#140/#142), #136/#138/#139 merged, EVO-29 P5c follow-ups complete. **Live:** `472c2db` (recreated with `DATA_DIR=./data` mount; ready for `scripts/deploy.sh --slug evo27b` when owner confirms).
+**Last updated:** 2026-12-04 · **Main:** EVO-27b archived, #136/#138/#139 merged, EVO-29 P5c Alerts sheet + unlock-expiry E2E, EVO-17 PR 1 (`scripts/devtools.sh`), EVO-18 PR 4 (ATS index + board probe) & PR 5 (Discovered web queue). **Live:** `472c2db` (mounted to `./data`; ready for `scripts/deploy.sh --slug evo27b-evo18` when owner confirms).
 **Host:** M2 Mac mini (16 GB, arm64) running OrbStack (`fnm` default `v26.13.1` matching Dockerfile; native macOS only for Metal GPU inference or host bridges).
 
 ## Current Focus
 
-- **Shipped (2026-12-04):** EVO-27b complete (zero Google OAuth / `outside_writes` / `confirm.rs` dependencies remain; archived to `project/changes/archive/EVO-27-imap-apple-alerting/`); consolidated candidate data in gitignored `./data/` (`DATA_DIR=./data`); merged #136 (EVO-17 proposal), #138 (`lucide-react`), #139 (`sha2`), and #141 (`app.trivyignore`); closed obsolete PR #69; shipped EVO-29 P5c follow-ups (Alerts edit sheet `/settings?edit=alerts` + unlock-expiry E2E coverage).
-- **Next deploy:** run `bash scripts/deploy.sh --slug evo27b` from clean `main` when ready to ship EVO-27b + EVO-29 P5c Alerts sheet to the live container.
-- **Backlog, each needing owner go-ahead:** EVO-17 (Chrome DevTools test pyramid) → EVO-18 PR 4/5 → EVO-11 (confirm approval) → EVO-28 (new spec).
+- **Shipped (2026-12-04):** EVO-27b complete & archived; merged #136/#138/#139/#141; EVO-29 P5c Alerts edit sheet (`/settings?edit=alerts`) + unlock-expiry E2E; EVO-17 PR 1 (`scripts/lib/node26.sh`, `scripts/devtools.sh`, `scripts/devtools.test.sh`); EVO-18 PR 4 (`ats_index.rs` + `probe.rs`) & PR 5 (`DiscoveredSection` web queue).
+- **Next deploy:** run `bash scripts/deploy.sh --slug evo27b-evo18` from clean `main` when ready to ship to the live container.
+- **Remaining backlog:** EVO-17 PR 2–3 (migrate `e2e/` from Playwright to Vitest + `puppeteer-core`, docs/archive), EVO-18 PR 6+ (waits on EVO-8 posting guard), EVO-11 (needs owner decisions on `project/changes/EVO-11-fit-gates/spec.md`), EVO-28 (needs new spec).
 
 ## Open PRs
 

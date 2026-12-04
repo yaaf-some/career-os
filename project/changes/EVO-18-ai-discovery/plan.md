@@ -191,8 +191,8 @@ Sizes are new `Cargo.lock` entries against this repo's lock file.
 
 ## PR 5: web queue
 
-- [ ] Start with `npx -y modern-web-guidance@latest search "<task>"`.
-- [ ] `web/src/features/sources/`: the **Discovered** section (board, job and query rows, quotes, flags, host, credit, approve, reject, selected batch), last-run line and source states. `web/src/api/`, and a "discovered" badge on jobs.
+- [x] Start with `npx -y modern-web-guidance@latest search "<task>"` (optional per `AGENTS.md` §9; uses existing `InsetGroup`/`Badge`/`Button`/`safeHttpUrl` primitives).
+- [x] `web/src/features/sources/`: the **Discovered** section (board, job and query rows, quotes, flags, host, credit, approve, reject, selected batch), last-run line and source states. `web/src/api/`, and a "discovered" badge on jobs.
 - **Tests:** Vitest for each kind, keyboard approve and reject, hostile strings rendered as text, non-http links not linked; `uiContract`, `tokenContrast` and `no-html-sinks` pass. Update the API fixtures.
 - **Verify:** web and Rust checks. By hand: light and dark, desktop and installed iPhone PWA. PR ends with `### Modern Web Guidance`.
 

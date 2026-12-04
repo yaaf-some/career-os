@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, Empty, Input, Notice, PageHeader, Skeleton } from '@/components/ui';
 import { useRunningScans, useScan, useSources, type ScanOutcome, type Source } from './api';
 import { plainScanError } from './describe';
+import { DiscoveredSection } from './DiscoveredSection';
 import { FilteredList } from './FilteredList';
 import { SearchPresets } from './SearchPresets';
 import { SourceCard } from './SourceCard';
@@ -106,6 +107,10 @@ export function SourcesView({ onOpenJob }: { onOpenJob?: (jobId: string) => void
             <p className="text-center text-xs text-muted">No board matches.</p>
           ) : null}
         </section>
+      ) : null}
+
+      {query.isSuccess ? (
+        <DiscoveredSection onOpenJob={onOpenJob} />
       ) : null}
 
       {query.isSuccess ? (
