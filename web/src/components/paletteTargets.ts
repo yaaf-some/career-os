@@ -24,7 +24,6 @@ export const SECTIONS = [
   { page: '/ai', id: 'ai-tabs', label: 'AI: Routing, tuning and activity', keywords: 'routing fallback standing instructions grounding cache status' },
   { page: '/settings', id: 'settings-caldav', label: 'Settings: Apple Calendar & Reminders (CalDAV)', keywords: 'caldav radicale apple calendar reminders sync ios macos' },
   { page: '/settings', id: 'settings-mail-alerts', label: 'Settings: Apple Mail and alerts', keywords: 'mail imap drafts push notifications alerts digest email ios' },
-  { page: '/settings', id: 'settings-google', label: 'Settings: Google account', keywords: 'oauth connect reconnect disconnect sync' },
 ] as const;
 
 /**

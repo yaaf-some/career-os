@@ -25,8 +25,6 @@ import {
 import { isDemoModeActive } from '@/api/client';
 import {
   useAiStatusQuery,
-  useGoogleAuthMutation,
-  useGoogleAuthStatusQuery,
   useHealthQuery,
 } from '@/api/queries';
 import { AlertBanner } from '@/components/AlertBanner';
@@ -35,7 +33,6 @@ import { shortcutLabel } from '@/components/shortcutLabel';
 import { QuickAddDialog } from '@/components/QuickAddDialog';
 import { StatusFooter } from '@/components/StatusFooter';
 import { Kbd, Sheet, SheetTitle } from '@/components/ui';
-import { goToGoogleSignIn } from '@/features/settings/connections/google';
 import { cn } from '@/lib/cn';
 
 export type NavPath = '/' | '/new' | '/saved' | '/profile' | '/sources' | '/ai' | '/settings';
@@ -111,8 +108,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const healthQuery = useHealthQuery();
   const aiStatusQuery = useAiStatusQuery();
-  const googleStatusQuery = useGoogleAuthStatusQuery();
-  const googleAuthMutation = useGoogleAuthMutation();
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -131,12 +126,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  const handleQuickReconnect = () => {
-    googleAuthMutation.mutate(undefined, {
-      onSuccess: (res) => goToGoogleSignIn(res.authUrl),
-    });
-  };
 
   const demoActive = Boolean(healthQuery.data?.demoMode) || isDemoModeActive();
 
@@ -194,7 +183,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <StatusFooter
             demoActive={demoActive}
             aiStatus={aiStatusQuery.data}
-            googleStatus={googleStatusQuery.data}
           />
         </aside>
 
@@ -214,10 +202,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </header>
 
           <AlertBanner
-            googleStatus={googleStatusQuery.data}
             aiStatus={aiStatusQuery.data}
-            isReconnecting={googleAuthMutation.isPending}
-            onReconnect={handleQuickReconnect}
           />
 
           <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-3 md:px-8 md:py-6 md:pb-8">

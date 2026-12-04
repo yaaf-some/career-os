@@ -10,10 +10,8 @@
 - **Linking:** Matching a synced mail thread or Calendar event to an application by company name and sender domain (`crates/api/src/sync/link.rs`). `link_source` is `auto` (recomputed each sync) or `manual` (set via `PUT /api/mail-threads/{id}/application`, never overwritten).
 - **project_doc_digests:** Local SQLite cache (`0013_live_docs_editor.sql`) storing a local AI summary digest (`digest_md`, `triage_digest`) keyed by project `slug` and file `source_sha256` from `${DATA_DIR}/profile/projects/<slug>.md`.
 - **scanner:** The isolated `node:26-alpine` sidecar container (`scanner.Dockerfile`, port `8081`) dedicated to deterministic job-portal fetching and liveness checks.
-- **Sync now / sync interval:** Google sync runs every `GOOGLE_SYNC_INTERVAL_HOURS` (default 12); Settings → Sync now calls `POST /api/sync/google`.
 - **targeting.yml:** Candidate targeting configuration in `${CAREER_OS_DATA_DIR}/profile/targeting.yml` defining target roles, YOE band, 4-dimension scoring weights, hard dealbreakers, boosts, and `scanner_filters` forwarded to `scanner`. Rules saved in the app replace it.
 - **App rules:** Targeting or skills saved from the app's forms (`profile_rules`, with revisions). They replace the matching YAML file.
-- **Linked Doc:** A Google Doc the app created from a profile file and now reads in its place (`profile_docs`).
 - **canonical_key:** A job's identity for deduplication, normally derived from its posting URL.
 - **New (was Triage):** The queue of newly found jobs you decide on, at `/new`. UI words are agreed in `docs/design/README.md` § Terminology.
 - **Save / Skip:** The two verdicts in New. Save puts the job in the Jobs stage (verdict stored as `shortlisted`, stage as `saved`). Applied is a pipeline stage set later.
@@ -31,11 +29,8 @@
 - **SECRETS_KEY / secrets.key:** Key source for sealing in-app connection secrets (`integration_config`) with AES-256-GCM (`TokenCipher`). `SecretStore` checks `SECRETS_KEY`, then `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`, else generates `{DATA_DIR}/secrets.key` (`0600`) on first secret save.
 - **Live integrations:** `LiveIntegrations` (`integrations/live.rs`) merges encrypted/plain in-app settings over `.env` (`App` > `Env` > `Unset`) and reloads without restarting when settings change.
 - **local-ci/gate (EVO-30):** Required commit status posted by the local Mac gate (`scripts/ci-local.sh`) and enforced by the `main` ruleset and `scripts/merge-pr.sh`.
-- **Outside write:** Anything the app creates outside itself in the user's accounts: a Google Doc, Gmail draft, Calendar event or Linear issue. Each is counted against a daily limit and recorded (`outside_writes`).
-- **Google write guard (JOB-16):** The checks every write to Google passes before any outside call: the confirm header (`X-CareerOS-Confirm`), the kill switch (`GOOGLE_WRITES_ENABLED`), the output folder, the repeat key (`Idempotency-Key`) and the hourly/daily limits.
-- **App tags:** Private Drive `appProperties` (`created_by=career-os`, `doc_type`, `job_id`) on every file the app creates, so reads can tell the app's output from the owner's own files.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
-- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 key used by `career-os-api` to encrypt legacy Google OAuth refresh/access tokens at rest in SQLite, and used as the fallback key for sealing `integration_config` secrets when `SECRETS_KEY` is unset (EVO-29).
+- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 fallback key kept for sealing `integration_config` secrets when `SECRETS_KEY` is unset (EVO-29 / EVO-27b).
 - **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (EVO-18). Hits expire after 90 days.
 - **Suggestion:** A job, board or search query that discovery proposes. It waits in the approval queue; only an approval adds it to `jobs` or `sources`, or lets the query run.
 - **Seed query:** A search built by code from the owner's targets file, which needs no approval. A model's query does.

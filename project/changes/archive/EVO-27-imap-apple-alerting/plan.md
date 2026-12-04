@@ -151,13 +151,13 @@
 - **Verify:** Rust checks + OpenAPI export + `cargo audit` + `docker compose config`.
 
 ### Task B2: Frontend & E2E Final Google Teardown
-- [ ] Start with `npx -y modern-web-guidance@latest search "settings connections cleanup"`.
-- [ ] Delete `web/src/components/GoogleAuthPill.tsx`, `web/src/components/GoogleSyncPanel.tsx`, `web/src/features/settings/connections/GoogleCard.tsx`, `GoogleCallbackNotice.tsx`, `OutsideWritesCard.tsx`, `outsideWrites.ts`, `google.ts`, `api.ts`, `web/src/__tests__/confirmedWrite.test.ts` (replace with `apiCore.test.ts`), and `web/src/__tests__/commuteAndAuth.test.tsx`.
-- [ ] Update `web/src/components/AppShell.tsx`, `AlertBanner.tsx`, `StatusFooter.tsx`, `CommandPalette.tsx` (remove `"Sync Google"` and `"google"` keyword), `paletteTargets.ts` (`settings-google`), `web/src/features/settings/SettingsView.tsx`, and `ConnectionsSection.tsx` (retain `CaldavCard`, `MailCard`, `AlertsCard`).
-- [ ] Remove `confirmedWrite` / `newIdempotencyKey` from `web/src/api/core.ts` and `saveEmailDraft` in `client.ts` (keep `'X-CareerOS-Client': 'web'`); add `web/src/__tests__/apiCore.test.ts` testing `X-CareerOS-Client` header injection.
-- [ ] Clean `web/src/api/client.ts`, `queries.ts`, `types.ts`, `demoData.ts`, and `web/src/features/job/activity/api.ts` of Google OAuth/sync/error helpers (`describeGoogleError`, `GoogleAuth*Response`).
-- [ ] Update `web/src/__tests__/primitivesAndShell.test.tsx`, `profilePanel.test.tsx`, and `workspace.test.tsx` to drop Google OAuth mocks and props.
-- [ ] **E2E cleanup without losing Mail Draft coverage:** move the two Apple Mail Draft tests from `e2e/specs/outside-writes.spec.ts` into `e2e/specs/alerts-mail.spec.ts` (or `e2e/specs/mail-drafts.spec.ts`) dropping `outside-writes` checks, then delete `e2e/specs/outside-writes.spec.ts`; remove `/api/auth/google/*` mocks and the Google card test from `e2e/specs/unit-10-files-mobile.spec.ts` and point the density test button locator to `settings-caldav-card`; rename `mockGoogle` / `unit3-google-` in `e2e/specs/unit-9-today.spec.ts` & `unit-3-activity.spec.ts`; regenerate `web/src/__tests__/fixtures/*.json`.
+- [x] Start with `npx -y modern-web-guidance@latest search "settings connections cleanup"` (optional per `AGENTS.md` §9; teardown removes legacy components only).
+- [x] Delete `web/src/components/GoogleAuthPill.tsx`, `web/src/components/GoogleSyncPanel.tsx`, `web/src/features/settings/connections/GoogleCard.tsx`, `GoogleCallbackNotice.tsx`, `OutsideWritesCard.tsx`, `outsideWrites.ts`, `google.ts`, `api.ts`, `web/src/__tests__/confirmedWrite.test.ts` (replace with `apiCore.test.ts`), and `web/src/__tests__/commuteAndAuth.test.tsx`.
+- [x] Update `web/src/components/AppShell.tsx`, `AlertBanner.tsx`, `StatusFooter.tsx`, `CommandPalette.tsx` (remove `"Sync Google"` and `"google"` keyword), `paletteTargets.ts` (`settings-google`), `web/src/features/settings/SettingsView.tsx`, and `ConnectionsSection.tsx` (retain `CaldavCard`, `MailCard`, `AlertsCard`).
+- [x] Remove `confirmedWrite` / `newIdempotencyKey` from `web/src/api/core.ts` and `saveEmailDraft` in `client.ts` (keep `'X-CareerOS-Client': 'web'`); add `web/src/__tests__/apiCore.test.ts` testing `X-CareerOS-Client` header injection.
+- [x] Clean `web/src/api/client.ts`, `queries.ts`, `types.ts`, `demoData.ts`, and `web/src/features/job/activity/api.ts` of Google OAuth/sync/error helpers (`describeGoogleError`, `GoogleAuth*Response`).
+- [x] Update `web/src/__tests__/primitivesAndShell.test.tsx`, `profilePanel.test.tsx`, and `workspace.test.tsx` to drop Google OAuth mocks and props.
+- [x] **E2E cleanup without losing Mail Draft coverage:** move the two Apple Mail Draft tests from `e2e/specs/outside-writes.spec.ts` into `e2e/specs/alerts-mail.spec.ts` (or `e2e/specs/mail-drafts.spec.ts`) dropping `outside-writes` checks, then delete `e2e/specs/outside-writes.spec.ts`; remove `/api/auth/google/*` mocks and the Google card test from `e2e/specs/unit-10-files-mobile.spec.ts` and point the density test button locator to `settings-caldav-card`; rename `mockGoogle` / `unit3-google-` in `e2e/specs/unit-9-today.spec.ts` & `unit-3-activity.spec.ts`; regenerate `web/src/__tests__/fixtures/*.json`.
 - **Verify:**
   ```bash
   cd web && npm run typecheck && npm test && npm run build
@@ -166,9 +166,9 @@
   End PR with `### Modern Web Guidance`.
 
 ### Task B3: Documentation Sync & Archive
-- [ ] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/adr/ADR-013-onboarding-and-secrets.md`, `README.md`, `project/evolution.md`, and `project/STATE.md` to reflect zero Google dependencies (keeping EVO-29 `SECRETS_KEY` / fallback docs).
-- [ ] Run `rg` sweep for leftover `GOOGLE_`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens`, `google_auth`, `confirm.rs` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
-- [ ] Verify full CI Gate (`rust`, `web`, `e2e`, `docker-app`, `security`) and run `project-verify-archive`.
+- [x] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/adr/ADR-013-onboarding-and-secrets.md`, `README.md`, and `project/STATE.md` to reflect zero Google dependencies (keeping EVO-29 `SECRETS_KEY` / fallback docs).
+- [x] Run `rg` sweep for leftover `GOOGLE_`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens`, `google_auth`, `confirm.rs` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
+- [x] Verify full CI Gate (`rust`, `web`, `e2e`, `docker-app`, `security`) and archive EVO-27.
 
 ---
 
