@@ -166,9 +166,9 @@
   End PR with `### Modern Web Guidance`.
 
 ### Task B3: Documentation Sync & Archive
-- [ ] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/adr/ADR-013-onboarding-and-secrets.md`, `README.md`, `project/evolution.md`, and `project/STATE.md` to reflect zero Google dependencies (keeping EVO-29 `SECRETS_KEY` / fallback docs).
-- [ ] Run `rg` sweep for leftover `GOOGLE_`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens`, `google_auth`, `confirm.rs` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
-- [ ] Verify full CI Gate (`rust`, `web`, `e2e`, `docker-app`, `security`) and run `project-verify-archive`.
+- [x] Update `docs/trust.md`, `docs/architecture.md`, `docs/glossary.md`, `docs/adr/ADR-013-onboarding-and-secrets.md`, `README.md`, and `project/STATE.md` to reflect zero Google dependencies (keeping EVO-29 `SECRETS_KEY` / fallback docs).
+- [x] Run `rg` sweep for leftover `GOOGLE_`, `X-CareerOS-Confirm`, `outside_writes`, `oauth_tokens`, `google_auth`, `confirm.rs` across `crates/`, `web/`, `e2e/`, `docker-compose.yml`, `.env.example`.
+- [x] Verify full CI Gate (`rust`, `web`, `e2e`, `docker-app`, `security`) and archive EVO-27.
 
 ---
 

@@ -49,5 +49,5 @@ The owner needed a phone-first setup flow that works from the installed iPhone P
 **Trade-offs and residual risks**
 
 - When no `SECRETS_KEY` or `TOKEN_ENCRYPTION_KEY` is set, `${DATA_DIR}/secrets.key` holds the sole decryption key; losing `${DATA_DIR}` without a copy renders sealed `integration_config` secrets unreadable (`Overrides.locked`) until re-entered.
-- `TOKEN_ENCRYPTION_KEY` remains accepted as a fallback key source until EVO-27b removes Google OAuth and formalizes key cleanup.
+- `TOKEN_ENCRYPTION_KEY` remains accepted as a fallback key source for existing live databases whose `integration_config` rows were sealed before `SECRETS_KEY` was introduced (Google OAuth itself was removed in EVO-27b).
 - The unsigned `.mobileconfig` endpoint necessarily transmits the sealed CalDAV app token to the authenticated, unlocked owner device over tailnet TLS (`Cache-Control: no-store`); iOS requires opening that download in Safari rather than inside the Home Screen PWA.
