@@ -10,15 +10,15 @@ Execute in small PRs (each gated cleanly by `scripts/ci-local.sh` and checked wi
 
 *(Note: Host already has `/Applications/Google Chrome.app` `158.0.8127.108`, `chrome-devtools-mcp@1.15.0`, and bundled skills in `~/.agents/skills/`.)*
 
-- [ ] **1.1 Extract `scripts/lib/node26.sh`:** move `pin_node_26_path` and `require_node_26` out of [scripts/ci-local.sh](../../../scripts/ci-local.sh) so `ci-local.sh` and `scripts/devtools.sh` share one tested Node 26 helper.
-- [ ] **1.2 Add `scripts/devtools.sh`:** bash 3.2 script wrapping `chrome-devtools` CLI (`1.15.0`) with:
+- [x] **1.1 Extract `scripts/lib/node26.sh`:** move `pin_node_26_path` and `require_node_26` out of [scripts/ci-local.sh](../../../scripts/ci-local.sh) so `ci-local.sh` and `scripts/devtools.sh` share one tested Node 26 helper.
+- [x] **1.2 Add `scripts/devtools.sh`:** bash 3.2 script wrapping `chrome-devtools` CLI (`1.15.0`) with:
   - Forced privacy/safety flags: `--isolated`, `--no-usage-statistics`, `--no-performance-crux`, `CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1`, `--categoryWebauthn=true`, `--categoryPwa=true`, `--redactNetworkHeaders=true`, plus `--executablePath` (`find_chrome_bin` supporting Google Chrome stable, Canary/Beta, or Playwright Chrome for Testing fallback).
   - Subcommands:
     - `doctor`: checks Node 26, `chrome-devtools`, Chrome binary, and runs `chrome-devtools status`.
     - `local [--port 18100] [--headed] [--no-seed] [--no-server] [--lighthouse] [--screenshots]`: refuses live ports (`8080`, `8787`), boots [e2e/run-local.sh](../../../e2e/run-local.sh) + [e2e/seed.sh](../../../e2e/seed.sh), tests `/readyz` + core routes in Desktop (`1280x800`) and Mobile (`390x844x2,mobile,touch`) + Light/Dark via `emulate`, verifies zero `list_console_messages --types error` and zero `cspviolationreport` requests, optional `lighthouse_audit`, always calls `stop` + kills server on `EXIT`.
     - `live [--url https://...] [--headed] [--screenshots]`: strictly read-only check against Tailscale `:8080` (`tailscale serve status --json`), tests `/readyz` + GET routes in Light/Dark & Desktop/Mobile with console/CSP error checks, prints zero job/email/PII strings, never clicks mutating controls.
     - `exec [--sessionId UUID] <chrome-devtools args...>`: interactive wrapper for agent-driven live tests and debugging.
-- [ ] **1.3 Add `scripts/devtools.test.sh` & update [scripts/ci-local.sh](../../../scripts/ci-local.sh):** test `find_chrome_bin`, `resolve_live_url`, live-port guards (`8080`/`8787`), safe flags forwarding, and fake `local`/`live` cleanup paths offline; run `scripts/*.test.sh` and `scripts/lib/*.sh` syntax checks in `check_scripts`.
+- [x] **1.3 Add `scripts/devtools.test.sh` & update [scripts/ci-local.sh](../../../scripts/ci-local.sh):** test `find_chrome_bin`, `resolve_live_url`, live-port guards (`8080`/`8787`), safe flags forwarding, and fake `local`/`live` cleanup paths offline; run `scripts/*.test.sh` and `scripts/lib/*.sh` syntax checks in `check_scripts`.
 - **Verify:** `bash -n scripts/*.sh scripts/lib/*.sh`, `scripts/ci-local.test.sh`, `scripts/devtools.test.sh`, `scripts/devtools.sh doctor`, real `scripts/queue.sh bash scripts/devtools.sh local --screenshots`, real `bash scripts/devtools.sh live --screenshots`, `scripts/pii-scan.sh origin/main`.
 
 ---
