@@ -14,7 +14,6 @@ import type {
 export const queryKeys = {
   healthz: ['healthz'] as const,
   aiStatus: ['ai', 'status'] as const,
-  googleAuthStatus: ['auth', 'google', 'status'] as const,
   today: ['today'] as const,
   jobs: ['jobs'] as const,
   jobDetail: (id: string) => ['jobs', id] as const,
@@ -271,32 +270,10 @@ export function useUpdateSettingsMutation() {
   });
 }
 
-export function useGoogleAuthStatusQuery() {
-  return useQuery({
-    queryKey: queryKeys.googleAuthStatus,
-    queryFn: () => careerApi.getGoogleAuthStatus(),
-    refetchInterval: 60_000,
-    staleTime: 30_000,
-  });
-}
-
 export function useSyncRunsQuery() {
   return useQuery({
     queryKey: queryKeys.syncRuns,
     queryFn: () => careerApi.getSyncRuns(),
-  });
-}
-
-export function useSyncGoogleMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => careerApi.syncGoogleNow(),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.syncRuns });
-      void qc.invalidateQueries({ queryKey: queryKeys.today });
-      void qc.invalidateQueries({ queryKey: queryKeys.tracker });
-      void qc.invalidateQueries({ queryKey: queryKeys.jobs });
-    },
   });
 }
 
@@ -318,17 +295,6 @@ export function useSyncCaldavMutation() {
       void qc.invalidateQueries({ queryKey: queryKeys.today });
       void qc.invalidateQueries({ queryKey: queryKeys.tracker });
       void qc.invalidateQueries({ queryKey: queryKeys.jobs });
-    },
-  });
-}
-
-export function useGoogleAuthMutation() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => careerApi.startGoogleAuth(),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: queryKeys.googleAuthStatus });
-      void qc.invalidateQueries({ queryKey: queryKeys.settings });
     },
   });
 }

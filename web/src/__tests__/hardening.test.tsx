@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerApi, isDemoModeActive } from '@/api/client';
@@ -45,8 +45,6 @@ afterEach(() => {
 describe('live API errors are not masked by demo data (JOB-11)', () => {
   const cases: [string, () => Promise<unknown>][] = [
     ['/api/settings', () => careerApi.getSettings()],
-    ['/api/auth/google/status', () => careerApi.getGoogleAuthStatus()],
-    ['/api/auth/google/url', () => careerApi.startGoogleAuth()],
   ];
 
   for (const [path, call] of cases) {
@@ -110,34 +108,11 @@ function settingsApi(overrides: Record<string, () => Response> = {}) {
   return mockFetch((url) => {
     if (overrides[url]) return overrides[url]();
     if (url === '/api/settings') return json({ settings: [] });
-    if (url === '/api/integrations/linear') {
-      return json({
-        configured: true,
-        team_key: 'JOB',
-        issues: [
-          { identifier: 'JOB-42', job_id: 'j1', company: 'Acme', title: 'SRE', updated_at: 'x' },
-        ],
-      });
-    }
-    if (url === '/api/auth/google/status') {
-      return json({ connected: true, auth_mode: 'testing', missing_scopes: [] });
-    }
     return json({ error: 'not found' }, 404);
   });
 }
 
 describe('SettingsView hardening (JOB-11)', () => {
-  it('shows the Google callback result once and strips it from the URL', async () => {
-    window.history.replaceState(null, '', '/settings?google=error&reason=denied');
-    settingsApi();
-    renderSettings(<SettingsView />);
-
-    const notice = await screen.findByTestId('google-callback-notice');
-    expect(notice.textContent).toMatch(/cancelled/i);
-    await waitFor(() => expect(window.location.search).toBe(''));
-    expect(window.location.pathname).toBe('/settings');
-  });
-
   it('shows a settings error instead of a skeleton or demo data', async () => {
     settingsApi({ '/api/settings': serverError });
     renderSettings(<SettingsView />);

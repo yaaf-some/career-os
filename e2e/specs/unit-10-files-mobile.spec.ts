@@ -71,42 +71,12 @@ const filesIndex = {
   ],
 };
 
-async function mockGoogle(page: Page) {
-  let connected = true;
-  await page.route('**/api/auth/google/status', (route) =>
-    route.fulfill({
-      json: {
-        connected,
-        auth_mode: 'testing',
-        account_email: null,
-        connected_at: '2026-11-26T12:00:00.000Z',
-        hours_remaining: connected ? 130 : null,
-        needs_reconnect: !connected,
-        oauth_configured: true,
-        encryption_configured: true,
-        missing_scopes: [],
-      },
-    }),
-  );
-  await page.route('**/api/auth/google/account', (route) =>
-    route.fulfill({ json: { account_email: 'you@example.com' } }),
-  );
-  await page.route('**/api/auth/google/disconnect', (route) => {
-    connected = false;
-    return route.fulfill({ json: { connected: false } });
-  });
-}
-
 test('the profile page answers from the real files API without Drive', async ({ page, request }) => {
   const index = await (await request.get('/api/files')).json();
   expect(index.folders).toBeUndefined();
   expect(Array.isArray(index.jobs)).toBe(true);
-  expect(await (await request.get('/api/auth/google/account')).json()).toEqual({
-    account_email: null,
-  });
 
   await page.goto('/profile');
-  await expect(page.getByTestId('google-shortcuts')).toHaveCount(0);
   await expect(page.getByTestId('generated-docs')).toBeVisible();
 });
 
@@ -142,37 +112,6 @@ test('documents are grouped by job, searchable, and printable from Profile', asy
   await expect(panel.getByText(/Senior Platform Engineer/)).toHaveCount(0);
 });
 
-test('the Google card shows the account and window, and disconnects after a yes', async ({
-  page,
-}, info) => {
-  await mockGoogle(page);
-  let popups = 0;
-  page.on('popup', () => (popups += 1));
-  await page.route('**/api/auth/google/url', (route) =>
-    route.fulfill({ json: { url: '/settings?google=connected', state: 's' } }),
-  );
-  await page.goto('/settings');
-  const card = page.getByTestId('google-card');
-  await expect(card.getByText('you@example.com')).toBeVisible();
-  await expect(card.getByText('5 days left')).toBeVisible();
-  await card.scrollIntoViewIfNeeded();
-  await noSidewaysScroll(page, 'google card');
-  await page.screenshot({ path: `artifacts/unit10-google-${info.project.name}.png` });
-
-  // Sign-in leaves in the same window, which iOS does not block.
-  await card.getByRole('button', { name: 'Reconnect Google' }).click();
-  await expect(page.getByTestId('google-callback-notice')).toBeVisible();
-  expect(popups).toBe(0);
-
-  await card.getByRole('button', { name: 'Disconnect', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Keep connected' }).click();
-  await expect(card.getByText('you@example.com')).toBeVisible();
-  await card.getByRole('button', { name: 'Disconnect', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Yes, disconnect' }).click();
-  await expect(card.getByRole('button', { name: 'Connect Google' })).toBeVisible();
-});
-
 test('CalDAV card shows unconfigured status and collection paths', async ({ page }) => {
   await page.goto('/settings');
   const card = page.locator('#settings-caldav');
@@ -186,7 +125,7 @@ test('density sticks to the device and applies before the app loads', async ({
   page,
 }, info) => {
   await page.goto('/settings');
-  const button = page.getByTestId('google-card').getByRole('button').first();
+  const button = page.locator('#settings-caldav').getByRole('button').first();
   await expect(button).toBeVisible();
   const height = () => button.evaluate((el) => el.getBoundingClientRect().height);
   const roomy = await height();

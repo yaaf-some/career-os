@@ -128,20 +128,7 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
   });
 
-  it('hides AlertBanner when healthy and shows when Google or the local model needs action', async () => {
-    const healthyGoogle = {
-      connected: true,
-      authMode: 'testing' as const,
-      accountEmail: 'you@example.com',
-      connectedAt: null,
-      testingExpiresAt: null,
-      hoursRemaining: 100,
-      needsReconnect: false,
-      expiresAt: null,
-      oauthConfigured: true,
-      encryptionConfigured: true,
-      missingScopes: [],
-    };
+  it('hides AlertBanner when healthy and shows when the local model needs action', async () => {
     const healthyAi = {
       configured: true,
       reachable: true,
@@ -159,7 +146,7 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
     const healthyRoot = createRootRoute({
       component: () => (
         <div data-testid="healthy-wrap">
-          <AlertBanner googleStatus={healthyGoogle} aiStatus={healthyAi} />
+          <AlertBanner aiStatus={healthyAi} />
         </div>
       ),
     });
@@ -174,10 +161,7 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
 
     const offlineRoot = createRootRoute({
       component: () => (
-        <AlertBanner
-          googleStatus={{ ...healthyGoogle, needsReconnect: true, hoursRemaining: 3 }}
-          aiStatus={{ ...healthyAi, reachable: false }}
-        />
+        <AlertBanner aiStatus={{ ...healthyAi, reachable: false }} />
       ),
     });
     const offlineRouter = createRouter({
@@ -217,18 +201,6 @@ describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
             numCtx: 8192,
             promptVersions: [],
             last24h: { calls: 0, failures: 0, cacheHits: 0, queued: 0, medianLatencyMs: null },
-          });
-        }
-        if (url === '/api/auth/google/status') {
-          return json({
-            connected: true,
-            auth_mode: 'testing',
-            account_email: 'you@example.com',
-            hours_remaining: 100,
-            needs_reconnect: false,
-            oauth_configured: true,
-            encryption_configured: true,
-            missing_scopes: [],
           });
         }
         if (url === '/api/jobs' && init.method === 'POST') {

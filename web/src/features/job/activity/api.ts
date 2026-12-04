@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { describeGoogleError } from '@/api/client';
 import { ApiError, request } from '@/api/core';
 import { queryKeys } from '@/api/queries';
 
@@ -95,7 +94,6 @@ export function errorText(err: unknown): string {
   if (err instanceof ApiError && err.code === 'MAIL_NOT_CONFIGURED') {
     return 'Apple Mail is not set up, so nothing was added to Drafts. Connect it in Settings.';
   }
-  if (err instanceof ApiError && err.code?.startsWith('GOOGLE_')) return describeGoogleError(err);
   const message = err instanceof Error ? err.message : '';
   return message.replace(/^(bad request|conflict|not found): /, '') || 'Something went wrong';
 }

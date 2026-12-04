@@ -1,4 +1,4 @@
-import { ApiError, confirmedWrite, request } from './core';
+import { ApiError, request } from './core';
 import { demoStore } from './demoData';
 import {
   jobDetailFromApi,
@@ -28,8 +28,6 @@ import type {
   CommutePreviewRequest,
   CreateSourceRequest,
   MailDraft,
-  GoogleAuthStartResponse,
-  GoogleAuthStatusResponse,
   HealthResponse,
   JobDetail,
   JobSource,
@@ -59,25 +57,6 @@ let usingDemoFallback = false;
 
 export function isDemoModeActive(): boolean {
   return usingDemoFallback;
-}
-
-/** One-line message for a failed Google call (sync, draft, reminder). */
-export function describeGoogleError(err: unknown): string {
-  if (err instanceof ApiError) {
-    switch (err.code) {
-      case 'GOOGLE_NOT_CONNECTED':
-        return 'Connect Google in Settings first.';
-      case 'GOOGLE_RECONNECT_REQUIRED':
-        return 'Reconnect Google in Settings to allow Gmail drafts.';
-      case 'SYNC_IN_PROGRESS':
-        return 'A sync is already running.';
-      case 'DRIVE_FOLDER_NOT_CONFIGURED':
-        return 'Set GOOGLE_DRIVE_PROJECTS_FOLDER_ID in .env to sync Project Reports.';
-      default:
-        return err.message;
-    }
-  }
-  return err instanceof Error ? err.message : 'Google request failed';
 }
 
 /** One-line message for a failed AI call, e.g. when the local model is off or busy. */
@@ -175,19 +154,6 @@ function syncRunFromApi(r: ApiSyncRun): SyncRun {
     errorMessage: r.error_message,
     startedAt: r.started_at,
     finishedAt: r.finished_at,
-  };
-}
-
-function demoSyncRun(): ApiSyncRun {
-  const now = new Date().toISOString();
-  return {
-    id: 'demo-sync',
-    run_type: 'gmail_sync',
-    status: 'succeeded',
-    items_fetched: 0,
-    error_message: null,
-    started_at: now,
-    finished_at: now,
   };
 }
 
@@ -363,7 +329,7 @@ export const careerApi = {
     return fellBack ? (res as TailorResponse) : tailorResponseFromApi(res as ApiTailorJobResponse);
   },
 
-  /** Saves the draft; with `confirmed` it also goes to Gmail Drafts. Never sends. */
+  /** Saves the draft; with `confirmed` it also appends to Apple Mail Drafts. Never sends. */
   async saveEmailDraft(
     id: string,
     payload: Pick<MailDraft, 'to' | 'subject' | 'body' | 'confirmed'>,
@@ -371,10 +337,7 @@ export const careerApi = {
     let fellBack = false;
     const res = await requestWithFallback<unknown>(
       `/api/jobs/${encodeURIComponent(id)}/email-draft`,
-      // Only a confirmed draft goes to Gmail, so only that one is a Google write.
-      payload.confirmed
-        ? confirmedWrite({ method: 'POST', body: JSON.stringify(payload) })
-        : { method: 'POST', body: JSON.stringify(payload) },
+      { method: 'POST', body: JSON.stringify(payload) },
       () => {
         fellBack = true;
         return demoStore.saveEmailDraft(id, payload);
@@ -425,16 +388,6 @@ export const careerApi = {
     return fellBack
       ? (res as TrackerResponse)
       : trackerFromApi(res as { entries: ApiTrackerEntry[] });
-  },
-
-  /** `POST /api/sync/google`: one Gmail sync now (409 when not connected or busy). */
-  async syncGoogleNow(): Promise<SyncRun> {
-    const raw = await requestWithFallback<ApiSyncRun>(
-      '/api/sync/google',
-      { method: 'POST' },
-      () => demoSyncRun(),
-    );
-    return syncRunFromApi(raw);
   },
 
   /** `GET /api/caldav/status`: Radicale CalDAV configuration, collections, and latest sync run. */
@@ -592,48 +545,6 @@ export const careerApi = {
     return fellBack ? (res as LinearStatus) : linearStatusFromApi(res as ApiLinearStatus);
   },
 
-  async getGoogleAuthStatus(): Promise<GoogleAuthStatusResponse> {
-    const raw = await requestWithFallback<Record<string, unknown>>(
-      '/api/auth/google/status',
-      { method: 'GET' },
-      () => demoStore.getGoogleAuthStatus() as unknown as Record<string, unknown>,
-    );
-    return {
-      connected: Boolean(raw.connected),
-      authMode: String(raw.auth_mode ?? raw.authMode ?? 'testing'),
-      accountEmail: (raw.account_email ?? raw.accountEmail ?? null) as string | null,
-      connectedAt: (raw.connected_at ?? raw.connectedAt ?? null) as string | null,
-      testingExpiresAt: (raw.testing_expires_at ?? raw.testingExpiresAt ?? null) as string | null,
-      hoursRemaining:
-        typeof (raw.hours_remaining ?? raw.hoursRemaining) === 'number'
-          ? Number(raw.hours_remaining ?? raw.hoursRemaining)
-          : null,
-      needsReconnect: Boolean(raw.needs_reconnect ?? raw.needsReconnect ?? false),
-      expiresAt: (raw.expires_at ?? raw.expiresAt ?? null) as string | null,
-      oauthConfigured: Boolean(raw.oauth_configured ?? raw.oauthConfigured ?? false),
-      encryptionConfigured: Boolean(
-        raw.encryption_configured ?? raw.encryptionConfigured ?? false,
-      ),
-      missingScopes: Array.isArray(raw.missing_scopes ?? raw.missingScopes)
-        ? ((raw.missing_scopes ?? raw.missingScopes) as unknown[]).filter(
-            (s): s is string => typeof s === 'string',
-          )
-        : [],
-    };
-  },
-
-  async startGoogleAuth(): Promise<GoogleAuthStartResponse> {
-    const raw = await requestWithFallback<Record<string, unknown>>(
-      '/api/auth/google/url',
-      { method: 'GET' },
-      () => demoStore.startGoogleAuth() as unknown as Record<string, unknown>,
-    );
-    return {
-      authUrl: String(raw.url ?? raw.authUrl ?? ''),
-      state: String(raw.state ?? ''),
-    };
-  },
-
   getProfileStatus(): Promise<ProfileStatusResponse> {
     return requestWithFallback(
       '/api/profile/status',
@@ -730,9 +641,6 @@ export function settingsFromApi(list: ApiSettingsList): SettingsState {
   const mode = parseSettingValue(list, TRAVEL_MODE_KEY);
   const travel = typeof mode === 'string' ? mode.trim().toLowerCase() : '';
   return {
-    // Not stored by the API yet; neutral values instead of demo data.
-    googleOAuthConnected: false,
-    googleScopes: [],
     homeLocationArea: typeof home === 'string' ? home.trim() : '',
     defaultTravelMode: travel === 'transit' ? 'transit' : 'drive',
   };
