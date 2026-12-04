@@ -1,19 +1,19 @@
 # Project State (Elephant Handoff — career-os)
 
-**Last updated:** 2026-12-03 · **Main:** `472c2db` (+ EVO-27b plan amendment PR pending approval). **Live:** `472c2db`, deployed by `scripts/deploy.sh --slug digest-0800` (backups `career-os-20261203T061449Z.db`, `career-os-20261203T062645Z.db`, rollback `:rollback-pre-digest-0800`).
+**Last updated:** 2026-12-04 · **Main:** EVO-27b complete (#137 B1, #140 B2, B3 docs/archive) + #141 (`app.trivyignore`). **Live:** `472c2db` (recreated with `DATA_DIR=./data` mount; ready for `scripts/deploy.sh --slug evo27b` when owner confirms).
 **Host:** M2 Mac mini (16 GB, arm64) running OrbStack (`fnm` default `v26.13.1` matching Dockerfile; native macOS only for Metal GPU inference or host bridges).
 
 ## Current Focus
 
-- **Deployed & verified on real devices (2026-12-03):** #130–#134 live on `472c2db`; owner checks done (EVO-31 Calendar & Reminders, EVO-27 push & digest, EVO-29 P5c passkey/keep-password); `career-os_radicale_data` volume removed (`EVO-31` R6 complete).
-- **Next (awaiting owner approval):** amended **EVO-27b** plan (`project/changes/EVO-27-imap-apple-alerting/{spec,plan}.md` — keeps `crypto.rs`/`secrets.rs`/`aes-gcm`, `TOKEN_ENCRYPTION_KEY` fallback, and bumps migration to `0017`).
-- **Backlog, each needing owner go-ahead:** EVO-27b (approve amended plan) → EVO-18 PR 4/5 → EVO-11 (confirm approval) → EVO-28 (new spec). Small follow-ups open in EVO-29 P5c: Alerts edit sheet in Settings and unlock-expiry E2E coverage.
+- **Shipped (2026-12-04):** EVO-27b complete (zero Google OAuth / `outside_writes` / `confirm.rs` dependencies remain; archived to `project/changes/archive/EVO-27-imap-apple-alerting/`); consolidated candidate data in gitignored `./data/` (`DATA_DIR=./data`); closed obsolete PR #69.
+- **Next:** merge #136 (EVO-17 proposal) + Dependabot #138/#139, then EVO-29 P5c follow-ups (Alerts edit sheet in Settings + unlock-expiry E2E coverage).
+- **Backlog, each needing owner go-ahead:** EVO-18 PR 4/5 → EVO-11 (confirm approval) → EVO-28 (new spec).
 
 ## Open PRs
 
-- **Amendment PR (`docs/evo27b-plan-amendment`):** EVO-27b spec/plan amendment + post-check status sync; awaiting owner approval.
-- **#69 (EVO-10c ai-bench):** kept open. EVO-11 PR 2 and EVO-18 PR 7 depend on it. Refresh (`gh pr update-branch 69`, re-gate) before either starts.
-- **Closed 2026-12-02:** #82/#86/#89 superseded by #90 (EVO-22 done); #87 folded into EVO-28.
+- **#136 (EVO-17 Chrome DevTools proposal):** green on `local-ci/gate`; refresh & merge.
+- **#138 (`lucide-react`), #139 (`sha2`):** Dependabot PRs; refresh, gate & merge.
+- **Closed 2026-12-04:** #69 (`EVO-10c ai-bench`, no longer relevant).
 
 ## Owner-only
 
@@ -27,5 +27,5 @@
 - **OrbStack Docker note:** if `docker build` / `docker pull` stalls in `load metadata`, restart OrbStack (`orbctl stop && orbctl start`) and pre-pull base images once if needed.
 - **CSP & writes:** `worker-src 'self'` and `trusted-types editor-paste career-os-sw` in `APP_CSP`; `UntrustedMarkdown` for postings/emails; `X-CareerOS-Client` on non-GET; digest to `SMTP_TO` is the only outbound mail.
 - **Live & checks:** `source scripts/lib/docker-env.sh; career_os_docker_env`; localhost needs `Tailscale-User-Login`. Max 2 cargo target slots (`slot-a/b`). E2E: `cd e2e && E2E_PORT=18300 npm test`.
-- **EVO-27b caution:** live in-app secrets are sealed with `TOKEN_ENCRYPTION_KEY`, and migration `0016` is taken. Amend the plan before teardown.
+- **EVO-27b complete:** `integration_config` still accepts `TOKEN_ENCRYPTION_KEY` as a fallback behind `SECRETS_KEY`; keep `TOKEN_ENCRYPTION_KEY` in `.env` until rotated.
 - **Git:** never push to `main` or force-push; commit as `yaaf-some` noreply; zero PII/secrets (scan untracked files too).
