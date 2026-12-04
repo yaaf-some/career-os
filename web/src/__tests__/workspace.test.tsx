@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { careerApi, describeGoogleError } from '@/api/client';
+import { careerApi } from '@/api/client';
 import {
   formatDateLabel,
   todayFromApi,
@@ -11,7 +11,6 @@ import {
   type ApiTodayResponse,
   type ApiTrackerEntry,
 } from '@/api/jobs';
-import { GoogleSyncPanel } from '@/components/GoogleSyncPanel';
 import { TodayView } from '@/features/today/TodayView';
 import { TrackerView } from '@/features/jobs/PipelineView';
 // Written by the API's `workspace_fixtures_match_web` test.
@@ -113,20 +112,6 @@ describe('live Today / Tracker / quick-add / sync', () => {
       if (url === '/api/tracker') return json(apiTracker);
       if (url === '/api/jobs')
         return json({ ...apiToday.topMatches[0], id: 'new-job', triage_status: 'pending_scoring', tier1_score: null });
-      if (url === '/api/sync/google')
-        return json({
-          id: 'r1',
-          run_type: 'gmail_sync',
-          status: 'succeeded',
-          items_fetched: 4,
-          items_ingested: 0,
-          items_filtered: 0,
-          items_errored: 0,
-          meta_json: null,
-          error_message: null,
-          started_at: '2026-11-27T12:00:00Z',
-          finished_at: '2026-11-27T12:00:05Z',
-        });
       return json({ error: 'not found', code: 'NOT_FOUND' }, 404);
     });
     expect((await careerApi.getToday()).unreadReplies).toHaveLength(1);
@@ -138,7 +123,6 @@ describe('live Today / Tracker / quick-add / sync', () => {
     });
     const added = await careerApi.quickAddJob({ url: 'https://jobs.example.com/x' });
     expect(added).toMatchObject({ id: 'new-job', triageStatus: 'pending', matchScore: null });
-    expect(await careerApi.syncGoogleNow()).toMatchObject({ status: 'succeeded', itemsFetched: 4 });
   });
 
   it('API errors surface instead of demo data (AC8)', async () => {
@@ -147,8 +131,6 @@ describe('live Today / Tracker / quick-add / sync', () => {
     await expect(careerApi.getTracker()).rejects.toMatchObject({ status: 500 });
     await expect(careerApi.quickAddJob({ url: 'https://x.example' })).rejects.toMatchObject({ status: 500 });
     await expect(careerApi.listJobs()).rejects.toMatchObject({ status: 500 });
-    mockFetch(() => json({ error: 'Google is not connected', code: 'GOOGLE_NOT_CONNECTED' }, 409));
-    await expect(careerApi.syncGoogleNow()).rejects.toMatchObject({ status: 409, code: 'GOOGLE_NOT_CONNECTED' });
   });
 
   it('TodayView and TrackerView render live data', async () => {
@@ -167,35 +149,6 @@ describe('live Today / Tracker / quick-add / sync', () => {
     expect(screen.getAllByTestId('fit-pill').length).toBeGreaterThan(0);
     expect(screen.queryByRole('img', { name: /Fit score/ })).toBeNull();
     expect(container.querySelector('svg[viewBox="0 0 40 40"]')).toBeNull();
-  });
-
-  it('Settings sync panel shows the last run and a clear 409 message', async () => {
-    mockFetch((url) => {
-      if (url === '/api/sync-runs')
-        return json({
-          runs: [
-            {
-              id: 'r1',
-              run_type: 'gmail_sync',
-              status: 'failed',
-              items_fetched: 0,
-              items_ingested: 0,
-              items_filtered: 0,
-              items_errored: 0,
-              meta_json: null,
-              error_message: 'token expired',
-              started_at: '2026-11-27T00:00:00Z',
-              finished_at: '2026-11-27T00:00:02Z',
-            },
-          ],
-        });
-      return json({ error: 'a Google sync is already running', code: 'SYNC_IN_PROGRESS' }, 409);
-    });
-    renderWithQuery(<GoogleSyncPanel connected />);
-    await waitFor(() => expect(screen.getByText('token expired')).toBeTruthy());
-    expect(screen.getByText('failed')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Sync now/ }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('A sync is already running.'));
   });
 
   it('drafts and reminders post to the real routes and map the job back', async () => {
@@ -223,21 +176,6 @@ describe('live Today / Tracker / quick-add / sync', () => {
     });
     expect(calls[1]).toMatchObject({ url: '/api/jobs/job-1/calendar-reminder', method: 'POST' });
     expect(r.calendarReminders).toHaveLength(1);
-  });
-
-  it('Google 409s become actionable messages, not demo data', async () => {
-    mockFetch(() => json({ error: 'reconnect', code: 'GOOGLE_RECONNECT_REQUIRED' }, 409));
-    const err = await careerApi
-      .saveEmailDraft('job-1', { to: 'a@example.com', subject: 's', body: 'b', confirmed: true })
-      .catch((e: unknown) => e);
-    expect(describeGoogleError(err)).toBe(
-      'Reconnect Google in Settings to allow Gmail drafts.',
-    );
-    mockFetch(() => json({ error: 'no google', code: 'GOOGLE_NOT_CONNECTED' }, 409));
-    const err2 = await careerApi
-      .saveEmailDraft('job-1', { to: 'a@example.com', subject: 's', body: 'b', confirmed: true })
-      .catch((e: unknown) => e);
-    expect(describeGoogleError(err2)).toBe('Connect Google in Settings first.');
   });
 
   it('health check hits the API /healthz route', async () => {

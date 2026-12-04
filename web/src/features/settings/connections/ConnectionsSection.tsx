@@ -1,12 +1,8 @@
 import type { ComponentType } from 'react';
 import { AlertsCard } from './AlertsCard';
 import { CaldavCard } from './CaldavCard';
-import { GoogleCard } from './GoogleCard';
 import { MailCard } from './MailCard';
-import { OutsideWritesCard } from './OutsideWritesCard';
 import { AccountCard } from '@/features/setup/AccountCard';
-
-export { GoogleCallbackNotice } from './GoogleCallbackNotice';
 
 export interface ConnectionCardEntry {
   id: string;
@@ -28,8 +24,6 @@ export const CONNECTION_CARDS: readonly ConnectionCardEntry[] = [
   { id: 'settings-account', Component: AccountCard },
   { id: 'settings-caldav', Component: CaldavCard },
   { id: 'settings-mail-alerts', Component: MailAlertsCards },
-  { id: 'settings-google', Component: GoogleCard },
-  { id: 'settings-outside-writes', Component: OutsideWritesCard },
 ];
 
 export function ConnectionsSection() {

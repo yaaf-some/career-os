@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
-import type { AiStatusResponse, GoogleAuthStatusResponse } from '@/api/types';
+import type { AiStatusResponse } from '@/api/types';
 import { PopoverContent, PopoverRoot, PopoverTrigger, Separator } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { AI_STATE_LABEL, aiState } from '@/lib/ai';
@@ -8,17 +8,14 @@ import { AI_STATE_LABEL, aiState } from '@/lib/ai';
 export function StatusFooter({
   demoActive,
   aiStatus,
-  googleStatus,
 }: {
   demoActive: boolean;
   aiStatus?: AiStatusResponse;
-  googleStatus?: GoogleAuthStatusResponse;
 }) {
   const state = aiStatus ? aiState(aiStatus) : null;
   // An AI that was never set up is a choice, not a fault.
   const aiHealthy = state === null || state === 'ready' || state === 'busy' || state === 'off';
-  const googleHealthy = !googleStatus || (googleStatus.connected && !googleStatus.needsReconnect);
-  const dotTone = !demoActive && aiHealthy && googleHealthy ? 'bg-good' : 'bg-warn';
+  const dotTone = !demoActive && aiHealthy ? 'bg-good' : 'bg-warn';
   const chip = demoActive
     ? 'Demo Mode'
     : `Local AI: ${state === null ? 'checking…' : AI_STATE_LABEL[state]}`;
@@ -59,18 +56,6 @@ export function StatusFooter({
               <span className="font-mono-meta">{aiStatus.last24h.queued}</span>
             </div>
           ) : null}
-          <div className="flex items-center justify-between">
-            <span className="text-secondary">Google Workspace</span>
-            <span className="font-mono-meta text-primary">
-              {googleStatus
-                ? googleStatus.connected
-                  ? googleStatus.needsReconnect
-                    ? 'Reconnect soon'
-                    : 'Connected'
-                  : 'Disconnected'
-                : 'Checking…'}
-            </span>
-          </div>
         </div>
 
         <Separator />

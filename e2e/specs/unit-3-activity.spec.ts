@@ -158,12 +158,12 @@ test('log activity, keep contacts, set the next step', async ({ page, request },
   expect(errors).toEqual([]);
 });
 
-// Google can't run locally, so its data and calls are mocked at the browser.
+// Mail and CalDAV aren't configured in the throwaway server, so they are mocked at the browser.
 test('linked email, calendar events and reminder kinds', async ({ page, request }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   const project = info.project.name;
-  const id = await addJob(request, `unit3-google-${project}`, `Mail Fixtures ${project}`);
+  const id = await addJob(request, `unit3-mail-${project}`, `Mail Fixtures ${project}`);
   expect((await request.patch('/api/tracker', { data: { jobId: id } })).ok()).toBeTruthy();
 
   const subject = 'Re: an unusually long subject line about scheduling the onsite interview loop';

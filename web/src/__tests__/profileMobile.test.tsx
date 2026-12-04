@@ -6,37 +6,10 @@ import { shortcutLabel } from '@/components/shortcutLabel';
 import type { FilesJob } from '@/features/profile/api';
 import { matchJobs } from '@/features/profile/generated/GeneratedDocsPanel';
 import { DENSITY_KEY, readDensity, saveDensity } from '@/features/settings/appearance/prefs';
-import { testingWindowLabel, withGoogleAccount } from '@/features/settings/connections/google';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-});
-
-describe('Google links', () => {
-  it('adds authuser before the fragment, only when the address is known', () => {
-    expect(withGoogleAccount('https://mail.google.com/mail/#drafts', 'you@example.com')).toBe(
-      'https://mail.google.com/mail/?authuser=you%40example.com#drafts',
-    );
-    expect(withGoogleAccount('https://drive.google.com/drive/recent', null)).toBe(
-      'https://drive.google.com/drive/recent',
-    );
-  });
-
-  it('never sends the address anywhere but Google', () => {
-    for (const url of ['https://example.com/doc', 'https://google.com.example.com/x', 'https://']) {
-      expect(withGoogleAccount(url, 'you@example.com')).toBe(url);
-    }
-  });
-
-  it('names the time left in the weekly sign-in window', () => {
-    expect(testingWindowLabel(null)).toBe('Unknown');
-    expect(testingWindowLabel(0)).toBe('Expired or about to');
-    expect(testingWindowLabel(1)).toBe('1 hour left');
-    expect(testingWindowLabel(23)).toBe('23 hours left');
-    expect(testingWindowLabel(30)).toBe('1 day left');
-    expect(testingWindowLabel(167)).toBe('6 days left');
-  });
 });
 
 describe('search', () => {

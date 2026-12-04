@@ -8,8 +8,6 @@ import type {
   CreateSourceRequest,
   FilteredAuditEntry,
   MailDraft,
-  GoogleAuthStartResponse,
-  GoogleAuthStatusResponse,
   JobDetail,
   JobSource,
   JobSummary,
@@ -441,8 +439,6 @@ const DEMO_LINEAR_STATUS: LinearStatus = {
 };
 
 const INITIAL_SETTINGS: SettingsState = {
-  googleOAuthConnected: true,
-  googleScopes: ['gmail.compose', 'gmail.readonly', 'documents'],
   homeLocationArea: 'West Los Angeles, CA',
   defaultTravelMode: 'drive',
   mapsConfigured: true,
@@ -453,7 +449,6 @@ class DemoStore {
   private sources: JobSource[] = structuredClone(INITIAL_SOURCES);
   private filteredAudit: FilteredAuditEntry[] = structuredClone(INITIAL_FILTERED_AUDIT);
   private settings: SettingsState = structuredClone(INITIAL_SETTINGS);
-  private googleConnectedAtIso = hoursFromNowIso(-28);
 
   private toSummary(job: JobDetail): JobSummary {
     return {
@@ -899,35 +894,6 @@ class DemoStore {
       this.settings.defaultTravelMode = req.defaultTravelMode;
     }
     return structuredClone(this.settings);
-  }
-
-  getGoogleAuthStatus(): GoogleAuthStatusResponse {
-    const connectedAtMs = Date.parse(this.googleConnectedAtIso);
-    const testingExpiresMs = connectedAtMs + 7 * 86_400_000;
-    const hoursRemaining = Math.max(0, (testingExpiresMs - Date.now()) / 3_600_000);
-    return {
-      connected: this.settings.googleOAuthConnected,
-      authMode: 'testing',
-      accountEmail: 'demo@example.com',
-      connectedAt: this.googleConnectedAtIso,
-      testingExpiresAt: new Date(testingExpiresMs).toISOString(),
-      hoursRemaining: Number(hoursRemaining.toFixed(1)),
-      needsReconnect: !this.settings.googleOAuthConnected || hoursRemaining < 24,
-      expiresAt: hoursFromNowIso(1),
-      oauthConfigured: true,
-      encryptionConfigured: true,
-      missingScopes: [],
-    };
-  }
-
-  startGoogleAuth(): GoogleAuthStartResponse {
-    this.googleConnectedAtIso = new Date().toISOString();
-    this.settings.googleOAuthConnected = true;
-    return {
-      authUrl:
-        'https://accounts.google.com/o/oauth2/v2/auth?client_id=demo-client&scope=gmail.compose+documents',
-      state: 'demo-oauth-state',
-    };
   }
 
   getJobCommute(id: string): CommuteInfo {
