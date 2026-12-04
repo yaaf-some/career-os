@@ -312,7 +312,7 @@ impl Scanner {
         })
     }
 
-    async fn scan_board(&self, source: &Source) -> BoardResult {
+    pub(crate) async fn scan_board(&self, source: &Source) -> BoardResult {
         let started = Instant::now();
         let (provider, url, body) = match self.board_request(source) {
             Ok((provider, url)) => {
@@ -376,7 +376,7 @@ mod tests {
 
     impl Scanner {
         /// Every fixed host points at `base`, a loopback mock server.
-        pub(super) fn local(base: &str) -> Self {
+        pub(crate) fn local(base: &str) -> Self {
             Self {
                 http: http::Http::loopback(),
                 hosts: Arc::new(Hosts {
