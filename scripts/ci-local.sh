@@ -262,7 +262,11 @@ check_docker_app() {
   docker image ls career-os-app:ci --format 'App image size: {{.Size}}'
   smoke_container app-smoke career-os-app:ci 65532 -e AI_DEMO_MODE=true \
     -e ALLOWED_TAILSCALE_USER=ci-smoke@household.invalid || return 1
-  trivy_scan career-os-app:ci
+  if [ -f deploy/trivy/app.trivyignore ]; then
+    trivy_scan career-os-app:ci deploy/trivy/app.trivyignore
+  else
+    trivy_scan career-os-app:ci
+  fi
 }
 
 check_docker_scanner() {

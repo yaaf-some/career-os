@@ -1,0 +1,10 @@
+# Trivy ignores for the pinned app runtime base image (gcr.io/distroless/cc-debian13:nonroot).
+# Each entry expires, so the gate fails again once upstream distroless publishes a
+# rebuilt digest: bump the digest in Dockerfile and drop the entry.
+#
+# career-os-api uses rustls exclusively (zero OpenSSL in Cargo.lock) and never
+# links or calls libssl3t64 or OpenSSL QUIC.
+
+# OpenSSL QUIC DoS in distroless Debian 13 libssl3t64 (3.5.9 -> 3.5.10, awaiting distroless rebuild).
+CVE-2026-107494 exp:2027-01-15
+CVE-2026-124709 exp:2027-01-15
