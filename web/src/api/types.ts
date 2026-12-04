@@ -322,8 +322,6 @@ export interface LinearStatus {
 }
 
 export interface SettingsState {
-  googleOAuthConnected: boolean;
-  googleScopes: string[];
   homeLocationArea: string;
   defaultTravelMode: 'drive' | 'transit';
   mapsConfigured?: boolean;
@@ -332,26 +330,6 @@ export interface SettingsState {
 export interface UpdateSettingsRequest {
   homeLocationArea?: string;
   defaultTravelMode?: 'drive' | 'transit';
-}
-
-export interface GoogleAuthStartResponse {
-  authUrl: string;
-  state: string;
-}
-
-export interface GoogleAuthStatusResponse {
-  connected: boolean;
-  authMode: 'testing' | 'production' | string;
-  accountEmail: string | null;
-  connectedAt: string | null;
-  testingExpiresAt: string | null;
-  hoursRemaining: number | null;
-  needsReconnect: boolean;
-  expiresAt: string | null;
-  oauthConfigured: boolean;
-  encryptionConfigured: boolean;
-  /** Scopes the current grant lacks (e.g. gmail.compose); reconnect to grant them. */
-  missingScopes: string[];
 }
 
 export interface CommuteInfo {

@@ -3,7 +3,7 @@ import { describeAiError } from '@/api/client';
 import { useSettingsQuery, useSourcesQuery } from '@/api/queries';
 import { InsetGroup, Notice, PageHeader, Skeleton } from '@/components/ui';
 import { AppearanceSection } from './appearance/AppearanceSection';
-import { ConnectionsSection, GoogleCallbackNotice } from './connections/ConnectionsSection';
+import { ConnectionsSection } from './connections/ConnectionsSection';
 import { EditSheets } from './connections/edit/EditSheets';
 import { SettingsEditContext, type EditTarget } from './connections/edit/target';
 import { RulesSection } from './rules/RulesSection';
@@ -30,7 +30,6 @@ export function SettingsView({
   return (
     <div className="mx-auto max-w-[680px] space-y-6" data-testid="settings-view">
       <PageHeader title="Settings" subtitle="Look, scoring rules and connections" />
-      <GoogleCallbackNotice />
       <div id="settings-appearance" className="scroll-mt-4">
         <AppearanceSection />
       </div>

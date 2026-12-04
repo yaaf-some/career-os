@@ -22,7 +22,6 @@ import {
   queryKeys,
   useScanSourcesMutation,
   useSyncCaldavMutation,
-  useSyncGoogleMutation,
 } from '@/api/queries';
 import { SECTIONS, scrollToSection, searchJobs } from '@/components/paletteTargets';
 import { useSyncMailMutation } from '@/features/settings/connections/mail';
@@ -58,7 +57,6 @@ export function CommandPalette({
 }) {
   const navigate = useNavigate();
   const scanMutation = useScanSourcesMutation();
-  const syncGoogleMutation = useSyncGoogleMutation();
   const syncCaldavMutation = useSyncCaldavMutation();
   const syncMailMutation = useSyncMailMutation();
   const { resolved, toggleLightDark } = useTheme();
@@ -163,7 +161,7 @@ export function CommandPalette({
         id: 'nav-settings',
         label: 'Go to Settings',
         group: 'Navigate',
-        keywords: 'appearance theme google rules',
+        keywords: 'appearance theme rules mail calendar alerts',
         icon: Settings,
         run: () => {
           onOpenChange(false);
@@ -228,25 +226,6 @@ export function CommandPalette({
         },
       },
       {
-        id: 'sync-google',
-        label: 'Sync Gmail now',
-        group: 'Actions',
-        keywords: 'google oauth gmail email workspace sync',
-        icon: RefreshCw,
-        run: () => {
-          onOpenChange(false);
-          syncGoogleMutation.mutate(undefined, {
-            onSuccess: (res) =>
-              showToast({
-                tone: 'success',
-                message: `Google sync ${res.status} · ${res.itemsFetched} items`,
-              }),
-            onError: () =>
-              showToast({ tone: 'warning', message: 'Google sync unavailable — check Settings' }),
-          });
-        },
-      },
-      {
         id: 'toggle-theme',
         label: resolved === 'dark' ? 'Switch to Warm Paper Light' : 'Switch to Monochrome Dark',
         group: 'Actions',
@@ -258,7 +237,7 @@ export function CommandPalette({
         },
       },
     ],
-    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncCaldavMutation, syncGoogleMutation, syncMailMutation, toggleLightDark],
+    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncCaldavMutation, syncMailMutation, toggleLightDark],
   );
 
   const sectionItems = useMemo<CommandItem[]>(

@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 
-// Google can't run here, so emails and calendar events are mocked on top of the
+// Mail and CalDAV aren't configured here, so emails and calendar events are mocked on top of the
 // real Today response. Everything else uses the real API.
 
 async function expectNoSidewaysScroll(page: Page, where: string) {
@@ -36,7 +36,7 @@ async function track(request: APIRequestContext, data: Record<string, unknown>) 
   expect(res.ok()).toBeTruthy();
 }
 
-async function mockGoogle(page: Page, jobId: string) {
+async function mockMailAndCalendar(page: Page, jobId: string) {
   await page.route('**/api/today?**', async (route) => {
     const real = await (await route.fetch()).json();
     const inTwoDays = new Date(Date.now() + 2 * 86_400_000).toISOString();
@@ -93,7 +93,7 @@ test('today shows what needs you; follow-ups, goal and funnel work', async ({
   );
 
   try {
-    await mockGoogle(page, first);
+    await mockMailAndCalendar(page, first);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
     const today = page.getByTestId('today-view');

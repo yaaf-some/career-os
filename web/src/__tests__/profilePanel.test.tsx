@@ -29,18 +29,6 @@ describe('Candidate profile on Files and Settings', () => {
         if (url === '/api/settings') return json({ settings: [] });
         if (url === '/api/sync-runs') return json({ runs: [] });
         if (url === '/api/files') return json({ jobs: [] });
-        if (url === '/api/auth/google/status') {
-          return json({
-            connected: true,
-            auth_mode: 'testing',
-            account_email: 'you@example.com',
-            hours_remaining: 120,
-            needs_reconnect: false,
-            oauth_configured: true,
-            encryption_configured: true,
-            missing_scopes: [],
-          });
-        }
         if (url === '/api/profile/status') {
           return json({
             loaded: true,
