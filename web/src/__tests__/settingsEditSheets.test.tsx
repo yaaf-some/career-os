@@ -385,6 +385,7 @@ describe('deep links', () => {
   it.each([
     ['mail', 'Mail connection'],
     ['digest', 'Morning email'],
+    ['alerts', 'Push alerts'],
   ])('/settings?edit=%s opens the %s sheet', async (edit, title) => {
     stubFetch(routes);
     mount(`/settings?edit=${edit}`);
@@ -392,11 +393,64 @@ describe('deep links', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
   });
 
-  it.each(['calendar', 'alerts'])('an unknown target such as ?edit=%s opens nothing', async (edit) => {
+  it.each(['calendar', 'unknown'])('an unknown target such as ?edit=%s opens nothing', async (edit) => {
     stubFetch(routes);
     mount(`/settings?edit=${edit}`);
     await screen.findByTestId('settings-view');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('Alerts sheet generates keys when unconfigured and rotates keys when configured (with passkey unlock)', async () => {
+    stubPasskeys();
+    const calls = stubFetch({
+      ...routes,
+      'GET /api/integrations': () => json({ groups: [MAIL, SMTP, pushGroup(false)] }),
+      'GET /api/alerts/status': () => json(alertsStatus(false)),
+      'GET /api/setup/status': () => json(STATUS),
+      'POST /api/unlock/start': () => json({ options: { publicKey: {} } }),
+      'POST /api/unlock/finish': () => json({ unlocked: true, unlockSecondsLeft: 900 }),
+      'POST /api/integrations/push/generate': [
+        () => locked(),
+        () => json({ groups: [MAIL, SMTP, pushGroup(true)] }),
+      ],
+    });
+    const router = mount('/settings?edit=alerts');
+    fireEvent.click(await screen.findByRole('button', { name: 'Generate alert keys' }));
+    await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    fireEvent.click(screen.getByRole('button', { name: 'Use passkey' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.search).toEqual({});
+    expect(calls.filter((c) => c.url === '/api/integrations/push/generate')).toHaveLength(2);
+    expect(calls.find((c) => c.url === '/api/integrations/push/generate')?.body).toEqual({
+      rotate: false,
+    });
+  });
+
+  it('Alerts sheet saves updated contact address and rotates keys when already configured', async () => {
+    const calls = stubFetch({
+      ...routes,
+      'PUT /api/integrations/push': () => json({ groups: [MAIL, SMTP, pushGroup(true)] }),
+      'POST /api/integrations/push/generate': () => json({ groups: [MAIL, SMTP, pushGroup(true)] }),
+    });
+    mount('/settings?edit=alerts');
+    const input = await screen.findByDisplayValue('you@example.com');
+    fireEvent.change(input, { target: { value: 'alerts@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.find((c) => c.url === '/api/integrations/push')?.body).toEqual({
+      settings: { VAPID_PUBLIC_KEY: 'BPublicKey', VAPID_SUBJECT: 'mailto:alerts@example.com' },
+      secrets: {},
+    });
+
+    cleanup();
+    mount('/settings?edit=alerts');
+    await screen.findByDisplayValue('you@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate keys' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls.find((c) => c.url === '/api/integrations/push/generate')?.body).toEqual({
+      subject: 'you@example.com',
+      rotate: true,
+    });
   });
 
   it('closing a sheet drops the parameter by replacing the entry, so Back cannot reopen it', async () => {

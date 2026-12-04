@@ -4,6 +4,7 @@ import { useSettingsEdit, type EditTarget } from './target';
 const NOUN: Record<EditTarget, string> = {
   mail: 'mail',
   digest: 'morning email',
+  alerts: 'alerts',
 };
 
 /** "Set up" before a connection exists, "Edit" after. Opens its sheet through `?edit=`. */
