@@ -1,0 +1,3 @@
+[submodule "tools/floorplan"]
+	path = tools/floorplan
+	url = https://github.com/haydenschmitty/floorplan.git
