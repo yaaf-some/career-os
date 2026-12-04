@@ -3,9 +3,11 @@
 //! run. The run has no source yet, so it makes no request: only the
 //! `--discovery-dry-run` host command calls the APIs.
 
+pub mod ats_index;
 pub mod dry_run;
 pub mod filter;
 pub mod policy;
+pub mod probe;
 pub mod runner;
 pub mod settings;
 pub mod sources;

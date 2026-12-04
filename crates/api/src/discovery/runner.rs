@@ -11,9 +11,17 @@ use std::{future::Future, time::Duration};
 use chrono::{DateTime, Days, NaiveTime, TimeDelta, Utc};
 use tokio::time::Instant;
 
-use super::store::{self, Counts, RunStatus};
+use super::{
+    ats_index,
+    policy::Fetcher,
+    probe,
+    store::{self, Counts, RunStatus},
+};
 use crate::{
-    error::AppError, profile::load_effective_profile, scheduler::scheduled_states, state::AppState,
+    error::AppError,
+    profile::{load_effective_profile, TargetingConfig},
+    scheduler::scheduled_states,
+    state::AppState,
 };
 
 /// How often the wait for a start looks at the clock again. A timer can stand
@@ -79,9 +87,12 @@ async fn run_user(
     // Old rows go even for a user who has since turned discovery off.
     store::expire(&state.pool, Utc::now()).await?;
     let profile = load_effective_profile(&state.pool, &state.config.data_dir).await;
-    let targeting = profile.targeting.as_ref();
+    let Some(targeting) = profile.targeting.clone() else {
+        return Ok(());
+    };
     let enabled = targeting
-        .and_then(|targets| targets.discovery.as_ref())
+        .discovery
+        .as_ref()
         .is_some_and(|block| block.enabled);
     if !enabled {
         return Ok(());
@@ -90,7 +101,11 @@ async fn run_user(
         tracing::warn!("the discovery window closed before this user's turn");
         return Ok(());
     }
-    record_run(state, night, deadline, GRACE, sources).await
+    let pool = state.pool.clone();
+    record_run(state, night, deadline, GRACE, move |run| {
+        sources(pool, targeting, run)
+    })
+    .await
 }
 
 /// What a run's sources work with.
@@ -110,9 +125,43 @@ pub struct Report {
     pub stopped: Option<&'static str>,
 }
 
-/// The night's sources. There is none yet.
-async fn sources(_run: Run) -> Result<Report, AppError> {
-    Ok(Report::default())
+/// The night's sources. Currently runs the Common Crawl ATS index and board probe when enabled.
+async fn sources(
+    pool: sqlx::SqlitePool,
+    targeting: TargetingConfig,
+    run: Run,
+) -> Result<Report, AppError> {
+    let mut report = Report::default();
+    let ats_enabled = targeting
+        .discovery
+        .as_ref()
+        .is_some_and(|d| d.sources.ats_index);
+    if ats_enabled {
+        let now = Utc::now();
+        let fetcher = Fetcher::new()
+            .map_err(|e| AppError::Config(e.to_string()))?
+            .until(run.deadline);
+        let index_counts = ats_index::run(&pool, &fetcher, run.deadline, now).await?;
+        report
+            .counts
+            .insert(ats_index::SOURCE_NAME.to_string(), index_counts);
+
+        if Instant::now() >= run.deadline {
+            report.stopped = Some("deadline");
+            return Ok(report);
+        }
+
+        let probe_counts =
+            probe::run(&pool, &targeting, run.night, run.deadline, Utc::now()).await?;
+        report
+            .counts
+            .insert(probe::SOURCE_NAME.to_string(), probe_counts);
+
+        if Instant::now() >= run.deadline {
+            report.stopped = Some("deadline");
+        }
+    }
+    Ok(report)
 }
 
 /// Records one user's run around `work`.
