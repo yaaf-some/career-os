@@ -63,18 +63,6 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
           body: init.body ? JSON.parse(String(init.body)) : undefined,
         });
         if (url === '/api/settings') return json({ settings: [] });
-        if (url === '/api/auth/google/status') {
-          return json({
-            connected: false,
-            auth_mode: 'testing',
-            account_email: null,
-            hours_remaining: null,
-            needs_reconnect: true,
-            oauth_configured: true,
-            encryption_configured: true,
-            missing_scopes: [],
-          });
-        }
         if (url === '/api/profile/status') {
           return json({
             loaded: false,

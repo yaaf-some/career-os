@@ -13,7 +13,6 @@ flowchart LR
     App -->|SQLite WAL| DB[("career-os.db\n(/var/lib/career-os)")]
     App -->|http://scanner:8081| Scanner["career-os-scanner (Docker)\nATS & Portal Scanner"]
     App -->|http://host.docker.internal:11434| Ollama["Ollama (macOS host / launchd)\nlocal model, loopback only"]
-    App -->|OAuth2 / encrypted tokens| Google["Google OAuth\n(legacy, removed in EVO-27b)"]
     App -->|http://rustical:4000| RustiCal["career-os-rustical (Docker)\nCalDAV Server"]
     Apple["Apple Calendar & Reminders"] -->|HTTPS Tailnet :5232| RustiCal
 ```
@@ -40,7 +39,7 @@ Edit `.env` and set at minimum:
 - `AUTH_USER_HEADER` — optional, default `Tailscale-User-Login`. Change it only to a header your proxy always replaces (see `docs/trust.md`).
 - `AI_LOCAL_URL` — where the app reaches Ollama (step 3); the default `http://host.docker.internal:11434` fits Docker Desktop and OrbStack. Leave it empty to run with AI off
 - `SECRETS_KEY` (optional) — 32-byte base64 key (`openssl rand -base64 32`) used to seal in-app mail, digest, Web Push, and CalDAV secrets in SQLite. When both `SECRETS_KEY` and `TOKEN_ENCRYPTION_KEY` are empty, the app generates `{DATA_DIR}/secrets.key` (`0600`) automatically on first secret save.
-- `TOKEN_ENCRYPTION_KEY` (optional) — legacy key for Google OAuth (`openssl rand -base64 32`) and fallback when `SECRETS_KEY` is unset (an invalid value stops the app at startup).
+- `TOKEN_ENCRYPTION_KEY` (optional) — fallback key for existing live databases when `SECRETS_KEY` is unset (an invalid value stops the app at startup).
 - `DATA_DIR` (optional) — host path to your private candidate data directory (mounted at `/data` so built-in profile/project doc editing writes safely under `profile/` and `secrets.key` persists for UID `65532`).
 
 ### 2. Start containers
@@ -57,7 +56,7 @@ Expose the local port privately on your tailnet:
 tailscale serve --bg --https=8080 http://127.0.0.1:8080
 ```
 
-Your instance will be reachable only on your tailnet at `https://your-mac-mini.your-tailnet.ts.net:8080` (use `tailscale serve --bg http://127.0.0.1:8080` instead for the root path if nothing else is served there). Set `GOOGLE_REDIRECT_URI` to that origin plus `/api/auth/google/callback` and add the same URI to your Google OAuth client.
+Your instance will be reachable only on your tailnet at `https://your-mac-mini.your-tailnet.ts.net:8080` (use `tailscale serve --bg http://127.0.0.1:8080` instead for the root path if nothing else is served there).
 
 ### 3. Set up Ollama (macOS launchd)
 
@@ -118,19 +117,6 @@ Open Career OS over your tailnet HTTPS URL (on iPhone, **Share → Add to Home S
 
 **Advanced / `.env` fallback:** Every connection setting can still be supplied in `.env` (see `.env.example`, or `career-os-api --generate-vapid-keys` for CLI VAPID keygen). Values saved in the app take precedence over `.env`, and Settings labels each group as **Set in the app** or **From .env (server file)**.
 
-**Google OAuth (legacy; no longer used for mail, removed in EVO-27b):**
-
-
-1. In your Google Cloud project (`Career-Ops`), keep the OAuth consent screen intentionally in **Testing mode** (add yourself as a test user; the PWA surfaces a 7-day countdown and `<24h` 1-click reconnect pill).
-2. Add your callback URL (`https://your-mac-mini.your-tailnet.ts.net/api/auth/google/callback` or `http://localhost:8080/api/auth/google/callback` for local dev) to Authorized Redirect URIs.
-3. Populate `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` in `.env`. Mail no longer goes through Google (see Apple Mail above), so you can skip this step. Profile docs, project write-ups, tailoring, and PDF export run locally inside Career OS without Google Drive, and Calendar & Reminders sync via RustiCal CalDAV above.
-
-Optional Linear ops: set `LINEAR_API_KEY` and `LINEAR_TEAM_ID` (team UUID) and moving a job to **Applied** creates one Linear issue titled `Applied: <role> @ <company>` with the posting URL. Then restart:
-
-```bash
-docker compose up -d
-```
-
 ### 5. Operate
 
 | Task | Command |
@@ -147,7 +133,6 @@ docker compose up -d
 | Nightly backup | copy `deploy/launchd/com.career-os.backup.plist.example` to `~/Library/LaunchAgents/com.career-os.backup.plist`, replace `your-user`, `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.backup.plist` |
 | Restart Ollama | `launchctl kickstart -k gui/$(id -u)/com.career-os.ollama` |
 | Update the model | `ollama pull qwen3.5:9b` (the next call loads it) |
-| Google reconnect | Testing mode expires every 7 days: Settings → Reconnect Google OAuth |
 
 **Restore a backup** (replaces the live database):
 
@@ -158,7 +143,7 @@ docker run --rm -v career-os_career_os_db:/v -v ~/Backups/career-os:/b:ro alpine
 docker compose -p career-os start app
 ```
 
-Restores need the same `SECRETS_KEY` / `${DATA_DIR}/secrets.key` (and `TOKEN_ENCRYPTION_KEY` if used) to read sealed connection secrets and legacy Google tokens.
+Restores need the same `SECRETS_KEY` / `${DATA_DIR}/secrets.key` (and `TOKEN_ENCRYPTION_KEY` if used) to read sealed connection secrets.
 
 ## Repository Structure
 
