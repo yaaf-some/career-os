@@ -9,7 +9,7 @@ This file routes. It holds no content: everything below is a pointer.
 | I need… | Read |
 |---|---|
 | What we are building, and what is out of scope | `docs/charter.md` |
-| Where the project stands right now | `project/STATE.md` |
+| Phase, scope and standing gotchas (live state: `git`/`gh`, see the file) | `project/STATE.md` |
 | The plan to v1.0, every live ticket, what was cut | `project/ROADMAP.md` |
 | The ticket I am working on | `project/tickets/<ID>/TICKET.md`, then its `CONTEXT.md` |
 | How a subsystem works | `docs/system/` (until the split lands: `docs/architecture.md`) |
