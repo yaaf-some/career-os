@@ -7,8 +7,7 @@ use utoipa::ToSchema;
 use super::{
     engine::TaskOutput,
     facts::{render_for_prompt, resolve_alias, Fact},
-    posting::{prepare, POSTING_CAP_CHARS},
-    quotes::NormalizedText,
+    posting::{posting_cap, prepare_capped},
     AiTask,
 };
 
@@ -39,11 +38,11 @@ pub fn one_line_field(raw: &str) -> String {
     defuse_delimiters(&one_line)
 }
 
-/// The cleaned, capped posting inside its untrusted block.
-fn untrusted_posting(jd_text: &str) -> String {
+/// The cleaned, capped posting inside its untrusted block, capped for `task`.
+fn untrusted_posting(task: AiTask, jd_text: &str) -> String {
     format!(
         "<untrusted_job_description>\n{}\n</untrusted_job_description>",
-        defuse_delimiters(&prepare(jd_text, POSTING_CAP_CHARS))
+        defuse_delimiters(&prepare_capped(jd_text, posting_cap(task)).text)
     )
 }
 
@@ -96,7 +95,7 @@ pub fn job_score_user(profile_digest: &str, job: &TriageJobInput) -> String {
     format!(
         "CANDIDATE_PROFILE_DIGEST:\n{}\n\n{header}\n\n{}",
         capped(profile_digest, PROFILE_DIGEST_CAP_CHARS),
-        untrusted_posting(&job.jd_snippet)
+        untrusted_posting(AiTask::JobScore, &job.jd_snippet)
     )
 }
 
@@ -230,7 +229,7 @@ pub fn job_eval_user(dossier: &str, job: &DeepEvalJobInput) -> String {
         capped(dossier, EVAL_DOSSIER_CAP_CHARS),
         job_header(&job.id, &job.company, &job.title, job.location.as_deref()),
         one_line_field(&job.url),
-        untrusted_posting(&job.jd_text)
+        untrusted_posting(AiTask::JobEval, &job.jd_text)
     )
 }
 
@@ -357,185 +356,36 @@ pub struct ProjectDocDigest {
 }
 
 // ---------------------------------------------------------------------------
-// jd-extract (stored and scored by EVO-11)
+// jd-extract (stored by EVO-11; the reply types live in `extract.rs`)
 // ---------------------------------------------------------------------------
 
-pub fn jd_extract_user(job: &DeepEvalJobInput) -> String {
-    format!(
-        "{}\n\n{}",
+/// The jd-extract user message, and the posting text inside it. Quotes are
+/// checked against `posting`, the text the model read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JdExtractInput {
+    pub user: String,
+    /// The posting as sent: cleaned, capped and with its delimiters defused.
+    pub posting: String,
+    /// The cap cut the posting (`job_facts.truncated`).
+    pub truncated: bool,
+}
+
+pub fn jd_extract_input(job: &DeepEvalJobInput) -> JdExtractInput {
+    let prepared = prepare_capped(&job.jd_text, posting_cap(AiTask::JdExtract));
+    let posting = defuse_delimiters(&prepared.text);
+    let user = format!(
+        "{}\n\n<untrusted_job_description>\n{posting}\n</untrusted_job_description>",
         job_header(&job.id, &job.company, &job.title, job.location.as_deref()),
-        untrusted_posting(&job.jd_text)
-    )
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct QuotedText {
-    pub value: String,
-    pub quote: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct QuotedNumber {
-    pub value: u64,
-    pub quote: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "lowercase")]
-pub enum WorkMode {
-    Remote,
-    Hybrid,
-    Onsite,
-    Unknown,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct QuotedWorkMode {
-    pub value: WorkMode,
-    pub quote: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct JdExtractOutput {
-    pub reasoning: String,
-    pub role_title: QuotedText,
-    pub work_mode: QuotedWorkMode,
-    pub location: QuotedText,
-    pub min_years_exp: QuotedNumber,
-    pub comp_min_usd: QuotedNumber,
-    pub comp_max_usd: QuotedNumber,
-    pub must_have_skills: Vec<QuotedText>,
-    pub nice_to_have_skills: Vec<QuotedText>,
-    pub red_flags: Vec<QuotedText>,
-    pub summary_bullets: Vec<String>,
-}
-
-impl TaskOutput for JdExtractOutput {
-    const TASK: AiTask = AiTask::JdExtract;
-}
-
-/// A posting fact with the verbatim quote that backs it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct Quoted<T> {
-    pub value: T,
-    pub quote: String,
-}
-
-/// Posting facts that survived the quote check. Absent means not stated or not
-/// backed by a matching quote.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct ExtractedJobFacts {
-    pub role_title: Option<Quoted<String>>,
-    pub work_mode: WorkMode,
-    pub work_mode_quote: Option<String>,
-    pub location: Option<Quoted<String>>,
-    pub min_years_exp: Option<Quoted<u64>>,
-    pub comp_min_usd: Option<Quoted<u64>>,
-    pub comp_max_usd: Option<Quoted<u64>>,
-    pub must_have_skills: Vec<Quoted<String>>,
-    pub nice_to_have_skills: Vec<Quoted<String>>,
-    pub red_flags: Vec<Quoted<String>>,
-    pub summary_bullets: Vec<String>,
-}
-
-/// How many stated facts had a quote, and which were dropped.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct QuoteReport {
-    /// Facts with a value (each needs a quote).
-    pub checked: usize,
-    pub matched: usize,
-    /// `field: value` of each fact dropped for a missing or unmatched quote.
-    pub dropped: Vec<String>,
-}
-
-impl QuoteReport {
-    pub fn match_rate(&self) -> Option<f64> {
-        (self.checked > 0).then(|| self.matched as f64 / self.checked as f64)
+    );
+    JdExtractInput {
+        user,
+        posting,
+        truncated: prepared.truncated,
     }
 }
 
-/// Keeps only facts whose quote appears in the posting. Quotes are never repaired.
-pub fn verify_quotes(out: JdExtractOutput, posting: &str) -> (ExtractedJobFacts, QuoteReport) {
-    let text = NormalizedText::new(posting);
-    let mut report = QuoteReport::default();
-    let mut keep = |field: &str, shown: String, quote: &str| -> bool {
-        report.checked += 1;
-        if text.contains_quote(quote) {
-            report.matched += 1;
-            true
-        } else {
-            report.dropped.push(format!("{field}: {shown}"));
-            false
-        }
-    };
-
-    let mut text_fact = |field: &str, q: QuotedText| -> Option<Quoted<String>> {
-        let value = q.value.trim().to_string();
-        if value.is_empty() {
-            return None;
-        }
-        keep(field, value.clone(), &q.quote).then_some(Quoted {
-            value,
-            quote: q.quote.trim().to_string(),
-        })
-    };
-    let role_title = text_fact("role_title", out.role_title);
-    let location = text_fact("location", out.location);
-    let mut list = |field: &str, items: Vec<QuotedText>| -> Vec<Quoted<String>> {
-        items
-            .into_iter()
-            .filter_map(|q| text_fact(field, q))
-            .collect()
-    };
-    let must_have_skills = list("must_have_skills", out.must_have_skills);
-    let nice_to_have_skills = list("nice_to_have_skills", out.nice_to_have_skills);
-    let red_flags = list("red_flags", out.red_flags);
-
-    let mut number = |field: &str, q: QuotedNumber| -> Option<Quoted<u64>> {
-        if q.value == 0 {
-            return None;
-        }
-        keep(field, q.value.to_string(), &q.quote).then_some(Quoted {
-            value: q.value,
-            quote: q.quote.trim().to_string(),
-        })
-    };
-    let min_years_exp = number("min_years_exp", out.min_years_exp);
-    let comp_min_usd = number("comp_min_usd", out.comp_min_usd);
-    let comp_max_usd = number("comp_max_usd", out.comp_max_usd);
-
-    let (work_mode, work_mode_quote) = match out.work_mode.value {
-        WorkMode::Unknown => (WorkMode::Unknown, None),
-        mode => {
-            let quote = out.work_mode.quote.trim().to_string();
-            if keep("work_mode", format!("{mode:?}"), &quote) {
-                (mode, Some(quote))
-            } else {
-                (WorkMode::Unknown, None)
-            }
-        }
-    };
-
-    let facts = ExtractedJobFacts {
-        role_title,
-        work_mode,
-        work_mode_quote,
-        location,
-        min_years_exp,
-        comp_min_usd,
-        comp_max_usd,
-        must_have_skills,
-        nice_to_have_skills,
-        red_flags,
-        summary_bullets: out
-            .summary_bullets
-            .into_iter()
-            .map(|b| b.trim().to_string())
-            .filter(|b| !b.is_empty())
-            .take(3)
-            .collect(),
-    };
-    (facts, report)
+pub fn jd_extract_user(job: &DeepEvalJobInput) -> String {
+    jd_extract_input(job).user
 }
 
 // ---------------------------------------------------------------------------
@@ -612,7 +462,7 @@ pub fn tailor_user(
         one_line_field(&job.company),
         one_line_field(&job.title),
         one_line_field(job.location.as_deref().unwrap_or("unspecified")),
-        untrusted_posting(&job.jd_text)
+        untrusted_posting(AiTask::Tailor, &job.jd_text)
     )
 }
 
@@ -783,20 +633,6 @@ mod tests {
     use super::*;
     use crate::{ai::estimate_tokens, profile::ScoringWeights};
 
-    fn quoted(value: &str, quote: &str) -> QuotedText {
-        QuotedText {
-            value: value.into(),
-            quote: quote.into(),
-        }
-    }
-
-    fn number(value: u64, quote: &str) -> QuotedNumber {
-        QuotedNumber {
-            value,
-            quote: quote.into(),
-        }
-    }
-
     #[test]
     fn score_total_is_computed_clamped_and_capped() {
         let w = ScoringWeights::default();
@@ -842,49 +678,35 @@ mod tests {
     }
 
     #[test]
-    fn quotes_keep_backed_facts_and_drop_the_rest() {
-        let posting = "Senior Rust Engineer\nRemote (US).\nYou have 5+ years of Rust.\n\
-                       Must know Kubernetes. Salary: $150,000 - $190,000.";
-        let out = JdExtractOutput {
-            reasoning: "r".into(),
-            role_title: quoted("Senior Rust Engineer", "Senior Rust Engineer"),
-            work_mode: QuotedWorkMode {
-                value: WorkMode::Remote,
-                quote: "Remote (US)".into(),
-            },
-            location: quoted("", ""),
-            min_years_exp: number(5, "5+ years of Rust"),
-            comp_min_usd: number(150_000, "Salary: $150,000"),
-            comp_max_usd: number(250_000, "up to $250,000"),
-            must_have_skills: vec![
-                quoted("Kubernetes", "Must know Kubernetes"),
-                quoted("Go", "Must know Go"),
-            ],
-            nice_to_have_skills: vec![],
-            red_flags: vec![quoted("Unpaid trial", "")],
-            summary_bullets: vec!["a".into(), "b".into(), "c".into(), "d".into()],
+    fn jd_extract_reads_twelve_thousand_characters_and_reports_a_cut() {
+        let job = |jd_text: String| DeepEvalJobInput {
+            id: "job-7".into(),
+            company: "Acme".into(),
+            title: "Engineer".into(),
+            location: None,
+            url: "https://jobs.example.com/7".into(),
+            jd_text,
         };
-        let (facts, report) = verify_quotes(out, posting);
-        assert_eq!(facts.role_title.unwrap().value, "Senior Rust Engineer");
-        assert_eq!(facts.work_mode, WorkMode::Remote);
-        assert_eq!(facts.location, None);
-        assert_eq!(facts.min_years_exp.unwrap().value, 5);
-        assert_eq!(facts.comp_min_usd.unwrap().value, 150_000);
-        assert_eq!(facts.comp_max_usd, None);
-        assert_eq!(facts.must_have_skills.len(), 1);
-        assert!(facts.red_flags.is_empty());
-        assert_eq!(facts.summary_bullets.len(), 3);
-        assert_eq!(report.checked, 8);
-        assert_eq!(report.matched, 5);
-        assert_eq!(
-            report.dropped,
-            [
-                "must_have_skills: Go",
-                "red_flags: Unpaid trial",
-                "comp_max_usd: 250000"
-            ]
-        );
-        assert!((report.match_rate().unwrap() - 5.0 / 8.0).abs() < 1e-9);
+        // Repeated lines are dropped by the clean-up, so each line is unique.
+        let lines = |n: usize| {
+            (0..n)
+                .map(|i| format!("Requirement {i} for the role here."))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let nine_k = job(lines(330));
+        assert!(nine_k.jd_text.chars().count() > 6_000);
+        let input = jd_extract_input(&nine_k);
+        assert!(!input.truncated);
+        assert!(input.posting.contains("Requirement 329 for the role here."));
+
+        let twenty_k = job(lines(900));
+        let input = jd_extract_input(&twenty_k);
+        assert!(input.truncated);
+        assert!(input.posting.chars().count() <= 12_000);
+        assert!(input.user.starts_with("JOB_ID: job-7"));
+        assert!(input.user.ends_with("</untrusted_job_description>"));
+        assert_eq!(jd_extract_user(&twenty_k), input.user);
     }
 
     #[test]

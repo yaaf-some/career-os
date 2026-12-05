@@ -459,3 +459,169 @@ mod backup_tests {
         assert_eq!(draft2_left, 0);
     }
 }
+
+#[cfg(test)]
+mod migration_0018_tests {
+    use super::*;
+
+    /// Applies migrations below 18 as an existing database has them, seeds rows
+    /// the way the app wrote them, then applies 0018 and checks every row is kept.
+    #[tokio::test]
+    async fn migration_0018_is_additive_and_keeps_every_row() {
+        let pool = open_pool("sqlite::memory:").await.unwrap();
+        let migrator = sqlx::migrate!("./migrations");
+        let mut conn = pool.acquire().await.unwrap();
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS _sqlx_migrations (
+                version BIGINT PRIMARY KEY,
+                description TEXT NOT NULL,
+                installed_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                success BOOLEAN NOT NULL,
+                checksum BLOB NOT NULL,
+                execution_time BIGINT NOT NULL
+            )",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        for m in migrator.iter().filter(|m| m.version < 18) {
+            sqlx::raw_sql(m.sql.clone())
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+        }
+
+        for sql in [
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, tier1_score, tier1_json, jd_text)
+             VALUES ('job-1', 'k1', 'https://jobs.example/1', 'Example Co', 'Platform Engineer', 'manual', 'pending_triage', 71.5, '{\"score\":71.5}', 'Run Kubernetes.'),
+                    ('job-2', 'k2', 'https://jobs.example/2', 'Globex', 'SRE', 'manual', 'skipped', NULL, NULL, NULL)",
+            "INSERT INTO job_events (id, job_id, kind, from_value, to_value)
+             VALUES ('ev-1', 'job-2', 'triage', 'pending_triage', 'skipped')",
+        ] {
+            sqlx::query(sql).execute(&mut *conn).await.unwrap();
+        }
+
+        let jobs_before: Vec<(String, String, Option<f64>, Option<String>)> =
+            sqlx::query_as("SELECT id, title, tier1_score, jd_text FROM jobs ORDER BY id")
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap();
+        let columns_before: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('jobs') ORDER BY cid")
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap();
+
+        let m18 = migrator
+            .iter()
+            .find(|m| m.version == 18)
+            .expect("0018 exists");
+        sqlx::raw_sql(m18.sql.clone())
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+
+        // Every row and every old column is still there, and the new ones are empty.
+        let jobs_after: Vec<(String, String, Option<f64>, Option<String>)> =
+            sqlx::query_as("SELECT id, title, tier1_score, jd_text FROM jobs ORDER BY id")
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap();
+        assert_eq!(jobs_after, jobs_before);
+        let columns_after: Vec<String> =
+            sqlx::query_scalar("SELECT name FROM pragma_table_info('jobs') ORDER BY cid")
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap();
+        assert!(columns_before.iter().all(|c| columns_after.contains(c)));
+        assert_eq!(columns_after.len(), columns_before.len() + 4);
+        let fit_cols: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM jobs WHERE fit_id IS NOT NULL OR fit_score IS NOT NULL OR fit_verdict IS NOT NULL OR fit_json IS NOT NULL",
+        )
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(fit_cols, 0);
+
+        let event: (String, Option<String>) =
+            sqlx::query_as("SELECT to_value, fit_id FROM job_events WHERE id = 'ev-1'")
+                .fetch_one(&mut *conn)
+                .await
+                .unwrap();
+        assert_eq!(event, ("skipped".to_string(), None));
+
+        for table in ["job_facts", "fit_configs", "job_fit", "daily_picks"] {
+            let found: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            )
+            .bind(table)
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+            assert_eq!(found, 1, "{table}");
+        }
+        for index in [
+            "idx_job_facts_job_hash",
+            "idx_job_fit_job",
+            "idx_job_fit_config",
+            "idx_daily_picks_day",
+            "idx_jobs_fit_score",
+            "idx_job_events_fit_id",
+        ] {
+            let found: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?1",
+            )
+            .bind(index)
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+            assert_eq!(found, 1, "{index}");
+        }
+
+        // The new tables cascade with their job, and the foreign keys stay clean.
+        sqlx::query(
+            "INSERT INTO job_facts (id, job_id, input_hash, schema_version, prompt_version, model, status, posting_text)
+             VALUES ('f-1', 'job-2', 'h', 2, 'jd-extract/v2', 'm', 'failed', 'x')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO fit_configs (config_hash, canonical_json) VALUES ('c-1', '{}')")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO job_fit (id, job_id, facts_id, config_hash, engine_version, inputs_json, verdict)
+             VALUES ('x-1', 'job-2', 'f-1', 'c-1', 1, '{}', 'unscored')",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO daily_picks (id, day, job_id, rank, fit_id, score)
+             VALUES ('p-1', '2026-12-05', 'job-2', 1, 'x-1', 70)",
+        )
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        let fk_errors: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pragma_foreign_key_check")
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(fk_errors, 0);
+        sqlx::query("DELETE FROM jobs WHERE id = 'job-2'")
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        for (sql, expected) in [
+            ("SELECT COUNT(*) FROM job_facts", 0_i64),
+            ("SELECT COUNT(*) FROM job_fit", 0),
+            ("SELECT COUNT(*) FROM daily_picks", 0),
+            ("SELECT COUNT(*) FROM job_events", 0),
+            ("SELECT COUNT(*) FROM fit_configs", 1),
+        ] {
+            let left: i64 = sqlx::query_scalar(sql).fetch_one(&mut *conn).await.unwrap();
+            assert_eq!(left, expected, "{sql}");
+        }
+    }
+}

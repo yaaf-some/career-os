@@ -14,6 +14,10 @@ pub struct Prompt {
     pub think: bool,
     pub temperature: f32,
     pub num_predict: u32,
+    /// Sent to Ollama as `options.seed` when set (EVO-11).
+    pub seed: Option<u32>,
+    /// The JSON schema this version's reply must match (Ollama `format`).
+    pub schema: &'static str,
     /// The system prompt. `{{name}}` placeholders are filled by the caller.
     pub system: String,
 }
@@ -37,61 +41,82 @@ impl Prompt {
     }
 }
 
-/// Every prompt file. A new file must be added here.
-const SOURCES: &[(AiTask, &str, &str)] = &[
-    (
-        AiTask::JdExtract,
-        "jd-extract/v1.md",
-        include_str!("../../prompts/jd-extract/v1.md"),
-    ),
-    (
-        AiTask::JobScore,
-        "job-score/v1.md",
-        include_str!("../../prompts/job-score/v1.md"),
-    ),
-    (
-        AiTask::JobScore,
-        "job-score/v2.md",
-        include_str!("../../prompts/job-score/v2.md"),
-    ),
-    (
-        AiTask::JobEval,
-        "job-eval/v1.md",
-        include_str!("../../prompts/job-eval/v1.md"),
-    ),
-    (
-        AiTask::DocDigest,
-        "doc-digest/v1.md",
-        include_str!("../../prompts/doc-digest/v1.md"),
-    ),
-    (
-        AiTask::Tailor,
-        "tailor/v1.md",
-        include_str!("../../prompts/tailor/v1.md"),
-    ),
-    (
-        AiTask::Tailor,
-        "tailor/v2.md",
-        include_str!("../../prompts/tailor/v2.md"),
-    ),
+/// One prompt file and the schema its reply must match. A new file must be added here.
+struct Source {
+    task: AiTask,
+    name: &'static str,
+    text: &'static str,
+    schema: &'static str,
+}
+
+const SOURCES: &[Source] = &[
+    Source {
+        task: AiTask::JdExtract,
+        name: "jd-extract/v1.md",
+        text: include_str!("../../prompts/jd-extract/v1.md"),
+        schema: include_str!("../../prompts/jd-extract/schema.json"),
+    },
+    Source {
+        task: AiTask::JdExtract,
+        name: "jd-extract/v2.md",
+        text: include_str!("../../prompts/jd-extract/v2.md"),
+        schema: include_str!("../../prompts/jd-extract/schema.v2.json"),
+    },
+    Source {
+        task: AiTask::JobScore,
+        name: "job-score/v1.md",
+        text: include_str!("../../prompts/job-score/v1.md"),
+        schema: include_str!("../../prompts/job-score/schema.json"),
+    },
+    Source {
+        task: AiTask::JobScore,
+        name: "job-score/v2.md",
+        text: include_str!("../../prompts/job-score/v2.md"),
+        schema: include_str!("../../prompts/job-score/schema.json"),
+    },
+    Source {
+        task: AiTask::JobEval,
+        name: "job-eval/v1.md",
+        text: include_str!("../../prompts/job-eval/v1.md"),
+        schema: include_str!("../../prompts/job-eval/schema.json"),
+    },
+    Source {
+        task: AiTask::DocDigest,
+        name: "doc-digest/v1.md",
+        text: include_str!("../../prompts/doc-digest/v1.md"),
+        schema: include_str!("../../prompts/doc-digest/schema.json"),
+    },
+    Source {
+        task: AiTask::Tailor,
+        name: "tailor/v1.md",
+        text: include_str!("../../prompts/tailor/v1.md"),
+        schema: include_str!("../../prompts/tailor/schema.json"),
+    },
+    Source {
+        task: AiTask::Tailor,
+        name: "tailor/v2.md",
+        text: include_str!("../../prompts/tailor/v2.md"),
+        schema: include_str!("../../prompts/tailor/schema.json"),
+    },
 ];
 
-/// The forced output schema for a task (Ollama `format`).
+/// The schema of the newest generic prompt for `task`. Callers that have a
+/// prompt use `Prompt::schema`, which is the schema of that exact version.
 pub fn schema(task: AiTask) -> &'static str {
-    match task {
-        AiTask::JdExtract => include_str!("../../prompts/jd-extract/schema.json"),
-        AiTask::JobScore => include_str!("../../prompts/job-score/schema.json"),
-        AiTask::JobEval => include_str!("../../prompts/job-eval/schema.json"),
-        AiTask::DocDigest => include_str!("../../prompts/doc-digest/schema.json"),
-        AiTask::Tailor => include_str!("../../prompts/tailor/schema.json"),
-    }
+    PROMPTS
+        .iter()
+        .filter(|p| p.task == task && p.family.is_none())
+        .max_by_key(|p| p.version)
+        .map(|p| p.schema)
+        .unwrap_or_else(|| panic!("no generic prompt file for task {}", task.as_str()))
 }
 
 static PROMPTS: LazyLock<Vec<Prompt>> = LazyLock::new(|| {
     SOURCES
         .iter()
-        .map(|(task, name, text)| {
-            parse(*task, text).unwrap_or_else(|err| panic!("prompt file {name}: {err}"))
+        .map(|src| {
+            parse(src.task, src.text, src.schema)
+                .unwrap_or_else(|err| panic!("prompt file {}: {err}", src.name))
         })
         .collect()
 });
@@ -119,8 +144,9 @@ pub fn select(task: AiTask, model: &str) -> &'static Prompt {
         .unwrap_or_else(|| panic!("no generic prompt file for task {}", task.as_str()))
 }
 
-/// Splits `---` front matter from the body and reads its keys.
-pub fn parse(task: AiTask, text: &str) -> Result<Prompt, String> {
+/// Splits `---` front matter from the body and reads its keys. `schema` is the
+/// JSON schema file for this prompt version.
+pub fn parse(task: AiTask, text: &str, schema: &'static str) -> Result<Prompt, String> {
     let text = text.replace("\r\n", "\n");
     let rest = text
         .strip_prefix("---\n")
@@ -134,6 +160,7 @@ pub fn parse(task: AiTask, text: &str) -> Result<Prompt, String> {
     let mut think = None;
     let mut temperature = None;
     let mut num_predict = None;
+    let mut seed = None;
     for line in front.lines().map(str::trim).filter(|l| !l.is_empty()) {
         let (key, value) = line
             .split_once(':')
@@ -146,6 +173,7 @@ pub fn parse(task: AiTask, text: &str) -> Result<Prompt, String> {
             "think" => think = Some(value.parse::<bool>().map_err(|_| bad("true or false"))?),
             "temperature" => temperature = Some(value.parse::<f32>().map_err(|_| bad("a number"))?),
             "num_predict" => num_predict = Some(value.parse::<u32>().map_err(|_| bad("a number"))?),
+            "seed" => seed = Some(value.parse::<u32>().map_err(|_| bad("a number"))?),
             other => return Err(format!("unknown front matter key: {other}")),
         }
     }
@@ -160,6 +188,8 @@ pub fn parse(task: AiTask, text: &str) -> Result<Prompt, String> {
         think: think.ok_or("missing think")?,
         temperature: temperature.ok_or("missing temperature")?,
         num_predict: num_predict.ok_or("missing num_predict")?,
+        seed,
+        schema,
         system,
     })
 }
@@ -169,22 +199,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_task_has_a_generic_prompt_and_a_schema_with_reasoning_first() {
+    fn every_task_has_a_generic_prompt_and_every_schema_has_reasoning_first() {
         for task in AiTask::ALL {
             let p = select(task, "qwen3.5:9b");
             assert_eq!(p.task, task);
             assert!(p.family.is_none());
             assert!(p.num_predict >= 256, "{}", p.id());
             assert!(p.system.contains("JSON"), "{}", p.id());
-
-            let raw = schema(task);
+            assert_eq!(schema(task), p.schema, "{}", p.id());
+        }
+        // Each prompt file is checked against the schema it carries, so a
+        // version with its own schema is covered too.
+        for p in all() {
+            let raw = p.schema;
             let parsed: serde_json::Value = serde_json::from_str(raw).expect("schema is JSON");
-            assert_eq!(parsed["type"], "object");
+            assert_eq!(parsed["type"], "object", "{}", p.id());
             // Property order matters (the model writes `reasoning` first), so it is
             // checked on the raw text, which is what Ollama receives.
             let props_at = raw.find("\"properties\"").unwrap();
             let first_key = raw[props_at..].split('"').nth(3).unwrap();
-            assert_eq!(first_key, "reasoning", "{}", task.as_str());
+            assert_eq!(first_key, "reasoning", "{}", p.id());
             let required: Vec<&str> = parsed["required"]
                 .as_array()
                 .unwrap()
@@ -192,8 +226,28 @@ mod tests {
                 .map(|v| v.as_str().unwrap())
                 .collect();
             let props: Vec<&String> = parsed["properties"].as_object().unwrap().keys().collect();
-            assert_eq!(required.len(), props.len(), "{}", task.as_str());
+            assert_eq!(required.len(), props.len(), "{}", p.id());
+            for name in props {
+                assert!(required.contains(&name.as_str()), "{} {name}", p.id());
+            }
         }
+    }
+
+    #[test]
+    fn jd_extract_v2_is_the_newest_with_its_own_schema_and_a_fixed_seed() {
+        let p = select(AiTask::JdExtract, "qwen3.5:9b");
+        assert_eq!(p.id(), "jd-extract/v2");
+        assert_eq!(p.temperature, 0.0);
+        assert_eq!(p.num_predict, 2_048);
+        assert_eq!(p.seed, Some(42));
+        let v1 = all()
+            .iter()
+            .find(|p| p.task == AiTask::JdExtract && p.version == 1);
+        let v1 = v1.expect("v1 stays for replays");
+        assert_eq!(v1.seed, None);
+        assert_ne!(v1.schema, p.schema);
+        assert!(p.schema.contains("\"pay\""));
+        assert!(!v1.schema.contains("\"pay\""));
     }
 
     #[test]
@@ -214,11 +268,22 @@ mod tests {
         let ok = parse(
             AiTask::Tailor,
             "---\nversion: 2\nfamily: gemma4\nthink: true\ntemperature: 0.3\nnum_predict: 900\n---\nSay JSON.\n",
+            "{}",
         )
         .unwrap();
         assert_eq!(ok.id(), "tailor/v2.gemma4");
         assert!(ok.think);
         assert_eq!(ok.num_predict, 900);
+        assert_eq!(ok.seed, None);
+
+        let seeded = parse(
+            AiTask::Tailor,
+            "---\nversion: 3\nthink: false\ntemperature: 0\nnum_predict: 10\nseed: 7\n---\nSay JSON.\n",
+            "{}",
+        )
+        .unwrap();
+        assert_eq!(seeded.seed, Some(7));
+        assert_eq!(seeded.schema, "{}");
 
         for bad in [
             "no front matter",
@@ -227,8 +292,9 @@ mod tests {
             "---\nversion: 1\nthink: false\ntemperature: 0.1\n---\nbody",
             "---\nversion: 1\nthink: false\ntemperature: 0.1\nnum_predict: 1\ncolor: red\n---\nbody",
             "---\nversion: 1\nthink: false\ntemperature: 0.1\nnum_predict: 1\n---\n   ",
+            "---\nversion: 1\nthink: false\ntemperature: 0.1\nnum_predict: 1\nseed: -1\n---\nbody",
         ] {
-            assert!(parse(AiTask::Tailor, bad).is_err(), "{bad}");
+            assert!(parse(AiTask::Tailor, bad, "{}").is_err(), "{bad}");
         }
 
         // No overrides ship yet: every family falls back to the generic file.
