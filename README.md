@@ -152,13 +152,12 @@ career-os/
 ├── crates/                 # Rust workspace (Axum API, domain models, SQLite store)
 ├── web/                    # React 19 + TypeScript + Vite PWA
 ├── scanner/                # Node.js 26 ATS & job-board scanner service
-├── deploy/
-│   └── launchd/            # macOS launchd templates (CI watcher, backup, restore drill, Ollama, AI bridge)
-├── scripts/                # Local CI gate, watcher, merge, deploy + rollback, queue, backup, PII scan, rustical-init
-├── docs/                   # Charter, architecture, glossary, trust model, ADRs
-├── project/                # Session handoff state and OpenSpec change proposals
-├── .agents/skills/         # Cross-agent workflow skills (OpenSpec + GSD)
-├── .claude/skills/         # Symlinks to .agents/skills/ for Claude Code parity
+├── deploy/                 # launchd templates, Garage, Litestream, Trivy
+├── scripts/                # Local CI gate, watcher, merge, deploy + rollback, queue, PII scan, skills sync
+├── docs/                   # Stable truth: charter, architecture, trust, UI contract, glossary, ADRs
+├── project/                # Work in progress: STATE.md, ROADMAP.md, one folder per ticket, archive
+├── .agents/skills/         # Canonical workflow skills (propose, execute, verify-archive, handoff)
+├── .claude/skills/         # Generated from .agents/skills by scripts/sync-skills.sh — do not edit
 ├── .github/                # Dependabot config, CODEOWNERS, PR template (CI workflows retired)
 ├── Dockerfile              # Multi-stage build (Node 26 web + cargo-chef Trixie + Distroless Debian 13)
 ├── scanner.Dockerfile      # Minimal node:26-alpine image for scanner sidecar

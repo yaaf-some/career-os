@@ -1,31 +1,27 @@
 ---
 name: project-propose
-description: "Propose a non-trivial change (OpenSpec + GSD): read project/STATE.md, docs/, and the relevant issue, then draft project/changes/<id>-<slug>/spec.md and plan.md and stop for human approval before coding."
+description: "Turn an idea into a ticket folder: copy project/_template/, fill TICKET.md (and plan.md when it needs more than one session), then stop for owner approval before any code."
 user-invocable: true
-argument-hint: "[issue-id or feature description]"
+argument-hint: "[ticket id or short description]"
 ---
 
 # project-propose
 
-Turn an issue or new feature idea into a concise, verifiable `spec.md` and `plan.md` before any implementation begins.
-
-## When to Use
-
-- Any non-trivial feature, refactor, workflow change, or architectural modification.
-- Skip for trivial 1-line bugfixes or typos.
+A ticket is a folder. This skill makes one.
 
 ## Procedure
 
-1. **Load Elephant context.** Read `project/STATE.md` and only the specific files in `docs/` (`charter.md`, `architecture.md`, `glossary.md`, `trust.md`, `docs/adr/`) relevant to this change.
-2. **Resolve the issue.**
-   - If an issue ID (e.g., `JOB-<N>` or GitHub `#<N>`) was passed, fetch its details.
-   - If no issue exists yet, proceed with a clear local slug or ask whether to create one first.
-3. **Explore affected code.** Inspect the exact files in `crates/`, `web/`, `scanner/`, or `deploy/` this change will touch so the spec and plan are grounded in real paths and constraints — never guess.
-4. **Resolve ambiguities.** If any design decision is unclear, ask concise questions (one at a time if multiple) with a recommended option.
-5. **Create the change folder.** Create `project/changes/<id>-<slug>/` containing:
-   - `spec.md`: Status (`Proposed`), Problem/context, Goals, Non-Goals, Design/Approach, concrete Acceptance Criteria, and Docs Impact.
-   - `plan.md`: Small, ordered, verifiable tasks with explicit file paths and verify commands (scoped cleanly for Goldfish execution).
-6. **Hard Gate — STOP for Human Approval.**
-   - Present a crisp summary of `spec.md` and `plan.md`.
-   - **Do NOT write application code or edit target files until the user explicitly approves the spec and plan.**
-   - Once approved, update `spec.md` status from `Proposed` to `Approved` and hand off to `project-execute`.
+1. **Read the catalog, not the repo.** `project/STATE.md`, `project/ROADMAP.md`, and only the `docs/`
+   files the ticket touches (`docs/INDEX.md` tells you which).
+2. **Check for an existing ticket.** If `project/tickets/<ID>-<slug>/` exists, you are extending it, not
+   proposing a new one. If the work is already in `project/ROADMAP.md` under a different ID, use that ID.
+3. **Ground it in code.** Read the exact files the change touches. Never write a `TICKET.md` from memory.
+4. **Copy the template:** `cp -R project/_template project/tickets/<ID>-<slug>`.
+   - `TICKET.md`: why (three sentences), done-when (observable outcomes), where it lives (paths), verify
+     (one command), notes.
+   - `CONTEXT.md`: the exact inputs it may read, the paths it may touch, and the check. This is what keeps
+     the next session inside 8k tokens.
+   - `plan.md` only when it needs more than one session: ordered tasks, each with its own verify command.
+5. **Ask, if a decision is unclear.** One question at a time, with a recommended option. Decisions that
+   cost money, touch keys, or change the live deploy are the owner's, always.
+6. **Stop.** Present the ticket in a few lines. Do not write code until the owner approves.

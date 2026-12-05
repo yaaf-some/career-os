@@ -1,29 +1,23 @@
 ---
 name: project-verify-archive
-description: "Verify a completed change against spec.md acceptance criteria, sync affected docs/, archive the change folder, update project/STATE.md, and stop for human approval before PR/merge."
+description: "Verify a finished ticket against its done-when list, sync the docs it affected, archive the folder, and update ROADMAP.md and STATE.md."
 user-invocable: true
-argument-hint: "[issue-id or path to change folder]"
+argument-hint: "[ticket folder]"
 ---
 
 # project-verify-archive
 
-Close the loop on a completed change so tests pass, Living Docs stay accurate, and Elephant state stays current.
-
 ## Procedure
 
-1. **Verify Acceptance Criteria.**
-   - Check every item in `project/changes/<id>-<slug>/spec.md` under **Acceptance Criteria**.
-   - Run full relevant checks (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm run typecheck`, `npm test`, `npm run build`, PII grep). Record exact pass/fail results.
-   - If any criterion fails, fix it or report the blocker — do NOT archive a failing change.
-2. **Sync Living Docs.**
-   - Review the **Docs Impact** section of `spec.md` and update every affected file in `docs/` (`charter.md`, `architecture.md`, `glossary.md`, `trust.md`).
-   - Add a new `docs/adr/ADR-NNN-*.md` entry if this change introduced a durable architectural decision.
-3. **Archive the Change.**
-   - Update `spec.md` status to `Verified` and ensure all checkboxes in `spec.md` and `plan.md` are checked.
-   - Move `project/changes/<id>-<slug>/` to `project/changes/archive/<id>-<slug>/`.
-4. **Update Elephant State (`project/STATE.md`).**
-   - Refresh `Last updated`, `Current Focus`, `Active Branches`, `Recent Decisions`, and `Standing Gotchas`.
-   - Keep `project/STATE.md` strictly under 50 lines.
-5. **Prepare PR & Hard Gate.**
-   - Reference `<id>` in commit messages and PR title/body.
-   - Summarize what was verified, which docs were updated, and stop for human approval before merging to `main` or closing the tracking issue.
+1. **Verify.** Every `Done when` item, plus the ticket's `Verify` command and the full checks for the
+   surfaces touched. Record exact output in `evidence/check.md`. Never archive on a red check.
+2. **Sync the docs it affected.** Whatever `TICKET.md` lists under `Where it lives` that is documentation:
+   `docs/architecture.md`, `docs/trust.md`, `docs/glossary.md`, `docs/ui-contract.md`. If the ticket made a
+   durable decision, add `docs/adr/ADR-NNN-<slug>.md` — never rewrite an existing ADR.
+3. **Archive the folder.** `git mv project/tickets/<id>-<slug> project/archive/tickets/<id>-<slug>`.
+   The spec, plan and evidence travel with it.
+4. **Update the two catalogs, briefly.**
+   - `project/ROADMAP.md`: tick the ticket, or move it to the cut list with a one-line reason.
+   - `project/STATE.md`: what changed, what is next. Keep it under 40 lines — compress, don't append.
+5. **PR.** Reference `<ID>` in the title and body. Summarise what was verified, which docs moved, and stop
+   for the owner before merge (unless the ticket was inside an approved plan and carries `automerge`).
