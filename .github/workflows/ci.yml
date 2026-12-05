@@ -237,6 +237,9 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+          # Time-boxed ignores for the distroless base (deploy/trivy/app.trivyignore):
+          # the app links rustls only, so libssl3t64 is never reachable.
+          trivyignores: deploy/trivy/app.trivyignore
       - name: Scan scanner image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
