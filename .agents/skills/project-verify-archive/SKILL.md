@@ -19,5 +19,6 @@ argument-hint: "[ticket folder]"
 4. **Update the two catalogs, briefly.**
    - `project/ROADMAP.md`: tick the ticket, or move it to the cut list with a one-line reason.
    - `project/STATE.md`: what changed, what is next. Keep it under 40 lines — compress, don't append.
-5. **PR.** Reference `<ID>` in the title and body. Summarise what was verified, which docs moved, and stop
-   for the owner before merge (unless the ticket was inside an approved plan and carries `automerge`).
+5. **PR.** Reference `<ID>` in the title and body. Summarise what was verified and which docs moved.
+   The **CI Gate** must be green on the head commit; merge with `gh pr merge <N> --squash` (or the
+   `automerge` label inside an approved plan). Stop for the owner on anything outside the plan.

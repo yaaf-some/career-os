@@ -22,9 +22,9 @@ blueprints moved to `docs/archive/`. Linear is no longer the source of truth.
 
 ## Standing gotchas
 
-- **Gate and merge:** CI is local only (`scripts/ci-local.sh --pr N` → `local-ci/gate`). Merge with
-  `scripts/merge-pr.sh N`; `automerge` label inside an approved plan merges via `scripts/ci-watch.sh`.
-  Strict ruleset: update the branch and re-gate when `main` moves.
+- **Gate and merge:** CI is GitHub Actions (`CI Gate`), required on `main`. Watch it with
+  `gh pr checks <N> --watch`, merge with `gh pr merge <N> --squash --auto`. Strict ruleset: the branch must
+  be up to date, so expect a re-run when `main` moves (or use the merge queue).
 - **Deploy:** only `bash scripts/deploy.sh --slug <x>` from clean `main` (`pull_policy: never`).
 - **Heavy checks:** `scripts/queue.sh <command>` — shares the lock with gates and deploys.
 - **OrbStack:** if `docker build` stalls on `load metadata`, `orbctl stop && orbctl start`.

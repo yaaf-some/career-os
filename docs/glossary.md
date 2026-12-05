@@ -28,7 +28,7 @@
 - **Passkey / Unlock (EVO-29):** WebAuthn credential (`passkeys` table) used to create a 15-minute non-sliding `unlock_sessions` entry (`__Host-career_os_unlock` over HTTPS, `career_os_unlock` on HTTP localhost). Required by `Unlocked` (`401 UNLOCK_REQUIRED`) before changing connection settings, testing probes, generating push keys, managing extra passkeys, or downloading the Apple `.mobileconfig` profile.
 - **SECRETS_KEY / secrets.key:** Key source for sealing in-app connection secrets (`integration_config`) with AES-256-GCM (`TokenCipher`). `SecretStore` checks `SECRETS_KEY`, then `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`, else generates `{DATA_DIR}/secrets.key` (`0600`) on first secret save.
 - **Live integrations:** `LiveIntegrations` (`integrations/live.rs`) merges encrypted/plain in-app settings over `.env` (`App` > `Env` > `Unset`) and reloads without restarting when settings change.
-- **local-ci/gate (EVO-30):** Required commit status posted by the local Mac gate (`scripts/ci-local.sh`) and enforced by the `main` ruleset and `scripts/merge-pr.sh`.
+- **CI Gate (ADR-014):** The required GitHub Actions check on every PR and merge-queue run. The only gate; the local gate and its status were retired.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
 - **TOKEN_ENCRYPTION_KEY:** 32-byte base64 fallback key kept for sealing `integration_config` secrets when `SECRETS_KEY` is unset (EVO-29 / EVO-27b).
 - **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (EVO-18). Hits expire after 90 days.

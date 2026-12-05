@@ -28,3 +28,6 @@ Pass: six green, no Playwright spec left, no scratch files.
 ## Notes
 - Failing areas per `KANBAN.md`: server startup, boot-and-routes, live-crud-and-layout, touch-and-triage, editor-paste-and-print, passkey-and-unlock, http-and-scanner.
 - Playwright is allowed again by owner decision where real behaviour needs it; screenshot tests are not.
+- **The plan below predates ADR-014.** `scripts/ci-local.sh` is gone; the e2e suite belongs in
+  `.github/workflows/ci.yml` as its own job, triggered by `e2e/**`. Read the plan for the test work, not for
+  the CI wiring.

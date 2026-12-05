@@ -21,7 +21,7 @@ second scanner is pure cost.
 - `crates/api/src/routes/descriptions.rs` — the sidecar dependency to remove
 - `crates/api/src/integrations/scanner.rs` — delete
 - `scanner/`, `scanner.Dockerfile`, `docker-compose.yml` — delete
-- `scripts/ci-local.sh` — drop the scanner job
+- `.github/workflows/ci.yml` — the scanner job is already gone (ADR-014)
 
 ## Verify
 ```bash

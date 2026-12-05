@@ -1,0 +1,361 @@
+name: CI
+
+# Runs on pull requests and in the merge queue. Nothing runs on push to main: the
+# tree was already checked here, and release.yml is what main owes the world.
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push cancels the previous run for the same PR. Never cancel a merge-queue
+# run: it is the check that lets the merge happen.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  changes:
+    name: Detect stack changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      web: ${{ steps.filter.outputs.web }}
+      scanner: ${{ steps.filter.outputs.scanner }}
+      containers: ${{ steps.filter.outputs.containers }}
+      thirdparty: ${{ steps.filter.outputs.thirdparty }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        id: filter
+        with:
+          # `containers` deliberately does NOT include crates/** or web/**. Code is
+          # covered by rust-test and web; the image is only rebuilt when its own
+          # inputs change, because it is the most expensive job in this file.
+          filters: |
+            rust:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'crates/**'
+            web:
+              - 'web/**'
+            scanner:
+              - 'scanner/**'
+            containers:
+              - 'Dockerfile'
+              - 'scanner.Dockerfile'
+              - '.dockerignore'
+              - 'docker-compose.yml'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'web/package.json'
+              - 'web/package-lock.json'
+              - 'scanner/package.json'
+              - 'scanner/package-lock.json'
+            thirdparty:
+              - 'docker-compose.yml'
+              - 'deploy/trivy/**'
+
+  rust-lint:
+    name: Rust lint (fmt, clippy)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          # PR caches are scoped to their PR and cannot be read by anyone else, so
+          # saving there only burns the 10 GB repo budget. Save on main, read everywhere.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: rust
+      - run: cargo fmt --all --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+
+  rust-test:
+    name: Rust test (unit, OpenAPI, audit)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          shared-key: rust
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e
+        with:
+          tool: cargo-audit
+      - run: cargo test --locked
+      - name: Export and validate the OpenAPI schema
+        run: |
+          cargo run --locked --bin career-os-api -- --export-openapi /tmp/openapi.json
+          python3 -m json.tool /tmp/openapi.json > /dev/null
+      - run: cargo audit
+
+  web:
+    name: Web (typecheck, test, build, audit)
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  scanner:
+    name: Scanner (test, audit)
+    needs: changes
+    if: needs.changes.outputs.scanner == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: scanner
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: scanner/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm test
+
+  containers:
+    name: Containers (hadolint, build, smoke, Trivy)
+    needs: changes
+    if: needs.changes.outputs.containers == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm   # native arm64, the deploy target; no QEMU
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Lint Dockerfiles
+        run: |
+          for f in Dockerfile scanner.Dockerfile; do
+            docker run --rm -i hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d < "$f"
+          done
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Build app image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          tags: career-os-app:ci
+          # Read the cache everywhere; write it only on main. `mode=max` on every PR
+          # is what filled the 10 GB cache budget and evicted the Rust and npm caches.
+          cache-from: type=gha,scope=app
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=app' || '' }}
+      - name: Build scanner image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          file: scanner.Dockerfile
+          load: true
+          tags: career-os-scanner:ci
+          cache-from: type=gha,scope=scanner
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=scanner' || '' }}
+      - name: Smoke test app container
+        run: |
+          docker image ls career-os-app:ci --format "App image size: {{.Size}}"
+          docker run -d --name app-smoke --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true -e AI_DEMO_MODE=true \
+            -e ALLOWED_TAILSCALE_USER=ci-smoke@household.invalid career-os-app:ci
+          ok=false
+          for _ in $(seq 1 30); do
+            docker exec app-smoke /app/career-os-api --healthcheck >/dev/null 2>&1 && ok=true && break
+            [ "$(docker inspect -f '{{.State.Running}}' app-smoke)" = true ] || break
+            sleep 1
+          done
+          docker logs app-smoke
+          [ "$(docker inspect -f '{{.Config.User}}' app-smoke)" = "65532:65532" ]
+          [ "$ok" = true ] || { echo "app container never became healthy"; exit 1; }
+          docker stop app-smoke >/dev/null
+          [ "$(docker inspect -f '{{.State.ExitCode}}' app-smoke)" = 0 ] || { echo "app did not exit cleanly"; exit 1; }
+      - name: Smoke test scanner container
+        run: |
+          docker image ls career-os-scanner:ci --format "Scanner image size: {{.Size}}"
+          docker run -d --name scanner-smoke --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true career-os-scanner:ci
+          ok=false
+          for _ in $(seq 1 20); do
+            docker exec scanner-smoke node -e "fetch('http://127.0.0.1:8081/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && ok=true && break
+            sleep 1
+          done
+          docker logs scanner-smoke
+          [ "$(docker inspect -f '{{.Config.User}}' scanner-smoke)" = "10001:10001" ]
+          [ "$ok" = true ] || { echo "scanner never became healthy"; exit 1; }
+          docker stop scanner-smoke >/dev/null
+          [ "$(docker inspect -f '{{.State.ExitCode}}' scanner-smoke)" = 0 ] || { echo "scanner did not exit cleanly"; exit 1; }
+      - name: Scan app image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: career-os-app:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan scanner image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: career-os-scanner:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  thirdparty:
+    name: Third-party images (Trivy)
+    needs: changes
+    if: needs.changes.outputs.thirdparty == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read pinned images from docker-compose.yml
+        id: images
+        run: |
+          set -euo pipefail
+          garage=$(sed -n 's|^ *image: *\(dxflrs/garage:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
+          litestream=$(sed -n 's|^ *image: *\(litestream/litestream:[^ ]*@sha256:[0-9a-f]*\)$|\1|p' docker-compose.yml)
+          rustical=$(sed -n 's|^ *image: *\(ghcr\.io/lennart-k/rustical:[^ ]*@sha256:[0-9a-f]*\)|\1|p' docker-compose.yml)
+          [ -n "$garage" ] && [ -n "$litestream" ] && [ -n "$rustical" ] || { echo "a pinned third-party image is missing"; exit 1; }
+          { echo "garage=$garage"; echo "litestream=$litestream"; echo "rustical=$rustical"; } >> "$GITHUB_OUTPUT"
+      - name: Scan Garage
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: ${{ steps.images.outputs.garage }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan Litestream
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: ${{ steps.images.outputs.litestream }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: deploy/trivy/litestream.trivyignore
+      - name: Scan RustiCal
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          image-ref: ${{ steps.images.outputs.rustical }}
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  security:
+    name: Security (secrets, PII, workflows)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+      - name: PII scan
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            scripts/pii-scan.sh "origin/${{ github.base_ref }}"
+          else
+            scripts/pii-scan.sh HEAD~1
+          fi
+      - name: Lint workflows (actionlint)
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint"
+      - name: Static workflow audit (zizmor)
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1
+        with:
+          inputs: .github/workflows
+          advanced-security: false
+          annotations: true
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, rust-lint, rust-test, web, scanner, containers, thirdparty, security]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate the gate
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RUST_LINT: ${{ needs.rust-lint.result }}
+          RUST_TEST: ${{ needs.rust-test.result }}
+          WEB: ${{ needs.web.result }}
+          SCANNER: ${{ needs.scanner.result }}
+          CONTAINERS: ${{ needs.containers.result }}
+          THIRDPARTY: ${{ needs.thirdparty.result }}
+          SECURITY: ${{ needs.security.result }}
+        run: |
+          set -uo pipefail
+          echo "changes=$CHANGES rust-lint=$RUST_LINT rust-test=$RUST_TEST web=$WEB scanner=$SCANNER containers=$CONTAINERS thirdparty=$THIRDPARTY security=$SECURITY"
+          fail=0
+          for pair in "changes:$CHANGES" "rust-lint:$RUST_LINT" "rust-test:$RUST_TEST" \
+                      "web:$WEB" "scanner:$SCANNER" "containers:$CONTAINERS" \
+                      "thirdparty:$THIRDPARTY" "security:$SECURITY"; do
+            name="${pair%%:*}"; result="${pair#*:}"
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::$name finished as '$result'"; fail=1 ;;
+            esac
+          done
+          [ "$fail" = 0 ] && echo "All required checks passed."
+          exit "$fail"
