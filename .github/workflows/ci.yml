@@ -70,7 +70,7 @@ jobs:
   rust-lint:
     name: Rust lint (fmt, clippy)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -92,7 +92,7 @@ jobs:
   rust-test:
     name: Rust test (unit, OpenAPI, audit)
     needs: changes
-    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.rust == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -117,7 +117,7 @@ jobs:
   web:
     name: Web (typecheck, test, build, audit)
     needs: changes
-    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.web == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -141,7 +141,7 @@ jobs:
   scanner:
     name: Scanner (test, audit)
     needs: changes
-    if: needs.changes.outputs.scanner == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.scanner == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -163,7 +163,7 @@ jobs:
   containers:
     name: Containers (hadolint, build, smoke, Trivy)
     needs: changes
-    if: needs.changes.outputs.containers == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.containers == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'
     runs-on: ubuntu-24.04-arm   # native arm64, the deploy target; no QEMU
     timeout-minutes: 20
     steps:
@@ -253,7 +253,7 @@ jobs:
   thirdparty:
     name: Third-party images (Trivy)
     needs: changes
-    if: needs.changes.outputs.thirdparty == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.thirdparty == 'true' || github.event_name == 'workflow_dispatch' || github.event_name == 'merge_group'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
