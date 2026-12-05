@@ -1,0 +1,641 @@
+[
+  {
+    "name": "pass_onsite_in_area",
+    "covers": ["signed_off:remote_or_area"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "onsite",
+      "description": "Run Kubernetes clusters. Terraform for infrastructure. Build deploy automation. Pay: $120,000 to $140,000 a year. Onsite in Springfield."
+    },
+    "facts": {
+      "locations": [{ "value": "Springfield", "quote": "Onsite in Springfield" }],
+      "work_mode": { "value": "onsite", "quote": "Onsite in Springfield" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "nice_to_have_skills": [{ "value": "Terraform", "quote": "Terraform for infrastructure" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 69 }
+  },
+  {
+    "name": "remote_anywhere_passes_without_pay",
+    "covers": ["signed_off:remote_or_area", "no_pay"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Build deploy automation. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }]
+    },
+    "expect": { "verdict": "pass", "flags": ["comp_unstated"], "score": 62 }
+  },
+  {
+    "name": "unknown_mode_flags_a_place_outside_the_area",
+    "covers": ["unknown_mode"],
+    "job": {
+      "title": "DevOps Engineer",
+      "location": "Ogdenville",
+      "description": "Run Kubernetes clusters. Build deploy automation. Pay: $120,000 to $140,000 a year."
+    },
+    "facts": {
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "flags": ["location_unconfirmed"], "matched_rules": ["location_unconfirmed"], "score": 67 }
+  },
+  {
+    "name": "unknown_mode_drops_outside_when_the_setting_says_so",
+    "covers": ["unknown_mode", "rule:location_outside_area"],
+    "targeting": { "fit": { "location": { "unknown_mode": "drop_outside" } } },
+    "job": {
+      "title": "DevOps Engineer",
+      "location": "Ogdenville",
+      "description": "Run Kubernetes clusters. Build deploy automation. Pay: $120,000 to $140,000 a year."
+    },
+    "facts": {
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "drop", "primary_rule": "location_outside_area", "matched_rules": ["location_outside_area"] }
+  },
+  {
+    "name": "multi_location_one_in_the_area_passes",
+    "covers": ["multi_location", "signed_off:remote_or_area"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "onsite",
+      "description": "Run Kubernetes clusters. Terraform for infrastructure. Build deploy automation. Pay: $120,000 to $140,000 a year. Offices in Ogdenville and Shelbyville."
+    },
+    "facts": {
+      "locations": [
+        { "value": "Ogdenville", "quote": "Offices in Ogdenville" },
+        { "value": "Shelbyville", "quote": "Offices in Shelbyville" }
+      ],
+      "work_mode": { "value": "onsite", "quote": "Offices in Ogdenville and Shelbyville" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "nice_to_have_skills": [{ "value": "Terraform", "quote": "Terraform for infrastructure" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 69 }
+  },
+  {
+    "name": "multi_location_none_in_the_area_drops",
+    "covers": ["multi_location", "rule:location_outside_area"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "onsite",
+      "description": "Run Kubernetes clusters. Pay: $120,000 to $140,000 a year. Offices in Ogdenville and North Haverford."
+    },
+    "facts": {
+      "locations": [
+        { "value": "North Haverford", "quote": "North Haverford office" },
+        { "value": "Ogdenville", "quote": "Offices in Ogdenville" }
+      ],
+      "work_mode": { "value": "onsite", "quote": "Offices in Ogdenville and North Haverford" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "drop", "primary_rule": "location_outside_area", "matched_rules": ["location_outside_area"] }
+  },
+  {
+    "name": "hybrid_with_no_stated_place_passes_flagged",
+    "covers": ["no_place"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "hybrid",
+      "description": "Run Kubernetes clusters. Build deploy automation. Pay: $120,000 to $140,000 a year."
+    },
+    "facts": {
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "flags": ["location_unconfirmed"], "matched_rules": ["location_unconfirmed"], "score": 67 }
+  },
+  {
+    "name": "no_area_set_drops_nothing",
+    "covers": ["no_area_set"],
+    "targeting": { "location_policy": { "metro_hybrid_or_onsite": [] } },
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "onsite",
+      "location": "Ogdenville",
+      "description": "Run Kubernetes clusters. Build deploy automation. Pay: $120,000 to $140,000 a year."
+    },
+    "facts": {
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 67 }
+  },
+  {
+    "name": "remote_off_drops_a_remote_job",
+    "covers": ["rule:location_remote_off"],
+    "targeting": { "fit": { "location": { "remote_anywhere": false } } },
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Build deploy automation. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }]
+    },
+    "expect": { "verdict": "drop", "primary_rule": "location_remote_off", "matched_rules": ["location_remote_off"] }
+  },
+  {
+    "name": "remote_off_drops_a_remote_job_with_no_description",
+    "covers": ["rule:location_remote_off", "no_description"],
+    "targeting": { "fit": { "location": { "remote_anywhere": false } } },
+    "job": { "title": "DevOps Engineer", "workplace_type": "remote" },
+    "expect": { "verdict": "drop", "primary_rule": "location_remote_off", "matched_rules": ["location_remote_off"] }
+  },
+  {
+    "name": "hardware_physical_drops_a_field_role",
+    "covers": ["signed_off:hardware_physical", "rule:dealbreaker"],
+    "job": {
+      "title": "Field Technician, Lab Systems",
+      "workplace_type": "onsite",
+      "description": "Lift racks of cabling in the lab. Onsite in Springfield."
+    },
+    "facts": {
+      "locations": [{ "value": "Springfield", "quote": "Onsite in Springfield" }],
+      "work_mode": { "value": "onsite", "quote": "Onsite in Springfield" },
+      "signals": [{ "kind": "physical_work", "quote": "Lift racks of cabling in the lab" }]
+    },
+    "expect": { "verdict": "drop", "primary_rule": "dealbreaker:hardware_physical", "matched_rules": ["dealbreaker:hardware_physical"] }
+  },
+  {
+    "name": "software_role_at_a_defense_employer_passes",
+    "covers": ["signed_off:software_at_defense"],
+    "job": {
+      "title": "DevOps Engineer, Flight Systems",
+      "workplace_type": "onsite",
+      "description": "Write flight software for orbital telemetry. Run Kubernetes clusters. Onsite in Springfield."
+    },
+    "facts": {
+      "locations": [{ "value": "Springfield", "quote": "Onsite in Springfield" }],
+      "work_mode": { "value": "onsite", "quote": "Onsite in Springfield" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Write flight software for orbital telemetry" }]
+    },
+    "expect": { "verdict": "pass", "flags": ["comp_unstated"], "score": 62 }
+  },
+  {
+    "name": "take_home_is_never_a_dealbreaker",
+    "covers": ["signed_off:take_home"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Take-home exercise: two hours. Fully remote in the US. Pay: $120,000 to $140,000 a year."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "take_home", "quote": "Take-home exercise: two hours" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 61 }
+  },
+  {
+    "name": "corporate_it_scripting_is_not_a_dealbreaker",
+    "covers": ["signed_off:corporate_it", "no_skills"],
+    "job": {
+      "title": "Systems Administrator",
+      "workplace_type": "remote",
+      "description": "Support end users at the help desk. Script account provisioning in PowerShell."
+    },
+    "facts": {
+      "signals": [
+        { "kind": "end_user_support", "quote": "Support end users at the help desk" },
+        { "kind": "builds_automation", "quote": "Script account provisioning in PowerShell" }
+      ]
+    },
+    "expect": { "verdict": "pass", "flags": ["comp_unstated", "stack_no_items"], "score": 52 }
+  },
+  {
+    "name": "no_skills_scores_half_the_stack_and_flags_it",
+    "covers": ["no_skills"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Build deploy automation. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "flags": ["stack_no_items"], "score": 62 }
+  },
+  {
+    "name": "level_ii_passes",
+    "covers": ["signed_off:level_ii"],
+    "job": {
+      "title": "DevOps Engineer II",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 61 }
+  },
+  {
+    "name": "senior_title_stretches_and_is_capped",
+    "covers": ["signed_off:senior_or_iii_or_years", "rule:level_title"],
+    "job": {
+      "title": "Senior DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "stretch", "primary_rule": "level_title", "matched_rules": ["level_title"], "score": 50 }
+  },
+  {
+    "name": "level_iii_stretches_and_is_capped",
+    "covers": ["signed_off:senior_or_iii_or_years", "rule:level_title"],
+    "job": {
+      "title": "DevOps Engineer III",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "stretch", "primary_rule": "level_title", "matched_rules": ["level_title"], "score": 50 }
+  },
+  {
+    "name": "too_many_years_stretches_and_is_capped",
+    "covers": ["signed_off:senior_or_iii_or_years", "rule:level_years"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. We want 6 years of experience with Kubernetes. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "stretch", "primary_rule": "level_years", "matched_rules": ["level_years"], "score": 50 }
+  },
+  {
+    "name": "years_at_the_tolerance_passes",
+    "covers": ["years_at_tolerance"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. We want 4 years of experience with Kubernetes. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 61 }
+  },
+  {
+    "name": "no_sponsorship_drops_when_the_candidate_needs_it",
+    "covers": ["rule:auth_no_sponsorship"],
+    "targeting": { "candidate": { "needs_sponsorship": true } },
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. We cannot sponsor visas. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "authorization": [{ "kind": "no_sponsorship", "quote": "We cannot sponsor visas" }]
+    },
+    "expect": { "verdict": "drop", "primary_rule": "auth_no_sponsorship", "matched_rules": ["auth_no_sponsorship"] }
+  },
+  {
+    "name": "no_sponsorship_passes_when_the_candidate_does_not_need_it",
+    "covers": ["rule:auth_no_sponsorship"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. We cannot sponsor visas. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "authorization": [{ "kind": "no_sponsorship", "quote": "We cannot sponsor visas" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 61 }
+  },
+  {
+    "name": "active_clearance_drops",
+    "covers": ["rule:auth_active_clearance"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Active TS clearance required. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "authorization": [{ "kind": "clearance_active", "quote": "Active TS clearance required" }]
+    },
+    "expect": { "verdict": "drop", "primary_rule": "auth_active_clearance", "matched_rules": ["auth_active_clearance"] }
+  },
+  {
+    "name": "active_clearance_only_flags_when_the_setting_is_off",
+    "covers": ["rule:auth_active_clearance"],
+    "targeting": { "fit": { "authorization": { "drop_active_clearance": false } } },
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Active TS clearance required. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "authorization": [{ "kind": "clearance_active", "quote": "Active TS clearance required" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "flags": ["auth_active_clearance"], "matched_rules": ["auth_active_clearance"], "score": 61 }
+  },
+  {
+    "name": "citizenship_only_flags",
+    "covers": ["rule:auth_citizenship_required"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Citizenship is required. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "authorization": [{ "kind": "citizenship_required", "quote": "Citizenship is required" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "flags": ["auth_citizenship_required"], "matched_rules": ["auth_citizenship_required"], "score": 61 }
+  },
+  {
+    "name": "a_drop_outranks_a_stretch",
+    "covers": ["rule:dealbreaker", "rule:level_title"],
+    "job": {
+      "title": "Senior Field Technician",
+      "workplace_type": "onsite",
+      "description": "Lift racks of cabling in the lab. Onsite in Springfield."
+    },
+    "facts": {
+      "locations": [{ "value": "Springfield", "quote": "Onsite in Springfield" }],
+      "work_mode": { "value": "onsite", "quote": "Onsite in Springfield" },
+      "signals": [{ "kind": "physical_work", "quote": "Lift racks of cabling in the lab" }]
+    },
+    "expect": {
+      "verdict": "drop",
+      "primary_rule": "dealbreaker:hardware_physical",
+      "matched_rules": ["dealbreaker:hardware_physical", "level_title"]
+    }
+  },
+  {
+    "name": "hardware_signal_without_a_cue_passes",
+    "covers": ["rule:dealbreaker"],
+    "job": {
+      "title": "Field Technician",
+      "workplace_type": "remote",
+      "description": "Good communication with customers. Run Kubernetes clusters. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "physical_work", "quote": "Good communication with customers" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 48 }
+  },
+  {
+    "name": "hardware_on_a_core_title_is_flagged_not_dropped",
+    "covers": ["signed_off:hardware_physical", "rule:dealbreaker"],
+    "job": {
+      "title": "DevOps Engineer (Hardware Engineer)",
+      "workplace_type": "remote",
+      "description": "Solder and test the PCB boards. Run Kubernetes clusters. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "hardware_design", "quote": "Solder and test the PCB boards" }]
+    },
+    "expect": {
+      "verdict": "pass",
+      "flags": ["comp_unstated", "dealbreaker:hardware_physical"],
+      "matched_rules": ["dealbreaker:hardware_physical"],
+      "score": 56
+    }
+  },
+  {
+    "name": "hourly_pay_is_read_as_yearly",
+    "covers": ["hourly_pay"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Pay: $60 to $70 an hour. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 60, "max": 70, "currency": "USD", "period": "hour", "quote": "Pay: $60 to $70 an hour" }
+    },
+    "expect": { "verdict": "pass", "score": 62 }
+  },
+  {
+    "name": "another_currency_is_unstated_pay",
+    "covers": ["other_currency"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Build deploy automation. Pay: 120,000 to 140,000 EUR a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "builds_automation", "quote": "Build deploy automation" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "EUR", "period": "year", "quote": "Pay: 120,000 to 140,000 EUR a year" }
+    },
+    "expect": { "verdict": "pass", "flags": ["comp_unstated"], "score": 62 }
+  },
+  {
+    "name": "pay_whose_top_is_below_the_floor_scores_zero",
+    "covers": ["pay_below_floor"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Pay: $60,000 to $80,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 60000, "max": 80000, "currency": "USD", "period": "year", "quote": "Pay: $60,000 to $80,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 44 }
+  },
+  {
+    "name": "pay_below_the_floor_with_a_top_above_it_scores_forty",
+    "covers": ["pay_below_floor"],
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. Pay: $70,000 to $110,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "pay": { "min": 70000, "max": 110000, "currency": "USD", "period": "year", "quote": "Pay: $70,000 to $110,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 52 }
+  },
+  {
+    "name": "no_fit_block_drops_nothing_and_pays_full_at_the_floor",
+    "covers": ["no_fit_block"],
+    "targeting": { "fit": null },
+    "job": {
+      "title": "Field Technician",
+      "workplace_type": "remote",
+      "description": "Lift racks of cabling in the lab. Run Kubernetes clusters. Pay: $120,000 to $140,000 a year. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "signals": [{ "kind": "physical_work", "quote": "Lift racks of cabling in the lab" }],
+      "pay": { "min": 120000, "max": 140000, "currency": "USD", "period": "year", "quote": "Pay: $120,000 to $140,000 a year" }
+    },
+    "expect": { "verdict": "pass", "score": 51 }
+  },
+  {
+    "name": "no_description_is_unscored",
+    "covers": ["no_description"],
+    "job": { "title": "DevOps Engineer" },
+    "expect": {
+      "verdict": "unscored",
+      "reason": "no_description",
+      "flags": ["location_unconfirmed"],
+      "matched_rules": ["location_unconfirmed"]
+    }
+  },
+  {
+    "name": "no_description_keeps_the_stretch_rule_but_is_unscored",
+    "covers": ["no_description", "rule:level_title"],
+    "job": { "title": "Senior DevOps Engineer", "workplace_type": "remote" },
+    "expect": {
+      "verdict": "unscored",
+      "reason": "no_description",
+      "primary_rule": "level_title",
+      "matched_rules": ["level_title"]
+    }
+  },
+  {
+    "name": "empty_config_gates_off_and_flags_what_it_cannot_read",
+    "covers": ["empty_config"],
+    "empty_config": true,
+    "job": {
+      "title": "DevOps Engineer",
+      "description": "Run Kubernetes clusters. Build deploy automation."
+    },
+    "expect": {
+      "verdict": "pass",
+      "flags": ["comp_unstated", "level_years_unchecked", "stack_no_items"],
+      "matched_rules": ["level_years_unchecked"],
+      "score": 38
+    }
+  },
+  {
+    "name": "two_dealbreakers_match_and_the_first_listed_is_primary",
+    "covers": ["rule:dealbreaker", "two_dealbreakers"],
+    "targeting": {
+      "fit": {
+        "dealbreakers": [
+          {
+            "id": "hardware_physical",
+            "label": "Hardware or physical role",
+            "title_any": ["hardware engineer", "field technician", "cable installer"],
+            "title_unless": ["software"],
+            "signals": ["hardware_design", "physical_work"],
+            "signal_cues": ["pcb", "schematic", "solder", "cabling", "lift"],
+            "core_titles": "flag"
+          },
+          {
+            "id": "regional_travel",
+            "label": "Regional travel",
+            "title_any": ["field technician"],
+            "signals": ["physical_work"],
+            "signal_cues": ["travel"]
+          }
+        ]
+      }
+    },
+    "job": {
+      "title": "Field Technician",
+      "workplace_type": "onsite",
+      "description": "Lift and travel across regional sites. Onsite in Springfield."
+    },
+    "facts": {
+      "locations": [{ "value": "Springfield", "quote": "Onsite in Springfield" }],
+      "work_mode": { "value": "onsite", "quote": "Onsite in Springfield" },
+      "signals": [{ "kind": "physical_work", "quote": "Lift and travel across regional sites" }]
+    },
+    "expect": {
+      "verdict": "drop",
+      "primary_rule": "dealbreaker:hardware_physical",
+      "matched_rules": ["dealbreaker:hardware_physical", "dealbreaker:regional_travel"]
+    }
+  },
+  {
+    "name": "two_quotes_for_one_authorization_pick_the_lowest_quote",
+    "covers": ["rule:auth_no_sponsorship", "quote_order"],
+    "targeting": { "candidate": { "needs_sponsorship": true } },
+    "job": {
+      "title": "DevOps Engineer",
+      "workplace_type": "remote",
+      "description": "Run Kubernetes clusters. We cannot sponsor visas. No sponsorship for this role. Fully remote in the US."
+    },
+    "facts": {
+      "work_mode": { "value": "remote", "quote": "Fully remote in the US" },
+      "must_have_skills": [{ "value": "Kubernetes", "quote": "Run Kubernetes clusters" }],
+      "authorization": [
+        { "kind": "no_sponsorship", "quote": "We cannot sponsor visas" },
+        { "kind": "no_sponsorship", "quote": "No sponsorship for this role" }
+      ]
+    },
+    "expect": { "verdict": "drop", "primary_rule": "auth_no_sponsorship", "matched_rules": ["auth_no_sponsorship"] }
+  },
+  {
+    "name": "two_quotes_for_one_dealbreaker_signal_pick_the_lowest_quote",
+    "covers": ["rule:dealbreaker", "quote_order"],
+    "job": {
+      "title": "Field Technician",
+      "workplace_type": "onsite",
+      "description": "Lift racks of cabling in the lab. Lift the cabling reels. Onsite in Springfield."
+    },
+    "facts": {
+      "locations": [{ "value": "Springfield", "quote": "Onsite in Springfield" }],
+      "work_mode": { "value": "onsite", "quote": "Onsite in Springfield" },
+      "signals": [
+        { "kind": "physical_work", "quote": "Lift the cabling reels" },
+        { "kind": "physical_work", "quote": "Lift racks of cabling in the lab" }
+      ]
+    },
+    "expect": { "verdict": "drop", "primary_rule": "dealbreaker:hardware_physical", "matched_rules": ["dealbreaker:hardware_physical"] }
+  }
+]

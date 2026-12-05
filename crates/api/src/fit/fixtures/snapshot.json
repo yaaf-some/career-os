@@ -1,0 +1,1783 @@
+{
+  "engine_version": 1,
+  "results": {
+    "a_drop_outranks_a_stretch": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "Lift racks of cabling in the lab",
+          "reason": "dealbreaker:hardware_physical: Hardware or physical role: the title and a physical_work signal match",
+          "rule": "dealbreaker:hardware_physical"
+        },
+        {
+          "effect": "stretch",
+          "quote": null,
+          "reason": "level_title: the title has an excluded level word",
+          "rule": "level_title"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "dealbreaker:hardware_physical",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "active_clearance_drops": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "Active TS clearance required",
+          "reason": "auth_active_clearance: the posting requires an active clearance",
+          "rule": "auth_active_clearance"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "auth_active_clearance",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "active_clearance_only_flags_when_the_setting_is_off": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "auth_active_clearance"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": "Active TS clearance required",
+          "reason": "auth_active_clearance: the posting requires an active clearance, and the setting flags it",
+          "rule": "auth_active_clearance"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 61,
+      "reason": null,
+      "score": 61,
+      "verdict": "pass"
+    },
+    "another_currency_is_unstated_pay": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "comp_unstated"
+      ],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 12,
+          "reasons": [
+            "the pay is in another currency: the unstated credit applies"
+          ],
+          "share": 60
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 62,
+      "reason": null,
+      "score": 62,
+      "verdict": "pass"
+    },
+    "citizenship_only_flags": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "auth_citizenship_required"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": "Citizenship is required",
+          "reason": "auth_citizenship_required: the posting states a requirement that is only flagged",
+          "rule": "auth_citizenship_required"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 61,
+      "reason": null,
+      "score": 61,
+      "verdict": "pass"
+    },
+    "corporate_it_scripting_is_not_a_dealbreaker": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "comp_unstated",
+        "stack_no_items"
+      ],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 18,
+          "reasons": [
+            "no skills in the posting or the skill lists: half credit"
+          ],
+          "share": 50
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 14,
+          "reasons": [
+            "title in the adjacent family it_ops: 32",
+            "builds automation: +24"
+          ],
+          "share": 56
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 12,
+          "reasons": [
+            "no pay is stated: the unstated credit applies"
+          ],
+          "share": 60
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 52,
+      "reason": null,
+      "score": 52,
+      "verdict": "pass"
+    },
+    "empty_config_gates_off_and_flags_what_it_cannot_read": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "comp_unstated",
+        "level_years_unchecked",
+        "stack_no_items"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": null,
+          "reason": "level_years_unchecked: no years of experience are set, so the years rule is off",
+          "rule": "level_years_unchecked"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 18,
+          "reasons": [
+            "no skills in the posting or the skill lists: half credit"
+          ],
+          "share": 50
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 0,
+          "reasons": [
+            "title in no role family: 0",
+            "no description, so no posting signals were read"
+          ],
+          "share": 0
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 12,
+          "reasons": [
+            "no pay floor is set: the unstated credit applies"
+          ],
+          "share": 60
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 38,
+      "reason": null,
+      "score": 38,
+      "verdict": "pass"
+    },
+    "hardware_on_a_core_title_is_flagged_not_dropped": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "comp_unstated",
+        "dealbreaker:hardware_physical"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": "Solder and test the PCB boards",
+          "reason": "dealbreaker:hardware_physical: Hardware or physical role: the title and a hardware_design signal match, on a core title (flagged)",
+          "rule": "dealbreaker:hardware_physical"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 12,
+          "reasons": [
+            "no pay is stated: the unstated credit applies"
+          ],
+          "share": 60
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 56,
+      "reason": null,
+      "score": 56,
+      "verdict": "pass"
+    },
+    "hardware_physical_drops_a_field_role": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "Lift racks of cabling in the lab",
+          "reason": "dealbreaker:hardware_physical: Hardware or physical role: the title and a physical_work signal match",
+          "rule": "dealbreaker:hardware_physical"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "dealbreaker:hardware_physical",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "hardware_signal_without_a_cue_passes": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 0,
+          "reasons": [
+            "title in no role family: 0"
+          ],
+          "share": 0
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 48,
+      "reason": null,
+      "score": 48,
+      "verdict": "pass"
+    },
+    "hourly_pay_is_read_as_yearly": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 18,
+          "reasons": [
+            "yearly pay 135200 against a floor of 100000 and a target of 150000: 88"
+          ],
+          "share": 88
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 62,
+      "reason": null,
+      "score": 62,
+      "verdict": "pass"
+    },
+    "hybrid_with_no_stated_place_passes_flagged": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "location_unconfirmed"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": null,
+          "reason": "location_unconfirmed: no place is stated",
+          "rule": "location_unconfirmed"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 67,
+      "reason": null,
+      "score": 67,
+      "verdict": "pass"
+    },
+    "level_ii_passes": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 61,
+      "reason": null,
+      "score": 61,
+      "verdict": "pass"
+    },
+    "level_iii_stretches_and_is_capped": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": 50,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "stretch",
+          "quote": null,
+          "reason": "level_title: the title names a level above the highest kept",
+          "rule": "level_title"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": "level_title",
+      "raw_score": 61,
+      "reason": null,
+      "score": 50,
+      "verdict": "stretch"
+    },
+    "multi_location_none_in_the_area_drops": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "North Haverford office",
+          "reason": "location_outside_area: onsite work, and no stated place is in the area",
+          "rule": "location_outside_area"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "location_outside_area",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "multi_location_one_in_the_area_passes": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 25,
+          "reasons": [
+            "matched 2 of 2 posting skills; 0 must-have not matched"
+          ],
+          "share": 71
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 69,
+      "reason": null,
+      "score": 69,
+      "verdict": "pass"
+    },
+    "no_area_set_drops_nothing": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 67,
+      "reason": null,
+      "score": 67,
+      "verdict": "pass"
+    },
+    "no_description_is_unscored": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "location_unconfirmed"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": null,
+          "reason": "location_unconfirmed: no place is stated",
+          "rule": "location_unconfirmed"
+        }
+      ],
+      "parts": [],
+      "primary_rule": null,
+      "raw_score": null,
+      "reason": "no_description",
+      "score": null,
+      "verdict": "unscored"
+    },
+    "no_description_keeps_the_stretch_rule_but_is_unscored": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "stretch",
+          "quote": null,
+          "reason": "level_title: the title has an excluded level word",
+          "rule": "level_title"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "level_title",
+      "raw_score": null,
+      "reason": "no_description",
+      "score": null,
+      "verdict": "unscored"
+    },
+    "no_fit_block_drops_nothing_and_pays_full_at_the_floor": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 0,
+          "reasons": [
+            "title in no role family: 0"
+          ],
+          "share": 0
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 20,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of none: 100"
+          ],
+          "share": 100
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 51,
+      "reason": null,
+      "score": 51,
+      "verdict": "pass"
+    },
+    "no_skills_scores_half_the_stack_and_flags_it": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "stack_no_items"
+      ],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 18,
+          "reasons": [
+            "no skills in the posting or the skill lists: half credit"
+          ],
+          "share": 50
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 62,
+      "reason": null,
+      "score": 62,
+      "verdict": "pass"
+    },
+    "no_sponsorship_drops_when_the_candidate_needs_it": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "We cannot sponsor visas",
+          "reason": "auth_no_sponsorship: the posting refuses sponsorship and the candidate needs it",
+          "rule": "auth_no_sponsorship"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "auth_no_sponsorship",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "no_sponsorship_passes_when_the_candidate_does_not_need_it": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 61,
+      "reason": null,
+      "score": 61,
+      "verdict": "pass"
+    },
+    "pass_onsite_in_area": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 25,
+          "reasons": [
+            "matched 2 of 2 posting skills; 0 must-have not matched"
+          ],
+          "share": 71
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 69,
+      "reason": null,
+      "score": 69,
+      "verdict": "pass"
+    },
+    "pay_below_the_floor_with_a_top_above_it_scores_forty": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "the pay is below the floor, but its top is not: 40"
+          ],
+          "share": 40
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 52,
+      "reason": null,
+      "score": 52,
+      "verdict": "pass"
+    },
+    "pay_whose_top_is_below_the_floor_scores_zero": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 0,
+          "reasons": [
+            "the top of the stated pay is below the floor: 0"
+          ],
+          "share": 0
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 44,
+      "reason": null,
+      "score": 44,
+      "verdict": "pass"
+    },
+    "remote_anywhere_passes_without_pay": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "comp_unstated"
+      ],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 12,
+          "reasons": [
+            "no pay is stated: the unstated credit applies"
+          ],
+          "share": 60
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 62,
+      "reason": null,
+      "score": 62,
+      "verdict": "pass"
+    },
+    "remote_off_drops_a_remote_job": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "Fully remote in the US",
+          "reason": "location_remote_off: the job is remote, and remote jobs are off in the fit settings",
+          "rule": "location_remote_off"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "location_remote_off",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "remote_off_drops_a_remote_job_with_no_description": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": null,
+          "reason": "location_remote_off: the job is remote, and remote jobs are off in the fit settings",
+          "rule": "location_remote_off"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "location_remote_off",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "senior_title_stretches_and_is_capped": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": 50,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "stretch",
+          "quote": null,
+          "reason": "level_title: the title has an excluded level word",
+          "rule": "level_title"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": "level_title",
+      "raw_score": 61,
+      "reason": null,
+      "score": 50,
+      "verdict": "stretch"
+    },
+    "software_role_at_a_defense_employer_passes": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "comp_unstated"
+      ],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 12,
+          "reasons": [
+            "no pay is stated: the unstated credit applies"
+          ],
+          "share": 60
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 62,
+      "reason": null,
+      "score": 62,
+      "verdict": "pass"
+    },
+    "take_home_is_never_a_dealbreaker": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 61,
+      "reason": null,
+      "score": 61,
+      "verdict": "pass"
+    },
+    "too_many_years_stretches_and_is_capped": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": 50,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "stretch",
+          "quote": null,
+          "reason": "level_years: the posting asks for 6 years; the candidate has 3.00 plus 1 tolerance",
+          "rule": "level_years"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": "level_years",
+      "raw_score": 61,
+      "reason": null,
+      "score": 50,
+      "verdict": "stretch"
+    },
+    "two_dealbreakers_match_and_the_first_listed_is_primary": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "Lift and travel across regional sites",
+          "reason": "dealbreaker:hardware_physical: Hardware or physical role: the title and a physical_work signal match",
+          "rule": "dealbreaker:hardware_physical"
+        },
+        {
+          "effect": "drop",
+          "quote": "Lift and travel across regional sites",
+          "reason": "dealbreaker:regional_travel: Regional travel: the title and a physical_work signal match",
+          "rule": "dealbreaker:regional_travel"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "dealbreaker:hardware_physical",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "two_quotes_for_one_authorization_pick_the_lowest_quote": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "No sponsorship for this role",
+          "reason": "auth_no_sponsorship: the posting refuses sponsorship and the candidate needs it",
+          "rule": "auth_no_sponsorship"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "auth_no_sponsorship",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "two_quotes_for_one_dealbreaker_signal_pick_the_lowest_quote": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": "Lift racks of cabling in the lab",
+          "reason": "dealbreaker:hardware_physical: Hardware or physical role: the title and a physical_work signal match",
+          "rule": "dealbreaker:hardware_physical"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "dealbreaker:hardware_physical",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "unknown_mode_drops_outside_when_the_setting_says_so": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [
+        {
+          "effect": "drop",
+          "quote": null,
+          "reason": "location_outside_area: unknown work, and no stated place is in the area",
+          "rule": "location_outside_area"
+        }
+      ],
+      "parts": [],
+      "primary_rule": "location_outside_area",
+      "raw_score": null,
+      "reason": null,
+      "score": null,
+      "verdict": "drop"
+    },
+    "unknown_mode_flags_a_place_outside_the_area": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [
+        "location_unconfirmed"
+      ],
+      "matched_rules": [
+        {
+          "effect": "flag",
+          "quote": null,
+          "reason": "location_unconfirmed: the work mode is not stated, and every stated place is outside the area",
+          "rule": "location_unconfirmed"
+        }
+      ],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 19,
+          "reasons": [
+            "title in the core family devops: 52",
+            "builds automation: +24"
+          ],
+          "share": 76
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 67,
+      "reason": null,
+      "score": 67,
+      "verdict": "pass"
+    },
+    "years_at_the_tolerance_passes": {
+      "assessed_at": "2026-12-05T06:00:00Z",
+      "cap": null,
+      "engine_version": 1,
+      "flags": [],
+      "matched_rules": [],
+      "parts": [
+        {
+          "id": "stack",
+          "label": "Stack",
+          "max": 35,
+          "points": 23,
+          "reasons": [
+            "matched 1 of 1 posting skills; 0 must-have not matched"
+          ],
+          "share": 67
+        },
+        {
+          "id": "scope",
+          "label": "Scope",
+          "max": 25,
+          "points": 13,
+          "reasons": [
+            "title in the core family devops: 52"
+          ],
+          "share": 52
+        },
+        {
+          "id": "growth",
+          "label": "Growth",
+          "max": 20,
+          "points": 8,
+          "reasons": [
+            "base 40"
+          ],
+          "share": 40
+        },
+        {
+          "id": "comp",
+          "label": "Comp",
+          "max": 20,
+          "points": 17,
+          "reasons": [
+            "yearly pay 130000 against a floor of 100000 and a target of 150000: 84"
+          ],
+          "share": 84
+        }
+      ],
+      "primary_rule": null,
+      "raw_score": 61,
+      "reason": null,
+      "score": 61,
+      "verdict": "pass"
+    }
+  }
+}

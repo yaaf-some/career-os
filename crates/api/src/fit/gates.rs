@@ -180,7 +180,14 @@ fn mode_word(mode: WorkMode) -> &'static str {
 /// Rules 1 and 2, and the authorization flags (which never drop).
 fn auth_gates(config: &EngineConfig, facts: Option<&ExtractedJobFacts>, hits: &mut Vec<GateHit>) {
     let Some(facts) = facts else { return };
-    let first = |kind: AuthKind| facts.authorization.iter().find(|fact| fact.kind == kind);
+    // The lowest quote of a kind, so the order of the facts can't pick the quote.
+    let first = |kind: AuthKind| {
+        facts
+            .authorization
+            .iter()
+            .filter(|fact| fact.kind == kind)
+            .min_by(|a, b| a.quote.cmp(&b.quote))
+    };
 
     // 1. The candidate needs sponsorship and the posting refuses it.
     if config.needs_sponsorship {
@@ -289,7 +296,13 @@ fn location_gates(
                 "{} work, and no stated place is in the area",
                 mode_word(mode)
             ),
-            quoted.first().map(|place| place.quote.as_str()),
+            // The lowest place and quote, so the order of the locations can't pick the quote.
+            quoted
+                .iter()
+                .min_by(|a, b| {
+                    (a.value.as_str(), a.quote.as_str()).cmp(&(b.value.as_str(), b.quote.as_str()))
+                })
+                .map(|place| place.quote.as_str()),
         )),
     }
 }
@@ -331,13 +344,21 @@ fn dealbreaker_gates(
         }
         let cues = classify::phrases(&rule.signal_cues);
         let matched = facts.and_then(|facts| {
-            facts.signals.iter().find(|signal| {
-                rule.signals
-                    .iter()
-                    .any(|name| name.as_str() == signal_name(signal.kind))
-                    && (cues.is_empty()
-                        || classify::has_any(&classify::words(&signal.quote), &cues))
-            })
+            // The lowest kind and quote that match, so the order of the signals can't pick the quote.
+            facts
+                .signals
+                .iter()
+                .filter(|signal| {
+                    rule.signals
+                        .iter()
+                        .any(|name| name.as_str() == signal_name(signal.kind))
+                        && (cues.is_empty()
+                            || classify::has_any(&classify::words(&signal.quote), &cues))
+                })
+                .min_by(|a, b| {
+                    (signal_name(a.kind), a.quote.as_str())
+                        .cmp(&(signal_name(b.kind), b.quote.as_str()))
+                })
         });
         let Some(signal) = matched else { continue };
         let flagged = core_title && rule.core_titles == CoreTitles::Flag;
@@ -749,7 +770,8 @@ mod tests {
         );
         assert_eq!(outcome.verdict, Verdict::Pass);
         assert!(outcome.hits.is_empty());
-        // None of the three is in the area: the drop quotes the first place.
+        // None of the three is in the area: the drop quotes the lowest place, so the
+        // order of the list can't change the quote.
         let mut outside = facts();
         outside.locations = vec![
             quoted_location("Ogdenville"),
@@ -768,8 +790,20 @@ mod tests {
         assert_eq!(dropped.primary.as_deref(), Some(LOCATION_OUTSIDE_AREA));
         assert_eq!(
             hit_for(&dropped, LOCATION_OUTSIDE_AREA).quote.as_deref(),
-            Some("Based in Ogdenville")
+            Some("Based in Capital City")
         );
+        outside.locations.reverse();
+        let reversed = evaluate(
+            &base(),
+            &job(
+                "DevOps Engineer",
+                Some("North Haverbrook"),
+                Some("onsite"),
+                Some("b"),
+            ),
+            Some(&outside),
+        );
+        assert_eq!(reversed, dropped);
     }
 
     #[test]

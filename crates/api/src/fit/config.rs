@@ -245,7 +245,7 @@ fn credit_hundredths(share: f64) -> u32 {
 }
 
 /// Object keys sorted at every depth. The serializer keeps the order it is given.
-fn sorted(value: Value) -> Value {
+pub(crate) fn sorted(value: Value) -> Value {
     match value {
         Value::Object(map) => {
             let mut pairs: Vec<(String, Value)> = map.into_iter().collect();
