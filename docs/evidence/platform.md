@@ -50,9 +50,17 @@ before the file is kept, 14-day retention, mode 700.
 Continuous replication: Litestream streams the WAL to a single-node Garage bucket on the compose network
 (14-day history, one snapshot a day). With Garage down the app keeps working and Litestream catches up.
 
-Restore drill: `scripts/restore-drill.sh` forces a sync per database, checks Garage holds the newest
-transaction, restores into a scratch directory with a one-off Litestream container that never mounts the
-live volume, and runs `PRAGMA integrity_check`. A database without a replica fails the drill.
+Restore drill — run 2026-12-05, from the live system:
+
+```console
+$ bash scripts/restore-drill.sh
+ok   admin owner: txid 0000000000000389, 9285632 bytes, 196 jobs
+2026-12-05T17:36:13Z restore drill ok: 1 databases
+```
+
+The drill forces a sync per database, checks Garage holds the newest transaction, restores into a scratch
+directory with a one-off Litestream container that never mounts the live volume, and runs
+`PRAGMA integrity_check`. A database without a replica fails the drill.
 
 ## Scan throughput
 
