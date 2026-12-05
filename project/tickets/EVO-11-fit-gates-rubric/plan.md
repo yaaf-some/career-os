@@ -27,36 +27,36 @@ Seven small PRs, in order. Line counts are estimates with tests (AGENTS.md rule 
 
 No scoring behaviour changes. Discovery can only keep more titles.
 
-- [ ] 1.1 New `crates/api/src/targets/classify.rs`: move `words`, phrase matching, `lowest_level` and place matching out of `discovery/filter.rs`. Add `family_of(title)` and `level_of(title)`. `TargetFilter` calls them. `years.rs` stays and is reused as it is.
-- [ ] 1.2 New `crates/api/src/fit/settings.rs`: `role_families` and `fit` types with the spec's defaults. Add both to `TargetingConfig` (`profile/mod.rs`), read quietly like `discovery::settings::read_quietly`.
-- [ ] 1.3 `profile/rules.rs`: validation (weights total 100; unique rule and family ids; known signal names; ranges; list limits; `build_at` and time zone format). Errors name settings, never values.
-- [ ] 1.4 Discovery families = union of taxonomy titles and `discovery.filter.role_families`; else target roles.
-- [ ] 1.5 Tests: the existing `filter.rs` tests pass; union and fallback cases; app-rule save and YAML import keep both blocks; the blocks reach no prompt, digest or scanner config (extend `nothing_in_the_block_reaches_...`).
+- [x] New `crates/api/src/targets/classify.rs`: move `words`, phrase matching, `lowest_level` and place matching out of `discovery/filter.rs`. Add `family_of(title)` and `level_of(title)`. `TargetFilter` calls them. `years.rs` stays and is reused as it is.
+- [x] New `crates/api/src/fit/settings.rs`: `role_families` and `fit` types with the spec's defaults. Add both to `TargetingConfig` (`profile/mod.rs`), read quietly like `discovery::settings::read_quietly`.
+- [x] `profile/rules.rs`: validation (weights total 100; unique rule and family ids; known signal names; ranges; list limits; `build_at` and time zone format). Errors name settings, never values.
+- [x] Discovery families = union of taxonomy titles and `discovery.filter.role_families`; else target roles.
+- [x] Tests: the existing `filter.rs` tests pass; union and fallback cases; app-rule save and YAML import keep both blocks; the blocks reach no prompt, digest or scanner config (extend `nothing_in_the_block_reaches_...`).
 - [ ] 1.6 `web/src/features/settings/rules/`: the form keeps blocks it doesn't edit (types and a test). OpenAPI types regenerated.
 
 ## PR 2: facts v2 and storage
 
-- [ ] 2.1 `crates/api/prompts/jd-extract/v2.md` and `schema.v2.json` (`reasoning` first, all fields required). Allow a schema per prompt version in `ai/prompts.rs`. Add an optional `seed` to the front matter and to `Options` in `ai/local.rs`.
-- [ ] 2.2 `ai/tasks.rs`: `ExtractedJobFacts` v2 and `FACTS_SCHEMA_VERSION = 2`. Move extraction types to `ai/extract.rs` if that keeps `tasks.rs` readable.
-- [ ] 2.3 `ai/support.rs`: the per-field support checks after the quote check, reusing `ai/claims.rs` and `ai/quotes.rs`.
-- [ ] 2.4 `ai/posting.rs`: a per-task cap (12,000 for `jd-extract`); report `truncated`. Other tasks keep 6,000.
-- [ ] 2.5 Migration: `job_facts`, `fit_configs`, `job_fit`, `daily_picks`, the four `jobs` columns and `job_events.fit_id`, with indexes. **`ALTER TABLE … ADD` and new tables only.**
-- [ ] 2.6 `fit/store.rs`: `input_hash`, current facts, insert, failure count. `jd-extract` becomes uncacheable.
-- [ ] 2.7 `ai/mock.rs` and the bench's field metrics (comp maps to the old `comp_min_usd`/`comp_max_usd` labels).
-- [ ] 2.8 Tests: one good and one bad case per support check; an injected posting; number words and `150k`; hash changes only with job fields; migration over a database seeded at the previous version keeps every row.
+- [x] `crates/api/prompts/jd-extract/v2.md` and `schema.v2.json` (`reasoning` first, all fields required). Allow a schema per prompt version in `ai/prompts.rs`. Add an optional `seed` to the front matter and to `Options` in `ai/local.rs`.
+- [x] `ai/tasks.rs`: `ExtractedJobFacts` v2 and `FACTS_SCHEMA_VERSION = 2`. Move extraction types to `ai/extract.rs` if that keeps `tasks.rs` readable.
+- [x] `ai/support.rs`: the per-field support checks after the quote check, reusing `ai/claims.rs` and `ai/quotes.rs`.
+- [x] `ai/posting.rs`: a per-task cap (12,000 for `jd-extract`); report `truncated`. Other tasks keep 6,000.
+- [x] Migration: `job_facts`, `fit_configs`, `job_fit`, `daily_picks`, the four `jobs` columns and `job_events.fit_id`, with indexes. **`ALTER TABLE … ADD` and new tables only.**
+- [x] `fit/store.rs`: `input_hash`, current facts, insert, failure count. `jd-extract` becomes uncacheable.
+- [x] `ai/mock.rs` and the bench's field metrics (comp maps to the old `comp_min_usd`/`comp_max_usd` labels).
+- [x] Tests: one good and one bad case per support check; an injected posting; number words and `150k`; hash changes only with job fields; migration over a database seeded at the previous version keeps every row.
 - [ ] 2.9 Host check, with the owner's go-ahead and no bench running: `cargo test -p career-os-api --test local_smoke -- --ignored`. Reports whether `reasoning` came first, latency, and whether two runs with the seed match.
 
 ## PR 3: fit engine
 
 Pure code. Nothing calls it from the app yet.
 
-- [ ] 3.1 `fit/config.rs`: build the canonical config from targets and skills; `config_hash`.
-- [ ] 3.2 `fit/gates.rs`: the seven rules in order, flags, matched rules, dealbreaker matching.
-- [ ] 3.3 `fit/rubric.rs`: four parts in integer hundredths, reasons, skill aliases and the vocabulary scan, cap.
-- [ ] 3.4 `fit/mod.rs`: `assess()` and `ENGINE_VERSION`.
-- [ ] 3.5 Invented fixtures in `crates/api/src/fit/fixtures/`: every row of the signed-off rules table; unknown mode; multi-location; no pay, hourly pay and another currency; no skills; empty config.
-- [ ] 3.6 Tests: byte-identical output over 100 shuffles; table tests for each formula edge; score within 0..100 and equal to the sum of parts before the cap; a pinned snapshot that fails if results change without a new `ENGINE_VERSION`.
-- [ ] 3.7 The ADR, with the next free number.
+- [x] `fit/config.rs`: build the canonical config from targets and skills; `config_hash`.
+- [x] `fit/gates.rs`: the seven rules in order, flags, matched rules, dealbreaker matching.
+- [x] `fit/rubric.rs`: four parts in integer hundredths, reasons, skill aliases and the vocabulary scan, cap.
+- [x] `fit/mod.rs`: `assess()` and `ENGINE_VERSION`.
+- [x] Invented fixtures in `crates/api/src/fit/fixtures/`: every row of the signed-off rules table; unknown mode; multi-location; no pay, hourly pay and another currency; no skills; empty config.
+- [x] Tests: byte-identical output over 100 shuffles; table tests for each formula edge; score within 0..100 and equal to the sum of parts before the cap; a pinned snapshot that fails if results change without a new `ENGINE_VERSION`.
+- [x] The ADR, with the next free number.
 
 ## PR 4: bench
 
