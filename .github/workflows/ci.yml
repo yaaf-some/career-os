@@ -311,10 +311,9 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
       - name: PII scan
         run: |
-          # checkout only fetches the ref under test, so the base branch has to be
-          # fetched explicitly; the scan diffs the branch against it.
-          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
-          scripts/pii-scan.sh origin/main
+          # HEAD^1 is the base of the PR merge commit (and of a merge-queue commit),
+          # so the scan needs no network and no base ref to exist in the clone.
+          bash -x scripts/pii-scan.sh HEAD^1
       - name: Lint workflows (actionlint)
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
