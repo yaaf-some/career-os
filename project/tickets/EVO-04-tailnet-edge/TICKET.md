@@ -48,7 +48,7 @@ tailscale cert --help && tailscale status --json | jq '.Self.CertDomains'
 - **Fewer components wins.** The current practice is to terminate at the platform edge you already run, not
   to add a proxy to prove you can configure one.
 - **Certificate Transparency is part of the threat model.** `tailscale cert` publishes the machine name in a
-  public append-only log; that is fine for `mac-mini.yak-bebop.ts.net`, not for a name containing anything
+  public append-only log; that is fine for `your-mac-mini.your-tailnet.ts.net`, not for a name containing anything
   personal.
 - **Headers are the cheap win.** CSP is already set in Axum; HSTS and `frame-ancestors` cost nothing and are
   the first thing a scanner checks.
