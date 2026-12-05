@@ -41,3 +41,10 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 panic = "abort"
+
+# Dev and test builds compile every dependency with full debuginfo. That is most of
+# the target/ footprint (a single rlib here reached 237 MB) and none of it is needed
+# to debug this workspace: line tables for our own crates stay, so backtraces still
+# name the line. Dependencies keep none.
+[profile.dev.package."*"]
+debug = false

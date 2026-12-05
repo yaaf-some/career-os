@@ -1,29 +1,30 @@
-# Project State (Elephant Handoff — career-os)
+# Project State
 
-**Last updated:** 2026-12-04 · **Main:** EVO-27b archived, #136/#138/#139 merged, EVO-29 P5c Alerts sheet + unlock-expiry E2E, EVO-17 PR 1 (`scripts/devtools.sh`), EVO-18 PR 4 (ATS index + board probe) & PR 5 (Discovered web queue). **Live:** `472c2db` (mounted to `./data`; ready for `scripts/deploy.sh --slug evo27b-evo18` when owner confirms).
-**Host:** M2 Mac mini (16 GB, arm64) running OrbStack (`fnm` default `v26.13.1` matching Dockerfile; native macOS only for Metal GPU inference or host bridges).
+**Last updated:** 2026-12-05 · **Branch:** `chore/project-os-restructure` (structure + CI, not yet merged)
 
-## Current Focus
+## Current phase
 
-- **Shipped (2026-12-04):** EVO-27b complete & archived; merged #136/#138/#139/#141; EVO-29 P5c Alerts edit sheet (`/settings?edit=alerts`) + unlock-expiry E2E; EVO-17 PR 1 (`scripts/lib/node26.sh`, `scripts/devtools.sh`, `scripts/devtools.test.sh`); EVO-18 PR 4 (`ats_index.rs` + `probe.rs`) & PR 5 (`DiscoveredSection` web queue).
-- **Next deploy:** run `bash scripts/deploy.sh --slug evo27b-evo18` from clean `main` when ready to ship to the live container.
-- **Remaining backlog:** EVO-17 PR 2–3 (migrate `e2e/` from Playwright to Vitest + `puppeteer-core`, docs/archive), EVO-18 PR 6+ (waits on EVO-8 posting guard), EVO-11 (needs owner decisions on `project/changes/EVO-11-fit-gates/spec.md`), EVO-28 (needs new spec).
+**The engine, and only the engine.** Seven tickets: discovery, scanner cut-over, gates and rubric, tests,
+bench, edge, teardown. The client is deprioritised; research, tailoring and tracking live in Hermes. Six
+tickets were archived with the re-cut (see `ROADMAP.md`).
 
-## Open PRs
+## In flight
 
-- None (closed #69 and merged #136/#138/#139 on 2026-12-04).
+- **This PR** — tickets-as-folders, CI back on GitHub Actions (ADR-014), `docs/OVERVIEW.md`, `docs/evidence/`,
+  and EVO-17 right-sized (13 tests, 22 s, green).
 
-## Owner-only
+## Next
 
-- **Live `.env` state (2026-12-03 check):** `caldav`, `mail`, and `smtp` are saved in `integration_config` sealed by `TOKEN_ENCRYPTION_KEY` (no `SECRETS_KEY` or `secrets.key` on disk). Keep `TOKEN_ENCRYPTION_KEY` (or copy to `SECRETS_KEY`) and keep `VAPID_*` (`push` is not in `integration_config` yet). Only `RADICALE_*` lines are superseded if you choose to clean them up.
+1. Land this restructure.
+2. EVO-11 → EVO-08 → EVO-18: facts and gates, then one scanner, then discovery.
 
-## Standing Gotchas
+## Standing gotchas
 
-- **Gate and merge:** CI is local only (`scripts/ci-local.sh --pr N` -> `local-ci/gate`). Merge manual/Dependabot PRs with `scripts/merge-pr.sh N`; owner PRs labelled `automerge` inside approved plans merge via `scripts/ci-watch.sh` -> `scripts/merge-pr.sh --automerge`. Strict ruleset: update branch and re-gate when `main` moves.
-- **Deploy:** only via `bash scripts/deploy.sh --slug <x>` from clean `main` (`pull_policy: never`; never edit files in the main checkout).
-- **Heavy checks:** use `scripts/queue.sh` (shares `~/.career-os-ci/lock` with gates and deploys).
-- **OrbStack Docker note:** if `docker build` / `docker pull` stalls in `load metadata`, restart OrbStack (`orbctl stop && orbctl start`) and pre-pull base images once if needed.
-- **CSP & writes:** `worker-src 'self'` and `trusted-types editor-paste career-os-sw` in `APP_CSP`; `UntrustedMarkdown` for postings/emails; `X-CareerOS-Client` on non-GET; digest to `SMTP_TO` is the only outbound mail.
-- **Live & checks:** `source scripts/lib/docker-env.sh; career_os_docker_env`; localhost needs `Tailscale-User-Login`. Max 2 cargo target slots (`slot-a/b`). E2E: `cd e2e && E2E_PORT=18300 npm test`.
-- **EVO-27b complete:** `integration_config` still accepts `TOKEN_ENCRYPTION_KEY` as a fallback behind `SECRETS_KEY`; keep `TOKEN_ENCRYPTION_KEY` in `.env` until rotated.
-- **Git:** never push to `main` or force-push; commit as `yaaf-some` noreply; zero PII/secrets (scan untracked files too).
+- **Gate and merge:** CI is GitHub Actions (`CI Gate`), required on `main`. `gh pr checks <N> --watch`,
+  then `gh pr merge <N> --squash --auto`. Strict up-to-date is off; if `main` moved, re-run before merging.
+- **Deploy:** only `bash scripts/deploy.sh --slug <x>` from clean `main` (`pull_policy: never`).
+- **Heavy local runs:** `scripts/queue.sh <command>` — one at a time, so builds don't fight a deploy.
+- **OrbStack:** if `docker build` stalls on `load metadata`, `orbctl stop && orbctl start`.
+- **Local checks:** `source scripts/lib/docker-env.sh; career_os_docker_env`; localhost needs
+  `Tailscale-User-Login`.
+- **Owner-only:** live `.env`, keys, spend, personal data, the live deploy.

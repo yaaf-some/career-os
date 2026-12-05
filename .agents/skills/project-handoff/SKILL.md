@@ -1,24 +1,24 @@
 ---
 name: project-handoff
-description: "Compress current session progress, open threads, next concrete step, and newly discovered gotchas into project/STATE.md (<50 lines) for clean cross-session continuity."
+description: "Compress the session into project/STATE.md (<40 lines): current phase, in-flight tickets, the next concrete step, and only the gotchas still true."
 user-invocable: true
-argument-hint: "[optional short note on where we're pausing]"
+argument-hint: "[optional note on where you are pausing]"
 ---
 
 # project-handoff
 
-Write a crisp, high-signal Elephant handoff to `project/STATE.md` whenever pausing work, switching topics, or ending a session.
+`STATE.md` is what a cold session reads second, after `AGENTS.md`. It is a snapshot, not a log.
 
 ## Procedure
 
-1. **Read current `project/STATE.md`** and check `git status -sb` plus any active folders in `project/changes/` (excluding `archive/`).
-2. **Compress, don't append endlessly.** Rewrite `project/STATE.md` in place so it stays **under 50 lines** and contains only what the next fresh session needs to start immediately:
-   - `Last updated` date
-   - **Current Focus:** active phase/change and exact next concrete step
-   - **Active Branches / In-Flight Work:** branch names and one-line status
-   - **Upcoming Priorities:** top 3-5 next items
-   - **Recent Decisions:** brief pointers to `docs/adr/`
-   - **Standing Gotchas:** active environment/repo pitfalls only (prune resolved ones)
-3. **Check for uncaptured durable knowledge.**
-   - If the session produced a durable architectural decision or new terminology, record it in `docs/adr/` or `docs/glossary.md` rather than stuffing it into `STATE.md`.
-4. **Report back.** Show a short summary of what was written to `project/STATE.md` so the next session can pick up cold.
+1. **Read** the current `project/STATE.md`, `git status -sb`, `git branch --show-current`, and list
+   `project/tickets/*/` (open work) — never `project/archive/`.
+2. **Rewrite it in place**, under 40 lines:
+   - `Last updated` + branch.
+   - **Current phase** — one paragraph, which phase of the roadmap and what it means right now.
+   - **In flight** — ticket IDs with one line each, including uncommitted work (say which files).
+   - **Next** — the next three steps, in order, concrete.
+   - **Standing gotchas** — only the ones still true. Prune resolved ones; a stale gotcha costs more than a missing one.
+3. **Do not stuff knowledge here.** A durable decision goes to `docs/adr/`; a word goes to
+   `docs/glossary.md`; a procedure goes to a skill; the plan goes to `project/ROADMAP.md`.
+4. **Report** the new state in a few lines so the next session starts cold without re-reading the session.

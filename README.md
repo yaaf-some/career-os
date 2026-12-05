@@ -4,6 +4,8 @@ Self-hosted, single-user job-search operating system built for Apple Silicon and
 
 `career-os` pairs a Rust/Axum API + SQLite WAL core with a React 19 PWA, a containerized ATS/portal scanner, and a local model served by Ollama on the host, so prompts and profile data never leave the machine.
 
+**New here?** Read [`docs/OVERVIEW.md`](docs/OVERVIEW.md): two pages on the shape of the system, the six decisions that matter, and the measured numbers. The engine is the point — the web client is a convenience and is deliberately the last priority. [`docs/evidence/`](docs/evidence/) holds the receipts (image sizes, backup log, scan throughput, what CI actually cost).
+
 ## Architecture
 
 ```mermaid
@@ -122,10 +124,10 @@ Open Career OS over your tailnet HTTPS URL (on iPhone, **Share → Add to Home S
 | Task | Command |
 | --- | --- |
 | Build and deploy `main` locally | `bash scripts/deploy.sh --slug <name>` (backs up DB, builds on OrbStack, tags `:rollback`, checks `/readyz`, auto-rolls back on failure) |
-| Run local CI gate on a PR | `scripts/ci-local.sh --pr N` (posts `local-ci/gate`; logs in `~/Library/Logs/career-os-ci/`) |
-| Local CI watcher (launchd) | `cp deploy/launchd/com.career-os.ci.plist.example ~/Library/LaunchAgents/com.career-os.ci.plist` (replace `your-user`, `launchctl bootstrap gui/$(id -u) ...`) |
-| Merge a green PR | `scripts/merge-pr.sh N` (squash-merges pinned to current green head; owner PRs labelled `automerge` merge via `ci-watch.sh`) |
-| Queue heavy local checks | `scripts/queue.sh <command>` (shares the CI lock with gates and deploys) |
+| CI on a PR | GitHub Actions runs `CI Gate` on every PR (`gh pr checks <N> --watch`); it is the required check on `main` |
+| Merge a green PR | `gh pr merge <N> --squash --auto` (waits for `CI Gate`; the ruleset enforces linear history) |
+| Publish images | `Release images` builds and signs `career-os-app`/`career-os-scanner` on every push to `main` |
+| Serialise heavy local runs | `scripts/queue.sh <command>` (one at a time, so builds don't fight each other or a deploy) |
 | Reset passkey setup (recovery) | `docker compose -p career-os exec app /app/career-os-api --reset-setup` (clears passkeys/account claim only; keeps secrets and data) |
 | Status / logs | `docker compose -p career-os ps` · `docker compose -p career-os logs -f app` |
 | Import an old career-ops data dir (sources are created **disabled**) | `node scanner/tools/import-career-ops.mjs ~/career-data https://your-mac-mini.your-tailnet.ts.net:8080` (`--dry-run` to preview, `--enable-sources` to enable) |
@@ -152,13 +154,12 @@ career-os/
 ├── crates/                 # Rust workspace (Axum API, domain models, SQLite store)
 ├── web/                    # React 19 + TypeScript + Vite PWA
 ├── scanner/                # Node.js 26 ATS & job-board scanner service
-├── deploy/
-│   └── launchd/            # macOS launchd templates (CI watcher, backup, restore drill, Ollama, AI bridge)
-├── scripts/                # Local CI gate, watcher, merge, deploy + rollback, queue, backup, PII scan, rustical-init
-├── docs/                   # Charter, architecture, glossary, trust model, ADRs
-├── project/                # Session handoff state and OpenSpec change proposals
-├── .agents/skills/         # Cross-agent workflow skills (OpenSpec + GSD)
-├── .claude/skills/         # Symlinks to .agents/skills/ for Claude Code parity
+├── deploy/                 # launchd templates, Garage, Litestream, Trivy
+├── scripts/                # Host operations: deploy + rollback, backups, restore drill, PII scan, skills sync
+├── docs/                   # Stable truth: charter, architecture, trust, UI contract, glossary, ADRs
+├── project/                # Work in progress: STATE.md, ROADMAP.md, one folder per ticket, archive
+├── .agents/skills/         # Canonical workflow skills (propose, execute, verify-archive, handoff)
+├── .claude/skills/         # Generated from .agents/skills by scripts/sync-skills.sh — do not edit
 ├── .github/                # Dependabot config, CODEOWNERS, PR template (CI workflows retired)
 ├── Dockerfile              # Multi-stage build (Node 26 web + cargo-chef Trixie + Distroless Debian 13)
 ├── scanner.Dockerfile      # Minimal node:26-alpine image for scanner sidecar

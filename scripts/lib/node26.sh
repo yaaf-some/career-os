@@ -1,4 +1,4 @@
-# Shared Node 26 PATH pinning and version check for scripts/ci-local.sh and scripts/devtools.sh.
+# Shared Node 26 PATH pinning and version check for scripts/devtools.sh.
 # Bash 3.2 compatible (macOS /bin/bash).
 
 # Prints PATH with a host Node 26 bin dir prepended ahead of /opt/homebrew/bin:

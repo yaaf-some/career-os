@@ -30,7 +30,10 @@ added_lines() {
       '
   git ls-files --others --exclude-standard | while IFS= read -r f; do
     case "$f" in package-lock.json | */package-lock.json | Cargo.lock) continue ;; esac
-    [ -f "$f" ] && file -b --mime "$f" | grep -q '^text/' && awk -v f="$f" '{ print f "\t" $0 }' "$f"
+    [ -f "$f" ] || continue
+    # A non-text untracked file (results.sarif, an image) must not abort the scan.
+    file -b --mime "$f" 2>/dev/null | grep -q '^text/' || continue
+    awk -v f="$f" '{ print f "\t" $0 }' "$f"
   done
 }
 

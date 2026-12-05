@@ -7,7 +7,7 @@
 #
 # Waits for any running gate (or another queued run) to finish, runs the
 # command, then lets the next one start. The gate watcher also stays idle
-# while you hold the lock. Do not queue scripts/ci-local.sh itself: it takes
+# while you hold the lock. Do not queue scripts/deploy.sh: it takes
 # the same lock and would wait on you forever.
 set -uo pipefail
 [ $# -gt 0 ] || { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }

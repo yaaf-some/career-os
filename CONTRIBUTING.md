@@ -1,17 +1,41 @@
 # Contributing & Repository Workflow
 
-`career-os` enforces a strict, PR-only linear workflow backed by GitHub Repository Rulesets and the local stack-aware CI gate (`local-ci/gate`, EVO-30).
+`career-os` is PR-only and linear. GitHub is the whole workflow: the checks, the review, the merge.
 
-## Branch & Merge Rules
+## Branches and merges
 
-1. **Never push directly to `main` and never force-push.** All changes land through feature branches and pull requests (`git push` only; add follow-up commits rather than rewriting PR history).
-2. **Squash-only linear history.** PRs squash-merge into `main` through `scripts/merge-pr.sh N` (`--match-head-commit`), which refuses unless `local-ci/gate` is `success` on the current head commit and review threads are resolved.
-3. **Auto-merge & Dependabot policy:**
-   - GitHub auto-merge and release workflows are retired; Dependabot PRs do not run automatically on the host. Inspect the diff first, then gate and merge manually with `scripts/ci-local.sh --pr N` and `scripts/merge-pr.sh N`.
-   - Owner PRs (non-fork, non-draft) inside an approved plan may carry the `automerge` label, which `scripts/ci-watch.sh` merges automatically through `scripts/merge-pr.sh --automerge` once `local-ci/gate` is green on the current head.
+1. **Never push to `main`, never force-push.** Branch, open a PR, add follow-up commits rather than
+   rewriting pushed history.
+2. **`CI Gate` is the gate.** It runs on every PR and in the merge queue, and it is the required check on
+   `main`. There is no local gate, and no status to post by hand.
+3. **Squash-merge through GitHub:** `gh pr merge <N> --squash --auto`. The ruleset enforces linear history,
+   blocks deletion and force-push, and requires review threads to be resolved.
+4. **`automerge` label** on an owner PR inside an approved plan: GitHub's native auto-merge finishes the job
+   once `CI Gate` is green. Dependabot PRs are inspected, then merged the same way.
 
-## Local Stack-Based CI & Deploy
+## What CI runs
 
-- **`scripts/ci-local.sh` (`local-ci/gate`):** Runs inside `~/Code/career-os-ci` on the host Mac (watched every 2 minutes by `deploy/launchd/com.career-os.ci.plist.example` -> `scripts/ci-watch.sh`). Detects changed paths and runs only affected stacks (`scripts`, `rust`, `web`, `scanner`, `ai-bridge`, `docker-app`, `docker-scanner`, `docker-thirdparty`) alongside `security` (`gitleaks` + `scripts/pii-scan.sh`), `cargo audit`, `npm audit --omit-dev --audit-level=high` (Node 26), `hadolint`, container smoke tests, and local `Trivy` scans.
-- **`scripts/queue.sh`:** Shares the CI lock (`~/.career-os-ci/lock`) so heavy local test/build commands wait cleanly behind active gates and deploys.
-- **`scripts/deploy.sh`:** Builds `app` and `scanner` locally on OrbStack from clean `main` (`pull_policy: never`), takes a backup via `scripts/backup-db.sh`, tags `:rollback`, force-recreates containers, checks `/readyz` and image IDs, and rolls back automatically on failure. GHCR is no longer published.
+`ci.yml` selects jobs from the changed paths, so a docs-only PR finishes in seconds:
+
+- **rust-lint** — `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`
+- **rust-test** — `cargo test --locked`, OpenAPI export + validate, `cargo audit`
+- **web** — `npm ci`, `npm audit --omit=dev`, typecheck, test, build
+- **scanner** — `npm ci`, `npm audit --omit=dev`, test
+- **containers** — only when the image inputs change: hadolint, arm64 native build, smoke test, Trivy
+- **thirdparty** — Trivy on the digest-pinned Garage, Litestream and RustiCal images
+- **security** — gitleaks, `scripts/pii-scan.sh`, actionlint, zizmor
+
+`release.yml` publishes `career-os-app` and `career-os-scanner` to GHCR on `main`, with an SBOM, provenance
+and a keyless cosign signature. `security-scan.yml` re-scans the published and pinned images weekly, because
+CVEs arrive without a commit.
+
+## Deploying
+
+The live stack runs on the Mac mini. Deploy from a clean `main` with `bash scripts/deploy.sh --slug <name>`:
+it backs up the database, builds `app` and `scanner` on OrbStack, tags `:rollback`, waits for `/readyz` and
+rolls back automatically if the new containers don't come up.
+
+## Before you push
+
+Run the checks for the surfaces you touched — the same commands CI runs. If several heavy runs would compete
+for the machine, put them through `scripts/queue.sh <command>`.
