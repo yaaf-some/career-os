@@ -154,9 +154,10 @@ pub async fn run_task<T: TaskOutput>(
         let req = ChatRequest {
             task: T::TASK,
             messages: messages.clone(),
-            schema: Some(prompts::schema(T::TASK)),
+            schema: Some(prompt.schema),
             think: prompt.think,
             temperature: prompt.temperature,
+            seed: prompt.seed,
             num_predict,
             num_ctx: settings.num_ctx,
             timeout: settings.timeout,

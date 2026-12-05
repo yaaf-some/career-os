@@ -83,13 +83,15 @@ pub fn mock_reply(task: AiTask, user: &str) -> serde_json::Value {
             json!({
                 "reasoning": "Mock extraction.",
                 "role_title": {"value": first, "quote": first},
-                "work_mode": {"value": "unknown", "quote": ""},
-                "location": {"value": "", "quote": ""},
+                "seniority": {"value": "unknown", "quote": ""},
                 "min_years_exp": {"value": 0, "quote": ""},
-                "comp_min_usd": {"value": 0, "quote": ""},
-                "comp_max_usd": {"value": 0, "quote": ""},
+                "locations": [],
+                "work_mode": {"value": "unknown", "quote": ""},
+                "authorization": [],
                 "must_have_skills": [],
                 "nice_to_have_skills": [],
+                "signals": [],
+                "pay": {"min": 0, "max": 0, "currency": "", "period": "unknown", "quote": ""},
                 "red_flags": [],
                 "summary_bullets": ["Mock summary of the posting."]
             })
@@ -186,6 +188,7 @@ mod tests {
         assert_eq!(digest.title, "Garden");
         let extract = parse_output::<JdExtractOutput>(&raw(AiTask::JdExtract)).unwrap();
         assert_eq!(extract.role_title.quote, "Platform Engineer");
+        assert_eq!(extract.pay.period, crate::ai::PayPeriod::Unknown);
         let tailor = parse_output::<TailorOutput>(&raw(AiTask::Tailor)).unwrap();
         assert_eq!(tailor.cited_ids(), ["F1"]);
     }

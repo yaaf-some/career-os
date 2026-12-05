@@ -27,9 +27,9 @@ use career_os_api::{
         engine::{run_task, RunSettings},
         facts::{alias, facts_from_dossier, Fact},
         grounding::check_tailor,
-        jd_extract_user, job_eval_user, job_score_user, job_score_vars,
+        jd_extract_input, job_eval_user, job_score_user, job_score_vars,
         local::OllamaProvider,
-        prompts, tailor_user, verify_quotes, AiError, AiProvider, AiTask, BoxFuture, ChatRequest,
+        prompts, tailor_user, verify_facts, AiError, AiProvider, AiTask, BoxFuture, ChatRequest,
         ChatResponse, DeepEvalJobInput, DocDigestOutput, JdExtractOutput, JobEvalOutput,
         JobScoreOutput, ProviderStatus, TailorInstructions, TailorJobInput, TailorOutput,
         TaskOutput, TriageJobInput,
@@ -517,21 +517,28 @@ async fn every_task_returns_valid_output_from_a_real_model() {
 
             if wanted(AiTask::JdExtract) {
                 let label = tag(AiTask::JdExtract);
-                if let Some(extract) = smoke
-                    .run::<JdExtractOutput>(&label, &[], &jd_extract_user(&job))
-                    .await
+                let input = jd_extract_input(&job);
+                if let Some(extract) = smoke.run::<JdExtractOutput>(&label, &[], &input.user).await
                 {
-                    let (facts, quotes) = verify_quotes(extract, case.posting);
+                    // Quotes are checked against the posting the model read.
+                    let (facts, quotes) = verify_facts(extract, &input.posting);
                     println!(
-                        "  quotes {}/{} matched, dropped {:?}",
-                        quotes.matched, quotes.checked, quotes.dropped
+                        "  quotes {}/{} matched, dropped {:?}, unsupported {:?}, truncated={}",
+                        quotes.matched,
+                        quotes.checked,
+                        quotes.dropped,
+                        quotes.unsupported,
+                        input.truncated
                     );
+                    let (comp_min, comp_max) = facts.comp_usd_labels();
                     println!(
-                        "  work_mode={:?} years={:?} pay={:?}..{:?} must={} nice={}",
-                        facts.work_mode,
-                        facts.min_years_exp.map(|q| q.value),
-                        facts.comp_min_usd.map(|q| q.value),
-                        facts.comp_max_usd.map(|q| q.value),
+                        "  work_mode={:?} seniority={:?} years={:?} comp_min_usd={comp_min:?} comp_max_usd={comp_max:?} locations={} authorization={} signals={} must={} nice={}",
+                        facts.work_mode.as_ref().map(|q| q.value),
+                        facts.seniority.as_ref().map(|q| q.value),
+                        facts.min_years_exp.as_ref().map(|q| q.value),
+                        facts.locations.len(),
+                        facts.authorization.len(),
+                        facts.signals.len(),
                         facts.must_have_skills.len(),
                         facts.nice_to_have_skills.len(),
                     );

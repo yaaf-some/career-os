@@ -4,8 +4,21 @@
 
 use std::collections::HashSet;
 
-/// The posting budget: about 1.5k tokens.
+use super::AiTask;
+
+/// The posting budget for most tasks: about 1.5k tokens.
 pub const POSTING_CAP_CHARS: usize = 6_000;
+
+/// The budget for `jd-extract` (EVO-11): about 3k tokens. The row records `truncated`.
+pub const EXTRACT_POSTING_CAP_CHARS: usize = 12_000;
+
+/// The posting budget for a task.
+pub fn posting_cap(task: AiTask) -> usize {
+    match task {
+        AiTask::JdExtract => EXTRACT_POSTING_CAP_CHARS,
+        _ => POSTING_CAP_CHARS,
+    }
+}
 
 /// Headings that open a block the model does not need.
 const BOILERPLATE_HEADINGS: &[&str] = &[
@@ -147,17 +160,37 @@ pub fn strip_boilerplate(text: &str) -> String {
     out.join("\n")
 }
 
+/// A posting after clean-up and the cap.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Prepared {
+    pub text: String,
+    /// True when the cap cut text that was left after clean-up.
+    pub truncated: bool,
+}
+
 /// Stripped and capped at `cap` characters (on a line boundary when possible).
-pub fn prepare(text: &str, cap: usize) -> String {
+pub fn prepare_capped(text: &str, cap: usize) -> Prepared {
     let stripped = strip_boilerplate(text);
     if stripped.chars().count() <= cap {
-        return stripped;
+        return Prepared {
+            text: stripped,
+            truncated: false,
+        };
     }
     let cut: String = stripped.chars().take(cap).collect();
-    match cut.rfind('\n') {
+    let text = match cut.rfind('\n') {
         Some(at) if at > cap / 2 => cut[..at].to_string(),
         _ => cut,
+    };
+    Prepared {
+        text,
+        truncated: true,
     }
+}
+
+/// `prepare_capped` without the flag.
+pub fn prepare(text: &str, cap: usize) -> String {
+    prepare_capped(text, cap).text
 }
 
 #[cfg(test)]
@@ -226,5 +259,41 @@ mod tests {
         assert!(out.chars().count() <= 1_000);
         assert!(out.ends_with(|c: char| c.is_ascii_digit()));
         assert_eq!(prepare("short", 1_000), "short");
+    }
+
+    #[test]
+    fn jd_extract_gets_twice_the_budget_and_reports_the_cut() {
+        let long = (0..400)
+            .map(|i| format!("- requirement number {i}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(long.chars().count() > POSTING_CAP_CHARS);
+        assert!(long.chars().count() < EXTRACT_POSTING_CAP_CHARS);
+        assert_eq!(posting_cap(AiTask::JdExtract), 12_000);
+        for task in [
+            AiTask::JobScore,
+            AiTask::JobEval,
+            AiTask::Tailor,
+            AiTask::DocDigest,
+        ] {
+            assert_eq!(posting_cap(task), 6_000);
+        }
+
+        let extract = prepare_capped(&long, posting_cap(AiTask::JdExtract));
+        assert!(!extract.truncated);
+        assert_eq!(extract.text.lines().count(), 400);
+
+        let score = prepare_capped(&long, posting_cap(AiTask::JobScore));
+        assert!(score.truncated);
+        assert!(score.text.chars().count() <= POSTING_CAP_CHARS);
+
+        let short = prepare_capped("Short posting", 6_000);
+        assert_eq!(
+            short,
+            Prepared {
+                text: "Short posting".into(),
+                truncated: false
+            }
+        );
     }
 }

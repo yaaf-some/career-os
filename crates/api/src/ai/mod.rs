@@ -17,6 +17,7 @@ use crate::config::AppConfig;
 
 mod claims;
 pub mod engine;
+pub mod extract;
 pub mod facts;
 pub mod grounding;
 pub mod local;
@@ -24,9 +25,11 @@ pub mod mock;
 pub mod posting;
 pub mod prompts;
 pub mod quotes;
+pub mod support;
 pub mod tasks;
 
 pub use engine::{Completed, Outcome, Routed, TaskOutput, TaskRun, Wait};
+pub use extract::*;
 pub use mock::MockAiProvider;
 pub use tasks::*;
 
@@ -72,8 +75,10 @@ impl AiTask {
     }
 
     /// A deliberate re-tailor makes a new version (JOB-16), so it is never cached.
+    /// Posting facts are stored in `job_facts` instead (EVO-11), and "read again"
+    /// must reach the model, so `jd-extract` is never cached either.
     pub fn cacheable(self) -> bool {
-        !matches!(self, Self::Tailor)
+        !matches!(self, Self::Tailor | Self::JdExtract)
     }
 }
 
@@ -114,6 +119,8 @@ pub struct ChatRequest {
     pub schema: Option<&'static str>,
     pub think: bool,
     pub temperature: f32,
+    /// Ollama's `options.seed`, when the prompt sets one.
+    pub seed: Option<u32>,
     pub num_predict: u32,
     pub num_ctx: u32,
     /// The model call itself.
@@ -272,6 +279,7 @@ mod tests {
             );
         }
         assert!(!AiTask::Tailor.cacheable());
+        assert!(!AiTask::JdExtract.cacheable());
         assert!(AiTask::JobScore.cacheable());
     }
 

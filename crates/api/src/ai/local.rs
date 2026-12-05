@@ -59,6 +59,9 @@ struct Options {
     temperature: f32,
     num_ctx: u32,
     num_predict: u32,
+    /// Fixed for prompts that need repeatable replies (EVO-11); never sent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    seed: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -133,6 +136,7 @@ impl AiProvider for OllamaProvider {
                         temperature: req.temperature,
                         num_ctx: req.num_ctx,
                         num_predict: req.num_predict,
+                        seed: req.seed,
                     },
                 };
                 let resp = self
@@ -440,6 +444,7 @@ mod tests {
             schema: Some(prompts::schema(task)),
             think: false,
             temperature: 0.1,
+            seed: None,
             num_predict: 256,
             num_ctx: 8192,
             timeout: Duration::from_secs(5),
@@ -467,6 +472,7 @@ mod tests {
         assert_eq!(body["think"], false);
         assert_eq!(body["options"]["num_ctx"], 8192);
         assert_eq!(body["options"]["num_predict"], 256);
+        assert!(body["options"].get("seed").is_none());
         assert_eq!(body["messages"][0]["role"], "system");
         assert_eq!(body["format"]["properties"]["reasoning"]["type"], "string");
         assert!(body.get("tools").is_none() && body.get("tool_choice").is_none());
@@ -489,9 +495,11 @@ mod tests {
                 temperature: 0.1,
                 num_ctx: 8192,
                 num_predict: 256,
+                seed: Some(42),
             },
         })
         .unwrap();
+        assert!(body.contains("\"seed\":42"));
         let props = body.find("\"properties\"").unwrap();
         assert!(body[props..].starts_with("\"properties\": {\n    \"reasoning\""));
         p.complete(req).await.unwrap();
