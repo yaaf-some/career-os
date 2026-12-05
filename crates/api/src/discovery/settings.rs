@@ -205,6 +205,12 @@ discovery:
     telegram: [{ channel: somewhere }]
     mastodon: [{ instance: mastodon.example }]
   filter: { role_families: [devops], max_level: 3 }
+role_families:
+  - { id: zed_family, tier: core, titles: [Zed Family Title] }
+fit:
+  dealbreakers:
+    - { id: zed_rule, label: Zed Rule Label, title_any: [Zed Rule Title], signals: [hardware_design] }
+  skill_aliases: { zed_skill: [Zed Alias] }
 "##;
 
     #[test]
@@ -318,7 +324,9 @@ discovery:
     #[test]
     fn nothing_in_the_block_reaches_a_prompt_digest_or_the_scanner() {
         let profile: LoadedProfile = load_profile(&data_dir(FULL));
-        assert!(profile.targeting.as_ref().unwrap().discovery.is_some());
+        let targeting = profile.targeting.as_ref().unwrap();
+        assert!(targeting.discovery.is_some());
+        assert!(targeting.fit.is_some() && !targeting.role_families.is_empty());
         let sent = format!(
             "{:?} {:?} {:?} {}",
             profile.build_triage_digest(&[]),
@@ -327,7 +335,15 @@ discovery:
             profile.to_portals_config(45)
         );
         assert!(sent.contains("Platform Engineer"), "{sent}");
-        for private in ["Zed Placeholder", "555 0100", "Springfield"] {
+        for private in [
+            "Zed Placeholder",
+            "555 0100",
+            "Springfield",
+            "Zed Family Title",
+            "Zed Rule Label",
+            "Zed Rule Title",
+            "Zed Alias",
+        ] {
             assert!(!sent.contains(private), "{private}: {sent}");
         }
     }

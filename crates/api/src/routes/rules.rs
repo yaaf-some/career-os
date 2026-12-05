@@ -255,8 +255,14 @@ pub async fn save_targeting(
 ) -> Result<Json<RulesResponse>, AppError> {
     // App rules replace the whole file (ADR-004). A save that carries no
     // discovery block keeps the one in charge, so only an import removes it.
-    if body.discovery.is_none() {
-        body.discovery = rules_response(&state).await?.targeting.rules.discovery;
+    // The fit and role-family blocks are kept the same way.
+    if body.discovery.is_none() || body.fit.is_none() || body.role_families.is_empty() {
+        let current = rules_response(&state).await?.targeting.rules;
+        body.discovery = body.discovery.or(current.discovery);
+        body.fit = body.fit.or(current.fit);
+        if body.role_families.is_empty() {
+            body.role_families = current.role_families;
+        }
     }
     let errors = rules::validate_targeting(&mut body);
     if !errors.is_empty() {
@@ -399,8 +405,17 @@ pub async fn restore_revision(
         |e: serde_json::Error| AppError::BadRequest(format!("that version can't be read: {e}"));
     match kind {
         RuleKind::Targeting => {
-            let body: TargetingConfig =
+            let mut body: TargetingConfig =
                 serde_json::from_str(&revision.body_json).map_err(unreadable)?;
+            // A version saved before the fit blocks existed has none. Restoring
+            // it keeps the blocks in charge, as a save does.
+            if body.fit.is_none() || body.role_families.is_empty() {
+                let current = rules_response(&state).await?.targeting.rules;
+                body.fit = body.fit.or(current.fit);
+                if body.role_families.is_empty() {
+                    body.role_families = current.role_families;
+                }
+            }
             rules::save(&state.pool, kind, &body).await?;
         }
         RuleKind::Skills => {
@@ -635,6 +650,11 @@ mod tests {
 
     /// The rules routes on a local port, with a synthetic targeting file.
     async fn app() -> (String, std::path::PathBuf) {
+        let (base, dir, _) = app_with_pool().await;
+        (base, dir)
+    }
+
+    async fn app_with_pool() -> (String, std::path::PathBuf, sqlx::SqlitePool) {
         let dir =
             std::env::temp_dir().join(format!("career-os-rules-api-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(dir.join("profile")).unwrap();
@@ -648,12 +668,12 @@ mod tests {
             data_dir: dir.clone(),
             ..AppConfig::default()
         };
-        let state = AppState::for_test(pool, config, Arc::new(MockAiProvider));
+        let state = AppState::for_test(pool.clone(), config, Arc::new(MockAiProvider));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         let service = router().with_state(state);
         tokio::spawn(async move { axum::serve(listener, service).await.unwrap() });
-        (base, dir)
+        (base, dir, pool)
     }
 
     async fn call(base: &str, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
@@ -808,6 +828,82 @@ mod tests {
         let one = json!({ "kinds": ["targeting"] });
         let (_, imported) = call(&app, "POST", "/api/rules/import", Some(one)).await;
         assert!(imported["targeting"]["rules"].get("discovery").is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_save_or_restore_without_fit_or_families_keeps_them() {
+        let (app, dir, pool) = app_with_pool().await;
+        std::fs::write(
+            dir.join("profile/targeting.yml"),
+            "roles: { primary: [Platform Engineer] }\n\
+             role_families:\n  - { id: sre, tier: core, titles: [sre] }\n\
+             fit:\n  stretch_cap: 40\n  shortlist: { daily_cap: 4 }\n",
+        )
+        .unwrap();
+        let (_, listing) = call(&app, "GET", "/api/rules", None).await;
+        let loaded = listing["targeting"]["rules"].clone();
+        assert_eq!(loaded["fit"]["stretch_cap"], 40);
+
+        // A save that leaves both blocks out keeps them.
+        let mut body = loaded.clone();
+        let object = body.as_object_mut().unwrap();
+        object.remove("fit");
+        object.remove("role_families");
+        body["positive_boosts"] = json!(["a change"]);
+        let (status, saved) = call(&app, "PUT", "/api/rules/targeting", Some(body)).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["targeting"]["rules"]["fit"], loaded["fit"]);
+        assert_eq!(
+            saved["targeting"]["rules"]["role_families"],
+            loaded["role_families"]
+        );
+
+        // A save that carries a fit block replaces it.
+        let mut body = loaded.clone();
+        body["fit"] = json!({ "stretch_cap": 30 });
+        let (_, saved) = call(&app, "PUT", "/api/rules/targeting", Some(body)).await;
+        assert_eq!(saved["targeting"]["rules"]["fit"]["stretch_cap"], 30);
+        assert_eq!(
+            saved["targeting"]["rules"]["fit"]["shortlist"]["daily_cap"],
+            10
+        );
+
+        // A bad fit value is refused by name, and nothing changes.
+        let mut bad = loaded.clone();
+        bad["fit"]["weights"] = json!({ "stack": 90 });
+        let (status, error) = call(&app, "PUT", "/api/rules/targeting", Some(bad)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(error["error"].as_str().unwrap().contains("fit.weights"));
+
+        // A version saved before the blocks existed has none. Restoring it keeps
+        // the blocks in charge, as a save does.
+        let old = TargetingConfig {
+            positive_boosts: vec!["an older version".into()],
+            ..TargetingConfig::default()
+        };
+        rules::save(&pool, RuleKind::Targeting, &old).await.unwrap();
+        let body = json!({
+            "fit": { "stretch_cap": 30 },
+            "role_families": [{ "id": "sre", "tier": "core", "titles": ["sre"] }],
+        });
+        let (status, _) = call(&app, "PUT", "/api/rules/targeting", Some(body)).await;
+        assert_eq!(status, StatusCode::OK);
+        // Newest first: the save above, then the older version.
+        let (_, history) = call(&app, "GET", "/api/rules/targeting/revisions", None).await;
+        let older = history[1]["id"].as_str().unwrap().to_string();
+        let restore = format!("/api/rules/targeting/revisions/{older}/restore");
+        let (status, restored) = call(&app, "POST", &restore, None).await;
+        assert_eq!(status, StatusCode::OK, "{restored}");
+        assert_eq!(
+            restored["targeting"]["rules"]["positive_boosts"][0],
+            "an older version"
+        );
+        assert_eq!(restored["targeting"]["rules"]["fit"]["stretch_cap"], 30);
+        assert_eq!(
+            restored["targeting"]["rules"]["role_families"][0]["id"],
+            "sre"
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 }
