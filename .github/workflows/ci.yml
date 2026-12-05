@@ -311,11 +311,10 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
       - name: PII scan
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            scripts/pii-scan.sh "origin/${{ github.base_ref }}"
-          else
-            scripts/pii-scan.sh HEAD~1
-          fi
+          # checkout only fetches the ref under test, so the base branch has to be
+          # fetched explicitly; the scan diffs the branch against it.
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          scripts/pii-scan.sh origin/main
       - name: Lint workflows (actionlint)
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
