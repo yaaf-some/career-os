@@ -1,72 +1,71 @@
-# Roadmap to v1.0
+# Roadmap — the engine
 
-**v1.0 means one thing:** the nightly loop closes without a human in it, and every artifact it emits is
-either **cited** or **gated**. Not "all tickets closed" — the loop runs, and you trust what comes out.
+**What this repo is for now:** the engine. Scanning, gating, scoring, and the platform it runs on. The
+things built on top of it — company research, tailoring, tracking, the conversation — live in Hermes, not
+here. The web client is a convenience and is deliberately the last priority.
 
-| # | The loop | Owner ticket |
-|---|---|---|
-| 1 | **Discover** — jobs arrive nightly from boards, ATS probing, aggregators and HN | EVO-18 |
-| 2 | **Filter** — dedupe, Unicode guard, targets filter, deterministic relevance gates | EVO-08, EVO-11 |
-| 3 | **Score** — a 4-part rubric over quoted facts, not vibes | EVO-11 |
-| 4 | **Triage** — Today / New / Saved | *shipped* |
-| 5 | **Tailor** — grounded drafts with citations and a review surface | EVO-15, EVO-10c |
-| 6 | **Track** — replies, follow-ups, alerts; company context | *shipped*, EVO-21 |
-| 7 | **Learn** — weekly owner-approved proposals from triage outcomes | EVO-19 |
+**v1.0 means:** the engine runs its loop unattended and you trust the output. It sees the boards it is told
+to see, it drops what should be dropped for stated reasons, it scores what survives against quoted
+evidence, it proves itself with tests and a bench, and it holds its own edge.
 
 ## Phases
 
-**Phase 1 — Make discovery real.** Nothing downstream matters until jobs arrive legally, cheaply and
-without the Node sidecar.
+**Phase 1 — The engine decides.**
+- `EVO-11-fit-gates-rubric` — open. The rubric weights exist in `profile/mod.rs`; the extracted facts, the
+  hard gates and the shortlist cap that should feed them do not. Everything downstream depends on this.
 
-- `EVO-18-discovery` — open. PRs 1–5 landed (ATS index, probe, runner, sources, policy, store). PR 6+ waits on EVO-08.
-- `EVO-11-fit-gates-rubric` — open. Weights exist in `profile/mod.rs`; no facts, gates or shortlist cap feed them.
-- `EVO-08-rust-scanner-cutover` — open, blocked by EVO-11. Absorbs EVO-9 (delete the Node scanner).
-- `EVO-19-suggestions-loop` — open, blocked by EVO-18.
+**Phase 2 — The engine sees.**
+- `EVO-08-rust-scanner-cutover` — open, blocked by EVO-11. One scanner, in-process; the Node sidecar, its
+  container, its CI job and `SCANNER_URL` all go.
+- `EVO-18-discovery` — open, blocked by EVO-08 for the guard and hits. ATS probing, Common Crawl index,
+  aggregators, HN — all through one guarded client with a recorded policy per host.
 
-**Phase 2 — Make the AI honest.** Every claim traceable, every model choice measured, no dead bridge.
+**Phase 3 — The engine proves itself.**
+- `EVO-17-test-pyramid` — open, **in flight and uncommitted** (31 files). nextest, property tests on the
+  parsers, mutation testing on the gates, snapshots on extraction.
+- `EVO-10c-ai-bench-routing` — open. A frozen golden set, four metrics per task, a measured winner per task.
 
-- `EVO-10c-ai-bench-routing` — open. Harness shipped (10a); no bench, no per-task model table.
-- `EVO-28-hybrid-ai-backend` — open. The `/ai` UI exists with no backend; absorbs EVO-10b (bridge removal).
-- `EVO-15-application-studio` — open. Tailoring exists; there is no review surface with citations.
-- `EVO-21-company-scout` — open. Company is 25% of Fit and has no evidence behind it.
-- `EVO-20-candidate-interview` — open, blocked by EVO-11 + EVO-18.
+**Phase 4 — The engine holds the door.**
+- `EVO-04-tailnet-edge` — open. Tailnet-native TLS, loopback-only port, headers over HTTPS, the trust
+  assumption written down. No Caddy.
+- `EVO-27b-google-teardown` — open. The last Google paths, and the dead dependencies around them.
 
-**Phase 3 — Make it hold up.** The edges: the door, the tests, the iPhone.
+## Order
 
-- `EVO-17-test-pyramid` — open, **in flight and uncommitted**. First ticket to execute under this structure.
-- `EVO-27b-google-teardown` — open. Google paths remain in 9 Rust files; `TOKEN_ENCRYPTION_KEY` is still a fallback.
-- `EVO-04-caddy-edge` — open, not started. No trace of Caddy in compose or `deploy/`.
-- `EVO-32-mobile-polish` — open. Absorbs EVO-33. Owner-reported iPhone defects from 2026-12-02.
+`EVO-17` first — it clears 31 uncommitted files and makes everything after it safer. Then the chain that
+unblocks the most: `EVO-11` → `EVO-08` → `EVO-18`. `EVO-10c`, `EVO-04` and `EVO-27b` are independent and can
+slot in whenever.
 
 ## Cut, and why
 
-Shipped and verified — closed, folders in `project/archive/changes/`:
-EVO-1, EVO-2, EVO-3, EVO-6, EVO-7, EVO-12, EVO-16, EVO-22, EVO-24, EVO-25, EVO-26, EVO-27a, EVO-29,
-EVO-30, EVO-31.
+**Archived with the engine re-cut** (`project/archive/tickets/`):
 
-Superseded — closed, not rebuilt:
-- **EVO-5** passkey step-up — dropped with Google writes (owner, 2026-12-01).
-- **EVO-13** triage inbox, **EVO-14** pipeline hub — UI replaced by EVO-22. EVO-14's `context` endpoint
-  survives inside EVO-21.
-- **EVO-10** "local-only forever" — replaced by the hybrid direction in EVO-28. 10a shipped; 10b moves to
-  EVO-28; 10c stays.
-- **EVO-9** — folded into EVO-08. **EVO-33** — folded into EVO-32.
-- **JOB-12/13/15/16** — JOB-era proposals, dead since the EVO reset.
+- **EVO-15** Application Studio — a UI for comparing requirements and drafts. The client is not the product.
+- **EVO-32** iPhone polish — same reason. If the client returns, this comes back with it.
+- **EVO-20** Candidate interview flow — content, not engine; the interview is now a conversation in Hermes.
+- **EVO-21** Company scout — engine-shaped, but it re-implements what Hermes does natively with a browser and
+  memory. Building it would duplicate the thing we chose.
+- **EVO-28** Hybrid AI backend — the AI layer is Hermes now. A second provider abstraction inside the app is
+  dead weight.
+- **EVO-19** Suggestions loop — deferred. It needs the labels EVO-11 produces, and the learning loop lives in
+  the weekly Hermes review.
 
-Deferred past v1.0:
-- **EVO-23** continuous learning loop (LoRA challengers, nightly shadow comparison). It is the right idea
-  and the wrong order: it needs EVO-11 and EVO-19 to produce labels first. Revisit once the loop runs.
+**Shipped** — closed, folders in `project/archive/changes/`: EVO-1, EVO-2, EVO-3, EVO-6, EVO-7, EVO-12,
+EVO-16, EVO-22, EVO-24, EVO-25, EVO-26, EVO-27a, EVO-29, EVO-30, EVO-31.
+
+**Superseded** — EVO-5 (dropped with Google writes), EVO-13/14 (UI replaced by EVO-22), EVO-10 (10a shipped,
+10b folded into EVO-28 which is now cut, 10c survives), EVO-9 (folded into EVO-08), EVO-33 (folded into
+EVO-32, both cut), JOB-12/13/15/16 (dead since the EVO reset).
 
 ## Decisions
 
 Durable decisions live in `docs/adr/`. The 2026-11/12 roadmap that produced them is archived at
-`docs/archive/evolution-2026-12.md` — it is history, not truth. If a decision still binds, it is in an ADR
-or in `docs/charter.md`.
+`docs/archive/evolution-2026-12.md` — history, not truth.
 
 ## How a ticket moves
 
 1. Pick it up: read `TICKET.md`, then `CONTEXT.md`. Nothing else.
-2. If it needs more than one session, write `plan.md` beside them and get owner approval.
+2. More than one session → write `plan.md` beside them and get owner approval.
 3. Work on `feat/<id>-<slug>`, one branch, one PR.
 4. Run the ticket's `Verify` command; write `evidence/check.md` with `pass` or `fail: why`.
-5. On green and merged: `git mv project/tickets/<id>/ project/archive/tickets/<id>/`, tick it here, update `STATE.md`.
+5. Green and merged → `git mv project/tickets/<id>/ project/archive/tickets/<id>/`, tick it here, update `STATE.md`.

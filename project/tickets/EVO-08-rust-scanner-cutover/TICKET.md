@@ -33,3 +33,18 @@ Then one full scan against the live boards, compared to the previous run's posti
 ## Notes
 - EVO-11 first: what the filter must do depends on which facts and gates already decide.
 - The 57 date differences are a known Node bug (the sidecar drops `posted_at`), not a Rust defect.
+
+## On trend (Dec 2026)
+
+- **rustls everywhere, no OpenSSL.** `reqwest` with `rustls-tls` only — it also keeps the distroless image
+  free of `libssl` (see the Trivy ignores for the base image).
+- **Conditional GET.** Send `If-None-Match`/`If-Modified-Since` and honour `304`; ATS boards rarely change
+  between nightly runs, and this cuts both bandwidth and the chance of being rate-limited.
+- **Per-host token buckets, not global sleeps.** `governor` (or a small `tower` layer) keyed by host; a
+  global delay makes a 56-board scan as slow as its slowest site.
+- **Retries with jitter, bounded.** `tower::retry` with exponential backoff + jitter, capped attempts, and
+  never on a 4xx.
+- **Canonicalisation is a library problem.** `url` for normalisation, `idna` for punycode, `unicode-normalization`
+  (NFKC) plus `unicode-security` for the invisible/bidi/tag guard, `blake3` for the dedupe key.
+- **Streaming for big boards.** `serde_json` from a `BufReader`, not `text()` then parse: the two largest
+  Greenhouse boards are tens of MB.

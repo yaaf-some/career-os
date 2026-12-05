@@ -32,3 +32,18 @@ Plus a rerun over ~50 stored postings, reporting gate drop rates and score sprea
 - Targets and weights come from the `DATA_DIR` targets file, never the repo.
 - Owner sets the weights; code does the arithmetic.
 - `spec.md` and `plan.md` here are the original proposal (31 KB); treat them as background, not gospel.
+
+## On trend (Dec 2026)
+
+- **Schema-constrained decoding is now a first-class Ollama feature.** `format` accepts a JSON schema directly
+  (confirmed in the current docs), so the extraction contract can be enforced by the runtime instead of
+  parsed defensively afterwards. Derive that schema from the Rust type with `schemars` so there is one source
+  of truth.
+- **Store the quote with its offset.** A claim is only re-verifiable if you can point at the byte range in the
+  posting. That turns "grounded" from a promise into a check anyone can re-run.
+- **Evals before prompts.** A small frozen set of postings with expected gate outcomes (precision/recall on
+  drop reasons) catches prompt drift; `insta` snapshots make the diff visible in review.
+- **The model never does arithmetic.** Weights and thresholds stay in config, evaluated in Rust — which is
+  also what makes the numbers comparable week to week.
+- **Gate reasons are data.** Emit a structured reason per drop (`too_senior`, `location`, `dealbreaker`) and
+  count them; the distribution is the most useful signal you will get about your own targeting.

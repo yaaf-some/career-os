@@ -31,3 +31,18 @@ Pass: six green, no Playwright spec left, no scratch files.
 - **The plan below predates ADR-014.** `scripts/ci-local.sh` is gone; the e2e suite belongs in
   `.github/workflows/ci.yml` as its own job, triggered by `e2e/**`. Read the plan for the test work, not for
   the CI wiring.
+
+## On trend (Dec 2026)
+
+- **`cargo-nextest`** for the Rust layer: filterset DSL, per-test timeouts, flaky retries and run sharding —
+  the sharding is what makes a slow suite bearable in CI.
+- **Property tests beat examples for the parsers.** `proptest` over the URL canonicaliser, the Unicode guard
+  and the JSON-LD reader: these are exactly the functions where hand-written cases miss the input that breaks.
+- **Mutation testing to check the tests bite.** `cargo-mutants` on the rubric and the gates; a test suite that
+  survives every mutation is documentation, not verification.
+- **Snapshots for extraction.** `insta` for the `ExtractedJobFacts` output on a fixed posting set — review the
+  diff instead of asserting field by field.
+- **Coverage as a trend, not a gate.** `cargo-llvm-cov` for visibility; a percentage threshold invites tests
+  that assert nothing.
+- **e2e stays thin.** Vitest + `puppeteer-core` over CDP for the real-browser flows (already decided), and
+  nothing that a Rust integration test could cover.

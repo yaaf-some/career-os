@@ -27,3 +27,12 @@ Pass: only comments and historical references remain; the suite is green.
 
 ## Notes
 - Do not reintroduce write guards: single user, tailnet perimeter, `X-CareerOS-Client` is the only CSRF guard.
+
+## On trend (Dec 2026)
+
+- **Make the teardown measurable.** `cargo machete` (or `cargo udeps`) for dependencies nothing references,
+  `cargo bloat` for what the binary still carries, `cargo deny` for licences and advisories in what remains.
+- **Delete the feature flag with the feature.** A `GOOGLE_*` variable that still parses is a surface that
+  still has to be documented and tested.
+- **One commit per surface.** OAuth, the confirm middleware, `outside_writes` and the docs are four
+  reviewable changes, not one 2,000-line diff.

@@ -32,3 +32,15 @@ Pass: the table prints for every task, and config routing selects the winner.
 - 16 GB host: one model loaded at a time unless the bench shows two fit.
 - 10b (delete `ai-bridge` and its launchd job) is folded into EVO-28, where the hybrid decision lands.
 - `spec.md`, `plan.md` and `followup-grounding.md` in this folder are the original EVO-10 proposal; read them as background.
+
+## On trend (Dec 2026)
+
+- **Per-task challenger models, not one global model.** The current practice is a routing table with a
+  measured winner per task; a single "best model" is almost always wrong for at least one task.
+- **Four metrics per task, no composite score.** Schema-valid rate, quote-grounding rate, p50/p95 latency,
+  tokens per call. A single blended number hides the regression you care about.
+- **Structured outputs make schema-valid rate measurable.** With `format: <schema>` the failure mode changes
+  from "unparseable" to "valid but wrong", which is why the grounding metric matters more than the parse rate.
+- **Freeze the golden set and version it.** A bench you can quietly edit is not a bench.
+- **Rust-side timing with `criterion`** for the non-model parts (extraction post-processing, scoring), so a
+  slow prompt and a slow parser are distinguishable.
