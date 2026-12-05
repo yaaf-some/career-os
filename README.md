@@ -4,6 +4,8 @@ Self-hosted, single-user job-search operating system built for Apple Silicon and
 
 `career-os` pairs a Rust/Axum API + SQLite WAL core with a React 19 PWA, a containerized ATS/portal scanner, and a local model served by Ollama on the host, so prompts and profile data never leave the machine.
 
+**New here?** Read [`docs/OVERVIEW.md`](docs/OVERVIEW.md): two pages on the shape of the system, the six decisions that matter, and the measured numbers. The engine is the point — the web client is a convenience and is deliberately the last priority. [`docs/evidence/`](docs/evidence/) holds the receipts (image sizes, backup log, scan throughput, what CI actually cost).
+
 ## Architecture
 
 ```mermaid
