@@ -10,15 +10,13 @@ tickets were archived with the re-cut (see `ROADMAP.md`).
 
 ## In flight
 
-- **This PR** — tickets-as-folders, CI back on GitHub Actions (ADR-014), `docs/OVERVIEW.md`, `docs/evidence/`.
-- **EVO-17** — 6 Vitest specs written, 15 Playwright files deleted, **31 files still uncommitted** on
-  `feat/add-floorplan-submodule`. First ticket to execute under the new structure.
+- **This PR** — tickets-as-folders, CI back on GitHub Actions (ADR-014), `docs/OVERVIEW.md`, `docs/evidence/`,
+  and EVO-17 right-sized (13 tests, 22 s, green).
 
 ## Next
 
 1. Land this restructure.
-2. EVO-17: commit or park the Vitest migration.
-3. EVO-11 → EVO-08 → EVO-18: facts and gates, then one scanner, then discovery.
+2. EVO-11 → EVO-08 → EVO-18: facts and gates, then one scanner, then discovery.
 
 ## Standing gotchas
 

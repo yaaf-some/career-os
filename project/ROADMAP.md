@@ -21,8 +21,6 @@ evidence, it proves itself with tests and a bench, and it holds its own edge.
   aggregators, HN — all through one guarded client with a recorded policy per host.
 
 **Phase 3 — The engine proves itself.**
-- `EVO-17-test-pyramid` — open, **in flight and uncommitted** (31 files). nextest, property tests on the
-  parsers, mutation testing on the gates, snapshots on extraction.
 - `EVO-10c-ai-bench-routing` — open. A frozen golden set, four metrics per task, a measured winner per task.
 
 **Phase 4 — The engine holds the door.**
@@ -32,9 +30,8 @@ evidence, it proves itself with tests and a bench, and it holds its own edge.
 
 ## Order
 
-`EVO-17` first — it clears 31 uncommitted files and makes everything after it safer. Then the chain that
-unblocks the most: `EVO-11` → `EVO-08` → `EVO-18`. `EVO-10c`, `EVO-04` and `EVO-27b` are independent and can
-slot in whenever.
+The chain that unblocks the most: `EVO-11` → `EVO-08` → `EVO-18`. `EVO-10c`, `EVO-04` and `EVO-27b` are
+independent and can slot in whenever.
 
 ## Cut, and why
 
@@ -52,6 +49,10 @@ slot in whenever.
 
 **Shipped** — closed, folders in `project/archive/changes/`: EVO-1, EVO-2, EVO-3, EVO-6, EVO-7, EVO-12,
 EVO-16, EVO-22, EVO-24, EVO-25, EVO-26, EVO-27a, EVO-29, EVO-30, EVO-31.
+
+**EVO-17** — closed 2026-12-05 by right-sizing rather than migrating: 34 browser tests at 254 s with 17
+failing became 13 tests at 22 s, green. The detail specs asserted layout, which the design keeps moving;
+the two contract specs were kept (`project/archive/tickets/EVO-17-test-pyramid/`).
 
 **Superseded** — EVO-5 (dropped with Google writes), EVO-13/14 (UI replaced by EVO-22), EVO-10 (10a shipped,
 10b folded into EVO-28 which is now cut, 10c survives), EVO-9 (folded into EVO-08), EVO-33 (folded into

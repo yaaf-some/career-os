@@ -3,10 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "playwright test",
-    "install-browser": "playwright install chromium"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1"
+    "@types/node": "^26.6.11",
+    "puppeteer-core": "26.0.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
