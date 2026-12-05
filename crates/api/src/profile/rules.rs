@@ -3,7 +3,11 @@
 //! Only the user's own actions write here: a form save, a restore, or an import
 //! of their YAML files. The files themselves are never written.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -16,6 +20,7 @@ use crate::{
     db::{new_id, now_iso},
     discovery::settings,
     error::AppError,
+    fit::settings::{FitConfig, RoleFamily, SIGNALS},
 };
 
 const MAX_REVISIONS: i64 = 30;
@@ -271,6 +276,202 @@ fn check_range(value: Option<u32>, path: &str, min: u32, max: u32, errors: &mut 
     }
 }
 
+/// An id of 1 to `max` lower-case letters, digits, `-` or `_`. Ids are
+/// trimmed and lower-cased before this check.
+fn valid_id(id: &str, max: usize) -> bool {
+    (1..=max).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+/// A 24-hour time as `HH:MM`.
+fn valid_clock(text: &str) -> bool {
+    let Some((hours, minutes)) = text.split_once(':') else {
+        return false;
+    };
+    text.bytes().all(|b| b.is_ascii_digit() || b == b':')
+        && hours.len() == 2
+        && minutes.len() == 2
+        && hours.parse::<u32>().is_ok_and(|h| h < 24)
+        && minutes.parse::<u32>().is_ok_and(|m| m < 60)
+}
+
+/// An IANA time-zone name in shape, such as `Europe/Berlin`, `Etc/GMT+5` or
+/// `UTC`. The name is not looked up.
+fn valid_zone(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('/').collect();
+    (1..=3).contains(&parts.len())
+        && parts.iter().all(|part| {
+            part.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
+                && part.len() <= 40
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'+'))
+        })
+}
+
+/// The role families: ids unique and well formed, titles within the list limits.
+fn validate_role_families(families: &mut [RoleFamily], errors: &mut Vec<String>) {
+    if families.len() > 100 {
+        errors.push("role_families: at most 100 families".into());
+    }
+    let mut ids = BTreeSet::new();
+    for (i, family) in families.iter_mut().enumerate() {
+        let path = format!("role_families[{i}]");
+        family.id = family.id.trim().to_ascii_lowercase();
+        if !valid_id(&family.id, 40) {
+            errors.push(format!("{path}.id: use 1 to 40 letters, digits, - or _"));
+        } else if !ids.insert(family.id.clone()) {
+            errors.push(format!("{path}.id: another family already has this id"));
+        }
+        clean_list(
+            &mut family.titles,
+            &format!("{path}.titles"),
+            100,
+            120,
+            errors,
+        );
+        if family.titles.is_empty() {
+            errors.push(format!("{path}.titles: needs at least one title"));
+        }
+    }
+}
+
+/// The fit settings: ranges, the weights, the dealbreaker rules and their lists,
+/// the skill aliases, pay and the shortlist.
+fn validate_fit(fit: &mut FitConfig, errors: &mut Vec<String>) {
+    check_range(Some(fit.stretch_cap), "fit.stretch_cap", 0, 100, errors);
+    let w = &fit.weights;
+    for (value, name) in [
+        (w.stack, "stack"),
+        (w.scope, "scope"),
+        (w.growth, "growth"),
+        (w.comp, "comp"),
+    ] {
+        check_range(Some(value), &format!("fit.weights.{name}"), 0, 100, errors);
+    }
+    let total: u64 = [w.stack, w.scope, w.growth, w.comp]
+        .iter()
+        .map(|part| u64::from(*part))
+        .sum();
+    if total != 100 {
+        errors.push("fit.weights: the four weights must total 100".into());
+    }
+
+    if fit.dealbreakers.len() > 30 {
+        errors.push("fit.dealbreakers: at most 30 rules".into());
+    }
+    let mut ids = BTreeSet::new();
+    for (i, rule) in fit.dealbreakers.iter_mut().enumerate() {
+        let path = format!("fit.dealbreakers[{i}]");
+        rule.id = rule.id.trim().to_ascii_lowercase();
+        if !valid_id(&rule.id, 40) {
+            errors.push(format!("{path}.id: use 1 to 40 letters, digits, - or _"));
+        } else if !ids.insert(rule.id.clone()) {
+            errors.push(format!("{path}.id: another rule already has this id"));
+        }
+        rule.label = squash(&rule.label);
+        if !(1..=120).contains(&rule.label.chars().count()) {
+            errors.push(format!("{path}.label: needs 1 to 120 characters"));
+        }
+        clean_list(
+            &mut rule.title_any,
+            &format!("{path}.title_any"),
+            50,
+            120,
+            errors,
+        );
+        clean_list(
+            &mut rule.title_unless,
+            &format!("{path}.title_unless"),
+            50,
+            120,
+            errors,
+        );
+        clean_list(
+            &mut rule.signals,
+            &format!("{path}.signals"),
+            SIGNALS.len(),
+            40,
+            errors,
+        );
+        if rule
+            .signals
+            .iter()
+            .any(|signal| !SIGNALS.contains(&signal.as_str()))
+        {
+            errors.push(format!(
+                "{path}.signals: each must be one of {}",
+                SIGNALS.join(", ")
+            ));
+        }
+        clean_list(
+            &mut rule.signal_cues,
+            &format!("{path}.signal_cues"),
+            50,
+            120,
+            errors,
+        );
+        if rule.title_any.is_empty() && rule.signals.is_empty() {
+            errors.push(format!("{path}: needs title_any or signals"));
+        }
+    }
+
+    if fit.skill_aliases.len() > 200 {
+        errors.push("fit.skill_aliases: at most 200 skills".into());
+    }
+    let mut kept = BTreeMap::new();
+    for (skill, mut aliases) in std::mem::take(&mut fit.skill_aliases) {
+        let skill = squash(&skill);
+        if !(1..=120).contains(&skill.chars().count()) {
+            errors.push("fit.skill_aliases: each skill needs 1 to 120 characters".into());
+            continue;
+        }
+        clean_list(&mut aliases, "fit.skill_aliases", 20, 120, errors);
+        kept.insert(skill, aliases);
+    }
+    fit.skill_aliases = kept;
+    clean_list(
+        &mut fit.growth_phrases,
+        "fit.growth_phrases",
+        100,
+        120,
+        errors,
+    );
+
+    if !(0.0..=1.0).contains(&fit.comp.unstated_credit) {
+        errors.push("fit.comp.unstated_credit: must be between 0 and 1".into());
+    }
+    if fit
+        .comp
+        .target
+        .is_some_and(|target| !(0..=100_000_000).contains(&target))
+    {
+        errors.push("fit.comp.target: must be between 0 and 100,000,000".into());
+    }
+
+    let shortlist = &mut fit.shortlist;
+    check_range(
+        Some(shortlist.daily_cap),
+        "fit.shortlist.daily_cap",
+        0,
+        100,
+        errors,
+    );
+    check_range(
+        Some(shortlist.min_score),
+        "fit.shortlist.min_score",
+        0,
+        100,
+        errors,
+    );
+    shortlist.build_at = shortlist.build_at.trim().to_string();
+    if !valid_clock(&shortlist.build_at) {
+        errors.push("fit.shortlist.build_at: use a 24-hour time as HH:MM, such as 06:00".into());
+    }
+}
+
 /// Tidies the rules in place and returns everything that stops them being saved.
 pub fn validate_targeting(t: &mut TargetingConfig) -> Vec<String> {
     let mut errors = Vec::new();
@@ -323,6 +524,16 @@ pub fn validate_targeting(t: &mut TargetingConfig) -> Vec<String> {
         160,
         e,
     );
+    clean_text(&mut t.candidate.timezone, "candidate.timezone", 64, e);
+    if t.candidate
+        .timezone
+        .as_deref()
+        .is_some_and(|zone| !valid_zone(zone))
+    {
+        e.push(
+            "candidate.timezone: use an IANA name such as Europe/Berlin, or leave it empty".into(),
+        );
+    }
 
     check_range(
         t.location_policy.max_commute_minutes,
@@ -386,9 +597,17 @@ pub fn validate_targeting(t: &mut TargetingConfig) -> Vec<String> {
     ] {
         clean_list(list, path, max_items, max_chars, e);
     }
+    validate_role_families(&mut t.role_families, e);
+    let has_roles = !t.roles.primary.is_empty()
+        || !t.roles.secondary.is_empty()
+        || t.role_families
+            .iter()
+            .any(|family| !family.titles.is_empty());
     if let Some(discovery) = &mut t.discovery {
-        let has_roles = !t.roles.primary.is_empty() || !t.roles.secondary.is_empty();
         settings::validate(discovery, has_roles, e);
+    }
+    if let Some(fit) = &mut t.fit {
+        validate_fit(fit, e);
     }
     errors
 }
@@ -793,6 +1012,8 @@ pub fn read_skills_file(data_dir: &Path) -> FileRead<SkillsRules> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
     use crate::profile::{load_effective_profile, load_profile};
 
@@ -1059,5 +1280,167 @@ not_my_lane: ["Mobile apps"]
         let history = revisions(&pool, RuleKind::Targeting).await.unwrap();
         assert_eq!(history.len(), MAX_REVISIONS as usize);
         assert!(history[0].body_json.contains("\"max_posting_age_days\":40"));
+    }
+
+    const BLOCKS_YML: &str = r#"
+status: verified
+role_families:
+  - { id: devops, tier: core, titles: [devops, dev ops] }
+  - { id: delivery, tier: adjacent, titles: [release engineer, ci/cd] }
+fit:
+  stretch_cap: 40
+  weights: { stack: 40, scope: 20, growth: 20, comp: 20 }
+  location: { remote_anywhere: false, unknown_mode: drop_outside }
+  authorization: { drop_active_clearance: false }
+  dealbreakers:
+    - id: hardware_physical
+      label: Hardware or physical role
+      title_any: [hardware engineer]
+      title_unless: [software]
+      signals: [hardware_design, physical_work]
+      signal_cues: [pcb, solder]
+      core_titles: flag
+  skill_aliases: { kubernetes: [k8s] }
+  growth_phrases: [learning budget]
+  comp: { unstated_credit: 0.5, target: 150000 }
+  shortlist: { daily_cap: 5, min_score: 65, build_at: "07:30" }
+candidate:
+  timezone: Europe/Berlin
+"#;
+
+    #[test]
+    fn fit_and_family_settings_are_checked_and_no_error_repeats_a_value() {
+        let mut t: TargetingConfig = serde_json::from_value(json!({
+            "role_families": [
+                { "id": "Devops", "tier": "core", "titles": ["devops"] },
+                { "id": "devops", "tier": "adjacent", "titles": ["ops"] },
+                { "id": "bad id!", "tier": "core", "titles": ["Zed Family"] },
+                { "id": "empty", "tier": "core", "titles": [" "] },
+            ],
+            "fit": {
+                "stretch_cap": 101,
+                "weights": { "stack": 50, "scope": 25, "growth": 20, "comp": 20 },
+                "dealbreakers": [
+                    { "id": "hw", "label": "Zed Hardware", "title_any": ["hardware"],
+                      "signals": ["zed_signal"] },
+                    { "id": "hw", "label": "Second", "signals": ["hardware_design"] },
+                    { "id": "none", "label": "Third" },
+                    { "id": "long", "label": "x", "title_any": ["x"],
+                      "signal_cues": ["y".repeat(121)] },
+                ],
+                "skill_aliases": { "": ["Zed Alias"] },
+                "comp": { "unstated_credit": 1.5, "target": -4 },
+                "shortlist": { "daily_cap": 500, "min_score": 60, "build_at": "25:00" },
+            },
+            "candidate": { "timezone": "Not/A Zone" },
+        }))
+        .unwrap();
+        let errors = validate_targeting(&mut t);
+        let all = errors.join("\n");
+        for needle in [
+            "role_families[1].id: another family",
+            "role_families[2].id:",
+            "role_families[3].titles: needs at least one title",
+            "fit.stretch_cap: must be between 0 and 100",
+            "fit.weights: the four weights must total 100",
+            "fit.dealbreakers[1].id: another rule",
+            "fit.dealbreakers[2]: needs title_any or signals",
+            "fit.dealbreakers[3].signal_cues: each entry can be at most 120",
+            "fit.dealbreakers[0].signals: each must be one of",
+            "fit.skill_aliases: each skill needs 1 to 120 characters",
+            "fit.comp.unstated_credit: must be between 0 and 1",
+            "fit.comp.target: must be between 0 and 100,000,000",
+            "fit.shortlist.daily_cap: must be between 0 and 100",
+            "fit.shortlist.build_at: use a 24-hour time",
+            "candidate.timezone: use an IANA name",
+        ] {
+            assert!(all.contains(needle), "missing {needle}: {all}");
+        }
+        for value in [
+            "Zed",
+            "zed_signal",
+            "bad id!",
+            "Not/A",
+            "25:00",
+            "-4",
+            "1.5",
+            "101",
+            "Zed Alias",
+        ] {
+            assert!(!all.contains(value), "{value} is repeated: {all}");
+        }
+    }
+
+    #[test]
+    fn a_good_fit_block_passes_and_is_tidied() {
+        let mut t: TargetingConfig = serde_json::from_value(json!({
+            "role_families": [{ "id": " SRE ", "tier": "core", "titles": [" site  reliability ", "SRE", "sre"] }],
+            "fit": {
+                "dealbreakers": [{ "id": "hw", "label": "  Hardware   role ", "signals": ["take_home"],
+                                   "title_any": ["hardware"] }],
+                "shortlist": { "build_at": " 06:00 " },
+            },
+            "candidate": { "timezone": "UTC" },
+        }))
+        .unwrap();
+        assert!(validate_targeting(&mut t).is_empty());
+        assert_eq!(t.role_families[0].id, "sre");
+        assert_eq!(t.role_families[0].titles, ["site reliability", "SRE"]);
+        let fit = t.fit.unwrap();
+        assert_eq!(fit.dealbreakers[0].label, "Hardware role");
+        assert_eq!(fit.shortlist.build_at, "06:00");
+        assert_eq!(
+            fit.weights.stack + fit.weights.scope + fit.weights.growth + fit.weights.comp,
+            100
+        );
+        // Zone names in shape pass, and so does an empty one.
+        for zone in ["America/Argentina/Buenos_Aires", "Etc/GMT+5", "EST", ""] {
+            let mut t = TargetingConfig::default();
+            t.candidate.timezone = Some(zone.into());
+            assert!(validate_targeting(&mut t).is_empty(), "{zone}");
+        }
+    }
+
+    #[test]
+    fn a_dealbreaker_needs_a_signal_name_from_the_known_list() {
+        for signal in SIGNALS {
+            let mut t: TargetingConfig = serde_json::from_value(json!({ "fit": {
+                "dealbreakers": [{ "id": "one", "label": "One", "signals": [signal] }]
+            } }))
+            .unwrap();
+            assert!(validate_targeting(&mut t).is_empty(), "{signal}");
+        }
+        assert!(SIGNALS.contains(&"hardware_design") && SIGNALS.len() == 12);
+    }
+
+    #[tokio::test]
+    async fn the_fit_and_family_blocks_survive_an_import_and_a_save() {
+        let dir = data_dir();
+        fs::write(dir.join("profile/targeting.yml"), BLOCKS_YML).unwrap();
+        let read = read_targeting_file(&dir);
+        assert!(read.error.is_none(), "{:?}", read.error);
+        // Nothing in the blocks is lost, and nothing is changed by tidying.
+        assert!(paths(&read.issues, IssueLevel::Lost).is_empty());
+        assert!(paths(&read.issues, IssueLevel::Changed).is_empty());
+        let rules = read.rules.unwrap();
+        assert_eq!(rules.role_families.len(), 2);
+        assert_eq!(rules.fit.as_ref().unwrap().stretch_cap, 40);
+
+        let pool = crate::db::init_pool("sqlite::memory:").await.unwrap();
+        save(&pool, RuleKind::Targeting, &rules).await.unwrap();
+        // The app rules stand alone, so the file can change or break.
+        fs::write(dir.join("profile/targeting.yml"), "a: 1\n   b: 2").unwrap();
+        let applied = load_effective_profile(&pool, &dir).await;
+        let targeting = applied.targeting.unwrap();
+        assert_eq!(targeting.role_families, rules.role_families);
+        assert_eq!(targeting.fit, rules.fit);
+        // And the stored copy is the one the import read, field for field.
+        let stored = load_stored(&pool, RuleKind::Targeting)
+            .await
+            .unwrap()
+            .unwrap();
+        let back: TargetingConfig = serde_json::from_str(&stored.body_json).unwrap();
+        assert_eq!(back.fit, rules.fit);
+        let _ = fs::remove_dir_all(dir);
     }
 }

@@ -122,7 +122,12 @@ async fn report(
     };
     // A targets file isn't checked when it is read, and these values go into URLs.
     let roles = &targeting.roles;
-    let has_roles = !roles.primary.is_empty() || !roles.secondary.is_empty();
+    let has_roles = !roles.primary.is_empty()
+        || !roles.secondary.is_empty()
+        || targeting
+            .role_families
+            .iter()
+            .any(|family| !family.titles.is_empty());
     let mut errors = Vec::new();
     settings::validate(&mut block, has_roles, &mut errors);
     if !errors.is_empty() {

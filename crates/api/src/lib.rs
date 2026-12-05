@@ -7,6 +7,7 @@ pub mod db;
 pub mod digest;
 pub mod discovery;
 pub mod error;
+pub mod fit;
 pub mod integrations;
 pub mod middleware;
 pub mod onboarding;
@@ -18,6 +19,7 @@ pub mod scheduler;
 pub mod secrets;
 pub mod state;
 pub mod sync;
+pub mod targets;
 
 use axum::{http::HeaderValue, Router};
 use tower_http::{

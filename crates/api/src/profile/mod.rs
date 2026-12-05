@@ -7,7 +7,11 @@ use std::{collections::BTreeMap, fs, path::Path};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{discovery::settings::DiscoveryConfig, profile::yaml::parse_yaml_to_json};
+use crate::{
+    discovery::settings::DiscoveryConfig,
+    fit::settings::{FitConfig, RoleFamily},
+    profile::yaml::parse_yaml_to_json,
+};
 
 /// Weights for the 4-dimension fast triage 0–100 scoring rubric.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
@@ -139,6 +143,24 @@ pub struct TargetingConfig {
         deserialize_with = "crate::discovery::settings::read_quietly"
     )]
     pub discovery: Option<DiscoveryConfig>,
+    /// One taxonomy of role families (EVO-11), shared by discovery and fit.
+    /// Discovery also reads `discovery.filter.role_families`. Empty when the
+    /// file has none.
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "crate::fit::settings::read_role_families_quietly"
+    )]
+    pub role_families: Vec<RoleFamily>,
+    /// The fit settings (EVO-11). Like `discovery`, they never go into a prompt,
+    /// a digest or the scanner. `hard_dealbreakers` above is not enforced by
+    /// fit; it stays as context for job-eval.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::fit::settings::read_quietly"
+    )]
+    pub fit: Option<FitConfig>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
