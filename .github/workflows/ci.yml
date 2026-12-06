@@ -34,15 +34,19 @@ jobs:
       containers: ${{ steps.filter.outputs.containers }}
       thirdparty: ${{ steps.filter.outputs.thirdparty }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d  # v4.0.3
         id: filter
         with:
           # `containers` deliberately does NOT include crates/** or web/**. Code is
           # covered by rust-test and web; the image is only rebuilt when its own
           # inputs change, because it is the most expensive job in this file.
+          # Stack filters. A path filter must never skip code it can't prove unused:
+          # crates/api/prompts/*.md is include_str!-ed into the binary. Do NOT add
+          # '!**/AGENTS.md'-style exclusions here: dorny/paths-filter v4.0.3 marks
+          # every filter as matched for unrelated files when a negated pattern is present.
           filters: |
             rust:
               - 'Cargo.toml'
@@ -74,16 +78,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # no release tag; rustc comes from the toolchain input
         with:
+          # Same rustc as the Dockerfile (rust-1.100.0). Unpinned, this floated to whatever "stable" was.
+          toolchain: "1.100.0"
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
           # PR caches are scoped to their PR and cannot be read by anyone else, so
-          # saving there only burns the 10 GB repo budget. Save on main, read everywhere.
+          # saving there only burns the 10 GB repo budget. CI does not run on main,
+          # so cache-warm.yml is what saves the main cache these jobs restore.
           save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: rust
       - run: cargo fmt --all --check
@@ -96,15 +103,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca  # no release tag; rustc comes from the toolchain input
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           shared-key: rust
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e  # v2.90.10
         with:
           tool: cargo-audit
       - run: cargo test --locked
@@ -124,10 +133,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: "26"
           cache: npm
@@ -148,10 +157,10 @@ jobs:
       run:
         working-directory: scanner
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: "26"
           cache: npm
@@ -167,7 +176,7 @@ jobs:
     runs-on: ubuntu-24.04-arm   # native arm64, the deploy target; no QEMU
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Lint Dockerfiles
@@ -175,9 +184,9 @@ jobs:
           for f in Dockerfile scanner.Dockerfile; do
             docker run --rm -i hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d < "$f"
           done
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
       - name: Build app image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: Dockerfile
@@ -188,7 +197,7 @@ jobs:
           cache-from: type=gha,scope=app
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max,scope=app' || '' }}
       - name: Build scanner image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           file: scanner.Dockerfile
@@ -229,7 +238,7 @@ jobs:
           docker stop scanner-smoke >/dev/null
           [ "$(docker inspect -f '{{.State.ExitCode}}' scanner-smoke)" = 0 ] || { echo "scanner did not exit cleanly"; exit 1; }
       - name: Scan app image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: image
           image-ref: career-os-app:ci
@@ -241,7 +250,7 @@ jobs:
           # the app links rustls only, so libssl3t64 is never reachable.
           trivyignores: deploy/trivy/app.trivyignore
       - name: Scan scanner image
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: image
           image-ref: career-os-scanner:ci
@@ -257,7 +266,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
       - name: Read pinned images from docker-compose.yml
@@ -270,7 +279,7 @@ jobs:
           [ -n "$garage" ] && [ -n "$litestream" ] && [ -n "$rustical" ] || { echo "a pinned third-party image is missing"; exit 1; }
           { echo "garage=$garage"; echo "litestream=$litestream"; echo "rustical=$rustical"; } >> "$GITHUB_OUTPUT"
       - name: Scan Garage
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.images.outputs.garage }}
@@ -279,7 +288,7 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
       - name: Scan Litestream
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.images.outputs.litestream }}
@@ -289,7 +298,7 @@ jobs:
           exit-code: "1"
           trivyignores: deploy/trivy/litestream.trivyignore
       - name: Scan RustiCal
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:
           scan-type: image
           image-ref: ${{ steps.images.outputs.rustical }}
@@ -303,12 +312,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e  # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
@@ -317,12 +326,14 @@ jobs:
           # HEAD^1 is the base of the PR merge commit (and of a merge-queue commit),
           # so the scan needs no network and no base ref to exist in the clone.
           scripts/pii-scan.sh HEAD^1
+      - name: Agent skills in sync (.claude/skills links to .agents/skills)
+        run: bash scripts/sync-skills.sh --check
       - name: Lint workflows (actionlint)
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           "$(go env GOPATH)/bin/actionlint"
       - name: Static workflow audit (zizmor)
-        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
         with:
           inputs: .github/workflows
           advanced-security: false
