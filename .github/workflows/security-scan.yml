@@ -31,6 +31,10 @@ jobs:
     name: Scan published and pinned images
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
+    env:
+      # release.yml publishes arm64 only (the deploy target). Trivy defaults to amd64,
+      # which fails with "no child with platform linux/amd64 in index" on the GHCR image.
+      TRIVY_PLATFORM: linux/arm64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

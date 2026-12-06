@@ -43,24 +43,19 @@ jobs:
           # `containers` deliberately does NOT include crates/** or web/**. Code is
           # covered by rust-test and web; the image is only rebuilt when its own
           # inputs change, because it is the most expensive job in this file.
-          # AGENTS.md and CLAUDE.md are agent instructions: nothing compiles or
-          # bundles them, so a change to only those skips the stack. Do NOT exclude
-          # other .md files: crates/api/prompts/*.md is include_str!-ed into the binary.
+          # Stack filters. A path filter must never skip code it can't prove unused:
+          # crates/api/prompts/*.md is include_str!-ed into the binary. Do NOT add
+          # '!**/AGENTS.md'-style exclusions here: dorny/paths-filter v4.0.3 marks
+          # every filter as matched for unrelated files when a negated pattern is present.
           filters: |
             rust:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'crates/**'
-              - '!**/AGENTS.md'
-              - '!**/CLAUDE.md'
             web:
               - 'web/**'
-              - '!**/AGENTS.md'
-              - '!**/CLAUDE.md'
             scanner:
               - 'scanner/**'
-              - '!**/AGENTS.md'
-              - '!**/CLAUDE.md'
             containers:
               - 'Dockerfile'
               - 'scanner.Dockerfile'
