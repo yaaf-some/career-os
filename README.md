@@ -160,10 +160,10 @@ career-os/
 ├── project/                # Work in progress: STATE.md, ROADMAP.md, one folder per ticket, archive
 ├── .agents/skills/         # Canonical workflow skills (propose, execute, verify-archive, handoff)
 ├── .claude/skills/         # Generated from .agents/skills by scripts/sync-skills.sh — do not edit
-├── .github/                # Dependabot config, CODEOWNERS, PR template (CI workflows retired)
+├── .github/                # Dependabot config, CODEOWNERS, PR template, workflows: ci.yml (CI Gate), release.yml, security-scan.yml
 ├── Dockerfile              # Multi-stage build (Node 26 web + cargo-chef Trixie + Distroless Debian 13)
 ├── scanner.Dockerfile      # Minimal node:26-alpine image for scanner sidecar
-├── docker-compose.yml      # Local single-user stack (app + scanner)
+├── docker-compose.yml      # Local single-user stack (app, scanner, garage, litestream, rustical)
 └── .env.example            # Documented runtime configuration template
 ```
 

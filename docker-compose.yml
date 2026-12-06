@@ -1,7 +1,7 @@
 services:
   app:
     image: ghcr.io/yaaf-some/career-os-app:latest
-    # Built locally by scripts/deploy.sh; GHCR is no longer published, so never pull.
+    # Built locally by scripts/deploy.sh (pull_policy: never). release.yml also pushes this image to GHCR on main.
     pull_policy: never
     build:
       context: .
@@ -76,7 +76,7 @@ services:
 
   scanner:
     image: ghcr.io/yaaf-some/career-os-scanner:latest
-    # Built locally by scripts/deploy.sh; GHCR is no longer published, so never pull.
+    # Built locally by scripts/deploy.sh (pull_policy: never). release.yml also pushes this image to GHCR on main.
     pull_policy: never
     build:
       context: .

@@ -11,7 +11,6 @@ import type {
   JobDetail,
   JobSource,
   JobSummary,
-  LinearStatus,
   ProfileStatusResponse,
   QuickAddJobRequest,
   RescoreRequest,
@@ -428,15 +427,6 @@ const INITIAL_FILTERED_AUDIT: FilteredAuditEntry[] = [
     filteredAt: daysAgoIso(0.4),
   },
 ];
-
-const DEMO_LINEAR_STATUS: LinearStatus = {
-  configured: true,
-  teamKey: 'JOB',
-  issues: [
-    { key: 'JOB-42', jobId: 'job-101', company: 'Northstar Systems', title: 'Staff Systems Engineer — Agent Runtime' },
-    { key: 'JOB-41', jobId: 'job-102', company: 'Example Cloud', title: 'Senior Platform Engineer — Developer Infrastructure' },
-  ],
-};
 
 const INITIAL_SETTINGS: SettingsState = {
   homeLocationArea: 'West Los Angeles, CA',
@@ -880,10 +870,6 @@ class DemoStore {
 
   getSettings(): SettingsState {
     return structuredClone(this.settings);
-  }
-
-  getLinearStatus(): LinearStatus {
-    return structuredClone(DEMO_LINEAR_STATUS);
   }
 
   updateSettings(req: UpdateSettingsRequest): SettingsState {

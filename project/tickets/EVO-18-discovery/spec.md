@@ -1,7 +1,7 @@
 # EVO-18: AI-led discovery
 
 **Status:** In Progress. Approved (owner, 2026-11-30). The [13 decisions](#owner-decisions-2026-11-30) are all as proposed except 10: the local model may read job-alert mail. Code lands one PR at a time, each reviewed by the owner. [Later decisions](#later-decisions-2026-11-30) change parts of it.
-**Linear:** JOB-25 (roadmap id `EVO-18`, Track C). Direction: `docs/archive/evolution-2026-12.md` as revised in PR #70.
+**Direction:** `docs/archive/evolution-2026-12.md` as revised in PR #70.
 **Builds on:** [ADR-006](../../../docs/adr/ADR-006-in-process-scanner.md) (scanner and guarded client), [ADR-007](../../../docs/adr/ADR-007-local-only-ai.md) (local AI, no tools), [trust.md](../../../docs/trust.md).
 
 ## Problem
