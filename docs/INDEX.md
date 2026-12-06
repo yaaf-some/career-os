@@ -18,11 +18,13 @@
 | Add a dependency | `AGENTS.md` rule 7 + `docs/trust.md` §6 |
 | Record a decision | New `docs/adr/ADR-NNN-<slug>.md` |
 | Learn a word | `docs/glossary.md` |
+| Find where a part of the code lives | `docs/floorplan.md` (a map for reading; the docs and code win), then `docs/system/README.md` |
 
 ## Layout
 
 - `charter.md` — mission, principles, non-goals. The one file to read first.
 - `system/` — how the system fits together, one file per subsystem. Start at `system/README.md`. `architecture.md` is a pointer to it.
+- `floorplan.md` — how to make and read the Floorplan map of this codebase (an interactive reading aid, not a source of truth).
 - `ui-contract.md` — the UI rules every web change is held to, enforced by `web/src/__tests__/uiContract.test.ts`.
 - `trust.md` — the trust boundary: what is data, what is instruction, what may be written where.
 - `glossary.md` — agreed vocabulary (Today, New, Saved, Profile, stages, Fit parts).
