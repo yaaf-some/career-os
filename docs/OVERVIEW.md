@@ -80,6 +80,6 @@ behind anti-bot walls or with copied session cookies.
 
 - `docs/charter.md` — why it exists and what it refuses to be.
 - `docs/trust.md` — the trust boundary: what is data, what is instruction, what may be written where.
-- `docs/architecture.md` — subsystem detail.
+- `docs/system/README.md` — subsystem detail, one file per subsystem.
 - `docs/adr/` — every durable decision, with the alternative that lost.
 - `project/ROADMAP.md` — what is left, and what was deliberately cut.

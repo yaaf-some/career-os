@@ -4,7 +4,7 @@
 - `project/tickets/EVO-11-fit-gates-rubric/TICKET.md` — current status and scope
 - `project/tickets/EVO-11-fit-gates-rubric/plan.md` — done items ticked, live items open
 - `docs/adr/ADR-015-gates-before-scores.md` — the decision, with its rejected alternatives
-- `docs/architecture.md` § Local AI, § Discovery
+- `docs/system/ai-and-fit.md`, `docs/system/discovery.md`
 - `crates/api/src/fit/` — the engine; start with `mod.rs` (`assess()`), then `gates.rs`, `rubric.rs`, `config.rs`
 - `crates/api/src/ai/{extract,support}.rs` — quote-backed extraction
 - `crates/api/src/targets/classify.rs` — shared classifiers
@@ -15,7 +15,7 @@
 - `crates/api/src/{config,scheduler,db}.rs`, `crates/api/src/profile/{mod,rules}.rs`
 - `crates/api/migrations/**` (additive only: `ALTER TABLE … ADD COLUMN` and `CREATE TABLE`)
 - `crates/api/bench/**`, `crates/api/tests/local_smoke.rs`
-- `docs/adr/`, `docs/architecture.md`, `docs/trust.md`
+- `docs/adr/`, `docs/system/ai-and-fit.md`, `docs/trust.md`
 - `project/tickets/EVO-11-fit-gates-rubric/evidence/`
 - **Not** `web/**` or `e2e/**` — the client is out of scope under the engine-only re-cut.
 

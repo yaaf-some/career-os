@@ -2,7 +2,7 @@
 
 ## Inputs
 - `project/tickets/EVO-10c-ai-bench-routing/TICKET.md`
-- `docs/architecture.md` § Local AI
+- `docs/system/ai-and-fit.md`
 - `docs/adr/ADR-007-local-only-ai.md`
 - `crates/api/src/ai/` (engine, tasks, prompts)
 
