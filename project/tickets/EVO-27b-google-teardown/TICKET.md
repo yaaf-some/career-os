@@ -3,8 +3,8 @@
 **Phase:** 3 · **Status:** open · **Blocked by:** none · **Blocks:** nothing (it cleans the trust story)
 
 ## Why
-B1/B2 removed the Google OAuth UI and the confirm middleware, but `google` still appears in nine Rust
-files, `TOKEN_ENCRYPTION_KEY` is still a fallback behind `SECRETS_KEY`, and `outside_writes` paths may
+B1/B2 removed the Google OAuth UI and the confirm middleware, but `google` still appears in eleven Rust
+files (five more old SQL migrations), `TOKEN_ENCRYPTION_KEY` is still a fallback behind `SECRETS_KEY`, and `outside_writes` paths may
 remain. Every leftover is a surface nobody tests and a story the docs keep explaining.
 
 ## Done when
