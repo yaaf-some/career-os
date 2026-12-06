@@ -33,7 +33,6 @@ import type {
   JobSource,
   JobsListResponse,
   JobSummary,
-  LinearStatus,
   ProfileStatusResponse,
   QuickAddJobRequest,
   QuickAddResult,
@@ -531,20 +530,6 @@ export const careerApi = {
     return careerApi.getSettings();
   },
 
-  /** `GET /api/integrations/linear`: configured flag, team key, stored issue identifiers. */
-  async getLinearStatus(): Promise<LinearStatus> {
-    let fellBack = false;
-    const res = await requestWithFallback<unknown>(
-      '/api/integrations/linear',
-      { method: 'GET' },
-      () => {
-        fellBack = true;
-        return demoStore.getLinearStatus();
-      },
-    );
-    return fellBack ? (res as LinearStatus) : linearStatusFromApi(res as ApiLinearStatus);
-  },
-
   getProfileStatus(): Promise<ProfileStatusResponse> {
     return requestWithFallback(
       '/api/profile/status',
@@ -643,24 +628,5 @@ export function settingsFromApi(list: ApiSettingsList): SettingsState {
   return {
     homeLocationArea: typeof home === 'string' ? home.trim() : '',
     defaultTravelMode: travel === 'transit' ? 'transit' : 'drive',
-  };
-}
-
-interface ApiLinearStatus {
-  configured: boolean;
-  team_key: string | null;
-  issues: { identifier: string; job_id: string; company: string; title: string; updated_at: string }[];
-}
-
-export function linearStatusFromApi(raw: ApiLinearStatus): LinearStatus {
-  return {
-    configured: Boolean(raw.configured),
-    teamKey: raw.team_key ?? null,
-    issues: (raw.issues ?? []).map((i) => ({
-      key: i.identifier,
-      jobId: i.job_id,
-      company: i.company,
-      title: i.title,
-    })),
   };
 }

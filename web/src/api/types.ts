@@ -306,21 +306,6 @@ export interface ScanSourcesResponse {
   ranAt: string;
 }
 
-/** An application with a Linear issue (identifier stored by the API, e.g. `JOB-42`). */
-export interface LinearJobIssue {
-  key: string;
-  jobId: string;
-  company: string;
-  title: string;
-}
-
-/** `GET /api/integrations/linear`. */
-export interface LinearStatus {
-  configured: boolean;
-  teamKey: string | null;
-  issues: LinearJobIssue[];
-}
-
 export interface SettingsState {
   homeLocationArea: string;
   defaultTravelMode: 'drive' | 'transit';

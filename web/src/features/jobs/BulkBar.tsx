@@ -70,7 +70,7 @@ function confirmCopy(plan: BulkPlan) {
       title: `Move ${count} to ${stage}?`,
       description: [
         plan.op.stage === 'applied'
-          ? 'Jobs without an applied date get today. If Linear is connected, an issue is created for each one that has none.'
+          ? 'Jobs without an applied date get today.'
           : 'Jobs not yet in your pipeline are added to it.',
         alone ? `${plural(alone)} already there.` : '',
       ].join(' '),
