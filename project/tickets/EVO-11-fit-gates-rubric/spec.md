@@ -1,7 +1,6 @@
 # EVO-11: relevance gates and a deterministic fit score
 
 **Status:** Proposed. Waiting for the owner's approval, including the [decisions](#owner-decisions).
-**Linear:** JOB-18 (roadmap id `EVO-11`, Track D).
 **Builds on:** [ADR-007](../../../docs/adr/ADR-007-local-only-ai.md) (local AI, quotes, no tools), [trust.md](../../../docs/trust.md), EVO-10 (`jd-extract`, the bench), EVO-18 (`discovery/filter.rs`, `years.rs`).
 **Needs first:** PR #69 (EVO-10c: bench, golden loader, per-task model routing), still a draft.
 

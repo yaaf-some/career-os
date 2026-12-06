@@ -1,7 +1,6 @@
 # EVO-10 · Local-only AI: Ollama backend, harness, remove the ai-bridge
 
 **Status:** Approved by the owner 2026-11-29 (rev. 3, every proposed answer to Q1–Q11). Implementation differences are listed under Execution Notes in `plan.md`.
-**Linear:** JOB-17 (roadmap id `EVO-10`, Track D)
 **Source blueprint:** `docs/archive/specs/02-hybrid-ai-litellm.md` (background only; owner decisions override it: no LiteLLM, no bridge, no spend cap)
 
 ## Problem
