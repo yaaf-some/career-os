@@ -1,5 +1,5 @@
 /**
- * UI design contract (EVO-22; see AGENTS.md "UI Design Contract"). Walks
+ * UI design contract (EVO-22; see docs/ui-contract.md). Walks
  * `web/src` and fails on raw colors, inline token classes, off-grid spacing,
  * stray shadows or glass and nested bordered cards.
  */
