@@ -2,7 +2,7 @@
 
 ## Inputs
 - `project/tickets/EVO-18-discovery/TICKET.md`
-- `docs/architecture.md` § Discovery
+- `docs/system/discovery.md`
 - `docs/trust.md` §5 Discovery
 - `crates/api/src/discovery/` (what already exists)
 

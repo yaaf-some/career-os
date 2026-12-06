@@ -2,7 +2,7 @@
 
 ## Inputs
 - `project/tickets/EVO-08-rust-scanner-cutover/TICKET.md`
-- `docs/architecture.md` § In-process scanner, § Discovery
+- `docs/system/scanner.md`, `docs/system/discovery.md`
 - `docs/trust.md` §3 Untrusted External Content
 - `crates/api/src/scanner/`, `crates/api/src/routes/descriptions.rs`
 

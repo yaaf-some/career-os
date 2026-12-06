@@ -12,7 +12,7 @@ argument-hint: "[ticket folder]"
 1. **Verify.** Every `Done when` item, plus the ticket's `Verify` command and the full checks for the
    surfaces touched. Record exact output in `evidence/check.md`. Never archive on a red check.
 2. **Sync the docs it affected.** Whatever `TICKET.md` lists under `Where it lives` that is documentation:
-   `docs/architecture.md`, `docs/trust.md`, `docs/glossary.md`, `docs/ui-contract.md`. If the ticket made a
+   `docs/system/<file>` for the subsystem changed, `docs/trust.md`, `docs/glossary.md`, `docs/ui-contract.md`. If the ticket made a
    durable decision, add `docs/adr/ADR-NNN-<slug>.md` — never rewrite an existing ADR.
 3. **Archive the folder.** `git mv project/tickets/<id>-<slug> project/archive/tickets/<id>-<slug>`.
    The spec, plan and evidence travel with it.
