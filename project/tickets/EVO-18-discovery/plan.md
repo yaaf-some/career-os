@@ -1,6 +1,6 @@
 # EVO-18 plan: small PRs
 
-**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time.** Which PRs wait for the owner is under [Rules for every PR](#rules-for-every-pr). In progress: PRs 1a (#75), 1b (#77), 2 (#78) and 2b (#81) are merged, and PR 3 is built. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
+**Status:** Approved (owner, 2026-11-30). The 13 decisions are in `spec.md`, Owner decisions. **One PR at a time.** Which PRs wait for the owner is under [Rules for every PR](#rules-for-every-pr). In progress: PRs 1a (#75), 1b (#77), 2 (#78), 2b (#81), 3 (#88), 4 (#145) and 5 (#146) are merged (checked against `gh`, 2026-12-06). PR 6 and later wait for EVO-8's posting guard, and EVO-8 waits for EVO-11: see `TICKET.md` Status. The owner decided the lean re-plan's proposals on 2026-11-30: see [Decisions and budgets](#decisions-and-budgets-2026-11-30).
 
 Defaults: current roles; every source off until its PR is deployed. The owner fills in the targets file's `discovery:` block on the host. Telegram is dropped.
 
