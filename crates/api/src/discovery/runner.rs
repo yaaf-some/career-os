@@ -4,7 +4,8 @@
 //! whole window, waits for the next night. So does a restart during the
 //! window, which would otherwise start the nightly caps again.
 //!
-//! There is no source yet, so a run makes no request.
+//! A run makes requests only when `discovery.sources.ats_index` is on: then it
+//! calls the ATS index and the board probe. Otherwise it makes no request.
 
 use std::{future::Future, time::Duration};
 
@@ -125,7 +126,8 @@ pub struct Report {
     pub stopped: Option<&'static str>,
 }
 
-/// The night's sources. Currently runs the Common Crawl ATS index and board probe when enabled.
+/// The night's sources. When `discovery.sources.ats_index` is on, runs the
+/// Common Crawl ATS index, then the board probe.
 async fn sources(
     pool: sqlx::SqlitePool,
     targeting: TargetingConfig,
