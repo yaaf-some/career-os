@@ -1,37 +1,48 @@
 # EVO-11 · Extracted facts, hard gates, 4-part fit score
 
-**Phase:** 1 · **Status:** open · **Blocked by:** EVO-10c (extraction quality) · **Blocks:** EVO-08, EVO-19, EVO-20
+**Phase:** 1 · **Status:** in progress (slices 1, 2, 3a, 3b merged) · **Blocked by:** nothing · **Blocks:** EVO-08, EVO-19, EVO-20
 
 ## Why
-The rubric weights exist (`profile/mod.rs`: role 35 / level 25 / company 25 / logistics 15) and nothing
-feeds them. There are no extracted facts with quotes, no hard gates, no shortlist cap — so a score is still
-a number with no evidence behind it, and discovery volume will drown it.
+Fit used to be one model call returning a number: unreproducible, unexplainable, and it put the model's
+least stable output in charge. Now the model extracts facts with quotes and code decides: seven ordered hard
+gates, then a four-part rubric (Stack 35 / Scope 25 / Growth 20 / Comp 20) in integer hundredths.
 
 ## Done when
-- [ ] `ExtractedJobFacts` stored per job, every field carrying a verbatim quote from the posting.
-- [ ] Hard gates before scoring: seniority and stated years vs the owner's level (small tolerance), location and work authorization, dealbreakers.
-- [ ] The 4-part rubric scores surviving facts deterministically in Rust; the model never sets the number.
-- [ ] Daily shortlist cap and per-source quality counts.
-- [ ] Existing jobs migrated; `tier1_score`/`rubric_score` stay read-only for history.
-- [ ] Fit Horizon shows the 4 parts in the UI.
+- [x] `ExtractedJobFacts` stored per job, every field carrying a verbatim quote from the posting.
+- [x] Hard gates before scoring: sponsorship, clearance, remote policy, location, dealbreakers, level by
+  title, level by years — each with a machine-readable reason; unknown never drops.
+- [x] The 4-part rubric scores surviving facts deterministically in Rust; the model never sets the number.
+- [x] The engine's determinism is proven: 100 shuffles byte-identical, pinned snapshot tied to
+  `ENGINE_VERSION`, and the decision record in `docs/adr/ADR-015-gates-before-scores.md`.
+- [ ] Daily shortlist cap and per-source quality counts (`fit/picks.rs`, `fit/quality.rs`, plan 5.5).
+- [ ] Shadow pipeline wiring and routes (plan 5a/5b); existing jobs backfilled and the golden set measured
+  (plan 4). `tier1_score`/`rubric_score` stay read-only for history.
+- [ ] ~~Fit Horizon shows the 4 parts in the UI~~ — **dropped** under the engine-only re-cut (plan 1.6, 6.5).
 
 ## Where it lives
-- `crates/api/src/ai/facts.rs`, `claims.rs` — extraction
-- `crates/api/src/profile/` — rubric, targets file, gates
-- `crates/api/src/routes/jobs.rs` — score exposure
-- `web/src/features/job/` — Fit Horizon
+- `crates/api/src/ai/{extract,support,claims,quotes,posting}.rs` — extraction and quote verification
+- `crates/api/src/targets/classify.rs` — shared title, level and place matching
+- `crates/api/src/fit/{settings,config,gates,rubric,mod}.rs` — the engine and `assess()`
+- `crates/api/src/fit/{store,fixtures,determinism}.rs` — storage, invented fixtures, property tests
+- `crates/api/migrations/0018_fit_facts.sql` — additive storage migration
+- `docs/adr/ADR-015-gates-before-scores.md` — why the model is out of the scoring path
 
 ## Verify
 ```bash
-cargo test -p career-os-api profile
-cargo test -p career-os-api ai::facts
+cd crates/api && cargo fmt --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --locked          # 517 passed at the last merge
 ```
-Plus a rerun over ~50 stored postings, reporting gate drop rates and score spread as evidence.
+Then `evidence/check.md` in this folder. The host check (plan 2.9) needs the owner and an idle machine;
+the golden-set replay (plan 4.4) additionally needs the owner's sign-off on the local fit config.
 
 ## Notes
 - Targets and weights come from the `DATA_DIR` targets file, never the repo.
 - Owner sets the weights; code does the arithmetic.
-- `spec.md` and `plan.md` here are the original proposal (31 KB); treat them as background, not gospel.
+- `spec.md` and `plan.md` here are the original proposal; `plan.md` now tracks what is done, the spec is
+  background. ADR-015 is the decision record.
+- **Process rule learned here:** a slice is not done until the test that constrains it ships in the same PR.
+  Gates merged in 3a without the shuffle test; that test then found three order-dependent quote picks.
 
 ## On trend (Dec 2026)
 
