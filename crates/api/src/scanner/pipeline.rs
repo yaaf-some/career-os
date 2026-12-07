@@ -4,16 +4,13 @@
 //! go through `posting_guard` before anything reads them, and the outcome of
 //! every posting is either accepted or rejected with a reason.
 //!
-//! Known gap: the dedupe key is `integrations::scanner::canonicalize_url_key`,
-//! not the Node `url-key.mjs` (`canonicalJobKey`). That module also folds
-//! ATS-specific spellings (Greenhouse board and `gh_jid`, SmartRecruiters,
-//! LinkedIn and Indeed ids), so two spellings of one posting can get two keys
-//! here until that port lands.
+//! The dedupe key is `url_key::canonical_job_key`, a port of `canonicalJobKey`
+//! in `url-key.mjs`, so two spellings of one posting (LinkedIn slug and
+//! `comm` links, Greenhouse board and `gh_jid`, Lever `/apply`) share a key.
 
 use std::collections::HashSet;
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -22,7 +19,7 @@ use super::filter::{
 };
 use super::iso_date;
 use super::posting_guard::{guard_posting, Integrity, Mode};
-use crate::integrations::scanner::canonicalize_url_key;
+use super::url_key::canonical_job_key;
 
 /// The most description text the pipeline keeps, in characters.
 pub const MAX_JD_TEXT_LENGTH: usize = 20_000;
@@ -185,16 +182,10 @@ fn currency(value: Option<&str>) -> Option<String> {
     (!code.is_empty()).then_some(code)
 }
 
-/// The dedupe key for a posting URL, or `None` when it is not an http(s) URL.
+/// The dedupe key for a posting URL, or `None` when it has no key (not an
+/// http(s) URL). See `url_key::canonical_job_key`.
 pub fn derive_canonical_key(url: &str) -> Option<String> {
-    let trimmed = url.trim();
-    let lower = trimmed.to_ascii_lowercase();
-    if !(lower.starts_with("http://") || lower.starts_with("https://")) {
-        return None;
-    }
-    let parsed = Url::parse(trimmed).ok()?;
-    parsed.host_str()?;
-    Some(canonicalize_url_key(trimmed))
+    canonical_job_key(url)
 }
 
 /// Options for `filter_job` and the run itself.
@@ -572,11 +563,20 @@ mod tests {
                 "Remote - US",
             ),
             raw("https://", "Platform Engineer", "Remote - US"),
-            raw("http:example.com/x", "Platform Engineer", "Remote - US"),
         ];
         let result = run(&jobs, &ProcessOptions::default());
-        assert_eq!(result.skipped_invalid, 4);
+        assert_eq!(result.skipped_invalid, 3);
         assert!(result.accepted.is_empty() && result.rejected.is_empty());
+    }
+
+    #[test]
+    fn a_scheme_without_slashes_keys_as_node_does() {
+        // WHATWG parses `http:example.com/x` as `http://example.com/x`, and
+        // url-key.mjs keys it as https; the pipeline follows the Node module.
+        assert_eq!(
+            derive_canonical_key("http:example.com/x").as_deref(),
+            Some("https://example.com/x")
+        );
     }
 
     #[test]
@@ -732,5 +732,50 @@ mod tests {
         assert!(derive_canonical_key("https://example.com/a").is_some());
         assert!(derive_canonical_key("mailto:a@example.invalid").is_none());
         assert!(derive_canonical_key("  ").is_none());
+    }
+
+    #[test]
+    fn ats_spellings_of_one_posting_dedupe_to_one_row() {
+        let jobs = vec![
+            raw(
+                "https://www.linkedin.com/jobs/view/3912345678/",
+                "Platform Engineer",
+                "Remote - US",
+            ),
+            raw(
+                "https://linkedin.com/comm/jobs/view/3912345678?trk=eml",
+                "Platform Engineer",
+                "Remote - US",
+            ),
+            raw(
+                "https://boards.greenhouse.io/acme/jobs/4001234",
+                "Platform Engineer",
+                "Remote - US",
+            ),
+            raw(
+                "https://careers.acme.com/open?gh_jid=4001234&utm_campaign=x",
+                "Platform Engineer",
+                "Remote - US",
+            ),
+            raw(
+                "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+                "Platform Engineer",
+                "Remote - US",
+            ),
+            raw(
+                "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply",
+                "Platform Engineer",
+                "Remote - US",
+            ),
+        ];
+        let result = run(&jobs, &ProcessOptions::default());
+        assert_eq!(result.accepted.len(), 3);
+        assert_eq!(result.duplicates, 3);
+        assert_eq!(result.accepted[0].canonical_key, "linkedin.com:3912345678");
+        assert_eq!(result.accepted[1].canonical_key, "greenhouse:4001234");
+        assert_eq!(
+            result.accepted[2].canonical_key,
+            "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666"
+        );
     }
 }
