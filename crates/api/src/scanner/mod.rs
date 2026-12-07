@@ -11,6 +11,8 @@ pub mod http;
 mod jsonld;
 mod lever;
 mod paylocity;
+/// Tier 0 integrity gate for fetched postings (Step 1 of rust-scanner-cutover).
+pub mod posting_guard;
 /// TEMPORARY: remove in EVO-9.
 pub mod shadow;
 
