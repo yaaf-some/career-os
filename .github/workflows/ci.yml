@@ -51,6 +51,7 @@ jobs:
             rust:
               - 'Cargo.toml'
               - 'Cargo.lock'
+              - 'deny.toml'
               - 'crates/**'
             web:
               - 'web/**'
@@ -122,6 +123,10 @@ jobs:
           cargo run --locked --bin career-os-api -- --export-openapi /tmp/openapi.json
           python3 -m json.tool /tmp/openapi.json > /dev/null
       - run: cargo audit
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e  # v2.90.10
+        with:
+          tool: cargo-deny
+      - run: cargo deny check bans sources
 
   web:
     name: Web (typecheck, test, build, audit)
