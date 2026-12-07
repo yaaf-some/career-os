@@ -30,10 +30,10 @@
     },
     {
       "id": "fit-routes",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": ["fit-picks-quality"],
-      "folder": "project/tasks/fit-routes",
+      "folder": "project/archive/tasks/fit-routes",
       "verify": "cargo test --locked -p career-os-api fit",
       "summary": "Add routes/fit.rs endpoints (fit, rescore, reextract, preview, picks, sources) with utoipa OpenAPI schemas."
     },
