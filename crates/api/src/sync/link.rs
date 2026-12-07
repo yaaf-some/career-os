@@ -294,7 +294,7 @@ mod tests {
         assert_eq!(registrable_domain("careers.example.com"), "example.com");
         assert_eq!(
             email_domain("Pat <pat@mail.example.invalid>").as_deref(),
-            Some("mail.example.com")
+            Some("mail.example.invalid")
         );
         assert_eq!(
             url_host("https://www.example.com:443/jobs?x=1").as_deref(),
@@ -354,8 +354,12 @@ mod tests {
             via_job_domain.map(|c| c.application_id.as_str()),
             Some("own")
         );
-        let via_company_domain =
-            match_thread("r@hooli.invalid", "Hello", "From the Hooli recruiting team", &c);
+        let via_company_domain = match_thread(
+            "r@hooli.invalid",
+            "Hello",
+            "From the Hooli recruiting team",
+            &c,
+        );
         assert_eq!(
             via_company_domain.map(|c| c.application_id.as_str()),
             Some("named")
