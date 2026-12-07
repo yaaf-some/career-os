@@ -153,9 +153,50 @@ pub async fn assess_job(
     }))
 }
 
-/// Writes one prepared result in one transaction. The job is read again inside
-/// it. If its input hash moved, or the job is gone, nothing is written.
+/// The stored columns of one result, in the form `job_fit` holds them. The
+/// shadow write and the replay check both read it, so they cannot disagree.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ResultColumns {
+    pub engine_version: i64,
+    pub verdict: String,
+    pub primary_rule: Option<String>,
+    pub matched_rules_json: String,
+    pub flags_json: String,
+    pub parts_json: Option<String>,
+    pub score: Option<f64>,
+}
+
+pub(crate) fn result_columns(result: &FitResult) -> anyhow::Result<ResultColumns> {
+    Ok(ResultColumns {
+        engine_version: i64::from(result.engine_version),
+        verdict: verdict_text(result.verdict).to_string(),
+        primary_rule: result.primary_rule.clone(),
+        matched_rules_json: serde_json::to_string(&result.matched_rules)?,
+        flags_json: serde_json::to_string(&result.flags)?,
+        parts_json: if result.parts.is_empty() {
+            None
+        } else {
+            Some(serde_json::to_string(&result.parts)?)
+        },
+        score: result.score.map(f64::from),
+    })
+}
+
+/// Writes one prepared result in one transaction, for a job with no result yet.
+/// The job is read again inside it. If its input hash moved, or the job is
+/// gone, nothing is written.
 pub async fn commit(pool: &SqlitePool, prepared: &Prepared) -> anyhow::Result<CommitOutcome> {
+    commit_replacing(pool, prepared, None).await
+}
+
+/// Like [`commit`], and the job must also still hold `expected_fit_id` (`None`
+/// for a job with no result). A rescore passes the result it replaces, so a run
+/// that claimed or rescored the job in the meantime is not overwritten.
+pub async fn commit_replacing(
+    pool: &SqlitePool,
+    prepared: &Prepared,
+    expected_fit_id: Option<&str>,
+) -> anyhow::Result<CommitOutcome> {
     let mut tx = pool.begin().await?;
     let Some(job) = read_job(&mut tx, &prepared.job_id).await? else {
         return Ok(CommitOutcome::Stale);
@@ -167,13 +208,8 @@ pub async fn commit(pool: &SqlitePool, prepared: &Prepared) -> anyhow::Result<Co
 
     let result = &prepared.result;
     let fit_id = new_id();
-    let parts_json = if result.parts.is_empty() {
-        None
-    } else {
-        Some(serde_json::to_string(&result.parts)?)
-    };
+    let columns = result_columns(result)?;
     let fit_json = crate::fit::canonical_json(result);
-    let score = result.score.map(f64::from);
 
     sqlx::query("INSERT OR IGNORE INTO fit_configs (config_hash, canonical_json) VALUES (?1, ?2)")
         .bind(&prepared.config_hash)
@@ -189,27 +225,29 @@ pub async fn commit(pool: &SqlitePool, prepared: &Prepared) -> anyhow::Result<Co
     .bind(&prepared.job_id)
     .bind(&prepared.facts_id)
     .bind(&prepared.config_hash)
-    .bind(i64::from(result.engine_version))
+    .bind(columns.engine_version)
     .bind(&prepared.inputs_json)
-    .bind(verdict_text(result.verdict))
-    .bind(&result.primary_rule)
-    .bind(serde_json::to_string(&result.matched_rules)?)
-    .bind(serde_json::to_string(&result.flags)?)
-    .bind(parts_json)
-    .bind(score)
+    .bind(&columns.verdict)
+    .bind(&columns.primary_rule)
+    .bind(&columns.matched_rules_json)
+    .bind(&columns.flags_json)
+    .bind(&columns.parts_json)
+    .bind(columns.score)
     .execute(&mut *tx)
     .await?;
 
-    // The current-result columns are set only if no other run claimed the job.
+    // The current-result columns are set only if the job still holds the result
+    // the caller expected (none, for a first assessment).
     let claimed = sqlx::query(
         "UPDATE jobs SET fit_id = ?2, fit_score = ?3, fit_verdict = ?4, fit_json = ?5
-         WHERE id = ?1 AND fit_id IS NULL",
+         WHERE id = ?1 AND fit_id IS ?6",
     )
     .bind(&prepared.job_id)
     .bind(&fit_id)
-    .bind(score)
-    .bind(verdict_text(result.verdict))
+    .bind(columns.score)
+    .bind(&columns.verdict)
     .bind(&fit_json)
+    .bind(expected_fit_id)
     .execute(&mut *tx)
     .await?
     .rows_affected();
