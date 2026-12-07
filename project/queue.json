@@ -21,16 +21,16 @@
     },
     {
       "id": "fit-picks-quality",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": ["fit-scheduler"],
-      "folder": "project/tasks/fit-picks-quality",
+      "folder": "project/archive/tasks/fit-picks-quality",
       "verify": "cargo test --locked -p career-os-api fit",
       "summary": "Daily shortlist cap, DST-safe timezone boundary, and per-source quality counts."
     },
     {
       "id": "fit-routes",
-      "status": "blocked",
+      "status": "ready",
       "passes": false,
       "depends_on": ["fit-picks-quality"],
       "folder": "project/tasks/fit-routes",
