@@ -1,21 +1,17 @@
-# Contract — <ID>
+# Contract — <slug>
 
-What this ticket may read and touch. Anything not listed here is out of scope until the ticket says so.
+Read only what this slice needs (stay under ~8k tokens).
 
-## Inputs (read these, nothing else)
+## Inputs
 
-- `project/tickets/<ID>/TICKET.md`
-- `docs/<one subsystem doc>`
-- `<exact source path>` — <why>
+- `project/tasks/<slug>/TASK.md`
+- `<surface/AGENTS.md>`
+- `<exact source paths>`
 
 ## May touch
 
-- `<path or glob>`
+- `<exact paths or module globs>`
 
 ## Check
 
-```bash
-<verify command>
-```
-
-`pass` means <the bar>. A failure stops the work and goes in `evidence/check.md` as `fail: <why>`.
+Run the `Verify` command in `TASK.md` plus `AGENTS.md` rule 3 checks for touched surfaces, then write `check.md`.
