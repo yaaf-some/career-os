@@ -1,12 +1,14 @@
 //! The fit engine (EVO-11). `settings` reads the `role_families` and `fit`
 //! blocks of the targets file. `config` builds the canonical engine config and
 //! its hash, `gates` runs the seven hard gates, and `rubric` scores the four
-//! parts. `assess` joins them into one result. Nothing calls it yet (no route,
-//! no scheduler, no store). Nothing here reads a clock: the time is a parameter.
+//! parts. `assess` joins them into one result. `run` is the shadow run: it
+//! writes results for unassessed jobs and changes no status. Nothing calls
+//! `run` yet (no route, no scheduler). Nothing here reads a clock: the time is a parameter.
 
 pub mod config;
 pub mod gates;
 pub mod rubric;
+pub mod run;
 pub mod settings;
 pub mod store;
 
