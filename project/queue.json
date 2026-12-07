@@ -3,16 +3,16 @@
   "tasks": [
     {
       "id": "fit-shadow-run",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": [],
-      "folder": "project/tasks/fit-shadow-run",
+      "folder": "project/archive/tasks/fit-shadow-run",
       "verify": "cargo test --locked -p career-os-api fit",
       "summary": "Run fit::assess() on new jobs in shadow mode and store per-job job_fit rows without changing job status."
     },
     {
       "id": "fit-scheduler",
-      "status": "blocked",
+      "status": "ready",
       "passes": false,
       "depends_on": ["fit-shadow-run"],
       "folder": "project/tasks/fit-scheduler",
