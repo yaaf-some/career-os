@@ -19,6 +19,8 @@ pub mod pipeline;
 pub mod posting_guard;
 /// TEMPORARY: remove in EVO-9.
 pub mod shadow;
+/// Canonical posting-URL dedupe key, ported from scanner/src/url-key.mjs.
+pub mod url_key;
 
 use std::{
     sync::Arc,
