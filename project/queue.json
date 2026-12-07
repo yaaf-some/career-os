@@ -48,16 +48,16 @@
     },
     {
       "id": "fit-readers-ui",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": ["fit-routes", "fit-bench"],
-      "folder": "project/tasks/fit-readers-ui",
+      "folder": "project/archive/tasks/fit-readers-ui",
       "verify": "cargo test --locked && cd web && npm run typecheck && npm test && npm run build",
       "summary": "Move API readers to one ranking expression (FIT_MODE=on uses fit_score) and wire web UI."
     },
     {
       "id": "rust-scanner-cutover",
-      "status": "blocked",
+      "status": "ready",
       "passes": false,
       "depends_on": ["fit-readers-ui"],
       "folder": "project/tasks/rust-scanner-cutover",
