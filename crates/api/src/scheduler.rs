@@ -194,6 +194,9 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
                             if let Err(err) = run_hourly_scoring(&user_state).await {
                                 tracing::error!(user_id = %user_id, error = %err, "hourly scoring failed");
                             }
+                            if let Err(err) = crate::fit::schedule::run_hourly_job(&user_state).await {
+                                tracing::error!(user_id = %user_id, error = %err, "fit hourly batch failed");
+                            }
                             run_alert_dispatch(&user_state).await;
                         }
                     }
@@ -245,6 +248,33 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
             tokio::select! {
                 () = crate::discovery::runner::nightly(st) => {}
                 _ = rx.wait_for(|stop| *stop) => {}
+            }
+        });
+    }
+
+    // Nightly (daily tick): replay check of stored fit results (fit-scheduler).
+    {
+        let st = state.clone();
+        let mut rx = shutdown_rx.clone();
+        tokio::spawn(async move {
+            let mut ticker = interval(Duration::from_secs(DAILY_SECS));
+            ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            ticker.tick().await;
+            loop {
+                tokio::select! {
+                    _ = ticker.tick() => {
+                        for (user_id, user_state) in scheduled_states(&st).await {
+                            if let Err(err) = crate::fit::schedule::run_nightly_job(&user_state).await {
+                                tracing::error!(user_id = %user_id, error = %err, "fit replay check failed");
+                            }
+                        }
+                    }
+                    _ = rx.changed() => {
+                        if *rx.borrow() {
+                            break;
+                        }
+                    }
+                }
             }
         });
     }
