@@ -364,7 +364,7 @@ pub mod tests {
             "https://100.64.0.9/x",
             "https://[::1]/x",
             "https://push.example.com:8443/x",
-            "https://user:pass@push.example.com/x",
+            "https://user:pass@push.example.invalid/x",
         ] {
             let outcome = client
                 .send(&target(endpoint), &PushPayload::new("t", "b", "/"))

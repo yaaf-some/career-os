@@ -56,7 +56,7 @@ The Google plumbing exists but nothing reaches the user:
   - the sender's domain (`from_email`) equals the job URL's registrable domain or a known ATS sender (`greenhouse.io`, `lever.co`, `ashbyhq.com`), **and** the normalized company name appears in the subject or snippet;
   - or the normalized company name appears in the subject.
   
-  A sender on the company's own domain (`r@examplecorp.com` for "Example Corp") also counts as a domain match.
+  A sender on the company's own domain (`r@examplecorp.invalid` for "Example Corp") also counts as a domain match.
   When several applications match, take the most recently updated one. Never overwrite a link set by hand (new column `link_source`: `auto` or `manual`).
 - **Event → application.** Link when the normalized company name appears in the event title. Events the app created are linked when they're made.
 - **Manual link.** `PUT /api/gmail-threads/{id}/application` with `{applicationId|null}` sets `link_source='manual'`.

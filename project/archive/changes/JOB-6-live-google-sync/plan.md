@@ -77,7 +77,7 @@ Branch per PR off `main`. Merge `origin/main` into a branch to catch up; never r
 
 ## Execution Notes
 
-- 1.2: linking also matches the company's own sender domain (`r@examplecorp.com` for "Example Corp"), since job URLs often point at an ATS rather than the company's domain.
+- 1.2: linking also matches the company's own sender domain (`r@examplecorp.invalid` for "Example Corp"), since job URLs often point at an ATS rather than the company's domain.
 - 1.4: the API keeps the DB stage names; translation to and from the web's names lives in `web/src/api/jobs.ts` (`stageFromApi`, `trackerPatchToApi`), the same as job list/detail.
 - 1.3: `GET /api/today` returns `date` (UTC `YYYY-MM-DD`) and the web formats `dateLabel`. `topMatches` uses the API job shape and the web maps it with `jobSummaryFromApi`.
 - 1.7: until PR B, the email-draft and calendar-reminder buttons still fall back to demo behavior in live mode, because those routes don't exist yet (fixed in 2.5).

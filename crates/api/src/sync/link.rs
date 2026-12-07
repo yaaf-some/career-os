@@ -90,7 +90,7 @@ fn url_host(url: &str) -> Option<String> {
     (!host.is_empty()).then(|| host.trim_start_matches("www.").to_string())
 }
 
-/// Domain of an address like `Name <user@mail.example.com>`.
+/// Domain of an address like `Name <user@mail.example.invalid>`.
 fn email_domain(from: &str) -> Option<String> {
     let addr = match (from.find('<'), from.rfind('>')) {
         (Some(s), Some(e)) if s < e => &from[s + 1..e],
@@ -125,7 +125,7 @@ fn sender_matches(sender: &str, company: &str, job_url: &str) -> bool {
     if url_host(job_url).is_some_and(|h| registrable_domain(&h) == sender) {
         return true;
     }
-    // recruiter@examplecorp.com for "Example Corp"
+    // recruiter@examplecorp.invalid for "Example Corp"
     let compact = company.replace(' ', "");
     sender.split('.').next() == Some(compact.as_str())
 }
@@ -293,7 +293,7 @@ mod tests {
         );
         assert_eq!(registrable_domain("careers.example.com"), "example.com");
         assert_eq!(
-            email_domain("Pat <pat@Mail.Example.com>").as_deref(),
+            email_domain("Pat <pat@mail.example.invalid>").as_deref(),
             Some("mail.example.com")
         );
         assert_eq!(
@@ -316,7 +316,7 @@ mod tests {
             "https://jobs.example.com/1",
             "2026-01-01",
         )];
-        let hit = match_thread("noreply@somewhere.com", "Interview with Acme", "", &c);
+        let hit = match_thread("noreply@somewhere.invalid", "Interview with Acme", "", &c);
         assert_eq!(hit.map(|c| c.application_id.as_str()), Some("a1"));
     }
 
@@ -345,7 +345,7 @@ mod tests {
         );
         assert_eq!(via_ats.map(|c| c.application_id.as_str()), Some("ats"));
         let via_job_domain = match_thread(
-            "Recruiter <r@mail.initech.com>",
+            "Recruiter <r@mail.initech.invalid>",
             "Next steps",
             "Initech team here",
             &c,
@@ -355,7 +355,7 @@ mod tests {
             Some("own")
         );
         let via_company_domain =
-            match_thread("r@hooli.com", "Hello", "From the Hooli recruiting team", &c);
+            match_thread("r@hooli.invalid", "Hello", "From the Hooli recruiting team", &c);
         assert_eq!(
             via_company_domain.map(|c| c.application_id.as_str()),
             Some("named")
@@ -386,7 +386,7 @@ mod tests {
             cand("old", "Acme", "https://a.example/1", "2026-01-01"),
             cand("new", "Acme", "https://a.example/2", "2026-02-01"),
         ];
-        let hit = match_thread("x@y.com", "Acme interview", "", &c);
+        let hit = match_thread("x@y.invalid", "Acme interview", "", &c);
         assert_eq!(hit.map(|c| c.application_id.as_str()), Some("new"));
         let evt = match_event("Acme onsite", &c);
         assert_eq!(evt.map(|c| c.application_id.as_str()), Some("new"));
@@ -409,9 +409,9 @@ mod tests {
             .unwrap();
         sqlx::query(
             "INSERT INTO mail_threads (id, thread_id, subject, from_email, link_source, application_id) VALUES
-             ('t1','g1','Acme interview','r@x.com','auto',NULL),
-             ('t2','g2','Acme interview','r@x.com','manual','a2'),
-             ('t3','g3','Newsletter','n@x.com','auto','a1')",
+             ('t1','g1','Acme interview','r@x.invalid','auto',NULL),
+             ('t2','g2','Acme interview','r@x.invalid','manual','a2'),
+             ('t3','g3','Newsletter','n@x.invalid','auto','a1')",
         )
         .execute(&pool)
         .await

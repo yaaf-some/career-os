@@ -59,7 +59,7 @@ fn code<T>(res: Result<T, AppError>) -> &'static str {
 
 #[test]
 fn email_must_be_one_plain_address() {
-    for ok in ["you@example.com", "first.last+jobs@mail.example.com"] {
+    for ok in ["you@example.com", "first.last+jobs@mail.example.invalid"] {
         assert!(is_email(ok), "{ok}");
     }
     for bad in [

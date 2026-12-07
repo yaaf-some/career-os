@@ -18,7 +18,8 @@ BASE="${1:-origin/main}"
 DENYLIST="${CAREER_OS_PII_DENYLIST:-$HOME/.career-os-ci/pii-denylist.txt}"
 
 # Domains that may appear in emails: reserved example domains and bot addresses.
-ALLOWED_EMAIL_DOMAINS='example\.(com|net|org)|[a-z0-9.-]*\.invalid|localhost|users\.noreply\.github\.com|noreply\.github\.com|anthropic\.com|github\.com|household\.invalid'
+# Public job-board and service hosts the code uses as provider names (not personal data).
+ALLOWED_EMAIL_DOMAINS='example\.(com|net|org)|[a-z0-9.-]*\.invalid|localhost|users\.noreply\.github\.com|noreply\.github\.com|anthropic\.com|github\.com|household\.invalid|linkedin\.com|greenhouse\.io|jobs\.lever\.co'
 
 added_lines() {
   # "file<TAB>line" for every added line vs base, then every line of new files.
@@ -58,8 +59,9 @@ while IFS=$'\t' read -r file line; do
     [ -z "$host" ] && continue
     case "$host" in your-* | example* | *.example.ts.net | *your-tailnet*) ;; *) report "$file: tailnet name '$host'" ;; esac
   done < <(printf '%s\n' "$line" | grep -Eio '[a-z0-9.-]+\.ts\.net' || true)
-  # Phone numbers (NANP or international).
-  if printf '%s\n' "$line" | grep -Eq '(^|[^0-9.])(\+[0-9]{1,3}[ -]?)?\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}([^0-9]|$)'; then
+  # Phone numbers (NANP or international). Area code 555 is unassigned (test fiction), so it is skipped.
+  if printf '%s\n' "$line" | grep -Eq '(^|[^0-9.])(\+[0-9]{1,3}[ -]?)?\(?[0-9]{3}\)?[ .-][0-9]{3}[ .-][0-9]{4}([^0-9]|$)' \
+     && ! printf '%s\n' "$line" | grep -Eq '(^|[^0-9])(\+1[ -]?)?\(?555\)?[ .-]'; then
     report "$file: phone-number-looking text"
   fi
 done <"$tmp"
