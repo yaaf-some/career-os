@@ -39,6 +39,12 @@ export interface ApiJobRecord {
   triage_status: string;
   tier1_score: number | null;
   tier1_json: string | null;
+  /**
+   * The score the API ranked this job by: `fit_score` when the server runs
+   * `FIT_MODE=on`, else `tier1_score`. Sent by the job list and Today's top
+   * matches; absent (or null) elsewhere, so the mapper falls back to `tier1_score`.
+   */
+  rank_score?: number | null;
   created_at: string;
   posted_at?: string | null;
   archived_at?: string | null;
@@ -295,7 +301,7 @@ export function jobSummaryFromApi(
     tags: strings(parseJson(job.tags_json ?? null)),
     postedAt: job.posted_at ?? null,
     archivedAt: job.archived_at ?? null,
-    matchScore: job.tier1_score,
+    matchScore: job.rank_score ?? job.tier1_score,
     scoreBreakdown: tier1.breakdown,
     dealbreakerReason: tier1.dealbreakerReason,
     matchSummary: tier1.rationale,

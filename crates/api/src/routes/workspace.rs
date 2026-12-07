@@ -16,8 +16,9 @@ use sqlx::FromRow;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
+    config::FitMode,
     error::AppError,
-    routes::jobs::{JobRecord, JOB_COLUMNS},
+    routes::jobs::{rank_column, JobRecord, JOB_COLUMNS},
     state::AppState,
 };
 
@@ -156,9 +157,11 @@ async fn follow_ups_between(
 /// know their time zone.
 pub async fn build_today(
     pool: &sqlx::SqlitePool,
+    mode: FitMode,
     now: DateTime<Utc>,
     day_end: DateTime<Utc>,
 ) -> Result<TodayResponse, AppError> {
+    let rank = rank_column(mode);
     let now_s = now.to_rfc3339_opts(SecondsFormat::Secs, true);
     let day_end_s = day_end.to_rfc3339_opts(SecondsFormat::Millis, true);
     let week_s = (now + Duration::days(7)).to_rfc3339_opts(SecondsFormat::Secs, true);
@@ -203,10 +206,10 @@ pub async fn build_today(
     let follow_ups_upcoming = follow_ups_between(pool, &now_s, Some(&day_end_s), &week_s).await?;
 
     let top_matches = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
-        r#"SELECT {JOB_COLUMNS} FROM jobs
-        WHERE triage_status = 'pending_triage' AND tier1_score IS NOT NULL
+        r#"SELECT {JOB_COLUMNS}, {rank} AS rank_score FROM jobs
+        WHERE triage_status = 'pending_triage' AND {rank} IS NOT NULL
           AND archived_at IS NULL
-        ORDER BY tier1_score DESC
+        ORDER BY {rank} DESC
         LIMIT 5"#
     )))
     .fetch_all(pool)
@@ -225,8 +228,8 @@ pub async fn build_today(
           AND ((a.stage = 'shortlisted' AND j.triage_status NOT IN ('skipped', 'blacklisted')) \
                OR (a.id IS NULL AND j.triage_status = 'shortlisted'))";
     let to_apply = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-        "SELECT j.id AS job_id, j.company, j.title AS role, j.tier1_score AS score \
-         {TO_APPLY_FROM} ORDER BY j.tier1_score DESC, j.id LIMIT 5"
+        "SELECT j.id AS job_id, j.company, j.title AS role, j.{rank} AS score \
+         {TO_APPLY_FROM} ORDER BY j.{rank} DESC, j.id LIMIT 5"
     )))
     .fetch_all(pool)
     .await?;
@@ -310,7 +313,9 @@ pub async fn get_today(
 ) -> Result<Json<TodayResponse>, AppError> {
     let now = Utc::now();
     let day_end = parse_day_end(params.day_end.as_deref(), now)?;
-    Ok(Json(build_today(&state.pool, now, day_end).await?))
+    Ok(Json(
+        build_today(&state.pool, state.config.fit.mode, now, day_end).await?,
+    ))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -414,11 +419,40 @@ pub(crate) mod tests {
         AppState::for_test(pool, config, ai)
     }
 
+    #[tokio::test]
+    async fn top_matches_and_to_apply_rank_by_the_fit_mode() {
+        let pool = seeded_pool().await;
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, tier1_score, fit_score) VALUES \
+             ('rank-a','rank-a','https://jobs.example.com/a','Example Co','Platform Engineer','manual','pending_triage',99,10),\
+             ('rank-b','rank-b','https://jobs.example.com/b','Example Co','Platform Engineer','manual','pending_triage',10,99)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let now = fixed_now();
+        let end = parse_day_end(None, now).unwrap();
+
+        let shadow = build_today(&pool, FitMode::Shadow, now, end).await.unwrap();
+        assert_eq!(shadow.top_matches[0].id, "rank-a");
+        assert_eq!(shadow.top_matches[0].rank_score, Some(99.0));
+
+        let on = build_today(&pool, FitMode::On, now, end).await.unwrap();
+        assert_eq!(on.top_matches[0].id, "rank-b");
+        assert_eq!(on.top_matches[0].rank_score, Some(99.0));
+        assert!(on.top_matches.iter().all(|job| job.rank_score.is_some()));
+    }
+
     async fn today_at_fixed_now(pool: &sqlx::SqlitePool) -> TodayResponse {
         let now = fixed_now();
-        build_today(pool, now, parse_day_end(None, now).unwrap())
-            .await
-            .unwrap()
+        build_today(
+            pool,
+            FitMode::Shadow,
+            now,
+            parse_day_end(None, now).unwrap(),
+        )
+        .await
+        .unwrap()
     }
 
     pub(crate) fn fixed_now() -> chrono::DateTime<Utc> {
@@ -539,7 +573,9 @@ pub(crate) mod tests {
         assert_eq!(utc.follow_ups_upcoming[0].job_id, "job-2");
 
         let local_end = parse_day_end(Some("2026-11-28T04:59:59.999Z"), fixed_now()).unwrap();
-        let local = build_today(&pool, fixed_now(), local_end).await.unwrap();
+        let local = build_today(&pool, FitMode::Shadow, fixed_now(), local_end)
+            .await
+            .unwrap();
         assert_eq!(local.follow_ups_due.len(), 2);
         assert!(!local.follow_ups_due[1].overdue);
         assert!(local.follow_ups_upcoming.is_empty());
@@ -602,7 +638,7 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn tracker_rows_carry_thread_activity() {
         let pool = seeded_pool().await;
-        let entries = list_tracker_entries(&pool).await.unwrap();
+        let entries = list_tracker_entries(&pool, FitMode::Shadow).await.unwrap();
         assert_eq!(entries.len(), 2);
         let first = &entries[0];
         assert_eq!(first.job_id, "job-1");
@@ -624,7 +660,7 @@ pub(crate) mod tests {
         check_fixture(
             "tracker.json",
             &crate::routes::tracker::TrackerResponse {
-                entries: list_tracker_entries(&pool).await.unwrap(),
+                entries: list_tracker_entries(&pool, FitMode::Shadow).await.unwrap(),
             },
         );
     }

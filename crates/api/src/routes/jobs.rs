@@ -9,6 +9,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::{
     ai::TailorEvidenceBullet,
+    config::FitMode,
     error::AppError,
     integrations::scanner::{canonicalize_url_key, sanitize_via_sidecar, ScannedJob},
     routes::job_edit::{optional_line, MAX_COMPANY_CHARS, MAX_LOCATION_CHARS, MAX_TITLE_CHARS},
@@ -23,6 +24,15 @@ pub const JOB_COLUMNS: &str = "id, canonical_key, url, company, title, location,
     yoe_min, yoe_max, yoe_label, salary_min, salary_max, salary_currency, posted_at, source_type, \
     source_id, jd_text, guard_flags_json, triage_status, tier1_score, tier1_json, created_at, \
     updated_at, archived_at";
+
+/// The one score every job reader ranks and filters by. `FIT_MODE=on` reads the
+/// fit engine's `fit_score`; shadow keeps the legacy `tier1_score`.
+pub fn rank_column(mode: FitMode) -> &'static str {
+    match mode {
+        FitMode::On => "fit_score",
+        FitMode::Shadow => "tier1_score",
+    }
+}
 
 /// What the job list knows about each job beyond its own row.
 const JOB_LIST_EXTRAS: &str = "\
@@ -65,6 +75,11 @@ pub struct JobRecord {
     /// JSON array of tags; only filled by the job list.
     #[sqlx(default)]
     pub tags_json: Option<String>,
+    /// The score the reader ranked by (`rank_column`). Only the job list and the
+    /// Today top matches send it; other rows leave it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[sqlx(default)]
+    pub rank_score: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]
@@ -260,16 +275,19 @@ pub async fn list_jobs(
         .filter(|s| !s.is_empty())
         .map(|s| format!("%{}%", s.to_ascii_lowercase()));
 
-    const FILTER: &str = "(?1 IS NULL OR triage_status = ?1) \
+    let rank = rank_column(state.config.fit.mode);
+    let filter = format!(
+        "(?1 IS NULL OR triage_status = ?1) \
         AND (?2 IS NULL OR source_type = ?2) \
-        AND (?3 IS NULL OR tier1_score >= ?3) \
+        AND (?3 IS NULL OR {rank} >= ?3) \
         AND (?4 IS NULL OR lower(title) LIKE ?4 OR lower(company) LIKE ?4 \
              OR lower(COALESCE(location, '')) LIKE ?4) \
         AND (?5 OR archived_at IS NULL) \
-        AND (NOT ?6 OR archived_at IS NOT NULL)";
+        AND (NOT ?6 OR archived_at IS NOT NULL)"
+    );
 
     let total = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM jobs WHERE {FILTER}"
+        "SELECT COUNT(*) FROM jobs WHERE {filter}"
     )))
     .bind(&query.triage_status)
     .bind(&query.source_type)
@@ -282,8 +300,8 @@ pub async fn list_jobs(
 
     // `id` makes the order total, so pages never overlap or skip tied rows.
     let jobs = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
-        "SELECT {JOB_COLUMNS}, {JOB_LIST_EXTRAS} FROM jobs WHERE {FILTER} \
-         ORDER BY COALESCE(tier1_score, -1.0) DESC, created_at DESC, id \
+        "SELECT {JOB_COLUMNS}, {JOB_LIST_EXTRAS}, {rank} AS rank_score FROM jobs WHERE {filter} \
+         ORDER BY COALESCE({rank}, -1.0) DESC, created_at DESC, id \
          LIMIT ?7 OFFSET ?8"
     )))
     .bind(&query.triage_status)
@@ -711,6 +729,12 @@ pub struct Doc;
 mod tests {
     use super::*;
 
+    #[test]
+    fn the_readers_rank_by_fit_score_only_when_fit_mode_is_on() {
+        assert_eq!(rank_column(FitMode::Shadow), "tier1_score");
+        assert_eq!(rank_column(FitMode::On), "fit_score");
+    }
+
     fn sample_job() -> JobRecord {
         JobRecord {
             id: "job-1".into(),
@@ -743,6 +767,7 @@ mod tests {
             application_stage: None,
             next_followup_at: None,
             tags_json: None,
+            rank_score: None,
         }
     }
 

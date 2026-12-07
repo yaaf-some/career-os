@@ -8,8 +8,10 @@ use sqlx::FromRow;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::{
+    config::FitMode,
     db::{new_id, now_iso},
     error::AppError,
+    routes::jobs::rank_column,
     state::AppState,
 };
 
@@ -333,11 +335,16 @@ where
     Option::<String>::deserialize(de).map(Some)
 }
 
-pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<TrackerEntry>, AppError> {
-    Ok(sqlx::query_as::<_, TrackerEntry>(
-        r#"
+pub async fn list_tracker_entries(
+    pool: &sqlx::SqlitePool,
+    mode: FitMode,
+) -> Result<Vec<TrackerEntry>, AppError> {
+    let rank = rank_column(mode);
+    Ok(
+        sqlx::query_as::<_, TrackerEntry>(sqlx::AssertSqlSafe(format!(
+            r#"
         SELECT a.id AS application_id, j.id AS job_id, j.company, j.title, a.stage,
-               j.tier1_score AS match_score,
+               j.{rank} AS match_score,
                (SELECT t.subject FROM mail_threads t WHERE t.application_id = a.id
                 ORDER BY t.last_message_at DESC LIMIT 1) AS thread_subject,
                (SELECT COUNT(*) FROM mail_threads t WHERE t.application_id = a.id) AS thread_count,
@@ -350,10 +357,11 @@ pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<Tracker
         FROM applications a JOIN jobs j ON j.id = a.job_id
         WHERE j.archived_at IS NULL
         ORDER BY last_activity_at DESC
-        "#,
+        "#
+        )))
+        .fetch_all(pool)
+        .await?,
     )
-    .fetch_all(pool)
-    .await?)
 }
 
 #[utoipa::path(
@@ -364,7 +372,7 @@ pub async fn list_tracker_entries(pool: &sqlx::SqlitePool) -> Result<Vec<Tracker
 )]
 pub async fn get_tracker(UserState(state): UserState) -> Result<Json<TrackerResponse>, AppError> {
     Ok(Json(TrackerResponse {
-        entries: list_tracker_entries(&state.pool).await?,
+        entries: list_tracker_entries(&state.pool, state.config.fit.mode).await?,
     }))
 }
 
@@ -470,7 +478,7 @@ pub async fn patch_tracker(
     }
 
     Ok(Json(TrackerResponse {
-        entries: list_tracker_entries(&state.pool).await?,
+        entries: list_tracker_entries(&state.pool, state.config.fit.mode).await?,
     }))
 }
 
@@ -588,7 +596,10 @@ mod tracker_tests {
             .execute(&st.pool)
             .await
             .unwrap();
-        assert!(list_tracker_entries(&st.pool).await.unwrap().is_empty());
+        assert!(list_tracker_entries(&st.pool, FitMode::Shadow)
+            .await
+            .unwrap()
+            .is_empty());
         let query = ListApplicationsQuery {
             stage: None,
             limit: None,
