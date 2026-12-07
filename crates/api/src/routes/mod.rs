@@ -10,6 +10,7 @@ pub mod csp_report;
 pub mod descriptions;
 pub mod discovery;
 pub mod files;
+pub mod fit;
 pub mod health;
 pub mod integrations;
 pub mod job_edit;
@@ -55,6 +56,7 @@ route_modules!(
     descriptions,
     discovery,
     files,
+    fit,
     health,
     integrations,
     job_edit,
