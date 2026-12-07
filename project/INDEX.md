@@ -11,7 +11,7 @@ Work is organized as single-PR slices under `project/tasks/<slug>/`, following I
 
 ## Ready now
 
-- `fit-shadow-run` — run `fit::assess()` in shadow mode on new jobs (`crates/api/src/fit/run.rs`)
+- `fit-scheduler` — hourly fit batch, zero-LLM rescore & nightly replay (`crates/api/src/scheduler.rs`)
 - `fit-bench` — agreement & stability metrics in `ai-bench`
 - `tailnet-edge` — native tailnet TLS & loopback-only port
 - `ai-bench-routing` — frozen golden set & local model routing bench
