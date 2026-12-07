@@ -49,6 +49,8 @@ pub struct AppConfig {
 
     // ---- Discovery & scanner ----
     pub discovery: DiscoveryRunConfig,
+    /// Fit engine run settings (EVO-11): `FIT_MODE` and `FIT_BATCH_SIZE`.
+    pub fit: FitRunConfig,
     /// Scanner sidecar base URL (`SCANNER_URL`, e.g. `http://scanner:8081`).
     /// ATS scans go through it so its title/location/experience filters apply.
     pub scanner_url: Option<String>,
@@ -991,6 +993,73 @@ fn parse_clock(text: &str) -> Option<u16> {
     Some(part(hours, 24)? * 60 + part(minutes, 60)?)
 }
 
+pub const DEFAULT_FIT_BATCH_SIZE: u32 = 25;
+
+/// Fit engine run settings (EVO-11). `shadow` (the default) stores fit results
+/// and changes no status; `on` lets them rank jobs and drop them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FitRunConfig {
+    /// `FIT_MODE`: `shadow` or `on`.
+    pub mode: FitMode,
+    /// `FIT_BATCH_SIZE`: jobs per scheduled fit batch (above 0).
+    pub batch_size: u32,
+    /// Bad settings. They name variables, not values. `validate_startup` refuses to start.
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FitMode {
+    #[default]
+    Shadow,
+    On,
+}
+
+impl Default for FitRunConfig {
+    fn default() -> Self {
+        Self {
+            mode: FitMode::Shadow,
+            batch_size: DEFAULT_FIT_BATCH_SIZE,
+            problems: Vec::new(),
+        }
+    }
+}
+
+impl FitRunConfig {
+    pub fn from_env() -> Self {
+        Self::from_lookup(env_non_empty)
+    }
+
+    pub fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Self {
+        let mut config = Self::default();
+        if let Some(raw) = get("FIT_MODE") {
+            match raw.trim().to_ascii_lowercase().as_str() {
+                "shadow" => config.mode = FitMode::Shadow,
+                "on" => config.mode = FitMode::On,
+                _ => config
+                    .problems
+                    .push("FIT_MODE: expected shadow or on".into()),
+            }
+        }
+        if let Some(raw) = get("FIT_BATCH_SIZE") {
+            match raw.trim().parse::<u32>() {
+                Ok(size) if size > 0 => config.batch_size = size,
+                _ => config
+                    .problems
+                    .push("FIT_BATCH_SIZE: expected a whole number above 0".into()),
+            }
+        }
+        config
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if self.problems.is_empty() {
+            Ok(())
+        } else {
+            Err(self.problems.join("; "))
+        }
+    }
+}
+
 /// Ollama's hosted models run off the host: prompts would leave the Mac.
 pub fn is_cloud_model(model: &str) -> bool {
     let m = model.trim().to_ascii_lowercase();
@@ -1031,6 +1100,7 @@ impl Default for AppConfig {
             ai_demo_mode: false,
             ai_local: LocalAiConfig::default(),
             discovery: DiscoveryRunConfig::default(),
+            fit: FitRunConfig::default(),
             scanner_url: None,
             caldav: CaldavConfig::default(),
             imap: ImapConfig::default(),
@@ -1086,6 +1156,7 @@ impl AppConfig {
             ai_demo_mode: env_bool("AI_DEMO_MODE", false),
             ai_local: LocalAiConfig::from_env(),
             discovery: DiscoveryRunConfig::from_env(),
+            fit: FitRunConfig::from_env(),
             scanner_url: env_non_empty("SCANNER_URL"),
             caldav: CaldavConfig::from_env(),
             imap: ImapConfig::from_env(),
@@ -1099,6 +1170,7 @@ impl AppConfig {
     pub fn validate_startup(&self) -> Result<(), String> {
         self.validate_auth()?;
         self.ai_local.validate()?;
+        self.fit.validate()?;
         self.imap.validate(self.auth_open, self.test_logins)?;
         self.web_push.validate()?;
         self.smtp.validate()?;
@@ -1442,6 +1514,50 @@ mod tests {
             assert_eq!(bad.problems.len(), 1, "{key}={value}");
             assert!(bad.problems[0].starts_with(key) && !bad.problems[0].contains(value));
         }
+    }
+
+    #[test]
+    fn fit_mode_defaults_to_shadow_and_batch_size_to_25() {
+        let read = |pairs: &[(&str, &str)]| {
+            FitRunConfig::from_lookup(|key| {
+                pairs
+                    .iter()
+                    .find(|(k, _)| *k == key)
+                    .map(|(_, v)| v.to_string())
+            })
+        };
+
+        let empty = read(&[]);
+        assert_eq!(empty, FitRunConfig::default());
+        assert_eq!(empty.mode, FitMode::Shadow);
+        assert_eq!(empty.batch_size, 25);
+        assert!(empty.validate().is_ok());
+        assert_eq!(AppConfig::default().fit, FitRunConfig::default());
+
+        let on = read(&[("FIT_MODE", " On "), ("FIT_BATCH_SIZE", " 40 ")]);
+        assert_eq!(on.mode, FitMode::On);
+        assert_eq!(on.batch_size, 40);
+        assert!(on.validate().is_ok());
+
+        let bad_mode = read(&[("FIT_MODE", "auto")]);
+        assert_eq!(bad_mode.mode, FitMode::Shadow);
+        assert_eq!(bad_mode.problems, ["FIT_MODE: expected shadow or on"]);
+        assert!(bad_mode.validate().is_err());
+
+        for size in ["0", "-3", "many"] {
+            let bad = read(&[("FIT_BATCH_SIZE", size)]);
+            assert_eq!(bad.batch_size, 25, "FIT_BATCH_SIZE={size}");
+            assert_eq!(bad.problems.len(), 1, "FIT_BATCH_SIZE={size}");
+        }
+
+        let refused = AppConfig {
+            fit: read(&[("FIT_MODE", "maybe")]),
+            ..prod(Some("owner@household.invalid"))
+        };
+        assert!(refused
+            .validate_startup()
+            .unwrap_err()
+            .starts_with("FIT_MODE"));
     }
 
     #[test]

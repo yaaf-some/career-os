@@ -22,6 +22,8 @@ services:
       # Local AI on the host (ADR-007); the other AI_LOCAL_* values come from .env.
       AI_LOCAL_URL: ${AI_LOCAL_URL:-http://host.docker.internal:11434}
       SCANNER_URL: ${SCANNER_URL:-http://scanner:8081}
+      FIT_MODE: ${FIT_MODE:-shadow}
+      FIT_BATCH_SIZE: ${FIT_BATCH_SIZE:-25}
       SECRETS_KEY: ${SECRETS_KEY:-}
       # Kept for existing live DBs whose integration_config secrets were sealed with TOKEN_ENCRYPTION_KEY:
       TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY:-}
