@@ -75,12 +75,12 @@
     },
     {
       "id": "tailnet-edge",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": [],
-      "folder": "project/tasks/tailnet-edge",
+      "folder": "project/archive/tasks/tailnet-edge",
       "verify": "cargo test --locked",
-      "summary": "Enforce tailnet-native TLS, loopback-only port, and forged-header verification (no Caddy)."
+      "summary": "Enforce tailnet-native TLS, loopback-only port, and forged-header verification (host Caddy subdomain + header_up)."
     },
     {
       "id": "ai-bench-routing",
