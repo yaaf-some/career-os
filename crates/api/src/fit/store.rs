@@ -3,6 +3,7 @@
 //! extraction is a new row, and the current facts are the newest `ok` row with
 //! this job's input hash and a schema version the engine accepts.
 
+use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -10,6 +11,7 @@ use sqlx::SqlitePool;
 use crate::{
     ai::{ExtractedJobFacts, QuoteReport, FACTS_SCHEMA_VERSION},
     db::{new_id, now_iso},
+    fit::shortlist::{self, Candidate},
 };
 
 /// The job fields extraction reads. The raw stored values are hashed, so a
@@ -206,6 +208,369 @@ pub async fn failure_count(pool: &SqlitePool, job_id: &str, input_hash: &str) ->
     .bind(input_hash)
     .fetch_one(pool)
     .await
+}
+
+/// The shortlist for one day. Reads the day's picks, takes the best eligible
+/// current results scored in `[start, end)`, and writes them, all in one
+/// transaction. Returns the picks written. Picks already on the day count
+/// against `cap`, and a job is picked at most once ever (`daily_picks.job_id`).
+pub async fn build_day_picks(
+    pool: &SqlitePool,
+    day: NaiveDate,
+    window: (DateTime<Utc>, DateTime<Utc>),
+    cap: u32,
+    min_score: u32,
+) -> anyhow::Result<Vec<Candidate>> {
+    let day_key = shortlist::day_key(day);
+    let stamp = |at: DateTime<Utc>| at.to_rfc3339_opts(SecondsFormat::Millis, true);
+    let mut tx = pool.begin().await?;
+
+    let taken: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM daily_picks WHERE day = ?1")
+        .bind(&day_key)
+        .fetch_one(&mut *tx)
+        .await?;
+    let rows: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT j.id, f.id, CAST(f.score AS INTEGER)
+         FROM jobs j JOIN job_fit f ON f.id = j.fit_id
+         WHERE f.score IS NOT NULL AND f.verdict IN ('pass', 'stretch')
+           AND f.created_at >= ?1 AND f.created_at < ?2
+           AND NOT EXISTS (SELECT 1 FROM daily_picks p WHERE p.job_id = j.id)",
+    )
+    .bind(stamp(window.0))
+    .bind(stamp(window.1))
+    .fetch_all(&mut *tx)
+    .await?;
+    let candidates: Vec<Candidate> = rows
+        .into_iter()
+        .map(|(job_id, fit_id, score)| Candidate {
+            job_id,
+            fit_id,
+            score: u32::try_from(score).unwrap_or(0),
+        })
+        .collect();
+
+    let chosen = shortlist::select(
+        &candidates,
+        usize::try_from(taken).unwrap_or(usize::MAX),
+        cap,
+        min_score,
+    );
+    for (index, pick) in chosen.iter().enumerate() {
+        let rank = taken + i64::try_from(index)? + 1;
+        sqlx::query(
+            "INSERT INTO daily_picks (id, day, job_id, rank, fit_id, score)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )
+        .bind(new_id())
+        .bind(&day_key)
+        .bind(&pick.job_id)
+        .bind(rank)
+        .bind(&pick.fit_id)
+        .bind(f64::from(pick.score))
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(chosen)
+}
+
+/// Quality numbers for one source: its current results by verdict, how many
+/// reached `min_score`, and how many were ever picked. Sources with no
+/// current results are left out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SourceQuality {
+    pub source_type: String,
+    /// The source row, for an ATS board or a discovery source. `None` otherwise.
+    pub source_id: Option<String>,
+    /// Jobs whose current result came from this source.
+    pub assessed: i64,
+    pub pass: i64,
+    pub stretch: i64,
+    pub drop: i64,
+    pub unscored: i64,
+    /// Current results with a score at or above `min_score`.
+    pub at_min_score: i64,
+    /// Jobs from this source that were picked on any day.
+    pub picked: i64,
+}
+
+/// The per-source quality counts, sorted by source type and then source id.
+pub async fn source_quality(pool: &SqlitePool, min_score: u32) -> sqlx::Result<Vec<SourceQuality>> {
+    type Row = (String, Option<String>, i64, i64, i64, i64, i64, i64, i64);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT j.source_type, j.source_id,
+                COUNT(*),
+                COALESCE(SUM(f.verdict = 'pass'), 0),
+                COALESCE(SUM(f.verdict = 'stretch'), 0),
+                COALESCE(SUM(f.verdict = 'drop'), 0),
+                COALESCE(SUM(f.verdict = 'unscored'), 0),
+                COALESCE(SUM(f.score >= ?1), 0),
+                COALESCE(SUM(EXISTS (SELECT 1 FROM daily_picks p WHERE p.job_id = j.id)), 0)
+         FROM jobs j JOIN job_fit f ON f.id = j.fit_id
+         GROUP BY j.source_type, j.source_id
+         ORDER BY j.source_type, j.source_id",
+    )
+    .bind(i64::from(min_score))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(
+            |(source_type, source_id, assessed, pass, stretch, drop, unscored, at_min, picked)| {
+                SourceQuality {
+                    source_type,
+                    source_id,
+                    assessed,
+                    pass,
+                    stretch,
+                    drop,
+                    unscored,
+                    at_min_score: at_min,
+                    picked,
+                }
+            },
+        )
+        .collect())
+}
+
+#[cfg(test)]
+mod shortlist_store_tests {
+    use chrono::TimeZone;
+
+    use super::*;
+
+    fn at(day: u32, hour: u32) -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 12, day, hour, 0, 0)
+            .single()
+            .expect("a utc instant")
+    }
+
+    async fn pool() -> SqlitePool {
+        let pool = crate::db::init_pool("sqlite::memory:")
+            .await
+            .expect("an in-memory pool");
+        for id in ["s1", "s2"] {
+            sqlx::query(
+                "INSERT INTO sources (id, company, provider, careers_url) VALUES (?1, 'Acme', 'greenhouse', 'https://jobs.example')",
+            )
+            .bind(id)
+            .execute(&pool)
+            .await
+            .expect("a source");
+        }
+        pool
+    }
+
+    /// Adds a job with a current result: `verdict`, `score`, scored at `scored`.
+    async fn add_scored(
+        pool: &SqlitePool,
+        job: &str,
+        source: (&str, Option<&str>),
+        verdict: &str,
+        score: Option<f64>,
+        scored: &str,
+    ) {
+        sqlx::query(
+            "INSERT OR IGNORE INTO fit_configs (config_hash, canonical_json) VALUES ('c', '{}')",
+        )
+        .execute(pool)
+        .await
+        .expect("a config");
+        sqlx::query(
+            "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, source_id)
+             VALUES (?1, ?1, ?2, 'Acme', 'Platform Engineer', ?3, ?4)",
+        )
+        .bind(job)
+        .bind(format!("https://jobs.example/{job}"))
+        .bind(source.0)
+        .bind(source.1)
+        .execute(pool)
+        .await
+        .expect("a job");
+        let fit = format!("fit-{job}");
+        sqlx::query(
+            "INSERT INTO job_fit (id, job_id, config_hash, engine_version, inputs_json, verdict,
+                                  score, created_at)
+             VALUES (?1, ?2, 'c', 1, '{}', ?3, ?4, ?5)",
+        )
+        .bind(&fit)
+        .bind(job)
+        .bind(verdict)
+        .bind(score)
+        .bind(scored)
+        .execute(pool)
+        .await
+        .expect("a fit result");
+        sqlx::query("UPDATE jobs SET fit_id = ?2, fit_score = ?3 WHERE id = ?1")
+            .bind(job)
+            .bind(&fit)
+            .bind(score)
+            .execute(pool)
+            .await
+            .expect("the current result");
+    }
+
+    #[tokio::test]
+    async fn the_day_takes_the_best_in_its_window_and_respects_the_cap() {
+        let pool = pool().await;
+        let inside = "2026-12-07T08:00:00.000Z";
+        add_scored(
+            &pool,
+            "a",
+            ("ats_board", Some("s1")),
+            "pass",
+            Some(80.0),
+            inside,
+        )
+        .await;
+        add_scored(
+            &pool,
+            "b",
+            ("ats_board", Some("s1")),
+            "pass",
+            Some(95.0),
+            inside,
+        )
+        .await;
+        add_scored(
+            &pool,
+            "c",
+            ("ats_board", Some("s1")),
+            "stretch",
+            Some(70.0),
+            inside,
+        )
+        .await;
+        add_scored(
+            &pool,
+            "low",
+            ("ats_board", Some("s1")),
+            "pass",
+            Some(40.0),
+            inside,
+        )
+        .await;
+        // Scored outside the window: not a candidate for this day.
+        add_scored(
+            &pool,
+            "old",
+            ("ats_board", Some("s1")),
+            "pass",
+            Some(99.0),
+            "2026-12-06T08:00:00.000Z",
+        )
+        .await;
+        let day = NaiveDate::from_ymd_opt(2026, 12, 7).expect("a date");
+
+        let first = build_day_picks(&pool, day, (at(7, 6), at(8, 6)), 2, 60)
+            .await
+            .unwrap();
+        let ids: Vec<&str> = first.iter().map(|p| p.job_id.as_str()).collect();
+        assert_eq!(ids, ["b", "a"]);
+
+        // A second build the same day finds the cap full and writes nothing.
+        let again = build_day_picks(&pool, day, (at(7, 6), at(8, 6)), 2, 60)
+            .await
+            .unwrap();
+        assert!(again.is_empty());
+
+        let ranks: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT job_id, rank FROM daily_picks WHERE day = '2026-12-07' ORDER BY rank",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(ranks, [("b".to_string(), 1), ("a".to_string(), 2)]);
+    }
+
+    #[tokio::test]
+    async fn a_picked_job_is_not_picked_again_on_a_later_day() {
+        let pool = pool().await;
+        add_scored(
+            &pool,
+            "a",
+            ("manual", None),
+            "pass",
+            Some(90.0),
+            "2026-12-07T08:00:00.000Z",
+        )
+        .await;
+        let first = build_day_picks(
+            &pool,
+            NaiveDate::from_ymd_opt(2026, 12, 7).expect("a date"),
+            (at(7, 6), at(8, 6)),
+            5,
+            60,
+        )
+        .await
+        .unwrap();
+        assert_eq!(first.len(), 1);
+        let later = build_day_picks(
+            &pool,
+            NaiveDate::from_ymd_opt(2026, 12, 8).expect("a date"),
+            (at(6, 0), at(9, 0)),
+            5,
+            60,
+        )
+        .await
+        .unwrap();
+        // The window covers its scoring time, so only the once-only rule keeps it out.
+        let rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM daily_picks")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(rows, 1);
+        assert!(later.is_empty());
+    }
+
+    #[tokio::test]
+    async fn source_quality_counts_each_verdict_and_pick_per_source() {
+        let pool = pool().await;
+        let t = "2026-12-07T08:00:00.000Z";
+        add_scored(&pool, "a", ("ats_board", Some("s1")), "pass", Some(80.0), t).await;
+        add_scored(
+            &pool,
+            "b",
+            ("ats_board", Some("s1")),
+            "stretch",
+            Some(50.0),
+            t,
+        )
+        .await;
+        add_scored(&pool, "c", ("ats_board", Some("s1")), "drop", None, t).await;
+        add_scored(&pool, "d", ("ats_board", Some("s2")), "unscored", None, t).await;
+        add_scored(&pool, "e", ("manual", None), "pass", Some(61.0), t).await;
+        build_day_picks(
+            &pool,
+            NaiveDate::from_ymd_opt(2026, 12, 7).expect("a date"),
+            (at(7, 6), at(8, 6)),
+            1,
+            60,
+        )
+        .await
+        .unwrap();
+
+        let quality = source_quality(&pool, 60).await.unwrap();
+        let row = |source_type: &str, source_id: Option<&str>, counts: [i64; 7]| SourceQuality {
+            source_type: source_type.into(),
+            source_id: source_id.map(str::to_string),
+            assessed: counts[0],
+            pass: counts[1],
+            stretch: counts[2],
+            drop: counts[3],
+            unscored: counts[4],
+            at_min_score: counts[5],
+            picked: counts[6],
+        };
+        assert_eq!(
+            quality,
+            [
+                row("ats_board", Some("s1"), [3, 1, 1, 1, 0, 1, 1]),
+                row("ats_board", Some("s2"), [1, 0, 0, 0, 1, 0, 0]),
+                row("manual", None, [1, 1, 0, 0, 0, 1, 0]),
+            ]
+        );
+    }
 }
 
 #[cfg(test)]
