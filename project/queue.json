@@ -93,10 +93,10 @@
     },
     {
       "id": "google-teardown",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": [],
-      "folder": "project/tasks/google-teardown",
+      "folder": "project/archive/tasks/google-teardown",
       "verify": "cargo test --locked",
       "summary": "Remove the remaining Google paths and dead dependencies in crates/."
     }
