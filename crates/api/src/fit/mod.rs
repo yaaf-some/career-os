@@ -13,6 +13,7 @@ pub mod rubric;
 pub mod run;
 pub mod schedule;
 pub mod settings;
+pub mod shortlist;
 pub mod store;
 
 #[cfg(test)]
