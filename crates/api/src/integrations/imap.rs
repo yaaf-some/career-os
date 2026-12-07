@@ -1657,12 +1657,12 @@ pub(crate) mod tests {
             MockMessage {
                 uid: 13,
                 rfc822: concat!(
-                    "From: Digest <jobs@digest.example>\r\n",
+                    "From: Digest <jobs@digest.example.invalid>\r\n",
                     "To: you@example.com\r\n",
                     "Subject: Daily digest\r\n",
                     "Precedence: bulk\r\n",
                     "Date: Tue, 01 Dec 2026 12:00:00 +0000\r\n",
-                    "Message-ID: <msg-13@digest.example>\r\n\r\n",
+                    "Message-ID: <msg-13@digest.example.invalid>\r\n\r\n",
                     "Top roles this week."
                 )
                 .as_bytes()
@@ -1740,7 +1740,7 @@ pub(crate) mod tests {
         );
         let t13 = synced
             .iter()
-            .find(|t| t.message_id.as_deref() == Some("<msg-13@digest.example>"))
+            .find(|t| t.message_id.as_deref() == Some("<msg-13@digest.example.invalid>"))
             .unwrap();
         assert!(!t13.needs_reply, "Precedence: bulk must not need reply");
 
@@ -1760,7 +1760,7 @@ pub(crate) mod tests {
             .append_draft(
                 &DraftMessage {
                     to: "recruiter@example.com".into(),
-                    subject: "Re: Interview\r\nBcc: evil@attacker.test — ÜTF8".into(),
+                    subject: "Re: Interview\r\nBcc: evil@attacker.invalid — ÜTF8".into(),
                     body: "Thursday 10am UTC works.\n".into(),
                     in_reply_to: Some("<msg-10@example.com>".into()),
                     references: None,

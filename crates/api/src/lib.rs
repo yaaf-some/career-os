@@ -938,14 +938,14 @@ mod tests {
             AppConfig {
                 scheduler_enabled: false,
                 static_dir: Some(dir.to_string_lossy().into_owned()),
-                allowed_auth_user: Some("owner@example.test".into()),
+                allowed_auth_user: Some("owner@example.invalid".into()),
                 auth_open: false,
                 ..AppConfig::default()
             },
         )
         .await;
         let client = crate::test_client();
-        let login = ("Tailscale-User-Login", "owner@example.test");
+        let login = ("Tailscale-User-Login", "owner@example.invalid");
 
         let check = |res: &reqwest::Response, policy: &str| {
             let h = res.headers();

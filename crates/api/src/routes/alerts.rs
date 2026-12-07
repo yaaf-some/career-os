@@ -368,7 +368,7 @@ mod tests {
             "https://192.168.1.4/x",
             "https://100.100.1.1/x",
             "https://push.example.com:8443/x",
-            "https://u:p@push.example.com/x",
+            "https://u:p@push.example.invalid/x",
             "not a url",
         ] {
             let err = subscribe_push(UserState(st.clone()), Json(request(endpoint)))
