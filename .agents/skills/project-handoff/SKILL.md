@@ -1,24 +1,20 @@
 ---
 name: project-handoff
-description: "Compress the session into project/STATE.md (<40 lines): current phase, in-flight tickets, the next concrete step, and only the gotchas still true."
+description: "Sync project/queue.json and project/INDEX.md with real disk/git/PR state at session end."
 user-invocable: true
 argument-hint: "[optional note on where you are pausing]"
 ---
 
 # project-handoff
 
-`STATE.md` is what a cold session reads second, after `AGENTS.md`. It is a snapshot, not a log.
+`project/queue.json` + `project/INDEX.md` are what a cold session reads after `AGENTS.md`. Facts on disk beat memory.
 
 ## Procedure
 
-1. **Read** the current `project/STATE.md`, `git status -sb`, `git branch --show-current`, and list
-   `project/tickets/*/` (open work) — never `project/archive/`.
-2. **Rewrite it in place**, under 40 lines:
-   - `Last updated` + branch.
-   - **Current phase** — one paragraph, which phase of the roadmap and what it means right now.
-   - **In flight** — ticket IDs with one line each, including uncommitted work (say which files).
-   - **Next** — the next three steps, in order, concrete.
-   - **Standing gotchas** — only the ones still true. Prune resolved ones; a stale gotcha costs more than a missing one.
-3. **Do not stuff knowledge here.** A durable decision goes to `docs/adr/`; a word goes to
-   `docs/glossary.md`; a procedure goes to a skill; the plan goes to `project/ROADMAP.md`.
-4. **Report** the new state in a few lines so the next session starts cold without re-reading the session.
+1. **Check reality:** `git status -sb`, `git branch --show-current`, open PRs (`gh pr list`), and `project/queue.json`.
+2. **Update `project/queue.json`:**
+   - Flip `passes: true` and `status: "done"` only for tasks whose `check.md` says `pass` and whose PR merged.
+   - Promote any task whose `depends_on` all have `passes: true` from `"blocked"` to `"ready"`.
+3. **Update `project/INDEX.md`** if the **Ready now** list changed (keep it under 35 lines).
+4. **Do not stuff knowledge here.** Durable decisions go to `docs/adr/`; subsystem docs to `docs/system/`; procedures to skills.
+5. **Report** what is in flight, what is ready next, and any uncommitted work in a few lines.

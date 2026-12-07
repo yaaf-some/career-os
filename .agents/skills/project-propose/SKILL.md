@@ -1,27 +1,25 @@
 ---
 name: project-propose
-description: "Turn an idea into a ticket folder: copy project/_template/, fill TICKET.md (and plan.md when it needs more than one session), then stop for owner approval before any code."
+description: "Turn an idea into a single-PR task folder: copy project/_template/, fill TASK.md + CONTEXT.md, register in queue.json, then stop for owner approval."
 user-invocable: true
-argument-hint: "[ticket id or short description]"
+argument-hint: "[task slug or short description]"
 ---
 
 # project-propose
 
-A ticket is a folder. This skill makes one.
+A task is a folder under `project/tasks/<slug>/`. One folder = one shippable PR slice.
 
 ## Procedure
 
-1. **Read the catalog, not the repo.** `project/STATE.md`, `project/ROADMAP.md`, and only the `docs/`
-   files the ticket touches (`docs/INDEX.md` tells you which).
-2. **Check for an existing ticket.** If `project/tickets/<ID>-<slug>/` exists, you are extending it, not
-   proposing a new one. If the work is already in `project/ROADMAP.md` under a different ID, use that ID.
-3. **Ground it in code.** Read the exact files the change touches. Never write a `TICKET.md` from memory.
-4. **Copy the template:** `cp -R project/_template project/tickets/<ID>-<slug>`.
-   - `TICKET.md`: why (three sentences), done-when (observable outcomes), where it lives (paths), verify
-     (one command), notes.
-   - `CONTEXT.md`: the exact inputs it may read, the paths it may touch, and the check. This is what keeps
-     the next session inside 8k tokens.
-   - `plan.md` only when it needs more than one session: ordered tasks, each with its own verify command.
+1. **Read the catalog, not the repo.** `project/INDEX.md`, `project/queue.json`, and only the `docs/`
+   files the change touches (`docs/INDEX.md` tells you which).
+2. **Check for an existing task.** If `project/tasks/<slug>/` or a matching `id` in `project/queue.json`
+   exists, extend it rather than duplicating.
+3. **Ground it in code.** Read the exact files the change touches. Never write a `TASK.md` from memory.
+4. **Copy the template:** `cp -R project/_template project/tasks/<slug>`.
+   - `TASK.md`: why (2–3 sentences), done-when (observable outcomes), verify (one exact command).
+   - `CONTEXT.md`: exact inputs it may read (stay under ~8k tokens), paths it may touch, and the check.
+   - If the idea needs multiple PRs, split it into chained slices with `depends_on` in `project/queue.json`.
 5. **Ask, if a decision is unclear.** One question at a time, with a recommended option. Decisions that
    cost money, touch keys, or change the live deploy are the owner's, always.
-6. **Stop.** Present the ticket in a few lines. Do not write code until the owner approves.
+6. **Stop.** Present the task in a few lines. Do not write code until the owner approves.

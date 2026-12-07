@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "fit-shadow-run",
+      "status": "ready",
+      "passes": false,
+      "depends_on": [],
+      "folder": "project/tasks/fit-shadow-run",
+      "verify": "cargo test --locked -p career-os-api fit",
+      "summary": "Run fit::assess() on new jobs in shadow mode and store per-job job_fit rows without changing job status."
+    },
+    {
+      "id": "fit-scheduler",
+      "status": "blocked",
+      "passes": false,
+      "depends_on": ["fit-shadow-run"],
+      "folder": "project/tasks/fit-scheduler",
+      "verify": "cargo test --locked -p career-os-api fit",
+      "summary": "Hourly fit batch, automatic zero-LLM rescore on config_hash/engine version change, and nightly replay check."
+    },
+    {
+      "id": "fit-picks-quality",
+      "status": "blocked",
+      "passes": false,
+      "depends_on": ["fit-scheduler"],
+      "folder": "project/tasks/fit-picks-quality",
+      "verify": "cargo test --locked -p career-os-api fit",
+      "summary": "Daily shortlist cap, DST-safe timezone boundary, and per-source quality counts."
+    },
+    {
+      "id": "fit-routes",
+      "status": "blocked",
+      "passes": false,
+      "depends_on": ["fit-picks-quality"],
+      "folder": "project/tasks/fit-routes",
+      "verify": "cargo test --locked -p career-os-api fit",
+      "summary": "Add routes/fit.rs endpoints (fit, rescore, reextract, preview, picks, sources) with utoipa OpenAPI schemas."
+    },
+    {
+      "id": "fit-bench",
+      "status": "ready",
+      "passes": false,
+      "depends_on": [],
+      "folder": "project/tasks/fit-bench",
+      "verify": "cargo test --locked -p career-os-api bench",
+      "summary": "Add --fit-config and --repeat N agreement/stability metrics to ai-bench."
+    },
+    {
+      "id": "fit-readers-ui",
+      "status": "blocked",
+      "passes": false,
+      "depends_on": ["fit-routes", "fit-bench"],
+      "folder": "project/tasks/fit-readers-ui",
+      "verify": "cargo test --locked && cd web && npm run typecheck && npm test && npm run build",
+      "summary": "Move API readers to one ranking expression (FIT_MODE=on uses fit_score) and wire web UI."
+    },
+    {
+      "id": "rust-scanner-cutover",
+      "status": "blocked",
+      "passes": false,
+      "depends_on": ["fit-readers-ui"],
+      "folder": "project/tasks/rust-scanner-cutover",
+      "verify": "cargo test --locked",
+      "summary": "Cut over scanning to the in-process Rust scanner and retire the Node scanner/ sidecar."
+    },
+    {
+      "id": "ai-discovery",
+      "status": "blocked",
+      "passes": false,
+      "depends_on": ["rust-scanner-cutover"],
+      "folder": "project/tasks/ai-discovery",
+      "verify": "cargo test --locked -p career-os-api discovery",
+      "summary": "Store fetched posting text and discovery hits behind the Rust posting guard."
+    },
+    {
+      "id": "tailnet-edge",
+      "status": "ready",
+      "passes": false,
+      "depends_on": [],
+      "folder": "project/tasks/tailnet-edge",
+      "verify": "cargo test --locked",
+      "summary": "Enforce tailnet-native TLS, loopback-only port, and forged-header verification (no Caddy)."
+    },
+    {
+      "id": "ai-bench-routing",
+      "status": "ready",
+      "passes": false,
+      "depends_on": [],
+      "folder": "project/tasks/ai-bench-routing",
+      "verify": "cargo test --locked -p career-os-api ai",
+      "summary": "Benchmark local models against a frozen golden set in DATA_DIR and record measured winners."
+    },
+    {
+      "id": "google-teardown",
+      "status": "ready",
+      "passes": false,
+      "depends_on": [],
+      "folder": "project/tasks/google-teardown",
+      "verify": "cargo test --locked",
+      "summary": "Remove the remaining Google paths and dead dependencies in crates/."
+    }
+  ]
+}
