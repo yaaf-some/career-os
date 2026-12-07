@@ -111,7 +111,7 @@ describe('live Today / Tracker / quick-add / sync', () => {
       if (url === '/api/today') return json(apiToday);
       if (url === '/api/tracker') return json(apiTracker);
       if (url === '/api/jobs')
-        return json({ ...apiToday.topMatches[0], id: 'new-job', triage_status: 'pending_scoring', tier1_score: null });
+        return json({ ...apiToday.topMatches[0], id: 'new-job', triage_status: 'pending_scoring', tier1_score: null, rank_score: null });
       return json({ error: 'not found', code: 'NOT_FOUND' }, 404);
     });
     expect((await careerApi.getToday()).unreadReplies).toHaveLength(1);

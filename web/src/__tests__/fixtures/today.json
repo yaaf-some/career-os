@@ -78,7 +78,8 @@
       "archived_at": null,
       "application_stage": null,
       "next_followup_at": null,
-      "tags_json": null
+      "tags_json": null,
+      "rank_score": 91.0
     }
   ],
   "triageWaiting": 2,

@@ -281,6 +281,19 @@ describe('live API job routes', () => {
     expect(titles).toEqual(['Staff Platform Engineer', 'Backend Engineer']);
   });
 
+  it('shows the score the API ranked by, and falls back to tier1 when it sends none', () => {
+    const job = apiList.jobs[0];
+    const [ranked, plain] = jobsListFromApi({
+      jobs: [
+        { ...job, tier1_score: 32, rank_score: 71 },
+        { ...job, id: 'job-plain', tier1_score: 32 },
+      ],
+      total: 2,
+    }).jobs;
+    expect(ranked.matchScore).toBe(71);
+    expect(plain.matchScore).toBe(32);
+  });
+
   it('maps 4-dimension breakdown and dealbreaker badge from tier1_json', () => {
     const job = apiList.jobs[0];
     const mapped = jobsListFromApi({
