@@ -5,12 +5,16 @@
 
 mod ashby;
 pub(crate) mod detail;
+/// Title, location and experience filter (Step 2 of rust-scanner-cutover).
+pub mod filter;
 mod greenhouse;
 pub(crate) mod html;
 pub mod http;
 mod jsonld;
 mod lever;
 mod paylocity;
+/// Sanitize, dedupe and filter pipeline over raw postings (Step 2).
+pub mod pipeline;
 /// Tier 0 integrity gate for fetched postings (Step 1 of rust-scanner-cutover).
 pub mod posting_guard;
 /// TEMPORARY: remove in EVO-9.
