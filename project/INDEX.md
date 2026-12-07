@@ -11,7 +11,7 @@ Work is organized as single-PR slices under `project/tasks/<slug>/`, following I
 
 ## Ready now
 
-- `fit-scheduler` — hourly fit batch, zero-LLM rescore & nightly replay (`crates/api/src/scheduler.rs`)
+- `fit-picks-quality` — daily shortlist cap (DST-safe) & per-source quality counts (`crates/api/src/fit/`)
 - `fit-bench` — agreement & stability metrics in `ai-bench`
 - `tailnet-edge` — native tailnet TLS & loopback-only port
 - `ai-bench-routing` — frozen golden set & local model routing bench

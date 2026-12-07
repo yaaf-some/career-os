@@ -12,16 +12,16 @@
     },
     {
       "id": "fit-scheduler",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": ["fit-shadow-run"],
-      "folder": "project/tasks/fit-scheduler",
+      "folder": "project/archive/tasks/fit-scheduler",
       "verify": "cargo test --locked -p career-os-api fit",
       "summary": "Hourly fit batch, automatic zero-LLM rescore on config_hash/engine version change, and nightly replay check."
     },
     {
       "id": "fit-picks-quality",
-      "status": "blocked",
+      "status": "ready",
       "passes": false,
       "depends_on": ["fit-scheduler"],
       "folder": "project/tasks/fit-picks-quality",
