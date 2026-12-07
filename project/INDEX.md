@@ -12,5 +12,4 @@ Work is organized as single-PR slices under `project/tasks/<slug>/`, following I
 ## Ready now
 
 - `rust-scanner-cutover` — cut over scanning to in-process Rust scanner & retire Node `scanner/` sidecar
-- `tailnet-edge` — native tailnet TLS & loopback-only port
 - `ai-bench-routing` — frozen golden set & local model routing bench
