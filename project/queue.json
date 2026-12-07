@@ -39,16 +39,16 @@
     },
     {
       "id": "fit-bench",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": [],
-      "folder": "project/tasks/fit-bench",
+      "folder": "project/archive/tasks/fit-bench",
       "verify": "cargo test --locked -p career-os-api bench",
       "summary": "Add --fit-config and --repeat N agreement/stability metrics to ai-bench."
     },
     {
       "id": "fit-readers-ui",
-      "status": "blocked",
+      "status": "ready",
       "passes": false,
       "depends_on": ["fit-routes", "fit-bench"],
       "folder": "project/tasks/fit-readers-ui",

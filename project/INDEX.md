@@ -11,7 +11,7 @@ Work is organized as single-PR slices under `project/tasks/<slug>/`, following I
 
 ## Ready now
 
-- `fit-bench` — agreement & stability metrics in `ai-bench`
+- `fit-readers-ui` — unified ranking expression & web UI (`crates/api/src/`, `web/src/`)
 - `tailnet-edge` — native tailnet TLS & loopback-only port
 - `ai-bench-routing` — frozen golden set & local model routing bench
 - `google-teardown` — remove remaining `google` references in Rust
