@@ -8,7 +8,7 @@
 |---|---|
 | Behaviour in the API | `docs/system/topology.md` (components, network) + `docs/trust.md` §3 |
 | Anything in the UI | `docs/ui-contract.md`, then `docs/design/` and `docs/system/web.md` |
-| Discovery | `docs/system/discovery.md` + `project/tickets/EVO-18-discovery/` |
+| Discovery | `docs/system/discovery.md` + `project/tasks/ai-discovery/` |
 | Job scanning or fetching | `docs/system/scanner.md` |
 | An AI call, prompt or model choice | `docs/system/ai-and-fit.md` + `docs/adr/ADR-007-local-only-ai.md` |
 | Auth, onboarding or secrets | `docs/system/auth-and-secrets.md` + `docs/adr/ADR-013-onboarding-and-secrets.md` |
