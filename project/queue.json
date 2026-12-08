@@ -57,16 +57,16 @@
     },
     {
       "id": "rust-scanner-cutover",
-      "status": "ready",
-      "passes": false,
+      "status": "done",
+      "passes": true,
       "depends_on": ["fit-readers-ui"],
-      "folder": "project/tasks/rust-scanner-cutover",
+      "folder": "project/archive/tasks/rust-scanner-cutover",
       "verify": "cargo test --locked",
       "summary": "Cut over scanning to the in-process Rust scanner and retire the Node scanner/ sidecar."
     },
     {
       "id": "ai-discovery",
-      "status": "blocked",
+      "status": "ready",
       "passes": false,
       "depends_on": ["rust-scanner-cutover"],
       "folder": "project/tasks/ai-discovery",
