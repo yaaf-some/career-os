@@ -39,7 +39,7 @@ describe('worker app', () => {
 
   it('serves health, identity and the SPA to the owner', async () => {
     const { authed } = await setup();
-    expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', environment: 'test' });
+    expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', service: 'career-os', version: 'workers', environment: 'test' });
     expect(await (await authed('/api/me')).json()).toEqual({ user: EMAIL });
     expect(await (await authed('/jobs/123')).text()).toContain('spa');
   });

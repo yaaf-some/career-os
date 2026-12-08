@@ -1,0 +1,107 @@
+import { Hono } from 'hono';
+import { z } from 'zod';
+import { auditStatement } from '../lib/audit';
+import { HttpError, newId, nowIso, parseBody } from '../lib/http';
+import type { AppBindings } from '../env';
+
+const STAGES = ['shortlisted', 'applied', 'recruiter', 'interviewing', 'offer', 'closed'] as const;
+
+const patchSchema = z.object({
+  jobId: z.string().min(1).max(64),
+  stage: z.enum(STAGES).optional(),
+  nextFollowUpAt: z.string().datetime({ offset: true }).nullable().optional(),
+  notes: z.string().max(10_000).optional(),
+});
+
+interface TrackerRow {
+  applicationId: string;
+  jobId: string;
+  company: string;
+  title: string;
+  stage: string;
+  matchScore: number | null;
+  nextFollowUpAt: string | null;
+  notes: string | null;
+  lastActivityAt: string;
+}
+
+async function listEntries(db: D1Database) {
+  const { results } = await db
+    .prepare(
+      `SELECT a.id AS applicationId, a.job_id AS jobId, j.company, j.title, a.stage,
+              j.fit_score AS matchScore, a.next_followup_at AS nextFollowUpAt,
+              a.notes, a.updated_at AS lastActivityAt
+       FROM applications a JOIN jobs j ON j.id = a.job_id
+       ORDER BY a.updated_at DESC, a.id`,
+    )
+    .all<TrackerRow>();
+  return {
+    entries: results.map((r) => ({
+      applicationId: r.applicationId,
+      jobId: r.jobId,
+      company: r.company,
+      title: r.title,
+      stage: r.stage,
+      matchScore: r.matchScore,
+      // Mail threads arrive with a later phase; the fields keep the web contract.
+      threadSubject: null,
+      threadCount: 0,
+      threadsNeedReply: false,
+      lastActivityAt: r.lastActivityAt,
+      nextFollowUpAt: r.nextFollowUpAt,
+      notes: r.notes ?? '',
+    })),
+  };
+}
+
+export const tracker = new Hono<AppBindings>();
+
+tracker.get('/tracker', async (c) => c.json(await listEntries(c.env.DB)));
+
+tracker.patch('/tracker', async (c) => {
+  const body = await parseBody(c, patchSchema);
+  const db = c.env.DB;
+  const current = await db
+    .prepare('SELECT id, stage, applied_at FROM applications WHERE job_id = ?')
+    .bind(body.jobId)
+    .first<{ id: string; stage: string; applied_at: string | null }>();
+  if (!current) throw new HttpError(404, 'no application for this job; shortlist it first', 'NOT_FOUND');
+
+  const sets: string[] = [];
+  const values: unknown[] = [];
+  if (body.stage !== undefined) {
+    sets.push('stage = ?');
+    values.push(body.stage);
+    if (body.stage === 'applied' && current.applied_at === null) {
+      sets.push('applied_at = ?');
+      values.push(nowIso());
+    }
+  }
+  if (body.nextFollowUpAt !== undefined) {
+    sets.push('next_followup_at = ?');
+    values.push(body.nextFollowUpAt);
+  }
+  if (body.notes !== undefined) {
+    sets.push('notes = ?');
+    values.push(body.notes);
+  }
+  if (sets.length > 0) {
+    sets.push('updated_at = ?');
+    values.push(nowIso());
+    const statements = [
+      db.prepare(`UPDATE applications SET ${sets.join(', ')} WHERE id = ?`).bind(...values, current.id),
+      auditStatement(db, c.get('user'), 'application.update', body.jobId, {
+        fields: Object.keys(body).filter((k) => k !== 'jobId'),
+      }),
+    ];
+    if (body.stage !== undefined && body.stage !== current.stage) {
+      statements.push(
+        db
+          .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
+          .bind(newId(), body.jobId, 'stage', current.stage, body.stage),
+      );
+    }
+    await db.batch(statements);
+  }
+  return c.json(await listEntries(db));
+});

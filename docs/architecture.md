@@ -30,6 +30,22 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 4. `/api/*` is handled by routes; anything else is served from static assets with SPA fallback.
 5. Security headers are applied on the way out; API responses are `no-store`.
 
+## API (phase 2)
+
+All routes sit behind the Access check. Writes also need the `X-CareerOS-Client: web` header (a cheap CSRF guard: cross-site forms cannot set it, and CORS is never enabled). Bodies are validated with zod, capped at 64 KiB, and errors are `{error, code}`.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/jobs`, `POST /api/jobs` | Paged list ranked by score; quick-add with canonical-URL dedupe |
+| `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | Detail; set the posting text |
+| `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application |
+| `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes |
+| `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
+| `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |
+| `GET /api/today`, `GET /api/sync-runs` | Dashboard data; run history |
+
+Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. `POST /api/sources/scan` returns 501 until discovery (phase 3). Routes for AI, tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
+
 ## Free-tier budget
 
 | Limit | Effect on design |

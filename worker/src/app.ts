@@ -1,7 +1,15 @@
 import { Hono } from 'hono';
 import type { JWTVerifyGetKey } from 'jose';
 import { ACCESS_JWT_HEADER, verifyAccess } from './access';
+import { requireClientHeader } from './csrf';
 import type { AppBindings } from './env';
+import { HttpError } from './lib/http';
+import { jobs } from './routes/jobs';
+import { runs } from './routes/runs';
+import { settings } from './routes/settings';
+import { sources } from './routes/sources';
+import { today } from './routes/today';
+import { tracker } from './routes/tracker';
 import { securityHeaders } from './security';
 
 export interface AppOptions {
@@ -33,7 +41,7 @@ export function createApp(options: AppOptions = {}) {
     await next();
   });
 
-  app.get('/healthz', (c) => c.json({ status: 'ok', environment: c.env.ENVIRONMENT }));
+  app.get('/healthz', (c) => c.json({ status: 'ok', service: 'career-os', version: 'workers', environment: c.env.ENVIRONMENT }));
 
   app.get('/readyz', async (c) => {
     try {
@@ -45,16 +53,27 @@ export function createApp(options: AppOptions = {}) {
     }
   });
 
-  app.get('/api/me', (c) => c.json({ user: c.get('user') }));
-
-  app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
+  const api = new Hono<AppBindings>();
+  api.use('*', requireClientHeader);
+  api.get('/me', (c) => c.json({ user: c.get('user') }));
+  api.route('/', jobs);
+  api.route('/', tracker);
+  api.route('/', sources);
+  api.route('/', settings);
+  api.route('/', today);
+  api.route('/', runs);
+  api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
+  app.route('/api', api);
 
   // Anything else is the SPA / static assets.
   app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));
 
   app.onError((err, c) => {
+    if (err instanceof HttpError) {
+      return c.json({ error: err.message, code: err.code }, err.status);
+    }
     console.error(JSON.stringify({ event: 'unhandled', message: String(err) }));
-    return c.json({ error: 'internal error' }, 500);
+    return c.json({ error: 'internal error', code: 'INTERNAL' }, 500);
   });
 
   return app;
