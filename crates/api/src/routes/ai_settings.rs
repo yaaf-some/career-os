@@ -11,7 +11,8 @@ use utoipa::ToSchema;
 
 use crate::{
     ai::{
-        live::active_ai,
+        anthropic::{check_key_shape, is_allowed_model, ANTHROPIC_MODELS},
+        anthropic_settings::{self as anth, rebuild_active, AnthropicResponse},
         settings::{self, AiLocalSettings, ConnectionReport, SettingsSource},
     },
     config::AppConfig,
@@ -116,7 +117,7 @@ pub async fn put_ai_settings(
     refuse_in_demo(&state.config)?;
     let saved = checked(&body)?;
     settings::save(&state.pool, &saved).await?;
-    state.ai.replace(active_ai(&state.config, Some(&saved)));
+    rebuild_active(&state).await?;
     Ok(Json(current_settings(&state).await?))
 }
 
@@ -134,8 +135,113 @@ pub async fn delete_ai_settings(
     _unlocked: Unlocked,
 ) -> Result<Json<AiSettingsResponse>, AppError> {
     settings::clear(&state.pool).await?;
-    state.ai.replace(active_ai(&state.config, None));
+    rebuild_active(&state).await?;
     Ok(Json(current_settings(&state).await?))
+}
+
+/// The body for the Anthropic opt-in. `provider` is `local` or `anthropic`.
+/// `apiKey` is write-only: it is sealed on save and never returned.
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AnthropicBody {
+    pub provider: String,
+    /// One of the allow-listed Anthropic models. Required for `anthropic`.
+    pub model: Option<String>,
+    /// Sets or replaces the key. Omit to keep the stored key.
+    pub api_key: Option<String>,
+    /// The user has read the warning. Required for `anthropic`.
+    pub confirm: Option<bool>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/ai/anthropic",
+    responses((status = 200, description = "The provider choice, the allowed models, whether a key is set, the confirmation time and what is sent", body = AnthropicResponse)),
+    tag = "ai"
+)]
+pub async fn get_anthropic(
+    UserState(state): UserState,
+) -> Result<Json<AnthropicResponse>, AppError> {
+    Ok(Json(anth::current(&state).await?))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/ai/anthropic",
+    request_body = AnthropicBody,
+    responses(
+        (status = 200, description = "Saved. Anthropic is in use only when `inUse` is true", body = AnthropicResponse),
+        (status = 400, description = "Missing confirmation, model not allowed, or a key that is not shaped like one", body = ErrorResponse),
+        (status = 401, description = "Locked", body = ErrorResponse)
+    ),
+    tag = "ai"
+)]
+pub async fn put_anthropic(
+    UserState(state): UserState,
+    _unlocked: Unlocked,
+    Json(body): Json<AnthropicBody>,
+) -> Result<Json<AnthropicResponse>, AppError> {
+    refuse_in_demo(&state.config)?;
+    match body.provider.as_str() {
+        "local" => anth::choose_local(&state.pool).await?,
+        "anthropic" => {
+            if body.confirm != Some(true) {
+                return Err(AppError::BadRequest(
+                    "Read the warning and confirm before Anthropic is turned on.".into(),
+                ));
+            }
+            let model = body.model.as_deref().unwrap_or("").trim();
+            if !is_allowed_model(model) {
+                return Err(AppError::BadRequest(format!(
+                    "Choose one of the allowed Anthropic models: {}.",
+                    ANTHROPIC_MODELS.join(", ")
+                )));
+            }
+            let new_key = body
+                .api_key
+                .as_deref()
+                .map(str::trim)
+                .filter(|k| !k.is_empty());
+            if let Some(key) = new_key {
+                check_key_shape(key).map_err(AppError::BadRequest)?;
+            } else if anth::load(&state.pool)
+                .await?
+                .and_then(|s| s.key_ciphertext)
+                .is_none()
+            {
+                return Err(AppError::BadRequest(
+                    "Enter an Anthropic API key first.".into(),
+                ));
+            }
+            let cipher = state.secrets.cipher_or_create()?;
+            anth::choose_anthropic(&state.pool, &cipher, model, new_key).await?;
+        }
+        _ => {
+            return Err(AppError::BadRequest(
+                "Provider must be local or anthropic.".into(),
+            ))
+        }
+    }
+    rebuild_active(&state).await?;
+    Ok(Json(anth::current(&state).await?))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/ai/anthropic",
+    responses(
+        (status = 200, description = "Forgotten: the key, the model and the confirmation are removed. Local is used.", body = AnthropicResponse),
+        (status = 401, description = "Locked", body = ErrorResponse)
+    ),
+    tag = "ai"
+)]
+pub async fn delete_anthropic(
+    UserState(state): UserState,
+    _unlocked: Unlocked,
+) -> Result<Json<AnthropicResponse>, AppError> {
+    anth::forget(&state.pool).await?;
+    rebuild_active(&state).await?;
+    Ok(Json(anth::current(&state).await?))
 }
 
 #[utoipa::path(
@@ -169,10 +275,24 @@ pub fn router() -> axum::Router<AppState> {
             "/api/ai/settings/test",
             axum::routing::post(test_ai_settings),
         )
+        .route(
+            "/api/ai/anthropic",
+            axum::routing::get(get_anthropic)
+                .put(put_anthropic)
+                .delete(delete_anthropic),
+        )
 }
 
 #[derive(utoipa::OpenApi)]
-#[openapi(paths(get_ai_settings, put_ai_settings, delete_ai_settings, test_ai_settings))]
+#[openapi(paths(
+    get_ai_settings,
+    put_ai_settings,
+    delete_ai_settings,
+    test_ai_settings,
+    get_anthropic,
+    put_anthropic,
+    delete_anthropic
+))]
 pub struct Doc;
 
 #[cfg(test)]
@@ -182,6 +302,76 @@ mod tests {
 
     fn unlocked() -> Unlocked {
         Unlocked { seconds_left: 900 }
+    }
+
+    fn anth_body(
+        provider: &str,
+        model: Option<&str>,
+        key: Option<&str>,
+        confirm: Option<bool>,
+    ) -> Json<AnthropicBody> {
+        Json(AnthropicBody {
+            provider: provider.into(),
+            model: model.map(str::to_string),
+            api_key: key.map(str::to_string),
+            confirm,
+        })
+    }
+
+    #[tokio::test]
+    async fn anthropic_needs_confirmation_an_allowed_model_and_a_key_and_never_returns_the_key() {
+        const KEY: &str = "sk-ant-FAKE-ROUTE-0000";
+        let state = state_with(AppConfig::default()).await;
+        let refused = |r: Result<Json<AnthropicResponse>, AppError>| r.is_err();
+
+        // No confirmation: refused, nothing stored.
+        assert!(refused(
+            put_anthropic(
+                UserState(state.clone()),
+                unlocked(),
+                anth_body("anthropic", Some("claude-haiku-5-5"), Some(KEY), None)
+            )
+            .await
+        ));
+        // Off-list or cloud model: refused.
+        assert!(refused(
+            put_anthropic(
+                UserState(state.clone()),
+                unlocked(),
+                anth_body("anthropic", Some("qwen3:cloud"), Some(KEY), Some(true))
+            )
+            .await
+        ));
+        // No key yet: refused.
+        assert!(refused(
+            put_anthropic(
+                UserState(state.clone()),
+                unlocked(),
+                anth_body("anthropic", Some("claude-haiku-5-5"), None, Some(true))
+            )
+            .await
+        ));
+        // Confirmed, allowed model, key: saved. The response holds no key.
+        let Json(ok) = put_anthropic(
+            UserState(state.clone()),
+            unlocked(),
+            anth_body("anthropic", Some("claude-haiku-5-5"), Some(KEY), Some(true)),
+        )
+        .await
+        .unwrap();
+        assert_eq!(ok.provider, "anthropic");
+        assert!(ok.key_set && ok.confirmed_at.is_some());
+        assert!(!serde_json::to_string(&ok).unwrap().contains("sk-ant"));
+        // The stored key opens and the choice is confirmed: Anthropic is in use now.
+        assert!(ok.in_use);
+        assert_eq!(state.ai.provider().name(), "anthropic");
+
+        let Json(gone) = delete_anthropic(UserState(state.clone()), unlocked())
+            .await
+            .unwrap();
+        assert_eq!(gone.provider, "local");
+        assert!(!gone.key_set && gone.confirmed_at.is_none());
+        assert_ne!(state.ai.provider().name(), "anthropic");
     }
 
     fn body(provider: &str, url: &str, model: &str) -> Json<AiSettingsBody> {

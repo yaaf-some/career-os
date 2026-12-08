@@ -16,6 +16,8 @@ use utoipa::ToSchema;
 
 use crate::config::AppConfig;
 
+pub mod anthropic;
+pub mod anthropic_settings;
 mod claims;
 pub mod engine;
 pub mod extract;

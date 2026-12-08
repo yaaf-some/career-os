@@ -1,6 +1,6 @@
 # ADR-016: Anthropic as an opt-in AI provider
 
-- **Status:** Proposed (2026-12-08). Amends [ADR-007](ADR-007-local-only-ai.md). Nothing in this ADR is implemented until the owner accepts it.
+- **Status:** Accepted (2026-12-08). Amends [ADR-007](ADR-007-local-only-ai.md). Implementation follows in the `ai-anthropic-opt-in` change.
 - **Owner:** Yaaf.
 
 ## Context

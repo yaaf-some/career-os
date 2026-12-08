@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { AiServerCard } from './AiServerCard';
+import { AnthropicCard } from './AnthropicCard';
 import { AlertsCard } from './AlertsCard';
 import { CaldavCard } from './CaldavCard';
 import { MailCard } from './MailCard';
@@ -25,6 +26,7 @@ export const CONNECTION_CARDS: readonly ConnectionCardEntry[] = [
   { id: 'settings-account', Component: AccountCard },
   { id: 'settings-caldav', Component: CaldavCard },
   { id: 'settings-ai-server', Component: AiServerCard },
+  { id: 'settings-ai-anthropic', Component: AnthropicCard },
   { id: 'settings-mail-alerts', Component: MailAlertsCards },
 ];
 

@@ -32,6 +32,7 @@ export function formatDuration(ms: number | null): string {
 export function serverKindName(provider: string): string {
   if (provider === 'ollama') return 'Ollama server';
   if (provider === 'llamacpp') return 'llama.cpp server';
+  if (provider === 'anthropic') return 'Anthropic API';
   return 'local model server';
 }
 
