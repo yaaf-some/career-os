@@ -1,6 +1,6 @@
 # ADR-006: In-process Rust scanner
 
-**Status:** Accepted (2026-11-30, EVO-7). The module is built but not wired in. EVO-8 switches scans to it, and EVO-9 removes the sidecar. Until then [ADR-001](ADR-001-architecture.md) describes what runs.
+**Status:** Implemented (2026-12-08, `rust-scanner-cutover` — replaces the Node `scanner` sidecar from [ADR-001](ADR-001-architecture.md)).
 
 ## Context
 

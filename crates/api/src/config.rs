@@ -51,9 +51,6 @@ pub struct AppConfig {
     pub discovery: DiscoveryRunConfig,
     /// Fit engine run settings (EVO-11): `FIT_MODE` and `FIT_BATCH_SIZE`.
     pub fit: FitRunConfig,
-    /// Scanner sidecar base URL (`SCANNER_URL`, e.g. `http://scanner:8081`).
-    /// ATS scans go through it so its title/location/experience filters apply.
-    pub scanner_url: Option<String>,
 
     // ---- Radicale CalDAV (EVO-26) ----
     pub caldav: CaldavConfig,
@@ -1101,7 +1098,6 @@ impl Default for AppConfig {
             ai_local: LocalAiConfig::default(),
             discovery: DiscoveryRunConfig::default(),
             fit: FitRunConfig::default(),
-            scanner_url: None,
             caldav: CaldavConfig::default(),
             imap: ImapConfig::default(),
             web_push: WebPushConfig::default(),
@@ -1157,7 +1153,6 @@ impl AppConfig {
             ai_local: LocalAiConfig::from_env(),
             discovery: DiscoveryRunConfig::from_env(),
             fit: FitRunConfig::from_env(),
-            scanner_url: env_non_empty("SCANNER_URL"),
             caldav: CaldavConfig::from_env(),
             imap: ImapConfig::from_env(),
             web_push,

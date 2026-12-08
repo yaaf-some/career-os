@@ -13,9 +13,10 @@ use utoipa::ToSchema;
 use crate::{
     db::{new_id, now_iso},
     error::AppError,
-    integrations::scanner::{
-        canonicalize_url_key, scan_via_sidecar, ScannedJob, SidecarAshby, SidecarScanResponse,
-        SidecarSource,
+    integrations::scanner::ScannedJob,
+    scanner::{
+        pipeline::{process_raw_jobs, resolve_filter_options, Accepted, RawPosting},
+        Source,
     },
     state::AppState,
 };
@@ -96,42 +97,25 @@ impl SourceRecord {
         self
     }
 
-    pub(crate) fn sidecar_entry(&self) -> SidecarSource {
-        let mut entry =
-            SidecarSource::new(&self.company, &self.careers_url, &self.provider).with_ref(&self.id);
-        if self.ashby_embed {
-            if let Some(ashby) =
-                ashby_embed_options(&self.provider, &self.careers_url, self.board_id.as_deref())
-            {
-                entry.provider = Some("ashby".into());
-                entry.ashby = Some(ashby);
-            }
+    pub(crate) fn board_source(&self) -> Source {
+        Source {
+            id: self.id.clone(),
+            company: self.company.clone(),
+            provider: self.provider.clone(),
+            careers_url: self.careers_url.clone(),
+            board_id: self.board_id.clone(),
         }
-        entry
     }
 }
 
-/// The embed settings for a source, or `None` when it is not an Ashby board the
-/// scanner could name.
-fn ashby_embed_options(
-    provider: &str,
-    careers_url: &str,
-    board_id: Option<&str>,
-) -> Option<SidecarAshby> {
+fn supports_ashby_embed(provider: &str, careers_url: &str, board_id: Option<&str>) -> bool {
     let is_ashby = provider.eq_ignore_ascii_case("ashby");
     if board_link::ashby_slug_from_url(careers_url).is_some() {
-        // The scanner reads the board name from the address itself.
         let auto = provider.eq_ignore_ascii_case("auto") || provider.eq_ignore_ascii_case("custom");
-        return (is_ashby || auto).then_some(SidecarAshby {
-            embed: true,
-            board: None,
-        });
+        return is_ashby || auto;
     }
-    let board = board_id.map(str::trim).filter(|b| board_link::is_slug(b))?;
-    is_ashby.then(|| SidecarAshby {
-        embed: true,
-        board: Some(board.to_string()),
-    })
+    let has_board = board_id.map(str::trim).is_some_and(board_link::is_slug);
+    is_ashby && has_board
 }
 
 const SOURCE_SELECT: &str = r#"
@@ -324,7 +308,7 @@ pub async fn create_source(
         .and_then(|b| clean_board_id(b).ok().flatten());
     let notes = req.notes.as_deref().map(clean_notes).transpose()?.flatten();
     let ashby_embed = req.ashby_embed.unwrap_or(false);
-    if ashby_embed && ashby_embed_options(&provider, &careers_url, board_id.as_deref()).is_none() {
+    if ashby_embed && !supports_ashby_embed(&provider, &careers_url, board_id.as_deref()) {
         return Err(AppError::BadRequest(NOT_AN_ASHBY_BOARD.into()));
     }
 
@@ -401,12 +385,11 @@ pub async fn update_source(
     };
     let ashby_embed = req.ashby_embed.unwrap_or(current.ashby_embed && !rebound);
     if ashby_embed
-        && ashby_embed_options(
+        && !supports_ashby_embed(
             provider.as_deref().unwrap_or(&current.provider),
             careers_url.as_deref().unwrap_or(&current.careers_url),
             board_id.as_deref(),
         )
-        .is_none()
     {
         return Err(AppError::BadRequest(NOT_AN_ASHBY_BOARD.into()));
     }
@@ -522,12 +505,7 @@ pub async fn run_ats_scan(
     .execute(&state.pool)
     .await?;
 
-    let Some(sidecar_url) = state.config.scanner_url.as_deref() else {
-        let msg = "SCANNER_URL is not set; ATS scans need the scanner sidecar's filters";
-        fail_run(state, &sync_run_id, msg).await?;
-        return Err(AppError::ServiceUnavailable(msg.into()));
-    };
-    let totals = match scan_sources_filtered(state, &sources, sidecar_url).await {
+    let totals = match scan_sources_filtered(state, &sources).await {
         Ok(totals) => totals,
         Err(err) => {
             // The run and each source say what happened instead of staying "running".
@@ -653,36 +631,63 @@ impl<'a> Attribution<'a> {
     }
 }
 
-/// Scans all given sources through the scanner sidecar in one request.
+/// Scans all given sources through the in-process Rust scanner and pipeline.
 /// Accepted postings are ingested; rejected ones are recorded in
 /// `filtered_audit` with the filter's reason; each source keeps its counts or
 /// its fetch error.
 async fn scan_sources_filtered(
     state: &AppState,
     sources: &[SourceRecord],
-    sidecar_url: &str,
 ) -> Result<ScanTotals, AppError> {
-    let entries: Vec<SidecarSource> = sources.iter().map(SourceRecord::sidecar_entry).collect();
+    let board_sources: Vec<Source> = sources.iter().map(SourceRecord::board_source).collect();
+    let board_results = state.board_scanner.scan_boards(board_sources).await;
+
+    let mut raw_postings = Vec::new();
+    let mut failed: HashMap<usize, String> = HashMap::new();
+    for (i, res) in board_results.into_iter().enumerate() {
+        match res.postings {
+            Ok(postings) => {
+                for p in postings {
+                    raw_postings.push(RawPosting {
+                        url: Some(p.job.url),
+                        title: Some(p.job.title),
+                        company: Some(p.job.company),
+                        location: p.job.location,
+                        jd_text: p.job.jd_text,
+                        posted_at: p.job.posted_at,
+                        workplace_type: p.job.workplace_type,
+                        source_type: Some(p.job.source_type),
+                        source_ref: Some(res.source_id.clone()),
+                        ..Default::default()
+                    });
+                }
+            }
+            Err(err) => {
+                failed.insert(i, short_error(&err.to_string()));
+            }
+        }
+    }
+
     let profile = crate::profile::load_effective_profile(&state.pool, &state.config.data_dir).await;
     let portals_config = profile.to_portals_config(MAX_POSTING_AGE_DAYS);
-    let SidecarScanResponse {
-        accepted,
-        rejected,
-        errors,
-    } = scan_via_sidecar(state.scanner.http(), sidecar_url, &entries, portals_config).await?;
+    let opts = resolve_filter_options(&portals_config);
+    let processed = process_raw_jobs(&raw_postings, &opts);
 
     let attribution = Attribution::new(sources);
-    let fetched = (accepted.len() + rejected.len()) as i64;
-    let filtered = rejected.len() as i64;
-    let errored = errors.len() as i64;
+    let fetched = (processed.accepted.len() + processed.rejected.len()) as i64;
+    let filtered = processed.rejected.len() as i64;
+    let errored = failed.len() as i64;
     let mut counts = vec![ScanCounts::default(); sources.len()];
 
     // Ingest per source so jobs keep their source_id. Job boards that report
     // the employer's name may match no source.
     let mut grouped: HashMap<Option<usize>, Vec<ScannedJob>> = Default::default();
-    for job in accepted {
+    for job in processed.accepted {
         let at = attribution.find(job.source_ref.as_deref(), &job.company);
-        grouped.entry(at).or_default().push(job.into_scanned());
+        grouped
+            .entry(at)
+            .or_default()
+            .push(accepted_to_scanned(job));
     }
     let mut ingested = 0_i64;
     for (at, jobs) in &grouped {
@@ -696,7 +701,7 @@ async fn scan_sources_filtered(
         }
     }
 
-    for r in &rejected {
+    for r in &processed.rejected {
         if let Some(i) = attribution.find(r.source_ref.as_deref(), &r.company) {
             counts[i].fetched += 1;
             counts[i].filtered += 1;
@@ -708,24 +713,18 @@ async fn scan_sources_filtered(
             "#,
         )
         .bind(new_id())
-        .bind(canonicalize_url_key(&r.url))
+        .bind(&r.canonical_key)
         .bind(&r.url)
         .bind(&r.company)
         .bind(&r.title)
         .bind(&r.location)
         .bind(&r.reason_code)
         .bind(&r.reason_detail)
-        .bind(r.db_source_type())
+        .bind(&r.source_type)
         .execute(&state.pool)
         .await?;
     }
 
-    let mut failed: HashMap<usize, String> = HashMap::new();
-    for e in errors {
-        if let Some(i) = attribution.find(e.source_ref.as_deref(), &e.target) {
-            failed.insert(i, short_error(&e.error));
-        }
-    }
     let mut by_source = Vec::with_capacity(sources.len());
     for (i, src) in sources.iter().enumerate() {
         let error = failed.remove(&i);
@@ -745,6 +744,27 @@ async fn scan_sources_filtered(
         filtered,
         errored,
     })
+}
+
+fn accepted_to_scanned(job: Accepted) -> ScannedJob {
+    let guard_flags_json = job
+        .guard
+        .flags
+        .flagged
+        .then(|| serde_json::to_string(&job.guard.flags).ok())
+        .flatten();
+    ScannedJob {
+        canonical_key: job.canonical_key,
+        url: job.url,
+        company: job.company,
+        title: job.title,
+        location: job.location,
+        workplace_type: Some(job.workplace_type),
+        posted_at: job.posted_at,
+        source_type: job.source_type,
+        jd_text: job.jd_text,
+        guard_flags_json,
+    }
 }
 
 pub fn router() -> axum::Router<AppState> {
@@ -788,50 +808,53 @@ pub fn router() -> axum::Router<AppState> {
 pub struct Doc;
 
 #[cfg(test)]
-mod sidecar_tests {
-    use std::sync::{Arc, Mutex};
+mod scanner_tests {
+    use std::sync::Arc;
 
-    use axum::{routing::post, Router};
+    use axum::{http::StatusCode, routing::get, Router};
     use tokio::net::TcpListener;
 
     use super::*;
-    use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool};
+    use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool, scanner::Scanner};
 
-    async fn fake_sidecar() -> (String, Arc<Mutex<Option<serde_json::Value>>>) {
-        let seen: Arc<Mutex<Option<serde_json::Value>>> = Arc::default();
-        let log = seen.clone();
-        let app = Router::new().route(
-            "/scan/ats",
-            post(move |Json(body): Json<serde_json::Value>| {
-                let log = log.clone();
-                async move {
-                    *log.lock().unwrap() = Some(body);
+    async fn fake_boards() -> String {
+        let app = Router::new()
+            .route(
+                "/gh/acme/jobs",
+                get(|| async {
                     Json(serde_json::json!({
-                        "accepted": [{
-                            "canonicalKey": "x", "url": "https://jobs.example.com/acme/1",
-                            "company": "Acme", "title": "Senior Platform Engineer",
-                            "location": "Remote, US", "workplaceType": "remote",
-                            "postedAt": "2026-11-20T00:00:00Z", "sourceType": "ats_board",
-                            "jdText": "Run the platform."
-                        }],
-                        "rejected": [{
-                            "canonicalKey": "y", "url": "https://jobs.example.com/acme/2",
-                            "company": "Acme", "title": "Account Executive", "location": "Remote, US",
-                            "reasonCode": "TITLE_NOT_TARGET", "reasonDetail": "not a target title",
-                            "sourceType": "ats_board"
-                        }],
-                        "errors": [{ "target": "Globex", "error": "HTTP 404" }]
+                        "jobs": [
+                            {
+                                "id": 1,
+                                "title": "Senior Platform Engineer",
+                                "absolute_url": "https://jobs.example.com/acme/1",
+                                "location": { "name": "Remote, US" },
+                                "updated_at": "2026-12-01T00:00:00Z",
+                                "content": "<p>Run the platform.</p>"
+                            },
+                            {
+                                "id": 2,
+                                "title": "Account Executive",
+                                "absolute_url": "https://jobs.example.com/acme/2",
+                                "location": { "name": "Remote, US" },
+                                "updated_at": "2026-12-01T00:00:00Z",
+                                "content": "<p>Sell things.</p>"
+                            }
+                        ]
                     }))
-                }
-            }),
-        );
+                }),
+            )
+            .route(
+                "/paylocity/Recruiting/Jobs/All/x",
+                get(|| async { StatusCode::NOT_FOUND }),
+            );
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        (format!("http://{addr}"), seen)
+        format!("http://{addr}")
     }
 
-    async fn state(scanner_url: Option<String>) -> AppState {
+    async fn state(base: &str) -> AppState {
         let pool = init_pool("sqlite::memory:").await.unwrap();
         sqlx::query(
             "INSERT INTO sources (id, company, provider, careers_url, board_id, enabled) VALUES
@@ -842,21 +865,22 @@ mod sidecar_tests {
         .execute(&pool)
         .await
         .unwrap();
-        AppState::for_test(
+        let mut st = AppState::for_test(
             pool,
             AppConfig {
                 scheduler_enabled: false,
-                scanner_url,
                 ..AppConfig::default()
             },
             Arc::new(MockAiProvider),
-        )
+        );
+        st.board_scanner = Scanner::local(base);
+        st
     }
 
     #[tokio::test]
-    async fn scan_goes_through_sidecar_filters() {
-        let (url, seen) = fake_sidecar().await;
-        let st = state(Some(url)).await;
+    async fn scan_goes_through_in_process_filters() {
+        let base = fake_boards().await;
+        let st = state(&base).await;
         let out = run_ats_scan(&st, None).await.unwrap();
         assert_eq!(out.sources_scanned, 2); // disabled source not sent
         assert_eq!(
@@ -868,12 +892,6 @@ mod sidecar_tests {
             ),
             (2, 1, 1, 1)
         );
-
-        let body = seen.lock().unwrap().clone().unwrap();
-        assert_eq!(body["portalsConfig"]["max_posting_age_days"], 45);
-        assert_eq!(body["sources"][0]["provider"], "greenhouse");
-        // Unknown provider names are left for the sidecar to auto-detect.
-        assert!(body["sources"][1].get("provider").is_none());
 
         let (title, source_id, src_type): (String, Option<String>, String) =
             sqlx::query_as("SELECT title, source_id, source_type FROM jobs")
@@ -887,7 +905,7 @@ mod sidecar_tests {
             .fetch_one(&st.pool)
             .await
             .unwrap();
-        assert_eq!(reason, "TITLE_NOT_TARGET");
+        assert_eq!(reason, "TITLE_EXCLUDED_DOMAIN");
         let errs: Vec<(String, Option<String>)> =
             sqlx::query_as("SELECT id, last_error FROM sources WHERE enabled = 1 ORDER BY id")
                 .fetch_all(&st.pool)
@@ -911,44 +929,33 @@ mod sidecar_tests {
     }
 
     #[tokio::test]
-    async fn scan_without_sidecar_refuses_instead_of_ingesting_unfiltered() {
-        let st = state(None).await;
-        let err = run_ats_scan(&st, None).await.unwrap_err();
-        assert_eq!(err.status_and_code().1, "SERVICE_UNAVAILABLE");
-        let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
-            .fetch_one(&st.pool)
-            .await
-            .unwrap();
-        assert_eq!(jobs, 0);
-    }
-
-    #[tokio::test]
-    async fn scan_forwards_profile_scanner_filters_to_sidecar() {
+    async fn scan_applies_profile_scanner_filters() {
         let dir = std::env::temp_dir().join(format!("sources-profile-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(dir.join("profile")).unwrap();
         std::fs::write(
             dir.join("profile/targeting.yml"),
-            "schema_version: 1\nstatus: verified\nscanner_filters:\n  max_yoe: 3\n  max_posting_age_days: 30\n  excluded_domains:\n    - \"Aerospace\"\n",
+            "schema_version: 1
+status: verified
+scanner_filters:
+  max_yoe: 3
+  max_posting_age_days: 30
+  excluded_domains:
+    - \"Platform\"
+",
         )
         .unwrap();
 
-        let (url, seen) = fake_sidecar().await;
-        let mut st = state(Some(url)).await;
+        let base = fake_boards().await;
+        let mut st = state(&base).await;
         st.config = Arc::new(AppConfig {
             scheduler_enabled: false,
-            scanner_url: st.config.scanner_url.clone(),
             data_dir: dir.clone(),
             ..AppConfig::default()
         });
 
-        let _ = run_ats_scan(&st, None).await.unwrap();
-        let body = seen.lock().unwrap().clone().unwrap();
-        assert_eq!(body["portalsConfig"]["max_posting_age_days"], 30);
-        assert_eq!(body["portalsConfig"]["scanner_filters"]["max_yoe"], 3);
-        assert_eq!(
-            body["portalsConfig"]["scanner_filters"]["excluded_domains"][0],
-            "Aerospace"
-        );
+        let out = run_ats_scan(&st, None).await.unwrap();
+        assert_eq!(out.items_ingested, 0);
+        assert_eq!(out.items_filtered, 2);
         let _ = std::fs::remove_dir_all(dir);
     }
 }

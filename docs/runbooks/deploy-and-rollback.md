@@ -48,21 +48,20 @@ What `scripts/deploy.sh` executes internally:
 2. `check_checkout`: verifies `HEAD` is `main`, working tree is clean, fast-forwards to `origin/main`, and re-execs itself once if `scripts/deploy.sh` or `scripts/lib/*.sh` changed.
 3. Acquires `~/.career-os-ci/lock`.
 4. `run_backup`: runs `scripts/backup-db.sh` and verifies `backup ok: <file>`.
-5. `tag_running`: tags running `app` and `scanner` images as `career-os-<svc>:rollback` and `career-os-<svc>:rollback-pre-<slug>`.
-6. `build_images`: runs `nice -n 10 docker compose -p career-os build app scanner` (`pull_policy: never`).
-7. Recreates with `docker compose -p career-os up -d --no-deps --force-recreate app scanner`.
+5. `tag_running`: tags running `app` image as `career-os-app:rollback` and `career-os-app:rollback-pre-<slug>`.
+6. `build_images`: runs `nice -n 10 docker compose -p career-os build app` (`pull_policy: never`).
+7. Recreates with `docker compose -p career-os up -d --no-deps --force-recreate app`.
 8. `wait_all`: checks container image ID equals built image ID, container health is `healthy`, and `http://127.0.0.1:8080/readyz` returns `200`.
-9. On failure, `roll_back` automatically retags `:rollback` back to the compose image names, recreates `app` and `scanner`, and exits non-zero.
+9. On failure, `roll_back` automatically retags `:rollback` back to the compose image name, recreates `app`, and exits non-zero.
 
-- **Expected output:** `deployed git <sha> to project career-os`, equal image IDs for `app` and `scanner`, `backup: <path>`, and `deploy.sh exit 0`.
+- **Expected output:** `deployed git <sha> to project career-os`, equal image ID for `app`, `backup: <path>`, and `deploy.sh exit 0`.
 - **Status:** UNVERIFIED (not executed against live stack in this run; automated test suite `scripts/deploy.test.sh` is VERIFIED)
 
 ### Step 3: Manual rollback (if interrupted with `SIGTERM` or post-deploy regression)
 
 ```bash
 docker tag career-os-app:rollback ghcr.io/yaaf-some/career-os-app:latest
-docker tag career-os-scanner:rollback ghcr.io/yaaf-some/career-os-scanner:latest
-docker compose -p career-os up -d --no-deps --force-recreate app scanner
+docker compose -p career-os up -d --no-deps --force-recreate app
 ```
 
 - **Expected output:** Containers recreate on the `:rollback` image IDs and pass health checks.
@@ -75,7 +74,7 @@ docker compose -p career-os ps
 curl -fsS http://127.0.0.1:8080/readyz
 ```
 
-- **Expected output:** `app` and `scanner` `Up (healthy)`, `/readyz` returns HTTP `200` with JSON booleans.
+- **Expected output:** `app` `Up (healthy)`, `/readyz` returns HTTP `200` with JSON booleans.
 - **Status:** VERIFIED (`docker compose -p career-os ps` and `/readyz` returned `200 OK` on 2026-12-08)
 
 ## Rollback / Abort Path

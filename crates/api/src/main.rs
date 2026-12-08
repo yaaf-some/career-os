@@ -14,7 +14,7 @@ use career_os_api::{
         scanner::ScannerClient,
     },
     openapi::export_openapi_to_file,
-    scanner::shadow,
+    scanner::Scanner,
     scheduler::spawn_scheduler,
     secrets::SecretStore,
     state::AppState,
@@ -35,15 +35,6 @@ async fn main() -> anyhow::Result<()> {
     // `--paths` adds a third column, the file's path inside the data volume.
     if std::env::args().skip(1).any(|a| a == "--list-dbs") {
         return list_dbs(std::env::args().skip(1).any(|a| a == "--paths")).await;
-    }
-
-    // TEMPORARY (EVO-7): compare the two scanners, then exit. Remove in EVO-9.
-    if std::env::args().skip(1).any(|a| a == "--scan-shadow") {
-        let verbose = std::env::args().any(|a| a == "--verbose");
-        let config = AppConfig::from_env();
-        let report = shadow::run(&config, arg_value("--db").as_deref(), verbose).await?;
-        print!("{report}");
-        return Ok(());
     }
 
     // EVO-18: read the switched-on job APIs, print counts, save nothing.
@@ -145,12 +136,14 @@ async fn main() -> anyhow::Result<()> {
         );
     }
     let ai = select_ai_provider(&config);
+    let board_scanner = Scanner::new()?;
 
     let state = AppState {
         pool,
         config: Arc::clone(&config),
         ai,
         scanner: ScannerClient::new(),
+        board_scanner,
         live: LiveIntegrations::new(integrations),
         secrets: Arc::new(secrets),
         ceremonies: Default::default(),
