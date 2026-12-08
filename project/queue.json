@@ -92,6 +92,15 @@
       "summary": "Benchmark local models against a frozen golden set in DATA_DIR and record measured winners."
     },
     {
+      "id": "ai-llama-provider",
+      "status": "done",
+      "passes": true,
+      "depends_on": [],
+      "folder": "project/tasks/ai-llama-provider",
+      "verify": "cargo test --locked -p career-os-api ai && cargo fmt --all --check && cargo clippy --all-targets --all-features -- -D warnings",
+      "summary": "llama.cpp OpenAI-compatible provider behind AI_LOCAL_PROVIDER; Ollama stays the default."
+    },
+    {
       "id": "google-teardown",
       "status": "done",
       "passes": true,
