@@ -805,7 +805,8 @@ mod tests {
         let (_, saved) = call(&app, "PUT", "/api/rules/targeting", Some(body)).await;
         let replaced = &saved["targeting"]["rules"]["discovery"];
         assert_eq!(replaced["enabled"], false);
-        assert_eq!(replaced["sources"]["hn"], false);
+        // The owner's default: an omitted source keeps its default, and HN is on.
+        assert_eq!(replaced["sources"]["hn"], true);
         assert_eq!(replaced["sources"]["adzuna"], true);
         assert_eq!(replaced["redact"], json!([]));
 

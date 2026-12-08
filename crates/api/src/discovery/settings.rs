@@ -1,6 +1,7 @@
 //! The `discovery:` block of the targets file (`targeting.yml`). Nothing about
-//! the search is in code. Every source is off until it is set. Bluesky and
-//! Mastodon get a setting only if they are built.
+//! the search is in code. The master switch is off until the file sets it, and
+//! the sources start at the owner's picks (`DiscoverySources::default`).
+//! Bluesky and Mastodon get a setting only if they are built.
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
@@ -54,7 +55,7 @@ pub struct SearchLocation {
     pub country: String,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 #[serde(default)]
 pub struct DiscoverySources {
     pub searxng: bool,
@@ -64,6 +65,26 @@ pub struct DiscoverySources {
     pub himalayas: bool,
     pub job_alert_email: bool,
     pub hn: bool,
+}
+
+/// The owner's defaults (2026-12-08), for a targets file that turns discovery
+/// on but names no sources. Only sources that need no key are on: Himalayas
+/// and HN Who is Hiring, plus the ATS index, which is gated here. Adzuna needs
+/// an admin key, and Arbeitnow is skipped (EU noise). The master switch,
+/// `discovery.enabled`, stays off in `DiscoveryConfig::default`, so nothing
+/// runs until a targets file turns it on.
+impl Default for DiscoverySources {
+    fn default() -> Self {
+        Self {
+            searxng: false,
+            ats_index: true,
+            adzuna: false,
+            arbeitnow: false,
+            himalayas: true,
+            job_alert_email: false,
+            hn: true,
+        }
+    }
 }
 
 /// Which job titles discovery keeps.
@@ -248,7 +269,7 @@ fit:
     }
 
     #[test]
-    fn no_block_stays_absent_and_an_empty_one_turns_nothing_on() {
+    fn no_block_stays_absent_and_an_empty_one_turns_no_run_on() {
         let none: TargetingConfig = serde_json::from_value(json!({})).unwrap();
         assert!(none.discovery.is_none());
         assert!(serde_json::to_value(&none)
@@ -258,8 +279,14 @@ fit:
         let empty: TargetingConfig = serde_json::from_value(json!({ "discovery": {} })).unwrap();
         let block = empty.discovery.unwrap();
         assert_eq!(block, DiscoveryConfig::default());
+        // The master switch stays off, so no source runs.
         assert!(!block.enabled && block.include_remote);
+        // The sources an empty block gets are the owner's: no-key sources and
+        // the ATS index on, Adzuna and Arbeitnow off.
         assert_eq!(block.sources, DiscoverySources::default());
+        let s = &block.sources;
+        assert!(s.himalayas && s.hn && s.ats_index);
+        assert!(!s.adzuna && !s.arbeitnow && !s.searxng && !s.job_alert_email);
     }
 
     #[test]
