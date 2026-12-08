@@ -15,7 +15,7 @@ variable "hostname" {
 }
 
 variable "allowed_email" {
-  description = "The single identity allowed through Access. Keep it in terraform.tfvars (git-ignored) or TF_VAR_allowed_email."
+  description = "The single identity allowed through Access. Supplied as TF_VAR_allowed_email from a GitHub secret; never committed."
   type        = string
   sensitive   = true
 }

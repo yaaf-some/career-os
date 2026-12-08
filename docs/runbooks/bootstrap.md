@@ -1,28 +1,47 @@
-# Bootstrap (one time)
+# Bootstrap (one time, no local machine)
 
-**When:** first deploy to a Cloudflare account. **Needs:** Node 22+, a Cloudflare account with the zone active, OpenTofu ≥ 1.8.
+Everything runs in GitHub Actions, so it works from any Claude cloud session, a phone or a browser. The only things done by hand are the ones that must be: creating the credentials and the approval gate. Nothing here needs a laptop, a local `tofu`, or local state.
 
-1. **Create a scoped infra token** (dashboard → My Profile → API Tokens): Access: Apps and Policies Edit, Zone WAF Edit (this zone), Zone Read. `export CLOUDFLARE_API_TOKEN=...`
-2. **Plan and apply infra:**
-   ```sh
-   cd infra
-   cp terraform.tfvars.example terraform.tfvars   # fill in account_id, zone_id, allowed_email
-   tofu init && tofu plan -out plan.out           # read it
-   tofu apply plan.out
-   tofu output access_aud
-   ```
-3. **Create the database** and put the printed `database_id` in `worker/wrangler.jsonc`:
-   ```sh
-   cd worker && npm ci && npx wrangler d1 create career-os
-   ```
-4. **Set Worker secrets** (values: Access team domain `<team>.cloudflareaccess.com`, the AUD from step 2, the owner email):
-   ```sh
-   npx wrangler secret put ACCESS_TEAM_DOMAIN
-   npx wrangler secret put ACCESS_AUD
-   npx wrangler secret put ALLOWED_EMAIL
-   ```
-5. **First deploy** (builds web first): `cd web && npm ci && npm run build && cd ../worker && npx wrangler d1 migrations apply career-os --remote && npx wrangler deploy`
-6. **GitHub:** create environment `production` with secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit + D1 Edit only) and `CLOUDFLARE_ACCOUNT_ID`. Require the `CI Gate` check on `main`.
+**Prerequisites:** the Cloudflare zone is active; **R2 is enabled** on the account (dashboard → R2 → enable; the free allowance is enough, but Cloudflare may ask for a payment method).
 
-**Verify:** open the hostname in a private window → Access login → app loads. `curl -i https://<host>/healthz` without a session returns the Access login redirect, not content.
-**Rollback:** `npx wrangler rollback`; `tofu destroy` removes Access/WAF (the hostname becomes unprotected only if the Worker is still deployed, so unroute the Worker first).
+## 1. Create the state bucket and credentials (Cloudflare dashboard)
+
+| What | Scope | Used by |
+|---|---|---|
+| R2 bucket `career-os-tfstate` | private, no public access | OpenTofu state |
+| R2 API token (S3 credentials) | **Object Read & Write, this bucket only** | both infra jobs |
+| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone WAF Read, D1 Read | `infra-plan` |
+| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Read, D1 Edit | `infra-apply` |
+| API token `deploy` | Workers Scripts Edit, D1 Edit, Workers Routes Edit (zone), DNS Edit (zone), Access: Apps and Policies Read, Access: Organizations Read | `production` |
+
+Each token is limited to this account and this zone, and gets a short expiry you will rotate (see [secrets.md](secrets.md)).
+
+## 2. GitHub: secrets and environments
+
+Repository secrets: `CF_ACCOUNT_ID`, `CF_ZONE_ID`, `ALLOWED_EMAIL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `TOFU_STATE_PASSPHRASE` (a long random string; losing it makes the state unreadable, so keep a copy in your password manager).
+
+Environments, each with its own `CLOUDFLARE_API_TOKEN` secret:
+
+| Environment | Token | Protection |
+|---|---|---|
+| `infra-plan` | `plan` | none (read-only) |
+| `infra-apply` | `apply` | **Required reviewers: you.** Restrict to branch `main`. |
+| `production` | `deploy` | Restrict to branch `main` |
+
+Also: protect `main` (require `CI Gate`, no force-push).
+
+## 3. Run it
+
+1. Actions → **Infra** → Run workflow (on `main`). The `plan` job prints the plan in its summary. Read it: it should create one Access app, one policy, one WAF ruleset and one D1 database, and nothing else.
+2. Approve the `apply` job when prompted.
+3. Actions → **Deploy** → Run workflow. It resolves the D1 id and the Access AUD/team domain from Cloudflare, migrates D1, deploys the Worker and sets its auth config, then smoke-tests that the unauthenticated URL is refused.
+
+**Verify:** open the hostname in a private window → Access login → the app loads. The Deploy job's smoke test already proved the unauthenticated path is closed.
+
+**Order is safe either way:** the Worker fails closed (503 without its auth config, 401 without an Access assertion), so deploying before Access exists never exposes data.
+
+**Rollback:** `wrangler rollback` (see [deploy.md](deploy.md)). To remove protection deliberately, change the code and run the Infra workflow; the D1 database cannot be destroyed by OpenTofu (`prevent_destroy`).
+
+## Existing Access applications
+
+An Access application already protects the apex hostname from the earlier Hermes setup. It is not managed here and does not cover `career.<domain>`. Review and remove it in the dashboard when you no longer need it.
