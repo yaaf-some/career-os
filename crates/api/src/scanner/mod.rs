@@ -62,7 +62,7 @@ pub enum ScanError {
     Unsupported,
 }
 
-/// One scanned posting. `ats_id` is the board's own id, for EVO-8's dedupe.
+/// One scanned posting. `ats_id` is the board's own id, for the rust-scanner-cutover dedupe.
 #[derive(Debug, Clone)]
 pub struct Posting {
     pub job: ScannedJob,

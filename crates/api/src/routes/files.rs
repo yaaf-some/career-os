@@ -1,4 +1,4 @@
-//! Index of tailored and manual job documents (EVO-25).
+//! Index of tailored and manual job documents (live docs editor).
 //! Lists saved `tailor_runs` grouped by job with effective Markdown and edit state.
 
 use std::collections::HashMap;

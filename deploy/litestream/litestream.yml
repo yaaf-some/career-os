@@ -1,4 +1,4 @@
-# EVO-6 / EVO-24: continuous replication of the single career-os SQLite database to Garage.
+# Litestream/Garage backups (single-user collapse): continuous replication of the single career-os SQLite database to Garage.
 #
 # Credentials: LITESTREAM_ACCESS_KEY_ID / LITESTREAM_SECRET_ACCESS_KEY from
 # .env (read automatically). The nightly snapshots (scripts/backup-db.sh)

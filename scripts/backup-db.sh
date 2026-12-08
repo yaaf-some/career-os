@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly SQLite backup for the career-os app container (JOB-7 / EVO-24).
+# Nightly SQLite backup for the career-os app container (JOB-7 / single-user collapse).
 #
 #   scripts/backup-db.sh            # one backup now
 #

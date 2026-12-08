@@ -1,4 +1,4 @@
-//! Radicale CalDAV status and manual sync endpoints (EVO-26).
+//! Radicale CalDAV status and manual sync endpoints.
 
 use axum::Json;
 use serde::Serialize;

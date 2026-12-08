@@ -1,4 +1,4 @@
-/** EVO-22: Today's Up next order and its status strip. */
+/** UI redesign: Today's Up next order and its status strip. */
 import { describe, expect, it, vi } from 'vitest';
 import type { TodayBoard } from '@/features/today/api';
 import { pickNextStep } from '@/features/today/TodayView';

@@ -1,4 +1,4 @@
-//! The fit engine (EVO-11). `settings` reads the `role_families` and `fit`
+//! The fit engine. `settings` reads the `role_families` and `fit`
 //! blocks of the targets file. `config` builds the canonical engine config and
 //! its hash, `gates` runs the seven hard gates, and `rubric` scores the four
 //! parts. `assess` joins them into one result. `run` is the shadow run: it

@@ -1,4 +1,4 @@
-//! The shadow run (EVO-11). It assesses unassessed jobs and writes `job_fit`:
+//! The shadow run (fit engine). It assesses unassessed jobs and writes `job_fit`:
 //! one transaction per job, holding the result row, the settings row and the
 //! job's current-result columns. Shadow mode never changes a job's status.
 //!

@@ -36,7 +36,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: {
         'Content-Type': 'application/json',
-        // EVO-2: the server refuses writes without it (a cross-site form can't send it).
+        // CSRF client header: the server refuses writes without it (a cross-site form can't send it).
         'X-CareerOS-Client': 'web',
         ...(init?.headers ?? {}),
       },

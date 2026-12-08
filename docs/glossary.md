@@ -1,7 +1,7 @@
 # Glossary
 
-- **ALLOWED_AUTH_USER:** The sole owner's Tailscale login (older name `ALLOWED_TAILSCALE_USER`, still accepted; both set and different refuses start, EVO-3). Other tailnet logins receive `403 NOT_A_USER`.
-- **AUTH_USER_HEADER:** The request header that carries the caller's login (default `Tailscale-User-Login`, EVO-3). Only set to a header the proxy in front always replaces.
+- **ALLOWED_AUTH_USER:** The sole owner's Tailscale login (older name `ALLOWED_TAILSCALE_USER`, still accepted; both set and different refuses start; see auth header). Other tailnet logins receive `403 NOT_A_USER`.
+- **AUTH_USER_HEADER:** The request header that carries the caller's login (default `Tailscale-User-Login`; see auth header). Only set to a header the proxy in front always replaces.
 - **ATS (Applicant Tracking System):** External recruiting platform (e.g., Greenhouse, Lever, Ashby) queried by `scanner` for open roles.
 - **career-os-api:** The Rust/Axum backend binary compiled in the `rust-builder` stage of `Dockerfile` and executed inside the distroless container.
 - **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, project write-ups), mounted at `/data` with confined read/write access under `DATA_DIR/profile` (`profile/store.rs`) for UID `65532`.
@@ -17,21 +17,21 @@
 - **Save / Skip:** The two verdicts in New. Save puts the job in the Jobs stage (verdict stored as `shortlisted`, stage as `saved`). Applied is a pipeline stage set later.
 - **Stage:** Where a saved job is in the pipeline: Jobs (API `saved`), Applied, Screen, Interview, Offer, or Archived. The pipeline is the jobs that have a stage. The **Saved** tab (`/saved`) lists every job as a List, or the pipeline as a Board.
 - **Fit:** A job's 0–100 match score, made of four parts: Role, Level, Company and Logistics. Company covers culture and researched company signals.
-- **Company scout (EVO-21):** The local agent that researches each company for the Company part of Fit. It picks its next step from a fixed list of actions, and code runs each one under the discovery fetch rules.
+- **Company scout (cut):** The local agent that researches each company for the Company part of Fit. It picks its next step from a fixed list of actions, and code runs each one under the discovery fetch rules.
 - **Dealbreaker:** A rule in `targeting.yml` that rules a job out whatever its Fit.
 - **Profile:** The user's own on-disk Markdown notes (`identity.md`, `experience.md`, `psych-and-vibe.md`, `projects/<slug>.md`) edited directly in Career OS and saved atomically under `DATA_DIR/profile/`.
 - **Version:** One tailoring run or manual draft (`tailor_runs` row): immutable original `resume_md`/`cover_letter_md` plus live-editable `edited_resume_md`/`edited_cover_letter_md`, cited facts, instructions, optional label, and one-click **Revert to AI draft** or PDF print export.
 - **Standing instructions:** Saved style preferences applied to every new version.
 - **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.
-- **Household user / Control database (retired in EVO-24):** Pre-EVO-24 multi-user isolation (`career-os-control.db`, `users/<id>/data.db`) collapsed back into the single `career-os.db` for the sole owner ([ADR-005](adr/ADR-005-household-users.md), updated in [ADR-013](adr/ADR-013-onboarding-and-secrets.md)).
-- **Setup / Onboarding (EVO-29):** The first-run `/setup` wizard (`passkey`, `mail`, `digest`, `alerts`, `calendar`, `done`) for claiming the owner passkey and configuring connections in the app without `.env` edits or restarts; resettable from the host via `career-os-api --reset-setup`.
-- **Passkey / Unlock (EVO-29):** WebAuthn credential (`passkeys` table) used to create a 15-minute non-sliding `unlock_sessions` entry (`__Host-career_os_unlock` over HTTPS, `career_os_unlock` on HTTP localhost). Required by `Unlocked` (`401 UNLOCK_REQUIRED`) before changing connection settings, testing probes, generating push keys, managing extra passkeys, or downloading the Apple `.mobileconfig` profile.
+- **Household user / Control database (retired in single-user collapse):** Pre-single-user-collapse multi-user isolation (`career-os-control.db`, `users/<id>/data.db`) collapsed back into the single `career-os.db` for the sole owner ([ADR-005](adr/ADR-005-household-users.md), updated in [ADR-013](adr/ADR-013-onboarding-and-secrets.md)).
+- **Setup / Onboarding (onboarding / in-app account and passkeys):** The first-run `/setup` wizard (`passkey`, `mail`, `digest`, `alerts`, `calendar`, `done`) for claiming the owner passkey and configuring connections in the app without `.env` edits or restarts; resettable from the host via `career-os-api --reset-setup`.
+- **Passkey / Unlock (onboarding / in-app account and passkeys):** WebAuthn credential (`passkeys` table) used to create a 15-minute non-sliding `unlock_sessions` entry (`__Host-career_os_unlock` over HTTPS, `career_os_unlock` on HTTP localhost). Required by `Unlocked` (`401 UNLOCK_REQUIRED`) before changing connection settings, testing probes, generating push keys, managing extra passkeys, or downloading the Apple `.mobileconfig` profile.
 - **SECRETS_KEY / secrets.key:** Key source for sealing in-app connection secrets (`integration_config`) with AES-256-GCM (`TokenCipher`). `SecretStore` checks `SECRETS_KEY`, then `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`, else generates `{DATA_DIR}/secrets.key` (`0600`) on first secret save.
 - **Live integrations:** `LiveIntegrations` (`integrations/live.rs`) merges encrypted/plain in-app settings over `.env` (`App` > `Env` > `Unset`) and reloads without restarting when settings change.
 - **CI Gate (ADR-014):** The required GitHub Actions check on every PR and merge-queue run. The only gate; the local gate and its status were retired.
 - **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
-- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 fallback key kept for sealing `integration_config` secrets when `SECRETS_KEY` is unset (EVO-29 / EVO-27b).
-- **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (EVO-18). Hits expire after 90 days.
+- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 fallback key kept for sealing `integration_config` secrets when `SECRETS_KEY` is unset (see onboarding / in-app account and passkeys, and google-teardown).
+- **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (see AI-led discovery). Hits expire after 90 days.
 - **Suggestion:** A job, board or search query that discovery proposes. It waits in the approval queue; only an approval adds it to `jobs` or `sources`, or lets the query run.
 - **Seed query:** A search built by code from the owner's targets file, which needs no approval. A model's query does.
 - **Discovery gateway:** The planned proxy that would be the only way out for the search engine and the browser (ADR-008). Not built yet.

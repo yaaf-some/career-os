@@ -1,4 +1,4 @@
-//! Where the key for in-app secrets comes from (EVO-29, P1).
+//! Where the key for in-app secrets comes from (in-app account, P1).
 //!
 //! Secrets typed into the app (mail password, SMTP password, calendar
 //! password, push private key) are sealed with AES-256-GCM before they reach

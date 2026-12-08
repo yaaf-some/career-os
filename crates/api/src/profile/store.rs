@@ -1,4 +1,4 @@
-//! Confined disk store for `{DATA_DIR}/profile/` Markdown documents (EVO-25).
+//! Confined disk store for `{DATA_DIR}/profile/` Markdown documents (live docs editor).
 //!
 //! Enforces strict key/slug allowlists, symlink checks across every path
 //! segment inside `DATA_DIR`, YAML frontmatter preservation, SHA-256 optimistic

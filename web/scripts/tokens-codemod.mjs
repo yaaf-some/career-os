@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * EVO-12 token codemod. Rewrites `web/src/**\/*.{ts,tsx}` in place and prints
+ * Design tokens (primitives) codemod. Rewrites `web/src/**\/*.{ts,tsx}` in place and prints
  * every change it could not make. Deterministic: only exact matches change.
  *
  *   node scripts/tokens-codemod.mjs tokens   # -[var(--wp-x)] -> utility, var(--wp-x) -> var(--new)

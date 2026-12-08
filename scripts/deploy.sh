@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy the live stack from this checkout, with a backup and an automatic
-# rollback (EVO-30). GHCR is not used: the images are built here.
+# rollback (local CI / deploy). GHCR is not used: the images are built here.
 #
 #   scripts/deploy.sh [--project NAME] [--slug SLUG] [--services "app scanner"] [--no-pull-check]
 #

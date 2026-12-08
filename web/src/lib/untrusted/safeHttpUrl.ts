@@ -1,5 +1,5 @@
 /**
- * The one check for links built from untrusted or user-entered text (EVO-16).
+ * The one check for links built from untrusted or user-entered text (CSP / Trusted Types).
  * Returns the trimmed address when it parses as an absolute `http(s)` URL, else
  * `null`. `javascript:`, `data:`, protocol-relative and relative addresses are
  * refused.

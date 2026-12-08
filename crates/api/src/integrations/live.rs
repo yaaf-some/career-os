@@ -1,4 +1,4 @@
-//! Connection settings that change while the app runs (EVO-29, P1).
+//! Connection settings that change while the app runs (in-app account, P1).
 //!
 //! The mail, digest, calendar and push clients used to be built once at
 //! startup from `.env`. They now live in one [`LiveIntegrations`] holder.

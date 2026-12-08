@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Ollama for career-os (EVO-10, ADR-007) as a per-user LaunchAgent.
+  Ollama for career-os (local AI, ADR-007) as a per-user LaunchAgent.
   Install Ollama with Homebrew (`brew install ollama`), pull the model
   (`ollama pull qwen3.5:9b`), replace every `your-user`, then:
     cp deploy/launchd/com.career-os.ollama.plist.example ~/Library/LaunchAgents/com.career-os.ollama.plist

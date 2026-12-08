@@ -1,9 +1,9 @@
-//! Disk-backed profile & project document editor API (EVO-25).
+//! Disk-backed profile & project document editor API (live docs editor).
 //!
 //! Reads and atomically writes `{DATA_DIR}/profile/*.md` and
 //! `{DATA_DIR}/profile/projects/*.md` with strict path/symlink confinement,
 //! YAML frontmatter preservation, SHA-256 optimistic concurrency, local
-//! project digest caching, and pre-EVO-25 SQLite `profile_docs` transition.
+//! project digest caching, and pre-live-docs-editor SQLite `profile_docs` transition.
 
 use axum::{
     extract::Path,
@@ -264,7 +264,7 @@ pub async fn list_profile_docs(
         })
         .collect();
 
-    // Surface pre-EVO-25 legacy SQLite project drafts that have no file on disk yet.
+    // Surface pre-live-docs-editor legacy SQLite project drafts that have no file on disk yet.
     for row in &legacy_rows {
         if row.markdown.trim().is_empty() {
             continue;
@@ -616,7 +616,7 @@ pub async fn digest_project_doc(
     path = "/api/profile/docs/{key}/legacy",
     params(("key" = String, Path, description = "identity | experience | psych-and-vibe | project:<slug>")),
     responses(
-        (status = 200, description = "Dismissed pre-EVO-25 SQLite profile_docs draft", body = ProfileDocDetail),
+        (status = 200, description = "Dismissed pre-live-docs-editor SQLite profile_docs draft", body = ProfileDocDetail),
         (status = 400, description = "Invalid key", body = crate::error::ErrorResponse)
     ),
     tag = "profile"

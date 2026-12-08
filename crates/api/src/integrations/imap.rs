@@ -1,4 +1,4 @@
-//! Direct IMAP integration for Apple Mail / iCloud / Fastmail / Dovecot (`EVO-27a`).
+//! Direct IMAP integration for Apple Mail / iCloud / Fastmail / Dovecot (IMAP / alerts).
 //!
 //! Strictly implements `ADR-011`: read-only mailbox sync (`EXAMINE` + `BODY.PEEK`)
 //! and `APPEND (\Draft \Seen)` to the `\Drafts` mailbox. This module never sends

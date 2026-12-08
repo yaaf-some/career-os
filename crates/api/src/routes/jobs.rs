@@ -155,7 +155,7 @@ pub struct JobDetailResponse {
     pub job: JobRecord,
     pub evaluations: Vec<EvaluationRecord>,
     pub application: Option<ApplicationRecord>,
-    /// Latest tailor run metadata + grounded bullets (EVO-25), if tailored.
+    /// Latest tailor run metadata + grounded bullets, if tailored.
     pub latest_tailor: Option<TailorRunSummary>,
     /// Mail threads linked to the application (newest first).
     pub mail_threads: Vec<MailThreadRecord>,

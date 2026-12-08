@@ -1,4 +1,4 @@
-//! Resume and cover letter studio (EVO-25): tailored runs, manual versions,
+//! Resume and cover letter studio (live docs editor): tailored runs, manual versions,
 //! live Markdown editing (`edited_*` columns preserving immutable AI drafts),
 //! and per-document revert to AI draft.
 
@@ -74,7 +74,7 @@ pub struct TailorVersion {
     pub provider: String,
     /// Model name or `'manual'`.
     pub model: String,
-    /// Null on manual versions and versions made before EVO-10.
+    /// Null on manual versions and versions made before local AI.
     pub prompt_version: Option<String>,
     pub created_at: String,
     pub updated_at: Option<String>,

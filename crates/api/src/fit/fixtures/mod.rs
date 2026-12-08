@@ -1,4 +1,4 @@
-//! Invented fixtures for the fit engine (EVO-11, PR 3b). Every name, place,
+//! Invented fixtures for the fit engine (fit engine, PR 3b). Every name, place,
 //! pay figure and quote is made up. `cases.json` holds the cases. Each case is a
 //! patch on one base targets file and one base skills file, so the case shows
 //! only what it changes. The expected result of each case is written from the

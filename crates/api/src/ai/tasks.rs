@@ -356,7 +356,7 @@ pub struct ProjectDocDigest {
 }
 
 // ---------------------------------------------------------------------------
-// jd-extract (stored by EVO-11; the reply types live in `extract.rs`)
+// jd-extract (stored by the fit engine; the reply types live in `extract.rs`)
 // ---------------------------------------------------------------------------
 
 /// The jd-extract user message, and the posting text inside it. Quotes are
@@ -605,7 +605,7 @@ impl TailorOutput {
 /// One cited fact as shown with a version (`tailor_runs.grounded_bullets_json`).
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema, PartialEq, Eq)]
 pub struct TailorEvidenceBullet {
-    /// The fact id (`f_…`); `b1`-style ids on versions made before EVO-10.
+    /// The fact id (`f_…`); `b1`-style ids on versions made before local AI.
     #[serde(default)]
     pub id: String,
     pub source_file: String,

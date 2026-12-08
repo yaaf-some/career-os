@@ -1,4 +1,4 @@
-//! Stored posting facts (EVO-11, PR 2): the input hash, the current facts of a
+//! Stored posting facts (fit engine, PR 2): the input hash, the current facts of a
 //! job, inserts and the failure count. `job_facts` is append-only. A new
 //! extraction is a new row, and the current facts are the newest `ok` row with
 //! this job's input hash and a schema version the engine accepts.

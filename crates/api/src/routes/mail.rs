@@ -1,4 +1,4 @@
-//! Apple Mail IMAP status and manual sync endpoints (`EVO-27a`).
+//! Apple Mail IMAP status and manual sync endpoints.
 //!
 //! Exposes connection state and triggers `run_mail_sync`; secrets
 //! (`IMAP_PASSWORD`) remain strictly in `.env` and are never returned.

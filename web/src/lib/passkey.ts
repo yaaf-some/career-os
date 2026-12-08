@@ -1,5 +1,5 @@
 /**
- * Passkeys in the browser (EVO-29). Uses the JSON helpers the platform now
+ * Passkeys in the browser (onboarding / in-app account and passkeys). Uses the JSON helpers the platform now
  * ships (`parseCreationOptionsFromJSON`, `parseRequestOptionsFromJSON`,
  * `toJSON`), feature-detected. There is no polyfill: a browser without them is
  * told to update.

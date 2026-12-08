@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * EVO-16: untrusted text is rendered only as React text nodes
+ * CSP / Trusted Types: untrusted text is rendered only as React text nodes
  * (`lib/untrusted/UntrustedMarkdown`). This test keeps HTML and script sinks
  * out of the app, and inline scripts and styles out of `index.html`, so the
  * strict CSP and Trusted Types never meet a string sink.

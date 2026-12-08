@@ -27,7 +27,7 @@ Users can pick their workspace accent in Settings (persisted locally and applied
 | **Plum / Iris** | Creative Arc warmth | Primary CTAs, active nav, focus rings, frame tint |
 | **Graphite / Slate** | Ultra-quiet monochrome | Primary CTAs, active nav, focus rings, subtle neutral frame |
 
-**Frozen values (owner approved the mockup, 2026-11-30; EVO-22 PR 1).** `--accent` / `--accent-strong`, light then dark:
+**Frozen values (owner approved the mockup, 2026-11-30; UI redesign PR 1).** `--accent` / `--accent-strong`, light then dark:
 
 | Preset | Light | Dark |
 | --- | --- | --- |

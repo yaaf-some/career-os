@@ -14,7 +14,7 @@ export function PaperSheet({ className, ...props }: HTMLAttributes<HTMLDivElemen
   );
 }
 
-/** The same card under its newer name (EVO-22). */
+/** The same card under its newer name (UI redesign). */
 export const Card = PaperSheet;
 
 export function InsetGroup({

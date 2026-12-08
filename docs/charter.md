@@ -13,7 +13,7 @@ Give a single candidate full ownership of their job-search pipeline—discovery,
 3. **Self-hosted & Apple-native workflow (2026-12-01 reset):** Replace Google Workspace, Google Maps, and Linear with lightweight self-hosted / Apple-native integrations—a built-in live rich-text/Markdown editor with PDF export, a self-hosted Radicale CalDAV container for Apple Calendar & Reminders, direct IMAP for Apple Mail (reading replies/alerts and saving drafts, never auto-sending), and tiered Apple-native alerting (CalDAV alarms + PWA Web Push + optional SMTP digest).
 4. **Zero-trust tailnet ingress:** The application is reachable only on the user's tailnet via `tailscale serve` / Caddy identity headers (`AUTH_USER_HEADER`, single owner `ALLOWED_AUTH_USER`).
 5. **Zero fabrication:** Candidate resumes, cover letters, and interview prep must trace strictly to verified user-authored source files.
-6. **Public code, private data:** The repository contains zero personal information, candidate files, or credentials. Personal data lives outside the repo in `DATA_DIR` (with a writable profile/project docs folder for live editing once EVO-25 ships).
+6. **Public code, private data:** The repository contains zero personal information, candidate files, or credentials. Personal data lives outside the repo in `DATA_DIR` (with a writable profile/project docs folder for live editing once the live docs editor ships).
 
 ## Non-Goals
 

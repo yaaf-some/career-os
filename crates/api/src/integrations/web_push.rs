@@ -1,4 +1,4 @@
-//! Web Push sender (EVO-27a, tier 2).
+//! Web Push sender (alerts, tier 2).
 //!
 //! `sad-web-push` (with its HTTP clients compiled out) builds the VAPID
 //! (ES256) signature and the `aes128gcm` body. The request itself goes through

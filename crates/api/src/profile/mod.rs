@@ -135,7 +135,7 @@ pub struct TargetingConfig {
     pub positive_boosts: Vec<String>,
     #[serde(default)]
     pub tbd_topics: Vec<String>,
-    /// AI-led discovery (EVO-18). Its values never go into a prompt digest or
+    /// AI-led discovery. Its values never go into a prompt digest or
     /// to the scanner.
     #[serde(
         default,
@@ -143,7 +143,7 @@ pub struct TargetingConfig {
         deserialize_with = "crate::discovery::settings::read_quietly"
     )]
     pub discovery: Option<DiscoveryConfig>,
-    /// One taxonomy of role families (EVO-11), shared by discovery and fit.
+    /// One taxonomy of role families (fit engine), shared by discovery and fit.
     /// Discovery also reads `discovery.filter.role_families`. Empty when the
     /// file has none.
     #[serde(
@@ -152,7 +152,7 @@ pub struct TargetingConfig {
         deserialize_with = "crate::fit::settings::read_role_families_quietly"
     )]
     pub role_families: Vec<RoleFamily>,
-    /// The fit settings (EVO-11). Like `discovery`, they never go into a prompt,
+    /// The fit settings. Like `discovery`, they never go into a prompt,
     /// a digest or the scanner. `hard_dealbreakers` above is not enforced by
     /// fit; it stays as context for job-eval.
     #[serde(

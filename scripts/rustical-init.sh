@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Set up (or rotate) the calendar server login (EVO-31). Safe to repeat.
+# Set up (or rotate) the calendar server login (RustiCal CalDAV). Safe to repeat.
 #
 #   docker compose -p career-os up -d rustical app
 #   scripts/rustical-init.sh

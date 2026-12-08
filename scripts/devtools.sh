@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Privacy-hardened wrapper around chrome-devtools-mcp CLI (`chrome-devtools`, EVO-17).
+# Privacy-hardened wrapper around chrome-devtools-mcp CLI (`chrome-devtools`, test pyramid / devtools).
 # Bash 3.2 compatible (macOS /bin/bash).
 #
 #   scripts/devtools.sh doctor

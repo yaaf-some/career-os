@@ -1,4 +1,4 @@
-/** EVO-22: the Today-first routes, and old addresses that keep working. */
+/** UI redesign: the Today-first routes, and old addresses that keep working. */
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/routes/router';

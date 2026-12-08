@@ -1,4 +1,4 @@
-/** EVO-22: the Today-first shell, its two sidebar groups, the phone dock and More. */
+/** UI redesign: the Today-first shell, its two sidebar groups, the phone dock and More. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for scripts/deploy.sh (EVO-30). No Docker daemon, no network: a fake
+# Tests for scripts/deploy.sh (local CI / deploy). No Docker daemon, no network: a fake
 # `docker` and `curl` on PATH, a real throwaway git repo with a bare "origin".
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2

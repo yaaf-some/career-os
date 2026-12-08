@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time (and safe to repeat) setup of the local Garage S3 used by
-# Litestream (EVO-6).
+# Litestream/Garage backups.
 #
 #   docker compose -p career-os up -d garage
 #   scripts/garage-init.sh

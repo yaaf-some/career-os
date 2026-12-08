@@ -14,8 +14,8 @@ fn is_probe(path: &str) -> bool {
     path == "/healthz" || path == "/readyz"
 }
 
-/// Single-user login check (EVO-24). The login comes from the configured
-/// `AUTH_USER_HEADER` (EVO-3, default `Tailscale-User-Login`) and must match
+/// Single-user login check. The login comes from the configured
+/// `AUTH_USER_HEADER` (auth header, default `Tailscale-User-Login`) and must match
 /// `ALLOWED_AUTH_USER` (case-insensitive). `/healthz` and `/readyz` are exempt,
 /// and `CAREER_OS_AUTH_OPEN=true` (loopback tests/dev only) bypasses the check.
 pub async fn auth_user_middleware(
