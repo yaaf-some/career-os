@@ -28,7 +28,7 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 ## Watch out for
 
 - **Demo data:** only in `VITE_DEMO_MODE=true` builds. A live app shows the real 4xx/5xx error (see `../docs/system/web.md`).
-- **`getLinearStatus()`** in `src/api/client.ts` calls `GET /api/integrations/linear`, which no route serves (Linear removed in EVO-24). Remove it with the web PR that owns that screen.
+- **`getLinearStatus()`** in `src/api/client.ts` calls `GET /api/integrations/linear`, which no route serves (Linear removed). Remove it with the web PR that owns that screen.
 - **`uiContract.test.ts`** still says the contract lives in `AGENTS.md`. The contract is `docs/ui-contract.md`.
 
 ## Where to read more

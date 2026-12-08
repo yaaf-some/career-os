@@ -22,29 +22,29 @@ Source: `.github/workflows/ci.yml` (jobs `rust-lint`, `rust-test`). The workspac
 - `db.rs`: pool setup, `backup_into`, id and time helpers.
 - `error.rs`: `AppError` and the JSON error shape.
 - `crypto.rs`: `TokenCipher`, AES-GCM for sealed values.
-- `secrets.rs`: `SecretStore`, where the key for in-app secrets comes from (EVO-29).
-- `account.rs`: owner account, passkeys and unlock sessions (EVO-29).
+- `secrets.rs`: `SecretStore`, where the key for in-app secrets comes from.
+- `account.rs`: owner account, passkeys and unlock sessions.
 - `middleware/`: security headers, Tailscale login check, CSRF check, unlock extractor.
 - `routes/`: HTTP handlers, one module per area. Each registers its own routes and OpenAPI paths.
 - `openapi.rs`: the OpenAPI spec, served at `/api/openapi.json`.
 - `ai/`: local-only AI (ADR-007). `engine.rs` is the one seam (`ai_complete`). `local.rs` is the Ollama client. `mock.rs` serves demo mode and tests.
-- `fit/`: the fit engine (EVO-11): settings, config, gates, rubric, store, fixtures.
+- `fit/`: the fit engine: settings, config, gates, rubric, store, fixtures.
 - `profile/`: profile files under `DATA_DIR/profile` (`store.rs`), YAML rules, scanner defaults.
 - `targets/`: shared title, level and place classifiers (`classify.rs`).
 - `scanner/`: in-process Rust scanner (ADR-006) handling scheduled and manual ATS scans and description fetches.
-- `discovery/`: AI-led discovery (EVO-18): policy, filter, sources, store, nightly `runner.rs`.
+- `discovery/`: AI-led discovery: policy, filter, sources, store, nightly `runner.rs`.
 - `integrations/`: outbound clients: `caldav/`, `imap.rs`, `smtp.rs`, `web_push.rs`, `live.rs` (in-app settings over `.env`), `scanner.rs` (ingest types, URL keys).
 - `sync/`: mail (`imap.rs`) and CalDAV (`caldav.rs`) sync, and `link.rs` linking.
-- `alerts.rs`: alert preferences and Web Push dispatch (EVO-27a).
-- `digest.rs`: the owner's daily digest (EVO-27a).
-- `onboarding/`: setup helpers: detect mail settings, probe hosts, test CalDAV (EVO-29).
+- `alerts.rs`: alert preferences and Web Push dispatch.
+- `digest.rs`: the owner's daily digest.
+- `onboarding/`: setup helpers: detect mail settings, probe hosts, test CalDAV.
 - `scheduler.rs`: background loops: mail and CalDAV sync, alerts (5 min), hourly scoring, daily digest, nightly discovery, 3-day ATS scan.
 
 ## Watch out for
 
-- **`fit::assess()` has no caller yet.** Nothing calls it: no route, scheduler or store (`fit/mod.rs` says so). Its only callers are tests. Do not wire it in outside the EVO-11 plan.
+- **`fit::assess()` has no caller yet.** Nothing calls it: no route, scheduler or store (`fit/mod.rs` says so). Its only callers are tests. Do not wire it in outside the fit plan.
 - **Migrations** are `migrations/NNNN_*.sql`. The newest is `0018_fit_facts.sql`.
-- **Linear is gone (EVO-24).** `linear_issue_id` is left over in the schema; there is no client.
+- **Linear is gone.** `linear_issue_id` is left over in the schema; there is no client.
 - **Data versus instructions:** postings, mail and fetched pages are untrusted. See `../../docs/trust.md`.
 
 ## Where to read more
