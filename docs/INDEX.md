@@ -25,6 +25,7 @@
 
 - `charter.md` — mission, principles, non-goals. The one file to read first.
 - `system/` — how the system fits together, one file per subsystem. Start at `system/README.md`. `architecture.md` is a pointer to it.
+- `../project/` — work in progress, not docs: `PLAN.md` (phases), `queue.json` (done and passing), `ROADMAP.md` (what is next), `STATE.md` (blockers), `tasks/<slug>/` (one folder per active task: `TASK.md`, `CONTEXT.md`, `check.md`). Legacy EVO ids map to slugs in `project/archive/LEGACY-EVO.md`.
 - `floorplan.md` — how to make and read the Floorplan map of this codebase (an interactive reading aid, not a source of truth).
 - `ui-contract.md` — the UI rules every web change is held to, enforced by `web/src/__tests__/uiContract.test.ts`.
 - `trust.md` — the trust boundary: what is data, what is instruction, what may be written where.

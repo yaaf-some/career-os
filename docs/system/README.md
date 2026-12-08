@@ -14,4 +14,6 @@ One file per subsystem. Start with the file that owns the code you are touching,
 | [data-and-storage.md](data-and-storage.md) | SQLite, the `/data` volume, profile and project docs, and where private data is allowed to live. |
 | [deploy-and-edge.md](deploy-and-edge.md) | OrbStack deploy, CI (`CI Gate`), backups and Litestream, restore steps, and `tailscale serve` access. |
 
+Work in progress on a subsystem is tracked in `project/` (`queue.json`, `ROADMAP.md`, and one folder per active task under `project/tasks/<slug>/`), not in these files. See `docs/INDEX.md`.
+
 Nested guides for code: `crates/api/AGENTS.md`, `web/AGENTS.md`, `scanner/AGENTS.md`. Decisions: `docs/adr/`. Rules for data versus instructions: `docs/trust.md`.

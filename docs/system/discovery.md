@@ -4,9 +4,9 @@ AI-led discovery: the nightly run, suggestions queue and dedupe (EVO-18).
 
 > Code facts here were checked against `crates/api`, `web/` and `scanner/` when this file was split out of `docs/architecture.md`. Index: [README.md](README.md).
 
-## Discovery (EVO-18, being built)
+## Discovery (being built)
 
-See [ADR-008](../adr/ADR-008-ai-led-discovery.md) and [trust.md](../trust.md) section 5. Code: `crates/api/src/discovery/`.
+See [ADR-008](../adr/ADR-008-ai-led-discovery.md) and [trust.md](../trust.md) section 5. Code: `crates/api/src/discovery/`. Work in progress and the next slices: `project/tasks/ai-discovery/TASK.md`.
 
 - **Built:** the fetch rules (`policy.rs`), the targets file's `discovery:` block and filter (`settings.rs`, `filter.rs`), API clients for four sources (`sources/`: Adzuna, Arbeitnow, Himalayas, Hacker News), the Common Crawl ATS index (`ats_index.rs`), the ATS board probe (`probe.rs`), storage (`store.rs`), the nightly run (`runner.rs`) and the queue routes (`routes/discovery.rs`). **The nightly run calls only the Common Crawl ATS index and the board probe,** and only when the user's `discovery.sources.ats_index` is on (off by default, `settings.rs`). The four API clients run only from `--discovery-dry-run`, which saves nothing. There is no web page for the queue yet.
 - **Nightly run:** with `DISCOVERY_ENABLED=true`, the scheduler waits for `DISCOVERY_START_UTC`, then runs each user whose targets turn discovery on, one after another, until the window (`DISCOVERY_WINDOW_MINUTES`) closes. No request may start after that. A missed start, or a restart during the window, waits for the next night. Each run is a `discovery_runs` row with counts per source. Every night, for each active user, old suggestions expire (30 days) and old hits are deleted (90 days); that needs the kill switch on.
