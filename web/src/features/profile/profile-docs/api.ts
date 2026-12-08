@@ -115,7 +115,7 @@ export function useSaveProfileDocMutation() {
         });
       } catch {
         throw new ApiError(
-          'Cannot reach Career OS. Check your connection and Tailscale.',
+          'Cannot reach Career OS. Check your connection, or sign in again.',
           0,
           'NETWORK_ERROR',
         );

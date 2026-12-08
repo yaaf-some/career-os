@@ -44,6 +44,8 @@ Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then
 
 **Rollback:** `wrangler rollback` (see [deploy.md](deploy.md)). To remove protection deliberately, change the code and run the Infra workflow; the D1 database cannot be destroyed by OpenTofu (`prevent_destroy`).
 
-## Existing Access applications
+## Leftovers from the self-hosted setup
 
-An Access application already protects the apex hostname from the earlier Hermes setup. It is not managed here and does not cover `career.<domain>`. Review and remove it in the dashboard when you no longer need it.
+The earlier Tailscale and Hermes setup left DNS records, an Access application and a tunnel in the Cloudflare account. They were removed on 2026-12-08 (two DNS-only A records pointing at a Tailscale address, the Hermes dashboard Access app, and the idle `hermes` tunnel). Before the first deploy, confirm the zone has no record on the app hostname: the Worker's custom domain cannot be created over an existing record, and a DNS-only hostname would bypass Access.
+
+The account's One-Time PIN login method is still in use by Access; leave it.
