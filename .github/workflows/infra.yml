@@ -1,0 +1,150 @@
+name: Infra
+
+# Infrastructure is changed only here. No laptop, no local state.
+#  - On a PR touching infra/: plan with a READ-ONLY token (environment infra-plan)
+#    and show the plan in the job summary. Nothing is changed.
+#  - After merge to main (or workflow_dispatch): the same plan is re-created, and
+#    the apply job WAITS for the owner's approval (environment infra-apply has a
+#    required reviewer). The write token exists only in that environment.
+# State is remote (R2) and encrypted client-side; plan files are encrypted too.
+
+on:
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TOFU_VERSION: "1.10.6"
+  # sha256 of tofu_1.10.6_linux_amd64.tar.gz, from the release's SHA256SUMS
+  TOFU_SHA256: b6b46b4fd8dd0b96e624f2a2d5fbc4efae2fc0174529b37292775c847c2e7d2c
+
+jobs:
+  plan:
+    name: Plan (read-only)
+    # Skipped until bootstrap is done (repository variable CF_BOOTSTRAPPED=true).
+    # Fork PRs get no secrets; same-repo PRs, main and manual runs do.
+    if: vars.CF_BOOTSTRAPPED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: infra-plan
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
+      TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
+      TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+        method "aes_gcm" "main" {
+          keys = key_provider.pbkdf2.main
+        }
+        state {
+          method   = method.aes_gcm.main
+          enforced = true
+        }
+        plan {
+          method   = method.aes_gcm.main
+          enforced = true
+        }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install OpenTofu (pinned, checksum-verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          echo "${TOFU_SHA256}  tofu_${TOFU_VERSION}_linux_amd64.tar.gz" | sha256sum --check
+          tar -xzf "tofu_${TOFU_VERSION}_linux_amd64.tar.gz" tofu
+          sudo install tofu /usr/local/bin/tofu
+      - name: Init (remote encrypted state)
+        working-directory: infra
+        run: tofu init -input=false
+      - name: Plan
+        working-directory: infra
+        run: tofu plan -input=false -lock-timeout=120s -out=plan.bin -no-color | tee plan.txt
+      - name: Show plan in the job summary
+        working-directory: infra
+        run: |
+          {
+            echo '### OpenTofu plan'
+            echo '```'
+            sed -n '1,400p' plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the (encrypted) plan for the apply job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: plan
+          path: infra/plan.bin
+          retention-days: 1
+          if-no-files-found: error
+
+  apply:
+    name: Apply (needs owner approval)
+    needs: plan
+    if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Required reviewer on this environment is the human gate: approve only after
+    # reading the plan in the plan job's summary.
+    environment: infra-apply
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
+      TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
+      TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
+      TF_ENCRYPTION: |
+        key_provider "pbkdf2" "main" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
+        }
+        method "aes_gcm" "main" {
+          keys = key_provider.pbkdf2.main
+        }
+        state {
+          method   = method.aes_gcm.main
+          enforced = true
+        }
+        plan {
+          method   = method.aes_gcm.main
+          enforced = true
+        }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install OpenTofu (pinned, checksum-verified)
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          echo "${TOFU_SHA256}  tofu_${TOFU_VERSION}_linux_amd64.tar.gz" | sha256sum --check
+          tar -xzf "tofu_${TOFU_VERSION}_linux_amd64.tar.gz" tofu
+          sudo install tofu /usr/local/bin/tofu
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: plan
+          path: infra
+      - name: Init
+        working-directory: infra
+        run: tofu init -input=false
+      - name: Apply the approved plan (and only that plan)
+        working-directory: infra
+        run: tofu apply -input=false -lock-timeout=120s plan.bin

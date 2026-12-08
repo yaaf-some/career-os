@@ -1,4 +1,5 @@
-# Copy to terraform.tfvars (git-ignored) and fill in. Placeholders only here.
+# Placeholders only. In CI these come from GitHub secrets as TF_VAR_account_id,
+# TF_VAR_zone_id and TF_VAR_allowed_email. Copy to terraform.tfvars (git-ignored) only for local runs.
 account_id    = "00000000000000000000000000000000"
 zone_id       = "00000000000000000000000000000000"
 allowed_email = "you@example.com"

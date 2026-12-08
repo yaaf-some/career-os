@@ -1,6 +1,6 @@
 # Deploy and roll back
 
-**Normal path:** merge a PR (CI Gate green) → `deploy.yml` runs on `main`: tests, `wrangler d1 migrations apply --remote`, `wrangler deploy`.
+**Normal path:** merge a PR (CI Gate green) → `deploy.yml` runs on `main`: tests, resolve D1 id, `wrangler d1 migrations apply --remote`, `wrangler deploy`, set the Worker's auth config from Cloudflare, then a smoke test that the unauthenticated URL is refused.
 
 **Migration rule (expand/contract):** the new Worker version and the previous one must both work against the migrated schema. Add columns/tables first (deploy), remove old ones in a later change.
 

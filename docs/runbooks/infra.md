@@ -1,14 +1,30 @@
-# Infrastructure changes (OpenTofu)
+# Infrastructure changes (OpenTofu in CI)
 
-CI runs `fmt` and `validate` only. `apply` is run by the owner, after reading the plan.
+Infra changes only through [`.github/workflows/infra.yml`](../../.github/workflows/infra.yml). There is no local apply.
 
-```sh
-cd infra && export CLOUDFLARE_API_TOKEN=...      # scoped infra token, not the deploy token
-tofu init && tofu fmt -recursive && tofu plan -out plan.out
-tofu apply plan.out
+```
+PR touching infra/ ──► plan (read-only token) ──► plan in the job summary
+merge to main      ──► plan again ──► apply job waits ──► owner approves ──► apply that exact plan
 ```
 
-- **Review checklist for the plan:** only expected resources change; the Access policy still has exactly one `include`, the owner email; no `bypass`/`everyone` rules appear.
-- **Changing the allowed identity:** update `allowed_email` in `terraform.tfvars` **and** `wrangler secret put ALLOWED_EMAIL`. Both must match or the Worker returns 403.
-- **State:** local and git-ignored (`infra/*.tfstate`). Back it up, or move it to an R2 (S3-compatible) backend. If state is lost, `tofu import` the Access app, policy and ruleset.
-- **Hardening later:** add an IdP with MFA and a `require` rule (`auth_method`/`login_method`), plus a service token policy for synthetic monitoring.
+## Making a change (works from a cloud session)
+1. Edit `infra/*.tf` on a branch; open a PR. `CI Gate` runs `tofu fmt -check` and `tofu validate`; the **Infra** workflow runs a real plan against live state and writes it to the summary.
+2. Read the plan. Checklist: only the expected resources change; the Access policy still has exactly one `include` (the owner email); no `bypass` or `everyone` rules appear; nothing is destroyed.
+3. Merge. The **Infra** run on `main` produces the plan again and stops at `infra-apply`.
+4. Approve in the Actions UI. Only the plan the job just made is applied (`tofu apply plan.bin`).
+
+## Security properties
+- **Least privilege per stage:** the plan job's token is read-only; the write token exists only in `infra-apply`, which needs your approval and only runs from `main`.
+- **State is encrypted client-side** (AES-GCM, key derived from `TOFU_STATE_PASSPHRASE`) before it reaches R2, and the saved plan is encrypted too. `enforced = true` means an unencrypted state or plan is refused.
+- **State locking** (`use_lockfile`) plus `concurrency` stop overlapping runs.
+- **D1 is protected** with `prevent_destroy`.
+- Secrets are masked in logs; the allowed email is a `sensitive` variable, so plans redact it.
+
+## Changing the allowed identity
+Update the `ALLOWED_EMAIL` repository secret, then run **Infra** (Access policy) and **Deploy** (Worker config). Both must match or the Worker returns 403.
+
+## Lost or corrupt state
+Restore from the R2 bucket's object versions if enabled, or recreate the bucket and `tofu import` the Access app, policy, ruleset and D1 database. The passphrase is required to read state; keep it in your password manager.
+
+## Hardening backlog
+IdP with MFA and a `require` rule (`auth_method`/`login_method`), Access service token for synthetic monitoring, R2 bucket lifecycle/versioning for state, GitHub OIDC-to-Cloudflare federation if/when supported.
