@@ -64,8 +64,8 @@ export function describeAiError(err: unknown): string {
     switch (err.code) {
       case 'LOCAL_AI_UNAVAILABLE':
         return /not configured/i.test(err.message)
-          ? 'AI is off: set up Ollama and AI_LOCAL_URL (README step 3).'
-          : 'The local model is offline. Start Ollama on the host and try again.';
+          ? 'AI is off: save a local model server in Settings.'
+          : 'The local model server is offline. Check it in Settings, then try again.';
       case 'LOCAL_AI_BUSY':
         return 'The local model is busy with another request. Try again in a minute.';
       default:

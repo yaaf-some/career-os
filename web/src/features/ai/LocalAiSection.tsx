@@ -27,17 +27,17 @@ export function LocalAiSection() {
         <Skeleton className="m-4 h-24" />
       ) : !status.configured ? (
         <p className="px-4 py-4 text-sm text-secondary">
-          AI is off. Set up Ollama and <code className="font-mono-meta">AI_LOCAL_URL</code> on the
-          host (README step 3).
+          AI is off. Save a local model server in Settings, or set{' '}
+          <code className="font-mono-meta">AI_LOCAL_URL</code> on the host.
         </p>
       ) : (
         <div data-testid="local-ai-section">
           <p className="px-4 pt-4 text-xs text-muted">
-            Every AI call runs on your own machine. Change the model in the server&rsquo;s
-            environment.
+            Every AI call runs on your own machine. Change the server and model under Settings.
           </p>
           <dl className="py-2">
             <Row term="Status" value={AI_STATE_LABEL[aiState(status)]} />
+            <Row term="Server" value={status.server ?? '—'} />
             <Row term="Model" value={status.model} />
             <Row
               term="In memory"

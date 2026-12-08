@@ -312,7 +312,7 @@ pub async fn reextract(
             "the job has no description to read".into(),
         ));
     }
-    if !state.ai.is_enabled() {
+    if !state.ai.provider().is_enabled() {
         return Err(ai_disabled());
     }
 
@@ -335,7 +335,7 @@ pub async fn reextract(
     let input_hash = store::job_input_hash(pool, &job_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("job {job_id} not found")))?;
-    let seed = prompts::select(AiTask::JdExtract, state.ai.model()).seed;
+    let seed = prompts::select(AiTask::JdExtract, state.ai.provider().model()).seed;
     let facts_id = store::insert_facts(
         pool,
         &NewFacts {

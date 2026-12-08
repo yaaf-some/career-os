@@ -560,7 +560,8 @@ pub async fn digest_project_doc(
     };
 
     let mut ai_generated = false;
-    let (digest_md, triage_digest) = if state.ai.is_enabled() && !clean.trim().is_empty() {
+    let (digest_md, triage_digest) = if state.ai.provider().is_enabled() && !clean.trim().is_empty()
+    {
         let user = doc_digest_user(&doc.title, &clean);
         match state
             .ai_complete::<DocDigestOutput>(&[], &user, None, Wait::Interactive)

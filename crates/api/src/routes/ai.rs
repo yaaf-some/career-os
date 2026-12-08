@@ -156,8 +156,11 @@ pub struct AiStatusResponse {
     /// False when `AI_LOCAL_URL` is not set (and not in demo mode).
     pub configured: bool,
     pub reachable: bool,
-    /// `ollama`, `mock` or `disabled`.
+    /// `ollama`, `llamacpp`, `mock` or `disabled`.
     pub provider: String,
+    /// The address of the local server, as the owner saved it or `.env` set it.
+    /// `null` when AI is off or the mock answers.
+    pub server: Option<String>,
     pub model: String,
     pub model_present: bool,
     pub model_loaded: bool,
@@ -186,6 +189,7 @@ pub fn build_status_response(
         configured: status.configured,
         reachable: status.reachable,
         provider: status.provider,
+        server: None,
         model: status.model,
         model_present: status.model_present,
         model_loaded: status.model_loaded,
@@ -270,7 +274,7 @@ pub async fn rescore_jobs(
     Json(req): Json<RescoreRequest>,
 ) -> Result<Json<RescoreResponse>, AppError> {
     let score_limit = req.score_limit.unwrap_or(0);
-    if score_limit > 0 && !state.ai.is_enabled() {
+    if score_limit > 0 && !state.ai.provider().is_enabled() {
         return Err(ai_disabled());
     }
 
@@ -327,7 +331,7 @@ pub async fn score_job(
     UserState(state): UserState,
     Path(job_id): Path<String>,
 ) -> Result<Json<ScoreJobResponse>, AppError> {
-    if !state.ai.is_enabled() {
+    if !state.ai.provider().is_enabled() {
         return Err(ai_disabled());
     }
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
@@ -460,7 +464,7 @@ pub async fn evaluate_job(
     Path(job_id): Path<String>,
     _body: Option<Json<EvaluateJobRequest>>,
 ) -> Result<Json<EvaluateJobResponse>, AppError> {
-    if !state.ai.is_enabled() {
+    if !state.ai.provider().is_enabled() {
         return Err(ai_disabled());
     }
     let job = sqlx::query_as::<_, JobRecord>(sqlx::AssertSqlSafe(format!(
@@ -540,13 +544,12 @@ pub async fn evaluate_job(
 pub async fn get_ai_status(
     UserState(state): UserState,
 ) -> Result<Json<AiStatusResponse>, AppError> {
-    let status = state.ai.status().await;
+    let active = state.ai.current();
+    let status = active.provider.status().await;
     let activity = ai_activity(&state.pool).await?;
-    Ok(Json(build_status_response(
-        status,
-        state.config.ai_local.num_ctx,
-        activity,
-    )))
+    let mut body = build_status_response(status, state.config.ai_local.num_ctx, activity);
+    body.server = active.server;
+    Ok(Json(body))
 }
 
 pub fn router() -> axum::Router<AppState> {
@@ -593,6 +596,11 @@ mod tests {
         assert!(res.prompt_versions.iter().any(|v| v == "job-score/v2"));
         let json = serde_json::to_value(&res).unwrap();
         assert!(json.get("modelPresent").is_some() && json.get("last24h").is_some());
+    }
+
+    /// A holder around a test provider. The tests swap providers, so each is a fresh holder.
+    fn live_of<P: crate::ai::AiProvider + 'static>(provider: P) -> crate::ai::live::LiveAi {
+        crate::ai::live::LiveAi::of(std::sync::Arc::new(provider))
     }
 
     async fn state_with_jobs(jobs: &[(&str, &str)]) -> AppState {
@@ -767,7 +775,7 @@ mod tests {
     #[tokio::test]
     async fn a_score_for_an_outdated_description_is_dropped() {
         let mut state = state_with_jobs(&[("job-a", "pending_scoring")]).await;
-        state.ai = std::sync::Arc::new(EditsWhileThinking(state.pool.clone()));
+        state.ai = live_of(EditsWhileThinking(state.pool.clone()));
         let res = score_job(UserState(state.clone()), Path("job-a".into())).await;
         assert!(matches!(res, Err(AppError::Conflict(_))));
         let job: (String, Option<f64>) =
@@ -798,7 +806,7 @@ mod tests {
     #[tokio::test]
     async fn interactive_calls_fail_fast_when_the_model_is_down() {
         let mut state = state_with_jobs(&[("job-a", "pending_scoring")]).await;
-        state.ai = std::sync::Arc::new(crate::ai::local::OllamaProvider::new(
+        state.ai = live_of(crate::ai::local::OllamaProvider::new(
             "http://127.0.0.1:9".into(),
             "qwen3.5:9b".into(),
             1,
@@ -817,7 +825,7 @@ mod tests {
     async fn hourly_scoring_waits_for_the_next_run_when_the_model_is_down() {
         let mut state =
             state_with_jobs(&[("job-a", "pending_scoring"), ("job-b", "pending_scoring")]).await;
-        state.ai = std::sync::Arc::new(crate::ai::local::OllamaProvider::new(
+        state.ai = live_of(crate::ai::local::OllamaProvider::new(
             crate::ai::local::fake_ollama::dead_url(),
             "qwen3.5:9b".into(),
             1,
@@ -857,8 +865,8 @@ mod tests {
         // Two household users share the model but not the database.
         let mut first = state_with_jobs(&[("job-a", "pending_triage")]).await;
         let mut second = state_with_jobs(&[("job-a", "pending_triage")]).await;
-        first.ai = provider.clone();
-        second.ai = provider;
+        first.ai = crate::ai::live::LiveAi::of(provider.clone());
+        second.ai = crate::ai::live::LiveAi::of(provider);
         for state in [&first, &first, &second] {
             let _ = evaluate_job(UserState(state.clone()), Path("job-a".into()), None)
                 .await

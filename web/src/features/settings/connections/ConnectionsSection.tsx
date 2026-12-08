@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { AiServerCard } from './AiServerCard';
 import { AlertsCard } from './AlertsCard';
 import { CaldavCard } from './CaldavCard';
 import { MailCard } from './MailCard';
@@ -23,6 +24,7 @@ function MailAlertsCards() {
 export const CONNECTION_CARDS: readonly ConnectionCardEntry[] = [
   { id: 'settings-account', Component: AccountCard },
   { id: 'settings-caldav', Component: CaldavCard },
+  { id: 'settings-ai-server', Component: AiServerCard },
   { id: 'settings-mail-alerts', Component: MailAlertsCards },
 ];
 

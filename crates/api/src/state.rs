@@ -3,9 +3,10 @@ use std::sync::Arc;
 use sqlx::SqlitePool;
 
 use crate::{
+    ai::live::LiveAi,
     ai::{
-        job_score_user, job_score_vars, AiProvider, AiTask, JobScoreOutput, Outcome, Routed,
-        TriageJobInput, TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
+        job_score_user, job_score_vars, AiTask, JobScoreOutput, Outcome, Routed, TriageJobInput,
+        TriageScoreItem, Wait, AI_DISABLED_MESSAGE,
     },
     config::AppConfig,
     db::{new_id, now_iso},
@@ -25,7 +26,7 @@ use crate::{
 pub struct AppState {
     pub pool: SqlitePool,
     pub config: Arc<AppConfig>,
-    pub ai: Arc<dyn AiProvider>,
+    pub ai: LiveAi,
     pub scanner: ScannerClientRef,
     pub board_scanner: crate::scanner::Scanner,
     /// Mail, digest, calendar and push clients. Settings saved in the app (or
@@ -99,7 +100,11 @@ pub type ScannerClientRef = crate::integrations::scanner::ScannerClient;
 impl AppState {
     /// State with default integration clients. New tests should start here and
     /// override fields as needed.
-    pub fn for_test(pool: SqlitePool, config: AppConfig, ai: Arc<dyn AiProvider>) -> Self {
+    pub fn for_test(
+        pool: SqlitePool,
+        config: AppConfig,
+        ai: Arc<dyn crate::ai::AiProvider>,
+    ) -> Self {
         let live = LiveIntegrations::new(IntegrationSet::from_env_config(&config));
         let secrets_dir =
             std::env::temp_dir().join(format!("career-os-test-{}", uuid::Uuid::new_v4()));
@@ -107,7 +112,11 @@ impl AppState {
         Self {
             pool,
             config: Arc::new(config),
-            ai,
+            ai: LiveAi::new(crate::ai::live::ActiveAi {
+                provider: ai,
+                server: None,
+                source: crate::ai::settings::SettingsSource::Env,
+            }),
             scanner: crate::integrations::scanner::ScannerClient::new(),
             board_scanner: crate::scanner::Scanner::new().expect("test scanner"),
             live,
@@ -329,7 +338,8 @@ impl AppState {
             jd_text: Option<String>,
         }
 
-        if !self.ai.is_enabled() {
+        let ai = self.ai.provider();
+        if !ai.is_enabled() {
             return Err(AppError::ServiceUnavailableCode(
                 "LOCAL_AI_UNAVAILABLE",
                 AI_DISABLED_MESSAGE.to_string(),
@@ -353,8 +363,8 @@ impl AppState {
             return Ok(ScoreBatchOutcome {
                 scored: 0,
                 items: Vec::new(),
-                provider: self.ai.name().to_string(),
-                model: self.ai.model().to_string(),
+                provider: ai.name().to_string(),
+                model: ai.model().to_string(),
                 queued: false,
             });
         }
@@ -373,8 +383,8 @@ impl AppState {
         let mut outcome = ScoreBatchOutcome {
             scored: 0,
             items: Vec::new(),
-            provider: self.ai.name().to_string(),
-            model: self.ai.model().to_string(),
+            provider: ai.name().to_string(),
+            model: ai.model().to_string(),
             queued: false,
         };
         let mut last_error = None;

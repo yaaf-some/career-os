@@ -269,26 +269,27 @@ impl AppState {
         job_id: Option<&str>,
         wait: Wait,
     ) -> Result<Routed<T>, AppError> {
-        if !self.ai.is_enabled() {
+        let ai = self.ai.provider();
+        if !ai.is_enabled() {
             return Err(AppError::ServiceUnavailableCode(
                 "LOCAL_AI_UNAVAILABLE",
                 AI_DISABLED_MESSAGE.to_string(),
             ));
         }
         let cfg = &self.config.ai_local;
-        let prompt = prompts::select(T::TASK, self.ai.model());
+        let prompt = prompts::select(T::TASK, ai.model());
         let system = prompt.render(vars);
         let version = prompt.id();
         let use_cache = T::TASK.cacheable() && cfg.cache_ttl_hours > 0;
-        let key = cache_key(T::TASK, &version, self.ai.model(), &system, user);
+        let key = cache_key(T::TASK, &version, ai.model(), &system, user);
 
         if use_cache {
             if let Some(raw) = self.cache_get(&key, cfg.cache_ttl_hours).await {
                 if let Ok(value) = parse_output::<T>(&raw) {
                     self.audit(&AiUsageRecord {
                         task: T::TASK,
-                        provider: self.ai.name(),
-                        model: self.ai.model(),
+                        provider: ai.name(),
+                        model: ai.model(),
                         prompt_version: &version,
                         think: prompt.think,
                         prompt_tokens: None,
@@ -301,8 +302,8 @@ impl AppState {
                     .await;
                     return Ok(Routed::Done(Completed {
                         value,
-                        provider: self.ai.name().to_string(),
-                        model: self.ai.model().to_string(),
+                        provider: ai.name().to_string(),
+                        model: ai.model().to_string(),
                         prompt_version: version,
                         latency_ms: 0,
                         from_cache: true,
@@ -320,7 +321,7 @@ impl AppState {
                 Wait::Interactive => Duration::from_secs(cfg.slot_wait_secs),
             },
         };
-        let run = run_task::<T>(&*self.ai, prompt, &system, user, &settings).await;
+        let run = run_task::<T>(&*ai, prompt, &system, user, &settings).await;
 
         // An interactive call that cannot reach Ollama is an error, not a queue entry.
         let audited = match (run.outcome, wait) {

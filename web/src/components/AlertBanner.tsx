@@ -1,20 +1,14 @@
-import { AlertCircle } from 'lucide-react';
-import { Link } from '@tanstack/react-router';
+import { aiProblemText } from '@/lib/ai';
 import type { AiStatusResponse } from '@/api/types';
-import { aiState } from '@/lib/ai';
+import { Link } from '@tanstack/react-router';
+import { AlertCircle } from 'lucide-react';
 
 export function AlertBanner({
   aiStatus,
 }: {
   aiStatus?: AiStatusResponse;
 }) {
-  const state = aiStatus ? aiState(aiStatus) : null;
-  const aiProblem =
-    state === 'offline'
-      ? 'The local model is offline. Start Ollama on the host; scoring waits until it is back.'
-      : state === 'missing'
-        ? `The model ${aiStatus?.model} is not installed. Run “ollama pull ${aiStatus?.model}” on the host.`
-        : null;
+  const aiProblem = aiStatus ? aiProblemText(aiStatus) : null;
 
   if (!aiProblem) {
     return null;

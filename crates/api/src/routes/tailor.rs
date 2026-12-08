@@ -291,7 +291,7 @@ pub async fn tailor_job(
     Path(job_id): Path<String>,
     body: Option<Json<TailorJobRequest>>,
 ) -> Result<Json<TailorJobResponse>, AppError> {
-    if !state.ai.is_enabled() {
+    if !state.ai.provider().is_enabled() {
         return Err(ai_disabled());
     }
 

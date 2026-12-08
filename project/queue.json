@@ -101,6 +101,15 @@
       "summary": "llama.cpp OpenAI-compatible provider behind AI_LOCAL_PROVIDER; Ollama stays the default."
     },
     {
+      "id": "ai-settings",
+      "status": "done",
+      "passes": true,
+      "depends_on": ["ai-llama-provider"],
+      "folder": "project/tasks/ai-settings",
+      "verify": "cargo fmt --all --check && cargo clippy --all-targets --all-features -- -D warnings && cargo test --locked && npm run typecheck --prefix web && npm test --prefix web",
+      "summary": "Local AI server (provider, address, model) saved in the app and applied with no restart; .env is the fallback. Anthropic stays out until the ADR-007 amendment."
+    },
+    {
       "id": "google-teardown",
       "status": "done",
       "passes": true,
