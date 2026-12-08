@@ -4,9 +4,9 @@ Vite, TypeScript, Tailwind, `@base-ui/react`, TanStack Router, Query and Table, 
 
 ## Checks (what CI runs)
 
-Run from the repo root. Heavy runs go through the queue: `scripts/queue.sh npm test --prefix web`.
+Run from `web/`:
 
-- `npm ci --no-audit --no-fund` (in `web/`)
+- `npm ci --no-audit --no-fund`
 - `npm run typecheck`
 - `npm test` (vitest; includes `uiContract.test.ts` and `tokenContrast.test.ts`)
 - `npm run build`
@@ -27,12 +27,13 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 
 ## Watch out for
 
-- **Demo data:** only in `VITE_DEMO_MODE=true` builds. A live app shows the real 4xx/5xx error (see `../docs/system/web.md`).
+- **Demo data:** only in `VITE_DEMO_MODE=true` builds. A live app shows the real 4xx/5xx error.
+- **The API is the Worker** (`../worker/`). Routes it does not serve yet (AI, profile, tailoring, mail, calendar, commute, CalDAV) return 404 until their phase; screens that depend on them show the real error. Do not add client code for routes that do not exist.
+- **Every write sends `X-CareerOS-Client: web`** (`src/api/core.ts`); the Worker refuses writes without it.
 - **`getLinearStatus()`** in `src/api/client.ts` calls `GET /api/integrations/linear`, which no route serves (Linear removed). Remove it with the web PR that owns that screen.
 - **`uiContract.test.ts`** still says the contract lives in `AGENTS.md`. The contract is `docs/ui-contract.md`.
 
 ## Where to read more
 
 - `../docs/ui-contract.md`: tokens, type, layout, accessibility.
-- `../docs/system/web.md`: what each screen does.
-- `../docs/design/`: visual direction.
+- `../docs/architecture.md`: how the web app is served and secured.

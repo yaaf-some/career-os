@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { makeClient } from './api-helpers';
+
+const posting = { url: 'https://www.acme.example/jobs/42?utm_source=x', title: 'Platform Engineer', company: 'Acme' };
+
+describe('jobs', () => {
+  it('quick-adds a job as pending triage and audits it', async () => {
+    const c = await makeClient();
+    const res = await c.post('/api/jobs', posting);
+    expect(res.status).toBe(201);
+    expect(res.json).toMatchObject({
+      title: 'Platform Engineer',
+      company: 'Acme',
+      source_type: 'manual',
+      triage_status: 'pending_triage',
+      duplicate: false,
+    });
+    const audit = c.db.sqlite.prepare('SELECT actor, action, target FROM audit_log').all();
+    expect(audit).toEqual([{ actor: 'you@example.com', action: 'job.create', target: res.json.id }]);
+  });
+
+  it('deduplicates by canonical URL and keeps an existing description', async () => {
+    const c = await makeClient();
+    const first = await c.post('/api/jobs', { ...posting, description: 'original text' });
+    const again = await c.post('/api/jobs', {
+      url: 'https://acme.example/jobs/42/#top',
+      description: 'new text',
+    });
+    expect(again.status).toBe(200);
+    expect(again.json).toMatchObject({ id: first.json.id, duplicate: true, description_result: 'kept_existing' });
+    expect((await c.get('/api/jobs')).json.total).toBe(1);
+  });
+
+  it('fills a missing description on a duplicate', async () => {
+    const c = await makeClient();
+    await c.post('/api/jobs', posting);
+    const again = await c.post('/api/jobs', { url: posting.url, description: 'now with text' });
+    expect(again.json).toMatchObject({ duplicate: true, description_result: 'saved', jd_text: 'now with text' });
+  });
+
+  it.each([
+    ['not a url', { url: 'nope' }],
+    ['javascript scheme', { url: 'javascript:alert(1)' }],
+    ['credentials in url', { url: 'https://user:pass@acme.example/j' }],
+    ['file scheme', { url: 'file:///etc/passwd' }],
+  ])('rejects %s', async (_name, body) => {
+    const c = await makeClient();
+    const res = await c.post('/api/jobs', body);
+    expect(res.status).toBe(400);
+    expect(res.json.code).toMatch(/INVALID/);
+  });
+
+  it('rejects oversized descriptions and bad JSON', async () => {
+    const c = await makeClient();
+    expect((await c.post('/api/jobs', { ...posting, description: 'x'.repeat(20_001) })).status).toBe(400);
+    expect((await c.call('POST', '/api/jobs', '{not json')).json.code).toBe('BAD_JSON');
+  });
+
+  it('pages and ranks by score, unscored last', async () => {
+    const c = await makeClient();
+    for (const [i, score] of [[1, 40], [2, 90], [3, null]] as const) {
+      c.db.sqlite
+        .prepare("INSERT INTO jobs (id, canonical_key, url, company, title, source_type, fit_score) VALUES (?, ?, ?, 'Co', ?, 'manual', ?)")
+        .run(`j${i}`, `k${i}`, `https://e.example/${i}`, `Role ${i}`, score);
+    }
+    const page1 = await c.get('/api/jobs?limit=2&offset=0');
+    expect(page1.json.total).toBe(3);
+    expect(page1.json.jobs.map((j: { id: string }) => j.id)).toEqual(['j2', 'j1']);
+    const page2 = await c.get('/api/jobs?limit=2&offset=2');
+    expect(page2.json.jobs.map((j: { id: string }) => j.id)).toEqual(['j3']);
+    expect(page1.json.jobs[0]).toMatchObject({ tier1_score: 90, rank_score: 90, application_stage: null });
+  });
+
+  it('returns detail in the shape the web client reads, and 404s', async () => {
+    const c = await makeClient();
+    const { json: job } = await c.post('/api/jobs', posting);
+    const detail = await c.get(`/api/jobs/${job.id}`);
+    expect(detail.json).toMatchObject({
+      job: { id: job.id },
+      evaluations: [],
+      application: null,
+      mail_threads: [],
+      calendar_events: [],
+      mail_draft: null,
+    });
+    expect((await c.get('/api/jobs/missing')).status).toBe(404);
+  });
+
+  it('sets a description and 404s for a missing job', async () => {
+    const c = await makeClient();
+    const { json: job } = await c.post('/api/jobs', posting);
+    expect((await c.put(`/api/jobs/${job.id}/description`, { text: 'hello' })).json).toEqual({ status: 'ok' });
+    expect((await c.get(`/api/jobs/${job.id}`)).json.job.jd_text).toBe('hello');
+    expect((await c.put('/api/jobs/missing/description', { text: 'x' })).status).toBe(404);
+  });
+});
+
+describe('triage', () => {
+  it('shortlisting creates one application; restoring returns to pending', async () => {
+    const c = await makeClient();
+    const { json: job } = await c.post('/api/jobs', posting);
+    expect((await c.post(`/api/triage/${job.id}`, { action: 'shortlist' })).json).toEqual({ status: 'shortlisted' });
+    await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 1 });
+    expect((await c.get(`/api/jobs/${job.id}`)).json.application).toMatchObject({ stage: 'shortlisted' });
+    expect((await c.post(`/api/triage/${job.id}`, { action: 'restore' })).json).toEqual({ status: 'pending_triage' });
+  });
+
+  it('records transitions as events and rejects unknown actions and jobs', async () => {
+    const c = await makeClient();
+    const { json: job } = await c.post('/api/jobs', posting);
+    await c.post(`/api/triage/${job.id}`, { action: 'skip' });
+    const events = c.db.sqlite.prepare("SELECT from_value, to_value FROM job_events WHERE kind = 'triage'").all();
+    expect(events).toEqual([{ from_value: 'pending_triage', to_value: 'skipped' }]);
+    expect((await c.post(`/api/triage/${job.id}`, { action: 'delete' })).status).toBe(400);
+    expect((await c.post('/api/triage/missing', { action: 'skip' })).status).toBe(404);
+  });
+});

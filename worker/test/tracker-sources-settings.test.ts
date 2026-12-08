@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import { makeClient } from './api-helpers';
+
+async function shortlisted(c: Awaited<ReturnType<typeof makeClient>>) {
+  const { json: job } = await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'SRE', company: 'Acme' });
+  await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
+  return job.id as string;
+}
+
+describe('tracker', () => {
+  it('lists shortlisted jobs as entries', async () => {
+    const c = await makeClient();
+    const id = await shortlisted(c);
+    const { json } = await c.get('/api/tracker');
+    expect(json.entries).toHaveLength(1);
+    expect(json.entries[0]).toMatchObject({ jobId: id, company: 'Acme', stage: 'shortlisted', notes: '', threadCount: 0 });
+  });
+
+  it('moves stage, stamps applied_at once, and records the transition', async () => {
+    const c = await makeClient();
+    const id = await shortlisted(c);
+    await c.patch('/api/tracker', { jobId: id, stage: 'applied' });
+    const first = c.db.sqlite.prepare('SELECT applied_at FROM applications').get() as { applied_at: string };
+    expect(first.applied_at).toBeTruthy();
+    await c.patch('/api/tracker', { jobId: id, stage: 'interviewing' });
+    const second = c.db.sqlite.prepare('SELECT applied_at, stage FROM applications').get() as { applied_at: string; stage: string };
+    expect(second).toEqual({ applied_at: first.applied_at, stage: 'interviewing' });
+    expect(c.db.sqlite.prepare("SELECT to_value FROM job_events WHERE kind = 'stage' ORDER BY rowid").all()).toEqual([
+      { to_value: 'applied' },
+      { to_value: 'interviewing' },
+    ]);
+  });
+
+  it('updates follow-up and notes, and validates input', async () => {
+    const c = await makeClient();
+    const id = await shortlisted(c);
+    const res = await c.patch('/api/tracker', { jobId: id, nextFollowUpAt: '2027-01-05T09:00:00Z', notes: 'ping recruiter' });
+    expect(res.json.entries[0]).toMatchObject({ nextFollowUpAt: '2027-01-05T09:00:00Z', notes: 'ping recruiter' });
+    expect((await c.patch('/api/tracker', { jobId: id, stage: 'bogus' })).status).toBe(400);
+    expect((await c.patch('/api/tracker', { jobId: id, nextFollowUpAt: 'tomorrow' })).status).toBe(400);
+    expect((await c.patch('/api/tracker', { jobId: 'missing', notes: 'x' })).status).toBe(404);
+  });
+
+  it('shows due follow-ups on Today, flagging overdue ones', async () => {
+    const c = await makeClient();
+    const id = await shortlisted(c);
+    await c.patch('/api/tracker', { jobId: id, nextFollowUpAt: '2020-01-01T00:00:00Z' });
+    const { json } = await c.get('/api/today');
+    expect(json.followUpsDue).toEqual([
+      expect.objectContaining({ jobId: id, company: 'Acme', role: 'SRE', overdue: true }),
+    ]);
+    expect(json.unreadReplies).toEqual([]);
+    expect(json.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('sources', () => {
+  const body = { company: 'Acme', provider: 'greenhouse', careers_url: 'https://boards.greenhouse.io/acme', enabled: true };
+
+  it('creates, lists with a matched count, and toggles', async () => {
+    const c = await makeClient();
+    const created = await c.post('/api/sources', body);
+    expect(created.status).toBe(201);
+    expect(created.json).toMatchObject({ company: 'Acme', provider: 'greenhouse', enabled: true, matched_count: 0 });
+    const toggled = await c.patch(`/api/sources/${created.json.id}`, { enabled: false });
+    expect(toggled.json.enabled).toBe(false);
+    const list = await c.get('/api/sources');
+    expect(list.json.sources).toHaveLength(1);
+    expect(list.json.filtered_audit).toEqual([]);
+  });
+
+  it('only accepts https careers links and known providers', async () => {
+    const c = await makeClient();
+    expect((await c.post('/api/sources', { ...body, careers_url: 'http://boards.greenhouse.io/acme' })).status).toBe(400);
+    expect((await c.post('/api/sources', { ...body, careers_url: 'https://u:p@evil.example/' })).status).toBe(400);
+    expect((await c.post('/api/sources', { ...body, provider: 'workday' })).status).toBe(400);
+  });
+
+  it('404s a missing source without writing an audit row, and scan is honestly unimplemented', async () => {
+    const c = await makeClient();
+    expect((await c.patch('/api/sources/missing', { enabled: true })).status).toBe(404);
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM audit_log').get()).toEqual({ n: 0 });
+    const scan = await c.post('/api/sources/scan');
+    expect(scan.status).toBe(501);
+    expect(scan.json.code).toBe('NOT_IMPLEMENTED');
+  });
+});
+
+describe('settings', () => {
+  it('stores whitelisted settings and reads them back in the web shape', async () => {
+    const c = await makeClient();
+    await c.put('/api/settings/home_location_area', { value: '  Austin, TX ' });
+    await c.put('/api/settings/travel_mode', { value: 'transit' });
+    const { json } = await c.get('/api/settings');
+    expect(json.settings).toEqual([
+      expect.objectContaining({ key: 'home_location_area', value_json: '"Austin, TX"' }),
+      expect.objectContaining({ key: 'travel_mode', value_json: '"transit"' }),
+    ]);
+  });
+
+  it('rejects unknown keys and invalid values', async () => {
+    const c = await makeClient();
+    expect((await c.put('/api/settings/anything_else', { value: 'x' })).status).toBe(404);
+    expect((await c.put('/api/settings/travel_mode', { value: 'teleport' })).status).toBe(400);
+    expect((await c.put('/api/settings/home_location_area', { value: 42 })).status).toBe(400);
+  });
+});
+
+describe('csrf and misc', () => {
+  it('refuses writes without the client header, but allows reads', async () => {
+    const c = await makeClient();
+    const res = await c.call('POST', '/api/jobs', { url: 'https://acme.example/j' }, { 'x-careeros-client': 'other' });
+    expect(res.status).toBe(403);
+    expect(res.json.code).toBe('CSRF_REJECTED');
+    expect((await c.get('/api/jobs')).status).toBe(200);
+  });
+
+  it('lists sync runs (empty at first) and returns JSON 404s with a code', async () => {
+    const c = await makeClient();
+    expect((await c.get('/api/sync-runs')).json).toEqual({ runs: [] });
+    expect((await c.get('/api/nope')).json).toEqual({ error: 'not found', code: 'NOT_FOUND' });
+  });
+});
