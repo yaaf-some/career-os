@@ -10,8 +10,8 @@ Everything runs in GitHub Actions, so it works from any Claude cloud session, a 
 |---|---|---|
 | R2 bucket `career-os-tfstate` | private, no public access | OpenTofu state |
 | R2 API token (S3 credentials) | **Object Read & Write, this bucket only** | both infra jobs |
-| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone WAF Read, D1 Read | `infra-plan` |
-| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Read, D1 Edit | `infra-apply` |
+| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone Settings Read, DNS Read, Zone WAF Read, D1 Read | `infra-plan` |
+| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Settings Edit, DNS Edit, Zone Read, D1 Edit | `infra-apply` |
 | API token `deploy` | Workers Scripts Edit, D1 Edit, Workers Routes Edit (zone), DNS Edit (zone), Access: Apps and Policies Read, Access: Organizations Read | `production` |
 
 Each token is limited to this account and this zone, and gets a short expiry you will rotate (see [secrets.md](secrets.md)).
@@ -43,6 +43,10 @@ Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then
 **Order is safe either way:** the Worker fails closed (503 without its auth config, 401 without an Access assertion), so deploying before Access exists never exposes data.
 
 **Rollback:** `wrangler rollback` (see [deploy.md](deploy.md)). To remove protection deliberately, change the code and run the Infra workflow; the D1 database cannot be destroyed by OpenTofu (`prevent_destroy`).
+
+## DNSSEC: one manual step
+
+The first apply turns DNSSEC signing on. It only protects the domain once the registrar publishes the matching DS record. After the apply, copy the `dnssec_ds` output from the Infra run (or Cloudflare dashboard → DNS → Settings → DNSSEC) into your registrar's DNSSEC page. Do this once; do not paste it anywhere else.
 
 ## Leftovers from the self-hosted setup
 
