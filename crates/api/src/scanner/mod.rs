@@ -1,7 +1,4 @@
 //! The in-process static scanner (ADR-006).
-//!
-//! **Not wired into live scans.** Its output has no posting guard, so nothing
-//! may ingest it before the Tier 0 guard exists (EVO-8).
 
 mod ashby;
 pub(crate) mod detail;
@@ -17,8 +14,6 @@ mod paylocity;
 pub mod pipeline;
 /// Tier 0 integrity gate for fetched postings (Step 1 of rust-scanner-cutover).
 pub mod posting_guard;
-/// TEMPORARY: remove in EVO-9.
-pub mod shadow;
 /// Canonical posting-URL dedupe key, ported from scanner/src/url-key.mjs.
 pub mod url_key;
 

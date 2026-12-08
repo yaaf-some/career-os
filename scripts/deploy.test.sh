@@ -145,13 +145,10 @@ reset_state() {
   mkdir -p "$FAKE_STATE/tags" "$FAKE_STATE/running"
   cat >"$FAKE_STATE/config.json" <<'JSON'
 {"services":{
- "app":{"image":"ghcr.io/x/career-os-app:latest","ports":[{"host_ip":"127.0.0.1","target":8080,"published":"18380"}]},
- "scanner":{"image":"ghcr.io/x/career-os-scanner:latest","ports":null}}}
+ "app":{"image":"ghcr.io/x/career-os-app:latest","ports":[{"host_ip":"127.0.0.1","target":8080,"published":"18380"}]}}}
 JSON
-  for s in app scanner; do
-    echo sha256:old >"$FAKE_STATE/running/$s"
-    echo sha256:old >"$FAKE_STATE/tags/ghcr.io_x_career-os-${s}_latest"
-  done
+  echo sha256:old >"$FAKE_STATE/running/app"
+  echo sha256:old >"$FAKE_STATE/tags/ghcr.io_x_career-os-app_latest"
   : >"$FAKE_STATE/backup.db"
   : >"$FAKE_STATE/calls"
   export FAKE_BAD_IDS="" FAKE_UNHEALTHY_IDS="" FAKE_STARTING_IDS="" FAKE_EXITED_IDS="" FAKE_BUILD_FAIL="" FAKE_UP_FAIL="" FAKE_STALE="" FAKE_TAG_FAIL=""
@@ -176,17 +173,17 @@ calls_matching() { grep -c -- "$1" "$FAKE_STATE/calls" || true; }
 # 1. success
 reset_state
 assert_eq "success: exit 0" "0" "$(deploy --slug t1)"
-assert_eq "success: new image is running" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "success: new image is running" "sha256:new" "$(running app)"
 assert_eq "success: :rollback is the old image" "sha256:old" "$(tagged career-os-drill-app_rollback)"
-assert_eq "success: :rollback-pre-slug is the old image" "sha256:old" "$(tagged career-os-drill-scanner_rollback-pre-t1)"
+assert_eq "success: :rollback-pre-slug is the old image" "sha256:old" "$(tagged career-os-drill-app_rollback-pre-t1)"
 assert_eq "success: backup ran" "yes" "$([ -f "$FAKE_STATE/backup-ran" ] && echo yes || echo no)"
 assert_eq "success: backup path printed" "yes" "$(has "backup file: $FAKE_STATE/backup.db" "$tmp/out")"
 assert_eq "success: git sha and image reported" "yes" "$(has "deployed git .* to project career-os-drill" "$tmp/out")"
 assert_eq "success: /readyz was probed on the compose port" "1" "$(calls_matching 'curl .*127.0.0.1:18380/readyz')"
-assert_eq "success: the build ran" "1" "$(calls_matching 'build app scanner')"
+assert_eq "success: the build ran" "1" "$(calls_matching 'build app')"
 assert_eq "success: the CI lock is released" "yes" "$(lock_gone)"
-assert_eq "success: forward up forces a recreate" "1" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
-assert_eq "success: both containers run the image the compose name points at" "2" "$(grep -c 'runs new: equal' "$tmp/out")"
+assert_eq "success: forward up forces a recreate" "1" "$(calls_matching 'up -d --no-deps --force-recreate app')"
+assert_eq "success: the container runs the image the compose name points at" "1" "$(grep -c 'runs new: equal' "$tmp/out")"
 assert_eq "success: the script ends with its exit status" "deploy.sh exit 0" "$(tail -n 1 "$tmp/out")"
 
 # 1b. the live project (default name) with no drill switches: real backup script, checkout checks
@@ -208,7 +205,7 @@ reset_state
 FAKE_BAD_IDS="sha256:new"
 assert_eq "readyz failure: non-zero exit" "1" "$(deploy --slug t2)"
 assert_eq "readyz failure: says rolled back" "yes" "$(has "ROLLED BACK" "$tmp/out")"
-assert_eq "readyz failure: old image runs again" "sha256:old sha256:old" "$(running app) $(running scanner)"
+assert_eq "readyz failure: old image runs again" "sha256:old" "$(running app)"
 assert_eq "readyz failure: compose names point at the old image" "sha256:old" "$(tagged ghcr.io_x_career-os-app_latest)"
 assert_eq "readyz failure: no database restore was run" "0" "$(calls_matching 'docker run')"
 assert_eq "readyz failure: the CI lock is released" "yes" "$(lock_gone)"
@@ -220,8 +217,8 @@ assert_eq "stale container: non-zero exit" "1" "$(deploy --slug stale1)"
 assert_eq "stale container: says the container was not recreated" "yes" "$(has "was not recreated" "$tmp/out")"
 assert_eq "stale container: names the image it runs and the one expected" "yes" "$(has "runs old, but .* is new" "$tmp/out")"
 assert_eq "stale container: rolled back" "yes" "$(has "ROLLED BACK" "$tmp/out")"
-assert_eq "stale container: old image runs" "sha256:old sha256:old" "$(running app) $(running scanner)"
-assert_eq "stale container: the forward and the rollback up both force a recreate" "2" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
+assert_eq "stale container: old image runs" "sha256:old" "$(running app)"
+assert_eq "stale container: the forward and the rollback up both force a recreate" "2" "$(calls_matching 'up -d --no-deps --force-recreate app')"
 assert_eq "stale container: final line is the exit status" "deploy.sh exit 1" "$(tail -n 1 "$tmp/out")"
 assert_eq "stale container: the CI lock is released" "yes" "$(lock_gone)"
 
@@ -256,11 +253,11 @@ assert_eq "failed rollback: database is not restored automatically" "0" "$(calls
 reset_state
 FAKE_UP_FAIL=1
 assert_eq "up failure: non-zero exit" "1" "$(deploy)"
-assert_eq "up failure: rolled back" "sha256:old sha256:old" "$(running app) $(running scanner)"
+assert_eq "up failure: rolled back" "sha256:old" "$(running app)"
 
 # 5. a failed build touches nothing and puts the image names back
 reset_state
-FAKE_BUILD_FAIL=scanner
+FAKE_BUILD_FAIL=app
 assert_eq "build failure: non-zero exit" "1" "$(deploy)"
 assert_eq "build failure: says untouched" "yes" "$(has "BUILD FAILED" "$tmp/out")"
 assert_eq "build failure: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
@@ -290,11 +287,11 @@ assert_eq "rollback retag failure: final line is the exit status" "deploy.sh exi
 # 5d. the build fails and the compose names cannot be put back: BUILD FAILED, then the
 # retag failure is reported with the restore hint, non-zero, nothing restarted, lock released
 reset_state
-FAKE_BUILD_FAIL=scanner
-FAKE_TAG_FAIL=ghcr.io/x/career-os-scanner:latest
+FAKE_BUILD_FAIL=app
+FAKE_TAG_FAIL=ghcr.io/x/career-os-app:latest
 assert_eq "build failure, retag fails: non-zero exit" "1" "$(deploy --slug bfretag)"
 assert_eq "build failure, retag fails: says the build failed" "yes" "$(has "BUILD FAILED" "$tmp/out")"
-assert_eq "build failure, retag fails: names the image it could not retag" "yes" "$(has "ROLLBACK FAILED: could not retag ghcr.io/x/career-os-scanner:latest" "$tmp/out")"
+assert_eq "build failure, retag fails: names the image it could not retag" "yes" "$(has "ROLLBACK FAILED: could not retag ghcr.io/x/career-os-app:latest" "$tmp/out")"
 assert_eq "build failure, retag fails: prints the restore hint" "yes" "$(has "cp /b/" "$tmp/out")"
 assert_eq "build failure, retag fails: nothing restarted" "0" "$(calls_matching 'compose .* up ')"
 assert_eq "build failure, retag fails: the CI lock is released" "yes" "$(lock_gone)"
@@ -353,12 +350,12 @@ assert_eq "self-update: re-executed exactly once" "1" "$(grep -c 're-executing' 
 assert_eq "self-update: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
 assert_eq "self-update: the backup ran once" "1" "$(wc -l <"$FAKE_STATE/backups" | tr -d ' ')"
 assert_eq "self-update: the backup ran in the re-executed process, DEPLOY_REEXECED is the new commit" "$(git -C "$work" rev-parse HEAD)" "$(cat "$FAKE_STATE/backups")"
-assert_eq "self-update: one build (no build before the re-exec)" "1" "$(calls_matching 'build app scanner')"
-assert_eq "self-update: one forward up" "1" "$(calls_matching 'up -d --no-deps --force-recreate app scanner')"
-assert_eq "self-update: docker tag ran 4 times (2 per service, once; none before the re-exec)" "4" "$(calls_matching 'docker tag')"
-assert_eq "self-update: the arguments were kept (--slug reexec1, --project)" "sha256:old" "$(tagged career-os-drill-scanner_rollback-pre-reexec1)"
+assert_eq "self-update: one build (no build before the re-exec)" "1" "$(calls_matching 'build app')"
+assert_eq "self-update: one forward up" "1" "$(calls_matching 'up -d --no-deps --force-recreate app')"
+assert_eq "self-update: docker tag ran 2 times (once per rollback tag; none before the re-exec)" "2" "$(calls_matching 'docker tag')"
+assert_eq "self-update: the arguments were kept (--slug reexec1, --project)" "sha256:old" "$(tagged career-os-drill-app_rollback-pre-reexec1)"
 assert_eq "self-update: one exit line (the first process did not run its EXIT trap)" "1" "$(grep -c 'deploy.sh exit' "$tmp/out")"
-assert_eq "self-update: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "self-update: the new container runs" "sha256:new" "$(running app)"
 assert_eq "self-update: the CI lock is released" "yes" "$(lock_gone)"
 
 # 7c. same, on the live project with no arguments (the usual call)
@@ -383,8 +380,8 @@ push_upstream up-lib scripts/lib/docker-env.sh "# upstream library change"
 assert_eq "library change: exit 0" "0" "$(deploy --slug libre)"
 assert_eq "library change: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
 assert_eq "library change: the re-execution line comes before the deploy" "yes" "$([ "$(line_of re-executing "$tmp/out")" -lt "$(line_of 'deploying git' "$tmp/out")" ] && echo yes || echo no)"
-assert_eq "library change: one build" "1" "$(calls_matching 'build app scanner')"
-assert_eq "library change: the new containers run" "sha256:new sha256:new" "$(running app) $(running scanner)"
+assert_eq "library change: one build" "1" "$(calls_matching 'build app')"
+assert_eq "library change: the new container runs" "sha256:new" "$(running app)"
 assert_eq "library change: the CI lock is released" "yes" "$(lock_gone)"
 
 # 7f. a stale DEPLOY_REEXECED (not the commit this update moved to) does not suppress the re-exec
@@ -394,7 +391,7 @@ export DEPLOY_REEXECED=0000000000000000000000000000000000000000
 assert_eq "stale guard: exit 0" "0" "$(deploy --slug stale2)"
 unset DEPLOY_REEXECED
 assert_eq "stale guard: re-executed exactly once" "1" "$(grep -c 're-executing' "$tmp/out")"
-assert_eq "stale guard: one build (the re-executed run only)" "1" "$(calls_matching 'build app scanner')"
+assert_eq "stale guard: one build (the re-executed run only)" "1" "$(calls_matching 'build app')"
 
 # 8. arguments
 reset_state
@@ -407,7 +404,7 @@ assert_eq "--help says not to run it under queue.sh" "yes" "$(has "do NOT run it
 
 # 9. a first deploy: no earlier container, the new image fails to start
 reset_state
-rm "$FAKE_STATE/running/app" "$FAKE_STATE/running/scanner"
+rm "$FAKE_STATE/running/app"
 FAKE_UP_FAIL=1
 assert_eq "first deploy failure: non-zero exit" "1" "$(deploy)"
 assert_eq "first deploy failure: says there is no earlier image" "yes" "$(has "no earlier image" "$tmp/out")"

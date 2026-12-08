@@ -130,7 +130,7 @@ pub async fn add_filtered(
         .fetch_one(&state.pool)
         .await?;
 
-    if created && state.config.scanner_url.is_some() {
+    if created {
         // Best effort: the job is saved either way, and can be retried later.
         if let Err(err) = crate::routes::descriptions::fetch_description_for(&state, &job_id).await
         {

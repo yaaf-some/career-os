@@ -1,5 +1,5 @@
 //! Filling job descriptions: on demand, in bulk, or pasted by the user.
-//! All text passes through the scanner sidecar's posting guard before storage.
+//! All text passes through the in-process posting guard before storage.
 
 use crate::state::UserState;
 use axum::{extract::Path, Json};
@@ -10,11 +10,9 @@ use utoipa::ToSchema;
 use crate::{
     db::now_iso,
     error::AppError,
-    integrations::scanner::{
-        fetch_postings_via_sidecar, sanitize_via_sidecar, PostingRequest, PostingResult,
-        MAX_POSTINGS_PER_REQUEST,
-    },
+    integrations::scanner::{PostingRequest, PostingResult, MAX_POSTINGS_PER_REQUEST},
     routes::ai::AI_SKIPPED_SQL,
+    scanner::posting_guard::guard_posting,
     state::AppState,
 };
 
@@ -98,20 +96,9 @@ impl MissingRow {
     }
 }
 
-fn scanner_url(state: &AppState) -> Result<&str, AppError> {
-    state.config.scanner_url.as_deref().ok_or_else(|| {
-        AppError::ServiceUnavailable(
-            "SCANNER_URL is not set; descriptions need the scanner sidecar".into(),
-        )
-    })
-}
-
-async fn fetch_batch(
-    state: &AppState,
-    rows: &[MissingRow],
-) -> Result<Vec<PostingResult>, AppError> {
+async fn fetch_batch(state: &AppState, rows: &[MissingRow]) -> Vec<PostingResult> {
     let items: Vec<PostingRequest> = rows.iter().map(MissingRow::request).collect();
-    fetch_postings_via_sidecar(state.scanner.http(), scanner_url(state)?, &items).await
+    state.board_scanner.fetch_postings(&items).await
 }
 
 /// Fetches and stores one job's description. Returns the fetch status.
@@ -124,10 +111,10 @@ pub async fn fetch_description_for(state: &AppState, job_id: &str) -> Result<Str
     .await?
     .ok_or_else(|| AppError::NotFound(format!("job {job_id} not found")))?;
     let result = fetch_batch(state, std::slice::from_ref(&row))
-        .await?
+        .await
         .into_iter()
         .next()
-        .ok_or_else(|| AppError::Upstream("scanner sidecar returned no result".into()))?;
+        .ok_or_else(|| AppError::Upstream("scanner returned no result".into()))?;
     if let Some(text) = result.description() {
         state.save_description(&row.id, text).await?;
     }
@@ -176,10 +163,14 @@ pub async fn set_description(
             "description must be between 1 and 200,000 bytes".into(),
         ));
     }
-    let clean = sanitize_via_sidecar(state.scanner.http(), scanner_url(&state)?, &req.text)
-        .await?
-        .ok_or_else(|| AppError::BadRequest("description has no readable text".into()))?;
-    if !state.save_description(&id, &clean).await? {
+    let guarded = guard_posting(&req.text, None);
+    let clean = guarded.clean_text.trim();
+    if clean.is_empty() {
+        return Err(AppError::BadRequest(
+            "description has no readable text".into(),
+        ));
+    }
+    if !state.save_description(&id, clean).await? {
         return Err(AppError::NotFound(format!("job {id} not found")));
     }
     Ok(Json(FetchDescriptionResponse {
@@ -201,7 +192,6 @@ pub async fn backfill_descriptions(
     UserState(state): UserState,
     Json(req): Json<BackfillRequest>,
 ) -> Result<Json<BackfillResponse>, AppError> {
-    scanner_url(&state)?;
     let rows = sqlx::query_as::<_, MissingRow>(sqlx::AssertSqlSafe(format!(
         "{JOB_WITH_BOARD} WHERE (COALESCE(TRIM(j.jd_text), '') = '' OR LENGTH(j.jd_text) BETWEEN 3900 AND 4000) \
          AND j.triage_status != 'blacklisted'"
@@ -214,15 +204,7 @@ pub async fn backfill_descriptions(
         ..Default::default()
     };
     for chunk in rows.chunks(MAX_POSTINGS_PER_REQUEST) {
-        let results = match fetch_batch(&state, chunk).await {
-            Ok(results) => results,
-            Err(err) => {
-                tracing::warn!(error = %err, "description backfill batch failed");
-                out.failed += chunk.len();
-                continue;
-            }
-        };
-        // The sidecar answers in request order.
+        let results = fetch_batch(&state, chunk).await;
         out.failed += chunk.len().saturating_sub(results.len());
         for (row, result) in chunk.iter().zip(results) {
             if let Some(text) = result.description() {
@@ -292,51 +274,42 @@ pub struct Doc;
 mod tests {
     use std::sync::Arc;
 
-    use axum::{routing::post, Router};
-    use serde_json::{json, Value};
+    use axum::{http::StatusCode, routing::get, Router};
     use tokio::net::TcpListener;
 
     use super::*;
     use crate::{
         ai::MockAiProvider, config::AppConfig, db::init_pool, integrations::scanner::ScannedJob,
+        scanner::Scanner,
     };
 
-    /// Fills URLs ending in `/ok`, reports every other posting as gone.
-    async fn fake_sidecar() -> String {
-        let app = Router::new().route(
-            "/fetch/postings",
-            post(|Json(body): Json<Value>| async move {
-                let results: Vec<Value> = body["items"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|item| {
-                        if item["url"].as_str().unwrap().ends_with("/ok") {
-                            json!({ "status": "ok", "jdText": "Run Kubernetes." })
-                        } else {
-                            json!({ "status": "gone" })
-                        }
-                    })
-                    .collect();
-                Json(json!({ "results": results }))
-            }),
-        );
+    /// Fills `/gh/ok/jobs/1`, reports `/gh/closed/jobs/1` as gone.
+    async fn fake_boards() -> String {
+        let app = Router::new()
+            .route(
+                "/gh/ok/jobs/1",
+                get(|| async {
+                    axum::Json(serde_json::json!({ "content": "<p>Run Kubernetes.</p>" }))
+                }),
+            )
+            .route("/gh/closed/jobs/1", get(|| async { StatusCode::NOT_FOUND }));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         format!("http://{addr}")
     }
 
-    async fn state_with_sidecar(url: String) -> AppState {
-        AppState::for_test(
+    async fn state_with_scanner(base: &str) -> AppState {
+        let mut st = AppState::for_test(
             init_pool("sqlite::memory:").await.unwrap(),
             AppConfig {
                 scheduler_enabled: false,
-                scanner_url: Some(url),
                 ..AppConfig::default()
             },
             Arc::new(MockAiProvider),
-        )
+        );
+        st.board_scanner = Scanner::local(base);
+        st
     }
 
     async fn insert(state: &AppState, id: &str, url: &str, status: &str, tier1: Option<&str>) {
@@ -363,13 +336,13 @@ mod tests {
 
     #[tokio::test]
     async fn backfill_requeues_waiting_jobs_and_only_reports_skipped_ones_until_asked() {
-        let state = state_with_sidecar(fake_sidecar().await).await;
+        let state = state_with_scanner(&fake_boards().await).await;
         let ai_skip = r#"{"recommended_status":"skipped"}"#;
         let ai_keep = r#"{"recommended_status":"pending_triage"}"#;
         insert(
             &state,
             "waiting",
-            "https://a.example/ok",
+            "https://job-boards.greenhouse.io/ok/jobs/1",
             "pending_triage",
             Some(ai_keep),
         )
@@ -377,7 +350,7 @@ mod tests {
         insert(
             &state,
             "ai-skip",
-            "https://b.example/ok",
+            "https://job-boards.greenhouse.io/ok/jobs/1?gh=2",
             "skipped",
             Some(ai_skip),
         )
@@ -385,7 +358,7 @@ mod tests {
         insert(
             &state,
             "user-skip",
-            "https://c.example/ok",
+            "https://job-boards.greenhouse.io/ok/jobs/1?gh=3",
             "skipped",
             Some(ai_keep),
         )
@@ -393,7 +366,7 @@ mod tests {
         insert(
             &state,
             "closed",
-            "https://d.example/closed",
+            "https://job-boards.greenhouse.io/closed/jobs/1",
             "pending_triage",
             None,
         )
@@ -428,7 +401,7 @@ mod tests {
 
     #[tokio::test]
     async fn rescanned_posting_fills_an_empty_description_but_never_replaces_one() {
-        let state = state_with_sidecar("http://127.0.0.1:1".into()).await;
+        let state = state_with_scanner("http://127.0.0.1:1").await;
         let mut job = ScannedJob {
             canonical_key: "k1".into(),
             url: "https://example.com/jobs/1".into(),

@@ -1,54 +1,107 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
 
-use axum::{extract::Path, routing::post, Json, Router};
+use axum::{extract::Path, routing::get, Json, Router};
 use serde_json::{json, Value};
 use tokio::net::TcpListener;
 
 use super::{filtered::add_filtered, presets::*, *};
-use crate::{ai::MockAiProvider, config::AppConfig, db::init_pool};
+use crate::{
+    ai::MockAiProvider, config::AppConfig, db::init_pool,
+    integrations::scanner::canonicalize_url_key, scanner::Scanner,
+};
 
-type Seen = Arc<Mutex<Vec<(&'static str, Value)>>>;
-
-/// A scanner that answers every scan with `scan` and every posting fetch with a
-/// description.
-async fn fake_sidecar(scan: Value) -> (String, Seen) {
-    let seen: Seen = Arc::default();
-    let (scans, fetches) = (seen.clone(), seen.clone());
+async fn fake_boards() -> (String, Arc<AtomicUsize>) {
+    let fetches = Arc::new(AtomicUsize::new(0));
+    let count = fetches.clone();
     let app = Router::new()
         .route(
-            "/scan/ats",
-            post(move |Json(body): Json<Value>| {
-                scans.lock().unwrap().push(("scan", body));
-                let scan = scan.clone();
-                async move { Json(scan) }
+            "/lever/exampleboard",
+            get(|| async {
+                Json(json!([
+                    {
+                        "id": "a",
+                        "text": "Platform Engineer",
+                        "hostedUrl": "https://jobs.lever.co/exampleboard/a",
+                        "categories": { "location": "Remote, US" },
+                        "workplaceType": "remote",
+                        "createdAt": 1796083200000_i64,
+                        "descriptionPlain": "Run the platform."
+                    },
+                    {
+                        "id": "b",
+                        "text": "Platform Engineer II",
+                        "hostedUrl": "https://jobs.lever.co/exampleboard/b",
+                        "categories": { "location": "Remote, US" },
+                        "workplaceType": "remote",
+                        "createdAt": 1796083200000_i64,
+                        "descriptionPlain": "Run more platform."
+                    },
+                    {
+                        "id": "c",
+                        "text": "Account Executive",
+                        "hostedUrl": "https://jobs.lever.co/exampleboard/c",
+                        "categories": { "location": "Remote, US" },
+                        "workplaceType": "remote",
+                        "createdAt": 1796083200000_i64,
+                        "descriptionPlain": "Sell things."
+                    }
+                ]))
             }),
         )
         .route(
-            "/fetch/postings",
-            post(move |Json(body): Json<Value>| {
-                fetches.lock().unwrap().push(("fetch", body));
-                async {
-                    Json(json!({ "results": [{ "status": "ok", "jdText": "Guarded text." }] }))
+            "/lever/two",
+            get(|| async {
+                Json(json!([
+                    {
+                        "id": "t1",
+                        "text": "SRE",
+                        "hostedUrl": "https://jobs.lever.co/two/t1",
+                        "categories": { "location": "Remote, US" },
+                        "workplaceType": "remote",
+                        "createdAt": 1796083200000_i64,
+                        "descriptionPlain": "Keep it up."
+                    }
+                ]))
+            }),
+        )
+        .route(
+            "/lever/exampleone/1",
+            get(move || {
+                let count = count.clone();
+                async move {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    Json(json!({
+                        "text": "Seller",
+                        "descriptionPlain": "Guarded text."
+                    }))
                 }
             }),
         );
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    (format!("http://{addr}"), seen)
+    (format!("http://{addr}"), fetches)
 }
 
-async fn state(scanner_url: Option<String>) -> AppState {
+async fn state() -> AppState {
     AppState::for_test(
         init_pool("sqlite::memory:").await.unwrap(),
         AppConfig {
             scheduler_enabled: false,
-            scanner_url,
             data_dir: std::env::temp_dir().join("sources-tests-no-profile"),
             ..AppConfig::default()
         },
         Arc::new(MockAiProvider),
     )
+}
+
+async fn state_with_scanner(base: &str) -> AppState {
+    let mut st = state().await;
+    st.board_scanner = Scanner::local(base);
+    st
 }
 
 async fn add(st: &AppState, company: &str, provider: &str, url: &str) -> SourceRecord {
@@ -80,7 +133,7 @@ fn code(err: AppError) -> &'static str {
 
 #[tokio::test]
 async fn edits_are_validated_and_a_new_address_forgets_old_results() {
-    let st = state(None).await;
+    let st = state().await;
     let src = add(
         &st,
         "Example One",
@@ -149,7 +202,7 @@ async fn edits_are_validated_and_a_new_address_forgets_old_results() {
 
 #[tokio::test]
 async fn an_old_unusual_source_can_still_be_paused() {
-    let st = state(None).await;
+    let st = state().await;
     sqlx::query(
         "INSERT INTO sources (id, company, provider, careers_url, board_id, options_json)
          VALUES ('old', 'Example Old', 'Custom Thing', 'not a url', 'a b', 'not json')",
@@ -167,7 +220,7 @@ async fn an_old_unusual_source_can_still_be_paused() {
 
 #[tokio::test]
 async fn deleting_a_source_keeps_its_jobs() {
-    let st = state(None).await;
+    let st = state().await;
     let src = add(
         &st,
         "Example One",
@@ -201,19 +254,16 @@ async fn deleting_a_source_keeps_its_jobs() {
 }
 
 #[tokio::test]
-async fn scans_one_paused_source_and_attributes_by_reference() {
-    let (url, seen) = fake_sidecar(json!({
-        "accepted": [{
-            // A job board reports the employer, not the source's name.
-            "url": "https://jobs.example.com/a", "company": "Some Employer",
-            "title": "Engineer", "sourceType": "discovery"
-        }],
-        "rejected": [],
-        "errors": []
-    }))
+async fn scans_one_paused_source_and_counts_duplicates_and_filtered() {
+    let (base, _) = fake_boards().await;
+    let st = state_with_scanner(&base).await;
+    let src = add(
+        &st,
+        "Example Board",
+        "lever",
+        "https://jobs.lever.co/exampleboard",
+    )
     .await;
-    let st = state(Some(url)).await;
-    let src = add(&st, "Example Board", "ashby", "https://example.com/careers").await;
     let other = add(&st, "Example Two", "lever", "https://jobs.lever.co/two").await;
     patch(
         &st,
@@ -222,57 +272,28 @@ async fn scans_one_paused_source_and_attributes_by_reference() {
     )
     .await
     .unwrap();
-    patch(&st, &src.id, json!({ "ashby_embed": true }))
-        .await
-        .unwrap();
 
-    // This fake echoes no reference, and no source has that company name.
     let out = run_ats_scan(&st, Some(&src.id)).await.unwrap();
-    assert_eq!((out.sources_scanned, out.items_ingested), (1, 1));
+    assert_eq!((out.sources_scanned, out.items_ingested), (1, 2));
 
-    let body = seen.lock().unwrap()[0].1.clone();
-    let sent = body["sources"].as_array().unwrap();
-    assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0]["ref"], src.id.as_str());
+    let other_out = run_ats_scan(&st, Some(&other.id)).await.unwrap();
     assert_eq!(
-        sent[0]["ashby"],
-        json!({ "embed": true, "board": "exampleboard" })
+        (other_out.sources_scanned, other_out.items_ingested),
+        (1, 1)
     );
 
-    // A source that did not opt in sends no embed settings.
-    run_ats_scan(&st, Some(&other.id)).await.unwrap();
-    let body = seen.lock().unwrap()[1].1.clone();
-    assert!(body["sources"][0].get("ashby").is_none());
-
-    let (url, _) = fake_sidecar(json!({
-        "accepted": [
-            { "url": "https://jobs.example.com/b", "company": "Some Employer",
-              "title": "Engineer", "sourceType": "discovery", "sourceRef": src.id },
-            { "url": "https://jobs.example.com/a", "company": "Some Employer",
-              "title": "Engineer", "sourceType": "discovery", "sourceRef": src.id }
-        ],
-        "rejected": [{ "url": "https://jobs.example.com/c", "company": "Some Employer",
-            "title": "Seller", "reasonCode": "TITLE_NOT_TARGET", "sourceRef": src.id }],
-        "errors": []
-    }))
-    .await;
-    let mut next = st.clone();
-    next.config = Arc::new(AppConfig {
-        scanner_url: Some(url),
-        ..(*st.config).clone()
-    });
-    let out = run_ats_scan(&next, Some(&src.id)).await.unwrap();
+    // Re-scanning the paused source reports duplicates and keeps filtered counts.
+    let out = run_ats_scan(&st, Some(&src.id)).await.unwrap();
     let expected = ScanCounts {
         fetched: 3,
-        ingested: 1,
-        duplicates: 1,
+        ingested: 0,
+        duplicates: 2,
         filtered: 1,
     };
     assert_eq!(out.results[0].counts, expected);
     let saved = load_source(&st.pool, &src.id).await.unwrap();
     assert_eq!(saved.last_result, Some(expected));
-    assert!(saved.ashby_embed, "recording a result keeps the options");
-    assert_eq!(saved.matched_count, 1);
+    assert_eq!(saved.matched_count, 2);
 
     let err = run_ats_scan(&st, Some("missing")).await.unwrap_err();
     assert_eq!(code(err), "NOT_FOUND");
@@ -280,7 +301,7 @@ async fn scans_one_paused_source_and_attributes_by_reference() {
 
 #[tokio::test]
 async fn an_unreachable_scanner_is_recorded_on_the_run_and_the_source() {
-    let st = state(Some("http://127.0.0.1:9".into())).await;
+    let st = state_with_scanner("http://127.0.0.1:9").await;
     let src = add(
         &st,
         "Example One",
@@ -288,10 +309,10 @@ async fn an_unreachable_scanner_is_recorded_on_the_run_and_the_source() {
         "https://jobs.lever.co/exampleone",
     )
     .await;
-    let err = run_ats_scan(&st, Some(&src.id)).await.unwrap_err();
-    assert_eq!(code(err), "UPSTREAM_ERROR");
+    let out = run_ats_scan(&st, Some(&src.id)).await.unwrap();
+    assert_eq!(out.items_errored, 1);
     let saved = load_source(&st.pool, &src.id).await.unwrap();
-    assert!(saved.last_error.unwrap().contains("scanner sidecar"));
+    assert!(saved.last_error.is_some());
     assert!(saved.last_scanned_at.is_some());
     let status: String = sqlx::query_scalar("SELECT status FROM sync_runs")
         .fetch_one(&st.pool)
@@ -316,8 +337,8 @@ async fn audit(st: &AppState, id: &str, url: &str, at: &str) {
 
 #[tokio::test]
 async fn adds_a_filtered_posting_once_with_a_guarded_description() {
-    let (url, seen) = fake_sidecar(json!({})).await;
-    let st = state(Some(url)).await;
+    let (base, fetches) = fake_boards().await;
+    let st = state_with_scanner(&base).await;
     let src = add(
         &st,
         "Example One",
@@ -361,13 +382,7 @@ async fn adds_a_filtered_posting_once_with_a_guarded_description() {
     assert_eq!(status, "pending_scoring");
     assert_eq!(source_id, Some(src.id));
     assert_eq!(jd.as_deref(), Some("Guarded text."));
-    let fetches = seen
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|s| s.0 == "fetch")
-        .count();
-    assert_eq!(fetches, 1);
+    assert_eq!(fetches.load(Ordering::SeqCst), 1);
 
     let listed = list_sources(UserState(st.clone()))
         .await
@@ -388,7 +403,7 @@ async fn adds_a_filtered_posting_once_with_a_guarded_description() {
 
 #[tokio::test]
 async fn search_presets_can_be_created_edited_and_deleted() {
-    let st = state(None).await;
+    let st = state().await;
     let make = |label: &str, query: &str| {
         create_preset(
             UserState(st.clone()),

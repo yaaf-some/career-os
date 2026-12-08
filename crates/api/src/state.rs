@@ -27,6 +27,7 @@ pub struct AppState {
     pub config: Arc<AppConfig>,
     pub ai: Arc<dyn AiProvider>,
     pub scanner: ScannerClientRef,
+    pub board_scanner: crate::scanner::Scanner,
     /// Mail, digest, calendar and push clients. Settings saved in the app (or
     /// `.env`) rebuild them while the app runs (EVO-29); read through
     /// [`AppState::imap`], [`AppState::push`], [`AppState::smtp`] and
@@ -108,6 +109,7 @@ impl AppState {
             config: Arc::new(config),
             ai,
             scanner: crate::integrations::scanner::ScannerClient::new(),
+            board_scanner: crate::scanner::Scanner::new().expect("test scanner"),
             live,
             secrets: Arc::new(SecretStore::for_test(&secrets_dir)),
             ceremonies: Default::default(),

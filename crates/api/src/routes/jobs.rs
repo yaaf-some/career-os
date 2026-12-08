@@ -11,7 +11,7 @@ use crate::{
     ai::TailorEvidenceBullet,
     config::FitMode,
     error::AppError,
-    integrations::scanner::{canonicalize_url_key, sanitize_via_sidecar, ScannedJob},
+    integrations::scanner::{canonicalize_url_key, ScannedJob},
     routes::job_edit::{optional_line, MAX_COMPANY_CHARS, MAX_LOCATION_CHARS, MAX_TITLE_CHARS},
     state::AppState,
 };
@@ -534,7 +534,7 @@ const MAX_DESCRIPTION_CHARS: usize = 20_000;
 
 /// Runs pasted text through the posting guard before anything is stored.
 async fn clean_description(
-    state: &AppState,
+    _state: &AppState,
     raw: Option<&str>,
 ) -> Result<Option<String>, AppError> {
     let Some(raw) = raw.map(str::trim).filter(|t| !t.is_empty()) else {
@@ -546,15 +546,14 @@ async fn clean_description(
             "the description is {length} characters; the limit is {MAX_DESCRIPTION_CHARS}"
         )));
     }
-    let Some(scanner) = state.config.scanner_url.as_deref() else {
-        return Err(AppError::ServiceUnavailable(
-            "SCANNER_URL is not set; descriptions need the scanner sidecar".into(),
+    let guarded = crate::scanner::posting_guard::guard_posting(raw, None);
+    let clean = guarded.clean_text.trim();
+    if clean.is_empty() {
+        return Err(AppError::BadRequest(
+            "description has no readable text".into(),
         ));
-    };
-    sanitize_via_sidecar(state.scanner.http(), scanner, raw)
-        .await?
-        .map(Some)
-        .ok_or_else(|| AppError::BadRequest("description has no readable text".into()))
+    }
+    Ok(Some(clean.to_string()))
 }
 
 /// The job that already has this posting: by scan identity, else by URL (an
@@ -627,7 +626,7 @@ pub async fn quick_add_job(
             state.save_description(&id, text).await?;
         }
         description_result = Some(if missing { "saved" } else { "kept_existing" }.to_string());
-    } else if created && state.config.scanner_url.is_some() {
+    } else if created {
         // Best effort: the job is saved either way, and can be retried later.
         if let Err(err) = crate::routes::descriptions::fetch_description_for(&state, &id).await {
             tracing::warn!(error = %err, "could not fetch description for new job");
@@ -894,28 +893,10 @@ mod tests {
         }
     }
 
-    async fn test_state(scanner_url: Option<String>) -> AppState {
+    async fn test_state() -> AppState {
         let pool = crate::db::init_pool("sqlite::memory:").await.unwrap();
-        let config = crate::config::AppConfig {
-            scanner_url,
-            ..Default::default()
-        };
+        let config = crate::config::AppConfig::default();
         AppState::for_test(pool, config, std::sync::Arc::new(crate::ai::MockAiProvider))
-    }
-
-    /// Stands in for the sidecar's posting guard: returns the text minus `<b>`.
-    async fn fake_scanner() -> String {
-        let app = axum::Router::new().route(
-            "/sanitize",
-            axum::routing::post(|Json(body): Json<serde_json::Value>| async move {
-                let text = body["text"].as_str().unwrap_or("").replace("<b>", "");
-                Json(serde_json::json!({ "jdText": text }))
-            }),
-        );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let addr = listener.local_addr().unwrap();
-        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        format!("http://{addr}")
     }
 
     async fn add(
@@ -937,7 +918,7 @@ mod tests {
 
     #[tokio::test]
     async fn quick_add_cleans_the_description_and_reports_duplicates() {
-        let state = test_state(Some(fake_scanner().await)).await;
+        let state = test_state().await;
         let url = "https://jobs.example.com/roles/1";
         let first = add(&state, url, Some("<b>Run the platform."))
             .await
@@ -963,7 +944,7 @@ mod tests {
 
     #[tokio::test]
     async fn quick_add_fills_a_missing_description_on_a_job_known_by_url() {
-        let state = test_state(Some(fake_scanner().await)).await;
+        let state = test_state().await;
         sqlx::query(
             "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES \
              ('scanned','board|1','https://jobs.example.com/roles/2/','Example Co','SRE','ats_board')",
@@ -986,30 +967,23 @@ mod tests {
 
     #[tokio::test]
     async fn quick_add_adds_nothing_when_the_description_cannot_be_stored() {
-        let with_scanner = test_state(Some(fake_scanner().await)).await;
+        let state = test_state().await;
         let long = "x".repeat(MAX_DESCRIPTION_CHARS + 1);
         let url = "https://jobs.example.com/roles/3";
         assert!(matches!(
-            add(&with_scanner, url, Some(&long)).await,
+            add(&state, url, Some(&long)).await,
             Err(AppError::BadRequest(_))
         ));
-        let without = test_state(None).await;
-        assert!(matches!(
-            add(&without, url, Some("Text")).await,
-            Err(AppError::ServiceUnavailable(_))
-        ));
-        for state in [with_scanner, without] {
-            let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
-                .fetch_one(&state.pool)
-                .await
-                .unwrap();
-            assert_eq!(jobs, 0);
-        }
+        let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(jobs, 0);
     }
 
     #[tokio::test]
     async fn list_pages_do_not_overlap_and_archived_has_its_own_view() {
-        let state = test_state(None).await;
+        let state = test_state().await;
         for n in 0..5 {
             sqlx::query(
                 "INSERT INTO jobs (id, canonical_key, url, company, title, location, source_type, created_at) \

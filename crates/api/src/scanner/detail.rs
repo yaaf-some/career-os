@@ -107,10 +107,18 @@ impl Scanner {
             };
             let (status, jd_text) = match found {
                 Ok(text) if text.trim().is_empty() => ("empty", None),
-                Ok(text) => (
-                    "ok",
-                    Some(text.chars().take(MAX_DESCRIPTION_CHARS).collect()),
-                ),
+                Ok(text) => {
+                    let guarded = super::posting_guard::guard_posting(&text, None);
+                    let clean = guarded.clean_text.trim();
+                    if clean.is_empty() {
+                        ("empty", None)
+                    } else {
+                        (
+                            "ok",
+                            Some(clean.chars().take(MAX_DESCRIPTION_CHARS).collect()),
+                        )
+                    }
+                }
                 Err(
                     ScanError::Gone
                     | ScanError::Status {
