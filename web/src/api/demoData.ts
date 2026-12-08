@@ -37,6 +37,7 @@ const DEMO_AI_STATUS: AiStatusResponse = {
   configured: true,
   reachable: true,
   provider: 'mock',
+  server: null,
   model: 'mock',
   modelPresent: true,
   modelLoaded: true,

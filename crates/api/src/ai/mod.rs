@@ -14,19 +14,21 @@ use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::config::{AppConfig, LocalProviderKind};
+use crate::config::AppConfig;
 
 mod claims;
 pub mod engine;
 pub mod extract;
 pub mod facts;
 pub mod grounding;
+pub mod live;
 pub mod llamacpp;
 pub mod local;
 pub mod mock;
 pub mod posting;
 pub mod prompts;
 pub mod quotes;
+pub mod settings;
 pub mod support;
 pub mod tasks;
 
@@ -184,8 +186,7 @@ pub trait AiProvider: Send + Sync {
     fn status<'a>(&'a self) -> BoxFuture<'a, ProviderStatus>;
 }
 
-pub const AI_DISABLED_MESSAGE: &str =
-    "Local AI is not configured (set AI_LOCAL_URL to the Ollama address, or AI_DEMO_MODE=true)";
+pub const AI_DISABLED_MESSAGE: &str = "Local AI is not configured (save a local model server in Settings, or set AI_LOCAL_URL; AI_DEMO_MODE=true for the demo)";
 
 /// Used when no local model is configured outside demo mode: no silent mock answers.
 #[derive(Debug, Default, Clone)]
@@ -218,36 +219,9 @@ impl AiProvider for DisabledAiProvider {
     }
 }
 
-/// Which provider the API runs with.
+/// Which provider the API runs with, from `.env` alone (no saved settings).
 pub fn select_ai_provider(config: &AppConfig) -> Arc<dyn AiProvider> {
-    if config.ai_demo_mode {
-        tracing::info!("AI_DEMO_MODE=true: using MockAiProvider");
-        return Arc::new(MockAiProvider);
-    }
-    let Some(url) = config.ai_local.url.as_deref() else {
-        tracing::info!("AI_LOCAL_URL not set: AI routes return 503");
-        return Arc::new(DisabledAiProvider);
-    };
-    let (url, model, slots) = (
-        url.to_string(),
-        config.ai_local.model.clone(),
-        config.ai_local.concurrency,
-    );
-    match &config.ai_local.provider {
-        LocalProviderKind::Ollama => {
-            tracing::info!(model = %model, "local AI via Ollama");
-            Arc::new(local::OllamaProvider::new(url, model, slots))
-        }
-        LocalProviderKind::LlamaCpp => {
-            tracing::info!(model = %model, "local AI via llama.cpp (OpenAI-compatible)");
-            Arc::new(llamacpp::LlamaCppProvider::new(url, model, slots))
-        }
-        LocalProviderKind::Unknown(name) => {
-            // Startup validation refuses this; if it ever gets here, fail closed.
-            tracing::warn!(provider = %name, "unknown AI_LOCAL_PROVIDER: AI routes return 503");
-            Arc::new(DisabledAiProvider)
-        }
-    }
+    live::active_ai(config, None).provider
 }
 
 /// `qwen3.5:9b` -> `qwen3.5`. Prompt overrides are chosen by family.
@@ -279,7 +253,7 @@ pub fn strip_markdown_json_fence(raw: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::LocalAiConfig;
+    use crate::config::{LocalAiConfig, LocalProviderKind};
 
     #[test]
     fn task_names_round_trip_and_tailor_is_never_cached() {

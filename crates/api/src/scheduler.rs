@@ -397,7 +397,7 @@ pub async fn run_mail_sync(state: &AppState) -> Result<SyncRunRecord, AppError> 
 /// is off). When the model is down or busy the run ends `partial` and the
 /// jobs stay `pending_scoring` for the next hour.
 pub async fn run_hourly_scoring(state: &AppState) -> Result<(), AppError> {
-    if !state.ai.is_enabled() {
+    if !state.ai.provider().is_enabled() {
         tracing::warn!("local AI not configured; skipping hourly tier-1 scoring");
         return Ok(());
     }

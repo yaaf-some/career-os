@@ -41,8 +41,14 @@ export function LocalAiView() {
   };
 
   const state = status ? aiState(status) : null;
+  // The server the app really calls wins over the saved picker, so the label never says Ollama for llama.cpp.
   const runtimeLabel =
-    LOCAL_RUNTIME_CATALOG.find((r) => r.id === config.local.runtime)?.label ?? config.local.runtime;
+    status?.provider === 'llamacpp'
+      ? 'llama.cpp'
+      : status?.provider === 'ollama'
+        ? 'Ollama'
+        : (LOCAL_RUNTIME_CATALOG.find((r) => r.id === config.local.runtime)?.label ??
+          config.local.runtime);
   const enabledSubscriptions = SUBSCRIPTION_CATALOG.filter(
     (p) => config.subscriptions[p.id].enabled,
   ).length;

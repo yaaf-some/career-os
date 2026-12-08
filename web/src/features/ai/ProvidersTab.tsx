@@ -316,7 +316,7 @@ export function ProvidersTab({
             <div className="flex items-center justify-between text-xs">
               <span className="text-secondary">Live host telemetry</span>
               <span className="font-mono-meta text-muted">
-                {status?.configured ? `${status.model} · ${liveStateLabel}` : 'Ollama not configured'}
+                {status?.configured ? `${status.model} · ${liveStateLabel}` : 'Local model server not configured'}
               </span>
             </div>
           )}

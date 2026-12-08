@@ -33,8 +33,10 @@ export interface AiStatusResponse {
   /** False when no local model is set up. */
   configured: boolean;
   reachable: boolean;
-  /** `ollama`, `mock` or `disabled`. */
+  /** `ollama`, `llamacpp`, `mock` or `disabled`. */
   provider: string;
+  /** The local server's address as saved in the app or set in `.env`; null when AI is off. */
+  server: string | null;
   model: string;
   modelPresent: boolean;
   modelLoaded: boolean;
@@ -44,6 +46,32 @@ export interface AiStatusResponse {
   /** The prompt file each task uses, e.g. `tailor/v1`. */
   promptVersions: string[];
   last24h: AiActivity;
+}
+
+export interface AiSettingsResponse {
+  /** `llamacpp` or `ollama`. */
+  provider: string;
+  /** The server address; null when no server is set anywhere. */
+  baseUrl: string | null;
+  model: string;
+  /** `saved` when the owner saved it in the app, `env` for `.env` values. */
+  source: 'saved' | 'env';
+  /** False when no server is set: AI routes answer 503. */
+  configured: boolean;
+}
+
+export interface AiSettingsBody {
+  provider: string;
+  baseUrl: string;
+  model: string;
+}
+
+/** Result of testing a server. Nothing is saved by a test. */
+export interface ConnectionReport {
+  reachable: boolean;
+  modelListed: boolean;
+  models: string[];
+  message: string;
 }
 
 export interface ScoreBreakdown {

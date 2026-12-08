@@ -4,7 +4,7 @@ use tokio::{net::TcpListener, sync::watch};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
 use career_os_api::{
-    ai::select_ai_provider,
+    ai::live::{active_ai, LiveAi},
     build_router,
     config::AppConfig,
     db::init_pool,
@@ -135,7 +135,11 @@ async fn main() -> anyhow::Result<()> {
             "these AI settings are no longer read (AI is local-only, ADR-007); remove them"
         );
     }
-    let ai = select_ai_provider(&config);
+    // The AI server saved in the app (AI settings card) overrides `.env`.
+    let saved_ai = career_os_api::ai::settings::load(&pool)
+        .await
+        .map_err(|e| anyhow::anyhow!("reading saved AI server settings: {e}"))?;
+    let ai = LiveAi::new(active_ai(&config, saved_ai.as_ref()));
     let board_scanner = Scanner::new()?;
 
     let state = AppState {
