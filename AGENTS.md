@@ -17,7 +17,7 @@ This file routes. Beyond the short state section, it holds no content: everythin
 ## Current state
 
 - **Built and merged:** Phase 1 (Worker that re-verifies the Cloudflare Access JWT and fails closed, D1 baseline schema, OpenTofu for Access/WAF/D1, `CI Gate`, gated Infra and Deploy workflows) and Phase 2 (core API: jobs, triage, tracker, sources, settings, Today, sync runs; atomic writes with an audit log).
-- **Not live yet.** Bootstrap (`docs/runbooks/bootstrap.md`) is owner-only: R2 state bucket, scoped tokens, GitHub secrets and environments, then repository variable `CF_BOOTSTRAPPED=true`. Until that variable is set the Infra and Deploy workflows are skipped. The old Tailscale/Hermes leftovers in the Cloudflare account (DNS records, Access app, tunnel) were removed on 2026-12-08; the web app still carries dead self-hosted UI (setup wizard, passkey, mail, CalDAV) that a follow-up PR removes.
+- **Not live yet.** Bootstrap (`docs/runbooks/bootstrap.md`) is owner-only: R2 state bucket, scoped tokens, GitHub secrets and environments, then repository variable `CF_BOOTSTRAPPED=true`. Until that variable is set the Infra and Deploy workflows are skipped. The old Tailscale/Hermes leftovers in the Cloudflare account (DNS records, Access app, tunnel) were removed on 2026-12-08, and the web app's dead self-hosted UI (setup wizard, passkey, mail, CalDAV, self-hosted AI cards) is gone.
 - **Not built:** discovery (Cron scan with the guarded fetcher), Workers AI scoring, tailoring, profile, mail and calendar. Their `/api` routes return a JSON 404 and `POST /api/sources/scan` returns 501.
 - **Next:** zone and Access hardening as code, a public demo/showcase Worker, then Phase 3 (discovery, AI).
 

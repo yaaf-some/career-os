@@ -11,7 +11,6 @@ import {
   Plus,
   Radar,
   Radio,
-  RefreshCw,
   Search,
   Settings,
   Sun,
@@ -21,10 +20,8 @@ import { careerApi } from '@/api/client';
 import {
   queryKeys,
   useScanSourcesMutation,
-  useSyncCaldavMutation,
 } from '@/api/queries';
 import { SECTIONS, scrollToSection, searchJobs } from '@/components/paletteTargets';
-import { useSyncMailMutation } from '@/features/settings/connections/mail';
 import {
   DialogContent,
   DialogRoot,
@@ -57,8 +54,6 @@ export function CommandPalette({
 }) {
   const navigate = useNavigate();
   const scanMutation = useScanSourcesMutation();
-  const syncCaldavMutation = useSyncCaldavMutation();
-  const syncMailMutation = useSyncMailMutation();
   const { resolved, toggleLightDark } = useTheme();
   const { showToast } = useToast();
 
@@ -161,7 +156,7 @@ export function CommandPalette({
         id: 'nav-settings',
         label: 'Go to Settings',
         group: 'Navigate',
-        keywords: 'appearance theme rules mail calendar alerts',
+        keywords: 'appearance theme rules',
         icon: Settings,
         run: () => {
           onOpenChange(false);
@@ -188,44 +183,6 @@ export function CommandPalette({
         },
       },
       {
-        id: 'sync-caldav',
-        label: 'Sync Apple Calendar & Reminders',
-        group: 'Actions',
-        keywords: 'caldav radicale apple calendar reminders sync',
-        icon: CalendarCheck2,
-        run: () => {
-          onOpenChange(false);
-          syncCaldavMutation.mutate(undefined, {
-            onSuccess: (res) =>
-              showToast({
-                tone: res.status === 'partial' || res.status === 'failed' ? 'warning' : 'success',
-                message: `CalDAV sync ${res.status} · ${res.eventsPulled + res.todosPulled} pulled, ${res.eventsPushed + res.todosPushed} pushed`,
-              }),
-            onError: () =>
-              showToast({ tone: 'warning', message: 'CalDAV sync unavailable — check Settings' }),
-          });
-        },
-      },
-      {
-        id: 'sync-mail',
-        label: 'Sync Apple Mail',
-        group: 'Actions',
-        keywords: 'mail imap email replies drafts sync',
-        icon: RefreshCw,
-        run: () => {
-          onOpenChange(false);
-          syncMailMutation.mutate(undefined, {
-            onSuccess: (run) =>
-              showToast({
-                tone: run.status === 'failed' ? 'warning' : 'success',
-                message: `Mail sync ${run.status} · ${run.items_fetched} threads`,
-              }),
-            onError: () =>
-              showToast({ tone: 'warning', message: 'Mail sync unavailable — check Settings' }),
-          });
-        },
-      },
-      {
         id: 'toggle-theme',
         label: resolved === 'dark' ? 'Switch to Warm Paper Light' : 'Switch to Monochrome Dark',
         group: 'Actions',
@@ -237,7 +194,7 @@ export function CommandPalette({
         },
       },
     ],
-    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, syncCaldavMutation, syncMailMutation, toggleLightDark],
+    [navigate, onOpenChange, onOpenQuickAdd, resolved, scanMutation, showToast, toggleLightDark],
   );
 
   const sectionItems = useMemo<CommandItem[]>(

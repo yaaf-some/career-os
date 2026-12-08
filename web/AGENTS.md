@@ -17,7 +17,7 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 
 - `main.tsx`: entry point.
 - `routes/`: TanStack Router routes. Old addresses redirect here.
-- `features/`: one folder per screen: `today/`, `jobs/`, `job/`, `new/`, `profile/`, `sources/`, `ai/`, `settings/`, `setup/`.
+- `features/`: one folder per screen: `today/`, `jobs/`, `job/`, `new/`, `profile/`, `sources/`, `ai/`, `settings/` (appearance and scoring rules).
 - `components/`: shared UI, built on `@base-ui/react`.
 - `api/`: `client.ts` (the API client), `types.ts`, `demoData.ts` (used only in `VITE_DEMO_MODE=true` builds).
 - `index.css`: the one semantic token layer (Warm Paper light, Monochrome dark).

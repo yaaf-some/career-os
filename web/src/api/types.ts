@@ -445,27 +445,3 @@ export interface RescoreResponse {
   model: string | null;
 }
 
-export interface CaldavSyncRun {
-  id: string;
-  status: 'running' | 'succeeded' | 'partial' | 'failed';
-  eventsPushed: number;
-  eventsPulled: number;
-  eventsPruned: number;
-  todosPushed: number;
-  todosPulled: number;
-  todosCompleted: number;
-  errorMessage: string | null;
-  startedAt: string;
-  finishedAt: string | null;
-}
-
-export interface CaldavStatusResponse {
-  configured: boolean;
-  eventsCollection: string;
-  todosCollection: string;
-  publicUrl: string | null;
-  syncIntervalMinutes: number;
-  pendingPushCount: number;
-  problems: string[];
-  lastRun: CaldavSyncRun | null;
-}
