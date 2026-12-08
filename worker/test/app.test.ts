@@ -1,0 +1,69 @@
+import { describe, expect, it, vi } from 'vitest';
+import { createApp } from '../src/app';
+import type { Env } from '../src/env';
+import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
+
+function env(overrides: Partial<Env> = {}): Env {
+  return {
+    ENVIRONMENT: 'test',
+    ACCESS_TEAM_DOMAIN: TEAM,
+    ACCESS_AUD: AUD,
+    ALLOWED_EMAIL: EMAIL,
+    DB: { prepare: () => ({ first: async () => ({ 1: 1 }) }) } as unknown as D1Database,
+    ASSETS: { fetch: async () => new Response('<html>spa</html>', { headers: { 'content-type': 'text/html' } }) } as unknown as Fetcher,
+    ...overrides,
+  };
+}
+
+async function setup() {
+  const { getKey, sign } = await makeIssuer();
+  const app = createApp({ getKey });
+  const authed = async (path: string, e: Env = env()) =>
+    app.request(path, { headers: { 'cf-access-jwt-assertion': await sign() } }, e);
+  return { app, authed, sign };
+}
+
+describe('worker app', () => {
+  it('rejects every route without an assertion, assets included', async () => {
+    const { app } = await setup();
+    for (const path of ['/', '/healthz', '/api/me', '/assets/app.js']) {
+      expect((await app.request(path, {}, env())).status).toBe(401);
+    }
+  });
+
+  it('fails closed (503) when Access config is missing', async () => {
+    const { app, sign } = await setup();
+    const res = await app.request('/healthz', { headers: { 'cf-access-jwt-assertion': await sign() } }, env({ ACCESS_AUD: '' }));
+    expect(res.status).toBe(503);
+  });
+
+  it('serves health, identity and the SPA to the owner', async () => {
+    const { authed } = await setup();
+    expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', environment: 'test' });
+    expect(await (await authed('/api/me')).json()).toEqual({ user: EMAIL });
+    expect(await (await authed('/jobs/123')).text()).toContain('spa');
+  });
+
+  it('unknown /api routes are JSON 404s, never the SPA', async () => {
+    const { authed } = await setup();
+    const res = await authed('/api/nope');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toContain('application/json');
+  });
+
+  it('readyz reports 503 when D1 is down', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { authed } = await setup();
+    const db = { prepare: () => ({ first: async () => { throw new Error('boom'); } }) } as unknown as D1Database;
+    expect((await authed('/readyz', env({ DB: db }))).status).toBe(503);
+  });
+
+  it('sets security headers, and no-store on the API', async () => {
+    const { authed } = await setup();
+    const res = await authed('/api/me');
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+});

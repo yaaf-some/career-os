@@ -2,16 +2,17 @@
 
 - What changed and why?
 
-## Stack Impact
+## Surface
 
-- [ ] Rust (`crates/`)
-- [ ] Web PWA (`web/`)
-- [ ] Scanner (`scanner/`)
-- [ ] Containers / CI (`Dockerfile`, `docker-compose.yml`, `.github/`)
-- [ ] Docs / Project OS (`docs/`, `project/`)
+- [ ] Worker (`worker/`)
+- [ ] Web (`web/`)
+- [ ] Infra (`infra/`) — paste the `tofu plan` summary below
+- [ ] CI / deploy (`.github/`)
+- [ ] Docs / runbooks / ADR
 
-## Checklist
+## Checks
 
-- [ ] No PII (real emails, phone numbers, addresses, personal domains) or secrets
-- [ ] Local checks passed for touched stacks
-- [ ] `CI Gate` is green (no force-pushes; linear squash history)
+- [ ] `CI Gate` is green
+- [ ] No secrets, no personal data (placeholders only: `you@example.com`)
+- [ ] D1 migration is backward compatible with the previous Worker version (or N/A)
+- [ ] Runbook / ADR updated if behavior or operations changed
