@@ -1,4 +1,4 @@
-//! The discovery approval queue (EVO-18). What a source found reaches `jobs` or
+//! The discovery approval queue (AI-led discovery). What a source found reaches `jobs` or
 //! `sources` only through an approval here. Each user reaches only their own.
 
 use axum::{extract::Path, Json};

@@ -1,5 +1,5 @@
 /**
- * EVO-22: every accent preset keeps WCAG contrast in both schemes, on every
+ * UI redesign: every accent preset keeps WCAG contrast in both schemes, on every
  * background, including the accent-tinted frame and canvas. The tints are
  * mixed in oklab here, exactly as `color-mix(in oklab, …)` does in the browser.
  */

@@ -72,7 +72,7 @@ services:
     stop_grace_period: 15s
     restart: unless-stopped
 
-  # EVO-6: continuous backups. Litestream replicates every database in
+  # Litestream/Garage backups: continuous backups. Litestream replicates every database in
   # career_os_db to a local Garage S3 bucket. `app` does not depend on either
   # service, so a backup outage never stops the app. Set the secrets in .env,
   # start garage, run scripts/garage-init.sh once, then `up -d`.
@@ -125,7 +125,7 @@ services:
     stop_grace_period: 15s
     restart: unless-stopped
 
-  # EVO-31: self-hosted CalDAV server for Apple Calendar (VEVENT) & Reminders (VTODO).
+  # RustiCal CalDAV: self-hosted CalDAV server for Apple Calendar (VEVENT) & Reminders (VTODO).
   # RustiCal is one static Rust binary in a `FROM scratch` image (no shell, no
   # BusyBox). It runs as root with no capabilities because a scratch image cannot
   # chown a fresh volume; the root filesystem is read-only. Its own web login is

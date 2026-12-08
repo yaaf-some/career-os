@@ -1,4 +1,4 @@
-//! Deterministic posting clean-up before a posting reaches the model (EVO-10):
+//! Deterministic posting clean-up before a posting reaches the model (local AI):
 //! drop EEO, benefits, about-us, privacy and how-to-apply blocks, drop repeated
 //! lines, and cap the length. Lines that mention pay are always kept.
 
@@ -9,7 +9,7 @@ use super::AiTask;
 /// The posting budget for most tasks: about 1.5k tokens.
 pub const POSTING_CAP_CHARS: usize = 6_000;
 
-/// The budget for `jd-extract` (EVO-11): about 3k tokens. The row records `truncated`.
+/// The budget for `jd-extract` (fit engine): about 3k tokens. The row records `truncated`.
 pub const EXTRACT_POSTING_CAP_CHARS: usize = 12_000;
 
 /// The posting budget for a task.

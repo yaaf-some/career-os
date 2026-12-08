@@ -2,7 +2,7 @@
 
 **Status:** Direction and terminology agreed (2026-11-30). Terms: [`docs/design/README.md` § Terminology](../docs/design/README.md#terminology).
 **Full Guidelines:** See [`docs/design/README.md`](../docs/design/README.md) ([Visual System](../docs/design/visual-system.md), [Navigation & Shell](../docs/design/navigation-and-shell.md), [Views & Patterns](../docs/design/views-and-patterns.md)).
-**Supersedes:** Previous EVO-12 flat-hairline / Linear-monochrome design work (PR removed by owner).
+**Supersedes:** Previous design tokens flat-hairline / Linear-monochrome design work (PR removed by owner).
 
 ---
 
@@ -52,7 +52,7 @@
 
 ## 4. Next Session — Pick Up Here
 
-1. **Terminology: done (2026-11-30).** Triage → **New**, Jobs tab → **Saved** (every job; first stage named **Jobs**), Files → **Profile**, Fit parts **Role, Level, Company, Logistics**, one-word stages, **Jobs** (not roles), **List / Board**. See `docs/design/README.md` § Terminology and `docs/glossary.md`. Company research (company site, news via SearXNG, owner-pasted notes such as a Glassdoor rating; Glassdoor itself can't be fetched) is EVO-21 (JOB-28), a bounded local agent.
+1. **Terminology: done (2026-11-30).** Triage → **New**, Jobs tab → **Saved** (every job; first stage named **Jobs**), Files → **Profile**, Fit parts **Role, Level, Company, Logistics**, one-word stages, **Jobs** (not roles), **List / Board**. See `docs/design/README.md` § Terminology and `docs/glossary.md`. Company research (company site, news via SearXNG, owner-pasted notes such as a Glassdoor rating; Glassdoor itself can't be fetched) is company scout (cut) (JOB-28), a bounded local agent.
 2. **Update UI Design Contract:**
    - Reconcile `AGENTS.md` (UI Design Contract) and `web/src/__tests__/uiContract.test.ts` with this new tactile Apple/Craft/Arc direction (soft card elevation, Arc canvas tinting + user-pickable accent tokens, frosted floating chrome).
 3. **Choose Next Execution Step:**

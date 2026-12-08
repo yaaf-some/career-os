@@ -1,5 +1,5 @@
 /**
- * EVO-22: the agreed words (docs/design/README.md § Terminology). Old labels
+ * UI redesign: the agreed words (docs/design/README.md § Terminology). Old labels
  * must not come back as whole UI strings. Words inside longer phrases ("Not
  * found") are fine, and API values (`triage`, `shortlisted`) are not labels.
  */

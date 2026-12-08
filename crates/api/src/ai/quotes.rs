@@ -1,4 +1,4 @@
-//! Verbatim quote checks (EVO-10). A posting fact counts only when its quote
+//! Verbatim quote checks (local AI). A posting fact counts only when its quote
 //! appears in the posting after NFKC, case folding, and quote, dash and
 //! whitespace folding. Quotes are never repaired.
 

@@ -1,4 +1,4 @@
-//! Posting facts from `jd-extract` (EVO-11, schema version 2).
+//! Posting facts from `jd-extract` (the fit engine, schema version 2).
 //!
 //! The model reads one posting and answers with quoted facts. A fact is kept
 //! only if it passes two checks, in order: its quote appears in the posting
@@ -455,7 +455,7 @@ pub fn verify_facts(out: JdExtractOutput, posting: &str) -> (ExtractedJobFacts, 
         .filter_map(|q| text_fact(&mut check, "nice_to_have_skills", q, support::text_backs))
         .collect();
 
-    // Signals and red flags are checked by their quote alone (see EVO-11, section 1).
+    // Signals and red flags are checked by their quote alone (see the fit engine spec, section 1).
     let signals = out
         .signals
         .into_iter()

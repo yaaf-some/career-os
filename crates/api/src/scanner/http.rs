@@ -1,5 +1,5 @@
 //! The only way the scanner reaches the network: a GET that can reach public
-//! https addresses and nothing else. `post` gives Web Push (EVO-27a) the same
+//! https addresses and nothing else. `post` gives Web Push (alerts) the same
 //! guard for its one outbound request.
 
 use std::{
@@ -156,7 +156,7 @@ impl Http {
         Self::with_user_agent(USER_AGENT)
     }
 
-    /// The same guard under another name (EVO-18's discovery).
+    /// The same guard under another name (AI-led discovery).
     pub fn with_user_agent(user_agent: &str) -> Result<Self, ScanError> {
         let client = builder()
             .user_agent(user_agent)

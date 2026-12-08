@@ -1,4 +1,4 @@
-//! `ai-bench`: the fit-bench (EVO-11, PR 4).
+//! `ai-bench`: the fit-bench (fit engine, PR 4).
 //!
 //! `ai-bench [--fit-config <path>] [--repeat N]` runs the fit engine over the
 //! synthetic CI cases below, `N` reads per case, and prints a report of counts

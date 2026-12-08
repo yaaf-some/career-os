@@ -10,7 +10,7 @@ One file per subsystem. Start with the file that owns the code you are touching,
 | [scanner.md](scanner.md) | The Node scanner sidecar, the in-process Rust scanner (`crates/api/src/scanner/`), shadow comparison, and job scanning. |
 | [discovery.md](discovery.md) | AI-led discovery: the nightly run, the suggestions queue, and dedupe. |
 | [ai-and-fit.md](ai-and-fit.md) | The local model (Ollama) behind one seam, its tasks, and the fit engine (`crates/api/src/fit/`). |
-| [mail-calendar-alerts.md](mail-calendar-alerts.md) | IMAP mail sync, RustiCal CalDAV, linking, alerts, and the owner digest. Linear is gone (EVO-24). |
+| [mail-calendar-alerts.md](mail-calendar-alerts.md) | IMAP mail sync, RustiCal CalDAV, linking, alerts, and the owner digest. Linear is gone (single-user collapse). |
 | [data-and-storage.md](data-and-storage.md) | SQLite, the `/data` volume, profile and project docs, and where private data is allowed to live. |
 | [deploy-and-edge.md](deploy-and-edge.md) | OrbStack deploy, CI (`CI Gate`), backups and Litestream, restore steps, and `tailscale serve` access. |
 

@@ -1,4 +1,4 @@
-/** EVO-12 phase 2: the new ui/ primitives. */
+/** Design tokens (primitives), phase 2: the new ui/ primitives. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';

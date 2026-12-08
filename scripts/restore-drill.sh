@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore drill for the Litestream replicas in Garage (EVO-6).
+# Restore drill for the Litestream replicas in Garage.
 #
 #   scripts/restore-drill.sh
 #

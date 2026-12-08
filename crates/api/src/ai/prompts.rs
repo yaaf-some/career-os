@@ -14,7 +14,7 @@ pub struct Prompt {
     pub think: bool,
     pub temperature: f32,
     pub num_predict: u32,
-    /// Sent to Ollama as `options.seed` when set (EVO-11).
+    /// Sent to Ollama as `options.seed` when set (fit engine).
     pub seed: Option<u32>,
     /// The JSON schema this version's reply must match (Ollama `format`).
     pub schema: &'static str,

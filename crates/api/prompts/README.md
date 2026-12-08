@@ -1,4 +1,4 @@
-# Prompt files (EVO-10)
+# Prompt files (local AI)
 
 One folder per AI task. Each folder holds:
 

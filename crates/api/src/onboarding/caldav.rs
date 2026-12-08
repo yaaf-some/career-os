@@ -1,4 +1,4 @@
-//! The calendar (RustiCal) login (EVO-31).
+//! The calendar (RustiCal) login.
 //!
 //! RustiCal keeps its own users and app tokens, made with its CLI on the host
 //! (`scripts/rustical-init.sh`). That script hands the user name and token to

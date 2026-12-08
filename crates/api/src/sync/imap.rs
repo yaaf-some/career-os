@@ -1,4 +1,4 @@
-//! IMAP mail thread sync helper (`EVO-27a`).
+//! IMAP mail thread sync helper.
 //!
 //! Fetches `INBOX` + `Sent` metadata/snippets via `ImapClient` without marking
 //! messages `\Seen` and upserts threads into `mail_threads`. Never sends email

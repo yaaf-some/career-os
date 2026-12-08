@@ -1,5 +1,5 @@
 //! The `Unlocked` extractor: a route that takes it needs a recent passkey
-//! check (EVO-29). Without one the request fails with `401 UNLOCK_REQUIRED`
+//! check (in-app account). Without one the request fails with `401 UNLOCK_REQUIRED`
 //! before the handler runs, so nothing changes.
 
 use axum::{extract::FromRequestParts, http::request::Parts};

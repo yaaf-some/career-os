@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline tests for scripts/devtools.sh (EVO-17).
+# Offline tests for scripts/devtools.sh (test pyramid / devtools).
 set -euo pipefail
 
 SELF_DIR="$(cd "$(dirname "$0")" && pwd)"

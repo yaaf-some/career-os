@@ -59,7 +59,7 @@ function NotFound() {
 
 const rootRoute = createRootRoute({ component: RootLayout, notFoundComponent: NotFound });
 
-/** Today is home (EVO-22). The old Jobs home kept its filters in `/`'s search,
+/** Today is home (UI redesign). The old Jobs home kept its filters in `/`'s search,
  * so a `/` link that carries any of them goes on to `/saved`. */
 const todayRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -158,7 +158,7 @@ const aiRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  // `?edit=mail|digest` opens that connection's edit sheet (EVO-29).
+  // `?edit=mail|digest` opens that connection's edit sheet (onboarding / in-app account and passkeys).
   validateSearch: (search: Record<string, unknown>): { edit?: EditTarget } => {
     const edit = toEditTarget(search.edit);
     return edit ? { edit } : {};
@@ -184,7 +184,7 @@ const settingsRoute = createRoute({
   },
 });
 
-/** First-run setup (EVO-29): passkey, mail, morning email and alerts. */
+/** First-run setup (onboarding / in-app account and passkeys): passkey, mail, morning email and alerts. */
 const setupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/setup',

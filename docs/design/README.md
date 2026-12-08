@@ -1,7 +1,7 @@
 # Career OS — UI/UX Design Guidelines
 
 **Status:** Living design direction (established 2026-11-30).
-**Supersedes:** Previous EVO-12 flat-hairline / Linear-monochrome design direction.
+**Supersedes:** Previous design tokens flat-hairline / Linear-monochrome design direction.
 **Terminology:** Agreed 2026-11-30 (see [§ Terminology](#terminology) below and [docs/glossary.md](../glossary.md)).
 
 ---
@@ -58,7 +58,7 @@ Agreed with the owner on 2026-11-30. UI copy, routes and specs use these words; 
 | Verdicts in New | **Save** / **Skip** | Save puts a job in the Jobs stage. The API's `shortlisted` stays internal. |
 | Stages | **Jobs, Applied, Screen, Interview, Offer**, plus **Archived** | One word each. "Jobs" is the first stage (API `saved`); the others match the API. No "Recruiter screen", "Interviewing" or "Found". |
 | Match score | **Fit** | Shown as a number ("Fit 88"). |
-| Fit parts | **Role, Level, Company, Logistics** | Short labels everywhere; Settings keeps longer hints. **Company** replaces Vibe/Culture: culture plus researched company signals from the Company scout agent (EVO-21). |
+| Fit parts | **Role, Level, Company, Logistics** | Short labels everywhere; Settings keeps longer hints. **Company** replaces Vibe/Culture: culture plus researched company signals from the Company scout agent (cut). |
 | Hard filter | **Dealbreaker** | Unchanged. |
 | Profile sources | **Profile** | Was "Files": master resume, profile Docs, project digests. |
 | Job sources | **Sources** | Unchanged. |

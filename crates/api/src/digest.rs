@@ -1,4 +1,4 @@
-//! Builds and sends the owner-only morning digest (EVO-27a, tier 3).
+//! Builds and sends the owner-only morning digest (IMAP / alerts, tier 3).
 //!
 //! Once per UTC day, at `SMTP_DIGEST_UTC`, the digest claims
 //! `('smtp_digest', 'digest:YYYY-MM-DD')` in `alert_deliveries` before it

@@ -1,4 +1,4 @@
-//! The owner account, passkeys and unlock sessions (EVO-29, P2).
+//! The owner account, passkeys and unlock sessions (in-app account, P2).
 //!
 //! Tailscale stays the login: the auth middleware already proves who is
 //! calling. A passkey adds a short "unlock" on top for actions that touch

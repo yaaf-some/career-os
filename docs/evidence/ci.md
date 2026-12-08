@@ -16,7 +16,7 @@ structural costs.
 | Web (typecheck, test, build) | 26–44 s | — |
 | Security (gitleaks, actionlint, zizmor) | 23–27 s | — |
 
-1. **The macOS job** built a crate that is being deleted (EVO-28). One cold run set the wall clock for the
+1. **The macOS job** built a crate that is being deleted (hybrid AI backend, cut). One cold run set the wall clock for the
    whole PR, at ten times the per-minute rate.
 2. **The container build ran on every Rust or web change**, recompiling what `rust-test` and `web` had
    already compiled.

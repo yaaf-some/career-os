@@ -1,4 +1,4 @@
-//! Alert preferences, device registrations and Web Push dispatch (EVO-27a).
+//! Alert preferences, device registrations and Web Push dispatch (IMAP / alerts).
 //!
 //! Every send first claims `('web_push', event_key)` in `alert_deliveries`
 //! with `INSERT OR IGNORE` and sends only when it inserted the row, so

@@ -1,4 +1,4 @@
-// Career OS push-only service worker (EVO-27a). No fetch handler and no
+// Career OS push-only service worker (alerts / Web Push). No fetch handler and no
 // caching: it exists to show a notification when the server pushes one.
 
 // A notification may open a same-origin path and nothing else.

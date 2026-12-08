@@ -25,17 +25,17 @@ thiserror = { workspace = true }
 anyhow = { workspace = true }
 html5gum = { workspace = true }
 yaml-rust2 = { version = "0.13", default-features = false }
-# EVO-10: fact IDs and cache keys; quote normalization. Both already in Cargo.lock.
+# Local AI: fact IDs and cache keys; quote normalization. Both already in Cargo.lock.
 sha2 = { version = "0.11", default-features = false }
 unicode-normalization = "0.1"
-# EVO-18: robots.txt (RFC 9309). Pinned: one maintainer, so upgrade on purpose.
+# AI-led discovery: robots.txt (RFC 9309). Pinned: one maintainer, so upgrade on purpose.
 robotxt = { version = "=0.7.0", default-features = false, features = ["parser"] }
-# EVO-18: stated years of experience. Already in Cargo.lock.
+# AI-led discovery: stated years of experience. Already in Cargo.lock.
 regex = "1.13"
-# EVO-26: Radicale CalDAV iCalendar builder/parser and XXE-safe XML reader.
+# Radicale CalDAV: iCalendar builder/parser and XXE-safe XML reader.
 icalendar = { version = "0.17.17", default-features = false, features = ["parser", "chrono-tz"] }
 roxmltree = "0.21.2"
-# EVO-27a: Direct IMAP, MIME parsing, SMTP digest + RFC 5322 builder, and pure-Rust Web Push.
+# IMAP / alerts: Direct IMAP, MIME parsing, SMTP digest + RFC 5322 builder, and pure-Rust Web Push.
 async-imap = { workspace = true }
 mail-parser = { workspace = true }
 lettre = { workspace = true }
@@ -45,13 +45,13 @@ tokio-rustls = { workspace = true }
 webpki-roots = { workspace = true }
 futures-util = { workspace = true }
 
-# EVO-29: passkeys (WebAuthn). Pure Rust (no OpenSSL), MPL-2.0, actively maintained.
+# In-app account: passkeys (WebAuthn). Pure Rust (no OpenSSL), MPL-2.0, actively maintained.
 webauthn-rs = { version = "0.6", default-features = false }
 
 [dev-dependencies]
-# EVO-29: drive a router in-process to prove guarded routes refuse a locked request. Already in Cargo.lock via axum.
+# Account tests: drive a router in-process to prove guarded routes refuse a locked request. Already in Cargo.lock via axum.
 tower = { version = "0.5", default-features = false, features = ["util"] }
-# EVO-29: a software authenticator for registration and unlock tests (no hardware, no OpenSSL).
+# Account tests: a software authenticator for registration and unlock tests (no hardware, no OpenSSL).
 webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }
-# Paused-clock tests for per-host spacing (EVO-18).
+# Paused-clock tests for per-host spacing.
 tokio = { workspace = true, features = ["test-util"] }

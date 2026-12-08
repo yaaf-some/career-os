@@ -1,4 +1,4 @@
-# Trivy ignores for the pinned Litestream image only (EVO-6, scripts/ci-local.sh
+# Trivy ignores for the pinned Litestream image only (Litestream/Garage backups, scripts/ci-local.sh
 # check_docker_thirdparty). Each entry expires, so the gate fails again once a fixed
 # Litestream release is out: bump the digest in docker-compose.yml and drop
 # the entry. Litestream here only talks to the local Garage on the compose

@@ -240,7 +240,7 @@ pub fn spawn_scheduler(state: AppState, shutdown_rx: watch::Receiver<bool>) {
         });
     }
 
-    // Nightly: discovery (EVO-18), only with its kill switch on
+    // Nightly: AI-led discovery, only with its kill switch on
     if state.config.discovery.enabled {
         let st = state.clone();
         let mut rx = shutdown_rx.clone();
@@ -314,7 +314,7 @@ async fn run_alert_dispatch(state: &AppState) {
     }
 }
 
-/// Single-user scheduled state (EVO-24).
+/// Single-user scheduled state (single-user collapse).
 pub async fn scheduled_states(state: &AppState) -> Vec<(String, AppState)> {
     vec![("owner".to_string(), state.clone())]
 }

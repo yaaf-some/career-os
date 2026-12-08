@@ -1,4 +1,4 @@
-//! Ollama's native chat API (EVO-10). It carries everything the harness needs:
+//! Ollama's native chat API (local AI). It carries everything the harness needs:
 //! `format` (a JSON schema), `think`, per-request `num_ctx` and `num_predict`,
 //! and `done_reason`. No `tools` field is ever sent.
 //!
@@ -59,7 +59,7 @@ struct Options {
     temperature: f32,
     num_ctx: u32,
     num_predict: u32,
-    /// Fixed for prompts that need repeatable replies (EVO-11); never sent otherwise.
+    /// Fixed for prompts that need repeatable replies (fit engine); never sent otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     seed: Option<u32>,
 }

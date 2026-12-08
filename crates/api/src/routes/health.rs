@@ -37,7 +37,7 @@ pub async fn healthz(State(state): State<AppState>) -> Json<HealthResponse> {
     })
 }
 
-/// `/readyz` body (EVO-3): booleans only, never paths or error text.
+/// `/readyz` body: booleans only, never paths or error text.
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ReadyResponse {
     /// `ready` or `not_ready`.

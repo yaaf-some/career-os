@@ -32,7 +32,7 @@ use utoipa_swagger_ui::SwaggerUi;
 use crate::{middleware::auth::auth_user_middleware, state::AppState};
 
 /// HTTP client for tests that call the full router: it sends the client header
-/// every write needs (EVO-2), as the web app does.
+/// every write needs (CSRF client header), as the web app does.
 #[cfg(test)]
 pub(crate) fn test_client() -> reqwest::Client {
     test_client_builder().build().unwrap()
@@ -80,7 +80,7 @@ pub fn build_router(state: AppState) -> Router {
             auth_user_middleware,
         ))
         .layer(TraceLayer::new_for_http())
-        // Outermost (EVO-16): refusals and the SPA fallback carry the headers too.
+        // Outermost (CSP / Trusted Types): refusals and the SPA fallback carry the headers too.
         .layer(axum::middleware::from_fn(
             middleware::security_headers::security_headers,
         ))
@@ -338,7 +338,7 @@ mod tests {
         assert_eq!(status["reachable"], false);
     }
 
-    /// EVO-10 through the real OllamaProvider: scoring and evaluation are
+    /// Local AI through the real OllamaProvider: scoring and evaluation are
     /// audited as local calls with their prompt version, the status endpoint
     /// reports the model, and a model that stops answering is a 503.
     #[tokio::test]
@@ -921,7 +921,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 
-    /// EVO-16: every response carries the security headers, with the exact
+    /// CSP / Trusted Types: every response carries the security headers, with the exact
     /// policy for its path, including refusals and the SPA fallback.
     #[tokio::test]
     async fn security_headers_on_every_response() {

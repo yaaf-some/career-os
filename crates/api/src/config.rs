@@ -4,7 +4,7 @@ use axum::http::HeaderName;
 
 /// Default identity header: the one `tailscale serve` sets.
 pub const DEFAULT_AUTH_USER_HEADER: &str = "Tailscale-User-Login";
-/// Env names for the admin login (EVO-3). The new name wins; the old one
+/// Env names for the admin login (auth header). The new name wins; the old one
 /// still works.
 pub const ADMIN_LOGIN_VAR: &str = "ALLOWED_AUTH_USER";
 pub const ADMIN_LOGIN_VAR_OLD: &str = "ALLOWED_TAILSCALE_USER";
@@ -26,7 +26,7 @@ pub struct AppConfig {
     pub allowed_auth_user: Option<String>,
     /// Which env name `allowed_auth_user` came from, for error messages.
     pub allowed_auth_user_var: &'static str,
-    /// `AUTH_USER_HEADER` (EVO-3): the request header that carries the
+    /// `AUTH_USER_HEADER` (auth header): the request header that carries the
     /// caller's login. Only set it to a header the proxy in front always
     /// replaces (see `docs/trust.md`).
     pub auth_user_header: HeaderName,
@@ -44,18 +44,18 @@ pub struct AppConfig {
 
     // ---- AI ----
     pub ai_demo_mode: bool,
-    /// Local model settings (EVO-10). `AI_LOCAL_URL` unset means AI is off.
+    /// Local model settings (local AI). `AI_LOCAL_URL` unset means AI is off.
     pub ai_local: LocalAiConfig,
 
     // ---- Discovery & scanner ----
     pub discovery: DiscoveryRunConfig,
-    /// Fit engine run settings (EVO-11): `FIT_MODE` and `FIT_BATCH_SIZE`.
+    /// Fit engine run settings: `FIT_MODE` and `FIT_BATCH_SIZE`.
     pub fit: FitRunConfig,
 
-    // ---- Radicale CalDAV (EVO-26) ----
+    // ---- Radicale CalDAV ----
     pub caldav: CaldavConfig,
 
-    // ---- IMAP Apple Mail & Tiered Alerting (EVO-27a) ----
+    // ---- IMAP Apple Mail & Tiered Alerting ----
     pub imap: ImapConfig,
     pub web_push: WebPushConfig,
     pub smtp: SmtpConfig,
@@ -71,7 +71,7 @@ pub const DEFAULT_IMAP_INBOX_MAILBOX: &str = "INBOX";
 pub const DEFAULT_SMTP_PORT: u16 = 587;
 pub const DEFAULT_SMTP_DIGEST_UTC_MINUTE: u16 = 13 * 60;
 
-/// Self-hosted Radicale CalDAV connection and sync settings (EVO-26).
+/// Self-hosted Radicale CalDAV connection and sync settings.
 #[derive(Clone, PartialEq, Eq)]
 pub struct CaldavConfig {
     /// Internal Radicale base URL, e.g. `http://radicale:5232`.
@@ -271,7 +271,7 @@ fn parse_alarm_minutes(raw: &str) -> Option<Vec<i64>> {
     (!mins.is_empty()).then_some(mins)
 }
 
-/// Direct IMAP configuration for Apple Mail sync, Drafts append, and job-alert reading (EVO-27a).
+/// Direct IMAP configuration for Apple Mail sync, Drafts append, and job-alert reading (IMAP / alerts).
 /// `password` lives strictly in `.env` and is redacted from `Debug` output.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ImapConfig {
@@ -440,7 +440,7 @@ impl ImapConfig {
     }
 }
 
-/// Pure-Rust VAPID Web Push configuration (EVO-27a).
+/// Pure-Rust VAPID Web Push configuration (alerts).
 /// `vapid_private_key` lives strictly in `.env` and is redacted from `Debug` output.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct WebPushConfig {
@@ -590,7 +590,7 @@ pub enum SmtpTlsMode {
     Smtps,
 }
 
-/// Optional owner-only SMTP morning digest configuration (EVO-27a, ADR-011).
+/// Optional owner-only SMTP morning digest configuration (IMAP / alerts, ADR-011).
 /// `password` lives strictly in `.env` and is redacted from `Debug` output.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SmtpConfig {
@@ -813,7 +813,7 @@ fn is_placeholder_host(host: &str) -> bool {
         || lower.contains("your-")
 }
 
-/// The local model (Ollama, native API) and the harness around it (EVO-10).
+/// The local model (Ollama, native API) and the harness around it (local AI).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalAiConfig {
     /// `AI_LOCAL_URL`, e.g. `http://host.docker.internal:11434`. Unset: AI off.
@@ -911,7 +911,7 @@ impl std::fmt::Debug for AdzunaKeys {
     }
 }
 
-/// The nightly discovery run (EVO-18).
+/// The nightly AI-led discovery run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveryRunConfig {
     /// `DISCOVERY_ENABLED`, the kill switch.
@@ -992,7 +992,7 @@ fn parse_clock(text: &str) -> Option<u16> {
 
 pub const DEFAULT_FIT_BATCH_SIZE: u32 = 25;
 
-/// Fit engine run settings (EVO-11). `shadow` (the default) stores fit results
+/// Fit engine run settings. `shadow` (the default) stores fit results
 /// and changes no status; `on` lets them rank jobs and drop them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FitRunConfig {
@@ -1063,7 +1063,7 @@ pub fn is_cloud_model(model: &str) -> bool {
     m.ends_with(":cloud") || m.ends_with("-cloud") || m.contains("-cloud:")
 }
 
-/// Settings from the removed ai-bridge (EVO-10). Still set means a stale `.env`.
+/// Settings from the removed ai-bridge (local AI). Still set means a stale `.env`.
 pub const LEGACY_AI_ENV: [&str; 3] = [
     "AI_BRIDGE_URL",
     "AI_BRIDGE_TOKEN",
@@ -1160,7 +1160,7 @@ impl AppConfig {
         }
     }
 
-    /// Fail-closed start-up rules (JOB-15, EVO-27a). Returns the reason the app must
+    /// Fail-closed start-up rules (JOB-15, IMAP / alerts). Returns the reason the app must
     /// not start.
     pub fn validate_startup(&self) -> Result<(), String> {
         self.validate_auth()?;
@@ -1288,7 +1288,7 @@ pub fn database_file_path(database_url: &str) -> Option<std::path::PathBuf> {
     (!path.is_empty()).then(|| std::path::PathBuf::from(path))
 }
 
-/// EVO-6: `database_url`'s file relative to the directory holding the admin
+/// Litestream/Garage backups: `database_url`'s file relative to the directory holding the admin
 /// database (the data volume), e.g. `users/<id>/data.db`. `None` when the
 /// file is outside that directory, so backups never name a path elsewhere.
 pub fn database_relative_path(admin_database_url: &str, database_url: &str) -> Option<String> {
@@ -1728,7 +1728,7 @@ mod tests {
         assert!(!debug.contains("super-secret-imap-pass"));
         assert!(debug.contains("[redacted]"));
 
-        // GOOGLE_SYNC_INTERVAL_HOURS is no longer read after EVO-27b.
+        // GOOGLE_SYNC_INTERVAL_HOURS is no longer read after google-teardown.
         let legacy_interval = read(&[("GOOGLE_SYNC_INTERVAL_HOURS", "24")]);
         assert_eq!(legacy_interval.sync_interval_hours, 12);
 

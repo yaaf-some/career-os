@@ -1,6 +1,6 @@
 # Discovery
 
-AI-led discovery: the nightly run, suggestions queue and dedupe (EVO-18).
+AI-led discovery: the nightly run, suggestions queue and dedupe.
 
 > Code facts here were checked against `crates/api`, `web/` and `scanner/` when this file was split out of `docs/architecture.md`. Index: [README.md](README.md).
 

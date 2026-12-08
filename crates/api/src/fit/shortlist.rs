@@ -1,4 +1,4 @@
-//! The daily shortlist (EVO-11, fit-picks-quality). Pure logic: no clock, no
+//! The daily shortlist (fit engine, fit-picks-quality). Pure logic: no clock, no
 //! database, no timezone database. The caller passes `now` and a zone that
 //! implements `chrono::TimeZone`, so the DST rules come from that zone.
 //!

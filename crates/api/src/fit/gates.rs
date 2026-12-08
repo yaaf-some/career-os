@@ -1,4 +1,4 @@
-//! The seven hard gates (EVO-11 spec, section 4), in the spec's order. Gates run
+//! The seven hard gates (fit engine spec, section 4), in the spec's order. Gates run
 //! before scoring. Each rule that fires is a hit with its effect (drop, stretch
 //! or flag), its rule id, a reason built by code and, where one exists, the
 //! quote behind it. The primary rule is the first drop in table order, or else

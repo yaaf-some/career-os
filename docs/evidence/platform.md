@@ -64,7 +64,7 @@ directory with a one-off Litestream container that never mounts the live volume,
 
 ## Scan throughput
 
-From the EVO-7 shadow run (2026-11-30), same boards, same machine:
+From the lean scanner shadow run (2026-11-30), same boards, same machine:
 
 | Scanner | Wall clock | Postings |
 |---|---|---|

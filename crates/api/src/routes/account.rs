@@ -1,4 +1,4 @@
-//! Owner account, passkeys and unlock (EVO-29, P2).
+//! Owner account, passkeys and unlock (in-app account, P2).
 //!
 //! Tailscale stays the login. A passkey (Face ID) adds a 15-minute unlock for
 //! actions that touch secrets. Registering the first passkey claims the account

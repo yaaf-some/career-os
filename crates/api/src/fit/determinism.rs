@@ -1,4 +1,4 @@
-//! Determinism and the pinned snapshot (EVO-11, PR 3b; spec section 5 and
+//! Determinism and the pinned snapshot (fit engine, PR 3b; spec section 5 and
 //! acceptance 1). The same facts and settings give the same bytes, in any order
 //! the lists arrive in. The one order that counts is the file order of the
 //! dealbreakers: it decides the primary rule (spec section 4). So the 100-shuffle

@@ -1,4 +1,4 @@
-//! Connection settings for mail, the digest, calendar and push (EVO-29, P3).
+//! Connection settings for mail, the digest, calendar and push (in-app account, P3).
 //!
 //! Reading is open to the signed-in owner and never returns a secret: a secret
 //! setting shows only whether it is set and where it comes from. Anything that

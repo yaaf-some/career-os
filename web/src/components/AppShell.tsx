@@ -43,7 +43,7 @@ interface NavItem {
   icon: ComponentType<{ className?: string }>;
 }
 
-/** Daily modes (EVO-22): Today is home, New is the queue, Saved holds every job. */
+/** Daily modes (UI redesign): Today is home, New is the queue, Saved holds every job. */
 const PRIMARY_NAV: readonly NavItem[] = [
   { to: '/', label: 'Today', icon: Sun },
   { to: '/new', label: 'New', icon: Inbox },

@@ -1,6 +1,6 @@
 # Roadmap
 
-Live plan for career-os. Work is named by slug. The queue is `project/queue.json`; this file is the human-readable view of it. Retired EVO and JOB ids are mapped in `project/archive/LEGACY-EVO.md` and are not used for new work.
+Live plan for career-os. Work is named by slug. The queue is `project/queue.json`; this file is the human-readable view of it. Retired legacy and JOB ids are mapped in `project/archive/` (legacy id map) and are not used for new work.
 
 ## Ready
 

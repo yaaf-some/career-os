@@ -66,9 +66,9 @@ database, no SaaS dependency in the request path.
 ## What I would change next
 
 - **The edge.** There is no TLS terminator of its own yet; the app trusts the identity header it is given.
-  A Caddy node on the tailnet with a real certificate closes that (EVO-04).
-- **The gates.** The rubric weights exist; the deterministic gates that should feed them do not (EVO-11).
-- **Discovery.** ATS probing and the guarded fetchers work; the model-driven search does not (EVO-18).
+  A Caddy node on the tailnet with a real certificate closes that (see tailnet-edge).
+- **The gates.** The rubric weights exist; the deterministic gates that should feed them do not (see the fit engine).
+- **Discovery.** ATS probing and the guarded fetchers work; the model-driven search does not (see AI-led discovery).
 - **The client.** It is a single-user PWA and it shows. It is deliberately the last priority.
 
 ## Non-goals
