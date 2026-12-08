@@ -15,6 +15,7 @@
 | Where data lives | `docs/system/data-and-storage.md` |
 | Mail, calendar or alerts | `docs/system/mail-calendar-alerts.md` + ADR-011, ADR-012 |
 | Deploy, CI or backups | `docs/system/deploy-and-edge.md` + `AGENTS.md` rule 5 |
+| Operational runbooks & drills | `docs/runbooks/README.md` + `docs/runbooks/STANDARD.md` |
 | Add a dependency | `AGENTS.md` rule 7 + `docs/trust.md` §6 |
 | Record a decision | New `docs/adr/ADR-NNN-<slug>.md` |
 | Learn a word | `docs/glossary.md` |
