@@ -30,6 +30,37 @@ Environments, each with its own `CLOUDFLARE_API_TOKEN` secret:
 
 Also: protect `main` (require `CI Gate`, no force-push).
 
+### Commands (run in your own terminal, logged in with `gh auth login`)
+
+Agent sessions cannot reach these API paths, so you run them. `gh secret set` with no `--body` prompts for the value, which keeps secrets out of shell history and out of this repository. Replace `OWNER/REPO` once with the real repository.
+
+```sh
+export REPO=OWNER/REPO
+
+# Repository secrets (each prompts for its value)
+for s in CF_ACCOUNT_ID CF_ZONE_ID ALLOWED_EMAIL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
+  gh secret set "$s" --repo "$REPO"
+done
+
+# Environments
+gh api -X PUT "repos/$REPO/environments/infra-plan"
+gh api -X PUT "repos/$REPO/environments/production"
+ME=$(gh api user --jq .id)
+gh api -X PUT "repos/$REPO/environments/infra-apply" \
+  -F "reviewers[][type]=User" -F "reviewers[][id]=$ME"
+
+# Per-environment Cloudflare tokens (each prompts for its value)
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-plan    # the plan token
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-apply   # the apply token
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env production    # the deploy token
+```
+
+Then restrict `infra-apply` and `production` to the `main` branch (Settings → Environments → Deployment branches and tags → Selected branches), protect `main` (Settings → Branches), and last of all:
+
+```sh
+gh variable set CF_BOOTSTRAPPED --repo "$REPO" --body true
+```
+
 Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then the Infra and Deploy workflows stay skipped, so merges don't produce failing runs.
 
 ## 2b. Allow MFA methods in Access (one dashboard click-through)
