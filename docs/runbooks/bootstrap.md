@@ -32,9 +32,15 @@ Also: protect `main` (require `CI Gate`, no force-push).
 
 Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then the Infra and Deploy workflows stay skipped, so merges don't produce failing runs.
 
+## 2b. Allow MFA methods in Access (one dashboard click-through)
+
+The owner policy requires a second factor: a passkey (biometrics) or a security key, on top of the emailed one-time PIN. Access only offers that once the account allows those methods. Zero Trust dashboard → Settings → Authentication → Multifactor authentication: allow **Biometrics** and **Security key**; leave the global requirement off (the policy sets it for this app). Do this before the first Infra apply.
+
+At your first login Access asks you to register a passkey or key on the device. Register two (for example phone and laptop) so losing one does not lock you out. If you are locked out anyway, set `mfa_authenticators` aside by reverting the policy change in a PR and approving the Infra apply; your Cloudflare account login is unaffected.
+
 ## 3. Run it
 
-1. Actions → **Infra** → Run workflow (on `main`). The `plan` job prints the plan in its summary. Read it: it should create one Access app, one policy, one WAF ruleset and one D1 database, and nothing else.
+1. Actions → **Infra** → Run workflow (on `main`). The `plan` job prints the plan in its summary. Read it: it should create one Access app, one policy (with the MFA setting), one WAF ruleset and one D1 database, and nothing else.
 2. Approve the `apply` job when prompted.
 3. Actions → **Deploy** → Run workflow. It resolves the D1 id and the Access AUD/team domain from Cloudflare, migrates D1, deploys the Worker and sets its auth config, then smoke-tests that the unauthenticated URL is refused.
 

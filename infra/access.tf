@@ -11,6 +11,15 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   include = [{
     email = { email = var.allowed_email }
   }]
+
+  # Second factor on top of the emailed one-time PIN: a passkey (biometrics) or
+  # a security key. Access enrolls the device at first login. Needs MFA methods
+  # allowed in the account's Access settings once (bootstrap.md).
+  mfa_config = {
+    allowed_authenticators = var.mfa_authenticators
+    mfa_disabled           = false
+    session_duration       = var.session_duration
+  }
 }
 
 resource "cloudflare_zero_trust_access_application" "career_os" {
