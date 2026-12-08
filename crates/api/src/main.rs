@@ -155,6 +155,11 @@ async fn main() -> anyhow::Result<()> {
         caldav_sync_lock: Default::default(),
     };
 
+    // A user who opted in to Anthropic (ADR-016) keeps it across restarts.
+    career_os_api::ai::anthropic_settings::rebuild_active(&state)
+        .await
+        .map_err(|e| anyhow::anyhow!("reading the Anthropic AI setting: {e}"))?;
+
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
     spawn_scheduler(state.clone(), shutdown_rx);
 

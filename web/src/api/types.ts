@@ -66,6 +66,28 @@ export interface AiSettingsBody {
   model: string;
 }
 
+/** The Anthropic opt-in (ADR-016). The key is never returned, only whether one is set. */
+export interface AnthropicSettingsResponse {
+  /** `anthropic` when the user chose it, else `local`. */
+  provider: 'local' | 'anthropic';
+  /** True when the next AI call really goes to Anthropic. */
+  inUse: boolean;
+  model: string | null;
+  allowedModels: string[];
+  keySet: boolean;
+  /** When the user last confirmed the warning, if they did. */
+  confirmedAt: string | null;
+  /** Exactly what is sent to Anthropic. */
+  sent: string[];
+}
+
+export interface AnthropicSettingsBody {
+  provider: 'local' | 'anthropic';
+  model?: string;
+  apiKey?: string;
+  confirm?: boolean;
+}
+
 /** Result of testing a server. Nothing is saved by a test. */
 export interface ConnectionReport {
   reachable: boolean;
