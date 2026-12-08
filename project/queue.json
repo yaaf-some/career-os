@@ -99,6 +99,15 @@
       "folder": "project/archive/tasks/google-teardown",
       "verify": "cargo test --locked",
       "summary": "Remove the remaining Google paths and dead dependencies in crates/."
+    },
+    {
+      "id": "runbook-system",
+      "status": "done",
+      "passes": true,
+      "depends_on": [],
+      "folder": "project/archive/tasks/runbook-system",
+      "verify": "bash scripts/deploy.test.sh && bash scripts/restore-drill.sh && bash scripts/pii-scan.sh origin/main",
+      "summary": "Operational runbook standard (RESEARCH, STANDARD) and three drilled career-os runbooks."
     }
   ]
 }
