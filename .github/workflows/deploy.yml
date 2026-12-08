@@ -19,6 +19,8 @@ concurrency:
 jobs:
   deploy:
     name: Deploy to Cloudflare
+    # Stays skipped until bootstrap is done: set repository variable CF_BOOTSTRAPPED=true.
+    if: vars.CF_BOOTSTRAPPED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production

@@ -30,6 +30,8 @@ Environments, each with its own `CLOUDFLARE_API_TOKEN` secret:
 
 Also: protect `main` (require `CI Gate`, no force-push).
 
+Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then the Infra and Deploy workflows stay skipped, so merges don't produce failing runs.
+
 ## 3. Run it
 
 1. Actions → **Infra** → Run workflow (on `main`). The `plan` job prints the plan in its summary. Read it: it should create one Access app, one policy, one WAF ruleset and one D1 database, and nothing else.

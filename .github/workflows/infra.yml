@@ -31,8 +31,9 @@ env:
 jobs:
   plan:
     name: Plan (read-only)
+    # Skipped until bootstrap is done (repository variable CF_BOOTSTRAPPED=true).
     # Fork PRs get no secrets; same-repo PRs, main and manual runs do.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: vars.CF_BOOTSTRAPPED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: infra-plan
@@ -97,7 +98,7 @@ jobs:
   apply:
     name: Apply (needs owner approval)
     needs: plan
-    if: github.event_name != 'pull_request'
+    if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Required reviewer on this environment is the human gate: approve only after
