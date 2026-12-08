@@ -1,6 +1,7 @@
 //! Local-only AI (EVO-10, ADR-007).
 //!
-//! Every AI call goes to one local model behind Ollama's native API. The model
+//! Every AI call goes to one local model, behind Ollama's native API or llama.cpp's
+//! OpenAI-compatible API (`AI_LOCAL_PROVIDER`, default Ollama). The model
 //! gets no tools. Around it sits a small harness:
 //! - versioned prompt files (`prompts`) with a forced JSON schema each;
 //! - Rust validation with one retry (`engine`);
@@ -13,13 +14,14 @@ use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::config::AppConfig;
+use crate::config::{AppConfig, LocalProviderKind};
 
 mod claims;
 pub mod engine;
 pub mod extract;
 pub mod facts;
 pub mod grounding;
+pub mod llamacpp;
 pub mod local;
 pub mod mock;
 pub mod posting;
@@ -158,7 +160,7 @@ pub enum AiError {
 pub struct ProviderStatus {
     pub configured: bool,
     pub reachable: bool,
-    /// `ollama`, `mock` or `disabled`.
+    /// `ollama`, `llamacpp`, `mock` or `disabled`.
     pub provider: String,
     pub model: String,
     /// The model tag is pulled.
@@ -222,17 +224,27 @@ pub fn select_ai_provider(config: &AppConfig) -> Arc<dyn AiProvider> {
         tracing::info!("AI_DEMO_MODE=true: using MockAiProvider");
         return Arc::new(MockAiProvider);
     }
-    match config.ai_local.url.as_deref() {
-        Some(url) => {
-            tracing::info!(model = %config.ai_local.model, "local AI via Ollama");
-            Arc::new(local::OllamaProvider::new(
-                url.to_string(),
-                config.ai_local.model.clone(),
-                config.ai_local.concurrency,
-            ))
+    let Some(url) = config.ai_local.url.as_deref() else {
+        tracing::info!("AI_LOCAL_URL not set: AI routes return 503");
+        return Arc::new(DisabledAiProvider);
+    };
+    let (url, model, slots) = (
+        url.to_string(),
+        config.ai_local.model.clone(),
+        config.ai_local.concurrency,
+    );
+    match &config.ai_local.provider {
+        LocalProviderKind::Ollama => {
+            tracing::info!(model = %model, "local AI via Ollama");
+            Arc::new(local::OllamaProvider::new(url, model, slots))
         }
-        None => {
-            tracing::info!("AI_LOCAL_URL not set: AI routes return 503");
+        LocalProviderKind::LlamaCpp => {
+            tracing::info!(model = %model, "local AI via llama.cpp (OpenAI-compatible)");
+            Arc::new(llamacpp::LlamaCppProvider::new(url, model, slots))
+        }
+        LocalProviderKind::Unknown(name) => {
+            // Startup validation refuses this; if it ever gets here, fail closed.
+            tracing::warn!(provider = %name, "unknown AI_LOCAL_PROVIDER: AI routes return 503");
             Arc::new(DisabledAiProvider)
         }
     }
@@ -313,5 +325,29 @@ mod tests {
         let off = select_ai_provider(&AppConfig::default());
         assert_eq!(off.name(), "disabled");
         assert!(!off.is_enabled());
+
+        // The switch picks llama.cpp; the URL, model and slots are the same.
+        let llama = AppConfig {
+            ai_local: LocalAiConfig {
+                provider: LocalProviderKind::LlamaCpp,
+                url: Some("http://127.0.0.1:8099".into()),
+                ..LocalAiConfig::default()
+            },
+            ..AppConfig::default()
+        };
+        let p = select_ai_provider(&llama);
+        assert_eq!((p.name(), p.model()), ("llamacpp", "qwen3.5:9b"));
+        assert!(p.is_enabled());
+
+        // An unknown provider never silently falls back to Ollama.
+        let unknown = AppConfig {
+            ai_local: LocalAiConfig {
+                provider: LocalProviderKind::Unknown("vllm".into()),
+                url: Some("http://127.0.0.1:8000".into()),
+                ..LocalAiConfig::default()
+            },
+            ..AppConfig::default()
+        };
+        assert!(!select_ai_provider(&unknown).is_enabled());
     }
 }

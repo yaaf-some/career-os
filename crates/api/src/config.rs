@@ -816,7 +816,10 @@ fn is_placeholder_host(host: &str) -> bool {
 /// The local model (Ollama, native API) and the harness around it (EVO-10).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalAiConfig {
+    /// `AI_LOCAL_PROVIDER`: `ollama` (default) or `llamacpp`.
+    pub provider: LocalProviderKind,
     /// `AI_LOCAL_URL`, e.g. `http://host.docker.internal:11434`. Unset: AI off.
+    /// For `llamacpp` this is the llama-server base URL, e.g. `http://127.0.0.1:8099`.
     pub url: Option<String>,
     /// `AI_LOCAL_MODEL`, an Ollama tag.
     pub model: String,
@@ -840,9 +843,32 @@ pub struct LocalAiConfig {
 pub const DEFAULT_LOCAL_MODEL: &str = "qwen3.5:9b";
 pub const DEFAULT_LOCAL_NUM_CTX: u32 = 8192;
 
+/// Which local server speaks for the model. Both sit behind the same seam.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LocalProviderKind {
+    /// Ollama's native `/api/chat`. The default, so existing setups do not change.
+    Ollama,
+    /// llama.cpp's `llama-server`, OpenAI-compatible `/v1/chat/completions`.
+    LlamaCpp,
+    /// A value we do not know. Validation refuses to start; AI stays off if it gets this far.
+    Unknown(String),
+}
+
+impl LocalProviderKind {
+    /// `AI_LOCAL_PROVIDER` is matched case-insensitively, ignoring surrounding spaces.
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "ollama" => Self::Ollama,
+            "llamacpp" => Self::LlamaCpp,
+            _ => Self::Unknown(raw.trim().to_string()),
+        }
+    }
+}
+
 impl Default for LocalAiConfig {
     fn default() -> Self {
         Self {
+            provider: LocalProviderKind::Ollama,
             url: None,
             model: DEFAULT_LOCAL_MODEL.to_string(),
             num_ctx: DEFAULT_LOCAL_NUM_CTX,
@@ -864,6 +890,10 @@ impl LocalAiConfig {
         let d = Self::default();
         let num = |key: &str| get(key).and_then(|v| v.trim().parse::<u64>().ok());
         Self {
+            provider: get("AI_LOCAL_PROVIDER")
+                .filter(|v| !v.trim().is_empty())
+                .map(|v| LocalProviderKind::parse(&v))
+                .unwrap_or(d.provider),
             url: get("AI_LOCAL_URL").map(|u| u.trim_end_matches('/').to_string()),
             model: get("AI_LOCAL_MODEL").unwrap_or(d.model),
             num_ctx: num("AI_LOCAL_NUM_CTX")
@@ -888,6 +918,11 @@ impl LocalAiConfig {
     }
 
     pub fn validate(&self) -> Result<(), String> {
+        if let LocalProviderKind::Unknown(name) = &self.provider {
+            return Err(format!(
+                "AI_LOCAL_PROVIDER={name} is not a provider: use ollama or llamacpp"
+            ));
+        }
         if is_cloud_model(&self.model) {
             return Err(format!(
                 "AI_LOCAL_MODEL={} is an Ollama cloud model: prompts would leave this machine. Use a local model.",
@@ -1425,6 +1460,56 @@ mod tests {
             ..prod(Some("a@example.com"))
         };
         assert!(test_logins_local.validate_startup().is_ok());
+    }
+
+    #[test]
+    fn local_ai_provider_switch_defaults_to_ollama() {
+        let read = |provider: Option<&str>| {
+            LocalAiConfig::from_lookup(|key| match key {
+                "AI_LOCAL_PROVIDER" => provider.map(str::to_string),
+                "AI_LOCAL_URL" => Some("http://127.0.0.1:8099/".into()),
+                _ => None,
+            })
+        };
+        assert_eq!(LocalAiConfig::default().provider, LocalProviderKind::Ollama);
+        assert_eq!(read(None).provider, LocalProviderKind::Ollama);
+        assert_eq!(read(Some("")).provider, LocalProviderKind::Ollama);
+        assert_eq!(read(Some("  ")).provider, LocalProviderKind::Ollama);
+        assert_eq!(read(Some("Ollama")).provider, LocalProviderKind::Ollama);
+        assert_eq!(
+            read(Some(" LlamaCpp ")).provider,
+            LocalProviderKind::LlamaCpp
+        );
+        // The URL is read the same way for both providers, trailing slash removed.
+        assert_eq!(
+            read(Some("llamacpp")).url.as_deref(),
+            Some("http://127.0.0.1:8099")
+        );
+    }
+
+    #[test]
+    fn local_ai_unknown_provider_refuses_startup() {
+        let bad = LocalAiConfig::from_lookup(|key| match key {
+            "AI_LOCAL_PROVIDER" => Some(" vllm ".into()),
+            _ => None,
+        });
+        assert_eq!(bad.provider, LocalProviderKind::Unknown("vllm".into()));
+        let err = bad.validate().unwrap_err();
+        assert!(err.contains("AI_LOCAL_PROVIDER=vllm"), "{err}");
+
+        let good = LocalAiConfig {
+            provider: LocalProviderKind::LlamaCpp,
+            ..LocalAiConfig::default()
+        };
+        assert!(good.validate().is_ok());
+        let app = AppConfig {
+            ai_local: LocalAiConfig {
+                provider: LocalProviderKind::Unknown("vllm".into()),
+                ..LocalAiConfig::default()
+            },
+            ..prod(Some("owner@household.invalid"))
+        };
+        assert!(app.validate_startup().is_err());
     }
 
     #[test]
