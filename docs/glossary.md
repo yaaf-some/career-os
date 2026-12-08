@@ -1,49 +1,16 @@
 # Glossary
 
-- **ALLOWED_AUTH_USER:** The sole owner's Tailscale login (older name `ALLOWED_TAILSCALE_USER`, still accepted; both set and different refuses start; see auth header). Other tailnet logins receive `403 NOT_A_USER`.
-- **AUTH_USER_HEADER:** The request header that carries the caller's login (default `Tailscale-User-Login`; see auth header). Only set to a header the proxy in front always replaces.
-- **ATS (Applicant Tracking System):** External recruiting platform (e.g., Greenhouse, Lever, Ashby) queried by `scanner` for open roles.
-- **career-os-api:** The Rust/Axum backend binary compiled in the `rust-builder` stage of `Dockerfile` and executed inside the distroless container.
-- **DATA_DIR:** Host directory containing private candidate source files (resume facts, profile, project write-ups), mounted at `/data` with confined read/write access under `DATA_DIR/profile` (`profile/store.rs`) for UID `65532`.
-- **Disabled AI mode:** API state when `AI_LOCAL_URL` is unset and demo mode is off: AI routes return `503 LOCAL_AI_UNAVAILABLE` and the scheduler skips scoring (no silent mock).
-- **Elephant / Goldfish workflow:** Cross-session project discipline where `project/STATE.md` holds compact handoff context (Elephant) while implementation tasks execute in focused, bounded contexts (Goldfish).
-- **Linking:** Matching a synced mail thread or Calendar event to an application by company name and sender domain (`crates/api/src/sync/link.rs`). `link_source` is `auto` (recomputed each sync) or `manual` (set via `PUT /api/mail-threads/{id}/application`, never overwritten).
-- **project_doc_digests:** Local SQLite cache (`0013_live_docs_editor.sql`) storing a local AI summary digest (`digest_md`, `triage_digest`) keyed by project `slug` and file `source_sha256` from `${DATA_DIR}/profile/projects/<slug>.md`.
-- **scanner:** The isolated `node:26-alpine` sidecar container (`scanner.Dockerfile`, port `8081`) dedicated to deterministic job-portal fetching and liveness checks.
-- **targeting.yml:** Candidate targeting configuration in `${CAREER_OS_DATA_DIR}/profile/targeting.yml` defining target roles, YOE band, 4-dimension scoring weights, hard dealbreakers, boosts, and `scanner_filters` forwarded to `scanner`. Rules saved in the app replace it.
-- **App rules:** Targeting or skills saved from the app's forms (`profile_rules`, with revisions). They replace the matching YAML file.
+- **Access (Cloudflare Access):** Zero-trust gate in front of the app hostname. It authenticates the owner and attaches a signed JWT to each request.
+- **AUD:** The "audience" tag of the Access application. The Worker only accepts assertions issued for it.
+- **Access assertion:** The `Cf-Access-Jwt-Assertion` header: an RS256-signed JWT with issuer, audience, expiry and the user's email.
+- **ATS (Applicant Tracking System):** External recruiting platform (Greenhouse, Lever, Ashby) queried for open roles.
 - **canonical_key:** A job's identity for deduplication, normally derived from its posting URL.
-- **New (was Triage):** The queue of newly found jobs you decide on, at `/new`. UI words are agreed in `docs/design/README.md` § Terminology.
-- **Save / Skip:** The two verdicts in New. Save puts the job in the Jobs stage (verdict stored as `shortlisted`, stage as `saved`). Applied is a pipeline stage set later.
-- **Stage:** Where a saved job is in the pipeline: Jobs (API `saved`), Applied, Screen, Interview, Offer, or Archived. The pipeline is the jobs that have a stage. The **Saved** tab (`/saved`) lists every job as a List, or the pipeline as a Board.
-- **Fit:** A job's 0–100 match score, made of four parts: Role, Level, Company and Logistics. Company covers culture and researched company signals.
-- **Company scout (cut):** The local agent that researches each company for the Company part of Fit. It picks its next step from a fixed list of actions, and code runs each one under the discovery fetch rules.
-- **Dealbreaker:** A rule in `targeting.yml` that rules a job out whatever its Fit.
-- **Profile:** The user's own on-disk Markdown notes (`identity.md`, `experience.md`, `psych-and-vibe.md`, `projects/<slug>.md`) edited directly in Career OS and saved atomically under `DATA_DIR/profile/`.
-- **Version:** One tailoring run or manual draft (`tailor_runs` row): immutable original `resume_md`/`cover_letter_md` plus live-editable `edited_resume_md`/`edited_cover_letter_md`, cited facts, instructions, optional label, and one-click **Revert to AI draft** or PDF print export.
-- **Standing instructions:** Saved style preferences applied to every new version.
-- **Saved view / saved search:** A saved view is a set of Jobs filters, sort and layout. A saved search is a query that opens an outside search site; scans do not use it.
-- **Household user / Control database (retired in single-user collapse):** Pre-single-user-collapse multi-user isolation (`career-os-control.db`, `users/<id>/data.db`) collapsed back into the single `career-os.db` for the sole owner ([ADR-005](adr/ADR-005-household-users.md), updated in [ADR-013](adr/ADR-013-onboarding-and-secrets.md)).
-- **Setup / Onboarding (onboarding / in-app account and passkeys):** The first-run `/setup` wizard (`passkey`, `mail`, `digest`, `alerts`, `calendar`, `done`) for claiming the owner passkey and configuring connections in the app without `.env` edits or restarts; resettable from the host via `career-os-api --reset-setup`.
-- **Passkey / Unlock (onboarding / in-app account and passkeys):** WebAuthn credential (`passkeys` table) used to create a 15-minute non-sliding `unlock_sessions` entry (`__Host-career_os_unlock` over HTTPS, `career_os_unlock` on HTTP localhost). Required by `Unlocked` (`401 UNLOCK_REQUIRED`) before changing connection settings, testing probes, generating push keys, managing extra passkeys, or downloading the Apple `.mobileconfig` profile.
-- **SECRETS_KEY / secrets.key:** Key source for sealing in-app connection secrets (`integration_config`) with AES-256-GCM (`TokenCipher`). `SecretStore` checks `SECRETS_KEY`, then `TOKEN_ENCRYPTION_KEY` / `CAREER_OS_TOKEN_KEY`, else generates `{DATA_DIR}/secrets.key` (`0600`) on first secret save.
-- **Live integrations:** `LiveIntegrations` (`integrations/live.rs`) merges encrypted/plain in-app settings over `.env` (`App` > `Env` > `Unset`) and reloads without restarting when settings change.
-- **CI Gate (ADR-014):** The required GitHub Actions check on every PR and merge-queue run. The only gate; the local gate and its status were retired.
-- **Tailscale Serve:** Tailscale reverse proxy terminating TLS for the tailnet and forwarding authenticated identity headers to `127.0.0.1:8080`.
-- **TOKEN_ENCRYPTION_KEY:** 32-byte base64 fallback key kept for sealing `integration_config` secrets when `SECRETS_KEY` is unset (see onboarding / in-app account and passkeys, and google-teardown).
-- **Hit:** A candidate a discovery source returned, kept in `discovery_hits` (see AI-led discovery). Hits expire after 90 days.
-- **Suggestion:** A job, board or search query that discovery proposes. It waits in the approval queue; only an approval adds it to `jobs` or `sources`, or lets the query run.
-- **Seed query:** A search built by code from the owner's targets file, which needs no approval. A model's query does.
-- **Discovery gateway:** The planned proxy that would be the only way out for the search engine and the browser (ADR-008). Not built yet.
-- **Local AI / Ollama:** The only AI backend: a model served by Ollama on the host (ADR-007).
-- **Slot:** The limit on model calls running at once (`LOCAL_LLM_CONCURRENCY`, default 1). Batch work waits for a later run; an interactive call gets `503 LOCAL_AI_BUSY` if the slot wait expires.
-- **queued_local:** Audit outcome of a batch call left for the next run because the model was down or busy. The job stays `pending_scoring`.
-- **Prompt version:** The prompt file a call used, such as `tailor/v1` (`crates/api/prompts/`). Released files are never edited in place.
-- **Fact bank:** The user's own profile sources split into single facts, each with a stable ID (`f_` plus a hash of its source, section and text). Tailoring may only cite these.
-- **Fact alias:** The short ID (`F1`, `F2`, …) one tailor run's prompt shows for each offered fact. Rust maps it back to the stable ID; aliases are never stored.
-- **Grounding flag:** A resume or cover letter item that cites no offered fact, states a word or number its cited facts don't, or combines parts that no one cited fact says together. A flagged version is saved without Docs.
-- **Verbatim quote:** The exact posting text an extracted fact must carry. A fact whose quote isn't in the posting is dropped.
-
-- **Mail sync:** Reading the inbox and Sent over IMAP (`sync/imap.rs`) into `mail_threads`; headers and a short snippet only, nothing marked read. Appends drafts to Drafts and never sends.
-- **VALARM:** The iCalendar alarm inside an event or to-do (RFC 5545) that makes Apple Calendar or Reminders alert on the device, with no push needed.
-- **VAPID:** The key pair (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) that signs Web Push requests so a push service accepts them. Generated in-app from `/setup` (sealed in `integration_config`), or on the host with `career-os-api --generate-vapid-keys` for `.env`.
+- **CI Gate:** The single required GitHub check that aggregates every CI job.
+- **D1:** Cloudflare's serverless SQLite database; the system of record.
+- **Fail closed:** If authentication configuration is missing or invalid, deny (HTTP 503/401/403) rather than allow.
+- **Fit:** A job's 0–100 match score (Role, Level, Company, Logistics). Computed in a later phase.
+- **Fact ID:** A stable ID for one claim in the owner's own source material. Tailored documents may cite only these.
+- **OpenTofu:** Open-source Terraform fork; manages Access and WAF in `infra/`.
+- **Posting guard:** Screening applied to fetched posting text before it is stored or shown to a model.
+- **Stage:** Where a saved job is in the pipeline: shortlisted, applied, recruiter, interviewing, offer, closed.
+- **Worker:** The Hono TypeScript service in `worker/`, serving the API and the static web app.

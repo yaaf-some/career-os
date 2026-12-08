@@ -1,1 +1,0 @@
-../../../.agents/skills/project-execute/SKILL.md

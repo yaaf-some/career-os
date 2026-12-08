@@ -1,14 +1,14 @@
 version: 2
 updates:
-  - package-ecosystem: cargo
-    directory: /
+  - package-ecosystem: npm
+    directory: /worker
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
-      rust-patch-deps:
+      worker-deps:
         patterns: ["*"]
-        update-types: ["patch"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: npm
     directory: /web
@@ -20,27 +20,15 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  - package-ecosystem: npm
-    directory: /e2e
+  - package-ecosystem: terraform
+    directory: /infra
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
-    groups:
-      e2e-deps:
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
-
-  - package-ecosystem: docker
-    directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 3
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 3
     groups:
       actions:
         patterns: ["*"]

@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Placeholders only here.
+account_id    = "00000000000000000000000000000000"
+zone_id       = "00000000000000000000000000000000"
+allowed_email = "you@example.com"

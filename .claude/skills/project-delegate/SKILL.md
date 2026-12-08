@@ -1,1 +1,0 @@
-../../../.agents/skills/project-delegate/SKILL.md

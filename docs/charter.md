@@ -1,23 +1,24 @@
 # Charter
 
-`career-os` is a self-hosted, single-user job-search operating system designed to run continuously on personal hardware (Apple Silicon Mac mini via Docker Compose on **OrbStack** and Tailscale).
+`career-os` is a single-user job-search operating system that runs on Cloudflare's free tier. It doubles as a reference implementation for cloud-native architecture, zero-trust access and DevOps practice.
 
 ## Mission
 
-Give a single candidate full ownership of their job-search pipeline—discovery, evaluation, live-editable tailored documents, application tracking, reply monitoring, and Apple-native alerting—with mobile-first accessibility, zero cloud multi-tenancy, and strict factual grounding.
+Give one candidate ownership of the job-search pipeline: discovery, evaluation, tailored documents and application tracking, reachable securely from any device, with strict factual grounding and almost no operating cost.
 
-## Core Principles
+## Principles
 
-1. **Single-user sovereignty:** All state lives in a single local SQLite WAL database and a user-owned data directory. No external SaaS database, no household multi-user complexity, and no shared tenant storage.
-2. **Container-first on OrbStack:** Keep services containerized in Docker Compose on OrbStack (`career-os-app`, `garage`, `litestream`, `rustical`, `caddy`, `searxng`) wherever possible; run natively on macOS only when native execution is genuinely better (e.g., Apple Silicon GPU inference via `llama.cpp`/Ollama/MLX or host subscription bridges).
-3. **Self-hosted & Apple-native workflow (2026-12-01 reset):** Replace Google Workspace, Google Maps, and Linear with lightweight self-hosted / Apple-native integrations—a built-in live rich-text/Markdown editor with PDF export, a self-hosted Radicale CalDAV container for Apple Calendar & Reminders, direct IMAP for Apple Mail (reading replies/alerts and saving drafts, never auto-sending), and tiered Apple-native alerting (CalDAV alarms + PWA Web Push + optional SMTP digest).
-4. **Zero-trust tailnet ingress:** The application is reachable only on the user's tailnet via `tailscale serve` / Caddy identity headers (`AUTH_USER_HEADER`, single owner `ALLOWED_AUTH_USER`).
-5. **Zero fabrication:** Candidate resumes, cover letters, and interview prep must trace strictly to verified user-authored source files.
-6. **Public code, private data:** The repository contains zero personal information, candidate files, or credentials. Personal data lives outside the repo in `DATA_DIR` (with a writable profile/project docs folder for live editing once the live docs editor ships).
+1. **Single user, zero trust.** Cloudflare Access admits exactly one identity; the Worker independently verifies the signed assertion and fails closed. No path to the app skips both.
+2. **Serverless and free-tier by design.** Workers, D1, static assets, Cron Triggers, Workers AI. Design within the free limits (10 ms CPU, daily request and D1 row caps) instead of paying around them.
+3. **Everything as code.** Infrastructure in OpenTofu, delivery in GitHub Actions, decisions in ADRs, operations in runbooks.
+4. **Portable by habit.** Standard Web APIs, plain SQL, thin adapters over Cloudflare-only services.
+5. **Zero fabrication.** Resumes, cover letters and prep trace to user-authored source material only.
+6. **Public code, private data.** The repository holds no personal information or credentials; identity values live in Worker secrets and git-ignored variables.
+7. **External content is data, never instructions** (`docs/trust.md`).
 
-## Non-Goals
+## Non-goals
 
-- Multi-tenant SaaS hosting, household multi-user management, team RBAC, or billing.
-- Autonomous job submission or email sending without explicit human action.
-- Maps / commute routing integrations or Linear issue tracking.
-- Scraping behind anti-bot/CAPTCHA walls or bypassing platform access controls.
+- Multi-tenant hosting, teams, billing.
+- Autonomous submission or sending without an explicit human action.
+- Self-hosted infrastructure (containers, Tailscale, local models). That version is in git history before ADR-017.
+- Scraping behind anti-bot walls or bypassing access controls.

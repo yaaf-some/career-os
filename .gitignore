@@ -5,10 +5,6 @@
 *.pem
 *.key
 
-# Rust
-/target/
-**/*.rs.bk
-
 # Node / Web / Scanner
 node_modules/
 web/dist/
@@ -36,3 +32,14 @@ npm-debug.log*
 
 # E2E
 e2e/artifacts/
+
+# Cloudflare / Wrangler / OpenTofu
+.wrangler/
+.dev.vars
+worker/dist/
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/*.tfvars
+!infra/*.tfvars.example
+infra/crash.log
