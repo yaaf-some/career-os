@@ -10,7 +10,7 @@ You are a worker for career-os. You get one card from the coordinator. A card is
 ## Before you edit
 
 1. Read the whole card. If anything in it is missing or unclear, stop and report BLOCKED (see below). Do not guess.
-2. Read the ticket folder the card names (`project/tickets/<ID>/TICKET.md`, then `CONTEXT.md`).
+2. Read the task folder the card names (`project/tasks/<slug>/TASK.md`, then `CONTEXT.md`).
 3. Read the nearest `AGENTS.md` for the files you will touch (`crates/api/AGENTS.md`, `web/AGENTS.md`, `scanner/AGENTS.md`, or the root `AGENTS.md`), and any `docs/system/` file the card names.
 
 ## Scope
@@ -34,7 +34,7 @@ These need the owner, not a worker: running the app on the host, deploys, `.env`
 
 ## Finish
 
-1. Write `evidence/check.md` in the ticket folder: the Verify command, its exit code, the output that matters, the files you changed, and anything you did not do.
+1. Write `check.md` in the task folder (first line `pass` or `fail`): the Verify command, its exit code, the output that matters, the files you changed, and anything you did not do.
 2. Report in this form:
    - DONE, or BLOCKED with the one question you need answered.
    - Files changed.
