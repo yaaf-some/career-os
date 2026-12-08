@@ -18,7 +18,18 @@ The system ran as a Rust API, Node scanner and sidecars in Docker Compose on a h
 
 ## Why TypeScript and not Rust/WASM
 
-Workers' first-class runtime is V8 isolates; Rust runs as a WASM module behind a JavaScript shim (`workers-rs`). `sqlx`, `tokio` and raw IMAP/SMTP sockets do not apply, so most of the 74k lines would be rewritten either way. Binary size affects start-up and the free tier has a 10 ms CPU budget. TypeScript has the smallest bundles, the fastest path to done, and the strongest ecosystem fit. A small Rust→WASM module (for example the scorer) remains an optional demonstration, not a foundation.
+Evidence, from primary sources read 2026-12-08:
+
+- Cloudflare lists **JavaScript, TypeScript, Python and Rust** as first-class Workers languages; other languages reach Workers only as Wasm modules ([Languages](https://developers.cloudflare.com/workers/languages/)).
+- Rust runs through `workers-rs` and `wasm-bindgen`: a JavaScript shim loads the Wasm module, so it needs `wasm-opt` and size tuning, and Cloudflare warns that Wasm Workers are larger and start slower than JavaScript ones ([Rust](https://developers.cloudflare.com/workers/languages/rust/), [WebAssembly](https://developers.cloudflare.com/workers/runtime-apis/webassembly/)). Startup must finish within 1 second; the bundle limit is 64 MiB ([limits](https://developers.cloudflare.com/workers/platform/limits/)).
+- **WASI support on Workers is documented as experimental**, with only some syscalls implemented. Workers also does not support threads ([WebAssembly](https://developers.cloudflare.com/workers/runtime-apis/webassembly/)). I found nothing in Cloudflare's docs saying the Wasm Component Model runs on Workers.
+- WASI 0.3 was ratified on 2026-06-11 and its spec is stable. The Bytecode Alliance says runtime and toolchain support is "landing now" and that async guest bindings are "in-progress" for Python, JavaScript, C# and C ([WASI 0.3 launch](https://bytecodealliance.org/articles/WASI-0.3)). The ecosystem is real and moving, and it targets runtimes such as Wasmtime, not the Workers path used here.
+- `sqlx`, `tokio` and raw IMAP/SMTP sockets do not apply on Workers, so most of the 74k lines of Rust would be rewritten under either option.
+- The free tier allows 10 ms CPU per request, so small bundles and fast starts matter.
+
+**Not established:** hiring demand for Wasm skills. Primary sources do not cover it, and I did not rely on secondary blogs for it.
+
+**Decision:** TypeScript for the core. A small Rust→Wasm module (for example the scorer, loaded as a precompiled module) remains an optional demonstration, not a foundation. Revisit if Workers adds Component Model support.
 
 ## Consequences
 
