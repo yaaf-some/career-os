@@ -7,7 +7,6 @@ import {
   useCanGoBack,
   useNavigate,
   useRouter,
-  useRouterState,
 } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { Button, Empty } from '@/components/ui';
@@ -18,20 +17,13 @@ import { toJobTab, type JobTab } from '@/features/job/tabs';
 import { parseJobsSearch } from '@/features/jobs/filters';
 import { NewView } from '@/features/new/NewView';
 import { JobsView } from '@/features/jobs/JobsView';
-import { toEditTarget, type EditTarget } from '@/features/settings/connections/edit/target';
 import { SettingsView } from '@/features/settings/SettingsView';
-import { FirstRunOffer } from '@/features/setup/FirstRunOffer';
-import { SetupView } from '@/features/setup/SetupView';
 import { SourcesView } from '@/features/sources/SourcesView';
 import { TodayView } from '@/features/today/TodayView';
 
 function RootLayout() {
-  const path = useRouterState({ select: (state) => state.location.pathname });
-  // Setup is a focused flow: no sidebar or dock around it.
-  if (path === '/setup') return <Outlet />;
   return (
     <AppShell>
-      <FirstRunOffer />
       <Outlet />
     </AppShell>
   );
@@ -158,37 +150,10 @@ const aiRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  // `?edit=mail|digest` opens that connection's edit sheet (onboarding / in-app account and passkeys).
-  validateSearch: (search: Record<string, unknown>): { edit?: EditTarget } => {
-    const edit = toEditTarget(search.edit);
-    return edit ? { edit } : {};
-  },
   component: function SettingsRoute() {
     const navigate = useNavigate();
-    const { edit } = settingsRoute.useSearch();
-    return (
-      <SettingsView
-        onOpenSources={() => void navigate({ to: '/sources' })}
-        edit={edit}
-        // Replace, not push: Back after closing a sheet must not reopen it.
-        onEditChange={(next) =>
-          void navigate({
-            to: '/settings',
-            search: next ? { edit: next } : {},
-            replace: true,
-            resetScroll: false,
-          })
-        }
-      />
-    );
+    return <SettingsView onOpenSources={() => void navigate({ to: '/sources' })} />;
   },
-});
-
-/** First-run setup (onboarding / in-app account and passkeys): passkey, mail, morning email and alerts. */
-const setupRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/setup',
-  component: SetupView,
 });
 
 /** Old addresses (installed-PWA bookmarks, saved links) keep working. */
@@ -218,7 +183,6 @@ export const routeTree = rootRoute.addChildren([
   sourcesRoute,
   aiRoute,
   settingsRoute,
-  setupRoute,
   ...movedRoutes,
 ]);
 

@@ -251,12 +251,11 @@ export function useReminderMutation(jobId: string) {
       request<unknown>(`${jobPath(jobId)}/calendar-reminder`, send('POST', input)),
     onSuccess: () =>
       Promise.all([
-        // A reminder can add the job to the pipeline, move the follow-up date, or queue CalDAV push.
+        // A reminder can add the job to the pipeline, move the follow-up date.
         qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) }),
         qc.invalidateQueries({ queryKey: queryKeys.jobs }),
         qc.invalidateQueries({ queryKey: queryKeys.today }),
         qc.invalidateQueries({ queryKey: queryKeys.tracker }),
-        qc.invalidateQueries({ queryKey: queryKeys.caldavStatus }),
       ]),
   });
 }
@@ -270,7 +269,6 @@ export function useDeleteCalendarReminderMutation(jobId: string) {
       Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) }),
         qc.invalidateQueries({ queryKey: queryKeys.today }),
-        qc.invalidateQueries({ queryKey: queryKeys.caldavStatus }),
       ]),
   });
 }

@@ -21,8 +21,6 @@ import type {
 } from './jobs';
 import type {
   AiStatusResponse,
-  CaldavStatusResponse,
-  CaldavSyncRun,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -387,24 +385,6 @@ export const careerApi = {
     return fellBack
       ? (res as TrackerResponse)
       : trackerFromApi(res as { entries: ApiTrackerEntry[] });
-  },
-
-  /** `GET /api/caldav/status`: Radicale CalDAV configuration, collections, and latest sync run. */
-  getCaldavStatus(): Promise<CaldavStatusResponse> {
-    return requestWithFallback<CaldavStatusResponse>(
-      '/api/caldav/status',
-      { method: 'GET' },
-      () => demoStore.getCaldavStatus(),
-    );
-  },
-
-  /** `POST /api/sync/caldav`: triggers an immediate bidirectional CalDAV sync. */
-  syncCaldavNow(): Promise<CaldavSyncRun> {
-    return requestWithFallback<CaldavSyncRun>(
-      '/api/sync/caldav',
-      { method: 'POST' },
-      () => demoStore.syncCaldavNow(),
-    );
   },
 
   async getSyncRuns(): Promise<SyncRun[]> {

@@ -1,7 +1,5 @@
 import type {
   AiStatusResponse,
-  CaldavStatusResponse,
-  CaldavSyncRun,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -753,48 +751,6 @@ class DemoStore {
       }
     }
     return { deleted: id };
-  }
-
-  getCaldavStatus(): CaldavStatusResponse {
-    return {
-      configured: true,
-      eventsCollection: 'interviews',
-      todosCollection: 'followups',
-      publicUrl: 'https://your-mac-mini.your-tailnet.ts.net:5232',
-      syncIntervalMinutes: 15,
-      pendingPushCount: 0,
-      problems: [],
-      lastRun: {
-        id: 'demo-caldav-sync',
-        status: 'succeeded',
-        eventsPushed: 0,
-        eventsPulled: 1,
-        eventsPruned: 0,
-        todosPushed: 0,
-        todosPulled: 1,
-        todosCompleted: 0,
-        errorMessage: null,
-        startedAt: daysAgoIso(0.05),
-        finishedAt: daysAgoIso(0.05),
-      },
-    };
-  }
-
-  syncCaldavNow(): CaldavSyncRun {
-    const now = new Date().toISOString();
-    return {
-      id: `demo-caldav-${Date.now()}`,
-      status: 'succeeded',
-      eventsPushed: 0,
-      eventsPulled: 0,
-      eventsPruned: 0,
-      todosPushed: 0,
-      todosPulled: 0,
-      todosCompleted: 0,
-      errorMessage: null,
-      startedAt: now,
-      finishedAt: now,
-    };
   }
 
   getTracker(): TrackerResponse {

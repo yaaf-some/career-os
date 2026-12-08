@@ -14,7 +14,6 @@ regexes = [
   '''change-me''',
   '''base64-32-bytes''',
   '''you@example\.com''',
-  '''your-mac-mini\.your-tailnet\.ts\.net''',
   '''your-github-handle''',
   '''0123456789abcdef''',
 ]
