@@ -3,8 +3,8 @@
 - **Owner:** `@cody` / host operator
 - **Service / Scope:** `career-os` Compose stack on OrbStack (`app`, `scanner`), `scripts/deploy.sh`, `CARGO_TARGET_DIR` build slots (`slot-a` / `slot-b`)
 - **Automation Level:** Semi-automated (`scripts/deploy.sh` automates lock, backup, tag, build, recreate, health/readiness check, and image rollback)
-- **Last Drilled:** 2026-12-08 (`scripts/deploy.test.sh` mock suite passed; live production deploy not executed in this run)
-- **Drill Status:** PARTIAL (`deploy.test.sh` VERIFIED; live deploy/rollback steps UNVERIFIED)
+- **Last Drilled:** 2026-12-08 (`scripts/deploy.test.sh` mock suite passed; live forward deploy of `5f1edb8` (rust-scanner-cutover) executed with exit 0)
+- **Drill Status:** PARTIAL (`deploy.test.sh` and live forward deploy VERIFIED; live rollback to `:rollback-pre-<slug>` UNVERIFIED — rollback image predates the scanner cutover and would need the retired sidecar, so it was not run on live)
 
 ## Purpose
 

@@ -4,7 +4,7 @@
 - **Service / Scope:** `com.career-os.ai-bridge` (`127.0.0.1:8787`), host Ollama (`127.0.0.1:11434`, `ADR-007`), `tailscale` + host Caddy (`100.x.y.z:8443` -> `127.0.0.1:8080`)
 - **Automation Level:** Manual
 - **Last Drilled:** 2026-12-08 (read-only health, launchd, Tailscale, and Caddy checks executed)
-- **Drill Status:** PARTIAL (read-only triage checks VERIFIED; service restart/reload commands UNVERIFIED)
+- **Drill Status:** VERIFIED for read-only triage and the `com.career-os.ai-bridge` restart (Step 5, 2026-12-08, live host: PID changed 856 → 79186, `/healthz` and `/readyz` 200 before and after). `com.career-os.ollama` restart remains UNVERIFIED (not run to avoid unloading models on the live host).
 
 ## Purpose
 
