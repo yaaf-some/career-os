@@ -295,9 +295,11 @@ mod tests {
     #[tokio::test]
     async fn only_a_switched_on_source_that_can_ask_makes_a_request() {
         // Each: sources, remote, keys, --source, requests, and a line shown.
+        // Himalayas and HN are pinned off where they are not the case under test,
+        // since the owner's defaults switch them on.
         for (sources, remote, key, only, requests, line) in [
             (
-                json!({}),
+                json!({ "himalayas": false, "hn": false }),
                 true,
                 true,
                 None,
@@ -313,7 +315,7 @@ mod tests {
                 "arbeitnow: requests=1",
             ),
             (
-                json!({ "adzuna": true }),
+                json!({ "adzuna": true, "himalayas": false, "hn": false }),
                 true,
                 false,
                 None,
@@ -321,7 +323,7 @@ mod tests {
                 "adzuna: skipped, no key",
             ),
             (
-                json!({ "himalayas": true }),
+                json!({ "himalayas": true, "hn": false }),
                 false,
                 false,
                 None,
