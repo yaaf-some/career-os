@@ -1,4 +1,4 @@
-//! The fact bank (EVO-10). The tailoring dossier is split into facts with
+//! The fact bank (local AI). The tailoring dossier is split into facts with
 //! stable ids (`f_` + 8 hex of a SHA-256 over source, section and text). The
 //! facts are stored in `profile_facts` and indexed in FTS5, and each tailor
 //! run is offered only the facts relevant to its job.

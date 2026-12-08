@@ -1,4 +1,4 @@
-//! One task call with its harness (EVO-10): prompt file -> forced schema ->
+//! One task call with its harness (local AI): prompt file -> forced schema ->
 //! model call -> Rust validation, with one retry that feeds the error back and
 //! one retry when the reply is cut off at the token limit. `AppState::ai_complete`
 //! adds the per-user cache and the audit row.

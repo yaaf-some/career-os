@@ -1,4 +1,4 @@
-//! Web Push devices and alert preferences (`EVO-27a`).
+//! Web Push devices and alert preferences.
 //!
 //! `VAPID_PRIVATE_KEY` and `SMTP_PASSWORD` stay in `.env`; nothing here returns
 //! them. The VAPID public key is public by design (the browser needs it).

@@ -31,13 +31,13 @@ async fn main() -> anyhow::Result<()> {
     if std::env::args().skip(1).any(|a| a == "--backup-stdout") {
         return backup_to_stdout(arg_value("--db")).await;
     }
-    // JOB-15: "<id>\t<control|admin|user>" per line, for backups. EVO-6:
+    // JOB-15: "<id>\t<control|admin|user>" per line, for Litestream/Garage backups.
     // `--paths` adds a third column, the file's path inside the data volume.
     if std::env::args().skip(1).any(|a| a == "--list-dbs") {
         return list_dbs(std::env::args().skip(1).any(|a| a == "--paths")).await;
     }
 
-    // EVO-18: read the switched-on job APIs, print counts, save nothing.
+    // AI-led discovery: read the switched-on job APIs, print counts, save nothing.
     if std::env::args().skip(1).any(|a| a == "--discovery-dry-run") {
         let config = AppConfig::from_env();
         let (db, source) = (arg_value("--db"), arg_value("--source"));
@@ -61,7 +61,7 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    // EVO-31: save the calendar login that `scripts/rustical-init.sh` made.
+    // RustiCal CalDAV: save the calendar login that `scripts/rustical-init.sh` made.
     // Reads the user name, the token and (optionally) the public https address
     // from stdin, one per line, so nothing shows in a process list:
     // `docker compose exec -T app /app/career-os-api --set-caldav`.
@@ -86,7 +86,7 @@ async fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
-    // EVO-29: forget passkeys, unlock sessions and the account claim so setup
+    // In-app account: forget passkeys, unlock sessions and the account claim so setup
     // starts again. Run on the host: `docker exec <app> /app/career-os-api --reset-setup`.
     if std::env::args().skip(1).any(|a| a == "--reset-setup") {
         let config = AppConfig::from_env();
@@ -114,7 +114,7 @@ async fn main() -> anyhow::Result<()> {
     for problem in &config.discovery.problems {
         tracing::warn!(%problem, "discovery stays off until this setting is fixed");
     }
-    // EVO-29: settings saved in the app are layered over `.env`.
+    // In-app account: settings saved in the app are layered over `.env`.
     let secrets = SecretStore::from_env(config.token_encryption_key.as_deref(), &config.data_dir)
         .map_err(|e| anyhow::anyhow!("{e}"))?;
     let overrides = load_overrides(&pool, &secrets)

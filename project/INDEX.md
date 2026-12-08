@@ -7,7 +7,7 @@ Work is organized as single-PR slices under `project/tasks/<slug>/`, following I
 - **Live queue & pass/fail state:** `project/queue.json` (plus the `career-os` Kanban board for active worker runs).
 - **Task contract:** `project/tasks/<slug>/TASK.md` + `CONTEXT.md` + `check.md`.
 - **New task template:** copy `project/_template/` to `project/tasks/<slug>/` and add an entry to `project/queue.json`.
-- **Retired EVO-era specs & tickets:** `project/archive/` (history only — never load into active task context).
+- **Retired legacy-era specs & tickets:** `project/archive/` (history only — never load into active task context).
 
 ## Ready now
 

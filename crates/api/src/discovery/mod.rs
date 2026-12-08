@@ -1,4 +1,4 @@
-//! AI-led discovery (EVO-18): the fetch rules, the settings in the targets
+//! AI-led discovery: the fetch rules, the settings in the targets
 //! file, the target filter, the job APIs, the discovery tables and the nightly
 //! run. The nightly run reads each switched-on job API and HN, stores their
 //! hits through the posting guard (`hits`), and calls the ATS index and board

@@ -1,7 +1,7 @@
 //! The target filter: role families, levels, places and years, all from the
 //! targets file. It is deterministic, and a dropped job names the one rule that
-//! dropped it, so counts per rule explain a total. The scoring gates (EVO-11)
-//! and the learning loop (EVO-19) can reuse those counts. The live board scan
+//! dropped it, so counts per rule explain a total. The scoring gates (fit engine)
+//! and the learning loop (suggestions loop) can reuse those counts. The live board scan
 //! keeps its own filter. The word and phrase matching is in `targets::classify`.
 
 use super::{settings::DiscoveryFilter, sources::RawHit, years};

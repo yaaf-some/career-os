@@ -1,4 +1,4 @@
-/** Web Push in the browser (EVO-27a): feature checks, the service worker, one subscription. */
+/** Web Push in the browser: feature checks, the service worker, one subscription. */
 
 export type PushSupport = 'supported' | 'needs-install' | 'unsupported';
 

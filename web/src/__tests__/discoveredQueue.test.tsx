@@ -125,7 +125,7 @@ function renderSection(onOpenJob?: (id: string) => void) {
   );
 }
 
-describe('DiscoveredSection (EVO-18 PR 5)', () => {
+describe('DiscoveredSection (AI-led discovery, PR 5)', () => {
   it('renders board, job, and query rows safely with quotes, flags, host, credit, and run state', async () => {
     vi.stubGlobal(
       'fetch',

@@ -1,4 +1,4 @@
-//! Support checks (EVO-11). After a quote is found in the posting, each check
+//! Support checks (fit engine). After a quote is found in the posting, each check
 //! asks whether that quote backs the fact's value:
 //! - a text value (role title, location, skill) appears in the quote, as whole words;
 //! - a number (years, pay figure) is read from the quote by `claims` (digits,
@@ -8,7 +8,7 @@
 //!
 //! The checks read words, not meaning: a negation such as "no clearance needed"
 //! still has the cue "clearance". Signals and red flags have no check beyond the
-//! quote (EVO-11, section 1).
+//! quote (fit engine spec, section 1).
 
 use super::{
     claims::{tokenize, Kind, Number, Unit},

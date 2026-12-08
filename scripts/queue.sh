@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run a heavy command in the same queue as the CI gate (EVO-30).
+# Run a heavy command in the same queue as the CI gate (local CI / deploy).
 #
 #   scripts/queue.sh npm test --prefix web
 #   scripts/queue.sh cargo test

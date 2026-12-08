@@ -1,4 +1,4 @@
-//! The fit config (EVO-11, PR 3a). `EngineConfig` holds every setting the
+//! The fit config (fit engine, PR 3a). `EngineConfig` holds every setting the
 //! engine reads, built from the targets file and the skills file. It has one
 //! spelling per meaning, so the same settings always give the same canonical
 //! JSON and the same `config_hash`, whatever the order in the file. A setting

@@ -26,11 +26,11 @@ Slice A changes docs only, so the Rust checks confirm the tree is unchanged and 
 ## Docs changed
 
 - `project/tasks/ai-discovery/TASK.md`: rewritten. The posting guard exists; PR 6 (API and HN hits into storage and suggestions) is the real gap.
-- `docs/trust.md` §5: the stale "EVO-8 changes it" and "Its output has no posting guard" sentences now say the Rust scanner's posting text goes through the guard.
+- `docs/trust.md` §5: the stale "the scanner cutover changes it" and "Its output has no posting guard" sentences now say the Rust scanner's posting text goes through the guard.
 
 ## Left alone on purpose
 
-- `docs/adr/ADR-006-in-process-scanner.md` line 20 still says "until EVO-8 adds one". It is a decision record, so I did not edit it. It is now stale and needs an owner decision on whether to add a dated note.
+- `docs/adr/ADR-006-in-process-scanner.md` line 20 still says "until the scanner adds one". It is a decision record, so I did not edit it. It is now stale and needs an owner decision on whether to add a dated note.
 - `project/archive/tickets/EVO-18-discovery/*` still says PR 6 is blocked on EVO-8. Archived, not edited.
 - `trust.md` §5 "Before any source's text is stored, it will pass the posting guard (planned...)" is still accurate, since discovery does not call the guard yet.
 

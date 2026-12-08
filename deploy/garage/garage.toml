@@ -1,4 +1,4 @@
-# EVO-6: single-node Garage S3 for Litestream replicas (docker-compose.yml).
+# Litestream/Garage backups: single-node Garage S3 for Litestream replicas (docker-compose.yml).
 # Secrets are not in this file: GARAGE_RPC_SECRET comes from .env. No admin
 # API and no web endpoint; admin work goes through
 # `docker compose exec garage /garage ...` over the RPC port on the compose

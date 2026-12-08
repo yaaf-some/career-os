@@ -8,7 +8,7 @@ The nightly discovery run should find jobs, not just count boards. Today it stor
 
 ## Where the code is (checked 2026-12-08)
 
-- **The posting guard exists.** `crates/api/src/scanner/posting_guard.rs` (`guard_posting`) is a Rust port of the old Node guard. It is already used by the scanner (`scanner/pipeline.rs` `sanitize_posting_with_guard`, `scanner/detail.rs`) and by `routes/jobs.rs` and `routes/descriptions.rs`. The old note "EVO-8 adds the guard" is out of date. See `docs/trust.md` §5.
+- **The posting guard exists.** `crates/api/src/scanner/posting_guard.rs` (`guard_posting`) is a Rust port of the old Node guard. It is already used by the scanner (`scanner/pipeline.rs` `sanitize_posting_with_guard`, `scanner/detail.rs`) and by `routes/jobs.rs` and `routes/descriptions.rs`. The old note that said the guard was still to come is out of date. See `docs/trust.md` §5.
 - **Discovery does not call the guard yet.** Nothing under `crates/api/src/discovery/` imports `posting_guard`, and no discovery code stores fetched posting text.
 - **Nightly run** (`discovery/runner.rs`): makes requests only when `discovery.sources.ats_index` is on. It then calls the Common Crawl ATS index (`ats_index.rs`) and the board probe (`probe.rs`) and stores counts only. No suggestion row is ever created.
 - **API clients** (`discovery/sources/`: Adzuna, Arbeitnow, Himalayas, HN) run only from `--discovery-dry-run` (`dry_run.rs`), which saves nothing.

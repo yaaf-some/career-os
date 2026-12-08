@@ -25,7 +25,7 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    {/* EVO-16: the CSP allows no inline <style>; the Select scrollbar rule is in index.css. */}
+    {/* CSP / Trusted Types: the CSP allows no inline <style>; the Select scrollbar rule is in index.css. */}
     <CSPProvider disableStyleElements>
       <ThemeProvider>
         <TooltipProvider>

@@ -383,7 +383,7 @@ export function evalBlocksFromJson(raw: string | null): EvalBlock[] {
 function newestDeepEval(evals: ApiEvaluationRecord[]): ApiEvaluationRecord | null {
   return (
     evals
-      // `local` is every evaluation since EVO-10; the others are history.
+      // `local` is every evaluation since local AI; the others are history.
       .filter((e) => ['local', 'deep', 'balanced', 'neon', 'carbon'].includes(e.tier))
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
   );

@@ -30,13 +30,13 @@ pub struct AppState {
     pub scanner: ScannerClientRef,
     pub board_scanner: crate::scanner::Scanner,
     /// Mail, digest, calendar and push clients. Settings saved in the app (or
-    /// `.env`) rebuild them while the app runs (EVO-29); read through
+    /// `.env`) rebuild them while the app runs (in-app account); read through
     /// [`AppState::imap`], [`AppState::push`], [`AppState::smtp`] and
     /// [`AppState::caldav`], never hold the result across a save.
     pub live: LiveIntegrations,
     /// Key source for secrets saved in the app.
     pub secrets: Arc<SecretStore>,
-    /// Passkey ceremonies in progress and the unlock attempt limiter (EVO-29).
+    /// Passkey ceremonies in progress and the unlock attempt limiter (in-app account).
     pub ceremonies: Arc<crate::account::Ceremonies>,
     /// Held while an Apple Mail IMAP sync runs so scheduled and manual syncs never overlap.
     pub mail_sync_lock: Arc<tokio::sync::Mutex<()>>,
@@ -157,7 +157,7 @@ pub struct IngestOutcome {
     pub duplicates: i64,
 }
 
-/// One row of `ai_usage_events`: the audit of one AI call (EVO-10).
+/// One row of `ai_usage_events`: the audit of one AI call (local AI).
 #[derive(Debug, Clone)]
 pub struct AiUsageRecord<'a> {
     pub task: AiTask,

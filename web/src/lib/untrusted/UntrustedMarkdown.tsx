@@ -1,5 +1,5 @@
 /**
- * The only way the app renders untrusted rich text (EVO-16): model-written
+ * The only way the app renders untrusted rich text (CSP / Trusted Types): model-written
  * reports, generated drafts and profile Docs. Everything becomes React text
  * nodes: no raw HTML, and links are shown as text with their address, never
  * made clickable. The page enforces Trusted Types, so an HTML sink would throw.

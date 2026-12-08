@@ -1,8 +1,8 @@
-//! ATS board probe (EVO-18 PR 4).
+//! ATS board probe (AI-led discovery, PR 4).
 //!
 //! Probes up to 500 candidate boards a night from `discovery_boards` (oldest
 //! `last_checked_at` first, unchecked boards before checked ones) using the
-//! EVO-7 static scanner parsers (`Scanner::scan_board`). Filters postings in
+//! The lean scanner's static parsers (`Scanner::scan_board`). Filters postings in
 //! memory with `TargetFilter`, stores **counts only** (zero posting text in
 //! SQLite), and queues a `BoardProposal` suggestion when a board has matches.
 

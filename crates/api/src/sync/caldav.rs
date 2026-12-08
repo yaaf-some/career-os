@@ -445,7 +445,7 @@ pub async fn sync_caldav(state: &AppState) -> Result<CaldavSyncRunRecord, AppErr
     Ok(run)
 }
 
-/// EVO-31: when the CalDAV server changes (Radicale to RustiCal, or a new
+/// RustiCal CalDAV: when the CalDAV server changes (Radicale to RustiCal, or a new
 /// address or user), the saved hrefs, etags and change markers describe a
 /// server that no longer holds them. Left alone, the first pull would read
 /// "gone from the server" as "deleted" and drop local rows. Instead forget

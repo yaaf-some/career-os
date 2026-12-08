@@ -1,4 +1,4 @@
-//! The `role_families` and `fit` blocks of the targets file (EVO-11). They are
+//! The `role_families` and `fit` blocks of the targets file (fit engine). They are
 //! read here and checked in `profile::rules`. An error names the setting and
 //! never repeats its value, because the file can hold a person's details.
 
@@ -8,7 +8,7 @@ use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 use utoipa::ToSchema;
 
-/// The signal names a job posting's facts can carry (EVO-11 spec, section 1).
+/// The signal names a job posting's facts can carry (fit engine spec, section 1).
 /// A dealbreaker names some of them. Unknown names are refused at save.
 pub const SIGNALS: [&str; 12] = [
     "builds_automation",

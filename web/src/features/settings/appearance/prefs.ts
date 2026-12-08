@@ -11,7 +11,7 @@ export type Density = (typeof DENSITIES)[number]['value'];
 
 export const DENSITY_KEY = 'career-os-density';
 
-/** Accent presets (EVO-22). Each has a `:root[data-accent]` block in index.css;
+/** Accent presets (UI redesign). Each has a `:root[data-accent]` block in index.css;
  * Cobalt is the default and needs none. */
 export const ACCENTS = [
   { value: 'cobalt', label: 'Cobalt' },

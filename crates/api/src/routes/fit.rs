@@ -1,4 +1,4 @@
-//! The fit engine over HTTP (EVO-11). `GET /api/jobs/{id}/fit` reads one job's
+//! The fit engine over HTTP. `GET /api/jobs/{id}/fit` reads one job's
 //! current result, its facts with quotes, and its history. `POST
 //! /api/fit/rescore` redoes stale results from stored facts, with no model.
 //! `POST /api/fit/reextract` reads one posting again with the model and then

@@ -86,7 +86,7 @@ describe('appearance preferences', () => {
   it('is applied before paint with the same storage key', () => {
     expect(html).toContain('<script src="/boot.js"></script>');
     expect(boot).toContain(`localStorage.getItem('${DENSITY_KEY}')`);
-    // EVO-22 brought the accent back as presets; appearance.test.tsx covers it.
+    // The UI redesign brought the accent back as presets; appearance.test.tsx covers it.
     expect(boot).toContain("localStorage.getItem('career-os-accent')");
   });
 });

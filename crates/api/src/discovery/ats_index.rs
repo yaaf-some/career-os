@@ -1,4 +1,4 @@
-//! Common Crawl CDX index reader for ATS job boards (EVO-18 PR 4).
+//! Common Crawl CDX index reader for ATS job boards (AI-led discovery, PR 4).
 //!
 //! Reads the newest crawl from `collinfo.json`, pages through fixed ATS URL
 //! prefixes (Greenhouse, Ashby, EU Lever, Paylocity — US Lever blocks CCBot),
@@ -38,7 +38,7 @@ const CDX_RULE: HostRule = HostRule {
 /// 24-hour back-off on 503 per Common Crawl FAQ.
 const BACKOFF_HOURS_ON_503: i64 = 24;
 
-/// Fixed ATS prefixes from EVO-18 spec (US Lever blocks CCBot).
+/// Fixed ATS prefixes from the AI-led discovery spec (US Lever blocks CCBot).
 const PREFIXES: &[&str] = &[
     "job-boards.greenhouse.io/*",
     "boards.greenhouse.io/*",

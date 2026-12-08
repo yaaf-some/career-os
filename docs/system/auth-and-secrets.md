@@ -1,16 +1,16 @@
 # Single-user auth, onboarding and secrets
 
-Request path, passkey unlock, setup wizard and encrypted secrets (EVO-24, EVO-29).
+Request path, passkey unlock, setup wizard and encrypted secrets (single-user collapse, onboarding / in-app account and passkeys).
 
 > Code facts here were checked against `crates/api`, `web/` and `scanner/` when this file was split out of `docs/architecture.md`. Index: [README.md](README.md).
 
-## Single-User Auth, Onboarding & Secrets (EVO-24 / EVO-29)
+## Single-User Auth, Onboarding & Secrets
 
 See [ADR-013](../adr/ADR-013-onboarding-and-secrets.md) and [trust.md](../trust.md) sections 1–2.
 
-- **Single database:** EVO-24 collapsed household multi-tenancy (`career-os-control.db`, `users/<id>/data.db`) into the single `career-os.db` (`DATABASE_URL`) inside `career_os_db`. Non-owner logins receive `403 NOT_A_USER`.
+- **Single database:** the single-user collapse folded household multi-tenancy (`career-os-control.db`, `users/<id>/data.db`) into the single `career-os.db` (`DATABASE_URL`) inside `career_os_db`. Non-owner logins receive `403 NOT_A_USER`.
 - **Request path:** `tailscale serve` → security headers (`middleware/security_headers.rs`, outermost) → Tailscale login verification (`middleware/auth.rs`, `AUTH_USER_HEADER` vs `ALLOWED_AUTH_USER`) → CSRF check (`X-CareerOS-Client`, `Sec-Fetch-Site` / `Origin`) → optional `Unlocked` extractor (`middleware/unlock.rs`, `401 UNLOCK_REQUIRED`) → handlers on `AppState`.
-- **Probes (EVO-3):** `/healthz` is liveness (always `200`). `/readyz` takes a write lock on `career-os.db` (`BEGIN IMMEDIATE` then `ROLLBACK`, 250 ms lock wait, 1 s cap) and returns `200` or `503` with booleans only. Neither needs a login.
+- **Probes:** `/healthz` is liveness (always `200`). `/readyz` takes a write lock on `career-os.db` (`BEGIN IMMEDIATE` then `ROLLBACK`, 250 ms lock wait, 1 s cap) and returns `200` or `503` with booleans only. Neither needs a login.
 - **Account, passkey & unlock (`crates/api/src/account.rs`, `routes/account.rs`, `0016_onboarding.sql`):**
   - `account` (single row, `id = 1`) binds to `ALLOWED_AUTH_USER` and pins `rp_id` on first passkey claim (`409 PASSKEY_HOST_CHANGED` on another host). `passkeys` stores WebAuthn credentials (`webauthn-rs` `0.6.2`). `unlock_sessions` stores SHA-256 `token_hash` for 15-minute non-sliding sessions (`__Host-career_os_unlock` over HTTPS, `career_os_unlock` on HTTP localhost).
   - Routes: `GET /api/setup/status`, `POST /api/setup/passkey/{start,finish}`, `POST /api/setup/complete` (`Unlocked`), `POST /api/unlock/{start,finish}`, `POST /api/lock`, `GET /api/passkeys`, `DELETE /api/passkeys/{id}` (`Unlocked`; refuses `409 LAST_PASSKEY`).

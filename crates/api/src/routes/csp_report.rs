@@ -1,4 +1,4 @@
-//! Temporary CSP violation reports (EVO-16, report-only phase only).
+//! Temporary CSP violation reports (CSP / Trusted Types, report-only phase only).
 //!
 //! Browsers post here while the strict policy is report-only, so violations on
 //! the iPhone are visible without a cable to Safari Web Inspector. It changes

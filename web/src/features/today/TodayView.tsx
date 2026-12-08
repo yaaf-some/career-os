@@ -53,7 +53,7 @@ function greeting(now: Date): string {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-/** The counts as a quiet strip of pills (EVO-22). Each one jumps to its list. */
+/** The counts as a quiet strip of pills (UI redesign). Each one jumps to its list. */
 function StatusStrip({ data, onOpenNew }: { data: TodayBoard; onOpenNew?: () => void }) {
   const due = data.followUpsDue.length;
   const replies = data.unreadReplies.length;

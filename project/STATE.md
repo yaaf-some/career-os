@@ -20,5 +20,5 @@ Last updated 2026-12-08. Source of truth for pass/fail is `project/queue.json`; 
 
 ## Housekeeping
 
-- Old EVO ids are retired; see `project/archive/LEGACY-EVO.md`.
-- `docs/adr/` and migrations keep historical EVO references by design; do not rewrite them.
+- Old legacy ids are retired; see `project/archive/` (legacy id map).
+- `docs/adr/` and migrations keep historical legacy-id references by design; do not rewrite them.

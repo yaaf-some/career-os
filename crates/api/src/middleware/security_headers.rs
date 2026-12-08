@@ -1,9 +1,9 @@
-//! Security headers on every response (EVO-16).
+//! Security headers on every response (CSP / Trusted Types).
 //!
 //! The app is a static SPA with no third-party scripts, so the policy allows
 //! only same-origin scripts and styles, no inline code, no `eval`, no plugins,
 //! no framing, and no workers except the app's own push service worker
-//! (`worker-src 'self'`, EVO-27a). Trusted Types is required, and only the
+//! (`worker-src 'self'`, alerts). Trusted Types is required, and only the
 //! `editor-paste` and `career-os-sw` (service worker URL) policies are
 //! allowed, so any other string write to `innerHTML` and friends throws.
 //! `nosniff` stops a JSON response from running as a script, which is what makes

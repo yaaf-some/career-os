@@ -1,4 +1,4 @@
-//! The four-part rubric (EVO-11 spec, section 5). Each part is a share in
+//! The four-part rubric (fit engine spec, section 5). Each part is a share in
 //! integer hundredths. Its points are the weight times the share, rounded once.
 //! The score is the sum of the points, then the cap a stretch puts on it. Code
 //! does all the arithmetic, and the model never sets a number. Lists are sorted

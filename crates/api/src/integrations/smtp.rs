@@ -1,4 +1,4 @@
-//! The owner-only morning digest (EVO-27a, tier 3; ADR-011).
+//! The owner-only morning digest (IMAP / alerts, tier 3; ADR-011).
 //!
 //! Career OS never sends mail to anyone but its owner. This module is the
 //! only place that talks SMTP, and its only public send method is

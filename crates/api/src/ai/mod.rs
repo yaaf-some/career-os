@@ -1,4 +1,4 @@
-//! Local-only AI (EVO-10, ADR-007).
+//! Local-only AI (ADR-007).
 //!
 //! Every AI call goes to one local model, behind Ollama's native API or llama.cpp's
 //! OpenAI-compatible API (`AI_LOCAL_PROVIDER`, default Ollama). The model
@@ -43,7 +43,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum AiTask {
-    /// Posting facts with verbatim quotes (stored and scored by EVO-11).
+    /// Posting facts with verbatim quotes (stored and scored by the fit engine).
     JdExtract,
     /// The triage score for one job.
     JobScore,
@@ -79,7 +79,7 @@ impl AiTask {
     }
 
     /// A deliberate re-tailor makes a new version (JOB-16), so it is never cached.
-    /// Posting facts are stored in `job_facts` instead (EVO-11), and "read again"
+    /// Posting facts are stored in `job_facts` instead (fit engine), and "read again"
     /// must reach the model, so `jd-extract` is never cached either.
     pub fn cacheable(self) -> bool {
         !matches!(self, Self::Tailor | Self::JdExtract)

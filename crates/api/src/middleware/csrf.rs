@@ -2,7 +2,7 @@
 //! request from the owner's browser, so identity alone cannot tell the app's
 //! own requests from ones another website triggered.
 //!
-//! Every write must also carry [`CLIENT_HEADER`] (EVO-2). A cross-site form
+//! Every write must also carry [`CLIENT_HEADER`]. A cross-site form
 //! cannot send a custom header, and a cross-site `fetch` that sets one needs a
 //! CORS preflight that only the configured origin passes. Non-browser clients
 //! (`curl`, tests) must send it on purpose.
@@ -56,7 +56,7 @@ pub async fn same_origin_writes(
     req: Request,
     next: Next,
 ) -> Response {
-    // EVO-16 report-only phase: browsers can't add the client header to a CSP
+    // CSP report-only phase: browsers can't add the client header to a CSP
     // report. The route only logs; PR B (enforce) removes it and this line.
     let csp_report = req.method() == Method::POST
         && req.uri().path() == crate::routes::csp_report::CSP_REPORT_PATH;

@@ -1,4 +1,4 @@
-//! Apple Mail drafts for a job (`EVO-27a`, `ADR-011`).
+//! Apple Mail drafts for a job (`ADR-011`).
 //!
 //! IMAP is **drafts only**: this module never sends email; confirmed drafts
 //! append to the user's IMAP `\Drafts` mailbox (`\Draft \Seen`) so the user

@@ -1,4 +1,4 @@
-//! The fact-ID gate for tailoring (EVO-10). Every resume item cites fact ids
+//! The fact-ID gate for tailoring (local AI). Every resume item cites fact ids
 //! that were offered to this run, and the text may only say what those facts
 //! say. It is a closed vocabulary: each word must be in the cited facts (plural
 //! and tense may differ) or on a short list of words that claim nothing. Each

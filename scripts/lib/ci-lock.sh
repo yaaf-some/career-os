@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The one lock for heavy work on this Mac (EVO-30): a CI gate, or your own
+# The one lock for heavy work on this Mac (local CI / deploy): a CI gate, or your own
 # test/build run through scripts/queue.sh. One at a time, so they never fight
 # over CPU and RAM (that made timing-sensitive tests flake). Sourced, not run.
 

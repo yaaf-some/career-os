@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Weekly career-os restore drill (Sundays 04:30, EVO-6) as a per-user LaunchAgent.
+  Weekly career-os restore drill (Sundays 04:30, Litestream/Garage backups) as a per-user LaunchAgent.
   Replace `your-user`, copy to ~/Library/LaunchAgents/, then:
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.career-os.restore-drill.plist
   Run once now:   launchctl kickstart gui/$(id -u)/com.career-os.restore-drill

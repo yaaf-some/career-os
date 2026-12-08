@@ -1,5 +1,5 @@
 // Applies the theme, accent and density before first paint. A file, not an inline
-// script, so the strict CSP (EVO-16) can stay `script-src 'self'`.
+// script, so the strict CSP (CSP / Trusted Types) can stay `script-src 'self'`.
 (function () {
   // Only an explicit Light or Dark choice sets data-theme; "system" leaves
   // color-scheme as `light dark` (see src/lib/theme.ts).

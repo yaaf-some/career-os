@@ -1,4 +1,4 @@
-/** EVO-29 P5c: the Mail, Morning email and Alerts rows open edit sheets, also from `?edit=`. */
+/** Onboarding / in-app account and passkeys (P5c): the Mail, Morning email and Alerts rows open edit sheets, also from `?edit=`. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';

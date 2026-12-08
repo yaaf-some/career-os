@@ -1,4 +1,4 @@
-/** EVO-22: the accent picker and its pre-paint boot script. */
+/** UI redesign: the accent picker and its pre-paint boot script. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';

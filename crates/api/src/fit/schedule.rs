@@ -1,4 +1,4 @@
-//! The fit scheduler (EVO-11, fit-scheduler). It makes no model call.
+//! The fit scheduler (fit engine, fit-scheduler). It makes no model call.
 //!
 //! - Hourly ([`run_hourly`]): the shadow batch scores unassessed jobs, then the
 //!   rescore redoes every current result made under another config hash or

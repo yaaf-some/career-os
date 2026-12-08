@@ -116,7 +116,7 @@ describe('Grouped TrackerView & Warm Paper SettingsView', () => {
 
     // Local AI lives on its own /ai page now, not inside Settings.
     expect(screen.queryByTestId('local-ai-section')).toBeNull();
-    // Drive folders card was removed in EVO-25.
+    // Drive folders card was removed in the live docs editor work.
     expect(screen.queryByTestId('drive-folders-card')).toBeNull();
     // Read-only: showing it writes nothing.
     expect(calls.filter((c) => c.method !== 'GET')).toEqual([]);

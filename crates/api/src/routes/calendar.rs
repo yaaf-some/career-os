@@ -1,4 +1,4 @@
-//! Calendar events (`VEVENT`) and follow-up reminders (`VTODO`) via Radicale CalDAV (EVO-26).
+//! Calendar events (`VEVENT`) and follow-up reminders (`VTODO`) via Radicale CalDAV.
 
 use axum::{extract::Path, Json};
 use chrono::{DateTime, Duration, SecondsFormat, Utc};
