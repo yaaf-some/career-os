@@ -19,7 +19,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 | Security headers | `worker/src/security.ts` | CSP, HSTS, etc. on every response |
 | Schema | `worker/migrations` | Numbered, append-only SQL |
 | Web app | `web/` | React 19, TanStack Router/Query; built to `web/dist` |
-| Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit |
+| Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, null SPF and DMARC) |
 | Delivery | `.github/workflows` | `ci.yml` (gate) and `deploy.yml` (main) |
 
 ## Request lifecycle
