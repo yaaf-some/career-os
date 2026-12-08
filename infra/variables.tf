@@ -26,6 +26,12 @@ variable "session_duration" {
   default     = "12h"
 }
 
+variable "mfa_authenticators" {
+  description = "Second factors Access accepts for the owner policy. Passkeys and security keys only: they resist phishing, TOTP codes do not."
+  type        = list(string)
+  default     = ["biometrics", "security_key"]
+}
+
 variable "rate_limit_requests" {
   description = "Requests per 10 seconds, per client IP and colo, before the WAF blocks (Free plan: one rule, 10s window)."
   type        = number
