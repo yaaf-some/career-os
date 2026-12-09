@@ -1,0 +1,69 @@
+import type { CSSProperties } from 'react';
+import { useTodayQuery, useTrackerQuery } from '@/api/queries';
+import { buildBriefing, headline } from './briefing';
+import { ScreenHead } from './Shell';
+
+/**
+ * Home: what needs the owner today, a few lines each with the thing itself. Nothing is
+ * shown that the API did not return; replies and the agenda wait for mail and calendar.
+ */
+export function TodayPage() {
+  const today = useTodayQuery();
+  const tracker = useTrackerQuery();
+
+  if (today.isPending || tracker.isPending) {
+    return (
+      <main className="screen" aria-busy="true">
+        <ScreenHead>Today</ScreenHead>
+        <p className="sub" role="status">
+          Loading your briefing.
+        </p>
+      </main>
+    );
+  }
+
+  if (today.isError || tracker.isError) {
+    const reason = (today.error ?? tracker.error)?.message;
+    return (
+      <main className="screen">
+        <ScreenHead>Today</ScreenHead>
+        <p className="sub" role="alert">
+          Could not load your briefing{reason ? `: ${reason}` : ''}.
+        </p>
+        <button
+          type="button"
+          className="btn go act"
+          onClick={() => {
+            void today.refetch();
+            void tracker.refetch();
+          }}
+        >
+          Try again
+        </button>
+      </main>
+    );
+  }
+
+  const briefing = buildBriefing(today.data, tracker.data);
+  const title = headline(briefing.total);
+
+  return (
+    <main className="screen">
+      <ScreenHead>
+        {title.lead} <em>{title.accent}</em>
+      </ScreenHead>
+      {briefing.total === 0 ? (
+        <p className="quiet">Nothing needs you today. Tomorrow starts fresh.</p>
+      ) : (
+        <ul className="news">
+          {briefing.lines.map((line, i) => (
+            <li key={line.kind} style={{ '--n': i } as CSSProperties}>
+              <p className="t">{line.title}</p>
+              <p className="s">{line.detail}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}

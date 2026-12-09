@@ -103,6 +103,19 @@
   .big em { font-style: normal; color: var(--accent-text); }
   .sub { color: var(--soft); margin-top: 0.6rem; }
 
+  /* The briefing: a few lines, each with a small accent square; they rise in on open. */
+  .news { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
+  .news li {
+    display: grid; grid-template-columns: 0.75rem 1fr; column-gap: 0.75rem;
+    animation: rb-rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms);
+  }
+  .news li > * { grid-column: 2; }
+  .news li::before { grid-column: 1; grid-row: 1 / span 2; content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--accent); margin-top: 0.4rem; }
+  .news .t { font-weight: 700; }
+  .news .s { font-size: 0.9375rem; color: var(--soft); }
+  .quiet { margin-top: 1.75rem; color: var(--soft); }
+  .act { margin-top: 1.5rem; }
+
   /* Bottom bar: the highlight is one pill that slides to the place you tap. */
   .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ground); border-top: 1px solid var(--line); padding: 0.5rem var(--edge) calc(0.5rem + env(safe-area-inset-bottom)); }
   .nav div { position: relative; max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
@@ -159,8 +172,13 @@
 .rb[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
 .rb[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
 
+@keyframes rb-rise {
+  from { transform: translateY(1rem); opacity: 0; }
+}
+
 /* Reduced motion: everything becomes an instant state change. */
 @media (prefers-reduced-motion: reduce) {
+  .rb .news li { animation: none; }
   .rb .btn, .rb .swatch, .rb .nav a, .rb .nav div::before { transition: none; }
   .rb .btn:active, .rb .swatch:active, .rb .swatch[aria-pressed="true"] { transform: none; }
   .rb dialog.sheet, .rb dialog.sheet::backdrop { transition-duration: 0s; }

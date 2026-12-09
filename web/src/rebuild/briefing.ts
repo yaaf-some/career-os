@@ -1,0 +1,86 @@
+import type { TodayResponse, TrackerResponse } from '@/api/types';
+
+/** One line of the briefing: a kind of thing that needs the owner, with what it is. */
+export interface BriefingLine {
+  kind: 'decide' | 'send' | 'follow';
+  title: string;
+  detail: string;
+}
+
+export interface Briefing {
+  lines: BriefingLine[];
+  /** How many things need the owner: openings to decide, applications to send, follow-ups due. */
+  total: number;
+}
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const DAY = 24 * 60 * 60 * 1000;
+/** About half a minute each: deciding, sending or nudging is a quick act. */
+const SECONDS_PER_THING = 30;
+
+/** Small numbers as words in running text; larger ones as digits. */
+export const countWord = (n: number): string => WORDS[n] ?? String(n);
+
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** At most two names, then how many more. */
+function list(items: string[]): string {
+  const shown = items.slice(0, 2).join('. ');
+  const more = items.length - 2;
+  return more > 0 ? `${shown}. And ${more} more.` : `${shown}.`;
+}
+
+function dueWords(dueAt: string, now: Date): string {
+  const days = Math.floor((now.getTime() - new Date(dueAt).getTime()) / DAY);
+  if (days >= 1) return `${days} ${plural(days, 'day', 'days')} overdue`;
+  return 'due today';
+}
+
+/** What needs the owner today, from the Today and Tracker responses. Nothing here is invented. */
+export function buildBriefing(today: TodayResponse, tracker: TrackerResponse, now: Date = new Date()): Briefing {
+  const lines: BriefingLine[] = [];
+
+  const openings = today.topMatches;
+  if (openings.length > 0) {
+    lines.push({
+      kind: 'decide',
+      title: cap(`${countWord(openings.length)} new ${plural(openings.length, 'opening', 'openings')} to decide`),
+      detail: list(
+        openings.map((j) => `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${j.matchScore}`}`),
+      ),
+    });
+  }
+
+  const toSend = tracker.entries.filter((e) => e.stage === 'saved');
+  if (toSend.length > 0) {
+    lines.push({
+      kind: 'send',
+      title: cap(`${countWord(toSend.length)} ${plural(toSend.length, 'application', 'applications')} to send`),
+      detail: list(toSend.map((e) => `${e.title} at ${e.company}`)),
+    });
+  }
+
+  const due = today.followUpsDue;
+  if (due.length > 0) {
+    lines.push({
+      kind: 'follow',
+      title: cap(`${countWord(due.length)} ${plural(due.length, 'follow-up', 'follow-ups')} due`),
+      detail: list(due.map((f) => `${f.company}, ${dueWords(f.dueAt, now)}`)),
+    });
+  }
+
+  return { lines, total: openings.length + toSend.length + due.length };
+}
+
+/** "Three things today." The headline's words, the last of which takes the accent. */
+export function headline(total: number): { lead: string; accent: string } {
+  if (total === 0) return { lead: 'All', accent: 'clear.' };
+  return { lead: cap(`${countWord(total)} ${plural(total, 'thing', 'things')}`), accent: 'today.' };
+}
+
+/** "about a minute" or "about 3 minutes", at half a minute a thing. */
+export function timeEstimate(total: number): string {
+  const minutes = Math.max(1, Math.round((total * SECONDS_PER_THING) / 60));
+  return minutes === 1 ? 'about a minute' : `about ${minutes} minutes`;
+}
