@@ -24,10 +24,10 @@ export const countWord = (n: number): string => WORDS[n] ?? String(n);
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** At most two names, then how many more. */
-function list(items: string[]): string {
+/** At most two names, then how many more out of `total` (the API may name only some of them). */
+function list(items: string[], total: number = items.length): string {
   const shown = items.slice(0, 2).join('. ');
-  const more = items.length - 2;
+  const more = total - Math.min(items.length, 2);
   return more > 0 ? `${shown}. And ${more} more.` : `${shown}.`;
 }
 
@@ -41,13 +41,15 @@ function dueWords(dueAt: string, now: Date): string {
 export function buildBriefing(today: Today, tracker: Tracker, now: Date = new Date()): Briefing {
   const lines: BriefingLine[] = [];
 
-  const openings = today.openings;
-  if (openings.length > 0) {
+  // Today names the best five; openingsTotal is how many are waiting in all.
+  const openings = Math.max(today.openingsTotal, today.openings.length);
+  if (openings > 0) {
     lines.push({
       kind: 'decide',
-      title: cap(`${countWord(openings.length)} new ${plural(openings.length, 'opening', 'openings')} to decide`),
+      title: cap(`${countWord(openings)} ${plural(openings, 'opening', 'openings')} to decide`),
       detail: list(
-        openings.map((j) => `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${Math.round(j.matchScore)}`}`),
+        today.openings.map((j) => `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${Math.round(j.matchScore)}`}`),
+        openings,
       ),
     });
   }
@@ -71,7 +73,7 @@ export function buildBriefing(today: Today, tracker: Tracker, now: Date = new Da
     });
   }
 
-  return { lines, total: openings.length + toSend.length + due.length };
+  return { lines, total: openings + toSend.length + due.length };
 }
 
 /** "Three things today." The headline's words, the last of which takes the accent. */

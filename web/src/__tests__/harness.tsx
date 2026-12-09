@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { vi } from 'vitest';
-import { api, type Application, type Opening, type Today, type Tracker } from '@/api/api';
+import { api, type Application, type Job, type JobList, type Opening, type Today, type Tracker } from '@/api/api';
 import { routeTree } from '@/routes/router';
 
 export const opening = (over: Partial<Opening> = {}): Opening => ({
@@ -30,12 +30,33 @@ export const application = (over: Partial<Application> = {}): Application => ({
   ...over,
 });
 
-export const EMPTY_TODAY: Today = { date: '2026-12-09', followUpsDue: [], openings: [] };
+export const job = (over: Partial<Job> = {}): Job => ({
+  id: 'job-3',
+  url: 'https://www.example.com/jobs/3',
+  company: 'Sample Systems',
+  title: 'Site Reliability Engineer',
+  location: null,
+  workplaceType: null,
+  source: 'manual',
+  triageStatus: 'pending_triage',
+  matchScore: null,
+  createdAt: '2026-12-08T09:00:00Z',
+  postedAt: null,
+  archivedAt: null,
+  stage: null,
+  nextFollowUpAt: null,
+  ...over,
+});
+
+export const EMPTY_TODAY: Today = { date: '2026-12-09', followUpsDue: [], openings: [], openingsTotal: 0 };
 export const EMPTY_TRACKER: Tracker = { entries: [] };
 
 interface Data {
   today?: Today | Promise<Today>;
   tracker?: Tracker | Promise<Tracker>;
+  jobs?: JobList | Promise<JobList>;
+  /** Make the first jobs call fail with this error. */
+  jobsError?: Error;
   /** Make the first Today call fail with this error. */
   todayError?: Error;
 }
@@ -48,6 +69,8 @@ export async function openApp(href: string, data: Data = {}) {
   const today = vi.spyOn(api, 'today').mockImplementation(() => Promise.resolve(data.today ?? EMPTY_TODAY));
   if (data.todayError) today.mockRejectedValueOnce(data.todayError);
   const tracker = vi.spyOn(api, 'tracker').mockImplementation(() => Promise.resolve(data.tracker ?? EMPTY_TRACKER));
+  const jobs = vi.spyOn(api, 'jobs').mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
+  if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
@@ -56,5 +79,5 @@ export async function openApp(href: string, data: Data = {}) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router, today, tracker };
+  return { router, today, tracker, jobs };
 }
