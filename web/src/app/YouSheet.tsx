@@ -1,8 +1,9 @@
 import { ACCENTS } from './accents';
 import { useShell } from './context';
 import { Sheet } from './Sheet';
+import { YouControls } from './YouControls';
 
-/** Settings for the owner. Today it holds the accent; facts and sources arrive with their screens. */
+/** Settings for the owner: the accent, then the manual controls (scan, extraction, job boards, usage). */
 export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { accent, setAccent } = useShell();
   return (
@@ -24,6 +25,7 @@ export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void
           ))}
         </div>
       </div>
+      <YouControls />
     </Sheet>
   );
 }

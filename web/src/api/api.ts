@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_JOBS, DEMO_TODAY, DEMO_TRACKER, demoJob } from './demo';
+import { DEMO_EXTRACTION, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoJob } from './demo';
 import { request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -114,6 +114,65 @@ export interface Tracker {
   entries: Application[];
 }
 
+/** A job board the owner has added (`GET /api/sources`), in the Worker's own shape. */
+export interface Source {
+  id: string;
+  company: string;
+  provider: string;
+  careers_url: string;
+  enabled: boolean;
+  last_scanned_at: string | null;
+  last_error: string | null;
+  matched_count: number;
+}
+
+/** `GET /api/sources`. */
+export interface SourceList {
+  sources: Source[];
+  filtered_audit: unknown[];
+}
+
+/** One provider's switch and terms (`GET /api/sources/policy`). Read-only in the app. */
+export interface ProviderPolicy {
+  provider: string;
+  enabled: boolean;
+  terms_status: 'read' | 'unclear' | 'forbidden';
+}
+
+/** `GET /api/sources/policy`. */
+export interface Policy {
+  policies: ProviderPolicy[];
+}
+
+/** `POST /api/sources/scan`: how many scans were queued. They run on the next 15-minute ticks. */
+export interface ScanResult {
+  queued: number;
+  status: 'queued';
+}
+
+export type ExtractionStop = 'budget' | 'kill_switch' | 'no_ai_binding';
+
+/** `POST /api/extract/run`: what one batch did. */
+export interface ExtractionSummary {
+  processed: number;
+  signalRows: number;
+  aiCalls: number;
+  requirementsKept: number;
+  droppedMalformed: number;
+  droppedUnsupported: number;
+  failed: number;
+  stoppedFor: ExtractionStop | null;
+}
+
+/** `GET /api/usage`: today's counts. `value` is null where the Worker does not count the metric yet. */
+export interface Usage {
+  day: string;
+  freePlan: { key: string; label: string; limit: number; value: number | null }[];
+  boards: { provider: string; requests: number; dailyCap: number | null }[];
+  scans: { rowsWritten: number };
+  ai: { calls: number; tokens: number };
+}
+
 /** Demo builds (`VITE_DEMO_MODE=true`) answer from fixed data; a live build never does, even on failure. */
 const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -137,9 +196,28 @@ export const api = {
     demo()
       ? Promise.resolve({ job: demoJob('d-new').job, duplicate: false, descriptionResult: null })
       : request<AddedJob>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }),
+
+  // You: controls. Every call goes through request(), so the client header is always sent.
+  sources: (): Promise<SourceList> => (demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources')),
+  policy: (): Promise<Policy> => (demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy')),
+  usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : request<Usage>('/api/usage')),
+  setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
+    demo()
+      ? Promise.resolve({ ...(DEMO_SOURCES.sources.find((s) => s.id === id) ?? DEMO_SOURCES.sources[0]), enabled })
+      : request<Source>(`/api/sources/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+  /** "Scan now": queues the scans; they run on the next ticks. A demo build queues nothing. */
+  scanNow: (): Promise<ScanResult> =>
+    demo() ? Promise.resolve({ queued: 0, status: 'queued' }) : request<ScanResult>('/api/sources/scan', { method: 'POST', body: '{}' }),
+  runExtraction: (): Promise<ExtractionSummary> =>
+    demo()
+      ? Promise.resolve({ ...DEMO_EXTRACTION })
+      : request<ExtractionSummary>('/api/extract/run', { method: 'POST', body: '{}' }),
 };
 
 export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api.today() });
+export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: () => api.sources() });
+export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => api.policy() });
+export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });
 export const useJob = (id: string | null) =>

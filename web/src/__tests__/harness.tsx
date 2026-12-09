@@ -11,8 +11,11 @@ import {
   type JobList,
   type JobRecord,
   type Opening,
+  type Policy,
+  type SourceList,
   type Today,
   type Tracker,
+  type Usage,
 } from '@/api/api';
 import { routeTree } from '@/routes/router';
 
@@ -77,7 +80,36 @@ interface Data {
   detail?: (id: string) => JobDetail;
   /** Make the first Today call fail with this error. */
   todayError?: Error;
+  /** You: controls. Defaults: no boards, every provider off and its terms unclear (as it ships), zero usage. */
+  sources?: SourceList | Promise<SourceList>;
+  sourcesError?: Error;
+  policy?: Policy | Promise<Policy>;
+  policyError?: Error;
+  usage?: Usage | Promise<Usage>;
+  usageError?: Error;
 }
+
+/** The policy as it ships: every provider off, its terms not yet read. */
+export const SHIPPED_POLICY: Policy = {
+  policies: [
+    { provider: 'ashby', enabled: false, terms_status: 'unclear' },
+    { provider: 'greenhouse', enabled: false, terms_status: 'unclear' },
+    { provider: 'lever', enabled: false, terms_status: 'unclear' },
+  ],
+};
+
+export const EMPTY_USAGE: Usage = {
+  day: '2026-12-10',
+  freePlan: [
+    { key: 'worker_requests', label: 'Worker requests', limit: 100000, value: null },
+    { key: 'd1_rows_read', label: 'Database rows read', limit: 5000000, value: null },
+    { key: 'd1_rows_written', label: 'Database rows written', limit: 100000, value: null },
+    { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: null },
+  ],
+  boards: [],
+  scans: { rowsWritten: 0 },
+  ai: { calls: 0, tokens: 0 },
+};
 
 /**
  * Opens the app at `href` with the Today and Tracker calls answered from `data`. Returns the two
@@ -90,6 +122,12 @@ export async function openApp(href: string, data: Data = {}) {
   const jobs = vi.spyOn(api, 'jobs').mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
   if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
   vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(data.detail?.(id) ?? detail({ id })));
+  const sources = vi.spyOn(api, 'sources').mockImplementation(() => Promise.resolve(data.sources ?? { sources: [], filtered_audit: [] }));
+  if (data.sourcesError) sources.mockRejectedValueOnce(data.sourcesError);
+  const policy = vi.spyOn(api, 'policy').mockImplementation(() => Promise.resolve(data.policy ?? SHIPPED_POLICY));
+  if (data.policyError) policy.mockRejectedValueOnce(data.policyError);
+  const usage = vi.spyOn(api, 'usage').mockImplementation(() => Promise.resolve(data.usage ?? EMPTY_USAGE));
+  if (data.usageError) usage.mockRejectedValueOnce(data.usageError);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
@@ -98,5 +136,5 @@ export async function openApp(href: string, data: Data = {}) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router, today, tracker, jobs };
+  return { router, today, tracker, jobs, sources, policy, usage };
 }

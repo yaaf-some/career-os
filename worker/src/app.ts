@@ -11,6 +11,7 @@ import { settings } from './routes/settings';
 import { sources } from './routes/sources';
 import { today } from './routes/today';
 import { tracker } from './routes/tracker';
+import { usage } from './routes/usage';
 import { securityHeaders } from './security';
 
 export interface AppOptions {
@@ -64,6 +65,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', today);
   api.route('/', runs);
   api.route('/', extract);
+  api.route('/', usage);
   api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
   app.route('/api', api);
 

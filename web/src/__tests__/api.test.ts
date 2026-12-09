@@ -41,6 +41,24 @@ describe('demo data', () => {
     await expect(api.today()).rejects.toBeInstanceOf(ApiError);
   });
 
+  it('shows no demo data for You when a live build fails', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    vi.stubGlobal('fetch', respond({ error: 'unavailable' }, 503));
+    await expect(api.policy()).rejects.toBeInstanceOf(ApiError);
+    await expect(api.usage()).rejects.toBeInstanceOf(ApiError);
+    await expect(api.scanNow()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('answers the You controls in a demo build without calling the API', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true');
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    expect((await api.policy()).policies.every((p) => !p.enabled)).toBe(true);
+    expect((await api.scanNow()).queued).toBe(0);
+    expect((await api.runExtraction()).processed).toBe(2);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('answers a demo build without calling the API', async () => {
     vi.stubEnv('VITE_DEMO_MODE', 'true');
     const fetch = vi.fn();

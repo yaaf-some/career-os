@@ -44,6 +44,8 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes. Moving back to `shortlisted` (undoing a send) clears `applied_at` |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
 | `POST /api/sources/scan` | "Scan now": queues high-priority scans, for all readable sources or one `source_id`; returns `202 {queued, status}` (the scan itself runs on the cron ticks) |
+| `GET /api/sources/policy` | Read-only. One row per provider (`provider`, `enabled`, `terms_status`). No write: the switch and the terms are set by hand (`docs/runbooks/discovery.md`) |
+| `GET /api/usage` | Read-only, today's UTC counts: `freePlan` (each free-plan limit with `value: null`, since the Worker counts none of them yet), `boards` (`requests` from `fetch.<provider>` and each provider's `dailyCap`), `scans.rowsWritten` (`rows_written`), and `ai` (`calls` and `tokens` summed from `ai_audit` for the day) |
 | `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |
 | `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, the best five `openings` and `openingsTotal`); run history |
 | `GET /api/jobs/:id/signals` | Read-only. The job's role family, its code-extracted signals (`kind`, verbatim `phrase`, `charOffset`) and its requirements (`level`, `skill`, `years`, verbatim `quote`, `charOffset`), plus the extraction state (`extraction`, null until a run has seen the job) |

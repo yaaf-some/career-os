@@ -48,6 +48,19 @@ sources.get('/sources', async (c) => {
   return c.json({ sources: results.map(toApi), filtered_audit: [] });
 });
 
+/**
+ * The collection policy per provider, read-only: whether each provider is switched on and what its
+ * terms say. The owner changes these by hand (docs/runbooks/discovery.md), never from the app.
+ */
+sources.get('/sources/policy', async (c) => {
+  const { results } = await c.env.DB
+    .prepare("SELECT provider, enabled, terms_status FROM source_policy WHERE board = '' ORDER BY provider")
+    .all<{ provider: string; enabled: number; terms_status: string }>();
+  return c.json({
+    policies: results.map((r) => ({ provider: r.provider, enabled: r.enabled === 1, terms_status: r.terms_status })),
+  });
+});
+
 sources.post('/sources', async (c) => {
   const body = await parseBody(c, createSchema);
   const url = parsePostingUrl(body.careers_url);

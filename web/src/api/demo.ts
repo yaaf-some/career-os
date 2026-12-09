@@ -1,4 +1,16 @@
-import type { Application, Job, JobDetail, JobList, Opening, Today, Tracker } from './api';
+import type {
+  Application,
+  ExtractionSummary,
+  Job,
+  JobDetail,
+  JobList,
+  Opening,
+  Policy,
+  SourceList,
+  Today,
+  Tracker,
+  Usage,
+} from './api';
 
 /** Fixed, fictional data for `VITE_DEMO_MODE=true` builds only (screenshots, WebKit checks). */
 
@@ -88,4 +100,68 @@ export const DEMO_TRACKER: Tracker = {
     application('d-7', 'Cloud Support Engineer', 'Sample Systems', 'applied'),
     application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'applied'),
   ],
+};
+
+/** You: controls. Fictional boards; every provider is off, as it ships. */
+export const DEMO_SOURCES: SourceList = {
+  sources: [
+    {
+      id: 'd-src-1',
+      company: 'Example Cloud',
+      provider: 'greenhouse',
+      careers_url: 'https://boards.greenhouse.io/example-co',
+      enabled: true,
+      last_scanned_at: null,
+      last_error: null,
+      matched_count: 0,
+    },
+    {
+      id: 'd-src-2',
+      company: 'Fixture Labs',
+      provider: 'lever',
+      careers_url: 'https://jobs.lever.co/fixture-labs',
+      enabled: false,
+      last_scanned_at: null,
+      last_error: null,
+      matched_count: 0,
+    },
+  ],
+  filtered_audit: [],
+};
+
+export const DEMO_POLICY: Policy = {
+  policies: [
+    { provider: 'ashby', enabled: false, terms_status: 'unclear' },
+    { provider: 'greenhouse', enabled: false, terms_status: 'unclear' },
+    { provider: 'lever', enabled: false, terms_status: 'unclear' },
+  ],
+};
+
+export const DEMO_USAGE: Usage = {
+  day: at(0).slice(0, 10),
+  freePlan: [
+    { key: 'worker_requests', label: 'Worker requests', limit: 100000, value: null },
+    { key: 'd1_rows_read', label: 'Database rows read', limit: 5000000, value: null },
+    { key: 'd1_rows_written', label: 'Database rows written', limit: 100000, value: null },
+    { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: null },
+  ],
+  boards: [
+    { provider: 'ashby', requests: 0, dailyCap: 200 },
+    { provider: 'greenhouse', requests: 0, dailyCap: 200 },
+    { provider: 'lever', requests: 0, dailyCap: 200 },
+  ],
+  scans: { rowsWritten: 0 },
+  ai: { calls: 0, tokens: 0 },
+};
+
+/** A demo build answers an extraction run with a small, fixed batch. */
+export const DEMO_EXTRACTION: ExtractionSummary = {
+  processed: 2,
+  signalRows: 14,
+  aiCalls: 2,
+  requirementsKept: 7,
+  droppedMalformed: 1,
+  droppedUnsupported: 1,
+  failed: 0,
+  stoppedFor: null,
 };

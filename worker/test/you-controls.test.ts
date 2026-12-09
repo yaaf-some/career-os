@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { makeClient } from './api-helpers';
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+describe('GET /api/sources/policy', () => {
+  it('lists each provider with only its switch and terms, shipped off and unclear', async () => {
+    const c = await makeClient();
+    const { status, json } = await c.get('/api/sources/policy');
+    expect(status).toBe(200);
+    expect(json.policies).toEqual([
+      { provider: 'ashby', enabled: false, terms_status: 'unclear' },
+      { provider: 'greenhouse', enabled: false, terms_status: 'unclear' },
+      { provider: 'lever', enabled: false, terms_status: 'unclear' },
+    ]);
+  });
+
+  it('reads the owner-set switch and terms as they are in the database', async () => {
+    const c = await makeClient();
+    c.db.sqlite.exec("UPDATE source_policy SET enabled = 1, terms_status = 'read' WHERE provider = 'lever' AND board = ''");
+    const { json } = await c.get('/api/sources/policy');
+    expect(json.policies.find((p: { provider: string }) => p.provider === 'lever')).toEqual({
+      provider: 'lever',
+      enabled: true,
+      terms_status: 'read',
+    });
+  });
+
+  it('has no write: a PATCH on it is a 404 and the policy does not change', async () => {
+    const c = await makeClient();
+    const before = c.db.sqlite.prepare('SELECT enabled, terms_status FROM source_policy ORDER BY provider').all();
+    expect((await c.patch('/api/sources/policy', { enabled: true })).status).toBe(404);
+    expect((await c.call('PUT', '/api/sources/policy', { enabled: true })).status).toBe(404);
+    expect(c.db.sqlite.prepare('SELECT enabled, terms_status FROM source_policy ORDER BY provider').all()).toEqual(before);
+  });
+
+  it('a Scan now with every provider off queues nothing', async () => {
+    const c = await makeClient();
+    await c.post('/api/sources', { company: 'Example Cloud', provider: 'greenhouse', careers_url: 'https://boards.greenhouse.io/example-co', enabled: true });
+    const scan = await c.post('/api/sources/scan');
+    expect(scan.status).toBe(202);
+    expect(scan.json).toEqual({ queued: 0, status: 'queued' });
+  });
+});
+
+describe('GET /api/usage', () => {
+  it('marks every free-plan limit as not counted yet, with the plan figures', async () => {
+    const c = await makeClient();
+    const { status, json } = await c.get('/api/usage');
+    expect(status).toBe(200);
+    expect(json.day).toBe(today());
+    expect(json.freePlan).toEqual([
+      { key: 'worker_requests', label: 'Worker requests', limit: 100000, value: null },
+      { key: 'd1_rows_read', label: 'Database rows read', limit: 5000000, value: null },
+      { key: 'd1_rows_written', label: 'Database rows written', limit: 100000, value: null },
+      { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: null },
+    ]);
+  });
+
+  it('counts only today: board requests, scan rows, and model calls and tokens from the audit', async () => {
+    const c = await makeClient();
+    const day = today();
+    c.db.sqlite.exec(`INSERT INTO usage_daily (day, metric, value) VALUES ('${day}', 'fetch.greenhouse', 4), ('${day}', 'rows_written', 9)`);
+    c.db.sqlite.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2020-01-01', 'fetch.greenhouse', 99)");
+    const insert = c.db.sqlite.prepare(
+      `INSERT INTO ai_audit (id, task, tier, model, input_tokens, output_tokens, ok, created_at)
+       VALUES (?, 'requirements', 'workers-ai', 'm', ?, ?, 1, ?)`,
+    );
+    insert.run('a1', 100, 20, `${day}T08:00:00.000Z`);
+    insert.run('a2', 30, 10, `${day}T09:00:00.000Z`);
+    insert.run('a3', 500, 500, '2020-01-01T00:00:00.000Z');
+
+    const { json } = await c.get('/api/usage');
+    expect(json.boards).toEqual([
+      { provider: 'ashby', requests: 0, dailyCap: 200 },
+      { provider: 'greenhouse', requests: 4, dailyCap: 200 },
+      { provider: 'lever', requests: 0, dailyCap: 200 },
+    ]);
+    expect(json.scans).toEqual({ rowsWritten: 9 });
+    expect(json.ai).toEqual({ calls: 2, tokens: 160 });
+  });
+
+  it('answers zeros on an empty day, never a made-up number', async () => {
+    const c = await makeClient();
+    const { json } = await c.get('/api/usage');
+    expect(json.scans).toEqual({ rowsWritten: 0 });
+    expect(json.ai).toEqual({ calls: 0, tokens: 0 });
+    expect(json.boards.every((b: { requests: number }) => b.requests === 0)).toBe(true);
+  });
+});
