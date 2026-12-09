@@ -71,7 +71,7 @@ Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then
 
 The owner policy requires a second factor: a passkey (biometrics) or a security key, on top of the emailed one-time PIN. Access only offers that once the account allows those methods. Zero Trust dashboard → Settings → Authentication → Multifactor authentication: allow **Biometrics** and **Security key**; leave the global requirement off (the policy sets it for this app). Do this before the first Infra apply.
 
-At your first login Access asks you to register a passkey or key on the device. Register two (for example phone and laptop) so losing one does not lock you out. If you are locked out anyway, set `mfa_authenticators` aside by reverting the policy change in a PR and approving the Infra apply; your Cloudflare account login is unaffected.
+Enrollment happens in the Access App Launcher at your team domain, which `infra/access.tf` creates (owner only, no second factor, so the first enrollment is possible). Without the launcher, a login that needs the second factor lands on "Please contact your administrator to enable the Access App Launcher" and never reaches the app (seen on 2026-12-09). To enroll, open `https://<team>.cloudflareaccess.com/AddMfaDevice`, log in with the emailed code, and add Face ID or Touch ID; then open the app. Register two (for example phone and laptop) so losing one does not lock you out. If you are locked out anyway, set `mfa_authenticators` aside by reverting the policy change in a PR and approving the Infra apply; your Cloudflare account login is unaffected.
 
 ## 3. Run it
 
