@@ -22,6 +22,12 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   }
 }
 
+# Access rejects an application tag that does not exist yet, so create it first.
+resource "cloudflare_zero_trust_access_tag" "career_os" {
+  account_id = var.account_id
+  name       = "career-os"
+}
+
 resource "cloudflare_zero_trust_access_application" "career_os" {
   account_id = var.account_id
   name       = "career-os"
@@ -44,5 +50,5 @@ resource "cloudflare_zero_trust_access_application" "career_os" {
   same_site_cookie_attribute = "lax"
   enable_binding_cookie      = true
   auto_redirect_to_identity  = false
-  tags                       = ["career-os"]
+  tags                       = [cloudflare_zero_trust_access_tag.career_os.name]
 }
