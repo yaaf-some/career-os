@@ -8,6 +8,7 @@ import {
   type Application,
   type Job,
   type JobDetail,
+  type JobFit,
   type JobList,
   type JobRecord,
   type Opening,
@@ -78,6 +79,8 @@ interface Data {
   jobsError?: Error;
   /** What `GET /api/jobs/:id` answers; by default a job with that id and two paragraphs of text. */
   detail?: (id: string) => JobDetail;
+  /** The fit per job; by default no profile is loaded, so no strip shows. */
+  fit?: (id: string) => JobFit;
   /** Make the first Today call fail with this error. */
   todayError?: Error;
   /** You: controls. Defaults: no boards, every provider off and its terms unclear (as it ships), zero usage. */
@@ -122,6 +125,9 @@ export async function openApp(href: string, data: Data = {}) {
   const jobs = vi.spyOn(api, 'jobs').mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
   if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
   vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(data.detail?.(id) ?? detail({ id })));
+  vi.spyOn(api, 'fit').mockImplementation((id) =>
+    Promise.resolve(data.fit?.(id) ?? { profileLoaded: false, fit: null, strip: [] }),
+  );
   const sources = vi.spyOn(api, 'sources').mockImplementation(() => Promise.resolve(data.sources ?? { sources: [], filtered_audit: [] }));
   if (data.sourcesError) sources.mockRejectedValueOnce(data.sourcesError);
   const policy = vi.spyOn(api, 'policy').mockImplementation(() => Promise.resolve(data.policy ?? SHIPPED_POLICY));

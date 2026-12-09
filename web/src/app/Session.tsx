@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { api, useJob, useToday, useTracker, WRITE_KEYS } from '@/api/api';
+import { api, useFit, useJob, useToday, useTracker, WRITE_KEYS } from '@/api/api';
+import { FitBlock } from './Strip';
 import { host, safeLink } from './board';
 import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
 
@@ -301,14 +302,21 @@ function Dock({ undoBar, errorLine, children }: { undoBar: ReactNode; errorLine:
 /** Where, and the posting: a short opening, the rest a tap away, and a link to the original. */
 function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
   const detail = useJob(jobId);
+  const fit = useFit(jobId);
   const job = detail.data?.job;
   const href = job ? safeLink(job.url) : null;
-  const where = job ? [job.location ?? host(job.url), job.matchScore === null ? null : `match ${Math.round(job.matchScore)}`].filter(Boolean).join(' · ') : '';
+  // A filtered posting has no match number: the fit block says why it was filtered instead.
+  const dropped = fit.data?.fit?.verdict === 'drop';
+  const where = job
+    ? [job.location ?? host(job.url), job.matchScore === null || dropped ? null : `match ${Math.round(job.matchScore)}`].filter(Boolean).join(' · ')
+    : '';
   const paragraphs = (job?.description ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
   return (
     <>
       {where && <p className="where">{where}</p>}
+      {/* The strip is extra: while it loads, or if it fails, the card works without it. */}
+      {fit.data && <FitBlock fit={fit.data} />}
       {detail.isPending && (
         <p className="read" role="status">
           Loading the posting.

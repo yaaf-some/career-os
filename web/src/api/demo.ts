@@ -3,6 +3,7 @@ import type {
   ExtractionSummary,
   Job,
   JobDetail,
+  JobFit,
   JobList,
   Opening,
   Policy,
@@ -84,6 +85,21 @@ const DEMO_TEXT =
   'About two years of experience with a public cloud is expected. This is sample text, not a real posting.';
 
 /** One demo job with sample text; an unknown id gets a placeholder. */
+/** A demo strip, quoting the demo posting above. */
+export function demoFit(_id: string): JobFit {
+  return {
+    profileLoaded: true,
+    fit: { verdict: 'score', score: 71, primaryRule: null, matchedRules: [], gaps: ['on-call'], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },
+    strip: [
+      { skill: 'Kubernetes', level: 'must', quote: 'run Kubernetes clusters', tags: ['kubernetes'], coverage: 'covered' },
+      { skill: 'Terraform', level: 'must', quote: 'write Terraform', tags: ['iac', 'terraform'], coverage: 'stretch' },
+      { skill: 'CI pipelines', level: 'must', quote: 'own CI pipelines', tags: ['ci-cd'], coverage: 'covered' },
+      { skill: 'On-call', level: 'nice', quote: 'take a share of on-call', tags: ['on-call'], coverage: 'missing' },
+      { skill: 'Public cloud', level: 'must', quote: 'experience with a public cloud', tags: ['cloud'], coverage: 'covered' },
+    ],
+  };
+}
+
 export function demoJob(id: string): JobDetail {
   const row = DEMO_JOBS.jobs.find((j) => j.id === id) ?? job(opening(id, 'Platform Engineer', 'Example Cloud', null), 'pending_triage');
   const { stage, nextFollowUpAt, ...rest } = row;

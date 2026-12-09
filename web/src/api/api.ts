@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_EXTRACTION, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoJob } from './demo';
+import { DEMO_EXTRACTION, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob } from './demo';
 import { request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -69,6 +69,37 @@ export type JobRecord = Omit<Job, 'stage' | 'nextFollowUpAt'> & { description: s
 export interface JobDetail {
   job: JobRecord;
   application: { stage: Stage; appliedAt: string | null; nextFollowUpAt: string | null; notes: string | null } | null;
+}
+
+export type Coverage = 'covered' | 'stretch' | 'missing' | 'unknown';
+
+/** One stated requirement: the posting's own words and how well your facts cover it. */
+export interface StripItem {
+  skill: string;
+  level: 'must' | 'nice';
+  /** Verbatim from the posting: external data, shown as text only. */
+  quote: string;
+  tags: string[];
+  /** `unknown`: the label names no skill the app knows, so it is not scored. */
+  coverage: Coverage;
+}
+
+export type FitRule = 'clearance' | 'location' | 'dealbreakers' | 'level_title' | 'level_years' | 'degree' | 'pay';
+
+/** `GET /api/jobs/:id/fit`: the newest fit result and the strip. */
+export interface JobFit {
+  profileLoaded: boolean;
+  fit: {
+    verdict: 'drop' | 'score';
+    /** 0 to 100, null when dropped. */
+    score: number | null;
+    primaryRule: FitRule | null;
+    matchedRules: FitRule[];
+    gaps: string[];
+    flags: string[];
+    createdAt: string;
+  } | null;
+  strip: StripItem[];
 }
 
 /** `POST /api/jobs`: what to add. Only the link is required. */
@@ -188,6 +219,8 @@ export const api = {
   jobs: (): Promise<JobList> => (demo() ? Promise.resolve(DEMO_JOBS) : request<JobList>('/api/jobs?limit=500')),
   job: (id: string): Promise<JobDetail> =>
     demo() ? Promise.resolve(demoJob(id)) : request<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
+  fit: (id: string): Promise<JobFit> =>
+    demo() ? Promise.resolve(demoFit(id)) : request<JobFit>(`/api/jobs/${encodeURIComponent(id)}/fit`),
 
   // Writes. A demo build changes nothing and answers as if it had.
   triage: (id: string, action: TriageAction): Promise<{ status: string }> =>
@@ -226,6 +259,9 @@ export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () =>
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });
 export const useJob = (id: string | null) =>
   useQuery({ queryKey: ['job', id], queryFn: () => api.job(id as string), enabled: id !== null });
+
+export const useFit = (id: string | null) =>
+  useQuery({ queryKey: ['fit', id], queryFn: () => api.fit(id as string), enabled: id !== null });
 
 /** Every write changes what Today, the tracker and the board show; refetch them after one. */
 export const WRITE_KEYS = [['today'], ['tracker'], ['jobs']] as const;
