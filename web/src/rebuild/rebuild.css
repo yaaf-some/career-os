@@ -1,0 +1,167 @@
+/* Hallmark · custom · direction A, flat at rest and alive on touch · 2026-12-09 */
+/*
+ * Phone-first rebuild (docs/design/rebuild-goal.md). Everything is scoped to `.rb`,
+ * the root of the new shell, so the screens that are still live keep their own
+ * tokens until the switch-over. One loud accent on a calm ground, chosen by the
+ * owner from twelve; flat at rest, alive on touch. Colour lives only in the
+ * `--c-*` palette and the base tokens here, and `rebuildAccents.test.ts` holds
+ * every accent to 4.5:1 for its button text and its text on the ground.
+ */
+@font-face {
+  font-family: "Rethink Sans";
+  src: url("/fonts/rethink-sans.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+/* Colour tokens. None of these names exist in the live app's index.css, so they can
+   sit at :root; the accent mapping below stays on .rb because `--accent` does. */
+:root {
+  --ground: oklch(0.99 0.003 250);
+  --ink: oklch(0.18 0.02 260);
+  --soft: oklch(0.45 0.02 260);
+  --line: oklch(0.89 0.008 250);
+  --wash: oklch(0.95 0.006 250);
+  --white: oklch(0.995 0.003 250);
+  --edge-line: oklch(0.82 0.01 250);
+  --scrim: oklch(0.18 0.02 260 / 0.4);
+
+  /* The palette: fill, the ink that sits on it, a text tone that reads on the
+     ground, and a tint. */
+  --c-cobalt: oklch(0.5 0.21 262); --c-cobalt-on: var(--white); --c-cobalt-text: oklch(0.5 0.21 262); --c-cobalt-tint: oklch(0.9 0.05 262);
+  --c-violet: oklch(0.5 0.24 295); --c-violet-on: var(--white); --c-violet-text: oklch(0.5 0.24 295); --c-violet-tint: oklch(0.9 0.06 295);
+  --c-emerald: oklch(0.52 0.14 160); --c-emerald-on: var(--white); --c-emerald-text: oklch(0.5 0.14 160); --c-emerald-tint: oklch(0.9 0.05 160);
+  --c-tangerine: oklch(0.72 0.18 55); --c-tangerine-on: var(--ink); --c-tangerine-text: oklch(0.55 0.17 48); --c-tangerine-tint: oklch(0.92 0.06 60);
+  --c-chartreuse: oklch(0.88 0.2 120); --c-chartreuse-on: var(--ink); --c-chartreuse-text: oklch(0.5 0.14 128); --c-chartreuse-tint: oklch(0.94 0.08 120);
+  --c-sky: oklch(0.74 0.13 228); --c-sky-on: var(--ink); --c-sky-text: oklch(0.5 0.15 240); --c-sky-tint: oklch(0.92 0.05 228);
+  --c-red: oklch(0.55 0.22 27); --c-red-on: var(--white); --c-red-text: oklch(0.53 0.21 27); --c-red-tint: oklch(0.92 0.05 25);
+  --c-rose: oklch(0.56 0.22 355); --c-rose-on: var(--white); --c-rose-text: oklch(0.54 0.21 355); --c-rose-tint: oklch(0.92 0.05 355);
+  --c-teal: oklch(0.5 0.1 195); --c-teal-on: var(--white); --c-teal-text: oklch(0.48 0.1 195); --c-teal-tint: oklch(0.91 0.04 195);
+  --c-gold: oklch(0.82 0.16 85); --c-gold-on: var(--ink); --c-gold-text: oklch(0.52 0.12 75); --c-gold-tint: oklch(0.93 0.07 85);
+  --c-plum: oklch(0.42 0.14 330); --c-plum-on: var(--white); --c-plum-text: oklch(0.42 0.14 330); --c-plum-tint: oklch(0.9 0.04 330);
+  --c-graphite: oklch(0.3 0.02 260); --c-graphite-on: var(--white); --c-graphite-text: oklch(0.3 0.02 260); --c-graphite-tint: oklch(0.9 0.01 260);
+
+}
+
+.rb {
+  /* Cobalt is the default accent; data-accent on .rb picks another. */
+  --accent: var(--c-cobalt);
+  --on-accent: var(--c-cobalt-on);
+  --accent-text: var(--c-cobalt-text);
+  --accent-tint: var(--c-cobalt-tint);
+  --accent-deep: color-mix(in oklch, var(--accent) 72%, var(--ink));
+
+  --font-display: "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --edge: 1.25rem;
+  --lip: 4px;
+  --spring: linear(0, 0.35 12%, 0.82 26%, 1.06 40%, 1.04 52%, 0.99 70%, 1);
+  --sheet-time: 360ms;
+
+  min-height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 1.0625rem/1.45 var(--font-body);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+
+  *, *::before, *::after { box-sizing: border-box; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  h1, h2, h3 { text-wrap: balance; }
+  ul { list-style: none; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  h1:focus, h2:focus { outline: 0; }
+
+  /* Buttons: flat at rest on a thin edge, sink fast when pressed, spring back. */
+  .btn {
+    min-height: 3.25rem; padding: 0 1.1rem; border-radius: 14px; border: 2px solid var(--ink);
+    background: var(--ground); font-weight: 800; font-size: 1.0625rem; cursor: pointer;
+    box-shadow: 0 var(--lip) 0 var(--edge-line); margin-bottom: var(--lip);
+    transition: transform 320ms var(--spring), box-shadow 320ms var(--spring), background-color 160ms ease-out;
+  }
+  .btn.go { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 var(--lip) 0 var(--accent-deep); }
+  .btn:active { transform: translateY(var(--lip)); box-shadow: 0 0 0 var(--edge-line); transition-duration: 60ms; transition-timing-function: ease-out; }
+  .btn.go:active { box-shadow: 0 0 0 var(--accent-deep); }
+  .btn:disabled { cursor: not-allowed; border-color: var(--line); background: var(--wash); color: var(--soft); box-shadow: 0 var(--lip) 0 var(--line); transform: none; }
+  .btn.sm { min-height: 2.75rem; font-size: 0.9375rem; padding: 0 0.9rem; border-radius: 999px; }
+  .btn.wide { width: 100%; }
+  @media (hover: hover) {
+    .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 calc(var(--lip) + 1px) 0 var(--edge-line); }
+    .btn.go:not(:disabled):hover { box-shadow: 0 calc(var(--lip) + 1px) 0 var(--accent-deep); }
+  }
+  .link {
+    min-height: 2.75rem; min-width: 2.75rem; padding: 0; border: 0; background: none; font-weight: 700;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  }
+  .link:active { opacity: 0.6; }
+
+  /* Screens */
+  .screen { max-width: 34rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 1rem) var(--edge) calc(7.5rem + env(safe-area-inset-bottom)); }
+  .top { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; color: var(--soft); font-size: 0.9375rem; }
+  .big { font: 800 3.1rem/0.95 var(--font-display); letter-spacing: -0.045em; margin-top: 0.9rem; }
+  .big em { font-style: normal; color: var(--accent-text); }
+  .sub { color: var(--soft); margin-top: 0.6rem; }
+
+  /* Bottom bar: the highlight is one pill that slides to the place you tap. */
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ground); border-top: 1px solid var(--line); padding: 0.5rem var(--edge) calc(0.5rem + env(safe-area-inset-bottom)); }
+  .nav div { position: relative; max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .nav div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(50% - 0.25rem); border-radius: 12px; background: var(--accent-tint); transition: translate 420ms var(--spring); }
+  .nav div:has(a:last-child[aria-current="page"])::before { translate: calc(100% + 0.5rem) 0; }
+  .nav a { position: relative; min-height: 3rem; display: grid; place-items: center; border-radius: 12px; font-weight: 800; text-decoration: none; color: var(--soft); transition: transform 320ms var(--spring), color 200ms ease-out; }
+  .nav a[aria-current="page"] { color: var(--ink); }
+  .nav a:active { transform: scale(0.94); transition-duration: 60ms; }
+
+  /* Sheets */
+  dialog.sheet {
+    position: fixed; inset: auto 0 0 0; margin: 0 auto; width: 100%; max-width: 34rem;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 4rem); border: 0; padding: 0;
+    border-radius: 22px 22px 0 0; background: var(--ground); color: var(--ink);
+    overflow: auto; overscroll-behavior: contain; transform: translateY(100%);
+    transition-property: transform, display, overlay; transition-duration: var(--sheet-time);
+    transition-timing-function: var(--spring); transition-behavior: allow-discrete;
+  }
+  dialog.sheet[open] { transform: translateY(0); }
+  @starting-style { dialog.sheet[open] { transform: translateY(100%); } }
+  dialog.sheet::backdrop {
+    background: var(--scrim); overflow: hidden; overscroll-behavior: contain; opacity: 0;
+    transition-property: opacity, display, overlay; transition-duration: var(--sheet-time); transition-behavior: allow-discrete;
+  }
+  dialog.sheet[open]::backdrop { opacity: 1; }
+  @starting-style { dialog.sheet[open]::backdrop { opacity: 0; } }
+  .grab { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: center; height: 3.75rem; padding: 0 var(--edge); background: var(--ground); touch-action: none; }
+  .grab::before { content: ""; position: absolute; left: 50%; top: 0.5rem; translate: -50% 0; width: 2.5rem; height: 5px; border-radius: 3px; background: var(--line); }
+  .sheet-body { padding: 0 var(--edge) calc(1.5rem + env(safe-area-inset-bottom)); }
+  .sheet h2 { font: 800 2rem/1.05 var(--font-display); letter-spacing: -0.03em; }
+  .sec { margin-top: 1.75rem; }
+  .sec h3 { font: 700 1.0625rem/1.2 var(--font-body); margin-bottom: 0.5rem; }
+
+  /* The accent picker: the chosen swatch rises onto a dark edge. */
+  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding-top: 0.5rem; }
+  .swatch {
+    min-height: 4.5rem; border-radius: 14px; border: 3px solid transparent; cursor: pointer; display: flex; align-items: end;
+    padding: 0.5rem; font-size: 0.875rem; font-weight: 800; box-shadow: 0 0 0 var(--ink);
+    transition: transform 360ms var(--spring), box-shadow 360ms var(--spring);
+  }
+  .swatch[aria-pressed="true"] { border-color: var(--ink); transform: translateY(-5px); box-shadow: 0 4px 0 var(--ink); }
+  .swatch:active { transform: translateY(2px) scale(0.97); box-shadow: 0 0 0 var(--ink); transition-duration: 60ms; }
+}
+
+.rb[data-accent="violet"] { --accent: var(--c-violet); --on-accent: var(--c-violet-on); --accent-text: var(--c-violet-text); --accent-tint: var(--c-violet-tint); }
+.rb[data-accent="emerald"] { --accent: var(--c-emerald); --on-accent: var(--c-emerald-on); --accent-text: var(--c-emerald-text); --accent-tint: var(--c-emerald-tint); }
+.rb[data-accent="tangerine"] { --accent: var(--c-tangerine); --on-accent: var(--c-tangerine-on); --accent-text: var(--c-tangerine-text); --accent-tint: var(--c-tangerine-tint); }
+.rb[data-accent="chartreuse"] { --accent: var(--c-chartreuse); --on-accent: var(--c-chartreuse-on); --accent-text: var(--c-chartreuse-text); --accent-tint: var(--c-chartreuse-tint); }
+.rb[data-accent="sky"] { --accent: var(--c-sky); --on-accent: var(--c-sky-on); --accent-text: var(--c-sky-text); --accent-tint: var(--c-sky-tint); }
+.rb[data-accent="red"] { --accent: var(--c-red); --on-accent: var(--c-red-on); --accent-text: var(--c-red-text); --accent-tint: var(--c-red-tint); }
+.rb[data-accent="rose"] { --accent: var(--c-rose); --on-accent: var(--c-rose-on); --accent-text: var(--c-rose-text); --accent-tint: var(--c-rose-tint); }
+.rb[data-accent="teal"] { --accent: var(--c-teal); --on-accent: var(--c-teal-on); --accent-text: var(--c-teal-text); --accent-tint: var(--c-teal-tint); }
+.rb[data-accent="gold"] { --accent: var(--c-gold); --on-accent: var(--c-gold-on); --accent-text: var(--c-gold-text); --accent-tint: var(--c-gold-tint); }
+.rb[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
+.rb[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
+
+/* Reduced motion: everything becomes an instant state change. */
+@media (prefers-reduced-motion: reduce) {
+  .rb .btn, .rb .swatch, .rb .nav a, .rb .nav div::before { transition: none; }
+  .rb .btn:active, .rb .swatch:active, .rb .swatch[aria-pressed="true"] { transform: none; }
+  .rb dialog.sheet, .rb dialog.sheet::backdrop { transition-duration: 0s; }
+}

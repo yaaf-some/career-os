@@ -3,9 +3,10 @@
 Written 2026-12-09 at the end of a long design session, so a new session can pick up without the conversation. Read this, then `rebuild-goal.md` (its top section is the current direction), then `docs/research/2026-12-design-discovery.md` (the award-winner addendum explains why the direction looks the way it does).
 
 ## State
-- **Phase 1 (prototype) is in progress.** The owner likes the current prototype ("I like this direction") and has not yet signed it off. Phase 2 (rebuilding it in `web/` against the real API) starts only on sign-off.
+- **Phase 2 (the real build in `web/`) has started** (updated later on 2026-12-09). The owner liked the prototype's direction and asked to finish the app; that was taken as the go-ahead. The finger scrub has still not been tried on a real phone. The new shell is built **in parallel at `/next`** (`web/src/rebuild/`), unlinked from the live app, so each merge (which deploys) leaves the owner's working screens alone. The last PR points `/` at it and deletes the old screens, the old contract rules and `uiContract.test.ts`.
+- **Built so far:** the foundation PR (tokens and the twelve accents in `rebuild.css`, the shell with its Today and Search bar, the You sheet with the accent picker, the native-dialog sheet, the self-hosted font, `rebuildAccents.test.ts`, `rebuild.test.tsx`, the "Rebuild contract" in `docs/ui-contract.md`). Today and Search are placeholders.
 - **The prototype** is `docs/design/prototype/` (`index.html`, `style.css`, `app.js`): plain HTML, CSS and JS, synthetic data, no build step. It is also published as a private artifact for the owner, titled "Job-search app: briefing and one at a time"; republish there (same slug, from `get_artifact`) rather than creating a new one, so the owner's link keeps working.
-- **The display face**, Rethink Sans (SIL Open Font License, from its upstream repository), is not committed. Put a variable `rethink-sans.woff2` next to `index.html` to run it; without it the system font stands in.
+- **The display face**, Rethink Sans (SIL Open Font License), is committed with its licence at `web/public/fonts/` and used by the real build. The prototype folder does not carry a copy: to run the prototype with it, copy `rethink-sans.woff2` next to `prototype/index.html`; without it the system font stands in.
 - Earlier prototypes (the flat strip, the four-material mock, the solid-key "device", the three colour directions, the four flows) are superseded and were not kept.
 
 ## How to run and check it
@@ -16,17 +17,36 @@ Written 2026-12-09 at the end of a long design session, so a new session can pic
 3. Lint with Hallmark: `sloplint.mjs index.html style.css app.js --scope app` must report 0 FAIL, 0 REFLEX. Note: sloplint cannot see colour pairs made of variables, which is why `contrast.mjs` exists.
 4. Every cycle also runs the reference checks in the goal file and cites sources.
 
+## What the API can back today (checked against `worker/src/routes/` on 2026-12-09)
+The prototype shows things the Worker does not serve yet. The real build shows only what is real (rubric: no invented facts on screen; `web/AGENTS.md`: no client code for missing routes).
+
+| Prototype piece | Real source |
+|---|---|
+| Briefing: new openings, replies, quiet applications | `GET /api/today` (`topMatches`, `followUpsDue`), `GET /api/tracker`, job `created_at`. Replies and agenda are empty until mail and calendar exist. |
+| Decide: Pursue, Pass, undo | `POST /api/triage/:id` with `shortlist`, `skip`, `restore`. Later is a client-side deferral (nothing stored). |
+| The strip (covered, stretch, missing per requirement) | **Not available.** The scoring engine (`worker/src/scoring/`) is pure and needs extracted requirements plus the fact bank; no route serves either. Show the match score and summary instead and leave the strip out, or label it "not scored yet". Do not map the four `scoreBreakdown` parts to fake requirements. |
+| Send: confirm cover-note claims | **Not available** (needs tailoring). Ship "open the posting, then hold to mark sent", which is `PATCH /api/tracker` with `stage: applied`. |
+| Follow up and nudge | `next_followup_at` from the tracker. The nudge is a plain template filled from role and company; no AI draft. |
+| Board | `GET /api/tracker` (stages: shortlisted, applied, recruiter, interviewing, offer, closed). |
+| You: accent, sources, settings | Accent is `localStorage`. Sources: `/api/sources`. Settings: `/api/settings`. Facts: **not available** (profile is phase 3). |
+
 ## Next steps, in order
-1. **Owner review of the touch feel on a real iPhone.** The scrub was tested with a simulated mouse drag; confirm a real finger scrubs and never scrolls the page instead. Adjust from feedback.
-2. **Medium-detent sheets** (Apple HIG progressive disclosure): board detail opening at half height first.
-3. **Remaining v1 screens** in the new flow, each with loading, empty, error and full states: the posting view with requirements marked in it, the filtered list with "the filter was wrong", facts editing and open questions, sources and their toggles, setup, and the heavy-week case of the briefing (many items, still calm).
-4. **Words pass:** the plain-word set now in use is Decide, Pass, Later, Pursue, Send, Follow up, Nudge, covered, stretch, missing, facts, sources. Retire the old terms (Record, Receipt, Review, Pursuits, Now, Hold) from `concept.md`, `README.md` and the UI contract tests when the real build starts.
-5. **Milestone 1 sign-off** (goal file, Judging): published link, screenshots, rubric result.
-6. **Phase 2:** rebuild in `web/` screen by screen, small PRs, against the real API; update `docs/ui-contract.md` and its tests to the new tokens (accent palette, edge, spring curves).
+1. **PR 1 (this foundation).** Done when merged.
+2. **PR 2: the briefing** on `/next`, from `/api/today` and `/api/tracker`, with loading, empty, error and full states and demo data for `VITE_DEMO_MODE`.
+3. **PR 3: the session**: decide (triage, undo), then send (hold to mark sent), then follow up and the finish card. The finger scrub joins only if the strip returns.
+4. **PR 4: the board** (Search) and its row sheet, with a medium detent (Apple HIG progressive disclosure).
+5. **PR 5: You** gains sources and settings. Facts wait for the profile route.
+6. **PR 6: switch-over.** Point `/` at the rebuild, redirect the old addresses, delete the old screens, `uiContract.test.ts` and its token layer, and make the Rebuild contract the contract. Add the Scriptable widget only after the owner approves its Access service token.
+7. **Words pass** in the same PR as the switch: the plain-word set is Decide, Pass, Later, Pursue, Send, Follow up, Nudge, covered, stretch, missing, facts, sources. Retire Record, Receipt, Review, Pursuits, Now and Hold from the docs and tests.
+8. **Milestone sign-off** (goal file, Judging) after PR 3 and again after PR 6: a published link, screenshots, the rubric result. Owner review of the touch feel on a real iPhone comes first.
+
+Each PR: a branch, a draft PR, a green `CI Gate`, a squash merge, the noreply author. Merging to `main` runs Release and deploys, so confirm the previous Release is green before the next merge.
+
+## Backend work the design is waiting on (owner or a later phase; do not start unprompted)
+Discovery and extraction (phase 3), the profile and fact bank, tailoring, the Scriptable widget's service token, the Anthropic key and spend limit.
 
 ## Waiting on the owner
-- **Branch cleanup (privacy).** An earlier commit on `docs/design-discovery-and-concept` (PR #253) carried personal detail that was removed in a later commit but remains in the branch history. Recommended fix, awaiting the owner's yes: recreate the docs on a fresh branch from `main`, open a new PR, close #253 and delete the old branch (no force-push). Do not merge #253 as it is.
-- Older owner-only items are unchanged: DNSSEC DS record at the registrar, first Access login, the Scriptable widget's Access service token, loading the backup import.
+- Owner-only items: DNSSEC DS record at the registrar, first Access login, the Scriptable widget's Access service token, loading the backup import.
 
 ## Working rules learned this session
 - Show options as mocks the owner can tap, with a recommendation; the owner decides direction, the agent decides craft.
