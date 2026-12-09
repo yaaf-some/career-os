@@ -73,6 +73,7 @@ At your first login Access asks you to register a passkey or key on the device. 
 
 1. Actions → **Infra** → Run workflow (on `main`). The `plan` job prints the plan in its summary. Read it: it should create one Access app, one policy (with the MFA setting), one WAF ruleset and one D1 database, and nothing else.
 2. Approve the `apply` job when prompted.
+   The zone already holds an empty `http_ratelimit` ruleset that Cloudflare created, and a zone can have only one, so `waf.tf` imports it instead of creating another. The Access MFA policy needs **Security key** allowed in Zero Trust → Settings → Authentication → Multifactor authentication (§2b) or the apply fails on the policy.
 3. Actions → **Deploy** → Run workflow. It resolves the D1 id and the Access AUD/team domain from Cloudflare, migrates D1, deploys the Worker and sets its auth config, then smoke-tests that the unauthenticated URL is refused.
 
 **Verify:** open the hostname in a private window → Access login → the app loads. The Deploy job's smoke test already proved the unauthenticated path is closed.
