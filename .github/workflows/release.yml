@@ -65,3 +65,11 @@ jobs:
     if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
     uses: ./.github/workflows/deploy.yml
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
+
+  conformance:
+    name: Conformance
+    needs: deploy
+    # After every release that deployed: the live state must match what is promised.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    uses: ./.github/workflows/conformance.yml
+    secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way

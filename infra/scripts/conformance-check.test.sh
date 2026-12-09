@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Tests conformance-check.sh with fake bundles. No network, no secrets.
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+check="$here/conformance-check.sh"
+pass=0
+fail=0
+
+good='{
+  "zone": {"min_tls_version":"1.2","tls_1_3":"on","always_use_https":"on",
+           "hsts":{"enabled":true,"max_age":15552000},"dnssec":"active"},
+  "access": {"app":{"policies":[{}]},
+             "policy":{"decision":"allow","include":[{"email":{"email":"owner@example.com"}}],
+                       "exclude":[],"mfa_config":{"mfa_disabled":false}}},
+  "ratelimit": {"rules":[{"enabled":true,"action":"block","ratelimit":{"period":10}}]},
+  "probe": {"code":"302","hsts_header_present":true}
+}'
+
+# expect <name> <expected exit> <bundle>
+expect() {
+  local name="$1" want="$2" bundle="$3" got
+  echo "$bundle" | bash "$check" > /dev/null 2>&1
+  got=$?
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1)); echo "ok   $name"
+  else
+    fail=$((fail + 1)); echo "FAIL $name (expected exit $want, got $got)"
+  fi
+}
+
+# mutate <jq program>: the good bundle, changed
+mutate() { jq -c "$1" <<< "$good"; }
+
+expect "good bundle passes"               0 "$good"
+expect "TLS 1.0 floor fails"              1 "$(mutate '.zone.min_tls_version = "1.0"')"
+expect "TLS 1.3 off fails"                1 "$(mutate '.zone.tls_1_3 = "off"')"
+expect "HSTS disabled fails"              1 "$(mutate '.zone.hsts.enabled = false')"
+expect "short HSTS max-age fails"         1 "$(mutate '.zone.hsts.max_age = 3600')"
+expect "DNSSEC pending fails"             1 "$(mutate '.zone.dnssec = "pending"')"
+expect "missing Access app fails"         1 "$(mutate '.access.app = null')"
+expect "two policies fail"                1 "$(mutate '.access.app.policies = [{},{}]')"
+expect "bypass decision fails"            1 "$(mutate '.access.policy.decision = "bypass"')"
+expect "two includes fail"                1 "$(mutate '.access.policy.include += [{"email":{"email":"x@example.com"}}]')"
+expect "everyone include fails"           1 "$(mutate '.access.policy.include = [{"everyone":{}}]')"
+expect "an exclude rule fails"            1 "$(mutate '.access.policy.exclude = [{"email":{"email":"x@example.com"}}]')"
+expect "MFA disabled fails"               1 "$(mutate '.access.policy.mfa_config.mfa_disabled = true')"
+expect "no rate-limit rule fails"         1 "$(mutate '.ratelimit.rules = []')"
+expect "disabled rate-limit rule fails"   1 "$(mutate '.ratelimit.rules[0].enabled = false')"
+expect "log-only rate limit fails"        1 "$(mutate '.ratelimit.rules[0].action = "log"')"
+expect "open front door (200) fails"      1 "$(mutate '.probe.code = "200"')"
+expect "no probe response (000) fails"    1 "$(mutate '.probe.code = "000"')"
+expect "a 500 is not a refusal"           1 "$(mutate '.probe.code = "500"')"
+expect "403 counts as refused"            0 "$(mutate '.probe.code = "403"')"
+expect "missing HSTS header fails"        1 "$(mutate '.probe.hsts_header_present = false')"
+expect "empty bundle fails"               1 "{}"
+
+printed="$(echo "$good" | bash "$check" 2>&1 || true)"
+if grep -q 'owner@example.com' <<< "$printed"; then
+  fail=$((fail + 1)); echo "FAIL the owner identity was printed"
+else
+  pass=$((pass + 1)); echo "ok   identities are not printed"
+fi
+
+echo "passed $pass, failed $fail"
+[ "$fail" -eq 0 ]
