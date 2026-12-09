@@ -9,4 +9,6 @@
 | Restore the database | [d1-restore.md](d1-restore.md) |
 | Locked out, 401/403/503 | [access-troubleshooting.md](access-troubleshooting.md) |
 
+How runbooks are written, reviewed and drilled: [STANDARD.md](STANDARD.md), grounded in [RESEARCH.md](RESEARCH.md). Each runbook's status is its drill record: a step is verified only when its run was captured; everything else says `UNVERIFIED`.
+
 Format for every runbook: **When**, **Preconditions**, **Steps** (copy-pasteable), **Verify**, **Rollback**.
