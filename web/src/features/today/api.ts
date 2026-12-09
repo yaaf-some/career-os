@@ -93,8 +93,20 @@ export function useTodayBoardQuery() {
   return useQuery({
     queryKey: [...queryKeys.today, 'board', dayEnd],
     queryFn: async (): Promise<TodayBoard> => {
-      const res = await request<ApiTodayBoard>(`/api/today?dayEnd=${encodeURIComponent(dayEnd)}`);
-      return { ...res, topMatches: res.topMatches.map((job) => jobSummaryFromApi(job)) };
+      const res = await request<Partial<ApiTodayBoard>>(`/api/today?dayEnd=${encodeURIComponent(dayEnd)}`);
+      // The Worker serves only replies, agenda, follow-ups due and top matches; the rest of the
+      // old board has no route yet, so it is empty rather than undefined.
+      return {
+        unreadReplies: res.unreadReplies ?? [],
+        agenda: res.agenda ?? [],
+        followUpsDue: res.followUpsDue ?? [],
+        followUpsUpcoming: res.followUpsUpcoming ?? [],
+        triageWaiting: res.triageWaiting ?? 0,
+        toApply: res.toApply ?? [],
+        toApplyTotal: res.toApplyTotal ?? 0,
+        recentMoves: res.recentMoves ?? [],
+        topMatches: (res.topMatches ?? []).map((job) => jobSummaryFromApi(job)),
+      };
     },
     staleTime: 0,
   });
