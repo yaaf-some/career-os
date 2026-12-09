@@ -1,0 +1,54 @@
+name: Conformance
+
+# Read-only check of the LIVE state against what the project promises: TLS 1.2
+# floor, HSTS, DNSSEC active, one allow policy with one identity and a second
+# factor, the rate-limit rule, and an unauthenticated request refused.
+# Runs after every release, daily, and on demand. Uses the read-only token
+# (environment infra-plan). A failure here means the live system is not what the
+# code says; see docs/runbooks/infra.md.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance
+  cancel-in-progress: false
+
+jobs:
+  conformance:
+    name: Conformance (read-only)
+    if: vars.CF_BOOTSTRAPPED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: infra-plan
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read live state
+        shell: bash
+        run: bash infra/scripts/conformance-fetch.sh > "$RUNNER_TEMP/live.json"
+      - name: Check it
+        shell: bash
+        run: |
+          set -o pipefail
+          bash infra/scripts/conformance-check.sh < "$RUNNER_TEMP/live.json" | tee "$RUNNER_TEMP/result.txt"
+      - name: Show the result in the job summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### Conformance'
+            echo '```'
+            cat "$RUNNER_TEMP/result.txt" 2> /dev/null || echo "no result: the live state could not be read"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

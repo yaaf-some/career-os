@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Conformance check: reads a JSON bundle of live state on stdin (built by
+# conformance-fetch.sh) and prints one line per check, PASS or FAIL. Exits 1 if
+# any check fails. It reads shapes and counts only; it never prints the owner
+# email, ids or any other value from the bundle.
+set -euo pipefail
+
+bundle="$(cat)"
+fail=0
+
+# check <name> <jq filter that must yield true>
+check() {
+  local name="$1" filter="$2" ok
+  ok="$(jq -r "$filter" <<< "$bundle" 2> /dev/null || echo false)"
+  if [ "$ok" = "true" ]; then
+    echo "PASS $name"
+  else
+    echo "FAIL $name"
+    fail=1
+  fi
+}
+
+check "TLS minimum version is 1.2"            '.zone.min_tls_version == "1.2"'
+check "TLS 1.3 is on"                         '.zone.tls_1_3 == "on"'
+check "Always Use HTTPS is on"                '.zone.always_use_https == "on"'
+check "HSTS enabled, max-age at least 180 days" '(.zone.hsts.enabled == true) and (.zone.hsts.max_age >= 15552000)'
+check "DNSSEC is active"                      '.zone.dnssec == "active"'
+
+check "Access app exists"                     '.access.app != null'
+check "Access app has exactly one policy"     '(.access.app.policies | length) == 1'
+check "Access policy is allow"                '.access.policy.decision == "allow"'
+check "Access policy includes exactly one identity" \
+  '((.access.policy.include | length) == 1) and (.access.policy.include[0] | has("email"))'
+check "Access policy has no exclude rules"    '((.access.policy.exclude // []) | length) == 0'
+check "Access policy requires a second factor" '(.access.policy.mfa_config.mfa_disabled == false)'
+
+check "Rate-limit rule is present, enabled and blocking" \
+  '[.ratelimit.rules[]? | select(.enabled == true and .action == "block" and .ratelimit.period == 10)] | length >= 1'
+
+# Access answers 302 (login) or 401/403. A 2xx means the door is open; 000 means the probe got no answer.
+check "Unauthenticated request is refused (3xx or 4xx)" '.probe.code | tostring | test("^[34][0-9][0-9]$")'
+check "HSTS header is served"                 '.probe.hsts_header_present == true'
+
+exit "$fail"

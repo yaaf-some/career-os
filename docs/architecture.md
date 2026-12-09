@@ -21,7 +21,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 | Schema | `worker/migrations` | Numbered, append-only SQL |
 | Web app | `web/` | React 19, TanStack Router/Query; built to `web/dist` |
 | Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, null SPF and DMARC) |
-| Delivery | `.github/workflows` | `ci.yml` (gate), `infra.yml` (PR plan; reusable), `deploy.yml` (reusable) and `release.yml` (main: Infra when `infra/` changed, then Deploy) |
+| Delivery | `.github/workflows` | `ci.yml` (gate), `infra.yml` (PR plan; reusable), `deploy.yml` (reusable) `release.yml` (main: Infra when `infra/` changed, then Deploy, then Conformance), `conformance.yml` and `drift.yml` (read-only, scheduled) |
 
 ## Request lifecycle
 
