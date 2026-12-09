@@ -1,0 +1,45 @@
+# Roadmap
+
+One project, worked mostly from Claude cloud sessions with a human in the loop ([ADR-019](adr/ADR-019-cloud-session-first-and-agentops.md)). Evidence and unverified items are in [the research digest](research/2026-12-platform-research.md). "Owner" marks a step only the owner can do (AGENTS.md rule 5); everything else is a PR from a cloud session.
+
+## Track 1: Foundations (do first)
+Each item is a small PR with a green `CI Gate`.
+
+1. **Release workflow.** Infra, then Deploy, in one workflow joined by `needs:` and the `infra-apply` and `production` environments, so Deploy never races the apply. Deploy waits for infra only when `infra/` changed. Do not use `workflow_run` unless the conclusion is checked and no untrusted code is checked out.
+2. **Plan gate.** Parse `tofu show -json` and fail a PR whose plan destroys or replaces anything, unless it carries an explicit label.
+3. **CODEOWNERS** for `.github/workflows/`, `infra/` and `docs/trust.md`, so a change to the pipeline needs the owner.
+4. **D1 baseline.** The D1 database shows an in-place update in every plan (computed attributes). Get a clean plan, with narrow `lifecycle { ignore_changes }` or a provider release that fixes it, before turning on drift detection.
+5. **Conformance suite.** A read-only job after every apply, and on a schedule, that checks live state: TLS 1.2 floor, HSTS, DNSSEC active, the Access app and policy, the rate-limit rule, and an unauthenticated request refused.
+6. **Drift detection.** Scheduled `tofu plan -detailed-exitcode` with the read-only token; open an issue on exit code 2. Test the `-refresh-only` exit code first.
+7. **Versioned deploy.** `versions upload`, smoke-test the version, promote, roll back on failure; record a D1 bookmark before migrations.
+8. **Cloud-session ergonomics.** REST equivalents for PR open, merge and checks in a skill; the network allowlist the cloud environment needs; how to read CI logs.
+
+## Track 2: Infrastructure testing at scale
+1. `tofu test` with `command = plan` and `mock_provider` for logic and policy invariants (MFA list, owner-only `include`, no wide-open rules). Pin the OpenTofu version; avoid `override_*` on `count` and `for_each`.
+2. **Sandbox apply** (owner creates a separate free Cloudflare account, a scoped token and a GitHub environment secret). Account-scoped resources only: Workers, D1, R2, an Access app if verified. Per run: unique name suffix, per-run state key, then `apply`, `plan -detailed-exitcode` (must be 0), `destroy`. Run on `infra/` changes and nightly, behind an environment gate.
+3. **Janitor:** a scheduled job that deletes sandbox resources by name prefix and age, not from state, because a crashed run leaves nothing in state. D1's 10-database cap makes this mandatory.
+4. Zone-scoped resources stay plan-only plus conformance unless the owner approves a free test domain.
+
+## Track 3: Claude in the product (human in the loop)
+Slices, each shippable on its own. Calls go through AI Gateway with a D1 kill switch, a daily budget and an audit row per call.
+1. **Extraction and review queue:** Haiku `jd-extract` on Batch via Cron, code scoring (ADR-015), approve and reject queue, golden set of about 20 postings. First measure: structured outputs inside Batch, and whether awaiting I/O counts toward the 10 ms CPU limit.
+2. **Tailoring:** Opus, streamed, grounding check (ADR-007), diff view, explicit approval, a second passkey check before anything leaves the app.
+3. **Interview prep and the weekly digest.**
+4. **Claude Code in the loop:** a Claude GitHub Action for PR review, scheduled repo-health tasks. Owner creates the secret and installs the app.
+5. Later, opt-in only: Workers AI as a cheap bulk tier, if measured quality holds on the golden set.
+
+## Track 4: Cloudflare at the free-tier peak
+Design for the 10 ms CPU limit: Cron dispatches one Queues message per source, consumers batch, writes use `db.batch`, large parsing stays out of request paths. Keep a limits budget table in D1; at 80% of a daily cap, stop discovery and keep the app read-only. Verify before relying on them: Free-plan status of Access service tokens, Observability allowance, D1 daily row limits.
+
+## Track 5: Agent operations (inside this repo)
+Layout, extractable later: `.claude/rules/` (path-scoped), `.claude/skills/` (verify-worker, verify-web, new-adr, docs-drift, pr-open via REST), `.claude/agents/` (a read-only reviewer on Haiku), `docs/agentops/`, and agent runbooks (session start, PR flow, failure playbook). Review the existing `.claude/settings.json` and hooks first and extend them. A docs-drift CI check keeps docs true. A weekly workflow collects release and status feeds and opens an issue (no LLM). Owner: adding feed hosts to the cloud environment's network allowlist, and creating any scheduled task.
+
+## Track 6: Frontend and zero trust
+Keep React, Vite and Base UI; add a JavaScript budget in CI. Undo over confirm for triage; keyboard first with a non-drag alternative for every swipe (WCAG 2.5.7). Passkey step-up for sending. Move `boot.js` behind a hash or nonce, then a strict CSP, then Permissions-Policy and COOP; Trusted Types only after a DOM-sink audit. axe and Playwright keyboard tests in CI.
+
+## Owner-only steps (for reference)
+- Registrar: publish the DNSSEC DS record from the first apply.
+- Sandbox Cloudflare account, token and secret; any test domain.
+- Anthropic API key and console spend limit; Claude GitHub App install.
+- Network allowlist changes in the cloud environment; creating scheduled tasks.
+- Token rotation every 90 days until a scheduled reminder exists.
