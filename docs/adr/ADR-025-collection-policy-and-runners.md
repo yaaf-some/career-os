@@ -40,7 +40,7 @@ A rough local benchmark (Node as a proxy for Workers, synthetic data of realisti
 | Parse a board **with** descriptions: 0.9 MB, 4.4 MB, 13 MB | about 0.4, 1.8, 5 ms |
 | Twenty signal patterns over one 9 KB posting; over 20 postings | about 0.05 ms; about 1 ms |
 
-The proxy ignores request handling, response reading and the D1 call, so the rules leave a wide margin:
+The same work was then run inside workerd, the Workers runtime, locally on the owner's Mac (same JavaScript engine, a different CPU, no network): parse, hash and prefilter a list of 100, 500 and 1,500 postings took about 0.13, 0.64 and 1.9 ms; twenty patterns over twenty postings about 1.0 ms; parsing 500 postings with full descriptions about 2.1 ms. It agrees with the Node numbers, which supports the margin below, but it is still not the production CPU measurement (5), and it excludes request handling and the D1 call, so the rules leave a wide margin:
 1. **Never fetch descriptions in the list call.** Fetch the list, hash each posting, and fetch the detail of only the new or changed ones.
 2. **Small batches:** at most about 20 postings through signal extraction in one invocation, and at most about 40 detail fetches (the 50 subrequest limit is the other bound).
 3. **Split, never stretch.** A board with more new postings than a batch is split across messages; the queue's retry carries the rest.
@@ -65,4 +65,6 @@ The proxy ignores request handling, response reading and the D1 call, so the rul
 - (−) A task queue, a result endpoint and a runner are real work, built after the feed adapters.
 - (−) Browser coverage of JavaScript-only pages is limited by free-plan time unless a device runner is used.
 - Verify before building: whether an Access service token can be created on the free plan (the runner credential may instead be a scoped API token), the real CPU time of a board scan on Workers (5c), and what Cloudflare's analytics expose for the usage panel.
+- Runner implementations: the claim and result messages are a language-neutral schema. The first runner is TypeScript (it shares the adapters and extraction code with the Worker, and Playwright is first-class there). A Rust runner may follow as an optional second implementation, proven by the same conformance suite (lease handling, schema validation, honouring blocks, never choosing its own URLs). Rust has the memory-safety argument for parsing untrusted pages; C++ has no mature browser-driving ecosystem and none of that argument, so it is not planned.
+- Verified 2026-12-09: the repository is public, so standard GitHub-hosted runners are free and recent CI runs take about 40 seconds; public means job logs are public. Scheduled workflows in a public repository are disabled after 60 days without repository activity, so the daily workflow needs a keep-alive or a check in the usage panel.
 - Settled by the owner: Actions free minutes are ample for this repository, so the cloud runner is the default heavy lane. Public-repository logs stay public, so runners log only counts and status.
