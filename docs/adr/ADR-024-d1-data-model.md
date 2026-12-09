@@ -27,7 +27,9 @@ The earlier Rust app's schema is the closest model (its fit results already foll
 
 **4. Never in D1:** passkeys, push subscriptions, mail threads, calendar events, email drafts and integration tokens (the earlier app's tables for these are not imported). Secrets stay in Worker secrets.
 
-**5. Scoring weights are data, and one choice is open.** The owner's targeting file weights the four parts 35, 25, 25 and 15 (role and stack, level reachability, culture, logistics and pay). ADR-015's rubric is 35, 25, 20 and 20 over differently defined parts. Because weights live in `config_versions` and each result records its version, either works and a change never rewrites history. **Owner decision:** which weights, and whether culture fit is scored by code from keyword lists or left to the person reviewing.
+**5. Scoring weights are data, and they are decided.** The owner chose the weights the earlier system used: 35, 25, 25 and 15 for role and stack, level reachability, culture and logistics with pay. They live in `config_versions` and each result records its version, so a later change never rewrites history. This supersedes the 35, 25, 20, 20 split in ADR-015's rubric; the gates-before-scores order, integer arithmetic and engine version in ADR-015 stand.
+
+**What the role-and-stack part measures.** It is not a fixed list of favoured tools. Code extracts the posting's stated requirements and responsibilities, and matches each against the whole fact bank: every skill tier, project, and piece of experience the owner has, not a short headline set. The part is the weighted share of requirements that have supporting facts, with the strength of the best supporting fact (verified production work counts more than a lab, a lab more than a work in progress) and the gaps listed by name. The same matching later chooses which facts a tailored document cites, so scoring and tailoring agree. Nothing is scored from a fact whose status does not allow it.
 
 **6. Migrations are forward-only and tested:** each migration runs against an empty database in CI and against a copy of the imported data in a drill. Restores follow `docs/runbooks/d1-restore.md`.
 
