@@ -2,6 +2,10 @@ import { createApp } from './app';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
 import { runExtraction } from './extract/run';
+import { runScoring } from './scoring/run';
+
+/** Postings scored per tick: four queries whatever the number, so it can catch up after a profile change. */
+const SCHEDULED_SCORE_LIMIT = 20;
 
 const app = createApp();
 
@@ -20,7 +24,13 @@ export default {
     // Each tick is its own waitUntil with its own catch, so one failure does not stop the other.
     ctx.waitUntil(runDiscoveryTick(env, event.cron, new Date(event.scheduledTime)).catch(logTickFailed('discovery')));
     if (event.cron === FREQUENT_CRON) {
-      ctx.waitUntil(runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT }).catch(logTickFailed('extraction')));
+      // Scoring follows extraction (it reads what extraction wrote); a failed extraction still lets it run.
+      ctx.waitUntil(
+        runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT })
+          .catch(logTickFailed('extraction'))
+          .then(() => runScoring(env, { limit: SCHEDULED_SCORE_LIMIT }))
+          .catch(logTickFailed('scoring')),
+      );
     }
   },
 } satisfies ExportedHandler<Env>;

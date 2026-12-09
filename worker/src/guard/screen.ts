@@ -136,7 +136,15 @@ function capPerKind(flags: Flag[]): Flag[] {
   });
 }
 
-export function screenPosting(input: string): ScreenResult {
+/**
+ * Raw characters screened. The model sees at most MAX_POSTING_CHARS of cleaned text, and
+ * cleaning only shrinks text, so twice that covers everything the model can see while
+ * keeping the CPU cost bounded on the free plan (10 ms per invocation) whatever the posting size.
+ */
+export const MAX_SCREENED_CHARS = MAX_POSTING_CHARS * 2;
+
+export function screenPosting(raw: string): ScreenResult {
+  const input = raw.slice(0, MAX_SCREENED_CHARS);
   const found: Flag[] = [];
   const seen = new Set<string>();
 

@@ -109,6 +109,8 @@ The engine (`engine.ts`, `gates.ts`, `parts.ts`) is pure: gates first, then four
 3. **Adapt (`adapter.ts`).** Stored signals and requirements become the engine's input. Requirement labels and fact statements both go through one tag vocabulary (`vocab.ts`), so "K8s" in a posting meets "OpenShift" in the bank as `kubernetes`. A label with no known tag is shown, never scored. What extraction cannot answer stays null (commute, a hard years or degree requirement), and null never drops a posting. Title dealbreakers and senior title terms match as whole-word runs.
 4. **Write.** One batch: an append-only `fit_results` row per posting and `jobs.fit_score` mirrored (0 to 100; a drop is 0, so it sorts after every scored posting and before unscored ones).
 
+It runs after every extraction: on the frequent Cron (up to 20 postings, chained after the extraction tick and run even when extraction failed) and after `POST /api/extract/run`. `POST /api/score/run` runs it alone, for instance after a profile import.
+
 The strip (`stripFor`) and the stack part both read coverage through `coverageOf`: production or project evidence covers a tag, a lab or work in progress is a stretch, a `tbd` fact never counts. Adding a tag or synonym to the vocabulary changes results, so it bumps `ENGINE_VERSION`.
 
 ## Free-tier budget

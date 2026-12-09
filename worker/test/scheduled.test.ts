@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   runDiscoveryTick: vi.fn(),
   runExtraction: vi.fn(),
+  runScoring: vi.fn(),
+}));
+vi.mock('../src/scoring/run', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/scoring/run')>()),
+  runScoring: mocks.runScoring,
 }));
 
 vi.mock('../src/discovery', async (importOriginal) => ({
@@ -32,6 +37,7 @@ describe('the scheduled export', () => {
   beforeEach(() => {
     mocks.runDiscoveryTick.mockReset().mockResolvedValue(null);
     mocks.runExtraction.mockReset().mockResolvedValue({ processed: 0 });
+    mocks.runScoring.mockReset().mockResolvedValue({ scored: 0 });
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
@@ -47,6 +53,14 @@ describe('the scheduled export', () => {
     await fire(DAILY_CRON);
     expect(mocks.runDiscoveryTick).toHaveBeenCalledWith(expect.anything(), DAILY_CRON, expect.any(Date));
     expect(mocks.runExtraction).not.toHaveBeenCalled();
+    expect(mocks.runScoring).not.toHaveBeenCalled();
+  });
+
+  it('scores after extraction on the frequent cron, even when extraction failed', async () => {
+    mocks.runExtraction.mockRejectedValue(new Error('boom'));
+    await fire(FREQUENT_CRON);
+    expect(mocks.runScoring).toHaveBeenCalledWith(expect.anything(), { limit: 20 });
+    expect(mocks.runScoring.mock.invocationCallOrder[0]!).toBeGreaterThan(mocks.runExtraction.mock.invocationCallOrder[0]!);
   });
 
   it('a failing discovery tick does not stop extraction', async () => {
