@@ -1,0 +1,102 @@
+/** The strip on the decide card: coverage per requirement, the scrub readout, and the filter reason. */
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { JobFit, StripItem } from '@/api/api';
+import { stripCounts } from '@/app/Strip';
+import { EMPTY_TODAY, detail, opening, openApp } from './harness';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const TODAY = { ...EMPTY_TODAY, openings: [opening({ id: 'o1', title: 'Platform Engineer' })], openingsTotal: 1 };
+
+const item = (skill: string, coverage: StripItem['coverage'], level: StripItem['level'] = 'must'): StripItem => ({
+  skill,
+  level,
+  quote: `we use ${skill}`,
+  tags: coverage === 'unknown' ? [] : [skill.toLowerCase()],
+  coverage,
+});
+
+const scored = (strip: StripItem[]): JobFit => ({
+  profileLoaded: true,
+  fit: { verdict: 'score', score: 64, primaryRule: null, matchedRules: [], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+  strip,
+});
+
+const STRIP = [item('Kubernetes', 'covered'), item('Terraform', 'stretch'), item('Go', 'missing', 'nice'), item('Teamwork', 'unknown')];
+
+describe('stripCounts', () => {
+  it('leaves unknown labels out of the bars and counts the covered ones', () => {
+    const c = stripCounts(STRIP);
+    expect(c.scored.map((s) => s.skill)).toEqual(['Kubernetes', 'Terraform', 'Go']);
+    expect(c.covered).toBe(1);
+    expect(c.unknown).toBe(1);
+  });
+});
+
+describe('the strip on the decide card', () => {
+  it('shows one bar per scored requirement and how many are covered', async () => {
+    await openApp('/session', { today: TODAY, fit: () => scored(STRIP), detail: (id) => detail({ id, matchScore: 64 }) });
+    const group = await screen.findByRole('group', { name: /Requirements/ });
+    const bars = within(group).getAllByRole('button');
+    expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual(['Kubernetes: covered', 'Terraform: stretch', 'Go: missing']);
+    expect(screen.getByText('1 of 3')).toBeTruthy();
+    expect(screen.getByText(/and 1 more the app cannot match to a skill/)).toBeTruthy();
+    expect(screen.getByText(/match 64/)).toBeTruthy();
+  });
+
+  it('reads a bar from the keyboard, quoting the posting as text', async () => {
+    await openApp('/session', {
+      today: TODAY,
+      fit: () => scored([item('Kubernetes', 'covered'), { ...item('Go', 'missing', 'nice'), quote: '<b>Go</b> a plus' }]),
+    });
+    const group = await screen.findByRole('group', { name: /Requirements/ });
+    const go = within(group).getByRole('button', { name: 'Go: missing' });
+    fireEvent.click(go, { detail: 0 });
+    expect(go.getAttribute('aria-pressed')).toBe('true');
+    const readout = screen.getByText(/Missing: nothing in your facts backs this yet/).closest('p')!;
+    expect(readout.textContent).toContain('(nice to have)');
+    // The quote is shown as literal text, never parsed as markup.
+    expect(readout.textContent).toContain('“<b>Go</b> a plus”');
+    expect(readout.querySelector('b b')).toBeNull();
+  });
+
+  it('a finger drag picks the bar under it', async () => {
+    await openApp('/session', { today: TODAY, fit: () => scored([item('A', 'covered'), item('B', 'stretch')]) });
+    const group = await screen.findByRole('group', { name: /Requirements/ });
+    group.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 80, right: 200, bottom: 80, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(group, { clientX: 20, pointerId: 1 });
+    expect(within(group).getByRole('button', { name: 'A: covered' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.pointerMove(group, { clientX: 150, pointerId: 1 });
+    expect(within(group).getByRole('button', { name: 'B: stretch' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/A stretch: only lab or in-progress work backs it/)).toBeTruthy();
+  });
+
+  it('says why a posting was filtered, with no match number', async () => {
+    await openApp('/session', {
+      today: TODAY,
+      detail: (id) => detail({ id, matchScore: 0 }),
+      fit: () => ({
+        profileLoaded: true,
+        fit: { verdict: 'drop', score: null, primaryRule: 'level_title', matchedRules: ['level_title'], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+        strip: [],
+      }),
+    });
+    expect(await screen.findByText('Filtered out')).toBeTruthy();
+    expect(screen.getByText('its title is more senior than you target.')).toBeTruthy();
+    expect(screen.queryByText(/match 0/)).toBeNull();
+  });
+
+  it('shows nothing when no profile is loaded, and a note when requirements are not read yet', async () => {
+    await openApp('/session', { today: TODAY });
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('group', { name: /Requirements/ })).toBeNull();
+    cleanup();
+    vi.restoreAllMocks();
+    await openApp('/session', { today: TODAY, fit: () => scored([]) });
+    expect(await screen.findByText('Its requirements are not read yet.')).toBeTruthy();
+  });
+});

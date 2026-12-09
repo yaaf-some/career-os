@@ -311,6 +311,42 @@ dialog { padding: 0; }
   .app dialog.sheet, .app dialog.sheet::backdrop { transition-duration: 0s; }
 }
 
+/* The strip: one bar per requirement, read by running a finger along it. */
+.app .fit { margin-top: 1rem; }
+.app .verdict { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+.app .verdict b { font: 800 1.5rem/1 var(--font-display); letter-spacing: -0.02em; color: var(--accent-text); }
+.app .verdict span { color: var(--soft); font-size: 0.9375rem; }
+.app .verdict.drop b { color: var(--ink); font-size: 1.125rem; }
+.app .strip {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; height: 5rem; margin-top: 0.75rem; padding-top: 12px;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.app .strip:has(> :nth-child(7)) { gap: 4px; }
+.app .strip button { all: unset; display: flex; align-items: end; height: 100%; min-width: 0; cursor: pointer; }
+.app .strip button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 8px; }
+.app .strip .b {
+  display: block; width: 100%; height: 100%; border-radius: 8px; background: var(--accent-text); transform-origin: bottom;
+  transition: transform 360ms var(--spring), opacity 200ms ease-out;
+  animation: grow 420ms var(--spring) backwards; animation-delay: calc(var(--n) * 45ms);
+}
+.app .strip [data-s="stretch"] .b { height: 55%; background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent-text); }
+.app .strip [data-s="missing"] .b {
+  background: transparent; box-shadow: inset 0 0 0 2px var(--soft);
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, var(--wash) 6px 12px);
+}
+.app .strip.scrub .b { opacity: 0.45; }
+.app .strip [aria-pressed="true"] .b { opacity: 1; transform: translateY(-10px); }
+.app .readout { margin-top: 0.75rem; min-height: 3rem; font-size: 0.9375rem; color: var(--soft); }
+.app .readout b { color: var(--ink); }
+.app .readout .quote { display: block; margin-top: 0.25rem; overflow-wrap: anywhere; }
+@keyframes grow {
+  from { transform: scaleY(0.15); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .strip .b { animation: none; transition: none; }
+  .app .strip [aria-pressed="true"] .b { transform: none; outline: 2px solid var(--ink); outline-offset: 2px; }
+}
+
 /* You: controls */
 .app .yc { margin-top: 2.25rem; }
 .app .yc-note { color: var(--soft); font-size: 0.9375rem; margin-top: 0.4rem; }

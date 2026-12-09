@@ -26,7 +26,7 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 |---|---|
 | Briefing: new openings, replies, quiet applications | `GET /api/today` (`openings`, `followUpsDue`), `GET /api/tracker`, an opening's `createdAt`. Replies and agenda wait for mail and calendar. |
 | Decide: Pursue, Pass, undo | `POST /api/triage/:id` with `shortlist`, `skip`, `restore`. Later is a client-side deferral (nothing stored). |
-| The strip (covered, stretch, missing per requirement) | **Not available.** The scoring engine (`worker/src/scoring/`) is pure and needs extracted requirements plus the fact bank; no route serves either. Show the match score and summary instead and leave the strip out, or label it "not scored yet". Do not map the four `scoreBreakdown` parts to fake requirements. |
+| The strip (covered, stretch, missing per requirement) | **Built** on the decide card (`app/Strip.tsx`) from `GET /api/jobs/:id/fit`: one bar per requirement the app can match to a skill, coverage decided by the same rule the score uses, the posting's quote in the readout. Finger scrub, the hidden-switch haptic, buttons for keyboard and VoiceOver. A filtered posting shows why instead. Nothing shows until the profile is loaded and the posting is extracted. |
 | Send: confirm cover-note claims | **Not available** (needs tailoring). Ship "open the posting, then hold to mark sent", which is `PATCH /api/tracker` with `stage: applied`. |
 | Follow up and nudge | `next_followup_at` from the tracker. The nudge is a plain template filled from role and company; no AI draft. |
 | Board | `GET /api/jobs?limit=500`: each job's `triageStatus` and its application's `stage` (shortlisted, applied, recruiter, interviewing, offer, closed). |
@@ -38,7 +38,8 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 3. **Switch-over** (planned as PR 6). Done early, see State. The Scriptable widget waits for the owner to approve its Access service token.
 4. **The board** (Search). Merged.
 5. **The session plus adding a job.** Built (`app/Session.tsx`, `app/queue.ts`, `app/AddJob.tsx`; route `/session`, Start on Today, Add a job on Search). A session is a batch of five (three to decide, one to send, one follow-up, topped up from the rest), fixed when it starts. Decide shows the posting as text (two paragraphs, the rest behind "Read the whole posting") and Pass, Later, Pursue (`POST /api/triage/:id`). Send is "open the posting, then hold to mark sent" (`PATCH /api/tracker`, `stage: applied`, follow-up in seven days), with the "Sent." flood. Follow up copies a plain nudge and moves the follow-up a week on. Undo reverses the last step through the API (restore, back to shortlisted with the old follow-up, the old date); a failed write keeps the step and says why. The finish card counts decided, sent and nudged, and offers another round when more wait. No scores or strip until extraction and the fact bank exist.
-6. **Next: the board's row sheet** (job text and actions from the board, a medium detent).
+6. **The strip** on the decide card. Built (`app/Strip.tsx`), see the table above.
+6a. **Next: the board's row sheet** (job text and actions from the board, a medium detent).
 7. **You** gains its controls. Built (`app/YouControls.tsx`, `app/controls.ts`): **Scan now** (`POST /api/sources/scan`, with the plain line "Board scans are off until you turn a provider on." while no provider is on), **Run extraction** (`POST /api/extract/run`, the batch in plain words), the **job boards** (`GET /api/sources`, one switch each with `PATCH /api/sources/:id`, and each provider's state from the read-only `GET /api/sources/policy`), and **usage today** (`GET /api/usage`: the free-plan limits are marked "Not counted yet", and only board requests have a bar, against the owner's own cap). Settings are not in the app: the two fields `GET/PUT /api/settings` holds (`home_location_area`, `travel_mode`) are read by nothing yet, so a control for them would change nothing. Facts wait for the profile route.
 8. **Words pass:** the plain-word set is Decide, Pass, Later, Pursue, Send, Follow up, Nudge, covered, stretch, missing, facts, sources. Retire Record, Receipt, Review, Pursuits, Now and Hold from the docs and tests.
 9. **Milestone sign-off** (goal file, Judging) after the session and again after You: a published link, screenshots, the rubric result. Owner review of the touch feel on a real iPhone comes first.
@@ -46,7 +47,7 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 Each PR: a branch, a draft PR, a green `CI Gate`, a squash merge, the noreply author. Merging to `main` runs Release and deploys, so confirm the previous Release is green before the next merge.
 
 ## Backend work the design is waiting on (owner or a later phase; do not start unprompted)
-Discovery and extraction (phase 3), the profile and fact bank, tailoring, the Scriptable widget's service token, the Anthropic key and spend limit.
+Tailoring (the cover-note claims on the send card), the Scriptable widget's service token, the Anthropic key and spend limit.
 
 ## Waiting on the owner
 - Owner-only items: DNSSEC DS record at the registrar, the Scriptable widget's Access service token. (The first login and the backup import are done.)
