@@ -1,0 +1,26 @@
+import { GATE_ORDER, type GateId, type PostingFacts, type ScoringConfig } from './types';
+
+type GateTest = (p: PostingFacts, c: ScoringConfig) => boolean;
+
+/**
+ * Each gate returns true only on positive evidence. "Unknown" (null, empty)
+ * never drops a posting (ADR-015): a missing field is a flag, not a verdict.
+ */
+const TESTS: Record<GateId, GateTest> = {
+  clearance: (p, c) => c.dropOnClearance && p.clearanceRequired === true,
+  location: (p) => p.commuteOk === false && p.remotePolicy !== 'remote',
+  dealbreakers: (p) => p.dealbreakerHits.length > 0,
+  level_title: (p, c) => {
+    const words = p.title.toLowerCase().split(/[^a-z0-9+#]+/).filter(Boolean);
+    return c.seniorTitleTerms.some((t) => words.includes(t.toLowerCase()));
+  },
+  level_years: (p, c) => p.years.hard && p.years.min !== null && p.years.min > c.maxRequiredYears,
+  degree: (p, c) => c.dropOnRequiredDegree && p.degreeRequired === true,
+  pay: (p, c) =>
+    p.comp.commissionOnly || (p.comp.baseMin !== null && p.comp.baseMin < c.baseFloor),
+};
+
+/** Every gate that fires, in the fixed GATE_ORDER. */
+export function runGates(p: PostingFacts, c: ScoringConfig): GateId[] {
+  return GATE_ORDER.filter((id) => TESTS[id](p, c));
+}

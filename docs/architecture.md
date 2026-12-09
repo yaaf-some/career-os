@@ -17,6 +17,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 | Worker API | `worker/src` | Hono; `createApp()` is dependency-injected so tests run under plain Node |
 | Access verification | `worker/src/access.ts` | `jose`; cached JWKS; fail closed |
 | Security headers | `worker/src/security.ts` | CSP, HSTS, etc. on every response |
+| Scoring engine | `worker/src/scoring` | Pure: gates, then a four-part integer rubric (35/25/25/15), `ENGINE_VERSION` pinned by a golden-set test (`worker/test/scoring`, synthetic data only). Not wired to a route yet |
 | Schema | `worker/migrations` | Numbered, append-only SQL |
 | Web app | `web/` | React 19, TanStack Router/Query; built to `web/dist` |
 | Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, null SPF and DMARC) |
