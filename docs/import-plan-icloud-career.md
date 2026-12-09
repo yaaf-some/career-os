@@ -8,7 +8,18 @@ An earlier local pipeline (Python scripts, markdown data, a SQLite database) alr
 - **Data:** a fact bank where every CV bullet must cite a fact; a profile (identity, skills in tiers, targeting rules, experience, projects); company write-ups; per-job application folders (tailored CV, cover letter, fit table, selection notes); a board snapshot; a list of about 80 job boards.
 
 ## State of the data (found 2026-12-09)
-The live SQLite database no longer exists (its folder was removed with the old runner). The copies in iCloud are empty. Recoverable: the board snapshot (stages and scores at 2026-12-08), company write-ups, application folders, the fact bank and profile. **Owner action:** check Time Machine or any backup for the old database. If it cannot be found, the job table is rebuilt by rescanning, and only scores, stages and notes of the old rows are lost; the snapshot and application folders cover the shortlisted ones.
+There are two earlier job universes, not one:
+
+1. **The Python pipeline's database** no longer exists (its folder was removed with the old runner) and the copies in iCloud are empty. Recoverable: the board snapshot (stages and scores at 2026-12-08), company write-ups, application folders, the fact bank and profile. Its jobs are rebuilt by rescanning.
+2. **The earlier Rust app's database** survives in the owner's nightly backups (SQLite, a SQLx migration history, a Litestream footprint; the latest backup is 2026-12-09). Aggregate shape, no values: about 200 jobs discovered between 2026-11-28 and 2026-12-07, nearly all with full posting text; one fit result per job in the ADR-015 shape (facts id, config hash, engine version); 56 enabled board sources (Greenhouse, Ashby, Lever and one other provider); a handful of applications and events; one profile document and one rule set; AI usage events with task, model and prompt version.
+
+About half of the Python shortlist's companies also appear in the Rust database, so the two overlap partly and must be merged by canonical key, not concatenated.
+
+### From the Rust backup: import, recompute, or leave behind
+- **Import:** jobs with their full posting text (saves refetching), applications and their events, the board sources, the profile document and rule set, and AI usage events as history.
+- **Recompute, do not import:** fit results. The new engine reruns them from the imported jobs and facts, and the stored results become a regression comparison set (same engine version means same answer).
+- **Leave behind (never import):** integration configuration (it can hold tokens), passkeys and push subscriptions (tied to the old app's origin and useless to the new one), mail threads, calendar events and email drafts (personal mail and schedule data the new product does not need). Rotate any credential that sat in the old integration configuration.
+- Work on a copy of the backup, opened read-only; never write into the backups folder.
 
 ## What goes where
 | Kind | Destination | In git? |
@@ -48,6 +59,7 @@ The live SQLite database no longer exists (its folder was removed with the old r
 5. **Owner:** review the import, then retire the iCloud folder to an archive.
 
 ## Open questions
-- Is any backup of the old database available?
+- ~~Is any backup of the old database available?~~ Yes: the Rust app's nightly backups (see above). The Python pipeline's database stays unrecovered.
+- Which credentials lived in the old integration configuration? Rotate them.
 - Which old open-questions entries still block fact-bank bullets? They carry over as gaps.
 - Reminders and daily review: replace with an in-app digest and, later, web push.
