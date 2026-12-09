@@ -1,15 +1,15 @@
 /**
- * The rebuild's twelve accents. Each one's button text must read on its fill and its
- * text tone must read on the ground, both at 4.5:1 (WCAG 2.2 AA), and the ink must
- * read on the tint that marks the current place. The colours are parsed out of
- * rebuild.css, so a new accent cannot ship without passing.
+ * The twelve accents. Each one's button text must read on its fill and its text tone
+ * must read on the ground, both at 4.5:1 (WCAG 2.2 AA), and the ink must read on the
+ * tint that marks the current place. The colours are parsed out of app.css, so a new
+ * accent cannot ship without passing.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ACCENTS } from '@/rebuild/accents';
+import { ACCENTS } from '@/app/accents';
 
-const css = readFileSync(join(process.cwd(), 'src/rebuild/rebuild.css'), 'utf8');
+const css = readFileSync(join(process.cwd(), 'src/app/app.css'), 'utf8');
 
 type Rgb = [number, number, number];
 
@@ -37,7 +37,7 @@ const contrast = (x: Rgb, y: Rgb) => {
 /** A token's value as linear sRGB: an `oklch()` literal, or a `var()` of a base token. */
 function color(token: string): Rgb {
   const match = css.match(new RegExp(`${token}: (oklch\\([^)]*\\)|var\\(--[\\w-]+\\))`));
-  if (!match) throw new Error(`no ${token} in rebuild.css`);
+  if (!match) throw new Error(`no ${token} in app.css`);
   const value = match[1];
   const ref = value.match(/^var\((--[\w-]+)\)$/);
   if (ref) return color(ref[1]);
@@ -45,12 +45,13 @@ function color(token: string): Rgb {
   return oklchToLinear(l, c, h);
 }
 
-describe('rebuild accents', () => {
+describe('accents', () => {
   const ground = color('--ground');
   const ink = color('--ink');
 
-  it('has twelve accents', () => {
+  it('has twelve accents, eleven mapped through data-accent', () => {
     expect(ACCENTS).toHaveLength(12);
+    expect(css.match(/\.app\[data-accent="[a-z]+"\]/g)).toHaveLength(11);
   });
 
   it.each(ACCENTS.map((a) => a.id))('%s: button text, text tone and current-place tint all read', (id) => {
@@ -61,8 +62,8 @@ describe('rebuild accents', () => {
 
   it.each(ACCENTS.map((a) => a.id))('%s: has its palette and its data-accent mapping', (id) => {
     for (const part of ['', '-on', '-text', '-tint']) expect(css).toContain(`--c-${id}${part}:`);
-    // Cobalt is the default on .rb itself; every other accent maps through data-accent.
-    if (id !== 'cobalt') expect(css).toContain(`.rb[data-accent="${id}"]`);
+    // Cobalt is the default on .app itself; every other accent maps through data-accent.
+    if (id !== 'cobalt') expect(css).toContain(`.app[data-accent="${id}"]`);
   });
 
   it('keeps the body text readable on the ground', () => {

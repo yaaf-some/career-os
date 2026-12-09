@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useTodayQuery, useTrackerQuery } from '@/api/queries';
+import { useToday, useTracker } from '@/api/api';
 import { buildBriefing, headline } from './briefing';
 import { ScreenHead } from './Shell';
 
@@ -8,8 +8,8 @@ import { ScreenHead } from './Shell';
  * shown that the API did not return; replies and the agenda wait for mail and calendar.
  */
 export function TodayPage() {
-  const today = useTodayQuery();
-  const tracker = useTrackerQuery();
+  const today = useToday();
+  const tracker = useTracker();
 
   if (today.isPending || tracker.isPending) {
     return (

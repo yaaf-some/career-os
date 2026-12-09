@@ -1,13 +1,13 @@
 /** The briefing's logic: what needs the owner, in plain words, from what the API returned. */
 import { describe, expect, it } from 'vitest';
-import { buildBriefing, countWord, headline, timeEstimate } from '@/rebuild/briefing';
-import { EMPTY_TODAY, EMPTY_TRACKER, entry, job } from './rebuildHarness';
+import { buildBriefing, countWord, headline, timeEstimate } from '@/app/briefing';
+import { application as entry, EMPTY_TODAY, EMPTY_TRACKER, opening as job } from './harness';
 
 const NOW = new Date('2026-12-09T10:00:00Z');
 const followUp = (company: string, dueAt: string) => ({
   jobId: company,
   company,
-  role: 'Support Engineer',
+  title: 'Support Engineer',
   dueAt,
   overdue: new Date(dueAt) < NOW,
   stage: 'applied' as const,
@@ -19,12 +19,12 @@ describe('buildBriefing', () => {
   });
 
   it('lists openings to decide with the match, and names at most two', () => {
-    const topMatches = [
-      job({ id: 'a', title: 'Platform Engineer', company: 'Example Cloud', matchScore: 82 }),
+    const openings = [
+      job({ id: 'a', title: 'Platform Engineer', company: 'Example Cloud', matchScore: 82.4 }),
       job({ id: 'b', title: 'Support Engineer', company: 'Sample Systems', matchScore: null }),
       job({ id: 'c', title: 'Cloud Support', company: 'Mock Networks' }),
     ];
-    const { lines, total } = buildBriefing({ ...EMPTY_TODAY, topMatches }, EMPTY_TRACKER, NOW);
+    const { lines, total } = buildBriefing({ ...EMPTY_TODAY, openings }, EMPTY_TRACKER, NOW);
     expect(total).toBe(3);
     expect(lines).toEqual([
       {
@@ -36,16 +36,16 @@ describe('buildBriefing', () => {
   });
 
   it('says one opening in the singular', () => {
-    const { lines } = buildBriefing({ ...EMPTY_TODAY, topMatches: [job()] }, EMPTY_TRACKER, NOW);
+    const { lines } = buildBriefing({ ...EMPTY_TODAY, openings: [job()] }, EMPTY_TRACKER, NOW);
     expect(lines[0].title).toBe('One new opening to decide');
   });
 
   it('counts only shortlisted applications as ones to send', () => {
     const tracker = {
       entries: [
-        entry({ jobId: '1', stage: 'saved', title: 'Cloud Engineer', company: 'Fixture Labs' }),
+        entry({ jobId: '1', stage: 'shortlisted', title: 'Cloud Engineer', company: 'Fixture Labs' }),
         entry({ jobId: '2', stage: 'applied' }),
-        entry({ jobId: '3', stage: 'interview' }),
+        entry({ jobId: '3', stage: 'interviewing' }),
       ],
     };
     const { lines, total } = buildBriefing(EMPTY_TODAY, tracker, NOW);
@@ -71,7 +71,7 @@ describe('buildBriefing', () => {
 
   it('puts the lines in the order decide, send, follow up, and totals them', () => {
     const { lines, total } = buildBriefing(
-      { ...EMPTY_TODAY, topMatches: [job()], followUpsDue: [followUp('Mock Networks', '2026-12-08T08:00:00Z')] },
+      { ...EMPTY_TODAY, openings: [job()], followUpsDue: [followUp('Mock Networks', '2026-12-08T08:00:00Z')] },
       { entries: [entry()] },
       NOW,
     );

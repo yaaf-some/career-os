@@ -1,10 +1,10 @@
-/** The phone-first rebuild's shell: routes, the bottom bar, the You sheet and the accent. */
+/** The shell: the bottom bar, the You sheet and the accent. */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACCENT_KEY, DEFAULT_ACCENT, readAccent } from '@/rebuild/accents';
-import { openRebuild } from './rebuildHarness';
+import { ACCENT_KEY, DEFAULT_ACCENT, readAccent } from '@/app/accents';
+import { openApp } from './harness';
 
-const open = async (href: string) => (await openRebuild(href)).router;
+const open = async (href: string) => (await openApp(href)).router;
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -12,11 +12,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('rebuild shell', () => {
+describe('shell', () => {
   it('is the app at /, with its own root', async () => {
     await open('/');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'All clear.');
-    expect(document.querySelector('.rb')).not.toBeNull();
+    expect(document.querySelector('.app')).not.toBeNull();
   });
 
   it('marks the current place in the bottom bar and moves between places', async () => {
@@ -60,7 +60,7 @@ describe('accent', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'You' }));
     const group = await screen.findByRole('group', { name: 'Accent colour' });
     expect(group.querySelectorAll('button')).toHaveLength(12);
-    expect(document.querySelector('.rb')?.getAttribute('data-accent')).toBe(DEFAULT_ACCENT);
+    expect(document.querySelector('.app')?.getAttribute('data-accent')).toBe(DEFAULT_ACCENT);
     expect(screen.getByRole('button', { name: 'Cobalt' }).getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -68,7 +68,7 @@ describe('accent', () => {
     await open('/');
     fireEvent.click(await screen.findByRole('button', { name: 'You' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Red' }));
-    expect(document.querySelector('.rb')?.getAttribute('data-accent')).toBe('red');
+    expect(document.querySelector('.app')?.getAttribute('data-accent')).toBe('red');
     expect(screen.getByRole('button', { name: 'Red' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Cobalt' }).getAttribute('aria-pressed')).toBe('false');
     expect(localStorage.getItem(ACCENT_KEY)).toBe('red');
@@ -78,7 +78,7 @@ describe('accent', () => {
     localStorage.setItem(ACCENT_KEY, 'plum');
     await open('/');
     await screen.findByRole('heading', { level: 1 });
-    expect(document.querySelector('.rb')?.getAttribute('data-accent')).toBe('plum');
+    expect(document.querySelector('.app')?.getAttribute('data-accent')).toBe('plum');
   });
 
   it('falls back to the default for an unknown saved value', () => {

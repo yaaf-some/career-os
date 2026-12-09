@@ -45,7 +45,7 @@ Design for the 10 ms CPU limit: Cron dispatches one Queues message per source, c
 Layout, extractable later: `.claude/rules/` (path-scoped), `.claude/skills/` (verify-worker, verify-web, new-adr, docs-drift, pr-open via REST), `.claude/agents/` (a read-only reviewer on Haiku), `docs/agentops/`, and agent runbooks (session start, PR flow, failure playbook). Review the existing `.claude/settings.json` and hooks first and extend them. A docs-drift CI check keeps docs true. A weekly workflow collects release and status feeds and opens an issue (no LLM). Owner: adding feed hosts to the cloud environment's network allowlist, and creating any scheduled task.
 
 ## Track 6: Frontend and zero trust
-Keep React and Vite (Base UI left with the old screens on 2026-12-09; `boot.js` too); add a JavaScript budget in CI. Undo over confirm for triage; keyboard first with a non-drag alternative for every swipe (WCAG 2.5.7). Passkey step-up for sending. Move `boot.js` behind a hash or nonce, then a strict CSP, then Permissions-Policy and COOP; Trusted Types only after a DOM-sink audit. axe and Playwright keyboard tests in CI.
+React, Vite and plain CSS (2026-12-09: the earlier app and its libraries are gone); add a JavaScript budget in CI. Undo over confirm for triage; keyboard first with a non-drag alternative for every swipe (WCAG 2.5.7). Passkey step-up for sending. Trusted Types only after a DOM-sink audit. axe and Playwright keyboard tests in CI.
 
 ## Owner-only steps (for reference)
 - Registrar: publish the DNSSEC DS record from the first apply.

@@ -13,7 +13,8 @@ describe('tracker', () => {
     const id = await shortlisted(c);
     const { json } = await c.get('/api/tracker');
     expect(json.entries).toHaveLength(1);
-    expect(json.entries[0]).toMatchObject({ jobId: id, company: 'Acme', stage: 'shortlisted', notes: '', threadCount: 0 });
+    expect(json.entries[0]).toMatchObject({ jobId: id, company: 'Acme', stage: 'shortlisted', notes: '' });
+    expect(json.entries[0]).not.toHaveProperty('threadCount');
   });
 
   it('moves stage, stamps applied_at once, and records the transition', async () => {
@@ -47,10 +48,21 @@ describe('tracker', () => {
     await c.patch('/api/tracker', { jobId: id, nextFollowUpAt: '2020-01-01T00:00:00Z' });
     const { json } = await c.get('/api/today');
     expect(json.followUpsDue).toEqual([
-      expect.objectContaining({ jobId: id, company: 'Acme', role: 'SRE', overdue: true }),
+      expect.objectContaining({ jobId: id, company: 'Acme', title: 'SRE', overdue: true }),
     ]);
-    expect(json.unreadReplies).toEqual([]);
+    // Only what the app reads: no placeholders for mail or calendar.
+    expect(Object.keys(json).sort()).toEqual(['date', 'followUpsDue', 'openings']);
     expect(json.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('lists openings waiting for a decision, best match first', async () => {
+    const c = await makeClient();
+    await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'Platform Engineer', company: 'Acme' });
+    const { json } = await c.get('/api/today');
+    expect(json.openings).toEqual([
+      expect.objectContaining({ title: 'Platform Engineer', company: 'Acme', matchScore: null }),
+    ]);
+    expect(Object.keys(json.openings[0]).sort()).toEqual(['company', 'createdAt', 'id', 'location', 'matchScore', 'title', 'url']);
   });
 });
 
