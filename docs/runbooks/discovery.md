@@ -1,0 +1,45 @@
+# Discovery: enable a provider, read a run, pause it
+
+Discovery pulls new postings from public job-board APIs into the board as `pending_triage` (ADR-025). It is **off** until you open a provider. Nothing here names a company or a board; the boards are yours, in the `sources` table.
+
+## What is on by default
+Migration `0006_discovery` adds one policy row per provider (`greenhouse`, `lever`, `ashby`, board `''`), with `enabled = 0` and `terms_status = 'unclear'`. Until a row says `enabled = 1` **and** `terms_status = 'read'`, no source for that provider is queued or fetched. The database refuses `terms_status = 'forbidden'` together with `enabled = 1`.
+
+## 1. Read the terms, then open a provider (owner step)
+Discovery reads only what a provider's terms allow. Before enabling a provider:
+
+1. Open the provider's public job-board API docs and its terms of use. The attribution URL for each row is in `source_policy.attribution`.
+2. Confirm that automated reading of the public job-board API is allowed. If it is not, or you cannot tell, leave the row disabled. Pasting postings by hand is always allowed.
+3. Record the date you read the terms, then set the row. From the database console (`cf d1 query` or `wrangler d1 execute career-os --remote --command "..."`), with a `WHERE` on the provider only:
+
+   ```sql
+   UPDATE source_policy SET terms_status = 'read', enabled = 1, daily_cap = 200 WHERE provider = 'greenhouse' AND board = '';
+   ```
+
+   Change the provider name for Lever or Ashby. Each change is a production write, so it needs your go-ahead, and it is not a code change.
+
+To close a provider again, set `enabled = 0` (or `terms_status = 'unclear'`). Queued tasks for it then fail at their next claim without a fetch.
+
+## 2. Enable a source
+A source is scanned only when its own row is enabled too. Add it in the app (`POST /api/sources`) with its provider and careers link, or flip it in the Sources list (`PATCH /api/sources/:id`). Use the provider's own board link. Nothing is fetched until the next tick.
+
+## 3. Scan now
+"Scan now" (`POST /api/sources/scan`, optional `source_id`) queues a high-priority scan for every readable source, or for one. It returns `202 {queued, status}` at once; the scan runs on the next 15-minute tick. Queueing a source that is already queued adds nothing.
+
+## 4. Read a run
+- **Sync runs:** `GET /api/sync-runs` lists `run_type = 'discovery'` with `status` (`running`, `succeeded`, `partial`, `failed`), the counts `items_fetched`, `items_ingested`, `items_filtered` and `items_errored`, and `error_message`. A `failed` run with `rate limited (HTTP 429); backing off` is not an error to fix: the next attempt waits for the server's `Retry-After`. `blocked (HTTP 403)` means the provider refused the request; the task is closed and is not retried.
+- **Per source:** `GET /api/sources` shows `last_scanned_at` and `last_error` (`rate limited`, `HTTP 403`, `some postings could not be read`).
+- **Queue:** `SELECT state, count(*) FROM fetch_tasks GROUP BY state` shows what is queued, leased, done or failed. A task `queued` with a `lease_expires_at` in the future is waiting out a back-off.
+- **Usage:** `SELECT metric, value FROM usage_daily WHERE day = date('now') AND metric LIKE 'fetch.%'` shows today's requests per provider, against `daily_cap`.
+- **Logs:** the Worker logs one `discovery_task` line per task with counts and status only: no URLs, no posting text.
+
+## 5. Pause discovery
+- Pause everything: `UPDATE source_policy SET enabled = 0;` The daily enqueue and the ticks then queue and fetch nothing. Queued tasks fail at their next claim.
+- Pause one source: flip it off in the Sources list.
+- Stop a runaway: `UPDATE source_policy SET daily_cap = 0;` makes each provider defer its tasks to the next UTC midnight.
+
+## Limits
+- One task per 15-minute tick, at most 18 postings written per task, one detail call per Greenhouse posting. A board with more new postings is finished over later ticks.
+- Lever lists are requested with `limit=100`. A board with more than 100 postings is truncated until pagination is added.
+- Ashby's public API includes descriptions in the list, so the list response is larger; it is read with the same size cap.
+- Change detection for Lever uses the title, location, workplace type and description length, because Lever's list has no documented update time. A text-only edit that keeps the length is not seen until something else changes.

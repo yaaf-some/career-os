@@ -5,7 +5,7 @@
 ```
 Browser ─► Cloudflare edge ─► WAF rate limit ─► Access ─► Worker ─► D1
                                   (zone rules)   (owner)   │  ├─► static assets (web/dist)
-                                                           │  └─► Workers AI / Cron (phase 3)
+                                                           │  └─► Cron: discovery (queue in D1); Workers AI (phase 3)
 ```
 
 One Worker, one database, one hostname. `run_worker_first` routes every request, assets included, through the Worker so that identity is verified once, in one place, for everything.
@@ -17,6 +17,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 | Worker API | `worker/src` | Hono; `createApp()` is dependency-injected so tests run under plain Node |
 | Access verification | `worker/src/access.ts` | `jose`; cached JWKS; fail closed |
 | Security headers | `worker/src/security.ts` | CSP, HSTS, etc. on every response |
+| Discovery | `worker/src/discovery` | Cron-driven board scans of public job-board APIs (ADR-025); queue in `fetch_tasks`; see "Discovery" below |
 | Scoring engine | `worker/src/scoring` | Pure: gates, then a four-part integer rubric (35/25/25/15), `ENGINE_VERSION` pinned by a golden-set test (`worker/test/scoring`, synthetic data only). Not wired to a route yet |
 | Schema | `worker/migrations` | Numbered, forward-only SQL: 0001 baseline, then 0002-0005 for the ADR-024 model (signals, fit results, fact bank, documents, collection and operations). Tests include a drill that migrates a database already holding data |
 | Web app | `web/` | React 19, TanStack Router/Query; built to `web/dist` |
@@ -42,16 +43,38 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application, and restore (the undo) removes it again while it is untouched (still shortlisted, never applied, no follow-up, no notes) |
 | `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes. Moving back to `shortlisted` (undoing a send) clears `applied_at` |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
+| `POST /api/sources/scan` | "Scan now": queues high-priority scans, for all readable sources or one `source_id`; returns `202 {queued, status}` (the scan itself runs on the cron ticks) |
 | `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |
 | `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, the best five `openings` and `openingsTotal`); run history |
 | `GET /api/jobs/:id/signals` | Read-only. The job's role family, its code-extracted signals (`kind`, verbatim `phrase`, `charOffset`) and its requirements (`level`, `skill`, `years`, verbatim `quote`, `charOffset`), plus the extraction state (`extraction`, null until a run has seen the job) |
 | `POST /api/extract/run` | Owner-triggered extraction batch, at most 20 postings (`{limit?}`). Returns the run summary (counts, dropped items, model calls, and `stoppedFor` when the budget, the kill switch or a missing AI binding stopped the model step). Audited as `extract.run` |
 
-Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. `POST /api/sources/scan` returns 501 until discovery (phase 3). Routes for tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
+Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. Routes for tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
+
+## Discovery (ADR-025)
+
+Two Cron Triggers (`worker/wrangler.jsonc`, `triggers.crons`) call one function, `runDiscoveryTick` in `worker/src/discovery/index.ts`, from the Worker's `scheduled` export:
+
+1. **Daily, `0 6 * * *` UTC:** enqueue one `board_scan` task per due source (not scanned in the last 23 hours). One `INSERT ... SELECT`, so it costs a fixed number of queries whatever the source count.
+2. **Every 15 minutes, `*/15 * * * *`:** claim one task (lowest lease first, highest priority first) and process it.
+
+The queue is the `fetch_tasks` table (lease in `lease_expires_at`, `attempts`, `state`, `priority`). A claim is a conditional update, so an expired lease is reclaimable and a live one is not. "Scan now" enqueues at priority 10, so it runs before the daily tasks.
+
+**Policy gate.** A source is queued or fetched only when its `sources` row is enabled and its provider-level `source_policy` row (board `''`) is enabled with `terms_status = 'read'`. The gate is checked again when a task runs. Migration `0006` ships all three providers (Greenhouse, Lever, Ashby) disabled and `unclear`.
+
+**Per tick.** One list call, then at most 18 new or changed postings are written, each with at most one detail call (Greenhouse only; Lever and Ashby return descriptions in the list). A board with more work is re-queued two minutes later. The bound keeps one tick under D1's 50-query budget. Unchanged postings are skipped by a SHA-256 of the posting id and a change key; a changed Greenhouse posting is found by `updated_at`.
+
+**Writes.** A new posting becomes a `jobs` row with `source_type = 'ats_board'`, `source_id` = the source, `triage_status = 'pending_triage'`, and a `created` `job_events` row. An existing job whose canonical key matches but is not discovery-sourced is never overwritten.
+
+**Client.** `career-os-discovery/1.0`, GET only, redirects not followed, 10-second timeout, an 8 MiB body cap read while streaming, and the fixed API hosts (the board token is validated and path-encoded). A 429 backs off for `Retry-After` (clamped to 1 minute to 1 hour), a 401, 403 or 404 is recorded and never retried, and other faults retry with backoff up to three attempts.
+
+**Records.** Each task writes a `sync_runs` row (`run_type = 'discovery'`, counts and status, the provider in `meta_json`, no board names and no posting text) and `usage_daily` counters (`requests`, `rows_written`, `fetch.<provider>`, which also drives the per-provider `daily_cap`).
+
+Runbook: [`runbooks/discovery.md`](runbooks/discovery.md).
 
 ### Extraction flow (`worker/src/extract/`)
 
-Run by `runExtraction(env, {limit})`. No `scheduled` handler calls it yet: the Cron wiring is pending.
+Run by `runExtraction(env, {limit})` from `POST /api/extract/run` only. The `scheduled` handler does not call it: it goes on Cron once the `docs/trust.md` §2 posting guard runs on this path.
 
 1. **Pick.** Up to 20 jobs with posting text and no `extraction_runs` row at the current `EXTRACT_ENGINE_VERSION`, or still at `signals` (their model step was skipped).
 2. **Signals and role family (code, no model).** `signals.ts` matches patterns over the raw posting (demo, proof of concept, discovery calls, presentations, travel percentage, quota, on-call, runbooks, agent wording, years of experience, degree wording, work authorisation, clearance, workplace, pay range), at most 3 matches per kind. Each row stores the verbatim phrase and its offset into `jobs.jd_text`. Role family is `customer_facing` when the title names a sub-family, else `platform`.

@@ -1,0 +1,30 @@
+[
+  {
+    "id": "5f1c2a7e-0000-4000-8000-000000000001",
+    "text": "Cloud Support Engineer",
+    "categories": {
+      "location": "Example City, ST",
+      "team": "Support",
+      "commitment": "Full-time"
+    },
+    "country": "US",
+    "workplaceType": "hybrid",
+    "hostedUrl": "https://jobs.lever.co/example-cloud/5f1c2a7e-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.lever.co/example-cloud/5f1c2a7e-0000-4000-8000-000000000001/apply",
+    "createdAt": 1764500000000,
+    "descriptionPlain": "Help customers run Example Cloud workloads. Kubernetes and Terraform."
+  },
+  {
+    "id": "5f1c2a7e-0000-4000-8000-000000000002",
+    "text": "Solutions Architect",
+    "categories": {
+      "location": "Remote",
+      "team": "Sales",
+      "commitment": "Full-time"
+    },
+    "workplaceType": "remote",
+    "hostedUrl": "https://jobs.lever.co/example-cloud/5f1c2a7e-0000-4000-8000-000000000002",
+    "createdAt": 1764600000000,
+    "descriptionPlain": "Design architectures with customers."
+  }
+]
