@@ -5,6 +5,8 @@ and `tokenContrast.test.ts`, which run in `npm test`.
 
 The direction itself is in `docs/design/` (tactile: Apple, Craft, Arc).
 
+> **Two contracts while the rebuild lands.** The numbered rules below govern the live screens. The phone-first rebuild under `web/src/rebuild/` (served at `/next` until it replaces them; see `docs/design/handoff.md`) follows the section "Rebuild contract" at the end of this file instead. When the rebuild takes over `/`, the old rules and `uiContract.test.ts` are removed and the rebuild contract becomes the contract.
+
 
 1. **Tokens only.** Colors, radii, elevation and type come from the semantic tokens in `web/src/index.css` (`--bg-frame`, `--bg-canvas`, `--bg-surface`, `--bg-raised`, `--bg-glass`, `--border-hairline`, `--border-control`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent`, `--accent-strong`, status, stage and hue tokens), used through their Tailwind utilities (`bg-surface`, `text-muted`, `shadow-card`). No raw hex, `rgb()`, Tailwind palette colors (`bg-red-500`, `text-white`) or `-[var(--…)]` classes in `.ts`/`.tsx`. Inline `style` may reference a token with `var(--…)`.
 2. **Tinted frame, neutral content, a chosen accent.** The frame (sidebar, phone backdrop) and the desktop canvas carry a light `color-mix` tint of the accent; cards and reading surfaces stay neutral. The accent is one of five presets (Cobalt by default, Terracotta, Sage, Plum, Graphite) set by `data-accent` on `<html>`, applied before paint by `web/public/boot.js`; there is no free colour picker. Light and dark come from `light-dark()` in one place. Accent text and the primary button use `--accent-strong`; `--accent` is for fills, focus rings, icons and the tint. Accent marks only the one primary action, the current nav item, selection, focus and links. Green, amber and red mean a real status; stage hues appear only on stage markers; everything else is neutral.
@@ -16,11 +18,19 @@ The direction itself is in `docs/design/` (tactile: Apple, Craft, Arc).
 8. **Enforced by tests.** `web/src/__tests__/uiContract.test.ts` (including must-catch samples for each banned neighbour) and `tokenContrast.test.ts` (every preset × scheme, tints mixed in oklab) run in `npm test`. For visual changes, also walk the manual checklist in the change's plan: the touched pages in light and dark, on desktop and on a real iPhone (installed PWA).
 9. **Modern Web Guidance (optional):** Recommended when introducing complex new web platform APIs (Web Push, View Transitions, rich editors, etc.), not required as a ritual on routine or small web PRs.
 
-## Browser Policy
+## Rebuild contract (`web/src/rebuild/`)
 
-- Baseline **Newly Available** features are allowed when they are feature-detected (`@supports`, `CSS.supports`, `'x' in window`) and degrade gracefully.
-- No polyfills.
-- Everything must work on **current iOS Safari**, including the installed PWA.
+For the phone-first rebuild. The direction and rubric are in `docs/design/rebuild-goal.md`; this is what the code must hold.
+
+1. **Scope.** Components in `web/src/rebuild/`; styles in `rebuild.css`, every rule under `.rb` (the shell's root) so nothing leaks into the live screens.
+2. **Colour lives in the stylesheet.** The base tokens and the `--c-*` palette are defined once in `rebuild.css`. TypeScript never writes a colour; inline `style` may only reference a token with `var(--…)`.
+3. **One accent, the owner's choice of twelve.** Cobalt, Ultraviolet, Emerald, Tangerine, Chartreuse, Sky, Red, Rose, Teal, Gold, Plum and Graphite. It is picked in You, kept on the device (`career-os-rb-accent`) and applied as `data-accent` on `.rb`. Each accent has a fill, the ink for text on it, a text tone for use on the ground, and a tint. `rebuildAccents.test.ts` parses the stylesheet and holds every accent to 4.5:1 for button text on the fill, the text tone on the ground, and the ink on the tint; adding an accent without passing fails CI.
+4. **Type.** One self-hosted display face for titles and large numerals (Rethink Sans, SIL Open Font License; the file and its licence are in `web/public/fonts/`), the system font for body. No font CDN. Sentence-case labels, plain words, no invented terms.
+5. **Depth: flat at rest, alive on touch.** No cast shadows and no frosted glass. Pressable things sit on a 4px edge (the accent's deep shade under the primary button, light grey under the rest), sink onto it when pressed (about 60 ms) and spring back on release. Selected things rise. The edge is a shadow with no blur, never a blurred one.
+6. **Motion.** Springs are `linear()` curves; repeated actions stay near-instant. `prefers-reduced-motion` turns every movement into an instant state change, written per rule.
+7. **Touch and focus.** Targets are at least 44 px, spacing is on the 4px scale, the focus ring is 3px and in the ink colour, and nothing overflows horizontally.
+8. **Sheets** are the native `<dialog>`: one at a time, closed by Close, Escape, a tap outside (`closedby` has not shipped in Safari, so the click is handled in code) or a downward drag on the grabber; focus lands on the title; the page behind does not scroll.
+9. **Verification.** `rebuild*.test.ts(x)` in `npm test`; a WebKit run at iPhone 15 Pro and Pro Max sizes (the pattern in `docs/design/prototype/checks/`); Hallmark `sloplint` on `rebuild.css` with 0 FAIL and 0 REFLEX.
 
 ## Browser Policy
 

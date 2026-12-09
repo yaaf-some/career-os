@@ -7,8 +7,11 @@ import {
   useCanGoBack,
   useNavigate,
   useRouter,
+  useRouterState,
 } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
+import { SearchPage, TodayPage } from '@/rebuild/pages';
+import { Shell } from '@/rebuild/Shell';
 import { Button, Empty } from '@/components/ui';
 import { FilesView } from '@/features/profile/FilesView';
 import { JobPage } from '@/features/job/JobPage';
@@ -21,6 +24,10 @@ import { SourcesView } from '@/features/sources/SourcesView';
 import { TodayView } from '@/features/today/TodayView';
 
 function RootLayout() {
+  // The phone-first rebuild (docs/design/handoff.md) lives under /next with its own shell,
+  // beside the live screens, until it replaces them.
+  const rebuild = useRouterState({ select: (s) => s.location.pathname.startsWith('/next') });
+  if (rebuild) return <Outlet />;
   return (
     <AppShell>
       <Outlet />
@@ -149,6 +156,10 @@ const settingsRoute = createRoute({
   },
 });
 
+const nextRoute = createRoute({ getParentRoute: () => rootRoute, path: '/next', component: Shell });
+const nextTodayRoute = createRoute({ getParentRoute: () => nextRoute, path: '/', component: TodayPage });
+const nextSearchRoute = createRoute({ getParentRoute: () => nextRoute, path: '/search', component: SearchPage });
+
 /** Old addresses (installed-PWA bookmarks, saved links) keep working. */
 const moved = (path: string, to: '/' | '/new' | '/profile' | '/saved', search?: { view: 'pipeline' }) =>
   createRoute({
@@ -176,6 +187,7 @@ export const routeTree = rootRoute.addChildren([
   profileRoute,
   sourcesRoute,
   settingsRoute,
+  nextRoute.addChildren([nextTodayRoute, nextSearchRoute]),
   ...movedRoutes,
 ]);
 
