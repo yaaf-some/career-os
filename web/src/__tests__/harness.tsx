@@ -3,7 +3,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { vi } from 'vitest';
-import { api, type Application, type Job, type JobList, type Opening, type Today, type Tracker } from '@/api/api';
+import {
+  api,
+  type Application,
+  type Job,
+  type JobDetail,
+  type JobList,
+  type JobRecord,
+  type Opening,
+  type Today,
+  type Tracker,
+} from '@/api/api';
 import { routeTree } from '@/routes/router';
 
 export const opening = (over: Partial<Opening> = {}): Opening => ({
@@ -48,6 +58,12 @@ export const job = (over: Partial<Job> = {}): Job => ({
   ...over,
 });
 
+/** A single-job read: the job with posting text, and its application if given. */
+export const detail = (over: Partial<JobRecord> = {}, application: JobDetail['application'] = null): JobDetail => {
+  const { stage: _stage, nextFollowUpAt: _next, ...rest } = job();
+  return { job: { ...rest, description: 'First paragraph of the posting.\n\nSecond paragraph.', ...over }, application };
+};
+
 export const EMPTY_TODAY: Today = { date: '2026-12-09', followUpsDue: [], openings: [], openingsTotal: 0 };
 export const EMPTY_TRACKER: Tracker = { entries: [] };
 
@@ -57,6 +73,8 @@ interface Data {
   jobs?: JobList | Promise<JobList>;
   /** Make the first jobs call fail with this error. */
   jobsError?: Error;
+  /** What `GET /api/jobs/:id` answers; by default a job with that id and two paragraphs of text. */
+  detail?: (id: string) => JobDetail;
   /** Make the first Today call fail with this error. */
   todayError?: Error;
 }
@@ -71,6 +89,7 @@ export async function openApp(href: string, data: Data = {}) {
   const tracker = vi.spyOn(api, 'tracker').mockImplementation(() => Promise.resolve(data.tracker ?? EMPTY_TRACKER));
   const jobs = vi.spyOn(api, 'jobs').mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
   if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
+  vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(data.detail?.(id) ?? detail({ id })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();

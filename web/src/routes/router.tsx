@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
-import { SearchPage, TodayPage } from '@/app/pages';
+import { SearchPage, SessionPage, TodayPage } from '@/app/pages';
 import { Shell } from '@/app/Shell';
 
 function NotFound() {
@@ -24,6 +24,8 @@ const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFou
 const shellRoute = createRoute({ getParentRoute: () => rootRoute, id: 'shell', component: Shell });
 const todayRoute = createRoute({ getParentRoute: () => shellRoute, path: '/', component: TodayPage });
 const searchRoute = createRoute({ getParentRoute: () => shellRoute, path: '/search', component: SearchPage });
+/** The session runs inside the shell (accent, You sheet) but hides the bottom bar while it runs. */
+const sessionRoute = createRoute({ getParentRoute: () => shellRoute, path: '/session', component: SessionPage });
 
 /** The address the app was previewed at before it went live; the owner may have it saved. */
 const previewRoute = createRoute({
@@ -34,7 +36,7 @@ const previewRoute = createRoute({
   },
 });
 
-export const routeTree = rootRoute.addChildren([shellRoute.addChildren([todayRoute, searchRoute]), previewRoute]);
+export const routeTree = rootRoute.addChildren([shellRoute.addChildren([todayRoute, searchRoute, sessionRoute]), previewRoute]);
 
 export const router = createRouter({
   routeTree,
