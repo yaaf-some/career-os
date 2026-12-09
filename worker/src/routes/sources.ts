@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { auditStatement } from '../lib/audit';
 import { parsePostingUrl } from '../lib/canonical';
+import { requestScan } from '../discovery';
 import { HttpError, newId, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 
@@ -75,7 +76,16 @@ sources.patch('/sources/:id', async (c) => {
   return c.json(await getSource(db, id));
 });
 
-// Scanning boards is the discovery work of phase 3 (Cron + guarded fetcher).
-sources.post('/sources/scan', () => {
-  throw new HttpError(501, 'scanning arrives with discovery (phase 3)', 'NOT_IMPLEMENTED');
+const scanSchema = z.object({ source_id: z.string().min(1).max(64).optional() });
+
+// "Scan now" queues high-priority board scans through the discovery queue (ADR-025 5a).
+// The scans run on the next cron ticks, so this returns at once with the number queued.
+sources.post('/sources/scan', async (c) => {
+  const body = await parseBody(c, scanSchema);
+  const db = c.env.DB;
+  const scope = body.source_id === undefined ? 'all' : body.source_id;
+  const options = body.source_id === undefined ? {} : { sourceId: body.source_id };
+  const queued = await requestScan(db, options);
+  await auditStatement(db, c.get('user'), 'source.scan', body.source_id ?? null, { scope, queued }).run();
+  return c.json({ queued, status: 'queued' }, 202);
 });

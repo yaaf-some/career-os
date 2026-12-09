@@ -99,13 +99,19 @@ describe('sources', () => {
     expect((await c.post('/api/sources', { ...body, provider: 'workday' })).status).toBe(400);
   });
 
-  it('404s a missing source without writing an audit row, and scan is honestly unimplemented', async () => {
+  it('404s a missing source without writing an audit row', async () => {
     const c = await makeClient();
     expect((await c.patch('/api/sources/missing', { enabled: true })).status).toBe(404);
     expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM audit_log').get()).toEqual({ n: 0 });
+  });
+
+  it('Scan now queues nothing while every provider is unclear (ADR-025 policy gate)', async () => {
+    const c = await makeClient();
+    await c.post('/api/sources', { ...body, enabled: true });
     const scan = await c.post('/api/sources/scan');
-    expect(scan.status).toBe(501);
-    expect(scan.json.code).toBe('NOT_IMPLEMENTED');
+    expect(scan.status).toBe(202);
+    expect(scan.json).toEqual({ queued: 0, status: 'queued' });
+    expect(c.db.sqlite.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'source.scan'").get()).toEqual({ n: 1 });
   });
 });
 
