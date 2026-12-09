@@ -1,6 +1,6 @@
 # Restore the database (D1 Time Travel)
 
-D1 keeps point-in-time history (30 days on the free plan; check current docs).
+D1 keeps point-in-time history (7 days on the free plan, verified 2026-12-09, `docs/research/2026-12-verified-limits.md`). Every deploy records a bookmark before it migrates; it is in that run's job summary under "Restore point".
 
 ```sh
 cd worker
