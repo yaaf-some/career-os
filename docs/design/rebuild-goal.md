@@ -14,7 +14,7 @@ Set by the owner on 2026-12-09, from a grilling session. This replaces the "tact
 Also needed to make those usable: a home view (Now), and setup.
 
 ## Look
-- **Feeling:** premium craft and energised. Not calm-and-quiet.
+- **Feeling:** premium craft and energised, with warmth. Not calm-and-quiet and not cold.
 - **References:** award-site editorial (big type, bold colour fields, strong grids, motion with intent) combined with warm and tactile (Things, Craft, Arc). The owner named the Awwwards references; use the tools they listed (Hallmark custom path, unslop, modern-web-guidance, Awwwards MCP when connected, Astryx as a candidate for phase 2).
 - **Hard nos:** rounded-card stacks; dark mode as the default (light is default, dark is a setting). Not banned, but Hallmark's own spent list still applies (cream with clay, neon on near-black, and so on).
 - **Type:** one self-hosted, open-licensed display face for titles and large numerals; system font for body. No font CDN (every asset sits behind Access).
@@ -22,7 +22,14 @@ Also needed to make those usable: a home view (Now), and setup.
 - **Showcase:** it must hold up equally on engineering rigour, design taste and daily usefulness.
 
 ## Target
-- **Device:** iPhone on iOS 26, a recent Pro model, as an installed PWA. Newer Safari features (anchor positioning, scroll-driven animation, view transitions) are allowed behind feature checks. Phone first, tablet second, desktop third.
+- **Device:** iPhone on **iOS 27** (the owner's phone, confirmed 2026-12-09), a recent Pro model, as an installed PWA. Newer Safari features (anchor positioning, scroll-driven animation, view transitions) are allowed behind feature checks. Phone first, tablet second, desktop third. WebKit's iOS 27 notes are to be read before the first real build; the iOS 26 findings in the research digest are the floor.
+- **Relation to the system look: own look, system feel.** Own colour, type and layout, but native-feeling motion, sheets and gestures. The app does not imitate Liquid Glass: no translucent bars over content that could hurt contrast (Nielsen Norman Group's critique of iOS 26: text over busy backgrounds, floating controls that obscure content). Solid surfaces with enough contrast, so the user's Liquid Glass transparency setting never affects legibility. Apple's 2026 Design Award winners rewarded native integration; a PWA cannot match that, so identity is the aim instead.
+
+## Voice
+The app's words should put life into a demoralising process: warm, witty, encouraging, with a point of view. It is not cold or clinical. Three limits keep it honest: it never gives fake cheer about a rejection or a gap; humour never costs clarity (the count, the reason and the action stay plain); and it is tested at milestone 2 for whether it wears thin on the tenth day. This replaces the earlier "dry and exact" default and the earlier ban on any tone beyond small honest wins.
+
+## Volume adapts
+The owner's application volume varies by week. The app must show a light view when little is due (a short, calm Now) and a fast view when the queue is heavy, without the user switching modes. Hand-set targets (applications per week) are optional, never a score.
 
 ## Rubric (every cycle, every route, at 390 by 844 and again at 430 by 932)
 **Floor, never waived (these protect the owner as much as the design):**
