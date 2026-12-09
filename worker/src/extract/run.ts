@@ -3,10 +3,13 @@
  * of postings that have text and no extraction at the current engine version, stores their
  * deterministic signals (cheap, always), then asks the model for requirements while the daily
  * budget and the per-run call limit allow. Anything the model step did not reach stays at
- * `signals` and is picked again later. No `scheduled` handler lives here: the captain wires it.
+ * `signals` and is picked again later. Each posting is screened by the posting guard first
+ * (docs/trust.md section 2): a high-severity flag keeps it at signals-only (status `guarded`).
+ * The Worker's `scheduled` export calls this on the frequent Cron (worker/src/index.ts).
  */
 import type { Env } from '../env';
 import { newId, nowIso } from '../lib/http';
+import { screenPosting } from '../guard/screen';
 import { EXTRACT_MODEL, estimateTokens, runJsonTask, type AiBinding } from './ai';
 import { indexText, verifyQuote, type IndexedText } from './quotes';
 import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply } from './requirements';
@@ -33,6 +36,8 @@ export interface ExtractionSummary {
   droppedMalformed: number;
   droppedUnsupported: number;
   failed: number;
+  /** Postings with a high-severity guard flag: signals only, no model step (docs/trust.md section 2). */
+  guarded: number;
   stoppedFor: StopReason | null;
 }
 
@@ -103,12 +108,17 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
     droppedMalformed: 0,
     droppedUnsupported: 0,
     failed: 0,
+    guarded: 0,
     stoppedFor: null,
   };
 
   for (const job of results) {
     summary.processed++;
+    // Signals run on the raw posting, whatever the guard finds: they are deterministic and cheap.
     const hits = extractSignals(job.jd_text);
+    const guard = screenPosting(job.jd_text);
+    const guarded = guard.flags.some((f) => f.severity === 'high');
+    const flagKinds = JSON.stringify([...new Set(guard.flags.map((f) => f.kind))].sort());
     const now = nowIso();
     await db.batch([
       db.prepare('DELETE FROM job_signals WHERE job_id = ? AND engine_version = ?').bind(job.id, version),
@@ -120,18 +130,24 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
       db.prepare('UPDATE jobs SET role_family = ? WHERE id = ?').bind(classifyRoleFamily(job.title), job.id),
       db
         .prepare(
-          `INSERT INTO extraction_runs (job_id, engine_version, status, signals_count, created_at, updated_at)
-           VALUES (?, ?, 'signals', ?, ?, ?)
+          `INSERT INTO extraction_runs (job_id, engine_version, status, signals_count, guard_flags, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (job_id, engine_version) DO UPDATE
-             SET signals_count = excluded.signals_count, updated_at = excluded.updated_at`,
+             SET status = excluded.status, signals_count = excluded.signals_count,
+                 guard_flags = excluded.guard_flags, updated_at = excluded.updated_at`,
         )
-        .bind(job.id, version, hits.length, now, now),
+        .bind(job.id, version, guarded ? 'guarded' : 'signals', hits.length, flagKinds, now, now),
     ]);
     summary.signalRows += hits.length;
 
+    // A guarded posting never reaches the model, and it does not use a call slot or the budget.
+    if (guarded) {
+      summary.guarded++;
+      continue;
+    }
     if (state.stopped !== null || state.aiCalls >= MAX_AI_CALLS_PER_RUN) continue;
 
-    const outcome = await requirementsForJob(env, job, day, state);
+    const outcome = await requirementsForJob(env, job, guard.text, day, state);
     if (outcome.kind === 'failed') summary.failed++;
     if (outcome.kind === 'complete') {
       summary.requirementsKept += outcome.kept;
@@ -147,11 +163,15 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
 
 /**
  * The model step for one posting: up to MAX_ATTEMPTS calls, each audited and counted against the
- * daily budget before it is made. Then every quote is checked against the posting (ADR-022).
+ * daily budget before it is made. The model reads the guard's cleaned text. Every quote is then
+ * checked against the ORIGINAL posting (ADR-022), so a stored quote and offset always point into
+ * `jd_text`. A quote the model copied from the cleaned text is kept only if it also occurs
+ * verbatim in the original; otherwise it is dropped and counted.
  */
 async function requirementsForJob(
   env: Env,
   job: Candidate,
+  cleanedText: string,
   day: string,
   state: RunState,
 ): Promise<RequirementsOutcome> {
@@ -162,7 +182,7 @@ async function requirementsForJob(
 
   let parsed: ParsedReply | null = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS && parsed === null; attempt++) {
-    const prompt = buildPrompt(job.jd_text);
+    const prompt = buildPrompt(cleanedText);
     const reserve = estimateTokens(prompt.system) + estimateTokens(prompt.user) + MAX_REPLY_TOKENS;
     if (state.used + reserve > cap) {
       state.stopped = 'budget';

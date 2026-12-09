@@ -1,10 +1,26 @@
 import { createApp } from './app';
-import { runDiscoveryTick } from './discovery';
+import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
+import { runExtraction } from './extract/run';
 
 const app = createApp();
 
+/**
+ * Postings per scheduled extraction tick. Small on purpose: the discovery tick shares this
+ * invocation's D1 query budget and CPU budget (docs/architecture.md).
+ */
+const SCHEDULED_EXTRACT_LIMIT = 2;
+
+/** A failed tick is logged by name only. Errors can echo request text, so they are not logged. */
+const logTickFailed = (task: string) => () => console.log(JSON.stringify({ event: 'scheduled_task_failed', task }));
+
 export default {
   fetch: (request, env, ctx) => app.fetch(request, env, ctx),
-  scheduled: (event, env, ctx) => ctx.waitUntil(runDiscoveryTick(env, event.cron, new Date(event.scheduledTime))),
+  scheduled: (event, env, ctx) => {
+    // Each tick is its own waitUntil with its own catch, so one failure does not stop the other.
+    ctx.waitUntil(runDiscoveryTick(env, event.cron, new Date(event.scheduledTime)).catch(logTickFailed('discovery')));
+    if (event.cron === FREQUENT_CRON) {
+      ctx.waitUntil(runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT }).catch(logTickFailed('extraction')));
+    }
+  },
 } satisfies ExportedHandler<Env>;
