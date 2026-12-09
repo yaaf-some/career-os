@@ -1,0 +1,121 @@
+import type { Fact, FactKind, PartResult, PostingFacts, ScoringConfig } from './types';
+
+/**
+ * All arithmetic is on integers. A part is `weight * 100` hundredths times a
+ * share, where the share is a whole-number ratio (num / den) rounded half up
+ * once. No floats, so no result depends on summation order.
+ */
+function share(weight: number, num: number, den: number): number {
+  if (den <= 0) return 0;
+  const a = weight * 100 * num;
+  return Math.trunc((2 * a + den) / (2 * den));
+}
+
+/** Support strength in percent: verified production work counts more than a lab. */
+const STRENGTH: Record<FactKind, number> = { production: 100, project: 80, lab: 70, wip: 40 };
+
+/** A fact may back a score only when its status and allowed uses say so. */
+function usable(f: Fact): boolean {
+  return f.status !== 'tbd' && f.allowedUses.includes('scoring');
+}
+
+function bestStrength(key: string, bank: readonly Fact[]): number {
+  let best = 0;
+  for (const f of bank) {
+    if (usable(f) && f.tags.includes(key)) best = Math.max(best, STRENGTH[f.kind]);
+  }
+  return best;
+}
+
+export function stackPart(
+  p: PostingFacts,
+  bank: readonly Fact[],
+  c: ScoringConfig,
+): { part: PartResult; gaps: string[]; flags: string[] } {
+  const reqs = p.requirements;
+  if (reqs.length === 0) {
+    return {
+      part: {
+        name: 'stack',
+        weight: c.weights.stack,
+        hundredths: share(c.weights.stack, 1, 2),
+        reason: 'no stated requirements; neutral half credit',
+      },
+      gaps: [],
+      flags: ['no_requirements'],
+    };
+  }
+  let num = 0;
+  let den = 0;
+  let matched = 0;
+  const gaps: string[] = [];
+  for (const r of reqs) {
+    const s = bestStrength(r.key, bank);
+    num += r.weight * s;
+    den += r.weight * 100;
+    if (s > 0) matched += 1;
+    else gaps.push(r.key);
+  }
+  gaps.sort();
+  return {
+    part: {
+      name: 'stack',
+      weight: c.weights.stack,
+      hundredths: share(c.weights.stack, num, den),
+      reason: `matched ${matched} of ${reqs.length} requirements${gaps.length ? `; gaps: ${gaps.join(', ')}` : ''}`,
+    },
+    gaps,
+    flags: [],
+  };
+}
+
+export function levelPart(p: PostingFacts, c: ScoringConfig): PartResult {
+  // 100% when the ask is within the owner's years; 25 points lost per extra year.
+  const years = p.years.min;
+  const over = years === null ? 0 : Math.max(0, years - c.ownerYears);
+  const pct = Math.max(0, 100 - 25 * over);
+  return {
+    name: 'level',
+    weight: c.weights.level,
+    hundredths: share(c.weights.level, pct, 100),
+    reason:
+      years === null
+        ? 'years not stated; full credit'
+        : `${years} years asked, ${c.ownerYears} held: ${pct}% reachable`,
+  };
+}
+
+export function culturePart(p: PostingFacts, c: ScoringConfig): PartResult {
+  const kinds = new Set(p.signals.map((s) => s.kind));
+  const up = c.cultureUp.filter((k) => kinds.has(k)).length;
+  const down = c.cultureDown.filter((k) => kinds.has(k)).length;
+  // Start at 50%; +15 per positive kind, -20 per negative kind; clamp 0..100.
+  const pct = Math.min(100, Math.max(0, 50 + 15 * up - 20 * down));
+  return {
+    name: 'culture',
+    weight: c.weights.culture,
+    hundredths: share(c.weights.culture, pct, 100),
+    reason: `${up} positive and ${down} negative signal kinds: ${pct}%`,
+  };
+}
+
+const REMOTE_PCT: Record<PostingFacts['remotePolicy'], number> = {
+  remote: 40,
+  hybrid: 30,
+  onsite: 20,
+  unknown: 20,
+};
+
+export function logisticsPart(p: PostingFacts, c: ScoringConfig): PartResult {
+  const where = REMOTE_PCT[p.remotePolicy];
+  const base = p.comp.baseMin;
+  // Unknown pay is neutral (30 of 60). A known base at or above the floor earns the
+  // full 60; the pay gate already dropped anything below the floor.
+  const pay = base === null ? 30 : 60;
+  return {
+    name: 'logistics',
+    weight: c.weights.logistics,
+    hundredths: share(c.weights.logistics, where + pay, 100),
+    reason: `${p.remotePolicy} ${where}/40; pay ${base === null ? 'unknown' : 'clears the floor'} ${pay}/60`,
+  };
+}
