@@ -62,5 +62,16 @@ Themes that recur, not measured facts: silence and ghosting hurt more than rejec
 - **Gap trends:** which gaps recur across gated or passed roles, to steer what to learn.
 Not covered by any pass: Wellfound, Otta, Himalayas, Indeed mobile, real user voices (Reddit), interview-prep usage, adjacent domains. A second pass is needed before leaning on any claim about what users want.
 
+## Addendum, 2026-12-09: what gives award winners personality without overwhelm
+The owner found the "device" prototype too calm and its 3D shadows too heavy. A second look at winners, read and screenshotted in WebKit at phone size:
+- **Concentrate, don't spread.** (Not Boring) Habits, a 2022 Apple Design Award winner, uses "fairly off-the-shelf" standard controls and puts everything into one interaction, the checkbox: a hold, 3D animation, sound, haptics and particles, "maybe six or seven things", where games use two or three times that. The prototype did the reverse (3D on every control, a flat payoff).
+- **One loud colour on a calm ground.** The Lando Norris site (OFF+BRAND, listed as Awwwards Site of the Year 2025; unconfirmed against the official list) puts a single electric lime on off-white and deep olive, with a serif and a heavy sans mixed. Things keeps a white interface but gives each place its own coloured icon.
+- **Confident type.** Flighty's site leads with a headline that fills the screen; Moonlitt (2026 winner, Interaction) leads with one deep colour field and plain bold type.
+- **A real-world analogy.** Flighty models its boards on airport signage ("they've had 50 years of figuring out what's important"); Habits frames 66 days as a 66-level game.
+- **Routine is "boringly obvious"; fun lives in rewards.** Flighty's playful surface is Passport, shareable stats, not the flight list.
+- **Go wide first.** Flighty sketches 20 ideas per concept before choosing.
+Applied: the next look is flat (no heavy shadows), uses stronger colour, and puts its energy into the tick and the send moment. Three directions (one loud colour, a colour per place, a full colour field) were mocked for the owner to choose.
+
 ## Sources worth keeping (opened)
+Apple Behind the Design: (Not Boring) Habits (`developer.apple.com/news/?id=9ab1g4r3`); notboring.software, flighty.com, culturedcode.com/things, landonorris.com and moonlitt.app as rendered in WebKit on 2026-12-09.
 Apple Behind the Design: Flighty (`developer.apple.com/news/?id=970ncww4`); Apple Design Awards 2025 and 2026 pages; Freiberg, Invisible Details of Interaction Design (`every.to/p/invisible-details-of-interaction-design`); Linear, How we redesigned the Linear UI (`linear.app/now/how-we-redesigned-the-linear-ui`); MacStories, Things 3 review; Smashing, Gesture-Driven Interface (2013) and The Thumb Zone (2016); Nielsen Norman Group on progressive disclosure and information scent; WCAG 2.2 Understanding pages for target size and dragging movements; A List Apart, Never Use a Warning When you Mean Undo; Bansal et al., arXiv 2006.14779; Buçinca et al., arXiv 2102.09692; WebKit blog posts for Safari 26.0, 18.4, Declarative Web Push and the storage policy update; Base UI Drawer docs; the npm registry pages for the libraries named above.
