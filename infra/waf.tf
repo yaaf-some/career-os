@@ -10,7 +10,7 @@ data "cloudflare_rulesets" "zone" {
 
 import {
   to = cloudflare_ruleset.rate_limit
-  id = "${var.zone_id}/${one([for r in data.cloudflare_rulesets.zone.result : r.id if r.phase == "http_ratelimit" && r.kind == "zone"])}"
+  id = "zones/${var.zone_id}/${one([for r in data.cloudflare_rulesets.zone.result : r.id if r.phase == "http_ratelimit" && r.kind == "zone"])}"
 }
 
 resource "cloudflare_ruleset" "rate_limit" {
