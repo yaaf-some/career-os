@@ -76,8 +76,10 @@ jobs:
         run: tofu init -input=false
       - name: Plan
         working-directory: infra
+        shell: bash  # explicit bash enables pipefail, so a failed plan fails the job instead of hiding behind tee
         run: tofu plan -input=false -lock-timeout=120s -out=plan.bin -no-color | tee plan.txt
       - name: Show plan in the job summary
+        if: ${{ !cancelled() }}  # also show the errors when the plan failed
         working-directory: infra
         run: |
           {
