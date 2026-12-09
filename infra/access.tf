@@ -13,13 +13,46 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   }]
 
   # Second factor on top of the emailed one-time PIN: a passkey (biometrics) or
-  # a security key. Access enrolls the device at first login. Needs MFA methods
-  # allowed in the account's Access settings once (bootstrap.md).
+  # a security key. The device is enrolled in the App Launcher (below), not at
+  # the app's login. Needs MFA methods allowed in the account's Access settings
+  # once (bootstrap.md).
   mfa_config = {
     allowed_authenticators = var.mfa_authenticators
     mfa_disabled           = false
     session_duration       = var.session_duration
   }
+}
+
+# The App Launcher at the team domain is where Access enrolls a passkey or
+# security key. Without it, a login that needs a second factor lands on
+# "contact your administrator to enable the Access App Launcher" and never
+# reaches the app. Same single identity, and no second factor here, or the
+# first enrollment could never happen. Once a device is enrolled, Access asks
+# for it before another can be added. The career-os app stays hidden from it.
+resource "cloudflare_zero_trust_access_policy" "launcher_owner_only" {
+  account_id       = var.account_id
+  name             = "career-os: launcher, owner only"
+  decision         = "allow"
+  session_duration = var.session_duration
+
+  include = [{
+    email = { email = var.allowed_email }
+  }]
+
+  mfa_config = {
+    mfa_disabled = true
+  }
+}
+
+resource "cloudflare_zero_trust_access_application" "app_launcher" {
+  account_id       = var.account_id
+  type             = "app_launcher"
+  session_duration = var.session_duration
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.launcher_owner_only.id
+    precedence = 1
+  }]
 }
 
 # Access rejects an application tag that does not exist yet, so create it first.
