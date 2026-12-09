@@ -21,6 +21,8 @@ Each item is a small PR with a green `CI Gate`.
 4. Zone-scoped resources stay plan-only plus conformance unless the owner approves a free test domain.
 
 ## Track 3: Claude in the product (human in the loop)
+Division of labour is decided in [ADR-020](adr/ADR-020-automation-first-ai-second.md): automation first, then Workers AI, then Claude as operator, and the $5 API last. Bringing in the earlier local system (code, data, rebuild) is in [the import plan](import-plan-icloud-career.md); D1 and R2 are the source of truth.
+
 Slices, each shippable on its own. Calls go through AI Gateway with a D1 kill switch, a daily budget and an audit row per call.
 1. **Extraction and review queue:** Haiku `jd-extract` on Batch via Cron, code scoring (ADR-015), approve and reject queue, golden set of about 20 postings. First measure: structured outputs inside Batch, and whether awaiting I/O counts toward the 10 ms CPU limit.
 2. **Tailoring:** Opus, streamed, grounding check (ADR-007), diff view, explicit approval, a second passkey check before anything leaves the app.
