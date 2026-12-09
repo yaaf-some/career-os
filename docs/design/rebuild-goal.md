@@ -2,6 +2,16 @@
 
 Set by the owner on 2026-12-09, from a grilling session. This replaces the "tactile and calm, warm paper" direction and the old screen and word set. Nothing from the original app's design is reused: new terms, new screens, new look. Product principles from the charter and ADRs stay (evidence before claims, the human decides, nothing is auto-applied), and so do data-model names; only what the UI shows is renamed.
 
+## Third grilling, 2026-12-09 (supersedes conflicting points below)
+The owner judged the strip prototype "okay" but not what they vibe with: it **feels like a web page**, is **too plain with no delight**, and has the **wrong flow and screens**. Decided:
+- **Model to emulate:** Things 3 (satisfying to use; ticking things off is the reward) plus Not Boring apps (one bold physical object). Personality comes from form and feel, not from words.
+- **The object:** keep the strip (one segment per requirement of an opening), but make it a **physical object**, not a flat bar. Material to be picked from mocks.
+- **Flow:** **one list, Things-style.** Everything is an item: decide this opening, send this application, follow up. Places like Today, Upcoming, Later. Details open as sheets. Home is that short list. This replaces the Now, Review, Pursuits and Facts tabs.
+- **Rhythm:** mostly ambient. The app works in the background and pings when something needs the owner.
+- **Phone presence:** installed web app with notifications, plus a **Scriptable widget** for the home and lock screens, reading the API with one Access service token (owner approves the token). A native SwiftUI app stays possible later; it is not v1.
+- **ADHD-aware wins:** the owner has ADHD and wants small, meaningful wins that don't eat time. A win takes **about 2 minutes** (clear today's short list). Progress is **daily, resets, no guilt**: no streaks, and a missed day leaves no trace. The two payoff moments are **clearing the list** and **sending an application**, which must feel like a real event.
+- **Words:** no invented jargon. "Record" and "Receipt" failed because the screens never said what they were; every term must explain itself or be a plain word.
+
 ## End product, in two phases
 1. **Prototype.** A full clickable phone prototype, synthetic data, published as a link. Loop until the owner signs off.
 2. **Real app.** Rebuild the signed-off prototype in `web/` against the real API, screen by screen, each as a small PR. Phase 2 starts only on sign-off.
