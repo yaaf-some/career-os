@@ -195,6 +195,25 @@ describe('Today', () => {
     expect(onOpenTriage).toHaveBeenCalled();
   });
 
+  it('renders the Worker’s smaller Today response without crashing', async () => {
+    // The Worker serves only these fields, and has no momentum or goals routes yet.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const body = url.startsWith('/api/today')
+          ? { date: '2026-12-09', unreadReplies: [], agenda: [], followUpsDue: [], topMatches: [] }
+          : url === '/api/tracker'
+            ? { entries: [] }
+            : { error: 'not found', code: 'NOT_FOUND' };
+        const status = url.startsWith('/api/today') || url === '/api/tracker' ? 200 : 404;
+        return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+    renderToday();
+    await waitFor(() => expect(document.getElementById('today-replies')).not.toBeNull());
+    expect(screen.queryByText('Today did not load.')).toBeNull();
+  });
+
   it('renders email text as text', async () => {
     mockApi({
       unreadReplies: [{ ...board.unreadReplies[0], snippet: '&lt;img src=x onerror=1&gt;' }],
