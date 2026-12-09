@@ -35,10 +35,11 @@ Also: protect `main` (require `CI Gate`, no force-push).
 Agent sessions cannot reach these API paths, so you run them. `gh secret set` with no `--body` prompts for the value, which keeps secrets out of shell history and out of this repository. Replace `OWNER/REPO` once with the real repository.
 
 ```sh
-export REPO=OWNER/REPO
+export REPO=OWNER/REPO   # or, inside a clone: REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 
 # Repository secrets (each prompts for its value)
 for s in CF_ACCOUNT_ID CF_ZONE_ID ALLOWED_EMAIL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
+  echo ">>> $s"
   gh secret set "$s" --repo "$REPO"
 done
 
@@ -50,9 +51,12 @@ gh api -X PUT "repos/$REPO/environments/infra-apply" \
   -F "reviewers[][type]=User" -F "reviewers[][id]=$ME"
 
 # Per-environment Cloudflare tokens (each prompts for its value)
-gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-plan    # the plan token
-gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-apply   # the apply token
-gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env production    # the deploy token
+echo ">>> CLOUDFLARE_API_TOKEN for infra-plan (the plan token)"
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-plan
+echo ">>> CLOUDFLARE_API_TOKEN for infra-apply (the apply token)"
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-apply
+echo ">>> CLOUDFLARE_API_TOKEN for production (the deploy token)"
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env production
 ```
 
 Then restrict `infra-apply` and `production` to the `main` branch (Settings → Environments → Deployment branches and tags → Selected branches), protect `main` (Settings → Branches), and last of all:
