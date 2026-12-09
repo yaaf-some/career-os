@@ -32,6 +32,8 @@ Slices, each shippable on its own. Calls go through AI Gateway with a D1 kill sw
 4. **Claude Code in the loop:** a Claude GitHub Action for PR review, scheduled repo-health tasks. Owner creates the secret and installs the app.
 5. Later, opt-in only: Workers AI as a cheap bulk tier, if measured quality holds on the golden set.
 
+Collection: feeds first, a browser only as an identified fallback, runners that pull tasks from the Worker, in the cloud or on the owner's machine ([ADR-025](adr/ADR-025-collection-policy-and-runners.md)).
+
 Data model: [ADR-024](adr/ADR-024-d1-data-model.md) (tables land with their features; limits in the [verified limits digest](research/2026-12-verified-limits.md)).
 
 Documents ([ADR-023](adr/ADR-023-documents-in-app.md)), alongside slice 1: Markdown in R2 with append-only versions, an editor with citation checks, export (Markdown, PDF, DOCX, zip) and a scheduled backup; then an ICS calendar feed and the Shortcut capture action.
