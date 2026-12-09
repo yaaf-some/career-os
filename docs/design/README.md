@@ -30,12 +30,13 @@ Purple or blue-to-purple gradients; glows and glossy blobs; gradient text; emoji
 
 Today, New (swipe triage), Saved (list and pipeline), Job (overview, fit, documents, activity), Profile, Sources, Settings. The old local-AI screen and its status chrome were removed on 2026-12-09: the AI tiers now run in the Worker and runners (ADR-020, ADR-025), and their status will return as a small usage panel (ADR-025), not a settings screen.
 
-## Open decisions (owner)
+## Decided (2026-12-09)
 
-These are not decided, and no screen should be redesigned until they are:
+- **A complete ground-up rebuild.** New screens, new workflows; the old screens are retired as their replacements ship.
+- **Primary device: the phone** (installed iOS PWA), then tablet, then desktop. Tablet and desktop adapt the phone screens; they are not the starting point.
 
-1. **Primary device.** Phone-first (quick triage in the day) or desktop-first (review and tailoring at a desk).
-2. **Density and character.** A dense instrument (tables, keyboard-first), an editorial reading surface, or a workbench with panes.
-3. **v1 screens.** Which of the current screens stay, merge or go, and where the usage panel and the evidence view live.
+## Proposed, awaiting the owner
 
-Next step when decided: one page per screen in this folder (purpose, data, states, empty and error copy), then build.
+[concept.md](concept.md) is the proposal from the discovery session ([research digest](../research/2026-12-design-discovery.md)): four tabs (Today, Triage, Pipeline, Drafts) plus a "You" sheet, the screens, the build order, and six open questions (card or list for triage, the tab set, the Quiet rule, a daily digest, forced claim review in Drafts, the name). No screen is built until the owner has reacted to it.
+
+Next step after the owner's reaction: one page per screen in this folder (purpose, data, states, empty and error copy), spikes on the owner's phone, then build.
