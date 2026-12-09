@@ -94,4 +94,6 @@ The first apply turns DNSSEC signing on. It only protects the domain once the re
 
 The earlier Tailscale and Hermes setup left DNS records, an Access application and a tunnel in the Cloudflare account. They were removed on 2026-12-08 (two DNS-only A records pointing at a Tailscale address, the Hermes dashboard Access app, and the idle `hermes` tunnel). Before the first deploy, confirm the zone has no record on the app hostname: the Worker's custom domain cannot be created over an existing record, and a DNS-only hostname would bypass Access.
 
+A zone-wide custom firewall rule from that setup (`hermes: block bare root`, which blocked the path `/` on every hostname) survived the cleanup and showed Cloudflare's "you have been blocked" page at the app's address instead of the Access login. The owner approved deleting it on 2026-12-09 and it is gone. If the bare address ever shows that page again, list the zone's `http_request_firewall_custom` ruleset (`cf rulesets list -z <zone>`, then `cf rulesets get <id> -z <zone>`) before suspecting Access. OpenTofu does not manage that ruleset.
+
 The account's One-Time PIN login method is still in use by Access; leave it.
