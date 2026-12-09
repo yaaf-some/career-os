@@ -48,6 +48,8 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, the best five `openings` and `openingsTotal`); run history |
 | `GET /api/jobs/:id/signals` | Read-only. The job's role family, its code-extracted signals (`kind`, verbatim `phrase`, `charOffset`) and its requirements (`level`, `skill`, `years`, verbatim `quote`, `charOffset`), plus the extraction state (`extraction`, null until a run has seen the job) |
 | `POST /api/extract/run` | Owner-triggered extraction batch, at most 20 postings (`{limit?}`). Returns the run summary (counts, dropped items, model calls, and `stoppedFor` when the budget, the kill switch or a missing AI binding stopped the model step). Audited as `extract.run` |
+| `POST /api/score/run` | Owner-triggered scoring batch, at most 50 postings (`{limit?}`): `{scored, dropped, stoppedFor}` (`no_config` or `no_facts` until the profile is loaded). `POST /api/extract/run` also scores right after it extracts and returns that summary as `scoring`. Audited as `score.run` |
+| `GET /api/jobs/:id/fit` | Read-only. The newest fit result (`verdict`, `score` 0 to 100 or null, `primaryRule`, `matchedRules`, `parts` with reasons, `gaps`, `flags`) and the strip: each stated requirement with its `quote`, its skill `tags` and `coverage` (`covered`, `stretch`, `missing`, or `unknown` when the label names no known skill). `profileLoaded: false` and an empty strip until the profile is imported |
 
 Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. Routes for tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
 
@@ -83,6 +85,17 @@ Run by `runExtraction(env, {limit})` from `POST /api/extract/run` only. The `sch
 5. **Budget.** Each attempt reserves an estimated token count against a constant daily cap (80,000 tokens, `DAILY_TOKEN_CAP`). At 80% the model step stops, the signals are kept, and the job stays `signals` for a later run. The `budget.kill_switch` for today also stops it. Every attempt writes an `ai_audit` row (task `jd-extract@v1`, tier `workers-ai`, model, tokens, latency, outcome, no prompt or reply) and bumps `usage_daily` (`ai_calls`, `ai_tokens`).
 
 Tables: `job_signals` (migration 0002, plus `engine_version`), `extraction_runs` (the processed marker, status `signals`, `complete` or `ai_failed`, with the counts) and `job_requirements` (migration 0007).
+
+### Scoring flow (`worker/src/scoring/`)
+
+The engine (`engine.ts`, `gates.ts`, `parts.ts`) is pure: gates first, then four weighted parts in integer hundredths (ADR-015). `run.ts` feeds it:
+
+1. **Profile.** The newest `config_versions` row (the owner's targeting as JSON, validated by `profileConfigSchema` in `adapter.ts`) and the current, unretired facts (`facts_current`). Both are personal data loaded by the owner (`runbooks/import.md`, "The profile"), never in git.
+2. **Pick.** Up to 50 extracted postings whose newest `fit_results` row is missing or was computed under another engine version, config hash or fact-bank hash, or before the posting's extraction last changed.
+3. **Adapt (`adapter.ts`).** Stored signals and requirements become the engine's input. Requirement labels and fact statements both go through one tag vocabulary (`vocab.ts`), so "K8s" in a posting meets "OpenShift" in the bank as `kubernetes`. A label with no known tag is shown, never scored. What extraction cannot answer stays null (commute, a hard years or degree requirement), and null never drops a posting. Title dealbreakers and senior title terms match as whole-word runs.
+4. **Write.** One batch: an append-only `fit_results` row per posting and `jobs.fit_score` mirrored (0 to 100; a drop is 0, so it sorts after every scored posting and before unscored ones).
+
+The strip (`stripFor`) and the stack part both read coverage through `coverageOf`: production or project evidence covers a tag, a lab or work in progress is a stretch, a `tbd` fact never counts. Adding a tag or synonym to the vocabulary changes results, so it bumps `ENGINE_VERSION`.
 
 ## Free-tier budget
 
