@@ -30,12 +30,13 @@ Purple or blue-to-purple gradients; glows and glossy blobs; gradient text; emoji
 
 Today, New (swipe triage), Saved (list and pipeline), Job (overview, fit, documents, activity), Profile, Sources, Settings. The old local-AI screen and its status chrome were removed on 2026-12-09: the AI tiers now run in the Worker and runners (ADR-020, ADR-025), and their status will return as a small usage panel (ADR-025), not a settings screen.
 
-## Open decisions (owner)
+## Decided (2026-12-09)
 
-These are not decided, and no screen should be redesigned until they are:
+- **A complete ground-up rebuild.** New screens, new workflows; the old screens are retired as their replacements ship.
+- **Primary device: the phone** (installed iOS PWA), then tablet, then desktop. Tablet and desktop adapt the phone screens; they are not the starting point.
 
-1. **Primary device.** Phone-first (quick triage in the day) or desktop-first (review and tailoring at a desk).
-2. **Density and character.** A dense instrument (tables, keyboard-first), an editorial reading surface, or a workbench with panes.
-3. **v1 screens.** Which of the current screens stay, merge or go, and where the usage panel and the evidence view live.
+## Current direction and prototype
 
-Next step when decided: one page per screen in this folder (purpose, data, states, empty and error copy), then build.
+[handoff.md](handoff.md) is the starting point: where the rebuild stands, the working prototype in [prototype/](prototype/), how to check it, and the next steps. [rebuild-goal.md](rebuild-goal.md) holds the direction (its top section is current: a morning briefing plus a one-at-a-time session, a status board, one accent the owner picks, flat surfaces that respond to touch) and the rubric every cycle is judged against. Evidence: the [research digest](../research/2026-12-design-discovery.md).
+
+[concept.md](concept.md), the first four-tab proposal from the discovery session, is superseded and kept for its reasoning only.
