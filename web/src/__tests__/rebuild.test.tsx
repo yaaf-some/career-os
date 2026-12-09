@@ -1,24 +1,21 @@
 /** The phone-first rebuild's shell: routes, the bottom bar, the You sheet and the accent. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { routeTree } from '@/routes/router';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCENT_KEY, DEFAULT_ACCENT, readAccent } from '@/rebuild/accents';
+import { openRebuild } from './rebuildHarness';
 
-async function open(href: string) {
-  const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
-  await router.load();
-  render(<RouterProvider router={router} />);
-  return router;
-}
+const open = async (href: string) => (await openRebuild(href)).router;
 
 beforeEach(() => localStorage.clear());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('rebuild shell', () => {
-  it('lives at /next, with the live screens untouched at /', async () => {
+  it('lives at /next, with its own root', async () => {
     await open('/next');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'Since yesterday.');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'All clear.');
     expect(document.querySelector('.rb')).not.toBeNull();
   });
 

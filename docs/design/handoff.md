@@ -4,7 +4,8 @@ Written 2026-12-09 at the end of a long design session, so a new session can pic
 
 ## State
 - **Phase 2 (the real build in `web/`) has started** (updated later on 2026-12-09). The owner liked the prototype's direction and asked to finish the app; that was taken as the go-ahead. The finger scrub has still not been tried on a real phone. The new shell is built **in parallel at `/next`** (`web/src/rebuild/`), unlinked from the live app, so each merge (which deploys) leaves the owner's working screens alone. The last PR points `/` at it and deletes the old screens, the old contract rules and `uiContract.test.ts`.
-- **Built so far:** the foundation PR (tokens and the twelve accents in `rebuild.css`, the shell with its Today and Search bar, the You sheet with the accent picker, the native-dialog sheet, the self-hosted font, `rebuildAccents.test.ts`, `rebuild.test.tsx`, the "Rebuild contract" in `docs/ui-contract.md`). Today and Search are placeholders.
+- **Built so far:** the foundation PR (tokens and the twelve accents in `rebuild.css`, the shell with its Today and Search bar, the You sheet with the accent picker, the native-dialog sheet, the self-hosted font, `rebuildAccents.test.ts`, `rebuild.test.tsx`, the "Rebuild contract" in `docs/ui-contract.md`). Search is a placeholder.
+- **Briefing (Today)** is built on `useTodayQuery` and `useTrackerQuery`: "Three things today." (a count in words, the accent on "today."), then up to three lines (openings to decide, applications to send, follow-ups due), each naming at most two items; loading, error with Try again, and empty ("All clear.") states. The headline is deliberately not "Since yesterday": the Worker returns what is pending, not what is new. There is no Start button until the session exists (PR 3); `timeEstimate()` in `rebuild/briefing.ts` is ready for it. Tests share `src/__tests__/rebuildHarness.tsx` (a mocked API and query client).
 - **The prototype** is `docs/design/prototype/` (`index.html`, `style.css`, `app.js`): plain HTML, CSS and JS, synthetic data, no build step. It is also published as a private artifact for the owner, titled "Job-search app: briefing and one at a time"; republish there (same slug, from `get_artifact`) rather than creating a new one, so the owner's link keeps working.
 - **The display face**, Rethink Sans (SIL Open Font License), is committed with its licence at `web/public/fonts/` and used by the real build. The prototype folder does not carry a copy: to run the prototype with it, copy `rethink-sans.woff2` next to `prototype/index.html`; without it the system font stands in.
 - Earlier prototypes (the flat strip, the four-material mock, the solid-key "device", the three colour directions, the four flows) are superseded and were not kept.
@@ -31,8 +32,8 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 | You: accent, sources, settings | Accent is `localStorage`. Sources: `/api/sources`. Settings: `/api/settings`. Facts: **not available** (profile is phase 3). |
 
 ## Next steps, in order
-1. **PR 1 (this foundation).** Done when merged.
-2. **PR 2: the briefing** on `/next`, from `/api/today` and `/api/tracker`, with loading, empty, error and full states and demo data for `VITE_DEMO_MODE`.
+1. **PR 1: the foundation.** Merged.
+2. **PR 2: the briefing.** Done when merged (demo data comes from the existing client fallback).
 3. **PR 3: the session**: decide (triage, undo), then send (hold to mark sent), then follow up and the finish card. The finger scrub joins only if the strip returns.
 4. **PR 4: the board** (Search) and its row sheet, with a medium detent (Apple HIG progressive disclosure).
 5. **PR 5: You** gains sources and settings. Facts wait for the profile route.
