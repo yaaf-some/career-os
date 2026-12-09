@@ -27,6 +27,19 @@ function bestStrength(key: string, bank: readonly Fact[]): number {
   return best;
 }
 
+export type Coverage = 'covered' | 'stretch' | 'missing';
+
+/**
+ * How well the fact bank backs one requirement tag. The strip in the app shows
+ * this, and the stack part scores from the same strength, so they cannot disagree:
+ * production or project work covers it, a lab or work in progress is a stretch.
+ */
+export function coverageOf(key: string, bank: readonly Fact[]): { coverage: Coverage; strength: number } {
+  const strength = bestStrength(key, bank);
+  const coverage: Coverage = strength >= STRENGTH.project ? 'covered' : strength > 0 ? 'stretch' : 'missing';
+  return { coverage, strength };
+}
+
 export function stackPart(
   p: PostingFacts,
   bank: readonly Fact[],

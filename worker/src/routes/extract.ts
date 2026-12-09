@@ -5,6 +5,7 @@ import { HttpError, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 import { runExtraction } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
+import { runScoring } from '../scoring/run';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(20).optional() });
 
@@ -55,5 +56,7 @@ extract.post('/extract/run', async (c) => {
   const body = await parseBody(c, runSchema);
   const summary = await runExtraction(c.env, { limit: body.limit });
   await auditStatement(c.env.DB, c.get('user'), 'extract.run', null, { ...summary }).run();
-  return c.json({ ...summary });
+  // Score what was just extracted, so the board and the strip catch up in the same tap.
+  const scoring = await runScoring(c.env);
+  return c.json({ ...summary, scoring });
 });
