@@ -36,7 +36,19 @@ expect "TLS 1.0 floor fails"              1 "$(mutate '.zone.min_tls_version = "
 expect "TLS 1.3 off fails"                1 "$(mutate '.zone.tls_1_3 = "off"')"
 expect "HSTS disabled fails"              1 "$(mutate '.zone.hsts.enabled = false')"
 expect "short HSTS max-age fails"         1 "$(mutate '.zone.hsts.max_age = 3600')"
-expect "DNSSEC pending fails"             1 "$(mutate '.zone.dnssec = "pending"')"
+expect "DNSSEC pending only warns by default" 0 "$(mutate '.zone.dnssec = "pending"')"
+if mutate '.zone.dnssec = "pending"' | DNSSEC_STRICT=true bash "$check" > /dev/null 2>&1; then
+  fail=$((fail + 1)); echo "FAIL DNSSEC pending should fail when strict"
+else
+  pass=$((pass + 1)); echo "ok   DNSSEC pending fails when strict"
+fi
+if echo "$good" | DNSSEC_STRICT=true bash "$check" > /dev/null 2>&1; then
+  pass=$((pass + 1)); echo "ok   DNSSEC active passes when strict"
+else
+  fail=$((fail + 1)); echo "FAIL DNSSEC active should pass when strict"
+fi
+warned="$(mutate '.zone.dnssec = "pending"' | bash "$check" 2>&1 || true)"
+if grep -q '^WARN DNSSEC' <<< "$warned"; then pass=$((pass + 1)); echo "ok   the warning is printed"; else fail=$((fail + 1)); echo "FAIL no WARN line"; fi
 expect "missing Access app fails"         1 "$(mutate '.access.app = null')"
 expect "two policies fail"                1 "$(mutate '.access.app.policies = [{},{}]')"
 expect "bypass decision fails"            1 "$(mutate '.access.policy.decision = "bypass"')"

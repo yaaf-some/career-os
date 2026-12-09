@@ -40,6 +40,9 @@ jobs:
         run: bash infra/scripts/conformance-fetch.sh > "$RUNNER_TEMP/live.json"
       - name: Check it
         shell: bash
+        env:
+          # Set the repository variable DNSSEC_STRICT=true once the DS record is live.
+          DNSSEC_STRICT: ${{ vars.DNSSEC_STRICT }}
         run: |
           set -o pipefail
           bash infra/scripts/conformance-check.sh < "$RUNNER_TEMP/live.json" | tee "$RUNNER_TEMP/result.txt"
