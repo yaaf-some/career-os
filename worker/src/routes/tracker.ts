@@ -43,10 +43,6 @@ async function listEntries(db: D1Database) {
       title: r.title,
       stage: r.stage,
       matchScore: r.matchScore,
-      // Mail threads arrive with a later phase; the fields keep the web contract.
-      threadSubject: null,
-      threadCount: 0,
-      threadsNeedReply: false,
       lastActivityAt: r.lastActivityAt,
       nextFollowUpAt: r.nextFollowUpAt,
       notes: r.notes ?? '',

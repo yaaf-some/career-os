@@ -43,7 +43,7 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
 | `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |
-| `GET /api/today`, `GET /api/sync-runs` | Dashboard data; run history |
+| `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, `openings`); run history |
 
 Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. `POST /api/sources/scan` returns 501 until discovery (phase 3). Routes for AI, tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
 

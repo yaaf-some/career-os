@@ -38,5 +38,3 @@ Today, New (swipe triage), Saved (list and pipeline), Job (overview, fit, docume
 ## Current direction and prototype
 
 [handoff.md](handoff.md) is the starting point: where the rebuild stands, the working prototype in [prototype/](prototype/), how to check it, and the next steps. [rebuild-goal.md](rebuild-goal.md) holds the direction (its top section is current: a morning briefing plus a one-at-a-time session, a status board, one accent the owner picks, flat surfaces that respond to touch) and the rubric every cycle is judged against. Evidence: the [research digest](../research/2026-12-design-discovery.md).
-
-[concept.md](concept.md), the first four-tab proposal from the discovery session, is superseded and kept for its reasoning only.

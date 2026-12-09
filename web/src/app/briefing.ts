@@ -1,4 +1,4 @@
-import type { TodayResponse, TrackerResponse } from '@/api/types';
+import type { Today, Tracker } from '@/api/api';
 
 /** One line of the briefing: a kind of thing that needs the owner, with what it is. */
 export interface BriefingLine {
@@ -38,21 +38,22 @@ function dueWords(dueAt: string, now: Date): string {
 }
 
 /** What needs the owner today, from the Today and Tracker responses. Nothing here is invented. */
-export function buildBriefing(today: TodayResponse, tracker: TrackerResponse, now: Date = new Date()): Briefing {
+export function buildBriefing(today: Today, tracker: Tracker, now: Date = new Date()): Briefing {
   const lines: BriefingLine[] = [];
 
-  const openings = today.topMatches;
+  const openings = today.openings;
   if (openings.length > 0) {
     lines.push({
       kind: 'decide',
       title: cap(`${countWord(openings.length)} new ${plural(openings.length, 'opening', 'openings')} to decide`),
       detail: list(
-        openings.map((j) => `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${j.matchScore}`}`),
+        openings.map((j) => `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${Math.round(j.matchScore)}`}`),
       ),
     });
   }
 
-  const toSend = tracker.entries.filter((e) => e.stage === 'saved');
+  // Shortlisted means decided but not yet sent.
+  const toSend = tracker.entries.filter((e) => e.stage === 'shortlisted');
   if (toSend.length > 0) {
     lines.push({
       kind: 'send',

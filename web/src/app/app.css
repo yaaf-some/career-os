@@ -1,12 +1,23 @@
 /* Hallmark · custom · direction A, flat at rest and alive on touch · 2026-12-09 */
 /*
- * Phone-first rebuild (docs/design/rebuild-goal.md). Everything is scoped to `.rb`,
- * the root of the new shell, so the screens that are still live keep their own
- * tokens until the switch-over. One loud accent on a calm ground, chosen by the
- * owner from twelve; flat at rest, alive on touch. Colour lives only in the
- * `--c-*` palette and the base tokens here, and `rebuildAccents.test.ts` holds
- * every accent to 4.5:1 for its button text and its text on the ground.
+ * Career OS, phone first (docs/design/rebuild-goal.md). Everything is scoped to
+ * `.app`, the shell's root. One loud accent on a calm ground, chosen by the owner
+ * from twelve; flat at rest, alive on touch. Colour lives only in the `--c-*`
+ * palette and the base tokens here, and `accents.test.ts` holds every accent to
+ * 4.5:1 for its button text and its text on the ground.
  */
+
+/* Reset: the browser's default margins, list markers, borders and form styling off. */
+*, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: system-ui, -apple-system, sans-serif; background: var(--ground); }
+body { line-height: inherit; }
+h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
+a { color: inherit; text-decoration: inherit; }
+ol, ul, menu { list-style: none; }
+img, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; background-color: transparent; border-radius: 0; }
+button { cursor: pointer; }
+dialog { padding: 0; }
 @font-face {
   font-family: "Rethink Sans";
   src: url("/fonts/rethink-sans.woff2") format("woff2");
@@ -14,8 +25,7 @@
   font-display: swap;
 }
 
-/* Colour tokens. None of these names exist in the live app's index.css, so they can
-   sit at :root; the accent mapping below stays on .rb because `--accent` does. */
+/* Colour tokens at :root; the accent mapping below stays on .app because `--accent` does. */
 :root {
   --ground: oklch(0.99 0.003 250);
   --ink: oklch(0.18 0.02 260);
@@ -43,8 +53,8 @@
 
 }
 
-.rb {
-  /* Cobalt is the default accent; data-accent on .rb picks another. */
+.app {
+  /* Cobalt is the default accent; data-accent on .app picks another. */
   --accent: var(--c-cobalt);
   --on-accent: var(--c-cobalt-on);
   --accent-text: var(--c-cobalt-text);
@@ -107,7 +117,7 @@
   .news { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
   .news li {
     display: grid; grid-template-columns: 0.75rem 1fr; column-gap: 0.75rem;
-    animation: rb-rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms);
+    animation: rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms);
   }
   .news li > * { grid-column: 2; }
   .news li::before { grid-column: 1; grid-row: 1 / span 2; content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--accent); margin-top: 0.4rem; }
@@ -161,26 +171,26 @@
   .swatch:active { transform: translateY(2px) scale(0.97); box-shadow: 0 0 0 var(--ink); transition-duration: 60ms; }
 }
 
-.rb[data-accent="violet"] { --accent: var(--c-violet); --on-accent: var(--c-violet-on); --accent-text: var(--c-violet-text); --accent-tint: var(--c-violet-tint); }
-.rb[data-accent="emerald"] { --accent: var(--c-emerald); --on-accent: var(--c-emerald-on); --accent-text: var(--c-emerald-text); --accent-tint: var(--c-emerald-tint); }
-.rb[data-accent="tangerine"] { --accent: var(--c-tangerine); --on-accent: var(--c-tangerine-on); --accent-text: var(--c-tangerine-text); --accent-tint: var(--c-tangerine-tint); }
-.rb[data-accent="chartreuse"] { --accent: var(--c-chartreuse); --on-accent: var(--c-chartreuse-on); --accent-text: var(--c-chartreuse-text); --accent-tint: var(--c-chartreuse-tint); }
-.rb[data-accent="sky"] { --accent: var(--c-sky); --on-accent: var(--c-sky-on); --accent-text: var(--c-sky-text); --accent-tint: var(--c-sky-tint); }
-.rb[data-accent="red"] { --accent: var(--c-red); --on-accent: var(--c-red-on); --accent-text: var(--c-red-text); --accent-tint: var(--c-red-tint); }
-.rb[data-accent="rose"] { --accent: var(--c-rose); --on-accent: var(--c-rose-on); --accent-text: var(--c-rose-text); --accent-tint: var(--c-rose-tint); }
-.rb[data-accent="teal"] { --accent: var(--c-teal); --on-accent: var(--c-teal-on); --accent-text: var(--c-teal-text); --accent-tint: var(--c-teal-tint); }
-.rb[data-accent="gold"] { --accent: var(--c-gold); --on-accent: var(--c-gold-on); --accent-text: var(--c-gold-text); --accent-tint: var(--c-gold-tint); }
-.rb[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
-.rb[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
+.app[data-accent="violet"] { --accent: var(--c-violet); --on-accent: var(--c-violet-on); --accent-text: var(--c-violet-text); --accent-tint: var(--c-violet-tint); }
+.app[data-accent="emerald"] { --accent: var(--c-emerald); --on-accent: var(--c-emerald-on); --accent-text: var(--c-emerald-text); --accent-tint: var(--c-emerald-tint); }
+.app[data-accent="tangerine"] { --accent: var(--c-tangerine); --on-accent: var(--c-tangerine-on); --accent-text: var(--c-tangerine-text); --accent-tint: var(--c-tangerine-tint); }
+.app[data-accent="chartreuse"] { --accent: var(--c-chartreuse); --on-accent: var(--c-chartreuse-on); --accent-text: var(--c-chartreuse-text); --accent-tint: var(--c-chartreuse-tint); }
+.app[data-accent="sky"] { --accent: var(--c-sky); --on-accent: var(--c-sky-on); --accent-text: var(--c-sky-text); --accent-tint: var(--c-sky-tint); }
+.app[data-accent="red"] { --accent: var(--c-red); --on-accent: var(--c-red-on); --accent-text: var(--c-red-text); --accent-tint: var(--c-red-tint); }
+.app[data-accent="rose"] { --accent: var(--c-rose); --on-accent: var(--c-rose-on); --accent-text: var(--c-rose-text); --accent-tint: var(--c-rose-tint); }
+.app[data-accent="teal"] { --accent: var(--c-teal); --on-accent: var(--c-teal-on); --accent-text: var(--c-teal-text); --accent-tint: var(--c-teal-tint); }
+.app[data-accent="gold"] { --accent: var(--c-gold); --on-accent: var(--c-gold-on); --accent-text: var(--c-gold-text); --accent-tint: var(--c-gold-tint); }
+.app[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
+.app[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
 
-@keyframes rb-rise {
+@keyframes rise {
   from { transform: translateY(1rem); opacity: 0; }
 }
 
 /* Reduced motion: everything becomes an instant state change. */
 @media (prefers-reduced-motion: reduce) {
-  .rb .news li { animation: none; }
-  .rb .btn, .rb .swatch, .rb .nav a, .rb .nav div::before { transition: none; }
-  .rb .btn:active, .rb .swatch:active, .rb .swatch[aria-pressed="true"] { transform: none; }
-  .rb dialog.sheet, .rb dialog.sheet::backdrop { transition-duration: 0s; }
+  .app .news li { animation: none; }
+  .app .btn, .app .swatch, .app .nav a, .app .nav div::before { transition: none; }
+  .app .btn:active, .app .swatch:active, .app .swatch[aria-pressed="true"] { transform: none; }
+  .app dialog.sheet, .app dialog.sheet::backdrop { transition-duration: 0s; }
 }

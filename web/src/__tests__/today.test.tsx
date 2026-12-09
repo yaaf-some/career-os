@@ -1,8 +1,8 @@
 /** The briefing screen: loading, error with a retry, empty, and full. */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/api/core';
-import { EMPTY_TODAY, entry, job, openRebuild } from './rebuildHarness';
+import { ApiError } from '@/api/request';
+import { application, EMPTY_TODAY, opening, openApp } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -12,20 +12,20 @@ afterEach(() => {
 
 describe('briefing screen', () => {
   it('says it is loading while the API answers', async () => {
-    await openRebuild('/', { today: new Promise(() => {}) });
+    await openApp('/', { today: new Promise(() => {}) });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Loading your briefing.');
   });
 
   it('shows what needs the owner, with the count in the headline', async () => {
-    await openRebuild('/', {
+    await openApp('/', {
       today: {
         ...EMPTY_TODAY,
-        topMatches: [job()],
+        openings: [opening()],
         followUpsDue: [
-          { jobId: 'f', company: 'Mock Networks', role: 'Cloud Support', dueAt: '2026-12-06T08:00:00Z', overdue: true, stage: 'applied' },
+          { jobId: 'f', company: 'Mock Networks', title: 'Cloud Support', dueAt: '2026-12-06T08:00:00Z', overdue: true, stage: 'applied' },
         ],
       },
-      tracker: { entries: [entry()] },
+      tracker: { entries: [application()] },
     });
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'Three things today.');
     expect(screen.getByText('One new opening to decide')).toBeTruthy();
@@ -35,18 +35,18 @@ describe('briefing screen', () => {
   });
 
   it('is calm when nothing needs the owner', async () => {
-    await openRebuild('/');
+    await openApp('/');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'All clear.');
     expect(screen.getByText('Nothing needs you today. Tomorrow starts fresh.')).toBeTruthy();
     expect(document.querySelector('.news')).toBeNull();
   });
 
   it('states a failure plainly and recovers on Try again', async () => {
-    const { today } = await openRebuild('/', { todayError: new ApiError('The service is unavailable', 503, null) });
+    const { today } = await openApp('/', { todayError: new ApiError('The service is unavailable', 503, null) });
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Could not load your briefing: The service is unavailable.');
 
-    today.mockResolvedValue({ ...EMPTY_TODAY, topMatches: [job()] });
+    today.mockResolvedValue({ ...EMPTY_TODAY, openings: [opening()] });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('One thing today.'));
   });

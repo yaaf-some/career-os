@@ -3,11 +3,11 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { readAccent, saveAccent, type AccentId } from './accents';
 import { Context, useShell } from './context';
 import { YouSheet } from './YouSheet';
-import './rebuild.css';
+import './app.css';
 
 /**
- * The root of the phone-first rebuild: the accent, the two places (Today and Search)
- * in the bottom bar, and the You sheet that every screen opens from its top corner.
+ * The app's root: the accent, the two places (Today and Search) in the bottom bar,
+ * and the You sheet that every screen opens from its top corner.
  */
 export function Shell() {
   const [accent, setAccentState] = useState<AccentId>(readAccent);
@@ -22,7 +22,7 @@ export function Shell() {
 
   return (
     <Context.Provider value={value}>
-      <div className="rb" data-accent={accent}>
+      <div className="app" data-accent={accent}>
         <Outlet />
         <nav className="nav" aria-label="Places">
           <div>

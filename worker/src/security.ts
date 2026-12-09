@@ -7,7 +7,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "connect-src 'self'",
-  "worker-src 'self'",
+  "worker-src 'none'",
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
