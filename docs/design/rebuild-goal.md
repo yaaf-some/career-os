@@ -9,7 +9,7 @@ The owner judged the strip prototype "okay" but not what they vibe with: it **fe
 - **Flow:** **one list, Things-style.** Everything is an item: decide this opening, send this application, follow up. Places like Today, Upcoming, Later. Details open as sheets. Home is that short list. This replaces the Now, Review, Pursuits and Facts tabs.
 - **Rhythm:** mostly ambient. The app works in the background and pings when something needs the owner.
 - **Phone presence:** installed web app with notifications, plus a **Scriptable widget** for the home and lock screens, reading the API with one Access service token (owner approves the token). A native SwiftUI app stays possible later; it is not v1.
-- **ADHD-aware wins:** the owner has ADHD and wants small, meaningful wins that don't eat time. A win takes **about 2 minutes** (clear today's short list). Progress is **daily, resets, no guilt**: no streaks, and a missed day leaves no trace. The two payoff moments are **clearing the list** and **sending an application**, which must feel like a real event.
+- **Small wins:** the owner wants small, meaningful wins that don't eat time. A win takes **about 2 minutes** (clear today's short list). Progress is **daily, resets, no guilt**: no streaks, and a missed day leaves no trace. The two payoff moments are **clearing the list** and **sending an application**, which must feel like a real event.
 - **Words:** no invented jargon. "Record" and "Receipt" failed because the screens never said what they were; every term must explain itself or be a plain word.
 
 ## End product, in two phases
