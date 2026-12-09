@@ -39,7 +39,7 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 |---|---|
 | `GET /api/jobs`, `POST /api/jobs` | Paged list ranked by score; quick-add with canonical-URL dedupe |
 | `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | Detail; set the posting text |
-| `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application |
+| `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application, and restore (the undo) removes it again while it is untouched (still shortlisted, never applied, no follow-up, no notes) |
 | `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
 | `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |

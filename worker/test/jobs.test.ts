@@ -106,6 +106,31 @@ describe('triage', () => {
     expect((await c.post(`/api/triage/${job.id}`, { action: 'restore' })).json).toEqual({ status: 'pending_triage' });
   });
 
+  it('restoring undoes a shortlist: the untouched application it created goes away', async () => {
+    const c = await makeClient();
+    const { json: job } = await c.post('/api/jobs', posting);
+    await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
+    await c.post(`/api/triage/${job.id}`, { action: 'restore' });
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 0 });
+    expect((await c.get(`/api/jobs/${job.id}`)).json.application).toBeNull();
+    // Shortlisting again starts a fresh application.
+    await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 1 });
+  });
+
+  it.each([
+    ['has moved past shortlisted', { stage: 'applied' }],
+    ['has notes', { notes: 'Spoke to the recruiter' }],
+    ['has a follow-up set', { nextFollowUpAt: '2026-12-20T09:00:00Z' }],
+  ])('restoring keeps an application that %s', async (_name, change) => {
+    const c = await makeClient();
+    const { json: job } = await c.post('/api/jobs', posting);
+    await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
+    await c.patch('/api/tracker', { jobId: job.id, ...change });
+    await c.post(`/api/triage/${job.id}`, { action: 'restore' });
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 1 });
+  });
+
   it('records transitions as events and rejects unknown actions and jobs', async () => {
     const c = await makeClient();
     const { json: job } = await c.post('/api/jobs', posting);
