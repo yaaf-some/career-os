@@ -183,6 +183,19 @@ jobs.post('/triage/:id', async (c) => {
         .bind(newId(), id),
     );
   }
+  if (action === 'restore') {
+    // Restoring undoes a shortlist, so the application it created goes too, but only while it is
+    // untouched. One that has moved on, or has notes or a follow-up, is the owner's work and stays.
+    statements.push(
+      db
+        .prepare(
+          `DELETE FROM applications
+           WHERE job_id = ? AND stage = 'shortlisted' AND applied_at IS NULL
+             AND next_followup_at IS NULL AND (notes IS NULL OR notes = '')`,
+        )
+        .bind(id),
+    );
+  }
   await db.batch(statements);
   return c.json({ status: next });
 });
