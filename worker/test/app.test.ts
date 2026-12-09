@@ -44,6 +44,16 @@ describe('worker app', () => {
     expect(await (await authed('/jobs/123')).text()).toContain('spa');
   });
 
+  it('adds security headers even when the assets binding returns locked (immutable) headers', async () => {
+    // Real ASSETS responses have immutable headers; Response.redirect() does too.
+    const locked = { fetch: async () => Response.redirect('https://example.com/elsewhere', 302) } as unknown as Fetcher;
+    const { authed } = await setup();
+    const res = await authed('/', env({ ASSETS: locked }));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
   it('unknown /api routes are JSON 404s, never the SPA', async () => {
     const { authed } = await setup();
     const res = await authed('/api/nope');

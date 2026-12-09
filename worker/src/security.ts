@@ -17,6 +17,9 @@ export const CSP = [
 
 export const securityHeaders: MiddlewareHandler = async (c, next) => {
   await next();
+  // Responses from the assets binding (and from fetch) have immutable headers, so setting one
+  // would throw. Rebuild the response with the same body, status and headers so they are mutable.
+  c.res = new Response(c.res.body, c.res);
   const h = c.res.headers;
   h.set('Content-Security-Policy', CSP);
   h.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
