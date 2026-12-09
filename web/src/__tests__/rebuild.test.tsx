@@ -13,14 +13,14 @@ afterEach(() => {
 });
 
 describe('rebuild shell', () => {
-  it('lives at /next, with its own root', async () => {
-    await open('/next');
+  it('is the app at /, with its own root', async () => {
+    await open('/');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'All clear.');
     expect(document.querySelector('.rb')).not.toBeNull();
   });
 
   it('marks the current place in the bottom bar and moves between places', async () => {
-    await open('/next');
+    await open('/');
     const today = await screen.findByRole('link', { name: 'Today' });
     const search = screen.getByRole('link', { name: 'Search' });
     expect(today.getAttribute('aria-current')).toBe('page');
@@ -32,7 +32,7 @@ describe('rebuild shell', () => {
   });
 
   it('opens You from the top corner, closes on Close, and on a tap outside', async () => {
-    await open('/next');
+    await open('/');
     fireEvent.click(await screen.findByRole('button', { name: 'You' }));
     const dialog = await screen.findByRole('dialog', { name: 'You' });
     expect(dialog.hasAttribute('open')).toBe(true);
@@ -46,7 +46,7 @@ describe('rebuild shell', () => {
   });
 
   it('keeps a tap inside the sheet open', async () => {
-    await open('/next');
+    await open('/');
     fireEvent.click(await screen.findByRole('button', { name: 'You' }));
     const dialog = await screen.findByRole('dialog', { name: 'You' });
     fireEvent.click(screen.getByRole('heading', { level: 2, name: 'You' }));
@@ -56,7 +56,7 @@ describe('rebuild shell', () => {
 
 describe('accent', () => {
   it('starts on the default and offers all twelve in a group', async () => {
-    await open('/next');
+    await open('/');
     fireEvent.click(await screen.findByRole('button', { name: 'You' }));
     const group = await screen.findByRole('group', { name: 'Accent colour' });
     expect(group.querySelectorAll('button')).toHaveLength(12);
@@ -65,7 +65,7 @@ describe('accent', () => {
   });
 
   it('applies a choice at once and remembers it', async () => {
-    await open('/next');
+    await open('/');
     fireEvent.click(await screen.findByRole('button', { name: 'You' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Red' }));
     expect(document.querySelector('.rb')?.getAttribute('data-accent')).toBe('red');
@@ -76,7 +76,7 @@ describe('accent', () => {
 
   it('restores the saved accent on the next visit', async () => {
     localStorage.setItem(ACCENT_KEY, 'plum');
-    await open('/next');
+    await open('/');
     await screen.findByRole('heading', { level: 1 });
     expect(document.querySelector('.rb')?.getAttribute('data-accent')).toBe('plum');
   });
