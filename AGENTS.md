@@ -25,7 +25,7 @@ This file routes. Beyond the short state section, it holds no content: everythin
 - **Discovery (ADR-025):** Cron-driven scans of the Greenhouse, Lever and Ashby job-board APIs, queued in `fetch_tasks`, with `POST /api/sources/scan` ("Scan now"). It ships **off**: every provider policy row is `unclear` and disabled, because the provider terms were not read. It stays off until the owner reads them and enables a provider (`docs/runbooks/discovery.md`).
 - **Not built:** scoring (needs the fact bank), tailoring, profile, mail and calendar. Their `/api` routes return a JSON 404.
 - **Merged, applies after bootstrap:** zone hardening as code (TLS 1.2 floor, 0-RTT off, HSTS, DNSSEC, null SPF/DMARC) and a passkey or security-key requirement in the Access policy. The owner has allowed those MFA methods in Access and enabled R2.
-- **Next:** the foundations in `docs/roadmap.md` (release workflow so Deploy waits for Infra, plan gate, conformance and drift checks), then Phase 3 (discovery, AI with a human in the loop). Development happens in cloud sessions; the desktop session is for owner-only admin (ADR-019). No public showcase for now.
+- **Next:** the Track 1 foundations in `docs/roadmap.md` are built (Release workflow, plan gate, CODEOWNERS, conformance, drift detection, versioned deploy with rollback and a D1 bookmark). Next are the posting guard (so extraction can go on Cron), the profile and fact bank (so scoring can run), the board's row sheet and You in the app, then tailoring with a human in the loop. Development happens in cloud sessions; the desktop session is for owner-only admin (ADR-019). No public showcase for now.
 
 ## Rules
 
