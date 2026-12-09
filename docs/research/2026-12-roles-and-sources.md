@@ -40,7 +40,7 @@ Two read-only research passes. **UNVERIFIED** means a primary page could not con
 | Lever | `api.lever.co/v0/postings/{site}?mode=json` (EU host exists) | Documented; `skip` and `limit` paging; plain-text description; optional salary range. The 429 limit applies to apply posts only. |
 | Remotive | `remotive.com/api/remote-jobs` | Feed delayed 24 hours. Documented limit: a few fetches per day, at most 4, and blocked above 2 a minute. Must link back and name the source; must not be republished to third-party job sites. |
 | RemoteOK | `remoteok.com/api` | Must link back with a followed link and name the source. No rate limit found. |
-| Arbeitnow | `arbeitnow.com/api/job-board-api` | Free for personal use; commercial use needs a fee. Optional. |
+| Arbeitnow | `arbeitnow.com/api/job-board-api` | Skip: the owner's source decision already excludes it (mostly EU postings, noise for a US search). |
 | SmartRecruiters, Workable, HN hiring threads, other feeds | not verified | Workable's widget endpoint is undocumented and fragile. Verify before use. |
 
 - **Schema.org JobPosting JSON-LD** is the fallback for career pages, but Google's guidance says the markup belongs on single-posting pages only, so do not rely on it for list pages. <https://developers.google.com/search/docs/appearance/structured-data/job-posting>
@@ -48,3 +48,32 @@ Two read-only research passes. **UNVERIFIED** means a primary page could not con
 - **Politeness:** use a generic, contact-free user agent with an info URL; honour stated per-source caps (Remotive's is the binding one); use ETags where offered, otherwise a content hash; store only what is needed; show attribution. robots.txt is not access control but should be honoured for pages parsed. No LinkedIn scraping. Not legal advice.
 - **Design for 10 ms CPU:** one queue message per board; fetch the list first, hash each job's id and updated time, fetch or parse a description only for new hashes; store the last ETag or hash per board and skip unchanged boards; defer HTML cleanup to a later step. Queue limits on the free plan: 10,000 operations a day, batches of 100.
 - **UNVERIFIED:** Ashby pagination and limits, Greenhouse and Lever GET rate limits, SmartRecruiters public access, Workable widget behaviour, HN search endpoints, the We Work Remotely terms (page blocked), and several smaller feeds.
+
+## 3. Second pass: wider ATS feeds, the owner's chosen sources, and board discovery
+
+**Wider ATS feeds** (status as checked; undocumented endpoints must fail closed and never be a core dependency):
+
+| Provider | Endpoint shape | Status |
+|---|---|---|
+| Greenhouse, Ashby | as above; no ETag or Last-Modified documented for either, no published rate numbers | Verified, documented, keyless |
+| Lever | as above; a one-request-a-second courtesy pace is commonly used | Pace UNVERIFIED on the official page |
+| Personio | `{account}.jobs.personio.com/xml`, keyless, no pay field | Verified; the host differs per account |
+| Gem | `api.gem.com/job_board/v0/{vanity}/job_posts/`, keyless reads, full list in one call, no salary | Verified at reference level |
+| Recruitee | offers API; official docs say a careers-site token is required | Treat as token-required |
+| Teamtailor | per-site RSS; token REST API | UNVERIFIED (sources disagree) |
+| BambooHR careers list, Breezy `/json`, Workday job-search JSON | undocumented | UNVERIFIED and fragile: best-effort adapters only |
+| Comeet | token as a query parameter | UNVERIFIED |
+| Rippling, Dover, Paylocity, iCIMS, Jobvite, Pinpoint, Homerun, Join | no usable primary evidence | NOT CHECKED |
+
+**The owner's chosen sources:**
+- **Himalayas:** terms read. Show it as the source with a visible link, apply through its link, cache where possible, remove expired jobs, and never pass its data to another job board, aggregator or feed or use it for JobPosting markup. Fine for a private tool.
+- **RemoteOK:** link back with a followed link and name it as the source, or API access can be suspended. No rate limit found.
+- **Jobicy, The Muse, Adzuna, Working Nomads, Built In, Hiring Cafe:** terms not read. Do not use until they are. (Built In and Hiring Cafe are on the owner's source list, so reading their terms is a first task.)
+- **HN "Who is hiring":** keyless; find the monthly thread at runtime, never hard-code an id.
+- **USAJOBS:** free key; stable. Federal roles only.
+
+**Discovering company boards (offline, not in the Worker):** the Common Crawl index can be queried by host pattern to find board hostnames for the common ATS hosts (its terms and rate limits are not checked). A public GitHub list documents about twenty ATS board APIs, but its license is not checked, so use it as reference only. Certificate-transparency and DNS discovery were not checked and would be large batch work.
+
+**Adapter priority, whole list:** 1. Greenhouse and Ashby; 2. Himalayas; 3. RemoteOK; 4. HN hiring threads; 5. USAJOBS; 6. Personio and Gem; 7. Lever; 8. Recruitee and Teamtailor once verified; 9. undocumented feeds as optional, fail-closed adapters.
+
+**Avoid:** LinkedIn, Indeed, Glassdoor, Wellfound and Levels.fyi scraping; any source without a readable terms page; passing Himalayas data onward; Common Crawl inside a Worker; the Google Indexing API for listings.
