@@ -7,7 +7,6 @@ import {
 } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AlertBanner } from '@/components/AlertBanner';
 import { AppShell } from '@/components/AppShell';
 import {
   SegmentedControl,
@@ -123,57 +122,9 @@ describe('Warm Paper theme & Base UI primitives', () => {
   });
 });
 
-describe('AlertBanner & Quiet AppShell with ⌘K + Quick-Add', () => {
+describe('Quiet AppShell with ⌘K + Quick-Add', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
-  });
-
-  it('hides AlertBanner when healthy and shows when the local model needs action', async () => {
-    const healthyAi = {
-      configured: true,
-      reachable: true,
-      provider: 'ollama',
-      server: 'http://127.0.0.1:11434',
-      model: 'qwen3.5:9b',
-      modelPresent: true,
-      modelLoaded: false,
-      memoryBytes: null,
-      busy: false,
-      numCtx: 8192,
-      promptVersions: [],
-      last24h: { calls: 0, failures: 0, cacheHits: 0, queued: 0, medianLatencyMs: null },
-    };
-
-    const healthyRoot = createRootRoute({
-      component: () => (
-        <div data-testid="healthy-wrap">
-          <AlertBanner aiStatus={healthyAi} />
-        </div>
-      ),
-    });
-    const healthyRouter = createRouter({
-      routeTree: healthyRoot,
-      history: createMemoryHistory({ initialEntries: ['/'] }),
-    });
-    render(<RouterProvider router={healthyRouter} />);
-    await waitFor(() => expect(screen.getByTestId('healthy-wrap')).toBeTruthy());
-    expect(screen.queryByTestId('action-alert-banner')).toBeNull();
-    cleanup();
-
-    const offlineRoot = createRootRoute({
-      component: () => (
-        <AlertBanner aiStatus={{ ...healthyAi, reachable: false }} />
-      ),
-    });
-    const offlineRouter = createRouter({
-      routeTree: offlineRoot,
-      history: createMemoryHistory({ initialEntries: ['/'] }),
-    });
-    render(<RouterProvider router={offlineRouter} />);
-    await waitFor(() => {
-      expect(screen.getByTestId('action-alert-banner')).toBeTruthy();
-      expect(screen.getByTestId('alert-ai-offline')).toBeTruthy();
-    });
   });
 
   it('opens ⌘K command palette and submits Quick-Add job URL', async () => {

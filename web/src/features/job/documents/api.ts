@@ -119,7 +119,6 @@ export function useGenerateVersionMutation(jobId: string) {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.jobDetail(jobId) });
       void qc.invalidateQueries({ queryKey: versionsKey(jobId) });
-      void qc.invalidateQueries({ queryKey: queryKeys.aiStatus });
       void qc.invalidateQueries({ queryKey: ['files', 'index'] });
     },
   });

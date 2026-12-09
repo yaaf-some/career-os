@@ -20,8 +20,6 @@ export const SECTIONS = [
   { page: '/profile', id: 'files-profile', label: 'Profile: Your profile documents', keywords: 'profile identity experience project docs editor markdown' },
   { page: '/settings', id: 'settings-appearance', label: 'Settings: Appearance', keywords: 'theme accent color density compact dark light' },
   { page: '/settings', id: 'settings-rules', label: 'Settings: Scoring and search rules', keywords: 'targeting skills filter' },
-  { page: '/ai', id: 'ai-providers', label: 'AI: Subscriptions and local runtimes', keywords: 'claude codex chatgpt antigravity llama cpp ollama mlx model' },
-  { page: '/ai', id: 'ai-tabs', label: 'AI: Routing, tuning and activity', keywords: 'routing fallback standing instructions grounding cache status' },
 ] as const;
 
 /**

@@ -106,7 +106,6 @@ function useRefreshScores() {
   return () => {
     void qc.invalidateQueries({ queryKey: queryKeys.jobs });
     void qc.invalidateQueries({ queryKey: queryKeys.today });
-    void qc.invalidateQueries({ queryKey: queryKeys.aiStatus });
   };
 }
 

@@ -10,7 +10,6 @@ import {
 } from '@tanstack/react-router';
 import { AppShell } from '@/components/AppShell';
 import { Button, Empty } from '@/components/ui';
-import { LocalAiView } from '@/features/ai/LocalAiView';
 import { FilesView } from '@/features/profile/FilesView';
 import { JobPage } from '@/features/job/JobPage';
 import { toJobTab, type JobTab } from '@/features/job/tabs';
@@ -141,12 +140,6 @@ const sourcesRoute = createRoute({
   },
 });
 
-const aiRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/ai',
-  component: LocalAiView,
-});
-
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -168,6 +161,7 @@ const moved = (path: string, to: '/' | '/new' | '/profile' | '/saved', search?: 
 
 const movedRoutes = [
   moved('/today', '/'),
+  moved('/ai', '/'),
   moved('/triage', '/new'),
   moved('/files', '/profile'),
   moved('/jobs', '/saved'),
@@ -181,7 +175,6 @@ export const routeTree = rootRoute.addChildren([
   jobRoute,
   profileRoute,
   sourcesRoute,
-  aiRoute,
   settingsRoute,
   ...movedRoutes,
 ]);
