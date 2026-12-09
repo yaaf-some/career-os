@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useJobs } from '@/api/api';
+import { AddJobSheet } from './AddJob';
 import { buildBoard, host, safeLink, type BoardRow } from './board';
 import { countWord } from './briefing';
 import { ScreenHead } from './Shell';
@@ -9,6 +11,7 @@ import { ScreenHead } from './Shell';
  */
 export function SearchPage() {
   const jobs = useJobs();
+  const [adding, setAdding] = useState(false);
 
   if (jobs.isPending) {
     return (
@@ -43,6 +46,10 @@ export function SearchPage() {
       <ScreenHead>
         Your <em>search.</em>
       </ScreenHead>
+      <button type="button" className="btn sm act" onClick={() => setAdding(true)}>
+        Add a job
+      </button>
+      <AddJobSheet open={adding} onClose={() => setAdding(false)} />
       {count === 0 ? (
         <p className="quiet">No jobs yet. Ones you add or find land here.</p>
       ) : (

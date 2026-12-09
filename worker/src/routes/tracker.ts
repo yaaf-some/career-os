@@ -72,6 +72,9 @@ tracker.patch('/tracker', async (c) => {
       sets.push('applied_at = ?');
       values.push(nowIso());
     }
+    // Shortlisted means decided but not sent, so moving back to it (undoing a send) clears the
+    // sent time; a later restore can then remove the untouched application as it should.
+    if (body.stage === 'shortlisted') sets.push('applied_at = NULL');
   }
   if (body.nextFollowUpAt !== undefined) {
     sets.push('next_followup_at = ?');
