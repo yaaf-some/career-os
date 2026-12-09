@@ -1,10 +1,11 @@
 import { createApp } from '../src/app';
+import type { AiBinding } from '../src/extract/ai';
 import type { Env } from '../src/env';
 import { FakeD1 } from './d1';
 import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
 
 /** An authenticated client for the whole app over a fresh, migrated in-memory database. */
-export async function makeClient() {
+export async function makeClient(options: { ai?: AiBinding } = {}) {
   const { getKey, sign } = await makeIssuer();
   const app = createApp({ getKey });
   const d1 = new FakeD1();
@@ -15,6 +16,7 @@ export async function makeClient() {
     ALLOWED_EMAIL: EMAIL,
     DB: d1.asD1(),
     ASSETS: { fetch: async () => new Response('spa') } as unknown as Fetcher,
+    ...(options.ai ? { AI: options.ai } : {}),
   };
 
   async function call(

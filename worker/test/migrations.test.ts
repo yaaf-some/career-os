@@ -14,8 +14,12 @@ function migrated() {
 }
 
 describe('D1 migrations', () => {
-  it('are numbered sequentially with no gaps', () => {
-    files.forEach((f, i) => expect(f.startsWith(String(i + 1).padStart(4, '0') + '_')).toBe(true));
+  it('have unique, strictly increasing four-digit prefixes', () => {
+    // Gaps are allowed: 0006 is reserved for a branch that is not merged yet, and a
+    // migration number must never be reused once it has shipped.
+    const prefixes = files.map((f) => Number(f.slice(0, 4)));
+    expect(files.every((f) => /^\d{4}_/.test(f))).toBe(true);
+    prefixes.forEach((n, i) => expect(n).toBeGreaterThan(i === 0 ? 0 : (prefixes[i - 1] as number)));
   });
 
   it('apply cleanly to an empty database', () => {
