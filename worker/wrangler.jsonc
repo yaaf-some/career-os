@@ -32,6 +32,10 @@
     }
   ],
 
+  // Workers AI, free allocation only (docs/architecture.md). Used by the extraction step in
+  // src/extract/ai.ts; the Worker runs without it (signals only), so the binding is optional.
+  "ai": { "binding": "AI" },
+
   "observability": { "enabled": true, "head_sampling_rate": 1 },
 
   // Discovery (ADR-025): a daily enqueue, then one claimed board scan every 15 minutes.

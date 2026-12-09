@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 import { useToday, useTracker } from '@/api/api';
-import { buildBriefing, headline } from './briefing';
+import { Link } from '@tanstack/react-router';
+import { buildBriefing, headline, timeEstimate } from './briefing';
+import { buildQueue } from './queue';
 import { ScreenHead } from './Shell';
 
 /**
@@ -46,6 +48,7 @@ export function TodayPage() {
 
   const briefing = buildBriefing(today.data, tracker.data);
   const title = headline(briefing.total);
+  const batch = buildQueue(today.data, tracker.data).length;
 
   return (
     <main className="screen">
@@ -63,6 +66,11 @@ export function TodayPage() {
             </li>
           ))}
         </ul>
+      )}
+      {batch > 0 && (
+        <Link to="/session" className="btn go wide act start">
+          Start <span className="est">{timeEstimate(batch)}</span>
+        </Link>
       )}
     </main>
   );

@@ -17,6 +17,18 @@ describe('tracker', () => {
     expect(json.entries[0]).not.toHaveProperty('threadCount');
   });
 
+  it('undoing a send (back to shortlisted, follow-up cleared) leaves the application as it was', async () => {
+    const c = await makeClient();
+    const id = await shortlisted(c);
+    const before = c.db.sqlite.prepare('SELECT stage, applied_at, next_followup_at, notes FROM applications').get();
+    await c.patch('/api/tracker', { jobId: id, stage: 'applied', nextFollowUpAt: '2026-12-16T09:00:00Z' });
+    await c.patch('/api/tracker', { jobId: id, stage: 'shortlisted', nextFollowUpAt: null });
+    expect(c.db.sqlite.prepare('SELECT stage, applied_at, next_followup_at, notes FROM applications').get()).toEqual(before);
+    // So undoing the Pursue that came before it still removes the untouched application.
+    await c.post(`/api/triage/${id}`, { action: 'restore' });
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 0 });
+  });
+
   it('moves stage, stamps applied_at once, and records the transition', async () => {
     const c = await makeClient();
     const id = await shortlisted(c);

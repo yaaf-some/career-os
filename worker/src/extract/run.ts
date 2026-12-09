@@ -1,0 +1,240 @@
+/**
+ * The extraction run: the one entry point (`runExtraction`). Each invocation picks a small batch
+ * of postings that have text and no extraction at the current engine version, stores their
+ * deterministic signals (cheap, always), then asks the model for requirements while the daily
+ * budget and the per-run call limit allow. Anything the model step did not reach stays at
+ * `signals` and is picked again later. No `scheduled` handler lives here: the captain wires it.
+ */
+import type { Env } from '../env';
+import { newId, nowIso } from '../lib/http';
+import { EXTRACT_MODEL, estimateTokens, runJsonTask, type AiBinding } from './ai';
+import { indexText, verifyQuote, type IndexedText } from './quotes';
+import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply } from './requirements';
+import { EXTRACT_ENGINE_VERSION, classifyRoleFamily, extractSignals } from './signals';
+
+/** Self-imposed daily token ceiling for the model step (Workers AI reports neurons, not tokens). Tune after measuring. */
+export const DAILY_TOKEN_CAP = 80_000;
+/** The model step stops at this fraction of the cap, so the day never runs out mid-batch. */
+export const STOP_FRACTION = 0.8;
+/** Model calls in one invocation. Each is a subrequest with wall time, so the number stays small. */
+export const MAX_AI_CALLS_PER_RUN = 4;
+/** Postings per invocation (ADR-025 5c). */
+export const MAX_JOBS_PER_RUN = 20;
+/** One retry on malformed or truncated output, then fail (docs/trust.md section 3). */
+const MAX_ATTEMPTS = 2;
+
+export type StopReason = 'budget' | 'kill_switch' | 'no_ai_binding';
+
+export interface ExtractionSummary {
+  processed: number;
+  signalRows: number;
+  aiCalls: number;
+  requirementsKept: number;
+  droppedMalformed: number;
+  droppedUnsupported: number;
+  failed: number;
+  stoppedFor: StopReason | null;
+}
+
+interface Candidate {
+  id: string;
+  title: string;
+  jd_text: string;
+}
+
+interface RunState {
+  used: number;
+  aiCalls: number;
+  stopped: StopReason | null;
+}
+
+type RequirementsOutcome =
+  | { kind: 'complete'; kept: number; malformed: number; unsupported: number }
+  | { kind: 'failed' }
+  | { kind: 'skipped' };
+
+const bump = (db: D1Database, day: string, metric: string, n: number) =>
+  db
+    .prepare(
+      'INSERT INTO usage_daily (day, metric, value) VALUES (?, ?, ?) ON CONFLICT (day, metric) DO UPDATE SET value = value + excluded.value',
+    )
+    .bind(day, metric, n);
+
+export async function runExtraction(env: Env, options: { limit?: number } = {}): Promise<ExtractionSummary> {
+  const requested = Number.isFinite(options.limit) ? Math.trunc(options.limit as number) : MAX_JOBS_PER_RUN;
+  const limit = Math.min(MAX_JOBS_PER_RUN, Math.max(1, requested));
+  const db = env.DB;
+  const day = nowIso().slice(0, 10);
+  const version = EXTRACT_ENGINE_VERSION;
+
+  const kill = await db
+    .prepare('SELECT kill_switch FROM budget WHERE day = ?')
+    .bind(day)
+    .first<{ kill_switch: number }>();
+  const usedRow = await db
+    .prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_tokens'")
+    .bind(day)
+    .first<{ value: number }>();
+
+  const state: RunState = {
+    used: usedRow?.value ?? 0,
+    aiCalls: 0,
+    stopped: env.AI ? null : 'no_ai_binding',
+  };
+  if (kill?.kill_switch === 1) state.stopped = 'kill_switch';
+
+  const { results } = await db
+    .prepare(
+      `SELECT j.id, j.title, j.jd_text FROM jobs j
+       LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
+       WHERE j.jd_text IS NOT NULL AND trim(j.jd_text) <> ''
+         AND (r.job_id IS NULL OR r.status = 'signals')
+       ORDER BY j.created_at, j.id
+       LIMIT ?`,
+    )
+    .bind(version, limit)
+    .all<Candidate>();
+
+  const summary: ExtractionSummary = {
+    processed: 0,
+    signalRows: 0,
+    aiCalls: 0,
+    requirementsKept: 0,
+    droppedMalformed: 0,
+    droppedUnsupported: 0,
+    failed: 0,
+    stoppedFor: null,
+  };
+
+  for (const job of results) {
+    summary.processed++;
+    const hits = extractSignals(job.jd_text);
+    const now = nowIso();
+    await db.batch([
+      db.prepare('DELETE FROM job_signals WHERE job_id = ? AND engine_version = ?').bind(job.id, version),
+      ...hits.map((h) =>
+        db
+          .prepare('INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)')
+          .bind(job.id, h.kind, h.phrase, h.charOffset, version),
+      ),
+      db.prepare('UPDATE jobs SET role_family = ? WHERE id = ?').bind(classifyRoleFamily(job.title), job.id),
+      db
+        .prepare(
+          `INSERT INTO extraction_runs (job_id, engine_version, status, signals_count, created_at, updated_at)
+           VALUES (?, ?, 'signals', ?, ?, ?)
+           ON CONFLICT (job_id, engine_version) DO UPDATE
+             SET signals_count = excluded.signals_count, updated_at = excluded.updated_at`,
+        )
+        .bind(job.id, version, hits.length, now, now),
+    ]);
+    summary.signalRows += hits.length;
+
+    if (state.stopped !== null || state.aiCalls >= MAX_AI_CALLS_PER_RUN) continue;
+
+    const outcome = await requirementsForJob(env, job, day, state);
+    if (outcome.kind === 'failed') summary.failed++;
+    if (outcome.kind === 'complete') {
+      summary.requirementsKept += outcome.kept;
+      summary.droppedMalformed += outcome.malformed;
+      summary.droppedUnsupported += outcome.unsupported;
+    }
+  }
+
+  summary.aiCalls = state.aiCalls;
+  summary.stoppedFor = state.stopped;
+  return summary;
+}
+
+/**
+ * The model step for one posting: up to MAX_ATTEMPTS calls, each audited and counted against the
+ * daily budget before it is made. Then every quote is checked against the posting (ADR-022).
+ */
+async function requirementsForJob(
+  env: Env,
+  job: Candidate,
+  day: string,
+  state: RunState,
+): Promise<RequirementsOutcome> {
+  const db = env.DB;
+  const ai: AiBinding | undefined = env.AI;
+  if (!ai) return { kind: 'skipped' };
+  const cap = DAILY_TOKEN_CAP * STOP_FRACTION;
+
+  let parsed: ParsedReply | null = null;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && parsed === null; attempt++) {
+    const prompt = buildPrompt(job.jd_text);
+    const reserve = estimateTokens(prompt.system) + estimateTokens(prompt.user) + MAX_REPLY_TOKENS;
+    if (state.used + reserve > cap) {
+      state.stopped = 'budget';
+      return { kind: 'skipped' };
+    }
+
+    const res = await runJsonTask(ai, {
+      model: EXTRACT_MODEL,
+      system: prompt.system,
+      user: prompt.user,
+      maxTokens: MAX_REPLY_TOKENS,
+    });
+    const tokens = res.inputTokens + res.outputTokens;
+    state.used += tokens;
+    state.aiCalls++;
+    const candidate = res.ok ? parseReply(res.value) : null;
+    const ok = candidate !== null;
+    // Counts and cost only: never the prompt, never the reply (docs/trust.md section 3).
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO ai_audit (id, task, tier, model, input_tokens, output_tokens, cache_hit, cost_micro_usd, ok, latency_ms)
+           VALUES (?, ?, 'workers-ai', ?, ?, ?, 0, 0, ?, ?)`,
+        )
+        .bind(newId(), REQUIREMENTS_TASK, EXTRACT_MODEL, res.inputTokens, res.outputTokens, ok ? 1 : 0, res.latencyMs),
+      bump(db, day, 'ai_calls', 1),
+      bump(db, day, 'ai_tokens', tokens),
+    ]);
+    if (candidate) parsed = candidate;
+  }
+
+  const now = nowIso();
+  if (parsed === null) {
+    await db
+      .prepare(
+        `UPDATE extraction_runs SET status = 'ai_failed', model = ?, updated_at = ?
+         WHERE job_id = ? AND engine_version = ?`,
+      )
+      .bind(EXTRACT_MODEL, now, job.id, EXTRACT_ENGINE_VERSION)
+      .run();
+    return { kind: 'failed' };
+  }
+
+  const indexed: IndexedText = indexText(job.jd_text);
+  const kept: { level: 'must' | 'nice'; skill: string; years: number | null; quote: string; charOffset: number }[] = [];
+  let unsupported = 0;
+  for (const item of parsed.items) {
+    const verified = verifyQuote(indexed, item.quote);
+    if (!verified) {
+      unsupported++;
+      continue;
+    }
+    kept.push({ level: item.level, skill: item.skill, years: item.years, quote: verified.quote, charOffset: verified.charOffset });
+  }
+
+  await db.batch([
+    db.prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?').bind(job.id, EXTRACT_ENGINE_VERSION),
+    ...kept.map((k) =>
+      db
+        .prepare(
+          `INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(newId(), job.id, EXTRACT_ENGINE_VERSION, k.level, k.skill, k.years, k.quote, k.charOffset),
+    ),
+    db
+      .prepare(
+        `UPDATE extraction_runs
+         SET status = 'complete', model = ?, requirements_kept = ?, dropped_malformed = ?, dropped_unsupported = ?, updated_at = ?
+         WHERE job_id = ? AND engine_version = ?`,
+      )
+      .bind(EXTRACT_MODEL, kept.length, parsed.malformed, unsupported, now, job.id, EXTRACT_ENGINE_VERSION),
+  ]);
+  return { kind: 'complete', kept: kept.length, malformed: parsed.malformed, unsupported };
+}

@@ -16,8 +16,8 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 ## Map (`src/`)
 
 - `main.tsx`: entry point.
-- `routes/router.tsx`: the app's two places, Today (`/`) and Search (`/search`). `/next`, where the app was previewed, redirects to Today; anything else is "Not here."
-- `app/`: the app, phone first: the shell, the You sheet, the accent, the briefing (Today) and the screens to come. Its styles are `app/app.css` (the reset, the tokens, the twelve accents), scoped to `.app`. Direction and next steps: `../docs/design/handoff.md`.
+- `routes/router.tsx`: the app's two places, Today (`/`) and Search (`/search`), and the session (`/session`, which hides the bottom bar). `/next`, where the app was previewed, redirects to Today; anything else is "Not here."
+- `app/`: the app, phone first: the shell, the You sheet, the accent, the briefing (`Today.tsx`, `briefing.ts`), the session (`Session.tsx`, the batch in `queue.ts`), the board (`Search.tsx`, `board.ts`) and adding a job (`AddJob.tsx`). Its styles are `app/app.css` (the reset, the tokens, the twelve accents), scoped to `.app`. Direction and next steps: `../docs/design/handoff.md`.
 - `api/`: `request.ts` (one way to call the Worker: the client header, `ApiError`), `api.ts` (the Worker's response types, the calls, the query hooks), `demo.ts` (fixed data, used only in `VITE_DEMO_MODE=true` builds).
 - `__tests__/`: vitest suites. `harness.tsx` opens the app with the API answered from test data.
 

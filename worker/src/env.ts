@@ -9,6 +9,11 @@ export interface Env {
   ACCESS_AUD: string;
   /** The one email address allowed in (secret). */
   ALLOWED_EMAIL: string;
+  /**
+   * Workers AI (free allocation). Optional: when it is absent the extraction run does the
+   * deterministic signals only and leaves the requirements step for later (src/extract/ai.ts).
+   */
+  AI?: import('./extract/ai').AiBinding;
 }
 
 export type AppBindings = { Bindings: Env; Variables: { user: string } };

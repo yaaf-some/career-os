@@ -1,4 +1,4 @@
-import type { Application, Job, JobList, Opening, Today, Tracker } from './api';
+import type { Application, Job, JobDetail, JobList, Opening, Today, Tracker } from './api';
 
 /** Fixed, fictional data for `VITE_DEMO_MODE=true` builds only (screenshots, WebKit checks). */
 
@@ -65,6 +65,21 @@ export const DEMO_JOBS: JobList = {
   ],
   total: 10,
 };
+
+const DEMO_TEXT =
+  'Example Cloud is hiring an engineer to keep its platform running and help product teams ship.\n\n' +
+  'You will run Kubernetes clusters, write Terraform, own CI pipelines and take a share of on-call.\n\n' +
+  'About two years of experience with a public cloud is expected. This is sample text, not a real posting.';
+
+/** One demo job with sample text; an unknown id gets a placeholder. */
+export function demoJob(id: string): JobDetail {
+  const row = DEMO_JOBS.jobs.find((j) => j.id === id) ?? job(opening(id, 'Platform Engineer', 'Example Cloud', null), 'pending_triage');
+  const { stage, nextFollowUpAt, ...rest } = row;
+  return {
+    job: { ...rest, description: DEMO_TEXT },
+    application: stage ? { stage, appliedAt: null, nextFollowUpAt, notes: null } : null,
+  };
+}
 
 export const DEMO_TRACKER: Tracker = {
   entries: [

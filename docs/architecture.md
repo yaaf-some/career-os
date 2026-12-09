@@ -41,13 +41,15 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | `GET /api/jobs`, `POST /api/jobs` | List ranked by score, up to 500 a page, each job with its application's `stage` and no posting text (`{jobs, total}`); quick-add with canonical-URL dedupe (`{job, duplicate, descriptionResult}`) |
 | `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | One job with its posting text and application (`{job, application}`); set the posting text |
 | `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application, and restore (the undo) removes it again while it is untouched (still shortlisted, never applied, no follow-up, no notes) |
-| `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes |
+| `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes. Moving back to `shortlisted` (undoing a send) clears `applied_at` |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
 | `POST /api/sources/scan` | "Scan now": queues high-priority scans, for all readable sources or one `source_id`; returns `202 {queued, status}` (the scan itself runs on the cron ticks) |
 | `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |
 | `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, the best five `openings` and `openingsTotal`); run history |
+| `GET /api/jobs/:id/signals` | Read-only. The job's role family, its code-extracted signals (`kind`, verbatim `phrase`, `charOffset`) and its requirements (`level`, `skill`, `years`, verbatim `quote`, `charOffset`), plus the extraction state (`extraction`, null until a run has seen the job) |
+| `POST /api/extract/run` | Owner-triggered extraction batch, at most 20 postings (`{limit?}`). Returns the run summary (counts, dropped items, model calls, and `stoppedFor` when the budget, the kill switch or a missing AI binding stopped the model step). Audited as `extract.run` |
 
-Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. Routes for AI, tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
+Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. Routes for tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
 
 ## Discovery (ADR-025)
 
@@ -69,6 +71,18 @@ The queue is the `fetch_tasks` table (lease in `lease_expires_at`, `attempts`, `
 **Records.** Each task writes a `sync_runs` row (`run_type = 'discovery'`, counts and status, the provider in `meta_json`, no board names and no posting text) and `usage_daily` counters (`requests`, `rows_written`, `fetch.<provider>`, which also drives the per-provider `daily_cap`).
 
 Runbook: [`runbooks/discovery.md`](runbooks/discovery.md).
+
+### Extraction flow (`worker/src/extract/`)
+
+Run by `runExtraction(env, {limit})` from `POST /api/extract/run` only. The `scheduled` handler does not call it: it goes on Cron once the `docs/trust.md` §2 posting guard runs on this path.
+
+1. **Pick.** Up to 20 jobs with posting text and no `extraction_runs` row at the current `EXTRACT_ENGINE_VERSION`, or still at `signals` (their model step was skipped).
+2. **Signals and role family (code, no model).** `signals.ts` matches patterns over the raw posting (demo, proof of concept, discovery calls, presentations, travel percentage, quota, on-call, runbooks, agent wording, years of experience, degree wording, work authorisation, clearance, workplace, pay range), at most 3 matches per kind. Each row stores the verbatim phrase and its offset into `jobs.jd_text`. Role family is `customer_facing` when the title names a sub-family, else `platform`.
+3. **Requirements (Workers AI, `ai.ts`).** The posting goes in a block whose tag carries a fresh random nonce, so posting text cannot close it. The model has no tools, and the reply must be JSON (`response_format` JSON mode). Model: `@cf/meta/llama-3.1-8b-instruct`. A malformed or truncated reply gets one retry, then the job is marked `ai_failed`. Up to 4 model calls per invocation.
+4. **Evidence check (`quotes.ts`, ADR-022).** A quote is kept only if it occurs in the posting after whitespace normalisation (case-sensitive). The stored quote and offset are the raw span from `jd_text`. Items that fail the item schema or the check are counted (`dropped_malformed`, `dropped_unsupported`) and never stored.
+5. **Budget.** Each attempt reserves an estimated token count against a constant daily cap (80,000 tokens, `DAILY_TOKEN_CAP`). At 80% the model step stops, the signals are kept, and the job stays `signals` for a later run. The `budget.kill_switch` for today also stops it. Every attempt writes an `ai_audit` row (task `jd-extract@v1`, tier `workers-ai`, model, tokens, latency, outcome, no prompt or reply) and bumps `usage_daily` (`ai_calls`, `ai_tokens`).
+
+Tables: `job_signals` (migration 0002, plus `engine_version`), `extraction_runs` (the processed marker, status `signals`, `complete` or `ai_failed`, with the counts) and `job_requirements` (migration 0007).
 
 ## Free-tier budget
 
