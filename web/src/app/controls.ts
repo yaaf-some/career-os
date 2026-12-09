@@ -74,7 +74,19 @@ export function extractionWords(s: ExtractionSummary): string[] {
     lines.push(`Dropped ${dropped}: the quote was not in the posting, or the answer was malformed.`);
   }
   if (s.failed > 0) lines.push(`${s.failed} could not be finished.`);
+  if (s.guarded) {
+    lines.push(`Kept ${s.guarded} ${plural(s.guarded, 'posting', 'postings')} from the model: ${s.guarded === 1 ? 'it looked' : 'they looked'} like an attempt to steer it.`);
+  }
   if (s.stoppedFor) lines.push(STOP_WORDS[s.stoppedFor]);
+  const sc = s.scoring;
+  if (sc?.stoppedFor) {
+    lines.push('Not scored: your profile is not loaded yet.');
+  } else if (sc && sc.scored > 0) {
+    const kept = sc.scored - sc.dropped;
+    lines.push(
+      `Scored ${sc.scored} ${plural(sc.scored, 'posting', 'postings')}${sc.dropped ? `; ${sc.dropped} filtered out, ${kept} left to rank` : ''}.`,
+    );
+  }
   return lines;
 }
 

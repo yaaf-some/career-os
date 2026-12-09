@@ -87,6 +87,20 @@ describe('extractionWords', () => {
     expect(extractionWords(summary({ processed: 1, requirementsKept: 1 }))).toEqual(['Read 1 posting.', 'Kept 1 requirement.']);
   });
 
+  it('names guarded postings and the scoring that followed', () => {
+    expect(
+      extractionWords(summary({ processed: 3, requirementsKept: 4, guarded: 1, scoring: { scored: 3, dropped: 1, stoppedFor: null } })),
+    ).toEqual([
+      'Read 3 postings.',
+      'Kept 4 requirements.',
+      'Kept 1 posting from the model: it looked like an attempt to steer it.',
+      'Scored 3 postings; 1 filtered out, 2 left to rank.',
+    ]);
+    expect(extractionWords(summary({ processed: 1, scoring: { scored: 0, dropped: 0, stoppedFor: 'no_facts' } })).at(-1)).toBe(
+      'Not scored: your profile is not loaded yet.',
+    );
+  });
+
   it('says why it stopped, in each case', () => {
     expect(extractionWords(summary({ processed: 1, stoppedFor: 'budget' })).at(-1)).toBe(
       'Stopped early: today’s model budget is used up. The rest waits for tomorrow.',

@@ -1,0 +1,161 @@
+/**
+ * From stored rows to the engine's input (ADR-015, ADR-021, ADR-022).
+ *
+ * Pure: no database, no clock. A field the stored rows cannot answer stays null
+ * ("the posting does not say"), and the engine treats null as unknown, never as a
+ * reason to drop. Commute, a hard years requirement and a hard degree requirement
+ * are not guessed: extraction does not find them yet.
+ */
+import { z } from 'zod';
+import { coverageOf, type Coverage } from './parts';
+import type { Fact, PostingFacts, RemotePolicy, Requirement, RoleFamily, ScoringConfig } from './types';
+import { tagsFor } from './vocab';
+
+/** The owner's config as stored in config_versions.body: the engine's config plus targeting. */
+export interface ProfileConfig extends ScoringConfig {
+  /** Title words or phrases that mark a domain the owner does not work in (a dealbreaker). */
+  excludedTitleTerms: string[];
+}
+
+const words = z.array(z.string().min(1).max(80)).max(200);
+export const profileConfigSchema = z.object({
+  version: z.string().min(1).max(80),
+  weights: z
+    .object({ stack: z.number().int().min(0), level: z.number().int().min(0), culture: z.number().int().min(0), logistics: z.number().int().min(0) })
+    .refine((w) => w.stack + w.level + w.culture + w.logistics === 100, 'weights must sum to 100'),
+  maxRequiredYears: z.number().int().min(0).max(40),
+  ownerYears: z.number().int().min(0).max(60),
+  baseFloor: z.number().int().min(0),
+  seniorTitleTerms: words,
+  dropOnRequiredDegree: z.boolean(),
+  dropOnClearance: z.boolean(),
+  cultureUp: words,
+  cultureDown: words,
+  excludedTitleTerms: words,
+});
+
+export interface JobInput {
+  title: string;
+  roleFamily: string | null;
+  workplaceType: string | null;
+  salaryMin: number | null;
+  salaryCurrency: string | null;
+}
+export interface SignalInput {
+  kind: string;
+  phrase: string;
+}
+export interface RequirementInput {
+  level: 'must' | 'nice';
+  skill: string;
+  years: number | null;
+  quote: string;
+}
+
+const POLICIES: readonly RemotePolicy[] = ['remote', 'hybrid', 'onsite'];
+
+function remotePolicy(job: JobInput, signals: readonly SignalInput[]): RemotePolicy {
+  if (job.workplaceType && (POLICIES as readonly string[]).includes(job.workplaceType)) {
+    return job.workplaceType as RemotePolicy;
+  }
+  // From the posting's own words, only when they agree on one policy.
+  const seen = new Set<RemotePolicy>();
+  for (const s of signals) {
+    if (s.kind !== 'workplace') continue;
+    const p = s.phrase.toLowerCase();
+    seen.add(p.includes('remote') ? 'remote' : p.includes('hybrid') ? 'hybrid' : 'onsite');
+  }
+  return seen.size === 1 ? [...seen][0]! : 'unknown';
+}
+
+/** The lower bound of each "N years" or "N-M years" phrase; the largest one asked. */
+function yearsAsked(signals: readonly SignalInput[], reqs: readonly RequirementInput[]): number | null {
+  const found: number[] = [];
+  for (const s of signals) {
+    if (s.kind !== 'years_experience') continue;
+    const m = /(\d{1,2})\s*(?:\+|-|–|to)?\s*(?:\d{1,2})?\s*\+?\s*(?:years?|yrs?)/i.exec(s.phrase);
+    if (m) found.push(Number(m[1]));
+  }
+  for (const r of reqs) if (r.years !== null) found.push(r.years);
+  const valid = found.filter((n) => n >= 0 && n <= 40);
+  return valid.length ? Math.max(...valid) : null;
+}
+
+function travelPercent(signals: readonly SignalInput[]): number | null {
+  for (const s of signals) {
+    if (s.kind !== 'travel') continue;
+    const m = /(\d{1,3})\s*%/.exec(s.phrase);
+    if (m && Number(m[1]) <= 100) return Number(m[1]);
+  }
+  return null;
+}
+
+/** Runs of whole words, so "SAP" matches "SAP Basis Engineer" and not "Sapphire". */
+export function phraseHits(text: string, terms: readonly string[]): string[] {
+  const norm = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter(Boolean).join(' ');
+  const hay = ` ${norm(text)} `;
+  return terms.filter((t) => norm(t).length > 0 && hay.includes(` ${norm(t)} `)).sort();
+}
+
+/** Requirement rows to weighted tags: a must is 3, a nice-to-have 1; a tag keeps its highest weight. */
+export function requirementTags(reqs: readonly RequirementInput[]): Requirement[] {
+  const best = new Map<string, 1 | 3>();
+  for (const r of reqs) {
+    const w = r.level === 'must' ? 3 : 1;
+    for (const key of tagsFor(r.skill)) best.set(key, Math.max(best.get(key) ?? 1, w) as 1 | 3);
+  }
+  return [...best.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, weight]) => ({ key, weight }));
+}
+
+export function toPostingFacts(
+  job: JobInput,
+  signals: readonly SignalInput[],
+  reqs: readonly RequirementInput[],
+  config: ProfileConfig,
+): PostingFacts {
+  const family: RoleFamily = job.roleFamily === 'customer_facing' ? 'customer_facing' : 'platform';
+  const usd = job.salaryCurrency === null || job.salaryCurrency.toUpperCase() === 'USD';
+  // Below 1,000 is an hourly or monthly figure, not an annual base: unknown, not low.
+  const baseMin = usd && job.salaryMin !== null && job.salaryMin >= 1000 ? job.salaryMin : null;
+  return {
+    title: job.title,
+    family,
+    remotePolicy: remotePolicy(job, signals),
+    commuteOk: null,
+    clearanceRequired: null,
+    years: { min: yearsAsked(signals, reqs), hard: false },
+    degreeRequired: null,
+    comp: { baseMin, commissionOnly: false },
+    dealbreakerHits: phraseHits(job.title, config.excludedTitleTerms),
+    requirements: requirementTags(reqs),
+    signals: signals.map((s) => ({ kind: s.kind, phrase: s.phrase })),
+    travelPercent: travelPercent(signals),
+  };
+}
+
+export interface StripItem {
+  skill: string;
+  level: 'must' | 'nice';
+  quote: string;
+  tags: string[];
+  /** 'unknown' when the label names no known skill tag: it is not scored. */
+  coverage: Coverage | 'unknown';
+}
+
+const RANK: Record<Coverage, number> = { covered: 2, stretch: 1, missing: 0 };
+
+/**
+ * One item per stated requirement, in the posting's order. An item is as covered as
+ * its best tag, through the same `coverageOf` the stack part scores with.
+ */
+export function stripFor(reqs: readonly RequirementInput[], bank: readonly Fact[]): StripItem[] {
+  return reqs.map((r) => {
+    const tags = tagsFor(r.skill);
+    let coverage: Coverage | 'unknown' = 'unknown';
+    for (const t of tags) {
+      const c = coverageOf(t, bank).coverage;
+      if (coverage === 'unknown' || RANK[c] > RANK[coverage]) coverage = c;
+    }
+    return { skill: r.skill, level: r.level, quote: r.quote, tags, coverage };
+  });
+}

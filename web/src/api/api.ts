@@ -162,6 +162,10 @@ export interface ExtractionSummary {
   droppedUnsupported: number;
   failed: number;
   stoppedFor: ExtractionStop | null;
+  /** Postings kept from the model by the posting guard (docs/trust.md §2). */
+  guarded?: number;
+  /** The scoring run that follows each extraction. */
+  scoring?: { scored: number; dropped: number; stoppedFor: 'no_config' | 'no_facts' | null };
 }
 
 /** `GET /api/usage`: today's counts. `value` is null where the Worker does not count the metric yet. */

@@ -5,7 +5,7 @@
 ```
 Browser ─► Cloudflare edge ─► WAF rate limit ─► Access ─► Worker ─► D1
                                   (zone rules)   (owner)   │  ├─► static assets (web/dist)
-                                                           │  └─► Cron: discovery (queue in D1); Workers AI (phase 3)
+                                                           │  └─► Cron: discovery (queue in D1); extraction behind the posting guard (Workers AI)
 ```
 
 One Worker, one database, one hostname. `run_worker_first` routes every request, assets included, through the Worker so that identity is verified once, in one place, for everything.
@@ -50,6 +50,8 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, the best five `openings` and `openingsTotal`); run history |
 | `GET /api/jobs/:id/signals` | Read-only. The job's role family, its code-extracted signals (`kind`, verbatim `phrase`, `charOffset`) and its requirements (`level`, `skill`, `years`, verbatim `quote`, `charOffset`), plus the extraction state (`extraction`, null until a run has seen the job) |
 | `POST /api/extract/run` | Owner-triggered extraction batch, at most 20 postings (`{limit?}`). Returns the run summary (counts, dropped items, model calls, and `stoppedFor` when the budget, the kill switch or a missing AI binding stopped the model step). Audited as `extract.run` |
+| `POST /api/score/run` | Owner-triggered scoring batch, at most 50 postings (`{limit?}`): `{scored, dropped, stoppedFor}` (`no_config` or `no_facts` until the profile is loaded). `POST /api/extract/run` also scores right after it extracts and returns that summary as `scoring`. Audited as `score.run` |
+| `GET /api/jobs/:id/fit` | Read-only. The newest fit result (`verdict`, `score` 0 to 100 or null, `primaryRule`, `matchedRules`, `parts` with reasons, `gaps`, `flags`) and the strip: each stated requirement with its `quote`, its skill `tags` and `coverage` (`covered`, `stretch`, `missing`, or `unknown` when the label names no known skill). `profileLoaded: false` and an empty strip until the profile is imported |
 
 Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. Routes for tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
 
@@ -76,15 +78,42 @@ Runbook: [`runbooks/discovery.md`](runbooks/discovery.md).
 
 ### Extraction flow (`worker/src/extract/`)
 
-Run by `runExtraction(env, {limit})` from `POST /api/extract/run` only. The `scheduled` handler does not call it: it goes on Cron once the `docs/trust.md` §2 posting guard runs on this path.
+Run by `runExtraction(env, {limit})`, from two places: the frequent Cron (`*/15 * * * *`, in the `scheduled` export, 2 postings a tick, after the discovery tick in the same invocation) and `POST /api/extract/run` (owner-triggered, up to 20). The daily Cron does not run it.
 
-1. **Pick.** Up to 20 jobs with posting text and no `extraction_runs` row at the current `EXTRACT_ENGINE_VERSION`, or still at `signals` (their model step was skipped).
-2. **Signals and role family (code, no model).** `signals.ts` matches patterns over the raw posting (demo, proof of concept, discovery calls, presentations, travel percentage, quota, on-call, runbooks, agent wording, years of experience, degree wording, work authorisation, clearance, workplace, pay range), at most 3 matches per kind. Each row stores the verbatim phrase and its offset into `jobs.jd_text`. Role family is `customer_facing` when the title names a sub-family, else `platform`.
-3. **Requirements (Workers AI, `ai.ts`).** The posting goes in a block whose tag carries a fresh random nonce, so posting text cannot close it. The model has no tools, and the reply must be JSON (`response_format` JSON mode). Model: `@cf/meta/llama-3.1-8b-instruct`. A malformed or truncated reply gets one retry, then the job is marked `ai_failed`. Up to 4 model calls per invocation.
-4. **Evidence check (`quotes.ts`, ADR-022).** A quote is kept only if it occurs in the posting after whitespace normalisation (case-sensitive). The stored quote and offset are the raw span from `jd_text`. Items that fail the item schema or the check are counted (`dropped_malformed`, `dropped_unsupported`) and never stored.
-5. **Budget.** Each attempt reserves an estimated token count against a constant daily cap (80,000 tokens, `DAILY_TOKEN_CAP`). At 80% the model step stops, the signals are kept, and the job stays `signals` for a later run. The `budget.kill_switch` for today also stops it. Every attempt writes an `ai_audit` row (task `jd-extract@v1`, tier `workers-ai`, model, tokens, latency, outcome, no prompt or reply) and bumps `usage_daily` (`ai_calls`, `ai_tokens`).
+1. **Pick.** Jobs with posting text and no `extraction_runs` row at the current `EXTRACT_ENGINE_VERSION`, or still at `signals` (their model step was skipped for budget). Up to the run's limit (at most 20).
+2. **Signals and role family (code, no model).** `signals.ts` matches patterns over the raw posting (demo, proof of concept, discovery calls, presentations, travel percentage, quota, on-call, runbooks, agent wording, years of experience, degree wording, work authorisation, clearance, workplace, pay range), at most 3 matches per kind. Each row stores the verbatim phrase and its offset into `jobs.jd_text`. Role family is `customer_facing` when the title names a sub-family, else `platform`. Signals run whatever the guard finds.
+3. **Posting guard (`worker/src/guard/screen.ts`, `docs/trust.md` §2).** A pure function, `screenPosting(text)`, returns the cleaned text and flags. It removes zero-width and bidi characters first, then screens the text with its tags intact and again after stripping tags and decoding entities. Then it strips markup, decodes the named and numeric entities, normalises whitespace and caps the text at 12,000 characters. Flags record the kind and the matched span; only the kinds are stored.
 
-Tables: `job_signals` (migration 0002, plus `engine_version`), `extraction_runs` (the processed marker, status `signals`, `complete` or `ai_failed`, with the counts) and `job_requirements` (migration 0007).
+   | Kind | Severity | Meaning |
+   |---|---|---|
+   | `ignore_previous` | high | "ignore (all) previous instructions" and similar |
+   | `instruction_to_ai` | high | a direct address to a model, or an order to score or mark the job |
+   | `role_play` | high | "pretend to be", "you are now in …", developer mode, jailbreak wording |
+   | `fake_delimiter` | high | the prompt's block name, prompt-style tags or tokens, `System:` at line start |
+   | `encoded_run` | medium | a run of 100+ base64-like characters, or long percent-encoded or escaped runs |
+   | `hidden_characters` | medium | zero-width, bidi or other control characters (removed) |
+   | `url` | low | an `http(s)://` or `www.` URL in the text |
+   | `markup` | low | a tag (stripped) |
+
+   A **high** flag ends the posting here: `extraction_runs.status` becomes `guarded`, the kinds go in `guard_flags`, and the model step is skipped. A guarded posting uses no model-call slot and no budget, and is not picked again. Other flags are recorded and the posting goes on. Detectors are linear (bounded gaps, no `.*`); a 50 KB hostile input is covered by a test with a time bound.
+4. **Requirements (Workers AI, `ai.ts`).** The model reads the guard's cleaned text inside a block whose tag carries a fresh random nonce, so posting text cannot close it. The model has no tools, and the reply must be JSON (`response_format` JSON mode). Model: `@cf/meta/llama-3.1-8b-instruct`. A malformed or truncated reply gets one retry, then the job is marked `ai_failed`. Up to 4 model calls per invocation.
+5. **Evidence check (`quotes.ts`, ADR-022).** A quote is checked against the **original** `jd_text`, never the cleaned copy. It is kept only if it occurs there after whitespace normalisation (case-sensitive). The stored quote and offset are the raw span from `jd_text`. A quote that spans a removed tag or invisible character is therefore dropped, not stored. Items that fail the item schema or the check are counted (`dropped_malformed`, `dropped_unsupported`) and never stored.
+6. **Budget.** Each attempt reserves an estimated token count against a constant daily cap (80,000 tokens, `DAILY_TOKEN_CAP`). At 80% the model step stops, the signals are kept, and the job stays `signals` for a later run. The `budget.kill_switch` for today also stops it. Every attempt writes an `ai_audit` row (task `jd-extract@v1`, tier `workers-ai`, model, tokens, latency, outcome, no prompt or reply) and bumps `usage_daily` (`ai_calls`, `ai_tokens`).
+
+Tables: `job_signals` (migration 0002, plus `engine_version`), `extraction_runs` (the processed marker, status `signals`, `guarded`, `complete` or `ai_failed`, the counts, and `guard_flags`, a JSON array of flag kinds; migrations 0007 and 0009) and `job_requirements` (migration 0007).
+
+### Scoring flow (`worker/src/scoring/`)
+
+The engine (`engine.ts`, `gates.ts`, `parts.ts`) is pure: gates first, then four weighted parts in integer hundredths (ADR-015). `run.ts` feeds it:
+
+1. **Profile.** The newest `config_versions` row (the owner's targeting as JSON, validated by `profileConfigSchema` in `adapter.ts`) and the current, unretired facts (`facts_current`). Both are personal data loaded by the owner (`runbooks/import.md`, "The profile"), never in git.
+2. **Pick.** Up to 50 extracted postings whose newest `fit_results` row is missing or was computed under another engine version, config hash or fact-bank hash, or before the posting's extraction last changed.
+3. **Adapt (`adapter.ts`).** Stored signals and requirements become the engine's input. Requirement labels and fact statements both go through one tag vocabulary (`vocab.ts`), so "K8s" in a posting meets "OpenShift" in the bank as `kubernetes`. A label with no known tag is shown, never scored. What extraction cannot answer stays null (commute, a hard years or degree requirement), and null never drops a posting. Title dealbreakers and senior title terms match as whole-word runs.
+4. **Write.** One batch: an append-only `fit_results` row per posting and `jobs.fit_score` mirrored (0 to 100; a drop is 0, so it sorts after every scored posting and before unscored ones).
+
+It runs after every extraction: on the frequent Cron (up to 20 postings, chained after the extraction tick and run even when extraction failed) and after `POST /api/extract/run`. `POST /api/score/run` runs it alone, for instance after a profile import.
+
+The strip (`stripFor`) and the stack part both read coverage through `coverageOf`: production or project evidence covers a tag, a lab or work in progress is a stretch, a `tbd` fact never counts. Adding a tag or synonym to the vocabulary changes results, so it bumps `ENGINE_VERSION`.
 
 ## Free-tier budget
 

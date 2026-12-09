@@ -5,6 +5,7 @@ import { requireClientHeader } from './csrf';
 import type { AppBindings } from './env';
 import { HttpError } from './lib/http';
 import { extract } from './routes/extract';
+import { fit } from './routes/fit';
 import { jobs } from './routes/jobs';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
@@ -66,6 +67,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', runs);
   api.route('/', extract);
   api.route('/', usage);
+  api.route('/', fit);
   api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
   app.route('/api', api);
 
