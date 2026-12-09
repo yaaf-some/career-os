@@ -24,7 +24,18 @@ check "TLS minimum version is 1.2"            '.zone.min_tls_version == "1.2"'
 check "TLS 1.3 is on"                         '.zone.tls_1_3 == "on"'
 check "Always Use HTTPS is on"                '.zone.always_use_https == "on"'
 check "HSTS enabled, max-age at least 180 days" '(.zone.hsts.enabled == true) and (.zone.hsts.max_age >= 15552000)'
-check "DNSSEC is active"                      '.zone.dnssec == "active"'
+# DNSSEC is active only after the DS record is published at the registrar, a manual
+# step (docs/runbooks/bootstrap.md). Until the owner sets the repository variable
+# DNSSEC_STRICT=true, a not-yet-active DNSSEC is a WARN (visible, run stays green).
+# Once it has been active, set the variable so a regression fails the run.
+if [ "$(jq -r '.zone.dnssec == "active"' <<< "$bundle" 2> /dev/null || echo false)" = "true" ]; then
+  echo "PASS DNSSEC is active"
+elif [ "${DNSSEC_STRICT:-}" = "true" ]; then
+  echo "FAIL DNSSEC is active"
+  fail=1
+else
+  echo "WARN DNSSEC is not active yet (publish the DS record at the registrar, then set DNSSEC_STRICT=true)"
+fi
 
 check "Access app exists"                     '.access.app != null'
 check "Access app has exactly one policy"     '(.access.app.policies | length) == 1'
