@@ -21,6 +21,7 @@ The earlier Rust app's schema is the closest model (its fit results already foll
 - `evidence`: one row per artifact (ADR-022): what it shows, what it does not show, link, date, status (planned, built, published).
 - `source_policy`: per provider and per board, the daily cap, attribution text, whether bulk storage is allowed, last ETag or hash. Adapters read it; a source with unclear terms ships disabled.
 - `review_queue`, `ai_audit`, `budget`: as in ADR-020 (an audit row per model call, a daily budget, a kill switch).
+- `fetch_tasks` and `usage_daily` (ADR-025): the queue of fetch tasks with lease and attempt count, and per-day counters of requests, rows, queue operations, browser time and model tokens that drive the usage panel.
 - `companies`: one row per employer with the research notes, replacing a folder of text files.
 
 **3. Write budget rules.** Upsert a job only when its hash changed; write signals and fit results only for new or changed jobs; batch with `db.batch`, at most 50 queries per invocation; keep an index only when a query needs it, because each index entry is extra row writes (confirm by measuring on real volume). Keep posting text in D1 while a job is open; move it to R2 when closed or when the database nears 80% of its size. At 80% of the daily row budget, stop discovery and keep the app read-only.
