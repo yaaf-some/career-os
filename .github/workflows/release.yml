@@ -45,7 +45,8 @@ jobs:
             echo "infra=true" >> "$GITHUB_OUTPUT"
           elif ! git rev-parse --verify HEAD^ > /dev/null 2>&1; then
             echo "infra=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet HEAD^ HEAD -- infra/; then
+          # Only files that change the plan count: not the test scripts or docs under infra/.
+          elif git diff --quiet HEAD^ HEAD -- infra/ ':(exclude)infra/scripts' ':(exclude)infra/*.md' ':(exclude)infra/*.example'; then
             echo "infra=false" >> "$GITHUB_OUTPUT"
           else
             echo "infra=true" >> "$GITHUB_OUTPUT"

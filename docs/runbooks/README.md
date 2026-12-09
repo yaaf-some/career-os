@@ -7,6 +7,7 @@
 | Change infra (plan in PR, gated apply) | [infra.md](infra.md) |
 | Rotate tokens and secrets | [secrets.md](secrets.md) |
 | Restore the database | [d1-restore.md](d1-restore.md) |
+| Import the earlier app's data | [import.md](import.md) |
 | Locked out, 401/403/503 | [access-troubleshooting.md](access-troubleshooting.md) |
 | Open, check and merge PRs and read CI from a cloud session | [cloud-sessions.md](cloud-sessions.md) |
 
