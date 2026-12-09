@@ -1,5 +1,4 @@
 import type {
-  AiStatusResponse,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -30,21 +29,6 @@ function hoursFromNowIso(hours: number): string {
 function daysAgoIso(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }
-
-const DEMO_AI_STATUS: AiStatusResponse = {
-  configured: true,
-  reachable: true,
-  provider: 'mock',
-  server: null,
-  model: 'mock',
-  modelPresent: true,
-  modelLoaded: true,
-  memoryBytes: null,
-  busy: false,
-  numCtx: 8192,
-  promptVersions: ['jd-extract/v1', 'job-score/v1', 'job-eval/v1', 'doc-digest/v1', 'tailor/v1'],
-  last24h: { calls: 14, failures: 0, cacheHits: 3, queued: 0, medianLatencyMs: 42_000 },
-};
 
 const INITIAL_JOBS: JobDetail[] = [
   {
@@ -464,10 +448,6 @@ class DemoStore {
       nextFollowUpAt: job.nextFollowUpAt,
       discoveredAt: job.discoveredAt,
     };
-  }
-
-  getAiStatus(): AiStatusResponse {
-    return structuredClone(DEMO_AI_STATUS);
   }
 
   getToday(): TodayResponse {

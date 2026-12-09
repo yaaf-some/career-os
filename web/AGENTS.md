@@ -17,7 +17,7 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 
 - `main.tsx`: entry point.
 - `routes/`: TanStack Router routes. Old addresses redirect here.
-- `features/`: one folder per screen: `today/`, `jobs/`, `job/`, `new/`, `profile/`, `sources/`, `ai/`, `settings/` (appearance and scoring rules).
+- `features/`: one folder per screen: `today/`, `jobs/`, `job/`, `new/`, `profile/`, `sources/`, `settings/` (appearance and scoring rules). The old local-AI screen (`ai/`) was removed; `/ai` redirects to Today.
 - `components/`: shared UI, built on `@base-ui/react`.
 - `api/`: `client.ts` (the API client), `types.ts`, `demoData.ts` (used only in `VITE_DEMO_MODE=true` builds).
 - `index.css`: the one semantic token layer (Warm Paper light, Monochrome dark).
@@ -30,8 +30,7 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 - **Demo data:** only in `VITE_DEMO_MODE=true` builds. A live app shows the real 4xx/5xx error.
 - **The API is the Worker** (`../worker/`). Routes it does not serve yet (AI, profile, tailoring, mail, calendar, commute, CalDAV) return 404 until their phase; screens that depend on them show the real error. Do not add client code for routes that do not exist.
 - **Every write sends `X-CareerOS-Client: web`** (`src/api/core.ts`); the Worker refuses writes without it.
-- **`getLinearStatus()`** in `src/api/client.ts` calls `GET /api/integrations/linear`, which no route serves (Linear removed). Remove it with the web PR that owns that screen.
-- **`uiContract.test.ts`** still says the contract lives in `AGENTS.md`. The contract is `docs/ui-contract.md`.
+- **Design intent** is in `../docs/design/README.md`; three decisions there (primary device, direction, v1 screens) are the owner's and still open.
 
 ## Where to read more
 

@@ -2,7 +2,6 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   Briefcase,
   ChevronRight,
-  Cpu,
   Ellipsis,
   FolderOpen,
   Inbox,
@@ -23,11 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import { isDemoModeActive } from '@/api/client';
-import {
-  useAiStatusQuery,
-  useHealthQuery,
-} from '@/api/queries';
-import { AlertBanner } from '@/components/AlertBanner';
+import { useHealthQuery } from '@/api/queries';
 import { CommandPalette } from '@/components/CommandPalette';
 import { shortcutLabel } from '@/components/shortcutLabel';
 import { QuickAddDialog } from '@/components/QuickAddDialog';
@@ -35,7 +30,7 @@ import { StatusFooter } from '@/components/StatusFooter';
 import { Kbd, Sheet, SheetTitle } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
-export type NavPath = '/' | '/new' | '/saved' | '/profile' | '/sources' | '/ai' | '/settings';
+export type NavPath = '/' | '/new' | '/saved' | '/profile' | '/sources' | '/settings';
 
 interface NavItem {
   to: NavPath;
@@ -54,7 +49,6 @@ const PRIMARY_NAV: readonly NavItem[] = [
 const SECONDARY_NAV: readonly NavItem[] = [
   { to: '/profile', label: 'Profile', icon: FolderOpen },
   { to: '/sources', label: 'Sources', icon: Radio },
-  { to: '/ai', label: 'AI', icon: Cpu },
   { to: '/settings', label: 'Settings', icon: SlidersHorizontal },
 ];
 
@@ -107,7 +101,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const healthQuery = useHealthQuery();
-  const aiStatusQuery = useAiStatusQuery();
 
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
@@ -180,10 +173,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
           </div>
 
-          <StatusFooter
-            demoActive={demoActive}
-            aiStatus={aiStatusQuery.data}
-          />
+          <StatusFooter demoActive={demoActive} />
         </aside>
 
         {/* Content: a raised, rounded canvas on desktop; on the frame on phones */}
@@ -200,10 +190,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Search className="h-5 w-5" />
             </button>
           </header>
-
-          <AlertBanner
-            aiStatus={aiStatusQuery.data}
-          />
 
           <main className="mx-auto w-full max-w-6xl flex-1 px-5 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-3 md:px-8 md:py-6 md:pb-8">
             {children}

@@ -13,7 +13,6 @@ import type {
 
 export const queryKeys = {
   healthz: ['healthz'] as const,
-  aiStatus: ['ai', 'status'] as const,
   today: ['today'] as const,
   jobs: ['jobs'] as const,
   jobDetail: (id: string) => ['jobs', id] as const,
@@ -29,14 +28,6 @@ export function useHealthQuery() {
     queryKey: queryKeys.healthz,
     queryFn: () => careerApi.healthz(),
     staleTime: 60_000,
-  });
-}
-
-export function useAiStatusQuery() {
-  return useQuery({
-    queryKey: queryKeys.aiStatus,
-    queryFn: () => careerApi.getAiStatus(),
-    refetchInterval: 30_000,
   });
 }
 

@@ -17,7 +17,7 @@ describe('routes', () => {
     ['/saved', '/saved'],
     ['/profile', '/profile'],
     ['/sources', '/sources'],
-    ['/ai', '/ai'],
+    ['/ai', '/'],
     ['/settings', '/settings'],
     ['/setup', '/setup'],
     ['/jobs/abc', '/jobs/abc'],

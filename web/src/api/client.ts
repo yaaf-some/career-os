@@ -20,7 +20,6 @@ import type {
   ApiTrackerEntry,
 } from './jobs';
 import type {
-  AiStatusResponse,
   CalendarReminder,
   CommuteInfo,
   CommutePreviewRequest,
@@ -169,11 +168,6 @@ export const careerApi = {
       service: String(raw.service ?? ''),
       version: String(raw.version ?? ''),
     };
-  },
-
-  getAiStatus(): Promise<AiStatusResponse> {
-    // No demo values on a live API error: the footer says the status is unknown.
-    return requestWithFallback('/api/ai/status', { method: 'GET' }, () => demoStore.getAiStatus());
   },
 
   async getToday(): Promise<TodayResponse> {

@@ -4,7 +4,6 @@ import {
   Briefcase,
   CalendarCheck2,
   CornerDownRight,
-  Cpu,
   FolderOpen,
   Inbox,
   Moon,
@@ -139,17 +138,6 @@ export function CommandPalette({
         run: () => {
           onOpenChange(false);
           void navigate({ to: '/sources' });
-        },
-      },
-      {
-        id: 'nav-ai',
-        label: 'Go to AI',
-        group: 'Navigate',
-        keywords: 'ai local ollama llama cpp mlx claude codex chatgpt antigravity routing model',
-        icon: Cpu,
-        run: () => {
-          onOpenChange(false);
-          void navigate({ to: '/ai' });
         },
       },
       {

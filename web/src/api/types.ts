@@ -17,37 +17,6 @@ export interface HealthResponse {
   demoMode?: boolean;
 }
 
-/** This user's AI calls over the last 24 hours. */
-export interface AiActivity {
-  calls: number;
-  /** Calls that ended invalid, truncated or in an error. */
-  failures: number;
-  cacheHits: number;
-  /** Calls put off because the model was down or busy. */
-  queued: number;
-  medianLatencyMs: number | null;
-}
-
-/** Mirrors the API's `AiStatusResponse` (`GET /api/ai/status`). */
-export interface AiStatusResponse {
-  /** False when no local model is set up. */
-  configured: boolean;
-  reachable: boolean;
-  /** `ollama`, `llamacpp`, `mock` or `disabled`. */
-  provider: string;
-  /** The local server's address as saved in the app or set in `.env`; null when AI is off. */
-  server: string | null;
-  model: string;
-  modelPresent: boolean;
-  modelLoaded: boolean;
-  memoryBytes: number | null;
-  busy: boolean;
-  numCtx: number;
-  /** The prompt file each task uses, e.g. `tailor/v1`. */
-  promptVersions: string[];
-  last24h: AiActivity;
-}
-
 export interface AiSettingsResponse {
   /** `llamacpp` or `ollama`. */
   provider: string;
