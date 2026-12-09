@@ -32,6 +32,7 @@ Job postings, fetched pages, ATS payloads and any inbound email are untrusted in
 - Replies must match a JSON schema and validation rules; one retry, then fail. Truncated replies are never accepted.
 - **Zero fabrication:** tailored documents may cite only facts from the owner's own source material, each with an ID. Anything uncited is flagged, and a flagged run produces no export without an explicit override.
 - Model calls are logged by tier, model and latency, never with prompt contents.
+- **Posting extraction (`worker/src/extract/`):** posting text reaches the model (Workers AI, free allocation) inside a block whose delimiter carries a fresh random nonce, so the posting cannot close or forge it. The model gets no tools. Its reply must parse against a zod schema (malformed items are dropped and counted; a malformed or truncated reply gets one retry, then fails). Every requirement quote must occur verbatim in the posting, or it is dropped and counted. Nothing in a posting changes what the code does: the extraction writes only its own tables and `jobs.role_family`, and never touches triage, the audit log or any other job state. **Not yet in place:** the §2 posting guard (injection and markup screening with flags) does not run on this path, so an injected instruction is answered by structure, not by screening. Add the guard before the extraction runs from Cron.
 
 ## 4. Data
 
