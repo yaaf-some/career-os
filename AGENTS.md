@@ -10,6 +10,7 @@ This file routes. Beyond the short state section, it holds no content: everythin
 | How it fits together, and the API surface | `docs/architecture.md` |
 | Why a decision was made | `docs/adr/` (017 Workers + TypeScript, 018 CI-driven infra, 019 cloud-session-first and agent operations, 020 automation first and AI second, 021 customer-facing role family, 022 evidence before claims, 023 documents in the app, 024 the D1 data model, 025 collection policy and runners; 001–016 are history) |
 | What is planned next, and the evidence behind it | `docs/roadmap.md`, `docs/research/`, `docs/import-plan-icloud-career.md` |
+| The phone-first UI rebuild: direction, prototype, next steps | `docs/design/handoff.md`, then `docs/design/rebuild-goal.md` |
 | Set up, deploy, roll back, rotate secrets, restore | `docs/runbooks/` |
 | UI rules (tokens, type, a11y) | `docs/ui-contract.md`, `web/AGENTS.md` |
 | What is data vs instruction (AI safety) | `docs/trust.md` |
