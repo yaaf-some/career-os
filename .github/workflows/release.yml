@@ -1,0 +1,75 @@
+name: Release
+
+# One workflow joins Infra and Deploy, so Deploy never races the apply.
+#  - A push to main whose change touches infra/ runs Infra first (plan, then the
+#    apply that waits for the owner's approval in the infra-apply environment),
+#    and Deploy runs only after the apply succeeded.
+#  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
+#  - workflow_dispatch does the full release (Infra, then Deploy).
+# Called workflows are used instead of workflow_run: a workflow_run trigger would
+# have to check the other workflow's conclusion and must not check out untrusted code.
+# If the owner rejects the apply, Infra fails and Deploy is skipped; run the Deploy
+# workflow by hand once the reason is resolved (docs/runbooks/deploy.md).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Did infra/ change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      infra: ${{ steps.diff.outputs.infra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # A manual run is a full release. On a push, compare against the parent commit
+          # (a squash merge is one commit); if that cannot be read, assume infra changed.
+          if [ "$EVENT" != "push" ]; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          elif ! git rev-parse --verify HEAD^ > /dev/null 2>&1; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet HEAD^ HEAD -- infra/; then
+            echo "infra=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "infra=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  infra:
+    name: Infra
+    needs: changes
+    if: needs.changes.outputs.infra == 'true'
+    uses: ./.github/workflows/infra.yml
+    secrets:
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+      ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+
+  deploy:
+    name: Deploy
+    needs: [changes, infra]
+    # Run when Infra succeeded or was skipped; never when it failed or was cancelled.
+    if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}

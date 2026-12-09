@@ -10,7 +10,9 @@
   // is no second, unprotected hostname.
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "career.yaafsome.fyi", "custom_domain": true }],
+  // career.example.com is a placeholder: the Deploy workflow replaces it with the
+  // real hostname, read from the Access app in Cloudflare (AGENTS.md rule 1).
+  "routes": [{ "pattern": "career.example.com", "custom_domain": true }],
 
   // Static SPA from web/dist. run_worker_first sends every request through the
   // Worker so the Access JWT is checked on assets too, not only on /api.

@@ -4,8 +4,10 @@ Infra changes only through [`.github/workflows/infra.yml`](../../.github/workflo
 
 ```
 PR touching infra/ ──► plan (read-only token) ──► plan in the job summary
-merge to main      ──► plan again ──► apply job waits ──► owner approves ──► apply that exact plan
+merge to main      ──► release.yml: plan again ──► apply job waits ──► owner approves ──► apply that exact plan ──► Deploy
 ```
+
+**Plan gate.** A PR whose plan destroys or replaces any resource fails the Infra plan check, with the resources listed in the job summary. If that is intended, add the `allow-destroy` label to the PR and re-run the plan; the label is the explicit decision. The gate does not block `main` (the apply still needs your approval) and never prints values, only addresses and actions. Its logic and tests are `infra/scripts/plan-gate.sh` and `plan-gate.test.sh`, and CI runs the tests.
 
 ## Making a change (works from a cloud session)
 1. Edit `infra/*.tf` on a branch; open a PR. `CI Gate` runs `tofu fmt -check` and `tofu validate`; the **Infra** workflow runs a real plan against live state and writes it to the summary.

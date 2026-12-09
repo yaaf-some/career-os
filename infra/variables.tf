@@ -4,14 +4,8 @@ variable "account_id" {
 }
 
 variable "zone_id" {
-  description = "Zone ID of the apex domain (yaafsome.fyi)."
+  description = "Zone ID of the apex domain. The app's hostname is derived from the zone (hostname.tf)."
   type        = string
-}
-
-variable "hostname" {
-  description = "Public hostname of the app; the Worker's custom domain."
-  type        = string
-  default     = "career.yaafsome.fyi"
 }
 
 variable "allowed_email" {

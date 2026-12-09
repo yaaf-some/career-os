@@ -24,7 +24,7 @@ resource "cloudflare_ruleset" "rate_limit" {
     ref         = "career_os_burst"
     description = "Block bursts from one client"
     action      = "block"
-    expression  = "(http.host eq \"${var.hostname}\")"
+    expression  = "(http.host eq \"${local.hostname}\")"
     enabled     = true
     ratelimit = {
       characteristics     = ["cf.colo.id", "ip.src"]

@@ -1,4 +1,4 @@
-# Zone hardening for yaafsome.fyi, as code so it is reviewed and applied only
+# Zone hardening for the owner's zone, as code so it is reviewed and applied only
 # through infra.yml (docs/runbooks/infra.md). The zone is the owner's and may
 # serve other hostnames, so every setting here is zone-wide on purpose small.
 

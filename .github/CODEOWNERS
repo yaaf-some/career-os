@@ -1,1 +1,7 @@
+# The owner reviews everything. The pipeline, the infrastructure and the trust
+# rules are listed on their own so a change there is never missed in a large diff.
 * @yaaf-some
+/.github/workflows/ @yaaf-some
+/.github/CODEOWNERS @yaaf-some
+/infra/ @yaaf-some
+/docs/trust.md @yaaf-some

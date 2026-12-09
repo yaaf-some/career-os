@@ -1,13 +1,22 @@
 name: Deploy
 
-# Runs only after a PR has merged to main (CI Gate already passed on the PR).
-# Order matters: migrate D1 first, then ship the Worker. Migrations must stay
-# backward compatible with the previous Worker version (docs/runbooks/deploy.md).
+# Called by release.yml after a PR has merged to main (CI Gate already passed on
+# the PR), and after the infra apply when infra/ changed. workflow_dispatch is the
+# manual redeploy. Order matters: migrate D1 first, then ship the Worker.
+# Migrations must stay backward compatible with the previous Worker version
+# (docs/runbooks/deploy.md).
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      # Supplied by the production environment, not by the caller.
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CF_ACCOUNT_ID:
+        required: false
+      ALLOWED_EMAIL:
+        required: false
 
 permissions:
   contents: read
@@ -53,6 +62,17 @@ jobs:
           [ -n "$id" ] || { echo "D1 database career-os not found: run the Infra workflow first"; exit 1; }
           sed -i "s/REPLACE_AFTER: npx wrangler d1 create career-os/$id/" wrangler.jsonc
           grep -q REPLACE_AFTER wrangler.jsonc && { echo "placeholder still present"; exit 1; } || true
+      - name: Resolve the public hostname (read from Cloudflare; never written in the repo)
+        working-directory: worker
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
+          host="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$api/access/apps" \
+            | jq -r '.result[] | select(.name == "career-os") | .domain | split("/")[0]')"
+          [ -n "$host" ] && [ "$host" != "null" ] || { echo "Access app career-os not found: run the Infra workflow first"; exit 1; }
+          echo "::add-mask::$host"
+          echo "SITE_HOST=$host" >> "$GITHUB_ENV"
+          sed -i "s/career\.example\.com/$host/" wrangler.jsonc
+          grep -q 'career\.example\.com' wrangler.jsonc && { echo "route placeholder still present"; exit 1; } || true
       - name: Apply D1 migrations
         working-directory: worker
         run: npx wrangler d1 migrations apply career-os --remote
@@ -76,7 +96,7 @@ jobs:
             | npx wrangler secret bulk
       - name: Smoke test (must be refused without an Access session)
         run: |
-          code="$(curl -s -o /dev/null -w '%{http_code}' https://career.yaafsome.fyi/healthz)"
+          code="$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/healthz")"
           echo "unauthenticated /healthz -> HTTP $code"
           # Access answers 302 (login) or 403/401; anything 2xx would mean the front door is open.
           case "$code" in 2*) echo "FRONT DOOR OPEN"; exit 1;; esac
