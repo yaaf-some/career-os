@@ -27,6 +27,24 @@ Checked against primary pages on 2026-12-09. **UNVERIFIED** means no fetched pri
 - Writes are the scarce budget (100,000 rows a day); see ADR-024.
 - Do not use Bypass on anything that needs an audit trail: Cloudflare says Bypass requests are not logged.
 
+## Kitesurf and Browser Run (read from the Cloudflare docs, 2026-12-09)
+
+Kitesurf is Cloudflare's experimental browser engine for AI agents. It runs entirely on Workers (no browser container): it parses HTML, applies CSS, runs page JavaScript and renders screenshots, and speaks the Chrome DevTools Protocol, so Puppeteer and Playwright clients connect to it. It became open source (Apache 2.0) on 2026-11-12; the docs call it experimental and in heavy development.
+
+| Item | Answer | Source |
+|---|---|---|
+| Use through Browser Run | Add `browser=kitesurf` to a Quick Action (screenshot, PDF, markdown, snapshot, scrape, links, JSON, crawl), to the Worker browser binding, or to the CDP endpoint. Stateless and ephemeral. | developers.cloudflare.com/browser-run/kitesurf/ |
+| Cost | "In beta and available for free, behind per-account limits." The free Browser Run limits are 10 minutes of browser time a day and 3 concurrent sessions; `/crawl` is 5 jobs a day. Whether Kitesurf usage is counted separately from Chromium usage is **UNVERIFIED**. | same page; /browser-run/limits/ |
+| Self-hosting | Needs Cloudflare Dynamic Workers, which are part of the **Workers Paid plan**. Not free, so out of scope without an owner decision about money. It has no built-in authentication. | developers.cloudflare.com/changelog/post/2026-11-12-kitesurf-open-source/ |
+| Cannot do yet | Play video or render WebGL; negotiate a bot-challenge handshake with real TLS fingerprints; hold a long-running authenticated session. | /browser-run/kitesurf/ |
+| Local development | Not available locally; use the binding in remote mode. | same page |
+| Other | PDFs from the print command now carry searchable text (Arabic, Chinese, Japanese, Korean, ligatures); WebMCP support follows the current spec, including per-tool hints marking a tool as consequential. | developers.cloudflare.com/changelog/post/2026-12-04-kitesurf-updates/ |
+
+**Consequences for this project:**
+- **PDF export (ADR-023):** the open question "can a Worker render PDF" is answered by calling the Browser Run PDF action instead of rendering inside the Worker. A few documents a day fit the free 10 minutes. Test both engines on a real CV layout (print CSS, fonts) before choosing.
+- **Scanning:** Kitesurf does not change any site's terms. At most it is a rare, rate-limited fallback for an employer's own career page that renders with JavaScript and permits automated reading. Documented ATS JSON feeds stay the primary path.
+- **Later, optional:** driving the app's own end-to-end checks from an agent, and exposing the app's approval actions to agents through WebMCP with the consequential hint. Both are experimental and not planned work.
+
 ## Anthropic
 
 | Item | Answer | Source |
