@@ -115,6 +115,7 @@
   .news .s { font-size: 0.9375rem; color: var(--soft); }
   .quiet { margin-top: 1.75rem; color: var(--soft); }
   .act { margin-top: 1.5rem; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
   /* Bottom bar: the highlight is one pill that slides to the place you tap. */
   .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ground); border-top: 1px solid var(--line); padding: 0.5rem var(--edge) calc(0.5rem + env(safe-area-inset-bottom)); }

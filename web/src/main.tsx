@@ -1,10 +1,7 @@
-import { CSPProvider } from '@base-ui/react/csp-provider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ToastProvider, TooltipProvider } from '@/components/ui';
-import { ThemeProvider } from '@/lib/theme';
 import { router } from '@/routes/router';
 import '@/index.css';
 
@@ -24,17 +21,8 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <StrictMode>
-    {/* CSP / Trusted Types: the CSP allows no inline <style>; the Select scrollbar rule is in index.css. */}
-    <CSPProvider disableStyleElements>
-      <ThemeProvider>
-        <TooltipProvider>
-          <ToastProvider>
-            <QueryClientProvider client={queryClient}>
-              <RouterProvider router={router} />
-            </QueryClientProvider>
-          </ToastProvider>
-        </TooltipProvider>
-      </ThemeProvider>
-    </CSPProvider>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </StrictMode>,
 );

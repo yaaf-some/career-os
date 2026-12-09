@@ -1,4 +1,4 @@
-/** Shared setup for the rebuild's tests: a router at /next, a query client, and a mocked API. */
+/** Shared setup for the rebuild's tests: the app's router, a query client, and a mocked API. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';

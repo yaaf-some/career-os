@@ -1,6 +1,3 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { careerApi } from '@/api/client';
 import {
@@ -11,8 +8,6 @@ import {
   type ApiJobDetailResponse,
   type ApiListJobsResponse,
 } from '@/api/jobs';
-import { JobPageHarness } from './jobPageHarness';
-import { NewView } from '@/features/new/NewView';
 // Written by the API's `jobs_fixture_matches_web` test.
 import fixture from './fixtures/jobs.json';
 
@@ -63,13 +58,7 @@ function mockApi() {
   );
 }
 
-function renderWithQuery(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
-}
-
 afterEach(() => {
-  cleanup();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -246,41 +235,6 @@ describe('live API job routes', () => {
     expect(detail.deepEval?.provider).toBe('claude');
   });
 
-  it('NewView renders live jobs, unscored last, without fake breakdowns', async () => {
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({
-        matches: query.includes('1024px'),
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        onchange: null,
-        dispatchEvent: vi.fn(),
-      })),
-    );
-    renderWithQuery(<NewView onSelectRole={() => {}} />);
-    await waitFor(() => expect(screen.getByTestId('focus-card')).toBeTruthy());
-    const card = within(screen.getByTestId('focus-card'));
-    expect(card.getByText('Staff Platform Engineer')).toBeTruthy();
-    expect(card.getByText('88')).toBeTruthy();
-    expect(card.queryByText(/Role \d+\/35/)).toBeNull();
-
-    // Split-pane rail renders scored-before-unscored ordering with FitPill
-    const list = screen.getByTestId('triage-list');
-    await waitFor(() => expect(within(list).getByText('Backend Engineer')).toBeTruthy());
-    expect(within(list).getAllByTestId('fit-pill').map((el) => el.textContent)).toEqual([
-      '88',
-      '—',
-    ]);
-    const titles = within(list)
-      .getAllByRole('button', { name: /Engineer/ })
-      .map((b) => b.querySelector('.truncate')?.textContent)
-      .filter(Boolean);
-    expect(titles).toEqual(['Staff Platform Engineer', 'Backend Engineer']);
-  });
-
   it('shows the score the API ranked by, and falls back to tier1 when it sends none', () => {
     const job = apiList.jobs[0];
     const [ranked, plain] = jobsListFromApi({
@@ -326,33 +280,5 @@ describe('live API job routes', () => {
       logisticsComp: 5,
     });
     expect(mapped.dealbreakerReason).toBe('Aerospace hardware role');
-  });
-
-  it('job page shows the live job detail and deep evaluation', async () => {
-    renderWithQuery(<JobPageHarness jobId="job-1" />);
-    await waitFor(() => expect(screen.getAllByText('88').length).toBeGreaterThan(0));
-    expect(screen.getAllByText('Interview').length).toBeGreaterThan(0);
-    // On the overview and on the fit tab.
-    expect(screen.getAllByText('Strong platform match.').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Build the platform\./)).toBeTruthy();
-    expect(screen.queryByText('Key requirements')).toBeNull();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Fit' }));
-    await waitFor(() => expect(screen.getByText('4.1 / 5 · Staff Platform Engineer')).toBeTruthy());
-    expect(screen.getByText('claude · sonnet')).toBeTruthy();
-    expect(screen.getByText('No Kubernetes operator experience.')).toBeTruthy();
-    expect(screen.queryByText(/Confidence:/)).toBeNull();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-    await waitFor(() => expect(screen.getByText('Example Co: next steps')).toBeTruthy());
-    expect(screen.getByText('Needs reply')).toBeTruthy();
-    expect(screen.getByText('Example Co interview')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'Documents' }));
-    const tailor = await screen.findByRole('button', { name: /Generate new AI version/ });
-    expect((tailor as HTMLButtonElement).disabled).toBe(false);
-    expect(
-      await screen.findByText('Owned multi-cluster Kubernetes reliability and CI/CD pipelines.'),
-    ).toBeTruthy();
   });
 });

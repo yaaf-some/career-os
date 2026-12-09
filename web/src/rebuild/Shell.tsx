@@ -26,10 +26,10 @@ export function Shell() {
         <Outlet />
         <nav className="nav" aria-label="Places">
           <div>
-            <Link to="/next" activeOptions={{ exact: true }}>
+            <Link to="/" activeOptions={{ exact: true }}>
               Today
             </Link>
-            <Link to="/next/search">Search</Link>
+            <Link to="/search">Search</Link>
           </div>
         </nav>
         <YouSheet open={youOpen} onClose={() => setYouOpen(false)} />
