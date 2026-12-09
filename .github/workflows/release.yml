@@ -56,13 +56,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.infra == 'true'
     uses: ./.github/workflows/infra.yml
-    secrets:
-      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-      CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
-      ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
-      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      TOFU_STATE_PASSPHRASE: ${{ secrets.TOFU_STATE_PASSPHRASE }}
+    secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
 
   deploy:
     name: Deploy
@@ -70,6 +64,4 @@ jobs:
     # Run when Infra succeeded or was skipped; never when it failed or was cancelled.
     if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
     uses: ./.github/workflows/deploy.yml
-    secrets:
-      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-      ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
+    secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
