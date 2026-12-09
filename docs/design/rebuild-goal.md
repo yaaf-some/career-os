@@ -1,0 +1,56 @@
+# Rebuild goal: the reference every loop cycle is judged against
+
+Set by the owner on 2026-12-09, from a grilling session. This replaces the "tactile and calm, warm paper" direction and the old screen and word set. Nothing from the original app's design is reused: new terms, new screens, new look. Product principles from the charter and ADRs stay (evidence before claims, the human decides, nothing is auto-applied), and so do data-model names; only what the UI shows is renamed.
+
+## End product, in two phases
+1. **Prototype.** A full clickable phone prototype, synthetic data, published as a link. Loop until the owner signs off.
+2. **Real app.** Rebuild the signed-off prototype in `web/` against the real API, screen by screen, each as a small PR. Phase 2 starts only on sign-off.
+
+## v1 scope (all must work end to end in the prototype)
+- **Review:** decide on new openings. The count of asks backed, every ask accounted for, Pass, Hold, Pursue, undo, and the Filtered list with a one-tap "the filter was wrong".
+- **Opening:** the posting with the owner's Record marked into it, plus pay, place, freshness and the filter trace.
+- **Pursuits and papers:** stages, silence handling, the frozen receipt at Applied, and papers where each claim is vouched for before approval.
+- **Record, Feeds, Allowance:** facts and open questions; the new-company screen pile and source toggles; the free-tier usage panel.
+Also needed to make those usable: a home view (Now), and setup.
+
+## Look
+- **Feeling:** premium craft and energised. Not calm-and-quiet.
+- **References:** award-site editorial (big type, bold colour fields, strong grids, motion with intent) combined with warm and tactile (Things, Craft, Arc). The owner named the Awwwards references; use the tools they listed (Hallmark custom path, unslop, modern-web-guidance, Awwwards MCP when connected, Astryx as a candidate for phase 2).
+- **Hard nos:** rounded-card stacks; dark mode as the default (light is default, dark is a setting). Not banned, but Hallmark's own spent list still applies (cream with clay, neon on near-black, and so on).
+- **Type:** one self-hosted, open-licensed display face for titles and large numerals; system font for body. No font CDN (every asset sits behind Access).
+- **Motion:** rich throughout: shared-element transitions between screens, springy sheets, some scroll choreography. Repeated actions (Pass, Hold, Pursue) stay near-instant; reduced-motion is always honoured and gives a cross-fade.
+- **Showcase:** it must hold up equally on engineering rigour, design taste and daily usefulness.
+
+## Target
+- **Device:** iPhone on iOS 26, a recent Pro model, as an installed PWA. Newer Safari features (anchor positioning, scroll-driven animation, view transitions) are allowed behind feature checks. Phone first, tablet second, desktop third.
+
+## Rubric (every cycle, every route, at 390 by 844 and again at 430 by 932)
+**Floor, never waived (these protect the owner as much as the design):**
+- Text contrast meets WCAG 2.2 AA; visible focus on every control; no horizontal overflow; reduced motion has a fallback; every colour and font through a token; no invented facts on screen.
+- Hallmark `sloplint --scope app`: 0 FAIL, 0 REFLEX unless waived on the record with a reason.
+**Pragmatic bar (waivers allowed with a written reason):**
+- Touch targets at least 44 px; text at least 14 px except short labels; keyboard reachable.
+- No console errors; no layout shift on load.
+- Performance and size are guidance in phase 1 and become checks in phase 2 (target: first-route JS about 150 kB gzip).
+**Design bar, judged from screenshots:**
+- One strong idea per screen; clear hierarchy in two seconds; the primary action sits in the thumb zone.
+- All four states exist where data loads: loading, empty, error, full.
+- Nothing reads as AI-generated: no purple gradients, glow, emoji icons, tracked-caps labels, eyebrow labels, identical rounded cards, or filler copy.
+- The unslop audit finds nothing it would change.
+
+## How a cycle runs
+1. Build or change one screen or flow.
+2. Open the prototype in Chrome (DevTools MCP, phone emulation, touch). Screenshot every route. Run the checks (overflow, targets, text size, console errors, contrast) and `sloplint`.
+3. Compare to this file. Write the findings as a short list. Fix. Repeat until the rubric passes for that round.
+
+## Judging
+Both: the automated rubric runs every cycle, and the owner is shown the result at fixed milestones, not every round:
+1. **Look settled:** the direction, type, colour and the three or four key screens.
+2. **All screens drawn:** every v1 screen exists with all four states.
+3. **Flows working:** every v1 flow works end to end with undo and error paths.
+Each milestone is a published link with screenshots and the rubric result. The owner approves or redirects before the loop continues.
+
+## Open points to settle at the first milestone
+- The exact direction. The two references pull apart (editorial boldness against warm tactility); the first milestone shows two derived looks side by side and the owner picks.
+- Names for the app and its screens (working set: Now, Review, Pursuits, Record, with Pass, Hold, Pursue and asks backed, stretch or missing).
+- Which display face (candidates must be open-licensed and self-hostable).
