@@ -1,4 +1,4 @@
-import type { Application, Opening, Today, Tracker } from './api';
+import type { Application, Job, JobList, Opening, Today, Tracker } from './api';
 
 /** Fixed, fictional data for `VITE_DEMO_MODE=true` builds only (screenshots, WebKit checks). */
 
@@ -39,6 +39,31 @@ export const DEMO_TODAY: Today = {
     opening('d-3', 'Cloud Engineer', 'Demo Data Co', 77),
     opening('d-4', 'Infrastructure Engineer', 'Placeholder Inc', null),
   ],
+  openingsTotal: 4,
+};
+
+const job = (o: Opening, triageStatus: Job['triageStatus'], stage: Job['stage'] = null): Job => ({
+  ...o,
+  workplaceType: null,
+  source: 'manual',
+  triageStatus,
+  postedAt: null,
+  archivedAt: null,
+  stage,
+  nextFollowUpAt: null,
+});
+
+export const DEMO_JOBS: JobList = {
+  jobs: [
+    ...DEMO_TODAY.openings.map((o) => job(o, 'pending_triage')),
+    job(opening('d-5', 'Associate SRE', 'Sample Systems', 80), 'shortlisted', 'shortlisted'),
+    job(opening('d-6', 'Customer Success Engineer', 'Example Cloud', 80), 'shortlisted', 'shortlisted'),
+    job(opening('d-7', 'Cloud Support Engineer', 'Sample Systems', 80), 'shortlisted', 'applied'),
+    job(opening('d-8', 'Site Reliability Engineer', 'Mock Networks', 80), 'shortlisted', 'interviewing'),
+    job(opening('d-9', 'Solutions Engineer', 'Fixture Labs', 60), 'skipped'),
+    job(opening('d-10', 'Senior Staff Architect', 'Demo Data Co', null), 'skipped'),
+  ],
+  total: 10,
 };
 
 export const DEMO_TRACKER: Tracker = {

@@ -53,7 +53,7 @@ About half of the Python shortlist's companies also appear in the Rust database,
 - No dependence on a local machine, a local scheduler, or a personal reminders app.
 
 ## Status (2026-12-09)
-The Rust backup importer exists: `worker/tools/import-backup`, run by the owner per [runbooks/import.md](runbooks/import.md). It generates SQL (not a private endpoint, which would need a service token that is unverified on the free plan), covers sources, jobs with text, applications and events, and was rehearsed read-only on the newest backup (counts only: 56 sources, 201 jobs, 7 applications, 12 events, no scores). Not built yet: the profile, fact bank, rule set, AI usage history, and the iCloud-side data (company write-ups, application folders, board snapshot).
+The Rust backup importer exists: `worker/tools/import-backup`, run by the owner per [runbooks/import.md](runbooks/import.md). It generates SQL (not a private endpoint, which would need a service token that is unverified on the free plan), covers sources, jobs with text, applications and events, and was rehearsed read-only on the newest backup (counts only: 56 sources, 201 jobs, 7 applications, 12 events, no scores). **Loaded into production on 2026-12-09** from the 2026-12-09 backup, with the same counts; a restore point was taken first. Not built yet: the profile, fact bank, rule set, AI usage history, and the iCloud-side data (company write-ups, application folders, board snapshot).
 
 ## Steps
 1. **Cloud session:** TypeScript port of gates, adapters and validator with fixtures and tests (roadmap Track 3 slice 1).

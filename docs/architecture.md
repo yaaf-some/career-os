@@ -37,13 +37,13 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 
 | Route | Purpose |
 |---|---|
-| `GET /api/jobs`, `POST /api/jobs` | Paged list ranked by score; quick-add with canonical-URL dedupe |
-| `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | Detail; set the posting text |
+| `GET /api/jobs`, `POST /api/jobs` | List ranked by score, up to 500 a page, each job with its application's `stage` and no posting text (`{jobs, total}`); quick-add with canonical-URL dedupe (`{job, duplicate, descriptionResult}`) |
+| `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | One job with its posting text and application (`{job, application}`); set the posting text |
 | `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application, and restore (the undo) removes it again while it is untouched (still shortlisted, never applied, no follow-up, no notes) |
 | `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |
 | `GET /api/settings`, `PUT /api/settings/:key` | Whitelisted, validated settings |
-| `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, `openings`); run history |
+| `GET /api/today`, `GET /api/sync-runs` | Today: follow-ups due within a day and the openings waiting for a decision (`date`, `followUpsDue`, the best five `openings` and `openingsTotal`); run history |
 
 Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. `POST /api/sources/scan` returns 501 until discovery (phase 3). Routes for AI, tailoring, profile, mail and calendar do not exist yet and return a JSON 404.
 

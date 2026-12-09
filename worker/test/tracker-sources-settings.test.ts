@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeClient } from './api-helpers';
 
 async function shortlisted(c: Awaited<ReturnType<typeof makeClient>>) {
-  const { json: job } = await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'SRE', company: 'Acme' });
+  const { job } = (await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'SRE', company: 'Acme' })).json;
   await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   return job.id as string;
 }
@@ -51,7 +51,7 @@ describe('tracker', () => {
       expect.objectContaining({ jobId: id, company: 'Acme', title: 'SRE', overdue: true }),
     ]);
     // Only what the app reads: no placeholders for mail or calendar.
-    expect(Object.keys(json).sort()).toEqual(['date', 'followUpsDue', 'openings']);
+    expect(Object.keys(json).sort()).toEqual(['date', 'followUpsDue', 'openings', 'openingsTotal']);
     expect(json.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
@@ -63,6 +63,17 @@ describe('tracker', () => {
       expect.objectContaining({ title: 'Platform Engineer', company: 'Acme', matchScore: null }),
     ]);
     expect(Object.keys(json.openings[0]).sort()).toEqual(['company', 'createdAt', 'id', 'location', 'matchScore', 'title', 'url']);
+    expect(json.openingsTotal).toBe(1);
+  });
+
+  it('shows the best five openings but counts them all', async () => {
+    const c = await makeClient();
+    for (let i = 1; i <= 7; i++) {
+      await c.post('/api/jobs', { url: `https://acme.example/jobs/${i}`, title: `Role ${i}`, company: 'Acme' });
+    }
+    const { json } = await c.get('/api/today');
+    expect(json.openings).toHaveLength(5);
+    expect(json.openingsTotal).toBe(7);
   });
 });
 

@@ -12,15 +12,16 @@ interface FollowUpRow {
 export const today = new Hono<AppBindings>();
 
 /**
- * What needs the owner today: follow-ups due within a day, and the best openings still waiting
- * for a decision. Mail and calendar are not part of this deployment, so nothing here comes from them.
+ * What needs the owner today: follow-ups due within a day, and the openings still waiting for a
+ * decision (the best five, and the total). Mail and calendar are not part of this deployment, so nothing here comes from them.
  */
 today.get('/today', async (c) => {
   const db = c.env.DB;
   const now = new Date();
   const nowIsoString = now.toISOString();
 
-  const [followUps, openings] = await db.batch([
+  const waiting = `j.triage_status IN ('pending_scoring', 'pending_triage') AND j.archived_at IS NULL`;
+  const [followUps, openings, openingsCount] = await db.batch([
     db
       .prepare(
         `SELECT a.job_id AS jobId, j.company, j.title, a.next_followup_at AS dueAt, a.stage
@@ -32,9 +33,10 @@ today.get('/today', async (c) => {
     db.prepare(
       `SELECT j.id, j.url, j.company, j.title, j.location, j.fit_score AS matchScore, j.created_at AS createdAt
        FROM jobs j
-       WHERE j.triage_status IN ('pending_scoring', 'pending_triage') AND j.archived_at IS NULL
+       WHERE ${waiting}
        ORDER BY j.fit_score IS NULL, j.fit_score DESC, j.created_at DESC LIMIT 5`,
     ),
+    db.prepare(`SELECT count(*) AS n FROM jobs j WHERE ${waiting}`),
   ]);
 
   return c.json({
@@ -43,6 +45,8 @@ today.get('/today', async (c) => {
       ...r,
       overdue: r.dueAt < nowIsoString,
     })),
+    // The best five, and how many are waiting in all.
     openings: openings?.results ?? [],
+    openingsTotal: (openingsCount?.results[0] as { n: number } | undefined)?.n ?? 0,
   });
 });

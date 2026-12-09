@@ -29,15 +29,23 @@ describe('buildBriefing', () => {
     expect(lines).toEqual([
       {
         kind: 'decide',
-        title: 'Three new openings to decide',
+        title: 'Three openings to decide',
         detail: 'Platform Engineer at Example Cloud, match 82. Support Engineer at Sample Systems. And 1 more.',
       },
     ]);
   });
 
+  it('counts every waiting opening, not just the five Today names', () => {
+    const openings = [job({ id: 'a' }), job({ id: 'b' }), job({ id: 'c' }), job({ id: 'd' }), job({ id: 'e' })];
+    const { lines, total } = buildBriefing({ ...EMPTY_TODAY, openings, openingsTotal: 49 }, EMPTY_TRACKER, NOW);
+    expect(total).toBe(49);
+    expect(lines[0].title).toBe('49 openings to decide');
+    expect(lines[0].detail).toMatch(/\. And 47 more\.$/);
+  });
+
   it('says one opening in the singular', () => {
     const { lines } = buildBriefing({ ...EMPTY_TODAY, openings: [job()] }, EMPTY_TRACKER, NOW);
-    expect(lines[0].title).toBe('One new opening to decide');
+    expect(lines[0].title).toBe('One opening to decide');
   });
 
   it('counts only shortlisted applications as ones to send', () => {

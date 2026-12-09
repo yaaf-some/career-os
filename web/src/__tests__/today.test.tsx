@@ -28,7 +28,7 @@ describe('briefing screen', () => {
       tracker: { entries: [application()] },
     });
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'Three things today.');
-    expect(screen.getByText('One new opening to decide')).toBeTruthy();
+    expect(screen.getByText('One opening to decide')).toBeTruthy();
     expect(screen.getByText('Platform Engineer at Example Cloud, match 82.')).toBeTruthy();
     expect(screen.getByText('One application to send')).toBeTruthy();
     expect(screen.getByText('One follow-up due')).toBeTruthy();

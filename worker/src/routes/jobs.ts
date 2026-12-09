@@ -5,19 +5,15 @@ import { canonicalKey, hostLabel, parsePostingUrl } from '../lib/canonical';
 import { HttpError, intParam, newId, nowIso, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 
-/** Columns the web client reads as an `ApiJobRecord`. `fit_score` is exposed under the older names. */
-const JOB_COLUMNS = `
-  j.id, j.url, j.company, j.title, j.location, j.workplace_type,
-  j.salary_min, j.salary_max, j.salary_currency, j.source_type, j.jd_text,
-  j.triage_status, j.fit_score AS tier1_score, NULL AS tier1_json,
-  j.fit_score AS rank_score, j.created_at, j.posted_at, j.archived_at`;
+/** A job as the app reads it. The posting text is only in the single-job read, to keep the list light. */
+const JOB_FIELDS = `
+  j.id, j.url, j.company, j.title, j.location, j.workplace_type AS workplaceType,
+  j.salary_min AS salaryMin, j.salary_max AS salaryMax, j.salary_currency AS salaryCurrency,
+  j.source_type AS source, j.triage_status AS triageStatus, j.fit_score AS matchScore,
+  j.created_at AS createdAt, j.posted_at AS postedAt, j.archived_at AS archivedAt`;
 
-const LIST_EXTRAS = `,
-  a.stage AS application_stage, a.next_followup_at,
-  (SELECT json_group_array(t.tag) FROM job_tags t WHERE t.job_id = j.id) AS tags_json`;
-
-/** Page size cap the web client already assumes. */
-const MAX_PAGE = 200;
+/** Large enough for the whole search in one read (a few hundred jobs, no posting text). */
+const MAX_PAGE = 500;
 
 const MAX_DESCRIPTION = 20_000;
 
@@ -41,7 +37,7 @@ const TRIAGE_STATUS = {
 } as const;
 
 export async function getJobRecord(db: D1Database, id: string): Promise<Record<string, unknown> | null> {
-  return db.prepare(`SELECT ${JOB_COLUMNS} FROM jobs j WHERE j.id = ?`).bind(id).first();
+  return db.prepare(`SELECT ${JOB_FIELDS}, j.jd_text AS description FROM jobs j WHERE j.id = ?`).bind(id).first();
 }
 
 export const jobs = new Hono<AppBindings>();
@@ -53,7 +49,7 @@ jobs.get('/jobs', async (c) => {
   const [page, count] = await db.batch([
     db
       .prepare(
-        `SELECT ${JOB_COLUMNS}${LIST_EXTRAS}
+        `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
          FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
          ORDER BY j.fit_score IS NULL, j.fit_score DESC, j.created_at DESC, j.id
          LIMIT ? OFFSET ?`,
@@ -89,8 +85,7 @@ jobs.post('/jobs', async (c) => {
         descriptionResult = 'kept_existing';
       }
     }
-    const record = await getJobRecord(db, existing.id);
-    return c.json({ ...record, duplicate: true, description_result: descriptionResult });
+    return c.json({ job: await getJobRecord(db, existing.id), duplicate: true, descriptionResult });
   }
 
   const id = newId();
@@ -118,9 +113,12 @@ jobs.post('/jobs', async (c) => {
       .bind(newId(), id, 'created', 'pending_triage'),
     auditStatement(db, c.get('user'), 'job.create', id, { source: 'manual' }),
   ]);
-  const record = await getJobRecord(db, id);
   return c.json(
-    { ...record, duplicate: false, description_result: body.description !== undefined ? 'saved' : null },
+    {
+      job: await getJobRecord(db, id),
+      duplicate: false,
+      descriptionResult: body.description !== undefined ? 'saved' : null,
+    },
     201,
   );
 });
@@ -131,18 +129,13 @@ jobs.get('/jobs/:id', async (c) => {
   const job = await getJobRecord(db, id);
   if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   const application = await db
-    .prepare('SELECT stage, next_followup_at FROM applications WHERE job_id = ?')
+    .prepare(
+      `SELECT stage, applied_at AS appliedAt, next_followup_at AS nextFollowUpAt, notes
+       FROM applications WHERE job_id = ?`,
+    )
     .bind(id)
-    .first<{ stage: string; next_followup_at: string | null }>();
-  return c.json({
-    job,
-    // Scoring, mail and calendar land in later phases; the shape stays stable for the web client.
-    evaluations: [],
-    application: application ? { ...application, gmail_thread_id: null } : null,
-    mail_threads: [],
-    calendar_events: [],
-    mail_draft: null,
-  });
+    .first();
+  return c.json({ job, application: application ?? null });
 });
 
 jobs.put('/jobs/:id/description', async (c) => {
@@ -154,9 +147,6 @@ jobs.put('/jobs/:id/description', async (c) => {
   if ((result.meta.changes ?? 0) === 0) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   return c.json({ status: 'ok' });
 });
-
-// Fetching a posting from its board needs the guarded fetcher that arrives with discovery (phase 3).
-jobs.post('/jobs/:id/fetch-description', (c) => c.json({ status: 'unsupported' }));
 
 jobs.post('/triage/:id', async (c) => {
   const id = c.req.param('id');
