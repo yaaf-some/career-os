@@ -72,16 +72,30 @@ jobs:
           echo "SITE_HOST=$host" >> "$GITHUB_ENV"
           sed -i "s/career\.example\.com/$host/" wrangler.jsonc
           grep -q 'career\.example\.com' wrangler.jsonc && { echo "route placeholder still present"; exit 1; } || true
+      - name: Record a D1 restore point (Time Travel bookmark) before migrating
+        working-directory: worker
+        shell: bash
+        run: |
+          # A bookmark is a point in time Time Travel can restore to (7 days on the free plan).
+          info="$(npx wrangler d1 time-travel info career-os --json)"
+          bookmark="$(jq -r '.bookmark // empty' <<< "$info")"
+          [ -n "$bookmark" ] || { echo "Could not read a D1 bookmark; refusing to migrate without a restore point."; exit 1; }
+          echo "D1_BOOKMARK=$bookmark" >> "$GITHUB_ENV"
+          {
+            echo '### Restore point'
+            echo "D1 Time Travel bookmark before this deploy: \`$bookmark\`"
+            echo "Restore with: \`npx wrangler d1 time-travel restore career-os --bookmark=$bookmark\` (docs/runbooks/d1-restore.md)"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Apply D1 migrations
         working-directory: worker
         run: npx wrangler d1 migrations apply career-os --remote
-      - name: Deploy Worker
+      - name: Upload the Worker as a version (with its auth config; not yet serving)
         working-directory: worker
-        run: npx wrangler deploy
-      - name: Set Worker auth config (read from Cloudflare, not copied by hand)
-        working-directory: worker
+        shell: bash
         env:
           ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+          GIT_SHA: ${{ github.sha }}
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
           auth="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
@@ -90,12 +104,33 @@ jobs:
           [ -n "$team" ] && [ "$team" != "null" ] || { echo "Access team domain not found"; exit 1; }
           [ -n "$aud" ] && [ "$aud" != "null" ] || { echo "Access app career-os not found: run the Infra workflow first"; exit 1; }
           echo "::add-mask::$aud"
+          umask 077
+          secrets_file="${RUNNER_TEMP}/worker-secrets.json"
           jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" \
-            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email}' \
-            | npx wrangler secret bulk
+            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email}' > "$secrets_file"
+          npx wrangler versions upload --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
+          rm -f "$secrets_file"
+          version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"
+          [ -n "$version_id" ] || { echo "Could not read the uploaded version id"; exit 1; }
+          echo "NEW_VERSION=$version_id" >> "$GITHUB_ENV"
+          echo "Uploaded version $version_id"
+      - name: Promote the version to 100%
+        working-directory: worker
+        run: npx wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
       - name: Smoke test (must be refused without an Access session)
+        id: smoke
         run: |
           code="$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/healthz")"
           echo "unauthenticated /healthz -> HTTP $code"
           # Access answers 302 (login) or 403/401; anything 2xx would mean the front door is open.
-          case "$code" in 2*) echo "FRONT DOOR OPEN"; exit 1;; esac
+          # A 5xx or no answer means the edge or Worker is unhealthy. Only 3xx and 4xx pass.
+          case "$code" in 3*|4*) ;; *) echo "Smoke test failed (HTTP $code)"; exit 1;; esac
+      - name: Roll back the Worker if the smoke test failed
+        # Only after the new version was promoted and its smoke test failed; a failure
+        # before promotion changed nothing, and rolling back then would go one version too far.
+        if: ${{ failure() && steps.smoke.outcome == 'failure' }}
+        working-directory: worker
+        run: |
+          echo "::error::The smoke test failed after promotion. Rolling the Worker back to the previous deployment."
+          npx wrangler rollback --message "automatic rollback of ${NEW_VERSION}" --yes || echo "::error::Rollback failed; roll back by hand (docs/runbooks/deploy.md)."
+          echo "The D1 restore point from before this deploy is in the Restore point section of the job summary. Migrations are NOT undone by a Worker rollback."
