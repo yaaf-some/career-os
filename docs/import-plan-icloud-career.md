@@ -37,8 +37,9 @@ About half of the Python shortlist's companies also appear in the Rust database,
 3. **Collection adapters:** one adapter per board provider and per feed, behind the guarded fetcher, each with a per-source daily cap and polite request limits.
 4. **JSON-LD fallback:** parse job-posting blocks from career pages deterministically.
 5. **Full-text backfill and expiry sweeper:** as scheduled Queue work.
-6. **Draft validator:** a program that rejects banned phrases, retired claims and uncited claims; it runs before any draft reaches the review queue.
-7. **Scrub on the way in:** the old scanner identifies itself with a contact address in its HTTP user agent. Use a generic client name (AGENTS.md rule 1).
+6. **Role family and signals** ([ADR-021](adr/ADR-021-customer-facing-role-family.md)): classify postings as platform or customer-facing by code, and extract demo, proof-of-concept, discovery, presentation, travel, quota, on-call and runbook signals with the matching text. The stored postings from the Rust backup are the first corpus for them and for the golden set.
+7. **Draft validator:** a program that rejects banned phrases, retired claims and uncited claims; it runs before any draft reaches the review queue.
+8. **Scrub on the way in:** the old scanner identifies itself with a contact address in its HTTP user agent. Use a generic client name (AGENTS.md rule 1).
 
 ## Data model sketch (D1)
 `sources` (board or feed, provider, enabled, cap), `jobs` (normalised posting, content hash, first and last seen, state), `job_facts` (extracted facts with verbatim quotes), `fit_results` (append-only, with engine version and config hash, per ADR-015), `companies`, `applications`, `documents` (R2 key, kind, version, state), `facts` (the fact bank, versioned, with status and retired flags), `config` (targeting, skills tiers), `review_queue`, `ai_audit`, `budget`. Free-plan D1 limits apply (50 queries per invocation, 500 MB per database); use batching.
