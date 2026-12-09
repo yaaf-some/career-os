@@ -60,10 +60,22 @@ The owner's application volume varies by week. The app must show a light view wh
 - Nothing reads as AI-generated: no purple gradients, glow, emoji icons, tracked-caps labels, eyebrow labels, identical rounded cards, or filler copy.
 - The unslop audit finds nothing it would change.
 
+## Target browser: Safari (WebKit), decided 2026-12-09
+On iPhone every browser, Chrome included, runs WebKit, so the app targets **Safari/WebKit only** and is tested there. Chrome is not a target. A feature is used only if shipping Safari supports it or it has a fallback, and the check is made against WebKit's own docs (webkit.org feature posts, Safari release notes), not Chrome's. Example from the first check: `<dialog closedby>` had not shipped in Safari, so the click-outside fallback carries light dismiss; the hidden-switch haptic trick is reported patched out since iOS 26.5, so haptics are an enhancement only.
+
+## Reference checks, every cycle
+The owner asked that each cycle check its work against outside references, not taste alone. For each new pattern or screen, consult and cite at least one from each that applies:
+1. **Platform docs:** WebKit feature posts and Safari release notes for anything the code relies on; Apple's Human Interface Guidelines for the interaction (sheets, lists, buttons). The guidelines render with JavaScript, so read them through a WebKit render, not a plain fetch.
+2. **Design principles:** well-written principles (Apple's guidelines, Nielsen Norman Group, the modern-web-guidance guides) for the specific pattern.
+3. **Award winners:** what the relevant Apple Design Award and Awwwards winners actually do for the same job, as inspiration, never copied.
+4. **Design libraries:** how a good, maintained library builds the same component (for example Astryx, Radix), for behaviour and accessibility, not looks.
+Findings go in the cycle's short list, with the source named, and anything that changes the design is fixed in the same cycle.
+
 ## How a cycle runs
 1. Build or change one screen or flow.
-2. Open the prototype in Chrome (DevTools MCP, phone emulation, touch). Screenshot every route. Run the checks (overflow, targets, text size, console errors, contrast) and `sloplint`.
-3. Compare to this file. Write the findings as a short list. Fix. Repeat until the rubric passes for that round.
+2. Run the reference checks above for what changed.
+3. Run the flow in **WebKit** (Playwright WebKit with iPhone device profiles, at the Safari-with-toolbars and larger iPhone sizes). Screenshot every place and sheet. Run the checks (overflow, targets, text size, console errors, contrast) and `sloplint`. Chrome DevTools is only a secondary inspector.
+4. Compare to this file. Write the findings as a short list. Fix. Repeat until the rubric passes for that round.
 
 ## Judging
 Both: the automated rubric runs every cycle, and the owner is shown the result at fixed milestones, not every round:
