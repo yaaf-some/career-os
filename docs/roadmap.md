@@ -32,6 +32,8 @@ Slices, each shippable on its own. Calls go through AI Gateway with a D1 kill sw
 4. **Claude Code in the loop:** a Claude GitHub Action for PR review, scheduled repo-health tasks. Owner creates the secret and installs the app.
 5. Later, opt-in only: Workers AI as a cheap bulk tier, if measured quality holds on the golden set.
 
+Documents ([ADR-023](adr/ADR-023-documents-in-app.md)), alongside slice 1: Markdown in R2 with append-only versions, an editor with citation checks, export (Markdown, PDF, DOCX, zip) and a scheduled backup; then an ICS calendar feed and the Shortcut capture action.
+
 ## Track 4: Cloudflare at the free-tier peak
 Design for the 10 ms CPU limit: Cron dispatches one Queues message per source, consumers batch, writes use `db.batch`, large parsing stays out of request paths. Keep a limits budget table in D1; at 80% of a daily cap, stop discovery and keep the app read-only. Verify before relying on them: Free-plan status of Access service tokens, Observability allowance, D1 daily row limits.
 

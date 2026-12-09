@@ -8,7 +8,7 @@ This file routes. Beyond the short state section, it holds no content: everythin
 |---|---|
 | What we build, and what is out of scope | `docs/charter.md` |
 | How it fits together, and the API surface | `docs/architecture.md` |
-| Why a decision was made | `docs/adr/` (017 Workers + TypeScript, 018 CI-driven infra, 019 cloud-session-first and agent operations, 020 automation first and AI second, 021 customer-facing role family, 022 evidence before claims; 001–016 are history) |
+| Why a decision was made | `docs/adr/` (017 Workers + TypeScript, 018 CI-driven infra, 019 cloud-session-first and agent operations, 020 automation first and AI second, 021 customer-facing role family, 022 evidence before claims, 023 documents in the app; 001–016 are history) |
 | What is planned next, and the evidence behind it | `docs/roadmap.md`, `docs/research/`, `docs/import-plan-icloud-career.md` |
 | Set up, deploy, roll back, rotate secrets, restore | `docs/runbooks/` |
 | UI rules (tokens, type, a11y) | `docs/ui-contract.md`, `web/AGENTS.md` |
