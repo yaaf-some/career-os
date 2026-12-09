@@ -1,0 +1,9 @@
+paths:
+  # CLOUDFLARE_API_TOKEN is an environment secret read inside reusable workflows; it
+  # cannot be declared under workflow_call without being shadowed by the caller.
+  .github/workflows/infra.yml:
+    ignore:
+      - 'property "cloudflare_api_token" is not defined'
+  .github/workflows/deploy.yml:
+    ignore:
+      - 'property "cloudflare_api_token" is not defined'

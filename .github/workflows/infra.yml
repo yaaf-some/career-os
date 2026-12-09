@@ -18,9 +18,8 @@ on:
   workflow_dispatch:
   workflow_call:
     secrets:
-      # Supplied by the environment (infra-plan or infra-apply), not by the caller.
-      CLOUDFLARE_API_TOKEN:
-        required: false
+      # CLOUDFLARE_API_TOKEN is deliberately NOT declared: it is an environment secret
+      # (infra-plan, infra-apply). Declaring it makes the caller's empty value shadow it.
       CF_ACCOUNT_ID:
         required: false
       CF_ZONE_ID:
