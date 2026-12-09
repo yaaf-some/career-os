@@ -19,7 +19,7 @@ Checked against primary pages on 2026-12-09. **UNVERIFIED** means no fetched pri
 | Static assets | 20,000 files per version, 25 MiB per file. | /workers/platform/limits/ |
 | WAF | 5 custom rules; 1 rate-limiting rule, 10 second period, IP characteristic. | /waf/custom-rules/, /waf/rate-limiting-rules/ |
 | Turnstile | Free, 20 widgets per account. | /turnstile/plans/ |
-| Access | 50 service tokens per account (limit verified). Path-based policies and Bypass exist with no plan restriction found. **Free-plan availability of service tokens and passkey or security-key MFA is UNVERIFIED**: confirm in the dashboard's plan table. The 50-user free tier came from a search snippet. | /cloudflare-one/account-limits/ |
+| Access | 50 service tokens per account (limit verified). Path-based policies and Bypass exist with no plan restriction found. The account's Zero Trust subscription is the free base plan (read from the subscriptions list on 2026-12-09), and the Access application with a passkey or security-key requirement was created by the first infrastructure apply on that plan, so the MFA requirement works on free. The service-token list endpoint works on it (none exist yet). **Whether a service token can be created on the free plan is still UNVERIFIED**: creating one is an owner step and the first real test. The 50-user free tier came from a search snippet. | /cloudflare-one/account-limits/ |
 
 **Consequences:**
 - Awaited I/O does not count toward CPU, which makes fetch-heavy queue work workable; CPU spent parsing still does.

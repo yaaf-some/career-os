@@ -68,7 +68,9 @@ Two read-only research passes. **UNVERIFIED** means a primary page could not con
 **The owner's chosen sources:**
 - **Himalayas:** terms read. Show it as the source with a visible link, apply through its link, cache where possible, remove expired jobs, and never pass its data to another job board, aggregator or feed or use it for JobPosting markup. Fine for a private tool.
 - **RemoteOK:** link back with a followed link and name it as the source, or API access can be suspended. No rate limit found.
-- **Jobicy, The Muse, Adzuna, Working Nomads, Built In, Hiring Cafe:** terms not read. Do not use until they are. (Built In and Hiring Cafe are on the owner's source list, so reading their terms is a first task.)
+- **Built In: do not use.** Its Community Terms of Use (dated 2025-05-23, section 3(f)) prohibit accessing or copying the site "through the use of bots, spiders, scrapers, web crawlers, indexing agents, or other automated devices or mechanisms", even though its robots.txt allows job pages. No public API or feed was found. A person may still read it by hand and add a posting by its link (a manual entry), and the same posting is usually on the employer's own board, which is the source to scan.
+- **Hiring Cafe: unclear, treat as do not use.** Its terms page returned HTTP 403, so no terms text was read. Its robots.txt disallows several internal paths and says a client requesting them "is ignoring this file". It has no documented public API or feed. Use it by hand only, until the terms can be read.
+- **Jobicy, The Muse, Adzuna, Working Nomads:** terms not read. Do not use until they are.
 - **HN "Who is hiring":** keyless; find the monthly thread at runtime, never hard-code an id.
 - **USAJOBS:** free key; stable. Federal roles only.
 
