@@ -9,7 +9,7 @@ output "dnssec_ds" {
 }
 
 output "hostname" {
-  value = var.hostname
+  value = local.hostname
 }
 
 output "d1_database_id" {

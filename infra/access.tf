@@ -32,11 +32,11 @@ resource "cloudflare_zero_trust_access_application" "career_os" {
   account_id = var.account_id
   name       = "career-os"
   type       = "self_hosted"
-  domain     = var.hostname
+  domain     = local.hostname
 
   destinations = [{
     type = "public"
-    uri  = var.hostname
+    uri  = local.hostname
   }]
 
   policies = [{

@@ -3,18 +3,36 @@ name: Infra
 # Infrastructure is changed only here. No laptop, no local state.
 #  - On a PR touching infra/: plan with a READ-ONLY token (environment infra-plan)
 #    and show the plan in the job summary. Nothing is changed.
-#  - After merge to main (or workflow_dispatch): the same plan is re-created, and
-#    the apply job WAITS for the owner's approval (environment infra-apply has a
-#    required reviewer). The write token exists only in that environment.
+#  - After merge to main, release.yml calls this workflow when infra/ changed, so
+#    Deploy waits for the apply (and manual workflow_dispatch does the same by
+#    hand): the same plan is re-created, and the apply job WAITS for the owner's
+#    approval (environment infra-apply has a required reviewer). The write token
+#    exists only in that environment.
 # State is remote (R2) and encrypted client-side; plan files are encrypted too.
+# Plan gate: a PR whose plan destroys or replaces anything fails unless it
+# carries the allow-destroy label (re-run the plan after adding it).
 
 on:
   pull_request:
     paths: ["infra/**", ".github/workflows/infra.yml"]
-  push:
-    branches: [main]
-    paths: ["infra/**", ".github/workflows/infra.yml"]
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      # Supplied by the environment (infra-plan or infra-apply), not by the caller.
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CF_ACCOUNT_ID:
+        required: false
+      CF_ZONE_ID:
+        required: false
+      ALLOWED_EMAIL:
+        required: false
+      R2_ACCESS_KEY_ID:
+        required: false
+      R2_SECRET_ACCESS_KEY:
+        required: false
+      TOFU_STATE_PASSPHRASE:
+        required: false
 
 permissions:
   contents: read
@@ -88,6 +106,16 @@ jobs:
             sed -n '1,400p' plan.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Plan gate (fail a PR that destroys or replaces, unless labelled)
+        working-directory: infra
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          # The logic and its tests are in infra/scripts (plan-gate.sh, plan-gate.test.sh).
+          # pipefail is on, so a failing `tofu show` fails the step too.
+          tofu show -json plan.bin | bash scripts/plan-gate.sh
       - name: Keep the (encrypted) plan for the apply job
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2

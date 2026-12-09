@@ -95,6 +95,8 @@ jobs:
       - run: tofu fmt -check -recursive
       - run: tofu init -backend=false -input=false
       - run: tofu validate
+      - name: Plan gate tests (fake plans, no secrets)
+        run: bash scripts/plan-gate.test.sh
 
   security:
     name: Security (secrets, workflow audit)
