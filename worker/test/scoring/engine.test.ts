@@ -143,8 +143,8 @@ describe('engine version pin', () => {
     const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
     // If this fails on purpose (a rule, formula or order changed): bump ENGINE_VERSION in
     // src/scoring/types.ts, then update PINNED and PINNED_VERSION together.
-    const PINNED_VERSION = 1;
-    const PINNED = '2486eddad22364fe1823c790f321c7cf05b2b768bce0b0282e6fe8315822e361';
+    const PINNED_VERSION = 2;
+    const PINNED = '921866a2a201579e21eef7f552a2bbc751edb3bf7ab01510e7a24c4e4aa6f027';
     expect(ENGINE_VERSION).toBe(PINNED_VERSION);
     expect(hex).toBe(PINNED);
   });

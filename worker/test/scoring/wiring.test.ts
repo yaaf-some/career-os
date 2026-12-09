@@ -1,0 +1,272 @@
+/**
+ * The scoring wiring: tag vocabulary, the adapter from stored rows, the strip, the
+ * run that appends fit results, and the routes. Every posting, fact and number is
+ * SYNTHETIC (AGENTS.md rule 1).
+ */
+import { describe, expect, it } from 'vitest';
+import { makeClient } from '../api-helpers';
+import { FakeD1 } from '../d1';
+import { phraseHits, requirementTags, stripFor, toPostingFacts, type ProfileConfig } from '../../src/scoring/adapter';
+import { evaluate } from '../../src/scoring/engine';
+import { coverageOf, stackPart } from '../../src/scoring/parts';
+import { runScoring } from '../../src/scoring/run';
+import { ENGINE_VERSION, type Fact } from '../../src/scoring/types';
+import { TAGS, tagsFor } from '../../src/scoring/vocab';
+import { EXTRACT_ENGINE_VERSION } from '../../src/extract/signals';
+
+const CONFIG: ProfileConfig = {
+  version: 'test-profile-1',
+  weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+  maxRequiredYears: 3,
+  ownerYears: 2,
+  baseFloor: 70000,
+  seniorTitleTerms: ['staff', 'principal', 'team lead', 'head of'],
+  dropOnRequiredDegree: true,
+  dropOnClearance: false,
+  cultureUp: ['runbook'],
+  cultureDown: ['quota'],
+  excludedTitleTerms: ['firmware', 'sap'],
+};
+
+const BANK: Fact[] = [
+  { id: 'f1', tags: ['kubernetes', 'containers'], kind: 'production', status: 'verified', allowedUses: ['scoring'] },
+  { id: 'f2', tags: ['terraform', 'iac'], kind: 'lab', status: 'verified', allowedUses: ['scoring'] },
+  { id: 'f3', tags: ['python'], kind: 'production', status: 'tbd', allowedUses: ['scoring'] },
+];
+
+const JOB = { title: 'Platform Engineer', roleFamily: 'platform', workplaceType: null, salaryMin: null, salaryCurrency: null };
+
+describe('tag vocabulary', () => {
+  it('maps synonyms on both sides to one tag', () => {
+    expect(tagsFor('Experience with K8s')).toContain('kubernetes');
+    expect(tagsFor('OpenShift (restricted SCC, Routes)')).toEqual(expect.arrayContaining(['kubernetes', 'openshift']));
+    expect(tagsFor('OpenTofu or Terraform')).toEqual(expect.arrayContaining(['iac', 'terraform']));
+    expect(tagsFor('CI/CD pipelines')).toContain('ci-cd');
+  });
+  it('matches whole words only', () => {
+    expect(tagsFor('Kubernetes nodes')).not.toContain('javascript');
+    expect(tagsFor('go-to-market motion')).not.toContain('go');
+    expect(tagsFor('Go')).toContain('go');
+    expect(tagsFor('Go, Python or Java')).toEqual(expect.arrayContaining(['go', 'python', 'java']));
+    expect(tagsFor('C# and .NET')).toContain('c-sharp');
+  });
+  it('gives no tag to a label it does not know, and sorted tags otherwise', () => {
+    expect(tagsFor('Excellent written communication')).toEqual([]);
+    const t = tagsFor('Docker, Kubernetes and Helm');
+    expect(t).toEqual([...t].sort());
+    expect(TAGS).toEqual([...TAGS].sort());
+  });
+});
+
+describe('adapter', () => {
+  it('weights a must 3 and a nice-to-have 1, keeping the higher weight per tag', () => {
+    expect(
+      requirementTags([
+        { level: 'nice', skill: 'Kubernetes', years: null, quote: 'q' },
+        { level: 'must', skill: 'k8s', years: null, quote: 'q' },
+        { level: 'nice', skill: 'Helm', years: null, quote: 'q' },
+        { level: 'must', skill: 'teamwork', years: null, quote: 'q' },
+      ]),
+    ).toEqual([
+      { key: 'helm', weight: 1 },
+      { key: 'kubernetes', weight: 3 },
+    ]);
+  });
+
+  it('leaves what extraction cannot answer as unknown', () => {
+    const p = toPostingFacts(JOB, [], [], CONFIG);
+    expect(p).toMatchObject({
+      remotePolicy: 'unknown',
+      commuteOk: null,
+      clearanceRequired: null,
+      degreeRequired: null,
+      years: { min: null, hard: false },
+      comp: { baseMin: null, commissionOnly: false },
+      travelPercent: null,
+    });
+  });
+
+  it('reads years, travel and the workplace from the signals', () => {
+    const p = toPostingFacts(
+      JOB,
+      [
+        { kind: 'years_experience', phrase: '2+ years' },
+        { kind: 'years_experience', phrase: '4-6 years of experience' },
+        { kind: 'travel', phrase: 'up to 25% travel' },
+        { kind: 'workplace', phrase: 'Remote' },
+        { kind: 'workplace', phrase: 'remote' },
+      ],
+      [],
+      CONFIG,
+    );
+    expect(p.years.min).toBe(4);
+    expect(p.travelPercent).toBe(25);
+    expect(p.remotePolicy).toBe('remote');
+    const mixed = toPostingFacts(JOB, [{ kind: 'workplace', phrase: 'remote' }, { kind: 'workplace', phrase: 'hybrid' }], [], CONFIG);
+    expect(mixed.remotePolicy).toBe('unknown');
+  });
+
+  it('treats a small or foreign salary as unknown, never as below the floor', () => {
+    expect(toPostingFacts({ ...JOB, salaryMin: 55 }, [], [], CONFIG).comp.baseMin).toBeNull();
+    expect(toPostingFacts({ ...JOB, salaryMin: 90000, salaryCurrency: 'EUR' }, [], [], CONFIG).comp.baseMin).toBeNull();
+    expect(toPostingFacts({ ...JOB, salaryMin: 90000, salaryCurrency: 'usd' }, [], [], CONFIG).comp.baseMin).toBe(90000);
+  });
+
+  it('matches title dealbreakers and senior terms as whole word runs', () => {
+    expect(phraseHits('SAP Basis Engineer', ['sap'])).toEqual(['sap']);
+    expect(phraseHits('Sapphire Platform Engineer', ['sap'])).toEqual([]);
+    const lead = evaluate(toPostingFacts({ ...JOB, title: 'DevOps Team Lead' }, [], [], CONFIG), BANK, CONFIG);
+    expect(lead).toMatchObject({ verdict: 'drop', primaryRule: 'level_title' });
+    const leadership = evaluate(toPostingFacts({ ...JOB, title: 'Leadership Platform Engineer' }, [], [], CONFIG), BANK, CONFIG);
+    expect(leadership.verdict).toBe('score');
+    const fw = evaluate(toPostingFacts({ ...JOB, title: 'Firmware Engineer' }, [], [], CONFIG), BANK, CONFIG);
+    expect(fw).toMatchObject({ verdict: 'drop', primaryRule: 'dealbreakers' });
+  });
+});
+
+describe('strip', () => {
+  const reqs = [
+    { level: 'must' as const, skill: 'Kubernetes', years: null, quote: 'run Kubernetes' },
+    { level: 'must' as const, skill: 'Terraform', years: null, quote: 'Terraform modules' },
+    { level: 'nice' as const, skill: 'Python', years: null, quote: 'some Python' },
+    { level: 'nice' as const, skill: 'Clear writing', years: null, quote: 'write clearly' },
+  ];
+
+  it('says covered, stretch, missing or unknown per requirement, in posting order', () => {
+    expect(stripFor(reqs, BANK).map((s) => [s.skill, s.coverage])).toEqual([
+      ['Kubernetes', 'covered'],
+      ['Terraform', 'stretch'],
+      // A 'tbd' fact never backs a claim.
+      ['Python', 'missing'],
+      ['Clear writing', 'unknown'],
+    ]);
+  });
+
+  it('agrees with the score: every missing strip tag is a stack gap and no covered one is', () => {
+    const p = toPostingFacts(JOB, [], reqs, CONFIG);
+    const { gaps } = stackPart(p, BANK, CONFIG);
+    for (const item of stripFor(reqs, BANK)) {
+      for (const t of item.tags) {
+        expect(gaps.includes(t)).toBe(coverageOf(t, BANK).coverage === 'missing');
+      }
+    }
+  });
+});
+
+async function seed(d1: FakeD1, opts: { config?: boolean; facts?: boolean } = {}) {
+  const run = (sql: string, ...p: unknown[]) => d1.prepare(sql).bind(...p).run();
+  if (opts.config !== false) {
+    await run('INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)', 'c1', 'hash-1', JSON.stringify(CONFIG));
+  }
+  if (opts.facts !== false) {
+    for (const f of BANK) {
+      await run('INSERT INTO facts (id) VALUES (?)', f.id);
+      await run(
+        `INSERT INTO fact_versions (id, fact_id, version, statement, tags_json, kind, status, allowed_uses_json)
+         VALUES (?, ?, 1, 'A synthetic fact', ?, ?, ?, ?)`,
+        `${f.id}-v1`,
+        f.id,
+        JSON.stringify(f.tags),
+        f.kind,
+        f.status,
+        JSON.stringify(f.allowedUses),
+      );
+    }
+  }
+  const job = async (id: string, title: string, extracted = true) => {
+    await run(
+      `INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, jd_text, created_at, updated_at)
+       VALUES (?, ?, ?, 'Example Cloud', ?, 'manual', 'pending_triage', 'text', '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z')`,
+      id,
+      `k-${id}`,
+      `https://career.example.com/jobs/${id}`,
+      title,
+    );
+    if (!extracted) return;
+    await run(
+      `INSERT INTO extraction_runs (job_id, engine_version, status, updated_at) VALUES (?, ?, 'complete', '2026-12-01T00:00:00.000Z')`,
+      id,
+      EXTRACT_ENGINE_VERSION,
+    );
+    await run(
+      `INSERT INTO job_requirements (id, job_id, engine_version, level, skill, quote, char_offset) VALUES (?, ?, ?, 'must', 'Kubernetes', 'Kubernetes', 0)`,
+      `r-${id}`,
+      id,
+      EXTRACT_ENGINE_VERSION,
+    );
+  };
+  await job('j1', 'Platform Engineer');
+  await job('j2', 'Staff Platform Engineer');
+  await job('j3', 'Cloud Engineer', false);
+}
+
+const rows = (d1: FakeD1, sql: string) => d1.prepare(sql).all().then((r) => r.results as Record<string, unknown>[]);
+
+describe('runScoring', () => {
+  it('stops plainly when no config or no facts are loaded', async () => {
+    const a = new FakeD1();
+    await seed(a, { config: false });
+    expect(await runScoring({ DB: a.asD1() })).toEqual({ scored: 0, dropped: 0, stoppedFor: 'no_config' });
+    const b = new FakeD1();
+    await seed(b, { facts: false });
+    expect(await runScoring({ DB: b.asD1() })).toEqual({ scored: 0, dropped: 0, stoppedFor: 'no_facts' });
+  });
+
+  it('scores extracted postings only, mirrors the score, and does not rescore unchanged inputs', async () => {
+    const d1 = new FakeD1();
+    await seed(d1);
+    expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 2, dropped: 1, stoppedFor: null });
+    const jobs = await rows(d1, 'SELECT id, fit_score AS s FROM jobs ORDER BY id');
+    expect(jobs.find((j) => j.id === 'j2')?.s).toBe(0);
+    expect(jobs.find((j) => j.id === 'j3')?.s).toBeNull();
+    expect(jobs.find((j) => j.id === 'j1')?.s).toBeGreaterThan(0);
+    const fits = await rows(d1, 'SELECT job_id, verdict, primary_rule, engine_version FROM fit_results ORDER BY job_id');
+    expect(fits).toEqual([
+      { job_id: 'j1', verdict: 'score', primary_rule: null, engine_version: ENGINE_VERSION },
+      { job_id: 'j2', verdict: 'drop', primary_rule: 'level_title', engine_version: ENGINE_VERSION },
+    ]);
+    expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 0, dropped: 0, stoppedFor: null });
+  });
+
+  it('rescores when the config changes', async () => {
+    const d1 = new FakeD1();
+    await seed(d1);
+    await runScoring({ DB: d1.asD1() });
+    await d1
+      .prepare("INSERT INTO config_versions (id, config_hash, body, created_at) VALUES ('c2', 'hash-2', ?, '2999-01-01T00:00:00.000Z')")
+      .bind(JSON.stringify({ ...CONFIG, version: 'test-profile-2', seniorTitleTerms: [] }))
+      .run();
+    expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 2, dropped: 0, stoppedFor: null });
+  });
+});
+
+describe('fit routes', () => {
+  it('returns the newest fit and the strip for one job, and 404 for an unknown job', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    const run = await c.post('/api/score/run');
+    expect(run).toMatchObject({ status: 200, json: { scored: 2, dropped: 1 } });
+    const res = await c.get('/api/jobs/j1/fit');
+    expect(res.status).toBe(200);
+    expect(res.json.profileLoaded).toBe(true);
+    expect(res.json.fit).toMatchObject({ verdict: 'score', primaryRule: null });
+    expect(res.json.fit.score).toBeGreaterThan(0);
+    expect(res.json.fit.score).toBeLessThanOrEqual(100);
+    expect(res.json.strip).toEqual([{ skill: 'Kubernetes', level: 'must', quote: 'Kubernetes', tags: ['kubernetes'], coverage: 'covered' }]);
+    expect((await c.get('/api/jobs/nope/fit')).status).toBe(404);
+    const audit = await rows(c.db, "SELECT action FROM audit_log WHERE action = 'score.run'");
+    expect(audit).toHaveLength(1);
+  });
+
+  it('says no profile is loaded rather than inventing a strip', async () => {
+    const c = await makeClient();
+    await seed(c.db, { facts: false });
+    const res = await c.get('/api/jobs/j1/fit');
+    expect(res.json).toEqual({ profileLoaded: false, fit: null, strip: [] });
+  });
+
+  it('refuses a scoring run without the client header', async () => {
+    const c = await makeClient();
+    expect((await c.call('POST', '/api/score/run', {}, { 'x-careeros-client': '' })).status).toBe(403);
+  });
+});
