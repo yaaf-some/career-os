@@ -50,6 +50,9 @@ describe('verifyAccess', () => {
       ['widget', 'GET', '/', false],
       ['operator', 'GET', '/api/jobs', true],
       ['operator', 'POST', '/api/extract/run', false],
+      ['operator', 'POST', '/api/operator/requirements', true],
+      ['operator', 'PUT', '/api/operator/requirements', false],
+      ['widget', 'POST', '/api/operator/requirements', false],
       ['operator', 'GET', '/assets/index.js', false],
     ] as const)('%s %s %s -> %s', (role, method, path, allowed) => {
       expect(roleAllows(role, method, path)).toBe(allowed);

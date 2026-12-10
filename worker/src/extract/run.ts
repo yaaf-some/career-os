@@ -12,7 +12,7 @@ import { newId, nowIso } from '../lib/http';
 import { screenPosting } from '../guard/screen';
 import { EXTRACT_MODEL, estimateTokens, runJsonTask, type AiBinding } from './ai';
 import { indexText, verifyQuote, type IndexedText } from './quotes';
-import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply } from './requirements';
+import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply, type RequirementItem } from './requirements';
 import { EXTRACT_ENGINE_VERSION, classifyRoleFamily, extractSignals } from './signals';
 
 /** Self-imposed daily token ceiling for the model step (Workers AI reports neurons, not tokens). Tune after measuring. */
@@ -117,30 +117,7 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
 
   for (const job of results) {
     summary.processed++;
-    // Signals run on the raw posting, whatever the guard finds: they are deterministic and cheap.
-    const hits = extractSignals(job.jd_text);
-    const guard = screenPosting(job.jd_text);
-    const guarded = guard.flags.some((f) => f.severity === 'high');
-    const flagKinds = JSON.stringify([...new Set(guard.flags.map((f) => f.kind))].sort());
-    const now = nowIso();
-    await db.batch([
-      db.prepare('DELETE FROM job_signals WHERE job_id = ? AND engine_version = ?').bind(job.id, version),
-      ...hits.map((h) =>
-        db
-          .prepare('INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)')
-          .bind(job.id, h.kind, h.phrase, h.charOffset, version),
-      ),
-      db.prepare('UPDATE jobs SET role_family = ? WHERE id = ?').bind(classifyRoleFamily(job.title), job.id),
-      db
-        .prepare(
-          `INSERT INTO extraction_runs (job_id, engine_version, status, signals_count, guard_flags, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (job_id, engine_version) DO UPDATE
-             SET status = excluded.status, signals_count = excluded.signals_count,
-                 guard_flags = excluded.guard_flags, updated_at = excluded.updated_at`,
-        )
-        .bind(job.id, version, guarded ? 'guarded' : 'signals', hits.length, flagKinds, now, now),
-    ]);
+    const { hits, guard, guarded } = await writeSignals(db, job);
     summary.signalRows += hits.length;
 
     // A guarded posting never reaches the model, and it does not use a call slot or the budget.
@@ -162,6 +139,94 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
   summary.aiCalls = state.aiCalls;
   summary.stoppedFor = state.stopped;
   return summary;
+}
+
+/**
+ * Tier 1 for one posting: signals, role family and the posting guard, written with the run row
+ * at status `signals` (or `guarded`). Signals run on the raw posting, whatever the guard finds:
+ * they are deterministic and cheap. Shared by the Cron run and the operator route.
+ */
+export async function writeSignals(db: D1Database, job: { id: string; title: string; jd_text: string }) {
+  const version = EXTRACT_ENGINE_VERSION;
+  const hits = extractSignals(job.jd_text);
+  const guard = screenPosting(job.jd_text);
+  const guarded = guard.flags.some((f) => f.severity === 'high');
+  const flagKinds = JSON.stringify([...new Set(guard.flags.map((f) => f.kind))].sort());
+  const now = nowIso();
+  await db.batch([
+    db.prepare('DELETE FROM job_signals WHERE job_id = ? AND engine_version = ?').bind(job.id, version),
+    ...hits.map((h) =>
+      db
+        .prepare('INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)')
+        .bind(job.id, h.kind, h.phrase, h.charOffset, version),
+    ),
+    db.prepare('UPDATE jobs SET role_family = ? WHERE id = ?').bind(classifyRoleFamily(job.title), job.id),
+    db
+      .prepare(
+        `INSERT INTO extraction_runs (job_id, engine_version, status, signals_count, guard_flags, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (job_id, engine_version) DO UPDATE
+           SET status = excluded.status, signals_count = excluded.signals_count,
+               guard_flags = excluded.guard_flags, updated_at = excluded.updated_at`,
+      )
+      .bind(job.id, version, guarded ? 'guarded' : 'signals', hits.length, flagKinds, now, now),
+  ]);
+  return { hits, guard, guarded };
+}
+
+/** A requirement whose quote was found verbatim in the posting, with its offset there. */
+export interface KeptRequirement {
+  level: 'must' | 'nice';
+  skill: string;
+  years: number | null;
+  quote: string;
+  charOffset: number;
+}
+
+/** ADR-022: keep only the items whose quote occurs verbatim in the ORIGINAL posting. */
+export function verifyItems(jdText: string, items: RequirementItem[]): { kept: KeptRequirement[]; unsupported: number } {
+  const indexed: IndexedText = indexText(jdText);
+  const kept: KeptRequirement[] = [];
+  let unsupported = 0;
+  for (const item of items) {
+    const verified = verifyQuote(indexed, item.quote);
+    if (!verified) {
+      unsupported++;
+      continue;
+    }
+    kept.push({ level: item.level, skill: item.skill, years: item.years, quote: verified.quote, charOffset: verified.charOffset });
+  }
+  return { kept, unsupported };
+}
+
+/** Replace a posting's requirements and mark its run complete, recording who read it. */
+export function completeStatements(
+  db: D1Database,
+  jobId: string,
+  model: string,
+  kept: KeptRequirement[],
+  malformed: number,
+  unsupported: number,
+): D1PreparedStatement[] {
+  const now = nowIso();
+  return [
+    db.prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?').bind(jobId, EXTRACT_ENGINE_VERSION),
+    ...kept.map((k) =>
+      db
+        .prepare(
+          `INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(newId(), jobId, EXTRACT_ENGINE_VERSION, k.level, k.skill, k.years, k.quote, k.charOffset),
+    ),
+    db
+      .prepare(
+        `UPDATE extraction_runs
+         SET status = 'complete', model = ?, requirements_kept = ?, dropped_malformed = ?, dropped_unsupported = ?, updated_at = ?
+         WHERE job_id = ? AND engine_version = ?`,
+      )
+      .bind(model, kept.length, malformed, unsupported, now, jobId, EXTRACT_ENGINE_VERSION),
+  ];
 }
 
 /**
@@ -238,35 +303,7 @@ async function requirementsForJob(
     return { kind: 'failed' };
   }
 
-  const indexed: IndexedText = indexText(job.jd_text);
-  const kept: { level: 'must' | 'nice'; skill: string; years: number | null; quote: string; charOffset: number }[] = [];
-  let unsupported = 0;
-  for (const item of parsed.items) {
-    const verified = verifyQuote(indexed, item.quote);
-    if (!verified) {
-      unsupported++;
-      continue;
-    }
-    kept.push({ level: item.level, skill: item.skill, years: item.years, quote: verified.quote, charOffset: verified.charOffset });
-  }
-
-  await db.batch([
-    db.prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?').bind(job.id, EXTRACT_ENGINE_VERSION),
-    ...kept.map((k) =>
-      db
-        .prepare(
-          `INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .bind(newId(), job.id, EXTRACT_ENGINE_VERSION, k.level, k.skill, k.years, k.quote, k.charOffset),
-    ),
-    db
-      .prepare(
-        `UPDATE extraction_runs
-         SET status = 'complete', model = ?, requirements_kept = ?, dropped_malformed = ?, dropped_unsupported = ?, updated_at = ?
-         WHERE job_id = ? AND engine_version = ?`,
-      )
-      .bind(EXTRACT_MODEL, kept.length, parsed.malformed, unsupported, now, job.id, EXTRACT_ENGINE_VERSION),
-  ]);
+  const { kept, unsupported } = verifyItems(job.jd_text, parsed.items);
+  await db.batch(completeStatements(db, job.id, EXTRACT_MODEL, kept, parsed.malformed, unsupported));
   return { kind: 'complete', kept: kept.length, malformed: parsed.malformed, unsupported };
 }
