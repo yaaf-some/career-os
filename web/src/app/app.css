@@ -492,6 +492,9 @@ dialog { padding: 0; }
 .app .sheet-stand { margin-top: 1.5rem; }
 .app .sheet-stand h3 { font: 700 1.0625rem/1.2 var(--font-body); }
 .app .sheet-stand .sheet-acts { margin-top: 0.75rem; }
+/* Remove from the list: quiet, last, away from the main actions. */
+.app .sheet-remove { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.app .sheet-remove .where { margin-top: 0.5rem; }
 .app .sheet-done {
   display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
   margin-top: 1.25rem; font-size: 0.9375rem; font-weight: 700; color: var(--accent-text); border-radius: 8px;

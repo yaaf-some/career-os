@@ -97,6 +97,27 @@ describe('row sheet', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
+  it('removes a job from the list, shows only the confirmation, and Undo brings the sheet back', async () => {
+    const remove = vi.spyOn(api, 'removeJob').mockResolvedValue({ removed: true });
+    const unremove = vi.spyOn(api, 'unremoveJob').mockResolvedValue({ removed: false });
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openRow('Platform Engineer');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+    expect(await screen.findByText('Removed from your list. Nothing is deleted.')).toBeTruthy();
+    expect(remove).toHaveBeenCalledWith('a');
+    expect(screen.queryByRole('button', { name: 'Pursue' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(unremove).toHaveBeenCalledWith('a'));
+    expect(await screen.findByRole('button', { name: 'Remove from list' })).toBeTruthy();
+  });
+
+  it('offers no Remove for a job being tracked', async () => {
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer', triageStatus: 'shortlisted', stage: 'applied' })) });
+    await openRow('Platform Engineer');
+    expect(screen.queryByRole('button', { name: 'Remove from list' })).toBeNull();
+  });
+
   it('shows a failed write in an alert and keeps the sheet open', async () => {
     vi.spyOn(api, 'triage').mockRejectedValue(new ApiError('The Worker refused that.', 500, 'INTERNAL'));
     await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });

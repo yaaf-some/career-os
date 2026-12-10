@@ -345,3 +345,51 @@ describe('batch and queue plumbing', () => {
     expect(Object.keys(ADAPTERS).sort()).toEqual(['ashby', 'greenhouse', 'lever']);
   });
 });
+
+describe('dead postings (a complete scan no longer lists the job)', () => {
+  const listOf = (ids: number[]) => ({
+    jobs: ids.map((id) => ({
+      id,
+      title: `Role ${id}`,
+      updated_at: '2026-12-01T00:00:00Z',
+      absolute_url: `https://boards.greenhouse.io/example-co/jobs/${id}`,
+      location: { name: 'Los Angeles, CA' },
+    })),
+  });
+  const scan = async (ctx: ReturnType<typeof setup>, ids: number[], at: Date) => {
+    await requestScan(ctx.db, { now: at });
+    const handler: Handler = (url) => (url.endsWith('/v1/boards/example-co/jobs') ? json(listOf(ids)) : json({ content: 'text' }));
+    return runDiscoveryTick(ctx.env, FREQUENT_CRON, at, mockFetch(handler));
+  };
+  const reasons = (ctx: ReturnType<typeof setup>) =>
+    Object.fromEntries(
+      (ctx.d1.sqlite.prepare('SELECT title, removed_reason AS r FROM jobs ORDER BY title').all() as { title: string; r: string | null }[]).map((x) => [x.title, x.r]),
+    );
+
+  it('removes a vanished job as gone, brings it back when it is listed again, and never touches acted-on ones', async () => {
+    const ctx = setup();
+    ctx.openPolicy('greenhouse');
+    ctx.seed('s1', 'greenhouse', 'example-co');
+    await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], NOW);
+    expect(Object.values(reasons(ctx)).every((r) => r === null)).toBe(true);
+
+    // Job 10 is shortlisted by the owner: it stays even though the board dropped it.
+    ctx.d1.sqlite.prepare("UPDATE jobs SET triage_status = 'shortlisted' WHERE title = 'Role 10'").run();
+    await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8], later(24 * 3600 * 1000));
+    expect(reasons(ctx)).toMatchObject({ 'Role 9': 'gone', 'Role 10': null, 'Role 1': null });
+    expect(ctx.d1.sqlite.prepare("SELECT archived_at IS NOT NULL AS a FROM jobs WHERE title = 'Role 9'").get()).toEqual({ a: 1 });
+
+    await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8, 9], later(48 * 3600 * 1000));
+    expect(reasons(ctx)['Role 9']).toBeNull();
+  });
+
+  it('does nothing when the list is empty or would remove more than half the board', async () => {
+    const ctx = setup();
+    ctx.openPolicy('greenhouse');
+    ctx.seed('s1', 'greenhouse', 'example-co');
+    await scan(ctx, [1, 2, 3, 4, 5, 6], NOW);
+    await scan(ctx, [], later(24 * 3600 * 1000));
+    await scan(ctx, [1], later(48 * 3600 * 1000));
+    expect(Object.values(reasons(ctx)).every((r) => r === null)).toBe(true);
+  });
+});

@@ -85,6 +85,8 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  // Removed from the list: the sheet shows only the confirmation and its Undo.
+  const [removed, setRemoved] = useState(false);
   const doneLine = useRef<HTMLParagraphElement>(null);
 
   // Move focus to the confirmation, so a screen reader hears it and the buttons that went away do not strand focus.
@@ -95,12 +97,13 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
   const refresh = () => Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
 
   /** Run one write, then show its confirmation and refetch. A failed write keeps the sheet open and says why. */
-  async function act(write: () => Promise<unknown>, next: Done) {
+  async function act(write: () => Promise<unknown>, next: Done, onOk?: () => void) {
     setBusy(true);
     setError(null);
     try {
       await write();
       setDone(next);
+      onOk?.();
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? refusalLine(e) : 'Could not save that.');
@@ -116,6 +119,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
     try {
       await done.undo();
       setDone(null);
+      setRemoved(false);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? `Could not undo: ${e.message}` : 'Could not undo.');
@@ -135,10 +139,40 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
   const paragraphs = paragraphsOf(detail.data?.job.description);
   const actions = job ? actionsFor(job) : [];
   const outcomes = job ? outcomesFor(job) : [];
+  // A job being tracked has an application and is closed there instead (the Worker refuses it too).
+  const canRemove = job !== null && job.stage === null && !job.archivedAt;
+
+  function remove(target: Job) {
+    void act(
+      () => api.removeJob(target.id),
+      { message: 'Removed from your list. Nothing is deleted.', undo: () => api.unremoveJob(target.id) },
+      () => setRemoved(true),
+    );
+  }
 
   return (
     <Sheet open={job !== null} onClose={onClose} title={job?.title ?? 'Job'}>
-      {job && (
+      {job && removed && (
+        <>
+          <p className="sheet-co">{job.company}</p>
+          {done && (
+            <p className="sheet-done" role="status" tabIndex={-1} ref={doneLine}>
+              <span>{done.message}</span>
+              {done.undo && (
+                <button type="button" className="link" disabled={busy} onClick={() => void undo()}>
+                  Undo
+                </button>
+              )}
+            </p>
+          )}
+          {error && (
+            <p className="err" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+      {job && !removed && (
         <>
           <p className="sheet-co">{job.company}</p>
           {where && <p className="where">{where}</p>}
@@ -266,6 +300,15 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
                 ))}
               </div>
             </section>
+          )}
+
+          {canRemove && !done && (
+            <div className="sheet-remove">
+              <button type="button" className="btn sm" disabled={busy} onClick={() => remove(job)}>
+                Remove from list
+              </button>
+              <p className="where">For a posting that no longer exists. You can undo it.</p>
+            </div>
           )}
 
           {done && (

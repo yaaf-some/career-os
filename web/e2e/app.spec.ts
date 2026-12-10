@@ -102,6 +102,21 @@ test.describe('Search board', () => {
     await expect(sheet).toBeHidden();
   });
 
+  test('Remove from list confirms, offers Undo, fits the screen and passes axe', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Platform Engineer/ }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: 'Remove from list' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    await sheet.getByRole('button', { name: 'Remove from list' }).click();
+    await expect(sheet.getByText('Removed from your list. Nothing is deleted.')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Pass' })).toHaveCount(0);
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await axeViolations(page)).toEqual([]);
+    await sheet.getByRole('button', { name: 'Undo' }).click();
+    await expect(sheet.getByRole('button', { name: 'Remove from list' })).toBeVisible();
+  });
+
   test.describe('with motion allowed', () => {
     test.use({ reducedMotion: 'no-preference' });
     for (const how of ['Close button', 'Escape']) {

@@ -416,6 +416,15 @@ export const api = {
     demo()
       ? Promise.resolve({ status: action })
       : request(`/api/triage/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action }) }),
+  /** Take a job off the list. The row stays in D1, so `unremoveJob` brings it back. */
+  removeJob: (id: string): Promise<{ removed: boolean }> =>
+    demo()
+      ? Promise.resolve({ removed: true })
+      : request(`/api/jobs/${encodeURIComponent(id)}/remove`, { method: 'POST', body: '{}' }),
+  unremoveJob: (id: string): Promise<{ removed: boolean }> =>
+    demo()
+      ? Promise.resolve({ removed: false })
+      : request(`/api/jobs/${encodeURIComponent(id)}/unremove`, { method: 'POST', body: '{}' }),
   updateApplication: (change: ApplicationChange): Promise<Tracker> =>
     demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker', { method: 'PATCH', body: JSON.stringify(change) }),
   addJob: (job: NewJob): Promise<AddedJob> =>
