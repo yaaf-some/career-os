@@ -232,6 +232,7 @@ dialog { padding: 0; }
   /* Below the line the screen turns to water, edge to edge and down to the bottom, and its tokens
      turn to foam so every row, fold and button inside reads on it unchanged. */
   .water {
+    --ground: var(--deep); --edge-line: color-mix(in srgb, var(--foam) 30%, var(--deep));
     --ink: var(--foam); --soft: var(--foam-soft); --line: color-mix(in srgb, var(--foam) 18%, transparent);
     --wash: color-mix(in srgb, var(--foam) 8%, transparent); --accent-tint: color-mix(in srgb, var(--foam) 12%, transparent);
     --accent-text: var(--tide); --accent-deep: color-mix(in srgb, var(--tide) 60%, var(--abyss));
