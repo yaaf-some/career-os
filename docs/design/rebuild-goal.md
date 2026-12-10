@@ -14,29 +14,29 @@ Reached over three prototype rounds after the third grilling. The working protot
 The owner judged the strip prototype "okay" but not what they vibe with: it **feels like a web page**, is **too plain with no delight**, and has the **wrong flow and screens**. Decided:
 - **Model to emulate:** Things 3 (satisfying to use; ticking things off is the reward) plus Not Boring apps (one bold physical object). Personality comes from form and feel, not from words.
 - **The object:** keep the strip (one segment per requirement of an opening), but make it a **physical object**, not a flat bar. Material to be picked from mocks.
-- **Flow:** **one list, Things-style.** Everything is an item: decide this opening, send this application, follow up. Places like Today, Upcoming, Later. Details open as sheets. Home is that short list. This replaces the Now, Review, Pursuits and Facts tabs.
+- **Flow:** **one list, Things-style.** Everything is an item: decide this opening, send this application, follow up. Places like Today, Upcoming, Later. Details open as sheets. Home is that short list. This replaces the earlier tab set; its place names are retired in favour of the plain-word set (`handoff.md`, step 8).
 - **Rhythm:** mostly ambient. The app works in the background and pings when something needs the owner.
 - **Phone presence:** installed web app with notifications, plus a **Scriptable widget** for the home and lock screens, reading the API with one Access service token (owner approves the token). A native SwiftUI app stays possible later; it is not v1.
 - **Small wins:** the owner wants small, meaningful wins that don't eat time. A win takes **about 2 minutes** (clear today's short list). Progress is **daily, resets, no guilt**: no streaks, and a missed day leaves no trace. The two payoff moments are **clearing the list** and **sending an application**, which must feel like a real event.
-- **Words:** no invented jargon. "Record" and "Receipt" failed because the screens never said what they were; every term must explain itself or be a plain word.
+- **Words:** no invented jargon. Two earlier names for facts and for the frozen copy failed because the screens never said what they were; every term must explain itself or be a plain word.
 
 ## End product, in two phases
 1. **Prototype.** A full clickable phone prototype, synthetic data, published as a link. Loop until the owner signs off.
 2. **Real app.** Rebuild the signed-off prototype in `web/` against the real API, screen by screen, each as a small PR. Phase 2 starts only on sign-off.
 
 ## v1 scope (all must work end to end in the prototype)
-- **Review:** decide on new openings. The count of asks backed, every ask accounted for, Pass, Hold, Pursue, undo, and the Filtered list with a one-tap "the filter was wrong".
-- **Opening:** the posting with the owner's Record marked into it, plus pay, place, freshness and the filter trace.
-- **Pursuits and papers:** stages, silence handling, the frozen receipt at Applied, and papers where each claim is vouched for before approval.
-- **Record, Feeds, Allowance:** facts and open questions; the new-company screen pile and source toggles; the free-tier usage panel.
-Also needed to make those usable: a home view (Now), and setup.
+- **Decide:** decide on new openings. The count of asks backed, every ask accounted for, Pass, Later, Pursue, undo, and the Filtered list with a one-tap "the filter was wrong".
+- **Opening:** the posting with the owner's facts marked into it, plus pay, place, freshness and the filter trace.
+- **Applications and papers:** stages, silence handling, the frozen copy of what was sent at Applied, and papers where each claim is vouched for before approval.
+- **Facts, sources, usage:** facts and open questions; the new-company screen pile and source toggles; the free-tier usage panel.
+Also needed to make those usable: a home view (Today), and setup.
 
 ## Look
 - **Feeling:** premium craft and energised, based on the award-winning apps (see Voice). Confident, not cute; warm through care, not jokes.
 - **References:** award-site editorial (big type, bold colour fields, strong grids, motion with intent) combined with warm and tactile (Things, Craft, Arc). The owner named the Awwwards references; use the tools they listed (Hallmark custom path, unslop, modern-web-guidance, Awwwards MCP when connected, Astryx as a candidate for phase 2).
 - **Hard nos:** rounded-card stacks; dark mode as the default (light is default, dark is a setting). Not banned, but Hallmark's own spent list still applies (cream with clay, neon on near-black, and so on).
 - **Type:** one self-hosted, open-licensed display face for titles and large numerals; system font for body. No font CDN (every asset sits behind Access).
-- **Motion:** rich throughout: shared-element transitions between screens, springy sheets, some scroll choreography. Repeated actions (Pass, Hold, Pursue) stay near-instant; reduced-motion is always honoured and gives a cross-fade.
+- **Motion:** rich throughout: shared-element transitions between screens, springy sheets, some scroll choreography. Repeated actions (Pass, Later, Pursue) stay near-instant; reduced-motion is always honoured and gives a cross-fade.
 - **Showcase:** it must hold up equally on engineering rigour, design taste and daily usefulness.
 
 ## Target
@@ -52,7 +52,7 @@ Revised the same day: the owner said asking for "life" was an exaggeration and t
 This replaces the previous "warm and alive" voice. The "dry and exact" default was too cold; the target sits between: calm, confident, a little warm.
 
 ## Volume adapts
-The owner's application volume varies by week. The app must show a light view when little is due (a short, calm Now) and a fast view when the queue is heavy, without the user switching modes. Hand-set targets (applications per week) are optional, never a score.
+The owner's application volume varies by week. The app must show a light view when little is due (a short, calm Today) and a fast view when the queue is heavy, without the user switching modes. Hand-set targets (applications per week) are optional, never a score.
 
 ## Rubric (every cycle, every route, at 390 by 844 and again at 430 by 932)
 **Floor, never waived (these protect the owner as much as the design):**
@@ -94,5 +94,5 @@ Each milestone is a published link with screenshots and the rubric result. The o
 
 ## Open points to settle at the first milestone
 - The exact direction. The two references pull apart (editorial boldness against warm tactility); the first milestone shows two derived looks side by side and the owner picks.
-- Names for the app and its screens (working set: Now, Review, Pursuits, Record, with Pass, Hold, Pursue and asks backed, stretch or missing).
+- Names for the app and its screens: settled by the plain-word set in `handoff.md` (step 8, the words pass).
 - Which display face (candidates must be open-licensed and self-hostable).
