@@ -8,6 +8,7 @@ import { extract } from './routes/extract';
 import { facts } from './routes/facts';
 import { fit } from './routes/fit';
 import { jobs } from './routes/jobs';
+import { operator } from './routes/operator';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
 import { sources } from './routes/sources';
@@ -75,6 +76,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', usage);
   api.route('/', fit);
   api.route('/', facts);
+  api.route('/', operator);
   api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
   app.route('/api', api);
 

@@ -41,7 +41,11 @@ export function roleAllows(role: Role, method: string, path: string): boolean {
   if (role === 'owner') return true;
   const read = method === 'GET' || method === 'HEAD';
   if (role === 'widget') return read && (path === '/api/today' || path === '/healthz');
-  if (role === 'operator') return read && (path.startsWith('/api/') || path === '/healthz');
+  if (role === 'operator') {
+    if (read) return path.startsWith('/api/') || path === '/healthz';
+    // Its one write: hand back a posting's requirements, which the Worker checks (routes/operator.ts).
+    return method === 'POST' && path === '/api/operator/requirements';
+  }
   return false;
 }
 
