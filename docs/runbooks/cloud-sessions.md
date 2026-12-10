@@ -60,7 +60,7 @@ Secrets go in **Network secrets**: the proxy adds the header to requests for tha
 | `CLOUDFLARE_ACCOUNT_ID` | variable | the Workers AI REST path | Cloudflare dashboard, account home | identifier |
 | `CF-Access-Client-Id` on the app host | network secret | the operator lane (`docs/runbooks/operator.md`) | the `career-os-operator` service token | Access lets it read `/api/*`; the Worker lets it write only its lane |
 | `CF-Access-Client-Secret` on the app host | network secret | same | same; if the secret was not kept, refresh the token (Zero Trust → Access → Service credentials) and put the new one here | same |
-| `Authorization` on `api.cloudflare.com`, value `Bearer <token>` | network secret, optional | running `@cf/openai/gpt-oss-120b` from a session: the golden set (`docs/roadmap.md`), reader comparisons | a new custom API token | **Account → Workers AI → Read** only, this account only, with an expiry |
+| `Authorization` on `api.cloudflare.com`, value `Bearer <token>` | network secret, optional | running `@cf/openai/gpt-oss-120b` from a session: the golden set (`docs/runbooks/golden-set.md`), reader comparisons | a new custom API token | **Account → Workers AI → Read** only, this account only, with an expiry |
 
 The Workers AI token draws on the same 10,000 free Neurons a day as the extraction Cron (capped at 8,000), so a golden-set run of about 20 postings belongs on a day the Cron has headroom, or the Cron's share is lowered first. With this secret set, every request a session makes to `api.cloudflare.com` carries that read-only token; that is intended.
 

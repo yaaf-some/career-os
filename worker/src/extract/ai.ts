@@ -23,6 +23,8 @@ export interface AiBinding {
 }
 
 export const EXTRACT_MODEL = '@cf/openai/gpt-oss-120b';
+/** How long the extraction model thinks before answering. Its thinking is billed as output. */
+export const EXTRACT_REASONING_EFFORT = 'low' as const;
 
 export interface JsonTaskInput {
   model: string;

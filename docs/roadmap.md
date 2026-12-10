@@ -26,11 +26,11 @@ Division of labour is decided in [ADR-020](adr/ADR-020-automation-first-ai-secon
 Customer-facing roles are a second family with code-extracted signals ([ADR-021](adr/ADR-021-customer-facing-role-family.md)); claims need real artifacts first ([ADR-022](adr/ADR-022-evidence-before-claims.md)).
 
 Slices, each shippable on its own. Calls go through AI Gateway with a D1 kill switch, a daily budget and an audit row per call.
-1. **Extraction and scoring:** built. Code signals, the posting guard and a title pre-filter run first; then Workers AI (`@cf/openai/gpt-oss-120b`, picked over Haiku and the smaller models by a ten-posting pilot on 2026-12-10) reads the rest on Cron, each requirement kept only if its quote is verbatim; code scores against the fact bank. A Claude session can read the backlog through the operator lane (`docs/runbooks/operator.md`). Still open: a golden set of about 20 postings.
+1. **Extraction and scoring:** built. Code signals, the posting guard and a title pre-filter run first; then Workers AI (`@cf/openai/gpt-oss-120b`, picked over Haiku and the smaller models by a ten-posting pilot on 2026-12-10) reads the rest on Cron, each requirement kept only if its quote is verbatim; code scores against the fact bank. A Claude session can read the backlog through the operator lane (`docs/runbooks/operator.md`). The golden set is built (2026-12-10): 20 fictional postings with hand-checked requirements, an offline scorer in CI, and a recorder (`docs/runbooks/golden-set.md`). Still open: the first recorded gpt-oss-120b baseline, which sets the floors.
 2. **Tailoring ([ADR-026](adr/ADR-026-tailoring-by-template.md)):** no model text. The owner's template plus verbatim fact statements for covered requirements, gaps listed, a final trace check, pinned fact versions, explicit approval. Slices: the composer (pure code), storage and routes, the send card. The CV follows the cover note.
 3. **Interview prep and the weekly digest.**
 4. **Claude Code in the loop:** a Claude GitHub Action for PR review, scheduled repo-health tasks. Owner creates the secret and installs the app.
-5. Workers AI as the bulk tier: done for extraction (slice 1). Keep checking its quality on the golden set once it exists.
+5. Workers AI as the bulk tier: done for extraction (slice 1). Keep checking its quality on the golden set (`docs/runbooks/golden-set.md`).
 
 Collection: feeds first, a browser only as an identified fallback, runners that pull tasks from the Worker, in the cloud or on the owner's machine ([ADR-025](adr/ADR-025-collection-policy-and-runners.md)).
 
