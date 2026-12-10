@@ -22,8 +22,11 @@ export type Slot = (typeof SLOTS)[number];
 /** Owner-typed slots: never filled by code, refused when empty. */
 export const OWNER_SLOTS = ['why_company', 'closing'] as const;
 
-/** Joins bullets inside the `bullets` slot. The template owns everything around them. */
-export const BULLET_SEPARATOR = '\n';
+/**
+ * Joins bullets inside the `bullets` slot. Every bullet after the first starts its own "- " line;
+ * the template supplies the first "- " before `{{bullets}}`, so every bullet line is "- " + statement.
+ */
+export const BULLET_SEPARATOR = '\n- ';
 export const DEFAULT_MAX_BULLETS = 4;
 export const COMPANY_CAP = 80;
 export const TITLE_CAP = 120;

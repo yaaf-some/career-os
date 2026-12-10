@@ -26,9 +26,9 @@ describe('expected draft on the synthetic bank', () => {
       [
         'Dear Example Co team,',
         'Example Co builds tooling I want to work on.',
-        'Ran Linux servers for a staging stack',
-        'Wrote Terraform modules for a staging stack',
-        'Built Prometheus alerts for a checkout service',
+        '- Ran Linux servers for a staging stack',
+        '- Wrote Terraform modules for a staging stack',
+        '- Built Prometheus alerts for a checkout service',
         'Happy to talk.',
         'Applying for Platform Engineer.',
       ].join('\n'),
@@ -58,10 +58,19 @@ describe('expected draft on the synthetic bank', () => {
 });
 
 describe('invariant 1: only template text, one fact statement, or a slot value', () => {
-  it('every bullet is exactly one cited statement, one per line in the bullets slot', () => {
+  it('every bullet is exactly one cited statement, one "- " line in the bullets slot', () => {
     const d = draft(compose(input()));
-    for (const b of d.bullets) expect(d.text.split('\n')).toContain(b.statement);
-    expect(d.text.split('\n').filter((line) => d.bullets.some((b) => b.statement === line))).toHaveLength(d.bullets.length);
+    for (const b of d.bullets) expect(d.text.split('\n')).toContain(`- ${b.statement}`);
+    const bulletLines = d.text.split('\n').filter((line) => line.startsWith('- '));
+    expect(bulletLines).toHaveLength(d.bullets.length);
+    expect(bulletLines.map((line) => line.slice(2))).toEqual(d.bullets.map((b) => b.statement));
+  });
+
+  it('starts every bullet after the first on its own "- " line (the separator, not a plain newline)', () => {
+    const d = draft(compose(input()));
+    expect(d.text.split('\n\n')).toHaveLength(1);
+    expect(d.text).toContain('- Ran Linux servers for a staging stack\n- Wrote Terraform modules');
+    expect(d.text).toContain('- Wrote Terraform modules for a staging stack\n- Built Prometheus');
   });
 });
 
@@ -327,10 +336,10 @@ describe('invariant 7: owner-typed inputs are never blank', () => {
   });
 
   it('an owner input the template does not use may be omitted', () => {
-    const text = 'Hi {{company}}.\n{{bullets}}';
+    const text = 'Hi {{company}}.\n- {{bullets}}';
     const d = draft(compose(input({ templates: { default: { id: 'x', version: 1, text } }, owner: {} })));
     expect(d.text).toBe(
-      'Hi Example Co.\nRan Linux servers for a staging stack\nWrote Terraform modules for a staging stack\nBuilt Prometheus alerts for a checkout service',
+      'Hi Example Co.\n- Ran Linux servers for a staging stack\n- Wrote Terraform modules for a staging stack\n- Built Prometheus alerts for a checkout service',
     );
   });
 });

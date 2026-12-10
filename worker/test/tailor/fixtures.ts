@@ -30,13 +30,13 @@ export const BANK: TailorFact[] = [
 export const DEFAULT_TEMPLATE: TemplateSource = {
   id: 'cover-default',
   version: 1,
-  text: 'Dear {{company}} team,\n{{why_company}}\n{{bullets}}\n{{closing}}\nApplying for {{title}}.',
+  text: 'Dear {{company}} team,\n{{why_company}}\n- {{bullets}}\n{{closing}}\nApplying for {{title}}.',
 };
 
 export const PLATFORM_TEMPLATE: TemplateSource = {
   id: 'cover-platform',
   version: 2,
-  text: 'Application for {{title}} at {{company}}.\n{{bullets}}\n{{closing}}',
+  text: 'Application for {{title}} at {{company}}.\n- {{bullets}}\n{{closing}}',
 };
 
 export const REQUIREMENTS: ComposeInput['requirements'] = [
