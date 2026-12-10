@@ -24,6 +24,19 @@ dialog { padding: 0; }
   font-weight: 400 800;
   font-display: swap;
 }
+/* The gauge face: scores, the line's number and the search's zone names. Barlow Semi Condensed (OFL). */
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("/fonts/barlow-semi-condensed-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  src: url("/fonts/barlow-semi-condensed-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 
 /* Colour tokens at :root; the accent mapping below stays on .app because `--accent` does. */
 :root {
@@ -51,6 +64,15 @@ dialog { padding: 0; }
   --c-plum: oklch(0.42 0.14 330); --c-plum-on: var(--white); --c-plum-text: oklch(0.42 0.14 330); --c-plum-tint: oklch(0.9 0.04 330);
   --c-graphite: oklch(0.3 0.02 260); --c-graphite-on: var(--white); --c-graphite-text: oklch(0.3 0.02 260); --c-graphite-tint: oklch(0.9 0.01 260);
 
+  /* The water under the owner's line (ADR-029). The tide is the one warm colour: the line itself and
+     the one choice it invites. Foam on deep passes 4.5:1 (accents.test.ts checks it). */
+  --deep: #0a3640;
+  --abyss: #041a20;
+  --foam: #dff1ec;
+  --foam-soft: #93bcb8;
+  --tide: #f3a73c;
+  --tide-ink: #3a2200;
+
 }
 
 .app {
@@ -63,6 +85,7 @@ dialog { padding: 0; }
 
   --font-display: "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
   --font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-gauge: "Barlow Semi Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
   --edge: 1.25rem;
   --lip: 4px;
   --spring: linear(0, 0.35 12%, 0.82 26%, 1.06 40%, 1.04 52%, 0.99 70%, 1);
@@ -201,13 +224,46 @@ dialog { padding: 0; }
   }
   .fold[open] summary::before { rotate: 90deg; }
 
-  /* One skill away: a skill per fold; inside, the jobs it would lift, the ones it brings over the floor in the accent. */
-  .reach-list > li { border-bottom: 1px solid var(--line); }
-  .reach .fold { margin-top: 0; }
-  .reach .fold summary { font-size: 1.125rem; }
-  .reach-name { min-width: 0; overflow-wrap: anywhere; }
-  .reach-job { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.4rem 0; }
-  .r-match.up { color: var(--accent-text); }
+  /* The search as water: scores read off a gauge, and every zone name is set in the same face. */
+  .r-match { font-family: var(--font-gauge); font-weight: 700; font-size: 1.375rem; letter-spacing: 0.01em; }
+  .r-match.muted { font-family: var(--font-body); }
+  .group h2 > span:first-child, .fold summary > span:first-child { font-family: var(--font-gauge); font-weight: 700; letter-spacing: 0.005em; }
+
+  /* Below the line the screen turns to water, edge to edge and down to the bottom, and its tokens
+     turn to foam so every row, fold and button inside reads on it unchanged. */
+  .water {
+    --ink: var(--foam); --soft: var(--foam-soft); --line: color-mix(in srgb, var(--foam) 18%, transparent);
+    --wash: color-mix(in srgb, var(--foam) 8%, transparent); --accent-tint: color-mix(in srgb, var(--foam) 12%, transparent);
+    --accent-text: var(--tide); --accent-deep: color-mix(in srgb, var(--tide) 60%, var(--abyss));
+    position: relative; margin-top: 2.5rem; padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+    margin-bottom: calc(-7.5rem - env(safe-area-inset-bottom));
+    color: var(--ink);
+    /* The colour under the gradient, so contrast checkers that do not read border-image see the water too. */
+    background-color: var(--deep);
+    border-image: linear-gradient(var(--deep), var(--abyss) 85%) fill 0 // 0 100vmax;
+  }
+  .water > .group:first-of-type, .water > .waterline + .group { margin-top: 1.25rem; }
+  .waterline { position: relative; overflow: hidden; height: 1.5rem; margin: -0.75rem calc(-1 * var(--edge)) 0; }
+  .waterline svg { width: 200%; height: 100%; max-width: none; animation: drift 14s linear infinite; }
+  .waterline path { fill: none; stroke: var(--tide); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .wl-tag {
+    position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; padding: 0.1rem 0.5rem; border-radius: 999px;
+    background: var(--tide); color: var(--tide-ink); font: 700 1rem/1.2 var(--font-gauge); font-variant-numeric: tabular-nums;
+  }
+  .water .r-match { color: var(--foam); }
+
+  /* An anchor: the one ask that holds jobs under, a chain down to the choices, and the answer said back. */
+  .anchors { display: grid; gap: 1rem; margin-top: 1.25rem; }
+  .anchor { padding: 1rem; border-radius: 16px; background: color-mix(in srgb, var(--abyss) 55%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+  .anchor-lead { font-size: 1.0625rem; }
+  .anchor-lead b { font: 700 1.25rem/1.2 var(--font-gauge); color: var(--tide); }
+  .anchor-jobs { margin-top: 0.6rem; }
+  .anchor-jobs li { display: grid; padding: 0.35rem 0; border-top: 1px solid var(--line); }
+  .anchor .chain { width: 2px; height: 1.25rem; margin: 0.5rem 0 0 0.75rem; background: repeating-linear-gradient(var(--foam-soft) 0 4px, transparent 4px 7px); }
+  .anchor-said { margin-top: 0.5rem; color: var(--soft); font-size: 0.9375rem; }
+  .anchor-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .anchor .btn.go { border-color: var(--tide); background: var(--tide); color: var(--tide-ink); }
+  .anchor .btn[aria-pressed="true"] { background: var(--wash); }
 
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .btn.start { justify-content: space-between; margin-top: 2rem; }
@@ -387,7 +443,9 @@ dialog { padding: 0; }
   .app a.row:active { transform: none; }
   .app .btn:active, .app .swatch:active, .app .swatch[aria-pressed="true"] { transform: none; }
   .app dialog.sheet, .app dialog.sheet::backdrop { transition-duration: 0s; }
+  .app .waterline svg { animation: none; }
 }
+@keyframes drift { to { translate: -50% 0; } }
 
 /* The strip: one bar per requirement, read by running a finger along it. */
 .app .fit { margin-top: 1rem; }

@@ -49,12 +49,12 @@ describe('row sheet', () => {
     await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
-    expect(await screen.findByText('Passed. It moves to Closed.')).toBeTruthy();
+    expect(await screen.findByText('Passed. It sinks to the seabed.')).toBeTruthy();
     expect(triage).toHaveBeenLastCalledWith('a', 'skip');
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(triage).toHaveBeenLastCalledWith('a', 'restore'));
-    await waitFor(() => expect(screen.queryByText('Passed. It moves to Closed.')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Passed. It sinks to the seabed.')).toBeNull());
   });
 
   it('calls Pursue a shortlist, and Undo restores the job', async () => {
@@ -88,7 +88,7 @@ describe('row sheet', () => {
     await openApp('/search', {
       jobs: list(job({ id: 'k', title: 'Old Role', triageStatus: 'skipped' })),
     });
-    // The Closed fold is shut; its rows are still in the page, so the row is found by its text.
+    // The seabed fold is shut; its rows are still in the page, so the row is found by its text.
     fireEvent.click((await screen.findByText('Old Role')).closest('button')!);
     await screen.findByRole('heading', { name: 'Old Role' });
     fireEvent.click(screen.getByRole('button', { name: 'Put back' }));

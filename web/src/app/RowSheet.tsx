@@ -223,7 +223,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
                   disabled={busy}
                   onClick={() =>
                     void act(() => api.triage(job.id, 'skip'), {
-                      message: 'Passed. It moves to Closed.',
+                      message: 'Passed. It sinks to the seabed.',
                       undo: () => api.triage(job.id, 'restore'),
                     })
                   }

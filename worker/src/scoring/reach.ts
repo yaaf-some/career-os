@@ -27,6 +27,8 @@ export interface ReachMove {
   /** Integer hundredths, as the engine gives them. */
   from: number;
   to: number;
+  /** The posting calls this skill a must (weight 3), not a nice-to-have. */
+  must: boolean;
 }
 
 export interface ReachEntry {
@@ -56,6 +58,8 @@ export function reach(postings: readonly ReachInput[], bank: readonly Fact[], fl
   const bySkill = new Map<string, ReachMove[]>();
   for (const p of postings) {
     const keys = new Set(p.facts.requirements.map((r) => r.key));
+    const weight = new Map<string, number>();
+    for (const r of p.facts.requirements) weight.set(r.key, Math.max(weight.get(r.key) ?? 0, r.weight));
     if (keys.size === 0) continue;
     // Only facts that carry one of this posting's tags can change its stack part.
     const near = bank.filter((f) => f.tags.some((t) => keys.has(t)));
@@ -66,7 +70,7 @@ export function reach(postings: readonly ReachInput[], bank: readonly Fact[], fl
       const next = evaluate(p.facts, [...near, assumed(key)], p.config);
       if (next.verdict !== 'score' || next.score <= base.score) continue;
       const list = bySkill.get(key) ?? [];
-      list.push({ id: p.id, from: base.score, to: next.score });
+      list.push({ id: p.id, from: base.score, to: next.score, must: weight.get(key) === 3 });
       bySkill.set(key, list);
     }
   }

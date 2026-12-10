@@ -1,4 +1,4 @@
-/** The status board on Search: loading, error with a retry, empty, groups, and safe links. */
+/** Search as water: loading, error with a retry, empty, the zones around the owner's line, and safe links. */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/request';
@@ -34,7 +34,7 @@ describe('search board', () => {
     expect(await screen.findByText('No jobs yet. Ones you add or find land here.')).toBeTruthy();
   });
 
-  it('groups every job, and folds the closed ones behind their count', async () => {
+  it('puts every job in its zone, and folds the seabed behind its count', async () => {
     await openApp('/search', {
       jobs: list(
         job({ id: 'a', title: 'Platform Engineer', company: 'Example Cloud', location: 'Remote' }),
@@ -44,26 +44,30 @@ describe('search board', () => {
         job({ id: 'e', title: 'Principal SRE', triageStatus: 'skipped' }),
       ),
     });
-    expect(await screen.findByText('5 jobs, two need you. 2 waiting to be read and scored.')).toBeTruthy();
+    expect(await screen.findByText('5 jobs. One above your line. 1 waiting to be read and scored.')).toBeTruthy();
 
-    const needs = screen.getByRole('region', { name: 'Needs you' });
-    expect(within(needs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    const surface = screen.getByRole('region', { name: 'Surface' });
+    expect(within(surface).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Cloud EngineerSample Systems · example.comnot read yetTo send',
+    ]);
+    const reading = screen.getByRole('region', { name: 'Still being read' });
+    expect(within(reading).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
       'Platform EngineerExample Cloud · Remotenot read yetTo decide',
     ]);
-    const waiting = screen.getByRole('region', { name: 'Waiting on them' });
-    expect(within(waiting).getByText('Applied')).toBeTruthy();
+    const atSea = screen.getByRole('region', { name: 'Out at sea' });
+    expect(within(atSea).getByText('Applied')).toBeTruthy();
+    expect(screen.getByRole('separator', { name: 'Your line: a 65 match' })).toBeTruthy();
 
-    const closed = screen.getByText('Closed').closest('details')!;
+    const closed = screen.getByText('Seabed').closest('details')!;
     expect(closed.open).toBe(false);
     expect(within(closed).getByText('2')).toBeTruthy();
     expect(within(closed).getAllByText('Passed')).toHaveLength(2);
   });
 
-  it('shows Closed a page at a time', async () => {
+  it('shows the seabed a page at a time', async () => {
     const many = Array.from({ length: 60 }, (_, i) => job({ id: `p${i}`, title: `Passed ${i}`, triageStatus: 'skipped' }));
     await openApp('/search', { jobs: list(...many) });
-    const closed = (await screen.findByText('Closed')).closest('details')!;
+    const closed = (await screen.findByText('Seabed')).closest('details')!;
     expect(within(closed).getAllByRole('listitem')).toHaveLength(25);
     fireEvent.click(within(closed).getByRole('button', { name: /Show 25 more/ }));
     expect(within(closed).getAllByRole('listitem')).toHaveLength(50);
@@ -80,36 +84,40 @@ describe('search board', () => {
         job({ id: 'u', title: 'Unread Role', matchScore: null }),
       ),
     });
-    const needs = await screen.findByRole('region', { name: 'Needs you' });
+    const surface = await screen.findByRole('region', { name: 'Surface' });
     // jsdom joins inline spans without a space, so the space in "match 82" is optional here.
-    expect(within(needs).getByRole('button', { name: /Scored Role.*match ?82/ })).toBeTruthy();
-    const filtered = within(needs).getByRole('button', { name: /Filtered Role/ });
+    expect(within(surface).getByRole('button', { name: /Scored Role.*match ?82/ })).toBeTruthy();
+    const filtered = within(screen.getByRole('region', { name: 'Deep' })).getByRole('button', { name: /Filtered Role/ });
     expect(within(filtered).getByText('filtered')).toBeTruthy();
     expect(filtered.textContent).not.toMatch(/match/);
-    const unread = within(needs).getByRole('button', { name: /Unread Role/ });
+    const unread = within(screen.getByRole('region', { name: 'Still being read' })).getByRole('button', { name: /Unread Role/ });
     expect(within(unread).getByText('not read yet')).toBeTruthy();
     // The number and the status share one right-hand column, so a long status cannot push the title away.
     expect(unread.querySelector('.r-side')).toBeTruthy();
     expect(unread.querySelector('.r-main')).toBeTruthy();
   });
 
-  it('sorts each group by match: scored first, best first, then not read yet, then filtered', async () => {
+  it('sorts by depth: over the line, then the shallows, then the deep, best match first in each', async () => {
     await openApp('/search', {
       // Given in an order that is not the sorted one, so the test proves the sort.
       jobs: list(
         job({ id: 'f', title: 'Filtered Role', matchScore: 0 }),
-        job({ id: 'u', title: 'Unread Role', matchScore: null }),
         job({ id: 'lo', title: 'Low Role', matchScore: 42 }),
+        job({ id: 's1', title: 'Shallow Role', matchScore: 58 }),
         job({ id: 'hi', title: 'High Role', matchScore: 88 }),
+        job({ id: 's2', title: 'Shallower Role', matchScore: 63 }),
+        job({ id: 'ok', title: 'Line Role', matchScore: 65 }),
       ),
     });
-    const needs = await screen.findByRole('region', { name: 'Needs you' });
-    expect(within(needs).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent)).toEqual([
-      'High Role',
-      'Low Role',
-      'Unread Role',
-      'Filtered Role',
-    ]);
+    const titles = (name: string) =>
+      within(screen.getByRole('region', { name })).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent);
+    await screen.findByRole('region', { name: 'Surface' });
+    expect(titles('Surface')).toEqual(['High Role', 'Line Role']);
+    expect(titles('Shallows')).toEqual(['Shallower Role', 'Shallow Role']);
+    expect(titles('Deep')).toEqual(['Low Role', 'Filtered Role']);
+    expect(screen.getByText('6 jobs. Two above your line, two just under it.')).toBeTruthy();
+    // With nothing to say about them yet, shallow rows say only that they sit just under.
+    expect(within(screen.getByRole('region', { name: 'Shallows' })).getAllByText('Just under')).toHaveLength(2);
   });
 
   it('opens a row in its sheet, which links the posting in a new tab only when the URL is safe', async () => {

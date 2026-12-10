@@ -116,7 +116,7 @@ interface Data {
   cv?: Cv | null;
   /** The CV sections. Default: none saved. */
   cvSections?: CvSection[];
-  /** "One skill away". Default: no profile loaded, so Search shows no such section. */
+  /** What holds jobs under the line. Default: no profile loaded, so Search shows no anchors. */
   reach?: Reach;
   /** The week so far. Default: nothing decided or sent, so Today shows no "Your week" row. */
   week?: Omit<Week, 'since'>;

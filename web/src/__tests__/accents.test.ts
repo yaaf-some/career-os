@@ -70,4 +70,26 @@ describe('accents', () => {
     expect(contrast(ink, ground)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(color('--soft'), ground)).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('keeps text readable in the water under the line', () => {
+    const deep = hex('--deep');
+    const abyss = hex('--abyss');
+    for (const [name, fg] of [['foam', hex('--foam')], ['soft foam', hex('--foam-soft')], ['tide', hex('--tide')]] as const) {
+      expect(contrast(fg, deep), `${name} on deep`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fg, abyss), `${name} on abyss`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(hex('--tide-ink'), hex('--tide')), 'tide ink on tide').toBeGreaterThanOrEqual(4.5);
+  });
 });
+
+/** A `#rrggbb` token as linear sRGB. */
+function hex(token: string): Rgb {
+  const match = css.match(new RegExp(`${token}: (#[0-9a-f]{6});`));
+  if (!match) throw new Error(`no hex ${token} in app.css`);
+  const v = match[1];
+  const ch = (i: number) => {
+    const c = parseInt(v.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return [ch(1), ch(3), ch(5)];
+}

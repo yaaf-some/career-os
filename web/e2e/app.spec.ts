@@ -132,11 +132,13 @@ test.describe('Session: decide, undo, finish', () => {
 });
 
 test.describe('Search board', () => {
-  test('groups jobs and fits the screen', async ({ page }) => {
+  test('sorts jobs around the line and fits the screen', async ({ page }) => {
     await page.goto('/search');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your search.');
-    await expect(page.getByRole('heading', { level: 2, name: /Needs you/ })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: /Waiting on them/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: /Surface/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: /Out at sea/ })).toBeVisible();
+    await expect(page.getByRole('separator', { name: 'Your line: a 65 match' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Held under by on-call' })).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
   });

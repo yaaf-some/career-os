@@ -93,6 +93,8 @@ export interface ReachJob {
   company: string | null;
   from: number;
   to: number;
+  /** The posting calls this skill a must, not a nice-to-have. */
+  must: boolean;
 }
 
 /** One uncovered skill and what covering it with project work would do. */
@@ -456,7 +458,7 @@ export const api = {
   fit: (id: string): Promise<JobFit> =>
     demo() ? Promise.resolve(demoFit(id)) : request<JobFit>(`/api/jobs/${encodeURIComponent(id)}/fit`),
   /** "One skill away": which uncovered skill would open the most jobs. Read-only. */
-  reach: (): Promise<Reach> => (demo() ? Promise.resolve(DEMO_REACH) : request<Reach>('/api/reach')),
+  reach: (): Promise<Reach> => (demo() ? Promise.resolve(DEMO_REACH) : request<Reach>('/api/reach?limit=50')),
   /** "The filter was wrong": score this job with its gates off. */
   unfilter: (id: string): Promise<{ unfiltered: boolean }> =>
     demo()

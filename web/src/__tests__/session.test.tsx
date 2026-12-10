@@ -50,7 +50,7 @@ describe('decide', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Pass' }));
     expect(await screen.findByText('Decide, 2 of 2')).toBeTruthy();
     expect(triage).toHaveBeenCalledWith('o1', 'skip');
-    expect(screen.getByText('Passed. It moves to Closed.')).toBeTruthy();
+    expect(screen.getByText('Passed. It sinks to the seabed.')).toBeTruthy();
     expect(doneToday()).toBe(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));

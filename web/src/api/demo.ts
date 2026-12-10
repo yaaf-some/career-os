@@ -80,8 +80,11 @@ export const DEMO_JOBS: JobList = {
     job(opening('d-8', 'Site Reliability Engineer', 'Mock Networks', 80), 'shortlisted', 'interviewing'),
     job(opening('d-9', 'Solutions Engineer', 'Fixture Labs', 60), 'skipped'),
     job(opening('d-10', 'Senior Staff Architect', 'Demo Data Co', null), 'skipped'),
+    job(opening('d-11', 'Cloud Operations Engineer', 'Sample Systems', 61), 'pending_triage'),
+    job(opening('d-12', 'Junior SRE', 'Mock Networks', 63), 'pending_triage'),
+    job(opening('d-13', 'Solutions Engineer', 'Fixture Labs', 58), 'pending_triage'),
   ],
-  total: 10,
+  total: 13,
 };
 
 const DEMO_TEXT =
@@ -116,7 +119,7 @@ export function demoFit(id: string): JobFit {
 export const DEMO_REACH: Reach = {
   profileLoaded: true,
   floor: 65,
-  considered: 9,
+  considered: 12,
   skills: [
     {
       skill: 'on-call',
@@ -125,9 +128,9 @@ export const DEMO_REACH: Reach = {
       lifts: 3,
       points: 31.5,
       jobs: [
-        { id: 'd-11', title: 'Cloud Operations Engineer', company: 'Sample Systems', from: 61, to: 72.5 },
-        { id: 'd-12', title: 'Junior SRE', company: 'Mock Networks', from: 63, to: 69 },
-        { id: 'd-1', title: 'Platform Engineer', company: 'Example Cloud', from: 91, to: 95 },
+        { id: 'd-11', title: 'Cloud Operations Engineer', company: 'Sample Systems', from: 61, to: 72.5, must: true },
+        { id: 'd-12', title: 'Junior SRE', company: 'Mock Networks', from: 63, to: 69, must: false },
+        { id: 'd-1', title: 'Platform Engineer', company: 'Example Cloud', from: 91, to: 95, must: false },
       ],
     },
     {
@@ -137,8 +140,8 @@ export const DEMO_REACH: Reach = {
       lifts: 2,
       points: 7,
       jobs: [
-        { id: 'd-3', title: 'Cloud Engineer', company: 'Demo Data Co', from: 77, to: 81 },
-        { id: 'd-13', title: 'Solutions Engineer', company: 'Fixture Labs', from: 58, to: 61 },
+        { id: 'd-3', title: 'Cloud Engineer', company: 'Demo Data Co', from: 77, to: 81, must: true },
+        { id: 'd-13', title: 'Solutions Engineer', company: 'Fixture Labs', from: 58, to: 61, must: true },
       ],
     },
   ],

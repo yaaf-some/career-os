@@ -39,7 +39,7 @@ interface Row {
 
 reachRoute.get('/reach', async (c) => {
   const db = c.env.DB;
-  const top = intParam(c.req.query('limit'), 8, 1, 20);
+  const top = intParam(c.req.query('limit'), 8, 1, 50);
   const { profile } = await loadProfile(db);
   if (!profile) return c.json({ profileLoaded: false, floor: MIN_MATCH_SCORE, considered: 0, skills: [] });
 
@@ -120,6 +120,7 @@ reachRoute.get('/reach', async (c) => {
         company: byId.get(m.id)?.company ?? null,
         from: m.from / 100,
         to: m.to / 100,
+        must: m.must,
       })),
     })),
   });

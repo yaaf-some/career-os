@@ -1,6 +1,6 @@
 /** The board's grouping and the posting-link check. */
 import { describe, expect, it } from 'vitest';
-import { buildBoard, host, matchMark, place, safeLink, showsCoverNote } from '@/app/board';
+import { buildBoard, host, matchMark, place, safeLink, showsCoverNote, zones } from '@/app/board';
 import { job } from './harness';
 
 describe('place', () => {
@@ -108,5 +108,25 @@ describe('safeLink', () => {
   it('gives the host without www', () => {
     expect(host('https://www.example.com/jobs/1')).toBe('example.com');
     expect(host('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('zones', () => {
+  const ids = (rows: { job: { id: string } }[]) => rows.map((r) => r.job.id);
+  it('splits what needs the owner by depth against the line', () => {
+    const { needs } = buildBoard([
+      job({ id: 'send', triageStatus: 'shortlisted', matchScore: 40 }),
+      job({ id: 'over', matchScore: 65 }),
+      job({ id: 'just', matchScore: 64.4 }),
+      job({ id: 'edge', matchScore: 55 }),
+      job({ id: 'low', matchScore: 54 }),
+      job({ id: 'drop', matchScore: 0 }),
+      job({ id: 'new', matchScore: null }),
+    ]);
+    const z = zones(needs, 65, 10);
+    expect(ids(z.surface)).toEqual(['send', 'over']);
+    expect(ids(z.shallows)).toEqual(['just', 'edge']);
+    expect(ids(z.reading)).toEqual(['new']);
+    expect(ids(z.deep)).toEqual(['low', 'drop']);
   });
 });

@@ -188,7 +188,7 @@ export function SessionPage() {
                     disabled={busy}
                     onClick={() =>
                       void finish(
-                        { tally: 'decided', message: 'Passed. It moves to Closed.', undo: () => api.triage(step.jobId, 'restore') },
+                        { tally: 'decided', message: 'Passed. It sinks to the seabed.', undo: () => api.triage(step.jobId, 'restore') },
                         () => api.triage(step.jobId, 'skip'),
                       )
                     }

@@ -91,6 +91,30 @@ export function buildBoard(jobs: Job[]): Board {
 }
 
 /**
+ * The waterline (ADR-029): the jobs that need the owner, split by depth against the match floor.
+ * Surface: worth acting on (to send, or at or over the floor). Shallows: up to `band` points under.
+ * Deep: further down, or filtered. Reading: not scored yet. Each keeps the board's order.
+ */
+export interface Zones {
+  surface: BoardRow[];
+  shallows: BoardRow[];
+  reading: BoardRow[];
+  deep: BoardRow[];
+}
+
+export function zones(needs: BoardRow[], floor: number, band: number): Zones {
+  const z: Zones = { surface: [], shallows: [], reading: [], deep: [] };
+  for (const row of needs) {
+    const mark = matchMark(row.job);
+    if (row.status === 'To send' || (mark.kind === 'score' && mark.n >= floor)) z.surface.push(row);
+    else if (mark.kind === 'unread') z.reading.push(row);
+    else if (mark.kind === 'score' && mark.n >= floor - band) z.shallows.push(row);
+    else z.deep.push(row);
+  }
+  return z;
+}
+
+/**
  * Whether a job's row sheet shows its cover note (ADR-026): the one for a job being pursued (shortlisted,
  * not sent yet), and the sent one for an applied job. A job still waiting to be decided has none.
  */

@@ -74,9 +74,9 @@ const C = input('c', 'Staff Platform Engineer', [{ key: 'go', weight: 3 }]);
 describe('reach', () => {
   it('scores each uncovered skill with the real engine and ranks by postings opened', () => {
     expect(reach([A, B, C], BANK, 6500)).toEqual([
-      { skill: 'go', coverage: 'missing', opens: 1, lifts: 1, hundredths: 1200, moves: [{ id: 'a', from: 6000, to: 7200 }] },
-      { skill: 'aws', coverage: 'missing', opens: 0, lifts: 1, hundredths: 400, moves: [{ id: 'a', from: 6000, to: 6400 }] },
-      { skill: 'terraform', coverage: 'stretch', opens: 0, lifts: 1, hundredths: 175, moves: [{ id: 'b', from: 7475, to: 7650 }] },
+      { skill: 'go', coverage: 'missing', opens: 1, lifts: 1, hundredths: 1200, moves: [{ id: 'a', from: 6000, to: 7200, must: true }] },
+      { skill: 'aws', coverage: 'missing', opens: 0, lifts: 1, hundredths: 400, moves: [{ id: 'a', from: 6000, to: 6400, must: false }] },
+      { skill: 'terraform', coverage: 'stretch', opens: 0, lifts: 1, hundredths: 175, moves: [{ id: 'b', from: 7475, to: 7650, must: true }] },
     ]);
   });
 
@@ -175,8 +175,8 @@ describe('GET /api/reach', () => {
         lifts: 2,
         points: 28,
         jobs: [
-          { id: 'j1', title: 'Platform Engineer', company: 'Example Cloud', from: 62.5, to: 76.5 },
-          { id: 'j2', title: 'Cloud Engineer', company: 'Example Cloud', from: 62.5, to: 76.5 },
+          { id: 'j1', title: 'Platform Engineer', company: 'Example Cloud', from: 62.5, to: 76.5, must: true },
+          { id: 'j2', title: 'Cloud Engineer', company: 'Example Cloud', from: 62.5, to: 76.5, must: true },
         ],
       },
     ]);
