@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import type { FitRule, JobFit, StripItem } from '@/api/api';
+import { useQueryClient } from '@tanstack/react-query';
+import { api, WRITE_KEYS, type FitRule, type JobFit, type StripItem } from '@/api/api';
 
 /** Why a posting was filtered out, in the owner's words. */
 export const RULE_WORDS: Record<FitRule, string> = {
@@ -129,23 +130,79 @@ export function Strip({ items }: { items: StripItem[] }) {
   );
 }
 
+/**
+ * "The filter was wrong", and its undo. The job is scored again at once, so the fit and
+ * every list that ranks by it are refetched. Without a job id (a read-only view) it is not shown.
+ */
+function useOverrule(jobId: string | undefined) {
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (call: (id: string) => Promise<unknown>) => {
+    if (!jobId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await call(jobId);
+      await Promise.all([['fit', jobId], ...WRITE_KEYS].map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { busy, error, unfilter: () => run(api.unfilter), refilter: () => run(api.refilter) };
+}
+
 /** The fit block on the decide card: why it was filtered, or how much is covered and the strip. */
-export function FitBlock({ fit }: { fit: JobFit }) {
+export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
+  const overrule = useOverrule(jobId);
   if (!fit.profileLoaded) return null;
+  const err = overrule.error && (
+    <p className="err" role="alert">
+      Could not save that: {overrule.error}
+    </p>
+  );
   if (fit.fit?.verdict === 'drop' && fit.fit.primaryRule) {
     return (
-      <p className="verdict drop">
-        <b>Filtered out</b>
-        <span>{RULE_WORDS[fit.fit.primaryRule]}.</span>
-      </p>
+      <div className="fit">
+        <p className="verdict drop">
+          <b>Filtered out</b>
+          <span>{RULE_WORDS[fit.fit.primaryRule]}.</span>
+        </p>
+        {jobId && (
+          <button type="button" className="link overrule" onClick={overrule.unfilter} disabled={overrule.busy}>
+            The filter was wrong
+          </button>
+        )}
+        {err}
+      </div>
     );
   }
+  const overruled = fit.overriddenRule ? (
+    <p className="read overruled">
+      You let this one through, though {RULE_WORDS[fit.overriddenRule]}.{' '}
+      {jobId && (
+        <button type="button" className="link" onClick={overrule.refilter} disabled={overrule.busy}>
+          Filter it again
+        </button>
+      )}
+    </p>
+  ) : null;
   const { scored, covered, unknown } = stripCounts(fit.strip);
   if (scored.length === 0) {
-    return <p className="read">{fit.strip.length === 0 ? 'Its requirements are not read yet.' : 'None of its requirements name a skill the app knows yet.'}</p>;
+    return (
+      <>
+        {overruled}
+        {err}
+        <p className="read">{fit.strip.length === 0 ? 'Its requirements are not read yet.' : 'None of its requirements name a skill the app knows yet.'}</p>
+      </>
+    );
   }
   return (
     <div className="fit">
+      {overruled}
+      {err}
       <p className="verdict">
         <b>
           {covered} of {scored.length}

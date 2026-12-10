@@ -316,7 +316,7 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
     <>
       {where && <p className="where">{where}</p>}
       {/* The strip is extra: while it loads, or if it fails, the card works without it. */}
-      {fit.data && <FitBlock fit={fit.data} />}
+      {fit.data && <FitBlock fit={fit.data} jobId={jobId} />}
       {detail.isPending && (
         <p className="read" role="status">
           Loading the posting.

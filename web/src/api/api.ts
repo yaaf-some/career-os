@@ -89,6 +89,8 @@ export type FitRule = 'clearance' | 'location' | 'dealbreakers' | 'level_title' 
 /** `GET /api/jobs/:id/fit`: the newest fit result and the strip. */
 export interface JobFit {
   profileLoaded: boolean;
+  /** The gate you overruled ("the filter was wrong") for this job, or null. */
+  overriddenRule?: FitRule | null;
   fit: {
     verdict: 'drop' | 'score';
     /** 0 to 100, null when dropped. */
@@ -221,6 +223,14 @@ export const api = {
     demo() ? Promise.resolve(demoJob(id)) : request<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
   fit: (id: string): Promise<JobFit> =>
     demo() ? Promise.resolve(demoFit(id)) : request<JobFit>(`/api/jobs/${encodeURIComponent(id)}/fit`),
+  /** "The filter was wrong": score this job with its gates off. */
+  unfilter: (id: string): Promise<{ unfiltered: boolean }> =>
+    demo()
+      ? Promise.resolve({ unfiltered: true })
+      : request(`/api/jobs/${encodeURIComponent(id)}/unfilter`, { method: 'POST', body: '{}' }),
+  /** Undo it: the gates apply again. */
+  refilter: (id: string): Promise<{ unfiltered: boolean }> =>
+    demo() ? Promise.resolve({ unfiltered: false }) : request(`/api/jobs/${encodeURIComponent(id)}/unfilter`, { method: 'DELETE' }),
 
   // Writes. A demo build changes nothing and answers as if it had.
   triage: (id: string, action: TriageAction): Promise<{ status: string }> =>
