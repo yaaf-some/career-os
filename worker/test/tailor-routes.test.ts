@@ -393,3 +393,36 @@ describe('roles: the operator and the widget cannot reach tailoring', () => {
     expect((await w('GET', '/api/today')).status).toBe(200);
   });
 });
+
+describe('interview prep', () => {
+  it('returns each requirement with the facts to talk about, and writes nothing', async () => {
+    const { c, jobId } = await ready();
+    const before = c.db.sqlite.prepare('SELECT count(*) AS n FROM audit_log').get();
+    const res = await c.get(`/api/jobs/${jobId}/prep`);
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ company: 'Example Co', title: 'Platform Engineer', counts: { talk: 2, near: 0, prepare: 0 } });
+    expect(res.json.items[0]).toEqual({
+      skill: 'Linux',
+      level: 'must',
+      quote: 'Linux administration',
+      state: 'talk',
+      why: null,
+      facts: [{ factId: 'f-linux', versionId: 'f-linux-v1', statement: 'Ran Linux servers for a staging stack' }],
+    });
+    expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM audit_log').get()).toEqual(before);
+  });
+
+  it('is a 404 for an unknown job and owner only', async () => {
+    const { c, jobId } = await ready();
+    expect((await c.get('/api/jobs/nope/prep')).status).toBe(404);
+    expect((await c.asService('operator-id.access', 'GET', `/api/jobs/${jobId}/prep`)).status).toBe(403);
+    expect((await c.asService('widget-id.access', 'GET', `/api/jobs/${jobId}/prep`)).status).toBe(403);
+  });
+
+  it('drops a fact once it is retired', async () => {
+    const { c, jobId } = await ready();
+    await c.post('/api/facts/f-linux/retire', { reason: 'Retired for the test' });
+    const res = await c.get(`/api/jobs/${jobId}/prep`);
+    expect(res.json.items[0]).toMatchObject({ state: 'prepare', facts: [] });
+  });
+});

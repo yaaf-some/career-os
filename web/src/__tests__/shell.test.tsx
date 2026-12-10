@@ -1,5 +1,5 @@
 /** The shell: the bottom bar, the You sheet and the accent. */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACCENT_KEY, DEFAULT_ACCENT, readAccent } from '@/app/accents';
 import { openApp } from './harness';
@@ -37,12 +37,13 @@ describe('shell', () => {
     const dialog = await screen.findByRole('dialog', { name: 'You' });
     expect(dialog.hasAttribute('open')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(dialog.hasAttribute('open')).toBe(false);
+    // The dialog slides away first and is closed after the slide.
+    await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false));
 
     fireEvent.click(screen.getByRole('button', { name: 'You' }));
     expect((await screen.findByRole('dialog', { name: 'You' })).hasAttribute('open')).toBe(true);
     fireEvent.click(dialog, { clientX: 0, clientY: -10 });
-    expect(dialog.hasAttribute('open')).toBe(false);
+    await waitFor(() => expect(dialog.hasAttribute('open')).toBe(false));
   });
 
   it('keeps a tap inside the sheet open', async () => {

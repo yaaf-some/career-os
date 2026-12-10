@@ -18,6 +18,7 @@ export function SearchPage() {
   // The row each sheet opened from, so focus can go back to it on close.
   const rowEls = useRef(new Map<string, HTMLButtonElement>());
   const returnTo = useRef<string | null>(null);
+  const sheetKey = useRef('none');
 
   const open = (id: string) => {
     returnTo.current = id;
@@ -66,6 +67,8 @@ export function SearchPage() {
   const count = jobs.data.jobs.length;
   // Postings not scored yet: the Cron reads a few every 15 minutes, so this number only goes down.
   const unread = board.needs.filter(({ job }) => job.matchScore === null).length;
+  // Keyed by the last job opened, not by null: remounting on close would cut the sheet's slide-out short.
+  if (selected !== null) sheetKey.current = selected;
   const selectedJob: Job | null = selected === null ? null : (jobs.data.jobs.find((j) => j.id === selected) ?? null);
   const rowProps = { onOpen: open, register: (id: string, el: HTMLButtonElement | null) => (el ? rowEls.current.set(id, el) : rowEls.current.delete(id)) };
 
@@ -78,7 +81,7 @@ export function SearchPage() {
         Add a job
       </button>
       <AddJobSheet open={adding} onClose={() => setAdding(false)} />
-      <RowSheet key={selected ?? 'none'} job={selectedJob} onClose={() => setSelected(null)} />
+      <RowSheet key={sheetKey.current} job={selectedJob} onClose={() => setSelected(null)} />
       {count === 0 ? (
         <p className="quiet">No jobs yet. Ones you add or find land here.</p>
       ) : (

@@ -301,12 +301,14 @@ dialog { padding: 0; }
     transition-timing-function: var(--spring); transition-behavior: allow-discrete;
   }
   dialog.sheet[open] { transform: translateY(0); }
+  dialog.sheet[open][data-closing] { transform: translateY(100%); }
   @starting-style { dialog.sheet[open] { transform: translateY(100%); } }
   dialog.sheet::backdrop {
     background: var(--scrim); overflow: hidden; overscroll-behavior: contain; opacity: 0;
     transition-property: opacity, display, overlay; transition-duration: var(--sheet-time); transition-behavior: allow-discrete;
   }
   dialog.sheet[open]::backdrop { opacity: 1; }
+  dialog.sheet[open][data-closing]::backdrop { opacity: 0; }
   @starting-style { dialog.sheet[open]::backdrop { opacity: 0; } }
   .grab { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: center; height: 3.75rem; padding: 0 var(--edge); background: var(--ground); touch-action: none; }
   .grab::before { content: ""; position: absolute; left: 50%; top: 0.5rem; translate: -50% 0; width: 2.5rem; height: 5px; border-radius: 3px; background: var(--line); }
@@ -512,6 +514,12 @@ dialog { padding: 0; }
 .app .cn-cite { color: var(--soft); font-size: 0.875rem; }
 .app .cn-more h3 { font-size: 0.875rem; font-weight: 800; margin-top: 0.25rem; }
 .app .cn-more ul { padding-left: 1.1rem; }
+.app .ip-group { display: grid; gap: 0.5rem; }
+.app .ip-group h3 { font-size: 0.875rem; font-weight: 800; }
+.app .ip-list, .app .ip-facts { display: grid; gap: 0.6rem; list-style: none; padding: 0; }
+.app .ip-list > li { display: grid; gap: 0.15rem; overflow-wrap: anywhere; }
+.app .ip-skill { font-weight: 700; }
+.app .ip-facts { gap: 0.3rem; padding-left: 0.75rem; border-left: 3px solid var(--line); }
 .app .cv-title { font: 700 1rem/1.2 var(--font-body); }
 .app .cv-sec { display: grid; gap: 0.4rem; }
 .app .cv-sec h4 { font-size: 0.875rem; font-weight: 800; }

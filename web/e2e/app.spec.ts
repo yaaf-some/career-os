@@ -102,7 +102,38 @@ test.describe('Search board', () => {
     await expect(sheet).toBeHidden();
   });
 
-  test('Close slides the sheet away and keeps its content until it is gone', async ({ page }) => {
+  test.describe('with motion allowed', () => {
+    test.use({ reducedMotion: 'no-preference' });
+    for (const how of ['Close button', 'Escape']) {
+      test(`${how} slides the sheet down before it is gone`, async ({ page }) => {
+        await page.goto('/search');
+        await page.getByRole('button', { name: /^Platform Engineer/ }).click();
+        const sheet = page.getByRole('dialog');
+        await expect(sheet).toBeVisible();
+        await page.waitForTimeout(700); // let the opening slide finish
+        const slid = await page.evaluate(async (useButton) => {
+          const d = document.querySelector<HTMLDialogElement>('dialog.sheet[open]')!;
+          const top0 = d.getBoundingClientRect().top;
+          if (useButton) d.querySelector<HTMLButtonElement>('.grab button')!.click();
+          else d.dispatchEvent(new Event('cancel', { cancelable: true }));
+          let lowest = top0;
+          let stillOpenMidSlide = false;
+          for (let i = 0; i < 8; i++) {
+            await new Promise((r) => setTimeout(r, 40));
+            if (!document.contains(d)) break;
+            lowest = Math.max(lowest, d.getBoundingClientRect().top);
+            if (d.open && d.getBoundingClientRect().top > top0 + 20) stillOpenMidSlide = true;
+          }
+          return { moved: lowest - top0, stillOpenMidSlide };
+        }, how === 'Close button');
+        expect(slid.stillOpenMidSlide).toBe(true);
+        expect(slid.moved).toBeGreaterThan(20);
+        await expect(page.locator('dialog.sheet[open]')).toHaveCount(0);
+      });
+    }
+  });
+
+  test('Close hides the sheet (instantly under reduced motion)', async ({ page }) => {
     await page.goto('/search');
     await page.getByRole('button', { name: /^Platform Engineer/ }).click();
     const sheet = page.getByRole('dialog');
@@ -133,6 +164,21 @@ test.describe('Search board', () => {
     for (const name of ['They replied', 'Interviewing', 'Closed']) {
       await expect(sheet.getByRole('button', { name })).toBeVisible();
     }
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('an interviewing job shows its interview prep, fits the screen and passes axe', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Site Reliability Engineer/ }).click();
+    const sheet = page.getByRole('dialog');
+    const prep = sheet.getByRole('region', { name: 'Interview prep' });
+    await expect(prep).toBeVisible();
+    await expect(prep).toContainText('1 to talk about, 1 close, 1 to prepare.');
+    await expect(prep).toContainText('Ran a Kubernetes cluster for a sample service');
+    await expect(prep).toContainText('nothing in your facts yet');
+    await expect(prep.getByRole('button', { name: 'Copy prep' })).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);

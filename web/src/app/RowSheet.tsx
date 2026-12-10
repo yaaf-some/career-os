@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useFit, useJob, WRITE_KEYS, type Job } from '@/api/api';
-import { host, isSent, matchMark, safeLink, showsCoverNote } from './board';
+import { host, isSent, matchMark, safeLink, showsCoverNote, showsPrep } from './board';
 import { CoverNote } from './CoverNote';
+import { InterviewPrep } from './InterviewPrep';
 import { TailoredCv } from './TailoredCv';
 import { Sheet } from './Sheet';
 import { FitBlock } from './Strip';
@@ -73,7 +74,7 @@ interface Done {
 
 /**
  * The board's row sheet: one job, its fit, its posting text and the actions its state allows.
- * Mounted with a `key` per job, so its state starts fresh each time a row opens. The list, the
+ * Mounted with a `key` per job (kept through the close, so the sheet can slide away), so its state starts fresh for each job. The list, the
  * tracker and Today refetch after each write, so the actions follow the job's new state.
  */
 export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => void }) {
@@ -176,6 +177,8 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
 
           {showsCoverNote(job) && <CoverNote jobId={job.id} sent={isSent(job)} />}
           {showsCoverNote(job) && <TailoredCv jobId={job.id} sent={isSent(job)} />}
+
+          {showsPrep(job) && <InterviewPrep jobId={job.id} />}
 
           {actions.length > 0 && (
             <div className="sheet-acts">
