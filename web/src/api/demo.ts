@@ -9,6 +9,7 @@ import type {
   JobList,
   Opening,
   Policy,
+  Prep,
   SourceList,
   Today,
   Tracker,
@@ -258,3 +259,31 @@ export const DEMO_EXTRACTION: ExtractionSummary = {
   failed: 0,
   stoppedFor: null,
 };
+
+/** A demo interview prep: one requirement to talk to, one near, one to prepare. Sample text only. */
+export function demoPrep(_id: string): Prep {
+  return {
+    company: 'Mock Networks',
+    title: 'Site Reliability Engineer',
+    counts: { talk: 1, near: 1, prepare: 1 },
+    items: [
+      {
+        skill: 'Kubernetes',
+        level: 'must',
+        quote: 'run Kubernetes clusters',
+        state: 'talk',
+        why: null,
+        facts: [{ factId: 'demo-fact-1', versionId: 'demo-fact-1-v1', statement: 'Ran a Kubernetes cluster for a sample service' }],
+      },
+      {
+        skill: 'Terraform',
+        level: 'must',
+        quote: 'write Terraform',
+        state: 'near',
+        why: null,
+        facts: [{ factId: 'demo-fact-2', versionId: 'demo-fact-2-v1', statement: 'Built a lab with Terraform modules for Sample Systems' }],
+      },
+      { skill: 'On-call', level: 'nice', quote: 'take a share of on-call', state: 'prepare', why: 'missing', facts: [] },
+    ],
+  };
+}

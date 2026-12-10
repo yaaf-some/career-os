@@ -99,6 +99,11 @@ export function showsCoverNote(job: Job): boolean {
   return isSent(job) || place(job).status === 'To send';
 }
 
+/** Interview prep (ADR-028): for a live application past the first reply, where an interview is near. */
+export function showsPrep(job: Job): boolean {
+  return !job.archivedAt && (job.stage === 'recruiter' || job.stage === 'interviewing');
+}
+
 /** Sent: the application is at applied or any later stage. Its note, if any, is kept as sent. */
 export function isSent(job: Job): boolean {
   return job.stage !== null && job.stage !== 'shortlisted';

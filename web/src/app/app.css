@@ -512,6 +512,12 @@ dialog { padding: 0; }
 .app .cn-cite { color: var(--soft); font-size: 0.875rem; }
 .app .cn-more h3 { font-size: 0.875rem; font-weight: 800; margin-top: 0.25rem; }
 .app .cn-more ul { padding-left: 1.1rem; }
+.app .ip-group { display: grid; gap: 0.5rem; }
+.app .ip-group h3 { font-size: 0.875rem; font-weight: 800; }
+.app .ip-list, .app .ip-facts { display: grid; gap: 0.6rem; list-style: none; padding: 0; }
+.app .ip-list > li { display: grid; gap: 0.15rem; overflow-wrap: anywhere; }
+.app .ip-skill { font-weight: 700; }
+.app .ip-facts { gap: 0.3rem; padding-left: 0.75rem; border-left: 3px solid var(--line); }
 .app .cv-title { font: 700 1rem/1.2 var(--font-body); }
 .app .cv-sec { display: grid; gap: 0.4rem; }
 .app .cv-sec h4 { font-size: 0.875rem; font-weight: 800; }
