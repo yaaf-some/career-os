@@ -45,7 +45,22 @@ describe('the strip on the decide card', () => {
     expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual(['Kubernetes: covered', 'Terraform: stretch', 'Go: missing']);
     expect(screen.getByText('1 of 3')).toBeTruthy();
     expect(screen.getByText(/and 1 more the app cannot match to a skill/)).toBeTruthy();
-    expect(screen.getByText(/match 64/)).toBeTruthy();
+    expect(document.querySelector('.score')?.textContent).toBe('64 match');
+    // The readout sits above the bars and opens on the count in words.
+    const readout = document.querySelector('.readout')!;
+    expect(readout.textContent).toMatch(/^1 covered, 1 stretch, 1 missing\. Run a finger along the bars/);
+    expect(readout.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('leads with the strip and keeps the posting one tap away', async () => {
+    await openApp('/session', {
+      today: TODAY,
+      fit: () => scored(STRIP),
+      detail: (id) => detail({ id, description: 'First paragraph.\n\nSecond paragraph.' }),
+    });
+    const more = await screen.findByText('Read the posting');
+    expect(more.closest('details')?.open).toBe(false);
+    expect(screen.queryByText('Read the whole posting')).toBeNull();
   });
 
   it('reads a bar from the keyboard, quoting the posting as text', async () => {
@@ -88,6 +103,7 @@ describe('the strip on the decide card', () => {
     expect(await screen.findByText('Filtered out')).toBeTruthy();
     expect(screen.getByText('its title is more senior than you target.')).toBeTruthy();
     expect(screen.queryByText(/match 0/)).toBeNull();
+    expect(document.querySelector('.score')).toBeNull();
   });
 
   it('"The filter was wrong" unfilters the job and refetches its fit; "Filter it again" undoes it', async () => {

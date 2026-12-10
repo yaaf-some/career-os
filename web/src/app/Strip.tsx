@@ -85,8 +85,31 @@ export function Strip({ items }: { items: StripItem[] }) {
   const lift = () => setScrub(false);
 
   const item = cur === null ? null : items[cur];
+  const count = (c: StripItem['coverage']) => items.filter((s) => s.coverage === c).length;
+  const summary = [
+    `${count('covered')} covered`,
+    count('stretch') > 0 ? `${count('stretch')} ${count('stretch') === 1 ? 'stretch' : 'stretches'}` : null,
+    count('missing') > 0 ? `${count('missing')} missing` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
   return (
     <>
+      {/* Above the bars, like a chart's scrub readout: the finger never covers what it explains. */}
+      <p className="readout" aria-live="polite">
+        {item ? (
+          <>
+            <b>{item.skill}</b>
+            {item.level === 'nice' ? ' (nice to have)' : ''}. {READ[item.coverage as keyof typeof READ]}
+            {/* The posting's own words: external data, rendered as text only (docs/trust.md). */}
+            <span className="quote">“{item.quote}”</span>
+          </>
+        ) : (
+          <>
+            <b>{summary}.</b> Run a finger along the bars, or tap one, to read what each stands for.
+          </>
+        )}
+      </p>
       <div
         ref={group}
         className={`strip${scrub ? ' scrub' : ''}`}
@@ -114,18 +137,6 @@ export function Strip({ items }: { items: StripItem[] }) {
         ))}
       </div>
       {haptic.el}
-      <p className="readout" aria-live="polite">
-        {item ? (
-          <>
-            <b>{item.skill}</b>
-            {item.level === 'nice' ? ' (nice to have)' : ''}. {READ[item.coverage as keyof typeof READ]}
-            {/* The posting's own words: external data, rendered as text only (docs/trust.md). */}
-            <span className="quote">“{item.quote}”</span>
-          </>
-        ) : (
-          'Run a finger along the bars, or tap one, to read what each stands for.'
-        )}
-      </p>
     </>
   );
 }
