@@ -250,6 +250,8 @@ dialog { padding: 0; }
   .err { color: var(--c-red-text); font-size: 0.9375rem; font-weight: 700; padding-bottom: 0.5rem; }
   .copy-msg { font-size: 0.9375rem; color: var(--soft); }
   .copy-msg:empty { display: none; }
+  .export { margin-top: 0.6rem; display: grid; gap: 0.4rem; }
+  .export .acts.two { grid-template-columns: 1fr 1fr; }
   .note { background: var(--wash); border-radius: 12px; padding: 1rem; margin-top: 1rem; font-size: 0.9375rem; user-select: text; -webkit-user-select: text; }
 
   /* Hold to mark sent: the fill charges across the button while it is held. */

@@ -14,7 +14,7 @@ Question: which free, open-source tool should render the tailored CV and cover n
 | Option | Licence | Where it runs | Measured or verified | Verdict |
 |---|---|---|---|---|
 | **docx** (docx.js) 9.16.2, Nov 2026 | MIT | Browser (or Node) | 67 KB gzipped bundle; a one-page CV in 15 ms; headings and bullets come out as real Word styles and text | **Use for DOCX** |
-| **pdfmake** 0.3.16, Dec 2026 | MIT | Browser | 800 KB gzipped with the bundled Roboto fonts (lazy-loaded, cached by the service worker); a one-page CV in 63 ms; `pdftotext` reads every line in order | **Use for PDF** |
+| **pdfmake** 0.3.16, Dec 2026 | MIT | Browser | 800 KB gzipped with the bundled Roboto fonts; as built, 381 KB gzipped plus two Roboto files served as assets, loaded on the first export tap; a one-page CV in 63 ms; `pdftotext` reads every line in order | **Use for PDF** |
 | Typst via typst.ts 0.7.0 | Apache-2.0 | Browser (WASM) | Compiler WASM is 28 MB, 10.8 MB gzipped, plus fonts fetched at runtime. Too heavy for a phone, far over the Worker size limit | Reject (beautiful output, wrong weight) |
 | Cloudflare Browser Run PDF (Chromium or Kitesurf) | Service, free tier | Cloudflare | Free: 10 minutes browser time a day, one Quick Action per 10 s; needs a binding or API token and a Worker adapter | Keep as the fallback if print-CSS typography is ever needed; not needed now |
 | `window.print()` with print CSS | Browser built-in | Browser | Works on iOS (share sheet → Save to Files), but layout and page breaks vary by browser and give no DOCX | Reject as the main path |
