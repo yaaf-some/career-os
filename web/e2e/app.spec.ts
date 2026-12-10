@@ -5,6 +5,11 @@ test.describe('Today', () => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
     await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /done today/ })).toBeVisible();
+    // The ring and Start both sit on the first screen, Start inside the viewport, clear of the bottom bar.
+    const start = await page.getByRole('link', { name: /Start/ }).boundingBox();
+    const nav = await page.locator('.nav').boundingBox();
+    expect(start && nav && start.y + start.height).toBeLessThanOrEqual(nav?.y ?? 0);
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
   });

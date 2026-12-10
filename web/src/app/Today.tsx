@@ -3,6 +3,8 @@ import { useToday, useTracker } from '@/api/api';
 import { Link } from '@tanstack/react-router';
 import { buildBriefing, headline, timeEstimate } from './briefing';
 import { buildQueue } from './queue';
+import { doneToday } from './dayCount';
+import { Ring } from './Ring';
 import { ScreenHead } from './Shell';
 
 /**
@@ -49,12 +51,19 @@ export function TodayPage() {
   const briefing = buildBriefing(today.data, tracker.data);
   const title = headline(briefing.total);
   const batch = buildQueue(today.data, tracker.data).length;
+  const done = doneToday();
 
   return (
     <main className="screen">
       <ScreenHead>
         {title.lead} <em>{title.accent}</em>
       </ScreenHead>
+      <Ring done={done} left={batch} />
+      {batch > 0 && (
+        <Link to="/session" className="btn go wide act start">
+          {done > 0 ? 'Keep going' : 'Start'} <span className="est">{timeEstimate(batch)}</span>
+        </Link>
+      )}
       {briefing.total === 0 ? (
         <p className="quiet">Nothing needs you today. Tomorrow starts fresh.</p>
       ) : (
@@ -66,11 +75,6 @@ export function TodayPage() {
             </li>
           ))}
         </ul>
-      )}
-      {batch > 0 && (
-        <Link to="/session" className="btn go wide act start">
-          Start <span className="est">{timeEstimate(batch)}</span>
-        </Link>
       )}
     </main>
   );
