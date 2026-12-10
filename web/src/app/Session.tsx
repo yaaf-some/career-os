@@ -7,6 +7,7 @@ import { countDone } from './dayCount';
 import { host, safeLink } from './board';
 import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
 import { FitBlock, stripCounts } from './Strip';
+import { MarkedPosting } from './MarkedPosting';
 import { refusalLine } from './refusals';
 
 /** What one finished step did, and how to take it back. */
@@ -360,9 +361,11 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
           {paragraphs.length > shown && (
             <details className="more">
               <summary>{shown === 0 ? 'Read the posting' : 'Read the whole posting'}</summary>
-              {paragraphs.slice(shown).map((p, i) => (
-                <p key={i}>{p}</p>
-              ))}
+              {stripFirst && fit.data ? (
+                <MarkedPosting paragraphs={paragraphs} items={stripCounts(fit.data.strip).scored} />
+              ) : (
+                paragraphs.slice(shown).map((p, i) => <p key={i}>{p}</p>)
+              )}
             </details>
           )}
         </div>

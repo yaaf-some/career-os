@@ -200,6 +200,17 @@ dialog { padding: 0; }
   .more summary::-webkit-details-marker { display: none; }
   .more[open] summary { display: none; }
   .more p + p { margin-top: 0.6rem; }
+  /* The posting with your facts marked: line style as well as colour tells covered, stretch and missing apart. */
+  .post mark { color: inherit; background: none; text-decoration-line: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
+  .post mark[data-s="covered"] { background: var(--accent-tint); text-decoration-color: var(--accent-text); border-radius: 3px; }
+  .post mark[data-s="stretch"] { text-decoration-style: dotted; text-decoration-color: var(--accent-text); }
+  .post mark[data-s="missing"] { text-decoration-style: dashed; text-decoration-color: var(--soft); }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; color: var(--soft); font-size: 0.875rem; margin-bottom: 0.25rem; }
+  .legend .key { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .legend i { width: 1.1rem; height: 0.7rem; border-bottom: 3px solid var(--accent-text); }
+  .legend i[data-s="covered"] { background: var(--accent-tint); border-radius: 2px; }
+  .legend i[data-s="stretch"] { border-bottom-style: dotted; }
+  .legend i[data-s="missing"] { border-bottom: 3px dashed var(--soft); }
   .out { display: inline-flex; align-items: center; align-self: start; }
   .spacer { flex: 1; min-height: 1.5rem; }
   .dock { position: sticky; bottom: 0; background: var(--ground); padding-top: 0.75rem; }
