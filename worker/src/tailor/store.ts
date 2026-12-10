@@ -9,7 +9,7 @@ import type { RequirementInput } from '../scoring/adapter';
 import { factTags } from '../scoring/run';
 import type { FactKind, FactStatus, RoleFamily } from '../scoring/types';
 import { checkDraft, type DraftRecord } from './check';
-import { cleanPostingField, type ComposeInput } from './compose';
+import { cleanPostingField, findBannedPhrase, type ComposeInput } from './compose';
 import { parseTemplate } from './template';
 import {
   COMPANY_CAP,
@@ -298,5 +298,9 @@ export async function recheckDraft(db: D1Database, row: DraftRow): Promise<Reche
 
   const checked = checkDraft(row.text, record);
   if (!checked.ok) return fail('draft_check_failed', checked.error.message, { check: checked.error.code });
+
+  // The owner's banned phrases as they are now, not as they were at compose.
+  const phrase = findBannedPhrase(row.text, (await loadSettings(db)).bannedPhrases);
+  if (phrase !== null) return fail('banned_phrase', `the draft contains the banned phrase "${phrase}"; compose again`, { check: 'banned_phrase' });
   return { ok: true, draft: stored };
 }

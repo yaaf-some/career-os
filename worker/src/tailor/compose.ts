@@ -86,6 +86,20 @@ export function citableReason(f: TailorFact, citableUses: readonly string[]): st
 
 const normPhrase = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
+/**
+ * The first banned phrase the text contains (case and spacing ignored), or null. Compose runs
+ * it, and so do approval and marking sent, so a phrase banned after a draft was composed still
+ * stops it (ADR-026 decision 8).
+ */
+export function findBannedPhrase(text: string, phrases: readonly string[]): string | null {
+  const lowered = text.toLowerCase().replace(/\s+/g, ' ');
+  for (const raw of phrases) {
+    const norm = normPhrase(raw);
+    if (norm !== '' && lowered.includes(norm)) return raw;
+  }
+  return null;
+}
+
 /** Strongest first, then most tags shared with the requirement, then id: deterministic. */
 function pickBest(free: readonly TailorFact[], itemTags: readonly string[]): TailorFact {
   const overlap = (f: TailorFact) => f.tags.filter((t) => itemTags.includes(t)).length;
@@ -219,12 +233,11 @@ export function compose(input: ComposeInput): Result<Draft> {
     text += value;
   }
 
-  const lowered = text.toLowerCase().replace(/\s+/g, ' ');
-  for (const b of banned) {
-    if (lowered.includes(b.norm)) {
-      return fail({ code: 'banned_phrase', message: `the draft contains the banned phrase "${b.raw}"`, phrase: b.raw });
-    }
-  }
+  const hit = findBannedPhrase(
+    text,
+    banned.map((b) => b.raw),
+  );
+  if (hit !== null) return fail({ code: 'banned_phrase', message: `the draft contains the banned phrase "${hit}"`, phrase: hit });
 
   const record: DraftRecord = {
     template: { id: template.id, version: template.version, text: template.text },

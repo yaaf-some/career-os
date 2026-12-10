@@ -266,6 +266,21 @@ describe('approval', () => {
     expect(await c.post(`/api/jobs/${jobId}/draft/approve`)).toMatchObject({ status: 409, json: { code: 'fact_retired', factId: 'f-tf' } });
   });
 
+  it('a phrase banned after compose blocks approval and marking sent (409)', async () => {
+    const { c, jobId } = await ready();
+    await compose(c, jobId);
+    await c.post(`/api/jobs/${jobId}/draft/approve`);
+    await c.put('/api/tailor/settings', { bannedPhrases: ['STAGING   stack'], baselineFactIds: [], maxBullets: 4 });
+    expect(await c.patch('/api/tracker', { jobId, stage: 'applied' })).toMatchObject({ status: 409, json: { code: 'banned_phrase' } });
+    expect((await c.get(`/api/jobs/${jobId}/draft`)).json.status).toBe('approved');
+
+    const second = await seedJob(c);
+    await c.put('/api/tailor/settings', { bannedPhrases: [], baselineFactIds: [], maxBullets: 4 });
+    await compose(c, second);
+    await c.put('/api/tailor/settings', { bannedPhrases: ['staging stack'], baselineFactIds: [], maxBullets: 4 });
+    expect(await c.post(`/api/jobs/${second}/draft/approve`)).toMatchObject({ status: 409, json: { code: 'banned_phrase' } });
+  });
+
   // The fact_versions table is append-only (a trigger refuses UPDATE). These cases drop that
   // trigger for one test to simulate a row changed out of band, which the re-check must catch.
   it.each([

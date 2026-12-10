@@ -36,7 +36,7 @@ To add a template for one role family, use `"family": "platform"` or `"family": 
 }
 ```
 
-- **`bannedPhrases`**: up to 100 phrases, matched case-insensitively anywhere in the final text. A blank phrase is refused (400).
+- **`bannedPhrases`**: up to 100 phrases, matched case-insensitively anywhere in the final text, at compose and again at approval and at marking sent (so adding a phrase later also stops drafts already made). A blank phrase is refused (400).
 - **`baselineFactIds`**: up to 50 fact ids, in the order you want them. A baseline fact fills only the bullets the job's own requirements did not fill, and is never an answer to a requirement. Each id must be a current, unretired fact in the bank, or the save is a 400 `UNKNOWN_FACT` that names the fact. A baseline fact you retire later is skipped quietly, not an error.
 - **`maxBullets`**: 1 to 12.
 
