@@ -101,7 +101,7 @@ export function findBannedPhrase(text: string, phrases: readonly string[]): stri
 }
 
 /** Strongest first, then most tags shared with the requirement, then id: deterministic. */
-function pickBest(free: readonly TailorFact[], itemTags: readonly string[]): TailorFact {
+export function pickBest(free: readonly TailorFact[], itemTags: readonly string[]): TailorFact {
   const overlap = (f: TailorFact) => f.tags.filter((t) => itemTags.includes(t)).length;
   return [...free].sort(
     (a, b) =>
