@@ -43,10 +43,19 @@ test.describe('Session: decide, undo, finish', () => {
   test('passes axe', async ({ page }) => {
     await page.goto('/session');
     await expect(page.getByRole('button', { name: 'Pursue' })).toBeVisible();
-    // On the smaller iPhone the sticky action dock covers the end of the card until the page is
-    // scrolled (it overlapped "Open the posting" by about 15 px in CI), so check the scrolled state.
+    // The action dock is sticky, so on a long card it covers whatever is near the bottom of the
+    // screen until the page is scrolled (axe's target-size rule sees that overlap). Check the card
+    // scrolled to its end, where the dock sits below the content. The controls that matter most,
+    // the link and the actions, are clear of it at the top (see the next test).
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('the posting link is clear of the action dock at the top of the card', async ({ page }) => {
+    await page.goto('/session');
+    const link = await page.getByRole('link', { name: 'Open the posting' }).boundingBox();
+    const dock = await page.getByRole('button', { name: 'Pass' }).boundingBox();
+    expect(link && dock && link.y + link.height <= dock.y).toBe(true);
   });
 
   test('works from the keyboard, with no swipe or drag', async ({ page }) => {
