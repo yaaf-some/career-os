@@ -44,7 +44,7 @@ describe('search board', () => {
         job({ id: 'e', title: 'Principal SRE', triageStatus: 'skipped' }),
       ),
     });
-    expect(await screen.findByText('5 jobs, two need you.')).toBeTruthy();
+    expect(await screen.findByText('5 jobs, two need you. 2 waiting to be read and scored.')).toBeTruthy();
 
     const needs = screen.getByRole('region', { name: 'Needs you' });
     expect(within(needs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
