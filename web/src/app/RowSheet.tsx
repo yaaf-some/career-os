@@ -5,6 +5,7 @@ import { host, safeLink } from './board';
 import { Sheet } from './Sheet';
 import { FitBlock } from './Strip';
 import { followUpFrom } from './queue';
+import { refusalLine } from './refusals';
 
 /** What the sheet can do to a job, given its state (triage and application). */
 export type RowAction = 'pass' | 'pursue' | 'sent' | 'back';
@@ -68,7 +69,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
       setDone(next);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save that.');
+      setError(e instanceof Error ? refusalLine(e) : 'Could not save that.');
     } finally {
       setBusy(false);
     }
