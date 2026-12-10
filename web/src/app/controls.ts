@@ -5,6 +5,9 @@ const PROVIDER_NAMES: Record<string, string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
   ashby: 'Ashby',
+  smartrecruiters: 'SmartRecruiters',
+  workable: 'Workable',
+  recruitee: 'Recruitee',
   reddit: 'Reddit',
   auto: 'Automatic',
 };

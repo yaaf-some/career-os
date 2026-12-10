@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ADAPTERS, type Provider } from '../src/discovery/adapters';
 import { parseRetryAfter } from '../src/discovery/client';
 import { DAILY_CRON, FREQUENT_CRON, requestScan, runDiscoveryTick } from '../src/discovery';
-import { MAX_POSTINGS_PER_TICK } from '../src/discovery/process';
+import { boardFor, MAX_POSTINGS_PER_TICK } from '../src/discovery/process';
 import { claimTasks, enqueueScans, LEASE_MS, MAX_ATTEMPTS } from '../src/discovery/queue';
 import { FakeD1 } from './d1';
 
@@ -67,9 +67,72 @@ describe('adapters (fictional fixtures, no network)', () => {
     expect(postings[0]?.postedAt).toBe('2026-12-04T12:00:00.000Z');
   });
 
+  it('smartrecruiters: builds the public posting link, maps remote and hybrid, and reports a whole list', () => {
+    const list = fixture('smartrecruiters-list.json');
+    const postings = ADAPTERS.smartrecruiters.parseList(list);
+    expect(postings.map((p) => p.title)).toEqual(['Solutions Engineer', 'Platform Engineer']);
+    expect(postings[0]?.url.toString()).toBe('https://jobs.smartrecruiters.com/ExampleCo/744000000000001');
+    expect(postings[0]?.location).toBe('Los Angeles, CA, United States');
+    expect(postings[0]?.workplaceType).toBe('hybrid');
+    expect(postings[1]?.workplaceType).toBe('remote');
+    expect(postings[1]?.location).toBe('us');
+    expect(postings[0]?.postedAt).toBe('2026-12-03T09:30:00.000Z');
+    expect(ADAPTERS.smartrecruiters.needsDetail).toBe(true);
+    expect(ADAPTERS.smartrecruiters.isComplete?.(list)).toBe(true);
+    expect(ADAPTERS.smartrecruiters.isComplete?.({ totalFound: 250, content: [{}] })).toBe(false);
+    expect(ADAPTERS.smartrecruiters.detailUrl('ExampleCo', '744000000000001')).toBe(
+      'https://api.smartrecruiters.com/v1/companies/ExampleCo/postings/744000000000001',
+    );
+  });
+
+  it('smartrecruiters: the detail sections become one plain-text description', () => {
+    const text = ADAPTERS.smartrecruiters.parseDetail(fixture('smartrecruiters-detail.json'));
+    expect(text).toContain('Company Description: Example Co builds & runs Example Cloud.');
+    expect(text).toContain('Job Description: Run demos Build proofs of concept');
+    expect(text).toContain('Qualifications: Kubernetes and Terraform.');
+    expect(text).not.toContain('Additional Information');
+    expect(text).not.toMatch(/[<>]/);
+    expect(ADAPTERS.smartrecruiters.parseDetail({ jobAd: null })).toBeNull();
+  });
+
+  it('workable: keeps descriptions from the list, reads remote, and drops a non-http link', () => {
+    const postings = ADAPTERS.workable.parseList(fixture('workable-list.json'));
+    expect(postings).toHaveLength(1);
+    expect(postings[0]).toMatchObject({
+      externalId: 'AB12CD34EF',
+      title: 'Implementation Engineer',
+      location: 'Irvine, California, United States',
+      workplaceType: 'remote',
+      postedAt: '2026-12-01T00:00:00.000Z',
+    });
+    expect(postings[0]?.description).toBe('Onboard customers onto Example Labs. Write integrations.');
+    expect(ADAPTERS.workable.needsDetail).toBe(false);
+  });
+
+  it('recruitee: skips unpublished offers, joins description and requirements, reads its time format', () => {
+    const postings = ADAPTERS.recruitee.parseList(fixture('recruitee-list.json'));
+    expect(postings.map((p) => p.title)).toEqual(['Customer Engineer']);
+    expect(postings[0]?.workplaceType).toBe('remote');
+    expect(postings[0]?.postedAt).toBe('2026-12-04T12:00:00.000Z');
+    expect(postings[0]?.description).toBe('Help customers adopt Example Works.\n\nSQL Python');
+    expect(ADAPTERS.recruitee.listUrl('example-works')).toBe('https://example-works.recruitee.com/api/offers/');
+    expect(() => ADAPTERS.recruitee.listUrl('evil.com/x')).toThrow();
+  });
+
+  it('recruitee: the board is the careers subdomain, and only a host label is accepted', () => {
+    const gate = { sourceId: 's', company: 'Example Works', provider: 'recruitee', boardId: null, careersUrl: 'https://example-works.recruitee.com/', policyId: 'p', dailyCap: 200 };
+    expect(boardFor(gate, ADAPTERS.recruitee)).toBe('example-works');
+    expect(boardFor({ ...gate, careersUrl: 'https://careers.example.com/jobs' }, ADAPTERS.recruitee)).toBeNull();
+    expect(boardFor({ ...gate, boardId: 'Bad_Label', careersUrl: 'https://careers.example.com/' }, ADAPTERS.recruitee)).toBeNull();
+    expect(boardFor({ ...gate, provider: 'workable', careersUrl: 'https://apply.workable.com/example-labs/' }, ADAPTERS.workable)).toBe('example-labs');
+  });
+
   it('rejects a list of an unexpected shape rather than guessing', () => {
     expect(() => ADAPTERS.greenhouse.parseList({ nope: true })).toThrow();
     expect(() => ADAPTERS.lever.parseList({ jobs: [] })).toThrow();
+    expect(() => ADAPTERS.smartrecruiters.parseList({ jobs: [] })).toThrow();
+    expect(() => ADAPTERS.workable.parseList([])).toThrow();
+    expect(() => ADAPTERS.recruitee.parseList({ jobs: [] })).toThrow();
   });
 
   it('parses Retry-After as seconds or a date, clamped, with a default', () => {
@@ -155,6 +218,33 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
     expect(run).toEqual({ run_type: 'discovery', status: 'succeeded', items_fetched: 2, items_ingested: 2 });
     const usage = d1.sqlite.prepare("SELECT value FROM usage_daily WHERE metric = 'rows_written'").get() as { value: number };
     expect(usage.value).toBe(2);
+  });
+
+  it('smartrecruiters and recruitee run end to end through the same queue and gate', async () => {
+    const { env, seed, openPolicy, db, d1 } = setup();
+    openPolicy('smartrecruiters');
+    openPolicy('recruitee');
+    seed('sr', 'smartrecruiters', 'ExampleCo', 1, 'Example Co');
+    d1.sqlite
+      .prepare("INSERT INTO sources (id, company, provider, careers_url, board_id, enabled) VALUES ('rc', 'Example Works', 'recruitee', 'https://example-works.recruitee.com/', NULL, 1)")
+      .run();
+    expect(await requestScan(db, { now: NOW })).toBe(2);
+
+    const fetcher = mockFetch((url) => {
+      if (url.startsWith('https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?')) return json(fixture('smartrecruiters-list.json'));
+      if (url.endsWith('/postings/744000000000001')) return json(fixture('smartrecruiters-detail.json'));
+      if (url === 'https://example-works.recruitee.com/api/offers/') return json(fixture('recruitee-list.json'));
+      return json({ jobAd: { sections: { jobDescription: { title: 'Job Description', text: '<p>Run the platform.</p>' } } } });
+    });
+    const first = await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
+    const second = await runDiscoveryTick(env, FREQUENT_CRON, later(60_000), fetcher);
+    expect([first?.inserted, second?.inserted].sort()).toEqual([1, 2]);
+
+    const rows = d1.sqlite.prepare('SELECT title, company, source_type, jd_text FROM jobs ORDER BY title').all() as Array<Record<string, string>>;
+    expect(rows.map((r) => r.title)).toEqual(['Customer Engineer', 'Platform Engineer', 'Solutions Engineer']);
+    expect(rows.every((r) => r.source_type === 'ats_board')).toBe(true);
+    expect(rows[2]?.jd_text).toContain('Build proofs of concept');
+    expect(rows[0]?.company).toBe('Example Works');
   });
 
   it('a rerun of an unchanged board writes nothing and makes only the list call', async () => {
@@ -342,7 +432,7 @@ describe('batch and queue plumbing', () => {
   });
 
   it('the provider list is the only set of providers the adapters cover', () => {
-    expect(Object.keys(ADAPTERS).sort()).toEqual(['ashby', 'greenhouse', 'lever']);
+    expect(Object.keys(ADAPTERS).sort()).toEqual(['ashby', 'greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'workable']);
   });
 });
 
