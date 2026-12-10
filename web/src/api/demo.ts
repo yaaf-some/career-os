@@ -87,8 +87,15 @@ const DEMO_TEXT =
   'About two years of experience with a public cloud is expected. This is sample text, not a real posting.';
 
 /** One demo job with sample text; an unknown id gets a placeholder. */
-/** A demo strip, quoting the demo posting above. */
-export function demoFit(_id: string): JobFit {
+/** A demo strip, quoting the demo posting above; the one filtered demo job says why it was dropped. */
+export function demoFit(id: string): JobFit {
+  if (id === 'd-10') {
+    return {
+      profileLoaded: true,
+      fit: { verdict: 'drop', score: null, primaryRule: 'level_title', matchedRules: [], gaps: [], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },
+      strip: [],
+    };
+  }
   return {
     profileLoaded: true,
     fit: { verdict: 'score', score: 71, primaryRule: null, matchedRules: [], gaps: ['on-call'], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },

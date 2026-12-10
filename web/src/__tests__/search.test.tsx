@@ -60,18 +60,25 @@ describe('search board', () => {
     expect(within(closed).getAllByText('Passed')).toHaveLength(2);
   });
 
-  it('opens postings in a new tab, and never links an unsafe URL', async () => {
+  it('opens a row in its sheet, which links the posting in a new tab only when the URL is safe', async () => {
     await openApp('/search', {
       jobs: list(
         job({ id: 'ok', title: 'Safe Role', url: 'https://boards.example.com/jobs/1' }),
         job({ id: 'bad', title: 'Unsafe Role', url: 'javascript:alert(1)' }),
       ),
     });
-    const safe = (await screen.findByText('Safe Role')).closest('a')!;
+    expect(await screen.findByRole('button', { name: /Safe Role/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open the posting' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: /Safe Role/ }));
+    const safe = await screen.findByRole('link', { name: 'Open the posting' });
     expect(safe.getAttribute('href')).toBe('https://boards.example.com/jobs/1');
     expect(safe.getAttribute('target')).toBe('_blank');
     expect(safe.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(screen.getByText('Unsafe Role').closest('a')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Unsafe Role/ }));
+    await screen.findByRole('heading', { name: 'Unsafe Role' });
+    expect(screen.queryByRole('link', { name: 'Open the posting' })).toBeNull();
     expect(document.querySelector('a[href^="javascript"]')).toBeNull();
   });
 });
