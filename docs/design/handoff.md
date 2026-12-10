@@ -4,7 +4,7 @@ Written 2026-12-09 at the end of a long design session, so a new session can pic
 
 ## Pick up here (2026-12-10, end of day)
 Everything planned for the phone-first app is built and merged (PRs 295–326); the full list is in `docs/roadmap.md`, "Status at 2026-12-10". Run one Sonnet session at a time and wait for the owner's yes before each next step.
-- **Owner to-dos:** approve the Infra apply for PR 326 (job-alert email routing); the Cloudflare verification email; forward job alerts to `jobs@` the app's domain; Adzuna and USAJOBS keys as GitHub secrets; load the CV template and cover-note templates (You → Tailored CV, You → Cover note); the real-iPhone check; finish the Indeed connector sign-in.
+- **Owner to-dos:** the Infra apply for PR 326 ran and **failed** (Authentication error on `cloudflare_email_routing_address` and `_rule`): the infra API token lacks Email Routing edit permission. Add Zone → Email Routing Rules → Edit and Account → Email Routing Addresses → Edit to that token, then re-run the failed Release; Deploy for 326 is skipped until it passes, so live is still 442b77f; the Cloudflare verification email; forward job alerts to `jobs@` the app's domain; Adzuna and USAJOBS keys as GitHub secrets; load the CV template and cover-note templates (You → Tailored CV, You → Cover note); the real-iPhone check; finish the Indeed connector sign-in.
 - **Pending:** the golden-set baseline (run after the 00:00 UTC Neuron reset, `docs/runbooks/golden-set.md`).
 - **Not approved yet (cost):** a daily Indeed, ZipRecruiter or Dice feed through a connector, pushed with the operator import (`docs/runbooks/operator.md`).
 - **Next candidates:** the weekly digest; LLM parsing of postings only after the connectors.
