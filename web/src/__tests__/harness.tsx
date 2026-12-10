@@ -15,6 +15,8 @@ import {
   type JobList,
   type JobRecord,
   type Draft,
+  type Cv,
+  type CvSection,
   type Opening,
   type Policy,
   type SourceList,
@@ -106,6 +108,12 @@ interface Data {
   /** Tailoring settings. Default: nothing saved (DEFAULT_SETTINGS). */
   settings?: TailorSettings;
   settingsError?: Error;
+  /** The tailored CV's templates. Default: none, so the CV asks for one. */
+  cvTemplates?: Template[];
+  /** The job's CV, or null (none written yet, the default). */
+  cv?: Cv | null;
+  /** The CV sections. Default: none saved. */
+  cvSections?: CvSection[];
 }
 
 export const EMPTY_FACTS: FactList = { facts: [], total: 0, counts: { production: 0, project: 0, lab: 0, wip: 0 }, untagged: 0 };
@@ -159,6 +167,9 @@ export async function openApp(href: string, data: Data = {}) {
   vi.spyOn(api, 'draft').mockImplementation(() => Promise.resolve(data.draft ?? null));
   const settings = vi.spyOn(api, 'settings').mockImplementation(() => Promise.resolve(data.settings ?? DEFAULT_SETTINGS));
   if (data.settingsError) settings.mockRejectedValueOnce(data.settingsError);
+  vi.spyOn(api, 'cvTemplates').mockImplementation(() => Promise.resolve({ templates: data.cvTemplates ?? [] }));
+  vi.spyOn(api, 'cv').mockImplementation(() => Promise.resolve(data.cv ?? null));
+  vi.spyOn(api, 'cvSettings').mockImplementation(() => Promise.resolve({ sections: data.cvSections ?? [] }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();

@@ -102,6 +102,19 @@ test.describe('Search board', () => {
     await expect(sheet).toBeHidden();
   });
 
+  test('a job being pursued shows its cover note and tailored CV, and passes axe', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Associate SRE/ }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('region', { name: 'Cover note' })).toBeVisible();
+    const cv = sheet.getByRole('region', { name: 'Tailored CV' });
+    await expect(cv.getByRole('heading', { name: 'Tailored CV' })).toBeVisible();
+    // A demo build has no CV template, so the CV asks for one and offers nothing else.
+    await expect(cv).toContainText('needs a CV template');
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
   test('passes axe', async ({ page }) => {
     await page.goto('/search');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -124,5 +137,23 @@ test.describe('You sheet', () => {
 
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
+  });
+
+  test('the tailored CV page: templates and a new section fit the screen and pass axe', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'You' }).click();
+    await page.getByRole('button', { name: 'Edit tailored CV' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Tailored CV' });
+    await expect(sheet.getByRole('textbox', { name: 'CV Default template' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Add a section' }).click();
+    await expect(sheet.getByLabel('Key, as in {{section:key}}')).toBeFocused();
+    await sheet.getByLabel('Key, as in {{section:key}}').fill('recent');
+    await expect(sheet.getByRole('group', { name: 'recent' })).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+
+    await sheet.getByRole('button', { name: 'Back' }).click();
+    await expect(page.getByRole('button', { name: 'Edit tailored CV' })).toBeFocused();
   });
 });

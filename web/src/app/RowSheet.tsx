@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, useFit, useJob, WRITE_KEYS, type Job } from '@/api/api';
 import { host, isSent, matchMark, safeLink, showsCoverNote } from './board';
 import { CoverNote } from './CoverNote';
+import { TailoredCv } from './TailoredCv';
 import { Sheet } from './Sheet';
 import { FitBlock } from './Strip';
 import { followUpFrom } from './queue';
@@ -142,6 +143,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
           )}
 
           {showsCoverNote(job) && <CoverNote jobId={job.id} sent={isSent(job)} />}
+          {showsCoverNote(job) && <TailoredCv jobId={job.id} sent={isSent(job)} />}
 
           {actions.length > 0 && (
             <div className="sheet-acts">
