@@ -120,7 +120,7 @@ describe('adapters (fictional fixtures, no network)', () => {
   });
 
   it('recruitee: the board is the careers subdomain, and only a host label is accepted', () => {
-    const gate = { sourceId: 's', company: 'Example Works', provider: 'recruitee', boardId: null, careersUrl: 'https://example-works.recruitee.com/', policyId: 'p', dailyCap: 200 };
+    const gate = { sourceId: 's', company: 'Example Works', provider: 'recruitee', boardId: null, careersUrl: 'https://example-works.recruitee.com/', policyId: 'p', dailyCap: 200, optionsJson: null };
     expect(boardFor(gate, ADAPTERS.recruitee)).toBe('example-works');
     expect(boardFor({ ...gate, careersUrl: 'https://careers.example.com/jobs' }, ADAPTERS.recruitee)).toBeNull();
     expect(boardFor({ ...gate, boardId: 'Bad_Label', careersUrl: 'https://careers.example.com/' }, ADAPTERS.recruitee)).toBeNull();
@@ -247,6 +247,27 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
     expect(rows[0]?.company).toBe('Example Works');
   });
 
+  it('a SmartRecruiters list cut at its page size never marks a posting gone', async () => {
+    const { env, seed, openPolicy, db, d1 } = setup();
+    openPolicy('smartrecruiters');
+    seed('sr', 'smartrecruiters', 'ExampleCo', 1, 'Example Co');
+    d1.sqlite
+      .prepare(
+        "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, source_id, triage_status) VALUES ('old', 'jobs.smartrecruiters.com/ExampleCo/744000000000999', 'https://jobs.smartrecruiters.com/ExampleCo/744000000000999', 'Example Co', 'Older role', 'ats_board', 'sr', 'pending_triage')",
+      )
+      .run();
+    const partial = { ...(fixture('smartrecruiters-list.json') as Record<string, unknown>), totalFound: 250 };
+    const fetcher = mockFetch((url) => (url.includes('/postings?') ? json(partial) : json(fixture('smartrecruiters-detail.json'))));
+    await requestScan(db, { now: NOW });
+    await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
+    expect(d1.sqlite.prepare("SELECT removed_reason FROM jobs WHERE id = 'old'").get()).toEqual({ removed_reason: null });
+
+    // The same board read whole does mark it gone.
+    await requestScan(db, { now: later(60_000) });
+    await runDiscoveryTick(env, FREQUENT_CRON, later(60_000), mockFetch((url) => (url.includes('/postings?') ? json(fixture('smartrecruiters-list.json')) : json(fixture('smartrecruiters-detail.json')))));
+    expect(d1.sqlite.prepare("SELECT removed_reason FROM jobs WHERE id = 'old'").get()).toEqual({ removed_reason: 'gone' });
+  });
+
   it('a rerun of an unchanged board writes nothing and makes only the list call', async () => {
     const { env, seed, openPolicy, db, d1 } = setup();
     openPolicy('greenhouse');
@@ -329,7 +350,7 @@ describe('failures: 429, blocks, faults and leases', () => {
     expect(task.state).toBe('queued');
     expect(task.lease_expires_at).toBe(later(120_000).toISOString());
     expect(d1.sqlite.prepare("SELECT status FROM sync_runs").get()).toEqual({ status: 'failed' });
-    expect(d1.sqlite.prepare('SELECT last_error FROM sources').get()).toEqual({ last_error: 'rate limited' });
+    expect(d1.sqlite.prepare("SELECT last_error FROM sources WHERE id = 's1'").get()).toEqual({ last_error: 'rate limited' });
 
     // Still inside the back-off: nothing is claimed, nothing is fetched.
     const again = mockFetch(() => json(fixture('greenhouse-list.json')));
@@ -344,7 +365,7 @@ describe('failures: 429, blocks, faults and leases', () => {
     await requestScan(db, { now: NOW });
     await runDiscoveryTick(env, FREQUENT_CRON, NOW, mockFetch(() => json({}, 403)));
     expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe('failed');
-    expect(d1.sqlite.prepare('SELECT last_error FROM sources').get()).toEqual({ last_error: 'HTTP 403' });
+    expect(d1.sqlite.prepare("SELECT last_error FROM sources WHERE id = 's1'").get()).toEqual({ last_error: 'HTTP 403' });
     const again = mockFetch(() => json(fixture('greenhouse-list.json')));
     await runDiscoveryTick(env, FREQUENT_CRON, later(LEASE_MS * 100), again);
     expect(again).not.toHaveBeenCalled();

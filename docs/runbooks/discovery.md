@@ -20,6 +20,25 @@ Migration `0015_more_ats_providers` adds three more company-board providers the 
 
 Add a board in the app with its careers link; the token is read from the link (the first path segment, or the subdomain for Recruitee).
 
+### Feeds
+
+Feeds are job lists across many companies (`worker/src/discovery/feeds.ts`, processed by `feedProcess.ts`). Migration `0016_feeds` adds their policy rows, **disabled and `unclear`**, and one `sources` row per feed or category (ids `feed-*`, switched on, so opening the policy is the only step). They run through the same queue, gate, daily cap, back-off and location rule as the boards. What differs:
+
+- **Title terms.** A feed posting is saved only when its title names one of the source's terms (whole words): by default the role families in `FEED_DEFAULT_TERMS` (platform, DevOps, SRE, cloud, and the customer-facing titles from ADR-021). The owner's title gates (`excludedTitleTerms`, `seniorTitleTerms` in the scoring config) drop titles here too, before anything is written. To set a source's own terms, put JSON in `sources.options_json`, for example `{"terms": ["platform engineer", "sre"]}`; `{"terms": []}` keeps every title.
+- **`source_type = 'discovery'`,** the posting's own company, and the feed's own page as the job link (the link back the feeds ask for). A feed never overwrites a job held by the owner or another source, and a feed list is never complete, so the gone check (§4c) does not apply to feed jobs.
+- **Keys.** Adzuna and USAJOBS need the owner's keys; without them the scan ends as `not configured: <names>` with no fetch.
+
+| Provider | Source rows | Endpoint | Cap a day | Notes |
+|---|---|---|---|---|
+| `remoteok` | `feed-remoteok` | `remoteok.com/api` | 24 | Remote only. Link back and name Remote OK. |
+| `remotive` | `feed-remotive-{devops,software,support}` (board id is the category) | `remotive.com/api/remote-jobs?category=…` | 4 | Remotive's stated limit is 4 calls a day; the list is delayed 24 hours. Link back. |
+| `weworkremotely` | `feed-wwr-{devops,support,backend}` (board id is the RSS category) | `weworkremotely.com/categories/{slug}.rss` | 24 | RSS, parsed by code. Terms not yet read (the page was blocked when researched). |
+| `hn_hiring` | `feed-hn-hiring` | Algolia HN Search: the newest `whoishiring` "Who is hiring?" story, then its comments | 20 | Two calls a scan. Only top-level comments whose first line reads `Company \| Role \| Place` are read; the rest are left for later. |
+| `adzuna` | `feed-adzuna` | `api.adzuna.com/v1/api/jobs/us/search/1`, near `HOME.base`, 40 miles, last 14 days | 25 | Needs `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`. The description is a snippet; Adzuna's predicted salaries are dropped. |
+| `usajobs` | `feed-usajobs` | `data.usajobs.gov/api/search`, IT (2210) and computer engineering (0854), 50 miles of Los Angeles | 50 | Needs `USAJOBS_API_KEY` and `USAJOBS_EMAIL` (USAJOBS asks for the email as the User-Agent). No title terms: the job series does the narrowing. |
+
+**Setting the keys (owner step).** Get an Adzuna app id and key at developer.adzuna.com and a USAJOBS key at developer.usajobs.gov (it is sent to your email). Add them as GitHub repository secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `USAJOBS_API_KEY` and `USAJOBS_EMAIL`; the next release's Deploy step hands them to the Worker as secrets. An unset one is left out.
+
 ## 1. Read the terms, then open a provider (owner step)
 Discovery reads only what a provider's terms allow. Before enabling a provider:
 

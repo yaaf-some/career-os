@@ -21,13 +21,15 @@ export interface Gate {
   careersUrl: string;
   policyId: string;
   dailyCap: number | null;
+  /** The source's own settings (a feed's search terms), as stored JSON. */
+  optionsJson: string | null;
 }
 
 export async function gateFor(db: D1Database, sourceId: string): Promise<Gate | null> {
   const row = await db
     .prepare(
       `SELECT s.id AS sourceId, s.company, s.provider, s.board_id AS boardId, s.careers_url AS careersUrl,
-              p.id AS policyId, p.daily_cap AS dailyCap
+              p.id AS policyId, p.daily_cap AS dailyCap, s.options_json AS optionsJson
        FROM ${GATE_FROM} WHERE s.id = ? AND ${GATE_WHERE}`,
     )
     .bind(sourceId)

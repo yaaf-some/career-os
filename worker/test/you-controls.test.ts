@@ -8,14 +8,8 @@ describe('GET /api/sources/policy', () => {
     const c = await makeClient();
     const { status, json } = await c.get('/api/sources/policy');
     expect(status).toBe(200);
-    expect(json.policies).toEqual([
-      { provider: 'ashby', enabled: false, terms_status: 'unclear' },
-      { provider: 'greenhouse', enabled: false, terms_status: 'unclear' },
-      { provider: 'lever', enabled: false, terms_status: 'unclear' },
-      { provider: 'recruitee', enabled: false, terms_status: 'unclear' },
-      { provider: 'smartrecruiters', enabled: false, terms_status: 'unclear' },
-      { provider: 'workable', enabled: false, terms_status: 'unclear' },
-    ]);
+    const providers = ['adzuna', 'ashby', 'greenhouse', 'hn_hiring', 'lever', 'recruitee', 'remoteok', 'remotive', 'smartrecruiters', 'usajobs', 'weworkremotely', 'workable'];
+    expect(json.policies).toEqual(providers.map((provider) => ({ provider, enabled: false, terms_status: 'unclear' })));
   });
 
   it('reads the owner-set switch and terms as they are in the database', async () => {
@@ -84,11 +78,17 @@ describe('GET /api/usage', () => {
 
     const { json } = await c.get('/api/usage');
     expect(json.boards).toEqual([
+      { provider: 'adzuna', requests: 0, dailyCap: 25 },
       { provider: 'ashby', requests: 0, dailyCap: 200 },
       { provider: 'greenhouse', requests: 4, dailyCap: 200 },
+      { provider: 'hn_hiring', requests: 0, dailyCap: 20 },
       { provider: 'lever', requests: 0, dailyCap: 200 },
       { provider: 'recruitee', requests: 0, dailyCap: 200 },
+      { provider: 'remoteok', requests: 0, dailyCap: 24 },
+      { provider: 'remotive', requests: 0, dailyCap: 4 },
       { provider: 'smartrecruiters', requests: 0, dailyCap: 200 },
+      { provider: 'usajobs', requests: 0, dailyCap: 50 },
+      { provider: 'weworkremotely', requests: 0, dailyCap: 24 },
       { provider: 'workable', requests: 0, dailyCap: 200 },
     ]);
     expect(json.scans).toEqual({ rowsWritten: 9 });

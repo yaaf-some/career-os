@@ -18,6 +18,15 @@ on:
         required: false
       ACCESS_SERVICE_CLIENTS:
         required: false
+      # Optional job-feed keys (docs/runbooks/discovery.md, "Feeds"). Unset means that feed stays off.
+      ADZUNA_APP_ID:
+        required: false
+      ADZUNA_APP_KEY:
+        required: false
+      USAJOBS_API_KEY:
+        required: false
+      USAJOBS_EMAIL:
+        required: false
 
 permissions:
   contents: read
@@ -98,6 +107,10 @@ jobs:
           ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
           # {"<client id>": "widget" | "operator", ...}; empty means no service token is let in.
           SERVICE_CLIENTS: ${{ secrets.ACCESS_SERVICE_CLIENTS || '{}' }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
+          USAJOBS_EMAIL: ${{ secrets.USAJOBS_EMAIL }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
           GIT_SHA: ${{ github.sha }}
         run: |
@@ -113,7 +126,11 @@ jobs:
           echo "$SERVICE_CLIENTS" | jq -e 'type == "object" and all(.[]; . == "widget" or . == "operator")' >/dev/null \
             || { echo "ACCESS_SERVICE_CLIENTS must map client ids to widget or operator"; exit 1; }
           jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
-            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}' > "$secrets_file"
+            --arg adzuna_id "$ADZUNA_APP_ID" --arg adzuna_key "$ADZUNA_APP_KEY" \
+            --arg usajobs_key "$USAJOBS_API_KEY" --arg usajobs_email "$USAJOBS_EMAIL" \
+            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}
+             + ({ADZUNA_APP_ID: $adzuna_id, ADZUNA_APP_KEY: $adzuna_key, USAJOBS_API_KEY: $usajobs_key, USAJOBS_EMAIL: $usajobs_email}
+                | with_entries(select(.value != "")))' > "$secrets_file"
           npx wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
           rm -f "$secrets_file"
           version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"

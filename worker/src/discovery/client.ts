@@ -62,13 +62,29 @@ export function parseRetryAfter(header: string | null, nowMs: number = Date.now(
   return Math.min(MAX_RETRY_AFTER_SEC, Math.max(MIN_RETRY_AFTER_SEC, Math.ceil(seconds)));
 }
 
-export async function getJson(fetcher: Fetcher, url: string): Promise<FetchOutcome> {
+export interface GetOptions {
+  /** `json` parses the body; `text` returns it as a string (an RSS feed). Default `json`. */
+  format?: 'json' | 'text';
+  /** Extra request headers (a feed's API key). They replace the defaults of the same name. */
+  headers?: Record<string, string>;
+}
+
+export function getJson(fetcher: Fetcher, url: string): Promise<FetchOutcome> {
+  return getBody(fetcher, url, {});
+}
+
+export async function getBody(fetcher: Fetcher, url: string, opts: GetOptions): Promise<FetchOutcome> {
+  const format = opts.format ?? 'json';
   let res: Response;
   try {
     res = await fetcher(url, {
       method: 'GET',
       redirect: 'manual',
-      headers: { accept: 'application/json', 'user-agent': USER_AGENT },
+      headers: {
+        accept: format === 'json' ? 'application/json' : 'application/rss+xml, application/xml, text/xml',
+        'user-agent': USER_AGENT,
+        ...opts.headers,
+      },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch {
@@ -85,7 +101,7 @@ export async function getJson(fetcher: Fetcher, url: string): Promise<FetchOutco
   }
   try {
     const text = await readCapped(res, MAX_RESPONSE_BYTES);
-    return { ok: true, body: JSON.parse(text) as unknown };
+    return { ok: true, body: format === 'json' ? (JSON.parse(text) as unknown) : text };
   } catch {
     return { ok: false, kind: 'failed', status: res.status, reason: 'bad_body' };
   }
