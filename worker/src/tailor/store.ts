@@ -210,8 +210,8 @@ export async function draftById(db: D1Database, id: string): Promise<DraftRow | 
 }
 
 /** A 409 that names the fact or check that failed; the draft stays as it was. */
-export function recheckError(f: RecheckFailure): HttpError {
-  return new HttpError(409, f.message, f.code, dropUndefined({ factId: f.factId, versionId: f.versionId, check: f.check }));
+export function recheckError(f: RecheckFailure, document?: 'cv'): HttpError {
+  return new HttpError(409, f.message, f.code, dropUndefined({ factId: f.factId, versionId: f.versionId, check: f.check, document }));
 }
 
 /** A checker or composer refusal as a 422 body: the code, the message, and where it happened. */
@@ -273,28 +273,8 @@ export async function recheckDraft(db: D1Database, row: DraftRow): Promise<Reche
     }
   }
 
-  for (const c of record.cited) {
-    const version = await db
-      .prepare('SELECT fact_id AS factId, statement, status, allowed_uses_json AS uses FROM fact_versions WHERE id = ?')
-      .bind(c.versionId)
-      .first<{ factId: string; statement: string; status: string; uses: string }>();
-    if (!version || version.factId !== c.factId) {
-      return fail('fact_version_missing', 'a cited fact version is no longer in the fact bank; compose again', c);
-    }
-    const current = await db
-      .prepare('SELECT id, retired FROM facts_current WHERE fact_id = ?')
-      .bind(c.factId)
-      .first<{ id: string; retired: number }>();
-    if (!current) return fail('fact_version_missing', 'a cited fact is no longer in the fact bank; compose again', c);
-    if (current.retired === 1) return fail('fact_retired', 'a cited fact was retired; compose again', c);
-    if (current.id !== c.versionId) return fail('fact_superseded', 'a cited fact gained a newer version; compose again', c);
-    if (version.status !== 'verified') return fail('fact_not_verified', 'a cited fact is no longer verified; compose again', c);
-    if (!stringList(version.uses).some((u) => COVER_USES.includes(u))) {
-      return fail('fact_use_not_allowed', 'a cited fact may no longer be used in a cover note; compose again', c);
-    }
-    // Byte for byte: no trimming, no normalising. A statement edited in D1 blocks the draft.
-    if (version.statement !== c.statement) return fail('fact_statement_changed', 'a cited fact statement was edited; compose again', c);
-  }
+  const factFailure = await recheckCited(db, record.cited, COVER_USES, 'a cover note');
+  if (factFailure) return { ok: false, failure: factFailure };
 
   const checked = checkDraft(row.text, record);
   if (!checked.ok) return fail('draft_check_failed', checked.error.message, { check: checked.error.code });
@@ -303,4 +283,46 @@ export async function recheckDraft(db: D1Database, row: DraftRow): Promise<Reche
   const phrase = findBannedPhrase(row.text, (await loadSettings(db)).bannedPhrases);
   if (phrase !== null) return fail('banned_phrase', `the draft contains the banned phrase "${phrase}"; compose again`, { check: 'banned_phrase' });
   return { ok: true, draft: stored };
+}
+
+/**
+ * Each cited fact version against D1: still the fact's current version, not retired, verified,
+ * allowed for this document (`uses`), and its statement byte for byte the stored one. The cover
+ * note and the CV share it. Null when every citation still holds.
+ */
+export async function recheckCited(
+  db: D1Database,
+  cited: readonly { factId: string; versionId: string; statement: string }[],
+  uses: readonly string[],
+  docName: string,
+): Promise<RecheckFailure | null> {
+  const f = (code: string, message: string, c: { factId: string; versionId: string }): RecheckFailure => ({
+    code,
+    message,
+    factId: c.factId,
+    versionId: c.versionId,
+  });
+  for (const c of cited) {
+    const version = await db
+      .prepare('SELECT fact_id AS factId, statement, status, allowed_uses_json AS uses FROM fact_versions WHERE id = ?')
+      .bind(c.versionId)
+      .first<{ factId: string; statement: string; status: string; uses: string }>();
+    if (!version || version.factId !== c.factId) {
+      return f('fact_version_missing', 'a cited fact version is no longer in the fact bank; compose again', c);
+    }
+    const current = await db
+      .prepare('SELECT id, retired FROM facts_current WHERE fact_id = ?')
+      .bind(c.factId)
+      .first<{ id: string; retired: number }>();
+    if (!current) return f('fact_version_missing', 'a cited fact is no longer in the fact bank; compose again', c);
+    if (current.retired === 1) return f('fact_retired', 'a cited fact was retired; compose again', c);
+    if (current.id !== c.versionId) return f('fact_superseded', 'a cited fact gained a newer version; compose again', c);
+    if (version.status !== 'verified') return f('fact_not_verified', 'a cited fact is no longer verified; compose again', c);
+    if (!stringList(version.uses).some((u) => uses.includes(u))) {
+      return f('fact_use_not_allowed', `a cited fact may no longer be used in ${docName}; compose again`, c);
+    }
+    // Byte for byte: no trimming, no normalising. A statement edited in D1 blocks the draft.
+    if (version.statement !== c.statement) return f('fact_statement_changed', 'a cited fact statement was edited; compose again', c);
+  }
+  return null;
 }
