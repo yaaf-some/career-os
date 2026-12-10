@@ -270,6 +270,46 @@ describe('ordering by fit', () => {
   });
 });
 
+describe('the filter was wrong', () => {
+  it('scores a filtered job with its gates off, ranks it as scored, and undo puts the filter back', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    await c.post('/api/score/run');
+    // j2 ("Staff Platform Engineer") was dropped by the senior-title gate.
+    const res = await c.post('/api/jobs/j2/unfilter');
+    expect(res).toMatchObject({ status: 200, json: { unfiltered: true, rule: 'level_title', scoring: { scored: 1, dropped: 0 } } });
+    const fit = await c.get('/api/jobs/j2/fit');
+    expect(fit.json.overriddenRule).toBe('level_title');
+    expect(fit.json.fit).toMatchObject({ verdict: 'score', primaryRule: null });
+    expect(fit.json.fit.flags).toContain('gates_overridden');
+    const list = await c.get('/api/jobs?limit=10');
+    expect(list.json.jobs.map((j: { id: string }) => j.id).slice(0, 2).sort()).toEqual(['j1', 'j2']);
+
+    // A later run leaves it alone: the override is part of its inputs.
+    expect(await runScoring({ DB: c.db.asD1() })).toMatchObject({ scored: 0 });
+
+    const undo = await c.call('DELETE', '/api/jobs/j2/unfilter');
+    expect(undo).toMatchObject({ status: 200, json: { unfiltered: false, scoring: { scored: 1, dropped: 1 } } });
+    expect((await c.get('/api/jobs/j2/fit')).json).toMatchObject({ overriddenRule: null, fit: { verdict: 'drop', primaryRule: 'level_title' } });
+    const audit = await rows(c.db, "SELECT action, target FROM audit_log WHERE action LIKE 'fit.%' ORDER BY created_at, rowid");
+    expect(audit).toEqual([
+      { action: 'fit.unfilter', target: 'j2' },
+      { action: 'fit.refilter', target: 'j2' },
+    ]);
+  });
+
+  it('refuses a job that was not filtered, an unknown job, and an undo with nothing to undo', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    await c.post('/api/score/run');
+    expect(await c.post('/api/jobs/j1/unfilter')).toMatchObject({ status: 409, json: { code: 'NOT_FILTERED' } });
+    expect(await c.post('/api/jobs/j3/unfilter')).toMatchObject({ status: 409 });
+    expect((await c.post('/api/jobs/nope/unfilter')).status).toBe(404);
+    expect((await c.call('DELETE', '/api/jobs/j1/unfilter')).status).toBe(404);
+    expect((await c.call('POST', '/api/jobs/j2/unfilter', {}, { 'x-careeros-client': '' })).status).toBe(403);
+  });
+});
+
 describe('fit routes', () => {
   it('returns the newest fit and the strip for one job, and 404 for an unknown job', async () => {
     const c = await makeClient();
@@ -292,7 +332,7 @@ describe('fit routes', () => {
     const c = await makeClient();
     await seed(c.db, { facts: false });
     const res = await c.get('/api/jobs/j1/fit');
-    expect(res.json).toEqual({ profileLoaded: false, fit: null, strip: [] });
+    expect(res.json).toEqual({ profileLoaded: false, overriddenRule: null, fit: null, strip: [] });
   });
 
   it('refuses a scoring run without the client header', async () => {

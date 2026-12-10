@@ -61,8 +61,11 @@ fit.get('/jobs/:id/fit', async (c) => {
 
   const { profile } = await loadProfile(db);
   const reqs = (reqRes?.results ?? []) as RequirementInput[];
+  const override = await db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id).first<{ rule: string }>();
   return c.json({
     profileLoaded: profile !== null,
+    /** The gate the owner overruled for this job, or null. */
+    overriddenRule: override?.rule ?? null,
     fit: row
       ? {
           verdict: row.verdict,
@@ -78,6 +81,45 @@ fit.get('/jobs/:id/fit', async (c) => {
       : null,
     strip: profile ? stripFor(reqs, profile.bank) : [],
   });
+});
+
+/**
+ * "The filter was wrong": the owner pulls a filtered posting back. The job is scored again at
+ * once with its gates off and ranks by its parts. Audited with the rule it overruled.
+ */
+fit.post('/jobs/:id/unfilter', async (c) => {
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const latest = await db
+    .prepare('SELECT verdict, primary_rule AS rule FROM fit_results WHERE job_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
+    .bind(id)
+    .first<{ verdict: string; rule: string | null }>();
+  if (!latest) {
+    const job = await db.prepare('SELECT id FROM jobs WHERE id = ?').bind(id).first();
+    if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+    throw new HttpError(409, 'this job has not been scored', 'NOT_FILTERED');
+  }
+  if (latest.verdict !== 'drop' || latest.rule === null) throw new HttpError(409, 'this job was not filtered out', 'NOT_FILTERED');
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO fit_overrides (job_id, rule) VALUES (?, ?)').bind(id, latest.rule),
+    auditStatement(db, c.get('user'), 'fit.unfilter', id, { rule: latest.rule }),
+  ]);
+  const scoring = await runScoring(c.env, { jobIds: [id] });
+  return c.json({ unfiltered: true, rule: latest.rule, scoring });
+});
+
+/** Undo: put the filter back. The next result applies the gates again. */
+fit.delete('/jobs/:id/unfilter', async (c) => {
+  const db = c.env.DB;
+  const id = c.req.param('id');
+  const row = await db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id).first<{ rule: string }>();
+  if (!row) throw new HttpError(404, 'no override for this job', 'NOT_FOUND');
+  await db.batch([
+    db.prepare('DELETE FROM fit_overrides WHERE job_id = ?').bind(id),
+    auditStatement(db, c.get('user'), 'fit.refilter', id, { rule: row.rule }),
+  ]);
+  const scoring = await runScoring(c.env, { jobIds: [id] });
+  return c.json({ unfiltered: false, scoring });
 });
 
 /** Owner-triggered scoring batch (at most 50 postings). Audited with the counts. */
