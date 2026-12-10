@@ -12,19 +12,25 @@ function share(weight: number, num: number, den: number): number {
 }
 
 /** Support strength in percent: verified production work counts more than a lab. */
-const STRENGTH: Record<FactKind, number> = { production: 100, project: 80, lab: 70, wip: 40 };
+export const STRENGTH: Record<FactKind, number> = { production: 100, project: 80, lab: 70, wip: 40 };
 
 /** A fact may back a score only when its status and allowed uses say so. */
 function usable(f: Fact): boolean {
   return f.status !== 'tbd' && f.allowedUses.includes('scoring');
 }
 
+/**
+ * The one matcher for a tag (ADR-026 decision 4). `strength` is the best any usable fact gives
+ * it; `facts` are every usable fact carrying the tag, strongest first, bank order within a
+ * strength (a stable sort). Scoring reads only `strength`; coverage and the composer read `facts`.
+ */
+export function matchTag<F extends Fact>(key: string, bank: readonly F[]): { strength: number; facts: F[] } {
+  const facts = bank.filter((f) => usable(f) && f.tags.includes(key)).sort((a, b) => STRENGTH[b.kind] - STRENGTH[a.kind]);
+  return { strength: facts.length ? STRENGTH[facts[0]!.kind] : 0, facts };
+}
+
 function bestStrength(key: string, bank: readonly Fact[]): number {
-  let best = 0;
-  for (const f of bank) {
-    if (usable(f) && f.tags.includes(key)) best = Math.max(best, STRENGTH[f.kind]);
-  }
-  return best;
+  return matchTag(key, bank).strength;
 }
 
 export type Coverage = 'covered' | 'stretch' | 'missing';
@@ -33,11 +39,15 @@ export type Coverage = 'covered' | 'stretch' | 'missing';
  * How well the fact bank backs one requirement tag. The strip in the app shows
  * this, and the stack part scores from the same strength, so they cannot disagree:
  * production or project work covers it, a lab or work in progress is a stretch.
+ * `facts` are the usable facts that reach that coverage, strongest first (the composer cites
+ * from them, so a next-best fact can stand in for a used one): a covered tag takes project or
+ * production facts, a stretch takes every usable fact, a missing tag none.
  */
-export function coverageOf(key: string, bank: readonly Fact[]): { coverage: Coverage; strength: number } {
-  const strength = bestStrength(key, bank);
+export function coverageOf<F extends Fact>(key: string, bank: readonly F[]): { coverage: Coverage; strength: number; facts: F[] } {
+  const { strength, facts } = matchTag(key, bank);
   const coverage: Coverage = strength >= STRENGTH.project ? 'covered' : strength > 0 ? 'stretch' : 'missing';
-  return { coverage, strength };
+  const floor = coverage === 'covered' ? STRENGTH.project : coverage === 'stretch' ? 1 : Number.POSITIVE_INFINITY;
+  return { coverage, strength, facts: facts.filter((f) => STRENGTH[f.kind] >= floor) };
 }
 
 export function stackPart(

@@ -157,18 +157,39 @@ export interface StripItem {
 
 const RANK: Record<Coverage, number> = { covered: 2, stretch: 1, missing: 0 };
 
+/** A strip item plus the facts behind its coverage (the composer cites from these, ADR-026). */
+export interface SupportedStripItem<F extends Fact = Fact> extends StripItem {
+  /** Facts that produced the item's coverage, deduplicated by id, sorted by id. Empty when missing or unknown. */
+  support: F[];
+}
+
 /**
  * One item per stated requirement, in the posting's order. An item is as covered as
- * its best tag, through the same `coverageOf` the stack part scores with.
+ * its best tag, through the same `coverageOf` the stack part scores with. Its support is
+ * the facts of the tags that reach that coverage.
  */
-export function stripFor(reqs: readonly RequirementInput[], bank: readonly Fact[]): StripItem[] {
+export function stripWithSupport<F extends Fact>(reqs: readonly RequirementInput[], bank: readonly F[]): SupportedStripItem<F>[] {
   return reqs.map((r) => {
     const tags = tagsFor(r.skill);
     let coverage: Coverage | 'unknown' = 'unknown';
+    let found: F[] = [];
     for (const t of tags) {
-      const c = coverageOf(t, bank).coverage;
-      if (coverage === 'unknown' || RANK[c] > RANK[coverage]) coverage = c;
+      const c = coverageOf(t, bank);
+      if (coverage === 'unknown' || RANK[c.coverage] > RANK[coverage]) {
+        coverage = c.coverage;
+        found = [...c.facts];
+      } else if (RANK[c.coverage] === RANK[coverage]) {
+        found.push(...c.facts);
+      }
     }
-    return { skill: r.skill, level: r.level, quote: r.quote, tags, coverage };
+    const byId = new Map<string, F>();
+    for (const f of found) byId.set(f.id, f);
+    const support = [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    return { skill: r.skill, level: r.level, quote: r.quote, tags, coverage, support };
   });
+}
+
+/** The strip the decide card and the fit route return: `stripWithSupport` without the facts. */
+export function stripFor(reqs: readonly RequirementInput[], bank: readonly Fact[]): StripItem[] {
+  return stripWithSupport(reqs, bank).map(({ support: _support, ...item }) => item);
 }
