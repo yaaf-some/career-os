@@ -40,7 +40,9 @@
 
   // Discovery (ADR-025): a daily enqueue, then one claimed board scan every 15 minutes.
   // The cron strings must match DAILY_CRON and FREQUENT_CRON in worker/src/discovery/index.ts.
-  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *"] },
+  // The third reads job-alert emails (MAIL_CRON in worker/src/mail/inbound.ts), in its own
+  // invocation so it never shares the discovery tick's D1 query budget.
+  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "7,22,37,52 * * * *"] },
 
   // Secrets (never in this file): ACCESS_TEAM_DOMAIN, ACCESS_AUD, ALLOWED_EMAIL.
   // Set with `wrangler secret put <NAME>`; see docs/runbooks/secrets.md.

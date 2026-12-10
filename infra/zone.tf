@@ -48,17 +48,9 @@ resource "cloudflare_zone_dnssec" "zone" {
   status  = "active"
 }
 
-# This domain sends no mail. Say so, so nobody can spoof it: a null SPF record
-# and a reject DMARC policy. Change both if Email Routing or sending is added.
-resource "cloudflare_dns_record" "spf_null" {
-  zone_id = var.zone_id
-  name    = "@"
-  type    = "TXT"
-  ttl     = 3600
-  content = "\"v=spf1 -all\""
-  comment = "career-os: apex sends no mail"
-}
-
+# This domain sends no mail of its own. A reject DMARC policy says so, so nobody
+# can spoof it. The apex SPF record is Email Routing's own (email.tf, 2026-12-10);
+# the null SPF record that stood here until then would have been a second one.
 resource "cloudflare_dns_record" "dmarc_reject" {
   zone_id = var.zone_id
   name    = "_dmarc"

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   runDiscoveryTick: vi.fn(),
   runExtraction: vi.fn(),
   runScoring: vi.fn(),
+  runMailTick: vi.fn(),
 }));
 vi.mock('../src/scoring/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/scoring/run')>()),
@@ -16,9 +17,16 @@ vi.mock('../src/discovery', async (importOriginal) => ({
   runDiscoveryTick: mocks.runDiscoveryTick,
 }));
 vi.mock('../src/extract/run', () => ({ runExtraction: mocks.runExtraction }));
+vi.mock('../src/mail/inbound', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/mail/inbound')>()),
+  runMailTick: mocks.runMailTick,
+}));
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import worker from '../src/index';
 import { DAILY_CRON, FREQUENT_CRON } from '../src/discovery';
+import { MAIL_CRON } from '../src/mail/inbound';
 
 type Scheduled = NonNullable<typeof worker.scheduled>;
 
@@ -77,5 +85,20 @@ describe('the scheduled export', () => {
     expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
     const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(logged).toEqual([JSON.stringify({ event: 'scheduled_task_failed', task: 'extraction' })]);
+  });
+
+  it('on the mail cron runs only the mail tick: no discovery, extraction or scoring in that invocation', async () => {
+    mocks.runMailTick.mockReset().mockResolvedValue({ step: 'idle' });
+    await fire(MAIL_CRON);
+    expect(mocks.runMailTick).toHaveBeenCalledTimes(1);
+    expect(mocks.runDiscoveryTick).not.toHaveBeenCalled();
+    expect(mocks.runExtraction).not.toHaveBeenCalled();
+    expect(mocks.runScoring).not.toHaveBeenCalled();
+  });
+
+  it('the three cron strings in wrangler.jsonc are the ones the code checks', () => {
+    const config = readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8');
+    const crons = /"crons":\s*\[([^\]]*)\]/.exec(config)?.[1];
+    expect(JSON.parse(`[${crons}]`)).toEqual([DAILY_CRON, FREQUENT_CRON, MAIL_CRON]);
   });
 });

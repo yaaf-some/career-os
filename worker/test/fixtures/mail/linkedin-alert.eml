@@ -1,0 +1,37 @@
+From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: jobs@career.example.com
+Subject: "platform engineer": Example Cloud and 2 more
+Date: Thu, 10 Dec 2026 15:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset="UTF-8"
+
+Platform Engineer
+Example Cloud
+Los Angeles, CA
+View job: https://www.linkedin.com/comm/jobs/view/4100000001/?trackingId=abc
+
+--b1
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><table>
+<tr><td><a href=3D"https://www.linkedin.com/comm/jobs/view/4100000001/?track=
+ingId=3Dabc&amp;refId=3Dx"><img src=3D"https://media.example.com/logo1.png" =
+alt=3D""></a></td>
+<td><a href=3D"https://www.linkedin.com/comm/jobs/view/4100000001/?trackingId=
+=3Dabc">Platform Engineer</a>
+<p>Example Cloud &middot; Los Angeles, CA (Hybrid)</p>
+<p>Actively recruiting</p></td></tr>
+<tr><td><a href=3D"https://www.linkedin.com/comm/jobs/view/solutions-engineer=
+-at-example-labs-4100000002?refId=3Dy">Solutions Engineer</a>
+<p>Example Labs &middot; United States (Remote)</p>
+<a href=3D"https://www.linkedin.com/comm/jobs/view/4100000002/">View job</a><=
+/td></tr>
+<tr><td><a href=3D"https://www.linkedin.com/comm/jobs/search?keywords=3Dplatf=
+orm">See all jobs</a></td></tr>
+</table></body></html>
+
+--b1--
