@@ -9,6 +9,8 @@
  *   source holds, and a feed list is never complete, so nothing is marked gone from it.
  * - A feed that needs the owner's API keys fails as "not configured" without a fetch until they are set.
  */
+import { matchAmong } from '../intake/match';
+import { normCompany } from '../intake/normalize';
 import { canonicalKey } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
@@ -42,6 +44,9 @@ async function loadConfig(db: D1Database): Promise<ProfileConfig | null> {
     return null;
   }
 }
+
+/** Rows read for the company-and-title dedupe in one scan. */
+const SAME_COMPANY_ROWS = 2000;
 
 type Work = { kind: 'new' | 'changed'; posting: FeedPosting; key: string; hash: string; jobId: string | null };
 
@@ -143,6 +148,29 @@ export async function processFeedTask(
     .all<{ id: string; key: string; sourceType: string; sourceId: string | null; contentHash: string | null }>();
   const byKey = new Map(existingRows.map((r) => [r.key, r]));
 
+  // Cross-source dedupe (intake/match.ts): one read of the jobs at these companies, narrowed in
+  // SQL by each company's longest word, then matched whole in code by matchAmong.
+  const companyWords = [
+    ...new Set(
+      candidates
+        .filter((p) => !byKey.has(canonicalKey(p.url)))
+        .map((p) => normCompany(p.company).split(' ').sort((a, b) => b.length - a.length)[0] ?? '')
+        .filter((w) => w.length >= 2),
+    ),
+  ];
+  const sameCompanyRows =
+    companyWords.length === 0
+      ? []
+      : ((
+          await db
+            .prepare(
+              `SELECT DISTINCT j.id, j.company, j.title, j.location FROM jobs j, json_each(?) w
+               WHERE instr(lower(j.company), w.value) > 0 LIMIT ${SAME_COMPANY_ROWS}`,
+            )
+            .bind(JSON.stringify(companyWords))
+            .all<{ id: string; company: string; title: string; location: string | null }>()
+        ).results ?? []);
+
   const seen = new Set<string>();
   const work: Work[] = [];
   let remaining = false;
@@ -156,6 +184,12 @@ export async function processFeedTask(
     const existing = byKey.get(key);
     const hash = await contentHash(posting.externalId, posting.changeKey);
     let kind: Work['kind'] = 'new';
+    if (!existing && matchAmong(posting, sameCompanyRows) !== null) {
+      // The same job is already here from another source (the employer's board, the owner).
+      // A 'similar' match is skipped too: a feed never adds what might be a duplicate.
+      filtered++;
+      continue;
+    }
     if (existing) {
       // Only this feed's own row is ever updated; the owner's and other sources' rows are left alone.
       if (existing.sourceType !== 'discovery' || existing.sourceId !== gate.sourceId || existing.contentHash === hash) {

@@ -227,6 +227,19 @@ describe('feed scans through the discovery queue (mocked fetch)', () => {
     expect(jobs().map((j) => j.company)).toEqual(['Example Two', 'Example Pay']);
   });
 
+  it('skips a feed posting that is the same job already saved from the employer board', async () => {
+    const { d1, db, env, jobs } = setup('remoteok');
+    d1.sqlite
+      .prepare(
+        "INSERT INTO jobs (id, canonical_key, url, company, title, location, source_type) VALUES ('gh', 'boards.greenhouse.io/example-cloud/jobs/1', 'https://boards.greenhouse.io/example-cloud/jobs/1', 'Example Cloud, Inc.', 'Sr. Platform Engineer', 'United States', 'ats_board')",
+      )
+      .run();
+    await requestScan(db, { now: NOW });
+    const outcome = await runDiscoveryTick(env, FREQUENT_CRON, NOW, mockFetch(() => json(fixture('remoteok.json'))));
+    expect(outcome).toMatchObject({ inserted: 0, filtered: 2 });
+    expect(jobs().map((j) => j.source_type)).toEqual(['ats_board']);
+  });
+
   it('a feed never overwrites a job the owner added by hand', async () => {
     const { d1, db, env, jobs } = setup('remoteok');
     d1.sqlite
