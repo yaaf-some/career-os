@@ -91,9 +91,9 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - name: Install WebKit (the version pinned by package-lock.json)
-        run: npx playwright install --with-deps webkit
-      - name: Run the WebKit suite against the demo build
+      - name: Install WebKit and Chromium (the version pinned by package-lock.json)
+        run: npx playwright install --with-deps webkit chromium
+      - name: Run the WebKit and Chromium suite against the demo build
         run: npm run e2e -- --trace off
 
   infra:
