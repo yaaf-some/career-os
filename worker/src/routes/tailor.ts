@@ -5,6 +5,7 @@ import { auditStatement } from '../lib/audit';
 import { HttpError, newId, nowIso, parseBody } from '../lib/http';
 import { checkDraft } from '../tailor/check';
 import { compose } from '../tailor/compose';
+import { composePrep } from '../tailor/prep';
 import { parseTemplate } from '../tailor/template';
 import * as store from '../tailor/store';
 import type { StoredDraft, DraftRow } from '../tailor/store';
@@ -188,6 +189,18 @@ tailor.post('/jobs/:id/draft', async (c) => {
   const row = await store.draftById(db, draftId);
   if (!row) throw new HttpError(503, 'the draft was not stored, try again', 'NOT_STORED');
   return c.json(draftView(row));
+});
+
+/**
+ * Interview prep (ADR-028): each stated requirement with the verified facts to talk about, and
+ * what to prepare. Read-only, owner only, nothing stored, no model text.
+ */
+tailor.get('/jobs/:id/prep', async (c) => {
+  const db = c.env.DB;
+  const job = await store.loadJob(db, c.req.param('id'));
+  if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+  const [requirements, bank] = await Promise.all([store.loadRequirements(db, job.id), store.loadBank(db)]);
+  return c.json({ company: job.company, title: job.title, ...composePrep(requirements, bank) });
 });
 
 tailor.get('/jobs/:id/draft', async (c) => {

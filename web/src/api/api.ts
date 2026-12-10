@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob, demoWeek } from './demo';
+import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob, demoPrep, demoWeek } from './demo';
 import { ApiError, request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -325,6 +325,28 @@ export interface Draft {
   frozenAt: string | null;
 }
 
+/** One fact to talk about: the owner's own statement, copied byte for byte. */
+export interface PrepFact {
+  factId: string;
+  versionId: string;
+  statement: string;
+}
+
+/** One requirement in the interview prep (ADR-028). `quote` is posting text: shown as text only. */
+export interface PrepItem extends DraftRequirement {
+  state: 'talk' | 'near' | 'prepare';
+  why: 'missing' | 'unknown' | 'unverified' | null;
+  facts: PrepFact[];
+}
+
+/** `GET /api/jobs/:id/prep`. */
+export interface Prep {
+  company: string;
+  title: string;
+  items: PrepItem[];
+  counts: { talk: number; near: number; prepare: number };
+}
+
 /** One section of the owner's CV (ADR-027): its key, the facts that may go in it in order, and its limit. */
 export interface CvSection {
   key: string;
@@ -449,6 +471,9 @@ export const api = {
           if (e instanceof ApiError && e.status === 404) return null;
           throw e;
         }),
+  /** The interview prep for a job: each requirement with the facts to talk about and what to prepare. */
+  prep: (jobId: string): Promise<Prep> =>
+    demo() ? Promise.resolve(demoPrep(jobId)) : request<Prep>(`/api/jobs/${encodeURIComponent(jobId)}/prep`),
   /** Writes a cover note from the owner's two paragraphs. A new note replaces the job's unsent one. */
   composeDraft: (jobId: string, input: DraftInput): Promise<Draft> =>
     demo()
@@ -502,6 +527,7 @@ export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.templates() });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.settings() });
 export const useDraft = (jobId: string) => useQuery({ queryKey: ['draft', jobId], queryFn: () => api.draft(jobId) });
+export const usePrep = (jobId: string) => useQuery({ queryKey: ['prep', jobId], queryFn: () => api.prep(jobId) });
 export const useCvTemplates = () => useQuery({ queryKey: ['cv-templates'], queryFn: () => api.cvTemplates() });
 export const useCvSettings = () => useQuery({ queryKey: ['cv-settings'], queryFn: () => api.cvSettings() });
 export const useCv = (jobId: string) => useQuery({ queryKey: ['cv', jobId], queryFn: () => api.cv(jobId) });

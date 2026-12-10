@@ -36,7 +36,7 @@ function serviceRole(map: string | undefined, clientId: string): Role | null {
  * Owner-only reads that sit under /api: tailoring (ADR-026) is the owner's own writing, so the
  * operator's blanket read of /api does not reach it.
  */
-const OWNER_ONLY_PATHS: readonly RegExp[] = [/^\/api\/tailor(\/|$)/, /^\/api\/jobs\/[^/]+\/draft(\/|$)/, /^\/api\/jobs\/[^/]+\/cv(\/|$)/];
+const OWNER_ONLY_PATHS: readonly RegExp[] = [/^\/api\/tailor(\/|$)/, /^\/api\/jobs\/[^/]+\/draft(\/|$)/, /^\/api\/jobs\/[^/]+\/cv(\/|$)/, /^\/api\/jobs\/[^/]+\/prep(\/|$)/];
 
 /**
  * What a service token may reach. The owner reaches everything. The widget reads

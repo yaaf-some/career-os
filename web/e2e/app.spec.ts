@@ -169,6 +169,21 @@ test.describe('Search board', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('an interviewing job shows its interview prep, fits the screen and passes axe', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Site Reliability Engineer/ }).click();
+    const sheet = page.getByRole('dialog');
+    const prep = sheet.getByRole('region', { name: 'Interview prep' });
+    await expect(prep).toBeVisible();
+    await expect(prep).toContainText('1 to talk about, 1 close, 1 to prepare.');
+    await expect(prep).toContainText('Ran a Kubernetes cluster for a sample service');
+    await expect(prep).toContainText('nothing in your facts yet');
+    await expect(prep.getByRole('button', { name: 'Copy prep' })).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
   test('passes axe', async ({ page }) => {
     await page.goto('/search');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

@@ -1,7 +1,7 @@
 /** The board's row sheet: what it shows, what each action writes, undo, a failed write, and focus back to the row. */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type Draft, type JobFit, type Template } from '@/api/api';
+import { api, type Draft, type JobFit, type Prep, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { outcomesFor } from '@/app/RowSheet';
 import { EMPTY_TRACKER, job, openApp } from './harness';
@@ -256,5 +256,63 @@ describe('row sheet', () => {
     const row = screen.getByRole('button', { name: /Platform Engineer/ });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+});
+
+describe('interview prep on the row sheet', () => {
+  const PREP: Prep = {
+    company: 'Example Cloud',
+    title: 'Site Reliability Engineer',
+    counts: { talk: 1, near: 0, prepare: 1 },
+    items: [
+      {
+        skill: 'Linux',
+        level: 'must',
+        quote: 'Linux administration',
+        state: 'talk',
+        why: null,
+        facts: [{ factId: 'f1', versionId: 'v1', statement: 'Ran Linux servers for a staging stack' }],
+      },
+      { skill: 'Helm', level: 'nice', quote: 'Helm charts', state: 'prepare', why: 'missing', facts: [] },
+    ],
+  };
+
+  it('shows the prep for an interviewing job: facts to talk about and what to prepare', async () => {
+    vi.spyOn(api, 'prep').mockResolvedValue(PREP);
+    await openApp('/search', { jobs: list(job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'interviewing' })) });
+    await openRow('Site Reliability Engineer');
+    const region = await screen.findByRole('region', { name: 'Interview prep' });
+    expect(region.textContent).toContain('1 to talk about, 0 close, 1 to prepare.');
+    expect(region.textContent).toContain('Ran Linux servers for a staging stack');
+    expect(region.textContent).toContain('The posting says: Helm charts');
+    expect(region.textContent).toContain('nothing in your facts yet');
+  });
+
+  it('copies the prep as plain text', async () => {
+    vi.spyOn(api, 'prep').mockResolvedValue(PREP);
+    const write = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } });
+    await openApp('/search', { jobs: list(job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'interviewing' })) });
+    await openRow('Site Reliability Engineer');
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy prep' }));
+    await waitFor(() => expect(write).toHaveBeenCalled());
+    const text = write.mock.calls[0]![0] as string;
+    expect(text).toContain('Talk about\nLinux (must have): "Linux administration"\n- Ran Linux servers for a staging stack');
+    expect(text).toContain('Prepare\nHelm (nice to have): "Helm charts"\n- nothing in your facts yet');
+  });
+
+  it('is absent before an interview is near, and once closed', async () => {
+    const prep = vi.spyOn(api, 'prep').mockResolvedValue(PREP);
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'applied' })) });
+    await openRow('Cloud Engineer');
+    expect(screen.queryByRole('region', { name: 'Interview prep' })).toBeNull();
+    expect(prep).not.toHaveBeenCalled();
+  });
+
+  it('says when the posting has no requirements', async () => {
+    vi.spyOn(api, 'prep').mockResolvedValue({ ...PREP, items: [], counts: { talk: 0, near: 0, prepare: 0 } });
+    await openApp('/search', { jobs: list(job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'recruiter' })) });
+    await openRow('Site Reliability Engineer');
+    expect((await screen.findByRole('region', { name: 'Interview prep' })).textContent).toContain('No requirements were read');
   });
 });
