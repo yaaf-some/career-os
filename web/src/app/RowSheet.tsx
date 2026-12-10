@@ -73,7 +73,7 @@ interface Done {
 
 /**
  * The board's row sheet: one job, its fit, its posting text and the actions its state allows.
- * Mounted with a `key` per job, so its state starts fresh each time a row opens. The list, the
+ * Mounted with a `key` per job (kept through the close, so the sheet can slide away), so its state starts fresh for each job. The list, the
  * tracker and Today refetch after each write, so the actions follow the job's new state.
  */
 export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => void }) {
