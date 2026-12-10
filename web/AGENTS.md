@@ -9,7 +9,7 @@ Run from `web/`:
 - `npm ci --no-audit --no-fund`
 - `npm run typecheck`
 - `npm test` (vitest)
-- `npm run e2e` (Playwright, WebKit at two iPhone sizes, against a `VITE_DEMO_MODE=true` build it makes itself in `dist-demo/`; needs WebKit installed with `npx playwright install webkit`; CI job `e2e`)
+- `npm run e2e` (Playwright, WebKit at two iPhone sizes plus Chromium at Pixel 7 and desktop sizes, against a `VITE_DEMO_MODE=true` build it makes itself in `dist-demo/`; needs `npx playwright install webkit chromium`; CI job `e2e`)
 - `npm run build`
 
 Source: `.github/workflows/ci.yml`, the `web` job.
@@ -21,7 +21,7 @@ Source: `.github/workflows/ci.yml`, the `web` job.
 - `app/`: the app, phone first: the shell, the You sheet, the accent, the briefing (`Today.tsx`, `briefing.ts`), the session (`Session.tsx`, the batch in `queue.ts`, the requirement strip in `Strip.tsx`), the board (`Search.tsx`, `board.ts`, the row sheet in `RowSheet.tsx`), the fact bank inside the You sheet (`YouFacts.tsx`, `facts.ts`) and adding a job (`AddJob.tsx`), and the cover note on the send step (`CoverNote.tsx`, with the plain line for each refusal code in `refusals.ts`), and the cover-note page in You (`CoverNoteSettings.tsx`: the three templates and the settings, with the limits and helpers in `coverSettings.ts`). Its styles are `app/app.css` (the reset, the tokens, the twelve accents), scoped to `.app`. Direction and next steps: `../docs/design/handoff.md`.
 - `api/`: `request.ts` (one way to call the Worker: the client header, `ApiError`), `api.ts` (the Worker's response types, the calls, the query hooks), `demo.ts` (fixed data, used only in `VITE_DEMO_MODE=true` builds).
 - `__tests__/`: vitest suites. `harness.tsx` opens the app with the API answered from test data.
-- `e2e/` (`web/e2e/`, outside `src/`): Playwright specs (`app.spec.ts`) and helpers (`fixtures.ts`: fails on console errors, axe, overflow, target size). `playwright.config.ts` pins WebKit only. `@playwright/test` is pinned exactly and `playwright-core` is overridden to match, because the cloud image's WebKit build matches Playwright 1.63; bump both together with the setup script.
+- `e2e/` (`web/e2e/`, outside `src/`): Playwright specs (`app.spec.ts`) and helpers (`fixtures.ts`: fails on console errors, axe, overflow, target size). `playwright.config.ts` runs two WebKit and two Chromium projects. `@playwright/test` is pinned exactly and `playwright-core` is overridden to match, because the cloud image's WebKit build matches Playwright 1.63; bump both together with the setup script.
 
 ## Watch out for
 

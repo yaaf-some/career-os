@@ -10,7 +10,7 @@
 import type { Env } from '../env';
 import { newId, nowIso } from '../lib/http';
 import { screenPosting } from '../guard/screen';
-import { EXTRACT_MODEL, estimateTokens, runJsonTask, type AiBinding } from './ai';
+import { EXTRACT_MODEL, EXTRACT_REASONING_EFFORT, estimateTokens, runJsonTask, type AiBinding } from './ai';
 import { indexText, verifyQuote, type IndexedText } from './quotes';
 import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply, type RequirementItem } from './requirements';
 import { EXTRACT_ENGINE_VERSION, classifyRoleFamily, extractSignals } from './signals';
@@ -35,7 +35,7 @@ export const MAX_AI_CALLS_PER_RUN = 4;
 /** Postings per invocation (ADR-025 5c). */
 export const MAX_JOBS_PER_RUN = 20;
 /** One retry on malformed or truncated output, then fail (docs/trust.md section 3). */
-const MAX_ATTEMPTS = 2;
+export const MAX_ATTEMPTS = 2;
 
 /** `model_unavailable`: no call got an answer (an outage, a retired model, the day's free allowance used up). */
 export type StopReason = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable';
@@ -299,7 +299,7 @@ async function requirementsForJob(
       system: prompt.system,
       user: prompt.user,
       maxTokens: MAX_REPLY_TOKENS,
-      reasoningEffort: 'low',
+      reasoningEffort: EXTRACT_REASONING_EFFORT,
     });
     const tokens = res.inputTokens + res.outputTokens;
     const neurons = Math.ceil(res.neurons ?? 0);
