@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <title>We Work Remotely: DevOps and Sysadmin Jobs</title>
+    <link>https://weworkremotely.com/categories/remote-devops-sysadmin-jobs</link>
+    <item>
+      <title>Example Ops: Cloud Engineer</title>
+      <region>Anywhere in the World</region>
+      <category>DevOps and Sysadmin</category>
+      <type>Full-Time</type>
+      <description>&lt;p&gt;Automate &amp;amp; scale Example Ops.&lt;/p&gt;</description>
+      <pubDate>Tue, 08 Dec 2026 10:00:00 +0000</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/example-ops-cloud-engineer</guid>
+      <link>https://weworkremotely.com/remote-jobs/example-ops-cloud-engineer</link>
+    </item>
+    <item>
+      <title><![CDATA[Example Help: Technical Support Engineer]]></title>
+      <region>USA Only</region>
+      <description><![CDATA[<p>Answer tickets for Example Help.</p>]]></description>
+      <pubDate>Mon, 07 Dec 2026 10:00:00 +0000</pubDate>
+      <link>https://weworkremotely.com/remote-jobs/example-help-technical-support-engineer</link>
+    </item>
+    <item>
+      <title>No company separator here</title>
+      <link>https://weworkremotely.com/remote-jobs/broken</link>
+    </item>
+  </channel>
+</rss>

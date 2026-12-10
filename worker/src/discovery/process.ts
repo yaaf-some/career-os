@@ -8,6 +8,8 @@ import { canonicalKey, hostLabel } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
 import { ADAPTERS, isProvider, isValidBoard, type Adapter, type Posting, type Provider } from './adapters';
+import { processFeedTask } from './feedProcess';
+import { isFeedProvider, type FeedSecrets } from './feeds';
 import { getJson, type Fetcher, type FetchOutcome } from './client';
 import { MAX_ATTEMPTS, gateFor, type ClaimedTask, type Gate } from './queue';
 
@@ -18,8 +20,8 @@ import { MAX_ATTEMPTS, gateFor, type ClaimedTask, type Gate } from './queue';
  */
 export const MAX_POSTINGS_PER_TICK = 16;
 export const MAX_DETAIL_FETCHES = 40;
-const RETRY_BASE_MS = 15 * 60 * 1000;
-const CONTINUE_DELAY_MS = 2 * 60 * 1000;
+export const RETRY_BASE_MS = 15 * 60 * 1000;
+export const CONTINUE_DELAY_MS = 2 * 60 * 1000;
 
 export interface TaskOutcome {
   status: 'done' | 'partial' | 'requeued' | 'failed';
@@ -31,7 +33,7 @@ export interface TaskOutcome {
   fetches: number;
 }
 
-const zero = (status: TaskOutcome['status']): TaskOutcome => ({
+export const zero = (status: TaskOutcome['status']): TaskOutcome => ({
   status,
   fetched: 0,
   inserted: 0,
@@ -67,12 +69,12 @@ export function boardFor(gate: Gate, adapter?: Adapter): string | null {
   }
 }
 
-const utcDayAfter = (now: string): string => {
+export const utcDayAfter = (now: string): string => {
   const d = new Date(now);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString();
 };
 
-const later = (now: string, ms: number): string => new Date(Date.parse(now) + ms).toISOString();
+export const later = (now: string, ms: number): string => new Date(Date.parse(now) + ms).toISOString();
 
 interface ExistingJob {
   id: string;
@@ -137,14 +139,14 @@ function reappearedStatements(db: D1Database, ids: string[], now: string): D1Pre
 type Work = { kind: 'new' | 'changed'; posting: Posting; key: string; hash: string; jobId: string | null };
 
 /** The statement that ends a task. Run inside the task's final batch. */
-const finishSql = (db: D1Database, id: string, state: 'done' | 'failed' | 'queued', notBefore: string | null, runId: string | null, now: string) =>
+export const finishSql = (db: D1Database, id: string, state: 'done' | 'failed' | 'queued', notBefore: string | null, runId: string | null, now: string) =>
   db
     .prepare(
       `UPDATE fetch_tasks SET state = ?, lease_expires_at = ?, result_ref = COALESCE(?, result_ref), updated_at = ? WHERE id = ?`,
     )
     .bind(state, notBefore, runId, now, id);
 
-const usageSql = (db: D1Database, day: string, values: Record<string, number>) => {
+export const usageSql = (db: D1Database, day: string, values: Record<string, number>) => {
   const entries = Object.entries(values);
   const placeholders = entries.map(() => '(?, ?, ?)').join(', ');
   const binds = entries.flatMap(([metric, value]) => [day, metric, value]);
@@ -157,7 +159,7 @@ const usageSql = (db: D1Database, day: string, values: Record<string, number>) =
 };
 
 /** A failed fetch: a 429 backs off for the server's Retry-After, a block is terminal, a fault retries with backoff. */
-async function endOnFetchFailure(
+export async function endOnFetchFailure(
   db: D1Database,
   task: ClaimedTask,
   gate: Gate,
@@ -203,8 +205,13 @@ export async function processBoardTask(
   task: ClaimedTask,
   now: string,
   fetcher: Fetcher,
+  secrets: FeedSecrets = {},
 ): Promise<TaskOutcome> {
   const gate = await gateFor(db, task.target);
+  // An aggregator feed (feeds.ts) runs through the same queue and gate, with its own processing.
+  if (gate && isFeedProvider(gate.provider)) {
+    return processFeedTask(db, task, { ...gate, provider: gate.provider }, now, fetcher, secrets);
+  }
   if (!gate || !isProvider(gate.provider)) {
     // Disabled, unclear or forbidden since it was queued: never fetched (ADR-025 section 3).
     await finishSql(db, task.id, 'failed', null, null, now).run();
@@ -242,8 +249,10 @@ export async function processBoardTask(
   if (!list.ok) return endOnFetchFailure(db, task, gate, runId, now, list, fetches);
 
   let postings: Posting[];
+  let listComplete = true;
   try {
     postings = adapter.parseList(list.body);
+    listComplete = adapter.isComplete ? adapter.isComplete(list.body) : true;
   } catch {
     // A shape we do not recognise will not fix itself on retry: fail, record, do not guess.
     await db.batch([
@@ -396,7 +405,8 @@ export async function processBoardTask(
       now,
     ),
   );
-  if (!remaining) statements.push(...(await goneStatements(db, gate.sourceId, keys, now)));
+  // A list cut at a page limit (SmartRecruiters over 100) cannot say a posting is gone.
+  if (!remaining && listComplete) statements.push(...(await goneStatements(db, gate.sourceId, keys, now)));
 
   const status: TaskOutcome['status'] = remaining ? 'requeued' : errored > 0 ? 'partial' : 'done';
   const runStatus = errored > 0 ? 'partial' : 'succeeded';

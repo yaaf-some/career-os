@@ -100,7 +100,7 @@ describe('sources', () => {
     const toggled = await c.patch(`/api/sources/${created.json.id}`, { enabled: false });
     expect(toggled.json.enabled).toBe(false);
     const list = await c.get('/api/sources');
-    expect(list.json.sources).toHaveLength(1);
+    expect(list.json.sources.filter((s: { provider: string }) => s.provider === 'greenhouse')).toHaveLength(1);
     expect(list.json.filtered_audit).toEqual([]);
   });
 

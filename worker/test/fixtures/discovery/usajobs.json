@@ -1,0 +1,32 @@
+{
+  "LanguageCode": "EN",
+  "SearchParameters": {},
+  "SearchResult": {
+    "SearchResultCount": 1,
+    "SearchResultCountAll": 1,
+    "SearchResultItems": [
+      {
+        "MatchedObjectId": "800000001",
+        "MatchedObjectDescriptor": {
+          "PositionID": "EX-26-0001",
+          "PositionTitle": "IT Specialist (SYSADMIN)",
+          "PositionURI": "https://www.usajobs.gov/job/800000001",
+          "PositionLocationDisplay": "Los Angeles, California",
+          "OrganizationName": "Example Federal Agency",
+          "DepartmentName": "Department of Examples",
+          "PositionRemuneration": [{ "MinimumRange": "82000", "MaximumRange": "106000", "RateIntervalCode": "PA" }],
+          "PublicationStartDate": "2026-12-02T00:00:00.0000",
+          "QualificationSummary": "One year of specialized experience.",
+          "UserArea": {
+            "Details": {
+              "JobSummary": "Administer Example systems.",
+              "MajorDuties": ["Patch servers.", "Automate builds."],
+              "RemoteIndicator": false,
+              "TeleworkEligible": true
+            }
+          }
+        }
+      }
+    ]
+  }
+}

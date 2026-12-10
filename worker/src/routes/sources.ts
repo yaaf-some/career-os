@@ -6,7 +6,22 @@ import { requestScan } from '../discovery';
 import { HttpError, newId, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 
-const PROVIDERS = ['greenhouse', 'ashby', 'lever', 'smartrecruiters', 'workable', 'recruitee', 'reddit', 'auto'] as const;
+const PROVIDERS = [
+  'greenhouse',
+  'ashby',
+  'lever',
+  'smartrecruiters',
+  'workable',
+  'recruitee',
+  'remoteok',
+  'remotive',
+  'weworkremotely',
+  'hn_hiring',
+  'adzuna',
+  'usajobs',
+  'reddit',
+  'auto',
+] as const;
 
 const createSchema = z.object({
   company: z.string().trim().min(1).max(200),

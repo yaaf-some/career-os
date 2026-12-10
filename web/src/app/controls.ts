@@ -8,6 +8,12 @@ const PROVIDER_NAMES: Record<string, string> = {
   smartrecruiters: 'SmartRecruiters',
   workable: 'Workable',
   recruitee: 'Recruitee',
+  remoteok: 'Remote OK',
+  remotive: 'Remotive',
+  weworkremotely: 'We Work Remotely',
+  hn_hiring: 'Hacker News hiring',
+  adzuna: 'Adzuna',
+  usajobs: 'USAJOBS',
   reddit: 'Reddit',
   auto: 'Automatic',
 };

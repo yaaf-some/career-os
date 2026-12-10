@@ -1,0 +1,29 @@
+[
+  { "last_updated": 1765360000, "legal": "API Terms of Service: link back to Remote OK and name it as the source." },
+  {
+    "slug": "remote-platform-engineer-example-cloud-100001",
+    "id": "100001",
+    "epoch": 1765180800,
+    "date": "2026-12-08T08:00:00+00:00",
+    "company": "Example Cloud",
+    "position": "Senior Platform Engineer",
+    "tags": ["devops", "kubernetes"],
+    "description": "<p>Run Example Cloud&#39;s Kubernetes fleet.</p>",
+    "location": "United States",
+    "salary_min": 140000,
+    "salary_max": 170000,
+    "apply_url": "https://remoteok.com/remote-jobs/remote-platform-engineer-example-cloud-100001",
+    "url": "https://remoteok.com/remote-jobs/remote-platform-engineer-example-cloud-100001"
+  },
+  {
+    "id": "100002",
+    "date": "2026-12-08T09:00:00+00:00",
+    "company": "Example Ads",
+    "position": "Growth Marketer",
+    "description": "<p>Marketing.</p>",
+    "location": "",
+    "salary_min": 0,
+    "salary_max": 0,
+    "url": "https://remoteok.com/remote-jobs/remote-growth-marketer-example-ads-100002"
+  }
+]

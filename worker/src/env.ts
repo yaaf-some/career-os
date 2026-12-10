@@ -18,6 +18,12 @@ export interface Env {
    * deterministic signals only and leaves the requirements step for later (src/extract/ai.ts).
    */
   AI?: import('./extract/ai').AiBinding;
+  /** Adzuna API app id and key (secrets; optional). Without them the Adzuna feed fetches nothing. */
+  ADZUNA_APP_ID?: string;
+  ADZUNA_APP_KEY?: string;
+  /** USAJOBS API key and the email USAJOBS asks for as the User-Agent (secrets; optional). */
+  USAJOBS_API_KEY?: string;
+  USAJOBS_EMAIL?: string;
 }
 
 export type AppBindings = { Bindings: Env; Variables: { user: string } };

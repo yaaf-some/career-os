@@ -4,6 +4,7 @@
  */
 import type { Env } from '../env';
 import type { Fetcher } from './client';
+import type { FeedSecrets } from './feeds';
 import { processBoardTask, type TaskOutcome } from './process';
 import { claimTasks, enqueueScans, type EnqueueOptions } from './queue';
 
@@ -25,7 +26,7 @@ const defaultFetcher: Fetcher = (url, init) => fetch(url, init);
  * and the 10 ms CPU rule (ADR-025 5c).
  */
 export async function runDiscoveryTick(
-  env: Pick<Env, 'DB'>,
+  env: Pick<Env, 'DB'> & FeedSecrets,
   cron: string,
   now: Date = new Date(),
   fetcher: Fetcher = defaultFetcher,
@@ -38,7 +39,13 @@ export async function runDiscoveryTick(
   }
   const [task] = await claimTasks(env.DB, nowIso, 1);
   if (!task) return null;
-  return processBoardTask(env.DB, task, nowIso, fetcher);
+  const secrets: FeedSecrets = {
+    ADZUNA_APP_ID: env.ADZUNA_APP_ID,
+    ADZUNA_APP_KEY: env.ADZUNA_APP_KEY,
+    USAJOBS_API_KEY: env.USAJOBS_API_KEY,
+    USAJOBS_EMAIL: env.USAJOBS_EMAIL,
+  };
+  return processBoardTask(env.DB, task, nowIso, fetcher, secrets);
 }
 
 /** "Scan now": queue high-priority scans for one source, or for every readable source. */
