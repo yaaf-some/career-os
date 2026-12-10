@@ -12,6 +12,7 @@ import { operator } from './routes/operator';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
 import { sources } from './routes/sources';
+import { tailor } from './routes/tailor';
 import { today } from './routes/today';
 import { tracker } from './routes/tracker';
 import { usage } from './routes/usage';
@@ -76,6 +77,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', usage);
   api.route('/', fit);
   api.route('/', facts);
+  api.route('/', tailor);
   api.route('/', operator);
   api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
   app.route('/api', api);
@@ -85,7 +87,7 @@ export function createApp(options: AppOptions = {}) {
 
   app.onError((err, c) => {
     if (err instanceof HttpError) {
-      return c.json({ error: err.message, code: err.code }, err.status);
+      return c.json({ ...err.detail, error: err.message, code: err.code }, err.status);
     }
     console.error(JSON.stringify({ event: 'unhandled', message: String(err) }));
     return c.json({ error: 'internal error', code: 'INTERNAL' }, 500);

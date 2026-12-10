@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { auditStatement } from '../lib/audit';
 import { HttpError, newId, nowIso, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
+import * as store from '../tailor/store';
 
 const STAGES = ['shortlisted', 'applied', 'recruiter', 'interviewing', 'offer', 'closed'] as const;
 
@@ -99,6 +100,21 @@ tracker.patch('/tracker', async (c) => {
           .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
           .bind(newId(), body.jobId, 'stage', current.stage, body.stage),
       );
+    }
+    // Marking sent (ADR-026 decision 10): an approved cover note is re-checked against D1 first,
+    // and refused (409) if a cited fact changed. On success it is frozen in the same batch.
+    if (body.stage === 'applied' && current.stage !== 'applied') {
+      const draft = await store.currentDraft(db, body.jobId);
+      if (draft?.status === 'approved') {
+        const checked = await store.recheckDraft(db, draft);
+        if (!checked.ok) throw store.recheckError(checked.failure);
+        statements.push(
+          db
+            .prepare("UPDATE tailor_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'")
+            .bind(nowIso(), draft.id),
+          auditStatement(db, c.get('user'), 'tailor.freeze', body.jobId, { draftId: draft.id }),
+        );
+      }
     }
     await db.batch(statements);
   }

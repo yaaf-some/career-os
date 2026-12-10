@@ -33,16 +33,22 @@ function serviceRole(map: string | undefined, clientId: string): Role | null {
 }
 
 /**
+ * Owner-only reads that sit under /api: tailoring (ADR-026) is the owner's own writing, so the
+ * operator's blanket read of /api does not reach it.
+ */
+const OWNER_ONLY_PATHS: readonly RegExp[] = [/^\/api\/tailor(\/|$)/, /^\/api\/jobs\/[^/]+\/draft(\/|$)/];
+
+/**
  * What a service token may reach. The owner reaches everything. The widget reads
- * the briefing only. The operator (a Claude cloud session) reads the API; its
- * writes are listed here one by one as they are built.
+ * the briefing only. The operator (a Claude cloud session) reads the API except the
+ * owner-only paths above; its writes are listed here one by one as they are built.
  */
 export function roleAllows(role: Role, method: string, path: string): boolean {
   if (role === 'owner') return true;
   const read = method === 'GET' || method === 'HEAD';
   if (role === 'widget') return read && (path === '/api/today' || path === '/healthz');
   if (role === 'operator') {
-    if (read) return path.startsWith('/api/') || path === '/healthz';
+    if (read) return (path.startsWith('/api/') && !OWNER_ONLY_PATHS.some((re) => re.test(path))) || path === '/healthz';
     // Its one write: hand back a posting's requirements, which the Worker checks (routes/operator.ts).
     return method === 'POST' && path === '/api/operator/requirements';
   }

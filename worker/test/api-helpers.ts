@@ -5,7 +5,7 @@ import { FakeD1 } from './d1';
 import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
 
 /** An authenticated client for the whole app over a fresh, migrated in-memory database. */
-export async function makeClient(options: { ai?: AiBinding } = {}) {
+export async function makeClient(options: { ai?: AiBinding; serviceClients?: string } = {}) {
   const { getKey, sign } = await makeIssuer();
   const app = createApp({ getKey });
   const d1 = new FakeD1();
@@ -17,20 +17,23 @@ export async function makeClient(options: { ai?: AiBinding } = {}) {
     DB: d1.asD1(),
     ASSETS: { fetch: async () => new Response('spa') } as unknown as Fetcher,
     ...(options.ai ? { AI: options.ai } : {}),
+    ...(options.serviceClients ? { SERVICE_CLIENTS: options.serviceClients } : {}),
   };
 
+  /** `assertion` is the Access JWT to send; the owner's by default. */
   async function call(
     method: string,
     path: string,
     body?: unknown,
     headers: Record<string, string> = {},
+    assertion?: string,
   ): Promise<{ status: number; json: any }> {
     const res = await app.request(
       path,
       {
         method,
         headers: {
-          'cf-access-jwt-assertion': await sign(),
+          'cf-access-jwt-assertion': assertion ?? (await sign()),
           'x-careeros-client': 'web',
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
           ...headers,
@@ -50,6 +53,9 @@ export async function makeClient(options: { ai?: AiBinding } = {}) {
     put: (path: string, body: unknown) => call('PUT', path, body),
     patch: (path: string, body: unknown) => call('PATCH', path, body),
     call,
+    /** A request as a named service token (Access common_name = its client ID), not as the owner. */
+    asService: async (clientId: string, method: string, path: string, body?: unknown) =>
+      call(method, path, body, {}, await sign({ email: undefined, common_name: clientId })),
   };
 }
 

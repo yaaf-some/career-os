@@ -48,7 +48,7 @@ describe('invariant 10: the final checker accepts only what the record accounts 
   it('refuses a dropped bullet', () => {
     const { d, record } = built();
     const lines = d.text.split('\n');
-    const r = checkDraft(lines.filter((l) => !l.startsWith('Wrote Terraform')).join('\n'), record);
+    const r = checkDraft(lines.filter((l) => !l.startsWith('- Wrote Terraform')).join('\n'), record);
     expect(r.ok).toBe(false);
   });
 
@@ -104,12 +104,12 @@ describe('invariant 10: the final checker accepts only what the record accounts 
   it('accepts a fact statement that contains slot syntax, because it is literal text', () => {
     const statement = 'Ran {{company}} containers';
     const record: DraftRecord = {
-      template: { id: 'x', version: 1, text: 'Hi {{company}}.\n{{bullets}}' },
+      template: { id: 'x', version: 1, text: 'Hi {{company}}.\n- {{bullets}}' },
       slots: { company: 'Example Co' },
       cited: [{ factId: 'f-x', versionId: 'v-x', statement }],
     };
-    expect(checkDraft('Hi Example Co.\n' + statement, record).ok).toBe(true);
+    expect(checkDraft('Hi Example Co.\n- ' + statement, record).ok).toBe(true);
     // Its text is not re-expanded: a version where the statement is replaced by a company name is refused.
-    expect(checkDraft('Hi Example Co.\nRan Example Co containers', record).ok).toBe(false);
+    expect(checkDraft('Hi Example Co.\n- Ran Example Co containers', record).ok).toBe(false);
   });
 });
