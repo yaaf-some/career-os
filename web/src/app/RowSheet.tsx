@@ -105,7 +105,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
         <>
           <p className="sheet-co">{job.company}</p>
           {where && <p className="where">{where}</p>}
-          {fit.data && <FitBlock fit={fit.data} />}
+          {fit.data && <FitBlock fit={fit.data} jobId={job.id} />}
           {detail.isPending && (
             <p className="read" role="status">
               Loading the posting.
