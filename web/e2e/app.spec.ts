@@ -58,9 +58,28 @@ test.describe('Session: decide, undo, finish', () => {
 
   test('the posting link is clear of the action dock at the top of the card', async ({ page }) => {
     await page.goto('/session');
+    // The readout keeps its full height, so on a small phone the link can start below the fold: scroll to it, as a thumb would.
+    await page.getByRole('link', { name: 'Open the posting' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const link = await page.getByRole('link', { name: 'Open the posting' }).boundingBox();
     const dock = await page.getByRole('button', { name: 'Pass' }).boundingBox();
     expect(link && dock && link.y + link.height <= dock.y).toBe(true);
+  });
+
+  test('the strip stays put whether the fact runs one line or many', async ({ page }) => {
+    await page.goto('/session');
+    const bar = page.getByRole('button', { name: /^Kubernetes: covered/ });
+    await bar.focus();
+    await page.keyboard.press('Enter');
+    const quote = page.locator('.readout .quote');
+    const stripY = async () => (await page.locator('.strip').boundingBox())?.y ?? -1;
+    await quote.evaluate((el) => (el.textContent = '\u201cShort.\u201d'));
+    const one = await stripY();
+    await quote.evaluate((el) => (el.textContent = Array(5).fill('A line of the posting that is long enough to wrap onto more than one line here.').join(' ')));
+    const five = await stripY();
+    await quote.evaluate((el) => (el.textContent = Array(60).fill('Far too long for the card to hold.').join(' ')));
+    const many = await stripY();
+    expect(five).toBe(one);
+    expect(many).toBe(one);
   });
 
   test('works from the keyboard, with no swipe or drag', async ({ page }) => {

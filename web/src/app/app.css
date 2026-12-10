@@ -410,13 +410,17 @@ dialog { padding: 0; }
 .app .overrule { display: block; margin-top: 0.25rem; }
 .app .overrule:disabled, .app .overruled .link:disabled { color: var(--soft); text-decoration-color: var(--line); cursor: progress; }
 .app .overruled { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
-/* The readout sits above the bars on a dark panel, sized for three lines so a scrub never shifts the layout. */
+/* The readout sits above the bars on a dark panel, sized in rem (so it follows the text size) for a two-line lead and a
+   five-line quote, with the quote clamped beyond that, so a scrub never shifts the bars or anything below them. */
 .app .readout {
-  margin-top: 0.75rem; min-height: 6.25rem; padding: 0.75rem 1rem; border-radius: 14px;
+  margin-top: 0.75rem; margin-bottom: 0.75rem; height: 11rem; overflow: hidden; padding: 0.75rem 1rem; border-radius: 14px;
   background: var(--ink); color: var(--wash); font-size: 0.9375rem; line-height: 1.4;
 }
 .app .readout b { color: var(--white); }
-.app .readout .quote { display: block; margin-top: 0.25rem; overflow-wrap: anywhere; color: var(--line); }
+.app .readout .quote {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden;
+  margin-top: 0.25rem; overflow-wrap: anywhere; color: var(--line);
+}
 @keyframes grow {
   from { transform: scaleY(0.15); opacity: 0; }
 }
