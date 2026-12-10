@@ -81,8 +81,11 @@ test.describe('Session: decide, undo, finish', () => {
     // The action dock is sticky, so on a long card it covers whatever is near the bottom of the
     // screen until the page is scrolled (axe's target-size rule sees that overlap). Check the card
     // scrolled to its end, where the dock sits below the content. The controls that matter most,
-    // the link and the actions, are clear of it at the top (see the next test).
+    // the link and the actions, are clear of it at the top (see the next test). The posting text
+    // arrives after the card, and it is what makes the card long, so wait for it before scrolling.
+    await expect(page.locator('details.more summary')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => Math.ceil(window.scrollY + window.innerHeight) >= document.body.scrollHeight - 1)).toBe(true);
     expect(await axeViolations(page)).toEqual([]);
   });
 
