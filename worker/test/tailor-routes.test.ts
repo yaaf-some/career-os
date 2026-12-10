@@ -42,7 +42,7 @@ async function seedBank(c: Client) {
 /** A shortlisted job with the two requirements above. Returns its id. */
 async function seedJob(c: Client, opts: { shortlist?: boolean } = {}) {
   urlCounter += 1;
-  const { job } = (await c.post('/api/jobs', { url: `https://example.com/jobs/${urlCounter}`, title: 'Platform Engineer', company: 'Example Co' })).json;
+  const { job } = (await c.post('/api/jobs', { url: `https://example.com/jobs/${urlCounter}`, title: 'Platform Engineer', company: 'Example Co', addAnyway: true })).json;
   if (opts.shortlist !== false) await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   await c.db
     .prepare('INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)')

@@ -49,8 +49,12 @@ export function roleAllows(role: Role, method: string, path: string): boolean {
   if (role === 'widget') return read && (path === '/api/today' || path === '/healthz');
   if (role === 'operator') {
     if (read) return (path.startsWith('/api/') && !OWNER_ONLY_PATHS.some((re) => re.test(path))) || path === '/healthz';
-    // Its one write: hand back a posting's requirements, which the Worker checks (routes/operator.ts).
-    return method === 'POST' && path === '/api/operator/requirements';
+    // Its writes, each checked by the Worker: hand back a posting's requirements (routes/operator.ts),
+    // and hand over jobs a feed found, with the dry check first (routes/intake.ts).
+    return (
+      method === 'POST' &&
+      (path === '/api/operator/requirements' || path === '/api/operator/jobs' || path === '/api/operator/match')
+    );
   }
   return false;
 }

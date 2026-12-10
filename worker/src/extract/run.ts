@@ -85,9 +85,14 @@ const bump = (db: D1Database, day: string, metric: string, n: number) =>
     )
     .bind(day, metric, n);
 
-export async function runExtraction(env: Env, options: { limit?: number } = {}): Promise<ExtractionSummary> {
+export async function runExtraction(
+  env: Env,
+  options: { limit?: number; /** Only these jobs (a job the owner just added). */ jobIds?: string[] } = {},
+): Promise<ExtractionSummary> {
   const requested = Number.isFinite(options.limit) ? Math.trunc(options.limit as number) : MAX_JOBS_PER_RUN;
   const limit = Math.min(MAX_JOBS_PER_RUN, Math.max(1, requested));
+  const only = (options.jobIds ?? []).slice(0, MAX_JOBS_PER_RUN);
+  const onlyClause = only.length ? `AND j.id IN (${only.map(() => '?').join(',')})` : '';
   const db = env.DB;
   const day = nowIso().slice(0, 10);
   const version = EXTRACT_ENGINE_VERSION;
@@ -124,10 +129,11 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
          AND (r.job_id IS NULL OR r.status = 'signals'
               -- A failure under a model since replaced gets one more chance with the current one.
               OR (r.status = 'ai_failed' AND (r.model IS NULL OR r.model <> ?)))
+         ${onlyClause}
        ORDER BY j.created_at, j.id
        LIMIT ?`,
     )
-    .bind(version, EXTRACT_MODEL, limit)
+    .bind(version, EXTRACT_MODEL, ...only, limit)
     .all<Candidate>();
 
   const summary: ExtractionSummary = {

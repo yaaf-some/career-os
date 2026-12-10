@@ -5,7 +5,7 @@ import { FakeD1 } from './d1';
 import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
 
 /** An authenticated client for the whole app over a fresh, migrated in-memory database. */
-export async function makeClient(options: { ai?: AiBinding; serviceClients?: string } = {}) {
+export async function makeClient(options: { ai?: AiBinding; serviceClients?: string; ctx?: ExecutionContext } = {}) {
   const { getKey, sign } = await makeIssuer();
   const app = createApp({ getKey });
   const d1 = new FakeD1();
@@ -41,6 +41,7 @@ export async function makeClient(options: { ai?: AiBinding; serviceClients?: str
         body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       },
       env,
+      options.ctx,
     );
     const text = await res.text();
     return { status: res.status, json: text ? JSON.parse(text) : null };

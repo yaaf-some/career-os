@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { auditStatement } from '../lib/audit';
-import { canonicalKey, hostLabel, parsePostingUrl } from '../lib/canonical';
 import { HttpError, intParam, newId, nowIso, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 import { SCORE_ORDER } from '../scoring/run';
@@ -22,14 +21,6 @@ const MAX_PAGE = 500;
 const VISIBLE_SCAN_MAX = 5000;
 
 const MAX_DESCRIPTION = 20_000;
-
-const quickAddSchema = z.object({
-  url: z.string().min(1).max(2048),
-  title: z.string().trim().min(1).max(300).optional(),
-  company: z.string().trim().min(1).max(200).optional(),
-  location: z.string().trim().min(1).max(200).optional(),
-  description: z.string().max(MAX_DESCRIPTION).optional(),
-});
 
 const descriptionSchema = z.object({ text: z.string().max(MAX_DESCRIPTION) });
 
@@ -70,72 +61,6 @@ jobs.get('/jobs', async (c) => {
   const total = visible.length;
   const page = { results: visible.slice(offset, offset + limit) };
   return c.json({ jobs: page?.results ?? [], total });
-});
-
-jobs.post('/jobs', async (c) => {
-  const body = await parseBody(c, quickAddSchema);
-  const url = parsePostingUrl(body.url);
-  if (!url) throw new HttpError(400, 'url must be a plain http(s) link', 'INVALID_URL');
-  const key = canonicalKey(url);
-  const db = c.env.DB;
-
-  const existing = await db
-    .prepare('SELECT id, jd_text, removed_reason FROM jobs WHERE canonical_key = ?')
-    .bind(key)
-    .first<{ id: string; jd_text: string | null; removed_reason: string | null }>();
-  if (existing) {
-    // Adding a removed job by hand means the owner wants it back.
-    if (existing.removed_reason !== null) {
-      await db.batch(restoreStatements(db, c.get('user'), existing.id, existing.removed_reason, 'add'));
-    }
-    let descriptionResult: 'saved' | 'kept_existing' | null = null;
-    if (body.description !== undefined) {
-      if (existing.jd_text === null || existing.jd_text === '') {
-        await db
-          .prepare('UPDATE jobs SET jd_text = ?, updated_at = ? WHERE id = ?')
-          .bind(body.description, nowIso(), existing.id)
-          .run();
-        descriptionResult = 'saved';
-      } else {
-        descriptionResult = 'kept_existing';
-      }
-    }
-    return c.json({ job: await getJobRecord(db, existing.id), duplicate: true, descriptionResult });
-  }
-
-  const id = newId();
-  const now = nowIso();
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO jobs (id, canonical_key, url, company, title, location, jd_text,
-                           source_type, triage_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'manual', 'pending_triage', ?, ?)`,
-      )
-      .bind(
-        id,
-        key,
-        url.toString(),
-        body.company ?? hostLabel(url),
-        body.title ?? 'Untitled role',
-        body.location ?? null,
-        body.description ?? null,
-        now,
-        now,
-      ),
-    db
-      .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, NULL, ?)')
-      .bind(newId(), id, 'created', 'pending_triage'),
-    auditStatement(db, c.get('user'), 'job.create', id, { source: 'manual' }),
-  ]);
-  return c.json(
-    {
-      job: await getJobRecord(db, id),
-      duplicate: false,
-      descriptionResult: body.description !== undefined ? 'saved' : null,
-    },
-    201,
-  );
 });
 
 jobs.get('/jobs/:id', async (c) => {
@@ -206,7 +131,7 @@ jobs.post('/triage/:id', async (c) => {
 });
 
 /** What puts a removed job back on the lists: the row is untouched otherwise. */
-function restoreStatements(db: D1Database, actor: string, id: string, reason: string, via: 'undo' | 'scan' | 'add') {
+export function restoreStatements(db: D1Database, actor: string, id: string, reason: string, via: 'undo' | 'scan' | 'add') {
   return [
     db.prepare('UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), id),
     db
