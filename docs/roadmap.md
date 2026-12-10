@@ -26,11 +26,11 @@ Division of labour is decided in [ADR-020](adr/ADR-020-automation-first-ai-secon
 Customer-facing roles are a second family with code-extracted signals ([ADR-021](adr/ADR-021-customer-facing-role-family.md)); claims need real artifacts first ([ADR-022](adr/ADR-022-evidence-before-claims.md)).
 
 Slices, each shippable on its own. Calls go through AI Gateway with a D1 kill switch, a daily budget and an audit row per call.
-1. **Extraction and review queue:** Haiku `jd-extract` on Batch via Cron, code scoring (ADR-015), approve and reject queue, golden set of about 20 postings. First measure: structured outputs inside Batch, and whether awaiting I/O counts toward the 10 ms CPU limit.
+1. **Extraction and scoring:** built. Code signals, the posting guard and a title pre-filter run first; then Workers AI (`@cf/openai/gpt-oss-120b`, picked over Haiku and the smaller models by a ten-posting pilot on 2026-12-10) reads the rest on Cron, each requirement kept only if its quote is verbatim; code scores against the fact bank. A Claude session can read the backlog through the operator lane (`docs/runbooks/operator.md`). Still open: a golden set of about 20 postings.
 2. **Tailoring:** Opus, streamed, grounding check (ADR-007), diff view, explicit approval, a second passkey check before anything leaves the app.
 3. **Interview prep and the weekly digest.**
 4. **Claude Code in the loop:** a Claude GitHub Action for PR review, scheduled repo-health tasks. Owner creates the secret and installs the app.
-5. Later, opt-in only: Workers AI as a cheap bulk tier, if measured quality holds on the golden set.
+5. Workers AI as the bulk tier: done for extraction (slice 1). Keep checking its quality on the golden set once it exists.
 
 Collection: feeds first, a browser only as an identified fallback, runners that pull tasks from the Worker, in the cloud or on the owner's machine ([ADR-025](adr/ADR-025-collection-policy-and-runners.md)).
 

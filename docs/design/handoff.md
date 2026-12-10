@@ -36,7 +36,7 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 ## Next steps, in order
 1. **PR 1: the foundation.** Merged.
 2. **PR 2: the briefing.** Merged.
-3. **Switch-over** (planned as PR 6). Done early, see State. The Scriptable widget waits for the owner to approve its Access service token.
+3. **Switch-over** (planned as PR 6). Done early, see State. The Scriptable widget's Access service token exists (2026-12-10, `docs/runbooks/secrets.md`); the widget itself is the next build.
 4. **The board** (Search). Merged.
 5. **The session plus adding a job.** Built (`app/Session.tsx`, `app/queue.ts`, `app/AddJob.tsx`; route `/session`, Start on Today, Add a job on Search). A session is a batch of five (three to decide, one to send, one follow-up, topped up from the rest), fixed when it starts. Decide shows the posting as text (two paragraphs, the rest behind "Read the whole posting") and Pass, Later, Pursue (`POST /api/triage/:id`). Send is "open the posting, then hold to mark sent" (`PATCH /api/tracker`, `stage: applied`, follow-up in seven days), with the "Sent." flood. Follow up copies a plain nudge and moves the follow-up a week on. Undo reverses the last step through the API (restore, back to shortlisted with the old follow-up, the old date); a failed write keeps the step and says why. The finish card counts decided, sent and nudged, and offers another round when more wait. No scores or strip until extraction and the fact bank exist.
 6. **The strip** on the decide card. Built (`app/Strip.tsx`), see the table above.
@@ -48,10 +48,10 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 Each PR: a branch, a draft PR, a green `CI Gate`, a squash merge, the noreply author. Merging to `main` runs Release and deploys, so confirm the previous Release is green before the next merge.
 
 ## Backend work the design is waiting on (owner or a later phase; do not start unprompted)
-Tailoring (the cover-note claims on the send card), the Scriptable widget's service token, the Anthropic key and spend limit.
+Tailoring (the cover-note claims on the send card): the owner picks its model and budget first.
 
 ## Waiting on the owner
-- Owner-only items: the Scriptable widget's Access service token. (DNSSEC needs nothing: Cloudflare Registrar publishes the DS record itself.) (The first login and the backup import are done.)
+- Owner-only items: when the widget lands, put its service token into Scriptable (the token itself was made on 2026-12-10). The touch-feel review on a real iPhone before the milestone sign-off. (DNSSEC needs nothing: Cloudflare Registrar publishes the DS record itself.) (The first login and the backup import are done.)
 
 ## Working rules learned this session
 - Show options as mocks the owner can tap, with a recommendation; the owner decides direction, the agent decides craft.
