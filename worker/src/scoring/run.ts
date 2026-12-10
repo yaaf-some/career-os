@@ -53,6 +53,14 @@ function parseList(json: string): string[] {
   }
 }
 
+/**
+ * The skill tags a fact carries: the stored tags plus whatever the current vocabulary finds in
+ * its statement, deduped and sorted. The scorer and the facts screen both read tags through here.
+ */
+export function factTags(tagsJson: string, statement: string): string[] {
+  return [...new Set([...parseList(tagsJson), ...tagsFor(statement)])].sort();
+}
+
 /** The newest config and the current, unretired facts. Null parts mean "not loaded yet". */
 export async function loadProfile(db: D1Database): Promise<{ profile: LoadedProfile | null; stoppedFor: ScoringSummary['stoppedFor'] }> {
   const [cfgRes, factRes] = await db.batch([
@@ -85,7 +93,7 @@ export async function loadProfile(db: D1Database): Promise<{ profile: LoadedProf
   // already rescores everything.
   const bank: Fact[] = rows.map((r) => ({
     id: r.id,
-    tags: [...new Set([...parseList(r.tags), ...tagsFor(r.statement)])].sort(),
+    tags: factTags(r.tags, r.statement),
     kind: r.kind,
     status: r.status,
     allowedUses: parseList(r.uses),

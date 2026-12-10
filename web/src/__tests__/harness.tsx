@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import {
   api,
   type Application,
+  type FactList,
   type Job,
   type JobDetail,
   type JobFit,
@@ -90,7 +91,12 @@ interface Data {
   policyError?: Error;
   usage?: Usage | Promise<Usage>;
   usageError?: Error;
+  /** You: your facts. Default: no facts (the count line reads "No facts yet."). */
+  facts?: FactList | Promise<FactList>;
+  factsError?: Error;
 }
+
+export const EMPTY_FACTS: FactList = { facts: [], total: 0, counts: { production: 0, project: 0, lab: 0, wip: 0 }, untagged: 0 };
 
 /** The policy as it ships: every provider off, its terms not yet read. */
 export const SHIPPED_POLICY: Policy = {
@@ -134,6 +140,8 @@ export async function openApp(href: string, data: Data = {}) {
   if (data.policyError) policy.mockRejectedValueOnce(data.policyError);
   const usage = vi.spyOn(api, 'usage').mockImplementation(() => Promise.resolve(data.usage ?? EMPTY_USAGE));
   if (data.usageError) usage.mockRejectedValueOnce(data.usageError);
+  const facts = vi.spyOn(api, 'facts').mockImplementation(() => Promise.resolve(data.facts ?? EMPTY_FACTS));
+  if (data.factsError) facts.mockRejectedValueOnce(data.factsError);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
@@ -142,5 +150,5 @@ export async function openApp(href: string, data: Data = {}) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router, today, tracker, jobs, sources, policy, usage };
+  return { router, today, tracker, jobs, sources, policy, usage, facts };
 }

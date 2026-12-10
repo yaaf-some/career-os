@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_EXTRACTION, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob } from './demo';
+import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob } from './demo';
 import { request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -208,6 +208,37 @@ export interface Usage {
   ai: { calls: number; tokens: number };
 }
 
+/** A fact's kind, as the Worker stores it. `wip` is shown as "In progress". */
+export type FactKind = 'production' | 'project' | 'lab' | 'wip';
+
+/** One current fact (`GET /api/facts`): the statement is the owner's text, shown as text only. */
+export interface Fact {
+  id: string;
+  statement: string;
+  kind: FactKind;
+  status: 'verified' | 'draft' | 'wip' | 'tbd';
+  sourceRef: string | null;
+  allowedUses: string[];
+  /** The skill tags the scorer computes for it, sorted. Empty: no skill the app knows. */
+  tags: string[];
+}
+
+/** `GET /api/facts`: the current, unretired facts, with the counts the You sheet shows. */
+export interface FactList {
+  facts: Fact[];
+  total: number;
+  counts: Record<FactKind, number>;
+  /** Facts with no tag: they do not count toward a match. */
+  untagged: number;
+}
+
+/** `POST /api/facts/:id/retire`: the fact's new version, which is retired. */
+export interface RetiredFact {
+  id: string;
+  version: number;
+  retired: true;
+}
+
 /** Demo builds (`VITE_DEMO_MODE=true`) answer from fixed data; a live build never does, even on failure. */
 const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -249,12 +280,21 @@ export const api = {
     demo()
       ? Promise.resolve({ ...DEMO_EXTRACTION })
       : request<ExtractionSummary>('/api/extract/run', { method: 'POST', body: '{}' }),
+
+  /** Your facts: the current, unretired bank. */
+  facts: (): Promise<FactList> => (demo() ? Promise.resolve(DEMO_FACTS) : request<FactList>('/api/facts')),
+  /** Retire one fact with a reason. A demo build changes nothing and answers as if it had. */
+  retireFact: (id: string, reason: string): Promise<RetiredFact> =>
+    demo()
+      ? Promise.resolve({ id, version: 2, retired: true })
+      : request<RetiredFact>(`/api/facts/${encodeURIComponent(id)}/retire`, { method: 'POST', body: JSON.stringify({ reason }) }),
 };
 
 export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api.today() });
 export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: () => api.sources() });
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => api.policy() });
 export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
+export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api.facts() });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });
 export const useJob = (id: string | null) =>
