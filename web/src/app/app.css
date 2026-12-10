@@ -315,6 +315,7 @@ dialog { padding: 0; }
   .sheet-body { padding: 0 var(--edge) calc(1.5rem + env(safe-area-inset-bottom)); }
   .sheet h2 { font: 800 2rem/1.05 var(--font-display); letter-spacing: -0.03em; }
   .sec { margin-top: 1.75rem; }
+  .build-line { margin-top: 2rem; font-size: 0.75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   .sec h3 { font: 700 1.0625rem/1.2 var(--font-body); margin-bottom: 0.5rem; }
 
   /* The accent picker: the chosen swatch rises onto a dark edge. */
