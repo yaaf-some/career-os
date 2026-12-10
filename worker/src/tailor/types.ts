@@ -52,7 +52,14 @@ export type TailorErrorCode =
   | 'baseline_unknown_fact'
   | 'fact_repeated'
   | 'fact_statement_invalid'
-  | 'untraceable';
+  | 'untraceable'
+  // The tailored CV (ADR-027).
+  | 'template_section_slot'
+  | 'template_unknown_section'
+  | 'section_invalid'
+  | 'section_fact_repeated'
+  | 'section_unknown_fact'
+  | 'section_empty';
 
 export interface TailorError {
   code: TailorErrorCode;

@@ -5,4 +5,5 @@
 export { compose, citableReason, cleanPostingField, type ComposeInput } from './compose';
 export { checkDraft, statementProblem, type DraftRecord } from './check';
 export { parseTemplate, isSlot, type TemplatePiece } from './template';
+export * from './cv';
 export * from './types';
