@@ -16,6 +16,8 @@ on:
         required: false
       ALLOWED_EMAIL:
         required: false
+      ACCESS_SERVICE_CLIENTS:
+        required: false
 
 permissions:
   contents: read
@@ -94,6 +96,8 @@ jobs:
         shell: bash
         env:
           ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
+          # {"<client id>": "widget" | "operator", ...}; empty means no service token is let in.
+          SERVICE_CLIENTS: ${{ secrets.ACCESS_SERVICE_CLIENTS || '{}' }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
           GIT_SHA: ${{ github.sha }}
         run: |
@@ -106,8 +110,10 @@ jobs:
           echo "::add-mask::$aud"
           umask 077
           secrets_file="${RUNNER_TEMP}/worker-secrets.json"
-          jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" \
-            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email}' > "$secrets_file"
+          echo "$SERVICE_CLIENTS" | jq -e 'type == "object" and all(.[]; . == "widget" or . == "operator")' >/dev/null \
+            || { echo "ACCESS_SERVICE_CLIENTS must map client ids to widget or operator"; exit 1; }
+          jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
+            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}' > "$secrets_file"
           npx wrangler versions upload --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
           rm -f "$secrets_file"
           version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"

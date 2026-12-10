@@ -62,6 +62,7 @@ jobs:
       TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
       TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
+      TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
       TF_ENCRYPTION: |
         key_provider "pbkdf2" "main" {
           passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
@@ -141,6 +142,7 @@ jobs:
       TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
       TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
+      TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
       TF_ENCRYPTION: |
         key_provider "pbkdf2" "main" {
           passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"

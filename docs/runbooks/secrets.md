@@ -12,7 +12,22 @@ All secrets live in GitHub (repository or environment secrets) or in Cloudflare.
 | `CF_ACCOUNT_ID`, `CF_ZONE_ID` | identifiers (masked) | repo | never |
 | `ALLOWED_EMAIL` | the owner identity | repo; becomes a Worker secret on deploy | on identity change |
 
-The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`) is **set by the Deploy workflow** from Cloudflare's API and the `ALLOWED_EMAIL` secret. There is nothing to paste by hand.
+| `ACCESS_SERVICE_TOKEN_IDS` | IDs of the Access service tokens the app lets in, as a JSON list | repo; becomes `TF_VAR_service_token_ids` | with the tokens |
+| `ACCESS_SERVICE_CLIENTS` | their client IDs and roles, `{"<client id>": "widget" \| "operator"}` | repo; becomes the Worker secret `SERVICE_CLIENTS` on deploy | with the tokens |
+
+The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the repo secrets. There is nothing to paste by hand.
+
+## Service tokens (the widget and the Claude operator)
+Two Access service tokens let a caller in without a login: `career-os-widget` (the home-screen widget; it may only `GET /api/today`) and `career-os-operator` (a Claude cloud session; it reads `/api/*` and may write only the routes `roleAllows` in `worker/src/access.ts` lists). Each lasts one year.
+
+They are made outside OpenTofu, so their client secrets never enter state, a plan, a log or an agent's session:
+
+1. Create the token, writing the answer to a private file: `umask 077; cf zero-trust access service-tokens create --name career-os-widget --duration 8760h > ~/.career-os-tokens/widget.json`. Do not print the file.
+2. Update the two repo secrets from the files' non-secret fields (`id` and `client_id`), for example `jq -c '[.id]' …` piped to `gh secret set ACCESS_SERVICE_TOKEN_IDS`.
+3. Run Infra (the owner approves `infra-apply`): the policy `career-os: named service tokens` (decision `non_identity`) lets exactly these tokens through. Then a release (or Deploy) gives the Worker the new client IDs.
+4. Copy the client ID and secret from the file into where they are used: the widget script, or the cloud environment's network secret for the operator. Then delete the file.
+
+**Rotate:** `cf zero-trust access service-tokens refresh <id>` issues a new secret under the same ID (no infra change); put it where it is used. **Revoke:** delete the token in Cloudflare; Access refuses it at once. A leaked widget token reads the Today briefing; a leaked operator token reads the job data, and writes nothing it is not given.
 
 ## Rotating a Cloudflare token
 Create the new token with the same scopes and a new expiry → update the secret in its environment → run the workflow that uses it → delete the old token.

@@ -14,6 +14,13 @@ variable "allowed_email" {
   sensitive   = true
 }
 
+variable "service_token_ids" {
+  description = "IDs of the Access service tokens let through without a login (the widget and the Claude operator). Supplied as TF_VAR_service_token_ids from a GitHub secret. The tokens are made by the owner outside OpenTofu, so their secrets never enter state (docs/runbooks/secrets.md)."
+  type        = list(string)
+  sensitive   = true
+  default     = []
+}
+
 variable "session_duration" {
   description = "How long an Access login lasts before re-authentication."
   type        = string

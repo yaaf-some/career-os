@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { JWTVerifyGetKey } from 'jose';
-import { ACCESS_JWT_HEADER, verifyAccess } from './access';
+import { ACCESS_JWT_HEADER, roleAllows, verifyAccess } from './access';
 import { requireClientHeader } from './csrf';
 import type { AppBindings } from './env';
 import { HttpError } from './lib/http';
@@ -34,6 +34,7 @@ export function createApp(options: AppOptions = {}) {
         teamDomain: c.env.ACCESS_TEAM_DOMAIN,
         audience: c.env.ACCESS_AUD,
         allowedEmail: c.env.ALLOWED_EMAIL,
+        serviceClients: c.env.SERVICE_CLIENTS,
       },
       options.getKey,
     );
@@ -41,7 +42,11 @@ export function createApp(options: AppOptions = {}) {
       console.warn(JSON.stringify({ event: 'access_denied', status: result.status, reason: result.reason }));
       return c.json({ error: result.reason }, result.status);
     }
-    c.set('user', result.email);
+    if (!roleAllows(result.role, c.req.method, c.req.path)) {
+      console.warn(JSON.stringify({ event: 'access_denied', status: 403, reason: 'outside token scope', role: result.role }));
+      return c.json({ error: 'not allowed for this token', code: 'FORBIDDEN' }, 403);
+    }
+    c.set('user', result.user);
     await next();
   });
 

@@ -31,6 +31,20 @@ describe('worker app', () => {
     }
   });
 
+  it('keeps a service token inside its scope', async () => {
+    const { app, sign } = await setup();
+    const e = env({ SERVICE_CLIENTS: JSON.stringify({ 'w.access': 'widget', 'o.access': 'operator' }) });
+    const as = async (cn: string, path: string, method = 'GET') =>
+      (await app.request(path, { method, headers: { 'cf-access-jwt-assertion': await sign({ email: undefined, common_name: cn }), 'x-careeros-client': 'web' } }, e)).status;
+    expect(await as('w.access', '/healthz')).toBe(200);
+    expect(await as('w.access', '/')).toBe(403);
+    expect(await as('w.access', '/api/me')).toBe(403);
+    expect(await as('o.access', '/api/me')).toBe(200);
+    expect(await as('o.access', '/api/sources/scan', 'POST')).toBe(403);
+    expect(await as('o.access', '/assets/app.js')).toBe(403);
+    expect(await as('stranger.access', '/healthz')).toBe(403);
+  });
+
   it('fails closed (503) when Access config is missing', async () => {
     const { app, sign } = await setup();
     const res = await app.request('/healthz', { headers: { 'cf-access-jwt-assertion': await sign() } }, env({ ACCESS_AUD: '' }));

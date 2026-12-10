@@ -23,6 +23,23 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   }
 }
 
+# Named service tokens (the home-screen widget, the Claude operator) pass
+# without a login. "non_identity", not "bypass": Access still signs an
+# assertion, so the Worker re-verifies it and maps the token's client ID to
+# what it may do (worker/src/access.ts). Only the listed tokens match, never
+# "any valid service token". No list, no policy.
+resource "cloudflare_zero_trust_access_policy" "service_tokens" {
+  # How many tokens is not secret; which ones is (the plan is public on PRs).
+  count      = nonsensitive(length(var.service_token_ids)) > 0 ? 1 : 0
+  account_id = var.account_id
+  name       = "career-os: named service tokens"
+  decision   = "non_identity"
+
+  include = [for id in var.service_token_ids : {
+    service_token = { token_id = id }
+  }]
+}
+
 # The App Launcher at the team domain is where Access enrolls a passkey or
 # security key. Without it, a login that needs a second factor lands on
 # "contact your administrator to enable the Access App Launcher" and never
@@ -72,10 +89,16 @@ resource "cloudflare_zero_trust_access_application" "career_os" {
     uri  = local.hostname
   }]
 
-  policies = [{
-    id         = cloudflare_zero_trust_access_policy.owner_only.id
-    precedence = 1
-  }]
+  policies = concat(
+    [{
+      id         = cloudflare_zero_trust_access_policy.owner_only.id
+      precedence = 1
+    }],
+    [for p in cloudflare_zero_trust_access_policy.service_tokens[*] : {
+      id         = p.id
+      precedence = 2
+    }],
+  )
 
   session_duration           = var.session_duration
   app_launcher_visible       = false

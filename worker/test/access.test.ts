@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { verifyAccess } from '../src/access';
+import { roleAllows, verifyAccess } from '../src/access';
 import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
 
 const config = { teamDomain: TEAM, audience: AUD, allowedEmail: EMAIL };
@@ -8,7 +8,52 @@ describe('verifyAccess', () => {
   it('accepts a valid assertion for the allowed email (case-insensitive)', async () => {
     const { getKey, sign } = await makeIssuer();
     const res = await verifyAccess(await sign({ email: 'You@Example.com' }), config, getKey);
-    expect(res).toEqual({ ok: true, email: 'you@example.com' });
+    expect(res).toEqual({ ok: true, user: 'you@example.com', role: 'owner' });
+  });
+
+  describe('service tokens', () => {
+    const clients = JSON.stringify({ 'widget-id.access': 'widget', 'operator-id.access': 'operator' });
+    const service = (commonName: string) => ({ email: undefined, common_name: commonName });
+
+    it('lets a named token in with its role', async () => {
+      const { getKey, sign } = await makeIssuer();
+      const cfg = { ...config, serviceClients: clients };
+      expect(await verifyAccess(await sign(service('widget-id.access')), cfg, getKey)).toEqual({ ok: true, user: 'service:widget', role: 'widget' });
+      expect(await verifyAccess(await sign(service('operator-id.access')), cfg, getKey)).toMatchObject({ ok: true, role: 'operator' });
+    });
+
+    it.each([
+      ['an unknown client id', clients, 'someone-else.access'],
+      ['no map configured', undefined, 'widget-id.access'],
+      ['an empty map', '{}', 'widget-id.access'],
+      ['a malformed map', '{not json', 'widget-id.access'],
+      ['a map naming a role that does not exist', JSON.stringify({ 'widget-id.access': 'owner' }), 'widget-id.access'],
+      ['an array instead of a map', JSON.stringify(['widget-id.access']), 'widget-id.access'],
+    ])('403 for %s', async (_name, map, cn) => {
+      const { getKey, sign } = await makeIssuer();
+      expect(await verifyAccess(await sign(service(cn)), { ...config, serviceClients: map }, getKey)).toMatchObject({ ok: false, status: 403 });
+    });
+
+    it('a token cannot borrow a role while also carrying a wrong email', async () => {
+      const { getKey, sign } = await makeIssuer();
+      const res = await verifyAccess(await sign({ email: 'other@example.com', common_name: 'widget-id.access' }), { ...config, serviceClients: clients }, getKey);
+      expect(res).toMatchObject({ ok: false, status: 403 });
+    });
+  });
+
+  describe('roleAllows', () => {
+    it.each([
+      ['owner', 'POST', '/api/jobs', true],
+      ['widget', 'GET', '/api/today', true],
+      ['widget', 'GET', '/api/jobs', false],
+      ['widget', 'POST', '/api/today', false],
+      ['widget', 'GET', '/', false],
+      ['operator', 'GET', '/api/jobs', true],
+      ['operator', 'POST', '/api/extract/run', false],
+      ['operator', 'GET', '/assets/index.js', false],
+    ] as const)('%s %s %s -> %s', (role, method, path, allowed) => {
+      expect(roleAllows(role, method, path)).toBe(allowed);
+    });
   });
 
   it('fails closed with 503 when configuration is missing', async () => {
