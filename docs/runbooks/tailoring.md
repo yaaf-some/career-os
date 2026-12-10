@@ -18,6 +18,8 @@ Dear {{company}} team,
 Applying for {{title}}.
 ```
 
+In the app, open You, then Cover note, and write the Default template in its box; Save appends a version and the page shows its number. The API below is the fallback.
+
 Save it with `PUT /api/tailor/templates`, body `{"family": "default", "text": "..."}`. The Worker parses it first. If it does not parse, the answer is a 400 with the parse error's code (`template_unknown_slot`, `template_bullets_slot`, `template_malformed_slot`, `template_empty`), and nothing is saved. A save that parses appends the next version; older versions stay in D1 and cannot be edited or deleted.
 
 To add a template for one role family, use `"family": "platform"` or `"family": "customer_facing"` (the family of the job, ADR-021). A job whose family has no template of its own uses the default.
@@ -25,6 +27,8 @@ To add a template for one role family, use `"family": "platform"` or `"family": 
 `GET /api/tailor/templates` lists the current version of each family.
 
 ## 2. Seed the settings (owner step)
+
+In the app, You, then Cover note, then Settings: one phrase per line, the bullet limit (1 to 12), and the baseline facts picked from your facts and put in order with Move up and Move down. Save settings sends the whole object. The API below is the fallback.
 
 `PUT /api/tailor/settings` takes the whole settings object each time:
 
@@ -78,7 +82,7 @@ A job marked sent with **no** draft, or with a draft that was **never approved**
 
 ## 5. Checks you can make
 
-- `GET /api/tailor/settings` and `GET /api/tailor/templates` show what is saved.
+- `GET /api/tailor/settings` and `GET /api/tailor/templates` show what is saved. The app's Cover note page shows the same, with the refusal lines in plain words (`web/src/app/refusals.ts`).
 - `GET /api/jobs/:id/draft` shows the current draft, its `status` (`draft`, `approved`, `frozen`), its bullets with the fact ids they cite, and the near matches, gaps and unused requirements.
 - The audit log holds `tailor.template`, `tailor.settings`, `tailor.compose`, `tailor.approve` and `tailor.freeze`, with ids and counts only.
 

@@ -1,44 +1,51 @@
 import { useEffect, useRef, useState } from 'react';
 import { ACCENTS } from './accents';
 import { useShell } from './context';
+import { CoverNotePage, CoverNoteSection } from './CoverNoteSettings';
 import { FactsPage, FactsSection } from './YouFacts';
 import { Sheet } from './Sheet';
 import { YouControls } from './YouControls';
 
-type Page = 'you' | 'facts';
+type Page = 'you' | 'facts' | 'cover';
+
+const TITLE: Record<Page, string> = { you: 'You', facts: 'Your facts', cover: 'Cover note' };
 
 /**
- * Settings for the owner: the accent, your facts (an inner page, so the sheet stays one at a time),
- * then the manual controls (scan, extraction, job boards, usage).
+ * Settings for the owner: the accent, your facts and the cover note (each an inner page, so the
+ * sheet stays one at a time), then the manual controls (scan, extraction, job boards, usage).
  */
 export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { accent, setAccent } = useShell();
   const [page, setPage] = useState<Page>('you');
   const factsButton = useRef<HTMLButtonElement>(null);
-  const returning = useRef(false);
+  const coverButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef<Page | null>(null);
 
   // The sheet unmounts its body when it closes, so the next open starts on the You page.
   useEffect(() => {
     if (!open) setPage('you');
   }, [open]);
 
-  // Back from the facts page returns focus to the button that opened it.
+  // Back from an inner page returns focus to the button that opened it.
   useEffect(() => {
     if (page === 'you' && returning.current) {
-      returning.current = false;
-      factsButton.current?.focus({ preventScroll: true });
+      const from = returning.current;
+      returning.current = null;
+      (from === 'cover' ? coverButton : factsButton).current?.focus({ preventScroll: true });
     }
   }, [page]);
 
+  const back = (from: Page) => () => {
+    returning.current = from;
+    setPage('you');
+  };
+
   return (
-    <Sheet open={open} onClose={onClose} title={page === 'facts' ? 'Your facts' : 'You'}>
+    <Sheet open={open} onClose={onClose} title={TITLE[page]}>
       {page === 'facts' ? (
-        <FactsPage
-          onBack={() => {
-            returning.current = true;
-            setPage('you');
-          }}
-        />
+        <FactsPage onBack={back('facts')} />
+      ) : page === 'cover' ? (
+        <CoverNotePage onBack={back('cover')} />
       ) : (
         <>
           <div className="sec">
@@ -59,6 +66,7 @@ export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void
             </div>
           </div>
           <FactsSection buttonRef={factsButton} onOpen={() => setPage('facts')} />
+          <CoverNoteSection buttonRef={coverButton} onOpen={() => setPage('cover')} />
           <YouControls />
         </>
       )}
