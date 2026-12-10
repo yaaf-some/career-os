@@ -10,7 +10,7 @@ Run from `web/`:
 - `npm run typecheck`
 - `npm test` (vitest)
 - `npm run e2e` (Playwright, WebKit at two iPhone sizes plus Chromium at Pixel 7 and desktop sizes, against a `VITE_DEMO_MODE=true` build it makes itself in `dist-demo/`; needs `npx playwright install webkit chromium`; CI job `e2e`)
-- `npm run build`
+- `npm run build` (then `scripts/budget.mjs`, the JavaScript budget: what `index.html` loads up front is held to 160 KB gzip of JavaScript and 10 KB of CSS, and each chunk loaded later through `import()` to 420 KB; the build fails over budget. Raise a number only in a PR that says why.)
 
 Source: `.github/workflows/ci.yml`, the `web` job.
 
