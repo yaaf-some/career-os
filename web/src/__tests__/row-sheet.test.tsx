@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Draft, type JobFit, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
+import { outcomesFor } from '@/app/RowSheet';
 import { EMPTY_TRACKER, job, openApp } from './harness';
 
 // Placeholder data only: no real names, facts or postings.
@@ -165,6 +166,56 @@ describe('row sheet', () => {
 
     await openRow('Waiting Role');
     expect(screen.queryByRole('region', { name: 'Cover note' })).toBeNull();
+  });
+
+  it('offers only forward stages for a sent application, and none for one not sent or closed', () => {
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'applied' }))).toEqual(['recruiter', 'interviewing', 'closed']);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'recruiter' }))).toEqual(['interviewing', 'closed']);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'interviewing' }))).toEqual(['offer', 'closed']);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'offer' }))).toEqual(['closed']);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'closed' }))).toEqual([]);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'shortlisted' }))).toEqual([]);
+    expect(outcomesFor(job({ triageStatus: 'pending_triage' }))).toEqual([]);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'applied', archivedAt: '2026-12-01T00:00:00Z' }))).toEqual([]);
+  });
+
+  it('records a reply with a follow-up a week out, and Undo puts the stage and follow-up back', async () => {
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
+    const due = '2026-12-12T09:00:00.000Z';
+    await openApp('/search', {
+      jobs: list(job({ id: 'ap', title: 'Applied Role', triageStatus: 'shortlisted', stage: 'applied', nextFollowUpAt: due })),
+    });
+    await openRow('Applied Role');
+    expect(screen.getByRole('heading', { name: 'Where it stands' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'They replied' }));
+    expect(await screen.findByText('They replied. Follow-up in a week.')).toBeTruthy();
+    expect(update).toHaveBeenLastCalledWith({ jobId: 'ap', stage: 'recruiter', nextFollowUpAt: expect.any(String) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(update).toHaveBeenLastCalledWith({ jobId: 'ap', stage: 'applied', nextFollowUpAt: due }));
+  });
+
+  it('Closed ends the follow-ups', async () => {
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
+    await openApp('/search', {
+      jobs: list(job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' })),
+    });
+    await openRow('Interviewing Role');
+    expect(screen.queryByRole('button', { name: 'They replied' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
+    expect(await screen.findByText('Closed. No more follow-ups for this one.')).toBeTruthy();
+    expect(update).toHaveBeenLastCalledWith({ jobId: 'iv', stage: 'closed', nextFollowUpAt: null });
+  });
+
+  it('a failed move keeps the sheet open and says why', async () => {
+    vi.spyOn(api, 'updateApplication').mockRejectedValue(new ApiError('database unavailable', 503, 'UNAVAILABLE'));
+    await openApp('/search', {
+      jobs: list(job({ id: 'ap', title: 'Applied Role', triageStatus: 'shortlisted', stage: 'applied' })),
+    });
+    await openRow('Applied Role');
+    fireEvent.click(screen.getByRole('button', { name: 'Interviewing' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Applied Role' })).toBeTruthy();
   });
 
   it('a sent job past applied keeps its note, and one sent without a note offers no compose form', async () => {
