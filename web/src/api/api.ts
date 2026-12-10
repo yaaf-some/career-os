@@ -395,6 +395,8 @@ const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 /** The calls the app makes. Tests replace these with `vi.spyOn`. */
 export const api = {
   today: (): Promise<Today> => (demo() ? Promise.resolve(DEMO_TODAY) : request<Today>('/api/today')),
+  version: (): Promise<{ commit: string; environment: string }> =>
+    demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : request<{ commit: string; environment: string }>('/api/version'),
   tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker')),
   /** Every job in one read (the Worker allows up to 500 a page). */
   jobs: (): Promise<JobList> => (demo() ? Promise.resolve(DEMO_JOBS) : request<JobList>('/api/jobs?limit=500')),

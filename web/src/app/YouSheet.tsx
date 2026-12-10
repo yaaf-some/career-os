@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { request } from '@/api/request';
+import { api } from '@/api/api';
 import { ACCENTS } from './accents';
 import { useShell } from './context';
 import { CoverNotePage, CoverNoteSection } from './CoverNoteSettings';
@@ -86,7 +86,7 @@ export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void
 function BuildLine() {
   const { data } = useQuery({
     queryKey: ['version'],
-    queryFn: () => request<{ commit: string; environment: string }>('/api/version'),
+    queryFn: () => api.version(),
     staleTime: Infinity,
   });
   if (!data) return null;
