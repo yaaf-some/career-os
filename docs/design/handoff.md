@@ -2,6 +2,14 @@
 
 Written 2026-12-09 at the end of a long design session, so a new session can pick up without the conversation. Read this, then `rebuild-goal.md` (its top section is the current direction), then `docs/research/2026-12-design-discovery.md` (the award-winner addendum explains why the direction looks the way it does).
 
+## Pick up here (2026-12-10, end of day)
+Everything planned for the phone-first app is built and merged (PRs 295–326); the full list is in `docs/roadmap.md`, "Status at 2026-12-10". Run one Sonnet session at a time and wait for the owner's yes before each next step.
+- **Owner to-dos:** approve the Infra apply for PR 326 (job-alert email routing); the Cloudflare verification email; forward job alerts to `jobs@` the app's domain; Adzuna and USAJOBS keys as GitHub secrets; load the CV template and cover-note templates (You → Tailored CV, You → Cover note); the real-iPhone check; finish the Indeed connector sign-in.
+- **Pending:** the golden-set baseline (run after the 00:00 UTC Neuron reset, `docs/runbooks/golden-set.md`).
+- **Not approved yet (cost):** a daily Indeed, ZipRecruiter or Dice feed through a connector, pushed with the operator import (`docs/runbooks/operator.md`).
+- **Next candidates:** the weekly digest; LLM parsing of postings only after the connectors.
+- **Cost policy:** Sonnet only, one session, the owner approves next steps. After a merge, confirm the Release run on `main` and that `/api/version` reports the commit.
+
 ## State
 - **Phase 2 (the real build in `web/`) is under way** (updated later on 2026-12-09). The owner liked the prototype's direction and asked to finish the app; that was taken as the go-ahead. The finger scrub has still not been tried on a real phone.
 - **There is one app** (2026-12-09, the owner's instruction: nothing of the old app may remain). It lives in `web/src/app/` and serves `/` and `/search`; `/next` redirects to Today; old addresses are "Not here." Everything of the earlier app is deleted: its screens, components, helpers and tests, its API client, mappers and demo data, its token layer and contract, `boot.js`, the service worker, its icons and manifest text, and its libraries (Base UI, Lexical, TanStack Table, Lucide, Tailwind). The API layer (`web/src/api/`) was written fresh against the Worker's shapes, and the Worker dropped the fields it kept only for the old client (`unreadReplies`, `agenda`, the thread fields; `topMatches` is now `openings`). `GET /api/jobs` was reshaped fresh for the board (camelCase, the application's `stage`, no posting text in the list; the text is in `GET /api/jobs/:id`). The owner's earlier job data is loaded (2026-12-09: 201 jobs, 56 sources, 7 applications; none scored). **What the app cannot do until the next PRs land:** act on a job straight from the board (the session is the way in), manage sources or settings, show scores (nothing is scored until extraction and the fact bank exist).
