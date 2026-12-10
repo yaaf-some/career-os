@@ -50,7 +50,30 @@ export function place(job: Job): { group: GroupKey; status: string } {
   }
 }
 
-/** To send before to decide (it is further along); otherwise the API's order (best match, then newest). */
+/**
+ * What a row shows where its match goes. `matchScore` is 0 to 100 once scored; the Worker stores a
+ * filtered posting as exactly 0 (SCORE_ORDER in worker/src/scoring/run.ts), and null until it is scored.
+ */
+export type MatchMark = { kind: 'score'; n: number } | { kind: 'filtered' } | { kind: 'unread' };
+
+export function matchMark(job: Job): MatchMark {
+  if (job.matchScore === null) return { kind: 'unread' };
+  if (job.matchScore === 0) return { kind: 'filtered' };
+  return { kind: 'score', n: Math.round(job.matchScore) };
+}
+
+/** Scored first, then not read yet, then filtered: the same order the API uses. */
+const MARK_ORDER: Record<MatchMark['kind'], number> = { score: 0, unread: 1, filtered: 2 };
+
+/** Best match first within a bucket; a tie keeps the API's order. */
+function byMatch(a: Job, b: Job): number {
+  const ma = matchMark(a);
+  const mb = matchMark(b);
+  if (MARK_ORDER[ma.kind] !== MARK_ORDER[mb.kind]) return MARK_ORDER[ma.kind] - MARK_ORDER[mb.kind];
+  return ma.kind === 'score' && mb.kind === 'score' ? mb.n - ma.n : 0;
+}
+
+/** To send before to decide (it is further along); within a status, the best match first, then the API's order. */
 const NEEDS_ORDER: Record<string, number> = { 'To send': 0, 'To decide': 1 };
 const WAITING_ORDER: Record<string, number> = { Offer: 0, Interviewing: 1, Recruiter: 2, Applied: 3 };
 
@@ -61,9 +84,24 @@ export function buildBoard(jobs: Job[]): Board {
     board[group].push({ job, status });
   }
   // Array.prototype.sort is stable, so ties keep the API's order.
-  board.needs.sort((a, b) => (NEEDS_ORDER[a.status] ?? 9) - (NEEDS_ORDER[b.status] ?? 9));
-  board.waiting.sort((a, b) => (WAITING_ORDER[a.status] ?? 9) - (WAITING_ORDER[b.status] ?? 9));
+  board.needs.sort((a, b) => (NEEDS_ORDER[a.status] ?? 9) - (NEEDS_ORDER[b.status] ?? 9) || byMatch(a.job, b.job));
+  board.waiting.sort((a, b) => (WAITING_ORDER[a.status] ?? 9) - (WAITING_ORDER[b.status] ?? 9) || byMatch(a.job, b.job));
+  board.closed.sort((a, b) => byMatch(a.job, b.job));
   return board;
+}
+
+/**
+ * Whether a job's row sheet shows its cover note (ADR-026): the one for a job being pursued (shortlisted,
+ * not sent yet), and the sent one for an applied job. A job still waiting to be decided has none.
+ */
+export function showsCoverNote(job: Job): boolean {
+  if (job.archivedAt) return false;
+  return isSent(job) || place(job).status === 'To send';
+}
+
+/** Sent: the application is at applied or any later stage. Its note, if any, is kept as sent. */
+export function isSent(job: Job): boolean {
+  return job.stage !== null && job.stage !== 'shortlisted';
 }
 
 /**

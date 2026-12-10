@@ -1,14 +1,27 @@
 /** The board's row sheet: what it shows, what each action writes, undo, a failed write, and focus back to the row. */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, type JobFit } from '@/api/api';
+import { api, type Draft, type JobFit, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { EMPTY_TRACKER, job, openApp } from './harness';
 
-beforeEach(() => localStorage.clear());
+// Placeholder data only: no real names, facts or postings.
+const DEFAULT_TEMPLATE: Template = {
+  id: 't1',
+  family: 'default',
+  version: 1,
+  text: 'Dear {{company}} team,',
+  createdAt: '2026-12-09T00:00:00Z',
+};
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const list = (...jobs: ReturnType<typeof job>[]) => ({ jobs, total: jobs.length });
@@ -100,14 +113,89 @@ describe('row sheet', () => {
       strip: [],
     };
     await openApp('/search', {
-      jobs: list(job({ id: 'a', title: 'Platform Engineer', location: 'Remote', matchScore: 40 })),
+      // The Worker stores a filtered posting as a match of exactly 0.
+      jobs: list(job({ id: 'a', title: 'Platform Engineer', location: 'Remote', matchScore: 0 })),
       fit: () => dropped,
     });
     await openRow('Platform Engineer');
     expect(await screen.findByText('Filtered out')).toBeTruthy();
     expect(screen.getByText('it is outside your commute.')).toBeTruthy();
     expect(screen.getByText('Remote')).toBeTruthy();
-    expect(screen.queryByText(/match 40/)).toBeNull();
+    expect(screen.queryByText(/match 0/)).toBeNull();
+  });
+
+  it('shows the cover note for a job being pursued, and the sent note for an applied one', async () => {
+    const sent: Draft = {
+      id: 'd1',
+      jobId: 'ap',
+      kind: 'cover',
+      status: 'frozen',
+      text: 'Dear Sample Systems team.',
+      templateId: 't1',
+      templateVersion: 1,
+      templateFamily: 'default',
+      bullets: [],
+      near: [],
+      gaps: [],
+      unused: [],
+      createdAt: '2026-12-10T09:00:00Z',
+      approvedAt: null,
+      frozenAt: '2026-12-10T10:00:00Z',
+    } as Draft;
+    await openApp('/search', {
+      templates: [DEFAULT_TEMPLATE],
+      jobs: list(
+        job({ id: 'p', title: 'Pursued Role', triageStatus: 'shortlisted' }),
+        job({ id: 'ap', title: 'Applied Role', triageStatus: 'shortlisted', stage: 'applied' }),
+        job({ id: 'w', title: 'Waiting Role', triageStatus: 'pending_triage' }),
+      ),
+    });
+    // Only the applied job has a note; the pursued one has none yet.
+    vi.spyOn(api, 'draft').mockImplementation((id) => Promise.resolve(id === 'ap' ? sent : null));
+    await openRow('Pursued Role');
+    expect(await screen.findByRole('region', { name: 'Cover note' })).toBeTruthy();
+    expect(await screen.findByText('No note yet.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Cover note' })).toBeNull());
+
+    await openRow('Applied Role');
+    expect(await screen.findByText('Sent, kept as it was sent')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Cover note' })).toBeNull());
+
+    await openRow('Waiting Role');
+    expect(screen.queryByRole('region', { name: 'Cover note' })).toBeNull();
+  });
+
+  it('a sent job past applied keeps its note, and one sent without a note offers no compose form', async () => {
+    await openApp('/search', {
+      templates: [DEFAULT_TEMPLATE],
+      jobs: list(
+        job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' }),
+      ),
+    });
+    // An unapproved draft left behind is not what was sent, so it is not shown.
+    vi.spyOn(api, 'draft').mockResolvedValue({
+      id: 'd2',
+      jobId: 'iv',
+      kind: 'cover',
+      status: 'draft',
+      text: 'Never sent.',
+      templateId: 't1',
+      templateVersion: 1,
+      templateFamily: 'default',
+      bullets: [],
+      near: [],
+      gaps: [],
+      unused: [],
+      createdAt: '2026-12-10T09:00:00Z',
+      approvedAt: null,
+      frozenAt: null,
+    } as Draft);
+    await openRow('Interviewing Role');
+    expect(await screen.findByText('No note was kept for this application.')).toBeTruthy();
+    expect(screen.queryByText('Never sent.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Write the note' })).toBeNull();
   });
 
   it('returns focus to the row when the sheet closes', async () => {

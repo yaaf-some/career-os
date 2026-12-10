@@ -144,7 +144,11 @@ dialog { padding: 0; }
   .r-main { flex: 1; min-width: 0; display: grid; }
   .r-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .r-s { font-size: 0.9375rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .r-tag { flex-shrink: 0; font-size: 0.875rem; font-weight: 700; color: var(--soft); }
+  /* The match and the status share one right-hand column, so their widths never add up beside the title. */
+  .r-side { flex-shrink: 0; display: grid; justify-items: end; gap: 0.15rem; text-align: right; }
+  .r-match { font-size: 1.125rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+  .r-match.muted { font-size: 0.8125rem; font-weight: 700; color: var(--soft); }
+  .r-tag { flex-shrink: 0; font-size: 0.875rem; font-weight: 700; color: var(--soft); white-space: nowrap; }
   .group.lead .r-tag { color: var(--accent-text); }
   .fold { margin-top: 2rem; }
   .fold summary { list-style: none; min-height: 2.75rem; cursor: pointer; align-items: center; }

@@ -18,7 +18,11 @@ const req = (r: DraftRequirement) => `${r.skill}, ${LEVEL[r.level]}`;
  * for byte, or a slot value: it is shown as text, never as markup. The owner writes the two
  * paragraphs, the Worker composes, and approval re-checks the note against D1.
  */
-export function CoverNote({ jobId }: { jobId: string }) {
+/**
+ * `sent`: the application is already sent. Then only a kept (frozen) note is shown; there is
+ * nothing to write or approve, because the Worker refuses approval once sent.
+ */
+export function CoverNote({ jobId, sent = false }: { jobId: string; sent?: boolean }) {
   const templates = useTemplates();
   const draft = useDraft(jobId);
   const client = useQueryClient();
@@ -47,8 +51,18 @@ export function CoverNote({ jobId }: { jobId: string }) {
     );
   }
 
-  const d: Draft | null = draft.data ?? null;
+  const latest: Draft | null = draft.data ?? null;
+  // Once sent, an unapproved or approved draft was never what went out: only a frozen note counts.
+  const d: Draft | null = sent && latest?.status !== 'frozen' ? null : latest;
   const frozen = d?.status === 'frozen';
+
+  if (sent && !d) {
+    return draft.isPending ? null : (
+      <section className="cover" aria-label="Cover note">
+        <p className="read">No note was kept for this application.</p>
+      </section>
+    );
+  }
 
   async function write() {
     setBusy(true);

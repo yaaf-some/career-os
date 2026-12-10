@@ -48,8 +48,8 @@ describe('search board', () => {
 
     const needs = screen.getByRole('region', { name: 'Needs you' });
     expect(within(needs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Cloud EngineerSample Systems · example.comTo send',
-      'Platform EngineerExample Cloud · RemoteTo decide',
+      'Cloud EngineerSample Systems · example.comnot read yetTo send',
+      'Platform EngineerExample Cloud · Remotenot read yetTo decide',
     ]);
     const waiting = screen.getByRole('region', { name: 'Waiting on them' });
     expect(within(waiting).getByText('Applied')).toBeTruthy();
@@ -58,6 +58,46 @@ describe('search board', () => {
     expect(closed.open).toBe(false);
     expect(within(closed).getByText('2')).toBeTruthy();
     expect(within(closed).getAllByText('Passed')).toHaveLength(2);
+  });
+
+  it('shows each row its match: the number, filtered, or not read yet', async () => {
+    await openApp('/search', {
+      jobs: list(
+        job({ id: 'n', title: 'Scored Role', matchScore: 81.6 }),
+        job({ id: 'f', title: 'Filtered Role', matchScore: 0 }),
+        job({ id: 'u', title: 'Unread Role', matchScore: null }),
+      ),
+    });
+    const needs = await screen.findByRole('region', { name: 'Needs you' });
+    // jsdom joins inline spans without a space, so the space in "match 82" is optional here.
+    expect(within(needs).getByRole('button', { name: /Scored Role.*match ?82/ })).toBeTruthy();
+    const filtered = within(needs).getByRole('button', { name: /Filtered Role/ });
+    expect(within(filtered).getByText('filtered')).toBeTruthy();
+    expect(filtered.textContent).not.toMatch(/match/);
+    const unread = within(needs).getByRole('button', { name: /Unread Role/ });
+    expect(within(unread).getByText('not read yet')).toBeTruthy();
+    // The number and the status share one right-hand column, so a long status cannot push the title away.
+    expect(unread.querySelector('.r-side')).toBeTruthy();
+    expect(unread.querySelector('.r-main')).toBeTruthy();
+  });
+
+  it('sorts each group by match: scored first, best first, then not read yet, then filtered', async () => {
+    await openApp('/search', {
+      // Given in an order that is not the sorted one, so the test proves the sort.
+      jobs: list(
+        job({ id: 'f', title: 'Filtered Role', matchScore: 0 }),
+        job({ id: 'u', title: 'Unread Role', matchScore: null }),
+        job({ id: 'lo', title: 'Low Role', matchScore: 42 }),
+        job({ id: 'hi', title: 'High Role', matchScore: 88 }),
+      ),
+    });
+    const needs = await screen.findByRole('region', { name: 'Needs you' });
+    expect(within(needs).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent)).toEqual([
+      'High Role',
+      'Low Role',
+      'Unread Role',
+      'Filtered Role',
+    ]);
   });
 
   it('opens a row in its sheet, which links the posting in a new tab only when the URL is safe', async () => {
