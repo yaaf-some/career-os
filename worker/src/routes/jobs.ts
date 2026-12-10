@@ -4,6 +4,7 @@ import { auditStatement } from '../lib/audit';
 import { canonicalKey, hostLabel, parsePostingUrl } from '../lib/canonical';
 import { HttpError, intParam, newId, nowIso, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
+import { SCORE_ORDER } from '../scoring/run';
 
 /** A job as the app reads it. The posting text is only in the single-job read, to keep the list light. */
 const JOB_FIELDS = `
@@ -51,7 +52,7 @@ jobs.get('/jobs', async (c) => {
       .prepare(
         `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
          FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
-         ORDER BY j.fit_score IS NULL, j.fit_score DESC, j.created_at DESC, j.id
+         ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC, j.id
          LIMIT ? OFFSET ?`,
       )
       .bind(limit, offset),

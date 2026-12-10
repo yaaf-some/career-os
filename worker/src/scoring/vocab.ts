@@ -84,6 +84,8 @@ const VOCAB: Readonly<Record<string, readonly string[]>> = {
     'customer-facing', 'customer facing', 'technical demos', 'demos', 'proof of concept', 'proofs of concept',
     'presentations', 'stakeholders', 'pre-sales', 'presales',
   ],
+  'service-mesh': ['service mesh', 'service meshes', 'istio', 'linkerd', 'consul connect'],
+  'policy-as-code': ['policy as code', 'policy-as-code', 'opa', 'open policy agent', 'kyverno', 'gatekeeper', 'checkov', 'sentinel'],
   serverless: ['serverless', 'lambda', 'cloud functions', 'cloudflare workers'],
   storage: ['object storage', 's3', 'minio', 'ceph'],
 };

@@ -207,12 +207,32 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     expect(await runExtraction(env)).toMatchObject({ processed: 1, aiCalls: 1, failed: 0 });
     expect(await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'")).toEqual({ status: 'complete' });
 
-    // A failure under the current model is final.
-    const again = fakeAi([new Error('down'), new Error('down')]);
+    // A bad reply twice under the current model is final.
+    const junk = { response: 'not json at all' };
+    const again = fakeAi([junk, junk]);
     const second = setup(again.binding);
     await insertJob(second.d1, 'p2', 'Platform Engineer', PLATFORM_POSTING);
     expect(await runExtraction(second.env)).toMatchObject({ failed: 1 });
     expect(await runExtraction(second.env)).toMatchObject({ processed: 0 });
+  });
+
+  it('when no call gets an answer, stops the run and keeps the posting for a later one', async () => {
+    const down = fakeAi([new Error('503'), new Error('503')]);
+    const { d1, env } = setup(down.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await insertJob(d1, 'p2', 'Platform Engineer', PLATFORM_POSTING, '2026-12-02T00:00:00.000Z');
+    const summary = await runExtraction(env);
+    // Two attempts on the first posting, then the run stops asking; the second keeps its signals only.
+    expect(summary).toMatchObject({ processed: 2, failed: 0, aiCalls: 2, stoppedFor: 'model_unavailable' });
+    const statuses = (await d1.prepare('SELECT status FROM extraction_runs ORDER BY job_id').all()).results;
+    expect(statuses).toEqual([{ status: 'signals' }, { status: 'signals' }]);
+
+    // Later the model answers: both postings are picked again and finish.
+    const up = fakeAi([ok([]), ok([])]);
+    const later = { ...env, AI: up.binding } as typeof env;
+    expect(await runExtraction(later)).toMatchObject({ processed: 2, failed: 0, stoppedFor: null });
+    const done = (await d1.prepare('SELECT status FROM extraction_runs ORDER BY job_id').all()).results;
+    expect(done).toEqual([{ status: 'complete' }, { status: 'complete' }]);
   });
 
   it('treats a call that throws as a failed attempt, without echoing the error', async () => {

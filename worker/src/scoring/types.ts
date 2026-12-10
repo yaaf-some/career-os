@@ -8,7 +8,7 @@
  */
 
 /** Bump on ANY change to a rule, a formula or the order. A pinned test fails otherwise. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 
 export type RoleFamily = 'platform' | 'customer_facing';
 export type RemotePolicy = 'remote' | 'hybrid' | 'onsite' | 'unknown';

@@ -9,7 +9,7 @@ import { FakeD1 } from '../d1';
 import { phraseHits, requirementTags, stripFor, toPostingFacts, type ProfileConfig } from '../../src/scoring/adapter';
 import { evaluate } from '../../src/scoring/engine';
 import { coverageOf, stackPart } from '../../src/scoring/parts';
-import { runScoring } from '../../src/scoring/run';
+import { loadProfile, runScoring } from '../../src/scoring/run';
 import { ENGINE_VERSION, type Fact } from '../../src/scoring/types';
 import { TAGS, tagsFor } from '../../src/scoring/vocab';
 import { EXTRACT_ENGINE_VERSION } from '../../src/extract/signals';
@@ -49,6 +49,9 @@ describe('tag vocabulary', () => {
     expect(tagsFor('Go')).toContain('go');
     expect(tagsFor('Go, Python or Java')).toEqual(expect.arrayContaining(['go', 'python', 'java']));
     expect(tagsFor('C# and .NET')).toContain('c-sharp');
+    expect(tagsFor('Service mesh')).toContain('service-mesh');
+    expect(tagsFor('Policy as code')).toContain('policy-as-code');
+    expect(tagsFor('Checkov, Trivy')).toEqual(expect.arrayContaining(['policy-as-code', 'supply-chain-security']));
   });
   it('gives no tag to a label it does not know, and sorted tags otherwise', () => {
     expect(tagsFor('Excellent written communication')).toEqual([]);
@@ -228,6 +231,20 @@ describe('runScoring', () => {
     expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 0, dropped: 0, stoppedFor: null });
   });
 
+  it('re-tags fact statements with the current vocabulary, so a new tag needs no re-import', async () => {
+    const d1 = new FakeD1();
+    await seed(d1);
+    await d1.prepare("INSERT INTO facts (id) VALUES ('f9')").run();
+    await d1
+      .prepare(
+        `INSERT INTO fact_versions (id, fact_id, version, statement, tags_json, kind, status, allowed_uses_json)
+         VALUES ('f9-v1', 'f9', 1, 'Checkov in CI', '[]', 'project', 'verified', '["scoring"]')`,
+      )
+      .run();
+    const { profile } = await loadProfile(d1.asD1());
+    expect(profile?.bank.find((f) => f.id === 'f9')?.tags).toEqual(['policy-as-code', 'supply-chain-security']);
+  });
+
   it('rescores when the config changes', async () => {
     const d1 = new FakeD1();
     await seed(d1);
@@ -237,6 +254,19 @@ describe('runScoring', () => {
       .bind(JSON.stringify({ ...CONFIG, version: 'test-profile-2', seniorTitleTerms: [] }))
       .run();
     expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 2, dropped: 0, stoppedFor: null });
+  });
+});
+
+describe('ordering by fit', () => {
+  it('lists scored postings first, then unscored, then filtered ones, in Today and the job list', async () => {
+    const c = await makeClient();
+    await seed(c.db);
+    await runScoring({ DB: c.db.asD1() });
+    // j1 scored, j2 filtered (Staff title), j3 not extracted, so unscored.
+    const list = await c.get('/api/jobs?limit=10');
+    expect(list.json.jobs.map((j: { id: string }) => j.id)).toEqual(['j1', 'j3', 'j2']);
+    const today = await c.get('/api/today');
+    expect(today.json.openings.map((j: { id: string }) => j.id)).toEqual(['j1', 'j3', 'j2']);
   });
 });
 

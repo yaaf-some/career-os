@@ -26,7 +26,8 @@ export const MAX_JOBS_PER_RUN = 20;
 /** One retry on malformed or truncated output, then fail (docs/trust.md section 3). */
 const MAX_ATTEMPTS = 2;
 
-export type StopReason = 'budget' | 'kill_switch' | 'no_ai_binding';
+/** `model_unavailable`: no call got an answer (an outage, a retired model, the day's free allowance used up). */
+export type StopReason = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable';
 
 export interface ExtractionSummary {
   processed: number;
@@ -183,6 +184,7 @@ async function requirementsForJob(
   const cap = DAILY_TOKEN_CAP * STOP_FRACTION;
 
   let parsed: ParsedReply | null = null;
+  let answered = false;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS && parsed === null; attempt++) {
     const prompt = buildPrompt(cleanedText);
     const reserve = estimateTokens(prompt.system) + estimateTokens(prompt.user) + MAX_REPLY_TOKENS;
@@ -200,6 +202,7 @@ async function requirementsForJob(
     const tokens = res.inputTokens + res.outputTokens;
     state.used += tokens;
     state.aiCalls++;
+    if (res.ok || res.reason !== 'call_failed') answered = true;
     const candidate = res.ok ? parseReply(res.value) : null;
     const ok = candidate !== null;
     // Counts and cost only: never the prompt, never the reply (docs/trust.md section 3).
@@ -217,6 +220,13 @@ async function requirementsForJob(
   }
 
   const now = nowIso();
+  if (parsed === null && !answered) {
+    // Nothing answered: the model is down, retired, or out of today's free allowance. Not the
+    // posting's fault, so it stays at `signals` and a later run tries again; this run stops
+    // asking. Only a reply that was malformed or truncated twice makes a posting `ai_failed`.
+    state.stopped = 'model_unavailable';
+    return { kind: 'skipped' };
+  }
   if (parsed === null) {
     await db
       .prepare(
