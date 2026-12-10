@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useFit, useJob, WRITE_KEYS, type Job } from '@/api/api';
-import { host, safeLink } from './board';
+import { host, matchMark, safeLink, showsCoverNote } from './board';
+import { CoverNote } from './CoverNote';
 import { Sheet } from './Sheet';
 import { FitBlock } from './Strip';
 import { followUpFrom } from './queue';
@@ -90,7 +91,8 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
     }
   }
 
-  const dropped = fit.data?.fit?.verdict === 'drop';
+  // A filtered posting has no match: the fit verdict says so, and so does a stored 0 before the fit loads.
+  const dropped = fit.data?.fit?.verdict === 'drop' || (job !== null && matchMark(job).kind === 'filtered');
   const href = detail.data ? safeLink(detail.data.job.url) : job ? safeLink(job.url) : null;
   const where = job
     ? [job.location ?? host(job.url), job.matchScore === null || dropped ? null : `match ${Math.round(job.matchScore)}`]
@@ -138,6 +140,8 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
               Open the posting
             </a>
           )}
+
+          {showsCoverNote(job) && <CoverNote jobId={job.id} />}
 
           {actions.length > 0 && (
             <div className="sheet-acts">

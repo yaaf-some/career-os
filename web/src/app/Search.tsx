@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useJobs, type Job } from '@/api/api';
 import { AddJobSheet } from './AddJob';
-import { buildBoard, host, type BoardRow } from './board';
+import { buildBoard, host, matchMark, type BoardRow } from './board';
 import { countWord } from './briefing';
 import { RowSheet } from './RowSheet';
 import { ScreenHead } from './Shell';
@@ -117,6 +117,19 @@ function Group({ title, rows, lead = false, ...props }: { title: string; rows: B
   );
 }
 
+/** The row's match: the number (its name is "match N"), "filtered", or "not read yet". */
+function MatchTag({ job }: { job: Job }) {
+  const mark = matchMark(job);
+  if (mark.kind === 'filtered') return <span className="r-match muted">filtered</span>;
+  if (mark.kind === 'unread') return <span className="r-match muted">not read yet</span>;
+  return (
+    <span className="r-match">
+      <span className="vh">match </span>
+      {mark.n}
+    </span>
+  );
+}
+
 function Rows({ rows, onOpen, register }: { rows: BoardRow[] } & RowProps) {
   return (
     <ul className="rows">
@@ -135,7 +148,10 @@ function Rows({ rows, onOpen, register }: { rows: BoardRow[] } & RowProps) {
                 <span className="r-t">{job.title}</span>
                 <span className="r-s">{where}</span>
               </span>
-              <span className="r-tag">{status}</span>
+              <span className="r-side">
+                <MatchTag job={job} />
+                <span className="r-tag">{status}</span>
+              </span>
             </button>
           </li>
         );
