@@ -2,9 +2,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { api, useFit, useJob, useToday, useTracker, WRITE_KEYS } from '@/api/api';
-import { FitBlock } from './Strip';
+import { CoverNote } from './CoverNote';
 import { host, safeLink } from './board';
 import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
+import { FitBlock } from './Strip';
+import { refusalLine } from './refusals';
 
 /** What one finished step did, and how to take it back. */
 interface Done {
@@ -45,9 +47,13 @@ export function SessionPage() {
 
   useEffect(() => heading.current?.focus({ preventScroll: true }), [pos, queue]);
 
-  const refresh = () => Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+  // The cover note changes when an application is marked sent or undone, so its draft is read again too.
+  const refresh = () => Promise.all([...WRITE_KEYS, ['draft']].map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
 
-  /** Run a step's write (if any), then move on. A failed write keeps the step and says why. */
+  /**
+   * Run a step's write (if any), then move on. A failed write keeps the step and says why: a 409
+   * from the tracker's re-check (ADR-026) shows its plain line here, and the owner writes the note again.
+   */
   async function finish(done: Done, write?: () => Promise<unknown>, after?: () => Promise<void>) {
     setBusy(true);
     setError(null);
@@ -57,7 +63,8 @@ export function SessionPage() {
       if (after) await after();
       setLog((l) => [...l, done]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong.');
+      setError(refusalLine(e));
+      void client.invalidateQueries({ queryKey: ['draft'] });
     } finally {
       setBusy(false);
     }
@@ -366,6 +373,7 @@ function SendBody({ jobId, children }: { jobId: string; children: ReactNode }) {
           Open the posting
         </a>
       )}
+      <CoverNote jobId={jobId} />
       <div className="spacer" />
       {children}
     </>

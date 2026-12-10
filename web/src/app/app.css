@@ -422,3 +422,16 @@ dialog { padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   .app button.row:active { transform: none; }
 }
+
+/* The cover note on the send card (ADR-026). Static: no motion, so nothing to switch off. */
+.app .cover { margin-top: 1rem; display: grid; gap: 0.75rem; }
+.app .cover .read { margin-top: 0; }
+.app .cover .form { margin-top: 0; }
+.app .cn-status { font-size: 0.875rem; font-weight: 800; color: var(--accent-text); }
+.app .cn-note { display: grid; gap: 0.75rem; background: var(--wash); border-radius: 12px; padding: 1rem; font-size: 0.9375rem; user-select: text; -webkit-user-select: text; }
+.app .cn-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.app .cn-list { display: grid; gap: 0.5rem; list-style: none; padding: 0; }
+.app .cn-list li { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
+.app .cn-cite { color: var(--soft); font-size: 0.875rem; }
+.app .cn-more h3 { font-size: 0.875rem; font-weight: 800; margin-top: 0.25rem; }
+.app .cn-more ul { padding-left: 1.1rem; }

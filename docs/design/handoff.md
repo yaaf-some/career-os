@@ -27,7 +27,7 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 | Briefing: new openings, replies, quiet applications | `GET /api/today` (`openings`, `followUpsDue`), `GET /api/tracker`, an opening's `createdAt`. Replies and agenda wait for mail and calendar. |
 | Decide: Pursue, Pass, undo | `POST /api/triage/:id` with `shortlist`, `skip`, `restore`. Later is a client-side deferral (nothing stored). |
 | The strip (covered, stretch, missing per requirement) | **Built** on the decide card (`app/Strip.tsx`) from `GET /api/jobs/:id/fit`: one bar per requirement the app can match to a skill, coverage decided by the same rule the score uses, the posting's quote in the readout. Finger scrub, the hidden-switch haptic, buttons for keyboard and VoiceOver. A filtered posting shows why instead, with "The filter was wrong" (scores it with its gates off; "Filter it again" undoes it). Nothing shows until the profile is loaded and the posting is extracted. |
-| Send: confirm cover-note claims | **Not available** (needs tailoring). Ship "open the posting, then hold to mark sent", which is `PATCH /api/tracker` with `stage: applied`. |
+| Send: confirm cover-note claims | **Built** (`app/CoverNote.tsx`, the cover note on the send step; `app/refusals.ts`, the plain line for each refusal code; the calls and types in `api/api.ts`). The owner writes two paragraphs, the Worker composes from the template and verbatim facts (ADR-026), and each line shows where it comes from, with Near and Gaps; Copy and Approve. With no default template the card says "Add a template first" and sending works as before. "Open the posting, then hold to mark sent" is still `PATCH /api/tracker` with `stage: applied`; a 409 from its re-check shows the plain line and the step stays. |
 | Follow up and nudge | `next_followup_at` from the tracker. The nudge is a plain template filled from role and company; no AI draft. |
 | Board | `GET /api/jobs?limit=500`: each job's `triageStatus` and its application's `stage` (shortlisted, applied, recruiter, interviewing, offer, closed). |
 | You: accent, controls | Accent is `localStorage`. Controls: `/api/sources`, `/api/sources/policy`, `/api/sources/scan`, `/api/extract/run`, `/api/usage`. Settings: not in the app (see step 7). |
@@ -48,7 +48,7 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 Each PR: a branch, a draft PR, a green `CI Gate`, a squash merge, the noreply author. Merging to `main` runs Release and deploys, so confirm the previous Release is green before the next merge.
 
 ## Backend work the design is waiting on (owner or a later phase; do not start unprompted)
-Tailoring (the cover-note claims on the send card): decided in ADR-026 (template plus verbatim facts, no model text); being built in slices.
+Tailoring (the cover-note claims on the send card): decided in ADR-026 (template plus verbatim facts, no model text). The Worker routes and the composer are on `main`, and the send card's cover note is built in the app (slice 3). A tailored CV has no routes yet.
 
 ## Waiting on the owner
 - Owner-only items: put the widget's host and service token into Scriptable's Keychain and add the widget (`docs/runbooks/widget.md`; the token was made on 2026-12-10). The touch-feel review on a real iPhone before the milestone sign-off. (DNSSEC needs nothing: Cloudflare Registrar publishes the DS record itself.) (The first login and the backup import are done.)

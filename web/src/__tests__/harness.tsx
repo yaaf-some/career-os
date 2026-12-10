@@ -12,9 +12,11 @@ import {
   type JobFit,
   type JobList,
   type JobRecord,
+  type Draft,
   type Opening,
   type Policy,
   type SourceList,
+  type Template,
   type Today,
   type Tracker,
   type Usage,
@@ -94,6 +96,11 @@ interface Data {
   /** You: your facts. Default: no facts (the count line reads "No facts yet."). */
   facts?: FactList | Promise<FactList>;
   factsError?: Error;
+  /** Tailoring: the owner's templates. Default: none, so the cover note asks for one. */
+  templates?: Template[];
+  templatesError?: Error;
+  /** The job's cover note, or null (none written yet, which is the default). */
+  draft?: Draft | null;
 }
 
 export const EMPTY_FACTS: FactList = { facts: [], total: 0, counts: { production: 0, project: 0, lab: 0, wip: 0 }, untagged: 0 };
@@ -142,6 +149,9 @@ export async function openApp(href: string, data: Data = {}) {
   if (data.usageError) usage.mockRejectedValueOnce(data.usageError);
   const facts = vi.spyOn(api, 'facts').mockImplementation(() => Promise.resolve(data.facts ?? EMPTY_FACTS));
   if (data.factsError) facts.mockRejectedValueOnce(data.factsError);
+  const templates = vi.spyOn(api, 'templates').mockImplementation(() => Promise.resolve({ templates: data.templates ?? [] }));
+  if (data.templatesError) templates.mockRejectedValueOnce(data.templatesError);
+  vi.spyOn(api, 'draft').mockImplementation(() => Promise.resolve(data.draft ?? null));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
