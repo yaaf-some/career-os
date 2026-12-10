@@ -55,6 +55,8 @@ describe('worker app', () => {
     const { authed } = await setup();
     expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', service: 'career-os', version: 'workers', environment: 'test' });
     expect(await (await authed('/api/me')).json()).toEqual({ user: EMAIL });
+    expect(await (await authed('/api/version')).json()).toEqual({ commit: 'unknown', environment: 'test' });
+    expect(await (await authed('/api/version', env({ GIT_SHA: 'abc123def456' }))).json()).toEqual({ commit: 'abc123def456', environment: 'test' });
     expect(await (await authed('/jobs/123')).text()).toContain('spa');
   });
 

@@ -114,7 +114,7 @@ jobs:
             || { echo "ACCESS_SERVICE_CLIENTS must map client ids to widget or operator"; exit 1; }
           jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
             '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}' > "$secrets_file"
-          npx wrangler versions upload --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
+          npx wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
           rm -f "$secrets_file"
           version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"
           [ -n "$version_id" ] || { echo "Could not read the uploaded version id"; exit 1; }

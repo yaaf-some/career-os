@@ -69,6 +69,7 @@ export function createApp(options: AppOptions = {}) {
   const api = new Hono<AppBindings>();
   api.use('*', requireClientHeader);
   api.get('/me', (c) => c.json({ user: c.get('user') }));
+  api.get('/version', (c) => c.json({ commit: c.env.GIT_SHA || 'unknown', environment: c.env.ENVIRONMENT }));
   api.route('/', jobs);
   api.route('/', tracker);
   api.route('/', sources);

@@ -9,6 +9,8 @@ export interface Env {
   ACCESS_AUD: string;
   /** The one email address allowed in (secret). */
   ALLOWED_EMAIL: string;
+  /** The commit this Worker was built from, set by the Deploy workflow (`wrangler versions upload --var`). */
+  GIT_SHA?: string;
   /** Service tokens let in, as JSON {"<client id>": "widget" | "operator"} (secret; optional). */
   SERVICE_CLIENTS?: string;
   /**

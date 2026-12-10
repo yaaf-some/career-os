@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { api } from '@/api/api';
 import { ACCENTS } from './accents';
 import { useShell } from './context';
 import { CoverNotePage, CoverNoteSection } from './CoverNoteSettings';
@@ -73,8 +75,24 @@ export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void
           <CoverNoteSection buttonRef={coverButton} onOpen={() => setPage('cover')} />
           <CvSettingsSection buttonRef={cvButton} onOpen={() => setPage('cv')} />
           <YouControls />
+          <BuildLine />
         </>
       )}
     </Sheet>
+  );
+}
+
+/** The commit this app is running, so the owner can see which build the phone has. */
+function BuildLine() {
+  const { data } = useQuery({
+    queryKey: ['version'],
+    queryFn: () => api.version(),
+    staleTime: Infinity,
+  });
+  if (!data) return null;
+  return (
+    <p className="build-line" title={data.commit}>
+      Build {data.commit === 'unknown' ? 'unknown' : data.commit.slice(0, 7)}
+    </p>
   );
 }
