@@ -56,11 +56,19 @@ describe('the strip on the decide card', () => {
     await openApp('/session', {
       today: TODAY,
       fit: () => scored(STRIP),
-      detail: (id) => detail({ id, description: 'First paragraph.\n\nSecond paragraph.' }),
+      detail: (id) => detail({ id, description: 'First paragraph.\n\nOn this team we use Kubernetes daily, and we use Go.' }),
     });
     const more = await screen.findByText('Read the posting');
-    expect(more.closest('details')?.open).toBe(false);
+    const details = more.closest('details')!;
+    expect(details.open).toBe(false);
     expect(screen.queryByText('Read the whole posting')).toBeNull();
+    // Inside, the posting has the owner's facts marked where it says them.
+    const marks = [...details.querySelectorAll('mark')].map((m) => [m.getAttribute('data-s'), m.firstChild?.textContent]);
+    expect(marks).toEqual([
+      ['covered', 'we use Kubernetes'],
+      ['missing', 'we use Go'],
+    ]);
+    expect(within(details).getByText('1 covered')).toBeTruthy();
   });
 
   it('reads a bar from the keyboard, quoting the posting as text', async () => {
