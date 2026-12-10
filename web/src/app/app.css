@@ -383,3 +383,20 @@ dialog { padding: 0; }
   .app .yc-switch, .app .yc-bar i { transition: none; }
   .app .yc-switch:active { transform: none; }
 }
+
+/* Board: row sheet */
+.app button.row { width: 100%; text-align: left; background: none; }
+.app button.row:active { transform: scale(0.98); background: var(--accent-tint); transition-duration: 60ms; }
+.app .sheet-co { color: var(--soft); font-size: 1.0625rem; margin-top: 0.4rem; }
+.app .sheet-acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+.app .sheet-acts .btn { flex: 1 1 8rem; }
+.app .sheet-acts .btn.wide { flex-basis: 100%; }
+.app .sheet-done {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  margin-top: 1.25rem; font-size: 0.9375rem; font-weight: 700; color: var(--accent-text); border-radius: 8px;
+}
+.app .sheet-done:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.app .sheet .err { margin-top: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  .app button.row:active { transform: none; }
+}

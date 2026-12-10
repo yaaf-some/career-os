@@ -1,0 +1,121 @@
+/** The board's row sheet: what it shows, what each action writes, undo, a failed write, and focus back to the row. */
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, type JobFit } from '@/api/api';
+import { ApiError } from '@/api/request';
+import { EMPTY_TRACKER, job, openApp } from './harness';
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const list = (...jobs: ReturnType<typeof job>[]) => ({ jobs, total: jobs.length });
+
+/** Opens a row by its title and waits for the sheet's heading. */
+async function openRow(title: string) {
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(title) }));
+  return screen.findByRole('heading', { name: title });
+}
+
+describe('row sheet', () => {
+  it('opens from a row with the title, company, where line and posting text', async () => {
+    await openApp('/search', {
+      jobs: list(job({ id: 'a', title: 'Platform Engineer', company: 'Example Cloud', location: 'Remote', matchScore: 82 })),
+    });
+    await openRow('Platform Engineer');
+    expect(screen.getByText('Example Cloud', { selector: 'p' })).toBeTruthy();
+    expect(screen.getByText('Remote · match 82')).toBeTruthy();
+    expect(await screen.findByText('First paragraph of the posting.')).toBeTruthy();
+  });
+
+  it('calls Pass a skip, and Undo restores the job', async () => {
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openRow('Platform Engineer');
+    fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
+    expect(await screen.findByText('Passed. It moves to Closed.')).toBeTruthy();
+    expect(triage).toHaveBeenLastCalledWith('a', 'skip');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(triage).toHaveBeenLastCalledWith('a', 'restore'));
+    await waitFor(() => expect(screen.queryByText('Passed. It moves to Closed.')).toBeNull());
+  });
+
+  it('calls Pursue a shortlist, and Undo restores the job', async () => {
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openRow('Platform Engineer');
+    fireEvent.click(screen.getByRole('button', { name: 'Pursue' }));
+    expect(await screen.findByText('Pursuing. It joins the ones to send.')).toBeTruthy();
+    expect(triage).toHaveBeenLastCalledWith('a', 'shortlist');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(triage).toHaveBeenLastCalledWith('a', 'restore'));
+  });
+
+  it('marks a picked job sent with a follow-up, and Undo puts it back to shortlisted', async () => {
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
+    await openApp('/search', {
+      jobs: list(job({ id: 's', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'shortlisted', nextFollowUpAt: null })),
+    });
+    await openRow('Cloud Engineer');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark sent' }));
+    expect(await screen.findByText('Marked sent. Follow-up in a week.')).toBeTruthy();
+    expect(update).toHaveBeenLastCalledWith({ jobId: 's', stage: 'applied', nextFollowUpAt: expect.any(String) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(update).toHaveBeenLastCalledWith({ jobId: 's', stage: 'shortlisted', nextFollowUpAt: null }));
+  });
+
+  it('puts a passed job back, with no undo offered', async () => {
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    await openApp('/search', {
+      jobs: list(job({ id: 'k', title: 'Old Role', triageStatus: 'skipped' })),
+    });
+    // The Closed fold is shut; its rows are still in the page, so the row is found by its text.
+    fireEvent.click((await screen.findByText('Old Role')).closest('button')!);
+    await screen.findByRole('heading', { name: 'Old Role' });
+    fireEvent.click(screen.getByRole('button', { name: 'Put back' }));
+    expect(await screen.findByText('Put back. It waits for a decision.')).toBeTruthy();
+    expect(triage).toHaveBeenLastCalledWith('k', 'restore');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('shows a failed write in an alert and keeps the sheet open', async () => {
+    vi.spyOn(api, 'triage').mockRejectedValue(new ApiError('The Worker refused that.', 500, 'INTERNAL'));
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openRow('Platform Engineer');
+    fireEvent.click(screen.getByRole('button', { name: 'Pursue' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('The Worker refused that.');
+    expect(screen.getByRole('heading', { name: 'Platform Engineer' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Pursue' })).toBeTruthy();
+  });
+
+  it('says why a filtered posting was dropped, and gives it no match number', async () => {
+    const dropped: JobFit = {
+      profileLoaded: true,
+      fit: { verdict: 'drop', score: null, primaryRule: 'location', matchedRules: [], gaps: [], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },
+      strip: [],
+    };
+    await openApp('/search', {
+      jobs: list(job({ id: 'a', title: 'Platform Engineer', location: 'Remote', matchScore: 40 })),
+      fit: () => dropped,
+    });
+    await openRow('Platform Engineer');
+    expect(await screen.findByText('Filtered out')).toBeTruthy();
+    expect(screen.getByText('it is outside your commute.')).toBeTruthy();
+    expect(screen.getByText('Remote')).toBeTruthy();
+    expect(screen.queryByText(/match 40/)).toBeNull();
+  });
+
+  it('returns focus to the row when the sheet closes', async () => {
+    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    const heading = await openRow('Platform Engineer');
+    expect(heading).toBeTruthy();
+    const row = screen.getByRole('button', { name: /Platform Engineer/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(row));
+  });
+});
