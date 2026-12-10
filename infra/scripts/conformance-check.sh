@@ -39,7 +39,7 @@ fi
 
 check "Access app exists"                     '.access.app != null'
 check "Access app has the owner policy, plus at most the service-token one" \
-  '(.access.app.policies | length) as $n | ($n == 1 and .access.service_policy == null) or ($n == 2 and .access.service_policy != null)'
+  '((.access.app.policies | length) == 1 and .access.service_policy == null) or ((.access.app.policies | length) == 2 and .access.service_policy != null)'
 # The second policy may only let named service tokens in: never everyone, an email,
 # "any valid service token", or a bypass that drops the assertion the Worker checks.
 if [ "$(jq -r '.access.service_policy != null' <<< "$bundle" 2> /dev/null || echo false)" = "true" ]; then
