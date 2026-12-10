@@ -42,6 +42,15 @@ Two named rules in `worker/src/lib/visibility.ts`, both reversible, neither dele
 
 Rows you shortlisted, sent or added by hand are never hidden.
 
+## 4c. Removed and gone jobs (migration 0014)
+
+Removing is soft: `archived_at` and `removed_reason` are set, the row, score and history stay, and every list, Today, scoring and extraction skip it. A rescan finds the same canonical key, so a removed job is never inserted again.
+
+- `owner`: Remove from list on the job sheet (`POST /api/jobs/:id/remove`, Undo is `POST /api/jobs/:id/unremove`). A job with an application is refused (409 `JOB_TRACKED`): close it in the tracker instead. Adding the same link by hand restores it.
+- `gone`: a scan that read a board's whole list (not split across ticks) and finds a job it saved earlier missing marks it gone. Skipped for jobs you shortlisted or sent, when the list is empty, and when more than half of a board's open jobs (boards with 4 or more) would vanish at once (logged as `discovery_gone_skipped`). If the posting is listed again, the job returns automatically.
+
+To list what was removed: `SELECT id, title, removed_reason FROM jobs WHERE removed_reason IS NOT NULL;`. To restore by hand: `UPDATE jobs SET archived_at = NULL, removed_reason = NULL WHERE id = ?`.
+
 ## 5. Pause discovery
 - Pause everything: `UPDATE source_policy SET enabled = 0;` The daily enqueue and the ticks then queue and fetch nothing. Queued tasks fail at their next claim.
 - Pause one source: flip it off in the Sources list.

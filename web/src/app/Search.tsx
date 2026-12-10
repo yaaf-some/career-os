@@ -19,6 +19,7 @@ export function SearchPage() {
   const rowEls = useRef(new Map<string, HTMLButtonElement>());
   const returnTo = useRef<string | null>(null);
   const sheetKey = useRef('none');
+  const lastJob = useRef<Job | null>(null);
 
   const open = (id: string) => {
     returnTo.current = id;
@@ -69,7 +70,11 @@ export function SearchPage() {
   const unread = board.needs.filter(({ job }) => job.matchScore === null).length;
   // Keyed by the last job opened, not by null: remounting on close would cut the sheet's slide-out short.
   if (selected !== null) sheetKey.current = selected;
-  const selectedJob: Job | null = selected === null ? null : (jobs.data.jobs.find((j) => j.id === selected) ?? null);
+  // A job the owner just removed leaves the list while its sheet is open: the sheet keeps the last
+  // copy so its "Removed" line and Undo stay on screen until it is closed.
+  const found = selected === null ? null : (jobs.data.jobs.find((j) => j.id === selected) ?? null);
+  if (found) lastJob.current = found;
+  const selectedJob: Job | null = found ?? (selected !== null && lastJob.current?.id === selected ? lastJob.current : null);
   const rowProps = { onOpen: open, register: (id: string, el: HTMLButtonElement | null) => (el ? rowEls.current.set(id, el) : rowEls.current.delete(id)) };
 
   return (

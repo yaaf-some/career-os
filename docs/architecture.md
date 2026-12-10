@@ -40,6 +40,7 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 |---|---|
 | `GET /api/jobs`, `POST /api/jobs` | List ranked by score, up to 500 a page, each job with its application's `stage` and no posting text (`{jobs, total}`); quick-add with canonical-URL dedupe (`{job, duplicate, descriptionResult}`) |
 | `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | One job with its posting text and application (`{job, application}`); set the posting text |
+| `POST /api/jobs/:id/remove`, `POST /api/jobs/:id/unremove` | take a job off the lists without deleting it (`removed_reason` owner or gone), and put it back; refused (409) for a job with an application (`docs/runbooks/discovery.md` §4c) |
 | `POST /api/triage/:id` | shortlist / skip / blacklist / restore; shortlisting creates the application, and restore (the undo) removes it again while it is untouched (still shortlisted, never applied, no follow-up, no notes) |
 | `GET`/`PATCH /api/tracker` | Pipeline entries; stage, follow-up, notes. Moving back to `shortlisted` (undoing a send) clears `applied_at` |
 | `GET`/`POST /api/sources`, `PATCH /api/sources/:id` | Job-board sources (https only) |

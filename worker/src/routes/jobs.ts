@@ -12,7 +12,8 @@ const JOB_FIELDS = `
   j.id, j.url, j.company, j.title, j.location, j.workplace_type AS workplaceType,
   j.salary_min AS salaryMin, j.salary_max AS salaryMax, j.salary_currency AS salaryCurrency,
   j.source_type AS source, j.triage_status AS triageStatus, j.fit_score AS matchScore,
-  j.created_at AS createdAt, j.posted_at AS postedAt, j.archived_at AS archivedAt`;
+  j.created_at AS createdAt, j.posted_at AS postedAt, j.archived_at AS archivedAt,
+  j.removed_reason AS removedReason`;
 
 /** Large enough for the whole search in one read (a few hundred jobs, no posting text). */
 const MAX_PAGE = 500;
@@ -59,7 +60,7 @@ jobs.get('/jobs', async (c) => {
     .prepare(
       `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
        FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
-       WHERE NOT ${hidden.sql}
+       WHERE j.removed_reason IS NULL AND NOT ${hidden.sql}
        ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC, j.id
        LIMIT ${VISIBLE_SCAN_MAX}`,
     )
@@ -79,10 +80,14 @@ jobs.post('/jobs', async (c) => {
   const db = c.env.DB;
 
   const existing = await db
-    .prepare('SELECT id, jd_text FROM jobs WHERE canonical_key = ?')
+    .prepare('SELECT id, jd_text, removed_reason FROM jobs WHERE canonical_key = ?')
     .bind(key)
-    .first<{ id: string; jd_text: string | null }>();
+    .first<{ id: string; jd_text: string | null; removed_reason: string | null }>();
   if (existing) {
+    // Adding a removed job by hand means the owner wants it back.
+    if (existing.removed_reason !== null) {
+      await db.batch(restoreStatements(db, c.get('user'), existing.id, existing.removed_reason, 'add'));
+    }
     let descriptionResult: 'saved' | 'kept_existing' | null = null;
     if (body.description !== undefined) {
       if (existing.jd_text === null || existing.jd_text === '') {
@@ -198,4 +203,57 @@ jobs.post('/triage/:id', async (c) => {
   }
   await db.batch(statements);
   return c.json({ status: next });
+});
+
+/** What puts a removed job back on the lists: the row is untouched otherwise. */
+function restoreStatements(db: D1Database, actor: string, id: string, reason: string, via: 'undo' | 'scan' | 'add') {
+  return [
+    db.prepare('UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), id),
+    db
+      .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
+      .bind(newId(), id, 'removed', reason, 'back'),
+    auditStatement(db, actor, 'job.unremove', id, { reason, via }),
+  ];
+}
+
+/**
+ * Remove a job from the list. Nothing is deleted: the row, its score and its history stay, so Undo
+ * brings it back and a rescan (which finds the same link) never adds it again. A job that is
+ * being tracked has an application and is closed there instead.
+ */
+jobs.post('/jobs/:id/remove', async (c) => {
+  const id = c.req.param('id');
+  const db = c.env.DB;
+  const row = await db
+    .prepare(
+      `SELECT j.removed_reason, EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id) AS tracked
+       FROM jobs j WHERE j.id = ?`,
+    )
+    .bind(id)
+    .first<{ removed_reason: string | null; tracked: number }>();
+  if (!row) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+  if (row.removed_reason !== null) return c.json({ removed: true, reason: row.removed_reason });
+  if (row.tracked) {
+    throw new HttpError(409, 'this job is being tracked; close it there instead of removing it', 'JOB_TRACKED');
+  }
+  const now = nowIso();
+  await db.batch([
+    db.prepare("UPDATE jobs SET archived_at = ?, removed_reason = 'owner', updated_at = ? WHERE id = ?").bind(now, now, id),
+    db
+      .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, NULL, ?)')
+      .bind(newId(), id, 'removed', 'owner'),
+    auditStatement(db, c.get('user'), 'job.remove', id, { reason: 'owner' }),
+  ]);
+  return c.json({ removed: true, reason: 'owner' });
+});
+
+/** Undo a removal (by the owner, or one a scan made because the posting vanished). */
+jobs.post('/jobs/:id/unremove', async (c) => {
+  const id = c.req.param('id');
+  const db = c.env.DB;
+  const row = await db.prepare('SELECT removed_reason FROM jobs WHERE id = ?').bind(id).first<{ removed_reason: string | null }>();
+  if (!row) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+  if (row.removed_reason === null) return c.json({ removed: false });
+  await db.batch(restoreStatements(db, c.get('user'), id, row.removed_reason, 'undo'));
+  return c.json({ removed: false });
 });

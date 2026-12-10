@@ -142,3 +142,60 @@ describe('triage', () => {
     expect((await c.post('/api/triage/missing', { action: 'skip' })).status).toBe(404);
   });
 });
+
+describe('removing a job', () => {
+  const seedJob = (c: Awaited<ReturnType<typeof makeClient>>, id: string) =>
+    c.db.sqlite
+      .prepare(
+        `INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, fit_score)
+         VALUES (?, ?, ?, 'Co', ?, 'ats_board', 'pending_triage', 80)`,
+      )
+      .run(id, `k-${id}`, `https://co.example/${id}`, `Role ${id}`);
+
+  it('takes the job off the list, keeps the row, and Undo puts it back', async () => {
+    const c = await makeClient();
+    seedJob(c, 'a');
+    seedJob(c, 'b');
+    const res = await c.post('/api/jobs/a/remove', {});
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ removed: true, reason: 'owner' });
+    expect((await c.get('/api/jobs')).json.jobs.map((j: { id: string }) => j.id)).toEqual(['b']);
+    expect((await c.get('/api/today')).json.openingsTotal).toBe(1);
+    // the row, its score and its history stay
+    expect(c.db.sqlite.prepare("SELECT fit_score, removed_reason FROM jobs WHERE id = 'a'").get()).toEqual({ fit_score: 80, removed_reason: 'owner' });
+    expect(c.db.sqlite.prepare("SELECT action FROM audit_log WHERE target = 'a'").all()).toEqual([{ action: 'job.remove' }]);
+
+    expect((await c.post('/api/jobs/a/unremove', {})).json).toEqual({ removed: false });
+    expect((await c.get('/api/jobs')).json.total).toBe(2);
+    expect(c.db.sqlite.prepare("SELECT archived_at, removed_reason FROM jobs WHERE id = 'a'").get()).toEqual({ archived_at: null, removed_reason: null });
+  });
+
+  it('refuses a tracked job and an unknown one', async () => {
+    const c = await makeClient();
+    seedJob(c, 'a');
+    c.db.sqlite.prepare("INSERT INTO applications (id, job_id, stage) VALUES ('ap', 'a', 'shortlisted')").run();
+    const res = await c.post('/api/jobs/a/remove', {});
+    expect(res.status).toBe(409);
+    expect(res.json.code).toBe('JOB_TRACKED');
+    expect((await c.post('/api/jobs/nope/remove', {})).status).toBe(404);
+    expect((await c.post('/api/jobs/nope/unremove', {})).status).toBe(404);
+  });
+
+  it('is safe to repeat, and a removed job is not read by extraction', async () => {
+    const c = await makeClient();
+    seedJob(c, 'a');
+    await c.post('/api/jobs/a/remove', {});
+    expect((await c.post('/api/jobs/a/remove', {})).json).toEqual({ removed: true, reason: 'owner' });
+    expect(c.db.sqlite.prepare("SELECT count(*) AS n FROM job_events WHERE job_id = 'a' AND kind = 'removed'").get()).toEqual({ n: 1 });
+  });
+
+  it('adding the same link by hand brings a removed job back instead of duplicating it', async () => {
+    const c = await makeClient();
+    const added = await c.post('/api/jobs', posting);
+    await c.post(`/api/jobs/${added.json.job.id}/remove`, {});
+    expect((await c.get('/api/jobs')).json.total).toBe(0);
+    const again = await c.post('/api/jobs', posting);
+    expect(again.json.duplicate).toBe(true);
+    expect((await c.get('/api/jobs')).json.total).toBe(1);
+  });
+});

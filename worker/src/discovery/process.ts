@@ -14,9 +14,9 @@ import { MAX_ATTEMPTS, gateFor, type ClaimedTask, type Gate } from './queue';
 /**
  * Sized so a full tick stays inside D1's 50-queries-per-invocation budget. Per tick the
  * fixed overhead is about 10 statements, and each new posting costs 2 (job and event),
- * each changed one 1: 10 + 2 x 18 = 46.
+ * each changed one 1, plus up to 4 for the dead-posting check: 10 + 2 x 16 + 4 = 46.
  */
-export const MAX_POSTINGS_PER_TICK = 18;
+export const MAX_POSTINGS_PER_TICK = 16;
 export const MAX_DETAIL_FETCHES = 40;
 const RETRY_BASE_MS = 15 * 60 * 1000;
 const CONTINUE_DELAY_MS = 2 * 60 * 1000;
@@ -70,6 +70,60 @@ interface ExistingJob {
   id: string;
   sourceType: string;
   contentHash: string | null;
+  removedReason: string | null;
+}
+
+/**
+ * Dead-posting check (2026-12-10). When one scan read a board's whole list and a job this board
+ * saved earlier is no longer in it, the posting is gone: the job is removed from the lists with
+ * reason 'gone' (the same soft removal as the owner's, so Undo or the posting coming back
+ * restores it). Never touches a job the owner has acted on, and does nothing when the list looks
+ * wrong (empty, or it would remove more than half the board's open jobs at once).
+ */
+export const GONE_MIN_LIVE = 4;
+
+async function goneStatements(db: D1Database, sourceId: string, keys: string[], now: string): Promise<D1PreparedStatement[]> {
+  if (keys.length === 0) return [];
+  const { results: gone } = await db
+    .prepare(
+      `SELECT j.id, (SELECT count(*) FROM jobs l WHERE l.source_id = ?1 AND l.source_type = 'ats_board' AND l.removed_reason IS NULL) AS live
+       FROM jobs j
+       WHERE j.source_id = ?1 AND j.source_type = 'ats_board' AND j.removed_reason IS NULL
+         AND j.triage_status IN ('pending_scoring', 'pending_triage')
+         AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id)
+         AND j.canonical_key NOT IN (SELECT value FROM json_each(?2))`,
+    )
+    .bind(sourceId, JSON.stringify(keys))
+    .all<{ id: string; live: number }>();
+  const first = gone[0];
+  if (!first) return [];
+  if (first.live >= GONE_MIN_LIVE && gone.length * 2 > first.live) {
+    console.log(JSON.stringify({ event: 'discovery_gone_skipped', candidates: gone.length, live: first.live }));
+    return [];
+  }
+  const ids = JSON.stringify(gone.map((g) => g.id));
+  return [
+    db
+      .prepare(`UPDATE jobs SET archived_at = ?1, removed_reason = 'gone', updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`)
+      .bind(now, ids),
+    db
+      .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', NULL, 'gone' FROM json_each(?)`)
+      .bind(ids),
+  ];
+}
+
+/** Jobs a scan removed as gone whose posting is listed again: back on the lists. */
+function reappearedStatements(db: D1Database, ids: string[], now: string): D1PreparedStatement[] {
+  if (ids.length === 0) return [];
+  const json = JSON.stringify(ids);
+  return [
+    db
+      .prepare(`UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`)
+      .bind(now, json),
+    db
+      .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', 'gone', 'back' FROM json_each(?)`)
+      .bind(json),
+  ];
 }
 
 type Work = { kind: 'new' | 'changed'; posting: Posting; key: string; hash: string; jobId: string | null };
@@ -199,7 +253,7 @@ export async function processBoardTask(
   const keys = [...new Set(postings.map((p) => canonicalKey(p.url)))];
   const { results: existingRows } = await db
     .prepare(
-      `SELECT id, canonical_key AS key, source_type AS sourceType, content_hash AS contentHash
+      `SELECT id, canonical_key AS key, source_type AS sourceType, content_hash AS contentHash, removed_reason AS removedReason
        FROM jobs WHERE canonical_key IN (SELECT value FROM json_each(?))`,
     )
     .bind(JSON.stringify(keys))
@@ -325,6 +379,16 @@ export async function processBoardTask(
       );
     }
   }
+
+  // The dead-posting check. Only a scan that saw the whole list can say a posting is gone.
+  statements.push(
+    ...reappearedStatements(
+      db,
+      existingRows.filter((r) => r.removedReason === 'gone').map((r) => r.id),
+      now,
+    ),
+  );
+  if (!remaining) statements.push(...(await goneStatements(db, gate.sourceId, keys, now)));
 
   const status: TaskOutcome['status'] = remaining ? 'requeued' : errored > 0 ? 'partial' : 'done';
   const runStatus = errored > 0 ? 'partial' : 'succeeded';
