@@ -48,7 +48,7 @@ The prototype shows things the Worker does not serve yet. The real build shows o
 Each PR: a branch, a draft PR, a green `CI Gate`, a squash merge, the noreply author. Merging to `main` runs Release and deploys, so confirm the previous Release is green before the next merge.
 
 ## Backend work the design is waiting on (owner or a later phase; do not start unprompted)
-Tailoring (the cover-note claims on the send card): the owner picks its model and budget first.
+Tailoring (the cover-note claims on the send card): decided in ADR-026 (template plus verbatim facts, no model text); being built in slices.
 
 ## Waiting on the owner
 - Owner-only items: put the widget's host and service token into Scriptable's Keychain and add the widget (`docs/runbooks/widget.md`; the token was made on 2026-12-10). The touch-feel review on a real iPhone before the milestone sign-off. (DNSSEC needs nothing: Cloudflare Registrar publishes the DS record itself.) (The first login and the backup import are done.)

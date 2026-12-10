@@ -23,7 +23,8 @@ Tiers, in the order to reach for them:
 | Extracting pay, years, clearance, location | 1 first, then 2 for the remainder |
 | Insights and funnel statistics | 1 |
 | Company research (shortlist only) | 3 |
-| Tailored CV and cover letter, interview prep | 3, validated by tier 1 code |
+| Tailored CV and cover letter | 1 only: template plus verbatim facts, no model text (ADR-026) |
+| Interview prep | 3, validated by tier 1 code |
 | Profile and fact bank | human plus 3, citation check in tier 1 |
 | Approvals | human |
 
