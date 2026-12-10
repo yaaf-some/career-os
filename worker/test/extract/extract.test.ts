@@ -132,7 +132,7 @@ describe('requirements and the evidence check (ADR-022)', () => {
       d1,
       "SELECT status, requirements_kept, dropped_unsupported, model FROM extraction_runs WHERE job_id = 'p1'",
     );
-    expect(run).toEqual({ status: 'complete', requirements_kept: 2, dropped_unsupported: 1, model: '@cf/meta/llama-3.1-8b-instruct' });
+    expect(run).toEqual({ status: 'complete', requirements_kept: 2, dropped_unsupported: 1, model: '@cf/meta/llama-3.1-8b-instruct-fast' });
   });
 
   it('writes one audit row per model call (task, tier, model, tokens, latency, outcome) and bumps usage', async () => {
@@ -142,7 +142,7 @@ describe('requirements and the evidence check (ADR-022)', () => {
     await runExtraction(env);
     const audit = (await d1.prepare('SELECT task, tier, model, ok, latency_ms, input_tokens, cost_micro_usd FROM ai_audit').all()).results;
     expect(audit).toEqual([
-      expect.objectContaining({ task: 'jd-extract@v1', tier: 'workers-ai', model: '@cf/meta/llama-3.1-8b-instruct', ok: 1, cost_micro_usd: 0 }),
+      expect.objectContaining({ task: 'jd-extract@v1', tier: 'workers-ai', model: '@cf/meta/llama-3.1-8b-instruct-fast', ok: 1, cost_micro_usd: 0 }),
     ]);
     expect((audit[0] as { latency_ms: number }).latency_ms).toBeGreaterThanOrEqual(0);
     const usage = await one<{ value: number }>(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_calls'");
@@ -177,6 +177,42 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     expect(summary).toMatchObject({ failed: 1, requirementsKept: 0, aiCalls: 2 });
     expect(await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'")).toEqual({ status: 'ai_failed' });
     expect((await d1.prepare('SELECT count(*) AS n FROM job_requirements').first()) as unknown).toEqual({ n: 0 });
+  });
+
+  it('reads the chat-completion reply shape newer models use, and its truncation', async () => {
+    const quote = 'Terraform or OpenTofu';
+    const chat = (content: string, finish = 'stop') => ({
+      choices: [{ index: 0, finish_reason: finish, message: { role: 'assistant', content } }],
+      usage: { prompt_tokens: 50, completion_tokens: 20 },
+    });
+    const body = JSON.stringify({ requirements: [{ level: 'nice', skill: 'Terraform', years: null, quote }] });
+    const good = fakeAi([chat(body)]);
+    const a = setup(good.binding);
+    await insertJob(a.d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    expect(await runExtraction(a.env)).toMatchObject({ requirementsKept: 1, aiCalls: 1, failed: 0 });
+
+    const cut = fakeAi([chat(body, 'length'), chat(body, 'length')]);
+    const b = setup(cut.binding);
+    await insertJob(b.d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    expect(await runExtraction(b.env)).toMatchObject({ requirementsKept: 0, failed: 1 });
+  });
+
+  it('gives a failure under a replaced model one more try with the current model, and only one', async () => {
+    const ai = fakeAi([ok([])]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await d1
+      .prepare("INSERT INTO extraction_runs (job_id, engine_version, status, model) VALUES ('p1', 1, 'ai_failed', '@cf/example/retired-model')")
+      .run();
+    expect(await runExtraction(env)).toMatchObject({ processed: 1, aiCalls: 1, failed: 0 });
+    expect(await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'")).toEqual({ status: 'complete' });
+
+    // A failure under the current model is final.
+    const again = fakeAi([new Error('down'), new Error('down')]);
+    const second = setup(again.binding);
+    await insertJob(second.d1, 'p2', 'Platform Engineer', PLATFORM_POSTING);
+    expect(await runExtraction(second.env)).toMatchObject({ failed: 1 });
+    expect(await runExtraction(second.env)).toMatchObject({ processed: 0 });
   });
 
   it('treats a call that throws as a failed attempt, without echoing the error', async () => {
