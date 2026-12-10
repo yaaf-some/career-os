@@ -78,6 +78,9 @@ export function extractionWords(s: ExtractionSummary): string[] {
   if (s.guarded) {
     lines.push(`Kept ${s.guarded} ${plural(s.guarded, 'posting', 'postings')} from the model: ${s.guarded === 1 ? 'it looked' : 'they looked'} like an attempt to steer it.`);
   }
+  if (s.prefiltered) {
+    lines.push(`Skipped ${s.prefiltered} ${plural(s.prefiltered, 'posting', 'postings')} your filters already rule out, without asking the model.`);
+  }
   if (s.stoppedFor) lines.push(STOP_WORDS[s.stoppedFor]);
   const sc = s.scoring;
   if (sc?.stoppedFor) {

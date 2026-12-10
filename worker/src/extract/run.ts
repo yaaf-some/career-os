@@ -14,9 +14,19 @@ import { EXTRACT_MODEL, estimateTokens, runJsonTask, type AiBinding } from './ai
 import { indexText, verifyQuote, type IndexedText } from './quotes';
 import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply, type RequirementItem } from './requirements';
 import { EXTRACT_ENGINE_VERSION, classifyRoleFamily, extractSignals } from './signals';
+import { titlePrefilter } from '../scoring/adapter';
+import { loadProfile } from '../scoring/run';
 
-/** Self-imposed daily token ceiling for the model step (Workers AI reports neurons, not tokens). Tune after measuring. */
-export const DAILY_TOKEN_CAP = 80_000;
+/** Backstop daily token ceiling, for a reply that reports no Neurons. The Neuron cap below governs. */
+export const DAILY_TOKEN_CAP = 250_000;
+/**
+ * Daily Neuron ceiling for the model step: 60% of the 10,000 free Neurons a day (shared by every
+ * model, reset at 00:00 UTC), so other work keeps room. gpt-oss-120b used about 111 a posting in
+ * the pilot, so this reads about 50 postings a day. Slower is fine (the owner, 2026-12-10).
+ */
+export const DAILY_NEURON_CAP = 6_000;
+/** Neurons held back for the next call when deciding whether it still fits under the cap. */
+export const NEURON_RESERVE_PER_CALL = 200;
 /** The model step stops at this fraction of the cap, so the day never runs out mid-batch. */
 export const STOP_FRACTION = 0.8;
 /** Model calls in one invocation. Each is a subrequest with wall time, so the number stays small. */
@@ -39,6 +49,8 @@ export interface ExtractionSummary {
   failed: number;
   /** Postings with a high-severity guard flag: signals only, no model step (docs/trust.md section 2). */
   guarded: number;
+  /** Postings whose title already fails a gate (seniority, excluded fields): no model step. */
+  prefiltered: number;
   stoppedFor: StopReason | null;
 }
 
@@ -46,10 +58,16 @@ interface Candidate {
   id: string;
   title: string;
   jd_text: string;
+  /** The owner said "the filter was wrong" for this job: no title pre-filter. */
+  overridden?: number;
 }
+
+/** Marks a run that the title pre-filter completed without a model call. */
+export const PREFILTER_PREFIX = 'prefilter:';
 
 interface RunState {
   used: number;
+  neurons: number;
   aiCalls: number;
   stopped: StopReason | null;
 }
@@ -81,9 +99,16 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
     .prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_tokens'")
     .bind(day)
     .first<{ value: number }>();
+  const neuronRow = await db
+    .prepare("SELECT value FROM usage_daily WHERE day = ? AND metric = 'ai_neurons'")
+    .bind(day)
+    .first<{ value: number }>();
+  // The title gates run before any model call: a posting they drop is not worth reading.
+  const { profile } = await loadProfile(db);
 
   const state: RunState = {
     used: usedRow?.value ?? 0,
+    neurons: neuronRow?.value ?? 0,
     aiCalls: 0,
     stopped: env.AI ? null : 'no_ai_binding',
   };
@@ -91,8 +116,9 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
 
   const { results } = await db
     .prepare(
-      `SELECT j.id, j.title, j.jd_text FROM jobs j
+      `SELECT j.id, j.title, j.jd_text, (o.job_id IS NOT NULL) AS overridden FROM jobs j
        LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
+       LEFT JOIN fit_overrides o ON o.job_id = j.id
        WHERE j.jd_text IS NOT NULL AND trim(j.jd_text) <> ''
          AND (r.job_id IS NULL OR r.status = 'signals'
               -- A failure under a model since replaced gets one more chance with the current one.
@@ -112,6 +138,7 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
     droppedUnsupported: 0,
     failed: 0,
     guarded: 0,
+    prefiltered: 0,
     stoppedFor: null,
   };
 
@@ -123,6 +150,14 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
     // A guarded posting never reaches the model, and it does not use a call slot or the budget.
     if (guarded) {
       summary.guarded++;
+      continue;
+    }
+    // Code first: a title the owner's gates drop is marked read with no requirements, and the
+    // scoring run drops it with the gate's reason. "The filter was wrong" sends it back here.
+    const gate = profile && !job.overridden ? titlePrefilter(job.title, profile.config) : null;
+    if (gate) {
+      summary.prefiltered++;
+      await db.batch(completeStatements(db, job.id, `${PREFILTER_PREFIX}${gate}`, [], 0, 0));
       continue;
     }
     if (state.stopped !== null || state.aiCalls >= MAX_AI_CALLS_PER_RUN) continue;
@@ -253,7 +288,7 @@ async function requirementsForJob(
   for (let attempt = 1; attempt <= MAX_ATTEMPTS && parsed === null; attempt++) {
     const prompt = buildPrompt(cleanedText);
     const reserve = estimateTokens(prompt.system) + estimateTokens(prompt.user) + MAX_REPLY_TOKENS;
-    if (state.used + reserve > cap) {
+    if (state.used + reserve > cap || state.neurons + NEURON_RESERVE_PER_CALL > DAILY_NEURON_CAP) {
       state.stopped = 'budget';
       return { kind: 'skipped' };
     }
@@ -263,9 +298,12 @@ async function requirementsForJob(
       system: prompt.system,
       user: prompt.user,
       maxTokens: MAX_REPLY_TOKENS,
+      reasoningEffort: 'low',
     });
     const tokens = res.inputTokens + res.outputTokens;
+    const neurons = Math.ceil(res.neurons ?? 0);
     state.used += tokens;
+    state.neurons += neurons;
     state.aiCalls++;
     if (res.ok || res.reason !== 'call_failed') answered = true;
     const candidate = res.ok ? parseReply(res.value) : null;
@@ -280,6 +318,7 @@ async function requirementsForJob(
         .bind(newId(), REQUIREMENTS_TASK, EXTRACT_MODEL, res.inputTokens, res.outputTokens, ok ? 1 : 0, res.latencyMs),
       bump(db, day, 'ai_calls', 1),
       bump(db, day, 'ai_tokens', tokens),
+      ...(neurons > 0 ? [bump(db, day, 'ai_neurons', neurons)] : []),
     ]);
     if (candidate) parsed = candidate;
   }

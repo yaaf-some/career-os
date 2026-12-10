@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { makeClient } from '../api-helpers';
 import { FakeD1 } from '../d1';
-import type { AiBinding } from '../../src/extract/ai';
+import { EXTRACT_MODEL, type AiBinding } from '../../src/extract/ai';
 import type { Env } from '../../src/env';
-import { DAILY_TOKEN_CAP, MAX_AI_CALLS_PER_RUN, runExtraction } from '../../src/extract/run';
+import { REQUIREMENTS_TASK } from '../../src/extract/requirements';
+import { DAILY_NEURON_CAP, DAILY_TOKEN_CAP, MAX_AI_CALLS_PER_RUN, runExtraction } from '../../src/extract/run';
 import { CUSTOMER_POSTING, INJECTED_POSTING, PLATFORM_POSTING } from './fixtures';
 
 type Reply = unknown;
@@ -132,7 +133,7 @@ describe('requirements and the evidence check (ADR-022)', () => {
       d1,
       "SELECT status, requirements_kept, dropped_unsupported, model FROM extraction_runs WHERE job_id = 'p1'",
     );
-    expect(run).toEqual({ status: 'complete', requirements_kept: 2, dropped_unsupported: 1, model: '@cf/meta/llama-3.1-8b-instruct-fast' });
+    expect(run).toEqual({ status: 'complete', requirements_kept: 2, dropped_unsupported: 1, model: EXTRACT_MODEL });
   });
 
   it('writes one audit row per model call (task, tier, model, tokens, latency, outcome) and bumps usage', async () => {
@@ -142,7 +143,7 @@ describe('requirements and the evidence check (ADR-022)', () => {
     await runExtraction(env);
     const audit = (await d1.prepare('SELECT task, tier, model, ok, latency_ms, input_tokens, cost_micro_usd FROM ai_audit').all()).results;
     expect(audit).toEqual([
-      expect.objectContaining({ task: 'jd-extract@v1', tier: 'workers-ai', model: '@cf/meta/llama-3.1-8b-instruct-fast', ok: 1, cost_micro_usd: 0 }),
+      expect.objectContaining({ task: REQUIREMENTS_TASK, tier: 'workers-ai', model: EXTRACT_MODEL, ok: 1, cost_micro_usd: 0 }),
     ]);
     expect((audit[0] as { latency_ms: number }).latency_ms).toBeGreaterThanOrEqual(0);
     const usage = await one<{ value: number }>(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_calls'");
@@ -317,6 +318,107 @@ describe('prompt injection in a posting (docs/trust.md section 2)', () => {
     const q = await one<{ quote: string; char_offset: number }>(d1, "SELECT quote, char_offset FROM job_requirements WHERE job_id = 'h1'");
     expect(html.slice(q.char_offset, q.char_offset + q.quote.length)).toBe(q.quote);
     expect(q.quote).toBe('4+ years of experience operating Kubernetes in production');
+  });
+});
+
+/** A minimal owner profile: seniority and excluded-field terms, and one fact. Fictional. */
+async function seedProfile(d1: FakeD1) {
+  const config = {
+    version: 'test-profile',
+    weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+    maxRequiredYears: 3,
+    ownerYears: 2,
+    baseFloor: 0,
+    seniorTitleTerms: ['staff', 'principal'],
+    dropOnRequiredDegree: false,
+    dropOnClearance: false,
+    cultureUp: [],
+    cultureDown: [],
+    excludedTitleTerms: ['firmware'],
+  };
+  await d1.prepare('INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)').bind('c1', 'h1', JSON.stringify(config)).run();
+  await d1.prepare("INSERT INTO facts (id) VALUES ('f1')").run();
+  await d1
+    .prepare(
+      `INSERT INTO fact_versions (id, fact_id, version, statement, tags_json, kind, status, allowed_uses_json)
+       VALUES ('f1-v1', 'f1', 1, 'Ran Kubernetes for Example Cloud', '["kubernetes"]', 'production', 'verified', '["scoring"]')`,
+    )
+    .run();
+}
+
+describe('code before the model', () => {
+  it('a title the gates drop is never sent to the model, and the scoring run drops it with the reason', async () => {
+    const ai = fakeAi([ok([{ level: 'must', skill: 'Kubernetes', years: 4, quote: '4+ years of experience operating Kubernetes in production' }])]);
+    const { d1, env } = setup(ai.binding);
+    await seedProfile(d1);
+    await insertJob(d1, 'staff', 'Staff Platform Engineer', PLATFORM_POSTING, '2026-12-01T00:00:00.000Z');
+    await insertJob(d1, 'fw', 'Firmware Engineer', PLATFORM_POSTING, '2026-12-01T00:00:01.000Z');
+    await insertJob(d1, 'ok', 'Platform Engineer', PLATFORM_POSTING, '2026-12-01T00:00:02.000Z');
+    const summary = await runExtraction(env);
+    expect(summary).toMatchObject({ processed: 3, prefiltered: 2, aiCalls: 1 });
+    expect(ai.calls).toHaveLength(1);
+    const runs = (await d1.prepare('SELECT job_id, status, model FROM extraction_runs ORDER BY job_id').all()).results;
+    expect(runs).toEqual([
+      { job_id: 'fw', status: 'complete', model: 'prefilter:dealbreakers' },
+      { job_id: 'ok', status: 'complete', model: EXTRACT_MODEL },
+      { job_id: 'staff', status: 'complete', model: 'prefilter:level_title' },
+    ]);
+    // Nothing is left for the next run.
+    expect((await runExtraction(env)).processed).toBe(0);
+  });
+
+  it('"the filter was wrong" puts a pre-filtered posting back in line, and the run then reads it', async () => {
+    const ai = fakeAi([ok([{ level: 'must', skill: 'Kubernetes', years: 4, quote: '4+ years of experience operating Kubernetes in production' }])]);
+    const c = await makeClient({ ai: ai.binding });
+    await seedProfile(c.db);
+    await insertJob(c.db, 'staff', 'Staff Platform Engineer', PLATFORM_POSTING);
+    await c.post('/api/extract/run', {});
+    expect(ai.calls).toHaveLength(0);
+    expect((await c.get('/api/jobs/staff/fit')).json.fit).toMatchObject({ verdict: 'drop', primaryRule: 'level_title' });
+
+    expect((await c.post('/api/jobs/staff/unfilter')).status).toBe(200);
+    expect(await one(c.db, "SELECT status, model FROM extraction_runs WHERE job_id = 'staff'")).toEqual({ status: 'signals', model: null });
+    const again = await c.post('/api/extract/run', {});
+    expect(again.json).toMatchObject({ prefiltered: 0, requirementsKept: 1 });
+    expect(ai.calls).toHaveLength(1);
+    expect((await c.get('/api/jobs/staff/fit')).json.fit).toMatchObject({ verdict: 'score' });
+  });
+
+  it('no profile loaded means no pre-filter: every posting is read', async () => {
+    const ai = fakeAi();
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'staff', 'Staff Platform Engineer', PLATFORM_POSTING);
+    expect(await runExtraction(env)).toMatchObject({ prefiltered: 0, aiCalls: 1 });
+  });
+});
+
+describe('reading with a reasoning model', () => {
+  it('asks for low reasoning effort with room for the thinking, and counts the Neurons the reply reports', async () => {
+    const ai = fakeAi([{ ...ok([]), usage: { prompt_tokens: 1000, completion_tokens: 400, neurons: 111.4 } }]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await runExtraction(env);
+    const input = ai.calls[0]?.input as unknown as { reasoning_effort: string; max_tokens: number };
+    expect(input.reasoning_effort).toBe('low');
+    expect(input.max_tokens).toBeGreaterThanOrEqual(2000);
+    expect(await one(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_neurons'")).toEqual({ value: 112 });
+  });
+
+  it('stops at the daily Neuron cap', async () => {
+    const ai = fakeAi();
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', ?)").bind(today(), DAILY_NEURON_CAP - 100).run();
+    expect(await runExtraction(env)).toMatchObject({ aiCalls: 0, stoppedFor: 'budget' });
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it('an item that leaves out "years" is kept with years null', async () => {
+    const ai = fakeAi([ok([{ level: 'nice', skill: 'Terraform', quote: 'Nice to have: Terraform or OpenTofu' }])]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    expect(await runExtraction(env)).toMatchObject({ requirementsKept: 1, droppedMalformed: 0 });
+    expect(await one(d1, 'SELECT skill, years FROM job_requirements')).toEqual({ skill: 'Terraform', years: null });
   });
 });
 

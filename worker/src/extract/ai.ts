@@ -8,6 +8,13 @@
  * 410 Gone (found 2026-12-10, after every call failed). Its "-fast" successor is the same
  * 8B model, answers JSON mode cleanly, and stays in the free allocation. A model can be
  * retired without notice: a run where every call fails is the sign to check the catalogue.
+ *
+ * 2026-12-10, changed to `@cf/openai/gpt-oss-120b` with reasoning effort low. A pilot on ten
+ * real postings, each answer put through the Worker's quote check: the 8B model kept 91
+ * requirements, made up 2 and wrote 23 malformed ones (sentence-long labels, half of all
+ * requirements marked nice to have); gpt-oss-120b kept 124 and made up none, as well as a
+ * Claude reader did, at about 111 Neurons a posting (gpt-oss-20b: 97 kept, 3 made up, ~41).
+ * Its reasoning tokens count as output, so the reply budget leaves room for them.
  */
 
 /** The subset of the Workers AI binding this module uses. */
@@ -15,18 +22,28 @@ export interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
-export const EXTRACT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
+export const EXTRACT_MODEL = '@cf/openai/gpt-oss-120b';
 
 export interface JsonTaskInput {
   model: string;
   system: string;
   user: string;
   maxTokens: number;
+  /** For reasoning models: how much they think before answering. Thinking tokens are billed. */
+  reasoningEffort?: 'low' | 'medium' | 'high';
 }
 
+/** `neurons`: what Cloudflare billed for the call, when the reply reports it (else null). */
 export type JsonTaskResult =
-  | { ok: true; value: unknown; inputTokens: number; outputTokens: number; latencyMs: number }
-  | { ok: false; reason: 'call_failed' | 'truncated' | 'empty'; inputTokens: number; outputTokens: number; latencyMs: number };
+  | { ok: true; value: unknown; inputTokens: number; outputTokens: number; neurons: number | null; latencyMs: number }
+  | {
+      ok: false;
+      reason: 'call_failed' | 'truncated' | 'empty';
+      inputTokens: number;
+      outputTokens: number;
+      neurons: number | null;
+      latencyMs: number;
+    };
 
 /** A rough token count (about four characters a token). Used only when the binding reports no usage. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
@@ -43,10 +60,11 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
       ],
       max_tokens: task.maxTokens,
       response_format: { type: 'json_object' },
+      ...(task.reasoningEffort ? { reasoning_effort: task.reasoningEffort } : {}),
     });
   } catch {
     // The message can echo the request, so it is not logged or stored.
-    return { ok: false, reason: 'call_failed', inputTokens: estimatedIn, outputTokens: 0, latencyMs: Date.now() - started };
+    return { ok: false, reason: 'call_failed', inputTokens: estimatedIn, outputTokens: 0, neurons: null, latencyMs: Date.now() - started };
   }
   const latencyMs = Date.now() - started;
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -63,13 +81,14 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
   const inputTokens = typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : estimatedIn;
   const outputTokens =
     typeof usage.completion_tokens === 'number' ? usage.completion_tokens : estimateTokens(String(response ?? ''));
+  const neurons = typeof usage.neurons === 'number' && Number.isFinite(usage.neurons) ? usage.neurons : null;
 
   // A reply that stopped at the token limit is truncated. Never accepted (docs/trust.md section 3).
   if (finish === 'length' || obj.truncated === true) {
-    return { ok: false, reason: 'truncated', inputTokens, outputTokens, latencyMs };
+    return { ok: false, reason: 'truncated', inputTokens, outputTokens, neurons, latencyMs };
   }
   if (response === undefined || response === null || response === '') {
-    return { ok: false, reason: 'empty', inputTokens, outputTokens, latencyMs };
+    return { ok: false, reason: 'empty', inputTokens, outputTokens, neurons, latencyMs };
   }
   // JSON mode may hand back an already-parsed object, or the JSON as a string.
   let value: unknown = response;
@@ -81,5 +100,5 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
       value = null;
     }
   }
-  return { ok: true, value, inputTokens, outputTokens, latencyMs };
+  return { ok: true, value, inputTokens, outputTokens, neurons, latencyMs };
 }

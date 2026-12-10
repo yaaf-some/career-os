@@ -38,6 +38,17 @@ describe('deterministic signal patterns', () => {
     expect(hits.map((h) => h.phrase)).toEqual(expect.arrayContaining(['DEMO', 'Proof of Concept']));
   });
 
+  it('finds export-control and citizenship rules, and not ordinary words', () => {
+    const kinds = (t: string) => extractSignals(t).filter((h) => h.kind === 'export_control').map((h) => h.phrase);
+    expect(kinds('ITAR REQUIREMENTS: To conform to U.S. Government export regulations, applicant must be a U.S. citizen')).toEqual([
+      'ITAR',
+      'export regulations',
+      'U.S. citizen',
+    ]);
+    expect(kinds('Must be a US person or hold a green card.')).toEqual(['US person', 'green card']);
+    expect(kinds('Help us persuade customers; our exports grow; iterate fast.')).toEqual([]);
+  });
+
   it('caps matches per kind', () => {
     const text = 'demo demo demo demo demo';
     expect(extractSignals(text).filter((h) => h.kind === 'demo')).toHaveLength(MAX_SIGNALS_PER_KIND);

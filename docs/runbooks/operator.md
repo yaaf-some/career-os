@@ -1,6 +1,6 @@
 # The operator: Claude reads postings
 
-ADR-020 tier 3. The small Workers AI model reads postings on the Cron, two every 15 minutes, held to the free daily allowance. A Claude session on the owner's subscription can read the backlog faster and better. It works through its own Access service token (`career-os-operator`, `docs/runbooks/secrets.md`), and through two routes only (`docs/architecture.md`).
+ADR-020 tier 3. **Standing choice (owner, 2026-12-10): postings are read by Cloudflare's models, not Claude,** as long as one reads them reliably. Workers AI (`gpt-oss-120b`) reads postings on the Cron, held to the free daily allowance; slow is fine. This lane stays as a fallback, for a backlog or an outage, and for comparing readers: a Claude session on the owner's subscription can read postings through it. It works through its own Access service token (`career-os-operator`, `docs/runbooks/secrets.md`), and through two routes only (`docs/architecture.md`).
 
 ## What Claude may and may not do
 - It **reads** `GET /api/operator/queue` and **hands back** `POST /api/operator/requirements`. The token can write nothing else: the Worker refuses it (`roleAllows` in `worker/src/access.ts`).
