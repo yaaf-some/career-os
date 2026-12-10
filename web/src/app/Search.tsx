@@ -91,7 +91,7 @@ export function SearchPage() {
               <summary>
                 <span>Closed</span> <span className="n">{board.closed.length}</span>
               </summary>
-              <Rows rows={board.closed} {...rowProps} />
+              <ClosedRows rows={board.closed} {...rowProps} />
             </details>
           )}
         </>
@@ -103,6 +103,24 @@ export function SearchPage() {
 interface RowProps {
   onOpen: (id: string) => void;
   register: (id: string, el: HTMLButtonElement | null) => void;
+}
+
+/** Closed grows without end (every pass lands here), so it shows a page at a time. Nothing is deleted. */
+const CLOSED_PAGE = 25;
+
+function ClosedRows({ rows, ...props }: { rows: BoardRow[] } & RowProps) {
+  const [shown, setShown] = useState(CLOSED_PAGE);
+  const left = rows.length - shown;
+  return (
+    <>
+      <Rows rows={rows.slice(0, shown)} {...props} />
+      {left > 0 && (
+        <button type="button" className="btn sm act" onClick={() => setShown(shown + CLOSED_PAGE)}>
+          Show {Math.min(left, CLOSED_PAGE)} more <span className="vh">of {left} not shown</span>
+        </button>
+      )}
+    </>
+  );
 }
 
 function Group({ title, rows, lead = false, ...props }: { title: string; rows: BoardRow[]; lead?: boolean } & RowProps) {
