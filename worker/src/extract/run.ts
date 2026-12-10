@@ -20,11 +20,12 @@ import { loadProfile } from '../scoring/run';
 /** Backstop daily token ceiling, for a reply that reports no Neurons. The Neuron cap below governs. */
 export const DAILY_TOKEN_CAP = 250_000;
 /**
- * Daily Neuron ceiling for the model step: 60% of the 10,000 free Neurons a day (shared by every
- * model, reset at 00:00 UTC), so other work keeps room. gpt-oss-120b used about 111 a posting in
- * the pilot, so this reads about 50 postings a day. Slower is fine (the owner, 2026-12-10).
+ * Daily Neuron ceiling for the model step: 80% of the 10,000 free Neurons a day (shared by every
+ * model, reset at 00:00 UTC), so other work keeps some room. gpt-oss-120b uses about 90 to 110 a
+ * posting, so this reads about 75 postings a day. Raised from 6,000 by the owner on 2026-12-10 to
+ * clear the backlog sooner; it stays inside the free allowance.
  */
-export const DAILY_NEURON_CAP = 6_000;
+export const DAILY_NEURON_CAP = 8_000;
 /** Neurons held back for the next call when deciding whether it still fits under the cap. */
 export const NEURON_RESERVE_PER_CALL = 200;
 /** The model step stops at this fraction of the cap, so the day never runs out mid-batch. */
