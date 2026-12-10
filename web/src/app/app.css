@@ -435,3 +435,38 @@ dialog { padding: 0; }
 .app .cn-cite { color: var(--soft); font-size: 0.875rem; }
 .app .cn-more h3 { font-size: 0.875rem; font-weight: 800; margin-top: 0.25rem; }
 .app .cn-more ul { padding-left: 1.1rem; }
+
+/* You: the cover-note section and its page (templates and settings). Static, no motion. */
+.app .cs { margin-top: 2.25rem; }
+.app .cs-note { color: var(--soft); font-size: 0.9375rem; margin-top: 0.4rem; }
+.app .cs .btn { margin-top: 0.75rem; }
+.app .cs-page { display: grid; gap: 0.5rem; }
+.app .cs-page > .btn { justify-self: start; }
+.app .cs-group { margin-top: 1.5rem; }
+.app .cs-sub { font: 700 0.9375rem/1.2 var(--font-body); color: var(--soft); margin-bottom: 0.25rem; }
+.app .cs-editor { display: grid; gap: 0.6rem; width: 100%; margin-top: 1.25rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--line); }
+.app .cs-editor h5 { font: 700 1rem/1.2 var(--font-body); }
+.app .cs-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.app .cs-ver { color: var(--soft); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.app .cs-field { display: grid; gap: 0.3rem; }
+.app .cs-field label, .app .cs-add label { font-weight: 700; font-size: 0.9375rem; }
+.app .cs-field textarea, .app .cs-field input, .app .cs-add select {
+  width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 2px solid var(--edge-line); border-radius: 12px;
+  background: var(--white); font-size: 1rem;
+}
+.app .cs-field textarea { min-height: 7rem; line-height: 1.4; resize: vertical; }
+.app .cs-field textarea:focus-visible, .app .cs-field input:focus-visible, .app .cs-add select:focus-visible {
+  border-color: var(--accent); outline: 3px solid var(--accent-tint); outline-offset: 0;
+}
+.app .cs-msg { color: var(--accent-text); font-weight: 700; font-size: 0.9375rem; }
+.app .cs-msg:empty { display: none; }
+.app .cs-baseline { display: grid; gap: 0.5rem; }
+.app .cs-baseline h5 { font: 700 1rem/1.2 var(--font-body); margin-top: 0.5rem; }
+.app .cs-list { display: grid; list-style: none; padding: 0; margin: 0; }
+.app .cs-item { display: grid; gap: 0.35rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); justify-items: start; }
+.app .cs-statement { font-weight: 700; overflow-wrap: anywhere; }
+.app .cs-tags { color: var(--soft); font-size: 0.875rem; }
+.app .cs-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.app .cs-add { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.app .cs-add .btn { justify-self: start; }
+.app .cs-add .btn.sm { min-width: 44px; }

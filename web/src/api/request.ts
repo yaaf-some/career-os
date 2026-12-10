@@ -4,6 +4,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: string | null,
+    /** Extra fields from the Worker's body, e.g. the `factId` a settings refusal names. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = 'ApiError';
@@ -26,14 +28,15 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   }
   if (!res.ok) {
     const text = await res.text();
-    let body: { error?: unknown; code?: unknown } = {};
+    let body: Record<string, unknown> = {};
     try {
-      body = JSON.parse(text) as typeof body;
+      const parsed: unknown = JSON.parse(text);
+      if (parsed && typeof parsed === 'object') body = parsed as Record<string, unknown>;
     } catch {
       // Not JSON: fall back to the text or the status.
     }
     const message = typeof body.error === 'string' ? body.error : text || `Request failed (${res.status})`;
-    throw new ApiError(message, res.status, typeof body.code === 'string' ? body.code : null);
+    throw new ApiError(message, res.status, typeof body.code === 'string' ? body.code : null, body);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

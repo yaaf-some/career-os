@@ -260,6 +260,23 @@ export interface TemplateList {
   templates: Template[];
 }
 
+/** `PUT /api/tailor/templates` answers with the version it appended. */
+export interface TemplateSaved {
+  id: string;
+  family: TemplateFamily;
+  version: number;
+}
+
+/** The owner's tailoring settings (`GET`/`PUT /api/tailor/settings`, the whole object each time). */
+export interface TailorSettings {
+  bannedPhrases: string[];
+  baselineFactIds: string[];
+  maxBullets: number;
+}
+
+/** The settings as the Worker has them when nothing is saved yet (docs/runbooks/tailoring.md). */
+export const DEFAULT_SETTINGS: TailorSettings = { bannedPhrases: [], baselineFactIds: [], maxBullets: 4 };
+
 /** A requirement a draft points at: the posting's skill and level, and its quote (posting text: data). */
 export interface DraftRequirement {
   skill: string;
@@ -366,6 +383,18 @@ export const api = {
 
   /** Tailoring: the templates. A demo build has none, so the cover note asks for one. */
   templates: (): Promise<TemplateList> => (demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/templates')),
+  /** Appends the next version of one family's template. The Worker parses it first; a refusal is a 400 and nothing is saved. */
+  saveTemplate: (family: TemplateFamily, text: string): Promise<TemplateSaved> =>
+    demo()
+      ? Promise.resolve({ id: 'demo', family, version: 1 })
+      : request<TemplateSaved>('/api/tailor/templates', { method: 'PUT', body: JSON.stringify({ family, text }) }),
+  /** The owner's settings: banned phrases, the baseline fact ids in order, and the bullet limit. */
+  settings: (): Promise<TailorSettings> => (demo() ? Promise.resolve(DEFAULT_SETTINGS) : request<TailorSettings>('/api/tailor/settings')),
+  /** Saves the whole settings object. A demo build changes nothing and answers as if it had. */
+  saveSettings: (settings: TailorSettings): Promise<TailorSettings> =>
+    demo()
+      ? Promise.resolve(settings)
+      : request<TailorSettings>('/api/tailor/settings', { method: 'PUT', body: JSON.stringify(settings) }),
   /** The job's current cover note, or null when none has been written yet (the Worker answers 404). */
   draft: (jobId: string): Promise<Draft | null> =>
     demo()
@@ -392,6 +421,7 @@ export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => a
 export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
 export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api.facts() });
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.templates() });
+export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.settings() });
 export const useDraft = (jobId: string) => useQuery({ queryKey: ['draft', jobId], queryFn: () => api.draft(jobId) });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });

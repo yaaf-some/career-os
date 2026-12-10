@@ -42,3 +42,44 @@ export function refusalLine(e: unknown): string {
 
 /** True when the error says the owner has no default template yet. */
 export const needsTemplate = (e: unknown): boolean => e instanceof ApiError && e.code === 'TEMPLATE_MISSING';
+
+/**
+ * The line for a refused template save (`PUT /api/tailor/templates`, a 400 that names the problem).
+ * The Worker's message names the slot in quotes; it is shown as text, never as markup.
+ */
+export function templateSaveLine(e: unknown): string {
+  if (e instanceof ApiError && e.code !== null) {
+    if (e.code === 'template_unknown_slot') {
+      const name = /"([^"]*)"/.exec(e.message)?.[1];
+      return name
+        ? `"${name}" is not a slot you can use. Use only the slots listed, then save again.`
+        : 'The template uses a slot that is not on the list. Use only the slots listed, then save again.';
+    }
+    if (e.code === 'template_malformed_slot') {
+      return 'A "{{" does not start a slot you can use. Close it with "}}" and use a slot name from the list, then save again.';
+    }
+    if (e.code === 'template_bullets_slot') {
+      return 'The bullets slot must appear exactly once. Put {{bullets}} in once, then save again.';
+    }
+    if (e.code === 'template_empty') return 'The template is empty. Write it, then save again.';
+  }
+  return refusalLine(e);
+}
+
+/**
+ * The line for a refused settings save (`PUT /api/tailor/settings`). UNKNOWN_FACT names the fact by
+ * its statement, looked up in the facts the page has; a fact not in that list is named generically.
+ */
+export function settingsSaveLine(e: unknown, statementOf: (factId: string) => string | null): string {
+  if (e instanceof ApiError && e.code === 'UNKNOWN_FACT') {
+    const factId = typeof e.details.factId === 'string' ? e.details.factId : '';
+    const statement = factId ? statementOf(factId) : null;
+    return statement
+      ? `"${statement}" is not in your facts any more, or it is retired. Remove it from the baseline, then save again.`
+      : 'A fact in the baseline is not in your facts any more, or it is retired. Remove it, then save again.';
+  }
+  if (e instanceof ApiError && e.code === 'INVALID_REQUEST') {
+    return `Some settings are not valid: ${e.message}. Fix them, then save again.`;
+  }
+  return refusalLine(e);
+}

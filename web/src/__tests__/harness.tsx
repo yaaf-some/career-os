@@ -5,6 +5,8 @@ import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/rea
 import { vi } from 'vitest';
 import {
   api,
+  DEFAULT_SETTINGS,
+  type TailorSettings,
   type Application,
   type FactList,
   type Job,
@@ -101,6 +103,9 @@ interface Data {
   templatesError?: Error;
   /** The job's cover note, or null (none written yet, which is the default). */
   draft?: Draft | null;
+  /** Tailoring settings. Default: nothing saved (DEFAULT_SETTINGS). */
+  settings?: TailorSettings;
+  settingsError?: Error;
 }
 
 export const EMPTY_FACTS: FactList = { facts: [], total: 0, counts: { production: 0, project: 0, lab: 0, wip: 0 }, untagged: 0 };
@@ -152,6 +157,8 @@ export async function openApp(href: string, data: Data = {}) {
   const templates = vi.spyOn(api, 'templates').mockImplementation(() => Promise.resolve({ templates: data.templates ?? [] }));
   if (data.templatesError) templates.mockRejectedValueOnce(data.templatesError);
   vi.spyOn(api, 'draft').mockImplementation(() => Promise.resolve(data.draft ?? null));
+  const settings = vi.spyOn(api, 'settings').mockImplementation(() => Promise.resolve(data.settings ?? DEFAULT_SETTINGS));
+  if (data.settingsError) settings.mockRejectedValueOnce(data.settingsError);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
@@ -160,5 +167,5 @@ export async function openApp(href: string, data: Data = {}) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router, today, tracker, jobs, sources, policy, usage, facts };
+  return { router, today, tracker, jobs, sources, policy, usage, facts, templates, settings };
 }
