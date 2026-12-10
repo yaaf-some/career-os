@@ -10,6 +10,7 @@
 | Import the earlier app's data | [import.md](import.md) |
 | Locked out, 401/403/503 | [access-troubleshooting.md](access-troubleshooting.md) |
 | Open, check and merge PRs and read CI from a cloud session | [cloud-sessions.md](cloud-sessions.md) |
+| Put the Today briefing on the phone's home or lock screen (Scriptable) | [widget.md](widget.md) |
 
 How runbooks are written, reviewed and drilled: [STANDARD.md](STANDARD.md), grounded in [RESEARCH.md](RESEARCH.md). Each runbook's status is its drill record: a step is verified only when its run was captured; everything else says `UNVERIFIED`.
 
