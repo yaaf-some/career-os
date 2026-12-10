@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/api';
 import { ApiError } from '@/api/request';
+import { doneToday } from '@/app/dayCount';
 import { application, detail, EMPTY_TODAY, opening, openApp } from './harness';
 
 beforeEach(() => {
@@ -50,10 +51,12 @@ describe('decide', () => {
     expect(await screen.findByText('Decide, 2 of 2')).toBeTruthy();
     expect(triage).toHaveBeenCalledWith('o1', 'skip');
     expect(screen.getByText('Passed. It moves to Closed.')).toBeTruthy();
+    expect(doneToday()).toBe(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText('Decide, 1 of 2')).toBeTruthy();
     expect(triage).toHaveBeenLastCalledWith('o1', 'restore');
+    expect(doneToday()).toBe(0);
   });
 
   it('Pursue shortlists, and Later changes nothing', async () => {
@@ -66,6 +69,8 @@ describe('decide', () => {
     await screen.findByText('That was everything');
     expect((await title()).textContent).toBe('All clear.');
     expect(triage).toHaveBeenCalledTimes(1);
+    // Later moves past without clearing anything, so only Pursue counts toward the ring.
+    expect(doneToday()).toBe(1);
   });
 
   it('shows the posting as text, never as markup, and links only a safe URL', async () => {

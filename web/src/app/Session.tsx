@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { api, useFit, useJob, useToday, useTracker, WRITE_KEYS } from '@/api/api';
 import { CoverNote } from './CoverNote';
+import { countDone } from './dayCount';
 import { host, safeLink } from './board';
 import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
 import { FitBlock } from './Strip';
@@ -61,6 +62,7 @@ export function SessionPage() {
       if (write) await write();
       void refresh();
       if (after) await after();
+      if (done.tally !== 'later') countDone(1);
       setLog((l) => [...l, done]);
     } catch (e) {
       setError(refusalLine(e));
@@ -77,6 +79,7 @@ export function SessionPage() {
     setError(null);
     try {
       if (last.undo) await last.undo();
+      if (last.tally !== 'later') countDone(-1);
       void refresh();
       setLog((l) => l.slice(0, -1));
     } catch (e) {
