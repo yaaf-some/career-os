@@ -7,6 +7,7 @@ import { HttpError } from './lib/http';
 import { extract } from './routes/extract';
 import { facts } from './routes/facts';
 import { fit } from './routes/fit';
+import { intake } from './routes/intake';
 import { jobs } from './routes/jobs';
 import { operator } from './routes/operator';
 import { runs } from './routes/runs';
@@ -71,6 +72,7 @@ export function createApp(options: AppOptions = {}) {
   api.get('/me', (c) => c.json({ user: c.get('user') }));
   api.get('/version', (c) => c.json({ commit: c.env.GIT_SHA || 'unknown', environment: c.env.ENVIRONMENT }));
   api.route('/', jobs);
+  api.route('/', intake);
   api.route('/', tracker);
   api.route('/', sources);
   api.route('/', settings);

@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useToday, useTracker } from '@/api/api';
 import { Link } from '@tanstack/react-router';
+import { AddJobSheet } from './AddJob';
 import { buildBriefing, headline, timeEstimate } from './briefing';
 import { buildQueue } from './queue';
 import { doneToday } from './dayCount';
@@ -12,6 +13,37 @@ import { ScreenHead } from './Shell';
  * Home: what needs the owner today, a few lines each with the thing itself. Nothing is
  * shown that the API did not return; replies and the agenda wait for mail and calendar.
  */
+/**
+ * Something shared to the app: `/?add=1&url=…&text=…&title=…`, from the share sheet (Android and
+ * desktop, the manifest's `share_target`) or an iPhone Shortcut (docs/runbooks/add-a-job.md).
+ * Read once, then taken off the address so a reload does not open it again.
+ */
+function takeShared(): string | null {
+  if (typeof window === 'undefined') return null;
+  const q = new URLSearchParams(window.location.search);
+  if (!['add', 'url', 'text', 'title'].some((k) => q.has(k))) return null;
+  const shared = [q.get('title'), q.get('text'), q.get('url')]
+    .map((v) => v?.trim() ?? '')
+    .filter((v, i, all) => v !== '' && all.indexOf(v) === i)
+    .join('\n');
+  window.history.replaceState(window.history.state, '', window.location.pathname);
+  return shared;
+}
+
+/** Add a job found anywhere: the button under the briefing, and the sheet it opens. */
+function AddFound() {
+  const [shared] = useState(takeShared);
+  const [open, setOpen] = useState(shared !== null);
+  return (
+    <>
+      <button type="button" className="btn wide add-found" onClick={() => setOpen(true)}>
+        Add a job you found
+      </button>
+      <AddJobSheet open={open} onClose={() => setOpen(false)} initial={shared ?? undefined} />
+    </>
+  );
+}
+
 export function TodayPage() {
   const today = useToday();
   const tracker = useTracker();
@@ -77,6 +109,7 @@ export function TodayPage() {
           ))}
         </ul>
       )}
+      <AddFound />
       <YourWeek />
     </main>
   );

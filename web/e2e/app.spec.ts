@@ -19,6 +19,36 @@ test.describe('Today', () => {
     await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
+
+  test('adds a job pasted from LinkedIn: the fields fill in, it fits the screen and passes axe', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Add a job you found' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Add a job' });
+    await expect(sheet).toBeVisible();
+    const paste = sheet.getByLabel('Link or posting');
+    await paste.fill('https://www.linkedin.com/jobs/view/4123456789');
+    await expect(sheet.getByText(/LinkedIn can’t be read by the app/)).toBeVisible();
+    await paste.fill(
+      `https://www.linkedin.com/jobs/view/4123456789\nSenior Solutions Engineer\nAcme · Los Angeles, CA (Hybrid) · 1 week ago\nAbout the job\n${'Run demos for enterprise buyers and own the proof of concept. '.repeat(5)}`,
+    );
+    await expect(sheet.getByLabel('Role')).toHaveValue('Senior Solutions Engineer');
+    await expect(sheet.getByLabel('Company')).toHaveValue('Acme');
+    await expect(sheet.getByLabel('Where')).toHaveValue('Los Angeles, CA (Hybrid)');
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await sheet.getByRole('button', { name: 'Add job' }).click();
+    await expect(sheet.getByRole('status')).toHaveText('Added Senior Solutions Engineer at Acme. Reading it now: its match shows in a minute.');
+  });
+
+  test('opens Add a job with what was shared to the app', async ({ page }) => {
+    await page.goto('/?title=Solutions%20Engineer%20at%20Acme&url=https%3A%2F%2Facme.example%2Fjobs%2F9');
+    const sheet = page.getByRole('dialog', { name: 'Add a job' });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByLabel('Link to the posting')).toHaveValue('https://acme.example/jobs/9');
+    await expect(sheet.getByLabel('Role')).toHaveValue('Solutions Engineer');
+    await expect(page).toHaveURL(/\/$/);
+  });
 });
 
 test.describe('Session: decide, undo, finish', () => {

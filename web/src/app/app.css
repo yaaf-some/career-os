@@ -568,3 +568,12 @@ dialog { padding: 0; }
 .app .cs-add { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .app .cs-add .btn { justify-self: start; }
 .app .cs-add .btn.sm { min-width: 44px; }
+/* Add a job: the paste box's note, and the question when a close job is already there. */
+.app .field .hint { color: var(--soft); font-size: 0.875rem; }
+.app .field > .btn.sm { justify-self: start; }
+.app .add-ask { border-top: 1px solid var(--line); padding-top: 1rem; }
+.app .add-ask .t { font-weight: 700; }
+.app .add-ask .s { color: var(--soft); margin-top: 0.25rem; }
+.app .add-ask .sheet-acts { margin-top: 1rem; }
+/* Today: the way in for a job found anywhere, under the briefing. */
+.app .add-found { margin-top: 1.5rem; }

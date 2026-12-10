@@ -105,19 +105,35 @@ export interface JobFit {
 }
 
 /** `POST /api/jobs`: what to add. Only the link is required. */
+/** Add a job: a link, the posting's text, or its role and company (the Worker needs one of the three). */
 export interface NewJob {
-  url: string;
+  url?: string;
   title?: string;
   company?: string;
   location?: string;
   description?: string;
+  /** Where it was found (`linkedin`, `indeed`), for its tag. */
+  via?: string;
+  /** The owner saw the close match and says this is a different job. */
+  addAnyway?: boolean;
 }
 
-/** `POST /api/jobs`: the job, and whether it was already there. */
+/** How the Worker knew a job was already there: the same link, the same board posting, the same role and place, or close. */
+export type MatchHow = 'link' | 'ats' | 'title' | 'similar';
+
+/**
+ * `POST /api/jobs`: the new job (201), the one already there (`duplicate`), or, when a job close
+ * to it is there, no job and the `similar` match to ask about.
+ */
 export interface AddedJob {
-  job: JobRecord;
+  job: JobRecord | null;
   duplicate: boolean;
   descriptionResult: 'saved' | 'kept_existing' | null;
+  match?: { how: MatchHow; score?: number; job: JobRecord | null };
+  /** It was on a job board the scanners read, and saved from there. */
+  foundOn?: { provider: string; company: string; url: string; text: boolean } | null;
+  /** Its reading and match started at once. */
+  reading?: boolean;
 }
 
 export type TriageAction = 'shortlist' | 'skip' | 'blacklist' | 'restore';
@@ -431,7 +447,12 @@ export const api = {
     demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker', { method: 'PATCH', body: JSON.stringify(change) }),
   addJob: (job: NewJob): Promise<AddedJob> =>
     demo()
-      ? Promise.resolve({ job: demoJob('d-new').job, duplicate: false, descriptionResult: null })
+      ? Promise.resolve({
+          job: { ...demoJob('d-new').job, ...(job.title ? { title: job.title } : {}), ...(job.company ? { company: job.company } : {}) },
+          duplicate: false,
+          descriptionResult: job.description ? 'saved' : null,
+          reading: Boolean(job.description),
+        })
       : request<AddedJob>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }),
 
   // You: controls. Every call goes through request(), so the client header is always sent.
