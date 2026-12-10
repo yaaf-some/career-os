@@ -16,7 +16,7 @@ Written 2026-12-09 at the end of a long design session, so a new session can pic
 2. Run the checks in `checks/` with Playwright's WebKit (Safari is the only target; see the goal file). They expect the server on port 8772 and write screenshots to a `refs/` folder beside them, so run them from a scratch copy with Playwright installed there; keep Node tooling out of the repo.
    - `flow.mjs`: the whole flow on iPhone 15 Pro and Pro Max: briefing, accent switch and persistence, session start, finger scrub along the strip, undo, the locked send button, hold to send, finish stats, board, sheet light-dismiss, targets under 44 px, overflow, console errors.
    - `contrast.mjs`: every accent's ink-on-fill and text-on-white contrast (all must be 4.5:1 or better).
-3. Lint with Hallmark: `sloplint.mjs index.html style.css app.js --scope app` must report 0 FAIL, 0 REFLEX. Note: sloplint cannot see colour pairs made of variables, which is why `contrast.mjs` exists.
+3. Lint with Hallmark: `sloplint.mjs index.html style.css app.js --scope app` must report 0 FAIL, 0 REFLEX. Note: sloplint cannot see colour pairs made of variables, which is why `contrast.mjs` exists. The app itself is held to the same bar: run `sloplint.mjs app --scope app --genre modern-minimal` on a scratch copy of `web/src/app/` (it writes a `.hallmark/` folder beside its target). On 2026-12-10 it reported 3 FAIL (two disabled states shown by opacity alone, a width transition), fixed the same day to 0 FAIL, 0 REFLEX, 0 WARN.
 4. Every cycle also runs the reference checks in the goal file and cites sources.
 
 ## What the API can back today (checked against `worker/src/routes/` on 2026-12-09)
@@ -51,7 +51,7 @@ Each PR: a branch, a draft PR, a green `CI Gate`, a squash merge, the noreply au
 Tailoring (the cover-note claims on the send card), the Scriptable widget's service token, the Anthropic key and spend limit.
 
 ## Waiting on the owner
-- Owner-only items: DNSSEC DS record at the registrar, the Scriptable widget's Access service token. (The first login and the backup import are done.)
+- Owner-only items: the Scriptable widget's Access service token. (DNSSEC needs nothing: Cloudflare Registrar publishes the DS record itself.) (The first login and the backup import are done.)
 
 ## Working rules learned this session
 - Show options as mocks the owner can tap, with a recommendation; the owner decides direction, the agent decides craft.

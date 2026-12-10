@@ -337,7 +337,7 @@ dialog { padding: 0; }
 .app .strip.scrub .b { opacity: 0.45; }
 .app .strip [aria-pressed="true"] .b { opacity: 1; transform: translateY(-10px); }
 .app .overrule { display: block; margin-top: 0.25rem; }
-.app .overrule:disabled, .app .overruled .link:disabled { opacity: 0.6; cursor: progress; }
+.app .overrule:disabled, .app .overruled .link:disabled { color: var(--soft); text-decoration-color: var(--line); cursor: progress; }
 .app .overruled { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
 .app .readout { margin-top: 0.75rem; min-height: 3rem; font-size: 0.9375rem; color: var(--soft); }
 .app .readout b { color: var(--ink); }
@@ -374,10 +374,10 @@ dialog { padding: 0; }
 }
 .app .yc-switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 var(--lip) 0 var(--accent-deep); }
 .app .yc-switch:active { transform: translateY(var(--lip)); box-shadow: 0 0 0 var(--edge-line); transition-duration: 60ms; }
-.app .yc-switch:disabled { opacity: 0.6; }
+.app .yc-switch:disabled { cursor: not-allowed; border-color: var(--line); background: var(--wash); color: var(--soft); box-shadow: 0 var(--lip) 0 var(--line); transform: none; }
 .app .yc-row { display: grid; gap: 0.15rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 .app .yc-bar { display: block; height: 0.375rem; margin-top: 0.35rem; border-radius: 3px; background: var(--wash); overflow: hidden; }
-.app .yc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 360ms var(--spring); }
+.app .yc-bar i { display: block; width: 100%; height: 100%; border-radius: 3px; background: var(--accent); transform: scaleX(var(--share, 0)); transform-origin: left; transition: transform 360ms var(--spring); }
 
 @media (prefers-reduced-motion: reduce) {
   .app .yc-switch, .app .yc-bar i { transition: none; }

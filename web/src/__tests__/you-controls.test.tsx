@@ -213,7 +213,7 @@ describe('You: usage today', () => {
     await openYou({ usage });
     expect(await screen.findByText('50 of your cap of 200 a day')).toBeTruthy();
     const bar = document.querySelector('.yc-bar i') as HTMLElement;
-    expect(bar.style.width).toBe('25%');
+    expect(bar.style.getPropertyValue('--share')).toBe('0.25');
     expect(screen.getByText('9')).toBeTruthy();
     expect(screen.getByText(/Tokens are not the same unit/)).toBeTruthy();
   });

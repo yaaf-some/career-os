@@ -241,7 +241,7 @@ function UsageRows({ usage }: { usage: Usage }) {
             </span>
             {b.share !== null && (
               <span className="yc-bar" aria-hidden="true">
-                <i style={{ width: `${b.share}%` } as CSSProperties} />
+                <i style={{ '--share': b.share / 100 } as CSSProperties} />
               </span>
             )}
           </li>
