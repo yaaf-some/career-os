@@ -2,6 +2,7 @@ import { createApp } from './app';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
 import { runExtraction } from './extract/run';
+import { MAIL_CRON, receiveMail, runMailTick } from './mail/inbound';
 import { runScoring } from './scoring/run';
 
 /** Postings scored per tick: four queries whatever the number, so it can catch up after a profile change. */
@@ -20,7 +21,16 @@ const logTickFailed = (task: string) => () => console.log(JSON.stringify({ event
 
 export default {
   fetch: (request, env, ctx) => app.fetch(request, env, ctx),
+  // Job-alert emails (mail/inbound.ts): stored here, read on MAIL_CRON.
+  email: (message, env, ctx) => {
+    ctx.waitUntil(receiveMail(message, env).catch(logTickFailed('mail_receive')));
+  },
   scheduled: (event, env, ctx) => {
+    // The mail tick has its own Cron, so its D1 queries never share the discovery tick's budget.
+    if (event.cron === MAIL_CRON) {
+      ctx.waitUntil(runMailTick(env, new Date(event.scheduledTime)).catch(logTickFailed('mail')));
+      return;
+    }
     // Each tick is its own waitUntil with its own catch, so one failure does not stop the other.
     ctx.waitUntil(runDiscoveryTick(env, event.cron, new Date(event.scheduledTime)).catch(logTickFailed('discovery')));
     if (event.cron === FREQUENT_CRON) {

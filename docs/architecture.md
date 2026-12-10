@@ -21,7 +21,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 | Scoring engine | `worker/src/scoring` | Pure: gates, then a four-part integer rubric (35/25/25/15), `ENGINE_VERSION` pinned by a golden-set test (`worker/test/scoring`, synthetic data only). Not wired to a route yet |
 | Schema | `worker/migrations` | Numbered, forward-only SQL: 0001 baseline, then 0002-0005 for the ADR-024 model (signals, fit results, fact bank, documents, collection and operations). Tests include a drill that migrates a database already holding data |
 | Web app | `web/` | React 19, TanStack Router/Query; built to `web/dist` |
-| Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, null SPF and DMARC) |
+| Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, reject DMARC), Email Routing for the job-alert address |
 | Delivery | `.github/workflows` | `ci.yml` (gate), `infra.yml` (PR plan; reusable), `deploy.yml` (reusable) `release.yml` (main: Infra when `infra/` changed, then Deploy, then Conformance), `conformance.yml` and `drift.yml` (read-only, scheduled) |
 
 ## Request lifecycle
@@ -76,6 +76,10 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 Every mutation is one `db.batch()` (atomic) that also appends an `audit_log` row and, for jobs, a `job_events` row. Routes for profile, mail and calendar do not exist yet and return a JSON 404.
 
 Marking a job `applied` (`PATCH /api/tracker`) re-checks an approved cover note first: a failed check is a 409 with the same `code`, `factId`, `versionId` and `check`, and nothing changes. On success the draft is frozen in the same batch (`tailor.freeze`). An approved tailored CV is re-checked and frozen the same way (`tailor.cv_freeze`); its refusal carries `document: 'cv'`. A job with no draft, or with an unapproved one, is marked sent as before.
+
+## Job-alert emails
+
+Email Routing (`infra/email.tf`) sends mail for `jobs@<zone>` to the Worker's `email` export (`worker/src/mail/inbound.ts`). Alerts from LinkedIn, Indeed and Glassdoor are stored in `inbound_mail` (migration 0017); anything else is forwarded to the owner's verified inbox. A third Cron, `7,22,37,52 * * * *` (`MAIL_CRON`), runs `runMailTick` alone in its invocation: one message parsed by code (`mail/alerts.ts`; the raw message is then deleted), or the next three finds taken through the Add a job intake as `discovery`. `docs/runbooks/job-alerts.md`.
 
 ## Discovery (ADR-025)
 
