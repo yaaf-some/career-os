@@ -40,7 +40,17 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     if (!was) return;
     setClosing(true);
     const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t = setTimeout(() => setClosing(false), reduced ? 0 : CLOSE_MS);
+    // The dialog stays open (and in the top layer) while it slides away, so the slide does not
+    // depend on discrete-property transitions, which Safari does not run for `display`/`overlay`.
+    // It is closed for real once the slide ends.
+    const t = setTimeout(() => {
+      const el = dialog.current;
+      if (el?.open) {
+        if (typeof el.close === 'function') el.close();
+        else el.removeAttribute('open');
+      }
+      setClosing(false);
+    }, reduced ? 0 : CLOSE_MS);
     return () => clearTimeout(t);
   }, [open]);
   const shown = open ? { title, children } : last.current;
@@ -53,9 +63,6 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
       if (typeof el.showModal === 'function') el.showModal();
       else el.setAttribute('open', '');
       heading.current?.focus({ preventScroll: true });
-    } else if (!open && el.open) {
-      if (typeof el.close === 'function') el.close();
-      else el.removeAttribute('open');
     }
   }, [open]);
 
@@ -82,8 +89,13 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     <dialog
       ref={dialog}
       className="sheet"
+      data-closing={!open && closing ? '' : undefined}
+      // Escape asks the owner of the state to close, so the slide runs; the dialog is closed after it.
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       aria-labelledby={titleId}
-      onClose={onClose}
       onClick={(e) => {
         // A tap on the backdrop lands on the dialog itself, outside its box.
         if (e.target !== e.currentTarget) return;
