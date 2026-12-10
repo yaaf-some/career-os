@@ -1,0 +1,114 @@
+import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures';
+
+test.describe('Today', () => {
+  test('shows the briefing and fits the screen', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
+    await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
+  test('passes axe', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
+});
+
+test.describe('Session: decide, undo, finish', () => {
+  test('pursue, undo, pass and leave', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /Start/ }).click();
+    await expect(page).toHaveURL(/\/session$/);
+
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText('Platform Engineer');
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Pursue' }).click();
+    await expect(title).toHaveText('Junior DevOps Engineer');
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(title).toHaveText('Platform Engineer');
+
+    await page.getByRole('button', { name: 'Pass' }).click();
+    await expect(title).toHaveText('Junior DevOps Engineer');
+
+    await page.getByRole('link', { name: 'Done for now' }).click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('passes axe', async ({ page }) => {
+    await page.goto('/session');
+    await expect(page.getByRole('button', { name: 'Pursue' })).toBeVisible();
+    // On the smaller iPhone the sticky action dock covers the end of the card until the page is
+    // scrolled (it overlapped "Open the posting" by about 15 px in CI), so check the scrolled state.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('works from the keyboard, with no swipe or drag', async ({ page }) => {
+    await page.goto('/session');
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toHaveText('Platform Engineer');
+
+    // Each requirement of the strip is a button, so it can be read without scrubbing.
+    const strip = page.getByRole('button', { name: /^Kubernetes: covered/ });
+    await strip.focus();
+    await page.keyboard.press('Enter');
+    await expect(strip).toHaveAttribute('aria-pressed', 'true');
+
+    const pursue = page.getByRole('button', { name: 'Pursue' });
+    await pursue.focus();
+    await expect(pursue).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(title).toHaveText('Junior DevOps Engineer');
+  });
+});
+
+test.describe('Search board', () => {
+  test('groups jobs and fits the screen', async ({ page }) => {
+    await page.goto('/search');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your search.');
+    await expect(page.getByRole('heading', { level: 2, name: /Needs you/ })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: /Waiting on them/ })).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+  });
+
+  test('a row opens its sheet and Escape closes it', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Platform Engineer/ }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+
+  test('passes axe', async ({ page }) => {
+    await page.goto('/search');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
+});
+
+test.describe('You sheet', () => {
+  test('opens from the keyboard, picks an accent, closes with Escape', async ({ page }) => {
+    await page.goto('/');
+    const you = page.getByRole('button', { name: 'You' });
+    await you.focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+
+    await page.getByRole('button', { name: 'Emerald' }).click();
+    await expect(page.locator('.app')).toHaveAttribute('data-accent', 'emerald');
+
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+  });
+});

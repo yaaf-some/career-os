@@ -43,3 +43,8 @@ infra/*.tfstate.*
 infra/*.tfvars
 !infra/*.tfvars.example
 infra/crash.log
+
+# Playwright
+web/dist-demo/
+web/test-results/
+web/playwright-report/

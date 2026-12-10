@@ -10,7 +10,7 @@ Every change under `web/` is held to this. The direction and rubric are in `docs
 6. **Motion.** Springs are `linear()` curves; repeated actions stay near-instant. `prefers-reduced-motion` turns every movement into an instant state change, written per rule.
 7. **Touch and focus.** Targets are at least 44 px, spacing is on the 4px scale, the focus ring is 3px and in the ink colour, and nothing overflows horizontally.
 8. **Sheets** are the native `<dialog>`: one at a time, closed by Close, Escape, a tap outside (`closedby` has not shipped in Safari, so the click is handled in code) or a downward drag on the grabber; focus lands on the title; the page behind does not scroll.
-9. **Verification.** `npm test` (the suites in `web/src/__tests__/`, including `no-html-sinks.test.ts`, which keeps HTML and script sinks out); a WebKit run at iPhone 15 Pro and Pro Max sizes (the pattern in `docs/design/prototype/checks/`); Hallmark `sloplint` on `app.css` with 0 FAIL and 0 REFLEX.
+9. **Verification.** `npm test` (the suites in `web/src/__tests__/`, including `no-html-sinks.test.ts`, which keeps HTML and script sinks out); `npm run e2e` in `web/`, the WebKit suite at iPhone 15 Pro and Pro Max sizes (`web/e2e/`: the decide flow, keyboard use, axe on WCAG 2.2 A and AA, overflow and 44 px targets; CI runs it as `e2e`); screenshots are still taken with the prototype checks in `docs/design/prototype/checks/`; Hallmark `sloplint` on `app.css` with 0 FAIL and 0 REFLEX.
 
 ## Browser Policy
 
