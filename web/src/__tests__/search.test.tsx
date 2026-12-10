@@ -60,6 +60,18 @@ describe('search board', () => {
     expect(within(closed).getAllByText('Passed')).toHaveLength(2);
   });
 
+  it('shows Closed a page at a time', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => job({ id: `p${i}`, title: `Passed ${i}`, triageStatus: 'skipped' }));
+    await openApp('/search', { jobs: list(...many) });
+    const closed = (await screen.findByText('Closed')).closest('details')!;
+    expect(within(closed).getAllByRole('listitem')).toHaveLength(25);
+    fireEvent.click(within(closed).getByRole('button', { name: /Show 25 more/ }));
+    expect(within(closed).getAllByRole('listitem')).toHaveLength(50);
+    fireEvent.click(within(closed).getByRole('button', { name: /Show 10 more/ }));
+    expect(within(closed).getAllByRole('listitem')).toHaveLength(60);
+    expect(within(closed).queryByRole('button', { name: /more/ })).toBeNull();
+  });
+
   it('shows each row its match: the number, filtered, or not read yet', async () => {
     await openApp('/search', {
       jobs: list(
