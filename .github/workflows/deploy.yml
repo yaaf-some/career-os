@@ -125,6 +125,12 @@ jobs:
           # Access answers 302 (login) or 403/401; anything 2xx would mean the front door is open.
           # A 5xx or no answer means the edge or Worker is unhealthy. Only 3xx and 4xx pass.
           case "$code" in 3*|4*) ;; *) echo "Smoke test failed (HTTP $code)"; exit 1;; esac
+      - name: Apply the Cron Triggers
+        # `versions upload` and `versions deploy` ship code only: the cron schedules in
+        # wrangler.jsonc (`triggers.crons`) reach Cloudflare only through `triggers deploy`.
+        # Without this step the scheduled handler never runs (found 2026-12-10).
+        working-directory: worker
+        run: npx wrangler triggers deploy
       - name: Roll back the Worker if the smoke test failed
         # Only after the new version was promoted and its smoke test failed; a failure
         # before promotion changed nothing, and rolling back then would go one version too far.
