@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api, useFit, useJob, WRITE_KEYS, type Job } from '@/api/api';
-import { host, matchMark, safeLink, showsCoverNote } from './board';
+import { host, isSent, matchMark, safeLink, showsCoverNote } from './board';
 import { CoverNote } from './CoverNote';
 import { Sheet } from './Sheet';
 import { FitBlock } from './Strip';
@@ -141,7 +141,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
             </a>
           )}
 
-          {showsCoverNote(job) && <CoverNote jobId={job.id} />}
+          {showsCoverNote(job) && <CoverNote jobId={job.id} sent={isSent(job)} />}
 
           {actions.length > 0 && (
             <div className="sheet-acts">

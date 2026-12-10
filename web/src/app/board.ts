@@ -96,7 +96,12 @@ export function buildBoard(jobs: Job[]): Board {
  */
 export function showsCoverNote(job: Job): boolean {
   if (job.archivedAt) return false;
-  return job.stage === 'applied' || place(job).status === 'To send';
+  return isSent(job) || place(job).status === 'To send';
+}
+
+/** Sent: the application is at applied or any later stage. Its note, if any, is kept as sent. */
+export function isSent(job: Job): boolean {
+  return job.stage !== null && job.stage !== 'shortlisted';
 }
 
 /**

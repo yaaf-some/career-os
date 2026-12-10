@@ -167,6 +167,37 @@ describe('row sheet', () => {
     expect(screen.queryByRole('region', { name: 'Cover note' })).toBeNull();
   });
 
+  it('a sent job past applied keeps its note, and one sent without a note offers no compose form', async () => {
+    await openApp('/search', {
+      templates: [DEFAULT_TEMPLATE],
+      jobs: list(
+        job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' }),
+      ),
+    });
+    // An unapproved draft left behind is not what was sent, so it is not shown.
+    vi.spyOn(api, 'draft').mockResolvedValue({
+      id: 'd2',
+      jobId: 'iv',
+      kind: 'cover',
+      status: 'draft',
+      text: 'Never sent.',
+      templateId: 't1',
+      templateVersion: 1,
+      templateFamily: 'default',
+      bullets: [],
+      near: [],
+      gaps: [],
+      unused: [],
+      createdAt: '2026-12-10T09:00:00Z',
+      approvedAt: null,
+      frozenAt: null,
+    } as Draft);
+    await openRow('Interviewing Role');
+    expect(await screen.findByText('No note was kept for this application.')).toBeTruthy();
+    expect(screen.queryByText('Never sent.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Write the note' })).toBeNull();
+  });
+
   it('returns focus to the row when the sheet closes', async () => {
     await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     const heading = await openRow('Platform Engineer');
