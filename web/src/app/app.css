@@ -336,6 +336,9 @@ dialog { padding: 0; }
 }
 .app .strip.scrub .b { opacity: 0.45; }
 .app .strip [aria-pressed="true"] .b { opacity: 1; transform: translateY(-10px); }
+.app .overrule { display: block; margin-top: 0.25rem; }
+.app .overrule:disabled, .app .overruled .link:disabled { opacity: 0.6; cursor: progress; }
+.app .overruled { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
 .app .readout { margin-top: 0.75rem; min-height: 3rem; font-size: 0.9375rem; color: var(--soft); }
 .app .readout b { color: var(--ink); }
 .app .readout .quote { display: block; margin-top: 0.25rem; overflow-wrap: anywhere; }

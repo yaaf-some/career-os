@@ -111,29 +111,56 @@ interface Candidate {
   salaryCurrency: string | null;
 }
 
-export async function runScoring(env: Pick<Env, 'DB'>, opts: { limit?: number } = {}): Promise<ScoringSummary> {
+/** Marks a result computed with the gates off because the owner said the filter was wrong. */
+export const OVERRIDE_FLAG = 'gates_overridden';
+
+/** The owner's config with every gate off: an overridden job ranks by its parts alone. */
+function gatesOff(c: ProfileConfig): ProfileConfig {
+  return {
+    ...c,
+    seniorTitleTerms: [],
+    excludedTitleTerms: [],
+    dropOnClearance: false,
+    dropOnRequiredDegree: false,
+    baseFloor: 0,
+    maxRequiredYears: 40,
+  };
+}
+
+export async function runScoring(
+  env: Pick<Env, 'DB'>,
+  opts: { limit?: number; jobIds?: string[] } = {},
+): Promise<ScoringSummary> {
   const db = env.DB;
   const { profile, stoppedFor } = await loadProfile(db);
   if (!profile) return { scored: 0, dropped: 0, stoppedFor };
   const limit = Math.min(Math.max(opts.limit ?? MAX_SCORED_PER_RUN, 1), MAX_SCORED_PER_RUN);
+  const only = (opts.jobIds ?? []).slice(0, MAX_SCORED_PER_RUN);
+  // Numbered after ?5: a bare `?` would take the next free number and collide with LIMIT ?5.
+  const onlyClause = only.length ? `AND j.id IN (${only.map((_, i) => `?${i + 6}`).join(',')})` : '';
 
-  // Extracted postings whose newest result is missing or was computed from other inputs.
+  // Extracted postings whose newest result is missing or was computed from other inputs,
+  // including an override added or removed since (the result's flag says which it used).
   const picked = await db
     .prepare(
       `SELECT j.id, j.title, j.role_family AS roleFamily, j.workplace_type AS workplaceType,
-              j.salary_min AS salaryMin, j.salary_currency AS salaryCurrency
+              j.salary_min AS salaryMin, j.salary_currency AS salaryCurrency,
+              (o.job_id IS NOT NULL) AS overridden
        FROM jobs j
        JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1
+       LEFT JOIN fit_overrides o ON o.job_id = j.id
        LEFT JOIN fit_results f ON f.id = (
          SELECT x.id FROM fit_results x WHERE x.job_id = j.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
        WHERE j.archived_at IS NULL
          AND (f.id IS NULL OR f.engine_version != ?2 OR f.config_hash != ?3 OR f.facts_hash != ?4
-              OR f.created_at < r.updated_at)
+              OR f.created_at < r.updated_at
+              OR (o.job_id IS NOT NULL) != (coalesce(f.flags_json, '') LIKE '%"${OVERRIDE_FLAG}"%'))
+         ${onlyClause}
        ORDER BY j.created_at DESC, j.id
        LIMIT ?5`,
     )
-    .bind(EXTRACT_ENGINE_VERSION, ENGINE_VERSION, profile.configHash, profile.factsHash, limit)
-    .all<Candidate>();
+    .bind(EXTRACT_ENGINE_VERSION, ENGINE_VERSION, profile.configHash, profile.factsHash, limit, ...only)
+    .all<Candidate & { overridden: number }>();
   const jobs = picked.results ?? [];
   if (jobs.length === 0) return { scored: 0, dropped: 0, stoppedFor: null };
 
@@ -164,7 +191,11 @@ export async function runScoring(env: Pick<Env, 'DB'>, opts: { limit?: number } 
   let dropped = 0;
   for (const job of jobs) {
     const facts = toPostingFacts(job, signals.get(job.id) ?? [], reqs.get(job.id) ?? [], profile.config);
-    const result = evaluate(facts, profile.bank, profile.config);
+    const evaluated = evaluate(facts, profile.bank, job.overridden ? gatesOff(profile.config) : profile.config);
+    const result =
+      job.overridden && evaluated.verdict === 'score'
+        ? { ...evaluated, flags: [...evaluated.flags, OVERRIDE_FLAG].sort() }
+        : evaluated;
     const drop = result.verdict === 'drop';
     if (drop) dropped += 1;
     stmts.push(

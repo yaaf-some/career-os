@@ -1,7 +1,7 @@
 /** The strip on the decide card: coverage per requirement, the scrub readout, and the filter reason. */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { JobFit, StripItem } from '@/api/api';
+import { api, type JobFit, type StripItem } from '@/api/api';
 import { stripCounts } from '@/app/Strip';
 import { EMPTY_TODAY, detail, opening, openApp } from './harness';
 
@@ -88,6 +88,49 @@ describe('the strip on the decide card', () => {
     expect(await screen.findByText('Filtered out')).toBeTruthy();
     expect(screen.getByText('its title is more senior than you target.')).toBeTruthy();
     expect(screen.queryByText(/match 0/)).toBeNull();
+  });
+
+  it('"The filter was wrong" unfilters the job and refetches its fit; "Filter it again" undoes it', async () => {
+    const dropped: JobFit = {
+      profileLoaded: true,
+      overriddenRule: null,
+      fit: { verdict: 'drop', score: null, primaryRule: 'dealbreakers', matchedRules: ['dealbreakers'], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+      strip: [],
+    };
+    const through: JobFit = { ...scored([item('Kubernetes', 'covered')]), overriddenRule: 'dealbreakers' };
+    let state = dropped;
+    const unfilter = vi.spyOn(api, 'unfilter').mockImplementation(async () => {
+      state = through;
+      return { unfiltered: true };
+    });
+    const refilter = vi.spyOn(api, 'refilter').mockImplementation(async () => {
+      state = dropped;
+      return { unfiltered: false };
+    });
+    await openApp('/session', { today: TODAY, fit: () => state });
+    fireEvent.click(await screen.findByRole('button', { name: 'The filter was wrong' }));
+    expect(unfilter).toHaveBeenCalledWith('o1');
+    expect(await screen.findByText(/You let this one through, though its title is in a field you ruled out/)).toBeTruthy();
+    expect(screen.getByRole('group', { name: /Requirements/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter it again' }));
+    expect(refilter).toHaveBeenCalledWith('o1');
+    expect(await screen.findByText('Filtered out')).toBeTruthy();
+  });
+
+  it('shows a failed overrule as an alert and keeps the card', async () => {
+    vi.spyOn(api, 'unfilter').mockRejectedValue(new Error('offline'));
+    await openApp('/session', {
+      today: TODAY,
+      fit: () => ({
+        profileLoaded: true,
+        fit: { verdict: 'drop', score: null, primaryRule: 'pay', matchedRules: ['pay'], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+        strip: [],
+      }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'The filter was wrong' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('offline');
+    expect(screen.getByText('Filtered out')).toBeTruthy();
   });
 
   it('shows nothing when no profile is loaded, and a note when requirements are not read yet', async () => {
