@@ -54,6 +54,12 @@ Fact ids come from `GET /api/facts`. A fact is citable in a cover note only when
 
 A new compose replaces the job's earlier draft that is not yet sent.
 
+### Export to PDF and Word
+
+An approved or sent cover note or CV has two buttons, PDF and Word. The file is made on the phone (pdfmake and docx.js, loaded on the first tap; nothing goes to a server) and holds the approved text and nothing else. On iPhone the share sheet opens (Save to Files, Mail, Pages); elsewhere the file downloads, named `<Company> - <Role> - CV.pdf`. A draft has no export: approve first.
+
+How the text is laid out, so write templates with it in mind: a line starting with `# ` or `## ` is a heading, a line starting with `- `, `* ` or `• ` is a bullet (the composer already writes each fact as a `- ` line), a blank line ends a paragraph, and lines next to each other stay one paragraph, one line each. Last tweaks happen in the Word file in Pages or Word, not in the app (the owner's choice, 2026-12-10): change a fact or a template in You to change what the app writes.
+
 ## 4. What a refusal means
 
 | Where | Status and code | What it means | What to do |
@@ -92,7 +98,7 @@ A frozen note cannot be changed or deleted in D1: the database refuses the write
 
 The CV follows the same rules with its own template and sections. Only facts whose allowed uses include `cv` appear on a CV (the facts imported from the skills list have it); a fact allowed only for `cover` never does.
 
-In the app: You, then Tailored CV, for the CV templates and the sections; the CV itself sits under the cover note on the send step and in a pursued job's row sheet (Write the CV, Copy CV, Approve CV). The API below is the fallback.
+In the app: You, then Tailored CV, for the CV templates and the sections; the CV itself sits under the cover note on the send step and in a pursued job's row sheet (Write the CV, Copy CV, Approve CV, then PDF and Word once approved). The API below is the fallback.
 
 **The CV template (owner step).** Your whole CV frame in your own words: name, contact, each role with its dates, education. Where a list of bullets goes, write `- {{section:<key>}}` with a key you choose (lower case, letters, digits and `_`, starting with a letter), once per key. `{{company}}` and `{{title}}` are allowed; nothing else is. Example with placeholders:
 

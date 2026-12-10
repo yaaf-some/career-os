@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, useDraft, useTemplates, type Draft, type DraftRequirement } from '@/api/api';
+import { ExportButtons } from './ExportButtons';
 import { needsTemplate, refusalLine, TEMPLATE_LINE } from './refusals';
 
 const LEVEL = { must: 'must have', nice: 'nice to have' } as const;
@@ -171,6 +172,7 @@ export function CoverNote({ jobId, sent = false }: { jobId: string; sent?: boole
               </button>
             )}
           </div>
+          {d.status !== 'draft' && <ExportButtons jobId={jobId} kind="Cover note" text={d.text} />}
         </article>
       )}
 

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, useCv, useCvTemplates, type Cv, type CvUnused, type DraftRequirement } from '@/api/api';
+import { ExportButtons } from './ExportButtons';
 import { CV_TEMPLATE_LINE, cvRefusalLine, needsTemplate } from './refusals';
 
 const LEVEL = { must: 'must have', nice: 'nice to have' } as const;
@@ -176,6 +177,7 @@ export function TailoredCv({ jobId, sent = false }: { jobId: string; sent?: bool
               </button>
             )}
           </div>
+          {d.status !== 'draft' && <ExportButtons jobId={jobId} kind="CV" text={d.text} />}
         </article>
       )}
 
