@@ -65,6 +65,8 @@ export function SearchPage() {
 
   const board = buildBoard(jobs.data.jobs);
   const count = jobs.data.jobs.length;
+  // Postings not scored yet: the Cron reads a few every 15 minutes, so this number only goes down.
+  const unread = board.needs.filter(({ job }) => job.matchScore === null).length;
   // Keyed by the last job opened, not by null: remounting on close would cut the sheet's slide-out short.
   if (selected !== null) sheetKey.current = selected;
   const selectedJob: Job | null = selected === null ? null : (jobs.data.jobs.find((j) => j.id === selected) ?? null);
@@ -86,6 +88,7 @@ export function SearchPage() {
         <>
           <p className="sub">
             {count} {count === 1 ? 'job' : 'jobs'}, {countWord(board.needs.length)} {board.needs.length === 1 ? 'needs' : 'need'} you.
+            {unread > 0 && ` ${unread} waiting to be read and scored.`}
           </p>
           <Group title="Needs you" rows={board.needs} lead {...rowProps} />
           <Group title="Waiting on them" rows={board.waiting} {...rowProps} />
