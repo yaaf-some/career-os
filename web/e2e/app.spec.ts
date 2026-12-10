@@ -125,7 +125,8 @@ test.describe('Search board', () => {
 test.describe('You sheet', () => {
   test('opens from the keyboard, picks an accent, closes with Escape', async ({ page }) => {
     await page.goto('/');
-    const you = page.getByRole('button', { name: 'You' });
+    // Exact: "Your week" is a button on Today too.
+    const you = page.getByRole('button', { name: 'You', exact: true });
     await you.focus();
     await page.keyboard.press('Enter');
     const sheet = page.getByRole('dialog');
@@ -141,7 +142,7 @@ test.describe('You sheet', () => {
 
   test('the tailored CV page: templates and a new section fit the screen and pass axe', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'You' }).click();
+    await page.getByRole('button', { name: 'You', exact: true }).click();
     await page.getByRole('button', { name: 'Edit tailored CV' }).click();
     const sheet = page.getByRole('dialog', { name: 'Tailored CV' });
     await expect(sheet.getByRole('textbox', { name: 'CV Default template' })).toBeVisible();

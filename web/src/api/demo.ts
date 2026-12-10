@@ -13,6 +13,7 @@ import type {
   Today,
   Tracker,
   Usage,
+  Week,
 } from './api';
 
 /** Fixed, fictional data for `VITE_DEMO_MODE=true` builds only (screenshots, WebKit checks). */
@@ -226,6 +227,25 @@ export const DEMO_FACTS: FactList = {
   counts: { production: 1, project: 1, lab: 1, wip: 1 },
   untagged: 1,
 };
+
+/**
+ * A demo build's week: a few decisions and two sends spread over the days since `since`
+ * (the start of the viewer's week), never in the future.
+ */
+export function demoWeek(since: string): Week {
+  const start = new Date(since).getTime();
+  const now = Date.now();
+  const when = (days: number, hours: number) => new Date(Math.min(start + days * DAY + hours * 60 * 60 * 1000, now - 60_000)).toISOString();
+  const decided = [0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3].map((d, i) => ({ jobId: `w-${i}`, at: when(d, 9 + i) }));
+  return {
+    since,
+    decided: decided.filter((d) => new Date(d.at).getTime() >= start),
+    sent: [
+      { jobId: 'd-7', at: when(2, 15), title: 'Cloud Support Engineer', company: 'Sample Systems' },
+      { jobId: 'd-8', at: when(0, 14), title: 'Site Reliability Engineer', company: 'Mock Networks' },
+    ].filter((s) => new Date(s.at).getTime() >= start),
+  };
+}
 
 /** A demo build answers an extraction run with a small, fixed batch. */
 export const DEMO_EXTRACTION: ExtractionSummary = {

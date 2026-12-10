@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob } from './demo';
+import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob, demoWeek } from './demo';
 import { ApiError, request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -212,6 +212,14 @@ export interface Usage {
   ai: { calls: number; tokens: number };
 }
 
+/** `GET /api/week?since=`: what was decided and sent since the start of the owner's week. */
+export interface Week {
+  since: string;
+  decided: { jobId: string; at: string }[];
+  /** Newest first. Title and company are the posting's text: shown as text only. */
+  sent: { jobId: string; at: string; title: string; company: string }[];
+}
+
 /** A fact's kind, as the Worker stores it. `wip` is shown as "In progress". */
 export type FactKind = 'production' | 'project' | 'lab' | 'wip';
 
@@ -397,6 +405,8 @@ export const api = {
   sources: (): Promise<SourceList> => (demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources')),
   policy: (): Promise<Policy> => (demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy')),
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : request<Usage>('/api/usage')),
+  week: (since: string): Promise<Week> =>
+    demo() ? Promise.resolve(demoWeek(since)) : request<Week>(`/api/week?since=${encodeURIComponent(since)}`),
   setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
     demo()
       ? Promise.resolve({ ...(DEMO_SOURCES.sources.find((s) => s.id === id) ?? DEMO_SOURCES.sources[0]), enabled })
@@ -503,5 +513,7 @@ export const useJob = (id: string | null) =>
 export const useFit = (id: string | null) =>
   useQuery({ queryKey: ['fit', id], queryFn: () => api.fit(id as string), enabled: id !== null });
 
-/** Every write changes what Today, the tracker and the board show; refetch them after one. */
-export const WRITE_KEYS = [['today'], ['tracker'], ['jobs']] as const;
+export const useWeek = (since: string) => useQuery({ queryKey: ['week', since], queryFn: () => api.week(since) });
+
+/** Every write changes what Today, the tracker, the board and the week show; refetch them after one. */
+export const WRITE_KEYS = [['today'], ['tracker'], ['jobs'], ['week']] as const;

@@ -17,6 +17,7 @@ import { tailor } from './routes/tailor';
 import { today } from './routes/today';
 import { tracker } from './routes/tracker';
 import { usage } from './routes/usage';
+import { week } from './routes/week';
 import { securityHeaders } from './security';
 
 export interface AppOptions {
@@ -76,6 +77,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', runs);
   api.route('/', extract);
   api.route('/', usage);
+  api.route('/', week);
   api.route('/', fit);
   api.route('/', facts);
   api.route('/', tailor);

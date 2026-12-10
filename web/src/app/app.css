@@ -135,6 +135,36 @@ dialog { padding: 0; }
   .ring-n { font: 800 3.5rem/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
   .ring-l { font-size: 0.9375rem; color: var(--soft); }
   .ring[data-all-done] .ring-n { color: var(--accent-text); }
+
+  /* Your week: a quiet row on Today, and its recap in a sheet. Resets Monday; no streaks. */
+  .week-row {
+    display: grid; width: 100%; min-height: 3.25rem; margin-top: 1.75rem; padding: 0.6rem 0; text-align: left;
+    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer;
+  }
+  .week-row .t { font-weight: 700; }
+  .week-row .s { font-size: 0.9375rem; color: var(--soft); }
+  .week-row:active { background: var(--accent-tint); }
+  .week-totals { display: flex; gap: 1.5rem; margin-top: 1rem; color: var(--soft); }
+  .week-totals span { display: grid; }
+  .week-totals b { font: 800 3rem/1 var(--font-display); letter-spacing: -0.04em; color: var(--ink); }
+  .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 1.5rem; }
+  .week-days li { display: grid; justify-items: center; gap: 0.35rem; }
+  .week-days .col {
+    width: 100%; height: 7rem; display: flex; flex-direction: column; justify-content: end; gap: 3px;
+    border-radius: 8px; background: var(--wash);
+  }
+  .week-days .col i { display: block; border-radius: 6px; }
+  .week-days .sent { flex: 0 0 calc(var(--h) * var(--s) * (7rem - 3px)); background: var(--accent); }
+  .week-days .dec { flex: 0 0 calc(var(--h) * (1 - var(--s)) * (7rem - 3px)); background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent-text); }
+  .week-days [data-future] .col { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+  .week-days .day { font-size: 0.875rem; font-weight: 700; color: var(--soft); }
+  .week-days [data-today] .day { color: var(--accent-text); }
+  .week h3 { margin-top: 1.75rem; font: 800 1.25rem/1.2 var(--font-display); }
+  .week-sent li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .week-sent .what { display: grid; min-width: 0; overflow-wrap: anywhere; }
+  .week-sent .what span { color: var(--soft); font-size: 0.9375rem; }
+  .week-sent .when { color: var(--soft); white-space: nowrap; }
+  .week .quiet { margin-top: 1.25rem; }
   .act { margin-top: 1.5rem; }
   a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
