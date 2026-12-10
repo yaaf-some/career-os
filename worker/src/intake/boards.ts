@@ -61,7 +61,10 @@ export async function lookOnBoards(db: D1Database, cand: Candidate, fetcher: Fet
     boards.push({ ...row, board });
   };
   for (const row of results ?? []) {
-    const board = boardFor({ ...row, sourceId: row.sourceId ?? '', policyId: '' });
+    const board = boardFor(
+      { ...row, sourceId: row.sourceId ?? '', policyId: '', optionsJson: null },
+      isProvider(row.provider) ? ADAPTERS[row.provider] : undefined,
+    );
     const sameBoard = ats && ats.provider === row.provider && ats.board !== null && board?.toLowerCase() === ats.board.toLowerCase();
     const sameCompany = company !== '' && normCompany(row.company) === company && (!ats || ats.provider === row.provider);
     if (sameBoard || sameCompany) add(row, board);
