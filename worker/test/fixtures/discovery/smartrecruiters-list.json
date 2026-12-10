@@ -1,0 +1,25 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 2,
+  "content": [
+    {
+      "id": "744000000000001",
+      "name": "Solutions Engineer",
+      "uuid": "00000000-0000-4000-8000-0000000000a1",
+      "refNumber": "REF-1",
+      "company": { "identifier": "ExampleCo", "name": "Example Co" },
+      "releasedDate": "2026-12-03T09:30:00.000Z",
+      "location": { "city": "Los Angeles", "region": "CA", "country": "us", "remote": false, "hybrid": true, "fullLocation": "Los Angeles, CA, United States" },
+      "ref": "https://api.smartrecruiters.com/v1/companies/ExampleCo/postings/744000000000001"
+    },
+    {
+      "id": "744000000000002",
+      "name": "Platform Engineer",
+      "company": { "identifier": "ExampleCo", "name": "Example Co" },
+      "releasedDate": "2026-12-02T09:30:00.000Z",
+      "location": { "city": "", "country": "us", "remote": true }
+    },
+    { "id": "744000000000003", "company": { "identifier": "ExampleCo" } }
+  ]
+}

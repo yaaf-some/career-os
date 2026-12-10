@@ -1,0 +1,13 @@
+{
+  "id": "744000000000001",
+  "name": "Solutions Engineer",
+  "company": { "identifier": "ExampleCo", "name": "Example Co" },
+  "jobAd": {
+    "sections": {
+      "companyDescription": { "title": "Company Description", "text": "<p>Example Co builds &amp; runs Example Cloud.</p>" },
+      "jobDescription": { "title": "Job Description", "text": "<ul><li>Run demos</li><li>Build proofs of concept</li></ul>" },
+      "qualifications": { "title": "Qualifications", "text": "<p>Kubernetes and Terraform.</p>" },
+      "additionalInformation": { "title": "Additional Information", "text": "" }
+    }
+  }
+}

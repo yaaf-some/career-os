@@ -83,9 +83,9 @@ Two Cron Triggers (`worker/wrangler.jsonc`, `triggers.crons`) call one function,
 
 The queue is the `fetch_tasks` table (lease in `lease_expires_at`, `attempts`, `state`, `priority`). A claim is a conditional update, so an expired lease is reclaimable and a live one is not. "Scan now" enqueues at priority 10, so it runs before the daily tasks.
 
-**Policy gate.** A source is queued or fetched only when its `sources` row is enabled and its provider-level `source_policy` row (board `''`) is enabled with `terms_status = 'read'`. The gate is checked again when a task runs. Migration `0006` ships all three providers (Greenhouse, Lever, Ashby) disabled and `unclear`.
+**Policy gate.** A source is queued or fetched only when its `sources` row is enabled and its provider-level `source_policy` row (board `''`) is enabled with `terms_status = 'read'`. The gate is checked again when a task runs. Migration `0006` ships the first three providers (Greenhouse, Lever, Ashby) disabled and `unclear`, and `0015` adds SmartRecruiters, Workable and Recruitee the same way.
 
-**Per tick.** One list call, then at most 18 new or changed postings are written, each with at most one detail call (Greenhouse only; Lever and Ashby return descriptions in the list). A board with more work is re-queued two minutes later. The bound keeps one tick under D1's 50-query budget. Unchanged postings are skipped by a SHA-256 of the posting id and a change key; a changed Greenhouse posting is found by `updated_at`.
+**Per tick.** One list call, then at most 18 new or changed postings are written, each with at most one detail call (Greenhouse and SmartRecruiters; Lever, Ashby, Workable and Recruitee return descriptions in the list). A board with more work is re-queued two minutes later. The bound keeps one tick under D1's 50-query budget. Unchanged postings are skipped by a SHA-256 of the posting id and a change key; a changed Greenhouse posting is found by `updated_at`.
 
 **Writes.** A new posting becomes a `jobs` row with `source_type = 'ats_board'`, `source_id` = the source, `triage_status = 'pending_triage'`, and a `created` `job_events` row. An existing job whose canonical key matches but is not discovery-sourced is never overwritten.
 

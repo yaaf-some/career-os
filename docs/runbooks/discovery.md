@@ -5,6 +5,21 @@ Discovery pulls new postings from public job-board APIs into the board as `pendi
 ## What is on by default
 Migration `0006_discovery` adds one policy row per provider (`greenhouse`, `lever`, `ashby`, board `''`), with `enabled = 0` and `terms_status = 'unclear'`. Until a row says `enabled = 1` **and** `terms_status = 'read'`, no source for that provider is queued or fetched. The database refuses `terms_status = 'forbidden'` together with `enabled = 1`.
 
+Migration `0015_more_ats_providers` adds three more company-board providers the same way, disabled and unclear: `smartrecruiters`, `workable` and `recruitee`.
+
+### Providers
+
+| Provider | Board token | Endpoint | Notes |
+|---|---|---|---|
+| `greenhouse` | `boards.greenhouse.io/{token}` | `boards-api.greenhouse.io/v1/boards/{token}/jobs`, one detail call per new posting | Documented, keyless |
+| `lever` | `jobs.lever.co/{site}` | `api.lever.co/v0/postings/{site}?mode=json&limit=100` | Documented, keyless |
+| `ashby` | `jobs.ashbyhq.com/{name}` | `api.ashbyhq.com/posting-api/job-board/{name}` | Documented, keyless |
+| `smartrecruiters` | `jobs.smartrecruiters.com/{CompanyId}` (case matters) | `api.smartrecruiters.com/v1/companies/{CompanyId}/postings?limit=100`, one detail call per new posting | Public Posting API. A board over 100 postings is read in part (`isComplete` is false), so nothing is treated as gone from it |
+| `workable` | `apply.workable.com/{account}` | `apply.workable.com/api/v1/widget/accounts/{account}?details=true` | The careers-widget feed, not in Workable's API reference: best effort, fails closed on a shape change |
+| `recruitee` | the subdomain of `{company}.recruitee.com` | `{company}.recruitee.com/api/offers/` | Recruitee's docs say a token issued by the company is required from 2027-02-10; after that the board answers 401, which is recorded as `HTTP 401` and not retried |
+
+Add a board in the app with its careers link; the token is read from the link (the first path segment, or the subdomain for Recruitee).
+
 ## 1. Read the terms, then open a provider (owner step)
 Discovery reads only what a provider's terms allow. Before enabling a provider:
 
@@ -16,7 +31,7 @@ Discovery reads only what a provider's terms allow. Before enabling a provider:
    UPDATE source_policy SET terms_status = 'read', enabled = 1, daily_cap = 200 WHERE provider = 'greenhouse' AND board = '';
    ```
 
-   Change the provider name for Lever or Ashby. Each change is a production write, so it needs your go-ahead, and it is not a code change.
+   Change the provider name for any other provider (`lever`, `ashby`, `smartrecruiters`, `workable`, `recruitee`). Each change is a production write, so it needs your go-ahead, and it is not a code change.
 
 To close a provider again, set `enabled = 0` (or `terms_status = 'unclear'`). Queued tasks for it then fail at their next claim without a fetch.
 

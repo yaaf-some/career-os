@@ -12,6 +12,9 @@ describe('GET /api/sources/policy', () => {
       { provider: 'ashby', enabled: false, terms_status: 'unclear' },
       { provider: 'greenhouse', enabled: false, terms_status: 'unclear' },
       { provider: 'lever', enabled: false, terms_status: 'unclear' },
+      { provider: 'recruitee', enabled: false, terms_status: 'unclear' },
+      { provider: 'smartrecruiters', enabled: false, terms_status: 'unclear' },
+      { provider: 'workable', enabled: false, terms_status: 'unclear' },
     ]);
   });
 
@@ -84,6 +87,9 @@ describe('GET /api/usage', () => {
       { provider: 'ashby', requests: 0, dailyCap: 200 },
       { provider: 'greenhouse', requests: 4, dailyCap: 200 },
       { provider: 'lever', requests: 0, dailyCap: 200 },
+      { provider: 'recruitee', requests: 0, dailyCap: 200 },
+      { provider: 'smartrecruiters', requests: 0, dailyCap: 200 },
+      { provider: 'workable', requests: 0, dailyCap: 200 },
     ]);
     expect(json.scans).toEqual({ rowsWritten: 9 });
     expect(json.ai).toEqual({ calls: 2, tokens: 160 });

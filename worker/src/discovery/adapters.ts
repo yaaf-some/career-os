@@ -10,10 +10,22 @@
  *   descriptionPlain, so no detail call is needed.
  * - Ashby: GET api.ashbyhq.com/posting-api/job-board/{board} (no auth). The response
  *   includes descriptionPlain, and no per-job endpoint is documented.
+ *
+ * Added 2026-12-10 (docs/runbooks/discovery.md, "Providers"). Each ships with its policy row
+ * disabled and its terms unclear, so nothing is fetched until the owner opens it:
+ * - SmartRecruiters: GET api.smartrecruiters.com/v1/companies/{company}/postings (the public
+ *   Posting API; reads of published postings need no key). 100 a page; the description is in
+ *   the per-posting call (jobAd.sections).
+ * - Workable: GET apply.workable.com/api/v1/widget/accounts/{account}?details=true, the
+ *   careers-widget feed. Not in Workable's API reference, so it is best effort: an unexpected
+ *   shape fails the task and is never guessed at.
+ * - Recruitee: GET {company}.recruitee.com/api/offers/ (Careers Site API). Recruitee's docs say
+ *   these calls need a token issued by the company from 2027-02-10; after that the board answers
+ *   401 and the task records the block.
  */
 import { parsePostingUrl } from '../lib/canonical';
 
-export type Provider = 'greenhouse' | 'lever' | 'ashby';
+export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee';
 export type WorkplaceType = 'remote' | 'hybrid' | 'onsite' | 'unknown';
 
 export interface Posting {
@@ -29,12 +41,25 @@ export interface Posting {
   description: string | null;
 }
 
+/** What one list call returned: the postings, and whether that was the board's whole list. */
+export interface ListResult {
+  postings: Posting[];
+  /** False when the board has more postings than one call returns (a later page was not read). */
+  complete: boolean;
+}
+
 export interface Adapter {
   readonly provider: Provider;
   /** True when descriptions need a separate detail call for new or changed postings. */
   readonly needsDetail: boolean;
   listUrl(board: string): string;
   parseList(json: unknown): Posting[];
+  /** Whether the list response held the whole board. Absent means it always does. */
+  isComplete?(json: unknown): boolean;
+  /** The board token from a careers link, when no board id is stored. Default: the first path segment. */
+  boardFromUrl?(url: URL): string | null;
+  /** A stricter test of a board token than the shared pattern (a host label, say). */
+  acceptsBoard?(board: string): boolean;
   detailUrl(board: string, externalId: string): string;
   parseDetail(json: unknown): string | null;
 }
@@ -218,6 +243,172 @@ const ashby: Adapter = {
   },
 };
 
-export const ADAPTERS: Record<Provider, Adapter> = { greenhouse, lever, ashby };
+const SMARTRECRUITERS_PAGE = 100;
 
-export const isProvider = (v: string): v is Provider => v === 'greenhouse' || v === 'lever' || v === 'ashby';
+const joinPlace = (...parts: unknown[]): string | null =>
+  cleanText(
+    parts
+      .map((p) => cleanText(p, LOCATION_MAX))
+      .filter((p): p is string => p !== null)
+      .join(', '),
+    LOCATION_MAX,
+  );
+
+const smartrecruiters: Adapter = {
+  provider: 'smartrecruiters',
+  needsDetail: true,
+  listUrl: (board) =>
+    `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(board)}/postings?limit=${SMARTRECRUITERS_PAGE}&offset=0`,
+  detailUrl: (board, externalId) =>
+    `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(board)}/postings/${encodeURIComponent(externalId)}`,
+  isComplete(json) {
+    if (!isRecord(json) || !Array.isArray(json.content)) return false;
+    const total = typeof json.totalFound === 'number' ? json.totalFound : Infinity;
+    return json.content.length >= total;
+  },
+  parseList(json) {
+    if (!isRecord(json) || !Array.isArray(json.content)) throw new Error('unexpected smartrecruiters list');
+    const out: Posting[] = [];
+    for (const job of json.content) {
+      if (!isRecord(job)) continue;
+      const externalId = cleanText(job.id, 80);
+      const title = cleanText(job.name, TITLE_MAX);
+      const company = isRecord(job.company) ? job.company : {};
+      const companyId = cleanText(company.identifier, 100);
+      if (!externalId || !title || !companyId || !isValidBoard(companyId)) continue;
+      // The list carries no public link; this is the documented shape of the posting page.
+      const url = httpUrl(`https://jobs.smartrecruiters.com/${encodeURIComponent(companyId)}/${encodeURIComponent(externalId)}`);
+      if (!url) continue;
+      const loc = isRecord(job.location) ? job.location : {};
+      const location = cleanText(loc.fullLocation, LOCATION_MAX) ?? joinPlace(loc.city, loc.region, loc.country);
+      const workplaceType: WorkplaceType | null = loc.remote === true ? 'remote' : loc.hybrid === true ? 'hybrid' : null;
+      const releasedDate = isoFromString(job.releasedDate);
+      out.push({
+        externalId,
+        url,
+        title,
+        location,
+        workplaceType,
+        postedAt: releasedDate,
+        changeKey: `${releasedDate ?? ''}|${title}|${location ?? ''}|${workplaceType ?? ''}`,
+        description: null,
+      });
+    }
+    return out;
+  },
+  parseDetail(json) {
+    if (!isRecord(json) || !isRecord(json.jobAd) || !isRecord(json.jobAd.sections)) return null;
+    const sections = json.jobAd.sections;
+    const parts: string[] = [];
+    for (const name of ['companyDescription', 'jobDescription', 'qualifications', 'additionalInformation']) {
+      const section = sections[name];
+      if (!isRecord(section) || typeof section.text !== 'string') continue;
+      const title = cleanText(section.title, 200);
+      const text = htmlToText(section.text);
+      if (text) parts.push(title ? `${title}: ${text}` : text);
+    }
+    const joined = parts.join('\n\n').slice(0, DESCRIPTION_MAX);
+    return joined || null;
+  },
+};
+
+const workable: Adapter = {
+  provider: 'workable',
+  needsDetail: false,
+  listUrl: (board) => `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(board)}?details=true`,
+  detailUrl: () => {
+    throw new Error('workable lists descriptions; no detail call');
+  },
+  parseDetail: () => null,
+  parseList(json) {
+    if (!isRecord(json) || !Array.isArray(json.jobs)) throw new Error('unexpected workable list');
+    const out: Posting[] = [];
+    for (const job of json.jobs) {
+      if (!isRecord(job)) continue;
+      const url = httpUrl(job.url) ?? httpUrl(job.shortlink);
+      const title = cleanText(job.title, TITLE_MAX);
+      const externalId = cleanText(job.shortcode, 80) ?? cleanText(job.code, 80);
+      if (!url || !title || !externalId) continue;
+      const firstPlace = Array.isArray(job.locations) ? job.locations.find((l) => isRecord(l) && l.hidden !== true) : undefined;
+      const location = isRecord(firstPlace)
+        ? joinPlace(firstPlace.city, firstPlace.region, firstPlace.country)
+        : joinPlace(job.city, job.state, job.country);
+      const workplaceType: WorkplaceType | null = job.telecommuting === true ? 'remote' : null;
+      const published = isoFromString(job.published_on) ?? isoFromString(job.created_at);
+      const description = typeof job.description === 'string' ? htmlToText(job.description) || null : null;
+      out.push({
+        externalId,
+        url,
+        title,
+        location,
+        workplaceType,
+        postedAt: published,
+        changeKey: `${published ?? ''}|${title}|${location ?? ''}|${workplaceType ?? ''}|${description?.length ?? 0}`,
+        description,
+      });
+    }
+    return out;
+  },
+};
+
+/** A DNS label: the company's Recruitee subdomain. */
+const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/** Recruitee writes times as `2026-12-04 12:00:00 UTC`; ISO strings pass through. */
+const recruiteeTime = (v: unknown): string | null =>
+  typeof v === 'string' ? isoFromString(v.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/, '$1T$2Z')) : null;
+
+const recruitee: Adapter = {
+  provider: 'recruitee',
+  needsDetail: false,
+  acceptsBoard: (board) => HOST_LABEL.test(board),
+  boardFromUrl(url) {
+    const match = /^([a-z0-9-]+)\.recruitee\.com$/.exec(url.hostname.toLowerCase());
+    return match?.[1] ?? null;
+  },
+  listUrl: (board) => {
+    if (!HOST_LABEL.test(board)) throw new Error('recruitee board must be a host label');
+    return `https://${board}.recruitee.com/api/offers/`;
+  },
+  detailUrl: () => {
+    throw new Error('recruitee lists descriptions; no detail call');
+  },
+  parseDetail: () => null,
+  parseList(json) {
+    if (!isRecord(json) || !Array.isArray(json.offers)) throw new Error('unexpected recruitee list');
+    const out: Posting[] = [];
+    for (const job of json.offers) {
+      if (!isRecord(job)) continue;
+      if (typeof job.status === 'string' && job.status !== 'published') continue;
+      const url = httpUrl(job.careers_url);
+      const title = cleanText(job.title, TITLE_MAX);
+      const externalId = cleanText(job.id, 80) ?? cleanText(job.slug, 80);
+      if (!url || !title || !externalId) continue;
+      const location = cleanText(job.location, LOCATION_MAX) ?? joinPlace(job.city, job.country);
+      const workplaceType: WorkplaceType | null =
+        job.remote === true ? 'remote' : job.hybrid === true ? 'hybrid' : job.on_site === true ? 'onsite' : null;
+      const parts = [job.description, job.requirements]
+        .map((h) => (typeof h === 'string' ? htmlToText(h) : ''))
+        .filter((t) => t !== '');
+      const description = parts.join('\n\n').slice(0, DESCRIPTION_MAX) || null;
+      const updated = recruiteeTime(job.updated_at);
+      out.push({
+        externalId,
+        url,
+        title,
+        location,
+        workplaceType,
+        postedAt: recruiteeTime(job.published_at),
+        changeKey: `${updated ?? ''}|${title}|${location ?? ''}|${workplaceType ?? ''}`,
+        description,
+      });
+    }
+    return out;
+  },
+};
+
+export const ADAPTERS: Record<Provider, Adapter> = { greenhouse, lever, ashby, smartrecruiters, workable, recruitee };
+
+export const PROVIDERS = Object.keys(ADAPTERS) as Provider[];
+
+export const isProvider = (v: string): v is Provider => Object.hasOwn(ADAPTERS, v);

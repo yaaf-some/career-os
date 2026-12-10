@@ -7,7 +7,7 @@
 import { canonicalKey, hostLabel } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
-import { ADAPTERS, isProvider, isValidBoard, type Posting, type Provider } from './adapters';
+import { ADAPTERS, isProvider, isValidBoard, type Adapter, type Posting, type Provider } from './adapters';
 import { getJson, type Fetcher, type FetchOutcome } from './client';
 import { MAX_ATTEMPTS, gateFor, type ClaimedTask, type Gate } from './queue';
 
@@ -48,12 +48,20 @@ export async function contentHash(externalId: string, changeKey: string): Promis
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The board token: the stored one, else the first path segment of the careers link. */
-export function boardFor(gate: Gate): string | null {
-  if (gate.boardId && isValidBoard(gate.boardId)) return gate.boardId;
+/**
+ * The board token: the stored one, else what the adapter reads from the careers link (by
+ * default its first path segment). An adapter can hold a token to a stricter test.
+ */
+export function boardFor(gate: Gate, adapter?: Adapter): string | null {
+  const ok = (b: string | null | undefined): b is string =>
+    typeof b === 'string' && isValidBoard(b) && (adapter?.acceptsBoard?.(b) ?? true);
+  if (ok(gate.boardId)) return gate.boardId;
   try {
-    const first = new URL(gate.careersUrl).pathname.split('/').find((s) => s !== '');
-    return first && isValidBoard(first) ? first : null;
+    const url = new URL(gate.careersUrl);
+    const fromUrl = adapter?.boardFromUrl
+      ? adapter.boardFromUrl(url)
+      : url.pathname.split('/').find((s) => s !== '');
+    return ok(fromUrl) ? fromUrl : null;
   } catch {
     return null;
   }
@@ -162,13 +170,13 @@ export async function processBoardTask(
     }
   }
 
-  const board = boardFor(gate);
+  const adapter = ADAPTERS[provider];
+  const board = boardFor(gate, adapter);
   if (!board) {
     await finishSql(db, task.id, 'failed', null, null, now).run();
     return zero('failed');
   }
 
-  const adapter = ADAPTERS[provider];
   const runId = newId();
   await db
     .prepare(`INSERT INTO sync_runs (id, run_type, status, meta_json, started_at) VALUES (?, 'discovery', 'running', ?, ?)`)
