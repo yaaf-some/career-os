@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useJob } from '@/api/api';
-import { exportFileName, toDocModel } from './docModel';
+import { exportFileName, nameLine, toDocModel } from './docModel';
 
 type Kind = 'CV' | 'Cover note';
 type Format = 'pdf' | 'docx';
@@ -50,8 +50,9 @@ export function ExportButtons({ jobId, kind, text }: { jobId: string; kind: Kind
     try {
       const { renderDocx, renderPdf, DOCX_TYPE } = await import('./exportRender');
       const record = job.data?.job;
-      const name = exportFileName(record?.company, record?.title, kind, format);
-      const model = toDocModel(text, name.replace(/\.[a-z]+$/, ''));
+      const cv = kind === 'CV';
+      const name = exportFileName(record?.company, record?.title, kind, format, cv ? nameLine(text) : null);
+      const model = toDocModel(text, name.replace(/\.[a-z]+$/, ''), { cv });
       const blob = format === 'pdf' ? await renderPdf(model) : await renderDocx(model);
       const file = new File([blob], name, { type: format === 'pdf' ? 'application/pdf' : DOCX_TYPE });
       const how = await saveFile(file);

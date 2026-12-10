@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Cv, type Fact, type FactList, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { buildSections } from '@/app/CvSettings';
+import { CV_BASELINE_SECTIONS, CV_BASELINE_TEMPLATE, placeholderLeft } from '@/app/cvBaseline';
 import { CV_TEMPLATE_LINE } from '@/app/refusals';
 import { application, openApp } from './harness';
 
@@ -205,6 +206,27 @@ describe('the CV page in You', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it('offers the baseline in an empty Default box, and will not save it with a placeholder left', async () => {
+    const save = vi.spyOn(api, 'saveCvTemplate').mockResolvedValue({ id: 'n', family: 'default', version: 1 });
+    await openCvPage();
+    const box = screen.getByLabelText('CV Default template') as HTMLTextAreaElement;
+    fireEvent.click(screen.getByRole('button', { name: 'Start from the baseline' }));
+    expect(box.value).toBe(CV_BASELINE_TEMPLATE);
+    expect(screen.queryByRole('button', { name: 'Start from the baseline' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save CV Default template' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Replace <First Last> with your own words, or delete that line, then save.');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('adds the baseline sections, empty, with their starting limits', async () => {
+    const save = vi.spyOn(api, 'saveCvSettings').mockImplementation((s) => Promise.resolve(s));
+    await openCvPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Add the baseline sections' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(save).toHaveBeenCalledWith({ sections: CV_BASELINE_SECTIONS.map((s) => ({ key: s.key, factIds: [], maxBullets: s.maxBullets })) });
+  });
+
   it('names a retired fact the Worker refuses', async () => {
     vi.spyOn(api, 'saveCvSettings').mockRejectedValueOnce(new ApiError('retired', 400, 'UNKNOWN_FACT', { factId: 'fx-1' }));
     await openCvPage({ cvSections: [{ key: 'recent', factIds: ['fx-1'], maxBullets: 2 }] });
@@ -227,5 +249,24 @@ describe('buildSections', () => {
     ['a limit of 13', [d('a', '13')]],
   ])('refuses %s', (_l, drafts) => {
     expect(buildSections(drafts).ok).toBe(false);
+  });
+});
+
+describe('the baseline CV', () => {
+  it('names exactly the baseline sections, once each, in order, and no other slot', () => {
+    const slots = [...CV_BASELINE_TEMPLATE.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1]);
+    expect(slots).toEqual(CV_BASELINE_SECTIONS.map((s) => `section:${s.key}`));
+    expect(buildSections(CV_BASELINE_SECTIONS.map((s, id) => ({ id, key: s.key, factIds: [], maxText: String(s.maxBullets) }))).ok).toBe(true);
+  });
+
+  it('puts contact details in the body and uses the standard headings', () => {
+    const headings = CV_BASELINE_TEMPLATE.split('\n').filter((l) => l.startsWith('# '));
+    expect(headings).toEqual(['# Summary', '# Skills', '# Experience', '# Projects', '# Education', '# Certifications']);
+    expect(CV_BASELINE_TEMPLATE.split('\n')[1]).toContain('you@example.com');
+  });
+
+  it('finds a placeholder left in, and none once the text is the owner’s', () => {
+    expect(placeholderLeft('Sample Person\n<Mon YYYY> – Present')).toBe('<Mon YYYY>');
+    expect(placeholderLeft('Sample Person\nMar 2022 – Present\nC++ <3 and a < b')).toBeNull();
   });
 });
