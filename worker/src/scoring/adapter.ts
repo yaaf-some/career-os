@@ -7,6 +7,7 @@
  * are not guessed: extraction does not find them yet.
  */
 import { z } from 'zod';
+import { titleHasTerm } from './gates';
 import { coverageOf, type Coverage } from './parts';
 import type { Fact, PostingFacts, RemotePolicy, Requirement, RoleFamily, ScoringConfig } from './types';
 import { tagsFor } from './vocab';
@@ -87,6 +88,18 @@ function travelPercent(signals: readonly SignalInput[]): number | null {
     const m = /(\d{1,3})\s*%/.exec(s.phrase);
     if (m && Number(m[1]) <= 100) return Number(m[1]);
   }
+  return null;
+}
+
+/**
+ * The gates a title alone can fire, checked before any model reads the posting: the owner's
+ * excluded fields (`dealbreakers`, which come first in GATE_ORDER) and seniority (`level_title`).
+ * The scoring run applies the same tests, so a posting skipped here is dropped there with the
+ * same reason.
+ */
+export function titlePrefilter(title: string, config: ProfileConfig): 'dealbreakers' | 'level_title' | null {
+  if (phraseHits(title, config.excludedTitleTerms).length > 0) return 'dealbreakers';
+  if (titleHasTerm(title, config.seniorTitleTerms)) return 'level_title';
   return null;
 }
 

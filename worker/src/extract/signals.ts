@@ -46,6 +46,12 @@ const PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
     kind: 'clearance',
     pattern: /\bsecurity clearance\b|\bsecret clearance\b|\btop secret\b|\bpublic trust\b|\bclearance required\b/gi,
   },
+  {
+    // Export control and citizenship rules: a dealbreaker code can see without a model.
+    kind: 'export_control',
+    pattern:
+      /\bITAR\b|\bexport[- ](?:control(?:led|s)?|regulations?|laws?)\b|\bU\.S\. (?:citizens?(?:hip)?|persons?|nationals?)\b|\bUS (?:citizens?(?:hip)?|persons?)\b|\bgreen card\b/gi,
+  },
   { kind: 'workplace', pattern: /\bremote\b|\bhybrid\b|\bon[- ]?sites?\b/gi },
   {
     kind: 'pay_range',

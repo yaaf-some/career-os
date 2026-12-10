@@ -87,6 +87,13 @@ describe('extractionWords', () => {
     expect(extractionWords(summary({ processed: 1, requirementsKept: 1 }))).toEqual(['Read 1 posting.', 'Kept 1 requirement.']);
   });
 
+  it('says how many postings the filters skipped before the model', () => {
+    expect(extractionWords(summary({ processed: 3, prefiltered: 2 }))).toContain(
+      'Skipped 2 postings your filters already rule out, without asking the model.',
+    );
+    expect(extractionWords(summary({ processed: 1, prefiltered: 0 })).join(' ')).not.toContain('Skipped');
+  });
+
   it('names guarded postings and the scoring that followed', () => {
     expect(
       extractionWords(summary({ processed: 3, requirementsKept: 4, guarded: 1, scoring: { scored: 3, dropped: 1, stoppedFor: null } })),

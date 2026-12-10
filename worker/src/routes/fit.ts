@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
+import { PREFILTER_PREFIX } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { auditStatement } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
@@ -102,6 +103,13 @@ fit.post('/jobs/:id/unfilter', async (c) => {
   if (latest.verdict !== 'drop' || latest.rule === null) throw new HttpError(409, 'this job was not filtered out', 'NOT_FILTERED');
   await db.batch([
     db.prepare('INSERT OR IGNORE INTO fit_overrides (job_id, rule) VALUES (?, ?)').bind(id, latest.rule),
+    // A posting the title pre-filter skipped was never read: put it back in line for the model.
+    db
+      .prepare(
+        `UPDATE extraction_runs SET status = 'signals', model = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE job_id = ? AND engine_version = ? AND model LIKE ?`,
+      )
+      .bind(id, EXTRACT_ENGINE_VERSION, `${PREFILTER_PREFIX}%`),
     auditStatement(db, c.get('user'), 'fit.unfilter', id, { rule: latest.rule }),
   ]);
   const scoring = await runScoring(c.env, { jobIds: [id] });

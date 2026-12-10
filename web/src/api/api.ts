@@ -197,6 +197,8 @@ export interface ExtractionSummary {
   stoppedFor: ExtractionStop | null;
   /** Postings kept from the model by the posting guard (docs/trust.md §2). */
   guarded?: number;
+  /** Postings whose title your filters already drop: no model call spent on them. */
+  prefiltered?: number;
   /** The scoring run that follows each extraction. */
   scoring?: { scored: number; dropped: number; stoppedFor: 'no_config' | 'no_facts' | null };
 }

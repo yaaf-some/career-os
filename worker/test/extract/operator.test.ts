@@ -70,7 +70,7 @@ describe('operator queue', () => {
     const res = await call('GET', '/api/operator/queue?limit=10');
     expect(res.status).toBe(200);
     expect(res.json.jobs.map((j: { id: string }) => j.id)).toEqual(['new', 'old']);
-    expect(res.json).toMatchObject({ task: 'jd-extract@v1', remaining: 3, guardedSkipped: 1 });
+    expect(res.json).toMatchObject({ task: 'jd-extract@v2', remaining: 3, guardedSkipped: 1 });
     expect(res.json.jobs[1].text).toContain('operating Kubernetes');
     expect((await call('GET', '/api/operator/queue?limit=1')).json.jobs).toHaveLength(1);
   });
