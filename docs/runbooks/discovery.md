@@ -33,6 +33,15 @@ A source is scanned only when its own row is enabled too. Add it in the app (`PO
 - **Usage:** `SELECT metric, value FROM usage_daily WHERE day = date('now') AND metric LIKE 'fetch.%'` shows today's requests per provider, against `daily_cap`.
 - **Logs:** the Worker logs one `discovery_task` line per task with counts and status only: no URLs, no posting text.
 
+## 4b. What the lists hide (lib/visibility.ts)
+
+Two named rules in `worker/src/lib/visibility.ts`, both reversible, neither deletes a row:
+
+- `MIN_MATCH_SCORE` (65): a scored posting under it is off Today and the board. Rescoring or lowering the number brings it back.
+- Location relevance (`HOME`): home is Northridge, Los Angeles. Discovery never saves a posting whose every listed place is clearly elsewhere (other states, countries, cities, other California cities such as San Francisco; remote limited to another place), and the lists hide any already saved. Kept: Remote (bare, US, Global, California), Los Angeles and the Valley, Ventura and Orange counties (Costa Mesa, Irvine are in range). Missing or ambiguous locations ("Hybrid", "United States") are kept. To change the area, edit `HOME.area` and `HOME.remoteOk`; to recognise another place as elsewhere, add it to `ELSEWHERE_WORDS`.
+
+Rows you shortlisted, sent or added by hand are never hidden.
+
 ## 5. Pause discovery
 - Pause everything: `UPDATE source_policy SET enabled = 0;` The daily enqueue and the ticks then queue and fetch nothing. Queued tasks fail at their next claim.
 - Pause one source: flip it off in the Sources list.

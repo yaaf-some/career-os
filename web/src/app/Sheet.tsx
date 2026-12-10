@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
 interface SheetProps {
   open: boolean;
@@ -9,6 +9,9 @@ interface SheetProps {
 
 /** Past this many pixels of downward drag on the grabber, the sheet closes. */
 const DISMISS_DRAG = 90;
+
+/** How long the closing slide runs (the CSS `--sheet-time`); the content stays until it ends. */
+const CLOSE_MS = 380;
 
 /**
  * A bottom sheet on the native `<dialog>`: focus is trapped and Escape closes it for
@@ -21,6 +24,26 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   const drag = useRef<number | null>(null);
   const titleId = useId();
+  // On close the dialog slides away: keep the last content in it until the slide ends,
+  // or the body would vanish first and the sheet would collapse instead of sliding.
+  const last = useRef({ title, children });
+  if (open) last.current = { title, children };
+  const [closing, setClosing] = useState(false);
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    const was = wasOpen.current;
+    wasOpen.current = open;
+    if (open) {
+      setClosing(false);
+      return;
+    }
+    if (!was) return;
+    setClosing(true);
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t = setTimeout(() => setClosing(false), reduced ? 0 : CLOSE_MS);
+    return () => clearTimeout(t);
+  }, [open]);
+  const shown = open ? { title, children } : last.current;
 
   useEffect(() => {
     const el = dialog.current;
@@ -68,7 +91,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
         if (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right) onClose();
       }}
     >
-      {open && (
+      {(open || closing) && (
         <>
           <div className="grab" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
             <button type="button" className="btn sm" onClick={onClose}>
@@ -77,9 +100,9 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
           </div>
           <div className="sheet-body">
             <h2 id={titleId} ref={heading} tabIndex={-1}>
-              {title}
+              {shown.title}
             </h2>
-            {children}
+            {shown.children}
           </div>
         </>
       )}

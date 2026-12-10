@@ -6,6 +6,7 @@
  */
 import { canonicalKey, hostLabel } from '../lib/canonical';
 import { newId } from '../lib/http';
+import { isExcludedLocation } from '../lib/visibility';
 import { ADAPTERS, isProvider, isValidBoard, type Posting, type Provider } from './adapters';
 import { getJson, type Fetcher, type FetchOutcome } from './client';
 import { MAX_ATTEMPTS, gateFor, type ClaimedTask, type Gate } from './queue';
@@ -210,6 +211,11 @@ export async function processBoardTask(
   let filtered = 0;
   let remaining = false;
   for (const posting of postings) {
+    // Never saved: a location the owner excluded (lib/visibility.ts).
+    if (isExcludedLocation(posting.location)) {
+      filtered++;
+      continue;
+    }
     const key = canonicalKey(posting.url);
     if (seen.has(key)) {
       filtered++;

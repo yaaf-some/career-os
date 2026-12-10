@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppBindings } from '../env';
 import { SCORE_ORDER } from '../scoring/run';
+import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
 
 interface FollowUpRow {
   jobId: string;
@@ -21,8 +22,9 @@ today.get('/today', async (c) => {
   const now = new Date();
   const nowIsoString = now.toISOString();
 
-  const waiting = `j.triage_status IN ('pending_scoring', 'pending_triage') AND j.archived_at IS NULL`;
-  const [followUps, openings, openingsCount] = await db.batch([
+  const hidden = hiddenScoreSql(false);
+  const waiting = `j.triage_status IN ('pending_scoring', 'pending_triage') AND j.archived_at IS NULL AND NOT ${hidden.sql}`;
+  const [followUps, waitingRows] = await db.batch([
     db
       .prepare(
         `SELECT a.job_id AS jobId, j.company, j.title, a.next_followup_at AS dueAt, a.stage
@@ -31,14 +33,22 @@ today.get('/today', async (c) => {
          ORDER BY a.next_followup_at LIMIT 20`,
       )
       .bind(new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString()),
-    db.prepare(
-      `SELECT j.id, j.url, j.company, j.title, j.location, j.fit_score AS matchScore, j.created_at AS createdAt
-       FROM jobs j
-       WHERE ${waiting}
-       ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC LIMIT 5`,
-    ),
-    db.prepare(`SELECT count(*) AS n FROM jobs j WHERE ${waiting}`),
+    db
+      .prepare(
+        `SELECT j.id, j.url, j.company, j.title, j.location, j.fit_score AS matchScore, j.created_at AS createdAt,
+                j.source_type AS source, j.triage_status AS triageStatus
+         FROM jobs j
+         WHERE ${waiting}
+         ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC LIMIT 2000`,
+      )
+      .bind(...hidden.binds),
   ]);
+
+  // Clearly-elsewhere locations are off the briefing (lib/visibility.ts), so the best five and the count follow it.
+  const open = ((waitingRows?.results ?? []) as Array<Record<string, unknown> & { location: string | null; source: string; triageStatus: string }>).filter(
+    (r) => !hiddenByLocation(r),
+  );
+  const openings = open.slice(0, 5).map(({ source: _s, triageStatus: _t, ...rest }) => rest);
 
   return c.json({
     date: nowIsoString.slice(0, 10),
@@ -47,7 +57,7 @@ today.get('/today', async (c) => {
       overdue: r.dueAt < nowIsoString,
     })),
     // The best five, and how many are waiting in all.
-    openings: openings?.results ?? [],
-    openingsTotal: (openingsCount?.results[0] as { n: number } | undefined)?.n ?? 0,
+    openings,
+    openingsTotal: open.length,
   });
 });
