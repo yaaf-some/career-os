@@ -122,6 +122,17 @@ It runs after every extraction: on the frequent Cron (up to 20 postings, chained
 
 The strip (`stripFor`) and the stack part both read coverage through `coverageOf`: production or project evidence covers a tag, a lab or work in progress is a stretch, a `tbd` fact never counts. Adding a tag or synonym to the vocabulary changes results, so it bumps `ENGINE_VERSION`.
 
+## Tailoring (ADR-026)
+
+`worker/src/tailor/` is a pure composer and its checker: no D1, no routes, no model call, no Neurons. Routes and storage come next. A draft is made only from three kinds of piece: owner template text, one fact's statement copied byte for byte, and a slot value. Its invariants, each proven by a test in `worker/test/tailor/`:
+
+- **Citable facts only.** A fact is citable when it is the current version, `verified`, not retired, and its allowed uses intersect the document's citable uses (`citableReason`). The bank is the scoring bank, and coverage comes from `coverageOf`, the same matcher the strip reads. It now also returns the usable facts that reach the coverage, strongest first.
+- **Coverage decides the bullets.** A covered requirement gets a bullet from its best citable fact not yet cited (strength, then tags shared, then id). A stretch is a near item, and a missing or unknown requirement is a gap. A covered requirement with no citable fact is a gap too, with the reasons. An owner baseline fills only the bullets the job did not fill, and its bullets record no requirement.
+- **Strict templates.** `{{slot}}` from the fixed list only (`company`, `title`, `bullets`, `why_company`, `closing`). Anything else that starts `{{` is an error. `bullets` appears exactly once. Every template in the map is checked, and the role family's template is used when present, otherwise `default`.
+- **Owner words and posting text.** `why_company` and `closing` are never blank. Company and title are cleaned (control and bidi characters, line breaks and markup removed, whitespace collapsed) and capped at 80 and 120 code points; empty after cleaning is refused.
+- **Banned phrases.** A case-insensitive match anywhere in the final text refuses the draft and names the phrase.
+- **Final checker.** `checkDraft` walks the template against the recorded pieces and refuses any character it cannot place. `compose` runs it and returns no draft that fails.
+
 ## Free-tier budget
 
 | Limit | Effect on design |
