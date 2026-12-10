@@ -334,6 +334,12 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
           Could not load the posting: {detail.error.message}
         </p>
       )}
+      {/* Above the text, not below it: the docked actions cover the end of a long card until it is scrolled. */}
+      {href && (
+        <a className="link out" href={href} target="_blank" rel="noopener noreferrer">
+          Open the posting
+        </a>
+      )}
       {job && paragraphs.length === 0 && <p className="read">No posting text is saved for this one. Open the posting to read it.</p>}
       {paragraphs.length > 0 && (
         <div className="post">
@@ -350,11 +356,6 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
             </details>
           )}
         </div>
-      )}
-      {href && (
-        <a className="link out" href={href} target="_blank" rel="noopener noreferrer">
-          Open the posting
-        </a>
       )}
       <div className="spacer" />
       {dock()}
