@@ -1,6 +1,8 @@
 import type {
   Application,
   ExtractionSummary,
+  Fact,
+  FactList,
   Job,
   JobDetail,
   JobFit,
@@ -175,6 +177,54 @@ export const DEMO_USAGE: Usage = {
   ],
   scans: { rowsWritten: 0 },
   ai: { calls: 0, tokens: 0 },
+};
+
+/** Fictional facts for the facts screen. Statements are invented; nothing here is the owner's. */
+const DEMO_FACT_LIST: Fact[] = [
+  {
+    id: 'demo-fact-1',
+    statement: 'Ran Kubernetes clusters for Example Cloud',
+    kind: 'production',
+    status: 'verified',
+    sourceRef: null,
+    allowedUses: ['scoring'],
+    tags: ['cloud', 'containers', 'kubernetes'],
+  },
+  {
+    id: 'demo-fact-2',
+    statement: 'Built a lab with Terraform modules for Sample Systems',
+    kind: 'lab',
+    status: 'verified',
+    sourceRef: null,
+    allowedUses: ['scoring'],
+    tags: ['iac', 'terraform'],
+  },
+  {
+    id: 'demo-fact-3',
+    statement: 'Wrote internal guides for the example team',
+    kind: 'project',
+    status: 'draft',
+    sourceRef: null,
+    allowedUses: [],
+    tags: [],
+  },
+  {
+    id: 'demo-fact-4',
+    statement: 'Learning Rust for build tooling',
+    kind: 'wip',
+    status: 'wip',
+    sourceRef: null,
+    allowedUses: [],
+    tags: ['rust'],
+  },
+];
+
+/** A demo build's facts: the fixed list above, with its counts. */
+export const DEMO_FACTS: FactList = {
+  facts: DEMO_FACT_LIST,
+  total: DEMO_FACT_LIST.length,
+  counts: { production: 1, project: 1, lab: 1, wip: 1 },
+  untagged: 1,
 };
 
 /** A demo build answers an extraction run with a small, fixed batch. */

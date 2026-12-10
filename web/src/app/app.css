@@ -384,6 +384,28 @@ dialog { padding: 0; }
   .app .yc-switch:active { transform: none; }
 }
 
+/* You: facts */
+.app .yf { margin-top: 2.25rem; }
+.app .yf-count { margin-top: 0.5rem; font-weight: 700; }
+.app .yf-note { color: var(--soft); font-size: 0.9375rem; margin-top: 0.4rem; }
+.app .yf .btn { margin-top: 0.75rem; }
+.app .yf-page { display: grid; gap: 0.5rem; }
+.app .yf-page > .btn { justify-self: start; }
+.app .yf-group { margin-top: 1.5rem; }
+.app .yf-sub { font: 700 0.9375rem/1.2 var(--font-body); color: var(--soft); margin-bottom: 0.25rem; }
+.app .yf-list { display: grid; }
+.app .yf-fact { display: grid; gap: 0.35rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); justify-items: start; }
+.app .yf-statement { font-weight: 700; overflow-wrap: anywhere; }
+.app .yf-tags { font-size: 0.875rem; color: var(--soft); overflow-wrap: anywhere; }
+.app .yf-form { display: grid; gap: 0.5rem; width: 100%; margin-top: 0.25rem; }
+.app .yf-form label { font-weight: 700; font-size: 0.9375rem; }
+.app .yf-form input {
+  width: 100%; min-height: 2.75rem; padding: 0.5rem 0.75rem; border: 2px solid var(--edge-line); border-radius: 12px;
+  background: var(--white); font-size: 1rem;
+}
+.app .yf-form input:focus-visible { border-color: var(--accent); outline: 3px solid var(--accent-tint); outline-offset: 0; }
+.app .yf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
 /* Board: row sheet */
 .app button.row { width: 100%; text-align: left; background: none; }
 .app button.row:active { transform: scale(0.98); background: var(--accent-tint); transition-duration: 60ms; }
