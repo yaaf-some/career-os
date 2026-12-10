@@ -87,3 +87,45 @@ A job marked sent with **no** draft, or with a draft that was **never approved**
 - The audit log holds `tailor.template`, `tailor.settings`, `tailor.compose`, `tailor.approve` and `tailor.freeze`, with ids and counts only.
 
 A frozen note cannot be changed or deleted in D1: the database refuses the write. If you need to see what was sent, read the frozen row.
+
+## 6. The tailored CV (ADR-027)
+
+The CV follows the same rules with its own template and sections. Only facts whose allowed uses include `cv` appear on a CV (the facts imported from the skills list have it); a fact allowed only for `cover` never does.
+
+**The CV template (owner step).** Your whole CV frame in your own words: name, contact, each role with its dates, education. Where a list of bullets goes, write `- {{section:<key>}}` with a key you choose (lower case, letters, digits and `_`, starting with a letter), once per key. `{{company}}` and `{{title}}` are allowed; nothing else is. Example with placeholders:
+
+```
+<Your name> · you@example.com
+For {{title}} at {{company}}
+
+<Employer>, <years>
+- {{section:recent}}
+
+<Earlier employer>, <years>
+- {{section:earlier}}
+```
+
+Save it with `PUT /api/tailor/cv/templates`, body `{"family": "default", "text": "..."}` (or `platform`, `customer_facing`). A 400 names the parse error: `template_section_slot` (no section, or a key used twice), `template_unknown_slot` (a cover-note slot such as `{{why_company}}`), `template_malformed_slot`.
+
+**The sections (owner step).** `PUT /api/tailor/cv/settings` with the whole list:
+
+```json
+{ "sections": [
+  { "key": "recent", "factIds": ["<fact id>", "<fact id>"], "maxBullets": 4 },
+  { "key": "earlier", "factIds": ["<fact id>"], "maxBullets": 2 }
+] }
+```
+
+Put each fact under the heading it belongs to, in the order you want it shown when the job does not ask for it. A fact may be in one section only (400 `FACT_REPEATED`); an id that is not a current, unretired fact is a 400 `UNKNOWN_FACT`. Banned phrases are shared with the cover note (§2).
+
+**Compose and approve.** `POST /api/jobs/:id/cv` (no body) composes; `GET /api/jobs/:id/cv` reads; `POST /api/jobs/:id/cv/approve` approves after the same re-check as the cover note. Within each section the bullets that answer the job's covered requirements come first, then the section's other facts in your order, up to its limit. Marking the job sent freezes an approved CV, as it does the note.
+
+| Where | Status and code | What it means | What to do |
+|---|---|---|---|
+| `POST /api/jobs/:id/cv` | 409 `TEMPLATE_MISSING` | No default CV template yet. | Save one. |
+| `POST /api/jobs/:id/cv` | 422 `template_unknown_section` (`slot`) | The template names a section you have not set up. | Add the section, or remove it from the template. |
+| `POST /api/jobs/:id/cv` | 422 `section_empty` (`slot`) | A section has no fact a CV may cite (none verified, current and allowed for `cv`). | Add a citable fact to it, or fix the facts. |
+| `POST /api/jobs/:id/cv` | 422 `banned_phrase` | The CV contains a banned phrase. | As for the cover note. |
+| `POST /api/jobs/:id/cv/approve`, `PATCH /api/tracker` | 409 `fact_*`, `template_*`, `banned_phrase`, `draft_check_failed` | The same re-check as the cover note failed. At Mark sent the body says `"document": "cv"`. | Compose the CV again and approve it. |
+
+In the composed CV, `unused` lists covered requirements that got no bullet: `not_in_cv` means the facts behind it are in no section of this template, which is the hint to place them.

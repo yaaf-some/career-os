@@ -12,6 +12,7 @@ import { operator } from './routes/operator';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
 import { sources } from './routes/sources';
+import { cv } from './routes/cv';
 import { tailor } from './routes/tailor';
 import { today } from './routes/today';
 import { tracker } from './routes/tracker';
@@ -78,6 +79,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', fit);
   api.route('/', facts);
   api.route('/', tailor);
+  api.route('/', cv);
   api.route('/', operator);
   api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
   app.route('/api', api);
