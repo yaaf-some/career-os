@@ -86,9 +86,12 @@ Enrollment happens in the Access App Launcher at your team domain, which `infra/
 
 **Rollback:** `wrangler rollback` (see [deploy.md](deploy.md)). To remove protection deliberately, change the code and run the Infra workflow; the D1 database cannot be destroyed by OpenTofu (`prevent_destroy`).
 
-## DNSSEC: one manual step
+## DNSSEC
 
-The first apply turns DNSSEC signing on. It only protects the domain once the registrar publishes the matching DS record. After the apply, copy the `dnssec_ds` output from the Infra run (or Cloudflare dashboard → DNS → Settings → DNSSEC) into your registrar's DNSSEC page. Do this once; do not paste it anywhere else.
+The first apply turns DNSSEC signing on. It only protects the domain once the parent zone has the matching DS record.
+
+- **Domain on Cloudflare Registrar (this project's case): nothing to do.** Cloudflare publishes CDS and CDNSKEY records, and the Registrar scans them and sends the DS to the registry, "one to two days after you first enable DNSSEC" (Cloudflare Registrar docs, "Enable DNSSEC"). Until then `cf dns dnssec get -z <zone>` reads `pending`; afterwards it reads `active`, and ICANN lookup shows `signedDelegation`. Check that the zone advertises its key with `dig +short CDS <domain>`.
+- **Domain at another registrar:** copy the `dnssec_ds` output from the Infra run (or Cloudflare dashboard → DNS → Settings → DNSSEC) into that registrar's DNSSEC page, once.
 
 ## Leftovers from the self-hosted setup
 

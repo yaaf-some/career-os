@@ -48,7 +48,7 @@ Layout, extractable later: `.claude/rules/` (path-scoped), `.claude/skills/` (ve
 React, Vite and plain CSS (2026-12-09: the earlier app and its libraries are gone); add a JavaScript budget in CI. Undo over confirm for triage; keyboard first with a non-drag alternative for every swipe (WCAG 2.5.7). Passkey step-up for sending. Trusted Types only after a DOM-sink audit. axe and Playwright keyboard tests in CI.
 
 ## Owner-only steps (for reference)
-- Registrar: publish the DNSSEC DS record from the first apply.
+- Registrar: none. The domain is on Cloudflare Registrar, which publishes the DNSSEC DS record itself (`docs/runbooks/bootstrap.md`, "DNSSEC").
 - Sandbox Cloudflare account, token and secret; any test domain.
 - Anthropic API key and console spend limit; Claude GitHub App install.
 - Network allowlist changes in the cloud environment; creating scheduled tasks.
