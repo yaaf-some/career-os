@@ -14,7 +14,8 @@
     "types": "wrangler types",
     "migrate:local": "wrangler d1 migrations apply career-os --local",
     "migrate:remote": "wrangler d1 migrations apply career-os --remote",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "golden:record": "esbuild tools/golden/run.ts --bundle --platform=node --format=esm --outfile=dist/golden-run.mjs --log-level=warning && node dist/golden-run.mjs"
   },
   "dependencies": {
     "hono": "^5.0.0",
