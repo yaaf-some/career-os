@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob } from './demo';
-import { request } from './request';
+import { ApiError, request } from './request';
 
 /** Application stages, as the Worker stores them. */
 export type Stage = 'shortlisted' | 'applied' | 'recruiter' | 'interviewing' | 'offer' | 'closed';
@@ -243,6 +243,69 @@ export interface RetiredFact {
   retired: true;
 }
 
+/** A template family. `default` is used for every job whose family has no template of its own. */
+export type TemplateFamily = 'default' | 'platform' | 'customer_facing';
+
+/** One current template (`GET /api/tailor/templates`). Its text is the owner's words: shown as text only. */
+export interface Template {
+  id: string;
+  family: TemplateFamily;
+  version: number;
+  text: string;
+  createdAt: string;
+}
+
+/** `GET /api/tailor/templates`: the current version of each family that has one. */
+export interface TemplateList {
+  templates: Template[];
+}
+
+/** A requirement a draft points at: the posting's skill and level, and its quote (posting text: data). */
+export interface DraftRequirement {
+  skill: string;
+  level: 'must' | 'nice';
+  quote: string;
+}
+
+/** One bullet: a fact's statement, copied byte for byte. `answers` is null for an owner baseline bullet. */
+export interface DraftBullet {
+  factId: string;
+  versionId: string;
+  statement: string;
+  answers: DraftRequirement | null;
+}
+
+export interface DraftGap extends DraftRequirement {
+  reason: 'missing' | 'unknown' | 'no_citable_fact';
+  /** Why each supporting fact could not be cited ("fact id: reason"). */
+  reasons: string[];
+}
+
+/** A cover note (`GET` and `POST /api/jobs/:id/draft`, and its approval). */
+export interface Draft {
+  id: string;
+  jobId: string;
+  kind: 'cover';
+  status: 'draft' | 'approved' | 'frozen';
+  text: string;
+  templateId: string;
+  templateVersion: number;
+  templateFamily: TemplateFamily;
+  bullets: DraftBullet[];
+  near: DraftRequirement[];
+  gaps: DraftGap[];
+  unused: unknown[];
+  createdAt: string;
+  approvedAt: string | null;
+  frozenAt: string | null;
+}
+
+/** The owner's own words for one note, typed for each job. */
+export interface DraftInput {
+  whyCompany: string;
+  closing: string;
+}
+
 /** Demo builds (`VITE_DEMO_MODE=true`) answer from fixed data; a live build never does, even on failure. */
 const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -300,6 +363,27 @@ export const api = {
     demo()
       ? Promise.resolve({ id, version: 2, retired: true })
       : request<RetiredFact>(`/api/facts/${encodeURIComponent(id)}/retire`, { method: 'POST', body: JSON.stringify({ reason }) }),
+
+  /** Tailoring: the templates. A demo build has none, so the cover note asks for one. */
+  templates: (): Promise<TemplateList> => (demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/templates')),
+  /** The job's current cover note, or null when none has been written yet (the Worker answers 404). */
+  draft: (jobId: string): Promise<Draft | null> =>
+    demo()
+      ? Promise.resolve(null)
+      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft`).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 404) return null;
+          throw e;
+        }),
+  /** Writes a cover note from the owner's two paragraphs. A new note replaces the job's unsent one. */
+  composeDraft: (jobId: string, input: DraftInput): Promise<Draft> =>
+    demo()
+      ? Promise.reject(new ApiError('no default template yet; add one with PUT /api/tailor/templates', 409, 'TEMPLATE_MISSING'))
+      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft`, { method: 'POST', body: JSON.stringify(input) }),
+  /** Approves the current note after the Worker re-checks it against D1. */
+  approveDraft: (jobId: string): Promise<Draft> =>
+    demo()
+      ? Promise.reject(new ApiError('there is no cover note for this job yet', 404, 'NO_DRAFT'))
+      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft/approve`, { method: 'POST', body: '{}' }),
 };
 
 export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api.today() });
@@ -307,6 +391,8 @@ export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: () =>
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => api.policy() });
 export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
 export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api.facts() });
+export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.templates() });
+export const useDraft = (jobId: string) => useQuery({ queryKey: ['draft', jobId], queryFn: () => api.draft(jobId) });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });
 export const useJob = (id: string | null) =>

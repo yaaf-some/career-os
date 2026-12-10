@@ -44,7 +44,7 @@ To add a template for one role family, use `"family": "platform"` or `"family": 
 
 Fact ids come from `GET /api/facts`. A fact is citable in a cover note only when it is the current version, `verified`, not retired, and its allowed uses include `cover` or `cv`. If a fact you expected is not cited, check those four things first.
 
-## 3. Compose and approve (in the app, once the send card uses it)
+## 3. Compose and approve (in the app: the cover note on the send card)
 
 `POST /api/jobs/:id/draft` with `{"whyCompany": "...", "closing": "..."}` composes the cover note. `whyCompany` and `closing` are your own words, typed for each job; a blank one is refused (422, `owner_input_empty`). `GET /api/jobs/:id/draft` reads the current draft. `POST /api/jobs/:id/draft/approve` approves it after a re-check against D1.
 
