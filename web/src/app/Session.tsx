@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
 import { api, useFit, useJob, useToday, useTracker, WRITE_KEYS } from '@/api/api';
 import { CoverNote } from './CoverNote';
 import { countDone } from './dayCount';
+import { TailoredCv } from './TailoredCv';
 import { host, safeLink } from './board';
 import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
 import { FitBlock, stripCounts } from './Strip';
@@ -385,6 +386,7 @@ function SendBody({ jobId, children }: { jobId: string; children: ReactNode }) {
         </a>
       )}
       <CoverNote jobId={jobId} />
+      <TailoredCv jobId={jobId} />
       <div className="spacer" />
       {children}
     </>

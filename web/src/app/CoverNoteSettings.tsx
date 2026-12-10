@@ -59,9 +59,32 @@ export function CoverNotePage({ onBack }: { onBack: () => void }) {
   );
 }
 
+/** What differs between the cover note's templates and the CV's: where they load and save, and the words. */
+export interface TemplateDoc {
+  /** The query key the list is cached under, and the hook that reads it. */
+  key: string;
+  useList: () => ReturnType<typeof useTemplates>;
+  /** Prefix for the field and button names, so two pages never share a name ("CV Default template"). */
+  name: string;
+  save: (family: TemplateFamily, text: string) => Promise<{ version: number }>;
+  slotLine: string;
+  defaultNote: string;
+  saveLine: (e: unknown) => string;
+}
+
+const COVER_DOC: TemplateDoc = {
+  key: 'templates',
+  useList: useTemplates,
+  name: '',
+  save: (family, text) => api.saveTemplate(family, text),
+  slotLine: SLOT_LINE,
+  defaultNote: 'Needed for every cover note.',
+  saveLine: templateSaveLine,
+};
+
 /** The three template editors. Each mounts once the templates have loaded, so its text starts from them. */
-function TemplatesSection() {
-  const templates = useTemplates();
+export function TemplatesSection({ doc = COVER_DOC }: { doc?: TemplateDoc }) {
+  const templates = doc.useList();
   const client = useQueryClient();
   return (
     <section className="cs-group" aria-labelledby="cs-templates">
@@ -78,7 +101,7 @@ function TemplatesSection() {
           <p className="err" role="alert">
             Could not load your templates: {messageOf(templates.error, 'try again later')}.
           </p>
-          <button type="button" className="btn sm" onClick={() => void client.invalidateQueries({ queryKey: ['templates'] })}>
+          <button type="button" className="btn sm" onClick={() => void client.invalidateQueries({ queryKey: [doc.key] })}>
             Try again
           </button>
         </>
@@ -87,6 +110,7 @@ function TemplatesSection() {
         FAMILIES.map((family) => (
           <TemplateEditor
             key={family}
+            doc={doc}
             family={family}
             current={templates.data.templates.find((t) => t.family === family) ?? null}
           />
@@ -96,30 +120,30 @@ function TemplatesSection() {
 }
 
 /** One family's template: its text and version, and Save, which appends a new version. */
-function TemplateEditor({ family, current }: { family: TemplateFamily; current: Template | null }) {
+function TemplateEditor({ doc, family, current }: { doc: TemplateDoc; family: TemplateFamily; current: Template | null }) {
   const client = useQueryClient();
   const fieldId = useId();
   const hintId = useId();
-  const label = FAMILY_LABEL[family];
+  const label = `${doc.name}${FAMILY_LABEL[family]}`;
   const [text, setText] = useState(current?.text ?? '');
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
-    mutationFn: () => api.saveTemplate(family, text),
+    mutationFn: () => doc.save(family, text),
     onMutate: () => {
       setError(null);
       setMessage('');
     },
     onSuccess: (saved) => {
       setMessage(`Saved as version ${saved.version}.`);
-      void client.invalidateQueries({ queryKey: ['templates'] });
+      void client.invalidateQueries({ queryKey: [doc.key] });
     },
     // The text stays in the field, so nothing typed is lost.
-    onError: (e) => setError(templateSaveLine(e)),
+    onError: (e) => setError(doc.saveLine(e)),
   });
 
-  const note = family === 'default' ? 'Needed for every cover note.' : 'Optional. A job in this family uses Default when this is empty.';
+  const note = family === 'default' ? doc.defaultNote : 'Optional. A job in this family uses Default when this is empty.';
 
   return (
     <form
@@ -145,7 +169,7 @@ function TemplateEditor({ family, current }: { family: TemplateFamily; current: 
         />
       </div>
       <p id={hintId} className="cs-note">
-        {SLOT_LINE}
+        {doc.slotLine}
       </p>
       <button type="submit" className="btn go wide" aria-label={`Save ${label} template`} disabled={text.trim() === '' || save.isPending}>
         {save.isPending ? 'Saving…' : 'Save'}

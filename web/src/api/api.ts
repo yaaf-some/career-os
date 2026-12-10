@@ -317,6 +317,42 @@ export interface Draft {
   frozenAt: string | null;
 }
 
+/** One section of the owner's CV (ADR-027): its key, the facts that may go in it in order, and its limit. */
+export interface CvSection {
+  key: string;
+  factIds: string[];
+  maxBullets: number;
+}
+
+/** `GET`/`PUT /api/tailor/cv/settings`: the whole list of sections each time. */
+export interface CvSettings {
+  sections: CvSection[];
+}
+
+/** A covered requirement that got no bullet on the CV, and why. */
+export interface CvUnused extends DraftRequirement {
+  reason: 'not_in_cv' | 'fact_already_cited' | 'over_limit';
+}
+
+/** A tailored CV (`GET` and `POST /api/jobs/:id/cv`, and its approval). Shown as text only. */
+export interface Cv {
+  id: string;
+  jobId: string;
+  kind: 'cv';
+  status: 'draft' | 'approved' | 'frozen';
+  text: string;
+  templateId: string;
+  templateVersion: number;
+  templateFamily: TemplateFamily;
+  sections: { key: string; bullets: DraftBullet[] }[];
+  near: DraftRequirement[];
+  gaps: DraftGap[];
+  unused: CvUnused[];
+  createdAt: string;
+  approvedAt: string | null;
+  frozenAt: string | null;
+}
+
 /** The owner's own words for one note, typed for each job. */
 export interface DraftInput {
   whyCompany: string;
@@ -413,6 +449,39 @@ export const api = {
     demo()
       ? Promise.reject(new ApiError('there is no cover note for this job yet', 404, 'NO_DRAFT'))
       : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft/approve`, { method: 'POST', body: '{}' }),
+
+  /** The tailored CV's templates (ADR-027). A demo build has none, so the CV asks for one. */
+  cvTemplates: (): Promise<TemplateList> => (demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/cv/templates')),
+  /** Appends the next version of one family's CV template. A refusal is a 400 and nothing is saved. */
+  saveCvTemplate: (family: TemplateFamily, text: string): Promise<TemplateSaved> =>
+    demo()
+      ? Promise.resolve({ id: 'demo', family, version: 1 })
+      : request<TemplateSaved>('/api/tailor/cv/templates', { method: 'PUT', body: JSON.stringify({ family, text }) }),
+  /** The owner's CV sections. */
+  cvSettings: (): Promise<CvSettings> => (demo() ? Promise.resolve({ sections: [] }) : request<CvSettings>('/api/tailor/cv/settings')),
+  /** Saves the whole list of sections. A demo build changes nothing and answers as if it had. */
+  saveCvSettings: (settings: CvSettings): Promise<CvSettings> =>
+    demo()
+      ? Promise.resolve(settings)
+      : request<CvSettings>('/api/tailor/cv/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+  /** The job's current CV, or null when none has been written yet. */
+  cv: (jobId: string): Promise<Cv | null> =>
+    demo()
+      ? Promise.resolve(null)
+      : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv`).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 404) return null;
+          throw e;
+        }),
+  /** Writes the job's CV from the CV template and sections. A new CV replaces the job's unsent one. */
+  composeCv: (jobId: string): Promise<Cv> =>
+    demo()
+      ? Promise.reject(new ApiError('no default CV template yet; add one with PUT /api/tailor/cv/templates', 409, 'TEMPLATE_MISSING'))
+      : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv`, { method: 'POST', body: '{}' }),
+  /** Approves the current CV after the Worker re-checks it against D1. */
+  approveCv: (jobId: string): Promise<Cv> =>
+    demo()
+      ? Promise.reject(new ApiError('there is no CV for this job yet', 404, 'NO_DRAFT'))
+      : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv/approve`, { method: 'POST', body: '{}' }),
 };
 
 export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api.today() });
@@ -423,6 +492,9 @@ export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.templates() });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.settings() });
 export const useDraft = (jobId: string) => useQuery({ queryKey: ['draft', jobId], queryFn: () => api.draft(jobId) });
+export const useCvTemplates = () => useQuery({ queryKey: ['cv-templates'], queryFn: () => api.cvTemplates() });
+export const useCvSettings = () => useQuery({ queryKey: ['cv-settings'], queryFn: () => api.cvSettings() });
+export const useCv = (jobId: string) => useQuery({ queryKey: ['cv', jobId], queryFn: () => api.cv(jobId) });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
 export const useJobs = () => useQuery({ queryKey: ['jobs'], queryFn: () => api.jobs() });
 export const useJob = (id: string | null) =>

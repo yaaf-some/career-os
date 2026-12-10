@@ -92,6 +92,8 @@ A frozen note cannot be changed or deleted in D1: the database refuses the write
 
 The CV follows the same rules with its own template and sections. Only facts whose allowed uses include `cv` appear on a CV (the facts imported from the skills list have it); a fact allowed only for `cover` never does.
 
+In the app: You, then Tailored CV, for the CV templates and the sections; the CV itself sits under the cover note on the send step and in a pursued job's row sheet (Write the CV, Copy CV, Approve CV). The API below is the fallback.
+
 **The CV template (owner step).** Your whole CV frame in your own words: name, contact, each role with its dates, education. Where a list of bullets goes, write `- {{section:<key>}}` with a key you choose (lower case, letters, digits and `_`, starting with a letter), once per key. `{{company}}` and `{{title}}` are allowed; nothing else is. Example with placeholders:
 
 ```
