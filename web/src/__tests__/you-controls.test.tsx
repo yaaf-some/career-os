@@ -217,4 +217,17 @@ describe('You: usage today', () => {
     expect(screen.getByText('9')).toBeTruthy();
     expect(screen.getByText(/Tokens are not the same unit/)).toBeTruthy();
   });
+
+  it('draws a bar for AI neurons once the Worker counts them, against the free plan', async () => {
+    const usage: Usage = {
+      ...EMPTY_USAGE,
+      freePlan: EMPTY_USAGE.freePlan.map((m) => (m.key === 'workers_ai_neurons' ? { ...m, value: 2500 } : m)),
+    };
+    await openYou({ usage });
+    const neurons = (await screen.findByText('AI neurons')).closest('li') as HTMLElement;
+    expect(within(neurons).getByText('2,500 today. Free plan: 10,000 a day.')).toBeTruthy();
+    const bar = neurons.querySelector('.yc-bar i') as HTMLElement;
+    expect(bar.style.getPropertyValue('--share')).toBe('0.25');
+    expect(screen.getAllByText(/^Not counted yet\./)).toHaveLength(3);
+  });
 });

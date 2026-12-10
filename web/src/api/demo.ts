@@ -169,7 +169,7 @@ export const DEMO_USAGE: Usage = {
     { key: 'worker_requests', label: 'Worker requests', limit: 100000, value: null },
     { key: 'd1_rows_read', label: 'Database rows read', limit: 5000000, value: null },
     { key: 'd1_rows_written', label: 'Database rows written', limit: 100000, value: null },
-    { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: null },
+    { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: 2140 },
   ],
   boards: [
     { provider: 'ashby', requests: 0, dailyCap: 200 },

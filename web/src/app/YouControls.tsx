@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties } from 'react';
 import { api, usePolicy, useSources, useUsage, type ProviderPolicy, type Source, type Usage } from '@/api/api';
-import { countedRows, countWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from './controls';
+import { capShare, countedRows, countWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from './controls';
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
@@ -226,6 +226,11 @@ function UsageRows({ usage }: { usage: Usage }) {
             <span className="yc-s">
               {m.value === null ? 'Not counted yet' : `${countWords(m.value)} today`}. Free plan: {countWords(m.limit)} a day.
             </span>
+            {m.value !== null && (
+              <span className="yc-bar" aria-hidden="true">
+                <i style={{ '--share': (capShare(m.value, m.limit) ?? 0) / 100 } as CSSProperties} />
+              </span>
+            )}
           </li>
         ))}
       </ul>
