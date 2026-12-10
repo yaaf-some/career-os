@@ -50,7 +50,16 @@ fi
 warned="$(mutate '.zone.dnssec = "pending"' | bash "$check" 2>&1 || true)"
 if grep -q '^WARN DNSSEC' <<< "$warned"; then pass=$((pass + 1)); echo "ok   the warning is printed"; else fail=$((fail + 1)); echo "FAIL no WARN line"; fi
 expect "missing Access app fails"         1 "$(mutate '.access.app = null')"
-expect "two policies fail"                1 "$(mutate '.access.app.policies = [{},{}]')"
+expect "two policies with no service-token policy fail" 1 "$(mutate '.access.app.policies = [{},{}]')"
+svc='.access.app.policies = [{},{}] | .access.service_policy = {"decision":"non_identity","include":[{"kind":"service_token"},{"kind":"service_token"}],"exclude":[]}'
+expect "owner plus named service tokens passes" 0 "$(mutate "$svc")"
+expect "three policies fail"              1 "$(mutate "$svc | .access.app.policies = [{},{},{}]")"
+expect "a bypass service policy fails"    1 "$(mutate "$svc | .access.service_policy.decision = \"bypass\"")"
+expect "an allow service policy fails"    1 "$(mutate "$svc | .access.service_policy.decision = \"allow\"")"
+expect "any valid service token fails"    1 "$(mutate "$svc | .access.service_policy.include = [{\"kind\":\"any_valid_service_token\"}]")"
+expect "everyone in the service policy fails" 1 "$(mutate "$svc | .access.service_policy.include += [{\"kind\":\"everyone\"}]")"
+expect "an empty service policy fails"    1 "$(mutate "$svc | .access.service_policy.include = []")"
+expect "a service policy exclude fails"   1 "$(mutate "$svc | .access.service_policy.exclude = [{}]")"
 expect "bypass decision fails"            1 "$(mutate '.access.policy.decision = "bypass"')"
 expect "two includes fail"                1 "$(mutate '.access.policy.include += [{"email":{"email":"x@example.com"}}]')"
 expect "everyone include fails"           1 "$(mutate '.access.policy.include = [{"everyone":{}}]')"

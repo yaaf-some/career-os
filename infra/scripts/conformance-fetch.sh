@@ -19,12 +19,20 @@ dnssec="$(get "zones/${CF_ZONE_ID}/dnssec" | jq -c '.result.status')"
 
 app="$(get "accounts/${CF_ACCOUNT_ID}/access/apps" | jq -c '[.result[] | select(.name == "career-os")][0] // null')"
 policy=null
+service_policy=null
 host=""
 if [ "$app" != "null" ]; then
   host="$(jq -r '.domain | split("/")[0]' <<< "$app")"
-  pid="$(jq -r '.policies[0].id // empty' <<< "$app")"
+  # Precedence 1 is the owner's policy; precedence 2, when present, lets the named service tokens in.
+  pid="$(jq -r '[.policies[]? | select(.precedence == 1)][0].id // .policies[0].id // empty' <<< "$app")"
   if [ -n "$pid" ]; then
     policy="$(get "accounts/${CF_ACCOUNT_ID}/access/policies/${pid}" | jq -c '.result')"
+  fi
+  sid="$(jq -r '[.policies[]? | select(.precedence == 2)][0].id // empty' <<< "$app")"
+  if [ -n "$sid" ]; then
+    # Keep the shape only: the decision, each include's kind, and whether there is any exclude.
+    service_policy="$(get "accounts/${CF_ACCOUNT_ID}/access/policies/${sid}" \
+      | jq -c '.result | {decision, include: [.include[]? | {kind: (keys[0])}], exclude: [.exclude[]? | {}]}')"
   fi
   # Keep only the count of policies, not their ids or contents, in the bundle's app entry.
   app="$(jq -c '{policies: [.policies[]? | {}]}' <<< "$app")"
@@ -43,11 +51,11 @@ fi
 jq -n \
   --argjson min_tls "$min_tls" --argjson tls13 "$tls13" --argjson https "$https" \
   --argjson hsts "$hsts" --argjson dnssec "$dnssec" \
-  --argjson app "$app" --argjson policy "$policy" --argjson ratelimit "$ratelimit" \
+  --argjson app "$app" --argjson policy "$policy" --argjson service_policy "$service_policy" --argjson ratelimit "$ratelimit" \
   --arg code "$code" --argjson hsts_header "$hsts_header" \
   '{
     zone: {min_tls_version: $min_tls, tls_1_3: $tls13, always_use_https: $https, hsts: $hsts, dnssec: $dnssec},
-    access: {app: $app, policy: $policy},
+    access: {app: $app, policy: $policy, service_policy: $service_policy},
     ratelimit: $ratelimit,
     probe: {code: $code, hsts_header_present: $hsts_header}
   }'
