@@ -27,8 +27,8 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 ## Request lifecycle
 
 1. WAF rate limit counts the request (per colo + IP).
-2. Access authenticates the owner and adds the signed assertion.
-3. The Worker verifies signature, issuer, AUD, expiry and email. Failure stops here.
+2. Access authenticates the owner (passkey), or a named service token (the widget, the Claude operator; policy `non_identity`), and adds the signed assertion.
+3. The Worker verifies signature, issuer, AUD and expiry, then the identity: the owner's email, or a service token's client ID (`common_name`) mapped to a role in `SERVICE_CLIENTS`. A role is held to its scope (`roleAllows`: the widget reads `/api/today` only; the operator reads `/api/*`). Failure stops here.
 4. `/api/*` is handled by routes; anything else is served from static assets with SPA fallback.
 5. Security headers are applied on the way out; API responses are `no-store`.
 

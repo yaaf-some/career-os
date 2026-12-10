@@ -4,11 +4,46 @@ export interface AccessConfig {
   teamDomain: string;
   audience: string;
   allowedEmail: string;
+  /**
+   * JSON map of Access service-token client IDs to what they are:
+   * {"<client id>": "widget" | "operator"}. Unset, empty or malformed lets no token in.
+   */
+  serviceClients?: string;
 }
 
+/** Who is calling: the owner through a login, or a named service token. */
+export type Role = 'owner' | 'widget' | 'operator';
+
 export type AccessResult =
-  | { ok: true; email: string }
+  | { ok: true; user: string; role: Role }
   | { ok: false; status: 401 | 403 | 503; reason: string };
+
+const SERVICE_ROLES = new Set<Role>(['widget', 'operator']);
+
+function serviceRole(map: string | undefined, clientId: string): Role | null {
+  if (!map || !clientId) return null;
+  try {
+    const parsed: unknown = JSON.parse(map);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const role = (parsed as Record<string, unknown>)[clientId];
+    return typeof role === 'string' && SERVICE_ROLES.has(role as Role) ? (role as Role) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a service token may reach. The owner reaches everything. The widget reads
+ * the briefing only. The operator (a Claude cloud session) reads the API; its
+ * writes are listed here one by one as they are built.
+ */
+export function roleAllows(role: Role, method: string, path: string): boolean {
+  if (role === 'owner') return true;
+  const read = method === 'GET' || method === 'HEAD';
+  if (role === 'widget') return read && (path === '/api/today' || path === '/healthz');
+  if (role === 'operator') return read && (path.startsWith('/api/') || path === '/healthz');
+  return false;
+}
 
 /** Header Cloudflare Access adds after it authenticates the request. */
 export const ACCESS_JWT_HEADER = 'cf-access-jwt-assertion';
@@ -27,7 +62,8 @@ export function accessJwks(teamDomain: string): JWTVerifyGetKey {
 
 /**
  * Defense in depth behind Cloudflare Access: re-verify the signed assertion
- * (signature, issuer, audience, expiry) and require the single allowed email.
+ * (signature, issuer, audience, expiry) and require the single allowed email,
+ * or the client ID of a named service token (the widget, the operator).
  * Fails closed: missing configuration is a 503, never an open door.
  */
 export async function verifyAccess(
@@ -48,10 +84,12 @@ export async function verifyAccess(
       algorithms: ['RS256'],
     });
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
-    if (email !== allowedEmail.toLowerCase()) {
-      return { ok: false, status: 403, reason: 'identity not allowed' };
-    }
-    return { ok: true, email };
+    if (email && email === allowedEmail.toLowerCase()) return { ok: true, user: email, role: 'owner' };
+    // A service-token assertion carries no email; its common_name is the token's client ID.
+    const clientId = !email && typeof payload.common_name === 'string' ? payload.common_name : '';
+    const role = serviceRole(config.serviceClients, clientId);
+    if (role) return { ok: true, user: `service:${role}`, role };
+    return { ok: false, status: 403, reason: 'identity not allowed' };
   } catch {
     return { ok: false, status: 401, reason: 'invalid access assertion' };
   }
