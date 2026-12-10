@@ -2,8 +2,19 @@
 
 One project, worked mostly from Claude cloud sessions with a human in the loop ([ADR-019](adr/ADR-019-cloud-session-first-and-agentops.md)). Evidence and unverified items are in [the research digest](research/2026-12-platform-research.md). "Owner" marks a step only the owner can do (AGENTS.md rule 5); everything else is a PR from a cloud session.
 
-## Track 1: Foundations (do first)
-Each item is a small PR with a green `CI Gate`.
+## Status at 2026-12-10 (read this first)
+**Done (all merged, PRs 295–326):** Track 1 is built (Release workflow, plan gate, CODEOWNERS, D1 baseline, conformance, drift detection, versioned deploy, cloud-session ergonomics). Track 3 slices 1 to 3 are built except the weekly digest: extraction and scoring, tailoring (cover note and tailored CV), PDF and Word export (pdfmake and docx.js, in the browser), the ATS-safe baseline CV template, interview prep. Track 6: the Playwright WebKit and Chromium suites in CI, the JavaScript budget. Product work shipped on 2026-12-10: the cloud environment and its runbook (#295), the golden set (#298, baseline pending), Today and decide redesign with Your week (#302–#306), application outcomes (#312), AI usage on You (#311), `<65` hidden and the Northridge/Los Angeles location filter (#313), Closed list paging and 127 imported jobs restored (#314, #315), `/api/version` and the Build line on You (#319), fact card fixed height (#320), Remove from list and auto-gone (#321), Add a job from Today with dedupe and operator import (#323), nine new sources (#322, #324, #325), and job-alert email ingestion (#326).
+
+**Open, and who owns it:**
+- Owner: approve the `infra-apply` for #326 (Email Routing); the Cloudflare verification email; forward alerts to `jobs@`; Adzuna and USAJOBS keys as GitHub secrets; load the CV template and cover-note templates; the real-iPhone check; finish the Indeed connector sign-in.
+- Pending: the first golden-set baseline (after the 00:00 UTC Neuron reset; the Workers AI bearer now works), which sets the floors.
+- Optional, not approved (cost): a daily Indeed, ZipRecruiter or Dice feed through a connector, pushed by the operator import.
+- Next candidates: the weekly digest; LLM parsing of postings only after the connectors exist.
+
+**Cost policy:** Sonnet 5.5 only, one session at a time, and the owner approves each next step. Nothing starts on its own.
+
+## Track 1: Foundations (built 2026-12-10)
+Each item was a small PR with a green `CI Gate`.
 
 1. **Release workflow.** Infra, then Deploy, in one workflow joined by `needs:` and the `infra-apply` and `production` environments, so Deploy never races the apply. Deploy waits for infra only when `infra/` changed. Do not use `workflow_run` unless the conclusion is checked and no untrusted code is checked out.
 2. **Plan gate.** Parse `tofu show -json` and fail a PR whose plan destroys or replaces anything, unless it carries an explicit label.
