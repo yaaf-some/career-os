@@ -5,6 +5,7 @@ import { buildBriefing, headline, timeEstimate } from './briefing';
 import { buildQueue } from './queue';
 import { doneToday } from './dayCount';
 import { Ring } from './Ring';
+import { YourWeek } from './YourWeek';
 import { ScreenHead } from './Shell';
 
 /**
@@ -76,6 +77,7 @@ export function TodayPage() {
           ))}
         </ul>
       )}
+      <YourWeek />
     </main>
   );
 }

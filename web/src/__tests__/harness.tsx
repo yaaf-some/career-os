@@ -24,6 +24,7 @@ import {
   type Today,
   type Tracker,
   type Usage,
+  type Week,
 } from '@/api/api';
 import { routeTree } from '@/routes/router';
 
@@ -114,6 +115,8 @@ interface Data {
   cv?: Cv | null;
   /** The CV sections. Default: none saved. */
   cvSections?: CvSection[];
+  /** The week so far. Default: nothing decided or sent, so Today shows no "Your week" row. */
+  week?: Omit<Week, 'since'>;
 }
 
 export const EMPTY_FACTS: FactList = { facts: [], total: 0, counts: { production: 0, project: 0, lab: 0, wip: 0 }, untagged: 0 };
@@ -170,6 +173,7 @@ export async function openApp(href: string, data: Data = {}) {
   vi.spyOn(api, 'cvTemplates').mockImplementation(() => Promise.resolve({ templates: data.cvTemplates ?? [] }));
   vi.spyOn(api, 'cv').mockImplementation(() => Promise.resolve(data.cv ?? null));
   vi.spyOn(api, 'cvSettings').mockImplementation(() => Promise.resolve({ sections: data.cvSections ?? [] }));
+  const week = vi.spyOn(api, 'week').mockImplementation((since) => Promise.resolve({ since, decided: [], sent: [], ...data.week }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();
@@ -178,5 +182,5 @@ export async function openApp(href: string, data: Data = {}) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { router, today, tracker, jobs, sources, policy, usage, facts, templates, settings };
+  return { router, today, tracker, jobs, sources, policy, usage, facts, templates, settings, week };
 }
