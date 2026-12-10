@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppBindings } from '../env';
+import { SCORE_ORDER } from '../scoring/run';
 
 interface FollowUpRow {
   jobId: string;
@@ -34,7 +35,7 @@ today.get('/today', async (c) => {
       `SELECT j.id, j.url, j.company, j.title, j.location, j.fit_score AS matchScore, j.created_at AS createdAt
        FROM jobs j
        WHERE ${waiting}
-       ORDER BY j.fit_score IS NULL, j.fit_score DESC, j.created_at DESC LIMIT 5`,
+       ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC LIMIT 5`,
     ),
     db.prepare(`SELECT count(*) AS n FROM jobs j WHERE ${waiting}`),
   ]);

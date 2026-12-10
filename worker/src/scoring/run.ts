@@ -12,7 +12,15 @@ import { newId } from '../lib/http';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { profileConfigSchema, toPostingFacts, type ProfileConfig, type RequirementInput, type SignalInput } from './adapter';
 import { evaluate } from './engine';
+import { tagsFor } from './vocab';
 import { ENGINE_VERSION, type Fact, type FactKind, type FactStatus } from './types';
+
+/**
+ * The rank bucket for a list ordered by fit (SQL over `jobs j`): scored first, then not
+ * scored yet, then filtered out. A drop is stored as 0, and no scored posting can reach 0
+ * (the logistics part alone always earns some points), so 0 means filtered.
+ */
+export const SCORE_ORDER = 'CASE WHEN j.fit_score IS NULL THEN 1 WHEN j.fit_score = 0 THEN 2 ELSE 0 END';
 
 /** Postings per invocation: keeps the work inside the free plan's CPU and query budget. */
 export const MAX_SCORED_PER_RUN = 50;
@@ -50,7 +58,7 @@ export async function loadProfile(db: D1Database): Promise<{ profile: LoadedProf
   const [cfgRes, factRes] = await db.batch([
     db.prepare('SELECT config_hash AS hash, body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1'),
     db.prepare(
-      `SELECT fact_id AS id, version, tags_json AS tags, kind, status, allowed_uses_json AS uses
+      `SELECT fact_id AS id, version, statement, tags_json AS tags, kind, status, allowed_uses_json AS uses
        FROM facts_current WHERE retired = 0 ORDER BY fact_id`,
     ),
   ]);
@@ -62,9 +70,26 @@ export async function loadProfile(db: D1Database): Promise<{ profile: LoadedProf
   } catch {
     return { profile: null, stoppedFor: 'no_config' };
   }
-  const rows = (factRes?.results ?? []) as { id: string; version: number; tags: string; kind: FactKind; status: FactStatus; uses: string }[];
+  const rows = (factRes?.results ?? []) as {
+    id: string;
+    version: number;
+    statement: string;
+    tags: string;
+    kind: FactKind;
+    status: FactStatus;
+    uses: string;
+  }[];
   if (rows.length === 0) return { profile: null, stoppedFor: 'no_facts' };
-  const bank: Fact[] = rows.map((r) => ({ id: r.id, tags: parseList(r.tags), kind: r.kind, status: r.status, allowedUses: parseList(r.uses) }));
+  // Stored tags plus whatever the current vocabulary finds in the statement, so a new tag
+  // reaches the facts without a re-import. A vocabulary change bumps ENGINE_VERSION, which
+  // already rescores everything.
+  const bank: Fact[] = rows.map((r) => ({
+    id: r.id,
+    tags: [...new Set([...parseList(r.tags), ...tagsFor(r.statement)])].sort(),
+    kind: r.kind,
+    status: r.status,
+    allowedUses: parseList(r.uses),
+  }));
   const factsHash = await sha256(JSON.stringify(rows.map((r) => [r.id, r.version])));
   return { profile: { config, configHash: cfg.hash, bank, factsHash }, stoppedFor: null };
 }

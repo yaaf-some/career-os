@@ -58,6 +58,7 @@ const STOP_WORDS: Record<NonNullable<ExtractionSummary['stoppedFor']>, string> =
   budget: 'Stopped early: today’s model budget is used up. The rest waits for tomorrow.',
   kill_switch: 'Stopped: model calls are switched off.',
   no_ai_binding: 'Stopped: the model is not connected, so only the plain signals were saved.',
+  model_unavailable: 'Stopped: the model did not answer. Those postings wait for a later run.',
 };
 
 /** The result of one extraction batch, one plain sentence each. */

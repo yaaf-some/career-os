@@ -181,7 +181,7 @@ export interface ScanResult {
   status: 'queued';
 }
 
-export type ExtractionStop = 'budget' | 'kill_switch' | 'no_ai_binding';
+export type ExtractionStop = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable';
 
 /** `POST /api/extract/run`: what one batch did. */
 export interface ExtractionSummary {
