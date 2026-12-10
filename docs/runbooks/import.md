@@ -24,6 +24,9 @@ D1 rejects a statement over 100 KB; a posting longer than that is trimmed and co
 ## Done (2026-12-09)
 The 2026-12-09 backup was loaded with the `cf` route above: 56 sources, 201 jobs, 7 applications, 12 events. The SQL and the backup copy were deleted afterwards.
 
+## Imported passes (2026-12-10)
+The import carried 127 job-board postings as `skipped` that were never passed in this app (unscored, created in the earlier app). Migration 0013 moved them back to `pending_triage`, kept their ids in `restored_imported_passes`, and left manually added jobs alone. Undo: the `UPDATE` in the migration's header comment, or the D1 bookmark Deploy records.
+
 ## After the import
 Rescan to refresh postings and let the engine score them; compare with the old board snapshot as the regression check (step 4 of the import plan).
 
