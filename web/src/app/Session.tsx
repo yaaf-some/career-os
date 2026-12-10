@@ -6,7 +6,7 @@ import { CoverNote } from './CoverNote';
 import { countDone } from './dayCount';
 import { host, safeLink } from './board';
 import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
-import { FitBlock } from './Strip';
+import { FitBlock, stripCounts } from './Strip';
 import { refusalLine } from './refusals';
 
 /** What one finished step did, and how to take it back. */
@@ -317,13 +317,20 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
   const href = job ? safeLink(job.url) : null;
   // A filtered posting has no match number: the fit block says why it was filtered instead.
   const dropped = fit.data?.fit?.verdict === 'drop';
-  const where = job
-    ? [job.location ?? host(job.url), job.matchScore === null || dropped ? null : `match ${Math.round(job.matchScore)}`].filter(Boolean).join(' · ')
-    : '';
+  const where = job ? (job.location ?? host(job.url)) : '';
+  const match = job && job.matchScore !== null && !dropped ? Math.round(job.matchScore) : null;
   const paragraphs = (job?.description ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  // With a strip to judge by, the strip leads and the posting waits one tap away; without one, the text is the evidence.
+  const stripFirst = !!fit.data && !dropped && stripCounts(fit.data.strip).scored.length > 0;
+  const shown = stripFirst ? 0 : 2;
 
   return (
     <>
+      {match !== null && (
+        <p className="score">
+          <b>{match}</b> match
+        </p>
+      )}
       {where && <p className="where">{where}</p>}
       {/* The strip is extra: while it loads, or if it fails, the card works without it. */}
       {fit.data && <FitBlock fit={fit.data} jobId={jobId} />}
@@ -347,13 +354,13 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
       {paragraphs.length > 0 && (
         <div className="post">
           {/* Posting text is external data: rendered as text, never as markup (docs/trust.md). */}
-          {paragraphs.slice(0, 2).map((p, i) => (
+          {paragraphs.slice(0, shown).map((p, i) => (
             <p key={i}>{p}</p>
           ))}
-          {paragraphs.length > 2 && (
+          {paragraphs.length > shown && (
             <details className="more">
-              <summary>Read the whole posting</summary>
-              {paragraphs.slice(2).map((p, i) => (
+              <summary>{shown === 0 ? 'Read the posting' : 'Read the whole posting'}</summary>
+              {paragraphs.slice(shown).map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
             </details>
