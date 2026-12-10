@@ -70,6 +70,10 @@ export interface TemplateDoc {
   slotLine: string;
   defaultNote: string;
   saveLine: (e: unknown) => string;
+  /** A starting frame the Default editor offers while its box is empty (the baseline CV). */
+  starter?: { text: string; button: string; note: string };
+  /** A problem to fix before saving, in plain words, or null (a placeholder left in). */
+  checkText?: (text: string) => string | null;
 }
 
 const COVER_DOC: TemplateDoc = {
@@ -144,13 +148,21 @@ function TemplateEditor({ doc, family, current }: { doc: TemplateDoc; family: Te
   });
 
   const note = family === 'default' ? doc.defaultNote : 'Optional. A job in this family uses Default when this is empty.';
+  const starter = family === 'default' ? doc.starter : undefined;
 
   return (
     <form
       className="cs-editor"
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim() !== '' && !save.isPending) save.mutate();
+        if (text.trim() === '' || save.isPending) return;
+        const problem = doc.checkText?.(text) ?? null;
+        if (problem !== null) {
+          setMessage('');
+          setError(problem);
+          return;
+        }
+        save.mutate();
       }}
     >
       <div className="cs-head">
@@ -171,6 +183,23 @@ function TemplateEditor({ doc, family, current }: { doc: TemplateDoc; family: Te
       <p id={hintId} className="cs-note">
         {doc.slotLine}
       </p>
+      {starter && text.trim() === '' && (
+        <>
+          <p className="cs-note">{starter.note}</p>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => {
+              setText(starter.text);
+              setError(null);
+              setMessage('');
+              document.getElementById(fieldId)?.focus({ preventScroll: true });
+            }}
+          >
+            {starter.button}
+          </button>
+        </>
+      )}
       <button type="submit" className="btn go wide" aria-label={`Save ${label} template`} disabled={text.trim() === '' || save.isPending}>
         {save.isPending ? 'Saving…' : 'Save'}
       </button>

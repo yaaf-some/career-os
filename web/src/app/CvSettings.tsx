@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import { api, useCvSettings, useCvTemplates, useFacts, type CvSection, type Fact } from '@/api/api';
 import { TemplatesSection, type TemplateDoc } from './CoverNoteSettings';
+import { CV_BASELINE_SECTIONS, CV_BASELINE_TEMPLATE, placeholderLeft } from './cvBaseline';
 import { MAX_BULLETS, MIN_BULLETS, moveItem, parseMaxBullets } from './coverSettings';
 import { KIND_HEADING } from './facts';
 import { cvSettingsSaveLine, cvTemplateSaveLine } from './refusals';
@@ -23,6 +24,15 @@ const CV_DOC: TemplateDoc = {
   slotLine: CV_SLOT_LINE,
   defaultNote: 'Needed for every tailored CV. Write your whole CV frame here: name, contact, roles and dates.',
   saveLine: cvTemplateSaveLine,
+  starter: {
+    text: CV_BASELINE_TEMPLATE,
+    button: 'Start from the baseline',
+    note: 'The baseline is a one-column frame that applicant tracking systems read cleanly. Replace each <…> with your own words, and delete a section you will not use.',
+  },
+  checkText: (text) => {
+    const left = placeholderLeft(text);
+    return left === null ? null : `Replace ${left} with your own words, or delete that line, then save.`;
+  },
 };
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
@@ -157,6 +167,13 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
     focusAfter.current = `key-${id}`;
   }
 
+  /** The sections the baseline template names, empty, each with its starting limit. */
+  function addBaseline() {
+    const added = CV_BASELINE_SECTIONS.map((s) => ({ id: nextId.current++, key: s.key, factIds: [], maxText: String(s.maxBullets) }));
+    setDrafts(added);
+    focusAfter.current = `key-${added[0]!.id}`;
+  }
+
   return (
     <form
       className="cs-editor"
@@ -188,7 +205,14 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
           Could not load your facts: {messageOf(facts.error, 'try again later')}.
         </p>
       )}
-      {drafts.length === 0 && <p className="cs-note">No sections yet. Add one below.</p>}
+      {drafts.length === 0 && (
+        <>
+          <p className="cs-note">No sections yet. Add one below, or add the baseline’s sections to match the baseline template.</p>
+          <button type="button" className="btn sm" onClick={addBaseline}>
+            Add the baseline sections
+          </button>
+        </>
+      )}
       <div ref={listRef}>
         {drafts.map((d, si) => (
           <SectionEditor

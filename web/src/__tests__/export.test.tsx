@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv, Template } from '@/api/api';
-import { exportFileName, toDocModel } from '@/app/docModel';
+import { exportFileName, nameLine, toDocModel } from '@/app/docModel';
 import { application, openApp } from './harness';
 
 describe('the document model', () => {
@@ -25,7 +25,27 @@ describe('the document model', () => {
     ]);
   });
 
+  it('reads a CV’s name and each role’s lead line, without changing a word', () => {
+    const text = 'Sample Person\nyou@example.com\n\n# Experience\nEngineer, Example Co\nMar 2022 – Present\n- Statement one.\n\n# Education\nB.S., 2016';
+    const model = toDocModel(text, 'T', { cv: true });
+    expect(model.author).toBe('Sample Person');
+    expect(model.blocks).toEqual([
+      { kind: 'name', text: 'Sample Person' },
+      { kind: 'paragraph', lines: ['you@example.com'] },
+      { kind: 'heading', text: 'Experience' },
+      { kind: 'paragraph', lines: ['Engineer, Example Co', 'Mar 2022 – Present'], lead: true },
+      { kind: 'bullets', items: ['Statement one.'] },
+      { kind: 'heading', text: 'Education' },
+      { kind: 'paragraph', lines: ['B.S., 2016'] },
+    ]);
+    // A first line that is a contact line, a heading or a bullet is not a name.
+    expect(nameLine('you@example.com | 555-0100')).toBeNull();
+    expect(nameLine('# Summary')).toBeNull();
+    expect(toDocModel('Dear Example Co team,\n- One', 'T').blocks[0]).toEqual({ kind: 'paragraph', lines: ['Dear Example Co team,'] });
+  });
+
   it('names the file after the company and role, without characters a file system refuses', () => {
+    expect(exportFileName('Example Co', 'Platform Engineer', 'CV', 'pdf', 'Sample Person')).toBe('Sample Person - Example Co - Platform Engineer - CV.pdf');
     expect(exportFileName('Example Co', 'Platform Engineer', 'CV', 'pdf')).toBe('Example Co - Platform Engineer - CV.pdf');
     expect(exportFileName('A/B: "Co"', '  ', 'Cover note', 'docx')).toBe('A B Co - Cover note.docx');
     expect(exportFileName(undefined, undefined, 'CV', 'docx')).toBe('CV.docx');
