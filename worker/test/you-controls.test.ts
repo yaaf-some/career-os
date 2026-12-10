@@ -44,7 +44,7 @@ describe('GET /api/sources/policy', () => {
 });
 
 describe('GET /api/usage', () => {
-  it('marks every free-plan limit as not counted yet, with the plan figures', async () => {
+  it('marks the free-plan limits the Worker does not count as null, and AI neurons as 0', async () => {
     const c = await makeClient();
     const { status, json } = await c.get('/api/usage');
     expect(status).toBe(200);
@@ -53,8 +53,17 @@ describe('GET /api/usage', () => {
       { key: 'worker_requests', label: 'Worker requests', limit: 100000, value: null },
       { key: 'd1_rows_read', label: 'Database rows read', limit: 5000000, value: null },
       { key: 'd1_rows_written', label: 'Database rows written', limit: 100000, value: null },
-      { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: null },
+      { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: 0 },
     ]);
+  });
+
+  it("counts today's AI neurons from what the model step recorded, not earlier days", async () => {
+    const c = await makeClient();
+    c.db.sqlite.exec(`INSERT INTO usage_daily (day, metric, value) VALUES ('${today()}', 'ai_neurons', 4321)`);
+    c.db.sqlite.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2020-01-01', 'ai_neurons', 9999)");
+    const { json } = await c.get('/api/usage');
+    const neurons = json.freePlan.find((m: { key: string }) => m.key === 'workers_ai_neurons');
+    expect(neurons).toEqual({ key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: 4321 });
   });
 
   it('counts only today: board requests, scan rows, and model calls and tokens from the audit', async () => {
