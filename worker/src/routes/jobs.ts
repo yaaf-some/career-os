@@ -5,6 +5,7 @@ import { canonicalKey, hostLabel, parsePostingUrl } from '../lib/canonical';
 import { HttpError, intParam, newId, nowIso, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 import { SCORE_ORDER } from '../scoring/run';
+import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
 
 /** A job as the app reads it. The posting text is only in the single-job read, to keep the list light. */
 const JOB_FIELDS = `
@@ -15,6 +16,9 @@ const JOB_FIELDS = `
 
 /** Large enough for the whole search in one read (a few hundred jobs, no posting text). */
 const MAX_PAGE = 500;
+
+/** The most rows one list read looks at before the location rule is applied. */
+const VISIBLE_SCAN_MAX = 5000;
 
 const MAX_DESCRIPTION = 20_000;
 
@@ -47,18 +51,23 @@ jobs.get('/jobs', async (c) => {
   const limit = intParam(c.req.query('limit'), 50, 1, MAX_PAGE);
   const offset = intParam(c.req.query('offset'), 0, 0, 1_000_000);
   const db = c.env.DB;
-  const [page, count] = await db.batch([
-    db
-      .prepare(
-        `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
-         FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
-         ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC, j.id
-         LIMIT ? OFFSET ?`,
-      )
-      .bind(limit, offset),
-    db.prepare('SELECT count(*) AS n FROM jobs'),
-  ]);
-  const total = (count?.results[0] as { n: number } | undefined)?.n ?? 0;
+  // Rows under the match cutoff or clearly outside the owner's area stay in D1 but are off the
+  // list. The score rule is SQL; the location rule is code (lib/visibility.ts), so the page is
+  // cut after it.
+  const hidden = hiddenScoreSql(true);
+  const { results } = await db
+    .prepare(
+      `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
+       FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
+       WHERE NOT ${hidden.sql}
+       ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC, j.id
+       LIMIT ${VISIBLE_SCAN_MAX}`,
+    )
+    .bind(...hidden.binds)
+    .all<{ location: string | null; source: string; triageStatus: string; stage: string | null }>();
+  const visible = results.filter((r) => !hiddenByLocation(r));
+  const total = visible.length;
+  const page = { results: visible.slice(offset, offset + limit) };
   return c.json({ jobs: page?.results ?? [], total });
 });
 

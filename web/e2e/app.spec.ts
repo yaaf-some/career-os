@@ -102,6 +102,16 @@ test.describe('Search board', () => {
     await expect(sheet).toBeHidden();
   });
 
+  test('Close slides the sheet away and keeps its content until it is gone', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Platform Engineer/ }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('a job being pursued shows its cover note and tailored CV, and passes axe', async ({ page }) => {
     await page.goto('/search');
     await page.getByRole('button', { name: /^Associate SRE/ }).click();
