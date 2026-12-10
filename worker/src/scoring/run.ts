@@ -115,7 +115,7 @@ interface Candidate {
 export const OVERRIDE_FLAG = 'gates_overridden';
 
 /** The owner's config with every gate off: an overridden job ranks by its parts alone. */
-function gatesOff(c: ProfileConfig): ProfileConfig {
+export function gatesOff(c: ProfileConfig): ProfileConfig {
   return {
     ...c,
     seniorTitleTerms: [],

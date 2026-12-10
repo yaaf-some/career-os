@@ -201,6 +201,14 @@ dialog { padding: 0; }
   }
   .fold[open] summary::before { rotate: 90deg; }
 
+  /* One skill away: a skill per fold; inside, the jobs it would lift, the ones it brings over the floor in the accent. */
+  .reach-list > li { border-bottom: 1px solid var(--line); }
+  .reach .fold { margin-top: 0; }
+  .reach .fold summary { font-size: 1.125rem; }
+  .reach-name { min-width: 0; overflow-wrap: anywhere; }
+  .reach-job { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.4rem 0; }
+  .r-match.up { color: var(--accent-text); }
+
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .btn.start { justify-content: space-between; margin-top: 2rem; }
   .start .est { font-weight: 700; font-size: 0.9375rem; opacity: 0.85; }

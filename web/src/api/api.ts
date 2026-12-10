@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob, demoPrep, demoWeek } from './demo';
+import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_REACH, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob, demoPrep, demoWeek } from './demo';
 import { ApiError, request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -85,6 +85,41 @@ export interface StripItem {
 }
 
 export type FitRule = 'clearance' | 'location' | 'dealbreakers' | 'level_title' | 'level_years' | 'degree' | 'pay';
+
+/** One job a skill would lift, with its match now and with the skill covered (0 to 100). */
+export interface ReachJob {
+  id: string;
+  title: string;
+  company: string | null;
+  from: number;
+  to: number;
+}
+
+/** One uncovered skill and what covering it with project work would do. */
+export interface ReachSkill {
+  /** The skill tag, such as `go` or `customer-facing`. */
+  skill: string;
+  /** Nothing in your facts yet, or only a lab or work in progress. */
+  coverage: 'missing' | 'stretch';
+  /** Jobs under the match floor today that would clear it. */
+  opens: number;
+  /** Jobs whose match would rise at all. */
+  lifts: number;
+  /** The rise summed over those jobs. */
+  points: number;
+  /** Those jobs: the ones that clear the floor first. */
+  jobs: ReachJob[];
+}
+
+/** `GET /api/reach`: "One skill away". */
+export interface Reach {
+  profileLoaded: boolean;
+  /** The match floor the lists hide under. */
+  floor: number;
+  /** Open jobs looked at. */
+  considered: number;
+  skills: ReachSkill[];
+}
 
 /** `GET /api/jobs/:id/fit`: the newest fit result and the strip. */
 export interface JobFit {
@@ -420,6 +455,8 @@ export const api = {
     demo() ? Promise.resolve(demoJob(id)) : request<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
   fit: (id: string): Promise<JobFit> =>
     demo() ? Promise.resolve(demoFit(id)) : request<JobFit>(`/api/jobs/${encodeURIComponent(id)}/fit`),
+  /** "One skill away": which uncovered skill would open the most jobs. Read-only. */
+  reach: (): Promise<Reach> => (demo() ? Promise.resolve(DEMO_REACH) : request<Reach>('/api/reach')),
   /** "The filter was wrong": score this job with its gates off. */
   unfilter: (id: string): Promise<{ unfiltered: boolean }> =>
     demo()
@@ -570,6 +607,8 @@ export const useJob = (id: string | null) =>
 
 export const useFit = (id: string | null) =>
   useQuery({ queryKey: ['fit', id], queryFn: () => api.fit(id as string), enabled: id !== null });
+
+export const useReach = () => useQuery({ queryKey: ['reach'], queryFn: () => api.reach() });
 
 export const useWeek = (since: string) => useQuery({ queryKey: ['week', since], queryFn: () => api.week(since) });
 

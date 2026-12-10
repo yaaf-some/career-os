@@ -10,6 +10,7 @@ import type {
   Opening,
   Policy,
   Prep,
+  Reach,
   SourceList,
   Today,
   Tracker,
@@ -110,6 +111,38 @@ export function demoFit(id: string): JobFit {
     ],
   };
 }
+
+/** "One skill away" over the demo jobs: one skill opens two, one only raises a match. */
+export const DEMO_REACH: Reach = {
+  profileLoaded: true,
+  floor: 65,
+  considered: 9,
+  skills: [
+    {
+      skill: 'on-call',
+      coverage: 'missing',
+      opens: 2,
+      lifts: 3,
+      points: 31.5,
+      jobs: [
+        { id: 'd-11', title: 'Cloud Operations Engineer', company: 'Sample Systems', from: 61, to: 72.5 },
+        { id: 'd-12', title: 'Junior SRE', company: 'Mock Networks', from: 63, to: 69 },
+        { id: 'd-1', title: 'Platform Engineer', company: 'Example Cloud', from: 91, to: 95 },
+      ],
+    },
+    {
+      skill: 'terraform',
+      coverage: 'stretch',
+      opens: 0,
+      lifts: 2,
+      points: 7,
+      jobs: [
+        { id: 'd-3', title: 'Cloud Engineer', company: 'Demo Data Co', from: 77, to: 81 },
+        { id: 'd-13', title: 'Solutions Engineer', company: 'Fixture Labs', from: 58, to: 61 },
+      ],
+    },
+  ],
+};
 
 export function demoJob(id: string): JobDetail {
   const row = DEMO_JOBS.jobs.find((j) => j.id === id) ?? job(opening(id, 'Platform Engineer', 'Example Cloud', null), 'pending_triage');

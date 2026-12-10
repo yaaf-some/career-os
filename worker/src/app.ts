@@ -10,6 +10,7 @@ import { fit } from './routes/fit';
 import { intake } from './routes/intake';
 import { jobs } from './routes/jobs';
 import { operator } from './routes/operator';
+import { reachRoute } from './routes/reach';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
 import { sources } from './routes/sources';
@@ -82,6 +83,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', usage);
   api.route('/', week);
   api.route('/', fit);
+  api.route('/', reachRoute);
   api.route('/', facts);
   api.route('/', tailor);
   api.route('/', cv);

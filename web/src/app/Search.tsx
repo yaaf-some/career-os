@@ -3,6 +3,7 @@ import { useJobs, type Job } from '@/api/api';
 import { AddJobSheet } from './AddJob';
 import { buildBoard, host, matchMark, type BoardRow } from './board';
 import { countWord } from './briefing';
+import { OneSkillAway } from './Reach';
 import { RowSheet } from './RowSheet';
 import { ScreenHead } from './Shell';
 
@@ -97,6 +98,7 @@ export function SearchPage() {
           </p>
           <Group title="Needs you" rows={board.needs} lead {...rowProps} />
           <Group title="Waiting on them" rows={board.waiting} {...rowProps} />
+          <OneSkillAway />
           {board.closed.length > 0 && (
             <details className="fold">
               <summary>

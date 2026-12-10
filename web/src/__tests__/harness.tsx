@@ -19,6 +19,7 @@ import {
   type CvSection,
   type Opening,
   type Policy,
+  type Reach,
   type SourceList,
   type Template,
   type Today,
@@ -115,6 +116,8 @@ interface Data {
   cv?: Cv | null;
   /** The CV sections. Default: none saved. */
   cvSections?: CvSection[];
+  /** "One skill away". Default: no profile loaded, so Search shows no such section. */
+  reach?: Reach;
   /** The week so far. Default: nothing decided or sent, so Today shows no "Your week" row. */
   week?: Omit<Week, 'since'>;
 }
@@ -154,6 +157,9 @@ export async function openApp(href: string, data: Data = {}) {
   const jobs = vi.spyOn(api, 'jobs').mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
   if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
   vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(data.detail?.(id) ?? detail({ id })));
+  vi.spyOn(api, 'reach').mockImplementation(() =>
+    Promise.resolve(data.reach ?? { profileLoaded: false, floor: 65, considered: 0, skills: [] }),
+  );
   vi.spyOn(api, 'fit').mockImplementation((id) =>
     Promise.resolve(data.fit?.(id) ?? { profileLoaded: false, fit: null, strip: [] }),
   );
