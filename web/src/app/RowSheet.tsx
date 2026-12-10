@@ -12,10 +12,13 @@ import { refusalLine } from './refusals';
 /** What the sheet can do to a job, given its state (triage and application). */
 export type RowAction = 'pass' | 'pursue' | 'sent' | 'back';
 
+/** The stages a sent application can move on to. */
+export type Outcome = 'recruiter' | 'interviewing' | 'offer' | 'closed';
+
 /**
  * The actions that fit a job's state. A waiting opening can be passed or pursued; a picked one
- * that is not sent yet is marked sent; a passed or blocked one can be put back. Anything the
- * application has moved past, or an archived job, has no action here.
+ * that is not sent yet is marked sent; a passed or blocked one can be put back. A sent
+ * application moves on through `outcomesFor` instead. An archived job has no action here.
  */
 export function actionsFor(job: Job): RowAction[] {
   if (job.archivedAt) return [];
@@ -25,6 +28,34 @@ export function actionsFor(job: Job): RowAction[] {
   if (job.triageStatus === 'skipped' || job.triageStatus === 'blacklisted') return ['back'];
   return [];
 }
+
+/**
+ * Where a sent application can go next: only forward, and Closed from anywhere. A closed one,
+ * or one not sent yet, has none. Going back is the Undo right after a move.
+ */
+export function outcomesFor(job: Job): Outcome[] {
+  if (job.archivedAt) return [];
+  switch (job.stage) {
+    case 'applied':
+      return ['recruiter', 'interviewing', 'closed'];
+    case 'recruiter':
+      return ['interviewing', 'closed'];
+    case 'interviewing':
+      return ['offer', 'closed'];
+    case 'offer':
+      return ['closed'];
+    default:
+      return [];
+  }
+}
+
+/** The button for each outcome, and what the sheet says once it is saved. */
+export const OUTCOME_WORDS: Record<Outcome, { button: string; done: string }> = {
+  recruiter: { button: 'They replied', done: 'They replied. Follow-up in a week.' },
+  interviewing: { button: 'Interviewing', done: 'Interviewing. Follow-up in a week.' },
+  offer: { button: 'Offer', done: 'An offer. Follow-up in a week.' },
+  closed: { button: 'Closed', done: 'Closed. No more follow-ups for this one.' },
+};
 
 /** The posting's text as paragraphs: external data, rendered as text only (docs/trust.md). */
 function paragraphsOf(text: string | null | undefined): string[] {
@@ -102,6 +133,7 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
     : '';
   const paragraphs = paragraphsOf(detail.data?.job.description);
   const actions = job ? actionsFor(job) : [];
+  const outcomes = job ? outcomesFor(job) : [];
 
   return (
     <Sheet open={job !== null} onClose={onClose} title={job?.title ?? 'Job'}>
@@ -204,6 +236,33 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
                 </button>
               )}
             </div>
+          )}
+
+          {outcomes.length > 0 && (
+            <section className="sheet-stand" aria-labelledby="sheet-stand-title">
+              <h3 id="sheet-stand-title">Where it stands</h3>
+              <div className="sheet-acts">
+                {outcomes.map((to) => (
+                  <button
+                    key={to}
+                    type="button"
+                    className={to === 'closed' ? 'btn' : 'btn go'}
+                    disabled={busy}
+                    onClick={() => {
+                      const before = { stage: job.stage ?? 'applied', nextFollowUpAt: job.nextFollowUpAt };
+                      // Moving on keeps a follow-up a week out; Closed ends them.
+                      const nextFollowUpAt = to === 'closed' ? null : followUpFrom();
+                      void act(() => api.updateApplication({ jobId: job.id, stage: to, nextFollowUpAt }), {
+                        message: OUTCOME_WORDS[to].done,
+                        undo: () => api.updateApplication({ jobId: job.id, ...before }),
+                      });
+                    }}
+                  >
+                    {OUTCOME_WORDS[to].button}
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
           {done && (

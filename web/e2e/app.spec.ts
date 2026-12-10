@@ -115,6 +115,19 @@ test.describe('Search board', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('a sent application shows where it stands, fits the screen and passes axe', async ({ page }) => {
+    await page.goto('/search');
+    await page.getByRole('button', { name: /^Cloud Support Engineer/ }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('heading', { name: 'Where it stands' })).toBeVisible();
+    for (const name of ['They replied', 'Interviewing', 'Closed']) {
+      await expect(sheet.getByRole('button', { name })).toBeVisible();
+    }
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
   test('passes axe', async ({ page }) => {
     await page.goto('/search');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
