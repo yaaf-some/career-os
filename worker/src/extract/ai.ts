@@ -3,10 +3,11 @@
  * The rest of the extraction code sees only `runJsonTask`. Nothing here parses postings,
  * and the model gets no tools: the reply is text that the caller checks against a schema.
  *
- * Model choice (recorded in the PR): `@cf/meta/llama-3.1-8b-instruct`. It is one of the
- * models Cloudflare's JSON Mode page lists as supporting `response_format`, and it is an
- * 8B instruct model, the smallest of that list. The catalogue page for it returned 404 when
- * checked, so the owner should confirm its neuron rate before relying on the daily cap.
+ * Model choice: `@cf/meta/llama-3.1-8b-instruct-fast`. The first choice,
+ * `@cf/meta/llama-3.1-8b-instruct`, was deprecated by Cloudflare on 2026-05-30 and answers
+ * 410 Gone (found 2026-12-10, after every call failed). Its "-fast" successor is the same
+ * 8B model, answers JSON mode cleanly, and stays in the free allocation. A model can be
+ * retired without notice: a run where every call fails is the sign to check the catalogue.
  */
 
 /** The subset of the Workers AI binding this module uses. */
@@ -14,7 +15,7 @@ export interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
-export const EXTRACT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+export const EXTRACT_MODEL = '@cf/meta/llama-3.1-8b-instruct-fast';
 
 export interface JsonTaskInput {
   model: string;
@@ -49,20 +50,29 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
   }
   const latencyMs = Date.now() - started;
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  // Two reply shapes: the classic `{ response, usage }`, and the OpenAI-style chat
+  // completion (`choices[0].message.content`, `choices[0].finish_reason`) newer models use.
+  const choice = (Array.isArray(obj.choices) && obj.choices[0] && typeof obj.choices[0] === 'object' ? obj.choices[0] : {}) as Record<
+    string,
+    unknown
+  >;
+  const message = (choice.message && typeof choice.message === 'object' ? choice.message : {}) as Record<string, unknown>;
+  const response = obj.response ?? message.content;
+  const finish = obj.finish_reason ?? choice.finish_reason;
   const usage = (obj.usage && typeof obj.usage === 'object' ? obj.usage : {}) as Record<string, unknown>;
   const inputTokens = typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : estimatedIn;
   const outputTokens =
-    typeof usage.completion_tokens === 'number' ? usage.completion_tokens : estimateTokens(String(obj.response ?? ''));
+    typeof usage.completion_tokens === 'number' ? usage.completion_tokens : estimateTokens(String(response ?? ''));
 
   // A reply that stopped at the token limit is truncated. Never accepted (docs/trust.md section 3).
-  if (obj.finish_reason === 'length' || obj.truncated === true) {
+  if (finish === 'length' || obj.truncated === true) {
     return { ok: false, reason: 'truncated', inputTokens, outputTokens, latencyMs };
   }
-  if (obj.response === undefined || obj.response === null || obj.response === '') {
+  if (response === undefined || response === null || response === '') {
     return { ok: false, reason: 'empty', inputTokens, outputTokens, latencyMs };
   }
   // JSON mode may hand back an already-parsed object, or the JSON as a string.
-  let value: unknown = obj.response;
+  let value: unknown = response;
   if (typeof value === 'string') {
     try {
       value = JSON.parse(value);

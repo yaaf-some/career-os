@@ -93,11 +93,13 @@ export async function runExtraction(env: Env, options: { limit?: number } = {}):
       `SELECT j.id, j.title, j.jd_text FROM jobs j
        LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
        WHERE j.jd_text IS NOT NULL AND trim(j.jd_text) <> ''
-         AND (r.job_id IS NULL OR r.status = 'signals')
+         AND (r.job_id IS NULL OR r.status = 'signals'
+              -- A failure under a model since replaced gets one more chance with the current one.
+              OR (r.status = 'ai_failed' AND (r.model IS NULL OR r.model <> ?)))
        ORDER BY j.created_at, j.id
        LIMIT ?`,
     )
-    .bind(version, limit)
+    .bind(version, EXTRACT_MODEL, limit)
     .all<Candidate>();
 
   const summary: ExtractionSummary = {
