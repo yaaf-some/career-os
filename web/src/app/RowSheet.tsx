@@ -1,0 +1,221 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { api, useFit, useJob, WRITE_KEYS, type Job } from '@/api/api';
+import { host, safeLink } from './board';
+import { Sheet } from './Sheet';
+import { FitBlock } from './Strip';
+import { followUpFrom } from './queue';
+
+/** What the sheet can do to a job, given its state (triage and application). */
+export type RowAction = 'pass' | 'pursue' | 'sent' | 'back';
+
+/**
+ * The actions that fit a job's state. A waiting opening can be passed or pursued; a picked one
+ * that is not sent yet is marked sent; a passed or blocked one can be put back. Anything the
+ * application has moved past, or an archived job, has no action here.
+ */
+export function actionsFor(job: Job): RowAction[] {
+  if (job.archivedAt) return [];
+  if (job.stage === 'shortlisted') return ['sent'];
+  if (job.stage !== null) return [];
+  if (job.triageStatus === 'pending_triage') return ['pass', 'pursue'];
+  if (job.triageStatus === 'skipped' || job.triageStatus === 'blacklisted') return ['back'];
+  return [];
+}
+
+/** The posting's text as paragraphs: external data, rendered as text only (docs/trust.md). */
+function paragraphsOf(text: string | null | undefined): string[] {
+  return (text ?? '')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+interface Done {
+  message: string;
+  /** Reverses the write, or null where the step has no undo. */
+  undo: (() => Promise<unknown>) | null;
+}
+
+/**
+ * The board's row sheet: one job, its fit, its posting text and the actions its state allows.
+ * Mounted with a `key` per job, so its state starts fresh each time a row opens. The list, the
+ * tracker and Today refetch after each write, so the actions follow the job's new state.
+ */
+export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => void }) {
+  const client = useQueryClient();
+  const id = job?.id ?? null;
+  const detail = useJob(id);
+  const fit = useFit(id);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const doneLine = useRef<HTMLParagraphElement>(null);
+
+  // Move focus to the confirmation, so a screen reader hears it and the buttons that went away do not strand focus.
+  useEffect(() => {
+    if (done) doneLine.current?.focus({ preventScroll: true });
+  }, [done]);
+
+  const refresh = () => Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+
+  /** Run one write, then show its confirmation and refetch. A failed write keeps the sheet open and says why. */
+  async function act(write: () => Promise<unknown>, next: Done) {
+    setBusy(true);
+    setError(null);
+    try {
+      await write();
+      setDone(next);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save that.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undo() {
+    if (!done?.undo) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await done.undo();
+      setDone(null);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? `Could not undo: ${e.message}` : 'Could not undo.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const dropped = fit.data?.fit?.verdict === 'drop';
+  const href = detail.data ? safeLink(detail.data.job.url) : job ? safeLink(job.url) : null;
+  const where = job
+    ? [job.location ?? host(job.url), job.matchScore === null || dropped ? null : `match ${Math.round(job.matchScore)}`]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const paragraphs = paragraphsOf(detail.data?.job.description);
+  const actions = job ? actionsFor(job) : [];
+
+  return (
+    <Sheet open={job !== null} onClose={onClose} title={job?.title ?? 'Job'}>
+      {job && (
+        <>
+          <p className="sheet-co">{job.company}</p>
+          {where && <p className="where">{where}</p>}
+          {fit.data && <FitBlock fit={fit.data} />}
+          {detail.isPending && (
+            <p className="read" role="status">
+              Loading the posting.
+            </p>
+          )}
+          {detail.isError && (
+            <p className="read" role="alert">
+              Could not load the posting: {detail.error.message}
+            </p>
+          )}
+          {detail.data && paragraphs.length === 0 && <p className="read">No posting text is saved for this one. Open the posting to read it.</p>}
+          {paragraphs.length > 0 && (
+            <div className="post">
+              {paragraphs.slice(0, 2).map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+              {paragraphs.length > 2 && (
+                <details className="more">
+                  <summary>Read the whole posting</summary>
+                  {paragraphs.slice(2).map((p, i) => (
+                    <p key={i}>{p}</p>
+                  ))}
+                </details>
+              )}
+            </div>
+          )}
+          {href && (
+            <a className="link out" href={href} target="_blank" rel="noopener noreferrer">
+              Open the posting
+            </a>
+          )}
+
+          {actions.length > 0 && (
+            <div className="sheet-acts">
+              {actions.includes('pass') && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => api.triage(job.id, 'skip'), {
+                      message: 'Passed. It moves to Closed.',
+                      undo: () => api.triage(job.id, 'restore'),
+                    })
+                  }
+                >
+                  Pass
+                </button>
+              )}
+              {actions.includes('pursue') && (
+                <button
+                  type="button"
+                  className="btn go"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => api.triage(job.id, 'shortlist'), {
+                      message: 'Pursuing. It joins the ones to send.',
+                      undo: () => api.triage(job.id, 'restore'),
+                    })
+                  }
+                >
+                  Pursue
+                </button>
+              )}
+              {actions.includes('sent') && (
+                <button
+                  type="button"
+                  className="btn go wide"
+                  disabled={busy}
+                  onClick={() => {
+                    const before = job.nextFollowUpAt;
+                    void act(() => api.updateApplication({ jobId: job.id, stage: 'applied', nextFollowUpAt: followUpFrom() }), {
+                      message: 'Marked sent. Follow-up in a week.',
+                      undo: () => api.updateApplication({ jobId: job.id, stage: 'shortlisted', nextFollowUpAt: before }),
+                    });
+                  }}
+                >
+                  Mark sent
+                </button>
+              )}
+              {actions.includes('back') && (
+                <button
+                  type="button"
+                  className="btn wide"
+                  disabled={busy}
+                  onClick={() => void act(() => api.triage(job.id, 'restore'), { message: 'Put back. It waits for a decision.', undo: null })}
+                >
+                  Put back
+                </button>
+              )}
+            </div>
+          )}
+
+          {done && (
+            <p className="sheet-done" role="status" tabIndex={-1} ref={doneLine}>
+              <span>{done.message}</span>
+              {done.undo && (
+                <button type="button" className="link" disabled={busy} onClick={() => void undo()}>
+                  Undo
+                </button>
+              )}
+            </p>
+          )}
+          {error && (
+            <p className="err" role="alert">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
