@@ -15,19 +15,16 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.108.5",
+    "@tanstack/react-query": "^5.108.6",
     "@tanstack/react-router": "^1.171.0",
     "docx": "^9.16.2",
     "pdfmake": "^0.3.16",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
-  "overrides": {
-    "playwright-core": "1.63.0"
-  },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.65.2",
     "@testing-library/react": "^16.3.0",
     "@types/node": "^26.6.11",
     "@types/pdfmake": "^0.3.5",
