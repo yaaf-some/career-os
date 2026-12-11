@@ -362,10 +362,22 @@ async function requirementsForJob(
     await db.batch([
       db
         .prepare(
-          `INSERT INTO ai_audit (id, task, tier, model, input_tokens, output_tokens, cache_hit, cost_micro_usd, ok, latency_ms, error_code, created_at)
-           VALUES (?, ?, 'workers-ai', ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
+          `INSERT INTO ai_audit (id, task, tier, model, input_tokens, output_tokens, cache_hit, cost_micro_usd, ok, latency_ms, error_code, neurons, created_at)
+           VALUES (?, ?, 'workers-ai', ?, ?, ?, 0, 0, ?, ?, ?, ?, ?)`,
         )
-        .bind(newId(), REQUIREMENTS_TASK, EXTRACT_MODEL, res.inputTokens, res.outputTokens, ok ? 1 : 0, res.latencyMs, errorCode, nowIso()),
+        .bind(
+          newId(),
+          REQUIREMENTS_TASK,
+          EXTRACT_MODEL,
+          res.inputTokens,
+          res.outputTokens,
+          ok ? 1 : 0,
+          res.latencyMs,
+          errorCode,
+          // NULL when the reply reported none, so "not reported" never reads as "free".
+          res.neurons === null ? null : neurons,
+          nowIso(),
+        ),
       bump(db, day, 'ai_calls', 1),
       bump(db, day, 'ai_tokens', tokens),
       ...(neurons > 0 ? [bump(db, day, 'ai_neurons', neurons)] : []),

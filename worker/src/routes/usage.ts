@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { nowIso } from '../lib/http';
 import type { AppBindings } from '../env';
+import { FREE_NEURONS_PER_DAY, NEURON_MICRO_USD, extractionCost } from '../usage/costs';
 import { PAUSE_AT, pausedFor, readFreePlan } from '../usage/freePlan';
 
 /**
@@ -37,6 +38,8 @@ usage.get('/usage', async (c) => {
     .bind(day)
     .first<{ calls: number; tokens: number; refused: number }>();
 
+  const extraction = await extractionCost(db, day);
+
   return c.json({
     day,
     // A metric nothing counts stays null; a counted one is 0 until something is used.
@@ -52,5 +55,12 @@ usage.get('/usage', async (c) => {
     scans: { rowsWritten: byMetric.get('rows_written') ?? 0 },
     // `refused`: calls Cloudflare turned away without an answer, today.
     ai: { calls: audit?.calls ?? 0, tokens: audit?.tokens ?? 0, refused: audit?.refused ?? 0 },
+    // What the last 7 days of extraction would cost at list price, nothing of it charged on the
+    // free plan (src/usage/costs.ts, docs/costs.md).
+    costs: {
+      neuronMicroUsd: NEURON_MICRO_USD,
+      freeNeuronsPerDay: FREE_NEURONS_PER_DAY,
+      extraction,
+    },
   });
 });
