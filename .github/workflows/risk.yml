@@ -125,11 +125,11 @@ jobs:
           if [ "$AUTHOR" = "$OWNER_LOGIN" ]; then
             {
               echo
-              echo "This PR was opened under the owner's own account, so no one else can approve it."
-              echo "The owner merges it with the ruleset bypass after reading the high-risk paths above"
-              echo "(docs/runbooks/change-control.md, \"Owner-authored high-risk PRs\"). Agents never use that bypass."
+              echo "This PR was opened under the owner's own account, and no one can approve their own PR."
+              echo "Close it and open the same branch through the Agent PR workflow, so the App is the author"
+              echo "and the owner can approve it (docs/runbooks/change-control.md, \"Owner-authored high-risk PRs\", ADR-031)."
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::High-risk change opened under the owner's account: the owner merges it with the bypass after review."
+            echo "::error::High-risk change opened under the owner's account: reopen it through Agent PR so the owner can approve it."
             exit 1
           fi
 
