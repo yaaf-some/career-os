@@ -281,23 +281,45 @@ jobs:
           # Signed in as Deploy's health token (role "health": /healthz only), the new
           # version must answer 200 with this commit. Promotion reaches the edge within
           # seconds, so a few tries. Without the token's secrets, only the check above runs.
+          # Pasted values often carry a stray space or newline, which Access cannot match.
+          HEALTH_ID="$(printf '%s' "$HEALTH_ID" | tr -d '[:space:]')"
+          HEALTH_SECRET="$(printf '%s' "$HEALTH_SECRET" | tr -d '[:space:]')"
           if [ -z "$HEALTH_ID" ] || [ -z "$HEALTH_SECRET" ]; then
             echo "::warning::HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production: only the unauthenticated check ran (docs/runbooks/secrets.md)."
             exit 0
           fi
+          # The shape of the client ID, never its value: Access IDs are 39 characters and end
+          # in ".access". The hash prefix can be compared with the token's ID in Cloudflare.
+          case "$HEALTH_ID" in *.access) suffix=yes ;; *) suffix=no ;; esac
+          echo "Client ID: ${#HEALTH_ID} characters, ends in .access: $suffix, sha256 starts $(printf '%s' "$HEALTH_ID" | sha256sum | cut -c1-8). Secret: ${#HEALTH_SECRET} characters."
           body="${RUNNER_TEMP}/healthz.json"
           for try in 1 2 3 4 5 6; do
             # Headers go through stdin, never the command line.
             code="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$HEALTH_ID" "$HEALTH_SECRET" \
               | curl -s -K - -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
             commit="$(jq -r '.commit // empty' "$body" 2>/dev/null || true)"
-            echo "signed-in /healthz, try $try -> HTTP $code, commit ${commit:0:12}"
+            # Who refused: the Worker answers JSON with a reason; Access answers HTML.
+            if jq -e 'type == "object"' "$body" > /dev/null 2>&1; then
+              from="Worker ($(jq -r '.error // .reason // "no reason"' "$body"))"
+            else
+              from="Access, not the Worker"
+            fi
+            echo "signed-in /healthz, try $try -> HTTP $code from $from, commit ${commit:0:12}"
+            [ "$from" = "Access, not the Worker" ] && access_refused=yes || access_refused=no
             if [ "$code" = 200 ] && [ "$commit" = "$GITHUB_SHA" ]; then
               echo "Health check passed: commit ${GITHUB_SHA:0:12} is live." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10
           done
+          # Access refusing the check's own token says nothing about the new Worker (it never
+          # reached it): warn, keep the release, and fix the token. Anything the Worker
+          # answered wrongly is a real failure and rolls back.
+          if [ "$access_refused" = yes ]; then
+            echo "::warning::Access refused Deploy's health token (HTTP $code), so the signed-in check could not reach the Worker. Not rolling back for that; the token values in environment production need fixing (docs/runbooks/secrets.md)."
+            echo "Signed-in health check skipped: Access refused Deploy's token." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           echo "Smoke test failed: the signed-in health check never saw commit ${GITHUB_SHA:0:12} answer 200 (last HTTP $code)"
           exit 1
       - name: Apply the Cron Triggers
