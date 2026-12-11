@@ -41,7 +41,7 @@ Create the new token with the same scopes **and an expiry date** (Cloudflare's "
 
 The **Credentials** workflow (`.github/workflows/credentials.yml`) runs every Monday with the read-only plan token. It reads the plan token's own expiry and every Access service token's expiry from Cloudflare, compares them with the inventory (`.github/scripts/credential-check.sh`), and opens or comments on one issue labelled `credentials` when something expires within 14 days, has no expiry, is missing, lasts longer than its limit, or disagrees with the inventory. The apply and deploy tokens can't be read with the plan token, so their dates are the ones you record.
 
-**Preconditions:** the plan token needs "Access: Service Tokens Read" besides its current read scopes; without it the workflow fails at its first step (fail closed, so you notice).
+**Preconditions:** the plan token needs "Access: Service Tokens Read" besides its current read scopes; without it the workflow fails at its first step (fail closed, so you notice). Since `infra/email.tf` landed it also needs Email Routing Rules Read and Email Routing Addresses Read, or every Infra plan fails ("Authentication error"; see `job-alerts.md`).
 **Verify:** run Credentials by hand from the Actions tab. Today it should report that the Cloudflare tokens have no expiry and that the operator token lasts longer than 60 days.
 **Rollback:** disable the workflow; it changes nothing in Cloudflare.
 
