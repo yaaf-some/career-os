@@ -23,11 +23,14 @@ if [ ! -r "$list" ]; then
 fi
 
 # Patterns are shell globs where * also crosses '/'. Blank lines and # comments are skipped.
-mapfile -t high_patterns < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$list")
+high_patterns=()
+while IFS= read -r pattern || [ -n "$pattern" ]; do
+  high_patterns+=("$pattern")
+done < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$list" || true)
 
 tier_of() {
   local path="$1" pattern
-  for pattern in "${high_patterns[@]}"; do
+  for pattern in ${high_patterns[@]+"${high_patterns[@]}"}; do
     # shellcheck disable=SC2053  # the pattern is meant to glob
     if [[ "$path" == $pattern ]]; then
       echo high
@@ -35,8 +38,8 @@ tier_of() {
     fi
   done
   case "$path" in
-    web/*|docs/*|worker/test/*|*.md) echo low ;;
-    worker/*|widget/*) echo medium ;;
+    apps/web/*|docs/*|apps/worker/test/*|*.md) echo low ;;
+    apps/worker/*|packages/*|widget/*) echo medium ;;
     *) echo medium ;;
   esac
 }
@@ -58,6 +61,6 @@ while IFS= read -r path || [ -n "$path" ]; do
 done
 
 echo "$tier"
-for p in "${high_paths[@]}"; do
+for p in ${high_paths[@]+"${high_paths[@]}"}; do
   echo "$p"
 done

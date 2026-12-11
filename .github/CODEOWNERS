@@ -8,25 +8,31 @@
 /infra/ @yaaf-some
 
 # Who gets in, and what a caller may do
-/worker/src/access.ts @yaaf-some
-/worker/src/env.ts @yaaf-some
-/worker/src/security.ts @yaaf-some
-/worker/src/csrf.ts @yaaf-some
-/worker/src/app.ts @yaaf-some
+/apps/worker/src/access.ts @yaaf-some
+/apps/worker/src/env.ts @yaaf-some
+/apps/worker/src/security.ts @yaaf-some
+/apps/worker/src/csrf.ts @yaaf-some
+/apps/worker/src/app.ts @yaaf-some
+/apps/sts/ @yaaf-some
 
 # What external text is allowed to do
-/worker/src/guard/ @yaaf-some
+/apps/worker/src/guard/ @yaaf-some
 /docs/trust.md @yaaf-some
 
 # The database and the Worker's configuration
-/worker/migrations/ @yaaf-some
-/worker/wrangler.jsonc @yaaf-some
+/apps/worker/migrations/ @yaaf-some
+/apps/worker/wrangler.jsonc @yaaf-some
 
-# Dependencies
+# Dependencies and toolchain
 package.json @yaaf-some
 package-lock.json @yaaf-some
+pnpm-lock.yaml @yaaf-some
+pnpm-workspace.yaml @yaaf-some
+biome.json @yaaf-some
 
 # What agents are allowed to do
 /.claude/ @yaaf-some
-/CLAUDE.md @yaaf-some
+/.agents/ @yaaf-some
+CLAUDE.md @yaaf-some
 AGENTS.md @yaaf-some
+CONTEXT.md @yaaf-some
