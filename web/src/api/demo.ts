@@ -161,7 +161,7 @@ export const DEMO_TRACKER: Tracker = {
     application('d-5', 'Associate SRE', 'Sample Systems', 'shortlisted'),
     application('d-6', 'Customer Success Engineer', 'Example Cloud', 'shortlisted'),
     application('d-7', 'Cloud Support Engineer', 'Sample Systems', 'applied'),
-    application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'applied'),
+    application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'interviewing'),
   ],
 };
 

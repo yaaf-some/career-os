@@ -76,10 +76,46 @@ export function buildBriefing(today: Today, tracker: Tracker, now: Date = new Da
   return { lines, total: openings + toSend.length + due.length };
 }
 
-/** "Three things today." The headline's words, the last of which takes the accent. */
-export function headline(total: number): { lead: string; accent: string } {
-  if (total === 0) return { lead: 'All', accent: 'clear.' };
-  return { lead: cap(`${countWord(total)} ${plural(total, 'thing', 'things')}`), accent: 'today.' };
+/** Late at night the report goes still: nothing is urgent between ten in the evening and five in the morning. */
+const isNight = (hour: number) => hour >= 22 || hour < 5;
+
+/** "morning", "afternoon", "evening" or "night", for the line above the tide report. */
+export function dayPart(hour: number): string {
+  if (isNight(hour)) return 'night';
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'afternoon';
+  return 'evening';
+}
+
+/**
+ * The tide report's headline (ADR-029): how the water feels, then how much needs the owner. It
+ * never raises its voice: a heavy day is "busy", and late at night everything can wait.
+ */
+export function tide(total: number, hour: number): { say: string; sub: string } {
+  const things = `${countWord(total)} ${plural(total, 'thing', 'things')}`;
+  if (isNight(hour)) return { say: 'Still water.', sub: total === 0 ? 'Nothing that needs you tonight.' : `${cap(things)} can wait for the morning.` };
+  if (total === 0) return { say: 'Still water.', sub: 'Nothing needs you today.' };
+  return { say: total > 6 ? 'Busy water.' : 'Calm water.', sub: `${cap(things)} today.` };
+}
+
+/** Stages that mean someone wrote back: these wash up on the shore. */
+export const SHORE_STAGES = ['recruiter', 'interviewing', 'offer'] as const;
+type ShoreStage = (typeof SHORE_STAGES)[number];
+export const onShore = (stage: string | null): stage is ShoreStage => (SHORE_STAGES as readonly string[]).includes(stage ?? '');
+
+const SHORE_WORDS: Record<ShoreStage, (company: string) => string> = {
+  recruiter: (c) => `${c} wrote back`,
+  interviewing: (c) => `Interviewing with ${c}`,
+  offer: (c) => `An offer from ${c}`,
+};
+
+/** One line for each application where someone is talking to the owner, newest first, at most `max`. */
+export function shoreLines(entries: Tracker['entries'], max = 2): string[] {
+  return entries
+    .flatMap((e) => (onShore(e.stage) ? [{ at: e.lastActivityAt, line: SHORE_WORDS[e.stage](e.company) }] : []))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, max)
+    .map((s) => s.line);
 }
 
 /** "about a minute" or "about 3 minutes", at half a minute a thing. */

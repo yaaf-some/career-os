@@ -1,17 +1,22 @@
 import { useState, type CSSProperties } from 'react';
-import { useToday, useTracker } from '@/api/api';
+import { useJobs, useReach, useToday, useTracker } from '@/api/api';
 import { Link } from '@tanstack/react-router';
 import { AddJobSheet } from './AddJob';
-import { buildBriefing, headline, timeEstimate } from './briefing';
+import { DEFAULT_FLOOR, SHALLOWS } from './anchors';
+import { buildBoard, zones } from './board';
+import { buildBriefing, countWord, dayPart, shoreLines, tide, timeEstimate } from './briefing';
 import { buildQueue } from './queue';
 import { doneToday } from './dayCount';
-import { Ring } from './Ring';
 import { YourWeek } from './YourWeek';
 import { ScreenHead } from './Shell';
+import { Waterline } from './Waterline';
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * Home: what needs the owner today, a few lines each with the thing itself. Nothing is
- * shown that the API did not return; replies and the agenda wait for mail and calendar.
+ * Home as a tide report (ADR-029): one sentence on the water, what is on the shore (someone
+ * wrote back), what floats above the owner's line today, and the line itself with the week
+ * under it. Nothing is shown that the API did not return.
  */
 /**
  * Something shared to the app: `/?add=1&url=…&text=…&title=…`, from the share sheet (Android and
@@ -47,6 +52,8 @@ function AddFound() {
 export function TodayPage() {
   const today = useToday();
   const tracker = useTracker();
+  const jobs = useJobs();
+  const reach = useReach();
 
   if (today.isPending || tracker.isPending) {
     return (
@@ -81,36 +88,80 @@ export function TodayPage() {
     );
   }
 
-  const briefing = buildBriefing(today.data, tracker.data);
-  const title = headline(briefing.total);
+  const now = new Date();
+  const hour = now.getHours();
+  const briefing = buildBriefing(today.data, tracker.data, now);
+  const words = tide(briefing.total, hour);
+  const floor = reach.data?.floor ?? DEFAULT_FLOOR;
+  // The openings that float: scored at or over the owner's line, the best three.
+  const afloat = today.data.openings
+    .filter((o): o is typeof o & { matchScore: number } => o.matchScore !== null && o.matchScore >= floor)
+    .sort((a, b) => b.matchScore - a.matchScore)
+    .slice(0, 3);
+  const rest = Math.max(today.data.openingsTotal, today.data.openings.length) - afloat.length;
+  const shore = shoreLines(tracker.data.entries);
+  const shallows = jobs.data ? zones(buildBoard(jobs.data.jobs).needs, floor, SHALLOWS).shallows.length : 0;
   const batch = buildQueue(today.data, tracker.data).length;
   const done = doneToday();
 
   return (
-    <main className="screen">
-      <ScreenHead>
-        {title.lead} <em>{title.accent}</em>
+    <main className="screen tide-report">
+      <ScreenHead when={`${now.toLocaleDateString('en-GB', { weekday: 'long' })} ${dayPart(hour)}`}>
+        {words.say} <span className="say-sub">{words.sub}</span>
       </ScreenHead>
-      <Ring done={done} left={batch} />
+      {shore.length > 0 && (
+        <ul className="shore" aria-label="On the shore">
+          {shore.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {/* The dive: the one act the report invites, on the first screen. */}
       {batch > 0 && (
         <Link to="/session" className="btn go wide act start">
-          {done > 0 ? 'Keep going' : 'Start'} <span className="est">{timeEstimate(batch)}</span>
+          {done > 0 ? 'Keep going' : 'Start'} <span className="est">{done > 0 ? `${done} done, ${timeEstimate(batch)} left` : timeEstimate(batch)}</span>
         </Link>
       )}
-      {briefing.total === 0 ? (
-        <p className="quiet">Nothing needs you today. Tomorrow starts fresh.</p>
-      ) : (
+      {briefing.total > 0 && (
         <ul className="news">
           {briefing.lines.map((line, i) => (
             <li key={line.kind} style={{ '--n': i } as CSSProperties}>
               <p className="t">{line.title}</p>
-              <p className="s">{line.detail}</p>
+              {line.kind === 'decide' && afloat.length > 0 ? (
+                <>
+                  <ul className="afloat" aria-label="Above your line">
+                    {afloat.map((o) => (
+                      <li key={o.id}>
+                        <span className="what">
+                          <b>{o.title}</b>
+                          <span>{o.company}</span>
+                        </span>
+                        <span className="gauge">
+                          <span className="vh">match </span>
+                          {Math.round(o.matchScore)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {rest > 0 && <p className="s">And {rest} more in your search.</p>}
+                </>
+              ) : (
+                <p className="s">{line.detail}</p>
+              )}
             </li>
           ))}
         </ul>
       )}
       <AddFound />
-      <YourWeek />
+      <div className="water">
+        <Waterline floor={floor} />
+        {shallows > 0 && (
+          <Link to="/search" className="drift">
+            {cap(countWord(shallows))} {shallows === 1 ? 'job sits' : 'jobs sit'} in the shallows, just under your line
+          </Link>
+        )}
+        <YourWeek />
+      </div>
     </main>
   );
 }

@@ -44,7 +44,7 @@ describe('buildWeek', () => {
 describe('Your week on Today', () => {
   it('stays away while nothing happened this week', async () => {
     await openApp('/', { today: EMPTY_TODAY });
-    await screen.findByText('Nothing needs you today. Tomorrow starts fresh.');
+    await screen.findByRole('separator', { name: /Your line/ });
     expect(screen.queryByRole('button', { name: /Your week/ })).toBeNull();
   });
 

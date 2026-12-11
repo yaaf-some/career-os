@@ -38,7 +38,7 @@ describe('starting', () => {
 
   it('Today has no Start when nothing waits', async () => {
     await openApp('/');
-    await screen.findByText('Nothing needs you today. Tomorrow starts fresh.');
+    await screen.findByRole('separator', { name: /Your line/ });
     expect(screen.queryByRole('link', { name: /Start/ })).toBeNull();
   });
 });
@@ -69,7 +69,7 @@ describe('decide', () => {
     await screen.findByText('That was everything');
     expect((await title()).textContent).toBe('All clear.');
     expect(triage).toHaveBeenCalledTimes(1);
-    // Later moves past without clearing anything, so only Pursue counts toward the ring.
+    // Later moves past without clearing anything, so only Pursue counts as done today.
     expect(doneToday()).toBe(1);
   });
 

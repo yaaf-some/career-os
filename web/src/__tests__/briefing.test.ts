@@ -1,6 +1,6 @@
 /** The briefing's logic: what needs the owner, in plain words, from what the API returned. */
 import { describe, expect, it } from 'vitest';
-import { buildBriefing, countWord, headline, timeEstimate } from '@/app/briefing';
+import { buildBriefing, countWord, dayPart, shoreLines, tide, timeEstimate } from '@/app/briefing';
 import { application as entry, EMPTY_TODAY, EMPTY_TRACKER, opening as job } from './harness';
 
 const NOW = new Date('2026-12-09T10:00:00Z');
@@ -95,11 +95,29 @@ describe('headline and time', () => {
     expect(countWord(12)).toBe('12');
   });
 
-  it('puts the accent on the last word', () => {
-    expect(headline(0)).toEqual({ lead: 'All', accent: 'clear.' });
-    expect(headline(1)).toEqual({ lead: 'One thing', accent: 'today.' });
-    expect(headline(3)).toEqual({ lead: 'Three things', accent: 'today.' });
-    expect(headline(12)).toEqual({ lead: '12 things', accent: 'today.' });
+  it('reads the water calmly: still when empty, busy past six, never louder', () => {
+    expect(tide(0, 9)).toEqual({ say: 'Still water.', sub: 'Nothing needs you today.' });
+    expect(tide(1, 9)).toEqual({ say: 'Calm water.', sub: 'One thing today.' });
+    expect(tide(3, 14)).toEqual({ say: 'Calm water.', sub: 'Three things today.' });
+    expect(tide(12, 18)).toEqual({ say: 'Busy water.', sub: '12 things today.' });
+  });
+
+  it('goes still late at night, whatever is waiting', () => {
+    expect(tide(0, 23)).toEqual({ say: 'Still water.', sub: 'Nothing that needs you tonight.' });
+    expect(tide(3, 2)).toEqual({ say: 'Still water.', sub: 'Three things can wait for the morning.' });
+    expect([4, 5, 12, 17, 21, 22].map(dayPart)).toEqual(['night', 'morning', 'afternoon', 'evening', 'evening', 'night']);
+  });
+
+  it('washes up the newest replies first, two at most, and nothing that only waits', () => {
+    const entries = [
+      entry({ jobId: '1', stage: 'applied', company: 'Fixture Labs' }),
+      entry({ jobId: '2', stage: 'recruiter', company: 'Sample Systems', lastActivityAt: '2026-12-07T08:00:00Z' }),
+      entry({ jobId: '3', stage: 'interviewing', company: 'Mock Networks', lastActivityAt: '2026-12-09T08:00:00Z' }),
+      entry({ jobId: '4', stage: 'offer', company: 'Demo Data', lastActivityAt: '2026-12-01T08:00:00Z' }),
+    ];
+    expect(shoreLines(entries)).toEqual(['Interviewing with Mock Networks', 'Sample Systems wrote back']);
+    expect(shoreLines(entries, 3)[2]).toBe('An offer from Demo Data');
+    expect(shoreLines([entry({ stage: 'shortlisted' })])).toEqual([]);
   });
 
   it('estimates half a minute a thing, never under a minute', () => {

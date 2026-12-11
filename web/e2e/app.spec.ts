@@ -3,10 +3,11 @@ import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures
 test.describe('Today', () => {
   test('shows the briefing and fits the screen', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
+    // The tide report: how the water is (still late at night, whatever waits), then how much needs the owner.
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(/water\. .*things (today|can wait)/);
     await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
-    await expect(page.getByRole('img', { name: /done today/ })).toBeVisible();
-    // The ring and Start both sit on the first screen, Start inside the viewport, clear of the bottom bar.
+    await expect(page.getByRole('separator', { name: /Your line/ })).toBeAttached();
+    // Start sits on the first screen, inside the viewport, clear of the bottom bar.
     const start = await page.getByRole('link', { name: /Start/ }).boundingBox();
     const nav = await page.locator('.nav').boundingBox();
     expect(start && nav && start.y + start.height).toBeLessThanOrEqual(nav?.y ?? 0);

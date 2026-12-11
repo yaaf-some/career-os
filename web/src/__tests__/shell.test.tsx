@@ -15,7 +15,7 @@ afterEach(() => {
 describe('shell', () => {
   it('is the app at /, with its own root', async () => {
     await open('/');
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'All clear.');
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toMatch(/^Still water\./);
     expect(document.querySelector('.app')).not.toBeNull();
   });
 

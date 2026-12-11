@@ -3,7 +3,7 @@ import { useJobs, useReach, type Job } from '@/api/api';
 import { AddJobSheet } from './AddJob';
 import { anchorsFor, DEFAULT_FLOOR, SHALLOWS, skillName } from './anchors';
 import { buildBoard, host, matchMark, zones, type BoardRow } from './board';
-import { countWord } from './briefing';
+import { countWord, onShore } from './briefing';
 import { RowSheet } from './RowSheet';
 import { ScreenHead } from './Shell';
 import { AnchorList, Waterline } from './Waterline';
@@ -72,6 +72,9 @@ export function SearchPage() {
   }
 
   const board = buildBoard(jobs.data.jobs);
+  // Someone wrote back: these wash up on the shore, warm and first. The rest of what was sent is out at sea.
+  const shore = board.waiting.filter(({ job }) => onShore(job.stage));
+  const atSea = board.waiting.filter(({ job }) => !onShore(job.stage));
   const count = jobs.data.jobs.length;
   const floor = reach.data?.floor ?? DEFAULT_FLOOR;
   const water = zones(board.needs, floor, SHALLOWS);
@@ -108,8 +111,9 @@ export function SearchPage() {
       ) : (
         <>
           <p className="sub">{tide(count, water.surface.length, water.shallows.length, unread)}</p>
-          <Group title="Surface" rows={water.surface} lead {...rowProps} />
-          <Group title="Out at sea" rows={board.waiting} {...rowProps} />
+          <Group title="On the shore" rows={shore} kind="shore" {...rowProps} />
+          <Group title="Surface" rows={water.surface} kind="lead" {...rowProps} />
+          <Group title="Out at sea" rows={atSea} {...rowProps} />
           {below > 0 && (
             <div className="water">
               <Waterline floor={floor} />
@@ -169,10 +173,10 @@ function ClosedRows({ rows, ...props }: { rows: BoardRow[] } & RowProps) {
   );
 }
 
-function Group({ title, rows, lead = false, ...props }: { title: string; rows: BoardRow[]; lead?: boolean } & RowProps) {
+function Group({ title, rows, kind, ...props }: { title: string; rows: BoardRow[]; kind?: 'lead' | 'shore' } & RowProps) {
   if (rows.length === 0) return null;
   return (
-    <section className={lead ? 'group lead' : 'group'} aria-label={title}>
+    <section className={kind ? `group ${kind}` : 'group'} aria-label={title}>
       <h2>
         <span>{title}</span> <span className="n">{rows.length}</span>
       </h2>

@@ -40,14 +40,16 @@ dialog { padding: 0; }
 
 /* Colour tokens at :root; the accent mapping below stays on .app because `--accent` does. */
 :root {
-  --ground: oklch(0.99 0.003 250);
-  --ink: oklch(0.18 0.02 260);
-  --soft: oklch(0.45 0.02 260);
-  --line: oklch(0.89 0.008 250);
-  --wash: oklch(0.95 0.006 250);
-  --white: oklch(0.995 0.003 250);
-  --edge-line: oklch(0.82 0.01 250);
-  --scrim: oklch(0.18 0.02 260 / 0.4);
+  /* The air over the water (ADR-029): a pale sea-glass ground and a deep teal ink, so the light screens
+     and the water under the owner's line read as one place. */
+  --ground: oklch(0.955 0.013 172);
+  --ink: oklch(0.266 0.038 215);
+  --soft: oklch(0.44 0.041 209);
+  --line: oklch(0.874 0.028 180);
+  --wash: oklch(0.925 0.021 178);
+  --white: oklch(0.99 0.004 170);
+  --edge-line: oklch(0.81 0.036 181);
+  --scrim: oklch(0.2 0.04 215 / 0.45);
 
   /* The palette: fill, the ink that sits on it, a text tone that reads on the
      ground, and a tint. */
@@ -132,32 +134,50 @@ dialog { padding: 0; }
   /* Screens */
   .screen { max-width: 34rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 1rem) var(--edge) calc(7.5rem + env(safe-area-inset-bottom)); }
   .top { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; color: var(--soft); font-size: 0.9375rem; }
-  .big { font: 800 3.1rem/0.95 var(--font-display); letter-spacing: -0.045em; margin-top: 0.9rem; }
+  /* Every screen's title is read off the same gauge as the scores: condensed, upright, a little tall. */
+  .big { font: 700 3.1rem/0.95 var(--font-gauge); letter-spacing: -0.01em; margin-top: 0.9rem; }
   .big em { font-style: normal; color: var(--accent-text); }
   .sub { color: var(--soft); margin-top: 0.6rem; }
 
-  /* The briefing: a few lines, each with a small accent square; they rise in on open. */
-  .news { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
-  .news li {
-    display: grid; grid-template-columns: 0.75rem 1fr; column-gap: 0.75rem;
-    animation: rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms);
+  /* Today as a tide report: a pale sky over the water, one sentence on how it is, the rest quieter. */
+  .tide-report { background: linear-gradient(var(--white), var(--ground) 14rem) no-repeat; }
+  .say-sub { display: block; margin-top: 0.35rem; font-weight: 500; font-size: 0.62em; line-height: 1.05; color: var(--soft); }
+
+  /* On the shore: someone wrote back. The one warm thing above the water, a strip of tide on the sand. */
+  .shore { display: grid; gap: 0.5rem; margin-top: 1.5rem; }
+  .shore li {
+    display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: 12px;
+    background: color-mix(in srgb, var(--tide) 22%, var(--white)); color: var(--tide-ink); font-weight: 700;
+    box-shadow: inset 3px 0 0 var(--tide);
   }
-  .news li > * { grid-column: 2; }
-  .news li::before { grid-column: 1; grid-row: 1 / span 2; content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--accent); margin-top: 0.4rem; }
-  .news .t { font-weight: 700; }
-  .news .s { font-size: 0.9375rem; color: var(--soft); }
+
+  /* The briefing: what needs the owner, a few lines that rise in on open. */
+  .news { margin-top: 1.75rem; display: grid; gap: 1.25rem; }
+  .news > li { animation: rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms); }
+  .news .t { font: 700 1.25rem/1.2 var(--font-gauge); }
+  .news .s { font-size: 0.9375rem; color: var(--soft); margin-top: 0.15rem; }
   .quiet { margin-top: 1.75rem; color: var(--soft); }
 
-  /* Today's ring: a segment per thing in the round, filled with the accent as each is cleared. */
-  .ring { position: relative; width: min(13rem, 56vw); aspect-ratio: 1; margin: 1.25rem auto 0; }
-  .ring svg { width: 100%; height: 100%; }
-  .ring circle { fill: none; stroke-width: 22; transition: stroke 320ms ease-out; }
-  .ring circle.off { stroke: var(--accent-tint); }
-  .ring circle.on { stroke: var(--accent); animation: fill-in 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 60ms + 120ms); }
-  .ring figcaption { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; }
-  .ring-n { font: 800 3.5rem/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-  .ring-l { font-size: 0.9375rem; color: var(--soft); }
-  .ring[data-all-done] .ring-n { color: var(--accent-text); }
+  /* The openings that float over the line: white cards riding the surface, each a little further out. */
+  .afloat { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
+  .afloat li {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-radius: 14px;
+    background: var(--white); box-shadow: 0 10px 18px -14px var(--ink), inset 0 0 0 1px var(--line);
+  }
+  .afloat li:nth-child(2) { margin-left: 1rem; }
+  .afloat li:nth-child(3) { margin-left: 2rem; }
+  .afloat .what { display: grid; min-width: 0; }
+  .afloat .what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .afloat .what span { font-size: 0.9375rem; color: var(--soft); }
+  .gauge { font: 700 1.6rem/1 var(--font-gauge); font-variant-numeric: tabular-nums; }
+
+  /* Under the line on Today: what drifts just below, then the week, deeper and quieter. */
+  .tide-report .water { margin-top: 2.25rem; }
+  .drift {
+    display: flex; align-items: center; min-height: 2.75rem; margin-top: 1.25rem; padding: 0.6rem 0.9rem; border-radius: 12px;
+    background: color-mix(in srgb, var(--abyss) 45%, transparent); box-shadow: inset 0 0 0 1px var(--line);
+    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px;
+  }
 
   /* Your week: a quiet row on Today, and its recap in a sheet. Resets Monday; no streaks. */
   .week-row {
@@ -214,6 +234,14 @@ dialog { padding: 0; }
   .r-match.muted { font-size: 0.8125rem; font-weight: 700; color: var(--soft); }
   .r-tag { flex-shrink: 0; font-size: 0.875rem; font-weight: 700; color: var(--soft); white-space: nowrap; }
   .group.lead .r-tag { color: var(--accent-text); }
+  /* On the shore: someone wrote back, so these rows sit on warm sand at the very top. */
+  .group.shore .rows { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
+  .group.shore .rows li { border: 0; }
+  .group.shore .row {
+    margin: 0; padding: 0.6rem 0.9rem; background: color-mix(in srgb, var(--tide) 22%, var(--white)); color: var(--tide-ink);
+    box-shadow: inset 3px 0 0 var(--tide);
+  }
+  .group.shore :is(.r-s, .r-tag, .r-match) { color: var(--tide-ink); }
   .fold { margin-top: 2rem; }
   .fold summary { list-style: none; min-height: 2.75rem; cursor: pointer; align-items: center; }
   .fold summary::-webkit-details-marker { display: none; }
@@ -231,11 +259,14 @@ dialog { padding: 0; }
 
   /* Below the line the screen turns to water, edge to edge and down to the bottom, and its tokens
      turn to foam so every row, fold and button inside reads on it unchanged. */
-  .water {
+  .water, .session {
     --ground: var(--deep); --edge-line: color-mix(in srgb, var(--foam) 30%, var(--deep));
     --ink: var(--foam); --soft: var(--foam-soft); --line: color-mix(in srgb, var(--foam) 18%, transparent);
     --wash: color-mix(in srgb, var(--foam) 8%, transparent); --accent-tint: color-mix(in srgb, var(--foam) 12%, transparent);
-    --accent-text: var(--tide); --accent-deep: color-mix(in srgb, var(--tide) 60%, var(--abyss));
+    --accent-text: var(--tide);
+  }
+  .water {
+    --accent-deep: color-mix(in srgb, var(--tide) 60%, var(--abyss));
     position: relative; margin-top: 2.5rem; padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
     margin-bottom: calc(-7.5rem - env(safe-area-inset-bottom));
     color: var(--ink);
@@ -270,9 +301,14 @@ dialog { padding: 0; }
   .btn.start { justify-content: space-between; margin-top: 2rem; }
   .start .est { font-weight: 700; font-size: 0.9375rem; opacity: 0.85; }
 
-  /* The session: one card at a time, the actions docked at the thumb. The bottom bar steps aside. */
+  /* The session is the dive: one card at a time, under the water, the actions docked at the thumb.
+     The bottom bar steps aside, and the whole screen goes deep (ADR-029). */
+  &:has(.session) { background: var(--deep) linear-gradient(var(--deep), var(--abyss)) fixed; }
   &:has(.session) .nav { display: none; }
-  .session { max-width: 34rem; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 0.75rem) var(--edge) calc(1rem + env(safe-area-inset-bottom)); }
+  .session { max-width: 34rem; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 0.75rem) var(--edge) calc(1rem + env(safe-area-inset-bottom)); color: var(--ink); }
+  .session .card h1 { font-family: var(--font-gauge); font-weight: 700; letter-spacing: -0.005em; }
+  .session .score b { font-family: var(--font-gauge); font-weight: 700; letter-spacing: 0; }
+  .session .dock { background: var(--abyss); }
   .bar-top { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
   .bar-top .link { flex-shrink: 0; }
   .prog { flex: 1; display: flex; gap: 4px; }
@@ -415,9 +451,6 @@ dialog { padding: 0; }
 @keyframes flood {
   from { clip-path: circle(0 at 50% 92%); }
   to { clip-path: circle(150% at 50% 92%); }
-}
-@keyframes fill-in {
-  from { stroke: var(--accent-tint); }
 }
 @keyframes burst {
   0% { opacity: 1; transform: rotate(var(--r)) translate(0); }

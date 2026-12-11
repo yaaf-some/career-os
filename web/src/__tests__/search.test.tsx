@@ -42,9 +42,15 @@ describe('search board', () => {
         job({ id: 'c', title: 'Support Engineer', triageStatus: 'shortlisted', stage: 'applied' }),
         job({ id: 'd', title: 'Staff Architect', triageStatus: 'skipped' }),
         job({ id: 'e', title: 'Principal SRE', triageStatus: 'skipped' }),
+        job({ id: 'f', title: 'DevOps Engineer', company: 'Mock Networks', triageStatus: 'shortlisted', stage: 'recruiter' }),
       ),
     });
-    expect(await screen.findByText('5 jobs. One above your line. 1 waiting to be read and scored.')).toBeTruthy();
+    expect(await screen.findByText('6 jobs. One above your line. 1 waiting to be read and scored.')).toBeTruthy();
+
+    // Someone wrote back: on the shore, first, and not out at sea.
+    const shore = screen.getByRole('region', { name: 'On the shore' });
+    expect(within(shore).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent)).toEqual(['DevOps Engineer']);
+    expect(document.querySelector('.group')?.getAttribute('aria-label')).toBe('On the shore');
 
     const surface = screen.getByRole('region', { name: 'Surface' });
     expect(within(surface).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
@@ -56,6 +62,7 @@ describe('search board', () => {
     ]);
     const atSea = screen.getByRole('region', { name: 'Out at sea' });
     expect(within(atSea).getByText('Applied')).toBeTruthy();
+    expect(within(atSea).queryByText('Recruiter')).toBeNull();
     expect(screen.getByRole('separator', { name: 'Your line: a 65 match' })).toBeTruthy();
 
     const closed = screen.getByText('Seabed').closest('details')!;

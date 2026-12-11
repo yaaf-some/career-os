@@ -38,10 +38,10 @@ export function Shell() {
   );
 }
 
-/** The date line, the You link and the big title that every screen starts with. */
-export function ScreenHead({ children }: { children: ReactNode }) {
+/** The date line (or `when`, said instead), the You link and the big title that every screen starts with. */
+export function ScreenHead({ children, when }: { children: ReactNode; when?: string }) {
   const { openYou } = useShell();
-  const date = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = when ?? new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <>
       <div className="top">
