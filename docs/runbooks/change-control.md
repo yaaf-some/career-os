@@ -49,7 +49,7 @@ This is the honest limit of the setup today: an agent that ignored its rules and
 
 ### Giving agents their own identity (next step)
 
-Make agents commit and open PRs as a separate GitHub identity (a GitHub App or a machine user with write access and no admin). Then: the owner can approve their high-risk PRs normally, the ruleset's bypass list (repository admin only) excludes them, and the merge history shows which changes a human made. Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner.
+Have agents open PRs as a separate GitHub identity, so the owner can approve their high-risk PRs normally and the PR list shows which changes an agent started. The proposal, with the owner's steps to create the GitHub App, is ADR-030 (`docs/adr/ADR-030-agent-github-identity.md`). Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner.
 
 ## Approving a release
 
