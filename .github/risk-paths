@@ -1,0 +1,33 @@
+# High-risk paths (docs/runbooks/change-control.md). A change to any of them waits for the
+# owner: GitHub's ruleset asks for a code owner review, the Risk Gate check stays red until
+# the owner approves, the release asks for production-approval before Deploy, and the
+# agents' Edit/Write guard asks first. One glob per line; * also matches across '/'.
+
+# Who gets in, and what a caller may do
+worker/src/access.ts
+worker/src/env.ts
+worker/src/security.ts
+worker/src/csrf.ts
+worker/src/app.ts
+
+# What external text is allowed to do (docs/trust.md §2)
+worker/src/guard/*
+docs/trust.md
+
+# The database and the Worker's own configuration
+worker/migrations/*
+worker/wrangler.jsonc
+
+# Dependencies (supply chain)
+*package.json
+*package-lock.json
+
+# How code reaches production
+.github/*
+infra/*
+
+# What agents are allowed to do
+.claude/*
+AGENTS.md
+CLAUDE.md
+*/AGENTS.md
