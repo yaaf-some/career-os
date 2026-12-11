@@ -12,7 +12,7 @@ What the session itself signs in as is set by the owner's GitHub connection in C
 
 | | A. GitHub App, PRs opened from CI (recommended) | B. Machine user with a fine-grained token | C. Leave it |
 |---|---|---|---|
-| PR author | `career-os-agent[bot]` | a second GitHub account | the owner |
+| PR author | `career-os-agent-ys[bot]` | a second GitHub account | the owner |
 | Owner can approve high-risk agent PRs | yes | yes | no, bypass every time |
 | Credential | App private key, only in a GitHub environment; each run mints a token that lasts 1 hour | a long-lived personal token | none new |
 | What a leak allows | open PRs in this repository, nothing else (no push, no merge, no secrets) | whatever the token's scopes allow, until revoked | n/a |
@@ -30,10 +30,10 @@ A is recommended: no second account, short-lived tokens, and a key the session n
 
 ## What is built, and what is left
 - Built here: `.github/workflows/agent-pr.yml`; `AGENTS.md` rule 4 and `docs/runbooks/cloud-sessions.md` (agents open PRs through Agent PR); `docs/runbooks/change-control.md`.
-- Built in the weekly metrics PR: the App's PRs count as agent PRs (a `[bot]` author otherwise counts as Dependabot and is left out). The login is the repository variable `AGENT_LOGIN`, default `career-os-agent[bot]`.
+- Built in the weekly metrics PR: the App's PRs count as agent PRs (a `[bot]` author otherwise counts as Dependabot and is left out). The login is the repository variable `AGENT_LOGIN`, default `career-os-agent-ys[bot]` (the App was created as `career-os-agent-ys`).
 - Built in the credential inventory PR: the key in `.github/credentials.json` and `docs/runbooks/secrets.md`, with a yearly rotation date (2027-12-11). App keys do not expire on their own, and the weekly Credentials check cannot read GitHub, so the date is the one recorded.
 
-**Verify (drill):** from a session, open a docs-only PR and a high-risk PR through Agent PR. Both show `career-os-agent[bot]` as author and run CI. Risk Gate passes the first, waits on the second, and passes it after the owner approves.
+**Verify (drill):** from a session, open a docs-only PR and a high-risk PR through Agent PR. Both show `career-os-agent-ys[bot]` as author and run CI. Risk Gate passes the first, waits on the second, and passes it after the owner approves.
 
 ## Owner steps (once)
 Preconditions: signed in to GitHub as the repository owner, with `gh` in a terminal.
