@@ -17,6 +17,7 @@ import { cv } from './routes/cv';
 import { tailor } from './routes/tailor';
 import { today } from './routes/today';
 import { tracker } from './routes/tracker';
+import { audit } from './routes/audit';
 import { usage } from './routes/usage';
 import { week } from './routes/week';
 import { securityHeaders } from './security';
@@ -80,6 +81,7 @@ export function createApp(options: AppOptions = {}) {
   api.route('/', runs);
   api.route('/', extract);
   api.route('/', usage);
+  api.route('/', audit);
   api.route('/', week);
   api.route('/', fit);
   api.route('/', facts);

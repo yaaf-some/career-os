@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { AUDIT_CRON, runAuditExport } from './audit/export';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
 import { runExtraction } from './extract/run';
@@ -50,6 +51,12 @@ export default {
     // The mail tick has its own Cron, so its D1 queries never share the discovery tick's budget.
     if (event.cron === MAIL_CRON) {
       ctx.waitUntil(runMailTick(env, new Date(event.scheduledTime)).catch(logTickFailed('mail')));
+      return;
+    }
+    // The audit export has its own Cron too, and is not paused by the free-plan meter: it is two
+    // R2 calls a day, and a gap in the chain would be worse than the cost.
+    if (event.cron === AUDIT_CRON) {
+      ctx.waitUntil(runAuditExport(env, new Date(event.scheduledTime)).catch(logTickFailed('audit_export')));
       return;
     }
     const allowed = backgroundAllowed(env, new Date(event.scheduledTime));

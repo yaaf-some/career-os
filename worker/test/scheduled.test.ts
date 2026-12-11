@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   runMailTick: vi.fn(),
   readFreePlan: vi.fn(),
   refreshAccountUsage: vi.fn(),
+  runAuditExport: vi.fn(),
+}));
+vi.mock('../src/audit/export', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/audit/export')>()),
+  runAuditExport: mocks.runAuditExport,
 }));
 vi.mock('../src/usage/freePlan', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/usage/freePlan')>()),
@@ -34,6 +39,7 @@ import { join } from 'node:path';
 import worker from '../src/index';
 import { DAILY_CRON, FREQUENT_CRON } from '../src/discovery';
 import { MAIL_CRON } from '../src/mail/inbound';
+import { AUDIT_CRON } from '../src/audit/export';
 
 type Scheduled = NonNullable<typeof worker.scheduled>;
 
@@ -138,6 +144,27 @@ describe('the scheduled export', () => {
   it('the three cron strings in wrangler.jsonc are the ones the code checks', () => {
     const config = readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8');
     const crons = /"crons":\s*\[([^\]]*)\]/.exec(config)?.[1];
-    expect(JSON.parse(`[${crons}]`)).toEqual([DAILY_CRON, FREQUENT_CRON, MAIL_CRON]);
+    expect(JSON.parse(`[${crons}]`)).toEqual([DAILY_CRON, FREQUENT_CRON, MAIL_CRON, AUDIT_CRON]);
+  });
+
+  it('on the audit cron runs only the audit export, even past 80% of an allowance', async () => {
+    mocks.runAuditExport.mockReset().mockResolvedValue({ exported: [], stoppedFor: null });
+    mocks.readFreePlan.mockResolvedValue([
+      { key: 'd1_rows_written', label: 'Database rows written', limit: 100_000, value: 99_000, source: 'account', percent: 99 },
+    ]);
+    const { settled } = await fire(AUDIT_CRON);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled']);
+    expect(mocks.runAuditExport).toHaveBeenCalledWith(expect.anything(), expect.any(Date));
+    expect(mocks.refreshAccountUsage).not.toHaveBeenCalled();
+    expect(mocks.runDiscoveryTick).not.toHaveBeenCalled();
+    expect(mocks.runExtraction).not.toHaveBeenCalled();
+  });
+
+  it('a failing audit export is logged by name only', async () => {
+    mocks.runAuditExport.mockReset().mockRejectedValue(new Error('r2 said something about a row'));
+    const { settled } = await fire(AUDIT_CRON);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled']);
+    const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(logged).toEqual([JSON.stringify({ event: 'scheduled_task_failed', task: 'audit_export' })]);
   });
 });

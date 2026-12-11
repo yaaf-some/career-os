@@ -36,13 +36,18 @@
   // src/extract/ai.ts; the Worker runs without it (signals only), so the binding is optional.
   "ai": { "binding": "AI" },
 
+  // The daily audit export (src/audit/export.ts). The bucket and its 400-day lock are made by
+  // OpenTofu (infra/audit.tf), which the Release workflow applies before it deploys.
+  "r2_buckets": [{ "binding": "AUDIT_ARCHIVE", "bucket_name": "career-os-audit" }],
+
   "observability": { "enabled": true, "head_sampling_rate": 1 },
 
   // Discovery (ADR-025): a daily enqueue, then one claimed board scan every 15 minutes.
   // The cron strings must match DAILY_CRON and FREQUENT_CRON in worker/src/discovery/index.ts.
   // The third reads job-alert emails (MAIL_CRON in worker/src/mail/inbound.ts), in its own
-  // invocation so it never shares the discovery tick's D1 query budget.
-  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "7,22,37,52 * * * *"] },
+  // invocation so it never shares the discovery tick's D1 query budget. The fourth exports the
+  // day that just closed to the locked audit bucket (AUDIT_CRON in worker/src/audit/export.ts).
+  "triggers": { "crons": ["0 6 * * *", "*/15 * * * *", "7,22,37,52 * * * *", "30 0 * * *"] },
 
   // Secrets (never in this file): ACCESS_TEAM_DOMAIN, ACCESS_AUD, ALLOWED_EMAIL.
   // Set with `wrangler secret put <NAME>`; see docs/runbooks/secrets.md.

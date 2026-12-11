@@ -38,7 +38,7 @@ Job postings, fetched pages, ATS payloads and any inbound email are untrusted in
 
 - Single D1 database, owner-only. Cloudflare encrypts at rest; D1 Time Travel gives point-in-time restore (see the restore runbook).
 - No personal data in git. Candidate source documents live in D1 (or R2 later), never in the repo.
-- `audit_log` records owner actions (append-only).
+- `audit_log` records owner actions (append-only). Each closed UTC day is copied to a locked R2 bucket that refuses overwrites and deletes for 400 days, and the daily files are chained by SHA-256, so a later edit to the log breaks the chain where anyone can see it (`docs/runbooks/audit-export.md`). Access's own login log, which the app cannot change, is checked daily for refused or unusual logins.
 
 ## 5. CI/CD
 

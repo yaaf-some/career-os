@@ -2,6 +2,11 @@
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  /**
+   * The locked bucket the daily audit export writes to (infra/audit.tf, src/audit/export.ts).
+   * Optional in the type so tests and a Worker without the binding skip the export.
+   */
+  AUDIT_ARCHIVE?: R2Bucket;
   ENVIRONMENT: string;
   /** `<team>.cloudflareaccess.com` (secret). */
   ACCESS_TEAM_DOMAIN: string;
