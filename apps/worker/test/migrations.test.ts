@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
 const dir = join(import.meta.dirname, '../migrations');
-const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+const files = readdirSync(dir)
+  .filter((f) => f.endsWith('.sql'))
+  .sort();
 
 function migrated() {
   const db = new DatabaseSync(':memory:');
@@ -19,7 +21,9 @@ describe('D1 migrations', () => {
     // migration number must never be reused once it has shipped.
     const prefixes = files.map((f) => Number(f.slice(0, 4)));
     expect(files.every((f) => /^\d{4}_/.test(f))).toBe(true);
-    prefixes.forEach((n, i) => expect(n).toBeGreaterThan(i === 0 ? 0 : (prefixes[i - 1] as number)));
+    prefixes.forEach((n, i) => {
+      expect(n).toBeGreaterThan(i === 0 ? 0 : (prefixes[i - 1] as number));
+    });
   });
 
   it('apply cleanly to an empty database', () => {
@@ -32,10 +36,18 @@ describe('D1 migrations', () => {
 
   it('enforce constraints and cascades', () => {
     const db = migrated();
-    db.exec("INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j1','k1','https://example.com/1','Acme','Engineer','manual')");
+    db.exec(
+      "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j1','k1','https://example.com/1','Acme','Engineer','manual')",
+    );
     db.exec("INSERT INTO applications (id, job_id) VALUES ('a1','j1')");
-    expect(() => db.exec("INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j2','k1','https://example.com/2','Acme','Eng','manual')")).toThrow();
-    expect(() => db.exec("INSERT INTO applications (id, job_id, stage) VALUES ('a2','j1','bogus')")).toThrow();
+    expect(() =>
+      db.exec(
+        "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j2','k1','https://example.com/2','Acme','Eng','manual')",
+      ),
+    ).toThrow();
+    expect(() =>
+      db.exec("INSERT INTO applications (id, job_id, stage) VALUES ('a2','j1','bogus')"),
+    ).toThrow();
     db.exec("DELETE FROM jobs WHERE id = 'j1'");
     expect(db.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 0 });
   });
@@ -46,7 +58,9 @@ describe('migrating a database that already holds data (the drill, ADR-024 rule 
     const db = new DatabaseSync(':memory:');
     db.exec('PRAGMA foreign_keys = ON');
     db.exec(readFileSync(join(dir, files[0] as string), 'utf8'));
-    db.exec("INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j1','k1','https://example.com/1','Acme','Engineer','manual')");
+    db.exec(
+      "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j1','k1','https://example.com/1','Acme','Engineer','manual')",
+    );
     db.exec("INSERT INTO applications (id, job_id) VALUES ('a1','j1')");
     for (const f of files.slice(1)) db.exec(readFileSync(join(dir, f), 'utf8'));
     expect(db.prepare('SELECT id, title, state, role_family FROM jobs').all()).toEqual([
@@ -57,7 +71,8 @@ describe('migrating a database that already holds data (the drill, ADR-024 rule 
 });
 
 describe('ADR-024 data model', () => {
-  const job = "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j1','k1','https://example.com/1','Acme','Engineer','manual')";
+  const job =
+    "INSERT INTO jobs (id, canonical_key, url, company, title, source_type) VALUES ('j1','k1','https://example.com/1','Acme','Engineer','manual')";
   const cfg = "INSERT INTO config_versions (id, config_hash, body) VALUES ('c1','h1','{}')";
   const fit = (extra: string) =>
     `INSERT INTO fit_results (id, job_id, facts_hash, config_hash, engine_version, verdict, ${extra}`;
@@ -91,7 +106,7 @@ describe('ADR-024 data model', () => {
     db.exec(job);
     db.exec(cfg);
     db.exec(fit("score) VALUES ('r1','j1','f','h1',1,'score',5000)"));
-    expect(() => db.exec("UPDATE fit_results SET score = 9000")).toThrow(/append-only/);
+    expect(() => db.exec('UPDATE fit_results SET score = 9000')).toThrow(/append-only/);
     expect(() => db.exec(fit("score) VALUES ('r2','j1','f','missing',1,'score',5000)"))).toThrow();
   });
 
@@ -108,7 +123,9 @@ describe('ADR-024 data model', () => {
     const db = migrated();
     db.exec(job);
     db.exec(cfg);
-    db.exec("INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES ('j1','runbooks','maintain runbooks',10,1)");
+    db.exec(
+      "INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES ('j1','runbooks','maintain runbooks',10,1)",
+    );
     db.exec(fit("score) VALUES ('r1','j1','f','h1',1,'score',5000)"));
     db.exec("DELETE FROM jobs WHERE id = 'j1'");
     expect(db.prepare('SELECT count(*) AS n FROM job_signals').get()).toEqual({ n: 0 });
@@ -132,8 +149,16 @@ describe('ADR-024 data model', () => {
   it('fact status and kind are constrained', () => {
     const db = migrated();
     db.exec("INSERT INTO facts (id) VALUES ('f1')");
-    expect(() => db.exec("INSERT INTO fact_versions (id, fact_id, version, statement, kind, status) VALUES ('v1','f1',1,'x','lab','maybe')")).toThrow();
-    expect(() => db.exec("INSERT INTO fact_versions (id, fact_id, version, statement, kind, status) VALUES ('v1','f1',1,'x','hobby','verified')")).toThrow();
+    expect(() =>
+      db.exec(
+        "INSERT INTO fact_versions (id, fact_id, version, statement, kind, status) VALUES ('v1','f1',1,'x','lab','maybe')",
+      ),
+    ).toThrow();
+    expect(() =>
+      db.exec(
+        "INSERT INTO fact_versions (id, fact_id, version, statement, kind, status) VALUES ('v1','f1',1,'x','hobby','verified')",
+      ),
+    ).toThrow();
   });
 
   it('open_questions: an answer and its date come together', () => {
@@ -163,22 +188,35 @@ describe('ADR-024 data model', () => {
   it('a source ships disabled, and a forbidden source can never be enabled', () => {
     const db = migrated();
     db.exec("INSERT INTO source_policy (id, provider) VALUES ('s1','example')");
-    expect(db.prepare('SELECT enabled, terms_status, bulk_storage_allowed FROM source_policy').get()).toEqual({
-      enabled: 0,
-      terms_status: 'unclear',
-      bulk_storage_allowed: 0,
-    });
-    expect(() => db.exec("INSERT INTO source_policy (id, provider, enabled, terms_status) VALUES ('s2','other',1,'forbidden')")).toThrow();
+    expect(db.prepare('SELECT enabled, terms_status, bulk_storage_allowed FROM source_policy').get()).toEqual(
+      {
+        enabled: 0,
+        terms_status: 'unclear',
+        bulk_storage_allowed: 0,
+      },
+    );
+    expect(() =>
+      db.exec(
+        "INSERT INTO source_policy (id, provider, enabled, terms_status) VALUES ('s2','other',1,'forbidden')",
+      ),
+    ).toThrow();
     expect(() => db.exec("INSERT INTO source_policy (id, provider) VALUES ('s3','example')")).toThrow();
   });
 
   it('fetch_tasks start queued; usage_daily keeps one row per day and metric', () => {
     const db = migrated();
     db.exec("INSERT INTO fetch_tasks (id, kind) VALUES ('t1','feed')");
-    expect(db.prepare('SELECT state, attempts FROM fetch_tasks').get()).toEqual({ state: 'queued', attempts: 0 });
+    expect(db.prepare('SELECT state, attempts FROM fetch_tasks').get()).toEqual({
+      state: 'queued',
+      attempts: 0,
+    });
     expect(() => db.exec("UPDATE fetch_tasks SET state = 'bogus'")).toThrow();
     db.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09','requests',3)");
-    expect(() => db.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09','requests',4)")).toThrow();
-    expect(() => db.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09','rows',-1)")).toThrow();
+    expect(() =>
+      db.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09','requests',4)"),
+    ).toThrow();
+    expect(() =>
+      db.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09','rows',-1)"),
+    ).toThrow();
   });
 });

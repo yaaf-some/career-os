@@ -41,13 +41,23 @@ export function alertSite(fromAddress: string | null | undefined): AlertSite | n
 }
 
 const MAX_FINDS = 50;
-const BUTTON = /^(view( the)? job|view|apply( now)?|easy apply|see (the )?job|see more|more jobs|see all jobs|save|new|promoted|actively recruiting|be an early applicant)$/i;
+const BUTTON =
+  /^(view( the)? job|view|apply( now)?|easy apply|see (the )?job|see more|more jobs|see all jobs|save|new|promoted|actively recruiting|be an early applicant)$/i;
 
-const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·' };
+const ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+  middot: '·',
+};
 function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, body: string) => {
     if (body.startsWith('#')) {
-      const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      const code =
+        body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     return ENTITIES[body.toLowerCase()] ?? whole;
@@ -79,7 +89,9 @@ export function jobLink(site: AlertSite, href: string): { id: string; url: strin
   }
   if (site === 'indeed') {
     const m = /[?&](?:jk|vjk)=([0-9a-f]{16})\b/i.exec(s);
-    return m?.[1] ? { id: m[1].toLowerCase(), url: `https://www.indeed.com/viewjob?jk=${m[1].toLowerCase()}` } : null;
+    return m?.[1]
+      ? { id: m[1].toLowerCase(), url: `https://www.indeed.com/viewjob?jk=${m[1].toLowerCase()}` }
+      : null;
   }
   const m = /[?&](?:jobListingId|jl)=(\d{5,20})\b/i.exec(s);
   return m?.[1] ? { id: m[1], url: `https://www.glassdoor.com/job-listing/j?jl=${m[1]}` } : null;
@@ -110,7 +122,12 @@ function anchors(html: string): Anchor[] {
   const out: Anchor[] = [];
   const re = /<a\b[^>]*?\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi;
   for (let m = re.exec(html); m !== null; m = re.exec(html)) {
-    out.push({ start: m.index, end: m.index + m[0].length, href: m[2] ?? '', text: toLines(m[3] ?? '').join(' ') });
+    out.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      href: m[2] ?? '',
+      text: toLines(m[3] ?? '').join(' '),
+    });
   }
   return out;
 }

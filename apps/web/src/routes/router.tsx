@@ -41,7 +41,11 @@ const worldRoute = createRoute({ getParentRoute: () => shellRoute, path: '/', co
 const todayRoute = createRoute({ getParentRoute: () => shellRoute, path: '/today', component: TodayPage });
 const searchRoute = createRoute({ getParentRoute: () => shellRoute, path: '/search', component: SearchPage });
 /** The session runs inside the shell (accent, You sheet) but hides the bottom bar while it runs. */
-const sessionRoute = createRoute({ getParentRoute: () => shellRoute, path: '/session', component: SessionPage });
+const sessionRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/session',
+  component: SessionPage,
+});
 
 /** The address the app was previewed at before it went live; the owner may have it saved. */
 const previewRoute = createRoute({

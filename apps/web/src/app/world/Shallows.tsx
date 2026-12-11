@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
-import { useFit, type Job, type StripItem } from '@/api/api';
-import { Crab, Defs, Kelp, Shafts, lp, useSvgIds } from './art';
-import { CARD_W, H, NEAR_SLOTS, W, stoneOf, type Slot } from './world';
+import { type Job, type StripItem, useFit } from '@/api/api';
+import { Crab, Defs, Kelp, lp, Shafts, useSvgIds } from './art';
+import { CARD_W, H, NEAR_SLOTS, type Slot, stoneOf, W } from './world';
 
 const SCHOOL = [
   [0, 720],
@@ -23,7 +23,11 @@ const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 function Near({ job, slot, onStone }: { job: Job; slot: Slot; onStone: ShallowsProps['onStone'] }) {
   const fit = useFit(job.id);
   const stone = stoneOf(fit.data);
-  const label = fit.isPending ? 'Reading what holds it' : stone ? `${stone.skill} holds it under` : 'Nothing found holding it';
+  const label = fit.isPending
+    ? 'Reading what holds it'
+    : stone
+      ? `${stone.skill} holds it under`
+      : 'Nothing found holding it';
   return (
     <>
       <div className="w-near" style={{ left: slot.x, top: slot.y, width: CARD_W } as CSSProperties}>
@@ -60,13 +64,31 @@ export function Shallows({ near, total, onStone }: ShallowsProps) {
 
         <g className="lp" style={lp('w-drift', 40, { '--x0': '-120px', '--x1': '520px' }, 0, true)}>
           {SCHOOL.map(([dx, y], i) => (
-            <path key={i} d={SMALL_FISH} transform={`translate(${dx} ${y})`} className="f-ink" opacity={0.4} />
+            <path
+              key={i}
+              d={SMALL_FISH}
+              transform={`translate(${dx} ${y})`}
+              className="f-ink"
+              opacity={0.4}
+            />
           ))}
         </g>
         {[0, 1, 2, 3].map((k) => (
-          <circle key={k} cx={30 + k * 110} cy={800} r={2.2 + (k % 2)} className="s-line lp" strokeWidth={0.8} fill="none" style={lp('w-rise', 7 + k, {}, k * 1.7, true)} />
+          <circle
+            key={k}
+            cx={30 + k * 110}
+            cy={800}
+            r={2.2 + (k % 2)}
+            className="s-line lp"
+            strokeWidth={0.8}
+            fill="none"
+            style={lp('w-rise', 7 + k, {}, k * 1.7, true)}
+          />
         ))}
-        <path d={`M0 ${H - 26} Q120 ${H - 40} 220 ${H - 30} T${W} ${H - 34} L${W} ${H} L0 ${H} Z`} className="f-floor" />
+        <path
+          d={`M0 ${H - 26} Q120 ${H - 40} 220 ${H - 30} T${W} ${H - 34} L${W} ${H} L0 ${H} Z`}
+          className="f-floor"
+        />
         <Crab x={300} y={H - 40} s={0.8} />
 
         {near.map((j, i) => {
@@ -75,8 +97,20 @@ export function Shallows({ near, total, onStone }: ShallowsProps) {
           const y = s.y;
           return (
             <g key={j.id}>
-              <line x1={cx} y1={y + 58} x2={cx} y2={y + 86} className="s-line" strokeWidth={1} opacity={0.7} />
-              <path d={`M${cx - 16} ${y + 98} Q${cx - 14} ${y + 84} ${cx} ${y + 85} Q${cx + 15} ${y + 84} ${cx + 17} ${y + 98} Q${cx} ${y + 104} ${cx - 16} ${y + 98} Z`} className="f-ink" opacity={0.85} />
+              <line
+                x1={cx}
+                y1={y + 58}
+                x2={cx}
+                y2={y + 86}
+                className="s-line"
+                strokeWidth={1}
+                opacity={0.7}
+              />
+              <path
+                d={`M${cx - 16} ${y + 98} Q${cx - 14} ${y + 84} ${cx} ${y + 85} Q${cx + 15} ${y + 84} ${cx + 17} ${y + 98} Q${cx} ${y + 104} ${cx - 16} ${y + 98} Z`}
+                className="f-ink"
+                opacity={0.85}
+              />
             </g>
           );
         })}

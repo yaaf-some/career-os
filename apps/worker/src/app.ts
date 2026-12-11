@@ -4,6 +4,7 @@ import { ACCESS_JWT_HEADER, roleAllows, verifyAccess } from './access';
 import { requireClientHeader } from './csrf';
 import type { AppBindings } from './env';
 import { HttpError } from './lib/http';
+import { cv } from './routes/cv';
 import { extract } from './routes/extract';
 import { facts } from './routes/facts';
 import { fit } from './routes/fit';
@@ -13,7 +14,6 @@ import { operator } from './routes/operator';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
 import { sources } from './routes/sources';
-import { cv } from './routes/cv';
 import { tailor } from './routes/tailor';
 import { today } from './routes/today';
 import { tracker } from './routes/tracker';
@@ -49,7 +49,14 @@ export function createApp(options: AppOptions = {}) {
       return c.json({ error: result.reason }, result.status);
     }
     if (!roleAllows(result.role, c.req.method, c.req.path)) {
-      console.warn(JSON.stringify({ event: 'access_denied', status: 403, reason: 'outside token scope', role: result.role }));
+      console.warn(
+        JSON.stringify({
+          event: 'access_denied',
+          status: 403,
+          reason: 'outside token scope',
+          role: result.role,
+        }),
+      );
       return c.json({ error: 'not allowed for this token', code: 'FORBIDDEN' }, 403);
     }
     c.set('user', result.user);
@@ -57,7 +64,13 @@ export function createApp(options: AppOptions = {}) {
   });
 
   app.get('/healthz', (c) =>
-    c.json({ status: 'ok', service: 'career-os', version: 'workers', environment: c.env.ENVIRONMENT, commit: c.env.GIT_SHA || 'unknown' }),
+    c.json({
+      status: 'ok',
+      service: 'career-os',
+      version: 'workers',
+      environment: c.env.ENVIRONMENT,
+      commit: c.env.GIT_SHA || 'unknown',
+    }),
   );
 
   app.get('/readyz', async (c) => {

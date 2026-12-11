@@ -11,13 +11,14 @@
  *
  * Reading and scoring follow: the caller starts them for this one job.
  */
+
+import type { Fetcher } from '../discovery/client';
 import { auditStatement } from '../lib/audit';
 import { canonicalKey, hostLabel, parsePostingUrl } from '../lib/canonical';
 import { newId, nowIso } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
-import type { Fetcher } from '../discovery/client';
-import { lookOnBoards, type BoardFind } from './boards';
-import { findSameJob, isCertain, type Candidate, type SameJob } from './match';
+import { type BoardFind, lookOnBoards } from './boards';
+import { type Candidate, findSameJob, isCertain, type SameJob } from './match';
 import { cleanJobUrl, viaFromUrl } from './normalize';
 
 export interface IntakeInput {
@@ -44,7 +45,12 @@ export interface IntakeOptions {
 export type IntakeResult =
   | { status: 'invalid'; reason: 'url' | 'empty' }
   /** Already in the search; a missing posting text was filled in. */
-  | { status: 'duplicate'; jobId: string; match: SameJob; descriptionResult: 'saved' | 'kept_existing' | null }
+  | {
+      status: 'duplicate';
+      jobId: string;
+      match: SameJob;
+      descriptionResult: 'saved' | 'kept_existing' | null;
+    }
   /** Close to a job already there: not saved. The owner can add it anyway. */
   | { status: 'possible_duplicate'; jobId: string; match: SameJob }
   /** A feed's posting clearly outside the owner's area: not saved (lib/visibility.ts). */
@@ -68,10 +74,15 @@ export function intakeUrl(raw: string | undefined): URL | null | undefined {
   return url ? cleanJobUrl(url) : undefined;
 }
 
-export async function intakeJob(db: D1Database, input: IntakeInput, opts: IntakeOptions): Promise<IntakeResult> {
+export async function intakeJob(
+  db: D1Database,
+  input: IntakeInput,
+  opts: IntakeOptions,
+): Promise<IntakeResult> {
   const url = intakeUrl(input.url);
   if (url === undefined) return { status: 'invalid', reason: 'url' };
-  const text = input.description !== undefined && input.description.trim() !== '' ? input.description : undefined;
+  const text =
+    input.description !== undefined && input.description.trim() !== '' ? input.description : undefined;
   if (!url && !text && !(input.title && input.company)) return { status: 'invalid', reason: 'empty' };
 
   const cand: Candidate = {
@@ -84,27 +95,46 @@ export async function intakeJob(db: D1Database, input: IntakeInput, opts: Intake
   const now = nowIso();
 
   const same = await findSameJob(db, cand);
-  if (same && isCertain(same)) return { status: 'duplicate', jobId: same.jobId, match: same, descriptionResult: await fillText(db, same.jobId, text, now) };
-  if (same && !(input.addAnyway && opts.sourceType === 'manual')) return { status: 'possible_duplicate', jobId: same.jobId, match: same };
+  if (same && isCertain(same))
+    return {
+      status: 'duplicate',
+      jobId: same.jobId,
+      match: same,
+      descriptionResult: await fillText(db, same.jobId, text, now),
+    };
+  if (same && !(input.addAnyway && opts.sourceType === 'manual'))
+    return { status: 'possible_duplicate', jobId: same.jobId, match: same };
 
-  const lookup = opts.lookOnBoards === false ? { find: null } : await lookOnBoards(db, cand, opts.fetcher, now);
+  const lookup =
+    opts.lookOnBoards === false ? { find: null } : await lookOnBoards(db, cand, opts.fetcher, now);
   const find = lookup.find;
   if (find) {
     // The board's posting may be saved under its own link already.
     const boardKey = canonicalKey(find.posting.url);
-    const there = await db.prepare('SELECT id FROM jobs WHERE canonical_key = ?').bind(boardKey).first<{ id: string }>();
+    const there = await db
+      .prepare('SELECT id FROM jobs WHERE canonical_key = ?')
+      .bind(boardKey)
+      .first<{ id: string }>();
     if (there) {
-      return { status: 'duplicate', jobId: there.id, match: { how: 'ats', jobId: there.id }, descriptionResult: await fillText(db, there.id, text, now) };
+      return {
+        status: 'duplicate',
+        jobId: there.id,
+        match: { how: 'ats', jobId: there.id },
+        descriptionResult: await fillText(db, there.id, text, now),
+      };
     }
   }
 
   const location = find?.posting.location ?? cand.location;
-  if (opts.sourceType === 'discovery' && isExcludedLocation(location)) return { status: 'filtered', reason: 'location' };
+  if (opts.sourceType === 'discovery' && isExcludedLocation(location))
+    return { status: 'filtered', reason: 'location' };
 
   const via = input.via && VIA.test(input.via) ? input.via : viaFromUrl(url);
   const id = newId();
   const saved = savedFields(cand, find, text);
-  const key = saved.url ? canonicalKey(saved.url) : `pasted:${await digest(`${saved.company}\n${saved.title}\n${location ?? ''}`)}`;
+  const key = saved.url
+    ? canonicalKey(saved.url)
+    : `pasted:${await digest(`${saved.company}\n${saved.title}\n${location ?? ''}`)}`;
   const statements: D1PreparedStatement[] = [
     db
       .prepare(
@@ -130,16 +160,21 @@ export async function intakeJob(db: D1Database, input: IntakeInput, opts: Intake
         now,
       ),
     db
-      .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`)
+      .prepare(
+        `INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`,
+      )
       .bind(newId(), id),
   ];
   for (const tag of [via ? `via:${via}` : null, find ? `board:${find.provider}` : null]) {
-    if (tag) statements.push(db.prepare('INSERT OR IGNORE INTO job_tags (job_id, tag) VALUES (?, ?)').bind(id, tag));
+    if (tag)
+      statements.push(db.prepare('INSERT OR IGNORE INTO job_tags (job_id, tag) VALUES (?, ?)').bind(id, tag));
   }
   // The link it came in by, when the board's own link was saved instead.
   if (find && url && canonicalKey(url) !== key) {
     statements.push(
-      db.prepare('INSERT INTO job_notes (id, job_id, body) VALUES (?, ?, ?)').bind(newId(), id, `Also posted at ${url.toString()}`),
+      db
+        .prepare('INSERT INTO job_notes (id, job_id, body) VALUES (?, ?, ?)')
+        .bind(newId(), id, `Also posted at ${url.toString()}`),
     );
   }
   statements.push(
@@ -154,14 +189,30 @@ export async function intakeJob(db: D1Database, input: IntakeInput, opts: Intake
     await db.batch(statements);
   } catch (err) {
     // A scan saved the same link a moment ago: report it rather than fail.
-    const raced = await db.prepare('SELECT id FROM jobs WHERE canonical_key = ?').bind(key).first<{ id: string }>();
-    if (raced) return { status: 'duplicate', jobId: raced.id, match: { how: 'link', jobId: raced.id }, descriptionResult: null };
+    const raced = await db
+      .prepare('SELECT id FROM jobs WHERE canonical_key = ?')
+      .bind(key)
+      .first<{ id: string }>();
+    if (raced)
+      return {
+        status: 'duplicate',
+        jobId: raced.id,
+        match: { how: 'link', jobId: raced.id },
+        descriptionResult: null,
+      };
     throw err;
   }
   return {
     status: 'added',
     jobId: id,
-    foundOn: find ? { provider: find.provider, company: find.company, url: find.posting.url.toString(), text: saved.fromBoard } : null,
+    foundOn: find
+      ? {
+          provider: find.provider,
+          company: find.company,
+          url: find.posting.url.toString(),
+          text: saved.fromBoard,
+        }
+      : null,
     descriptionResult: saved.text !== null ? 'saved' : null,
   };
 }
@@ -180,9 +231,17 @@ function savedFields(cand: Candidate, find: BoardFind | null, text: string | und
 }
 
 /** A duplicate with no posting text takes the text just given; one with text keeps its own. */
-async function fillText(db: D1Database, jobId: string, text: string | undefined, now: string): Promise<'saved' | 'kept_existing' | null> {
+async function fillText(
+  db: D1Database,
+  jobId: string,
+  text: string | undefined,
+  now: string,
+): Promise<'saved' | 'kept_existing' | null> {
   if (text === undefined) return null;
-  const row = await db.prepare('SELECT jd_text FROM jobs WHERE id = ?').bind(jobId).first<{ jd_text: string | null }>();
+  const row = await db
+    .prepare('SELECT jd_text FROM jobs WHERE id = ?')
+    .bind(jobId)
+    .first<{ jd_text: string | null }>();
   if (row?.jd_text && row.jd_text.trim() !== '') return 'kept_existing';
   await db.prepare('UPDATE jobs SET jd_text = ?, updated_at = ? WHERE id = ?').bind(text, now, jobId).run();
   return 'saved';
@@ -190,5 +249,8 @@ async function fillText(db: D1Database, jobId: string, text: string | undefined,
 
 async function digest(s: string): Promise<string> {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.toLowerCase()));
-  return [...new Uint8Array(bytes)].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return [...new Uint8Array(bytes)]
+    .slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
 }

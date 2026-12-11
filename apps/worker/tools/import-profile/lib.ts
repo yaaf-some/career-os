@@ -13,9 +13,9 @@
  */
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { profileConfigSchema, type ProfileConfig } from '../../src/scoring/adapter';
-import { tagsFor } from '../../src/scoring/vocab';
+import { type ProfileConfig, profileConfigSchema } from '../../src/scoring/adapter';
 import type { FactKind, FactStatus } from '../../src/scoring/types';
+import { tagsFor } from '../../src/scoring/vocab';
 
 const list = z.array(z.string());
 const groups = z.record(z.string(), list);
@@ -76,16 +76,27 @@ export function factsFrom(skills: z.infer<typeof skillsSchema>): FactRow[] {
   const add = (text: string, sourceRef: string, kind: FactKind, status: FactStatus, uses: string[]) => {
     const statement = text.trim();
     if (statement === '' || /^note\s*:/i.test(statement)) return;
-    out.push({ id: `skill-${sha(`${sourceRef}\n${statement}`).slice(0, 16)}`, statement, sourceRef, tags: tagsFor(statement), kind, status, uses });
+    out.push({
+      id: `skill-${sha(`${sourceRef}\n${statement}`).slice(0, 16)}`,
+      statement,
+      sourceRef,
+      tags: tagsFor(statement),
+      kind,
+      status,
+      uses,
+    });
   };
   for (const [group, items] of Object.entries(skills.strong_production)) {
-    for (const s of items) add(s, `skills.yml § strong_production.${group}`, 'production', 'verified', ['scoring', 'cv']);
+    for (const s of items)
+      add(s, `skills.yml § strong_production.${group}`, 'production', 'verified', ['scoring', 'cv']);
   }
   for (const [group, items] of Object.entries(skills.working_hands_on)) {
     const kind: FactKind = group === 'self_hosted_infra' ? 'lab' : 'project';
-    for (const s of items) add(s, `skills.yml § working_hands_on.${group}`, kind, 'verified', ['scoring', 'cv']);
+    for (const s of items)
+      add(s, `skills.yml § working_hands_on.${group}`, kind, 'verified', ['scoring', 'cv']);
   }
-  for (const s of skills.active_learning_wip) add(s, 'skills.yml § active_learning_wip', 'wip', 'wip', ['scoring']);
+  for (const s of skills.active_learning_wip)
+    add(s, 'skills.yml § active_learning_wip', 'wip', 'wip', ['scoring']);
   return out;
 }
 
@@ -93,7 +104,12 @@ export function configFrom(t: z.infer<typeof targetingSchema>): ProfileConfig {
   const w = t.scoring_weights;
   return profileConfigSchema.parse({
     version: `targeting-${t.updated_at ?? 'undated'}`,
-    weights: { stack: w.role_stack, level: w.level_reachability, culture: w.vibe_culture, logistics: w.logistics_comp },
+    weights: {
+      stack: w.role_stack,
+      level: w.level_reachability,
+      culture: w.vibe_culture,
+      logistics: w.logistics_comp,
+    },
     maxRequiredYears: t.scanner_filters.max_yoe,
     ownerYears: t.candidate.years_of_experience,
     baseFloor: t.compensation.minimum,
@@ -109,7 +125,10 @@ export function configFrom(t: z.infer<typeof targetingSchema>): ProfileConfig {
   });
 }
 
-export function generateProfileSql(skillsYaml: unknown, targetingYaml: unknown): { sql: string; report: ProfileReport } {
+export function generateProfileSql(
+  skillsYaml: unknown,
+  targetingYaml: unknown,
+): { sql: string; report: ProfileReport } {
   const facts = factsFrom(skillsSchema.parse(skillsYaml));
   const config = configFrom(targetingSchema.parse(targetingYaml));
   const body = JSON.stringify(config);
@@ -127,7 +146,9 @@ export function generateProfileSql(skillsYaml: unknown, targetingYaml: unknown):
         f.id,
       ]
         .map(lit)
-        .join(', ')}, 1, ${[f.statement, f.sourceRef, JSON.stringify(f.tags), f.kind, f.status, JSON.stringify(f.uses)].map(lit).join(', ')});`,
+        .join(
+          ', ',
+        )}, 1, ${[f.statement, f.sourceRef, JSON.stringify(f.tags), f.kind, f.status, JSON.stringify(f.uses)].map(lit).join(', ')});`,
     );
   }
 

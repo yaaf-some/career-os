@@ -4,12 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { doneToday } from '@/app/dayCount';
-import { application, detail, EMPTY_TODAY, opening, openApp } from './harness';
+import { application, detail, EMPTY_TODAY, openApp, opening } from './harness';
 
 beforeEach(() => {
   localStorage.clear();
   // Reduced motion keeps the "Sent." moment short in tests.
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('reduce'),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -17,10 +22,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ONE_OPENING = { ...EMPTY_TODAY, openings: [opening({ id: 'o1', title: 'Platform Engineer' })], openingsTotal: 1 };
+const ONE_OPENING = {
+  ...EMPTY_TODAY,
+  openings: [opening({ id: 'o1', title: 'Platform Engineer' })],
+  openingsTotal: 1,
+};
 const TWO_OPENINGS = {
   ...EMPTY_TODAY,
-  openings: [opening({ id: 'o1', title: 'Platform Engineer' }), opening({ id: 'o2', title: 'Cloud Engineer' })],
+  openings: [
+    opening({ id: 'o1', title: 'Platform Engineer' }),
+    opening({ id: 'o2', title: 'Cloud Engineer' }),
+  ],
   openingsTotal: 2,
 };
 
@@ -76,7 +88,12 @@ describe('decide', () => {
   it('shows the posting as text, never as markup, and links only a safe URL', async () => {
     await openApp('/session', {
       today: ONE_OPENING,
-      detail: () => detail({ id: 'o1', url: 'javascript:alert(1)', description: '<img src=x onerror="alert(1)"> First.\n\nSecond.\n\nThird.' }),
+      detail: () =>
+        detail({
+          id: 'o1',
+          url: 'javascript:alert(1)',
+          description: '<img src=x onerror="alert(1)"> First.\n\nSecond.\n\nThird.',
+        }),
     });
     expect(await screen.findByText('<img src=x onerror="alert(1)"> First.')).toBeTruthy();
     expect(document.querySelector('.card img')).toBeNull();
@@ -94,7 +111,11 @@ describe('decide', () => {
 });
 
 describe('send', () => {
-  const SEND = { entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })] };
+  const SEND = {
+    entries: [
+      application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null }),
+    ],
+  };
 
   it('a tap does nothing; holding marks it sent with a follow-up, then Undo puts it back', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue({ entries: [] });
@@ -126,7 +147,16 @@ describe('send', () => {
 describe('follow up', () => {
   const DUE = {
     ...EMPTY_TODAY,
-    followUpsDue: [{ jobId: 'f1', company: 'Mock Networks', title: 'Cloud Support', dueAt: '2026-12-08T09:00:00Z', stage: 'applied' as const, overdue: true }],
+    followUpsDue: [
+      {
+        jobId: 'f1',
+        company: 'Mock Networks',
+        title: 'Cloud Support',
+        dueAt: '2026-12-08T09:00:00Z',
+        stage: 'applied' as const,
+        overdue: true,
+      },
+    ],
   };
 
   it('copies the nudge and moves the follow-up a week on; Undo restores the date', async () => {
@@ -135,7 +165,16 @@ describe('follow up', () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue({ entries: [] });
     await openApp('/session', {
       today: DUE,
-      detail: () => detail({ id: 'f1' }, { stage: 'applied', appliedAt: '2026-11-30T12:00:00Z', nextFollowUpAt: DUE.followUpsDue[0].dueAt, notes: null }),
+      detail: () =>
+        detail(
+          { id: 'f1' },
+          {
+            stage: 'applied',
+            appliedAt: '2026-11-30T12:00:00Z',
+            nextFollowUpAt: DUE.followUpsDue[0].dueAt,
+            notes: null,
+          },
+        ),
     });
     await screen.findByText(/on 30 November/);
     fireEvent.click(screen.getByRole('button', { name: 'Copy nudge' }));
@@ -149,7 +188,10 @@ describe('follow up', () => {
   });
 
   it('says so when copying fails, and stays', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
     const update = vi.spyOn(api, 'updateApplication');
     await openApp('/session', { today: DUE });
     fireEvent.click(await screen.findByRole('button', { name: 'Copy nudge' }));

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { makeClient } from './api-helpers';
 
-const posting = { url: 'https://www.acme.example/jobs/42?utm_source=x', title: 'Platform Engineer', company: 'Acme' };
+const posting = {
+  url: 'https://www.acme.example/jobs/42?utm_source=x',
+  title: 'Platform Engineer',
+  company: 'Acme',
+};
 
 describe('jobs', () => {
   it('quick-adds a job as pending triage and audits it', async () => {
@@ -24,7 +28,11 @@ describe('jobs', () => {
       description: 'new text',
     });
     expect(again.status).toBe(200);
-    expect(again.json).toMatchObject({ job: { id: first.json.job.id }, duplicate: true, descriptionResult: 'kept_existing' });
+    expect(again.json).toMatchObject({
+      job: { id: first.json.job.id },
+      duplicate: true,
+      descriptionResult: 'kept_existing',
+    });
     expect((await c.get('/api/jobs')).json.total).toBe(1);
   });
 
@@ -32,7 +40,11 @@ describe('jobs', () => {
     const c = await makeClient();
     await c.post('/api/jobs', posting);
     const again = await c.post('/api/jobs', { url: posting.url, description: 'now with text' });
-    expect(again.json).toMatchObject({ duplicate: true, descriptionResult: 'saved', job: { description: 'now with text' } });
+    expect(again.json).toMatchObject({
+      duplicate: true,
+      descriptionResult: 'saved',
+      job: { description: 'now with text' },
+    });
   });
 
   it.each([
@@ -55,9 +67,15 @@ describe('jobs', () => {
 
   it('pages and ranks by score, unscored last', async () => {
     const c = await makeClient();
-    for (const [i, score] of [[1, 40], [2, 90], [3, null]] as const) {
+    for (const [i, score] of [
+      [1, 40],
+      [2, 90],
+      [3, null],
+    ] as const) {
       c.db.sqlite
-        .prepare("INSERT INTO jobs (id, canonical_key, url, company, title, source_type, fit_score) VALUES (?, ?, ?, 'Co', ?, 'manual', ?)")
+        .prepare(
+          "INSERT INTO jobs (id, canonical_key, url, company, title, source_type, fit_score) VALUES (?, ?, ?, 'Co', ?, 'manual', ?)",
+        )
         .run(`j${i}`, `k${i}`, `https://e.example/${i}`, `Role ${i}`, score);
     }
     const page1 = await c.get('/api/jobs?limit=2&offset=0');
@@ -73,7 +91,12 @@ describe('jobs', () => {
     const { json } = await c.post('/api/jobs', { ...posting, description: 'long text' });
     await c.post(`/api/triage/${json.job.id}`, { action: 'shortlist' });
     const [row] = (await c.get('/api/jobs')).json.jobs;
-    expect(row).toMatchObject({ id: json.job.id, triageStatus: 'shortlisted', stage: 'shortlisted', nextFollowUpAt: null });
+    expect(row).toMatchObject({
+      id: json.job.id,
+      triageStatus: 'shortlisted',
+      stage: 'shortlisted',
+      nextFollowUpAt: null,
+    });
     expect(row).not.toHaveProperty('description');
     expect(Object.keys(row).some((k) => k.includes('_'))).toBe(false);
   });
@@ -82,7 +105,10 @@ describe('jobs', () => {
     const c = await makeClient();
     const { json } = await c.post('/api/jobs', posting);
     const detail = await c.get(`/api/jobs/${json.job.id}`);
-    expect(detail.json).toEqual({ job: expect.objectContaining({ id: json.job.id, description: null }), application: null });
+    expect(detail.json).toEqual({
+      job: expect.objectContaining({ id: json.job.id, description: null }),
+      application: null,
+    });
     expect((await c.get('/api/jobs/missing')).status).toBe(404);
   });
 
@@ -90,7 +116,9 @@ describe('jobs', () => {
     const c = await makeClient();
     const { json } = await c.post('/api/jobs', posting);
     const job = json.job;
-    expect((await c.put(`/api/jobs/${job.id}/description`, { text: 'hello' })).json).toEqual({ status: 'ok' });
+    expect((await c.put(`/api/jobs/${job.id}/description`, { text: 'hello' })).json).toEqual({
+      status: 'ok',
+    });
     expect((await c.get(`/api/jobs/${job.id}`)).json.job.description).toBe('hello');
     expect((await c.put('/api/jobs/missing/description', { text: 'x' })).status).toBe(404);
   });
@@ -100,11 +128,15 @@ describe('triage', () => {
   it('shortlisting creates one application; restoring returns to pending', async () => {
     const c = await makeClient();
     const job = (await c.post('/api/jobs', posting)).json.job;
-    expect((await c.post(`/api/triage/${job.id}`, { action: 'shortlist' })).json).toEqual({ status: 'shortlisted' });
+    expect((await c.post(`/api/triage/${job.id}`, { action: 'shortlist' })).json).toEqual({
+      status: 'shortlisted',
+    });
     await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
     expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 1 });
     expect((await c.get(`/api/jobs/${job.id}`)).json.application).toMatchObject({ stage: 'shortlisted' });
-    expect((await c.post(`/api/triage/${job.id}`, { action: 'restore' })).json).toEqual({ status: 'pending_triage' });
+    expect((await c.post(`/api/triage/${job.id}`, { action: 'restore' })).json).toEqual({
+      status: 'pending_triage',
+    });
   });
 
   it('restoring undoes a shortlist: the untouched application it created goes away', async () => {
@@ -136,7 +168,9 @@ describe('triage', () => {
     const c = await makeClient();
     const job = (await c.post('/api/jobs', posting)).json.job;
     await c.post(`/api/triage/${job.id}`, { action: 'skip' });
-    const events = c.db.sqlite.prepare("SELECT from_value, to_value FROM job_events WHERE kind = 'triage'").all();
+    const events = c.db.sqlite
+      .prepare("SELECT from_value, to_value FROM job_events WHERE kind = 'triage'")
+      .all();
     expect(events).toEqual([{ from_value: 'pending_triage', to_value: 'skipped' }]);
     expect((await c.post(`/api/triage/${job.id}`, { action: 'delete' })).status).toBe(400);
     expect((await c.post('/api/triage/missing', { action: 'skip' })).status).toBe(404);
@@ -162,18 +196,28 @@ describe('removing a job', () => {
     expect((await c.get('/api/jobs')).json.jobs.map((j: { id: string }) => j.id)).toEqual(['b']);
     expect((await c.get('/api/today')).json.openingsTotal).toBe(1);
     // the row, its score and its history stay
-    expect(c.db.sqlite.prepare("SELECT fit_score, removed_reason FROM jobs WHERE id = 'a'").get()).toEqual({ fit_score: 80, removed_reason: 'owner' });
-    expect(c.db.sqlite.prepare("SELECT action FROM audit_log WHERE target = 'a'").all()).toEqual([{ action: 'job.remove' }]);
+    expect(c.db.sqlite.prepare("SELECT fit_score, removed_reason FROM jobs WHERE id = 'a'").get()).toEqual({
+      fit_score: 80,
+      removed_reason: 'owner',
+    });
+    expect(c.db.sqlite.prepare("SELECT action FROM audit_log WHERE target = 'a'").all()).toEqual([
+      { action: 'job.remove' },
+    ]);
 
     expect((await c.post('/api/jobs/a/unremove', {})).json).toEqual({ removed: false });
     expect((await c.get('/api/jobs')).json.total).toBe(2);
-    expect(c.db.sqlite.prepare("SELECT archived_at, removed_reason FROM jobs WHERE id = 'a'").get()).toEqual({ archived_at: null, removed_reason: null });
+    expect(c.db.sqlite.prepare("SELECT archived_at, removed_reason FROM jobs WHERE id = 'a'").get()).toEqual({
+      archived_at: null,
+      removed_reason: null,
+    });
   });
 
   it('refuses a tracked job and an unknown one', async () => {
     const c = await makeClient();
     seedJob(c, 'a');
-    c.db.sqlite.prepare("INSERT INTO applications (id, job_id, stage) VALUES ('ap', 'a', 'shortlisted')").run();
+    c.db.sqlite
+      .prepare("INSERT INTO applications (id, job_id, stage) VALUES ('ap', 'a', 'shortlisted')")
+      .run();
     const res = await c.post('/api/jobs/a/remove', {});
     expect(res.status).toBe(409);
     expect(res.json.code).toBe('JOB_TRACKED');
@@ -186,7 +230,11 @@ describe('removing a job', () => {
     seedJob(c, 'a');
     await c.post('/api/jobs/a/remove', {});
     expect((await c.post('/api/jobs/a/remove', {})).json).toEqual({ removed: true, reason: 'owner' });
-    expect(c.db.sqlite.prepare("SELECT count(*) AS n FROM job_events WHERE job_id = 'a' AND kind = 'removed'").get()).toEqual({ n: 1 });
+    expect(
+      c.db.sqlite
+        .prepare("SELECT count(*) AS n FROM job_events WHERE job_id = 'a' AND kind = 'removed'")
+        .get(),
+    ).toEqual({ n: 1 });
   });
 
   it('adding the same link by hand brings a removed job back instead of duplicating it', async () => {

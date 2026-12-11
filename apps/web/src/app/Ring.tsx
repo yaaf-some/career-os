@@ -26,7 +26,11 @@ export function ringArcs(done: number, left: number): { length: number; offset: 
   }
   const step = C / total;
   const gap = total === 1 ? 0 : GAP;
-  return Array.from({ length: total }, (_, i) => ({ length: step - gap, offset: -i * step, filled: i < done }));
+  return Array.from({ length: total }, (_, i) => ({
+    length: step - gap,
+    offset: -i * step,
+    filled: i < done,
+  }));
 }
 
 /**
@@ -57,7 +61,9 @@ export function Ring({ done, left }: RingProps) {
       </svg>
       <figcaption aria-hidden="true">
         <span className="ring-n">{allDone ? done : left}</span>
-        <span className="ring-l">{allDone ? 'done today' : done > 0 ? `left, ${done} done` : 'in this round'}</span>
+        <span className="ring-l">
+          {allDone ? 'done today' : done > 0 ? `left, ${done} done` : 'in this round'}
+        </span>
       </figcaption>
     </figure>
   );

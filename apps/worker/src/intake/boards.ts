@@ -8,10 +8,10 @@
  * no redirects, size and time capped), and counted in `usage_daily`. Board responses are data.
  */
 import { ADAPTERS, isProvider, isValidBoard, type Posting, type Provider } from '../discovery/adapters';
-import { getJson, type Fetcher } from '../discovery/client';
-import { GATE_FROM, GATE_WHERE } from '../discovery/queue';
+import { type Fetcher, getJson } from '../discovery/client';
 import { boardFor } from '../discovery/process';
-import { parseAtsUrl, type AtsIdentity } from './ats';
+import { GATE_FROM, GATE_WHERE } from '../discovery/queue';
+import { type AtsIdentity, parseAtsUrl } from './ats';
 import type { Candidate } from './match';
 import { normCompany, placesCompatible, sameTitle } from './normalize';
 
@@ -44,7 +44,12 @@ interface BoardRow {
   dailyCap: number | null;
 }
 
-export async function lookOnBoards(db: D1Database, cand: Candidate, fetcher: Fetcher, now: string): Promise<BoardLookup> {
+export async function lookOnBoards(
+  db: D1Database,
+  cand: Candidate,
+  fetcher: Fetcher,
+  now: string,
+): Promise<BoardLookup> {
   const ats = cand.url ? parseAtsUrl(cand.url) : null;
   const company = normCompany(cand.company);
   if (!ats && (company === '' || !cand.title)) return { find: null, looked: [] };
@@ -57,7 +62,12 @@ export async function lookOnBoards(db: D1Database, cand: Candidate, fetcher: Fet
     .all<BoardRow>();
   const boards: (BoardRow & { board: string })[] = [];
   const add = (row: BoardRow, board: string | null) => {
-    if (!board || !isValidBoard(board) || boards.some((b) => b.provider === row.provider && b.board === board)) return;
+    if (
+      !board ||
+      !isValidBoard(board) ||
+      boards.some((b) => b.provider === row.provider && b.board === board)
+    )
+      return;
     boards.push({ ...row, board });
   };
   for (const row of results ?? []) {
@@ -65,17 +75,35 @@ export async function lookOnBoards(db: D1Database, cand: Candidate, fetcher: Fet
       { ...row, sourceId: row.sourceId ?? '', policyId: '', optionsJson: null },
       isProvider(row.provider) ? ADAPTERS[row.provider] : undefined,
     );
-    const sameBoard = ats && ats.provider === row.provider && ats.board !== null && board?.toLowerCase() === ats.board.toLowerCase();
-    const sameCompany = company !== '' && normCompany(row.company) === company && (!ats || ats.provider === row.provider);
+    const sameBoard =
+      ats &&
+      ats.provider === row.provider &&
+      ats.board !== null &&
+      board?.toLowerCase() === ats.board.toLowerCase();
+    const sameCompany =
+      company !== '' && normCompany(row.company) === company && (!ats || ats.provider === row.provider);
     if (sameBoard || sameCompany) add(row, board);
   }
   // A board link for a board the owner does not scan: read that one posting, if the provider is open.
   if (ats?.board && boards.length === 0) {
     const policy = await db
-      .prepare(`SELECT daily_cap AS dailyCap FROM source_policy WHERE provider = ? AND board = '' AND enabled = 1 AND terms_status = 'read'`)
+      .prepare(
+        `SELECT daily_cap AS dailyCap FROM source_policy WHERE provider = ? AND board = '' AND enabled = 1 AND terms_status = 'read'`,
+      )
       .bind(ats.provider)
       .first<{ dailyCap: number | null }>();
-    if (policy) add({ sourceId: null, company: cand.company ?? '', provider: ats.provider, boardId: ats.board, careersUrl: '', dailyCap: policy.dailyCap }, ats.board);
+    if (policy)
+      add(
+        {
+          sourceId: null,
+          company: cand.company ?? '',
+          provider: ats.provider,
+          boardId: ats.board,
+          careersUrl: '',
+          dailyCap: policy.dailyCap,
+        },
+        ats.board,
+      );
   }
 
   const looked: string[] = [];
@@ -117,7 +145,14 @@ export async function lookOnBoards(db: D1Database, cand: Candidate, fetcher: Fet
       .run();
     if (posting) {
       return {
-        find: { provider, board: b.board, sourceId: b.sourceId, company: b.company || cand.company || b.board, posting, description },
+        find: {
+          provider,
+          board: b.board,
+          sourceId: b.sourceId,
+          company: b.company || cand.company || b.board,
+          posting,
+          description,
+        },
         looked,
       };
     }
@@ -132,5 +167,8 @@ function pick(postings: Posting[], cand: Candidate, ats: AtsIdentity | null): Po
     if (byId) return byId;
   }
   if (!cand.title) return null;
-  return postings.find((p) => sameTitle(p.title, cand.title) && placesCompatible(p.location, cand.location)) ?? null;
+  return (
+    postings.find((p) => sameTitle(p.title, cand.title) && placesCompatible(p.location, cand.location)) ??
+    null
+  );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDraft, compose, type DraftRecord, type Draft, type Result } from '../../src/tailor';
+import { checkDraft, compose, type Draft, type DraftRecord, type Result } from '../../src/tailor';
 import { DEFAULT_TEMPLATE, input } from './fixtures';
 
 function draft(r: Result<Draft>): Draft {
@@ -12,7 +12,12 @@ function built() {
   const d = draft(compose(input()));
   const record: DraftRecord = {
     template: DEFAULT_TEMPLATE,
-    slots: { company: 'Example Co', title: 'Platform Engineer', why_company: 'Example Co builds tooling I want to work on.', closing: 'Happy to talk.' },
+    slots: {
+      company: 'Example Co',
+      title: 'Platform Engineer',
+      why_company: 'Example Co builds tooling I want to work on.',
+      closing: 'Happy to talk.',
+    },
     cited: d.bullets.map((b) => ({ factId: b.factId, versionId: b.versionId, statement: b.statement })),
   };
   return { d, record };
@@ -60,7 +65,10 @@ describe('invariant 10: the final checker accepts only what the record accounts 
 
   it('refuses a recorded statement that does not match the text (a fact edited after composing)', () => {
     const { d, record } = built();
-    const edited = { ...record, cited: record.cited.map((c, i) => (i === 0 ? { ...c, statement: 'Ran Linux servers' } : c)) };
+    const edited = {
+      ...record,
+      cited: record.cited.map((c, i) => (i === 0 ? { ...c, statement: 'Ran Linux servers' } : c)),
+    };
     const r = checkDraft(d.text, edited);
     expect(r.ok).toBe(false);
   });
@@ -75,7 +83,10 @@ describe('invariant 10: the final checker accepts only what the record accounts 
 
   it('refuses a cited statement that spans lines', () => {
     const { d, record } = built();
-    const broken = { ...record, cited: [{ ...record.cited[0]!, statement: 'Ran Linux\nservers' }, ...record.cited.slice(1)] };
+    const broken = {
+      ...record,
+      cited: [{ ...record.cited[0]!, statement: 'Ran Linux\nservers' }, ...record.cited.slice(1)],
+    };
     const r = checkDraft(d.text, broken);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe('fact_statement_invalid');
@@ -96,7 +107,10 @@ describe('invariant 10: the final checker accepts only what the record accounts 
 
   it('refuses a template that does not parse, even if the text matches', () => {
     const { d, record } = built();
-    const r = checkDraft(d.text, { ...record, template: { ...DEFAULT_TEMPLATE, text: '{{company}} {{nope}} {{bullets}}' } });
+    const r = checkDraft(d.text, {
+      ...record,
+      template: { ...DEFAULT_TEMPLATE, text: '{{company}} {{nope}} {{bullets}}' },
+    });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe('template_unknown_slot');
   });

@@ -21,13 +21,17 @@ export interface SignalHit {
 
 /** Every pattern is global so `matchAll` finds each occurrence; offsets come from the raw text. */
 const PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
-  { kind: 'demo', pattern: /\b(?:product |customer |technical )?demos?\b|\bdemonstrat(?:e|es|ing|ion|ions)\b/gi },
+  {
+    kind: 'demo',
+    pattern: /\b(?:product |customer |technical )?demos?\b|\bdemonstrat(?:e|es|ing|ion|ions)\b/gi,
+  },
   { kind: 'proof_of_concept', pattern: /\bproofs? of concept\b|\bPOCs?\b/gi },
   { kind: 'discovery_call', pattern: /\bdiscovery (?:calls?|sessions?|meetings?)\b/gi },
   { kind: 'presentation', pattern: /\bpresentations?\b|\bpresenting to\b/gi },
   {
     kind: 'travel',
-    pattern: /\b(?:up to |approximately |about |~)?\d{1,3} ?% (?:of (?:the )?(?:time |your time )?)?travel\w*|\btravel\w*[^.\n]{0,40}?\b\d{1,3} ?%/gi,
+    pattern:
+      /\b(?:up to |approximately |about |~)?\d{1,3} ?% (?:of (?:the )?(?:time |your time )?)?travel\w*|\btravel\w*[^.\n]{0,40}?\b\d{1,3} ?%/gi,
   },
   { kind: 'quota', pattern: /\bquotas?\b|\bon[- ]target earnings?\b|\bOTE\b/gi },
   { kind: 'on_call', pattern: /\bon[- ]call\b/gi },
@@ -44,7 +48,8 @@ const PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
   },
   {
     kind: 'clearance',
-    pattern: /\bsecurity clearance\b|\bsecret clearance\b|\btop secret\b|\bpublic trust\b|\bclearance required\b/gi,
+    pattern:
+      /\bsecurity clearance\b|\bsecret clearance\b|\btop secret\b|\bpublic trust\b|\bclearance required\b/gi,
   },
   {
     // Export control and citizenship rules: a dealbreaker code can see without a model.

@@ -36,7 +36,9 @@ function d1(): DatabaseSync {
   const dir = join(import.meta.dirname, '../migrations');
   const db = new DatabaseSync(':memory:');
   db.exec('PRAGMA foreign_keys = ON');
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.sql')).sort()) {
+  for (const f of readdirSync(dir)
+    .filter((x) => x.endsWith('.sql'))
+    .sort()) {
     db.exec(readFileSync(join(dir, f), 'utf8'));
   }
   return db;
@@ -54,7 +56,14 @@ describe('import of the earlier app backup', () => {
     const { sql, report } = generate(fakeBackup());
     const db = d1();
     db.exec(sql);
-    expect(report).toMatchObject({ sources: 1, jobs: 2, applications: 1, events: 1, skippedOrphanApplications: 1, skippedOrphanEvents: 1 });
+    expect(report).toMatchObject({
+      sources: 1,
+      jobs: 2,
+      applications: 1,
+      events: 1,
+      skippedOrphanApplications: 1,
+      skippedOrphanEvents: 1,
+    });
     const j1 = db.prepare("SELECT * FROM jobs WHERE id = 'j1'").get() as Record<string, unknown>;
     // Quotes and newlines survive. Some SQLite builds cut text at an embedded NUL when reading the
     // fixture, so assert the prefix and that no NUL reaches D1 rather than the exact tail.
@@ -78,7 +87,9 @@ describe('import of the earlier app backup', () => {
     const { report } = generate(fakeBackup());
     const db = d1();
     db.exec(generate(fakeBackup()).sql);
-    expect(db.prepare("SELECT source_type, triage_status, workplace_type FROM jobs WHERE id = 'j2'").get()).toEqual({
+    expect(
+      db.prepare("SELECT source_type, triage_status, workplace_type FROM jobs WHERE id = 'j2'").get(),
+    ).toEqual({
       source_type: 'discovery',
       triage_status: 'pending_scoring',
       workplace_type: 'unknown',
@@ -128,7 +139,11 @@ describe('import of the earlier app backup', () => {
       expect(stdout).not.toContain('SECRET-TITLE');
       expect(JSON.parse(stdout).jobs).toBe(1);
       expect(readFileSync(out, 'utf8')).toContain('SECRET-TITLE');
-      const bad = spawnSync(process.execPath, [cli, file, join(import.meta.dirname, 'should-not-exist.sql')], { encoding: 'utf8' });
+      const bad = spawnSync(
+        process.execPath,
+        [cli, file, join(import.meta.dirname, 'should-not-exist.sql')],
+        { encoding: 'utf8' },
+      );
       expect(bad.status).toBe(2);
       expect(bad.stderr).toContain('refusing to write personal data inside a git repository');
       writeFileSync(join(tmp, 'keep'), '');

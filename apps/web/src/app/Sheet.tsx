@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 interface SheetProps {
   open: boolean;
@@ -43,18 +43,22 @@ export function Sheet({ open, onClose, title, children, variant, kicker }: Sheet
     }
     if (!was) return;
     setClosing(true);
-    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The dialog stays open (and in the top layer) while it slides away, so the slide does not
     // depend on discrete-property transitions, which Safari does not run for `display`/`overlay`.
     // It is closed for real once the slide ends.
-    const t = setTimeout(() => {
-      const el = dialog.current;
-      if (el?.open) {
-        if (typeof el.close === 'function') el.close();
-        else el.removeAttribute('open');
-      }
-      setClosing(false);
-    }, reduced ? 0 : CLOSE_MS);
+    const t = setTimeout(
+      () => {
+        const el = dialog.current;
+        if (el?.open) {
+          if (typeof el.close === 'function') el.close();
+          else el.removeAttribute('open');
+        }
+        setClosing(false);
+      },
+      reduced ? 0 : CLOSE_MS,
+    );
     return () => clearTimeout(t);
   }, [open]);
   const shown = open ? { title, children, kicker } : last.current;
@@ -90,6 +94,7 @@ export function Sheet({ open, onClose, title, children, variant, kicker }: Sheet
   };
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: native dialog backdrop tap; Escape handled by onCancel
     <dialog
       ref={dialog}
       className={variant ? `sheet ${variant}` : 'sheet'}
@@ -104,12 +109,19 @@ export function Sheet({ open, onClose, title, children, variant, kicker }: Sheet
         // A tap on the backdrop lands on the dialog itself, outside its box.
         if (e.target !== e.currentTarget) return;
         const box = e.currentTarget.getBoundingClientRect();
-        if (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right) onClose();
+        if (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right)
+          onClose();
       }}
     >
       {(open || closing) && (
         <>
-          <div className="grab" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+          <div
+            className="grab"
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
             <button type="button" className="btn sm" onClick={onClose}>
               Close
             </button>

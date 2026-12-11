@@ -19,7 +19,7 @@ A single-user job-search operating system running entirely on Cloudflare's Free 
 | Identity | Cloudflare Access (passkey + named service tokens) + in-Worker RS256 JWT verification |
 | Edge security | WAF rate limiting, strict no-inline CSP, HSTS, DNSSEC, `workers.dev` disabled |
 | IaC | OpenTofu (`infra/`): encrypted R2 remote state, Access, WAF, zone hardening, Email Routing |
-| CI/CD | GitHub Actions: typecheck, unit tests, WebKit iPhone E2E, `gitleaks`, `zizmor`, `CI Gate` + `Risk Gate`, staged `Release -> Infra -> Deploy -> Conformance` |
+| CI/CD | GitHub Actions: Biome lint, path-filtered cached `CI Gate` (`pnpm`, Playwright, OpenTofu), `gitleaks`, `zizmor`, `Risk Gate`, staged `Release -> Infra -> Deploy -> Conformance` |
 | Agent Routing | ICM + 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
 
 ## Repository layout
@@ -38,8 +38,10 @@ docs/              Architecture, ADRs, design specs, runbooks (`docs/CONTEXT.md`
 ## Develop
 
 ```sh
-cd apps/web    && npm ci && npm run build     # the Worker serves apps/web/dist
-cd apps/worker && npm ci && npm test          # typecheck: npm run typecheck
+pnpm install --frozen-lockfile
+pnpm dev          # unified React 19 + local Worker + D1 dev server (@cloudflare/vite-plugin)
+pnpm lint         # Biome v2 check across TS, TSX, JSON, and CSS
+pnpm typecheck && pnpm test && pnpm build
 ```
 
 Live operational state: [`docs/status.md`](docs/status.md) · Design specification: [`docs/design/waterline-spec.md`](docs/design/waterline-spec.md) · Architecture: [`docs/architecture.md`](docs/architecture.md) · Costs: [`docs/costs.md`](docs/costs.md).

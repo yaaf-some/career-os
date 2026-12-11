@@ -10,7 +10,12 @@ import { application, openApp } from './harness';
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('reduce'),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -39,11 +44,19 @@ const CV: Cv = {
     {
       key: 'recent',
       bullets: [
-        { factId: 'f1', versionId: 'v1', statement: 'Statement one.', answers: { skill: 'kubernetes', level: 'must', quote: 'Kubernetes' } },
+        {
+          factId: 'f1',
+          versionId: 'v1',
+          statement: 'Statement one.',
+          answers: { skill: 'kubernetes', level: 'must', quote: 'Kubernetes' },
+        },
         { factId: 'f2', versionId: 'v2', statement: 'Statement two.', answers: null },
       ],
     },
-    { key: 'earlier_roles', bullets: [{ factId: 'f3', versionId: 'v3', statement: 'Statement three.', answers: null }] },
+    {
+      key: 'earlier_roles',
+      bullets: [{ factId: 'f3', versionId: 'v3', statement: 'Statement three.', answers: null }],
+    },
   ],
   near: [],
   gaps: [{ skill: 'rust', level: 'must', quote: 'Rust', reason: 'missing', reasons: [] }],
@@ -53,7 +66,9 @@ const CV: Cv = {
   frozenAt: null,
 };
 
-const SEND = { entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })] };
+const SEND = {
+  entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })],
+};
 const cvSection = () => screen.findByRole('region', { name: 'Tailored CV' });
 
 describe('the CV on the send step', () => {
@@ -76,12 +91,18 @@ describe('the CV on the send step', () => {
     expect(within(cv).getByText('Answers kubernetes, must have')).toBeTruthy();
     expect(within(cv).getAllByText('From this section, in your order')).toHaveLength(2);
     expect(within(cv).getByText('rust, must have, missing from your facts')).toBeTruthy();
-    expect(within(cv).getByText('terraform, nice to have: its fact is in no section of your CV')).toBeTruthy();
+    expect(
+      within(cv).getByText('terraform, nice to have: its fact is in no section of your CV'),
+    ).toBeTruthy();
     expect(within(cv).getByRole('button', { name: 'Write the CV again' })).toBeTruthy();
   });
 
   it('shows the CV as text, never as markup', async () => {
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: { ...CV, text: 'Hi <img src=x onerror="alert(1)">' } });
+    await openApp('/session', {
+      tracker: SEND,
+      cvTemplates: [CV_TEMPLATE],
+      cv: { ...CV, text: 'Hi <img src=x onerror="alert(1)">' },
+    });
     const cv = await cvSection();
     expect(await within(cv).findByText(/<img src=x/)).toBeTruthy();
     expect(cv.querySelector('img')).toBeNull();
@@ -95,15 +116,23 @@ describe('the CV on the send step', () => {
     await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: CV });
     const cv = await cvSection();
     fireEvent.click(await within(cv).findByRole('button', { name: 'Approve CV' }));
-    expect((await within(cv).findByRole('alert')).textContent).toBe('A fact in the CV was retired. Write the CV again.');
+    expect((await within(cv).findByRole('alert')).textContent).toBe(
+      'A fact in the CV was retired. Write the CV again.',
+    );
     fireEvent.click(within(cv).getByRole('button', { name: 'Approve CV' }));
     await waitFor(() => expect(cv.querySelector('.cn-status')?.textContent).toBe('Approved'));
     expect(approve).toHaveBeenCalledTimes(2);
   });
 
   it.each([
-    ['section_empty', 'A section of your CV has no fact it can use. Add a verified fact allowed on a CV to it, then write the CV again.'],
-    ['template_unknown_section', 'The CV template names a section you have not set up. Add it in You, Tailored CV, then write the CV again.'],
+    [
+      'section_empty',
+      'A section of your CV has no fact it can use. Add a verified fact allowed on a CV to it, then write the CV again.',
+    ],
+    [
+      'template_unknown_section',
+      'The CV template names a section you have not set up. Add it in You, Tailored CV, then write the CV again.',
+    ],
   ])('%s shows its plain line', async (code, words) => {
     vi.spyOn(api, 'composeCv').mockRejectedValueOnce(new ApiError('the worker says so', 422, code));
     await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE] });
@@ -113,7 +142,11 @@ describe('the CV on the send step', () => {
   });
 
   it('a frozen CV is shown as kept, with nothing to write or approve', async () => {
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: { ...CV, status: 'frozen', approvedAt: 'x', frozenAt: 'y' } });
+    await openApp('/session', {
+      tracker: SEND,
+      cvTemplates: [CV_TEMPLATE],
+      cv: { ...CV, status: 'frozen', approvedAt: 'x', frozenAt: 'y' },
+    });
     const cv = await cvSection();
     expect(await within(cv).findByText('Sent, kept as it was sent')).toBeTruthy();
     expect(within(cv).queryByRole('button', { name: /Write the CV/ })).toBeNull();
@@ -121,13 +154,22 @@ describe('the CV on the send step', () => {
   });
 
   it('a refusal at Mark sent that names the CV is said in the CV’s words, and the step stays', async () => {
-    const update = vi
-      .spyOn(api, 'updateApplication')
-      .mockRejectedValueOnce(new ApiError('a cited fact was retired', 409, 'fact_retired', { code: 'fact_retired', document: 'cv' }));
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: { ...CV, status: 'approved', approvedAt: 'x' } });
+    const update = vi.spyOn(api, 'updateApplication').mockRejectedValueOnce(
+      new ApiError('a cited fact was retired', 409, 'fact_retired', {
+        code: 'fact_retired',
+        document: 'cv',
+      }),
+    );
+    await openApp('/session', {
+      tracker: SEND,
+      cvTemplates: [CV_TEMPLATE],
+      cv: { ...CV, status: 'approved', approvedAt: 'x' },
+    });
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Hold to mark sent' }));
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
-    expect((await screen.findByRole('alert')).textContent).toBe('A fact in the CV was retired. Write the CV again.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'A fact in the CV was retired. Write the CV again.',
+    );
     expect(screen.getByRole('button', { name: 'Hold to mark sent' })).toBeTruthy();
   });
 });
@@ -165,12 +207,16 @@ const openCvPage = async (data: Parameters<typeof openApp>[1] = {}) => {
 describe('the CV page in You', () => {
   it('shows the CV templates with their own names and slot line', async () => {
     await openCvPage({ cvTemplates: [CV_TEMPLATE] });
-    expect((screen.getByLabelText('CV Default template') as HTMLTextAreaElement).value).toBe(CV_TEMPLATE.text);
+    expect((screen.getByLabelText('CV Default template') as HTMLTextAreaElement).value).toBe(
+      CV_TEMPLATE.text,
+    );
     expect(screen.getAllByText(/\{\{section:key\}\}/).length).toBeGreaterThan(0);
   });
 
   it('saves a CV template through the CV call, not the cover note’s', async () => {
-    const save = vi.spyOn(api, 'saveCvTemplate').mockResolvedValue({ id: 'n', family: 'default', version: 2 });
+    const save = vi
+      .spyOn(api, 'saveCvTemplate')
+      .mockResolvedValue({ id: 'n', family: 'default', version: 2 });
     const cover = vi.spyOn(api, 'saveTemplate');
     await openCvPage({ cvTemplates: [CV_TEMPLATE] });
     fireEvent.click(screen.getByRole('button', { name: 'Save CV Default template' }));
@@ -190,31 +236,41 @@ describe('the CV page in You', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to section' }));
     fireEvent.change(screen.getByLabelText('Add a fact to recent'), { target: { value: 'fx-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add to section' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Move up: Ran a placeholder cluster for an example team' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Move up: Ran a placeholder cluster for an example team' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
-    expect(save).toHaveBeenCalledWith({ sections: [{ key: 'recent', factIds: ['fx-1', 'fx-2'], maxBullets: 4 }] });
+    expect(save).toHaveBeenCalledWith({
+      sections: [{ key: 'recent', factIds: ['fx-1', 'fx-2'], maxBullets: 4 }],
+    });
   });
 
   it('refuses a bad key in plain words before saving', async () => {
     const save = vi.spyOn(api, 'saveCvSettings');
     await openCvPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add a section' }));
-    fireEvent.change(screen.getByLabelText('Key, as in {{section:key}}'), { target: { value: 'Recent Work' } });
+    fireEvent.change(screen.getByLabelText('Key, as in {{section:key}}'), {
+      target: { value: 'Recent Work' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/^Section 1: a key is lower-case letters/);
     expect(save).not.toHaveBeenCalled();
   });
 
   it('offers the baseline in an empty Default box, and will not save it with a placeholder left', async () => {
-    const save = vi.spyOn(api, 'saveCvTemplate').mockResolvedValue({ id: 'n', family: 'default', version: 1 });
+    const save = vi
+      .spyOn(api, 'saveCvTemplate')
+      .mockResolvedValue({ id: 'n', family: 'default', version: 1 });
     await openCvPage();
     const box = screen.getByLabelText('CV Default template') as HTMLTextAreaElement;
     fireEvent.click(screen.getByRole('button', { name: 'Start from the baseline' }));
     expect(box.value).toBe(CV_BASELINE_TEMPLATE);
     expect(screen.queryByRole('button', { name: 'Start from the baseline' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save CV Default template' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Replace <First Last> with your own words, or delete that line, then save.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Replace <First Last> with your own words, or delete that line, then save.',
+    );
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -224,11 +280,15 @@ describe('the CV page in You', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add the baseline sections' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
-    expect(save).toHaveBeenCalledWith({ sections: CV_BASELINE_SECTIONS.map((s) => ({ key: s.key, factIds: [], maxBullets: s.maxBullets })) });
+    expect(save).toHaveBeenCalledWith({
+      sections: CV_BASELINE_SECTIONS.map((s) => ({ key: s.key, factIds: [], maxBullets: s.maxBullets })),
+    });
   });
 
   it('names a retired fact the Worker refuses', async () => {
-    vi.spyOn(api, 'saveCvSettings').mockRejectedValueOnce(new ApiError('retired', 400, 'UNKNOWN_FACT', { factId: 'fx-1' }));
+    vi.spyOn(api, 'saveCvSettings').mockRejectedValueOnce(
+      new ApiError('retired', 400, 'UNKNOWN_FACT', { factId: 'fx-1' }),
+    );
     await openCvPage({ cvSections: [{ key: 'recent', factIds: ['fx-1'], maxBullets: 2 }] });
     fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
@@ -240,7 +300,10 @@ describe('the CV page in You', () => {
 describe('buildSections', () => {
   const d = (key: string, maxText = '3') => ({ id: 0, key, factIds: [], maxText });
   it('trims keys and reads limits', () => {
-    expect(buildSections([d(' recent ', '2')])).toEqual({ ok: true, value: [{ key: 'recent', factIds: [], maxBullets: 2 }] });
+    expect(buildSections([d(' recent ', '2')])).toEqual({
+      ok: true,
+      value: [{ key: 'recent', factIds: [], maxBullets: 2 }],
+    });
   });
   it.each([
     ['a repeated key', [d('a'), d('a')]],
@@ -256,12 +319,23 @@ describe('the baseline CV', () => {
   it('names exactly the baseline sections, once each, in order, and no other slot', () => {
     const slots = [...CV_BASELINE_TEMPLATE.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1]);
     expect(slots).toEqual(CV_BASELINE_SECTIONS.map((s) => `section:${s.key}`));
-    expect(buildSections(CV_BASELINE_SECTIONS.map((s, id) => ({ id, key: s.key, factIds: [], maxText: String(s.maxBullets) }))).ok).toBe(true);
+    expect(
+      buildSections(
+        CV_BASELINE_SECTIONS.map((s, id) => ({ id, key: s.key, factIds: [], maxText: String(s.maxBullets) })),
+      ).ok,
+    ).toBe(true);
   });
 
   it('puts contact details in the body and uses the standard headings', () => {
     const headings = CV_BASELINE_TEMPLATE.split('\n').filter((l) => l.startsWith('# '));
-    expect(headings).toEqual(['# Summary', '# Skills', '# Experience', '# Projects', '# Education', '# Certifications']);
+    expect(headings).toEqual([
+      '# Summary',
+      '# Skills',
+      '# Experience',
+      '# Projects',
+      '# Education',
+      '# Certifications',
+    ]);
     expect(CV_BASELINE_TEMPLATE.split('\n')[1]).toContain('you@example.com');
   });
 

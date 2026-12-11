@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Cat, Defs, FogBand, Gulls, Lantern, Stars, Window, glow, lp, useSvgIds } from './art';
-import { STATIONS, W, type Station } from './world';
+import { Cat, Defs, FogBand, Gulls, glow, Lantern, lp, Stars, useSvgIds, Window } from './art';
+import { STATIONS, type Station, W } from './world';
 
 const ICE = [
   [350, 457],
@@ -38,8 +38,21 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         <rect width={W} height={844} fill={url('sky')} />
 
         <g data-par="0.45" data-px="0">
-          <Stars pts={[[26, 126], [118, 108], [180, 150], [222, 112], [338, 132], [440, 120]]} />
-          <path d="M-240 222 L0 214 Q60 178 128 190 Q190 200 236 178 L390 168 L620 176 L620 844 L-240 844 Z" className="f-far" opacity={0.9} />
+          <Stars
+            pts={[
+              [26, 126],
+              [118, 108],
+              [180, 150],
+              [222, 112],
+              [338, 132],
+              [440, 120],
+            ]}
+          />
+          <path
+            d="M-240 222 L0 214 Q60 178 128 190 Q190 200 236 178 L390 168 L620 176 L620 844 L-240 844 Z"
+            className="f-far"
+            opacity={0.9}
+          />
         </g>
 
         <g data-par="0.2" data-px="0">
@@ -52,11 +65,20 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
           />
           {sweep > 0 && (
             <g key={sweep} transform="translate(276 99)">
-              <path d="M0 0 L200 -42 L200 42 Z" fill={url('beam')} className="w-once" style={{ '--k': 'w-sweep-once', '--d': '1.6s', transformOrigin: '0 0' } as CSSProperties} />
+              <path
+                d="M0 0 L200 -42 L200 42 Z"
+                fill={url('beam')}
+                className="w-once"
+                style={{ '--k': 'w-sweep-once', '--d': '1.6s', transformOrigin: '0 0' } as CSSProperties}
+              />
             </g>
           )}
           <path d="M266 176 L270 106 L282 106 L286 176 Z" className="f-tower" />
-          <path d="M268.6 140 L283.4 140 L284 150 L268 150 Z M269.6 118 L282.4 118 L282.8 126 L269.2 126 Z" className="f-ink" opacity={0.55} />
+          <path
+            d="M268.6 140 L283.4 140 L284 150 L268 150 Z M269.6 118 L282.4 118 L282.8 126 L269.2 126 Z"
+            className="f-ink"
+            opacity={0.55}
+          />
           <rect x={266} y={104} width={20} height={3} className="f-ink" opacity={0.8} />
           <circle cx={276} cy={99} r={34} fill={url('glow')} className="n-only" />
           <circle cx={276} cy={99} r={18} fill={url('glow')} className="d-only" />
@@ -74,12 +96,20 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
           <rect x={40} y={142} width={44} height={76} />
           <path d="M38 143 Q62 112 86 143 Z" />
           <line x1={62} y1={122} x2={62} y2={104} className="s-ink" strokeWidth={1.4} />
-          <path d="M62 106 L72 109 L62 112 Z" className="lp" style={{ ...lp('w-flag', 3.2), transformOrigin: '62px 109px' }} />
+          <path
+            d="M62 106 L72 109 L62 112 Z"
+            className="lp"
+            style={{ ...lp('w-flag', 3.2), transformOrigin: '62px 109px' }}
+          />
         </g>
         <circle cx={62} cy={166} r={8.5} className="f-win" />
 
         {/* Terrace B: the sail loft and the writing desk. */}
-        <path d="M0 330 Q90 322 180 330 Q280 338 390 324 L390 360 L0 360 Z" className="f-ink" opacity={0.42} />
+        <path
+          d="M0 330 Q90 322 180 330 Q280 338 390 324 L390 360 L0 360 Z"
+          className="f-ink"
+          opacity={0.42}
+        />
         <g className="f-ink" opacity={0.66}>
           <path d="M24 336 L24 298 L72 268 L120 298 L120 336 Z" />
           <path d="M240 336 L240 306 L326 306 L326 336 Z" />
@@ -87,17 +117,34 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
           <rect x={304} y={284} width={9} height={18} />
         </g>
         <rect x={56} y={296} width={32} height={40} className="f-deep" opacity={0.55} />
-        {sail && <path d="M60 297 L86 297 L72 334 Z" className="f-paper lp" style={{ ...lp('w-skew', 6), transformOrigin: '72px 297px' }} />}
+        {sail && (
+          <path
+            d="M60 297 L86 297 L72 334 Z"
+            className="f-paper lp"
+            style={{ ...lp('w-skew', 6), transformOrigin: '72px 297px' }}
+          />
+        )}
         <Window id={id} x={252} y={314} w={20} h={14} />
         <rect x={292} y={316} width={15} height={20} className="f-deep" opacity={0.7} />
         {[0, 1, 2].map((i) => (
-          <circle key={i} cx={308} cy={280} r={4} className="f-fog lp fb" style={lp('w-puff', 6.5, {}, i * 2.1, true)} />
+          <circle
+            key={i}
+            cx={308}
+            cy={280}
+            r={4}
+            className="f-fog lp fb"
+            style={lp('w-puff', 6.5, {}, i * 2.1, true)}
+          />
         ))}
 
         <FogBand id={id} y={428} rx={240} op={0.28} drift={18} dur={44} />
 
         {/* Terrace C: the tackle shed and the ice house. */}
-        <path d="M0 462 Q110 454 200 462 Q300 470 390 458 L390 494 L0 494 Z" className="f-ink" opacity={0.55} />
+        <path
+          d="M0 462 Q110 454 200 462 Q300 470 390 458 L390 494 L0 494 Z"
+          className="f-ink"
+          opacity={0.55}
+        />
         <g className="f-ink" opacity={0.82}>
           <rect x={44} y={420} width={92} height={48} />
           <path d="M38 422 L90 398 L142 422 Z" />
@@ -115,9 +162,13 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         {ICE.map(([x, y], k) => {
           const f = ice[k] ?? 0;
           if (f <= 0.02) return null;
-          return <rect key={k} x={x} y={y + 10 * (1 - f)} width={12} height={10 * f} rx={1.5} className="f-ice" />;
+          return (
+            <rect key={k} x={x} y={y + 10 * (1 - f)} width={12} height={10 * f} rx={1.5} className="f-ice" />
+          );
         })}
-        {ice[0] !== undefined && ice[0] < 1 && <circle cx={370} cy={468} r={1.6} className="f-ice lp" style={lp('w-drip', 2.6, {}, 0, true)} />}
+        {ice[0] !== undefined && ice[0] < 1 && (
+          <circle cx={370} cy={468} r={1.6} className="f-ice lp" style={lp('w-drip', 2.6, {}, 0, true)} />
+        )}
 
         <FogBand id={id} y={580} rx={240} op={0.3} drift={-16} dur={36} />
 
@@ -131,7 +182,12 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
           <line x1={134} y1={552} x2={134} y2={620} />
           <line x1={30} y1={556} x2={138} y2={556} />
         </g>
-        <path d="M38 558 L130 558 L128 596 Q84 610 40 596 Z" className="s-paper w-net" strokeWidth={0.8} fill="none" />
+        <path
+          d="M38 558 L130 558 L128 596 Q84 610 40 596 Z"
+          className="s-paper w-net"
+          strokeWidth={0.8}
+          fill="none"
+        />
         {[0, 1, 2].map((k) => (
           <circle key={k} cx={48 + k * 36} cy={600} r={3} className="f-accent" />
         ))}
@@ -152,22 +208,59 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         ))}
         <g transform="translate(208 606)" className="f-ink">
           <path d="M0 14 Q0 2 6 0 L7 -6 L9.5 -2 L12 -6 L13 0 Q18 4 16 14 Z" />
-          <path d="M15 13 q8 -1 7 -10" className="s-ink lp" strokeWidth={2.4} fill="none" strokeLinecap="round" style={{ ...lp('w-turn', 3.4, { '--r0': '-8deg', '--r1': '10deg' }), transformOrigin: '15px 13px' }} />
+          <path
+            d="M15 13 q8 -1 7 -10"
+            className="s-ink lp"
+            strokeWidth={2.4}
+            fill="none"
+            strokeLinecap="round"
+            style={{
+              ...lp('w-turn', 3.4, { '--r0': '-8deg', '--r1': '10deg' }),
+              transformOrigin: '15px 13px',
+            }}
+          />
         </g>
 
         {/* The harbour. */}
         <rect x={0} y={712} width={W} height={132} fill={url('water')} />
         <line x1={0} y1={711} x2={W} y2={711} className="s-skylow" strokeWidth={1} opacity={0.4} />
         {[89, 178, 330].map((x) => (
-          <rect key={x} x={x - 3} y={722} width={6} height={64} className="f-lamp lit-only" style={glow(0.5)} filter={url('blur2')} />
+          <rect
+            key={x}
+            x={x - 3}
+            y={722}
+            width={6}
+            height={64}
+            className="f-lamp lit-only"
+            style={glow(0.5)}
+            filter={url('blur2')}
+          />
         ))}
         {RIPPLES.map(([x, y, w], i) => (
-          <rect key={i} x={x} y={y} width={w} height={1.4} rx={0.7} className="f-skylow lp" style={lp('w-fade', 3.4 + i * 0.6, { '--o0': 0.08, '--o1': 0.45 }, i)} />
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width={w}
+            height={1.4}
+            rx={0.7}
+            className="f-skylow lp"
+            style={lp('w-fade', 3.4 + i * 0.6, { '--o0': 0.08, '--o1': 0.45 }, i)}
+          />
         ))}
-        <g className="lp" style={{ ...lp('w-bob', 4.6, { '--r0': '-1.5deg', '--r1': '1.5deg', '--y1': '2px' }), transformOrigin: '192px 712px' }}>
+        <g
+          className="lp"
+          style={{
+            ...lp('w-bob', 4.6, { '--r0': '-1.5deg', '--r1': '1.5deg', '--y1': '2px' }),
+            transformOrigin: '192px 712px',
+          }}
+        >
           <line x1={168} y1={650} x2={168} y2={702} className="s-ink" strokeWidth={2} />
           <path d="M170 652 L170 696 L204 696 Z" className="f-paper" />
-          <path d="M136 700 L250 700 L243 714 Q238 720 226 720 L156 720 Q145 719 140 711 Z" className="f-ink" />
+          <path
+            d="M136 700 L250 700 L243 714 Q238 720 226 720 L156 720 Q145 719 140 711 Z"
+            className="f-ink"
+          />
           <path d="M206 690 h30 v10 h-30 z" className="f-ink" />
           <path d="M250 701 Q262 672 274 640" className="s-ink" strokeWidth={1.6} fill="none" />
           <Lantern id={id} x={150} y={672} r={26} />
@@ -176,7 +269,13 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
       </svg>
 
       {STATIONS.map((s) => (
-        <button key={s.id} type="button" className="w-sign" style={{ left: s.x, top: s.y }} onClick={() => onStation(s.id)}>
+        <button
+          key={s.id}
+          type="button"
+          className="w-sign"
+          style={{ left: s.x, top: s.y }}
+          onClick={() => onStation(s.id)}
+        >
           <span className="w-sign-name">{s.name}</span>
           <span className="w-sign-holds">{s.holds}</span>
           <span className="w-sign-status">{status(s.id)}</span>

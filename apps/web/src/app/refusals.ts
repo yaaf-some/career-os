@@ -13,19 +13,40 @@ const WORDS = new Map<string, string>([
   ['ALREADY_SENT', 'The application is already marked sent, so the note cannot be approved now.'],
   ['NO_DRAFT', 'There is no cover note yet. Write the note first.'],
   ['owner_input_empty', 'A paragraph is blank. Write it, then write the note again.'],
-  ['banned_phrase', 'The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.'],
-  ['slot_empty', 'The template cannot be filled: a slot is empty. Fix the template, then write the note again.'],
-  ['slot_unfilled', 'The template cannot be filled: a slot has no value. Fix the template, then write the note again.'],
-  ['posting_field_empty', 'The job has no usable company or title once cleaned. Fix the job, then write the note again.'],
+  [
+    'banned_phrase',
+    'The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.',
+  ],
+  [
+    'slot_empty',
+    'The template cannot be filled: a slot is empty. Fix the template, then write the note again.',
+  ],
+  [
+    'slot_unfilled',
+    'The template cannot be filled: a slot has no value. Fix the template, then write the note again.',
+  ],
+  [
+    'posting_field_empty',
+    'The job has no usable company or title once cleaned. Fix the job, then write the note again.',
+  ],
   ['option_invalid', 'The note settings are not valid. Check them, then write the note again.'],
   ['template_missing', 'The template this note was written from is gone. Write the note again.'],
   ['template_changed', 'The template changed after this note was written. Write the note again.'],
   ['fact_superseded', 'A fact in the note has a newer version. Write the note again.'],
   ['fact_retired', 'A fact in the note was retired. Write the note again.'],
-  ['fact_not_verified', 'A fact in the note is no longer verified. Fix it in your facts, then write the note again.'],
-  ['fact_use_not_allowed', 'A fact in the note is no longer allowed in a cover note. Fix it in your facts, then write the note again.'],
+  [
+    'fact_not_verified',
+    'A fact in the note is no longer verified. Fix it in your facts, then write the note again.',
+  ],
+  [
+    'fact_use_not_allowed',
+    'A fact in the note is no longer allowed in a cover note. Fix it in your facts, then write the note again.',
+  ],
   ['fact_statement_changed', "A fact's wording changed after this note was written. Write the note again."],
-  ['draft_check_failed', 'The note no longer matches its record, so do not approve it. Write the note again.'],
+  [
+    'draft_check_failed',
+    'The note no longer matches its record, so do not approve it. Write the note again.',
+  ],
 ]);
 
 const TEMPLATE_WORDS = 'The template cannot make a note yet. Fix it, then write the note again.';
@@ -39,19 +60,40 @@ const CV_WORDS = new Map<string, string>([
   ['DRAFT_SENT', 'This application was marked sent, so its CV is kept as sent.'],
   ['ALREADY_SENT', 'The application is already marked sent, so the CV cannot be approved now.'],
   ['NO_DRAFT', 'There is no CV yet. Write the CV first.'],
-  ['template_unknown_section', 'The CV template names a section you have not set up. Add it in You, Tailored CV, then write the CV again.'],
-  ['section_empty', 'A section of your CV has no fact it can use. Add a verified fact allowed on a CV to it, then write the CV again.'],
-  ['section_unknown_fact', 'A section lists a fact that is no longer in your facts. Fix the sections, then write the CV again.'],
+  [
+    'template_unknown_section',
+    'The CV template names a section you have not set up. Add it in You, Tailored CV, then write the CV again.',
+  ],
+  [
+    'section_empty',
+    'A section of your CV has no fact it can use. Add a verified fact allowed on a CV to it, then write the CV again.',
+  ],
+  [
+    'section_unknown_fact',
+    'A section lists a fact that is no longer in your facts. Fix the sections, then write the CV again.',
+  ],
   ['section_fact_repeated', 'A fact is in more than one section. Fix the sections, then write the CV again.'],
   ['section_invalid', 'A section is not valid. Fix the sections, then write the CV again.'],
-  ['banned_phrase', 'The CV has a phrase you banned. Change the fact or the template that carries it, then write the CV again.'],
-  ['posting_field_empty', 'The job has no usable company or title once cleaned. Fix the job, then write the CV again.'],
+  [
+    'banned_phrase',
+    'The CV has a phrase you banned. Change the fact or the template that carries it, then write the CV again.',
+  ],
+  [
+    'posting_field_empty',
+    'The job has no usable company or title once cleaned. Fix the job, then write the CV again.',
+  ],
   ['template_missing', 'The CV template this was written from is gone. Write the CV again.'],
   ['template_changed', 'The CV template changed after this CV was written. Write the CV again.'],
   ['fact_superseded', 'A fact in the CV has a newer version. Write the CV again.'],
   ['fact_retired', 'A fact in the CV was retired. Write the CV again.'],
-  ['fact_not_verified', 'A fact in the CV is no longer verified. Fix it in your facts, then write the CV again.'],
-  ['fact_use_not_allowed', 'A fact in the CV is no longer allowed on a CV. Fix it in your facts, then write the CV again.'],
+  [
+    'fact_not_verified',
+    'A fact in the CV is no longer verified. Fix it in your facts, then write the CV again.',
+  ],
+  [
+    'fact_use_not_allowed',
+    'A fact in the CV is no longer allowed on a CV. Fix it in your facts, then write the CV again.',
+  ],
   ['fact_statement_changed', "A fact's wording changed after this CV was written. Write the CV again."],
   ['draft_check_failed', 'The CV no longer matches its record, so do not approve it. Write the CV again.'],
 ]);
@@ -61,7 +103,8 @@ export function cvRefusalLine(e: unknown): string {
   if (e instanceof ApiError && e.code !== null) {
     const words = CV_WORDS.get(e.code);
     if (words) return words;
-    if (e.code.startsWith('template_')) return 'The CV template cannot make a CV yet. Fix it, then write the CV again.';
+    if (e.code.startsWith('template_'))
+      return 'The CV template cannot make a CV yet. Fix it, then write the CV again.';
   }
   return e instanceof Error ? e.message : 'Something went wrong.';
 }

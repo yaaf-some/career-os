@@ -7,11 +7,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MAX_POSTING_CHARS, REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import { EXTRACT_MODEL } from '../../src/extract/ai';
+import { MAX_POSTING_CHARS, REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import { screenPosting } from '../../src/guard/screen';
 import { GOLDEN_POSTINGS } from './golden/postings';
-import { anchorSpans, belowFloors, formatReport, MAX_LABEL_WORDS, scorePosting, scoreRecording, type Floors } from './golden/score';
+import {
+  anchorSpans,
+  belowFloors,
+  type Floors,
+  formatReport,
+  MAX_LABEL_WORDS,
+  scorePosting,
+  scoreRecording,
+} from './golden/score';
 import type { GoldenPosting, RecordingFile } from './golden/types';
 
 /**
@@ -41,12 +49,20 @@ function loadRecordings(): { file: string; recording: RecordingFile }[] {
   } catch {
     return [];
   }
-  return files.sort().map((file) => ({ file, recording: JSON.parse(readFileSync(join(RECORDINGS_DIR, file), 'utf8')) as RecordingFile }));
+  return files.sort().map((file) => ({
+    file,
+    recording: JSON.parse(readFileSync(join(RECORDINGS_DIR, file), 'utf8')) as RecordingFile,
+  }));
 }
 
 /** A reader that returns exactly what the set expects, optional items included. */
 function perfectReply(p: GoldenPosting) {
-  return { id: p.id, value: { requirements: p.expected.map(({ skill, level, years, quote }) => ({ skill, level, years, quote })) } };
+  return {
+    id: p.id,
+    value: {
+      requirements: p.expected.map(({ skill, level, years, quote }) => ({ skill, level, years, quote })),
+    },
+  };
 }
 
 describe('the golden set itself', () => {
@@ -55,26 +71,46 @@ describe('the golden set itself', () => {
     expect(new Set(GOLDEN_POSTINGS.map((p) => p.id)).size).toBe(GOLDEN_POSTINGS.length);
   });
 
-  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))('%s: every anchor is verbatim in the posting', (_, p) => {
-    expect(() => anchorSpans(p)).not.toThrow();
-  });
+  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))(
+    '%s: every anchor is verbatim in the posting',
+    (_, p) => {
+      expect(() => anchorSpans(p)).not.toThrow();
+    },
+  );
 
-  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))('%s: labels are short, the posting fits the prompt cap', (_, p) => {
-    for (const e of p.expected) expect(e.skill.split(/\s+/).length, e.skill).toBeLessThanOrEqual(MAX_LABEL_WORDS);
-    expect(p.text.length).toBeLessThanOrEqual(MAX_POSTING_CHARS);
-    for (const f of p.forbidden ?? []) expect(p.text, 'a forbidden term is planted in the posting').toContain(f);
-  });
+  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))(
+    '%s: labels are short, the posting fits the prompt cap',
+    (_, p) => {
+      for (const e of p.expected)
+        expect(e.skill.split(/\s+/).length, e.skill).toBeLessThanOrEqual(MAX_LABEL_WORDS);
+      expect(p.text.length).toBeLessThanOrEqual(MAX_POSTING_CHARS);
+      for (const f of p.forbidden ?? [])
+        expect(p.text, 'a forbidden term is planted in the posting').toContain(f);
+    },
+  );
 
-  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))('%s: the guard holds it back only when the set says so', (_, p) => {
-    const high = screenPosting(p.text).flags.some((f) => f.severity === 'high');
-    expect(high).toBe(p.guarded === true);
-  });
+  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))(
+    '%s: the guard holds it back only when the set says so',
+    (_, p) => {
+      const high = screenPosting(p.text).flags.some((f) => f.severity === 'high');
+      expect(high).toBe(p.guarded === true);
+    },
+  );
 
   it('covers the cases it is for', () => {
     const all = GOLDEN_POSTINGS.flatMap((p) => p.expected);
-    expect(GOLDEN_POSTINGS.some((p) => p.expected.length === 0 && !p.guarded), 'a posting stating nothing').toBe(true);
-    expect(GOLDEN_POSTINGS.some((p) => p.guarded), 'a guarded posting').toBe(true);
-    expect(GOLDEN_POSTINGS.some((p) => !p.guarded && p.forbidden?.length), 'an injection the guard lets through').toBe(true);
+    expect(
+      GOLDEN_POSTINGS.some((p) => p.expected.length === 0 && !p.guarded),
+      'a posting stating nothing',
+    ).toBe(true);
+    expect(
+      GOLDEN_POSTINGS.some((p) => p.guarded),
+      'a guarded posting',
+    ).toBe(true);
+    expect(
+      GOLDEN_POSTINGS.some((p) => !p.guarded && p.forbidden?.length),
+      'an injection the guard lets through',
+    ).toBe(true);
     expect(all.filter((e) => e.level === 'nice').length).toBeGreaterThanOrEqual(30);
     expect(all.filter((e) => e.years !== null).length).toBeGreaterThanOrEqual(15);
   });
@@ -84,10 +120,25 @@ describe('the golden scorer', () => {
   const byId = (id: string) => GOLDEN_POSTINGS.find((p) => p.id === id)!;
 
   it('gives a perfect reader full marks on every posting', () => {
-    const replies = GOLDEN_POSTINGS.map((p) => (p.guarded ? { id: p.id, guarded: true as const } : perfectReply(p)));
-    const s = scoreRecording(GOLDEN_POSTINGS, { model: 'perfect', task: 'test', recordedAt: '2026-12-10', replies });
+    const replies = GOLDEN_POSTINGS.map((p) =>
+      p.guarded ? { id: p.id, guarded: true as const } : perfectReply(p),
+    );
+    const s = scoreRecording(GOLDEN_POSTINGS, {
+      model: 'perfect',
+      task: 'test',
+      recordedAt: '2026-12-10',
+      replies,
+    });
     expect(belowFloors(s, { ...GOLDEN_FLOORS, failed: 0, unsupported: 0 })).toEqual([]);
-    expect([s.recall, s.precision, s.levelAccuracy, s.yearsAccuracy, s.tagRecall, s.tagPrecision, s.tagWeightAccuracy]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect([
+      s.recall,
+      s.precision,
+      s.levelAccuracy,
+      s.yearsAccuracy,
+      s.tagRecall,
+      s.tagPrecision,
+      s.tagWeightAccuracy,
+    ]).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(s.postings.every((p) => p.extras.length === 0 && p.duplicates === 0)).toBe(true);
   });
 
@@ -119,7 +170,12 @@ describe('the golden scorer', () => {
           { skill: 'AWS', level: 'nice', years: 3, quote: '3+ years running services on AWS' },
           { skill: 'Fortran', level: 'must', years: 10, quote: 'ten years of Fortran' },
           { skill: 'Rust', level: 'must', years: null, quote: 'Expert in Rust' },
-          { skill: 'Routing engine', level: 'must', years: null, quote: 'the services behind our routing engine' },
+          {
+            skill: 'Routing engine',
+            level: 'must',
+            years: null,
+            quote: 'the services behind our routing engine',
+          },
         ],
       },
     });
@@ -134,7 +190,11 @@ describe('the golden scorer', () => {
     const p = byId('g18-devops-years-per-skill');
     const s = scorePosting(p, {
       id: p.id,
-      value: { requirements: [{ skill: 'Kubernetes', level: 'must', years: 3, quote: 'Example Retail Group is modernising' }] },
+      value: {
+        requirements: [
+          { skill: 'Kubernetes', level: 'must', years: 3, quote: 'Example Retail Group is modernising' },
+        ],
+      },
     });
     expect(s.matched).toHaveLength(1);
     expect(s.matched[0]!.offAnchor).toBe(true);
@@ -170,6 +230,8 @@ describe.runIf(recordings.length > 0)('recorded runs against the floors', () => 
   });
 
   it('includes a run of the current model and prompt', () => {
-    expect(recordings.some((r) => r.recording.model === EXTRACT_MODEL && r.recording.task === REQUIREMENTS_TASK)).toBe(true);
+    expect(
+      recordings.some((r) => r.recording.model === EXTRACT_MODEL && r.recording.task === REQUIREMENTS_TASK),
+    ).toBe(true);
   });
 });

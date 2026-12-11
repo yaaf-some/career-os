@@ -1,22 +1,40 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { api, useFit, WRITE_KEYS, type Application, type Job, type StripItem } from '@/api/api';
+import { type Application, api, type Job, type StripItem, useFit, WRITE_KEYS } from '@/api/api';
 import { CoverNotePage } from '../CoverNoteSettings';
 import { CvSettingsPage } from '../CvSettings';
 import { followUpFrom, nudgeText } from '../queue';
 import { Sheet } from '../Sheet';
-import { FactsPage } from '../YouFacts';
 import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
-import { STATIONS, driftLabel, fitRows, sunkName, sunkWhen, weightNote, type Drift, type Station, type Sunk, type Weight } from './world';
+import { FactsPage } from '../YouFacts';
+import {
+  type Drift,
+  driftLabel,
+  fitRows,
+  STATIONS,
+  type Station,
+  type Sunk,
+  sunkName,
+  sunkWhen,
+  type Weight,
+  weightNote,
+} from './world';
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
 const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
 /** A building's logbook: the setting it keeps, as the You sheet shows it. */
 export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose: () => void }) {
   const station = STATIONS.find((s) => s.id === id);
   return (
-    <Sheet open={station !== undefined && id !== 'lamp'} onClose={onClose} title={station?.name ?? ''} kicker={station?.holds} variant="logbook">
+    <Sheet
+      open={station !== undefined && id !== 'lamp'}
+      onClose={onClose}
+      title={station?.name ?? ''}
+      kicker={station?.holds}
+      variant="logbook"
+    >
       {id === 'boards' && <Boards />}
       {id === 'cv' && <CvSettingsPage onBack={onClose} />}
       {id === 'cover' && <CoverNotePage onBack={onClose} />}
@@ -34,7 +52,11 @@ function Row({ item, gap }: { item: StripItem; gap?: boolean }) {
       <span className="w-log-mark" aria-hidden="true" />
       <span>
         {item.skill}
-        {gap && <span className="w-log-note">{item.coverage === 'stretch' ? ' · a stretch' : ' · not in your facts'}</span>}
+        {gap && (
+          <span className="w-log-note">
+            {item.coverage === 'stretch' ? ' · a stretch' : ' · not in your facts'}
+          </span>
+        )}
       </span>
     </li>
   );
@@ -71,7 +93,13 @@ export function CatchLog({
 
   const score = job?.matchScore ?? 0;
   return (
-    <Sheet open={job !== null} onClose={onClose} title={job?.title ?? ''} kicker="On your deck" variant="logbook">
+    <Sheet
+      open={job !== null}
+      onClose={onClose}
+      title={job?.title ?? ''}
+      kicker="On your deck"
+      variant="logbook"
+    >
       {job && (
         <>
           <p className="w-log-sub">{place(job)}</p>
@@ -109,10 +137,20 @@ export function CatchLog({
             </p>
           )}
           <div className="sheet-acts">
-            <button type="button" className="btn go act" disabled={decide.isPending} onClick={() => decide.mutate({ j: job, action: 'shortlist' })}>
+            <button
+              type="button"
+              className="btn go act"
+              disabled={decide.isPending}
+              onClick={() => decide.mutate({ j: job, action: 'shortlist' })}
+            >
               Into the hold
             </button>
-            <button type="button" className="btn" disabled={decide.isPending} onClick={() => decide.mutate({ j: job, action: 'skip' })}>
+            <button
+              type="button"
+              className="btn"
+              disabled={decide.isPending}
+              onClick={() => decide.mutate({ j: job, action: 'skip' })}
+            >
               Throw it back
             </button>
             <button type="button" className="btn wide" onClick={() => onRead(job)}>
@@ -139,12 +177,19 @@ export function WeightLog({
   onClose: () => void;
 }) {
   return (
-    <Sheet open={weight !== null} onClose={onClose} title={weight?.skill ?? ''} kicker="A weight in the Deep" variant="logbook">
+    <Sheet
+      open={weight !== null}
+      onClose={onClose}
+      title={weight?.skill ?? ''}
+      kicker="A weight in the Deep"
+      variant="logbook"
+    >
       {weight && (
         <>
           <p className="w-log-sub">
-            {weightNote(weight)}. It is what holds {weight.jobs.length === 1 ? 'this job' : `these ${weight.jobs.length} jobs`} under. If you have it,
-            add it to your facts.
+            {weightNote(weight)}. It is what holds{' '}
+            {weight.jobs.length === 1 ? 'this job' : `these ${weight.jobs.length} jobs`} under. If you have
+            it, add it to your facts.
           </p>
           <ul className="w-log-jobs">
             {weight.jobs.map((j) => (
@@ -176,12 +221,21 @@ export function WeightLog({
  * A job on the Seabed. One you passed on can be brought back to wait on you again (with undo);
  * a sent one that closed only rests here.
  */
-export function SunkLog({ sunk, onRead, onClose }: { sunk: Sunk | null; onRead: (job: Job) => void; onClose: () => void }) {
+export function SunkLog({
+  sunk,
+  onRead,
+  onClose,
+}: {
+  sunk: Sunk | null;
+  onRead: (job: Job) => void;
+  onClose: () => void;
+}) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [back, setBack] = useState(false);
   useEffect(() => {
+    void sunk;
     setBack(false);
     setError(null);
   }, [sunk]);
@@ -203,7 +257,13 @@ export function SunkLog({ sunk, onRead, onClose }: { sunk: Sunk | null; onRead: 
   const name = sunk ? sunkName(sunk) : null;
   const job = sunk?.job ?? null;
   return (
-    <Sheet open={sunk !== null} onClose={onClose} title={name?.title ?? ''} kicker="Resting on the Seabed" variant="logbook">
+    <Sheet
+      open={sunk !== null}
+      onClose={onClose}
+      title={name?.title ?? ''}
+      kicker="Resting on the Seabed"
+      variant="logbook"
+    >
       {sunk && name && (
         <>
           <p className="w-log-sub">
@@ -216,7 +276,9 @@ export function SunkLog({ sunk, onRead, onClose }: { sunk: Sunk | null; onRead: 
               Brought back. It waits on you again with the other new jobs.
             </p>
           ) : (
-            <p className="w-log-sub">You passed on this one. Bringing it back puts it with the jobs waiting on you.</p>
+            <p className="w-log-sub">
+              You passed on this one. Bringing it back puts it with the jobs waiting on you.
+            </p>
           )}
           {error && (
             <p className="err" role="alert">
@@ -226,7 +288,12 @@ export function SunkLog({ sunk, onRead, onClose }: { sunk: Sunk | null; onRead: 
           <div className="sheet-acts">
             {sunk.kind === 'passed' &&
               (back ? (
-                <button type="button" className="btn" disabled={busy} onClick={() => void run(() => api.triage(sunk.job.id, 'skip'), false, 'Could not undo.')}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => void run(() => api.triage(sunk.job.id, 'skip'), false, 'Could not undo.')}
+                >
                   Undo
                 </button>
               ) : (
@@ -234,7 +301,9 @@ export function SunkLog({ sunk, onRead, onClose }: { sunk: Sunk | null; onRead: 
                   type="button"
                   className="btn go act"
                   disabled={busy}
-                  onClick={() => void run(() => api.triage(sunk.job.id, 'restore'), true, 'That did not save. Try again.')}
+                  onClick={() =>
+                    void run(() => api.triage(sunk.job.id, 'restore'), true, 'That did not save. Try again.')
+                  }
                 >
                   Bring it back
                 </button>
@@ -282,7 +351,10 @@ export function StoneLog({
               {item.quote && <blockquote className="w-log-quote">{item.quote}</blockquote>}
               <p className="w-log-sub">
                 {item.level === 'must' ? 'The posting asks for it' : 'The posting would like it'}, and
-                {item.coverage === 'stretch' ? ' your facts only stretch to it.' : ' your facts do not show it yet.'} If you have it, add it to your facts.
+                {item.coverage === 'stretch'
+                  ? ' your facts only stretch to it.'
+                  : ' your facts do not show it yet.'}{' '}
+                If you have it, add it to your facts.
               </p>
             </>
           ) : (
@@ -302,20 +374,40 @@ export function StoneLog({
   );
 }
 
-const dayMonth = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+const dayMonth = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 /**
  * A bottle out at sea: an application you sent with no answer yet. When its follow-up is due
  * the plain nudge is here to copy, and copying it sets the next follow-up a week out (with undo).
  */
-export function DriftLog({ drift, job, onOpen, onClose }: { drift: Drift | null; job: Job | null; onOpen: (job: Job) => void; onClose: () => void }) {
+export function DriftLog({
+  drift,
+  job,
+  onOpen,
+  onClose,
+}: {
+  drift: Drift | null;
+  job: Job | null;
+  onOpen: (job: Job) => void;
+  onClose: () => void;
+}) {
   const client = useQueryClient();
-  const [state, setState] = useState<{ id: string; done: boolean; error: string | null; busy: boolean }>({ id: '', done: false, error: null, busy: false });
+  const [state, setState] = useState<{ id: string; done: boolean; error: string | null; busy: boolean }>({
+    id: '',
+    done: false,
+    error: null,
+    busy: false,
+  });
   const app = drift?.app ?? null;
   // A new bottle starts clean.
-  const s = app && state.id === app.applicationId ? state : { id: app?.applicationId ?? '', done: false, error: null, busy: false };
+  const s =
+    app && state.id === app.applicationId
+      ? state
+      : { id: app?.applicationId ?? '', done: false, error: null, busy: false };
   const text = app ? nudgeText(app.title, app.company, null) : '';
-  const refresh = () => Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
+  const refresh = () =>
+    Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
 
   async function copy() {
     if (!app) return;
@@ -331,7 +423,11 @@ export function DriftLog({ drift, job, onOpen, onClose }: { drift: Drift | null;
       setState({ ...s, busy: false, done: true, error: null });
       await refresh();
     } catch (e) {
-      setState({ ...s, busy: false, error: messageOf(e, 'Copied, but the next follow-up date did not save.') });
+      setState({
+        ...s,
+        busy: false,
+        error: messageOf(e, 'Copied, but the next follow-up date did not save.'),
+      });
     }
   }
 
@@ -348,11 +444,18 @@ export function DriftLog({ drift, job, onOpen, onClose }: { drift: Drift | null;
   }
 
   return (
-    <Sheet open={drift !== null} onClose={onClose} title={app ? app.company : ''} kicker="A bottle out at sea" variant="logbook">
+    <Sheet
+      open={drift !== null}
+      onClose={onClose}
+      title={app ? app.company : ''}
+      kicker="A bottle out at sea"
+      variant="logbook"
+    >
       {drift && app && (
         <>
           <p className="w-log-sub">
-            {app.title} · sent, no answer yet{drift.days >= 1 ? ` · nothing has moved for ${driftLabel(drift.days)}` : ''}.
+            {app.title} · sent, no answer yet
+            {drift.days >= 1 ? ` · nothing has moved for ${driftLabel(drift.days)}` : ''}.
           </p>
           {drift.due ? (
             <>
@@ -360,7 +463,11 @@ export function DriftLog({ drift, job, onOpen, onClose }: { drift: Drift | null;
               <blockquote className="w-log-quote">{text}</blockquote>
             </>
           ) : (
-            <p className="w-log-sub">{app.nextFollowUpAt ? `A nudge is due on ${dayMonth(app.nextFollowUpAt)}.` : 'No follow-up date is set for it.'}</p>
+            <p className="w-log-sub">
+              {app.nextFollowUpAt
+                ? `A nudge is due on ${dayMonth(app.nextFollowUpAt)}.`
+                : 'No follow-up date is set for it.'}
+            </p>
           )}
           <p className="w-log-sub" role="status">
             {s.done ? 'Nudge copied. Next follow-up in a week.' : ''}
@@ -411,7 +518,13 @@ export function LetterLog({
   onClose: () => void;
 }) {
   return (
-    <Sheet open={open && app !== null} onClose={onClose} title={app ? `${app.company} wrote back` : ''} kicker="A bottle washed in" variant="logbook">
+    <Sheet
+      open={open && app !== null}
+      onClose={onClose}
+      title={app ? `${app.company} wrote back` : ''}
+      kicker="A bottle washed in"
+      variant="logbook"
+    >
       {app && (
         <>
           <p className="w-log-sub">

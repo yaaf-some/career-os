@@ -2,8 +2,8 @@ import { runGates } from './gates';
 import { culturePart, levelPart, logisticsPart, stackPart } from './parts';
 import { ENGINE_VERSION, type Fact, type FitResult, type PostingFacts, type ScoringConfig } from './types';
 
-export { ENGINE_VERSION } from './types';
 export * from './types';
+export { ENGINE_VERSION } from './types';
 
 /**
  * Gates first, then scores (ADR-015). A drop carries no score and names every

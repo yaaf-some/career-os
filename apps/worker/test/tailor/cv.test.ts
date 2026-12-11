@@ -5,12 +5,12 @@
 import { describe, expect, it } from 'vitest';
 import { stripFor } from '../../src/scoring/adapter';
 import {
+  type CvComposeInput,
+  type CvDraft,
   checkCv,
   composeCv,
   cvRecordFor,
   parseCvTemplate,
-  type CvComposeInput,
-  type CvDraft,
   type Result,
   type TailorFact,
 } from '../../src/tailor';
@@ -19,7 +19,10 @@ import { BANK, REQUIREMENTS } from './fixtures';
 /** The cover fixtures' bank, with `cv` added wherever `cover` is, so the same facts are citable. */
 const CV_BANK: TailorFact[] = BANK.map((f) => ({
   ...f,
-  allowedUses: f.allowedUses.includes('cover') && !f.allowedUses.includes('cv') ? [...f.allowedUses, 'cv'] : f.allowedUses,
+  allowedUses:
+    f.allowedUses.includes('cover') && !f.allowedUses.includes('cv')
+      ? [...f.allowedUses, 'cv']
+      : f.allowedUses,
 }));
 
 const TEMPLATE = {
@@ -60,7 +63,11 @@ describe('the CV template grammar', () => {
   it('accepts company, title and named sections', () => {
     const p = parseCvTemplate(TEMPLATE.text);
     expect(p.ok).toBe(true);
-    if (p.ok) expect(p.value.filter((x) => x.kind === 'section').map((x) => (x as { key: string }).key)).toEqual(['recent', 'earlier']);
+    if (p.ok)
+      expect(p.value.filter((x) => x.kind === 'section').map((x) => (x as { key: string }).key)).toEqual([
+        'recent',
+        'earlier',
+      ]);
   });
 
   it.each([
@@ -100,7 +107,11 @@ describe('composing a CV', () => {
         '',
       ].join('\n'),
     );
-    expect(d.sections[0]!.bullets[0]!.answers).toEqual({ skill: 'Linux', level: 'must', quote: 'Linux administration' });
+    expect(d.sections[0]!.bullets[0]!.answers).toEqual({
+      skill: 'Linux',
+      level: 'must',
+      quote: 'Linux administration',
+    });
     expect(d.sections[0]!.bullets[2]!.answers).toBeNull();
     expect(d.templateFamily).toBe('default');
   });
@@ -112,7 +123,9 @@ describe('composing a CV', () => {
   it('agrees with the strip: stretch is near, missing and unknown are gaps, never text', () => {
     const d = cv(composeCv(input()));
     const strip = stripFor(REQUIREMENTS, CV_BANK);
-    expect(d.near.map((n) => n.skill)).toEqual(strip.filter((s) => s.coverage === 'stretch').map((s) => s.skill));
+    expect(d.near.map((n) => n.skill)).toEqual(
+      strip.filter((s) => s.coverage === 'stretch').map((s) => s.skill),
+    );
     expect(d.gaps.map((g) => [g.skill, g.reason])).toEqual([
       ['Helm', 'missing'],
       ['Quantum toaster', 'unknown'],
@@ -123,16 +136,31 @@ describe('composing a CV', () => {
 
   it('cites only facts whose uses include cv: a cover-only fact is never on a CV', () => {
     // In the cover fixtures' bank only f-tf allows cv: Linux is a gap with reasons, and "earlier" has nothing to cite.
-    expect(refusal(composeCv(input({ bank: BANK })))).toMatchObject({ code: 'section_empty', slot: 'section:earlier' });
+    expect(refusal(composeCv(input({ bank: BANK })))).toMatchObject({
+      code: 'section_empty',
+      slot: 'section:earlier',
+    });
     const recent = { key: 'recent', factIds: ['f-linux', 'f-tf'], maxBullets: 3 };
-    const one = cv(composeCv(input({ bank: BANK, templates: { default: { id: 'cv-one', version: 1, text: '- {{section:recent}}' } }, sections: [recent] })));
+    const one = cv(
+      composeCv(
+        input({
+          bank: BANK,
+          templates: { default: { id: 'cv-one', version: 1, text: '- {{section:recent}}' } },
+          sections: [recent],
+        }),
+      ),
+    );
     expect(ids(one, 'recent')).toEqual(['f-tf']);
     expect(one.gaps.find((g) => g.skill === 'Linux')).toMatchObject({ reason: 'no_citable_fact' });
   });
 
   it('never cites a draft, wip, retired or superseded fact, even when the owner put it in a section', () => {
     const sections = [
-      { key: 'recent', factIds: ['f-linux-draft', 'f-linux-retired', 'f-linux-old', 'f-tf-wip', 'f-linux'], maxBullets: 5 },
+      {
+        key: 'recent',
+        factIds: ['f-linux-draft', 'f-linux-retired', 'f-linux-old', 'f-tf-wip', 'f-linux'],
+        maxBullets: 5,
+      },
       { key: 'earlier', factIds: ['f-prom'], maxBullets: 1 },
     ];
     const d = cv(composeCv(input({ sections })));
@@ -168,7 +196,11 @@ describe('composing a CV', () => {
   });
 
   it('a fact is cited at most once across the whole CV', () => {
-    const reqs = [REQUIREMENTS[1]!, { ...REQUIREMENTS[1]!, quote: 'Linux, again' }, { ...REQUIREMENTS[1]!, quote: 'Linux, a third time' }];
+    const reqs = [
+      REQUIREMENTS[1]!,
+      { ...REQUIREMENTS[1]!, quote: 'Linux, again' },
+      { ...REQUIREMENTS[1]!, quote: 'Linux, a third time' },
+    ];
     const d = cv(composeCv(input({ requirements: reqs })));
     const all = d.sections.flatMap((s) => s.bullets.map((b) => b.factId));
     expect(new Set(all).size).toBe(all.length);
@@ -184,19 +216,42 @@ describe('composing a CV', () => {
   });
 
   it.each([
-    ['a section the template names but the owner has not set up', { sections: [SECTIONS[0]!] }, 'template_unknown_section'],
-    ['a fact in two sections', { sections: [SECTIONS[0]!, { key: 'earlier', factIds: ['f-linux'], maxBullets: 1 }] }, 'section_fact_repeated'],
-    ['a section key that is not a key', { sections: [...SECTIONS, { key: 'Bad Key', factIds: [], maxBullets: 1 }] }, 'section_invalid'],
+    [
+      'a section the template names but the owner has not set up',
+      { sections: [SECTIONS[0]!] },
+      'template_unknown_section',
+    ],
+    [
+      'a fact in two sections',
+      { sections: [SECTIONS[0]!, { key: 'earlier', factIds: ['f-linux'], maxBullets: 1 }] },
+      'section_fact_repeated',
+    ],
+    [
+      'a section key that is not a key',
+      { sections: [...SECTIONS, { key: 'Bad Key', factIds: [], maxBullets: 1 }] },
+      'section_invalid',
+    ],
     ['a limit of 0', { sections: [SECTIONS[0]!, { ...SECTIONS[1]!, maxBullets: 0 }] }, 'section_invalid'],
-    ['a fact not in the bank', { sections: [SECTIONS[0]!, { ...SECTIONS[1]!, factIds: ['f-nowhere'] }] }, 'section_unknown_fact'],
+    [
+      'a fact not in the bank',
+      { sections: [SECTIONS[0]!, { ...SECTIONS[1]!, factIds: ['f-nowhere'] }] },
+      'section_unknown_fact',
+    ],
     ['a blank banned phrase', { bannedPhrases: [' '] }, 'banned_phrase_invalid'],
-    ['a title that cleans to nothing', { job: { company: 'Example Co', title: '<<>>' } }, 'posting_field_empty'],
+    [
+      'a title that cleans to nothing',
+      { job: { company: 'Example Co', title: '<<>>' } },
+      'posting_field_empty',
+    ],
   ] as const)('refuses %s', (_label, over, code) => {
     expect(refusal(composeCv(input(over as Partial<CvComposeInput>))).code).toBe(code);
   });
 
   it('refuses a CV that carries a banned phrase, from a fact or from the template', () => {
-    expect(refusal(composeCv(input({ bannedPhrases: ['STAGING  stack'] })))).toMatchObject({ code: 'banned_phrase', phrase: 'STAGING  stack' });
+    expect(refusal(composeCv(input({ bannedPhrases: ['STAGING  stack'] })))).toMatchObject({
+      code: 'banned_phrase',
+      phrase: 'STAGING  stack',
+    });
     expect(refusal(composeCv(input({ bannedPhrases: ['earlier'] }))).code).toBe('banned_phrase');
   });
 
@@ -208,7 +263,8 @@ describe('composing a CV', () => {
 
 describe('the CV checker', () => {
   const draft = () => cv(composeCv(input()));
-  const record = (d: CvDraft) => cvRecordFor(TEMPLATE, { company: 'Example Co', title: 'Platform Engineer' }, d.sections);
+  const record = (d: CvDraft) =>
+    cvRecordFor(TEMPLATE, { company: 'Example Co', title: 'Platform Engineer' }, d.sections);
 
   it('traces a composed CV', () => {
     const d = draft();

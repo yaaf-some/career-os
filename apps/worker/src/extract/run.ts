@@ -8,15 +8,29 @@
  * The Worker's `scheduled` export calls this on the frequent Cron (worker/src/index.ts).
  */
 import type { Env } from '../env';
-import { newId, nowIso } from '../lib/http';
 import { screenPosting } from '../guard/screen';
-import { ALLOWANCE_USED_UP, EXTRACT_MODEL, EXTRACT_REASONING_EFFORT, estimateTokens, runJsonTask, type AiBinding } from './ai';
-import { accountMetric } from '../usage/freePlan';
-import { indexText, verifyQuote, type IndexedText } from './quotes';
-import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply, type ParsedReply, type RequirementItem } from './requirements';
-import { EXTRACT_ENGINE_VERSION, classifyRoleFamily, extractSignals } from './signals';
+import { newId, nowIso } from '../lib/http';
 import { titlePrefilter } from '../scoring/adapter';
 import { loadProfile } from '../scoring/run';
+import { accountMetric } from '../usage/freePlan';
+import {
+  type AiBinding,
+  ALLOWANCE_USED_UP,
+  EXTRACT_MODEL,
+  EXTRACT_REASONING_EFFORT,
+  estimateTokens,
+  runJsonTask,
+} from './ai';
+import { type IndexedText, indexText, verifyQuote } from './quotes';
+import {
+  buildPrompt,
+  MAX_REPLY_TOKENS,
+  type ParsedReply,
+  parseReply,
+  REQUIREMENTS_TASK,
+  type RequirementItem,
+} from './requirements';
+import { classifyRoleFamily, EXTRACT_ENGINE_VERSION, extractSignals } from './signals';
 
 /** Backstop daily token ceiling, for a reply that reports no Neurons. The Neuron cap below governs. */
 export const DAILY_TOKEN_CAP = 250_000;
@@ -54,7 +68,13 @@ export const BACKOFF_MINUTES = 30;
  * `allowance_used_up`: Cloudflare refused with 4006; the next try waits ALLOWANCE_RETRY_MINUTES.
  * `backoff`: the latest calls got no answer, so this run did not ask (BACKOFF_MINUTES).
  */
-export type StopReason = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable' | 'allowance_used_up' | 'backoff';
+export type StopReason =
+  | 'budget'
+  | 'kill_switch'
+  | 'no_ai_binding'
+  | 'model_unavailable'
+  | 'allowance_used_up'
+  | 'backoff';
 
 export interface ExtractionSummary {
   processed: number;
@@ -109,7 +129,9 @@ const bump = (db: D1Database, day: string, metric: string, n: number) =>
  */
 export async function backoffReason(db: D1Database, nowMs: number): Promise<StopReason | null> {
   const { results } = await db
-    .prepare('SELECT error_code AS code, created_at AS at FROM ai_audit WHERE task = ? ORDER BY created_at DESC LIMIT ?')
+    .prepare(
+      'SELECT error_code AS code, created_at AS at FROM ai_audit WHERE task = ? ORDER BY created_at DESC LIMIT ?',
+    )
     .bind(REQUIREMENTS_TASK, BACKOFF_AFTER_REFUSALS)
     .all<{ code: string | null; at: string }>();
   const latest = results[0];
@@ -124,7 +146,7 @@ export async function backoffReason(db: D1Database, nowMs: number): Promise<Stop
 
 export async function runExtraction(
   env: Env,
-  options: { limit?: number; /** Only these jobs (a job the owner just added). */ jobIds?: string[] } = {},
+  options: { limit?: number /** Only these jobs (a job the owner just added). */; jobIds?: string[] } = {},
 ): Promise<ExtractionSummary> {
   const requested = Number.isFinite(options.limit) ? Math.trunc(options.limit as number) : MAX_JOBS_PER_RUN;
   const limit = Math.min(MAX_JOBS_PER_RUN, Math.max(1, requested));
@@ -239,7 +261,9 @@ export async function writeSignals(db: D1Database, job: { id: string; title: str
     db.prepare('DELETE FROM job_signals WHERE job_id = ? AND engine_version = ?').bind(job.id, version),
     ...hits.map((h) =>
       db
-        .prepare('INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)')
+        .prepare(
+          'INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)',
+        )
         .bind(job.id, h.kind, h.phrase, h.charOffset, version),
     ),
     db.prepare('UPDATE jobs SET role_family = ? WHERE id = ?').bind(classifyRoleFamily(job.title), job.id),
@@ -266,7 +290,10 @@ export interface KeptRequirement {
 }
 
 /** ADR-022: keep only the items whose quote occurs verbatim in the ORIGINAL posting. */
-export function verifyItems(jdText: string, items: RequirementItem[]): { kept: KeptRequirement[]; unsupported: number } {
+export function verifyItems(
+  jdText: string,
+  items: RequirementItem[],
+): { kept: KeptRequirement[]; unsupported: number } {
   const indexed: IndexedText = indexText(jdText);
   const kept: KeptRequirement[] = [];
   let unsupported = 0;
@@ -276,7 +303,13 @@ export function verifyItems(jdText: string, items: RequirementItem[]): { kept: K
       unsupported++;
       continue;
     }
-    kept.push({ level: item.level, skill: item.skill, years: item.years, quote: verified.quote, charOffset: verified.charOffset });
+    kept.push({
+      level: item.level,
+      skill: item.skill,
+      years: item.years,
+      quote: verified.quote,
+      charOffset: verified.charOffset,
+    });
   }
   return { kept, unsupported };
 }
@@ -292,7 +325,9 @@ export function completeStatements(
 ): D1PreparedStatement[] {
   const now = nowIso();
   return [
-    db.prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?').bind(jobId, EXTRACT_ENGINE_VERSION),
+    db
+      .prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?')
+      .bind(jobId, EXTRACT_ENGINE_VERSION),
     ...kept.map((k) =>
       db
         .prepare(

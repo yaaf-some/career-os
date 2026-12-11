@@ -20,9 +20,17 @@
  *   The description is a snippet, not the whole posting.
  * - USAJOBS: GET data.usajobs.gov/api/search with the owner's API key and email in headers (secrets).
  */
-import { cleanText, DESCRIPTION_MAX, htmlToText, isRecord, type Posting, type WorkplaceType } from './adapters';
+
 import { parsePostingUrl } from '../lib/canonical';
 import { HOME } from '../lib/visibility';
+import {
+  cleanText,
+  DESCRIPTION_MAX,
+  htmlToText,
+  isRecord,
+  type Posting,
+  type WorkplaceType,
+} from './adapters';
 
 export type FeedProvider = 'remoteok' | 'remotive' | 'weworkremotely' | 'hn_hiring' | 'adzuna' | 'usajobs';
 
@@ -74,18 +82,46 @@ export interface FeedAdapter {
  * Whole-word phrases, matched case-insensitively against the title.
  */
 export const FEED_DEFAULT_TERMS: readonly string[] = [
-  'platform engineer', 'devops', 'site reliability', 'sre', 'infrastructure engineer', 'cloud engineer', 'cloud',
-  'kubernetes', 'systems engineer', 'production engineer', 'release engineer', 'build engineer',
-  'solutions engineer', 'solution engineer', 'sales engineer', 'customer engineer', 'implementation', 'onboarding',
-  'integration engineer', 'integrations engineer', 'forward deployed', 'deployment engineer', 'technical support',
-  'support engineer', 'technical account', 'developer advocate', 'developer relations', 'field engineer',
+  'platform engineer',
+  'devops',
+  'site reliability',
+  'sre',
+  'infrastructure engineer',
+  'cloud engineer',
+  'cloud',
+  'kubernetes',
+  'systems engineer',
+  'production engineer',
+  'release engineer',
+  'build engineer',
+  'solutions engineer',
+  'solution engineer',
+  'sales engineer',
+  'customer engineer',
+  'implementation',
+  'onboarding',
+  'integration engineer',
+  'integrations engineer',
+  'forward deployed',
+  'deployment engineer',
+  'technical support',
+  'support engineer',
+  'technical account',
+  'developer advocate',
+  'developer relations',
+  'field engineer',
 ];
 
 const TITLE_MAX = 300;
 const LOCATION_MAX = 200;
 const COMPANY_MAX = 200;
 
-const norm = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter(Boolean).join(' ');
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .split(/[^a-z0-9+#]+/)
+    .filter(Boolean)
+    .join(' ');
 
 /** True when the title names one of the terms as a run of whole words. No terms keeps everything. */
 export function titleMatches(title: string, terms: readonly string[]): boolean {
@@ -107,7 +143,10 @@ export function feedOptions(json: string | null, adapter: FeedAdapter): FeedOpti
   }
   const o = isRecord(raw) ? raw : {};
   const terms = Array.isArray(o.terms)
-    ? o.terms.map((t) => cleanText(t, 80)).filter((t): t is string => t !== null).slice(0, 100)
+    ? o.terms
+        .map((t) => cleanText(t, 80))
+        .filter((t): t is string => t !== null)
+        .slice(0, 100)
     : null;
   return { terms: terms ?? [...adapter.defaultTerms], query: cleanText(o.query, 200) };
 }
@@ -161,7 +200,8 @@ function posting(p: {
   };
 }
 
-const keep = (list: (FeedPosting | null)[]): FeedPosting[] => list.filter((p): p is FeedPosting => p !== null);
+const keep = (list: (FeedPosting | null)[]): FeedPosting[] =>
+  list.filter((p): p is FeedPosting => p !== null);
 
 // ---------------------------------------------------------------------------------------------
 // Remote OK
@@ -224,7 +264,11 @@ const remotive: FeedAdapter = {
           location: cleanText(job.candidate_required_location, LOCATION_MAX) ?? 'Remote',
           workplaceType: 'remote',
           // Remotive's times have no zone; they are UTC.
-          postedAt: iso(typeof job.publication_date === 'string' && !/[zZ]|[+-]\d\d:?\d\d$/.test(job.publication_date) ? `${job.publication_date}Z` : job.publication_date),
+          postedAt: iso(
+            typeof job.publication_date === 'string' && !/[zZ]|[+-]\d\d:?\d\d$/.test(job.publication_date)
+              ? `${job.publication_date}Z`
+              : job.publication_date,
+          ),
           description: text(job.description),
         });
       }),
@@ -255,7 +299,8 @@ const weworkremotely: FeedAdapter = {
     return { url: `https://weworkremotely.com/categories/${slug}.rss`, format: 'text' };
   },
   parse(body) {
-    if (typeof body !== 'string' || !/<rss[\s>]/i.test(body)) throw new Error('unexpected weworkremotely feed');
+    if (typeof body !== 'string' || !/<rss[\s>]/i.test(body))
+      throw new Error('unexpected weworkremotely feed');
     const items = body.match(/<item[\s>][\s\S]*?<\/item>/gi) ?? [];
     return keep(
       items.slice(0, MAX_RSS_ITEMS).map((item) => {
@@ -285,7 +330,8 @@ const weworkremotely: FeedAdapter = {
 const HIRING_TITLE = /^Ask HN: Who is hiring\? \(/i;
 const ROLE_WORD =
   /\b(engineers?|developers?|architects?|sre|devops|programmers?|scientists?|specialists?|consultants?|advocates?|support|success|solutions?|administrators?|analysts?|designers?|managers?|leads?)\b/i;
-const NOT_PLACE = /(https?:|www\.|\$|€|£|\d+\s*k\b|\bequity\b|\bvisa\b|full[- ]?time|part[- ]?time|contract|intern)/i;
+const NOT_PLACE =
+  /(https?:|www\.|\$|€|£|\d+\s*k\b|\bequity\b|\bvisa\b|full[- ]?time|part[- ]?time|contract|intern)/i;
 
 /** The first line of a comment, as plain text: everything before the first paragraph break. */
 function firstLine(html: string): string {
@@ -297,8 +343,13 @@ function firstLine(html: string): string {
  * Reads the thread's convention, `Company | Role | Place | ...`. Returns null when the first line
  * does not follow it (no pipes, or no segment that names a role); such comments are left alone.
  */
-export function parseHiringLine(line: string): { company: string; title: string; location: string | null } | null {
-  const parts = line.split('|').map((s) => s.trim()).filter((s) => s !== '');
+export function parseHiringLine(
+  line: string,
+): { company: string; title: string; location: string | null } | null {
+  const parts = line
+    .split('|')
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
   if (parts.length < 2) return null;
   const company = cleanText(parts[0]?.replace(/\s*\(https?:[^)]*\)\s*$/, ''), COMPANY_MAX);
   const titleIndex = parts.findIndex((p, i) => i > 0 && ROLE_WORD.test(p) && !NOT_PLACE.test(p));
@@ -322,7 +373,9 @@ const hnHiring: FeedAdapter = {
   }),
   nextRequest(body) {
     if (!isRecord(body) || !Array.isArray(body.hits)) throw new Error('unexpected hn story list');
-    const story = body.hits.find((h) => isRecord(h) && typeof h.title === 'string' && HIRING_TITLE.test(h.title));
+    const story = body.hits.find(
+      (h) => isRecord(h) && typeof h.title === 'string' && HIRING_TITLE.test(h.title),
+    );
     const id = isRecord(story) ? cleanText(story.objectID, 20) : null;
     if (!id || !STORY_ID.test(id)) return null;
     // Highlighting is turned off and only the fields read here are asked for, to keep the body small.
@@ -364,7 +417,9 @@ const hnHiring: FeedAdapter = {
 /** Distinct words of the terms, for Adzuna's `what_or` (any of these words). */
 function anyWords(terms: readonly string[]): string {
   const generic = new Set(['engineer', 'of', 'and', 'the']);
-  return [...new Set(terms.flatMap((t) => norm(t).split(' ')).filter((w) => w.length > 1 && !generic.has(w)))].slice(0, 30).join(' ');
+  return [...new Set(terms.flatMap((t) => norm(t).split(' ')).filter((w) => w.length > 1 && !generic.has(w)))]
+    .slice(0, 30)
+    .join(' ');
 }
 
 const adzuna: FeedAdapter = {
@@ -449,19 +504,23 @@ const usajobs: FeedAdapter = {
     if (!result || !Array.isArray(result.SearchResultItems)) throw new Error('unexpected usajobs list');
     return keep(
       result.SearchResultItems.map((item) => {
-        const d = isRecord(item) && isRecord(item.MatchedObjectDescriptor) ? item.MatchedObjectDescriptor : null;
+        const d =
+          isRecord(item) && isRecord(item.MatchedObjectDescriptor) ? item.MatchedObjectDescriptor : null;
         if (!d) return null;
         const pay = Array.isArray(d.PositionRemuneration) ? d.PositionRemuneration.find(isRecord) : undefined;
         const yearly = isRecord(pay) && pay.RateIntervalCode === 'PA';
         const details = isRecord(d.UserArea) && isRecord(d.UserArea.Details) ? d.UserArea.Details : {};
-        const duties = Array.isArray(details.MajorDuties) ? details.MajorDuties.filter((x): x is string => typeof x === 'string') : [];
+        const duties = Array.isArray(details.MajorDuties)
+          ? details.MajorDuties.filter((x): x is string => typeof x === 'string')
+          : [];
         const description = [details.JobSummary, ...duties, d.QualificationSummary]
           .map((x) => (typeof x === 'string' ? htmlToText(x) : ''))
           .filter((x) => x !== '')
           .join('\n\n')
           .slice(0, DESCRIPTION_MAX);
         return posting({
-          externalId: cleanText(d.PositionID, 80) ?? (isRecord(item) ? cleanText(item.MatchedObjectId, 80) : null),
+          externalId:
+            cleanText(d.PositionID, 80) ?? (isRecord(item) ? cleanText(item.MatchedObjectId, 80) : null),
           url: httpUrl(d.PositionURI),
           title: cleanText(d.PositionTitle, TITLE_MAX),
           company: cleanText(d.OrganizationName, COMPANY_MAX) ?? cleanText(d.DepartmentName, COMPANY_MAX),

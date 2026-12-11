@@ -1,5 +1,5 @@
-import { Snow, lp, useSvgIds } from './art';
-import { H, W, weightNote, type Weight } from './world';
+import { lp, Snow, useSvgIds } from './art';
+import { H, W, type Weight, weightNote } from './world';
 
 /** Where the first weight hangs, and the drop from one to the next. */
 const ROW0 = 176;
@@ -7,7 +7,8 @@ const STEP = 140;
 /** Glowing jobs drawn round a weight, at most. */
 const DOTS = 14;
 /** Something large passes far off. */
-const BIG = 'M0 0 C40 -26 120 -30 190 -6 C210 0 220 6 236 -8 L232 10 L240 26 C222 14 212 16 190 22 C120 40 40 30 0 0 Z';
+const BIG =
+  'M0 0 C40 -26 120 -30 190 -6 C210 0 220 6 236 -8 L232 10 L240 26 C222 14 212 16 190 22 C120 40 40 30 0 0 Z';
 
 interface DeepProps {
   weights: Weight[];
@@ -32,12 +33,27 @@ function Hang({ w, i }: { w: Weight; i: number }) {
     <g>
       <g className="lp" style={lp('w-drift', 4 + i * 0.6, { '--y1': '-5px' }, i * 0.4)}>
         {dots.map(([x, y], k) => (
-          <line key={`l${k}`} x1={x} y1={y} x2={sx} y2={sy - r} className="s-bio" strokeOpacity={0.14} strokeWidth={0.7} />
+          <line
+            key={`l${k}`}
+            x1={x}
+            y1={y}
+            x2={sx}
+            y2={sy - r}
+            className="s-bio"
+            strokeOpacity={0.14}
+            strokeWidth={0.7}
+          />
         ))}
         {dots.map(([x, y], k) => (
           <g key={`d${k}`}>
             <circle cx={x} cy={y} r={6} className="f-bio" opacity={0.12} />
-            <circle cx={x} cy={y} r={1.8} className="f-bio lp" style={lp('w-fade', 2 + (k % 4) * 0.5, { '--o0': 0.45, '--o1': 1 }, k * 0.15)} />
+            <circle
+              cx={x}
+              cy={y}
+              r={1.8}
+              className="f-bio lp"
+              style={lp('w-fade', 2 + (k % 4) * 0.5, { '--o0': 0.45, '--o1': 1 }, k * 0.15)}
+            />
           </g>
         ))}
       </g>
@@ -65,7 +81,12 @@ export function Deep({ weights, total, reading, onWeight }: DeepProps) {
         <rect width={W} height={H} fill={url('dp')} />
         <Snow n={30} top={40} span={780} seed={7} />
         <g transform="translate(0 760)">
-          <path d={BIG} className="f-ink lp" opacity={0.5} style={lp('w-drift', 90, { '--x0': '-300px', '--x1': '460px' }, 4, true)} />
+          <path
+            d={BIG}
+            className="f-ink lp"
+            opacity={0.5}
+            style={lp('w-drift', 90, { '--x0': '-300px', '--x1': '460px' }, 4, true)}
+          />
         </g>
         {Array.from({ length: 14 }, (_, k) => (
           <circle
@@ -99,7 +120,9 @@ export function Deep({ weights, total, reading, onWeight }: DeepProps) {
         </button>
       ))}
       {total > 0 && !reading && weights.length === 0 && (
-        <p className="w-deep-none">Nothing found holding these down. Their postings did not show a gap your facts miss.</p>
+        <p className="w-deep-none">
+          Nothing found holding these down. Their postings did not show a gap your facts miss.
+        </p>
       )}
     </>
   );

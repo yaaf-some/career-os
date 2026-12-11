@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FakeD1 } from './d1';
 import type { Env } from '../src/env';
 import { fetchAccountUsage, pausedFor, readFreePlan, refreshAccountUsage } from '../src/usage/freePlan';
+import { FakeD1 } from './d1';
 
 const DAY = '2026-12-10';
 const secrets = { CF_ACCOUNT_ID: 'acct-placeholder', CF_ANALYTICS_TOKEN: 'token-placeholder' };
@@ -48,12 +48,22 @@ describe('the free-plan meter', () => {
     });
     const sent = JSON.parse(String(calls[0]?.init.body));
     expect(sent.variables).toEqual({ accountTag: 'acct-placeholder', day: DAY });
-    expect((calls[0]?.init.headers as Record<string, string>).authorization).toBe('Bearer token-placeholder');
+    expect((calls[0]?.init.headers as Record<string, string> | undefined)?.authorization).toBe(
+      'Bearer token-placeholder',
+    );
   });
 
   it('a refused or broken answer is no answer, never zeros', async () => {
-    expect(await fetchAccountUsage(secrets, DAY, fakeFetch(403, { errors: [{ code: 10000 }] }).fetcher)).toBeNull();
-    expect(await fetchAccountUsage(secrets, DAY, fakeFetch(200, { data: null, errors: [{ message: 'x' }] }).fetcher)).toBeNull();
+    expect(
+      await fetchAccountUsage(secrets, DAY, fakeFetch(403, { errors: [{ code: 10000 }] }).fetcher),
+    ).toBeNull();
+    expect(
+      await fetchAccountUsage(
+        secrets,
+        DAY,
+        fakeFetch(200, { data: null, errors: [{ message: 'x' }] }).fetcher,
+      ),
+    ).toBeNull();
     const throwing = (async () => {
       throw new Error('network');
     }) as unknown as typeof fetch;
@@ -63,7 +73,10 @@ describe('the free-plan meter', () => {
   it('stores each total in place of the last read, and the meter then prefers it', async () => {
     const d1 = new FakeD1();
     const env = { DB: d1.asD1(), ...secrets } as unknown as Env;
-    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', 619)").bind(DAY).run();
+    await d1
+      .prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', 619)")
+      .bind(DAY)
+      .run();
 
     expect(await refreshAccountUsage(env, DAY, fakeFetch(200, answer).fetcher)).toBe(true);
     expect(await refreshAccountUsage(env, DAY, fakeFetch(200, answer).fetcher)).toBe(true);
@@ -79,7 +92,14 @@ describe('the free-plan meter', () => {
 
   it('pauses at 80% of Worker requests or D1 rows, never for Neurons alone', () => {
     const entry = (key: string, limit: number, value: number | null) =>
-      ({ key, label: key, limit, value, source: value === null ? null : 'account', percent: null }) as Parameters<typeof pausedFor>[0][number];
+      ({
+        key,
+        label: key,
+        limit,
+        value,
+        source: value === null ? null : 'account',
+        percent: null,
+      }) as Parameters<typeof pausedFor>[0][number];
     expect(
       pausedFor([
         entry('worker_requests', 100_000, 80_000),

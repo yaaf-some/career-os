@@ -8,7 +8,12 @@ import { application, openApp } from './harness';
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('reduce'),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -35,7 +40,12 @@ const DRAFT: Draft = {
   templateVersion: 1,
   templateFamily: 'default',
   bullets: [
-    { factId: 'f1', versionId: 'v1', statement: 'Statement one.', answers: { skill: 'kubernetes', level: 'must', quote: 'Kubernetes' } },
+    {
+      factId: 'f1',
+      versionId: 'v1',
+      statement: 'Statement one.',
+      answers: { skill: 'kubernetes', level: 'must', quote: 'Kubernetes' },
+    },
     { factId: 'f2', versionId: 'v2', statement: 'Statement two.', answers: null },
   ],
   near: [{ skill: 'terraform', level: 'nice', quote: 'Terraform' }],
@@ -46,7 +56,9 @@ const DRAFT: Draft = {
   frozenAt: null,
 };
 
-const SEND = { entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })] };
+const SEND = {
+  entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })],
+};
 const REFUSAL_LINE = (el: HTMLElement | null) => el?.textContent;
 
 describe('no default template', () => {
@@ -74,7 +86,9 @@ describe('writing a note', () => {
   it('composes from the two paragraphs and shows the note, its bullets, near and gaps', async () => {
     const compose = vi.spyOn(api, 'composeDraft').mockResolvedValue(DRAFT);
     await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE] });
-    fireEvent.change(await screen.findByLabelText('Why this company'), { target: { value: 'A short reason.' } });
+    fireEvent.change(await screen.findByLabelText('Why this company'), {
+      target: { value: 'A short reason.' },
+    });
     fireEvent.change(screen.getByLabelText('Closing'), { target: { value: 'A short close.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Write the note' }));
 
@@ -106,9 +120,17 @@ describe('writing a note', () => {
 
 describe('refusals', () => {
   it.each([
-    ['banned_phrase', 422, 'The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.'],
+    [
+      'banned_phrase',
+      422,
+      'The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.',
+    ],
     ['owner_input_empty', 422, 'A paragraph is blank. Write it, then write the note again.'],
-    ['slot_empty', 422, 'The template cannot be filled: a slot is empty. Fix the template, then write the note again.'],
+    [
+      'slot_empty',
+      422,
+      'The template cannot be filled: a slot is empty. Fix the template, then write the note again.',
+    ],
     ['template_invalid', 422, 'The template cannot make a note yet. Fix it, then write the note again.'],
     ['TEMPLATE_MISSING', 409, TEMPLATE_LINE],
     ['DRAFT_SENT', 409, 'This application was marked sent, so its cover note is kept as sent.'],
@@ -129,7 +151,9 @@ describe('refusals', () => {
 
 describe('approve', () => {
   it('approves the current note and shows Approved', async () => {
-    const approve = vi.spyOn(api, 'approveDraft').mockResolvedValue({ ...DRAFT, status: 'approved', approvedAt: '2026-12-10T10:00:00Z' });
+    const approve = vi
+      .spyOn(api, 'approveDraft')
+      .mockResolvedValue({ ...DRAFT, status: 'approved', approvedAt: '2026-12-10T10:00:00Z' });
     await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(document.querySelector('.cn-status')?.textContent).toBe('Approved'));
@@ -142,7 +166,9 @@ describe('approve', () => {
     vi.spyOn(api, 'approveDraft').mockRejectedValueOnce(new ApiError('fact retired', 409, 'fact_retired'));
     await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('A fact in the note was retired. Write the note again.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'A fact in the note was retired. Write the note again.',
+    );
     expect(document.querySelector('.cn-status')?.textContent).toBe('Draft');
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
   });
@@ -150,7 +176,11 @@ describe('approve', () => {
 
 describe('frozen (sent)', () => {
   it('shows the note as kept, with no compose and no approve', async () => {
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: { ...DRAFT, status: 'frozen', frozenAt: '2026-12-10T11:00:00Z' } });
+    await openApp('/session', {
+      tracker: SEND,
+      templates: [DEFAULT_TEMPLATE],
+      draft: { ...DRAFT, status: 'frozen', frozenAt: '2026-12-10T11:00:00Z' },
+    });
     expect(await screen.findByText('Sent, kept as it was sent')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Write the note' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
@@ -169,10 +199,15 @@ describe('copy', () => {
   });
 
   it('says so, with a plain fallback, when the clipboard refuses', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
     await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Copy failed. Select the note above and copy it yourself.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Copy failed. Select the note above and copy it yourself.',
+    );
   });
 });
 
@@ -181,13 +216,19 @@ describe('mark sent after a re-check refusal', () => {
     const update = vi
       .spyOn(api, 'updateApplication')
       .mockRejectedValueOnce(new ApiError('a banned phrase is in the note', 409, 'banned_phrase'));
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: { ...DRAFT, status: 'approved' } });
+    await openApp('/session', {
+      tracker: SEND,
+      templates: [DEFAULT_TEMPLATE],
+      draft: { ...DRAFT, status: 'approved' },
+    });
     const hold = await screen.findByRole('button', { name: 'Hold to mark sent' });
     fireEvent.pointerDown(hold);
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
 
     const alert = await screen.findByRole('alert');
-    expect(REFUSAL_LINE(alert)).toBe('The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.');
+    expect(REFUSAL_LINE(alert)).toBe(
+      'The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.',
+    );
     expect(screen.getByText('Send, 1 of 1')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hold to mark sent' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Write the note' })).toBeTruthy();

@@ -4,9 +4,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
-import { makeClient, type Client } from './api-helpers';
+import { type Client, makeClient } from './api-helpers';
 
-const TEMPLATE = 'Sam Example\nFor {{title}} at {{company}}\nExample Org\n- {{section:recent}}\nEarlier\n- {{section:earlier}}';
+const TEMPLATE =
+  'Sam Example\nFor {{title}} at {{company}}\nExample Org\n- {{section:recent}}\nEarlier\n- {{section:earlier}}';
 const SECTIONS = [
   { key: 'recent', factIds: ['f-tf', 'f-linux', 'f-runbook'], maxBullets: 2 },
   { key: 'earlier', factIds: ['f-old'], maxBullets: 1 },
@@ -24,7 +25,14 @@ const SERVICES = JSON.stringify({ 'widget-id.access': 'widget', 'operator-id.acc
 
 let urlCounter = 0;
 
-async function seedFact(c: Client, id: string, statement: string, kind: string, tags: string[], uses = ['scoring', 'cv']) {
+async function seedFact(
+  c: Client,
+  id: string,
+  statement: string,
+  kind: string,
+  tags: string[],
+  uses = ['scoring', 'cv'],
+) {
   await c.db.prepare('INSERT INTO facts (id) VALUES (?)').bind(id).run();
   await c.db
     .prepare(
@@ -45,11 +53,19 @@ async function seedBank(c: Client) {
 
 async function seedJob(c: Client) {
   urlCounter += 1;
-  const { job } = (await c.post('/api/jobs', { url: `https://example.com/cv/${urlCounter}`, title: 'Platform Engineer', company: 'Example Co' })).json;
+  const { job } = (
+    await c.post('/api/jobs', {
+      url: `https://example.com/cv/${urlCounter}`,
+      title: 'Platform Engineer',
+      company: 'Example Co',
+    })
+  ).json;
   await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   const add = (n: number, level: string, skill: string, quote: string, at: number) =>
     c.db
-      .prepare('INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)')
+      .prepare(
+        'INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
+      )
       .bind(`${job.id}-r${n}`, job.id, EXTRACT_ENGINE_VERSION, level, skill, quote, at)
       .run();
   await add(1, 'nice', 'Terraform', 'Terraform', 0);
@@ -72,8 +88,12 @@ describe('CV templates and sections', () => {
   it('saves a CV template as a new version, separate from the cover-note templates', async () => {
     const c = await makeClient();
     expect((await c.get('/api/tailor/cv/templates')).json).toEqual({ templates: [] });
-    expect((await c.put('/api/tailor/cv/templates', { family: 'default', text: TEMPLATE })).json).toMatchObject({ version: 1 });
-    expect((await c.put('/api/tailor/cv/templates', { family: 'default', text: `${TEMPLATE}\n` })).json).toMatchObject({ version: 2 });
+    expect(
+      (await c.put('/api/tailor/cv/templates', { family: 'default', text: TEMPLATE })).json,
+    ).toMatchObject({ version: 1 });
+    expect(
+      (await c.put('/api/tailor/cv/templates', { family: 'default', text: `${TEMPLATE}\n` })).json,
+    ).toMatchObject({ version: 2 });
     const list = (await c.get('/api/tailor/cv/templates')).json.templates;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ family: 'default', version: 2 });
@@ -82,11 +102,15 @@ describe('CV templates and sections', () => {
 
   it('refuses a CV template that does not parse, naming the error, and stores nothing', async () => {
     const c = await makeClient();
-    expect(await c.put('/api/tailor/cv/templates', { family: 'default', text: 'Hi {{company}}' })).toMatchObject({
+    expect(
+      await c.put('/api/tailor/cv/templates', { family: 'default', text: 'Hi {{company}}' }),
+    ).toMatchObject({
       status: 400,
       json: { code: 'template_section_slot' },
     });
-    expect(await c.put('/api/tailor/cv/templates', { family: 'default', text: '{{why_company}} {{section:a}}' })).toMatchObject({
+    expect(
+      await c.put('/api/tailor/cv/templates', { family: 'default', text: '{{why_company}} {{section:a}}' }),
+    ).toMatchObject({
       status: 400,
       json: { code: 'template_unknown_slot' },
     });
@@ -96,23 +120,39 @@ describe('CV templates and sections', () => {
   it('saves sections in order, and audits counts only', async () => {
     const { c } = await ready();
     expect((await c.get('/api/tailor/cv/settings')).json).toEqual({ sections: SECTIONS });
-    const audit = c.db.sqlite.prepare("SELECT detail_json AS detail FROM audit_log WHERE action = 'tailor.cv_settings'").get() as { detail: string };
+    const audit = c.db.sqlite
+      .prepare("SELECT detail_json AS detail FROM audit_log WHERE action = 'tailor.cv_settings'")
+      .get() as { detail: string };
     expect(audit.detail).not.toContain('f-tf');
   });
 
   it('refuses a fact in two sections, a retired or unknown fact, and a bad key', async () => {
     const { c } = await ready();
-    expect(await c.put('/api/tailor/cv/settings', { sections: [SECTIONS[0], { key: 'earlier', factIds: ['f-tf'], maxBullets: 1 }] })).toMatchObject({
+    expect(
+      await c.put('/api/tailor/cv/settings', {
+        sections: [SECTIONS[0], { key: 'earlier', factIds: ['f-tf'], maxBullets: 1 }],
+      }),
+    ).toMatchObject({
       status: 400,
       json: { code: 'FACT_REPEATED', factId: 'f-tf' },
     });
-    expect(await c.put('/api/tailor/cv/settings', { sections: [{ key: 'recent', factIds: ['f-nowhere'], maxBullets: 1 }] })).toMatchObject({
+    expect(
+      await c.put('/api/tailor/cv/settings', {
+        sections: [{ key: 'recent', factIds: ['f-nowhere'], maxBullets: 1 }],
+      }),
+    ).toMatchObject({
       status: 400,
       json: { code: 'UNKNOWN_FACT', factId: 'f-nowhere' },
     });
     await c.post('/api/facts/f-old/retire', { reason: 'Retired for the test' });
-    expect(await c.put('/api/tailor/cv/settings', { sections: SECTIONS })).toMatchObject({ status: 400, json: { code: 'UNKNOWN_FACT', factId: 'f-old' } });
-    expect((await c.put('/api/tailor/cv/settings', { sections: [{ key: 'Bad Key', factIds: [], maxBullets: 1 }] })).status).toBe(400);
+    expect(await c.put('/api/tailor/cv/settings', { sections: SECTIONS })).toMatchObject({
+      status: 400,
+      json: { code: 'UNKNOWN_FACT', factId: 'f-old' },
+    });
+    expect(
+      (await c.put('/api/tailor/cv/settings', { sections: [{ key: 'Bad Key', factIds: [], maxBullets: 1 }] }))
+        .status,
+    ).toBe(400);
   });
 });
 
@@ -121,8 +161,18 @@ describe('composing a CV', () => {
     const { c, jobId } = await ready();
     const res = await composeCv(c, jobId);
     expect(res.status).toBe(200);
-    expect(res.json).toMatchObject({ kind: 'cv', status: 'draft', text: EXPECTED, templateFamily: 'default' });
-    expect(res.json.sections.map((s: { key: string; bullets: { factId: string }[] }) => [s.key, s.bullets.map((b) => b.factId)])).toEqual([
+    expect(res.json).toMatchObject({
+      kind: 'cv',
+      status: 'draft',
+      text: EXPECTED,
+      templateFamily: 'default',
+    });
+    expect(
+      res.json.sections.map((s: { key: string; bullets: { factId: string }[] }) => [
+        s.key,
+        s.bullets.map((b) => b.factId),
+      ]),
+    ).toEqual([
       ['recent', ['f-linux', 'f-tf']],
       ['earlier', ['f-old']],
     ]);
@@ -138,7 +188,9 @@ describe('composing a CV', () => {
     const b = (await composeCv(c, jobId)).json;
     expect(b.id).not.toBe(a.id);
     expect((await c.get(`/api/jobs/${jobId}/cv`)).json.id).toBe(b.id);
-    const rows = c.db.sqlite.prepare("SELECT detail_json AS detail FROM audit_log WHERE action = 'tailor.cv_compose'").all() as { detail: string }[];
+    const rows = c.db.sqlite
+      .prepare("SELECT detail_json AS detail FROM audit_log WHERE action = 'tailor.cv_compose'")
+      .all() as { detail: string }[];
     expect(rows).toHaveLength(2);
     for (const r of rows) expect(r.detail).not.toContain('Linux');
   });
@@ -149,9 +201,17 @@ describe('composing a CV', () => {
     const jobId = await seedJob(c);
     expect(await composeCv(c, jobId)).toMatchObject({ status: 409, json: { code: 'TEMPLATE_MISSING' } });
     await c.put('/api/tailor/cv/templates', { family: 'default', text: TEMPLATE });
-    expect(await composeCv(c, jobId)).toMatchObject({ status: 422, json: { code: 'template_unknown_section', slot: 'section:recent' } });
-    await c.put('/api/tailor/cv/settings', { sections: [SECTIONS[0], { key: 'earlier', factIds: [], maxBullets: 1 }] });
-    expect(await composeCv(c, jobId)).toMatchObject({ status: 422, json: { code: 'section_empty', slot: 'section:earlier' } });
+    expect(await composeCv(c, jobId)).toMatchObject({
+      status: 422,
+      json: { code: 'template_unknown_section', slot: 'section:recent' },
+    });
+    await c.put('/api/tailor/cv/settings', {
+      sections: [SECTIONS[0], { key: 'earlier', factIds: [], maxBullets: 1 }],
+    });
+    expect(await composeCv(c, jobId)).toMatchObject({
+      status: 422,
+      json: { code: 'section_empty', slot: 'section:earlier' },
+    });
   });
 
   it('a retired section fact is dropped from its section, not a reason to refuse', async () => {
@@ -164,7 +224,10 @@ describe('composing a CV', () => {
     const { c, jobId } = await ready();
     expect((await composeCv(c, 'no-such-job')).status).toBe(404);
     expect((await c.get(`/api/jobs/${jobId}/cv`)).status).toBe(404);
-    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({ status: 404, json: { code: 'NO_DRAFT' } });
+    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({
+      status: 404,
+      json: { code: 'NO_DRAFT' },
+    });
   });
 });
 
@@ -172,7 +235,10 @@ describe('approving and marking sent', () => {
   it('approves a CV that still checks', async () => {
     const { c, jobId } = await ready();
     const d = (await composeCv(c, jobId)).json;
-    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({ status: 200, json: { id: d.id, status: 'approved' } });
+    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({
+      status: 200,
+      json: { id: d.id, status: 'approved' },
+    });
   });
 
   it('a cited fact that gained a version blocks approval (409) and the CV stays a draft', async () => {
@@ -184,15 +250,25 @@ describe('approving and marking sent', () => {
          VALUES ('f-linux-v2', 'f-linux', 2, 'Ran Linux servers for a staging stack', '["linux"]', 'production', 'verified', '["scoring","cv"]')`,
       )
       .run();
-    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({ status: 409, json: { code: 'fact_superseded', factId: 'f-linux' } });
+    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({
+      status: 409,
+      json: { code: 'fact_superseded', factId: 'f-linux' },
+    });
     expect((await c.get(`/api/jobs/${jobId}/cv`)).json.status).toBe('draft');
   });
 
   it('a changed CV template or a newly banned phrase blocks approval', async () => {
     const { c, jobId } = await ready();
     await composeCv(c, jobId);
-    await c.put('/api/tailor/settings', { bannedPhrases: ['build farm'], baselineFactIds: [], maxBullets: 4 });
-    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({ status: 409, json: { code: 'banned_phrase' } });
+    await c.put('/api/tailor/settings', {
+      bannedPhrases: ['build farm'],
+      baselineFactIds: [],
+      maxBullets: 4,
+    });
+    expect(await c.post(`/api/jobs/${jobId}/cv/approve`)).toMatchObject({
+      status: 409,
+      json: { code: 'banned_phrase' },
+    });
   });
 
   it('marking sent freezes an approved CV in the same write, and a frozen CV cannot be composed over', async () => {
@@ -200,10 +276,17 @@ describe('approving and marking sent', () => {
     await composeCv(c, jobId);
     await c.post(`/api/jobs/${jobId}/cv/approve`);
     expect((await c.patch('/api/tracker', { jobId, stage: 'applied' })).status).toBe(200);
-    expect((await c.get(`/api/jobs/${jobId}/cv`)).json).toMatchObject({ status: 'frozen', frozenAt: expect.any(String) });
+    expect((await c.get(`/api/jobs/${jobId}/cv`)).json).toMatchObject({
+      status: 'frozen',
+      frozenAt: expect.any(String),
+    });
     expect(await composeCv(c, jobId)).toMatchObject({ status: 409, json: { code: 'DRAFT_SENT' } });
-    expect(() => c.db.sqlite.prepare("UPDATE tailor_cv_drafts SET text = 'x' WHERE job_id = ?").run(jobId)).toThrow(/append-only/);
-    expect(() => c.db.sqlite.prepare('DELETE FROM tailor_cv_drafts WHERE job_id = ?').run(jobId)).toThrow(/append-only/);
+    expect(() =>
+      c.db.sqlite.prepare("UPDATE tailor_cv_drafts SET text = 'x' WHERE job_id = ?").run(jobId),
+    ).toThrow(/append-only/);
+    expect(() => c.db.sqlite.prepare('DELETE FROM tailor_cv_drafts WHERE job_id = ?').run(jobId)).toThrow(
+      /append-only/,
+    );
   });
 
   it('refuses marking sent (409, naming the CV) when an approved CV’s fact was retired, and changes nothing', async () => {
@@ -215,7 +298,10 @@ describe('approving and marking sent', () => {
       status: 409,
       json: { code: 'fact_retired', factId: 'f-old', document: 'cv' },
     });
-    expect((c.db.sqlite.prepare('SELECT stage FROM applications WHERE job_id = ?').get(jobId) as { stage: string }).stage).toBe('shortlisted');
+    expect(
+      (c.db.sqlite.prepare('SELECT stage FROM applications WHERE job_id = ?').get(jobId) as { stage: string })
+        .stage,
+    ).toBe('shortlisted');
     expect((await c.get(`/api/jobs/${jobId}/cv`)).json.status).toBe('approved');
   });
 
@@ -231,7 +317,8 @@ describe('roles: the operator and the widget cannot reach the CV', () => {
   it('refuses the operator and the widget every CV path', async () => {
     const { c, jobId } = await ready();
     await composeCv(c, jobId);
-    const op = (method: string, path: string, body?: unknown) => c.asService('operator-id.access', method, path, body);
+    const op = (method: string, path: string, body?: unknown) =>
+      c.asService('operator-id.access', method, path, body);
     expect((await op('GET', '/api/tailor/cv/templates')).status).toBe(403);
     expect((await op('GET', '/api/tailor/cv/settings')).status).toBe(403);
     expect((await op('GET', `/api/jobs/${jobId}/cv`)).status).toBe(403);

@@ -9,12 +9,12 @@ Automated verification (`CI Gate`), risk classification (`Risk Gate`), Agent App
 
 ## Invariants
 - **Strict fail-closed gates:** Every workflow change is `risk:high` and owner-reviewed (`CODEOWNERS`). Pipe steps must use `set -euo pipefail`; actions are SHA-pinned; `zizmor` and `gitleaks` must pass.
-- **No secret leakage on PRs:** Untrusted PR branches never receive write tokens or state-decrypting secrets (`ADR-037`, `HCSEC-2026-64` mitigation).
+- **No secret leakage on PRs:** Untrusted PR branches never receive write tokens or state-decrypting secrets (`ADR-037`, `HCSEC-2026-64` mitigation). Composite `.github/actions/setup-tofu` keeps caching disabled on credentialed `infra.yml`/`drift.yml` runs.
 - **Caller permissions match:** Any `workflow_call` permission change must satisfy `.github/scripts/called-permissions.test.sh`.
 - **Keep `.github/risk-paths`, `CODEOWNERS`, and `.claude/hooks/protected-paths.sh` aligned.**
 
 ## Write Scope
-- `.github/workflows/*.yml`, `.github/scripts/*.{sh,test.sh}`, `.github/actions/*`, `.github/credentials.json` (names/dates only — never token values).
+- `.github/workflows/*.yml`, `.github/actions/*/action.yml`, `.github/scripts/*.{sh,test.sh}`, `.github/credentials.json` (names/dates only — never token values).
 
 ## Verification Gate
 ```sh

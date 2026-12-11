@@ -2,16 +2,21 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/api/api';
 import { ACCENTS } from './accents';
-import { useShell } from './context';
 import { CoverNotePage, CoverNoteSection } from './CoverNoteSettings';
 import { CvSettingsPage, CvSettingsSection } from './CvSettings';
-import { FactsPage, FactsSection } from './YouFacts';
+import { useShell } from './context';
 import { Sheet } from './Sheet';
 import { YouControls } from './YouControls';
+import { FactsPage, FactsSection } from './YouFacts';
 
 type Page = 'you' | 'facts' | 'cover' | 'cv';
 
-const TITLE: Record<Page, string> = { you: 'You', facts: 'Your facts', cover: 'Cover note', cv: 'Tailored CV' };
+const TITLE: Record<Page, string> = {
+  you: 'You',
+  facts: 'Your facts',
+  cover: 'Cover note',
+  cv: 'Tailored CV',
+};
 
 /**
  * Settings for the owner: the accent, your facts and the cover note (each an inner page, so the
@@ -35,7 +40,9 @@ export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void
     if (page === 'you' && returning.current) {
       const from = returning.current;
       returning.current = null;
-      (from === 'cover' ? coverButton : from === 'cv' ? cvButton : factsButton).current?.focus({ preventScroll: true });
+      (from === 'cover' ? coverButton : from === 'cv' ? cvButton : factsButton).current?.focus({
+        preventScroll: true,
+      });
     }
   }, [page]);
 

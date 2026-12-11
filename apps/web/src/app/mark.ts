@@ -40,7 +40,10 @@ export function markParagraph(paragraph: string, items: readonly StripItem[]): R
 }
 
 /** How many of the items' quotes were found somewhere in the paragraphs, by kind. */
-export function markedCounts(paragraphs: readonly string[], items: readonly StripItem[]): Record<MarkKind, number> {
+export function markedCounts(
+  paragraphs: readonly string[],
+  items: readonly StripItem[],
+): Record<MarkKind, number> {
   const counts: Record<MarkKind, number> = { covered: 0, stretch: 0, missing: 0 };
   const skills = new Set<string>();
   for (const p of paragraphs) {

@@ -20,7 +20,9 @@ test.describe('Today', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test('adds a job pasted from LinkedIn: the fields fill in, it fits the screen and passes axe', async ({ page }) => {
+  test('adds a job pasted from LinkedIn: the fields fill in, it fits the screen and passes axe', async ({
+    page,
+  }) => {
     await page.goto('/today');
     await page.getByRole('button', { name: 'Add a job you found' }).click();
     const sheet = page.getByRole('dialog', { name: 'Add a job' });
@@ -38,7 +40,9 @@ test.describe('Today', () => {
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
     await sheet.getByRole('button', { name: 'Add job' }).click();
-    await expect(sheet.getByRole('status')).toHaveText('Added Senior Solutions Engineer at Acme. Reading it now: its match shows in a minute.');
+    await expect(sheet.getByRole('status')).toHaveText(
+      'Added Senior Solutions Engineer at Acme. Reading it now: its match shows in a minute.',
+    );
   });
 
   test('opens Add a job with what was shared to the app', async ({ page }) => {
@@ -184,15 +188,21 @@ test.describe('The sea', () => {
       await expect(place).toHaveText(next);
     }
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Let go');
-    await expect(page.getByText('2 you passed on, 1 that closed. Nothing here asks anything of you.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Backend Engineer\s+Example Systems\s+Closed/ })).toBeVisible();
+    await expect(
+      page.getByText('2 you passed on, 1 that closed. Nothing here asks anything of you.'),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /^Backend Engineer\s+Example Systems\s+Closed/ }),
+    ).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
     await page.getByRole('button', { name: /^Solutions Engineer\s+Fixture Labs\s+Passed on$/ }).click();
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('button', { name: 'Bring it back' }).click();
-    await expect(sheet.getByRole('status')).toHaveText('Brought back. It waits on you again with the other new jobs.');
+    await expect(sheet.getByRole('status')).toHaveText(
+      'Brought back. It waits on you again with the other new jobs.',
+    );
     await expect(sheet.getByRole('button', { name: 'Undo' })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
     await sheet.getByRole('button', { name: 'Leave it', exact: true }).click();
@@ -256,6 +266,7 @@ test.describe('Session: decide, undo, finish', () => {
   test('passes axe', async ({ page }) => {
     await page.goto('/session');
     await expect(page.getByRole('button', { name: 'Pursue' })).toBeVisible();
+    await expect(page.getByText('Read the posting')).toBeVisible();
     // The action dock is sticky, so on a long card it covers whatever is near the bottom of the
     // screen until the page is scrolled (axe's target-size rule sees that overlap). Check the card
     // scrolled to its end, where the dock sits below the content. The controls that matter most,
@@ -267,7 +278,9 @@ test.describe('Session: decide, undo, finish', () => {
   test('the posting link is clear of the action dock at the top of the card', async ({ page }) => {
     await page.goto('/session');
     // The readout keeps its full height, so on a small phone the link can start below the fold: scroll to it, as a thumb would.
-    await page.getByRole('link', { name: 'Open the posting' }).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await page
+      .getByRole('link', { name: 'Open the posting' })
+      .evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const link = await page.getByRole('link', { name: 'Open the posting' }).boundingBox();
     const dock = await page.getByRole('button', { name: 'Pass' }).boundingBox();
     expect(link && dock && link.y + link.height <= dock.y).toBe(true);
@@ -282,9 +295,16 @@ test.describe('Session: decide, undo, finish', () => {
     const stripY = async () => (await page.locator('.strip').boundingBox())?.y ?? -1;
     await quote.evaluate((el) => (el.textContent = '\u201cShort.\u201d'));
     const one = await stripY();
-    await quote.evaluate((el) => (el.textContent = Array(5).fill('A line of the posting that is long enough to wrap onto more than one line here.').join(' ')));
+    await quote.evaluate(
+      (el) =>
+        (el.textContent = Array(5)
+          .fill('A line of the posting that is long enough to wrap onto more than one line here.')
+          .join(' ')),
+    );
     const five = await stripY();
-    await quote.evaluate((el) => (el.textContent = Array(60).fill('Far too long for the card to hold.').join(' ')));
+    await quote.evaluate(
+      (el) => (el.textContent = Array(60).fill('Far too long for the card to hold.').join(' ')),
+    );
     const many = await stripY();
     expect(five).toBe(one);
     expect(many).toBe(one);

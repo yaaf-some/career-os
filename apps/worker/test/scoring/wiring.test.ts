@@ -4,15 +4,21 @@
  * SYNTHETIC (AGENTS.md rule 1).
  */
 import { describe, expect, it } from 'vitest';
-import { makeClient } from '../api-helpers';
-import { FakeD1 } from '../d1';
-import { phraseHits, requirementTags, stripFor, toPostingFacts, type ProfileConfig } from '../../src/scoring/adapter';
+import { EXTRACT_ENGINE_VERSION } from '../../src/extract/signals';
+import {
+  type ProfileConfig,
+  phraseHits,
+  requirementTags,
+  stripFor,
+  toPostingFacts,
+} from '../../src/scoring/adapter';
 import { evaluate } from '../../src/scoring/engine';
 import { coverageOf, stackPart } from '../../src/scoring/parts';
 import { loadProfile, runScoring } from '../../src/scoring/run';
 import { ENGINE_VERSION, type Fact } from '../../src/scoring/types';
 import { TAGS, tagsFor } from '../../src/scoring/vocab';
-import { EXTRACT_ENGINE_VERSION } from '../../src/extract/signals';
+import { makeClient } from '../api-helpers';
+import { FakeD1 } from '../d1';
 
 const CONFIG: ProfileConfig = {
   version: 'test-profile-1',
@@ -29,17 +35,31 @@ const CONFIG: ProfileConfig = {
 };
 
 const BANK: Fact[] = [
-  { id: 'f1', tags: ['kubernetes', 'containers'], kind: 'production', status: 'verified', allowedUses: ['scoring'] },
+  {
+    id: 'f1',
+    tags: ['kubernetes', 'containers'],
+    kind: 'production',
+    status: 'verified',
+    allowedUses: ['scoring'],
+  },
   { id: 'f2', tags: ['terraform', 'iac'], kind: 'lab', status: 'verified', allowedUses: ['scoring'] },
   { id: 'f3', tags: ['python'], kind: 'production', status: 'tbd', allowedUses: ['scoring'] },
 ];
 
-const JOB = { title: 'Platform Engineer', roleFamily: 'platform', workplaceType: null, salaryMin: null, salaryCurrency: null };
+const JOB = {
+  title: 'Platform Engineer',
+  roleFamily: 'platform',
+  workplaceType: null,
+  salaryMin: null,
+  salaryCurrency: null,
+};
 
 describe('tag vocabulary', () => {
   it('maps synonyms on both sides to one tag', () => {
     expect(tagsFor('Experience with K8s')).toContain('kubernetes');
-    expect(tagsFor('OpenShift (restricted SCC, Routes)')).toEqual(expect.arrayContaining(['kubernetes', 'openshift']));
+    expect(tagsFor('OpenShift (restricted SCC, Routes)')).toEqual(
+      expect.arrayContaining(['kubernetes', 'openshift']),
+    );
     expect(tagsFor('OpenTofu or Terraform')).toEqual(expect.arrayContaining(['iac', 'terraform']));
     expect(tagsFor('CI/CD pipelines')).toContain('ci-cd');
   });
@@ -51,7 +71,9 @@ describe('tag vocabulary', () => {
     expect(tagsFor('C# and .NET')).toContain('c-sharp');
     expect(tagsFor('Service mesh')).toContain('service-mesh');
     expect(tagsFor('Policy as code')).toContain('policy-as-code');
-    expect(tagsFor('Checkov, Trivy')).toEqual(expect.arrayContaining(['policy-as-code', 'supply-chain-security']));
+    expect(tagsFor('Checkov, Trivy')).toEqual(
+      expect.arrayContaining(['policy-as-code', 'supply-chain-security']),
+    );
   });
   it('gives no tag to a label it does not know, and sorted tags otherwise', () => {
     expect(tagsFor('Excellent written communication')).toEqual([]);
@@ -105,22 +127,42 @@ describe('adapter', () => {
     expect(p.years.min).toBe(4);
     expect(p.travelPercent).toBe(25);
     expect(p.remotePolicy).toBe('remote');
-    const mixed = toPostingFacts(JOB, [{ kind: 'workplace', phrase: 'remote' }, { kind: 'workplace', phrase: 'hybrid' }], [], CONFIG);
+    const mixed = toPostingFacts(
+      JOB,
+      [
+        { kind: 'workplace', phrase: 'remote' },
+        { kind: 'workplace', phrase: 'hybrid' },
+      ],
+      [],
+      CONFIG,
+    );
     expect(mixed.remotePolicy).toBe('unknown');
   });
 
   it('treats a small or foreign salary as unknown, never as below the floor', () => {
     expect(toPostingFacts({ ...JOB, salaryMin: 55 }, [], [], CONFIG).comp.baseMin).toBeNull();
-    expect(toPostingFacts({ ...JOB, salaryMin: 90000, salaryCurrency: 'EUR' }, [], [], CONFIG).comp.baseMin).toBeNull();
-    expect(toPostingFacts({ ...JOB, salaryMin: 90000, salaryCurrency: 'usd' }, [], [], CONFIG).comp.baseMin).toBe(90000);
+    expect(
+      toPostingFacts({ ...JOB, salaryMin: 90000, salaryCurrency: 'EUR' }, [], [], CONFIG).comp.baseMin,
+    ).toBeNull();
+    expect(
+      toPostingFacts({ ...JOB, salaryMin: 90000, salaryCurrency: 'usd' }, [], [], CONFIG).comp.baseMin,
+    ).toBe(90000);
   });
 
   it('matches title dealbreakers and senior terms as whole word runs', () => {
     expect(phraseHits('SAP Basis Engineer', ['sap'])).toEqual(['sap']);
     expect(phraseHits('Sapphire Platform Engineer', ['sap'])).toEqual([]);
-    const lead = evaluate(toPostingFacts({ ...JOB, title: 'DevOps Team Lead' }, [], [], CONFIG), BANK, CONFIG);
+    const lead = evaluate(
+      toPostingFacts({ ...JOB, title: 'DevOps Team Lead' }, [], [], CONFIG),
+      BANK,
+      CONFIG,
+    );
     expect(lead).toMatchObject({ verdict: 'drop', primaryRule: 'level_title' });
-    const leadership = evaluate(toPostingFacts({ ...JOB, title: 'Leadership Platform Engineer' }, [], [], CONFIG), BANK, CONFIG);
+    const leadership = evaluate(
+      toPostingFacts({ ...JOB, title: 'Leadership Platform Engineer' }, [], [], CONFIG),
+      BANK,
+      CONFIG,
+    );
     expect(leadership.verdict).toBe('score');
     const fw = evaluate(toPostingFacts({ ...JOB, title: 'Firmware Engineer' }, [], [], CONFIG), BANK, CONFIG);
     expect(fw).toMatchObject({ verdict: 'drop', primaryRule: 'dealbreakers' });
@@ -157,9 +199,18 @@ describe('strip', () => {
 });
 
 async function seed(d1: FakeD1, opts: { config?: boolean; facts?: boolean } = {}) {
-  const run = (sql: string, ...p: unknown[]) => d1.prepare(sql).bind(...p).run();
+  const run = (sql: string, ...p: unknown[]) =>
+    d1
+      .prepare(sql)
+      .bind(...p)
+      .run();
   if (opts.config !== false) {
-    await run('INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)', 'c1', 'hash-1', JSON.stringify(CONFIG));
+    await run(
+      'INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)',
+      'c1',
+      'hash-1',
+      JSON.stringify(CONFIG),
+    );
   }
   if (opts.facts !== false) {
     for (const f of BANK) {
@@ -203,7 +254,11 @@ async function seed(d1: FakeD1, opts: { config?: boolean; facts?: boolean } = {}
   await job('j3', 'Cloud Engineer', false);
 }
 
-const rows = (d1: FakeD1, sql: string) => d1.prepare(sql).all().then((r) => r.results as Record<string, unknown>[]);
+const rows = (d1: FakeD1, sql: string) =>
+  d1
+    .prepare(sql)
+    .all()
+    .then((r) => r.results as Record<string, unknown>[]);
 
 describe('runScoring', () => {
   it('stops plainly when no config or no facts are loaded', async () => {
@@ -223,7 +278,10 @@ describe('runScoring', () => {
     expect(jobs.find((j) => j.id === 'j2')?.s).toBe(0);
     expect(jobs.find((j) => j.id === 'j3')?.s).toBeNull();
     expect(jobs.find((j) => j.id === 'j1')?.s).toBeGreaterThan(0);
-    const fits = await rows(d1, 'SELECT job_id, verdict, primary_rule, engine_version FROM fit_results ORDER BY job_id');
+    const fits = await rows(
+      d1,
+      'SELECT job_id, verdict, primary_rule, engine_version FROM fit_results ORDER BY job_id',
+    );
     expect(fits).toEqual([
       { job_id: 'j1', verdict: 'score', primary_rule: null, engine_version: ENGINE_VERSION },
       { job_id: 'j2', verdict: 'drop', primary_rule: 'level_title', engine_version: ENGINE_VERSION },
@@ -242,7 +300,10 @@ describe('runScoring', () => {
       )
       .run();
     const { profile } = await loadProfile(d1.asD1());
-    expect(profile?.bank.find((f) => f.id === 'f9')?.tags).toEqual(['policy-as-code', 'supply-chain-security']);
+    expect(profile?.bank.find((f) => f.id === 'f9')?.tags).toEqual([
+      'policy-as-code',
+      'supply-chain-security',
+    ]);
   });
 
   it('rescores when the config changes', async () => {
@@ -250,7 +311,9 @@ describe('runScoring', () => {
     await seed(d1);
     await runScoring({ DB: d1.asD1() });
     await d1
-      .prepare("INSERT INTO config_versions (id, config_hash, body, created_at) VALUES ('c2', 'hash-2', ?, '2999-01-01T00:00:00.000Z')")
+      .prepare(
+        "INSERT INTO config_versions (id, config_hash, body, created_at) VALUES ('c2', 'hash-2', ?, '2999-01-01T00:00:00.000Z')",
+      )
       .bind(JSON.stringify({ ...CONFIG, version: 'test-profile-2', seniorTitleTerms: [] }))
       .run();
     expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 2, dropped: 0, stoppedFor: null });
@@ -277,21 +340,38 @@ describe('the filter was wrong', () => {
     await c.post('/api/score/run');
     // j2 ("Staff Platform Engineer") was dropped by the senior-title gate.
     const res = await c.post('/api/jobs/j2/unfilter');
-    expect(res).toMatchObject({ status: 200, json: { unfiltered: true, rule: 'level_title', scoring: { scored: 1, dropped: 0 } } });
+    expect(res).toMatchObject({
+      status: 200,
+      json: { unfiltered: true, rule: 'level_title', scoring: { scored: 1, dropped: 0 } },
+    });
     const fit = await c.get('/api/jobs/j2/fit');
     expect(fit.json.overriddenRule).toBe('level_title');
     expect(fit.json.fit).toMatchObject({ verdict: 'score', primaryRule: null });
     expect(fit.json.fit.flags).toContain('gates_overridden');
     const list = await c.get('/api/jobs?limit=10');
-    expect(list.json.jobs.map((j: { id: string }) => j.id).slice(0, 2).sort()).toEqual(['j1', 'j2']);
+    expect(
+      list.json.jobs
+        .map((j: { id: string }) => j.id)
+        .slice(0, 2)
+        .sort(),
+    ).toEqual(['j1', 'j2']);
 
     // A later run leaves it alone: the override is part of its inputs.
     expect(await runScoring({ DB: c.db.asD1() })).toMatchObject({ scored: 0 });
 
     const undo = await c.call('DELETE', '/api/jobs/j2/unfilter');
-    expect(undo).toMatchObject({ status: 200, json: { unfiltered: false, scoring: { scored: 1, dropped: 1 } } });
-    expect((await c.get('/api/jobs/j2/fit')).json).toMatchObject({ overriddenRule: null, fit: { verdict: 'drop', primaryRule: 'level_title' } });
-    const audit = await rows(c.db, "SELECT action, target FROM audit_log WHERE action LIKE 'fit.%' ORDER BY created_at, rowid");
+    expect(undo).toMatchObject({
+      status: 200,
+      json: { unfiltered: false, scoring: { scored: 1, dropped: 1 } },
+    });
+    expect((await c.get('/api/jobs/j2/fit')).json).toMatchObject({
+      overriddenRule: null,
+      fit: { verdict: 'drop', primaryRule: 'level_title' },
+    });
+    const audit = await rows(
+      c.db,
+      "SELECT action, target FROM audit_log WHERE action LIKE 'fit.%' ORDER BY created_at, rowid",
+    );
     expect(audit).toEqual([
       { action: 'fit.unfilter', target: 'j2' },
       { action: 'fit.refilter', target: 'j2' },
@@ -302,7 +382,10 @@ describe('the filter was wrong', () => {
     const c = await makeClient();
     await seed(c.db);
     await c.post('/api/score/run');
-    expect(await c.post('/api/jobs/j1/unfilter')).toMatchObject({ status: 409, json: { code: 'NOT_FILTERED' } });
+    expect(await c.post('/api/jobs/j1/unfilter')).toMatchObject({
+      status: 409,
+      json: { code: 'NOT_FILTERED' },
+    });
     expect(await c.post('/api/jobs/j3/unfilter')).toMatchObject({ status: 409 });
     expect((await c.post('/api/jobs/nope/unfilter')).status).toBe(404);
     expect((await c.call('DELETE', '/api/jobs/j1/unfilter')).status).toBe(404);
@@ -322,7 +405,9 @@ describe('fit routes', () => {
     expect(res.json.fit).toMatchObject({ verdict: 'score', primaryRule: null });
     expect(res.json.fit.score).toBeGreaterThan(0);
     expect(res.json.fit.score).toBeLessThanOrEqual(100);
-    expect(res.json.strip).toEqual([{ skill: 'Kubernetes', level: 'must', quote: 'Kubernetes', tags: ['kubernetes'], coverage: 'covered' }]);
+    expect(res.json.strip).toEqual([
+      { skill: 'Kubernetes', level: 'must', quote: 'Kubernetes', tags: ['kubernetes'], coverage: 'covered' },
+    ]);
     expect((await c.get('/api/jobs/nope/fit')).status).toBe(404);
     const audit = await rows(c.db, "SELECT action FROM audit_log WHERE action = 'score.run'");
     expect(audit).toHaveLength(1);

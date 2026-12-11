@@ -24,7 +24,10 @@ export interface PromptParts {
   user: string;
 }
 
-export function buildPrompt(postingText: string, nonce: string = crypto.randomUUID().replace(/-/g, '')): PromptParts {
+export function buildPrompt(
+  postingText: string,
+  nonce: string = crypto.randomUUID().replace(/-/g, ''),
+): PromptParts {
   const tag = `posting-data-${nonce}`;
   const body = postingText.slice(0, MAX_POSTING_CHARS);
   const system = [

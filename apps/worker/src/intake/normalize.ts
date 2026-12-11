@@ -21,7 +21,8 @@ export function cleanJobUrl(url: URL): URL {
   }
   if (/(^|\.)indeed\.com$/.test(host) || /(^|\.)indeed\.[a-z.]{2,6}$/.test(host)) {
     const jk = url.searchParams.get('jk') ?? url.searchParams.get('vjk');
-    if (jk && /^[0-9a-f]{8,32}$/i.test(jk)) return new URL(`https://www.indeed.com/viewjob?jk=${jk.toLowerCase()}`);
+    if (jk && /^[0-9a-f]{8,32}$/i.test(jk))
+      return new URL(`https://www.indeed.com/viewjob?jk=${jk.toLowerCase()}`);
   }
   return url;
 }
@@ -38,7 +39,23 @@ export function viaFromUrl(url: URL | null): Via | null {
   return null;
 }
 
-const COMPANY_NOISE = new Set(['inc', 'incorporated', 'llc', 'ltd', 'limited', 'corp', 'corporation', 'co', 'company', 'plc', 'gmbh', 'the', 'pbc', 'lp', 'llp']);
+const COMPANY_NOISE = new Set([
+  'inc',
+  'incorporated',
+  'llc',
+  'ltd',
+  'limited',
+  'corp',
+  'corporation',
+  'co',
+  'company',
+  'plc',
+  'gmbh',
+  'the',
+  'pbc',
+  'lp',
+  'llp',
+]);
 
 /** "The Acme Company, Inc." → "acme". Accents and punctuation go, and so do legal suffixes. */
 export function normCompany(name: string | null | undefined): string {
@@ -61,7 +78,22 @@ const TITLE_WORDS: Record<string, string> = {
   iii: '3',
   iv: '4',
 };
-const TITLE_NOISE = new Set(['remote', 'hybrid', 'onsite', 'us', 'usa', 'the', 'a', 'an', 'of', 'and', 'for', 'to', 'in', 'at']);
+const TITLE_NOISE = new Set([
+  'remote',
+  'hybrid',
+  'onsite',
+  'us',
+  'usa',
+  'the',
+  'a',
+  'an',
+  'of',
+  'and',
+  'for',
+  'to',
+  'in',
+  'at',
+]);
 
 /** The words of a title that say which role it is, with common short forms spelled out. */
 export function titleWords(title: string | null | undefined): string[] {
@@ -93,7 +125,25 @@ export const sameTitle = (a: string | null | undefined, b: string | null | undef
 /** Titles this alike, at the same company and place, are offered as "the same job?". */
 export const SIMILAR_TITLE = 0.6;
 
-const PLACE_NOISE = new Set(['ca', 'california', 'usa', 'us', 'united', 'states', 'hybrid', 'onsite', 'on', 'site', 'office', 'area', 'greater', 'metropolitan', 'county', 'in', 'or']);
+const PLACE_NOISE = new Set([
+  'ca',
+  'california',
+  'usa',
+  'us',
+  'united',
+  'states',
+  'hybrid',
+  'onsite',
+  'on',
+  'site',
+  'office',
+  'area',
+  'greater',
+  'metropolitan',
+  'county',
+  'in',
+  'or',
+]);
 
 /**
  * Whether two places can be the same posting's: yes when either is missing or remote, or they

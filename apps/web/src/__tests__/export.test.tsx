@@ -7,7 +7,8 @@ import { application, openApp } from './harness';
 
 describe('the document model', () => {
   it('reads headings, paragraphs and bullets without changing a word', () => {
-    const text = 'Sample Person\nyou@example.com\n\n# Experience\n- Statement one.\n- Statement two.\n\n## Skills\n• Go, TypeScript\n\nLast line.';
+    const text =
+      'Sample Person\nyou@example.com\n\n# Experience\n- Statement one.\n- Statement two.\n\n## Skills\n• Go, TypeScript\n\nLast line.';
     expect(toDocModel(text, 'T').blocks).toEqual([
       { kind: 'paragraph', lines: ['Sample Person', 'you@example.com'] },
       { kind: 'heading', text: 'Experience' },
@@ -26,7 +27,8 @@ describe('the document model', () => {
   });
 
   it('reads a CV’s name and each role’s lead line, without changing a word', () => {
-    const text = 'Sample Person\nyou@example.com\n\n# Experience\nEngineer, Example Co\nMar 2022 – Present\n- Statement one.\n\n# Education\nB.S., 2016';
+    const text =
+      'Sample Person\nyou@example.com\n\n# Experience\nEngineer, Example Co\nMar 2022 – Present\n- Statement one.\n\n# Education\nB.S., 2016';
     const model = toDocModel(text, 'T', { cv: true });
     expect(model.author).toBe('Sample Person');
     expect(model.blocks).toEqual([
@@ -41,12 +43,19 @@ describe('the document model', () => {
     // A first line that is a contact line, a heading or a bullet is not a name.
     expect(nameLine('you@example.com | 555-0100')).toBeNull();
     expect(nameLine('# Summary')).toBeNull();
-    expect(toDocModel('Dear Example Co team,\n- One', 'T').blocks[0]).toEqual({ kind: 'paragraph', lines: ['Dear Example Co team,'] });
+    expect(toDocModel('Dear Example Co team,\n- One', 'T').blocks[0]).toEqual({
+      kind: 'paragraph',
+      lines: ['Dear Example Co team,'],
+    });
   });
 
   it('names the file after the company and role, without characters a file system refuses', () => {
-    expect(exportFileName('Example Co', 'Platform Engineer', 'CV', 'pdf', 'Sample Person')).toBe('Sample Person - Example Co - Platform Engineer - CV.pdf');
-    expect(exportFileName('Example Co', 'Platform Engineer', 'CV', 'pdf')).toBe('Example Co - Platform Engineer - CV.pdf');
+    expect(exportFileName('Example Co', 'Platform Engineer', 'CV', 'pdf', 'Sample Person')).toBe(
+      'Sample Person - Example Co - Platform Engineer - CV.pdf',
+    );
+    expect(exportFileName('Example Co', 'Platform Engineer', 'CV', 'pdf')).toBe(
+      'Example Co - Platform Engineer - CV.pdf',
+    );
     expect(exportFileName('A/B: "Co"', '  ', 'Cover note', 'docx')).toBe('A B Co - Cover note.docx');
     expect(exportFileName(undefined, undefined, 'CV', 'docx')).toBe('CV.docx');
   });
@@ -62,7 +71,13 @@ describe('the Word renderer', () => {
   });
 });
 
-const CV_TEMPLATE: Template = { id: 'cvt1', family: 'default', version: 1, text: 'Sample Person\n- {{section:recent}}', createdAt: '2026-12-10T00:00:00Z' };
+const CV_TEMPLATE: Template = {
+  id: 'cvt1',
+  family: 'default',
+  version: 1,
+  text: 'Sample Person\n- {{section:recent}}',
+  createdAt: '2026-12-10T00:00:00Z',
+};
 const cv = (status: Cv['status']): Cv => ({
   id: 'cv1',
   jobId: 's1',
@@ -72,7 +87,12 @@ const cv = (status: Cv['status']): Cv => ({
   templateId: 'cvt1',
   templateVersion: 1,
   templateFamily: 'default',
-  sections: [{ key: 'recent', bullets: [{ factId: 'f1', versionId: 'v1', statement: 'Statement one.', answers: null }] }],
+  sections: [
+    {
+      key: 'recent',
+      bullets: [{ factId: 'f1', versionId: 'v1', statement: 'Statement one.', answers: null }],
+    },
+  ],
   near: [],
   gaps: [],
   unused: [],
@@ -80,13 +100,20 @@ const cv = (status: Cv['status']): Cv => ({
   approvedAt: status === 'draft' ? null : '2026-12-10T09:05:00Z',
   frozenAt: null,
 });
-const SEND = { entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })] };
+const SEND = {
+  entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })],
+};
 const cvSection = () => screen.findByRole('region', { name: 'Tailored CV' });
 
 describe('the export buttons', () => {
   beforeEach(() => {
     localStorage.clear();
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('reduce'),
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
   });
   afterEach(() => {
     cleanup();

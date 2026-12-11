@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { auditStatement } from '../lib/audit';
-import { HttpError, parseBody } from '../lib/http';
 import type { AppBindings } from '../env';
 import { runExtraction } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
+import { auditStatement } from '../lib/audit';
+import { HttpError, parseBody } from '../lib/http';
 import { runScoring } from '../scoring/run';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(20).optional() });

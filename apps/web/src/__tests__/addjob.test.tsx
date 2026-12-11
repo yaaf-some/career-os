@@ -14,12 +14,15 @@ afterEach(() => {
 
 async function openForm(from: '/search' | '/today' = '/search') {
   const app = await openApp(from);
-  fireEvent.click(await screen.findByRole('button', { name: from === '/today' ? 'Add a job you found' : 'Add a job' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: from === '/today' ? 'Add a job you found' : 'Add a job' }),
+  );
   await screen.findByRole('heading', { name: 'Add a job' });
   return app;
 }
 
-const fill = (label: RegExp | string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const fill = (label: RegExp | string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Add job' }));
 const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
 
@@ -38,7 +41,9 @@ describe('add a job', () => {
     const add = vi.spyOn(api, 'addJob');
     await openForm();
     submit();
-    expect(await screen.findByText('Paste a link or the posting, or fill in the role and company.')).toBeTruthy();
+    expect(
+      await screen.findByText('Paste a link or the posting, or fill in the role and company.'),
+    ).toBeTruthy();
     expect(add).not.toHaveBeenCalled();
   });
 
@@ -53,7 +58,9 @@ describe('add a job', () => {
     fill('Role', 'Platform Engineer');
     fill('Company', 'Example Cloud');
     submit();
-    expect(await screen.findByText('Added Platform Engineer at Example Cloud. It waits for you to decide.')).toBeTruthy();
+    expect(
+      await screen.findByText('Added Platform Engineer at Example Cloud. It waits for you to decide.'),
+    ).toBeTruthy();
     expect(add).toHaveBeenCalledWith({
       url: 'https://boards.example.com/jobs/1',
       title: 'Platform Engineer',
@@ -101,16 +108,31 @@ describe('add a job', () => {
     const close = detail({ id: 's1', title: 'Solutions Engineer', company: 'Acme' }).job;
     const add = vi
       .spyOn(api, 'addJob')
-      .mockResolvedValueOnce({ job: null, duplicate: false, descriptionResult: null, match: { how: 'similar', score: 0.67, job: close } })
-      .mockResolvedValueOnce({ job: detail({ id: 'n3', title: 'Senior Solutions Engineer', company: 'Acme' }).job, duplicate: false, descriptionResult: null });
+      .mockResolvedValueOnce({
+        job: null,
+        duplicate: false,
+        descriptionResult: null,
+        match: { how: 'similar', score: 0.67, job: close },
+      })
+      .mockResolvedValueOnce({
+        job: detail({ id: 'n3', title: 'Senior Solutions Engineer', company: 'Acme' }).job,
+        duplicate: false,
+        descriptionResult: null,
+      });
     await openForm('/today');
     fill('Role', 'Senior Solutions Engineer');
     fill('Company', 'Acme');
     submit();
     expect(await screen.findByText('Is this the job already in your search?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add as a new job' }));
-    expect(await screen.findByText('Added Senior Solutions Engineer at Acme. It waits for you to decide.')).toBeTruthy();
-    expect(add.mock.calls[1]?.[0]).toMatchObject({ title: 'Senior Solutions Engineer', company: 'Acme', addAnyway: true });
+    expect(
+      await screen.findByText('Added Senior Solutions Engineer at Acme. It waits for you to decide.'),
+    ).toBeTruthy();
+    expect(add.mock.calls[1]?.[0]).toMatchObject({
+      title: 'Senior Solutions Engineer',
+      company: 'Acme',
+      addAnyway: true,
+    });
   });
 
   it('reports a job already in the search', async () => {
@@ -122,11 +144,17 @@ describe('add a job', () => {
     await openForm();
     fill(/Link to the posting/, 'https://boards.example.com/jobs/2');
     submit();
-    expect(await screen.findByText('Already in your search: SRE at Mock Networks. Its posting text was added.')).toBeTruthy();
+    expect(
+      await screen.findByText('Already in your search: SRE at Mock Networks. Its posting text was added.'),
+    ).toBeTruthy();
   });
 
   it('opens on the sea with what was shared to the app', async () => {
-    window.history.replaceState(null, '', '/?title=Solutions%20Engineer%20at%20Acme&url=https%3A%2F%2Facme.example%2Fjobs%2F9');
+    window.history.replaceState(
+      null,
+      '',
+      '/?title=Solutions%20Engineer%20at%20Acme&url=https%3A%2F%2Facme.example%2Fjobs%2F9',
+    );
     await openApp('/');
     await screen.findByRole('heading', { name: 'Add a job' });
     // The sea is a lazy route: wait for it to open the sheet with what was shared.
@@ -137,7 +165,9 @@ describe('add a job', () => {
   });
 
   it('shows the Worker’s error', async () => {
-    vi.spyOn(api, 'addJob').mockRejectedValue(new ApiError('url must be a plain http(s) link', 400, 'INVALID_URL'));
+    vi.spyOn(api, 'addJob').mockRejectedValue(
+      new ApiError('url must be a plain http(s) link', 400, 'INVALID_URL'),
+    );
     await openForm();
     fill(/Link to the posting/, 'https://boards.example.com/jobs/3');
     submit();

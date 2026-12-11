@@ -1,5 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { DEMO_EXTRACTION, DEMO_FACTS, DEMO_JOBS, DEMO_POLICY, DEMO_SOURCES, DEMO_TODAY, DEMO_TRACKER, DEMO_USAGE, demoFit, demoJob, demoPrep, demoWeek } from './demo';
+import {
+  DEMO_EXTRACTION,
+  DEMO_FACTS,
+  DEMO_JOBS,
+  DEMO_POLICY,
+  DEMO_SOURCES,
+  DEMO_TODAY,
+  DEMO_TRACKER,
+  DEMO_USAGE,
+  demoFit,
+  demoJob,
+  demoPrep,
+  demoWeek,
+} from './demo';
 import { ApiError, request } from './request';
 
 /** Application stages, as the Worker stores them. */
@@ -68,7 +81,12 @@ export type JobRecord = Omit<Job, 'stage' | 'nextFollowUpAt'> & { description: s
 /** `GET /api/jobs/:id`. */
 export interface JobDetail {
   job: JobRecord;
-  application: { stage: Stage; appliedAt: string | null; nextFollowUpAt: string | null; notes: string | null } | null;
+  application: {
+    stage: Stage;
+    appliedAt: string | null;
+    nextFollowUpAt: string | null;
+    notes: string | null;
+  } | null;
 }
 
 export type Coverage = 'covered' | 'stretch' | 'missing' | 'unknown';
@@ -84,7 +102,14 @@ export interface StripItem {
   coverage: Coverage;
 }
 
-export type FitRule = 'clearance' | 'location' | 'dealbreakers' | 'level_title' | 'level_years' | 'degree' | 'pay';
+export type FitRule =
+  | 'clearance'
+  | 'location'
+  | 'dealbreakers'
+  | 'level_title'
+  | 'level_years'
+  | 'degree'
+  | 'pay';
 
 /** `GET /api/jobs/:id/fit`: the newest fit result and the strip. */
 export interface JobFit {
@@ -199,7 +224,13 @@ export interface ScanResult {
   status: 'queued';
 }
 
-export type ExtractionStop = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable' | 'allowance_used_up' | 'backoff';
+export type ExtractionStop =
+  | 'budget'
+  | 'kill_switch'
+  | 'no_ai_binding'
+  | 'model_unavailable'
+  | 'allowance_used_up'
+  | 'backoff';
 
 /** `POST /api/extract/run`: what one batch did. */
 export interface ExtractionSummary {
@@ -236,7 +267,13 @@ export interface ExtractionCost {
 export interface Usage {
   day: string;
   /** `source`: the whole account's analytics, or only this Worker's own count. */
-  freePlan: { key: string; label: string; limit: number; value: number | null; source?: 'account' | 'worker' | null }[];
+  freePlan: {
+    key: string;
+    label: string;
+    limit: number;
+    value: number | null;
+    source?: 'account' | 'worker' | null;
+  }[];
   /** The allowances at 80% or more today; while any is listed, the background scans wait. */
   pausedFor?: string[];
   boards: { provider: string; requests: number; dailyCap: number | null }[];
@@ -430,10 +467,14 @@ const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 export const api = {
   today: (): Promise<Today> => (demo() ? Promise.resolve(DEMO_TODAY) : request<Today>('/api/today')),
   version: (): Promise<{ commit: string; environment: string }> =>
-    demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : request<{ commit: string; environment: string }>('/api/version'),
-  tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker')),
+    demo()
+      ? Promise.resolve({ commit: 'demo', environment: 'demo' })
+      : request<{ commit: string; environment: string }>('/api/version'),
+  tracker: (): Promise<Tracker> =>
+    demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker'),
   /** Every job in one read (the Worker allows up to 500 a page). */
-  jobs: (): Promise<JobList> => (demo() ? Promise.resolve(DEMO_JOBS) : request<JobList>('/api/jobs?limit=500')),
+  jobs: (): Promise<JobList> =>
+    demo() ? Promise.resolve(DEMO_JOBS) : request<JobList>('/api/jobs?limit=500'),
   job: (id: string): Promise<JobDetail> =>
     demo() ? Promise.resolve(demoJob(id)) : request<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
   fit: (id: string): Promise<JobFit> =>
@@ -445,13 +486,18 @@ export const api = {
       : request(`/api/jobs/${encodeURIComponent(id)}/unfilter`, { method: 'POST', body: '{}' }),
   /** Undo it: the gates apply again. */
   refilter: (id: string): Promise<{ unfiltered: boolean }> =>
-    demo() ? Promise.resolve({ unfiltered: false }) : request(`/api/jobs/${encodeURIComponent(id)}/unfilter`, { method: 'DELETE' }),
+    demo()
+      ? Promise.resolve({ unfiltered: false })
+      : request(`/api/jobs/${encodeURIComponent(id)}/unfilter`, { method: 'DELETE' }),
 
   // Writes. A demo build changes nothing and answers as if it had.
   triage: (id: string, action: TriageAction): Promise<{ status: string }> =>
     demo()
       ? Promise.resolve({ status: action })
-      : request(`/api/triage/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ action }) }),
+      : request(`/api/triage/${encodeURIComponent(id)}`, {
+          method: 'POST',
+          body: JSON.stringify({ action }),
+        }),
   /** Take a job off the list. The row stays in D1, so `unremoveJob` brings it back. */
   removeJob: (id: string): Promise<{ removed: boolean }> =>
     demo()
@@ -462,11 +508,17 @@ export const api = {
       ? Promise.resolve({ removed: false })
       : request(`/api/jobs/${encodeURIComponent(id)}/unremove`, { method: 'POST', body: '{}' }),
   updateApplication: (change: ApplicationChange): Promise<Tracker> =>
-    demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker', { method: 'PATCH', body: JSON.stringify(change) }),
+    demo()
+      ? Promise.resolve(DEMO_TRACKER)
+      : request<Tracker>('/api/tracker', { method: 'PATCH', body: JSON.stringify(change) }),
   addJob: (job: NewJob): Promise<AddedJob> =>
     demo()
       ? Promise.resolve({
-          job: { ...demoJob('d-new').job, ...(job.title ? { title: job.title } : {}), ...(job.company ? { company: job.company } : {}) },
+          job: {
+            ...demoJob('d-new').job,
+            ...(job.title ? { title: job.title } : {}),
+            ...(job.company ? { company: job.company } : {}),
+          },
           duplicate: false,
           descriptionResult: job.description ? 'saved' : null,
           reading: Boolean(job.description),
@@ -474,18 +526,28 @@ export const api = {
       : request<AddedJob>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }),
 
   // You: controls. Every call goes through request(), so the client header is always sent.
-  sources: (): Promise<SourceList> => (demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources')),
-  policy: (): Promise<Policy> => (demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy')),
+  sources: (): Promise<SourceList> =>
+    demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources'),
+  policy: (): Promise<Policy> =>
+    demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy'),
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : request<Usage>('/api/usage')),
   week: (since: string): Promise<Week> =>
     demo() ? Promise.resolve(demoWeek(since)) : request<Week>(`/api/week?since=${encodeURIComponent(since)}`),
   setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
     demo()
-      ? Promise.resolve({ ...(DEMO_SOURCES.sources.find((s) => s.id === id) ?? DEMO_SOURCES.sources[0]), enabled })
-      : request<Source>(`/api/sources/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ enabled }) }),
+      ? Promise.resolve({
+          ...(DEMO_SOURCES.sources.find((s) => s.id === id) ?? DEMO_SOURCES.sources[0]),
+          enabled,
+        })
+      : request<Source>(`/api/sources/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ enabled }),
+        }),
   /** "Scan now": queues the scans; they run on the next ticks. A demo build queues nothing. */
   scanNow: (): Promise<ScanResult> =>
-    demo() ? Promise.resolve({ queued: 0, status: 'queued' }) : request<ScanResult>('/api/sources/scan', { method: 'POST', body: '{}' }),
+    demo()
+      ? Promise.resolve({ queued: 0, status: 'queued' })
+      : request<ScanResult>('/api/sources/scan', { method: 'POST', body: '{}' }),
   runExtraction: (): Promise<ExtractionSummary> =>
     demo()
       ? Promise.resolve({ ...DEMO_EXTRACTION })
@@ -497,17 +559,25 @@ export const api = {
   retireFact: (id: string, reason: string): Promise<RetiredFact> =>
     demo()
       ? Promise.resolve({ id, version: 2, retired: true })
-      : request<RetiredFact>(`/api/facts/${encodeURIComponent(id)}/retire`, { method: 'POST', body: JSON.stringify({ reason }) }),
+      : request<RetiredFact>(`/api/facts/${encodeURIComponent(id)}/retire`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        }),
 
   /** Tailoring: the templates. A demo build has none, so the cover note asks for one. */
-  templates: (): Promise<TemplateList> => (demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/templates')),
+  templates: (): Promise<TemplateList> =>
+    demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/templates'),
   /** Appends the next version of one family's template. The Worker parses it first; a refusal is a 400 and nothing is saved. */
   saveTemplate: (family: TemplateFamily, text: string): Promise<TemplateSaved> =>
     demo()
       ? Promise.resolve({ id: 'demo', family, version: 1 })
-      : request<TemplateSaved>('/api/tailor/templates', { method: 'PUT', body: JSON.stringify({ family, text }) }),
+      : request<TemplateSaved>('/api/tailor/templates', {
+          method: 'PUT',
+          body: JSON.stringify({ family, text }),
+        }),
   /** The owner's settings: banned phrases, the baseline fact ids in order, and the bullet limit. */
-  settings: (): Promise<TailorSettings> => (demo() ? Promise.resolve(DEFAULT_SETTINGS) : request<TailorSettings>('/api/tailor/settings')),
+  settings: (): Promise<TailorSettings> =>
+    demo() ? Promise.resolve(DEFAULT_SETTINGS) : request<TailorSettings>('/api/tailor/settings'),
   /** Saves the whole settings object. A demo build changes nothing and answers as if it had. */
   saveSettings: (settings: TailorSettings): Promise<TailorSettings> =>
     demo()
@@ -527,23 +597,40 @@ export const api = {
   /** Writes a cover note from the owner's two paragraphs. A new note replaces the job's unsent one. */
   composeDraft: (jobId: string, input: DraftInput): Promise<Draft> =>
     demo()
-      ? Promise.reject(new ApiError('no default template yet; add one with PUT /api/tailor/templates', 409, 'TEMPLATE_MISSING'))
-      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft`, { method: 'POST', body: JSON.stringify(input) }),
+      ? Promise.reject(
+          new ApiError(
+            'no default template yet; add one with PUT /api/tailor/templates',
+            409,
+            'TEMPLATE_MISSING',
+          ),
+        )
+      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft`, {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
   /** Approves the current note after the Worker re-checks it against D1. */
   approveDraft: (jobId: string): Promise<Draft> =>
     demo()
       ? Promise.reject(new ApiError('there is no cover note for this job yet', 404, 'NO_DRAFT'))
-      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft/approve`, { method: 'POST', body: '{}' }),
+      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft/approve`, {
+          method: 'POST',
+          body: '{}',
+        }),
 
   /** The tailored CV's templates (ADR-027). A demo build has none, so the CV asks for one. */
-  cvTemplates: (): Promise<TemplateList> => (demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/cv/templates')),
+  cvTemplates: (): Promise<TemplateList> =>
+    demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/cv/templates'),
   /** Appends the next version of one family's CV template. A refusal is a 400 and nothing is saved. */
   saveCvTemplate: (family: TemplateFamily, text: string): Promise<TemplateSaved> =>
     demo()
       ? Promise.resolve({ id: 'demo', family, version: 1 })
-      : request<TemplateSaved>('/api/tailor/cv/templates', { method: 'PUT', body: JSON.stringify({ family, text }) }),
+      : request<TemplateSaved>('/api/tailor/cv/templates', {
+          method: 'PUT',
+          body: JSON.stringify({ family, text }),
+        }),
   /** The owner's CV sections. */
-  cvSettings: (): Promise<CvSettings> => (demo() ? Promise.resolve({ sections: [] }) : request<CvSettings>('/api/tailor/cv/settings')),
+  cvSettings: (): Promise<CvSettings> =>
+    demo() ? Promise.resolve({ sections: [] }) : request<CvSettings>('/api/tailor/cv/settings'),
   /** Saves the whole list of sections. A demo build changes nothing and answers as if it had. */
   saveCvSettings: (settings: CvSettings): Promise<CvSettings> =>
     demo()
@@ -560,7 +647,13 @@ export const api = {
   /** Writes the job's CV from the CV template and sections. A new CV replaces the job's unsent one. */
   composeCv: (jobId: string): Promise<Cv> =>
     demo()
-      ? Promise.reject(new ApiError('no default CV template yet; add one with PUT /api/tailor/cv/templates', 409, 'TEMPLATE_MISSING'))
+      ? Promise.reject(
+          new ApiError(
+            'no default CV template yet; add one with PUT /api/tailor/cv/templates',
+            409,
+            'TEMPLATE_MISSING',
+          ),
+        )
       : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv`, { method: 'POST', body: '{}' }),
   /** Approves the current CV after the Worker re-checks it against D1. */
   approveCv: (jobId: string): Promise<Cv> =>
@@ -576,9 +669,12 @@ export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api
 export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api.facts() });
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.templates() });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.settings() });
-export const useDraft = (jobId: string) => useQuery({ queryKey: ['draft', jobId], queryFn: () => api.draft(jobId) });
-export const usePrep = (jobId: string) => useQuery({ queryKey: ['prep', jobId], queryFn: () => api.prep(jobId) });
-export const useCvTemplates = () => useQuery({ queryKey: ['cv-templates'], queryFn: () => api.cvTemplates() });
+export const useDraft = (jobId: string) =>
+  useQuery({ queryKey: ['draft', jobId], queryFn: () => api.draft(jobId) });
+export const usePrep = (jobId: string) =>
+  useQuery({ queryKey: ['prep', jobId], queryFn: () => api.prep(jobId) });
+export const useCvTemplates = () =>
+  useQuery({ queryKey: ['cv-templates'], queryFn: () => api.cvTemplates() });
 export const useCvSettings = () => useQuery({ queryKey: ['cv-settings'], queryFn: () => api.cvSettings() });
 export const useCv = (jobId: string) => useQuery({ queryKey: ['cv', jobId], queryFn: () => api.cv(jobId) });
 export const useTracker = () => useQuery({ queryKey: ['tracker'], queryFn: () => api.tracker() });
@@ -589,7 +685,8 @@ export const useJob = (id: string | null) =>
 export const useFit = (id: string | null) =>
   useQuery({ queryKey: ['fit', id], queryFn: () => api.fit(id as string), enabled: id !== null });
 
-export const useWeek = (since: string) => useQuery({ queryKey: ['week', since], queryFn: () => api.week(since) });
+export const useWeek = (since: string) =>
+  useQuery({ queryKey: ['week', since], queryFn: () => api.week(since) });
 
 /** Every write changes what Today, the tracker, the board and the week show; refetch them after one. */
 export const WRITE_KEYS = [['today'], ['tracker'], ['jobs'], ['week']] as const;

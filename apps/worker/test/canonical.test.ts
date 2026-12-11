@@ -27,9 +27,12 @@ describe('canonicalKey', () => {
 });
 
 describe('parsePostingUrl', () => {
-  it.each(['', 'nope', 'ftp://a.example/x', 'javascript:alert(1)', 'https://u:p@a.example/x'])('rejects %j', (s) => {
-    expect(parsePostingUrl(s)).toBeNull();
-  });
+  it.each(['', 'nope', 'ftp://a.example/x', 'javascript:alert(1)', 'https://u:p@a.example/x'])(
+    'rejects %j',
+    (s) => {
+      expect(parsePostingUrl(s)).toBeNull();
+    },
+  );
 
   it('labels a company from the host', () => {
     expect(hostLabel(parsePostingUrl('https://www.acme.example/j')!)).toBe('acme.example');
