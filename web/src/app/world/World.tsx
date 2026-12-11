@@ -323,8 +323,9 @@ export default function World() {
     }
   };
 
-  // Arrow keys sail and dive while no sheet is open. Listening from layout keeps the keys live
-  // from the first frame the sea shows, not one task later when a busy phone runs effects.
+  // Arrow keys sail and dive while no sheet is open. A layout effect, so the keys work
+  // from the moment the place name shows: with a plain effect, a key pressed in the
+  // frame after the first paint was lost (WebKit e2e on #355, Dec 11).
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;

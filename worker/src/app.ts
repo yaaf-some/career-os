@@ -38,6 +38,7 @@ export function createApp(options: AppOptions = {}) {
       {
         teamDomain: c.env.ACCESS_TEAM_DOMAIN,
         audience: c.env.ACCESS_AUD,
+        releaseAudience: c.env.ACCESS_AUD_RELEASE,
         allowedEmail: c.env.ALLOWED_EMAIL,
         serviceClients: c.env.SERVICE_CLIENTS,
       },
@@ -55,7 +56,9 @@ export function createApp(options: AppOptions = {}) {
     await next();
   });
 
-  app.get('/healthz', (c) => c.json({ status: 'ok', service: 'career-os', version: 'workers', environment: c.env.ENVIRONMENT }));
+  app.get('/healthz', (c) =>
+    c.json({ status: 'ok', service: 'career-os', version: 'workers', environment: c.env.ENVIRONMENT, commit: c.env.GIT_SHA || 'unknown' }),
+  );
 
   app.get('/readyz', async (c) => {
     try {

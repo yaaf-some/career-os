@@ -5,7 +5,7 @@ All secrets live in GitHub (repository or environment secrets) or in Cloudflare.
 | Secret | Scope | Lives in | Rotate |
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` (read-only) | Plan | env `infra-plan` | quarterly |
-| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 | env `infra-apply` (reviewer-gated) | quarterly |
+| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 | env `infra-apply` (main only; owner-approved plans only) | quarterly |
 | `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read | env `production` | quarterly |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | repo | quarterly |
 | `TOFU_STATE_PASSPHRASE` | decrypts state and plans | repo (+ password manager) | only with a state re-key |
@@ -21,8 +21,12 @@ All secrets live in GitHub (repository or environment secrets) or in Cloudflare.
 
 The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the repo secrets. There is nothing to paste by hand.
 
-## Service tokens (the widget and the Claude operator)
-Two Access service tokens let a caller in without a login: `career-os-widget` (the home-screen widget; it may only `GET /api/today`) and `career-os-operator` (a Claude cloud session; it reads `/api/*` and may write only the routes `roleAllows` in `worker/src/access.ts` lists). Each lasts one year.
+## Service tokens (the widget, the Claude operator and Deploy's health check)
+Three Access service tokens let a caller in without a login: `career-os-widget` (the home-screen widget; it may only `GET /api/today`) and `career-os-operator` (a Claude cloud session; it reads `/api/*` and may write only the routes `roleAllows` in `worker/src/access.ts` lists). `career-os-deploy-token` lets Deploy's smoke test sign in and read `/healthz` only (role `health`), to see the new version answer with its commit. Each lasts one year.
+
+The deploy token is set up differently, with no list to edit: create it in the dashboard (Zero Trust → Access controls → Service credentials → Service Tokens) under exactly that name, and save its client ID and secret as `HEALTH_CHECK_CLIENT_ID` and `HEALTH_CHECK_CLIENT_SECRET` in the GitHub environment `production`. Infra finds it by name and adds it to the service-token policy; Deploy maps its client ID to `health`. Without the two secrets, Deploy runs only the unauthenticated check and says so in a warning.
+
+The check runs from a GitHub runner, and Cloudflare's Bot Fight Mode (Free plan) challenges runner traffic before Access sees it: the response is a 403 with `cf-mitigated: challenge`, Access logs nothing, and the token never gets a "last seen" date. Bot Fight Mode cannot be skipped for one client (only Super Bot Fight Mode, on Pro, takes exceptions), and it stays on. Deploy names this case in its warning instead of blaming the token (found 2026-12-11). So the signed-in check now runs before promotion, at the new version's own release address on `workers.dev`, where Bot Fight Mode does not apply; an Access app there (`career-os-release`) lets in this token only (ADR-035).
 
 They are made outside OpenTofu, so their client secrets never enter state, a plan, a log or an agent's session:
 

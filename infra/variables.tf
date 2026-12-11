@@ -38,3 +38,16 @@ variable "rate_limit_requests" {
   type        = number
   default     = 100
 }
+
+variable "deploy_check_token_ids" {
+  description = "ID of Deploy's health-check service token (career-os-deploy-token), found by name in the Infra plan job. Empty until the owner creates it (docs/runbooks/secrets.md)."
+  type        = list(string)
+  default     = []
+  sensitive   = true
+}
+
+variable "workers_subdomain" {
+  description = "The account's workers.dev subdomain. The release check's Access app sits on the new version's release address under it (ADR-035). Not a secret: it is part of every workers.dev address and shows in Deploy's log. The Infra plan replaces it with the live value when its token can read it (infra/scripts/lookups.sh). Empty leaves that app out."
+  type        = string
+  default     = "yaafsome"
+}

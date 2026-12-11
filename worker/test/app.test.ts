@@ -45,6 +45,18 @@ describe('worker app', () => {
     expect(await as('stranger.access', '/healthz')).toBe(403);
   });
 
+  it("lets Deploy's health token read /healthz and nothing else", async () => {
+    const { app, sign } = await setup();
+    const e = env({ SERVICE_CLIENTS: JSON.stringify({ 'h.access': 'health' }), GIT_SHA: 'abc123def456' });
+    const as = async (path: string, method = 'GET') =>
+      app.request(path, { method, headers: { 'cf-access-jwt-assertion': await sign({ email: undefined, common_name: 'h.access' }), 'x-careeros-client': 'web' } }, e);
+    const health = await as('/healthz');
+    expect(health.status).toBe(200);
+    expect(((await health.json()) as { commit: string }).commit).toBe('abc123def456');
+    for (const path of ['/', '/api/me', '/api/today', '/api/version', '/assets/app.js']) expect((await as(path)).status).toBe(403);
+    expect((await as('/api/operator/jobs', 'POST')).status).toBe(403);
+  });
+
   it('fails closed (503) when Access config is missing', async () => {
     const { app, sign } = await setup();
     const res = await app.request('/healthz', { headers: { 'cf-access-jwt-assertion': await sign() } }, env({ ACCESS_AUD: '' }));
@@ -53,7 +65,7 @@ describe('worker app', () => {
 
   it('serves health, identity and the SPA to the owner', async () => {
     const { authed } = await setup();
-    expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', service: 'career-os', version: 'workers', environment: 'test' });
+    expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', service: 'career-os', version: 'workers', environment: 'test', commit: 'unknown' });
     expect(await (await authed('/api/me')).json()).toEqual({ user: EMAIL });
     expect(await (await authed('/api/version')).json()).toEqual({ commit: 'unknown', environment: 'test' });
     expect(await (await authed('/api/version', env({ GIT_SHA: 'abc123def456' }))).json()).toEqual({ commit: 'abc123def456', environment: 'test' });
