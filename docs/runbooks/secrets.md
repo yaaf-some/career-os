@@ -31,8 +31,21 @@ They are made outside OpenTofu, so their client secrets never enter state, a pla
 
 **Rotate:** `cf zero-trust access service-tokens refresh <id>` issues a new secret under the same ID (no infra change); put it where it is used. **Revoke:** delete the token in Cloudflare; Access refuses it at once. A leaked widget token reads the Today briefing; a leaked operator token reads the job data, and writes nothing it is not given.
 
+The operator token is the one an agent holds, so keep it short: refresh it with a 60-day duration (`--duration 1440h`) rather than a year. The weekly check reports it while it lasts longer.
+
 ## Rotating a Cloudflare token
-Create the new token with the same scopes and a new expiry → update the secret in its environment → run the workflow that uses it → delete the old token.
+Create the new token with the same scopes **and an expiry date** (Cloudflare's "TTL" field; 90 days fits the quarterly rotation, so a missed rotation fails closed instead of leaving a live key) → update the secret in its environment → run the workflow that uses it → delete the old token → set the new date in `.github/credentials.json`.
+
+## The inventory
+`.github/credentials.json` lists every credential: what it opens, where it lives, who uses it, when it expires and what a leak costs. Names and dates only; this repository is public.
+
+The **Credentials** workflow (`.github/workflows/credentials.yml`) runs every Monday with the read-only plan token. It reads the plan token's own expiry and every Access service token's expiry from Cloudflare, compares them with the inventory (`.github/scripts/credential-check.sh`), and opens or comments on one issue labelled `credentials` when something expires within 14 days, has no expiry, is missing, lasts longer than its limit, or disagrees with the inventory. The apply and deploy tokens can't be read with the plan token, so their dates are the ones you record.
+
+**Preconditions:** the plan token needs "Access: Service Tokens Read" besides its current read scopes; without it the workflow fails at its first step (fail closed, so you notice).
+**Verify:** run Credentials by hand from the Actions tab. Today it should report that the Cloudflare tokens have no expiry and that the operator token lasts longer than 60 days.
+**Rollback:** disable the workflow; it changes nothing in Cloudflare.
+
+The R2 keys for the state bucket should be scoped to that one bucket (Object Read & Write on `career-os-tfstate` only). Check it in R2 → Manage API tokens when you next rotate them.
 
 ## If a token leaks
 Revoke it in the Cloudflare dashboard first, then rotate. The worst case per token: `plan` reads config; `apply` can change Access and WAF (and is only usable behind an approval); `deploy` can ship a Worker (which still fails closed without Access).
