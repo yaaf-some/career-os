@@ -67,7 +67,7 @@ dialog { padding: 0; }
   --font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
   --edge: 1.25rem;
   --lip: 4px;
-  --spring: linear(0, 0.35 12%, 0.82 26%, 1.06 40%, 1.04 52%, 0.99 70%, 1);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
   --sheet-time: 360ms;
 
   min-height: 100dvh;
@@ -334,6 +334,10 @@ dialog { padding: 0; }
   }
   .swatch[aria-pressed="true"] { border-color: var(--ink); transform: translateY(-5px); box-shadow: 0 4px 0 var(--ink); }
   .swatch:active { transform: translateY(2px) scale(0.97); box-shadow: 0 0 0 var(--ink); transition-duration: 60ms; }
+}
+
+@supports (animation-timing-function: linear(0, 1)) {
+  .app { --spring: linear(0, 0.35 12%, 0.82 26%, 1.06 40%, 1.04 52%, 0.99 70%, 1); }
 }
 
 .app[data-accent="violet"] { --accent: var(--c-violet); --on-accent: var(--c-violet-on); --accent-text: var(--c-violet-text); --accent-tint: var(--c-violet-tint); }

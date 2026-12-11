@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Application, Job, JobFit, StripItem } from '@/api/api';
 import {
   bottleOf,
+  computeViewport,
   deepJobs,
   driftLabel,
   fitRows,
@@ -13,6 +14,8 @@ import {
   iceBlocks,
   lineJobs,
   pickClock,
+  pxToSvgX,
+  pxToSvgY,
   seaBottles,
   seabedOf,
   shallowJobs,
@@ -20,12 +23,16 @@ import {
   stoneOf,
   sunkName,
   sunkWhen,
+  svgToPxX,
+  svgToPxY,
+  themeColorFor,
   tideOf,
   tideWord,
+  visiblePlaces,
   waitUntil,
   weightNote,
   weightsOf,
-} from '../app/world/world';
+} from '../app/world/scene';
 
 const job = (id: string, matchScore: number | null, more: Partial<Job> = {}) =>
   ({ id, title: `Role ${id}`, matchScore, triageStatus: 'pending_triage', archivedAt: null, ...more }) as Job;
@@ -431,5 +438,42 @@ describe('the heading', () => {
       '4 sent, 1 replied',
     );
     expect(headFor('surface', { ...base, loading: true }).title).toBe('Reading the water');
+  });
+});
+
+describe('viewport geometry, visibility culling, and theme colour', () => {
+  it.each([
+    [393, 659],
+    [430, 739],
+    [412, 839],
+    [393, 852],
+    [1280, 800],
+  ])('computes a full-bleed stage and 1:1 content column at %ix%i', (w, h) => {
+    const fit = computeViewport(w, h);
+    expect(fit.stageW).toBe(w);
+    expect(fit.stageH).toBe(h);
+    expect(fit.colW).toBe(Math.min(w, 440));
+    expect(fit.bleedX).toBeGreaterThanOrEqual(0);
+    expect(fit.bleedY).toBeGreaterThanOrEqual(0);
+    expect(fit.artScale).toBeGreaterThan(0);
+    expect(pxToSvgX(fit, svgToPxX(fit, 195))).toBeCloseTo(195, 6);
+    expect(pxToSvgY(fit, svgToPxY(fit, 384))).toBeCloseTo(384, 6);
+  });
+
+  it('keeps active neighbors and full multi-stop travel routes visible while culling far panels', () => {
+    expect([...visiblePlaces('surface')].sort()).toEqual(['sea', 'shallows', 'shore', 'sky', 'surface']);
+    expect([...visiblePlaces('port')].sort()).toEqual(['port', 'shore']);
+    const jump = visiblePlaces('seabed', 'horizon');
+    for (const p of ['seabed', 'deep', 'shallows', 'surface', 'sea', 'horizon'] as const) {
+      expect(jump.has(p)).toBe(true);
+    }
+    expect(jump.has('port')).toBe(false);
+    expect(jump.has('sky')).toBe(false);
+  });
+
+  it('picks the matching top-edge theme colour for time and place', () => {
+    expect(themeColorFor('day', 'surface')).toBe('#cfe0db');
+    expect(themeColorFor('day', 'shallows')).toBe('#123c44');
+    expect(themeColorFor('night', 'seabed')).toBe('#020b0e');
   });
 });

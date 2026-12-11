@@ -115,7 +115,7 @@
   .s-sanddark { stroke: var(--w-sanddark); } .s-pencil { stroke: var(--w-pencil); } .s-accent { stroke: var(--accent); }
   .s-lamp { stroke: var(--w-lamp); }
   .c-sky { stop-color: var(--w-sky); } .c-skylow { stop-color: var(--w-skylow); } .c-sea { stop-color: var(--w-sea); }
-  .c-deep { stop-color: var(--w-deep); } .c-lamp { stop-color: var(--w-lamp); } .c-sand { stop-color: var(--w-sand); }
+  .c-deep { stop-color: var(--w-deep); } .c-lamp { stop-color: var(--w-lamp); } .c-fog { stop-color: var(--w-fog); } .c-sand { stop-color: var(--w-sand); }
   .c-sanddark { stop-color: var(--w-sanddark); } .c-abyss { stop-color: var(--w-abyss); } .c-bio { stop-color: var(--w-bio); }
   .f-bio { fill: var(--w-bio); } .s-bio { stroke: var(--w-bio); } .f-abyss { fill: var(--w-abyss); }
   /* The Seabed: a trench darker than the abyss, the floor, the wreck, the anchor and a starfish. */
@@ -166,9 +166,9 @@
 @keyframes w-washin { from { translate: 156px -144px; rotate: 54deg; opacity: 0.4; } }
 @keyframes w-enter { from { translate: 0 420px; opacity: 0; } }
 @keyframes w-back {
-  0% { translate: calc(74px - var(--x)) calc(286px - var(--y)); scale: 0.6; rotate: -7deg; opacity: 1; }
-  45% { translate: calc(210px - var(--x)) calc(210px - var(--y)); scale: 0.5; rotate: 18deg; opacity: 1; }
-  100% { translate: calc(242px - var(--x)) calc(410px - var(--y)); scale: 0.35; rotate: 46deg; opacity: 0; }
+  0% { translate: calc(var(--deck-x, 74px) - var(--x)) calc(var(--deck-y, 286px) - var(--y)); scale: 0.6; rotate: -7deg; opacity: 1; }
+  45% { translate: calc(var(--arc-x, 210px) - var(--x)) calc(var(--arc-y, 210px) - var(--y)); scale: 0.5; rotate: 18deg; opacity: 1; }
+  100% { translate: calc(var(--splash-x, 242px) - var(--x)) calc(var(--splash-y, 410px) - var(--y)); scale: 0.35; rotate: 46deg; opacity: 0; }
 }
 @keyframes w-fadein { from { opacity: 0; } }
 @keyframes w-mist { 0% { translate: 0 0; opacity: 0; } 15%, 85% { opacity: 0.5; } 100% { translate: 520px 0; opacity: 0; } }
@@ -177,24 +177,29 @@
   .w-ring { transform-box: fill-box; transform-origin: center; }
   .w-next circle { transform-box: fill-box; transform-origin: center; animation: w-pulse 1.2s ease-in-out infinite alternate; }
 
-  /* The stage: one place's worth, fitted to the window; the layer holds every place and slides under it. */
-  .w-stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; overflow: hidden; contain: layout paint; }
-  .w-layer { position: absolute; left: 0; top: 0; width: 1950px; height: 1688px; will-change: transform; }
-  /* The Sky sits a screen above the layer's top, over the Surface. */
-  .w-panel { position: absolute; width: 390px; height: 844px; overflow: hidden; }
+  /* Full-bleed responsive stage over a continuous sea backdrop; only near panels stay active. */
+  .w-stage { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; contain: layout paint; }
+  .w-backdrop {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, var(--w-sky) 0%, var(--w-skylow) 34%, var(--w-sea) 50%, var(--w-deep) 74%, var(--w-abyss) 100%);
+  }
+  .w-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; }
+  .w-panel { position: absolute; width: var(--stage-w); height: var(--stage-h); overflow: hidden; }
+  .w-panel[data-idle] { visibility: hidden; }
+  .w-panel[data-idle] .lp { animation-play-state: paused; }
   .w-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .w-tint { position: absolute; inset: 0; background: var(--w-abyss); opacity: 0; pointer-events: none; }
   .w-fog { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
   .w-fog svg, .w-diver { position: absolute; inset: 0; width: 100%; height: 100%; }
   .w-diver { opacity: 0; pointer-events: none; }
-  .w-diver-glow { opacity: calc(0.18 + var(--w-glow) * 0.22); filter: blur(10px); }
+  .w-diver-glow { opacity: calc(0.24 + var(--w-glow) * 0.32); transform-origin: 0px 9px; }
 
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
   /* Signs on the Port's buildings: each opens the setting it names. */
   .w-sign {
-    position: absolute; width: 128px; min-height: 60px; display: grid; gap: 1px; align-content: start; text-align: left;
+    position: absolute; min-height: 60px; display: grid; gap: 1px; align-content: start; text-align: left;
     padding: 6px 9px 7px; border: 0; border-radius: 4px; background: var(--w-board); color: var(--w-signtext);
     box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
     transition: translate 60ms ease-out, box-shadow 60ms ease-out;
@@ -207,18 +212,18 @@
   .w-sign-status { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.3; color: var(--w-signstatus); }
   .w-sign-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 
-  /* Floats on your line. --x and --y are the slot, so a fate can be worked out from it. */
+  /* Floats on your line. --x and --y are the slot, so a fate lands on the boat at any viewport size. */
   .w-float {
     position: absolute; left: var(--x); top: var(--y); transform-origin: 0 0;
-    transition: translate 1.1s var(--w-ease), scale 1.1s var(--w-ease), rotate 1.1s var(--w-ease), opacity 0.9s ease-out;
-    animation: w-enter 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-    animation-delay: calc(0.15s + var(--order, 0) * 0.18s);
+    transition: translate 0.52s var(--w-ease), scale 0.52s var(--w-ease), rotate 0.52s var(--w-ease), opacity 0.45s ease-out;
+    animation: w-enter 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(0.06s + var(--order, 0) * 0.08s);
   }
-  .w-float[data-fate="deck"] { translate: calc(74px - var(--x)) calc(286px - var(--y)); scale: 0.6; rotate: -7deg; }
-  .w-float[data-fate="hold"] { translate: calc(28px - var(--x)) calc(300px - var(--y)); scale: 0.12; rotate: -12deg; opacity: 0; transition-duration: 0.9s; }
-  .w-float[data-fate="back"] { animation: w-back 1.5s ease-in-out forwards; }
+  .w-float[data-fate="deck"] { translate: calc(var(--deck-x, 74px) - var(--x)) calc(var(--deck-y, 286px) - var(--y)); scale: 0.6; rotate: -7deg; }
+  .w-float[data-fate="hold"] { translate: calc(var(--hold-x, 28px) - var(--x)) calc(var(--hold-y, 300px) - var(--y)); scale: 0.12; rotate: -12deg; opacity: 0; transition-duration: 0.48s; }
+  .w-float[data-fate="back"] { animation: w-back 0.75s ease-in-out forwards; }
   .w-float-card {
-    position: relative; width: 100%; display: grid; gap: 2px; text-align: left; padding: 11px 12px 9px; border: 0; border-radius: 7px;
+    position: relative; width: 100%; display: grid; gap: 2px; text-align: left; padding: 9px 11px 8px; border: 0; border-radius: 7px;
     background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 50%, transparent);
     animation: w-bob 3.6s ease-in-out infinite alternate; --y1: 3px;
   }
@@ -228,18 +233,21 @@
   .w-eye { position: absolute; top: 5px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--w-ink); }
   .w-float[data-side="L"] .w-eye { right: 9px; }
   .w-float[data-side="R"] .w-eye { left: 9px; }
-  .w-float-role { font: 600 13.5px/1.2 var(--font-display); min-height: 32px; }
-  .w-float-org { font-size: 11.5px; line-height: 1.3; color: var(--w-textsoft); }
-  .w-float-score { font: 800 22px/1 var(--font-display); color: var(--accent-text); margin-top: 3px; }
+  .w-float-role {
+    font: 600 13px/1.18 var(--font-display); min-height: 30px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .w-float-org { font-size: 11.5px; line-height: 1.25; color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-float-score { font: 800 20px/1 var(--font-display); color: var(--accent-text); margin-top: 2px; }
   .w-below { position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--w-hudlight); opacity: 0.72; }
 
   /* The Shallows: cards just under your line, and the stone under each. */
   .w-near {
-    position: absolute; display: grid; gap: 2px; padding: 10px 12px 9px; border-radius: 7px;
+    position: absolute; display: grid; gap: 2px; padding: 9px 11px 8px; border-radius: 7px;
     background: var(--w-paper); color: var(--w-text); opacity: 0.94;
   }
-  .w-near-score { font: 800 20px/1 var(--font-display); color: var(--w-textsoft); margin-top: 3px; }
-  .w-stone { position: absolute; width: 88px; height: 60px; border: 0; padding: 0; background: transparent; border-radius: 30px; }
+  .w-near-score { font: 800 18px/1 var(--font-display); color: var(--w-textsoft); margin-top: 2px; }
+  .w-stone { position: absolute; width: 88px; height: 52px; border: 0; padding: 0; background: transparent; border-radius: 26px; }
 
   /* The Shore's bottle. */
   .w-bottle { position: absolute; width: 90px; height: 80px; border: 0; padding: 0; background: transparent; }
@@ -247,41 +255,41 @@
 
   /* Out at sea: a tag beside each bottle, and the card for the one due a nudge. */
   .w-sent {
-    position: absolute; min-height: 58px; max-width: 150px; display: grid; align-content: center; padding: 8px 11px; border: 0; border-radius: 6px;
+    position: absolute; min-height: 48px; max-width: 152px; display: grid; align-content: center; padding: 6px 10px; border: 0; border-radius: 6px;
     text-align: left; background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 10px color-mix(in oklch, var(--w-ink) 30%, transparent);
   }
   .w-sent:active { scale: 0.96; }
   .w-sent-org, .w-sent-days { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w-sent-org { font: 600 13px/1.3 var(--font-body); }
-  .w-sent-days { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.3; color: var(--w-textsoft); }
+  .w-sent-org { font: 600 13px/1.25 var(--font-body); }
+  .w-sent-days { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.25; color: var(--w-textsoft); }
   .w-sent-days[data-due] { color: var(--w-gap); font-weight: 600; }
   .w-sent-days[data-due]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--w-lamp); flex: none; }
   .w-nudge {
-    position: absolute; left: 20px; top: 128px; width: 350px; padding: 13px 16px 14px; border-radius: 8px;
+    position: absolute; top: max(calc(env(safe-area-inset-top, 0px) + 104px), var(--nudge-top, 132px)); padding: 12px 15px 13px; border-radius: 8px;
     background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
   }
   .w-nudge-who { font: 800 12px/1.3 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--w-signsoft); }
   .w-nudge-line { font-size: 13px; line-height: 1.35; color: var(--w-textsoft); margin-top: 4px; }
   .w-nudge-go {
-    margin-top: 10px; min-height: 58px; padding: 0 20px; border: 0; border-radius: 29px;
+    margin-top: 8px; min-height: 48px; padding: 0 18px; border: 0; border-radius: 24px;
     font: 700 13.5px var(--font-body); color: var(--w-signtext); background: var(--w-lamp);
   }
   .w-nudge-go:active { scale: 0.97; }
 
   /* The Horizon: the bottle's name at the edge, and the one question about it. */
   .w-edge-tag {
-    position: absolute; left: 56px; top: 504px; max-width: 200px; padding: 2px 7px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis;
+    position: absolute; max-width: 200px; padding: 2px 7px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis;
     font: 600 12px/1.4 var(--font-body); white-space: nowrap; color: var(--w-text); background: var(--w-paper);
   }
   .w-edge {
-    position: absolute; left: 20px; top: 540px; width: 350px; padding: 15px 16px 14px; border-radius: 8px; display: grid; gap: 4px;
+    position: absolute; padding: 13px 15px 13px; border-radius: 8px; display: grid; gap: 4px;
     background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
   }
   .w-edge-who { font: 600 16px/1.3 var(--font-body); }
   .w-edge-line { font-size: 13px; line-height: 1.38; color: var(--w-textsoft); }
-  .w-edge-acts { display: flex; gap: 10px; margin-top: 10px; }
+  .w-edge-acts { display: flex; gap: 10px; margin-top: 8px; }
   .w-edge-btn {
-    flex: 1; min-height: 58px; padding: 0 12px; border-radius: 29px; border: 2px solid var(--w-pencil);
+    flex: 1; min-height: 48px; padding: 0 12px; border-radius: 24px; border: 2px solid var(--w-pencil);
     background: transparent; color: var(--w-text); font: 700 13.5px/1.2 var(--font-body);
   }
   .w-edge-btn.wide { flex: 1.4; background: color-mix(in oklch, var(--w-pencil) 12%, transparent); }
@@ -290,60 +298,63 @@
   .w-edge-done { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 1.35; }
   .w-edge-done p { flex: 1; }
   .w-edge-done .w-edge-btn { flex: none; }
-  .w-edge-done + .w-edge-who { margin-top: 10px; }
+  .w-edge-done + .w-edge-who { margin-top: 8px; }
   .w-edge-err { font-size: 13px; color: var(--w-gap); font-weight: 600; }
 
   /* The Sky: the tide almanac and the mist. */
   .w-tide {
-    position: absolute; left: 20px; top: 138px; width: 350px; padding: 14px 16px 12px; border-radius: 8px; rotate: -1deg;
+    position: absolute; top: max(calc(env(safe-area-inset-top, 0px) + 106px), var(--tide-top, 138px)); padding: 14px 16px 12px; border-radius: 8px; rotate: -1deg;
     background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
   }
   .w-tide-kicker { display: block; font: 700 11px/1.3 var(--font-body); letter-spacing: 0.04em; color: var(--w-textsoft); }
-  .w-tide svg { display: block; width: 318px; height: 126px; margin-top: 8px; }
+  .w-tide svg { display: block; width: 100%; height: auto; margin-top: 8px; }
   .w-tide-bar { fill: var(--w-textsoft); opacity: 0.4; }
   .w-tide-bar.now { fill: var(--w-lamp); opacity: 1; }
   .w-tide-usual { stroke: var(--w-text); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.6; }
   .w-tide-label { font: 11px var(--font-body); fill: var(--w-textsoft); }
   .w-tide-label.now { font-weight: 600; fill: var(--w-text); }
   .w-tide-note { display: block; font-size: 12.5px; line-height: 1.35; color: var(--w-textsoft); margin-top: 4px; }
-  .w-mist { position: absolute; left: 0; right: 0; top: 584px; text-align: center; padding: 0 40px; }
-  .w-mist-count { font: 700 26px/1.2 var(--font-display); letter-spacing: 0.01em; color: var(--w-hud); }
+  .w-mist { position: absolute; left: 0; right: 0; text-align: center; padding: 0 40px; }
+  .w-mist-count { font: 700 26px/1.2 var(--font-display); letter-spacing: 0.01em; color: var(--w-hud); text-wrap: balance; }
   .w-mist-line { font-size: 13px; line-height: 1.35; color: var(--w-hudsoft); margin-top: 2px; }
 
   /* The Deep: the weights that hold jobs under. */
   .w-weight {
-    position: absolute; left: 154px; width: 216px; min-height: 64px; display: grid; gap: 2px; padding: 10px 13px 11px; text-align: left;
+    position: absolute; min-height: 60px; display: grid; gap: 2px; padding: 9px 12px 10px; text-align: left;
     background: color-mix(in oklch, var(--w-abyss) 88%, transparent); border: 1px solid color-mix(in oklch, var(--w-hudlightsoft) 30%, transparent);
     border-radius: 9px; color: var(--w-hudlight);
   }
   .w-weight:active { scale: 0.97; }
-  .w-weight-ask { font: 700 20px/1.15 var(--font-display); overflow-wrap: anywhere; }
+  .w-weight-ask { font: 700 18px/1.15 var(--font-display); overflow-wrap: anywhere; }
   .w-weight-holds { font: 600 12px/1.3 var(--font-body); color: var(--w-bio); }
   .w-weight-note { font-size: 12.5px; line-height: 1.3; color: var(--w-hudlightsoft); }
   /* The Seabed's cards: faded paper, lying a little askew where they sank. */
   .w-sunk {
-    position: absolute; width: 164px; min-height: 64px; display: grid; gap: 1px; padding: 8px 11px; text-align: left;
+    position: absolute; min-height: 58px; display: grid; gap: 1px; padding: 6px 10px; text-align: left;
     background: var(--w-paper); border: 0; border-radius: 6px;
     box-shadow: 0 6px 14px rgb(0 0 0 / 0.5); color: var(--w-text);
   }
   .w-sunk.l { rotate: -3.5deg; } .w-sunk.r { rotate: 3deg; }
   .w-sunk:active { scale: 0.97; }
-  .w-sunk-role { font: 600 13px/1.25 var(--font-body); overflow-wrap: anywhere; }
-  .w-sunk-org, .w-sunk-when { font-size: 11.5px; line-height: 1.3; color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-sunk-role {
+    font: 600 12.5px/1.2 var(--font-body);
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .w-sunk-org, .w-sunk-when { font-size: 11px; line-height: 1.25; color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .w-sunk-when { font-weight: 600; }
-  .w-deep-none { position: absolute; left: 40px; right: 40px; top: 360px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--w-hudlightsoft); }
+  .w-deep-none { position: absolute; text-align: center; font-size: 13px; line-height: 1.4; color: var(--w-hudlightsoft); }
 
-  /* The HUD sits over the fitted stage in screen pixels, so its words keep their size. */
+  /* The HUD sits in crisp native pixels inside the content column with safe-area padding. */
   .w-hud { position: absolute; pointer-events: none; color: var(--w-hud); }
   .w-hud[data-dark] { color: var(--w-hudlight); }
   .w-hud > * { pointer-events: auto; }
-  .w-head { position: absolute; left: calc(20px * var(--s)); top: calc(44px * var(--s)); right: calc(92px * var(--s)); pointer-events: none; }
+  .w-head { position: absolute; left: 16px; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 88px; pointer-events: none; }
   .w-place { font: 800 13px var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--w-hudsoft); }
   .w-hud[data-dark] .w-place, .w-hud[data-dark] .w-sub { color: var(--w-hudlightsoft); }
-  .w-title { font: 700 19px/1.2 var(--font-display); margin-top: 4px; letter-spacing: -0.01em; }
+  .w-title { font: 700 19px/1.2 var(--font-display); margin-top: 4px; letter-spacing: -0.01em; text-wrap: balance; }
   .w-sub { font-size: 14px; line-height: 1.35; margin-top: 2px; color: var(--w-hudsoft); }
   .w-corner {
-    position: absolute; top: calc(40px * var(--s)); right: calc(16px * var(--s)); width: 60px; height: 60px; padding: 0; border: 0;
+    position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: 14px; width: 60px; height: 60px; padding: 0; border: 0;
     background: transparent; rotate: -4deg; transition: rotate 320ms var(--spring);
   }
   .w-corner:active { rotate: 0deg; }
@@ -354,9 +365,8 @@
   }
   .w-hint.light { color: var(--w-hudlight); background: var(--w-veil); }
   .w-pill {
-    position: absolute; left: 50%; top: calc(150px * var(--s)); translate: -50% 0; padding: 10px 16px; border-radius: 22px;
+    position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 98px); translate: -50% 0; padding: 10px 16px; border-radius: 22px;
     font-size: 14px; white-space: nowrap; color: var(--w-text); background: var(--w-veillight); pointer-events: none;
-    animation: w-fadein 600ms ease-out 900ms both;
   }
 }
 

@@ -1,29 +1,34 @@
-import { Defs, Lantern, lp, Snow, useSvgIds } from './art';
-import { H, SUNK_SHOWN, type Sunk, sunkName, sunkWhen, W } from './world';
+import { Defs, Lantern, lp, Snow, svgBox, useSvgIds } from './art';
+import { SUNK_SHOWN, type Sunk, sunkName, sunkWhen, type ViewportFit } from './scene';
 
 /** Where the sea floor rises to. */
 const FLOOR = 572;
 /** Where the let-go cards rest on the floor, and how each one lies. */
 const RESTS = [
-  { x: 18, y: 596, tilt: 'l' },
-  { x: 206, y: 610, tilt: 'r' },
-  { x: 30, y: 684, tilt: 'r' },
-  { x: 210, y: 698, tilt: 'l' },
+  { y: 578, tilt: 'l' },
+  { y: 592, tilt: 'r' },
+  { y: 682, tilt: 'r' },
+  { y: 696, tilt: 'l' },
 ] as const;
 
 interface SeabedProps {
+  fit: ViewportFit;
   shown: Sunk[];
   total: number;
   onSunk: (s: Sunk) => void;
 }
 
 /** The Seabed: what you let go, resting by a wreck. Nothing here asks anything of you. */
-export function Seabed({ shown, total, onSunk }: SeabedProps) {
+export function Seabed({ fit, shown, total, onSunk }: SeabedProps) {
   const { id, url } = useSvgIds();
-  const floor = `M0 ${FLOOR + 10} Q70 ${FLOOR - 12} 150 ${FLOOR} Q240 ${FLOOR + 14} 300 ${FLOOR - 2} Q350 ${FLOOR - 10} 390 ${FLOOR} L390 ${H} L0 ${H} Z`;
+  const box = svgBox(fit);
+  const rightX = box.x0 + box.fullW;
+  const bottomY = box.y0 + box.fullH;
+  const cardW = Math.round((fit.colW - 48) / 2);
+  const floor = `M${box.x0} ${FLOOR + 10} L0 ${FLOOR + 10} Q70 ${FLOOR - 12} 150 ${FLOOR} Q240 ${FLOOR + 14} 300 ${FLOOR - 2} Q350 ${FLOOR - 10} 390 ${FLOOR} L${rightX} ${FLOOR} L${rightX} ${bottomY} L${box.x0} ${bottomY} Z`;
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-art" aria-hidden="true">
+      <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
         <defs>
           <linearGradient id={`${id}-bed`} x1="0" y1="0" x2="0" y2="1">
@@ -40,18 +45,18 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
             <stop offset="1" className="c-lamp" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <rect width={W} height={H} fill={url('bed')} />
-        <Snow n={22} top={30} span={560} seed={5} />
+        <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('bed')} />
+        <Snow n={22} top={30} span={560} seed={5} bleedX={fit.bleedX} />
 
         {/* The wreck. */}
         <g className="f-wreck">
-          <path d="M178 584 L196 470 Q230 448 300 446 L390 440 L390 590 Z" />
+          <path d={`M178 584 L196 470 Q230 448 300 446 L390 440 L${rightX} 436 L${rightX} 590 Z`} />
           <path d="M250 450 L262 340 L268 340 L258 452 Z" />
           <path d="M262 360 L300 372 L262 378 Z" opacity={0.7} />
           <path d="M330 444 L352 380 L358 382 L338 446 Z" />
         </g>
         <path
-          d="M196 470 Q230 448 300 446 L390 440"
+          d={`M196 470 Q230 448 300 446 L390 440 L${rightX} 436`}
           className="s-bio"
           strokeOpacity={0.12}
           strokeWidth={1.2}
@@ -138,7 +143,15 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
         />
 
         {/* Your lantern, all the way down. */}
-        <line x1={286} y1={0} x2={286} y2={150} className="s-line" strokeOpacity={0.5} strokeWidth={0.9} />
+        <line
+          x1={286}
+          y1={box.y0}
+          x2={286}
+          y2={150}
+          className="s-line"
+          strokeOpacity={0.5}
+          strokeWidth={0.9}
+        />
         <ellipse cx={210} cy={680} rx={250} ry={190} fill={url('pool')} />
         <Lantern id={id} x={286} y={150} r={70} />
       </svg>
@@ -152,7 +165,11 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
             key={`${s.kind}-${s.kind === 'closed' ? s.app.applicationId : s.job.id}`}
             type="button"
             className={`w-sunk ${at.tilt}`}
-            style={{ left: at.x, top: at.y }}
+            style={{
+              left: i % 2 === 0 ? fit.colOx + 16 : fit.colOx + Math.round(fit.colW / 2) + 8,
+              top: Math.round(at.y * fit.sy),
+              width: cardW,
+            }}
             onClick={() => onSunk(s)}
           >
             {/* The visible words are the card's name; the spaces keep them apart when read aloud. */}
@@ -162,12 +179,12 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
         );
       })}
       {total > SUNK_SHOWN && (
-        <p className="w-below" style={{ top: 784 }}>
+        <p className="w-below" style={{ top: Math.round(792 * fit.sy) }}>
           and {total - SUNK_SHOWN} more, the latest first
         </p>
       )}
       {total === 0 && (
-        <p className="w-below" style={{ top: 640 }}>
+        <p className="w-below" style={{ top: Math.round(640 * fit.sy) }}>
           Nothing rests here yet.
         </p>
       )}
