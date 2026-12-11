@@ -1,0 +1,56 @@
+name: Agent metrics
+
+# Weekly numbers on the work agents ship (docs/agent-metrics.md): PRs merged by agents,
+# how many needed a fix or a revert, failed CI runs, and time to merge. Read-only on the
+# repository; the only write is one comment on the open "Agent metrics" issue (labelled
+# agent-metrics), or a new issue if there is none. Counts and PR numbers only: no names,
+# no PR text.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"  # Mondays 06:17 UTC, the week before
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-metrics
+  cancel-in-progress: false
+
+jobs:
+  metrics:
+    name: Agent metrics
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      issues: write  # the weekly comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Count and post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          until="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          since="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          bash .github/scripts/agent-metrics.sh collect "$since" "$until" > "$RUNNER_TEMP/data.json"
+          bash .github/scripts/agent-metrics.sh report "$RUNNER_TEMP/data.json" > "$RUNNER_TEMP/report.md"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+          issue="$(gh api "repos/$REPO/issues?labels=agent-metrics&state=open&per_page=1" --jq '.[0].number // empty')"
+          if [ -z "$issue" ]; then
+            printf '%s\n' \
+              "One comment a week with the numbers on the work agents ship. How each is counted: docs/agent-metrics.md." \
+              > "$RUNNER_TEMP/issue.md"
+            issue="$(gh api -X POST "repos/$REPO/issues" -f title="Agent metrics" \
+              -f "labels[]=agent-metrics" -F body=@"$RUNNER_TEMP/issue.md" --jq '.number')"
+          fi
+          gh api -X POST "repos/$REPO/issues/$issue/comments" -F body=@"$RUNNER_TEMP/report.md" > /dev/null
+          echo "Posted to issue #$issue." >> "$GITHUB_STEP_SUMMARY"
