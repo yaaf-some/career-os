@@ -10,7 +10,7 @@
 # copies a PR's body, so the output is safe on a public issue.
 #
 # Definitions (kept in step with docs/agent-metrics.md):
-#   agent PR   opened by the agent App (AGENT_LOGIN, default career-os-agent[bot]; ADR-030),
+#   agent PR   opened by the agent App (AGENT_LOGIN, default career-os-agent-ys[bot]; ADR-030),
 #              or not a bot, and its branch starts with claude/, a commit in it was written by
 #              Claude, or its body has the Claude Code footer or a "- Agent:" line (the PR
 #              template's Made by section)
@@ -96,7 +96,7 @@ collect() {
 }
 
 report() {
-  jq -r --arg agent_login "${AGENT_LOGIN:-career-os-agent[bot]}" '
+  jq -r --arg agent_login "${AGENT_LOGIN:-career-os-agent-ys[bot]}" '
     def ts: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
     def hours($a; $b): ((($b | ts) - ($a | ts)) / 3600);
     def median: sort | if length == 0 then null

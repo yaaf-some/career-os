@@ -19,7 +19,7 @@ What it says: agent PRs almost always pass CI first time and merge within minute
 
 ## How each number is counted
 
-- **Agent PR:** opened by the agent App (`career-os-agent[bot]`, or the repository variable `AGENT_LOGIN`; ADR-030), or not a bot, and its branch starts with `claude/`, a commit in it was written by Claude (author `noreply@anthropic.com`, or a `Co-Authored-By: Claude` or `Claude-Session:` trailer), or its body has the Claude Code footer or a `- Agent:` line (the PR template's Made by section). PRs from before agents signed their work, and PRs from other tools, count as by people.
+- **Agent PR:** opened by the agent App (`career-os-agent-ys[bot]`, or the repository variable `AGENT_LOGIN`; ADR-030), or not a bot, and its branch starts with `claude/`, a commit in it was written by Claude (author `noreply@anthropic.com`, or a `Co-Authored-By: Claude` or `Claude-Session:` trailer), or its body has the Claude Code footer or a `- Agent:` line (the PR template's Made by section). PRs from before agents signed their work, and PRs from other tools, count as by people.
 - **Bot PR:** any other author whose login ends in `[bot]` (Dependabot).
 - **Fixed or reverted within 7 days:** a later PR, merged within 7 days, whose title starts with "fix" or "revert", and that touches a file the agent PR touched (Markdown files aside, since nearly every PR updates the docs) or names it (`#n`). This is a heuristic: it misses a fix with another title and can count a fix of something older in the same file.
 - **Reverts:** PRs whose title starts with "Revert".

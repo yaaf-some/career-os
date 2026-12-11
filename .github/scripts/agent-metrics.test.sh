@@ -108,7 +108,7 @@ has   "under an hour is in minutes"             "| Agent PR open to merge (media
 
 # The agent App (ADR-030) is a [bot] login but counts as an agent, whatever its branch;
 # Dependabot stays a bot. AGENT_LOGIN names an App with another name.
-app_pr='{ "number": 30, "title": "Add a list", "body": "", "head_ref": "feat/list", "author": "career-os-agent[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["web/l.tsx"] }'
+app_pr='{ "number": 30, "title": "Add a list", "body": "", "head_ref": "feat/list", "author": "career-os-agent-ys[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["web/l.tsx"] }'
 bot_pr='{ "number": 31, "title": "Bump vite", "body": "", "head_ref": "dependabot/npm/vite", "author": "dependabot[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["package.json"] }'
 other_pr='{ "number": 32, "title": "Add a tab", "body": "", "head_ref": "feat/tab", "author": "my-agent[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["web/t.tsx"] }'
 echo "{\"since\":\"2026-12-01T00:00:00Z\",\"until\":\"2026-12-08T00:00:00Z\",\"briefs\":{},\"prs\":[$app_pr,$bot_pr,$other_pr],\"runs\":[]}" > "$work/app.json"
