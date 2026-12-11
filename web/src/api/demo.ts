@@ -67,7 +67,7 @@ export const DEMO_TODAY: Today = {
 };
 
 /** Days ago each demo job arrived, spread over seven weeks so the Sky's tide almanac has a history. */
-const ARRIVED: Record<string, number> = { 'd-1': -1, 'd-2': -2, 'd-3': -3, 'd-4': -0.5, 'd-5': -12, 'd-6': -20, 'd-7': -26, 'd-8': -33, 'd-9': -40, 'd-10': -47 };
+const ARRIVED: Record<string, number> = { 'd-1': -1, 'd-2': -2, 'd-3': -3, 'd-4': -0.5, 'd-5': -12, 'd-6': -20, 'd-7': -26, 'd-8': -33, 'd-9': -40, 'd-10': -47, 'd-11': -9, 'd-12': -16, 'd-13': -30 };
 
 const job = (o: Opening, triageStatus: Job['triageStatus'], stage: Job['stage'] = null): Job => ({
   ...o,
@@ -90,8 +90,12 @@ export const DEMO_JOBS: JobList = {
     job(opening('d-8', 'Site Reliability Engineer', 'Mock Networks', 80), 'shortlisted', 'interviewing'),
     job(opening('d-9', 'Solutions Engineer', 'Fixture Labs', 60), 'skipped'),
     job(opening('d-10', 'Senior Staff Architect', 'Demo Data Co', null), 'skipped'),
+    // Under the Shallows: these three wait in the Deep.
+    job(opening('d-11', 'Network Engineer', 'Mock Networks', 41), 'pending_triage'),
+    job(opening('d-12', 'Database Administrator', 'Fixture Labs', 38), 'pending_triage'),
+    job(opening('d-13', 'Release Manager', 'Placeholder Inc', 30), 'pending_triage'),
   ],
-  total: 10,
+  total: 13,
 };
 
 const DEMO_TEXT =

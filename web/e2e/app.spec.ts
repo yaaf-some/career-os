@@ -151,6 +151,30 @@ test.describe('The sea', () => {
     await expect(place).toHaveText('Surface');
   });
 
+  test('in the deep, a weight shows what holds jobs under and opens their list', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowDown');
+    await expect(place).toHaveText('Shallows');
+    await page.keyboard.press('ArrowDown');
+    await expect(place).toHaveText('Deep');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What keeps them down');
+    const weight = page.getByRole('button', { name: /^Terraform\s+Holds 3 jobs under/ });
+    await expect(weight).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await weight.click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('button', { name: /^Network Engineer/ })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await sheet.getByRole('button', { name: 'Leave it for now' }).click();
+    await expect(sheet).toBeHidden();
+    await page.getByRole('button', { name: '⌃ Shallows' }).click();
+    await expect(place).toHaveText('Shallows');
+  });
+
   test('at the horizon, a bottle quiet for four weeks asks to keep waiting or let go', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');

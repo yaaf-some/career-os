@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { useCvTemplates, useFacts, useJobs, useSources, useTemplates, useTracker, useUsage, type Job, type StripItem } from '@/api/api';
+import { useQueries } from '@tanstack/react-query';
+import { api, useCvTemplates, useFacts, useJobs, useSources, useTemplates, useTracker, useUsage, type Job, type StripItem } from '@/api/api';
 import { ACCENTS } from '../accents';
 import { AddJobSheet } from '../AddJob';
 import { useShell } from '../context';
@@ -8,7 +9,8 @@ import { useShared } from '../Today';
 import { Chart } from './Chart';
 import { clamp, createCamera, diveTint, fogAt, fogBoatX, nearest, releaseTarget, rubber } from './camera';
 import { Horizon } from './Horizon';
-import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog } from './Logbooks';
+import { Deep } from './Deep';
+import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, WeightLog } from './Logbooks';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Shallows } from './Shallows';
@@ -30,6 +32,7 @@ import {
   W,
   WATER,
   bottleOf,
+  deepJobs,
   furthest,
   headFor,
   holdCount,
@@ -45,10 +48,12 @@ import {
   shoreCounts,
   stationStatus,
   tideOf,
+  weightsOf,
   type Drift,
   type Light,
   type Place,
   type Station,
+  type Weight,
 } from './world';
 import './world.css';
 
@@ -59,6 +64,7 @@ const ShallowsM = memo(Shallows);
 const SeaM = memo(Sea);
 const HorizonM = memo(Horizon);
 const SkyM = memo(Sky);
+const DeepM = memo(Deep);
 
 const BOTTLE_KEY = 'career-os-world-bottle';
 const readBottle = () => {
@@ -121,7 +127,11 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
     { label: 'Horizon ›', to: 'horizon', at: { right: 12, bottom: 16 }, light: true },
   ],
   horizon: [{ label: '‹ Out at sea', to: 'sea', at: { left: 12, bottom: 16 }, light: true }],
-  shallows: [{ label: '⌃ Surface', to: 'surface', at: { left: 16, bottom: 16 }, light: true }],
+  shallows: [
+    { label: '⌃ Surface', to: 'surface', at: { left: 16, bottom: 16 }, light: true },
+    { label: 'Deep ⌄', to: 'deep', at: { right: 16, bottom: 16 }, light: true },
+  ],
+  deep: [{ label: '⌃ Shallows', to: 'shallows', at: { left: 16, bottom: 16 }, light: true }],
 };
 
 /** Positions given in stage units, turned into screen pixels for the unscaled HUD. */
@@ -132,10 +142,11 @@ const scaled = (at: CSSProperties, s: number): CSSProperties => {
 };
 
 /**
- * The world: one sea, seven places you sail between. The Sky shows the market's weather, the
+ * The world: one sea, eight places you sail between. The Sky shows the market's weather, the
  * Port keeps your settings, the Shore shows how far what you sent got, the Surface holds the
  * openings over your match line, Out at sea what you sent and nobody has answered yet, the
- * Horizon what has been quiet for four weeks, and the Shallows the openings just under the line.
+ * Horizon what has been quiet for four weeks, the Shallows the openings just under the line,
+ * and the Deep what holds the rest further down.
  * Everything shown comes from the API.
  */
 export default function World() {
@@ -382,6 +393,23 @@ export default function World() {
   };
 
   const [reading, setReading] = useState<Job | null>(null);
+
+  // The Deep reads what holds its jobs down only once you have been below the Surface.
+  const deep = useMemo(() => deepJobs(all ?? []), [all]);
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    if (here === 'shallows' || here === 'deep') setBelow(true);
+  }, [here]);
+  const deepFits = useQueries({
+    queries: deep.read.map((j) => ({ queryKey: ['fit', j.id], queryFn: () => api.fit(j.id), enabled: below })),
+  });
+  const deepReading = deepFits.some((q) => q.isPending);
+  // The fits change identity on every render; their update times say when their data changed.
+  const fitsKey = deepFits.map((q) => q.dataUpdatedAt).join(',');
+  const weights = useMemo(() => weightsOf(deep.read.map((job, i) => ({ job, fit: deepFits[i]?.data }))), [deep, fitsKey]);
+  const [weight, setWeight] = useState<Weight | null>(null);
+  const onWeight = useCallback((w: Weight) => setWeight(w), []);
+
   const [stone, setStone] = useState<{ job: Job; item: StripItem | null } | null>(null);
   const onStone = useCallback((job: Job, item: StripItem | null) => setStone({ job, item }), []);
   const [letter, setLetter] = useState(false);
@@ -419,9 +447,11 @@ export default function World() {
     edgeDays: edge.edge?.days ?? 0,
     tideWeek: tide.weeks[tide.weeks.length - 1],
     tideUsual: tide.usual,
+    deepTotal: deep.total,
+    deepReading,
     loading,
   });
-  const dark = here === 'shallows';
+  const dark = here === 'shallows' || here === 'deep';
 
   const stageStyle = {
     transform: `translate(${fit.ox}px, ${fit.oy}px) scale(${fit.s})`,
@@ -473,6 +503,9 @@ export default function World() {
           </section>
           <section className="w-panel" style={{ left: 2 * W, top: H }} inert={here !== 'shallows'} aria-label="Shallows">
             <ShallowsM near={shallow.near} total={shallow.total} onStone={onStone} />
+          </section>
+          <section className="w-panel" style={{ left: STOPS.deep.x, top: STOPS.deep.y }} inert={here !== 'deep'} aria-label="Deep">
+            <DeepM weights={weights} total={deep.total} reading={deepReading} onWeight={onWeight} />
           </section>
         </div>
 
@@ -565,6 +598,18 @@ export default function World() {
         onRead={(j) => {
           releaseCatch();
           setReading(j);
+        }}
+      />
+      <WeightLog
+        weight={weight}
+        onClose={() => setWeight(null)}
+        onOpen={(j) => {
+          setWeight(null);
+          setReading(j);
+        }}
+        onFacts={() => {
+          setWeight(null);
+          setStation('facts');
         }}
       />
       <StoneLog

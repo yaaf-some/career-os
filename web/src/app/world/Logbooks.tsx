@@ -7,7 +7,7 @@ import { followUpFrom, nudgeText } from '../queue';
 import { Sheet } from '../Sheet';
 import { FactsPage } from '../YouFacts';
 import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
-import { STATIONS, driftLabel, fitRows, type Drift, type Station } from './world';
+import { STATIONS, driftLabel, fitRows, weightNote, type Drift, type Station, type Weight } from './world';
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
@@ -126,6 +126,52 @@ export function CatchLog({
 }
 
 /** The stone under an opening in the Shallows: the requirement that holds it under your line. */
+/** A weight in the Deep: one requirement, and the jobs it holds under. */
+export function WeightLog({
+  weight,
+  onOpen,
+  onFacts,
+  onClose,
+}: {
+  weight: Weight | null;
+  onOpen: (job: Job) => void;
+  onFacts: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={weight !== null} onClose={onClose} title={weight?.skill ?? ''} kicker="A weight in the Deep" variant="logbook">
+      {weight && (
+        <>
+          <p className="w-log-sub">
+            {weightNote(weight)}. It is what holds {weight.jobs.length === 1 ? 'this job' : `these ${weight.jobs.length} jobs`} under. If you have it,
+            add it to your facts.
+          </p>
+          <ul className="w-log-jobs">
+            {weight.jobs.map((j) => (
+              <li key={j.id}>
+                <button type="button" className="w-log-job" onClick={() => onOpen(j)}>
+                  <span>
+                    {j.title} · {j.matchScore}
+                  </span>
+                  <span className="w-log-job-org">{place(j)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="sheet-acts">
+            <button type="button" className="btn go act" onClick={onFacts}>
+              Open your facts
+            </button>
+            <button type="button" className="btn" onClick={onClose}>
+              Leave it for now
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
 export function StoneLog({
   stone,
   onFacts,
