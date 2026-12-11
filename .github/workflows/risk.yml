@@ -18,11 +18,11 @@ on:
 permissions:
   contents: read
 
-# A new push cancels the gate still running for the push before it. Review runs each get
-# a group of their own (the run id, which a re-run keeps), so the re-runs that the refresh
-# job below starts never cancel each other or the run that started them.
+# A new push cancels the gate still running for the push before it. Review runs and
+# re-runs each get a group of their own (the run id), so the re-runs that the refresh job
+# below starts never cancel each other or the run that started them.
 concurrency:
-  group: risk-${{ github.event.pull_request.number }}-${{ github.event_name == 'pull_request' && 'push' || github.run_id }}
+  group: risk-${{ github.event.pull_request.number }}-${{ (github.event_name == 'pull_request' && github.run_attempt == '1') && 'push' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -173,9 +173,9 @@ jobs:
         run: |
           set -euo pipefail
           runs="$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
-            --jq ".workflow_runs[] | select(.path == \"$WORKFLOW_PATH\" and .conclusion == \"failure\" and (.id | tostring) != \"$THIS_RUN\") | .id")"
+            --jq ".workflow_runs[] | select(.path == \"$WORKFLOW_PATH\" and (.conclusion == \"failure\" or .conclusion == \"cancelled\") and (.id | tostring) != \"$THIS_RUN\") | .id")"
           if [ -z "$runs" ]; then
-            echo "No failed Risk runs on ${HEAD_SHA:0:12}; nothing to refresh." >> "$GITHUB_STEP_SUMMARY"
+            echo "No failed or cancelled Risk runs on ${HEAD_SHA:0:12}; nothing to refresh." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           for run in $runs; do
