@@ -96,12 +96,16 @@ jobs:
         # Exact-name filter in the API. Its ID joins the service-token policy; masked
         # because the plan is public on PRs. Without it, Deploy's signed-in check fails.
         run: |
+          ids='[]'
           if resp="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              "https://api.cloudflare.com/client/v4/accounts/${TF_VAR_account_id}/access/service_tokens?name=career-os-deploy-token")"; then
+              "https://api.cloudflare.com/client/v4/accounts/${TF_VAR_account_id}/access/service_tokens?per_page=1000")"; then
             ids="$(jq -c '[.result[] | select(.name == "career-os-deploy-token") | .id]' <<<"$resp")"
+            echo "Service tokens this plan token can see: $(jq '.result | length' <<<"$resp")"
+            if [ "$(jq '.result | length' <<<"$resp")" = 0 ]; then
+              echo "::warning::This plan token sees no Access service tokens. It needs Access: Service Tokens Read."
+            fi
           else
             echo "::warning::Could not list Access service tokens: this token needs Access: Service Tokens Read."
-            ids='[]'
           fi
           for id in $(jq -r '.[]' <<<"$ids"); do echo "::add-mask::$id"; done
           echo "career-os-deploy-token found: $(jq 'length' <<<"$ids")"
