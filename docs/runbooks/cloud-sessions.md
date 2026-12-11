@@ -58,7 +58,7 @@ gh api --allow-escape-sequences repos/$REPO/actions/jobs/$JOB/logs | sed 's/\x1b
 `gh api` refuses a log containing terminal escapes unless `--allow-escape-sequences` is given; the `sed` strips them. Logs can contain resource names: do not paste them into issues or PR text unread (the repository is public). Read a plan's summary the same way; the Infra plan job's log holds the plan.
 
 ## Release and approvals
-Merging to `main` starts **Release** (`release.yml`). Infra runs first only when plan-affecting files under `infra/` changed, and its apply stops at the `infra-apply` environment for the owner's approval; a Deploy queued behind it waits. Do not approve it from a session: approval is the owner's (AGENTS.md rule 5). Say so and move on to work that does not depend on it.
+Merging to `main` starts **Release** (`release.yml`). Infra runs first only when plan-affecting files under `infra/` changed, and it applies the plan the owner approved on the PR without asking again (ADR-033). Any other plan stops at `production-approval` for the owner; a Deploy queued behind it waits. Do not approve it from a session: approval is the owner's (AGENTS.md rule 5). Say so and move on to work that does not depend on it.
 ```sh
 gh api "repos/$REPO/actions/runs?event=push&per_page=5" --jq '.workflow_runs[] | "\(.name) \(.status) \(.conclusion) \(.head_sha[0:7])"'
 ```

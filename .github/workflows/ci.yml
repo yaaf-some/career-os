@@ -119,6 +119,8 @@ jobs:
       - run: tofu validate
       - name: Plan gate tests (fake plans, no secrets)
         run: bash scripts/plan-gate.test.sh
+      - name: Plan approval tests (fake plans and statuses, no secrets)
+        run: bash scripts/plan-approval.test.sh
       - name: Conformance check tests (fake bundles, no secrets)
         run: bash scripts/conformance-check.test.sh
       - name: Shellcheck the infra scripts
