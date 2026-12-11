@@ -43,7 +43,7 @@ Read the "High-risk paths in this PR" list in the Risk Gate summary, review thos
 
 ### Owner-authored high-risk PRs
 
-Claude sessions sign in to GitHub as the owner, and GitHub does not let anyone approve their own PR. A high-risk PR opened under the owner's account, by the owner or by an agent before the agent App is set up (below), cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard asks before any merge call (`.claude/hooks/guard.sh`).
+Claude sessions sign in to GitHub as the owner, and GitHub does not let anyone approve their own PR. A high-risk PR opened under the owner's account, by the owner or by an agent before the agent App is set up (below), cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard refuses a merge call on a pull request labelled `risk:high` or with no risk label (`.claude/hooks/guard.sh`). The layers and their limits are in `docs/trust.md` §6.
 
 This is the honest limit of the setup: a session pushes with the owner's credentials, so an agent that ignored its rules could also bypass. The production-approval step still stops a high-risk change at deploy.
 
@@ -57,4 +57,4 @@ Actions → the Release run → "Owner approval (high-risk release)" → Review 
 
 ## Changing what counts as high risk
 
-Edit `.github/risk-paths` (itself high risk) and add a case to `.github/scripts/risk-tier.test.sh`. Keep CODEOWNERS and the agent guard's list in step; all three read the same intent.
+Edit `.github/risk-paths` (itself high risk) and add a case to `.github/scripts/risk-tier.test.sh`. Keep CODEOWNERS in step. Risk Gate and the agents' protected-paths hook (`.claude/hooks/protected-paths.sh`) both read `.github/risk-paths` directly, so they follow without a change.
