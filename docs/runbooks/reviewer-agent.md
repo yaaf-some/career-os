@@ -12,9 +12,9 @@ A high-risk PR (Risk Gate, [change-control.md](change-control.md)) waits for the
 
 ## What it does
 
-- Runs on PRs to `main` that are high risk, on every push while the PR is ready for review. Drafts are skipped unless the owner adds the `review:agent` label, which also asks for a review of any PR, whatever its tier.
+- Runs on PRs to `main` that are high risk, after Risk has run on each push while the PR is ready for review. Drafts are skipped. To ask for a review of any one PR now, whatever its tier and drafts included: Actions → Reviewer agent → Run workflow, with the PR number.
 - One review per commit: a push gets a new review, a re-run does not repeat one.
-- The workflow is `pull_request_target`, so the copy on `main` runs, never the PR's copy. Nothing from the PR is checked out or run: the diff is fetched through the GitHub API and sent to the model as text, with an instruction that it is data. The model gets no tools and no repository access, so a diff that tries to steer it can at worst change the words of a review that never counts as an approval.
+- The workflow starts from `workflow_run` (after Risk) or by hand, so the copy on `main` runs, never the PR's copy. (It used `pull_request_target` until GitHub began blocking that trigger by default on public repositories on 2026-12-02, after which every run ended in `startup_failure`.) Nothing from the PR is checked out or run: the diff is fetched through the GitHub API and sent to the model as text, with an instruction that it is data. The model gets no tools and no repository access, so a diff that tries to steer it can at worst change the words of a review that never counts as an approval.
 - A diff over 400,000 bytes (about 100,000 tokens), or one GitHub refuses to return, is not reviewed, rather than reviewed in part. The run summary says why.
 - The model's text is posted with any `@name` broken up, so it can never notify anyone.
 
@@ -36,7 +36,7 @@ Each review is one paid model call on the owner's Anthropic API key. Its size is
 
 1. Settings → Secrets and variables → Actions → Secrets → New repository secret: `REVIEWER_ANTHROPIC_API_KEY`, the key.
 2. Same page, Variables: `REVIEWER_MODEL`, a current model ID from Anthropic's models page. Optional: `REVIEWER_EFFORT` (`low`, `medium` (default) or `high`).
-3. Issues → Labels → New label: `review:agent`. Then set the variable `REVIEWER_ENABLED` to `true`.
+3. Set the variable `REVIEWER_ENABLED` to `true`.
 4. To turn it off, set `REVIEWER_ENABLED` to anything else, or delete it. To stop spending at once, revoke the key in the Claude Console.
 
 ## Verify

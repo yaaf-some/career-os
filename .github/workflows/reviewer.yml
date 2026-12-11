@@ -5,35 +5,41 @@ name: Reviewer agent
 # REVIEWER_MODEL, and the secret REVIEWER_ANTHROPIC_API_KEY, because each review is a paid
 # model call.
 #
-# Why pull_request_target: it runs this file as it is on main, never a PR's copy, so a PR
-# cannot change what runs with the API key. Nothing from the PR is checked out or run. The
-# diff is fetched through the API and sent to the model as text, and the model has no
-# tools. The only thing written back is one COMMENT review, which never counts as an
-# approval. The classifier and the trust model are read from main too.
+# Why workflow_run: it runs this file as it is on main, never a PR's copy, so a PR cannot
+# change what runs with the API key. Nothing from the PR is checked out or run. The diff
+# is fetched through the API and sent to the model as text, and the model has no tools.
+# The only thing written back is one COMMENT review, which never counts as an approval.
+# The classifier and the trust model are read from main too.
+# It used pull_request_target until GitHub began blocking that trigger by default on
+# public repositories (2026-12-02): every run then ended in startup_failure. A review
+# starts once Risk has run on a PR push; workflow_dispatch asks for one on demand.
 
 on:  # zizmor: ignore[dangerous-triggers] -- reviewed above: no PR code is checked out or run
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  workflow_run:
+    workflows: [Risk]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "PR number to review now (any tier, drafts included; a paid model call)"
+        required: true
+        type: number
 
 permissions:
   contents: read
 
 concurrency:
-  group: reviewer-${{ github.event.pull_request.number }}
+  group: reviewer-${{ github.event.workflow_run.head_sha || inputs.pr }}
   cancel-in-progress: true
 
 jobs:
   review:
     name: Reviewer agent
-    # Off unless the owner turned it on. Then: ready PRs on every push, or any PR when the
-    # owner adds the review:agent label (a re-run on demand, drafts included).
+    # Off unless the owner turned it on. Then: after Risk runs on a PR push (not on a
+    # review), or when the owner runs it by hand for one PR.
     if: >-
       vars.REVIEWER_ENABLED == 'true' &&
-      (
-        (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
-        (github.event.action == 'labeled' && github.event.label.name == 'review:agent')
-      )
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'pull_request')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -43,21 +49,55 @@ jobs:
       - name: Check out main (the classifier and the trust model)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - name: Classify, review, post
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          ACTION: ${{ github.event.action }}
+          EVENT: ${{ github.event_name }}
+          INPUT_PR: ${{ inputs.pr }}
+          RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           ANTHROPIC_API_KEY: ${{ secrets.REVIEWER_ANTHROPIC_API_KEY }}
           REVIEWER_MODEL: ${{ vars.REVIEWER_MODEL }}
           REVIEWER_EFFORT: ${{ vars.REVIEWER_EFFORT || 'medium' }}
         run: |
           set -euo pipefail
           summary() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
+
+          # Which PR and commit. By hand: the PR's current head, any tier, drafts too.
+          # After Risk: the commit Risk judged, if it is still the head of an open, ready
+          # PR to main (a fork PR is not listed in the run, so it is looked up by commit).
+          if [ "$EVENT" = workflow_dispatch ]; then
+            MANUAL=yes
+            PR="$INPUT_PR"
+            HEAD_SHA="$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)"
+          else
+            MANUAL=no
+            HEAD_SHA="$RUN_HEAD_SHA"
+            PR="${RUN_PR:-}"
+            if [ -z "$PR" ]; then
+              PR="$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" \
+                --jq '[.[] | select(.state == "open" and .base.ref == "main")] | first | .number // empty')"
+            fi
+            if [ -z "$PR" ]; then
+              summary "Reviewer agent: no open PR to main has commit ${HEAD_SHA:0:12}, so nothing was reviewed."
+              exit 0
+            fi
+            pr_state="$(gh api "repos/$REPO/pulls/$PR" --jq '[.state, .draft, .base.ref, .head.sha] | @tsv')"
+            if [ "$(printf '%s' "$pr_state" | cut -f1)" != open ] || [ "$(printf '%s' "$pr_state" | cut -f3)" != main ]; then
+              summary "Reviewer agent: PR #$PR is not an open PR to main, so nothing was reviewed."
+              exit 0
+            fi
+            if [ "$(printf '%s' "$pr_state" | cut -f2)" = true ]; then
+              summary "Reviewer agent: PR #$PR is a draft; drafts are reviewed only when run by hand."
+              exit 0
+            fi
+            if [ "$(printf '%s' "$pr_state" | cut -f4)" != "$HEAD_SHA" ]; then
+              summary "Reviewer agent: PR #$PR has moved on from ${HEAD_SHA:0:12}; the newer commit gets its own review."
+              exit 0
+            fi
+          fi
 
           if [ -z "${ANTHROPIC_API_KEY:-}" ] || [ -z "${REVIEWER_MODEL:-}" ]; then
             summary "Reviewer agent: REVIEWER_MODEL or REVIEWER_ANTHROPIC_API_KEY is not set, so nothing was reviewed."
@@ -82,7 +122,7 @@ jobs:
           bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
           tier="$(head -n 1 "$RUNNER_TEMP/tier")"
           tail -n +2 "$RUNNER_TEMP/tier" > "$RUNNER_TEMP/high"
-          if [ "$tier" != high ] && [ "$ACTION" != labeled ]; then
+          if [ "$tier" != high ] && [ "$MANUAL" != yes ]; then
             summary "Reviewer agent: this PR is $tier risk; reviews run on high-risk PRs only."
             exit 0
           fi
