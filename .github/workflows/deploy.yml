@@ -27,6 +27,9 @@ on:
         required: false
       USAJOBS_EMAIL:
         required: false
+      # Optional: the free-plan meter's token, Account Analytics Read only (docs/runbooks/free-plan.md).
+      CF_ANALYTICS_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -111,6 +114,7 @@ jobs:
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
           USAJOBS_EMAIL: ${{ secrets.USAJOBS_EMAIL }}
+          CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
           GIT_SHA: ${{ github.sha }}
         run: |
@@ -128,9 +132,11 @@ jobs:
           jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
             --arg adzuna_id "$ADZUNA_APP_ID" --arg adzuna_key "$ADZUNA_APP_KEY" \
             --arg usajobs_key "$USAJOBS_API_KEY" --arg usajobs_email "$USAJOBS_EMAIL" \
+            --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg analytics "$CF_ANALYTICS_TOKEN" \
             '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}
              + ({ADZUNA_APP_ID: $adzuna_id, ADZUNA_APP_KEY: $adzuna_key, USAJOBS_API_KEY: $usajobs_key, USAJOBS_EMAIL: $usajobs_email}
-                | with_entries(select(.value != "")))' > "$secrets_file"
+                | with_entries(select(.value != "")))
+             + (if $analytics != "" then {CF_ACCOUNT_ID: $account, CF_ANALYTICS_TOKEN: $analytics} else {} end)' > "$secrets_file"
           npx wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
           rm -f "$secrets_file"
           version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"

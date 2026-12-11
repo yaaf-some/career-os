@@ -18,6 +18,12 @@ export interface Env {
    * deterministic signals only and leaves the requirements step for later (src/extract/ai.ts).
    */
   AI?: import('./extract/ai').AiBinding;
+  /**
+   * The free-plan meter (src/usage/freePlan.ts, secrets; optional): the account id and a token with
+   * Account Analytics Read only. Without them the meter shows only what this Worker counts itself.
+   */
+  CF_ACCOUNT_ID?: string;
+  CF_ANALYTICS_TOKEN?: string;
   /** Adzuna API app id and key (secrets; optional). Without them the Adzuna feed fetches nothing. */
   ADZUNA_APP_ID?: string;
   ADZUNA_APP_KEY?: string;

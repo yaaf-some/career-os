@@ -1,22 +1,15 @@
 import { Hono } from 'hono';
 import { nowIso } from '../lib/http';
 import type { AppBindings } from '../env';
+import { PAUSE_AT, pausedFor, readFreePlan } from '../usage/freePlan';
 
 /**
- * The free-plan limits (Cloudflare's free allocation, per UTC day). `value` stays null until the
- * Worker counts that metric: the web shows "not counted yet" and draws no bar for it. Nothing here
- * is a guess: a number appears only when `usage_daily` or `ai_audit` holds it. AI neurons are the
- * ones this app's model calls reported; Neurons spent outside the Worker on the same account are
- * not in it.
+ * The free-plan meter (src/usage/freePlan.ts). A metric's `value` stays null until something counts
+ * it: the web shows "not counted yet" and draws no bar for it. Nothing here is a guess: a number
+ * appears only when `usage_daily` or `ai_audit` holds it. With the analytics secrets set, the values
+ * are the whole account's (`source: 'account'`), which includes work done outside this Worker;
+ * without them, only the AI Neurons this Worker's own calls reported (`source: 'worker'`).
  */
-const FREE_PLAN = [
-  { key: 'worker_requests', label: 'Worker requests', limit: 100_000, counted: null },
-  { key: 'd1_rows_read', label: 'Database rows read', limit: 5_000_000, counted: null },
-  { key: 'd1_rows_written', label: 'Database rows written', limit: 100_000, counted: null },
-  // The model step adds each call's reported Neurons to `usage_daily` (`worker/src/extract/run.ts`).
-  { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10_000, counted: 'ai_neurons' },
-] as const;
-
 export const usage = new Hono<AppBindings>();
 
 /** Today's counts (UTC day), read only. Board requests are outbound fetches, not Worker requests. */
@@ -24,8 +17,9 @@ usage.get('/usage', async (c) => {
   const db = c.env.DB;
   const day = nowIso().slice(0, 10);
 
+  const freePlan = await readFreePlan(db, day);
   const counts = await db
-    .prepare('SELECT metric, value FROM usage_daily WHERE day = ?')
+    .prepare("SELECT metric, value FROM usage_daily WHERE day = ? AND metric NOT LIKE 'account.%'")
     .bind(day)
     .all<{ metric: string; value: number }>();
   const byMetric = new Map(counts.results.map((r) => [r.metric, r.value]));
@@ -36,27 +30,27 @@ usage.get('/usage', async (c) => {
 
   const audit = await db
     .prepare(
-      `SELECT count(*) AS calls, coalesce(sum(input_tokens + output_tokens), 0) AS tokens
+      `SELECT count(*) AS calls, coalesce(sum(input_tokens + output_tokens), 0) AS tokens,
+              coalesce(sum(error_code IS NOT NULL), 0) AS refused
        FROM ai_audit WHERE substr(created_at, 1, 10) = ?`,
     )
     .bind(day)
-    .first<{ calls: number; tokens: number }>();
+    .first<{ calls: number; tokens: number; refused: number }>();
 
   return c.json({
     day,
-    // A metric the Worker does not count stays null; a counted one is 0 until something is used.
-    freePlan: FREE_PLAN.map((m) => ({
-      key: m.key,
-      label: m.label,
-      limit: m.limit,
-      value: m.counted === null ? null : (byMetric.get(m.counted) ?? 0),
-    })),
+    // A metric nothing counts stays null; a counted one is 0 until something is used.
+    freePlan,
+    // The background work waits while any of these is at or past `pauseAt` of its allowance.
+    pauseAt: PAUSE_AT,
+    pausedFor: pausedFor(freePlan),
     boards: policies.results.map((p) => ({
       provider: p.provider,
       requests: byMetric.get(`fetch.${p.provider}`) ?? 0,
       dailyCap: p.dailyCap,
     })),
     scans: { rowsWritten: byMetric.get('rows_written') ?? 0 },
-    ai: { calls: audit?.calls ?? 0, tokens: audit?.tokens ?? 0 },
+    // `refused`: calls Cloudflare turned away without an answer, today.
+    ai: { calls: audit?.calls ?? 0, tokens: audit?.tokens ?? 0, refused: audit?.refused ?? 0 },
   });
 });
