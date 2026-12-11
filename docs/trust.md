@@ -11,7 +11,7 @@ What the system believes, what it treats as untrusted, and what a compromise of 
 | Worker | Re-verifies the `Cf-Access-Jwt-Assertion` JWT: RS256 signature against the team JWKS, issuer, audience (AUD), expiry, and the allowed email (`worker/src/access.ts`) | 401 invalid/missing, 403 wrong identity |
 | Config | Missing team domain, AUD or email → **503** | Fails closed, never open |
 | Surface | Custom domain only: `workers.dev` and preview URLs are off | No unprotected second hostname |
-| Browser | Strict CSP (no inline script), HSTS, `nosniff`, `frame-ancestors 'none'`, `no-store` on `/api` | |
+| Browser | Strict CSP (no inline script or style, `worker/src/csp.ts`; the e2e suite runs under it), HSTS, `nosniff`, `frame-ancestors 'none'`, `no-store` on `/api` | |
 
 The Worker never trusts a request header for identity except the **signed** assertion. Plain headers such as `Cf-Access-Authenticated-User-Email` are ignored.
 

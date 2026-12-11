@@ -1,19 +1,8 @@
 import type { MiddlewareHandler } from 'hono';
+import { CSP } from './csp';
 
-/** Strict, no-inline CSP for the SPA; the API only returns JSON. */
-export const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "connect-src 'self'",
-  "worker-src 'none'",
-  "manifest-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
+/** Strict, no-inline CSP for the SPA (worker/src/csp.ts); the API only returns JSON. */
+export { CSP };
 
 export const securityHeaders: MiddlewareHandler = async (c, next) => {
   await next();
