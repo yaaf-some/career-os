@@ -9,6 +9,7 @@ All secrets live in GitHub (repository or environment secrets) or in Cloudflare.
 | `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read | env `production` | quarterly |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | repo | quarterly |
 | `TOFU_STATE_PASSPHRASE` | decrypts state and plans | repo (+ password manager) | only with a state re-key |
+| `AGENT_APP_PRIVATE_KEY` | the `career-os-agent` GitHub App: opens PRs in this repository (ADR-030) | env `agent-pr`, `main` only (+ password manager) | yearly; GitHub App keys do not expire, so the inventory's date is the rotation date |
 | `CF_ACCOUNT_ID`, `CF_ZONE_ID` | identifiers (masked) | repo | never |
 | `ALLOWED_EMAIL` | the owner identity | repo; becomes a Worker secret on deploy | on identity change |
 
@@ -49,3 +50,5 @@ The R2 keys for the state bucket should be scoped to that one bucket (Object Rea
 
 ## If a token leaks
 Revoke it in the Cloudflare dashboard first, then rotate. The worst case per token: `plan` reads config; `apply` can change Access and WAF (and is only usable behind an approval); `deploy` can ship a Worker (which still fails closed without Access).
+
+The agent App key is GitHub's, not Cloudflare's: delete it on the App's page (Developer settings → GitHub Apps → the App → Private keys), generate a new one, and replace `AGENT_APP_PRIVATE_KEY` in the `agent-pr` environment. A leaked key can open pull requests in this repository and nothing more. Rotate it the same way each year, and set the new date in `.github/credentials.json`.
