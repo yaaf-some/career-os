@@ -10,11 +10,12 @@ import { Chart } from './Chart';
 import { clamp, createCamera, diveTint, fogAt, fogBoatX, nearest, releaseTarget, rubber } from './camera';
 import { Horizon } from './Horizon';
 import { Deep } from './Deep';
-import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, WeightLog } from './Logbooks';
+import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Shallows } from './Shallows';
 import { Shore } from './Shore';
+import { Seabed } from './Seabed';
 import { Sky } from './Sky';
 import { Surface, type Fate } from './Surface';
 import {
@@ -44,6 +45,7 @@ import {
   readLight,
   saveLight,
   seaBottles,
+  seabedOf,
   shallowJobs,
   shoreCounts,
   stationStatus,
@@ -53,6 +55,7 @@ import {
   type Light,
   type Place,
   type Station,
+  type Sunk,
   type Weight,
 } from './world';
 import './world.css';
@@ -65,6 +68,7 @@ const SeaM = memo(Sea);
 const HorizonM = memo(Horizon);
 const SkyM = memo(Sky);
 const DeepM = memo(Deep);
+const SeabedM = memo(Seabed);
 
 const BOTTLE_KEY = 'career-os-world-bottle';
 const readBottle = () => {
@@ -131,7 +135,11 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
     { label: '⌃ Surface', to: 'surface', at: { left: 16, bottom: 16 }, light: true },
     { label: 'Deep ⌄', to: 'deep', at: { right: 16, bottom: 16 }, light: true },
   ],
-  deep: [{ label: '⌃ Shallows', to: 'shallows', at: { left: 16, bottom: 16 }, light: true }],
+  deep: [
+    { label: '⌃ Shallows', to: 'shallows', at: { left: 16, bottom: 16 }, light: true },
+    { label: 'Seabed ⌄', to: 'seabed', at: { right: 16, bottom: 16 }, light: true },
+  ],
+  seabed: [{ label: '⌃ Deep', to: 'deep', at: { left: 16, top: 214 }, light: true }],
 };
 
 /** Positions given in stage units, turned into screen pixels for the unscaled HUD. */
@@ -142,11 +150,11 @@ const scaled = (at: CSSProperties, s: number): CSSProperties => {
 };
 
 /**
- * The world: one sea, eight places you sail between. The Sky shows the market's weather, the
+ * The world: one sea, nine places you sail between. The Sky shows the market's weather, the
  * Port keeps your settings, the Shore shows how far what you sent got, the Surface holds the
  * openings over your match line, Out at sea what you sent and nobody has answered yet, the
  * Horizon what has been quiet for four weeks, the Shallows the openings just under the line,
- * and the Deep what holds the rest further down.
+ * the Deep what holds the rest further down, and the Seabed what you let go.
  * Everything shown comes from the API.
  */
 export default function World() {
@@ -187,6 +195,7 @@ export default function World() {
   const sea = useMemo(() => seaBottles(entries ?? [], new Date()), [entries, hour]);
   const edge = useMemo(() => horizonOf(entries ?? [], new Date()), [entries, hour]);
   const tide = useMemo(() => tideOf(all ?? [], jobs.data?.total ?? 0, new Date()), [all, jobs.data?.total, hour]);
+  const bed = useMemo(() => seabedOf(all ?? [], entries ?? []), [all, entries]);
   const bottleId = bottle ? `${bottle.applicationId}:${bottle.lastActivityAt}` : null;
   const [bottleSeen, setBottleSeen] = useState(readBottle);
   const bottleRead = bottleId !== null && bottleSeen === bottleId;
@@ -407,6 +416,8 @@ export default function World() {
   const weights = useMemo(() => weightsOf(deep.read.map((job, i) => ({ job, fit: deepFits[i]?.data }))), [deep, fitsKey]);
   const [weight, setWeight] = useState<Weight | null>(null);
   const onWeight = useCallback((w: Weight) => setWeight(w), []);
+  const [sunk, setSunk] = useState<Sunk | null>(null);
+  const onSunk = useCallback((s: Sunk) => setSunk(s), []);
 
   const [stone, setStone] = useState<{ job: Job; item: StripItem | null } | null>(null);
   const onStone = useCallback((job: Job, item: StripItem | null) => setStone({ job, item }), []);
@@ -447,9 +458,11 @@ export default function World() {
     tideUsual: tide.usual,
     deepTotal: deep.total,
     deepReading,
+    passed: bed.passed,
+    closed: bed.closed,
     loading,
   });
-  const dark = here === 'shallows' || here === 'deep';
+  const dark = here === 'shallows' || here === 'deep' || here === 'seabed';
 
   const stageStyle = {
     transform: `translate(${fit.ox}px, ${fit.oy}px) scale(${fit.s})`,
@@ -504,6 +517,9 @@ export default function World() {
           </section>
           <section className="w-panel" style={{ left: STOPS.deep.x, top: STOPS.deep.y }} inert={here !== 'deep'} aria-label="Deep">
             <DeepM weights={weights} total={deep.total} reading={deepReading} onWeight={onWeight} />
+          </section>
+          <section className="w-panel" style={{ left: STOPS.seabed.x, top: STOPS.seabed.y }} inert={here !== 'seabed'} aria-label="Seabed">
+            <SeabedM shown={bed.shown} total={bed.total} onSunk={onSunk} />
           </section>
         </div>
 
@@ -595,6 +611,14 @@ export default function World() {
         onClose={releaseCatch}
         onRead={(j) => {
           releaseCatch();
+          setReading(j);
+        }}
+      />
+      <SunkLog
+        sunk={sunk}
+        onClose={() => setSunk(null)}
+        onRead={(j) => {
+          setSunk(null);
           setReading(j);
         }}
       />

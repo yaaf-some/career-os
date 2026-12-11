@@ -6,7 +6,7 @@ import type { Application, FactList, Job, JobFit, SourceList, StripItem, Templat
  *
  * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
  * the Shore, the Surface, Out at sea and the Horizon sit in a row; the Sky sits over the Surface
- * and the Shallows and the Deep under it.
+ * and the Shallows, the Deep and the Seabed under it.
  */
 export const W = 390;
 export const H = 844;
@@ -18,7 +18,7 @@ export const WATER = 384;
 export const LINE = 65;
 export const SHALLOW = 50;
 
-export type Place = 'sky' | 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows' | 'deep';
+export type Place = 'sky' | 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows' | 'deep' | 'seabed';
 export const STOPS: Record<Place, { x: number; y: number }> = {
   sky: { x: 2 * W, y: -H },
   port: { x: 0, y: 0 },
@@ -28,13 +28,14 @@ export const STOPS: Record<Place, { x: number; y: number }> = {
   horizon: { x: 4 * W, y: 0 },
   shallows: { x: 2 * W, y: H },
   deep: { x: 2 * W, y: 2 * H },
+  seabed: { x: 2 * W, y: 3 * H },
 };
 export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon'];
 export const ROW = ROW_NAMES.map((p) => STOPS[p].x);
 /** How far the row runs, from the Port to its last place. */
 export const ROW_END = ROW[ROW.length - 1];
 /** The column through the Surface, from the Sky down. */
-export const COLUMN_NAMES: Place[] = ['sky', 'surface', 'shallows', 'deep'];
+export const COLUMN_NAMES: Place[] = ['sky', 'surface', 'shallows', 'deep', 'seabed'];
 export const COLUMN = COLUMN_NAMES.map((p) => STOPS[p].y);
 export const COLUMN_TOP = COLUMN[0];
 export const COLUMN_END = COLUMN[COLUMN.length - 1];
@@ -47,6 +48,7 @@ export const PLACE_NAMES: Record<Place, string> = {
   horizon: 'Horizon',
   shallows: 'Shallows',
   deep: 'Deep',
+  seabed: 'Seabed',
 };
 
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
@@ -165,6 +167,38 @@ export function weightsOf(read: readonly { job: Job; fit: JobFit | null | undefi
   }
   return [...by.values()].sort((a, b) => b.jobs.length - a.jobs.length || a.skill.localeCompare(b.skill)).slice(0, DEEP_WEIGHTS);
 }
+
+/** How many let-go jobs rest on the Seabed as cards; the rest are counted. */
+export const SUNK_SHOWN = 4;
+
+/** One job on the Seabed: one you passed on, or a sent one that closed (with the day it closed). */
+export type Sunk = { kind: 'passed'; job: Job } | { kind: 'closed'; job: Job | null; app: Application };
+
+/**
+ * The Seabed: what you let go. Jobs you passed on (not ones you removed from your list) and sent
+ * applications that closed. Closed ones come first, the latest first, as only they carry a date;
+ * then the ones you passed on, the newest first. Nothing here asks anything of you.
+ */
+export function seabedOf(jobs: readonly Job[], entries: readonly Application[]): { shown: Sunk[]; passed: number; closed: number; total: number } {
+  const byId = new Map(jobs.map((j) => [j.id, j]));
+  const closed: Sunk[] = entries
+    .filter((e) => e.stage === 'closed')
+    .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))
+    .map((app) => ({ kind: 'closed', job: byId.get(app.jobId) ?? null, app }));
+  const passed: Sunk[] = jobs
+    .filter((j) => j.triageStatus === 'skipped' && j.archivedAt === null)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map((job) => ({ kind: 'passed', job }));
+  const all = [...closed, ...passed];
+  return { shown: all.slice(0, SUNK_SHOWN), passed: passed.length, closed: closed.length, total: all.length };
+}
+
+/** A sunk job's role and company, whichever record carries them. */
+export const sunkName = (s: Sunk) => (s.kind === 'closed' ? { title: s.app.title, company: s.app.company } : { title: s.job.title, company: s.job.company });
+
+/** What a sunk card says under its company: passed on, or the day it closed. */
+export const sunkWhen = (s: Sunk) =>
+  s.kind === 'closed' ? `Closed ${new Date(s.app.lastActivityAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Passed on';
 
 /** What a weight is, in plain words, from what your facts cover. */
 export function weightNote(w: Pick<Weight, 'level' | 'coverage'>): string {
@@ -414,6 +448,9 @@ export interface HeadInput {
   /** The Deep: how many jobs are under the Shallows, and whether their weights are still being read. */
   deepTotal: number;
   deepReading: boolean;
+  /** The Seabed: how many you passed on, and how many sent ones closed. */
+  passed: number;
+  closed: number;
   loading: boolean;
 }
 
@@ -460,6 +497,11 @@ export function headFor(place: Place, d: HeadInput): { title: string; sub: strin
       const n = plural(d.deepTotal, 'job', 'jobs');
       if (d.deepReading) return { title: 'Reading what keeps them down', sub: `${n} under the shallows` };
       return { title: 'What keeps them down', sub: `${n} under the shallows · tap a weight to see what it holds` };
+    }
+    case 'seabed': {
+      if (d.passed + d.closed === 0) return { title: 'Nothing let go yet', sub: 'Jobs you pass on and ones that close rest here' };
+      const parts = [d.passed ? `${d.passed} you passed on` : '', d.closed ? `${d.closed} that closed` : ''].filter(Boolean);
+      return { title: 'Let go', sub: `${parts.join(', ')}. Nothing here asks anything of you.` };
     }
   }
 }

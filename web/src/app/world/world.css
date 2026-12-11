@@ -118,6 +118,12 @@
   .c-deep { stop-color: var(--w-deep); } .c-lamp { stop-color: var(--w-lamp); } .c-sand { stop-color: var(--w-sand); }
   .c-sanddark { stop-color: var(--w-sanddark); } .c-abyss { stop-color: var(--w-abyss); } .c-bio { stop-color: var(--w-bio); }
   .f-bio { fill: var(--w-bio); } .s-bio { stroke: var(--w-bio); } .f-abyss { fill: var(--w-abyss); }
+  /* The Seabed: a trench darker than the abyss, the floor, the wreck, the anchor and a starfish. */
+  .c-trench { stop-color: color-mix(in oklch, var(--w-abyss) 35%, black); } .f-trench { fill: color-mix(in oklch, var(--w-abyss) 35%, black); }
+  .c-floor { stop-color: var(--w-floor); } .c-floordark { stop-color: color-mix(in oklch, var(--w-floor) 35%, black); }
+  .s-floordark { stroke: color-mix(in oklch, var(--w-floor) 35%, black); }
+  .f-wreck { fill: color-mix(in oklch, var(--w-abyss) 60%, var(--w-floor)); }
+  .s-anchor { stroke: color-mix(in oklch, var(--w-floor) 80%, white); } .f-star { fill: #6b3f2c; }
   /* A lantern's glass and a window: lit from dusk, pale paper by day. */
   .f-lantern, .f-win { fill: var(--w-paper); }
   .f-win { opacity: 0.5; }
@@ -314,6 +320,17 @@
   .w-weight-ask { font: 700 20px/1.15 var(--font-display); overflow-wrap: anywhere; }
   .w-weight-holds { font: 600 12px/1.3 var(--font-body); color: var(--w-bio); }
   .w-weight-note { font-size: 12.5px; line-height: 1.3; color: var(--w-hudlightsoft); }
+  /* The Seabed's cards: faded paper, lying a little askew where they sank. */
+  .w-sunk {
+    position: absolute; width: 164px; min-height: 64px; display: grid; gap: 1px; padding: 8px 11px; text-align: left;
+    background: var(--w-paper); border: 0; border-radius: 6px;
+    box-shadow: 0 6px 14px rgb(0 0 0 / 0.5); color: var(--w-text);
+  }
+  .w-sunk.l { rotate: -3.5deg; } .w-sunk.r { rotate: 3deg; }
+  .w-sunk:active { scale: 0.97; }
+  .w-sunk-role { font: 600 13px/1.25 var(--font-body); overflow-wrap: anywhere; }
+  .w-sunk-org, .w-sunk-when { font-size: 11.5px; line-height: 1.3; color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-sunk-when { font-weight: 600; }
   .w-deep-none { position: absolute; left: 40px; right: 40px; top: 360px; text-align: center; font-size: 13px; line-height: 1.4; color: var(--w-hudlightsoft); }
 
   /* The HUD sits over the fitted stage in screen pixels, so its words keep their size. */
@@ -403,5 +420,5 @@
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
   .app .world :is(.w-sign, .w-corner) { transition: none; }
   .app .world .w-sign:active { translate: none; }
-  .app .world :is(.w-sent, .w-nudge-go, .w-edge-btn, .w-weight):active { scale: none; }
+  .app .world :is(.w-sent, .w-nudge-go, .w-edge-btn, .w-weight, .w-sunk):active { scale: none; }
 }

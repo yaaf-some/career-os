@@ -13,7 +13,7 @@ const CELLS: { name: string; col: number; row: number; place?: Place }[] = [
   { name: 'Horizon', col: 4, row: 1, place: 'horizon' },
   { name: 'Shallows', col: 2, row: 2, place: 'shallows' },
   { name: 'Deep', col: 2, row: 3, place: 'deep' },
-  { name: 'Seabed', col: 2, row: 4 },
+  { name: 'Seabed', col: 2, row: 4, place: 'seabed' },
 ];
 
 const LIGHTS: { id: Light; label: string }[] = [

@@ -67,7 +67,7 @@ export const DEMO_TODAY: Today = {
 };
 
 /** Days ago each demo job arrived, spread over seven weeks so the Sky's tide almanac has a history. */
-const ARRIVED: Record<string, number> = { 'd-1': -1, 'd-2': -2, 'd-3': -3, 'd-4': -0.5, 'd-5': -12, 'd-6': -20, 'd-7': -26, 'd-8': -33, 'd-9': -40, 'd-10': -47, 'd-11': -9, 'd-12': -16, 'd-13': -30 };
+const ARRIVED: Record<string, number> = { 'd-1': -1, 'd-2': -2, 'd-3': -3, 'd-4': -0.5, 'd-5': -12, 'd-6': -20, 'd-7': -26, 'd-8': -33, 'd-9': -40, 'd-10': -47, 'd-11': -9, 'd-12': -16, 'd-13': -30, 'd-14': -36 };
 
 const job = (o: Opening, triageStatus: Job['triageStatus'], stage: Job['stage'] = null): Job => ({
   ...o,
@@ -94,8 +94,10 @@ export const DEMO_JOBS: JobList = {
     job(opening('d-11', 'Network Engineer', 'Mock Networks', 41), 'pending_triage'),
     job(opening('d-12', 'Database Administrator', 'Fixture Labs', 38), 'pending_triage'),
     job(opening('d-13', 'Release Manager', 'Placeholder Inc', 30), 'pending_triage'),
+    // Sent and closed: it rests on the Seabed with the two passed on above.
+    job(opening('d-14', 'Backend Engineer', 'Example Systems', 70), 'shortlisted', 'closed'),
   ],
-  total: 13,
+  total: 14,
 };
 
 const DEMO_TEXT =
@@ -144,6 +146,8 @@ export const DEMO_TRACKER: Tracker = {
     application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'applied', -8.2, -1.2),
     // Quiet for over four weeks with no follow-up set: it has reached the Horizon.
     application('d-9', 'Platform Engineer', 'Placeholder Labs', 'applied', -33),
+    // Closed: it rests on the Seabed.
+    application('d-14', 'Backend Engineer', 'Example Systems', 'closed', -6),
   ],
 };
 

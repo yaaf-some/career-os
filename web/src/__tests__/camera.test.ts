@@ -65,7 +65,9 @@ describe('camera helpers', () => {
     expect(nearest(2 * W, H * 0.6)).toBe('shallows');
     expect(nearest(2 * W, H * 1.4)).toBe('shallows');
     expect(nearest(2 * W, H * 1.6)).toBe('deep');
-    expect(nearest(2 * W, H * 4)).toBe('deep');
+    expect(nearest(2 * W, H * 2.4)).toBe('deep');
+    expect(nearest(2 * W, H * 2.6)).toBe('seabed');
+    expect(nearest(2 * W, H * 5)).toBe('seabed');
     expect(nearest(2 * W, -H * 0.4)).toBe('surface');
     expect(nearest(2 * W, -H * 0.6)).toBe('sky');
     expect(nearest(2 * W, -H * 2)).toBe('sky');
