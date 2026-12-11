@@ -92,7 +92,8 @@ for pattern, reason in deny_rules:
 if re.search(r"\bgh\s+pr\s+merge\b", cmd):
     deny("Merge with REST (docs/runbooks/cloud-sessions.md) so the risk label can be checked.")
 
-# Merging a PR: agents may merge risk:low and risk:medium only (AGENTS.md rule 4).
+# Merging a PR (AGENTS.md rule 4): agents may merge risk:low and risk:medium once checks
+# pass, and risk:high only after the owner approved its latest commit (see below).
 # Read the PR's labels; when they can't be read, refuse rather than guess.
 m = re.search(r"\bgh\s+api\b" + SEG + r"repos/([\w.-]+/[\w.-]+|\$\{?REPO\}?)/pulls/([^/\s]+)/merge\b", cmd)
 if m is None:
@@ -120,8 +121,64 @@ elif repo:
 
 if labels is None:
     deny("Couldn't read the PR's risk label, so the merge is refused. The owner can merge it.")
+
+
+def gh_json(args):
+    try:
+        out = subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=6)
+        return json.loads(out.stdout) if out.returncode == 0 else None
+    except Exception:
+        return None
+
+
+def high_pr_state(repo, number, owner):
+    """The PR's author and latest commit, the owner's latest decisive review, and the
+    latest CI Gate and Risk Gate results on that commit. None when any of it can't be read."""
+    fake = os.environ.get("GUARD_FAKE_PR")  # tests only
+    if os.environ.get("GUARD_FAKE_LABELS") is not None:
+        return json.loads(fake) if fake else None
+    if not repo:
+        return None
+    pr = gh_json([f"repos/{repo}/pulls/{number}", "--jq", "{author: .user.login, head: .head.sha}"])
+    reviews = gh_json([f"repos/{repo}/pulls/{number}/reviews?per_page=100", "--jq",
+                       f"[.[] | select(.user.login == \"{owner}\" and (.state == \"APPROVED\" or "
+                       ".state == \"CHANGES_REQUESTED\" or .state == \"DISMISSED\")) | [.state, .commit_id]]"])
+    if pr is None or reviews is None:
+        return None
+    runs = gh_json([f"repos/{repo}/commits/{pr['head']}/check-runs?per_page=100", "--jq",
+                    "[.check_runs[] | [.name, (.conclusion // \"\"), (.started_at // \"\")]]"])
+    if runs is None:
+        return None
+    checks = {}
+    for name, conclusion, _started in sorted(runs, key=lambda run: run[2]):
+        checks[name] = conclusion  # the latest run of each check wins
+    return {"author": pr["author"], "head": pr["head"],
+            "review": reviews[-1] if reviews else None, "checks": checks}
+
+
 if "risk:high" in labels:
-    deny("This PR is risk:high: the owner reviews and merges it (docs/runbooks/change-control.md).")
+    # An agent may merge a risk:high PR only after the owner approved the exact commit being
+    # merged and Risk Gate passed on it (AGENTS.md rule 4). The call pins that commit with
+    # -f sha=<full sha>, so GitHub refuses the merge if anything was pushed since. This holds
+    # even though the session could bypass the ruleset: the hook checks what GitHub would.
+    pin = re.search(r"\bsha=([0-9a-f]{40})\b", cmd)
+    if pin is None:
+        deny("A risk:high merge must pin the approved commit: add -f sha=<full head sha> "
+             "(docs/runbooks/cloud-sessions.md).")
+    owner = os.environ.get("RISK_APPROVER") or repo.split("/")[0]
+    pr = high_pr_state(repo, number, owner)
+    if pr is None:
+        deny("Couldn't read the PR's author, approval or checks, so the merge is refused. The owner can merge it.")
+    if pr["author"] == owner:
+        deny("This risk:high PR was opened under the owner's account, so the owner merges it with the bypass.")
+    if pr["head"] != pin.group(1):
+        deny("The pinned sha is not the PR's latest commit. Read the head again and check the owner approved it.")
+    if pr["review"] != ["APPROVED", pr["head"]]:
+        deny("The owner hasn't approved this PR's latest commit, so it isn't an agent's to merge yet.")
+    for name in ("CI Gate", "Risk Gate"):
+        if pr["checks"].get(name) != "success":
+            deny(f"{name} hasn't passed on the PR's latest commit, so the merge is refused.")
+    sys.exit(0)
 if not ({"risk:low", "risk:medium"} & set(labels)):
     deny("This PR has no risk label yet. Wait for the Risk Gate check, then merge.")
 sys.exit(0)
