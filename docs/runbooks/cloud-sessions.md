@@ -5,7 +5,18 @@ Roadmap Track 1, item 8. In a cloud session the GitHub proxy rejects GraphQL, so
 Set once: `REPO=yaaf-some/career-os` (the repository path, never an email).
 
 ## Open a draft PR
-Write `pr.json` with Write:
+Push the branch, write the description to `pr.md` with Write, then have the agent App open the PR (ADR-030), so the owner can approve it if it is high risk:
+```sh
+gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
+  -f 'inputs[head]=branch-name' -f 'inputs[title]=…' -F 'inputs[body]=@pr.md'
+```
+Add `-f 'inputs[base]=other-branch'` for a stacked PR. The dispatch returns nothing; find the PR a few seconds later:
+```sh
+gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | "\(.number) \(.user.login)"'
+```
+The author should be `career-os-agent[bot]`. If no PR appears, read the Agent PR run (`gh api "repos/$REPO/actions/workflows/agent-pr.yml/runs?per_page=1"`, then its jobs, as under "Read a failed CI log").
+
+**Before the App exists** the run fails with "The agent App is not set up yet". Then open the PR directly and say so in its body. Write `pr.json` with Write:
 ```json
 { "title": "…", "head": "branch-name", "base": "main", "draft": true, "body": "…" }
 ```

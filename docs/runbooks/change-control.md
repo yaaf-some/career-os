@@ -43,13 +43,13 @@ Read the "High-risk paths in this PR" list in the Risk Gate summary, review thos
 
 ### Owner-authored high-risk PRs
 
-Claude sessions open PRs under the owner's own GitHub account, and GitHub does not let anyone approve their own PR. Until agents have their own GitHub identity (below), a high-risk PR an agent opens cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard asks before any merge call (`.claude/hooks/guard.sh`).
+Claude sessions sign in to GitHub as the owner, and GitHub does not let anyone approve their own PR. A high-risk PR opened under the owner's account, by the owner or by an agent before the agent App is set up (below), cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard asks before any merge call (`.claude/hooks/guard.sh`).
 
-This is the honest limit of the setup today: an agent that ignored its rules and acted with the owner's token could also bypass. The production-approval step still stops a high-risk change at deploy, and a separate agent identity closes the gap.
+This is the honest limit of the setup: a session pushes with the owner's credentials, so an agent that ignored its rules could also bypass. The production-approval step still stops a high-risk change at deploy.
 
-### Giving agents their own identity (next step)
+### Agent PRs opened by the agent App
 
-Have agents open PRs as a separate GitHub identity, so the owner can approve their high-risk PRs normally and the PR list shows which changes an agent started. The proposal, with the owner's steps to create the GitHub App, is ADR-030 (`docs/adr/ADR-030-agent-github-identity.md`). Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner.
+Agents open their PRs through the **Agent PR** workflow (`.github/workflows/agent-pr.yml`), which opens them as the `career-os-agent` GitHub App. The PR's author is then the App, so the owner approves a high-risk agent PR in a normal review and Risk Gate passes; the bypass is left for the owner's own PRs. The design and the owner's steps to create the App are ADR-030 (`docs/adr/ADR-030-agent-github-identity.md`). Until the App exists, the workflow fails with "The agent App is not set up yet", and agents open PRs directly as before. Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner.
 
 ## Approving a release
 
