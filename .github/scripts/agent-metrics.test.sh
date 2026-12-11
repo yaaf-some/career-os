@@ -106,6 +106,18 @@ has   "a shared Markdown file is not a fix"     "| Agent PRs fixed or reverted w
 has   "an unlinked run counts by branch"        "1 on average; 0 of 1 passed first time"
 has   "under an hour is in minutes"             "| Agent PR open to merge (median) | 30 min |"
 
+# The agent App (ADR-030) is a [bot] login but counts as an agent, whatever its branch;
+# Dependabot stays a bot. AGENT_LOGIN names an App with another name.
+app_pr='{ "number": 30, "title": "Add a list", "body": "", "head_ref": "feat/list", "author": "career-os-agent[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["web/l.tsx"] }'
+bot_pr='{ "number": 31, "title": "Bump vite", "body": "", "head_ref": "dependabot/npm/vite", "author": "dependabot[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["package.json"] }'
+other_pr='{ "number": 32, "title": "Add a tab", "body": "", "head_ref": "feat/tab", "author": "my-agent[bot]", "created_at": "2026-12-01T10:00:00Z", "merged_at": "2026-12-01T11:00:00Z", "files": ["web/t.tsx"] }'
+echo "{\"since\":\"2026-12-01T00:00:00Z\",\"until\":\"2026-12-08T00:00:00Z\",\"briefs\":{},\"prs\":[$app_pr,$bot_pr,$other_pr],\"runs\":[]}" > "$work/app.json"
+out="$(bash "$metrics" report "$work/app.json")"
+has   "the agent App counts as an agent"        "| PRs merged | 3: 1 by agents, 0 by people, 2 by bots |"
+out="$(AGENT_LOGIN='my-agent[bot]' bash "$metrics" report "$work/app.json")"
+has   "AGENT_LOGIN names another App"           "| PRs merged | 3: 1 by agents, 0 by people, 2 by bots |"
+lacks "only one App counts as the agent"        "2 by agents"
+
 echo '{"since":"2026-12-01T00:00:00Z","until":"2026-12-08T00:00:00Z","briefs":{},"prs":[],"runs":[]}' > "$work/empty.json"
 out="$(bash "$metrics" report "$work/empty.json")"
 has   "an empty week still reports"             "| PRs merged | 0: 0 by agents, 0 by people, 0 by bots |"

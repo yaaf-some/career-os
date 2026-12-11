@@ -10,10 +10,11 @@
 # copies a PR's body, so the output is safe on a public issue.
 #
 # Definitions (kept in step with docs/agent-metrics.md):
-#   agent PR   not a bot, and its branch starts with claude/, a commit in it was written by
+#   agent PR   opened by the agent App (AGENT_LOGIN, default career-os-agent[bot]; ADR-030),
+#              or not a bot, and its branch starts with claude/, a commit in it was written by
 #              Claude, or its body has the Claude Code footer or a "- Agent:" line (the PR
 #              template's Made by section)
-#   bot PR     the author's login ends in [bot] (Dependabot)
+#   bot PR     any other author whose login ends in [bot] (Dependabot)
 #   fixed      a later PR, merged within 7 days, whose title starts with fix or revert and
 #              that touches a file the PR touched (Markdown files aside) or names it (#n)
 #   revert     a PR whose title starts with Revert
@@ -95,7 +96,7 @@ collect() {
 }
 
 report() {
-  jq -r '
+  jq -r --arg agent_login "${AGENT_LOGIN:-career-os-agent[bot]}" '
     def ts: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
     def hours($a; $b): ((($b | ts) - ($a | ts)) / 3600);
     def median: sort | if length == 0 then null
@@ -104,11 +105,12 @@ report() {
     def h: if . == null then "none" elif . < 1 then "\(. * 60 | round) min"
       elif . < 48 then "\(. * 10 | round / 10) h" else "\(. / 24 * 10 | round / 10) days" end;
     def pct($a; $b): if $b == 0 then "none" else "\($a * 100 / $b | round)%" end;
-    def is_bot: .author | test("\\[bot\\]$");
-    def is_agent: (is_bot | not) and ((.head_ref | startswith("claude/"))
+    def is_agent_app: .author == $agent_login;
+    def is_bot: (is_agent_app | not) and (.author | test("\\[bot\\]$"));
+    def is_agent: is_agent_app or ((is_bot | not) and ((.head_ref | startswith("claude/"))
       or (.claude_commits == true)
       or (.body | test("Generated with \\[Claude Code\\]"))
-      or (.body | test("(?m)^- Agent:")));
+      or (.body | test("(?m)^- Agent:"))));
     def code_files: [.files[] | select(endswith(".md") | not)];
     def briefs: [.body | scan("(?i)(?:closes|fixes|resolves|refs|brief:)\\s+#([0-9]+)")[]] ;
 
