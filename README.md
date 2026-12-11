@@ -1,44 +1,45 @@
 # career-os
 
-A single-user job-search operating system that runs entirely on Cloudflare's free tier, built as a reference for cloud-native architecture, zero-trust access and DevOps practice.
+A single-user job-search operating system running entirely on Cloudflare's Free Tier (`$0/mo`), built as a reference for cloud-native architecture, zero-trust security, and agentic SDLC practice.
 
 ```
- browser ──► Cloudflare edge ──► WAF rate limit ──► Access (owner only, MFA/IdP)
+ browser ─► Cloudflare edge ─► WAF rate limit ─► Access (owner passkey / service token)
                                                         │ signed JWT
                                                         ▼
-                                   Worker (Hono, TypeScript)  ── verifies JWT again
-                                     │        │         │
-                                static SPA   D1 (SQLite)  Workers AI / Cron (next phases)
+                                  Worker (Hono 5, TS)  ─┴─ re-verifies JWT (fail closed)
+                                    │        │         │
+                               React PWA   D1 (SQLite) Workers AI + Discovery/Mail Crons
 ```
 
 | Concern | Choice |
 |---|---|
-| Compute | Cloudflare Workers (Hono, standard Web APIs: portable) |
-| Data | D1 (plain SQLite; schema is portable) |
-| Identity | Cloudflare Access, single owner, + in-Worker JWT verification (fail closed) |
-| Edge security | WAF rate limiting, strict CSP/HSTS headers, `workers.dev` disabled |
-| IaC | OpenTofu (`infra/`): Access app + policy, WAF rules |
-| CI/CD | GitHub Actions: typecheck, test, audit, secret scan, workflow audit, `tofu validate`, single `CI Gate`; deploy from `main` |
-| Decisions | ADRs in `docs/adr/`, operations in `docs/runbooks/` |
-
-Design and trade-offs: [`docs/architecture.md`](docs/architecture.md) · What it costs: [`docs/costs.md`](docs/costs.md) · Migration decision: [`ADR-017`](docs/adr/ADR-017-cloudflare-workers-migration.md) · How the agents' work holds up: [`docs/agent-metrics.md`](docs/agent-metrics.md).
+| Compute | Cloudflare Workers (`apps/worker/`: Hono 5, TypeScript, standard Web APIs) |
+| Frontend | `apps/web/`: React 19, Vite 8, TanStack Router/Query, plain `oklch` CSS, WaterLine PWA |
+| Data | Cloudflare D1 (plain parameterized SQLite, forward-only migrations `0001`–`0019`) |
+| Identity | Cloudflare Access (passkey + named service tokens) + in-Worker RS256 JWT verification |
+| Edge security | WAF rate limiting, strict no-inline CSP, HSTS, DNSSEC, `workers.dev` disabled |
+| IaC | OpenTofu (`infra/`): encrypted R2 remote state, Access, WAF, zone hardening, Email Routing |
+| CI/CD | GitHub Actions: typecheck, unit tests, WebKit iPhone E2E, `gitleaks`, `zizmor`, `CI Gate` + `Risk Gate`, staged `Release -> Infra -> Deploy -> Conformance` |
+| Agent Routing | ICM + 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
 
 ## Repository layout
 
-```
-worker/   Worker API (Hono) + D1 migrations + tests
-web/      React PWA, served by the Worker as static assets
-infra/    OpenTofu: Access, WAF
-docs/     charter, architecture, ADRs, runbooks
+```text
+AGENTS.md          Level 1 routing catalog & 10 hard rules
+apps/web/          React 19 PWA + WaterLine living sea (`apps/web/CONTEXT.md`)
+apps/worker/       Hono 5 API + D1 migrations + Crons (`apps/worker/CONTEXT.md`)
+infra/             OpenTofu Cloudflare infrastructure (`infra/CONTEXT.md`)
+widget/            Scriptable iOS widget (`widget/CONTEXT.md`)
+.agents/           ICM workflows & overhaul run logs (`.agents/CONTEXT.md`)
+.github/           CI/CD, risk gates, Agent App PR/auto-merge (`.github/CONTEXT.md`)
+docs/              Architecture, ADRs, design specs, runbooks (`docs/CONTEXT.md`)
 ```
 
 ## Develop
 
 ```sh
-cd web    && npm ci && npm run build     # the Worker serves web/dist
-cd worker && npm ci && npm test          # typecheck: npm run typecheck
+cd apps/web    && npm ci && npm run build     # the Worker serves apps/web/dist
+cd apps/worker && npm ci && npm test          # typecheck: npm run typecheck
 ```
 
-Deploying and operating it: [`docs/runbooks/`](docs/runbooks/README.md).
-
-> **Status:** Phase 1 (platform, identity, delivery) is in place. The API surface for jobs, discovery, AI scoring and tailoring is ported feature by feature in later phases; until then the web app has no data endpoints. The previous self-hosted Rust/Docker implementation is in git history before ADR-017.
+Live operational state: [`docs/status.md`](docs/status.md) · Design specification: [`docs/design/waterline-spec.md`](docs/design/waterline-spec.md) · Architecture: [`docs/architecture.md`](docs/architecture.md) · Costs: [`docs/costs.md`](docs/costs.md).

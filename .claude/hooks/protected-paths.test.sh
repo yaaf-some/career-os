@@ -21,29 +21,32 @@ expect() {
   fi
 }
 
-expect "a web screen"              allow Edit  "$root/web/src/app/Today.tsx"
-expect "a Worker route"            allow Write "$root/worker/src/routes/jobs.ts"
+expect "a web screen"              allow Edit  "$root/apps/web/src/app/Today.tsx"
+expect "a Worker route"            allow Write "$root/apps/worker/src/routes/jobs.ts"
 expect "a runbook"                 allow Edit  "$root/docs/runbooks/deploy.md"
 expect "outside the repo"          allow Write "/tmp/notes.md"
-expect "relative path, low"        allow Edit  "web/src/app/Today.tsx"
-expect "access.ts"                 ask   Edit  "$root/worker/src/access.ts"
-expect "relative access.ts"        ask   Edit  "worker/src/access.ts"
-expect "a migration"               ask   Write "$root/worker/migrations/0099_new.sql"
+expect "relative path, low"        allow Edit  "apps/web/src/app/Today.tsx"
+expect "access.ts"                 ask   Edit  "$root/apps/worker/src/access.ts"
+expect "relative access.ts"        ask   Edit  "apps/worker/src/access.ts"
+expect "a migration"               ask   Write "$root/apps/worker/migrations/0099_new.sql"
 expect "a workflow"                ask   MultiEdit "$root/.github/workflows/ci.yml"
 expect "the hook itself"           ask   Edit  "$root/.claude/hooks/guard.sh"
 expect "agent settings"            ask   Edit  "$root/.claude/settings.json"
+expect "agent factory"             ask   Edit  "$root/.agents/CONTEXT.md"
+expect "STS worker"                ask   Write "$root/apps/sts/src/index.ts"
+expect "apps/web/CONTEXT.md"       ask   Edit  "$root/apps/web/CONTEXT.md"
 expect "AGENTS.md"                 ask   Edit  "$root/AGENTS.md"
 expect "the trust doc"             ask   Edit  "$root/docs/trust.md"
 expect "infra"                     ask   Write "$root/infra/access.tf"
-expect "a lockfile"                ask   Write "$root/worker/package-lock.json"
-expect "dot-dot back in"           ask   Edit  "$root/web/../worker/src/csrf.ts"
-expect "other tools pass"          allow Read  "$root/worker/src/access.ts"
+expect "a lockfile"                ask   Write "$root/apps/worker/package-lock.json"
+expect "dot-dot back in"           ask   Edit  "$root/apps/web/../worker/src/csrf.ts"
+expect "other tools pass"          allow Read  "$root/apps/worker/src/access.ts"
 
 # A missing list asks for everything inside the repo.
 empty="$(mktemp -d)"
 trap 'rm -rf "$empty"' EXIT
-mkdir -p "$empty/web"
-expect "missing list asks"         ask   Edit  "$empty/web/a.tsx" "$empty"
+mkdir -p "$empty/apps/web"
+expect "missing list asks"         ask   Edit  "$empty/apps/web/a.tsx" "$empty"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

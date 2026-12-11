@@ -40,7 +40,7 @@ function findSinks(text: string): string[] {
 }
 
 describe('no HTML sinks', () => {
-  it('finds none in web/src', () => {
+  it('finds none in apps/web/src', () => {
     const hits = sourceFiles(srcRoot).flatMap((path) =>
       findSinks(readFileSync(path, 'utf8')).map((sink) => `${relative(webRoot, path)}: ${sink}`),
     );
