@@ -329,7 +329,7 @@ jobs:
           # it): warn and keep the release. Anything the Worker answered wrongly is a real
           # failure and rolls back.
           if [ "$refused" = bot ]; then
-            echo "::warning::Cloudflare's Bot Fight Mode challenged the runner (HTTP $code, cf-mitigated: challenge), so the request never reached Access or the Worker. Not rolling back for that. Bot Fight Mode cannot be skipped for one client; turning it off for the zone lets the check through (docs/runbooks/secrets.md)."
+            echo "::warning::Cloudflare's Bot Fight Mode challenged the runner (HTTP $code, cf-mitigated: challenge), so the request never reached Access or the Worker. Not rolling back for that; the token was never tested (docs/runbooks/secrets.md)."
             echo "Signed-in health check skipped: Bot Fight Mode challenged the runner before Access." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
