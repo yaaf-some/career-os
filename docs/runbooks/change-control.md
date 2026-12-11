@@ -46,7 +46,7 @@ Preconditions: you are signed in to GitHub as the repository owner, in a termina
 
 ## Approving a high-risk PR
 
-Read the "High-risk paths in this PR" list in the Risk Gate summary, and the reviewer agent's review if it is turned on ([reviewer-agent.md](reviewer-agent.md); a second opinion that never counts as an approval), review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. A push after your approval needs a new approval (the check compares the approved commit with the PR's head).
+Read the "High-risk paths in this PR" list in the Risk Gate summary, and the reviewer agent's review if it is turned on ([reviewer-agent.md](reviewer-agent.md); a second opinion that never counts as an approval), review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. That run then re-runs the red Risk Gate left on the same commit from before your approval (the "Refresh earlier Risk Gate results" job), because GitHub keeps every run's result and the old red one would otherwise still block the merge. If the PR stays blocked anyway, re-run the failed Risk run's jobs in Actions. A push after your approval needs a new approval (the check compares the approved commit with the PR's head).
 
 ### Owner-authored high-risk PRs
 

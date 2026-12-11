@@ -18,8 +18,11 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the gate still running for the push before it. Review runs and
+# re-runs each get a group of their own (the run id), so the re-runs that the refresh job
+# below starts never cancel each other or the run that started them.
 concurrency:
-  group: risk-${{ github.event.pull_request.number }}
+  group: risk-${{ github.event.pull_request.number }}-${{ (github.event_name == 'pull_request' && github.run_attempt == '1') && 'push' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -143,3 +146,43 @@ jobs:
           fi
           echo "::error::High-risk change: waiting for $OWNER_LOGIN to approve commit ${HEAD_SHA:0:12}."
           exit 1
+
+  # Every Risk run reports its own "Risk Gate" check on the PR's head commit, and GitHub
+  # keeps the failed check from before the approval next to the green one from the
+  # review, so the PR stayed blocked until someone re-ran the failed one (#331, Dec 11).
+  # Once an approval turns this run's gate green, re-run the failed Risk runs on the same
+  # commit. Each re-run reads the reviews again and passes on the approval itself, so
+  # approving is enough to unblock the merge. Nothing here can pass a gate: a re-run
+  # judges the PR exactly as the first run did, from the base branch's classifier.
+  refresh:
+    name: Refresh earlier Risk Gate results
+    needs: risk-gate
+    if: github.event_name == 'pull_request_review' && github.event.review.state == 'approved'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write  # re-run this workflow's failed runs
+    steps:
+      - name: Re-run the failed Risk runs on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          THIS_RUN: ${{ github.run_id }}
+          WORKFLOW_PATH: .github/workflows/risk.yml
+        run: |
+          set -euo pipefail
+          runs="$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
+            --jq ".workflow_runs[] | select(.path == \"$WORKFLOW_PATH\" and (.conclusion == \"failure\" or .conclusion == \"cancelled\") and (.id | tostring) != \"$THIS_RUN\") | .id")"
+          if [ -z "$runs" ]; then
+            echo "No failed or cancelled Risk runs on ${HEAD_SHA:0:12}; nothing to refresh." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          for run in $runs; do
+            if gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs" > /dev/null; then
+              echo "Re-ran Risk run $run." >> "$GITHUB_STEP_SUMMARY"
+            else
+              # A fork's review gets a read-only token. Say how to unblock it by hand.
+              echo "::warning::Could not re-run Risk run $run. Re-run its failed jobs in Actions to clear the earlier red Risk Gate."
+            fi
+          done
