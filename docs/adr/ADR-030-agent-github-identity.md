@@ -23,7 +23,7 @@ A is recommended: no second account, short-lived tokens, and a key the session n
 
 ## Decision
 1. **The App.** `career-os-agent`, private to the owner's account, installed on this repository only. Repository permissions: **Pull requests: Read and write**, **Contents: Read-only**, nothing else. No webhook. It cannot push, merge, approve, or read secrets.
-2. **Where the key lives.** A GitHub environment `agent-pr` whose deployment branches are `main` only, holding the secret `AGENT_APP_PRIVATE_KEY` and the variable `AGENT_APP_CLIENT_ID`. Because only `main` may use the environment, a branch cannot change the workflow and reach the key.
+2. **Where the key lives.** A GitHub environment `agent-pr` whose deployment branches are `main` only, holding the secret `AGENT_APP_PR_KEY` and the variable `AGENT_APP_CLIENT_ID`. Because only `main` may use the environment, a branch cannot change the workflow and reach the key.
 3. **How an agent opens a PR.** The session pushes its branch as it does today, then dispatches **Agent PR** (`.github/workflows/agent-pr.yml`, run from `main`) with the branch, title and body. The workflow mints an App token (`actions/create-github-app-token`, pinned) and opens the PR as a draft through REST. Inputs reach the script as environment variables, never interpolated into it, and the branch name must match the agent prefixes (`claude/`, `platform/`, `feat/`, `fix/`, `docs/`) and never be `main`. The job runs only from `main`, and the environment admits only `main`. A PR opened with an App token triggers CI and the Risk Gate as usual, unlike one opened with the workflow's own `GITHUB_TOKEN`.
 4. **Approving.** The PR's author is the App, so the owner approves a high-risk agent PR like any other, and the Risk Gate turns green on that approval. The bypass is left for the owner's own high-risk PRs.
 5. **If the workflow fails.** When it says the App is not set up, the agent opens the PR directly, as before, and says so in the PR body. Any other failure the agent reports and stops; it does not fall back without saying so.
@@ -49,7 +49,7 @@ Preconditions: signed in to GitHub as the repository owner, with `gh` in a termi
 3. **Install App** → your account → **Only select repositories** → this repository → Install.
 4. Repository → Settings → Environments → **New environment** `agent-pr`. No required reviewers (it must run without you). Deployment branches: Selected, `main`. Then, from the terminal:
    ```
-   gh secret set AGENT_APP_PRIVATE_KEY --env agent-pr < path/to/the-key.pem
+   gh secret set AGENT_APP_PR_KEY --env agent-pr < path/to/the-key.pem
    gh variable set AGENT_APP_CLIENT_ID --env agent-pr --body <the Client ID>
    ```
    Keep the `.pem` in your password manager and delete the downloaded copy. Never paste it into a chat or a session.
