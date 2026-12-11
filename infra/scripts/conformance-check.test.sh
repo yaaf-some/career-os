@@ -74,6 +74,11 @@ expect "a 500 is not a refusal"           1 "$(mutate '.probe.code = "500"')"
 expect "403 counts as refused"            0 "$(mutate '.probe.code = "403"')"
 expect "missing HSTS header fails"        1 "$(mutate '.probe.hsts_header_present = false')"
 expect "empty bundle fails"               1 "{}"
+expect "free plan passes"                 0 "$(mutate '.plan = {"readable":true,"workers_paid":false}')"
+expect "a paid Workers plan fails"        1 "$(mutate '.plan = {"readable":true,"workers_paid":true}')"
+expect "an unreadable plan only warns"    0 "$(mutate '.plan = {"readable":false,"workers_paid":false}')"
+warned="$(echo "$good" | bash "$check" 2>&1 || true)"
+if grep -q '^WARN Plan not checked' <<< "$warned"; then pass=$((pass + 1)); echo "ok   no plan in the bundle warns"; else fail=$((fail + 1)); echo "FAIL no plan WARN line"; fi
 
 printed="$(echo "$good" | bash "$check" 2>&1 || true)"
 if grep -q 'owner@example.com' <<< "$printed"; then

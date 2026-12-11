@@ -1,0 +1,145 @@
+name: Risk
+
+# Risk-tiered change control (docs/runbooks/change-control.md).
+# Every PR gets a risk label from the files it touches (.github/risk-paths), and the
+# "Risk Gate" check, which the main ruleset requires:
+#   low, medium: passes. Agents may merge these once CI Gate is green (AGENTS.md rule 4).
+#   high:        fails until the owner approves the PR's latest commit in a review.
+# The classifier and its path list are read from the BASE branch, never from the PR, so a
+# PR cannot lower its own tier by editing them.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: risk-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  risk-gate:
+    name: Risk Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write  # the risk label
+    steps:
+      - name: Check out the base branch (the classifier the PR is judged by)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Classify, label, and gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          # The person who approves high-risk changes. Defaults to the repository owner.
+          OWNER_LOGIN: ${{ vars.RISK_APPROVER || github.repository_owner }}
+        run: |
+          set -euo pipefail
+
+          # Every changed path, both sides of a rename, page by page (REST only; GraphQL is
+          # not available to agents here).
+          : > "$RUNNER_TEMP/paths"
+          page=1
+          while :; do
+            batch="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" \
+              --jq '.[] | .filename, (.previous_filename // empty)')"
+            [ -z "$batch" ] && break
+            printf '%s\n' "$batch" >> "$RUNNER_TEMP/paths"
+            page=$((page + 1))
+            # GitHub lists at most 3000 files; past that, fail closed.
+            if [ "$page" -gt 30 ]; then echo ".github/too-many-files-to-classify" >> "$RUNNER_TEMP/paths"; break; fi
+          done
+
+          if [ -f .github/scripts/risk-tier.sh ]; then
+            bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
+          else
+            # The base branch has no classifier yet: the PR that adds it, and any PR opened
+            # before it merged. Fail closed as high rather than trust the PR's own copy.
+            printf 'high\n%s\n' ".github/scripts/risk-tier.sh (not on the base branch yet)" > "$RUNNER_TEMP/tier"
+          fi
+          tier="$(head -n 1 "$RUNNER_TEMP/tier")"
+          echo "tier: $tier"
+
+          # Exactly one risk label.
+          for t in low medium high; do
+            if [ "$t" != "$tier" ]; then
+              gh api -X DELETE "repos/$REPO/issues/$PR/labels/risk:$t" > /dev/null 2>&1 || true
+            fi
+          done
+          gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=risk:$tier" > /dev/null
+
+          {
+            echo "## Risk: $tier"
+            if [ "$tier" = high ]; then
+              echo
+              echo "High-risk paths in this PR:"
+              # shellcheck disable=SC2016  # the backticks are Markdown, not a command
+              tail -n +2 "$RUNNER_TEMP/tier" | sed 's/^/- `/; s/$/`/'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # The brief (an Agent brief issue the PR closes or refs) said how risky the work should
+          # be. A PR riskier than its brief gets the risk:above-brief label and a warning; it does
+          # not change the gate, which the tier alone decides. Bodies are read, never run.
+          # (The script is read from the base branch too; until it is there, there is nothing to compare.)
+          : > "$RUNNER_TEMP/briefs"
+          if [ -f .github/scripts/brief-risk.sh ]; then
+            gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' | bash .github/scripts/brief-risk.sh issues > "$RUNNER_TEMP/briefs"
+          fi
+          above=no
+          while read -r issue; do
+            [ -n "$issue" ] || continue
+            body="$(gh api "repos/$REPO/issues/$issue" --jq 'if .pull_request then "" else (.body // "") end' 2> /dev/null || true)"
+            expected="$(printf '%s' "$body" | bash .github/scripts/brief-risk.sh expected)"
+            [ -n "$expected" ] || continue
+            echo "Brief #$issue expected $expected." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$(bash .github/scripts/brief-risk.sh compare "$tier" "$expected")" = above ]; then
+              above=yes
+              echo "::warning::This PR is $tier risk; its brief #$issue expected $expected. Check the high-risk paths above were meant."
+            fi
+          done < "$RUNNER_TEMP/briefs"
+          if [ "$above" = yes ]; then
+            gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=risk:above-brief" > /dev/null
+          else
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/risk:above-brief" > /dev/null 2>&1 || true
+          fi
+
+          if [ "$tier" != high ]; then
+            exit 0
+          fi
+
+          # High: the owner's latest review must approve this exact commit, and the owner
+          # must not be the PR's author (no one approves their own change).
+          if [ "$AUTHOR" = "$OWNER_LOGIN" ]; then
+            {
+              echo
+              echo "This PR was opened under the owner's own account, and no one can approve their own PR."
+              echo "Close it and open the same branch through the Agent PR workflow, so the App is the author"
+              echo "and the owner can approve it (docs/runbooks/change-control.md, \"Owner-authored high-risk PRs\", ADR-031)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::High-risk change opened under the owner's account: reopen it through Agent PR so the owner can approve it."
+            exit 1
+          fi
+
+          state="$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+            --jq "[.[] | select(.user.login == \"$OWNER_LOGIN\" and (.state == \"APPROVED\" or .state == \"CHANGES_REQUESTED\" or .state == \"DISMISSED\"))] | last | [.state, .commit_id] | @tsv")"
+          review_state="$(printf '%s' "$state" | cut -f1)"
+          review_commit="$(printf '%s' "$state" | cut -f2)"
+          if [ "$review_state" = APPROVED ] && [ "$review_commit" = "$HEAD_SHA" ]; then
+            echo "Approved by $OWNER_LOGIN at $HEAD_SHA." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::High-risk change: waiting for $OWNER_LOGIN to approve commit ${HEAD_SHA:0:12}."
+          exit 1
