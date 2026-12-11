@@ -113,6 +113,7 @@
   .s-ink { stroke: var(--w-ink); } .s-paper { stroke: var(--w-paper); } .s-line { stroke: var(--w-line); }
   .s-deep { stroke: var(--w-deep); } .s-skylow { stroke: var(--w-skylow); } .s-kelp { stroke: var(--w-kelp); }
   .s-sanddark { stroke: var(--w-sanddark); } .s-pencil { stroke: var(--w-pencil); } .s-accent { stroke: var(--accent); }
+  .s-lamp { stroke: var(--w-lamp); }
   .c-sky { stop-color: var(--w-sky); } .c-skylow { stop-color: var(--w-skylow); } .c-sea { stop-color: var(--w-sea); }
   .c-deep { stop-color: var(--w-deep); } .c-lamp { stop-color: var(--w-lamp); } .c-sand { stop-color: var(--w-sand); }
   .c-sanddark { stop-color: var(--w-sanddark); }
@@ -170,7 +171,7 @@
 
   /* The stage: one place's worth, fitted to the window; the layer holds every place and slides under it. */
   .w-stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; overflow: hidden; contain: layout paint; }
-  .w-layer { position: absolute; left: 0; top: 0; width: 1170px; height: 1688px; will-change: transform; }
+  .w-layer { position: absolute; left: 0; top: 0; width: 1560px; height: 1688px; will-change: transform; }
   .w-panel { position: absolute; width: 390px; height: 844px; overflow: hidden; }
   .w-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .w-tint { position: absolute; inset: 0; background: var(--w-abyss); opacity: 0; pointer-events: none; }
@@ -234,6 +235,29 @@
   /* The Shore's bottle. */
   .w-bottle { position: absolute; width: 90px; height: 80px; border: 0; padding: 0; background: transparent; }
   .w-bottle svg { width: 100%; height: 100%; animation: w-washin 3.6s ease-out both; }
+
+  /* Out at sea: a tag beside each bottle, and the card for the one due a nudge. */
+  .w-sent {
+    position: absolute; min-height: 58px; max-width: 150px; display: grid; align-content: center; padding: 8px 11px; border: 0; border-radius: 6px;
+    text-align: left; background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 10px color-mix(in oklch, var(--w-ink) 30%, transparent);
+  }
+  .w-sent:active { scale: 0.96; }
+  .w-sent-org, .w-sent-days { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-sent-org { font: 600 13px/1.3 var(--font-body); }
+  .w-sent-days { display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1.3; color: var(--w-textsoft); }
+  .w-sent-days[data-due] { color: var(--w-gap); font-weight: 600; }
+  .w-sent-days[data-due]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--w-lamp); flex: none; }
+  .w-nudge {
+    position: absolute; left: 20px; top: 128px; width: 350px; padding: 13px 16px 14px; border-radius: 8px;
+    background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
+  }
+  .w-nudge-who { font: 800 12px/1.3 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--w-signsoft); }
+  .w-nudge-line { font-size: 13px; line-height: 1.35; color: var(--w-textsoft); margin-top: 4px; }
+  .w-nudge-go {
+    margin-top: 10px; min-height: 58px; padding: 0 20px; border: 0; border-radius: 29px;
+    font: 700 13.5px var(--font-body); color: var(--w-signtext); background: var(--w-lamp);
+  }
+  .w-nudge-go:active { scale: 0.97; }
 
   /* The HUD sits over the fitted stage in screen pixels, so its words keep their size. */
   .w-hud { position: absolute; pointer-events: none; color: var(--w-hud); }
@@ -316,4 +340,5 @@
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
   .app .world :is(.w-sign, .w-corner) { transition: none; }
   .app .world .w-sign:active { translate: none; }
+  .app .world :is(.w-sent, .w-nudge-go):active { scale: none; }
 }

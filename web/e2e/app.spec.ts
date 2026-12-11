@@ -118,6 +118,23 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('out at sea, the bottle due a nudge opens with the nudge to copy', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowRight');
+    await expect(place).toHaveText('Out at sea');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('2 bottles drifting');
+    await expect(page.getByRole('button', { name: /^Mock Networks/ })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Review follow-up' }).click();
+    const log = page.getByRole('dialog', { name: 'Mock Networks' });
+    await expect(log).toBeVisible();
+    await expect(log.getByRole('button', { name: 'Copy nudge' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
   test('Today is a tap away', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Open your chart' }).click();

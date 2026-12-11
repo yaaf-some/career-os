@@ -7,8 +7,9 @@ import { RowSheet } from '../RowSheet';
 import { useShared } from '../Today';
 import { Chart } from './Chart';
 import { clamp, createCamera, diveTint, fogAt, fogBoatX, nearest, releaseTarget, rubber } from './camera';
-import { CatchLog, LetterLog, StationLog, StoneLog } from './Logbooks';
+import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog } from './Logbooks';
 import { Port } from './Port';
+import { Sea } from './Sea';
 import { Shallows } from './Shallows';
 import { Shore } from './Shore';
 import { Surface, type Fate } from './Surface';
@@ -17,6 +18,9 @@ import {
   LINE_X,
   PLACE_NAMES,
   ROW,
+  ROW_END,
+  ROW_NAMES,
+  STOPS,
   W,
   WATER,
   bottleOf,
@@ -29,9 +33,11 @@ import {
   pickClock,
   readLight,
   saveLight,
+  seaBottles,
   shallowJobs,
   shoreCounts,
   stationStatus,
+  type Drift,
   type Light,
   type Place,
   type Station,
@@ -42,6 +48,7 @@ const PortM = memo(Port);
 const ShoreM = memo(Shore);
 const SurfaceM = memo(Surface);
 const ShallowsM = memo(Shallows);
+const SeaM = memo(Sea);
 
 const BOTTLE_KEY = 'career-os-world-bottle';
 const readBottle = () => {
@@ -94,8 +101,10 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
   ],
   surface: [
     { label: '‹ Shore', to: 'shore', at: { left: 12, top: 214 } },
+    { label: 'Out at sea ›', to: 'sea', at: { right: 12, top: 214 } },
     { label: 'Lower the lantern · Shallows ⌄', to: 'shallows', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true },
   ],
+  sea: [{ label: '‹ Surface', to: 'surface', at: { left: 12, bottom: 16 }, light: true }],
   shallows: [{ label: '⌃ Surface', to: 'surface', at: { left: 16, bottom: 16 }, light: true }],
 };
 
@@ -107,9 +116,10 @@ const scaled = (at: CSSProperties, s: number): CSSProperties => {
 };
 
 /**
- * The world: one sea, four places you sail between. The Port keeps your settings, the Shore
- * shows how far what you sent got, the Surface holds the openings over your match line and the
- * Shallows those just under it. Everything shown comes from the API.
+ * The world: one sea, five places you sail between. The Port keeps your settings, the Shore
+ * shows how far what you sent got, the Surface holds the openings over your match line, Out at
+ * sea what you sent and nobody has answered yet, and the Shallows the openings just under the
+ * line. Everything shown comes from the API.
  */
 export default function World() {
   const shell = useShell();
@@ -145,6 +155,8 @@ export default function World() {
   const hold = useMemo(() => holdCount(entries ?? []), [entries]);
   const counts = useMemo(() => shoreCounts(entries ?? []), [entries]);
   const bottle = useMemo(() => bottleOf(entries ?? []), [entries]);
+  // The day moves on while the sea is open, so a follow-up can come due: the hour keeps it fresh.
+  const sea = useMemo(() => seaBottles(entries ?? [], new Date()), [entries, hour]);
   const bottleId = bottle ? `${bottle.applicationId}:${bottle.lastActivityAt}` : null;
   const [bottleSeen, setBottleSeen] = useState(readBottle);
   const bottleRead = bottleId !== null && bottleSeen === bottleId;
@@ -260,7 +272,7 @@ export default function World() {
     }
     const delta = (d.axis === 'x' ? dx : dy) / fit.s;
     const raw = (d.axis === 'x' ? d.cx : d.cy) - delta;
-    const v = d.axis === 'x' ? rubber(raw, 0, 2 * W) : rubber(raw, 0, H);
+    const v = d.axis === 'x' ? rubber(raw, 0, ROW_END) : rubber(raw, 0, H);
     const dt = Math.max(1, e.timeStamp - d.t);
     d.v = 0.8 * (((v - d.last) / dt) * 1000) + 0.2 * d.v;
     d.last = v;
@@ -288,10 +300,10 @@ export default function World() {
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
       const p = hereRef.current;
-      const row: Place[] = ['port', 'shore', 'surface'];
+      const row = ROW_NAMES;
       let to: Place | null = null;
       if (e.key === 'ArrowLeft' && p !== 'shallows') to = row[Math.max(0, row.indexOf(p) - 1)];
-      if (e.key === 'ArrowRight' && p !== 'shallows') to = row[Math.min(2, row.indexOf(p) + 1)];
+      if (e.key === 'ArrowRight' && p !== 'shallows') to = row[Math.min(row.length - 1, row.indexOf(p) + 1)];
       if (e.key === 'ArrowDown' && p === 'surface') to = 'shallows';
       if (e.key === 'ArrowUp' && p === 'shallows') to = 'surface';
       if (to && to !== p) {
@@ -360,6 +372,9 @@ export default function World() {
     }
   }, [bottleId]);
   const bottleJob = bottle ? (all?.find((j) => j.id === bottle.jobId) ?? null) : null;
+  const [drift, setDrift] = useState<Drift | null>(null);
+  const onDrift = useCallback((d: Drift) => setDrift(d), []);
+  const driftJob = drift ? (all?.find((j) => j.id === drift.app.jobId) ?? null) : null;
 
   const [chart, setChart] = useState(false);
   const shared = useShared();
@@ -374,6 +389,8 @@ export default function World() {
     replied: counts[1],
     bottle,
     bottleRead,
+    drifting: sea.total,
+    nudges: sea.due,
     loading,
   });
   const dark = here === 'shallows';
@@ -416,6 +433,9 @@ export default function World() {
           </section>
           <section className="w-panel" style={{ left: 2 * W, top: 0 }} inert={here !== 'surface'} aria-label="Surface">
             <SurfaceM floats={line.floats} below={line.below} hold={hold} fates={fates} onFloat={onFloat} />
+          </section>
+          <section className="w-panel" style={{ left: STOPS.sea.x, top: 0 }} inert={here !== 'sea'} aria-label="Out at sea">
+            <SeaM bottles={sea.bottles} total={sea.total} nudge={sea.nudge} onBottle={onDrift} />
           </section>
           <section className="w-panel" style={{ left: 2 * W, top: H }} inert={here !== 'shallows'} aria-label="Shallows">
             <ShallowsM near={shallow.near} total={shallow.total} onStone={onStone} />
@@ -532,6 +552,15 @@ export default function World() {
         onOpen={(j) => {
           setLetter(false);
           setBottleSeen(bottleId);
+          setReading(j);
+        }}
+      />
+      <DriftLog
+        drift={drift}
+        job={driftJob}
+        onClose={() => setDrift(null)}
+        onOpen={(j) => {
+          setDrift(null);
           setReading(j);
         }}
       />

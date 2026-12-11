@@ -9,7 +9,7 @@ const CELLS: { name: string; col: number; row: number; place?: Place }[] = [
   { name: 'Port', col: 0, row: 1, place: 'port' },
   { name: 'Shore', col: 1, row: 1, place: 'shore' },
   { name: 'Surface', col: 2, row: 1, place: 'surface' },
-  { name: 'Out at sea', col: 3, row: 1 },
+  { name: 'Out at sea', col: 3, row: 1, place: 'sea' },
   { name: 'Horizon', col: 4, row: 1 },
   { name: 'Shallows', col: 2, row: 2, place: 'shallows' },
   { name: 'Deep', col: 2, row: 3 },

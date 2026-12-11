@@ -109,6 +109,44 @@ export function Gulls({ x, y }: { x: number; y: number }) {
   );
 }
 
+/** A soft cloud, by day only, drifting a little. */
+export function Cloud({ x, y, s, drift, dur, op }: { x: number; y: number; s: number; drift: number; dur: number; op: number }) {
+  return (
+    <g className="d-only">
+      <g className="lp" style={lp('w-drift', dur, { '--x0': `${-drift}px`, '--x1': `${drift}px` })}>
+        <g transform={`translate(${x} ${y}) scale(${s})`} className="f-fog" opacity={op}>
+          <ellipse cx={0} cy={0} rx={34} ry={11} />
+          <ellipse cx={-18} cy={-4} rx={16} ry={10} />
+          <ellipse cx={10} cy={-9} rx={19} ry={13} />
+          <ellipse cx={28} cy={-2} rx={13} ry={8} />
+        </g>
+      </g>
+    </g>
+  );
+}
+
+/** A bottle afloat, bobbing, half under the water. A due one sends out amber rings. */
+export function FloatingBottle({ x, y, s, ring = false, i = 0 }: { x: number; y: number; s: number; ring?: boolean; i?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${s})`}>
+      {ring &&
+        [0, 1.4].map((dl) => (
+          <ellipse key={dl} cx={0} cy={6} rx={26} ry={5} className="s-lamp lp w-ring" strokeWidth={2} fill="none" style={lp('w-ripple', 2.8, {}, dl, true)} />
+        ))}
+      <g className="lp" style={{ ...lp('w-bob', 4.2 + (i % 3) * 0.7, { '--r0': '-26deg', '--r1': '-14deg', '--y1': '2.6px' }, i * 0.5), transformOrigin: '0px 0px' }}>
+        <rect x={-9} y={-22} width={18} height={30} rx={6} className="f-glass s-ink" opacity={0.9} strokeOpacity={0.5} strokeWidth={1.2} />
+        <rect x={-4} y={-31} width={8} height={10} rx={2} className="f-glass s-ink" opacity={0.9} strokeOpacity={0.5} strokeWidth={1.2} />
+        <rect x={-3.6} y={-37} width={7.2} height={7} rx={1.5} className="f-cork" />
+        <rect x={-5} y={-16} width={10} height={17} rx={2} className="f-paper" opacity={0.95} />
+        <path d="M-3 -11 h6 M-3 -7 h6 M-3 -3 h4" className="s-pencil" strokeWidth={0.8} />
+        <rect x={5} y={-19} width={2} height={14} rx={1} className="f-shine" />
+      </g>
+      <rect x={-20} y={5} width={40} height={14} className="f-sea" opacity={0.72} />
+      <ellipse cx={0} cy={5} rx={17} ry={2.2} className="s-skylow lp w-ring" strokeWidth={1} fill="none" style={lp('w-ripple', 3.4, {}, i * 0.6, true)} />
+    </g>
+  );
+}
+
 export function Lantern({ id, x, y, r = 30 }: { id: string; x: number; y: number; r?: number }) {
   return (
     <g>
