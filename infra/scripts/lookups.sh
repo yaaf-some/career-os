@@ -5,10 +5,11 @@
 #   TF_VAR_deploy_check_token_ids  Deploy's health-check token, career-os-deploy-token.
 #                                  Its ID joins the service-token policy. Masked: the
 #                                  plan is public on PRs.
-#   TF_VAR_workers_subdomain       The account's workers.dev subdomain. The release
-#                                  check's Access app sits on the new version's preview
-#                                  address under it (ADR-035).
-# A failed lookup warns and leaves the value empty; the resources that need it are
+#   TF_VAR_workers_subdomain       The account's workers.dev subdomain, for the release
+#                                  check's Access app (ADR-035). Read only if this token
+#                                  has Workers Scripts Read; otherwise the default in
+#                                  infra/variables.tf stands (it is not a secret).
+# A failed token lookup warns and leaves the value empty; the resources that need it are
 # then left out of the plan rather than half-made.
 # Needs: CLOUDFLARE_API_TOKEN, TF_VAR_account_id, GITHUB_ENV.
 set -uo pipefail
@@ -31,16 +32,13 @@ echo "career-os-deploy-token found: $(jq 'length' <<<"$ids")"
 echo "TF_VAR_deploy_check_token_ids=$ids" >> "$GITHUB_ENV"
 
 sub=''
-if resp="$(get 'workers/subdomain')"; then
+if resp="$(get 'workers/subdomain' 2> /dev/null)"; then
   sub="$(jq -r '.result.subdomain // empty' <<<"$resp")"
+fi
+# Only a plain DNS label replaces the default.
+if [ -n "$sub" ] && [[ "$sub" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
+  echo "workers.dev subdomain read from Cloudflare: $sub"
+  echo "TF_VAR_workers_subdomain=$sub" >> "$GITHUB_ENV"
 else
-  echo "::warning::Could not read the workers.dev subdomain: this token needs Workers Scripts Read."
+  echo "workers.dev subdomain: using the default in infra/variables.tf (this token cannot read it)."
 fi
-# Only a plain DNS label goes into the plan.
-if [ -n "$sub" ] && ! [[ "$sub" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]]; then
-  echo "::warning::The workers.dev subdomain is not a plain name; leaving the release check's Access app out."
-  sub=''
-fi
-[ -n "$sub" ] && echo "::add-mask::$sub"
-echo "workers.dev subdomain found: $([ -n "$sub" ] && echo yes || echo no)"
-echo "TF_VAR_workers_subdomain=$sub" >> "$GITHUB_ENV"

@@ -253,10 +253,11 @@ jobs:
           echo "::add-mask::$aud"
           # The release check's Access app (ADR-035), in front of the "release" alias. Absent
           # until the Infra workflow has made it; the check before promotion then warns.
-          release_aud="$(curl -fsS -H "$auth" "$api/access/apps" | jq -r '.result[] | select(.name == "career-os-release") | .aud' || true)"
-          [ "$release_aud" = null ] && release_aud=''
+          release_app="$(curl -fsS -H "$auth" "$api/access/apps" | jq -c '[.result[] | select(.name == "career-os-release")] | first // {}' || echo '{}')"
+          release_aud="$(jq -r '.aud // empty' <<<"$release_app")"
           [ -n "$release_aud" ] && echo "::add-mask::$release_aud"
           echo "RELEASE_APP=$([ -n "$release_aud" ] && echo yes || echo no)" >> "$GITHUB_ENV"
+          echo "RELEASE_APP_DOMAIN=$(jq -r '.domain // empty' <<<"$release_app")" >> "$GITHUB_ENV"
           # Version URLs on, workers.dev off (versions upload does not apply preview_urls).
           curl -fsS -X POST -H "$auth" -H 'Content-Type: application/json' \
             --data '{"enabled":false,"previews_enabled":true}' "$api/workers/scripts/career-os/subdomain" > /dev/null
@@ -305,6 +306,7 @@ jobs:
           }
           [ -n "$RELEASE_URL" ] || skip "Wrangler gave no release address (Version URLs off?)."
           [ "$RELEASE_APP" = yes ] || skip "The release check's Access app is not there yet (the Infra workflow makes it)."
+          [ "${RELEASE_URL#https://}" = "$RELEASE_APP_DOMAIN" ] || skip "The release check's Access app covers ${RELEASE_APP_DOMAIN:-nothing}, not ${RELEASE_URL#https://} (has the workers.dev subdomain changed? infra/variables.tf)."
           [ -n "$HEALTH_ID" ] && [ -n "$HEALTH_SECRET" ] || skip "HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production."
           url="${RELEASE_URL}/healthz"
           # A plain name for the client, as Cloudflare asks of automation (Browser Integrity Check).
