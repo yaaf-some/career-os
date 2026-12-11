@@ -68,6 +68,8 @@ const STOP_WORDS: Record<NonNullable<ExtractionSummary['stoppedFor']>, string> =
   kill_switch: 'Stopped: model calls are switched off.',
   no_ai_binding: 'Stopped: the model is not connected, so only the plain signals were saved.',
   model_unavailable: 'Stopped: the model did not answer. Those postings wait for a later run.',
+  allowance_used_up: 'Stopped: the account’s free AI allowance for today is used up. The next try is in an hour.',
+  backoff: 'Waiting: the last model calls got no answer, so the next try is in half an hour.',
 };
 
 /** The result of one extraction batch, one plain sentence each. */

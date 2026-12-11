@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeClient } from '../api-helpers';
 import { FakeD1 } from '../d1';
-import { EXTRACT_MODEL, type AiBinding } from '../../src/extract/ai';
+import { EXTRACT_MODEL, errorCodeOf, type AiBinding } from '../../src/extract/ai';
 import type { Env } from '../../src/env';
 import { REQUIREMENTS_TASK } from '../../src/extract/requirements';
-import { DAILY_NEURON_CAP, DAILY_TOKEN_CAP, MAX_AI_CALLS_PER_RUN, runExtraction } from '../../src/extract/run';
+import {
+  ALLOWANCE_RETRY_MINUTES,
+  BACKOFF_MINUTES,
+  DAILY_NEURON_CAP,
+  DAILY_TOKEN_CAP,
+  MAX_AI_CALLS_PER_RUN,
+  runExtraction,
+} from '../../src/extract/run';
 import { CUSTOMER_POSTING, INJECTED_POSTING, PLATFORM_POSTING } from './fixtures';
 
 type Reply = unknown;
@@ -228,10 +235,20 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     const statuses = (await d1.prepare('SELECT status FROM extraction_runs ORDER BY job_id').all()).results;
     expect(statuses).toEqual([{ status: 'signals' }, { status: 'signals' }]);
 
-    // Later the model answers: both postings are picked again and finish.
+    // Two refusals in a row: the next run within half an hour does not ask at all.
     const up = fakeAi([ok([]), ok([])]);
     const later = { ...env, AI: up.binding } as typeof env;
-    expect(await runExtraction(later)).toMatchObject({ processed: 2, failed: 0, stoppedFor: null });
+    expect(await runExtraction(later)).toMatchObject({ processed: 2, aiCalls: 0, stoppedFor: 'backoff' });
+    expect(up.calls).toHaveLength(0);
+
+    // After the wait the model answers: both postings are picked again and finish.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + (BACKOFF_MINUTES + 1) * 60_000);
+      expect(await runExtraction(later)).toMatchObject({ processed: 2, failed: 0, stoppedFor: null });
+    } finally {
+      vi.useRealTimers();
+    }
     const done = (await d1.prepare('SELECT status FROM extraction_runs ORDER BY job_id').all()).results;
     expect(done).toEqual([{ status: 'complete' }, { status: 'complete' }]);
   });
@@ -242,8 +259,74 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ failed: 0, aiCalls: 2 });
-    const audit = (await d1.prepare('SELECT ok FROM ai_audit ORDER BY rowid').all()).results as { ok: number }[];
-    expect(audit.map((a) => a.ok)).toEqual([0, 1]);
+    const audit = (await d1.prepare('SELECT ok, error_code, input_tokens FROM ai_audit ORDER BY rowid').all()).results;
+    // The refused call keeps no text, only "unknown", and counts no tokens: nothing was read.
+    expect(audit).toEqual([
+      { ok: 0, error_code: 'unknown', input_tokens: 0 },
+      expect.objectContaining({ ok: 1, error_code: null }),
+    ]);
+  });
+});
+
+describe('refusals and the free allowance (2026-12-11)', () => {
+  const usedUp = () => new Error('4006: you have used up your daily free allocation of 10,000 neurons; prompt: secret');
+
+  it('keeps only the numeric code of a refusal', () => {
+    expect(errorCodeOf(usedUp())).toBe('4006');
+    expect(errorCodeOf(new Error('InferenceUpstreamError: 5028: model busy'))).toBe('5028');
+    expect(errorCodeOf({ code: 3040 })).toBe('3040');
+    expect(errorCodeOf(new Error('the prompt mentioned 2026 and 4006'))).toBe('unknown');
+    expect(errorCodeOf('4006')).toBe('unknown');
+  });
+
+  it('stops at the first 4006 without a retry, and waits an hour before asking again', async () => {
+    const ai = fakeAi([usedUp(), usedUp()]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await insertJob(d1, 'p2', 'Platform Engineer', PLATFORM_POSTING, '2026-12-02T00:00:00.000Z');
+
+    expect(await runExtraction(env)).toMatchObject({ processed: 2, aiCalls: 1, failed: 0, stoppedFor: 'allowance_used_up' });
+    expect(await one(d1, 'SELECT error_code, input_tokens, output_tokens FROM ai_audit')).toEqual({
+      error_code: '4006',
+      input_tokens: 0,
+      output_tokens: 0,
+    });
+    // Refused calls are not billed, so they no longer fill the daily token ceiling.
+    expect(await one(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_tokens'")).toEqual({ value: 0 });
+    const statuses = (await d1.prepare('SELECT status FROM extraction_runs ORDER BY job_id').all()).results;
+    expect(statuses).toEqual([{ status: 'signals' }, { status: 'signals' }]);
+
+    expect(await runExtraction(env)).toMatchObject({ aiCalls: 0, stoppedFor: 'allowance_used_up' });
+    expect(ai.calls).toHaveLength(1);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + (ALLOWANCE_RETRY_MINUTES + 1) * 60_000);
+      expect(await runExtraction(env)).toMatchObject({ aiCalls: 1, stoppedFor: 'allowance_used_up' });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(ai.calls).toHaveLength(2);
+  });
+
+  it("counts the account's Neurons against the cap when the meter has read them", async () => {
+    const ai = fakeAi();
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', 100)").bind(today()).run();
+    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'account.workers_ai_neurons', ?)").bind(today(), DAILY_NEURON_CAP).run();
+    expect(await runExtraction(env)).toMatchObject({ aiCalls: 0, stoppedFor: 'budget' });
+    expect(ai.calls).toHaveLength(0);
+  });
+
+  it('a malformed answer is not a refusal and starts no back-off', async () => {
+    const ai = fakeAi([{ response: 'not json' }, { response: 'not json' }, ok([])]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await insertJob(d1, 'p2', 'Platform Engineer', PLATFORM_POSTING, '2026-12-02T00:00:00.000Z');
+    expect(await runExtraction(env)).toMatchObject({ failed: 1, aiCalls: 3, stoppedFor: null });
+    const codes = (await d1.prepare('SELECT error_code FROM ai_audit').all()).results;
+    expect(codes).toEqual([{ error_code: null }, { error_code: null }, { error_code: null }]);
   });
 });
 

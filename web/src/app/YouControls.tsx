@@ -216,9 +216,15 @@ function UsageToday() {
 
 function UsageRows({ usage }: { usage: Usage }) {
   const counted = countedRows(usage);
+  const paused = usage.freePlan.filter((m) => usage.pausedFor?.includes(m.key)).map((m) => m.label.toLowerCase());
   return (
     <>
       <h4 className="yc-sub">Free plan</h4>
+      {paused.length > 0 && (
+        <p className="yc-s" role="status">
+          New scans are paused until midnight UTC: {paused.join(' and ')} passed 80% of the free plan.
+        </p>
+      )}
       <ul className="yc-rows">
         {usage.freePlan.map((m) => (
           <li key={m.key} className="yc-row">
