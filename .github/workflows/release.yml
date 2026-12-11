@@ -6,6 +6,9 @@ name: Release
 #    and Deploy runs only after the apply succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
 #  - workflow_dispatch does the full release (Infra, then Deploy).
+#  - A release whose change touches a high-risk path outside infra/ (.github/risk-paths)
+#    waits for the owner in the production-approval environment before Deploy; so does
+#    every manual release (docs/runbooks/change-control.md).
 # Called workflows are used instead of workflow_run: a workflow_run trigger would
 # have to check the other workflow's conclusion and must not check out untrusted code.
 # If the owner rejects the apply, Infra fails and Deploy is skipped; run the Deploy
@@ -30,6 +33,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       infra: ${{ steps.diff.outputs.infra }}
+      risk: ${{ steps.risk.outputs.risk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -51,6 +55,23 @@ jobs:
           else
             echo "infra=true" >> "$GITHUB_OUTPUT"
           fi
+      - id: risk
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # The release's risk tier, from main's own classifier. infra/ is left out here
+          # because its apply already waits for the owner in infra-apply. A manual run, or a
+          # push whose parent cannot be read, is treated as high.
+          set -euo pipefail
+          if [ "$EVENT" != "push" ] || ! git rev-parse --verify HEAD^ > /dev/null 2>&1; then
+            echo "risk=high" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only HEAD^ HEAD -- . ':(exclude)infra/' > "$RUNNER_TEMP/paths"
+          bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
+          tier="$(sed -n 1p "$RUNNER_TEMP/tier")"
+          echo "risk=$tier" >> "$GITHUB_OUTPUT"
+          echo "Release risk: $tier" >> "$GITHUB_STEP_SUMMARY"
 
   infra:
     name: Infra
@@ -65,6 +86,8 @@ jobs:
     # Run when Infra succeeded or was skipped; never when it failed or was cancelled.
     if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
     uses: ./.github/workflows/deploy.yml
+    with:
+      require_approval: ${{ needs.changes.outputs.risk == 'high' }}
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
 
   conformance:
