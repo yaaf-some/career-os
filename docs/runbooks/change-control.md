@@ -1,0 +1,60 @@
+# Change control: risk tiers, the Risk Gate and the production approval
+
+Status: UNVERIFIED (written 2026-12-11; no drill captured yet).
+
+**When:** setting up the gate once, approving a high-risk PR or release, changing what counts as high risk.
+
+## How it works
+
+Every PR is sorted into a tier by the files it touches. The list is `.github/risk-paths`; the classifier is `.github/scripts/risk-tier.sh`, and both are read from `main`, never from the PR, so a PR cannot lower its own tier.
+
+| Tier | What it covers | Who may merge | Before Deploy |
+|---|---|---|---|
+| low | `web/`, `docs/` (not `docs/trust.md`), Worker tests, markdown | an agent, once CI Gate is green | nothing extra |
+| medium | the rest of `worker/`, `widget/`, anything not listed | an agent, once CI Gate is green | nothing extra |
+| high | access, env, CSP, CSRF and app wiring in the Worker, the posting guard, migrations, `wrangler.jsonc`, dependencies, `.github/`, `infra/`, `.claude/`, every `AGENTS.md`, `CLAUDE.md`, `docs/trust.md` | the owner only | the owner approves `production-approval` |
+
+Four layers enforce it, and none of them depends on an agent behaving (the agent threat model in `docs/trust.md` says what each is trusted for):
+
+1. **Risk Gate** (`.github/workflows/risk.yml`) labels the PR `risk:low`, `risk:medium` or `risk:high`. For high, the check stays red until the owner's latest review approves the PR's latest commit.
+2. **The ruleset** on `main` (`.github/rulesets/main.json`) requires `CI Gate` and `Risk Gate`, squash merges only, no deletion or force-push.
+3. **production-approval.** Release works out the tier of what it ships (outside `infra/`, which already waits in `infra-apply`). A high release, and every manual run of Release or Deploy, waits for the owner in the `production-approval` environment. That job checks that the environment really has a required reviewer and refuses to deploy if not, because GitHub creates a named environment with no protection on first use.
+4. **CODEOWNERS** lists the high paths on their own, so GitHub asks the owner to review them.
+
+## Setup (owner, once)
+
+Preconditions: you are signed in to GitHub as the repository owner, in a terminal with `gh`.
+
+1. Apply the ruleset:
+   ```
+   gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
+   ```
+   If a ruleset or branch protection for `main` already exists, compare it first (`gh api repos/{owner}/{repo}/rulesets`) and keep whichever rule is stricter.
+2. Create the approval environment with yourself as required reviewer. In the browser: Settings → Environments → New environment → `production-approval` → Required reviewers: you → leave "Prevent self-review" off (you are the only reviewer) → Deployment branches: Selected, `main`. It holds no secrets.
+3. Create the three labels once, so the first PR does not create them with default colours: `risk:low`, `risk:medium`, `risk:high`.
+
+**Verify:** open a PR that touches only `docs/`: Risk Gate passes with `risk:low`. Open one that touches `worker/src/csrf.ts`: Risk Gate fails with "waiting for … to approve". Run Deploy by hand: it stops at "Owner approval" until you approve.
+
+**Rollback:** delete the ruleset (`gh api -X DELETE repos/{owner}/{repo}/rulesets/<id>`) and the environment. Release then deploys without the approval step only after you also revert the workflow change, because the approval job fails closed without a reviewer.
+
+## Approving a high-risk PR
+
+Read the "High-risk paths in this PR" list in the Risk Gate summary, review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. A push after your approval needs a new approval (the check compares the approved commit with the PR's head).
+
+### Owner-authored high-risk PRs
+
+Claude sessions open PRs under the owner's own GitHub account, and GitHub does not let anyone approve their own PR. Until agents have their own GitHub identity (below), a high-risk PR an agent opens cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard asks before any merge call (`.claude/hooks/guard.sh`).
+
+This is the honest limit of the setup today: an agent that ignored its rules and acted with the owner's token could also bypass. The production-approval step still stops a high-risk change at deploy, and a separate agent identity closes the gap.
+
+### Giving agents their own identity (next step)
+
+Make agents commit and open PRs as a separate GitHub identity (a GitHub App or a machine user with write access and no admin). Then: the owner can approve their high-risk PRs normally, the ruleset's bypass list (repository admin only) excludes them, and the merge history shows which changes a human made. Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner.
+
+## Approving a release
+
+Actions → the Release run → "Owner approval (high-risk release)" → Review deployments → approve. The run summary's "Release risk" line says why it asked. Approve only what you meant to ship; reject to stop Deploy (Release then ends, and you re-run it when ready).
+
+## Changing what counts as high risk
+
+Edit `.github/risk-paths` (itself high risk) and add a case to `.github/scripts/risk-tier.test.sh`. Keep CODEOWNERS and the agent guard's list in step; all three read the same intent.
