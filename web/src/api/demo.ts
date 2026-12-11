@@ -66,8 +66,12 @@ export const DEMO_TODAY: Today = {
   openingsTotal: 4,
 };
 
+/** Days ago each demo job arrived, spread over seven weeks so the Sky's tide almanac has a history. */
+const ARRIVED: Record<string, number> = { 'd-1': -1, 'd-2': -2, 'd-3': -3, 'd-4': -0.5, 'd-5': -12, 'd-6': -20, 'd-7': -26, 'd-8': -33, 'd-9': -40, 'd-10': -47 };
+
 const job = (o: Opening, triageStatus: Job['triageStatus'], stage: Job['stage'] = null): Job => ({
   ...o,
+  createdAt: o.id in ARRIVED ? at(ARRIVED[o.id]) : o.createdAt,
   workplaceType: null,
   source: 'manual',
   triageStatus,

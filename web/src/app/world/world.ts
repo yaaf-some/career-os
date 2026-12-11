@@ -5,7 +5,8 @@ import type { Application, FactList, Job, JobFit, SourceList, StripItem, Templat
  * Everything here is pure so it can be tested; nothing is shown that the API did not return.
  *
  * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
- * the Shore, the Surface, Out at sea and the Horizon sit in a row; the Shallows sit under the Surface.
+ * the Shore, the Surface, Out at sea and the Horizon sit in a row; the Sky sits over the Surface
+ * and the Shallows under it.
  */
 export const W = 390;
 export const H = 844;
@@ -17,8 +18,9 @@ export const WATER = 384;
 export const LINE = 65;
 export const SHALLOW = 50;
 
-export type Place = 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows';
+export type Place = 'sky' | 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows';
 export const STOPS: Record<Place, { x: number; y: number }> = {
+  sky: { x: 2 * W, y: -H },
   port: { x: 0, y: 0 },
   shore: { x: W, y: 0 },
   surface: { x: 2 * W, y: 0 },
@@ -30,7 +32,20 @@ export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon']
 export const ROW = ROW_NAMES.map((p) => STOPS[p].x);
 /** How far the row runs, from the Port to its last place. */
 export const ROW_END = ROW[ROW.length - 1];
-export const PLACE_NAMES: Record<Place, string> = { port: 'Port', shore: 'Shore', surface: 'Surface', sea: 'Out at sea', horizon: 'Horizon', shallows: 'Shallows' };
+/** The column through the Surface, from the Sky down. */
+export const COLUMN_NAMES: Place[] = ['sky', 'surface', 'shallows'];
+export const COLUMN = COLUMN_NAMES.map((p) => STOPS[p].y);
+export const COLUMN_TOP = COLUMN[0];
+export const COLUMN_END = COLUMN[COLUMN.length - 1];
+export const PLACE_NAMES: Record<Place, string> = {
+  sky: 'Sky',
+  port: 'Port',
+  shore: 'Shore',
+  surface: 'Surface',
+  sea: 'Out at sea',
+  horizon: 'Horizon',
+  shallows: 'Shallows',
+};
 
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
 export type Light = 'auto' | Time;
@@ -216,6 +231,44 @@ export function waitUntil(now: Date): string {
   return new Date(now.getTime() + WAIT_DAYS * DAY).toISOString();
 }
 
+/** The Sky's almanac: this many weeks of new postings, oldest first. */
+export const TIDE_WEEKS = 8;
+
+export interface Tide {
+  /** New postings in each of the last eight weeks (seven days each, ending now), oldest first. */
+  weeks: number[];
+  /** The average of the earlier weeks, from the first that brought any; null before there is one. */
+  usual: number | null;
+  /** Postings not read yet that wait on you: the mist. */
+  mist: number;
+  /** True when the app loaded only part of the jobs, so the counts are at least these. */
+  partial: boolean;
+}
+
+/** The market's weather, from the jobs the API returned: how many postings arrived each week. */
+export function tideOf(jobs: readonly Job[], total: number, now: Date): Tide {
+  const t = now.getTime();
+  const weeks = Array.from({ length: TIDE_WEEKS }, () => 0);
+  for (const j of jobs) {
+    const age = t - Date.parse(j.createdAt);
+    if (!(age >= 0)) continue;
+    const k = Math.floor(age / (7 * DAY));
+    if (k < TIDE_WEEKS) weeks[TIDE_WEEKS - 1 - k] += 1;
+  }
+  const first = weeks.findIndex((n) => n > 0);
+  const earlier = first >= 0 && first < TIDE_WEEKS - 1 ? weeks.slice(first, TIDE_WEEKS - 1) : [];
+  const usual = earlier.length ? Math.max(1, Math.round(earlier.reduce((a, b) => a + b, 0) / earlier.length)) : null;
+  const mist = jobs.filter((j) => j.matchScore === null && j.triageStatus === 'pending_triage' && j.archivedAt === null).length;
+  return { weeks, usual, mist, partial: total > jobs.length };
+}
+
+/** How this week compares with a usual one: a fifth either way is still usual. */
+export function tideWord(week: number, usual: number): 'low' | 'high' | 'usual' {
+  if (week < usual * 0.8) return 'low';
+  if (week > usual * 1.2) return 'high';
+  return 'usual';
+}
+
 /** How long a bottle has drifted, in words: today, days, then weeks. */
 export function driftLabel(days: number): string {
   if (days < 1) return 'Today';
@@ -311,6 +364,9 @@ export interface HeadInput {
   /** The Horizon: how many reached the edge, and how long the oldest has been quiet. */
   edge: number;
   edgeDays: number;
+  /** The Sky: new postings this week, and what a usual week brings (null before there is history). */
+  tideWeek: number;
+  tideUsual: number | null;
   loading: boolean;
 }
 
@@ -318,6 +374,13 @@ export interface HeadInput {
 export function headFor(place: Place, d: HeadInput): { title: string; sub: string } {
   if (d.loading) return { title: 'Reading the water', sub: 'Your jobs are on their way' };
   switch (place) {
+    case 'sky': {
+      const n = plural(d.tideWeek, 'new posting', 'new postings');
+      if (d.tideUsual === null) return { title: `${n} this week`, sub: 'A few more weeks will show what is usual' };
+      const word = tideWord(d.tideWeek, d.tideUsual);
+      const title = word === 'low' ? 'Low tide this week' : word === 'high' ? 'High tide this week' : 'A usual tide this week';
+      return { title, sub: `${n}. A usual week brings about ${d.tideUsual}.` };
+    }
     case 'port':
       return { title: 'Your gear', sub: 'Tap a building to see or change it' };
     case 'shore':

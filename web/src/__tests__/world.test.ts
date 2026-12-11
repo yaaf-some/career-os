@@ -15,6 +15,8 @@ import {
   shallowJobs,
   shoreCounts,
   stoneOf,
+  tideOf,
+  tideWord,
   waitUntil,
   type HeadInput,
 } from '../app/world/world';
@@ -158,6 +160,43 @@ describe('out at sea', () => {
   });
 });
 
+describe('the sky', () => {
+  const now = new Date('2026-12-11T12:00:00Z');
+  const arrived = (id: string, daysAgo: number, more: Partial<Job> = {}) =>
+    job(id, 70, { createdAt: new Date(now.getTime() - daysAgo * 86_400_000).toISOString(), ...more });
+
+  it('counts new postings a week at a time, oldest first, and the usual week from the first that brought any', () => {
+    const jobs = [arrived('a', 0.5), arrived('b', 3), arrived('c', 8), arrived('d', 9), arrived('e', 30), arrived('f', 70), arrived('g', -1)];
+    const tide = tideOf(jobs, jobs.length, now);
+    expect(tide.weeks).toEqual([0, 0, 0, 1, 0, 0, 2, 2]);
+    // From the first week that brought any, up to last week: (1 + 0 + 0 + 2) / 4, rounded.
+    expect(tide.usual).toBe(1);
+    expect(tide.partial).toBe(false);
+    expect(tideOf(jobs, 600, now).partial).toBe(true);
+    expect(tideOf([arrived('a', 1)], 1, now).usual).toBeNull();
+    expect(tideOf([], 0, now)).toEqual({ weeks: [0, 0, 0, 0, 0, 0, 0, 0], usual: null, mist: 0, partial: false });
+  });
+
+  it('counts the mist: postings not read yet that still wait on you', () => {
+    const jobs = [
+      job('a', null),
+      job('b', null),
+      job('c', null, { triageStatus: 'skipped' }),
+      job('d', null, { archivedAt: '2026-12-01T00:00:00Z' }),
+      job('e', 0),
+      job('f', 72),
+    ].map((j) => ({ ...j, createdAt: '2026-12-10T00:00:00Z' }));
+    expect(tideOf(jobs, jobs.length, now).mist).toBe(2);
+  });
+
+  it('calls a week low or high only a fifth away from usual', () => {
+    expect(tideWord(34, 52)).toBe('low');
+    expect(tideWord(45, 52)).toBe('usual');
+    expect(tideWord(60, 52)).toBe('usual');
+    expect(tideWord(70, 52)).toBe('high');
+  });
+});
+
 describe('the ice house', () => {
   it('fills five blocks from the share left', () => {
     expect(iceBlocks(1)).toEqual([1, 1, 1, 1, 1]);
@@ -179,6 +218,8 @@ describe('the heading', () => {
     nudges: 1,
     edge: 1,
     edgeDays: 33,
+    tideWeek: 34,
+    tideUsual: 52,
     loading: false,
   };
 
@@ -194,6 +235,12 @@ describe('the heading', () => {
     expect(headFor('horizon', base)).toEqual({ title: '4 weeks quiet', sub: 'One bottle reached the edge' });
     expect(headFor('horizon', { ...base, edge: 3 }).sub).toBe('3 bottles reached the edge');
     expect(headFor('horizon', { ...base, edge: 0 }).title).toBe('Nothing at the edge');
+    expect(headFor('sky', base)).toEqual({ title: 'Low tide this week', sub: '34 new postings. A usual week brings about 52.' });
+    expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: 1 }).title).toBe('A usual tide this week');
+    expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: null })).toEqual({
+      title: '1 new posting this week',
+      sub: 'A few more weeks will show what is usual',
+    });
   });
 
   it('points to an unread bottle and waits while loading', () => {

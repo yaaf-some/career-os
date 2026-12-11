@@ -135,6 +135,22 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('up in the sky, the tide almanac and the mist read clearly', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowUp');
+    await expect(place).toHaveText('Sky');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('High tide this week');
+    await expect(page.getByText('1 in the mist')).toBeVisible();
+    await expect(page.getByRole('img', { name: /^New postings each week/ })).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Surface ⌄' }).click();
+    await expect(place).toHaveText('Surface');
+  });
+
   test('at the horizon, a bottle quiet for four weeks asks to keep waiting or let go', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');
