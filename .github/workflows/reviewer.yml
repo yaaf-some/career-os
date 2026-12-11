@@ -1,0 +1,129 @@
+name: Reviewer agent
+
+# A written second opinion on high-risk PRs (docs/runbooks/reviewer-agent.md). Off until
+# the owner sets the repository variable REVIEWER_ENABLED to "true", the variable
+# REVIEWER_MODEL, and the secret REVIEWER_ANTHROPIC_API_KEY, because each review is a paid
+# model call.
+#
+# Why pull_request_target: it runs this file as it is on main, never a PR's copy, so a PR
+# cannot change what runs with the API key. Nothing from the PR is checked out or run. The
+# diff is fetched through the API and sent to the model as text, and the model has no
+# tools. The only thing written back is one COMMENT review, which never counts as an
+# approval. The classifier and the trust model are read from main too.
+
+on:  # zizmor: ignore[dangerous-triggers] -- reviewed above: no PR code is checked out or run
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reviewer-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: Reviewer agent
+    # Off unless the owner turned it on. Then: ready PRs on every push, or any PR when the
+    # owner adds the review:agent label (a re-run on demand, drafts included).
+    if: >-
+      vars.REVIEWER_ENABLED == 'true' &&
+      (
+        (github.event.action != 'labeled' && !github.event.pull_request.draft) ||
+        (github.event.action == 'labeled' && github.event.label.name == 'review:agent')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write  # the one COMMENT review
+    steps:
+      - name: Check out main (the classifier and the trust model)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Classify, review, post
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ACTION: ${{ github.event.action }}
+          ANTHROPIC_API_KEY: ${{ secrets.REVIEWER_ANTHROPIC_API_KEY }}
+          REVIEWER_MODEL: ${{ vars.REVIEWER_MODEL }}
+          REVIEWER_EFFORT: ${{ vars.REVIEWER_EFFORT || 'medium' }}
+        run: |
+          set -euo pipefail
+          summary() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
+
+          if [ -z "${ANTHROPIC_API_KEY:-}" ] || [ -z "${REVIEWER_MODEL:-}" ]; then
+            summary "Reviewer agent: REVIEWER_MODEL or REVIEWER_ANTHROPIC_API_KEY is not set, so nothing was reviewed."
+            exit 0
+          fi
+          if [ ! -f .github/scripts/risk-tier.sh ] || [ ! -f .github/scripts/review-agent.sh ]; then
+            summary "Reviewer agent: the classifier is not on main yet, so nothing was reviewed."
+            exit 0
+          fi
+
+          # Every changed path, both sides of a rename (as in Risk Gate).
+          : > "$RUNNER_TEMP/paths"
+          page=1
+          while :; do
+            batch="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" \
+              --jq '.[] | .filename, (.previous_filename // empty)')"
+            [ -z "$batch" ] && break
+            printf '%s\n' "$batch" >> "$RUNNER_TEMP/paths"
+            page=$((page + 1))
+            [ "$page" -gt 30 ] && break
+          done
+          bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
+          tier="$(head -n 1 "$RUNNER_TEMP/tier")"
+          tail -n +2 "$RUNNER_TEMP/tier" > "$RUNNER_TEMP/high"
+          if [ "$tier" != high ] && [ "$ACTION" != labeled ]; then
+            summary "Reviewer agent: this PR is $tier risk; reviews run on high-risk PRs only."
+            exit 0
+          fi
+
+          # One review per commit.
+          marker="<!-- reviewer-agent:$HEAD_SHA -->"
+          if gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq '.[].body // ""' | grep -qF "$marker"; then
+            summary "Reviewer agent: commit ${HEAD_SHA:0:12} already has a review."
+            exit 0
+          fi
+
+          # The diff, as text. GitHub refuses diffs that are very large; then nothing is sent.
+          if ! gh api -H "Accept: application/vnd.github.diff" "repos/$REPO/pulls/$PR" > "$RUNNER_TEMP/diff" 2> /dev/null; then
+            summary "Reviewer agent: GitHub would not return this PR's diff (it may be too large), so nothing was reviewed."
+            exit 0
+          fi
+          if ! bash .github/scripts/review-agent.sh request "$RUNNER_TEMP/diff" docs/trust.md .github/risk-paths "$RUNNER_TEMP/high" > "$RUNNER_TEMP/request.json" 2> "$RUNNER_TEMP/why"; then
+            summary "Reviewer agent: nothing was reviewed ($(head -c 200 "$RUNNER_TEMP/why"))."
+            exit 0
+          fi
+
+          # The key goes in a header file, never on the command line.
+          umask 077
+          printf 'x-api-key: %s\n' "$ANTHROPIC_API_KEY" > "$RUNNER_TEMP/auth"
+          status="$(curl -sS --max-time 300 -o "$RUNNER_TEMP/response.json" -w '%{http_code}' \
+            https://api.anthropic.com/v1/messages \
+            -H "@$RUNNER_TEMP/auth" \
+            -H "content-type: application/json" \
+            -H "anthropic-version: 2026-10-21" \
+            --data-binary "@$RUNNER_TEMP/request.json")"
+          rm -f "$RUNNER_TEMP/auth"
+          if [ "$status" != 200 ]; then
+            echo "::warning::The model API answered HTTP $status; no review was posted."
+            summary "Reviewer agent: the model API answered HTTP $status ($(jq -r '.error.type // "unknown"' "$RUNNER_TEMP/response.json" 2> /dev/null || echo unknown)); no review was posted."
+            exit 0
+          fi
+
+          bash .github/scripts/review-agent.sh render "$RUNNER_TEMP/response.json" "$HEAD_SHA" > "$RUNNER_TEMP/review.md"
+          jq -n --rawfile body "$RUNNER_TEMP/review.md" --arg sha "$HEAD_SHA" \
+            '{body: $body, event: "COMMENT", commit_id: $sha}' > "$RUNNER_TEMP/review.json"
+          gh api -X POST "repos/$REPO/pulls/$PR/reviews" --input "$RUNNER_TEMP/review.json" > /dev/null
+
+          tokens="$(jq -r '"\(.usage.input_tokens // 0) in, \(.usage.output_tokens // 0) out"' "$RUNNER_TEMP/response.json")"
+          summary "Reviewer agent: posted a review of ${HEAD_SHA:0:12} ($tokens tokens)."
