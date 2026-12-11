@@ -15,9 +15,9 @@ expect_pr() {
   got="$(printf '%s' "$json" | bash "$script" pr "$sha" 2> /dev/null)"
   rc=$?
   if [ -z "$want" ]; then
-    [ "$rc" -ne 0 ] && ok "$name" || bad "$name (expected refusal, got '$got')"
+    if [ "$rc" -ne 0 ]; then ok "$name"; else bad "$name (expected refusal, got '$got')"; fi
   else
-    [ "$rc" -eq 0 ] && [ "$got" = "$want" ] && ok "$name" || bad "$name (expected '$want', got '$got' rc=$rc)"
+    if [ "$rc" -eq 0 ] && [ "$got" = "$want" ]; then ok "$name"; else bad "$name (expected '$want', got '$got' rc=$rc)"; fi
   fi
 }
 
@@ -25,7 +25,7 @@ expect_pr() {
 expect_approved() {
   local name="$1" want="$2" owner="$3" head="$4" json="$5" got
   if printf '%s' "$json" | bash "$script" approved "$owner" "$head" 2> /dev/null; then got=yes; else got=no; fi
-  [ "$got" = "$want" ] && ok "$name" || bad "$name (expected $want, got $got)"
+  if [ "$got" = "$want" ]; then ok "$name"; else bad "$name (expected $want, got $got)"; fi
 }
 
 merged='[{"number":350,"merged_at":"2026-12-11T14:03:00Z","base":{"ref":"main"},"merge_commit_sha":"m1","head":{"sha":"h1"}}]'
