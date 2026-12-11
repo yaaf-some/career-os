@@ -13,7 +13,7 @@
 # Needs: CLOUDFLARE_API_TOKEN, TF_VAR_account_id, GITHUB_ENV.
 set -uo pipefail
 
-api="https://api.cloudflare.com/client/v4/accounts/${TF_VAR_account_id}"
+api="https://api.cloudflare.com/client/v4/accounts/${TF_VAR_account_id:?}"
 get() { curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$api/$1"; }
 
 ids='[]'
