@@ -286,10 +286,12 @@ describe('refusals and the free allowance (2026-12-11)', () => {
     await insertJob(d1, 'p2', 'Platform Engineer', PLATFORM_POSTING, '2026-12-02T00:00:00.000Z');
 
     expect(await runExtraction(env)).toMatchObject({ processed: 2, aiCalls: 1, failed: 0, stoppedFor: 'allowance_used_up' });
-    expect(await one(d1, 'SELECT error_code, input_tokens, output_tokens FROM ai_audit')).toEqual({
+    expect(await one(d1, 'SELECT error_code, input_tokens, output_tokens, neurons FROM ai_audit')).toEqual({
       error_code: '4006',
       input_tokens: 0,
       output_tokens: 0,
+      // Not reported, so unknown: never a 0 that would make the call look free.
+      neurons: null,
     });
     // Refused calls are not billed, so they no longer fill the daily token ceiling.
     expect(await one(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_tokens'")).toEqual({ value: 0 });
@@ -485,6 +487,8 @@ describe('reading with a reasoning model', () => {
     expect(input.reasoning_effort).toBe('low');
     expect(input.max_tokens).toBeGreaterThanOrEqual(2000);
     expect(await one(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_neurons'")).toEqual({ value: 112 });
+    // The call's own row keeps its Neurons too, for the cost per posting (src/usage/costs.ts).
+    expect(await one(d1, 'SELECT neurons FROM ai_audit')).toEqual({ neurons: 112 });
   });
 
   it('stops at the daily Neuron cap', async () => {

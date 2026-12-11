@@ -1,4 +1,4 @@
-import type { ExtractionSummary, ProviderPolicy, ScanResult, Source, Usage } from '@/api/api';
+import type { ExtractionCost, ExtractionSummary, ProviderPolicy, ScanResult, Source, Usage } from '@/api/api';
 
 /** Provider names as the owner reads them. Unknown ones show as they are. */
 const PROVIDER_NAMES: Record<string, string> = {
@@ -112,6 +112,24 @@ export function capShare(used: number, cap: number | null): number | null {
 }
 
 export const countWords = (n: number): string => n.toLocaleString('en-GB');
+
+/** Micro-dollars as dollars: cents when it is a cent or more, else four decimals so a small cost never reads as $0.00. */
+export function dollars(microUsd: number): string {
+  if (microUsd === 0) return '$0';
+  const usd = microUsd / 1_000_000;
+  return `$${usd.toFixed(usd >= 0.01 ? 2 : 4)}`;
+}
+
+/** The cost row's words: what the last 7 days of extraction would cost at list price, and per posting. */
+export function extractionCostWords(cost: ExtractionCost): string {
+  const total = `${countWords(cost.neurons)} Neurons in 7 days, ${dollars(cost.shadowMicroUsd)} at list price`;
+  const each =
+    cost.perOutcomeMicroUsd === null
+      ? 'no postings read yet'
+      : `${countWords(cost.outcomes)} ${plural(cost.outcomes, 'posting', 'postings')} read, about ${dollars(cost.perOutcomeMicroUsd)} each`;
+  const refused = cost.refused > 0 ? ` ${countWords(cost.refused)} ${plural(cost.refused, 'call was', 'calls were')} refused.` : '';
+  return `${total}; ${each}. Not charged on the free plan.${refused}`;
+}
 
 /** The usage panel's counted rows: only what the Worker counts today. */
 export function countedRows(usage: Usage) {

@@ -23,6 +23,7 @@ Career-OS is built to cost nothing. On the free plan, a day past an allowance is
 - Pages, the API and inbound mail keep working while the background work waits.
 - A refused model call keeps only its numeric code (`ai_audit.error_code`), never the message. After a 4006 the run asks again at most once an hour; after two other refusals in a row it waits 30 minutes. Before this, each 15-minute tick asked twice and was refused twice, all day.
 - Refused calls count no tokens: they were not billed. (Their estimated tokens used to fill the daily token ceiling.)
+- What the model work would cost at list price, and per posting read, is under You → Usage → "Model cost". Every service, its allowance and what would start a charge is in `docs/costs.md`.
 
 ## When
 

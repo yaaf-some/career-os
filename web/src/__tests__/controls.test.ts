@@ -1,7 +1,7 @@
 /** The plain-word rules behind You's controls: when scans are on, what a summary says, and the usage caps. */
 import { describe, expect, it } from 'vitest';
 import type { ExtractionSummary, ProviderPolicy, Source, Usage } from '@/api/api';
-import { capShare, countedRows, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from '@/app/controls';
+import { capShare, countedRows, dollars, extractionCostWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from '@/app/controls';
 
 const policy = (over: Partial<ProviderPolicy> = {}): ProviderPolicy => ({ provider: 'lever', enabled: false, terms_status: 'unclear', ...over });
 
@@ -148,6 +148,17 @@ describe('usage', () => {
       ['Reddit', null],
     ]);
     expect(rows).toMatchObject({ rowsWritten: 9, aiCalls: 1, aiTokens: 42 });
+  });
+
+  it('words the cost at list price, per posting, and never rounds a small cost to $0.00', () => {
+    const cost = { from: '2026-12-05', to: '2026-12-11', calls: 5, refused: 2, unreported: 0, neurons: 1000, outcomes: 2, shadowMicroUsd: 11000, perOutcomeMicroUsd: 5500 };
+    expect(extractionCostWords(cost)).toBe(
+      '1,000 Neurons in 7 days, $0.01 at list price; 2 postings read, about $0.0055 each. Not charged on the free plan. 2 calls were refused.',
+    );
+    expect(extractionCostWords({ ...cost, refused: 0, outcomes: 0, perOutcomeMicroUsd: null, neurons: 0, shadowMicroUsd: 0 })).toBe(
+      '0 Neurons in 7 days, $0 at list price; no postings read yet. Not charged on the free plan.',
+    );
+    expect(dollars(206_305)).toBe('$0.21');
   });
 
   it('names known providers and passes unknown ones through', () => {
