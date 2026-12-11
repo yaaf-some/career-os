@@ -89,12 +89,12 @@ export function Deep({ weights, total, reading, onWeight }: DeepProps) {
           className="w-weight"
           style={{ top: ROW0 + i * STEP + 40 }}
           onClick={() => onWeight(w)}
-          aria-label={`${w.skill} holds ${w.jobs.length} ${w.jobs.length === 1 ? 'job' : 'jobs'} under. ${weightNote(w)}`}
         >
-          <span className="w-weight-ask">{w.skill}</span>
+          {/* The visible words are the button's name; the spaces keep them apart when read aloud. */}
+          <span className="w-weight-ask">{w.skill}</span>{' '}
           <span className="w-weight-holds">
             Holds {w.jobs.length} {w.jobs.length === 1 ? 'job' : 'jobs'} under
-          </span>
+          </span>{' '}
           <span className="w-weight-note">{weightNote(w)}</span>
         </button>
       ))}

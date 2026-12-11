@@ -160,7 +160,7 @@ test.describe('The sea', () => {
     await page.keyboard.press('ArrowDown');
     await expect(place).toHaveText('Deep');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('What keeps them down');
-    const weight = page.getByRole('button', { name: /^Terraform holds 3 jobs under/ });
+    const weight = page.getByRole('button', { name: /^Terraform\s+Holds 3 jobs under/ });
     await expect(weight).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
