@@ -12,7 +12,7 @@ What the session itself signs in as is set by the owner's GitHub connection in C
 
 | | A. GitHub App, PRs opened from CI (recommended) | B. Machine user with a fine-grained token | C. Leave it |
 |---|---|---|---|
-| PR author | `career-os-agent[bot]` | a second GitHub account | the owner |
+| PR author | `career-os-agent-ys[bot]` | a second GitHub account | the owner |
 | Owner can approve high-risk agent PRs | yes | yes | no, bypass every time |
 | Credential | App private key, only in a GitHub environment; each run mints a token that lasts 1 hour | a long-lived personal token | none new |
 | What a leak allows | open PRs in this repository, nothing else (no push, no merge, no secrets) | whatever the token's scopes allow, until revoked | n/a |
@@ -23,17 +23,17 @@ A is recommended: no second account, short-lived tokens, and a key the session n
 
 ## Decision
 1. **The App.** `career-os-agent`, private to the owner's account, installed on this repository only. Repository permissions: **Pull requests: Read and write**, **Contents: Read-only**, nothing else. No webhook. It cannot push, merge, approve, or read secrets.
-2. **Where the key lives.** A GitHub environment `agent-pr` whose deployment branches are `main` only, holding the secret `AGENT_APP_PRIVATE_KEY` and the variable `AGENT_APP_CLIENT_ID`. Because only `main` may use the environment, a branch cannot change the workflow and reach the key.
+2. **Where the key lives.** A GitHub environment `agent-pr` whose deployment branches are `main` only, holding the secret `AGENT_APP_PR_KEY` and the variable `AGENT_APP_CLIENT_ID`. Because only `main` may use the environment, a branch cannot change the workflow and reach the key.
 3. **How an agent opens a PR.** The session pushes its branch as it does today, then dispatches **Agent PR** (`.github/workflows/agent-pr.yml`, run from `main`) with the branch, title and body. The workflow mints an App token (`actions/create-github-app-token`, pinned) and opens the PR as a draft through REST. Inputs reach the script as environment variables, never interpolated into it, and the branch name must match the agent prefixes (`claude/`, `platform/`, `feat/`, `fix/`, `docs/`) and never be `main`. The job runs only from `main`, and the environment admits only `main`. A PR opened with an App token triggers CI and the Risk Gate as usual, unlike one opened with the workflow's own `GITHUB_TOKEN`.
 4. **Approving.** The PR's author is the App, so the owner approves a high-risk agent PR like any other, and the Risk Gate turns green on that approval. The bypass is left for the owner's own high-risk PRs.
 5. **If the workflow fails.** When it says the App is not set up, the agent opens the PR directly, as before, and says so in the PR body. Any other failure the agent reports and stops; it does not fall back without saying so.
 
 ## What is built, and what is left
 - Built here: `.github/workflows/agent-pr.yml`; `AGENTS.md` rule 4 and `docs/runbooks/cloud-sessions.md` (agents open PRs through Agent PR); `docs/runbooks/change-control.md`.
-- Built in the weekly metrics PR: the App's PRs count as agent PRs (a `[bot]` author otherwise counts as Dependabot and is left out). The login is the repository variable `AGENT_LOGIN`, default `career-os-agent[bot]`.
+- Built in the weekly metrics PR: the App's PRs count as agent PRs (a `[bot]` author otherwise counts as Dependabot and is left out). The login is the repository variable `AGENT_LOGIN`, default `career-os-agent-ys[bot]` (the App was created as `career-os-agent-ys`).
 - Built in the credential inventory PR: the key in `.github/credentials.json` and `docs/runbooks/secrets.md`, with a yearly rotation date (2027-12-11). App keys do not expire on their own, and the weekly Credentials check cannot read GitHub, so the date is the one recorded.
 
-**Verify (drill):** from a session, open a docs-only PR and a high-risk PR through Agent PR. Both show `career-os-agent[bot]` as author and run CI. Risk Gate passes the first, waits on the second, and passes it after the owner approves.
+**Verify (drill):** from a session, open a docs-only PR and a high-risk PR through Agent PR. Both show `career-os-agent-ys[bot]` as author and run CI. Risk Gate passes the first, waits on the second, and passes it after the owner approves.
 
 ## Owner steps (once)
 Preconditions: signed in to GitHub as the repository owner, with `gh` in a terminal.
@@ -49,7 +49,7 @@ Preconditions: signed in to GitHub as the repository owner, with `gh` in a termi
 3. **Install App** → your account → **Only select repositories** → this repository → Install.
 4. Repository → Settings → Environments → **New environment** `agent-pr`. No required reviewers (it must run without you). Deployment branches: Selected, `main`. Then, from the terminal:
    ```
-   gh secret set AGENT_APP_PRIVATE_KEY --env agent-pr < path/to/the-key.pem
+   gh secret set AGENT_APP_PR_KEY --env agent-pr < path/to/the-key.pem
    gh variable set AGENT_APP_CLIENT_ID --env agent-pr --body <the Client ID>
    ```
    Keep the `.pem` in your password manager and delete the downloaded copy. Never paste it into a chat or a session.
