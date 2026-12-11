@@ -35,7 +35,10 @@ export interface JsonTaskInput {
   reasoningEffort?: 'low' | 'medium' | 'high';
 }
 
-/** `neurons`: what Cloudflare billed for the call, when the reply reports it (else null). */
+/**
+ * `neurons`: what Cloudflare billed for the call, when the reply reports it (else null).
+ * `errorCode`: on `call_failed` only, the code Cloudflare put on the error (see `errorCodeOf`).
+ */
 export type JsonTaskResult =
   | { ok: true; value: unknown; inputTokens: number; outputTokens: number; neurons: number | null; latencyMs: number }
   | {
@@ -45,7 +48,31 @@ export type JsonTaskResult =
       outputTokens: number;
       neurons: number | null;
       latencyMs: number;
+      errorCode?: string;
     };
+
+/** Workers AI's code for "this account's free daily allocation is used up". */
+export const ALLOWANCE_USED_UP = '4006';
+
+/**
+ * The numeric code of a failed Workers AI call, and nothing else from the error: its message can
+ * echo the request (docs/trust.md section 3). The binding's errors start with the code, as in
+ * `4006: you have used up your daily free allocation…`, sometimes after the error's name. A
+ * `code` property wins when it is there. Anything else is 'unknown'.
+ */
+export function errorCodeOf(err: unknown): string {
+  if (err && typeof err === 'object') {
+    const code = (err as { code?: unknown }).code;
+    if (typeof code === 'number' && Number.isInteger(code) && code > 0) return String(code);
+    if (typeof code === 'string' && /^\d{3,5}$/.test(code)) return code;
+    const message = (err as { message?: unknown }).message;
+    if (typeof message === 'string') {
+      const m = /^\s*(?:[A-Za-z]*Error:\s*)?(\d{3,5})\b/.exec(message);
+      if (m?.[1]) return m[1];
+    }
+  }
+  return 'unknown';
+}
 
 /** A rough token count (about four characters a token). Used only when the binding reports no usage. */
 export const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
@@ -64,9 +91,19 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
       response_format: { type: 'json_object' },
       ...(task.reasoningEffort ? { reasoning_effort: task.reasoningEffort } : {}),
     });
-  } catch {
-    // The message can echo the request, so it is not logged or stored.
-    return { ok: false, reason: 'call_failed', inputTokens: estimatedIn, outputTokens: 0, neurons: null, latencyMs: Date.now() - started };
+  } catch (err) {
+    // The message can echo the request, so only its code is kept. A refused call read nothing and
+    // was not billed, so it counts no tokens (they used to be estimated, which filled the daily
+    // token ceiling with calls that never ran).
+    return {
+      ok: false,
+      reason: 'call_failed',
+      inputTokens: 0,
+      outputTokens: 0,
+      neurons: null,
+      latencyMs: Date.now() - started,
+      errorCode: errorCodeOf(err),
+    };
   }
   const latencyMs = Date.now() - started;
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;

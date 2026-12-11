@@ -16,6 +16,7 @@ All secrets live in GitHub (repository or environment secrets) or in Cloudflare.
 | `ACCESS_SERVICE_CLIENTS` | their client IDs and roles, `{"<client id>": "widget" \| "operator"}` | repo; becomes the Worker secret `SERVICE_CLIENTS` on deploy | with the tokens |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` (optional) | the Adzuna job feed | repo; become Worker secrets on deploy (left out when unset) | when Adzuna asks |
 | `USAJOBS_API_KEY` / `USAJOBS_EMAIL` (optional) | the USAJOBS job feed; the email is personal data, so it lives only here | repo; become Worker secrets on deploy (left out when unset) | when USAJOBS asks |
+| `CF_ANALYTICS_TOKEN` (optional) | Account Analytics Read only: the free-plan meter ([free-plan.md](free-plan.md)) | repo; becomes a Worker secret on deploy with `CF_ACCOUNT_ID` (left out when unset) | yearly; set an expiry |
 
 The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the repo secrets. There is nothing to paste by hand.
 
