@@ -21,7 +21,7 @@ A single-user job-search operating system that runs entirely on Cloudflare's fre
 | CI/CD | GitHub Actions: typecheck, test, audit, secret scan, workflow audit, `tofu validate`, single `CI Gate`; deploy from `main` |
 | Decisions | ADRs in `docs/adr/`, operations in `docs/runbooks/` |
 
-Design and trade-offs: [`docs/architecture.md`](docs/architecture.md) · Migration decision: [`ADR-017`](docs/adr/ADR-017-cloudflare-workers-migration.md).
+Design and trade-offs: [`docs/architecture.md`](docs/architecture.md) · Migration decision: [`ADR-017`](docs/adr/ADR-017-cloudflare-workers-migration.md) · How the agents' work holds up: [`docs/agent-metrics.md`](docs/agent-metrics.md).
 
 ## Repository layout
 
