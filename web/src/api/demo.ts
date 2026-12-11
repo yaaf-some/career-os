@@ -134,6 +134,8 @@ export const DEMO_TRACKER: Tracker = {
     // The same follow-up dates as Today's follow-ups above: the one at Mock Networks is due.
     application('d-7', 'Cloud Support Engineer', 'Sample Systems', 'applied', -6.8, 0.2),
     application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'applied', -8.2, -1.2),
+    // Quiet for over four weeks with no follow-up set: it has reached the Horizon.
+    application('d-9', 'Platform Engineer', 'Placeholder Labs', 'applied', -33),
   ],
 };
 

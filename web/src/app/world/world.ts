@@ -5,7 +5,7 @@ import type { Application, FactList, Job, JobFit, SourceList, StripItem, Templat
  * Everything here is pure so it can be tested; nothing is shown that the API did not return.
  *
  * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
- * the Shore, the Surface and Out at sea sit in a row; the Shallows sit under the Surface.
+ * the Shore, the Surface, Out at sea and the Horizon sit in a row; the Shallows sit under the Surface.
  */
 export const W = 390;
 export const H = 844;
@@ -17,19 +17,20 @@ export const WATER = 384;
 export const LINE = 65;
 export const SHALLOW = 50;
 
-export type Place = 'port' | 'shore' | 'surface' | 'sea' | 'shallows';
+export type Place = 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows';
 export const STOPS: Record<Place, { x: number; y: number }> = {
   port: { x: 0, y: 0 },
   shore: { x: W, y: 0 },
   surface: { x: 2 * W, y: 0 },
   sea: { x: 3 * W, y: 0 },
+  horizon: { x: 4 * W, y: 0 },
   shallows: { x: 2 * W, y: H },
 };
-export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea'];
+export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon'];
 export const ROW = ROW_NAMES.map((p) => STOPS[p].x);
 /** How far the row runs, from the Port to its last place. */
 export const ROW_END = ROW[ROW.length - 1];
-export const PLACE_NAMES: Record<Place, string> = { port: 'Port', shore: 'Shore', surface: 'Surface', sea: 'Out at sea', shallows: 'Shallows' };
+export const PLACE_NAMES: Record<Place, string> = { port: 'Port', shore: 'Shore', surface: 'Surface', sea: 'Out at sea', horizon: 'Horizon', shallows: 'Shallows' };
 
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
 export type Light = 'auto' | Time;
@@ -171,14 +172,15 @@ export const SEA_SLOTS = [
   { x: 342, y: 322, s: 0.36, tx: 238, ty: 330 },
 ];
 
-/**
- * Out at sea: applications you sent that nobody has answered yet. The most recently moved one
- * drifts nearest; four show, the rest are counted. A bottle is due a nudge once its follow-up
- * date has come. The nudge is the one due longest.
- */
-export function seaBottles(entries: readonly Application[], now: Date): { bottles: Drift[]; total: number; due: number; nudge: Drift | null } {
+/** After this many quiet days a bottle reaches the Horizon, unless you chose to keep waiting. */
+export const QUIET_DAYS = 28;
+/** Keep waiting at the Horizon gives a bottle this many more days. */
+export const WAIT_DAYS = 14;
+
+/** Every application you sent with no answer yet, newest first. */
+function drifts(entries: readonly Application[], now: Date): Drift[] {
   const t = now.getTime();
-  const all = entries
+  return entries
     .filter((e) => e.stage === 'applied')
     .map((app) => ({
       app,
@@ -186,9 +188,32 @@ export function seaBottles(entries: readonly Application[], now: Date): { bottle
       due: app.nextFollowUpAt !== null && Date.parse(app.nextFollowUpAt) <= t,
     }))
     .sort((a, b) => b.app.lastActivityAt.localeCompare(a.app.lastActivityAt));
+}
+
+/** At the edge: quiet for four weeks, and not given more time (no follow-up date still to come). */
+const atEdge = (d: Drift) => d.days >= QUIET_DAYS && (d.app.nextFollowUpAt === null || d.due);
+
+/**
+ * Out at sea: applications you sent that nobody has answered yet and that have not reached the
+ * Horizon. The most recently moved one drifts nearest; four show, the rest are counted. A bottle
+ * is due a nudge once its follow-up date has come. The nudge is the one due longest.
+ */
+export function seaBottles(entries: readonly Application[], now: Date): { bottles: Drift[]; total: number; due: number; nudge: Drift | null } {
+  const all = drifts(entries, now).filter((d) => !atEdge(d));
   const due = all.filter((d) => d.due);
   const nudge = due.length ? [...due].sort((a, b) => (a.app.nextFollowUpAt ?? '').localeCompare(b.app.nextFollowUpAt ?? ''))[0] : null;
   return { bottles: all.slice(0, SEA_SLOTS.length), total: all.length, due: due.length, nudge };
+}
+
+/** The Horizon: bottles quiet for four weeks. The one quiet longest is asked about first. */
+export function horizonOf(entries: readonly Application[], now: Date): { edge: Drift | null; total: number } {
+  const all = drifts(entries, now).filter(atEdge);
+  return { edge: all.length ? all[all.length - 1] : null, total: all.length };
+}
+
+/** The date keeping a bottle waiting gives it, as an ISO string. */
+export function waitUntil(now: Date): string {
+  return new Date(now.getTime() + WAIT_DAYS * DAY).toISOString();
 }
 
 /** How long a bottle has drifted, in words: today, days, then weeks. */
@@ -283,6 +308,9 @@ export interface HeadInput {
   /** Out at sea: sent and not answered yet, and how many of those are due a nudge. */
   drifting: number;
   nudges: number;
+  /** The Horizon: how many reached the edge, and how long the oldest has been quiet. */
+  edge: number;
+  edgeDays: number;
   loading: boolean;
 }
 
@@ -307,6 +335,12 @@ export function headFor(place: Place, d: HeadInput): { title: string; sub: strin
       return {
         title: plural(d.drifting, 'bottle drifting', 'bottles drifting'),
         sub: d.nudges === 0 ? 'None is due a nudge yet' : d.nudges === 1 ? 'One is due a nudge' : `${d.nudges} are due a nudge`,
+      };
+    case 'horizon':
+      if (d.edge === 0) return { title: 'Nothing at the edge', sub: `Bottles quiet for ${QUIET_DAYS / 7} weeks end up here` };
+      return {
+        title: `${driftLabel(d.edgeDays)} quiet`,
+        sub: d.edge === 1 ? 'One bottle reached the edge' : `${d.edge} bottles reached the edge`,
       };
     case 'shallows':
       if (d.nearTotal === 0) return { title: 'Nothing just under your line', sub: `Jobs matching ${SHALLOW} to ${LINE - 1} wait here` };

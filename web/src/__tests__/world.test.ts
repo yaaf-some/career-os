@@ -7,6 +7,7 @@ import {
   furthest,
   headFor,
   holdCount,
+  horizonOf,
   iceBlocks,
   lineJobs,
   pickClock,
@@ -14,6 +15,7 @@ import {
   shallowJobs,
   shoreCounts,
   stoneOf,
+  waitUntil,
   type HeadInput,
 } from '../app/world/world';
 
@@ -109,16 +111,20 @@ describe('out at sea', () => {
   const entries = [
     sent('Two days', '2026-12-09T09:00:00Z', '2026-12-16T09:00:00Z'),
     sent('Nine days', '2026-12-02T09:00:00Z', '2026-12-09T09:00:00Z'),
-    sent('Five weeks', '2026-11-06T09:00:00Z', '2026-11-13T09:00:00Z'),
+    sent('Three weeks', '2026-11-20T09:00:00Z', '2026-11-27T09:00:00Z'),
     sent('Six days', '2026-12-05T09:00:00Z', null),
     sent('Today', '2026-12-11T08:00:00Z', '2026-12-18T08:00:00Z'),
+    // Quiet for over four weeks: two reached the edge, one was kept waiting and stays at sea.
+    sent('Five weeks', '2026-11-06T09:00:00Z', null),
+    sent('Six weeks', '2026-10-30T09:00:00Z', '2026-11-06T09:00:00Z'),
+    sent('Kept waiting', '2026-11-01T09:00:00Z', '2026-12-20T09:00:00Z'),
     app('recruiter'),
     app('shortlisted'),
   ];
 
   it('floats what you sent and nobody answered, newest nearest, four at most', () => {
     const sea = seaBottles(entries, now);
-    expect(sea.total).toBe(5);
+    expect(sea.total).toBe(6);
     expect(sea.bottles.map((d) => d.app.company)).toEqual(['Today', 'Two days', 'Six days', 'Nine days']);
     expect(sea.bottles.map((d) => d.days)).toEqual([0, 2, 6, 9]);
   });
@@ -127,8 +133,21 @@ describe('out at sea', () => {
     const sea = seaBottles(entries, now);
     expect(sea.bottles.filter((d) => d.due).map((d) => d.app.company)).toEqual(['Nine days']);
     expect(sea.due).toBe(2);
-    expect(sea.nudge?.app.company).toBe('Five weeks');
+    expect(sea.nudge?.app.company).toBe('Three weeks');
     expect(seaBottles([app('applied')], now).nudge).toBeNull();
+  });
+
+  it('leaves at the horizon what was quiet four weeks and not given more time, oldest first', () => {
+    const horizon = horizonOf(entries, now);
+    expect(horizon.total).toBe(2);
+    expect(horizon.edge?.app.company).toBe('Six weeks');
+    expect(horizon.edge?.days).toBe(42);
+    expect(seaBottles(entries, now).bottles.some((d) => d.app.company === 'Five weeks')).toBe(false);
+    expect(horizonOf([app('applied')], now)).toEqual({ edge: null, total: 0 });
+  });
+
+  it('keeps a bottle waiting for two more weeks', () => {
+    expect(waitUntil(now)).toBe('2026-12-25T12:00:00.000Z');
   });
 
   it('says how long a bottle has drifted', () => {
@@ -158,6 +177,8 @@ describe('the heading', () => {
     bottleRead: false,
     drifting: 2,
     nudges: 1,
+    edge: 1,
+    edgeDays: 33,
     loading: false,
   };
 
@@ -170,6 +191,9 @@ describe('the heading', () => {
     expect(headFor('sea', base)).toEqual({ title: '2 bottles drifting', sub: 'One is due a nudge' });
     expect(headFor('sea', { ...base, drifting: 1, nudges: 0 })).toEqual({ title: '1 bottle drifting', sub: 'None is due a nudge yet' });
     expect(headFor('sea', { ...base, drifting: 0, nudges: 0 }).title).toBe('No bottles out yet');
+    expect(headFor('horizon', base)).toEqual({ title: '4 weeks quiet', sub: 'One bottle reached the edge' });
+    expect(headFor('horizon', { ...base, edge: 3 }).sub).toBe('3 bottles reached the edge');
+    expect(headFor('horizon', { ...base, edge: 0 }).title).toBe('Nothing at the edge');
   });
 
   it('points to an unread bottle and waits while loading', () => {

@@ -7,6 +7,7 @@ import { RowSheet } from '../RowSheet';
 import { useShared } from '../Today';
 import { Chart } from './Chart';
 import { clamp, createCamera, diveTint, fogAt, fogBoatX, nearest, releaseTarget, rubber } from './camera';
+import { Horizon } from './Horizon';
 import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog } from './Logbooks';
 import { Port } from './Port';
 import { Sea } from './Sea';
@@ -27,6 +28,7 @@ import {
   furthest,
   headFor,
   holdCount,
+  horizonOf,
   iceBlocks,
   iceLeft,
   lineJobs,
@@ -49,6 +51,7 @@ const ShoreM = memo(Shore);
 const SurfaceM = memo(Surface);
 const ShallowsM = memo(Shallows);
 const SeaM = memo(Sea);
+const HorizonM = memo(Horizon);
 
 const BOTTLE_KEY = 'career-os-world-bottle';
 const readBottle = () => {
@@ -104,7 +107,11 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
     { label: 'Out at sea ›', to: 'sea', at: { right: 12, top: 214 } },
     { label: 'Lower the lantern · Shallows ⌄', to: 'shallows', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true },
   ],
-  sea: [{ label: '‹ Surface', to: 'surface', at: { left: 12, bottom: 16 }, light: true }],
+  sea: [
+    { label: '‹ Surface', to: 'surface', at: { left: 12, bottom: 16 }, light: true },
+    { label: 'Horizon ›', to: 'horizon', at: { right: 12, bottom: 16 }, light: true },
+  ],
+  horizon: [{ label: '‹ Out at sea', to: 'sea', at: { left: 12, bottom: 16 }, light: true }],
   shallows: [{ label: '⌃ Surface', to: 'surface', at: { left: 16, bottom: 16 }, light: true }],
 };
 
@@ -116,10 +123,10 @@ const scaled = (at: CSSProperties, s: number): CSSProperties => {
 };
 
 /**
- * The world: one sea, five places you sail between. The Port keeps your settings, the Shore
+ * The world: one sea, six places you sail between. The Port keeps your settings, the Shore
  * shows how far what you sent got, the Surface holds the openings over your match line, Out at
- * sea what you sent and nobody has answered yet, and the Shallows the openings just under the
- * line. Everything shown comes from the API.
+ * sea what you sent and nobody has answered yet, the Horizon what has been quiet for four weeks,
+ * and the Shallows the openings just under the line. Everything shown comes from the API.
  */
 export default function World() {
   const shell = useShell();
@@ -157,6 +164,7 @@ export default function World() {
   const bottle = useMemo(() => bottleOf(entries ?? []), [entries]);
   // The day moves on while the sea is open, so a follow-up can come due: the hour keeps it fresh.
   const sea = useMemo(() => seaBottles(entries ?? [], new Date()), [entries, hour]);
+  const edge = useMemo(() => horizonOf(entries ?? [], new Date()), [entries, hour]);
   const bottleId = bottle ? `${bottle.applicationId}:${bottle.lastActivityAt}` : null;
   const [bottleSeen, setBottleSeen] = useState(readBottle);
   const bottleRead = bottleId !== null && bottleSeen === bottleId;
@@ -393,6 +401,8 @@ export default function World() {
     bottleRead,
     drifting: sea.total,
     nudges: sea.due,
+    edge: edge.total,
+    edgeDays: edge.edge?.days ?? 0,
     loading,
   });
   const dark = here === 'shallows';
@@ -438,6 +448,9 @@ export default function World() {
           </section>
           <section className="w-panel" style={{ left: STOPS.sea.x, top: 0 }} inert={here !== 'sea'} aria-label="Out at sea">
             <SeaM bottles={sea.bottles} total={sea.total} nudge={sea.nudge} onBottle={onDrift} />
+          </section>
+          <section className="w-panel" style={{ left: STOPS.horizon.x, top: 0 }} inert={here !== 'horizon'} aria-label="Horizon">
+            <HorizonM edge={edge.edge} />
           </section>
           <section className="w-panel" style={{ left: 2 * W, top: H }} inert={here !== 'shallows'} aria-label="Shallows">
             <ShallowsM near={shallow.near} total={shallow.total} onStone={onStone} />
