@@ -120,10 +120,10 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
             className={`w-sunk ${at.tilt}`}
             style={{ left: at.x, top: at.y }}
             onClick={() => onSunk(s)}
-            aria-label={`${title} at ${company}, ${when.toLowerCase()}`}
           >
-            <span className="w-sunk-role">{title}</span>
-            <span className="w-sunk-org">{company}</span>
+            {/* The visible words are the card's name; the spaces keep them apart when read aloud. */}
+            <span className="w-sunk-role">{title}</span>{' '}
+            <span className="w-sunk-org">{company}</span>{' '}
             <span className="w-sunk-when">{when}</span>
           </button>
         );

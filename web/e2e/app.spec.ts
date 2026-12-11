@@ -185,17 +185,17 @@ test.describe('The sea', () => {
     }
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Let go');
     await expect(page.getByText('2 you passed on, 1 that closed. Nothing here asks anything of you.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Backend Engineer at Example Systems, closed/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Backend Engineer\s+Example Systems\s+Closed/ })).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Solutions Engineer at Fixture Labs, passed on' }).click();
+    await page.getByRole('button', { name: /^Solutions Engineer\s+Fixture Labs\s+Passed on$/ }).click();
     const sheet = page.getByRole('dialog');
     await sheet.getByRole('button', { name: 'Bring it back' }).click();
     await expect(sheet.getByRole('status')).toHaveText('Brought back. It waits on you again with the other new jobs.');
     await expect(sheet.getByRole('button', { name: 'Undo' })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
-    await sheet.getByRole('button', { name: 'Leave it' }).click();
+    await sheet.getByRole('button', { name: 'Leave it', exact: true }).click();
     await expect(sheet).toBeHidden();
     await page.getByRole('button', { name: '⌃ Deep' }).click();
     await expect(place).toHaveText('Deep');
