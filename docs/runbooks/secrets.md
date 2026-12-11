@@ -26,6 +26,8 @@ Three Access service tokens let a caller in without a login: `career-os-widget` 
 
 The deploy token is set up differently, with no list to edit: create it in the dashboard (Zero Trust → Access controls → Service credentials → Service Tokens) under exactly that name, and save its client ID and secret as `HEALTH_CHECK_CLIENT_ID` and `HEALTH_CHECK_CLIENT_SECRET` in the GitHub environment `production`. Infra finds it by name and adds it to the service-token policy; Deploy maps its client ID to `health`. Without the two secrets, Deploy runs only the unauthenticated check and says so in a warning.
 
+The check runs from a GitHub runner, and Cloudflare's Bot Fight Mode (Free plan) challenges runner traffic before Access sees it: the response is a 403 with `cf-mitigated: challenge`, Access logs nothing, and the token never gets a "last seen" date. Bot Fight Mode cannot be skipped for one client (only Super Bot Fight Mode, on Pro, takes exceptions), so it stays off for `yaafsome.fyi`; the only proxied host there is `career.yaafsome.fyi`, and every request to it already needs Access. Deploy names this case in its warning (found 2026-12-11).
+
 They are made outside OpenTofu, so their client secrets never enter state, a plan, a log or an agent's session:
 
 1. Create the token, writing the answer to a private file: `umask 077; cf zero-trust access service-tokens create --name career-os-widget --duration 8760h > ~/.career-os-tokens/widget.json`. Do not print the file.

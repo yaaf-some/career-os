@@ -302,29 +302,38 @@ jobs:
           case "$HEALTH_ID" in *.access) suffix=yes ;; *) suffix=no ;; esac
           echo "Client ID: ${#HEALTH_ID} characters, ends in .access: $suffix, sha256 starts $(printf '%s' "$HEALTH_ID" | sha256sum | cut -c1-8). Secret: ${#HEALTH_SECRET} characters."
           body="${RUNNER_TEMP}/healthz.json"
+          headers="${RUNNER_TEMP}/healthz.headers"
           for try in 1 2 3 4 5 6; do
             # Headers go through stdin, never the command line.
             code="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$HEALTH_ID" "$HEALTH_SECRET" \
-              | curl -s -K - -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
+              | curl -s -K - -D "$headers" -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
             commit="$(jq -r '.commit // empty' "$body" 2>/dev/null || true)"
-            # Who refused: the Worker answers JSON with a reason; Access answers HTML.
-            if jq -e 'type == "object"' "$body" > /dev/null 2>&1; then
-              from="Worker ($(jq -r '.error // .reason // "no reason"' "$body"))"
+            # Who answered. A Cloudflare challenge (Bot Fight Mode) carries `cf-mitigated:
+            # challenge` and comes before Access, so Access never sees the token; the Worker
+            # answers JSON with a reason; anything else is Access.
+            if grep -qi '^cf-mitigated: *challenge' "$headers"; then
+              refused=bot; from="Cloudflare's bot check, before Access"
+            elif jq -e 'type == "object"' "$body" > /dev/null 2>&1; then
+              refused=no; from="Worker ($(jq -r '.error // .reason // "no reason"' "$body"))"
             else
-              from="Access, not the Worker"
+              refused=access; from="Access, not the Worker"
             fi
             echo "signed-in /healthz, try $try -> HTTP $code from $from, commit ${commit:0:12}"
-            [ "$from" = "Access, not the Worker" ] && access_refused=yes || access_refused=no
             if [ "$code" = 200 ] && [ "$commit" = "$GITHUB_SHA" ]; then
               echo "Health check passed: commit ${GITHUB_SHA:0:12} is live." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10
           done
-          # Access refusing the check's own token says nothing about the new Worker (it never
-          # reached it): warn, keep the release, and fix the token. Anything the Worker
-          # answered wrongly is a real failure and rolls back.
-          if [ "$access_refused" = yes ]; then
+          # A refusal before the Worker says nothing about the new Worker (it never reached
+          # it): warn and keep the release. Anything the Worker answered wrongly is a real
+          # failure and rolls back.
+          if [ "$refused" = bot ]; then
+            echo "::warning::Cloudflare's Bot Fight Mode challenged the runner (HTTP $code, cf-mitigated: challenge), so the request never reached Access or the Worker. Not rolling back for that. Bot Fight Mode cannot be skipped for one client; turning it off for the zone lets the check through (docs/runbooks/secrets.md)."
+            echo "Signed-in health check skipped: Bot Fight Mode challenged the runner before Access." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$refused" = access ]; then
             echo "::warning::Access refused Deploy's health token (HTTP $code), so the signed-in check could not reach the Worker. Not rolling back for that; the token values in environment production need fixing (docs/runbooks/secrets.md)."
             echo "Signed-in health check skipped: Access refused Deploy's token." >> "$GITHUB_STEP_SUMMARY"
             exit 0
