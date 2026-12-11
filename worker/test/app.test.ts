@@ -92,4 +92,13 @@ describe('worker app', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
+
+  it('allows no inline script or style and no eval', async () => {
+    const { authed } = await setup();
+    const csp = (await authed('/')).headers.get('content-security-policy') ?? '';
+    expect(csp).not.toContain('unsafe-inline');
+    expect(csp).not.toContain('unsafe-eval');
+    expect(csp).toContain("style-src 'self'");
+    expect(csp).toContain("script-src 'self'");
+  });
 });
