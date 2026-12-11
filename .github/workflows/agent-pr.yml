@@ -12,7 +12,7 @@ name: Agent PR
 # Stacking: set inputs[base] to the branch of the agent PR below. The new PR is then put
 # on top of that PR's stack (GitHub stacked pull requests), so each layer is reviewed on
 # its own, the owner's approval of each carries over GitHub's restack when a layer below
-# merges (ADR-032), and auto-merge lands the stack from the bottom up. If the stack cannot
+# merges (ADR-032, ADR-034), and auto-merge lands the stack from the bottom up. If the stack cannot
 # be made, the PR still opens against that branch, and GitHub retargets it to main when
 # the branch below merges and is deleted.
 #

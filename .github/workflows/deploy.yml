@@ -56,14 +56,14 @@ jobs:
     # Every commit the push brought (a stack lands as several) must be the squash merge of
     # exactly one PR to main; for a commit whose own change is high risk, the owner's latest
     # review must approve that PR's final commit, or an earlier commit with the same change
-    # (an approval carried over a rebase or restack, as Risk Gate recorded it). Fails closed.
+    # (an approval carried over a rebase, a merge of main or a restack, ADR-034). Fails closed.
     if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
-      statuses: read
+      issues: read  # review dismissal events
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -105,19 +105,28 @@ jobs:
               continue
             fi
             gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
-            if bash .github/scripts/release-provenance.sh approved "$OWNER_LOGIN" "$head" < "$RUNNER_TEMP/reviews.json"; then
+            : > "$RUNNER_TEMP/events.json"
+            for page in 1 2 3 4 5; do
+              gh api "repos/$REPO/issues/$pr/events?per_page=100&page=$page" > "$RUNNER_TEMP/page.json"
+              cat "$RUNNER_TEMP/page.json" >> "$RUNNER_TEMP/events.json"
+              [ "$(jq length "$RUNNER_TEMP/page.json")" -eq 100 ] || break
+            done
+            # The owner's approval that still stands, including one GitHub dismissed on a
+            # push that moved the merge base (ADR-034); Risk Gate judged it the same way.
+            review="$(bash .github/scripts/approved-diff.sh approval "$OWNER_LOGIN" "$RUNNER_TEMP/events.json" < "$RUNNER_TEMP/reviews.json" || true)"
+            [ -n "$review" ] || refuse "$OWNER_LOGIN's latest review of PR #$pr does not approve it."
+            if [ "$review" = "$head" ]; then
               echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
               continue
             fi
-            # An approval of an earlier commit counts if it was not dismissed and Risk Gate
-            # recorded the same change for this PR then.
-            review="$(jq -r --arg o "$OWNER_LOGIN" '[.[] | select(.user.login == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] | last | select(. != null and .state == "APPROVED") | .commit_id' "$RUNNER_TEMP/reviews.json")"
-            [ -n "$review" ] || refuse "$OWNER_LOGIN's latest review of PR #$pr does not approve it."
-            base="$(gh api "repos/$REPO/pulls/$pr" --jq .base.sha)"
-            git fetch -q --no-tags origin "$base" "$head" 2> /dev/null || refuse "Could not fetch PR #$pr's commits to compare its change."
-            patch="$(bash .github/scripts/approved-diff.sh patch-id "$base" "$head")"
-            gh api "repos/$REPO/commits/$review/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
-            bash .github/scripts/approved-diff.sh match "$pr" "$patch" 'github-actions[bot]' < "$RUNNER_TEMP/statuses.json" \
+            # An approval of an earlier commit counts if the PR's final commit made exactly
+            # the change approved, read from git: measured on main as it was just before
+            # this merge ($c^), from the merge base or from a merged PR it was built on.
+            git fetch -q --no-tags origin "$head" "$review" 2> /dev/null || refuse "Could not fetch PR #$pr's commits to compare its change."
+            landed="$(gh api "repos/$REPO/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+              --jq ".[] | select(.merged_at != null and .number != $pr) | .head.sha")"
+            # shellcheck disable=SC2086  # one argument per merged PR's final commit
+            bash .github/scripts/approved-diff.sh carries "$c^" "$review" "$head" $landed > /dev/null \
               || refuse "$OWNER_LOGIN approved PR #$pr at ${review:0:12}, and its final commit ${head:0:12} changes it since then."
             echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${review:0:12}; same change at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
           done
@@ -293,29 +302,38 @@ jobs:
           case "$HEALTH_ID" in *.access) suffix=yes ;; *) suffix=no ;; esac
           echo "Client ID: ${#HEALTH_ID} characters, ends in .access: $suffix, sha256 starts $(printf '%s' "$HEALTH_ID" | sha256sum | cut -c1-8). Secret: ${#HEALTH_SECRET} characters."
           body="${RUNNER_TEMP}/healthz.json"
+          headers="${RUNNER_TEMP}/healthz.headers"
           for try in 1 2 3 4 5 6; do
             # Headers go through stdin, never the command line.
             code="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$HEALTH_ID" "$HEALTH_SECRET" \
-              | curl -s -K - -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
+              | curl -s -K - -D "$headers" -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
             commit="$(jq -r '.commit // empty' "$body" 2>/dev/null || true)"
-            # Who refused: the Worker answers JSON with a reason; Access answers HTML.
-            if jq -e 'type == "object"' "$body" > /dev/null 2>&1; then
-              from="Worker ($(jq -r '.error // .reason // "no reason"' "$body"))"
+            # Who answered. A Cloudflare challenge (Bot Fight Mode) carries `cf-mitigated:
+            # challenge` and comes before Access, so Access never sees the token; the Worker
+            # answers JSON with a reason; anything else is Access.
+            if grep -qi '^cf-mitigated: *challenge' "$headers"; then
+              refused=bot; from="Cloudflare's bot check, before Access"
+            elif jq -e 'type == "object"' "$body" > /dev/null 2>&1; then
+              refused=no; from="Worker ($(jq -r '.error // .reason // "no reason"' "$body"))"
             else
-              from="Access, not the Worker"
+              refused=access; from="Access, not the Worker"
             fi
             echo "signed-in /healthz, try $try -> HTTP $code from $from, commit ${commit:0:12}"
-            [ "$from" = "Access, not the Worker" ] && access_refused=yes || access_refused=no
             if [ "$code" = 200 ] && [ "$commit" = "$GITHUB_SHA" ]; then
               echo "Health check passed: commit ${GITHUB_SHA:0:12} is live." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10
           done
-          # Access refusing the check's own token says nothing about the new Worker (it never
-          # reached it): warn, keep the release, and fix the token. Anything the Worker
-          # answered wrongly is a real failure and rolls back.
-          if [ "$access_refused" = yes ]; then
+          # A refusal before the Worker says nothing about the new Worker (it never reached
+          # it): warn and keep the release. Anything the Worker answered wrongly is a real
+          # failure and rolls back.
+          if [ "$refused" = bot ]; then
+            echo "::warning::Cloudflare's Bot Fight Mode challenged the runner (HTTP $code, cf-mitigated: challenge), so the request never reached Access or the Worker. Not rolling back for that; the token was never tested (docs/runbooks/secrets.md)."
+            echo "Signed-in health check skipped: Bot Fight Mode challenged the runner before Access." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$refused" = access ]; then
             echo "::warning::Access refused Deploy's health token (HTTP $code), so the signed-in check could not reach the Worker. Not rolling back for that; the token values in environment production need fixing (docs/runbooks/secrets.md)."
             echo "Signed-in health check skipped: Access refused Deploy's token." >> "$GITHUB_STEP_SUMMARY"
             exit 0
