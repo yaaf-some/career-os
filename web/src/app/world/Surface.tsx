@@ -25,11 +25,20 @@ function Float({ job, slot, order, fate, onTap }: { job: Job; slot: Slot; order:
       data-fate={fate}
       style={{ '--x': `${slot.x}px`, '--y': `${slot.y}px`, width: CARD_W, '--order': order } as CSSProperties}
     >
-      <button type="button" className="w-float-card" onClick={onTap} disabled={fate !== undefined} aria-label={`${job.title} at ${place(job)}, match ${job.matchScore}`}>
+      {/* The visible words are the name (WCAG 2.5.3); the hidden ones only join them into a sentence. */}
+      <button type="button" className="w-float-card" onClick={onTap} disabled={fate !== undefined}>
         <span className="w-eye" aria-hidden="true" />
         <span className="w-float-role">{job.title}</span>
-        <span className="w-float-org">{place(job)}</span>
-        <span className="w-float-score">{job.matchScore}</span>
+        {place(job) && (
+          <span className="w-float-org">
+            <span className="vh"> at </span>
+            {place(job)}
+          </span>
+        )}
+        <span className="w-float-score">
+          <span className="vh">, match </span>
+          {job.matchScore}
+        </span>
       </button>
     </div>
   );

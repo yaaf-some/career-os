@@ -129,7 +129,8 @@ describe('add a job', () => {
     window.history.replaceState(null, '', '/?title=Solutions%20Engineer%20at%20Acme&url=https%3A%2F%2Facme.example%2Fjobs%2F9');
     await openApp('/');
     await screen.findByRole('heading', { name: 'Add a job' });
-    expect(value('Role')).toBe('Solutions Engineer');
+    // The sea is a lazy route: wait for it to open the sheet with what was shared.
+    await waitFor(() => expect(value('Role')).toBe('Solutions Engineer'));
     expect(value('Company')).toBe('Acme');
     expect(value('Link to the posting')).toBe('https://acme.example/jobs/9');
     expect(window.location.search).toBe('');

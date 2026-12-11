@@ -95,9 +95,13 @@ test.describe('The sea', () => {
 
   test('a sign in the port opens what it holds', async ({ page }) => {
     await page.goto('/');
+    const place = page.locator('.w-place');
+    // The sea loads after the page: wait for it before the keys.
+    await expect(place).toHaveText('Surface');
     await page.keyboard.press('ArrowLeft');
+    await expect(place).toHaveText('Shore');
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('.w-place')).toHaveText('Port');
+    await expect(place).toHaveText('Port');
     await page.getByRole('button', { name: /^Tackle shed/ }).click();
     const log = page.getByRole('dialog', { name: 'Tackle shed' });
     await expect(log).toBeVisible();

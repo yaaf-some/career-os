@@ -4,7 +4,7 @@ import { ACCENTS } from '../accents';
 import { AddJobSheet } from '../AddJob';
 import { useShell } from '../context';
 import { RowSheet } from '../RowSheet';
-import { takeShared } from '../Today';
+import { useShared } from '../Today';
 import { Chart } from './Chart';
 import { clamp, createCamera, diveTint, fogAt, fogBoatX, nearest, releaseTarget, rubber } from './camera';
 import { CatchLog, LetterLog, StationLog, StoneLog } from './Logbooks';
@@ -362,7 +362,7 @@ export default function World() {
   const bottleJob = bottle ? (all?.find((j) => j.id === bottle.jobId) ?? null) : null;
 
   const [chart, setChart] = useState(false);
-  const [shared] = useState(takeShared);
+  const shared = useShared();
   const [adding, setAdding] = useState(shared !== null);
 
   const loading = jobs.isPending || tracker.isPending;
