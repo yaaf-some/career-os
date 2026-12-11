@@ -71,6 +71,8 @@ jobs:
       - name: Init (remote encrypted state)
         working-directory: infra
         run: tofu init -input=false
+      - name: Look up what the plan needs by name (as the Infra plan does)
+        run: bash infra/scripts/lookups.sh
       - name: Plan with a detailed exit code
         id: plan
         working-directory: infra

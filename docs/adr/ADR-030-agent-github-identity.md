@@ -22,7 +22,7 @@ What the session itself signs in as is set by the owner's GitHub connection in C
 A is recommended: no second account, short-lived tokens, and a key the session never holds.
 
 ## Decision
-1. **The App.** `career-os-agent`, private to the owner's account, installed on this repository only. Repository permissions: **Pull requests: Read and write**, **Contents: Read-only**, nothing else. No webhook. It cannot push, merge, approve, or read secrets.
+1. **The App.** `career-os-agent`, private to the owner's account, installed on this repository only. Repository permissions: **Pull requests: Read and write**, **Contents: Read-only**, nothing else. No webhook. It cannot push, merge, approve, or read secrets. (ADR-036 raises Contents to Read and write so the App can turn auto-merge on; it still cannot approve, and `main` still needs the owner's approval and both gates.)
 2. **Where the key lives.** A GitHub environment `agent-pr` whose deployment branches are `main` only, holding the secret `AGENT_APP_PR_KEY` and the variable `AGENT_APP_CLIENT_ID`. Because only `main` may use the environment, a branch cannot change the workflow and reach the key.
 3. **How an agent opens a PR.** The session pushes its branch as it does today, then dispatches **Agent PR** (`.github/workflows/agent-pr.yml`, run from `main`) with the branch, title and body. The workflow mints an App token (`actions/create-github-app-token`, pinned) and opens the PR as a draft through REST. Inputs reach the script as environment variables, never interpolated into it, and the branch name must match the agent prefixes (`claude/`, `platform/`, `feat/`, `fix/`, `docs/`) and never be `main`. The job runs only from `main`, and the environment admits only `main`. A PR opened with an App token triggers CI and the Risk Gate as usual, unlike one opened with the workflow's own `GITHUB_TOKEN`.
 4. **Approving.** The PR's author is the App, so the owner approves a high-risk agent PR like any other, and the Risk Gate turns green on that approval. The bypass is left for the owner's own high-risk PRs. Since 2026-12-11 the owner's approval is the decision and an agent may do the merge: once the owner approved the PR's latest commit and both gates are green on it, the agent squash-merges it with that commit pinned (AGENTS.md rule 4, `docs/runbooks/change-control.md`). ADR-031 makes GitHub enforce this with no bypass, and the owner's own high-risk PRs then go through Agent PR too.
@@ -42,7 +42,7 @@ Preconditions: signed in to GitHub as the repository owner, with `gh` in a termi
    - Name: `career-os-agent` (names are global; add a suffix if it is taken).
    - Homepage URL: this repository's URL.
    - Webhook: untick **Active**.
-   - Repository permissions: **Pull requests: Read and write**, **Contents: Read-only**. Leave everything else at No access.
+   - Repository permissions: **Pull requests: Read and write**, **Contents: Read and write** (Read-only before ADR-036). Leave everything else at No access.
    - Where can this GitHub App be installed: **Only on this account**.
    - Create.
 2. On the App's page, note the **Client ID**. Under Private keys, **Generate a private key**; a `.pem` file downloads.

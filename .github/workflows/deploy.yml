@@ -56,14 +56,14 @@ jobs:
     # Every commit the push brought (a stack lands as several) must be the squash merge of
     # exactly one PR to main; for a commit whose own change is high risk, the owner's latest
     # review must approve that PR's final commit, or an earlier commit with the same change
-    # (an approval carried over a rebase or restack, as Risk Gate recorded it). Fails closed.
+    # (an approval carried over a rebase, a merge of main or a restack, ADR-034). Fails closed.
     if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
-      statuses: read
+      issues: read  # review dismissal events
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -105,19 +105,28 @@ jobs:
               continue
             fi
             gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
-            if bash .github/scripts/release-provenance.sh approved "$OWNER_LOGIN" "$head" < "$RUNNER_TEMP/reviews.json"; then
+            : > "$RUNNER_TEMP/events.json"
+            for page in 1 2 3 4 5; do
+              gh api "repos/$REPO/issues/$pr/events?per_page=100&page=$page" > "$RUNNER_TEMP/page.json"
+              cat "$RUNNER_TEMP/page.json" >> "$RUNNER_TEMP/events.json"
+              [ "$(jq length "$RUNNER_TEMP/page.json")" -eq 100 ] || break
+            done
+            # The owner's approval that still stands, including one GitHub dismissed on a
+            # push that moved the merge base (ADR-034); Risk Gate judged it the same way.
+            review="$(bash .github/scripts/approved-diff.sh approval "$OWNER_LOGIN" "$RUNNER_TEMP/events.json" < "$RUNNER_TEMP/reviews.json" || true)"
+            [ -n "$review" ] || refuse "$OWNER_LOGIN's latest review of PR #$pr does not approve it."
+            if [ "$review" = "$head" ]; then
               echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
               continue
             fi
-            # An approval of an earlier commit counts if it was not dismissed and Risk Gate
-            # recorded the same change for this PR then.
-            review="$(jq -r --arg o "$OWNER_LOGIN" '[.[] | select(.user.login == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] | last | select(. != null and .state == "APPROVED") | .commit_id' "$RUNNER_TEMP/reviews.json")"
-            [ -n "$review" ] || refuse "$OWNER_LOGIN's latest review of PR #$pr does not approve it."
-            base="$(gh api "repos/$REPO/pulls/$pr" --jq .base.sha)"
-            git fetch -q --no-tags origin "$base" "$head" 2> /dev/null || refuse "Could not fetch PR #$pr's commits to compare its change."
-            patch="$(bash .github/scripts/approved-diff.sh patch-id "$base" "$head")"
-            gh api "repos/$REPO/commits/$review/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
-            bash .github/scripts/approved-diff.sh match "$pr" "$patch" 'github-actions[bot]' < "$RUNNER_TEMP/statuses.json" \
+            # An approval of an earlier commit counts if the PR's final commit made exactly
+            # the change approved, read from git: measured on main as it was just before
+            # this merge ($c^), from the merge base or from a merged PR it was built on.
+            git fetch -q --no-tags origin "$head" "$review" 2> /dev/null || refuse "Could not fetch PR #$pr's commits to compare its change."
+            landed="$(gh api "repos/$REPO/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+              --jq ".[] | select(.merged_at != null and .number != $pr) | .head.sha")"
+            # shellcheck disable=SC2086  # one argument per merged PR's final commit
+            bash .github/scripts/approved-diff.sh carries "$c^" "$review" "$head" $landed > /dev/null \
               || refuse "$OWNER_LOGIN approved PR #$pr at ${review:0:12}, and its final commit ${head:0:12} changes it since then."
             echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${review:0:12}; same change at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
           done
@@ -242,6 +251,16 @@ jobs:
           [ -n "$team" ] && [ "$team" != "null" ] || { echo "Access team domain not found"; exit 1; }
           [ -n "$aud" ] && [ "$aud" != "null" ] || { echo "Access app career-os not found: run the Infra workflow first"; exit 1; }
           echo "::add-mask::$aud"
+          # The release check's Access app (ADR-035), in front of the "release" alias. Absent
+          # until the Infra workflow has made it; the check before promotion then warns.
+          release_app="$(curl -fsS -H "$auth" "$api/access/apps" | jq -c '[.result[] | select(.name == "career-os-release")] | first // {}' || echo '{}')"
+          release_aud="$(jq -r '.aud // empty' <<<"$release_app")"
+          [ -n "$release_aud" ] && echo "::add-mask::$release_aud"
+          echo "RELEASE_APP=$([ -n "$release_aud" ] && echo yes || echo no)" >> "$GITHUB_ENV"
+          echo "RELEASE_APP_DOMAIN=$(jq -r '.domain // empty' <<<"$release_app")" >> "$GITHUB_ENV"
+          # Version URLs on, workers.dev off (versions upload does not apply preview_urls).
+          curl -fsS -X POST -H "$auth" -H 'Content-Type: application/json' \
+            --data '{"enabled":false,"previews_enabled":true}' "$api/workers/scripts/career-os/subdomain" > /dev/null
           umask 077
           secrets_file="${RUNNER_TEMP}/worker-secrets.json"
           echo "$SERVICE_CLIENTS" | jq -e 'type == "object" and all(.[]; . == "widget" or . == "operator")' >/dev/null \
@@ -249,56 +268,105 @@ jobs:
           if [ -n "$HEALTH_ID" ]; then
             SERVICE_CLIENTS="$(jq -c --arg id "$HEALTH_ID" '. + {($id): "health"}' <<<"$SERVICE_CLIENTS")"
           fi
-          jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
+          jq -n --arg team "$team" --arg aud "$aud" --arg release_aud "$release_aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
             --arg adzuna_id "$ADZUNA_APP_ID" --arg adzuna_key "$ADZUNA_APP_KEY" \
             --arg usajobs_key "$USAJOBS_API_KEY" --arg usajobs_email "$USAJOBS_EMAIL" \
             --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg analytics "$CF_ANALYTICS_TOKEN" \
             '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}
+             + (if $release_aud != "" then {ACCESS_AUD_RELEASE: $release_aud} else {} end)
              + ({ADZUNA_APP_ID: $adzuna_id, ADZUNA_APP_KEY: $adzuna_key, USAJOBS_API_KEY: $usajobs_key, USAJOBS_EMAIL: $usajobs_email}
                 | with_entries(select(.value != "")))
              + (if $analytics != "" then {CF_ACCOUNT_ID: $account, CF_ANALYTICS_TOKEN: $analytics} else {} end)' > "$secrets_file"
-          npx wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
+          npx wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
           rm -f "$secrets_file"
           version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"
           [ -n "$version_id" ] || { echo "Could not read the uploaded version id"; exit 1; }
           echo "NEW_VERSION=$version_id" >> "$GITHUB_ENV"
+          release_url="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .preview_alias_url // empty' "$WRANGLER_OUTPUT_FILE_PATH")"
+          [ -n "$release_url" ] && echo "::add-mask::${release_url#https://}"
+          echo "RELEASE_URL=$release_url" >> "$GITHUB_ENV"
           echo "Uploaded version $version_id"
-      - name: Promote the version to 100%
-        working-directory: worker
-        run: npx wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
-      - name: Smoke test (refused without Access, healthy with Deploy's token)
-        id: smoke
+      - name: Check the new version before it serves anyone (its release address, Deploy's token)
+        # ADR-035. The new version answers at its "release" alias on workers.dev, Cloudflare's
+        # own zone, so the site's Bot Fight Mode (on) never meets the runner. Access lets only
+        # Deploy's health token through there, and the Worker lets that token read /healthz
+        # only. It must answer 200 with this commit, or nothing is promoted. A refusal before
+        # the Worker (Access, a Cloudflare check) says nothing about the new code: warn, go on.
         env:
           HEALTH_ID: ${{ secrets.HEALTH_CHECK_CLIENT_ID }}
           HEALTH_SECRET: ${{ secrets.HEALTH_CHECK_CLIENT_SECRET }}
         run: |
-          code="$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/healthz")"
-          echo "unauthenticated /healthz -> HTTP $code"
-          # Access answers 302 (login) or 403/401; anything 2xx would mean the front door is open.
-          # A 5xx or no answer means the edge or Worker is unhealthy. Only 3xx and 4xx pass.
-          case "$code" in 3*|4*) ;; *) echo "Smoke test failed (HTTP $code)"; exit 1;; esac
-
-          # Signed in as Deploy's health token (role "health": /healthz only), the new
-          # version must answer 200 with this commit. Promotion reaches the edge within
-          # seconds, so a few tries. Without the token's secrets, only the check above runs.
-          if [ -z "$HEALTH_ID" ] || [ -z "$HEALTH_SECRET" ]; then
-            echo "::warning::HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production: only the unauthenticated check ran (docs/runbooks/secrets.md)."
+          # Pasted values often carry a stray space or newline, which Access cannot match.
+          HEALTH_ID="$(printf '%s' "$HEALTH_ID" | tr -d '[:space:]')"
+          HEALTH_SECRET="$(printf '%s' "$HEALTH_SECRET" | tr -d '[:space:]')"
+          skip() {
+            echo "::warning::$1 The new version was not checked before promotion (docs/runbooks/deploy.md)."
+            echo "Release check skipped: $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
-          fi
-          body="${RUNNER_TEMP}/healthz.json"
+          }
+          [ -n "$RELEASE_URL" ] || skip "Wrangler gave no release address (Version URLs off?)."
+          [ "$RELEASE_APP" = yes ] || skip "The release check's Access app is not there yet (the Infra workflow makes it)."
+          [ "${RELEASE_URL#https://}" = "$RELEASE_APP_DOMAIN" ] || skip "The release check's Access app covers ${RELEASE_APP_DOMAIN:-nothing}, not ${RELEASE_URL#https://} (has the workers.dev subdomain changed? infra/variables.tf)."
+          [ -n "$HEALTH_ID" ] && [ -n "$HEALTH_SECRET" ] || skip "HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production."
+          url="${RELEASE_URL}/healthz"
+          # A plain name for the client, as Cloudflare asks of automation (Browser Integrity Check).
+          ua="career-os-deploy (GitHub Actions; ${GITHUB_REPOSITORY})"
+
+          # Without the token, Access must stop the request: a 2xx would mean the address is open.
+          code="$(curl -s -o /dev/null -A "$ua" -w '%{http_code}' "$url")"
+          echo "release /healthz without the token -> HTTP $code"
+          case "$code" in 2*) echo "::error::The release address answered without Access ($code)."; exit 1;; esac
+
+          # The shape of the client ID, never its value: Access IDs are 39 characters and end
+          # in ".access". The hash prefix can be compared with the token's ID in Cloudflare.
+          case "$HEALTH_ID" in *.access) suffix=yes ;; *) suffix=no ;; esac
+          echo "Client ID: ${#HEALTH_ID} characters, ends in .access: $suffix, sha256 starts $(printf '%s' "$HEALTH_ID" | sha256sum | cut -c1-8). Secret: ${#HEALTH_SECRET} characters."
+          body="${RUNNER_TEMP}/release.json"
+          headers="${RUNNER_TEMP}/release.headers"
           for try in 1 2 3 4 5 6; do
             # Headers go through stdin, never the command line.
             code="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$HEALTH_ID" "$HEALTH_SECRET" \
-              | curl -s -K - -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
+              | curl -s -K - -A "$ua" -D "$headers" -o "$body" -w '%{http_code}' "$url")"
             commit="$(jq -r '.commit // empty' "$body" 2>/dev/null || true)"
-            echo "signed-in /healthz, try $try -> HTTP $code, commit ${commit:0:12}"
+            # Who answered: a Cloudflare challenge carries `cf-mitigated`; the Worker answers
+            # JSON; anything else is Access.
+            if grep -qi '^cf-mitigated:' "$headers"; then
+              refused=cloudflare; from="a Cloudflare check, before Access"
+            elif jq -e 'type == "object"' "$body" > /dev/null 2>&1; then
+              refused=no; from="the new version ($(jq -r '.error // .reason // .status // "no reason"' "$body"))"
+            else
+              refused=access; from="Access, not the Worker"
+            fi
+            echo "release /healthz with the token, try $try -> HTTP $code from $from, commit ${commit:0:12}"
             if [ "$code" = 200 ] && [ "$commit" = "$GITHUB_SHA" ]; then
-              echo "Health check passed: commit ${GITHUB_SHA:0:12} is live." >> "$GITHUB_STEP_SUMMARY"
+              echo "Release check passed: commit ${GITHUB_SHA:0:12} answered healthy before promotion." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 10
           done
-          echo "Smoke test failed: the signed-in health check never saw commit ${GITHUB_SHA:0:12} answer 200 (last HTTP $code)"
+          case "$refused" in
+            cloudflare) skip "A Cloudflare check challenged the runner at the release address (HTTP $code), before Access." ;;
+            access) skip "Access refused Deploy's health token at the release address (HTTP $code): the token values in environment production need fixing (docs/runbooks/secrets.md)." ;;
+          esac
+          echo "::error::The new version did not answer healthy with commit ${GITHUB_SHA:0:12} (last HTTP $code). Nothing was promoted; the site keeps the version it had."
+          exit 1
+      - name: Promote the version to 100%
+        working-directory: worker
+        run: npx wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
+      - name: Smoke test (the site still refuses visitors without Access)
+        id: smoke
+        run: |
+          # The signed-in check ran before promotion, at the release address: on the site's own
+          # hostname Bot Fight Mode challenges every runner first (docs/runbooks/secrets.md).
+          # Here: Access answers 302 (login) or 403/401; anything 2xx would mean the front door is
+          # open. A 5xx or no answer means the edge or Worker is unhealthy. Only 3xx and 4xx pass.
+          for try in 1 2 3; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/healthz")"
+            echo "unauthenticated /healthz, try $try -> HTTP $code"
+            case "$code" in 3*|4*) exit 0;; 2*) break;; esac
+            sleep 5
+          done
+          echo "Smoke test failed (HTTP $code)"
           exit 1
       - name: Apply the Cron Triggers
         # `versions upload` and `versions deploy` ship code only: the cron schedules in

@@ -3,6 +3,11 @@ import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 export interface AccessConfig {
   teamDomain: string;
   audience: string;
+  /**
+   * Audience tag of the release check's Access app (ADR-035), the one in front of the new version's
+   * own preview address. An assertion made for it admits Deploy's health token and nothing else.
+   */
+  releaseAudience?: string;
   allowedEmail: string;
   /**
    * JSON map of Access service-token client IDs to what they are:
@@ -92,18 +97,23 @@ export async function verifyAccess(
   }
   if (!token) return { ok: false, status: 401, reason: 'missing access assertion' };
 
+  const releaseAudience = config.releaseAudience && config.releaseAudience !== audience ? config.releaseAudience : '';
   try {
     const { payload } = await jwtVerify(token, getKey ?? accessJwks(teamDomain), {
       issuer: `https://${teamDomain}`,
-      audience,
+      audience: releaseAudience ? [audience, releaseAudience] : audience,
       algorithms: ['RS256'],
     });
+    // An assertion made only for the release check's app reaches the health check and nothing else,
+    // whoever it names: that app sits in front of a preview address, not the real site (ADR-035).
+    const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    const releaseOnly = !auds.includes(audience);
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
-    if (email && email === allowedEmail.toLowerCase()) return { ok: true, user: email, role: 'owner' };
+    if (email && email === allowedEmail.toLowerCase() && !releaseOnly) return { ok: true, user: email, role: 'owner' };
     // A service-token assertion carries no email; its common_name is the token's client ID.
     const clientId = !email && typeof payload.common_name === 'string' ? payload.common_name : '';
     const role = serviceRole(config.serviceClients, clientId);
-    if (role) return { ok: true, user: `service:${role}`, role };
+    if (role && (!releaseOnly || role === 'health')) return { ok: true, user: `service:${role}`, role };
     return { ok: false, status: 403, reason: 'identity not allowed' };
   } catch {
     return { ok: false, status: 401, reason: 'invalid access assertion' };
