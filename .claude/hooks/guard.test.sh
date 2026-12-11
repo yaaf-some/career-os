@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests guard.sh with made-up hook payloads. No network: merge checks use GUARD_FAKE_LABELS.
+# Tests guard.sh with made-up hook payloads. No network: merge checks use GUARD_FAKE_LABELS,
+# and risk:high merges also GUARD_FAKE_PR (author, head, owner's review, check results).
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 guard="$here/guard.sh"
@@ -8,11 +9,11 @@ fail=0
 
 payload() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"; }
 
-# expect <name> <allow|deny> <command> [labels for a merge check]
+# expect <name> <allow|deny> <command> [labels for a merge check] [PR state as JSON]
 expect() {
-  local name="$1" want="$2" cmd="$3" labels="${4-}" out got
+  local name="$1" want="$2" cmd="$3" labels="${4-}" pr="${5-}" out got
   if [ $# -ge 4 ]; then
-    out="$(payload "$cmd" | GUARD_FAKE_LABELS="$labels" bash "$guard")"
+    out="$(payload "$cmd" | GUARD_FAKE_LABELS="$labels" GUARD_FAKE_PR="$pr" bash "$guard")"
   else
     out="$(payload "$cmd" | bash "$guard")"
   fi
@@ -73,10 +74,43 @@ expect "cat .env"                         deny  "cat .env"
 # Merging: risk label decides.
 expect "merge low"                        allow "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" "risk:low"
 expect "merge medium"                     allow "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" "bug,risk:medium"
-expect "merge high"                       deny  "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" "risk:high"
+# risk:high: only the App's PR, approved by the owner at its latest commit, with both gates green.
+head=1111111111111111111111111111111111111111
+old=2222222222222222222222222222222222222222
+merge_high="gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash -f sha=$head"
+state() { printf '{"author":"%s","head":"%s","review":%s,"checks":{"CI Gate":"%s","Risk Gate":"%s"}}' "$@"; }
+approved="$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$head\"]" success success)"
+expect "merge high, approved and green"   allow "$merge_high" "risk:high" "$approved"
+expect "merge high, no pinned sha"        deny  "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" "risk:high" "$approved"
+expect "merge high, state unreadable"     deny  "$merge_high" "risk:high" ""
+expect "merge high, owner's own PR"       deny  "$merge_high" "risk:high" "$(state o "$head" "[\"APPROVED\",\"$head\"]" success success)"
+expect "merge high, no approval"          deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" null success failure)"
+expect "merge high, approved older commit" deny "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$old\"]" success failure)"
+expect "merge high, changes requested"    deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"CHANGES_REQUESTED\",\"$head\"]" success failure)"
+expect "merge high, Risk Gate not green"  deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$head\"]" success "")"
+expect "merge high, CI Gate failed"       deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$head\"]" failure success)"
+expect "merge high, pinned an old commit" deny  "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash -f sha=$old" "risk:high" "$approved"
 expect "merge unlabelled"                 deny  "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" ""
 expect "merge with a variable number"     deny  "gh api -X PUT repos/o/r/pulls/\$N/merge -f merge_method=squash" "risk:low"
 expect "gh pr merge"                      deny  "gh pr merge 12 --squash"
+
+# Auto-merge (ADR-031): only while main requires both gates.
+# expect_auto <name> <allow|deny> <command> <main's required checks, comma-separated>
+expect_auto() {
+  local name="$1" want="$2" cmd="$3" required="$4" out got
+  out="$(payload "$cmd" | GUARD_FAKE_REQUIRED="$required" bash "$guard")"
+  if [[ "$out" == *'"deny"'* ]]; then got=deny; else got=allow; fi
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1)); echo "ok   $name"
+  else
+    fail=$((fail + 1)); echo "FAIL $name (wanted $want, got $got: $out)"
+  fi
+}
+auto_on="gh api -X PUT repos/o/r/pulls/12/ccr/auto_merge -f merge_method=squash"
+expect_auto "auto-merge, both gates required" allow "$auto_on" "CI Gate,Risk Gate"
+expect_auto "auto-merge, only CI Gate"        deny  "$auto_on" "CI Gate"
+expect_auto "auto-merge, rules unreadable"    deny  "$auto_on" ""
+expect_auto "auto-merge off"                  allow "gh api -X DELETE repos/o/r/pulls/12/ccr/auto_merge" "CI Gate"
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

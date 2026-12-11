@@ -199,7 +199,7 @@ export interface ScanResult {
   status: 'queued';
 }
 
-export type ExtractionStop = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable';
+export type ExtractionStop = 'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable' | 'allowance_used_up' | 'backoff';
 
 /** `POST /api/extract/run`: what one batch did. */
 export interface ExtractionSummary {
@@ -219,13 +219,31 @@ export interface ExtractionSummary {
   scoring?: { scored: number; dropped: number; stoppedFor: 'no_config' | 'no_facts' | null };
 }
 
+/** Mirrors `worker/src/usage/costs.ts`. Amounts are micro-dollars (1,000,000 = $1). */
+export interface ExtractionCost {
+  from: string;
+  to: string;
+  calls: number;
+  refused: number;
+  unreported: number;
+  neurons: number;
+  outcomes: number;
+  shadowMicroUsd: number;
+  perOutcomeMicroUsd: number | null;
+}
+
 /** `GET /api/usage`: today's counts. `value` is null where the Worker does not count the metric yet. */
 export interface Usage {
   day: string;
-  freePlan: { key: string; label: string; limit: number; value: number | null }[];
+  /** `source`: the whole account's analytics, or only this Worker's own count. */
+  freePlan: { key: string; label: string; limit: number; value: number | null; source?: 'account' | 'worker' | null }[];
+  /** The allowances at 80% or more today; while any is listed, the background scans wait. */
+  pausedFor?: string[];
   boards: { provider: string; requests: number; dailyCap: number | null }[];
   scans: { rowsWritten: number };
-  ai: { calls: number; tokens: number };
+  ai: { calls: number; tokens: number; refused?: number };
+  /** The last 7 days of extraction priced at Cloudflare's list price; nothing is charged on the free plan. */
+  costs?: { neuronMicroUsd: number; freeNeuronsPerDay: number; extraction: ExtractionCost };
 }
 
 /** `GET /api/week?since=`: what was decided and sent since the start of the owner's week. */

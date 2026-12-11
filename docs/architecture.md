@@ -16,7 +16,7 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 |---|---|---|
 | Worker API | `worker/src` | Hono; `createApp()` is dependency-injected so tests run under plain Node |
 | Access verification | `worker/src/access.ts` | `jose`; cached JWKS; fail closed |
-| Security headers | `worker/src/security.ts` | CSP, HSTS, etc. on every response |
+| Security headers | `worker/src/security.ts`, the policy in `worker/src/csp.ts` | CSP (no inline script or style), HSTS, etc. on every response |
 | Discovery | `worker/src/discovery` | Cron-driven board scans of public job-board APIs (ADR-025); queue in `fetch_tasks`; see "Discovery" below |
 | Scoring engine | `worker/src/scoring` | Pure: gates, then a four-part integer rubric (35/25/25/15), `ENGINE_VERSION` pinned by a golden-set test (`worker/test/scoring`, synthetic data only). Not wired to a route yet |
 | Schema | `worker/migrations` | Numbered, forward-only SQL: 0001 baseline, then 0002-0005 for the ADR-024 model (signals, fit results, fact bank, documents, collection and operations). Tests include a drill that migrates a database already holding data |

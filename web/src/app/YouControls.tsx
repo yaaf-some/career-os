@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties } from 'react';
 import { api, usePolicy, useSources, useUsage, type ProviderPolicy, type Source, type Usage } from '@/api/api';
-import { capShare, countedRows, countWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from './controls';
+import { capShare, countedRows, countWords, extractionCostWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from './controls';
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
 
@@ -216,9 +216,15 @@ function UsageToday() {
 
 function UsageRows({ usage }: { usage: Usage }) {
   const counted = countedRows(usage);
+  const paused = usage.freePlan.filter((m) => usage.pausedFor?.includes(m.key)).map((m) => m.label.toLowerCase());
   return (
     <>
       <h4 className="yc-sub">Free plan</h4>
+      {paused.length > 0 && (
+        <p className="yc-s" role="status">
+          New scans are paused until midnight UTC: {paused.join(' and ')} passed 80% of the free plan.
+        </p>
+      )}
       <ul className="yc-rows">
         {usage.freePlan.map((m) => (
           <li key={m.key} className="yc-row">
@@ -265,6 +271,12 @@ function UsageRows({ usage }: { usage: Usage }) {
             {countWords(counted.aiTokens)}. Tokens are not the same unit as the AI neurons limit, so they are not measured against it.
           </span>
         </li>
+        {usage.costs && (
+          <li className="yc-row">
+            <span className="yc-t">Model cost</span>
+            <span className="yc-s">{extractionCostWords(usage.costs.extraction)}</span>
+          </li>
+        )}
       </ul>
     </>
   );
