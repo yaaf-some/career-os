@@ -92,6 +92,20 @@ jobs:
       - name: Init (remote encrypted state)
         working-directory: infra
         run: tofu init -input=false
+      - name: Find Deploy's health-check token (by name)
+        # Exact-name filter in the API. Its ID joins the service-token policy; masked
+        # because the plan is public on PRs. Without it, Deploy's signed-in check fails.
+        run: |
+          if resp="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "https://api.cloudflare.com/client/v4/accounts/${TF_VAR_account_id}/access/service_tokens?name=career-os-deploy-token")"; then
+            ids="$(jq -c '[.result[] | select(.name == "career-os-deploy-token") | .id]' <<<"$resp")"
+          else
+            echo "::warning::Could not list Access service tokens: this token needs Access: Service Tokens Read."
+            ids='[]'
+          fi
+          for id in $(jq -r '.[]' <<<"$ids"); do echo "::add-mask::$id"; done
+          echo "career-os-deploy-token found: $(jq 'length' <<<"$ids")"
+          echo "TF_VAR_deploy_check_token_ids=$ids" >> "$GITHUB_ENV"
       - name: Plan
         working-directory: infra
         shell: bash  # explicit bash enables pipefail, so a failed plan fails the job instead of hiding behind tee

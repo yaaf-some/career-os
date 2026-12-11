@@ -19,5 +19,5 @@ output "d1_database_id" {
 
 output "deploy_check_token_found" {
   description = "Whether Access lets Deploy's health-check token (career-os-deploy-token) through. Shown in every plan, so a missing token is visible before Deploy's signed-in check fails."
-  value       = length(local.deploy_check_token_ids) > 0
+  value       = nonsensitive(length(var.deploy_check_token_ids)) > 0
 }
