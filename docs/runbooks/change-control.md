@@ -21,6 +21,12 @@ Four layers enforce it, and none of them depends on an agent behaving (the agent
 3. **production-approval.** Release works out the tier of what it ships (outside `infra/`, which already waits in `infra-apply`). A high release, and every manual run of Release or Deploy, waits for the owner in the `production-approval` environment. That job checks that the environment really has a required reviewer and refuses to deploy if not, because GitHub creates a named environment with no protection on first use.
 4. **CODEOWNERS** lists the high paths on their own, so GitHub asks the owner to review them.
 
+### Agent briefs
+
+Work for an agent starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/agent-brief.yml`): the goal, what done means, the expected risk tier, and what is out of bounds. Add the `agent-ready` label when an agent may pick it up. The agent links the brief in its PR (`Brief: #n`) and fills the template's "Made by" lines with the agent, model and session, so the history shows which changes an agent made and with what.
+
+Risk Gate compares the PR's tier with the brief's expected risk. A PR riskier than its brief gets the `risk:above-brief` label and a warning: the work reached further than you planned, so read the high-risk paths it lists. It does not change the gate; the tier alone does.
+
 ## Setup (owner, once)
 
 Preconditions: you are signed in to GitHub as the repository owner, in a terminal with `gh`.
@@ -31,7 +37,7 @@ Preconditions: you are signed in to GitHub as the repository owner, in a termina
    ```
    If a ruleset or branch protection for `main` already exists, compare it first (`gh api repos/{owner}/{repo}/rulesets`) and keep whichever rule is stricter.
 2. Create the approval environment with yourself as required reviewer. In the browser: Settings → Environments → New environment → `production-approval` → Required reviewers: you → leave "Prevent self-review" off (you are the only reviewer) → Deployment branches: Selected, `main`. It holds no secrets.
-3. Create the three labels once, so the first PR does not create them with default colours: `risk:low`, `risk:medium`, `risk:high`.
+3. Create the labels once, so the first PR does not create them with default colours: `risk:low`, `risk:medium`, `risk:high`, `risk:above-brief`, `agent-brief`, `agent-ready`.
 
 **Verify:** open a PR that touches only `docs/`: Risk Gate passes with `risk:low`. Open one that touches `worker/src/csrf.ts`: Risk Gate fails with "waiting for … to approve". Run Deploy by hand: it stops at "Owner approval" until you approve.
 
