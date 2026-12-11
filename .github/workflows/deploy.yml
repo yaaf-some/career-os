@@ -224,6 +224,9 @@ jobs:
           ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
           # {"<client id>": "widget" | "operator", ...}; empty means no service token is let in.
           SERVICE_CLIENTS: ${{ secrets.ACCESS_SERVICE_CLIENTS || '{}' }}
+          # The health check's token (environment production). Its client id joins the map
+          # as "health", which reads /healthz only; unset adds nothing.
+          HEALTH_ID: ${{ secrets.HEALTH_CHECK_CLIENT_ID }}
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
@@ -243,6 +246,9 @@ jobs:
           secrets_file="${RUNNER_TEMP}/worker-secrets.json"
           echo "$SERVICE_CLIENTS" | jq -e 'type == "object" and all(.[]; . == "widget" or . == "operator")' >/dev/null \
             || { echo "ACCESS_SERVICE_CLIENTS must map client ids to widget or operator"; exit 1; }
+          if [ -n "$HEALTH_ID" ]; then
+            SERVICE_CLIENTS="$(jq -c --arg id "$HEALTH_ID" '. + {($id): "health"}' <<<"$SERVICE_CLIENTS")"
+          fi
           jq -n --arg team "$team" --arg aud "$aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
             --arg adzuna_id "$ADZUNA_APP_ID" --arg adzuna_key "$ADZUNA_APP_KEY" \
             --arg usajobs_key "$USAJOBS_API_KEY" --arg usajobs_email "$USAJOBS_EMAIL" \
@@ -260,14 +266,40 @@ jobs:
       - name: Promote the version to 100%
         working-directory: worker
         run: npx wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
-      - name: Smoke test (must be refused without an Access session)
+      - name: Smoke test (refused without Access, healthy with Deploy's token)
         id: smoke
+        env:
+          HEALTH_ID: ${{ secrets.HEALTH_CHECK_CLIENT_ID }}
+          HEALTH_SECRET: ${{ secrets.HEALTH_CHECK_CLIENT_SECRET }}
         run: |
           code="$(curl -s -o /dev/null -w '%{http_code}' "https://${SITE_HOST}/healthz")"
           echo "unauthenticated /healthz -> HTTP $code"
           # Access answers 302 (login) or 403/401; anything 2xx would mean the front door is open.
           # A 5xx or no answer means the edge or Worker is unhealthy. Only 3xx and 4xx pass.
           case "$code" in 3*|4*) ;; *) echo "Smoke test failed (HTTP $code)"; exit 1;; esac
+
+          # Signed in as Deploy's health token (role "health": /healthz only), the new
+          # version must answer 200 with this commit. Promotion reaches the edge within
+          # seconds, so a few tries. Without the token's secrets, only the check above runs.
+          if [ -z "$HEALTH_ID" ] || [ -z "$HEALTH_SECRET" ]; then
+            echo "::warning::HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production: only the unauthenticated check ran (docs/runbooks/secrets.md)."
+            exit 0
+          fi
+          body="${RUNNER_TEMP}/healthz.json"
+          for try in 1 2 3 4 5 6; do
+            # Headers go through stdin, never the command line.
+            code="$(printf 'header = "CF-Access-Client-Id: %s"\nheader = "CF-Access-Client-Secret: %s"\n' "$HEALTH_ID" "$HEALTH_SECRET" \
+              | curl -s -K - -o "$body" -w '%{http_code}' "https://${SITE_HOST}/healthz")"
+            commit="$(jq -r '.commit // empty' "$body" 2>/dev/null || true)"
+            echo "signed-in /healthz, try $try -> HTTP $code, commit ${commit:0:12}"
+            if [ "$code" = 200 ] && [ "$commit" = "$GITHUB_SHA" ]; then
+              echo "Health check passed: commit ${GITHUB_SHA:0:12} is live." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Smoke test failed: the signed-in health check never saw commit ${GITHUB_SHA:0:12} answer 200 (last HTTP $code)"
+          exit 1
       - name: Apply the Cron Triggers
         # `versions upload` and `versions deploy` ship code only: the cron schedules in
         # wrangler.jsonc (`triggers.crons`) reach Cloudflare only through `triggers deploy`.
