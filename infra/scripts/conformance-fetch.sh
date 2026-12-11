@@ -48,14 +48,23 @@ if [ -n "$host" ]; then
   if grep -qi '^strict-transport-security:' <<< "$headers"; then hsts_header=true; fi
 fi
 
+# The account's plan (docs/runbooks/free-plan.md): keep only whether a paid Workers plan is on it.
+# Reading subscriptions needs Billing Read on this token; without it the check warns, it never guesses.
+plan='{"readable":false,"workers_paid":false}'
+if subs="$(get "accounts/${CF_ACCOUNT_ID}/subscriptions" 2> /dev/null)"; then
+  plan="$(jq -c '{readable: true,
+    workers_paid: ([.result[]? | (.rate_plan.id // "") | ascii_downcase | select(test("workers") and (test("free") | not))] | length > 0)}' <<< "$subs")"
+fi
+
 jq -n \
   --argjson min_tls "$min_tls" --argjson tls13 "$tls13" --argjson https "$https" \
   --argjson hsts "$hsts" --argjson dnssec "$dnssec" \
   --argjson app "$app" --argjson policy "$policy" --argjson service_policy "$service_policy" --argjson ratelimit "$ratelimit" \
-  --arg code "$code" --argjson hsts_header "$hsts_header" \
+  --arg code "$code" --argjson hsts_header "$hsts_header" --argjson plan "$plan" \
   '{
     zone: {min_tls_version: $min_tls, tls_1_3: $tls13, always_use_https: $https, hsts: $hsts, dnssec: $dnssec},
     access: {app: $app, policy: $policy, service_policy: $service_policy},
     ratelimit: $ratelimit,
-    probe: {code: $code, hsts_header_present: $hsts_header}
+    probe: {code: $code, hsts_header_present: $hsts_header},
+    plan: $plan
   }'
