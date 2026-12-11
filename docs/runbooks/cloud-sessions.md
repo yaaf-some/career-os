@@ -37,6 +37,14 @@ Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `comp
 gh api -X PUT repos/$REPO/pulls/$N/merge -f merge_method=squash \
   -f commit_title='… (#N)' -F commit_message=@merge.txt --jq '.merged'
 ```
+A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` and `Risk Gate` are `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those three, and pin it in the call with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
+
+Once `main` requires both `CI Gate` and `Risk Gate` (ADR-031), turn on auto-merge for an App PR instead of merging it yourself; GitHub merges it when every required check is green, which for a `risk:high` PR means after the owner approves:
+```sh
+gh api -X PUT repos/$REPO/pulls/N/ccr/auto_merge -f merge_method=squash
+```
+The `ccr/auto_merge` path is the Claude session proxy's stand-in for GitHub's GraphQL auto-merge, so it works only in a Claude cloud session. The guard refuses it while `main` requires only `CI Gate`, because auto-merge would then skip the owner. `-X DELETE` on the same path turns it off.
+
 A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`. UNVERIFIED which of these a cloud session has; if neither, open the PR as `"draft": false` when you intend to merge it in the same session.
 
 ## Read a failed CI log
