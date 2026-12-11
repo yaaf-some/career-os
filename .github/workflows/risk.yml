@@ -62,7 +62,13 @@ jobs:
             if [ "$page" -gt 30 ]; then echo ".github/too-many-files-to-classify" >> "$RUNNER_TEMP/paths"; break; fi
           done
 
-          bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
+          if [ -f .github/scripts/risk-tier.sh ]; then
+            bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
+          else
+            # The base branch has no classifier yet: the PR that adds it, and any PR opened
+            # before it merged. Fail closed as high rather than trust the PR's own copy.
+            printf 'high\n%s\n' ".github/scripts/risk-tier.sh (not on the base branch yet)" > "$RUNNER_TEMP/tier"
+          fi
           tier="$(head -n 1 "$RUNNER_TEMP/tier")"
           echo "tier: $tier"
 
