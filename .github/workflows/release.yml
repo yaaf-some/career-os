@@ -124,7 +124,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read  # Deploy's provenance job reads the merged PRs and their reviews
-      statuses: read       # and the approved change Risk Gate recorded
+      issues: read         # and their review-dismissal events (ADR-034). A called job may not
+                           # ask for more than this grants, or the run fails before it starts.
     with:
       since: ${{ needs.changes.outputs.since }}
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
