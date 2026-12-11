@@ -266,6 +266,7 @@ test.describe('Session: decide, undo, finish', () => {
   test('passes axe', async ({ page }) => {
     await page.goto('/session');
     await expect(page.getByRole('button', { name: 'Pursue' })).toBeVisible();
+    await expect(page.getByText('Read the posting')).toBeVisible();
     // The action dock is sticky, so on a long card it covers whatever is near the bottom of the
     // screen until the page is scrolled (axe's target-size rule sees that overlap). Check the card
     // scrolled to its end, where the dock sits below the content. The controls that matter most,
