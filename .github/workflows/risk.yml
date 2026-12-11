@@ -90,6 +90,32 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+          # The brief (an Agent brief issue the PR closes or refs) said how risky the work should
+          # be. A PR riskier than its brief gets the risk:above-brief label and a warning; it does
+          # not change the gate, which the tier alone decides. Bodies are read, never run.
+          # (The script is read from the base branch too; until it is there, there is nothing to compare.)
+          : > "$RUNNER_TEMP/briefs"
+          if [ -f .github/scripts/brief-risk.sh ]; then
+            gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' | bash .github/scripts/brief-risk.sh issues > "$RUNNER_TEMP/briefs"
+          fi
+          above=no
+          while read -r issue; do
+            [ -n "$issue" ] || continue
+            body="$(gh api "repos/$REPO/issues/$issue" --jq 'if .pull_request then "" else (.body // "") end' 2> /dev/null || true)"
+            expected="$(printf '%s' "$body" | bash .github/scripts/brief-risk.sh expected)"
+            [ -n "$expected" ] || continue
+            echo "Brief #$issue expected $expected." >> "$GITHUB_STEP_SUMMARY"
+            if [ "$(bash .github/scripts/brief-risk.sh compare "$tier" "$expected")" = above ]; then
+              above=yes
+              echo "::warning::This PR is $tier risk; its brief #$issue expected $expected. Check the high-risk paths above were meant."
+            fi
+          done < "$RUNNER_TEMP/briefs"
+          if [ "$above" = yes ]; then
+            gh api -X POST "repos/$REPO/issues/$PR/labels" -f "labels[]=risk:above-brief" > /dev/null
+          else
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/risk:above-brief" > /dev/null 2>&1 || true
+          fi
+
           if [ "$tier" != high ]; then
             exit 0
           fi
