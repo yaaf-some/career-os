@@ -13,9 +13,12 @@ import {
   lineJobs,
   pickClock,
   seaBottles,
+  seabedOf,
   shallowJobs,
   shoreCounts,
   stoneOf,
+  sunkName,
+  sunkWhen,
   tideOf,
   tideWord,
   waitUntil,
@@ -252,6 +255,49 @@ describe('the sky', () => {
   });
 });
 
+describe('the seabed', () => {
+  const closedApp = (jobId: string, lastActivityAt: string) =>
+    ({ applicationId: `app-${jobId}`, jobId, title: `Role ${jobId}`, company: 'Acme', stage: 'closed', lastActivityAt }) as Application;
+  const jobs = [
+    job('p1', 60, { triageStatus: 'skipped', createdAt: '2026-12-01T00:00:00Z' } as Partial<Job>),
+    job('p2', 40, { triageStatus: 'skipped', createdAt: '2026-12-08T00:00:00Z' } as Partial<Job>),
+    job('p3', 40, { triageStatus: 'skipped', createdAt: '2026-12-09T00:00:00Z', archivedAt: '2026-12-10T00:00:00Z' } as Partial<Job>),
+    job('x', 70, { triageStatus: 'blacklisted' } as Partial<Job>),
+    job('c1', 80, { triageStatus: 'shortlisted', stage: 'closed' } as Partial<Job>),
+  ];
+  const entries = [
+    closedApp('c1', '2026-12-05T10:00:00Z'),
+    closedApp('gone', '2026-12-07T10:00:00Z'),
+    { ...closedApp('a', '2026-12-09T10:00:00Z'), stage: 'applied' } as Application,
+  ];
+
+  it('rests the closed ones first, the latest first, then the ones you passed on, newest first', () => {
+    const bed = seabedOf(jobs, entries);
+    expect(bed.shown.map((s) => (s.kind === 'closed' ? s.app.jobId : s.job.id))).toEqual(['gone', 'c1', 'p2', 'p1']);
+    expect(bed).toMatchObject({ passed: 2, closed: 2, total: 4 });
+  });
+
+  it('finds the job behind a closed application when it is loaded', () => {
+    const [gone, c1] = seabedOf(jobs, entries).shown;
+    expect(gone.job).toBeNull();
+    expect(c1.job?.id).toBe('c1');
+  });
+
+  it('shows four and counts the rest', () => {
+    const many = Array.from({ length: 7 }, (_, i) => job(`s${i}`, 10, { triageStatus: 'skipped', createdAt: `2026-12-0${i + 1}T00:00:00Z` } as Partial<Job>));
+    const bed = seabedOf(many, []);
+    expect(bed.shown).toHaveLength(4);
+    expect(bed.total).toBe(7);
+  });
+
+  it('names each card and says when it sank', () => {
+    const [gone, , p2] = seabedOf(jobs, entries).shown;
+    expect(sunkName(gone)).toEqual({ title: 'Role gone', company: 'Acme' });
+    expect(sunkWhen(gone)).toBe('Closed 7 Dec');
+    expect(sunkWhen(p2)).toBe('Passed on');
+  });
+});
+
 describe('the ice house', () => {
   it('fills five blocks from the share left', () => {
     expect(iceBlocks(1)).toEqual([1, 1, 1, 1, 1]);
@@ -277,6 +323,8 @@ describe('the heading', () => {
     tideUsual: 52,
     deepTotal: 0,
     deepReading: false,
+    passed: 0,
+    closed: 0,
     loading: false,
   };
 
@@ -300,6 +348,12 @@ describe('the heading', () => {
       title: 'What keeps them down',
       sub: '3 jobs under the shallows · tap a weight to see what it holds',
     });
+    expect(headFor('seabed', base)).toEqual({ title: 'Nothing let go yet', sub: 'Jobs you pass on and ones that close rest here' });
+    expect(headFor('seabed', { ...base, passed: 32, closed: 1 })).toEqual({
+      title: 'Let go',
+      sub: '32 you passed on, 1 that closed. Nothing here asks anything of you.',
+    });
+    expect(headFor('seabed', { ...base, closed: 2 }).sub).toBe('2 that closed. Nothing here asks anything of you.');
     expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: null })).toEqual({
       title: '1 new posting this week',
       sub: 'A few more weeks will show what is usual',
