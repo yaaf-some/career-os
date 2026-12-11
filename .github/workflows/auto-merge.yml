@@ -70,13 +70,20 @@ jobs:
           failed=0
           for row in $(jq -c '.[]' <<<"$todo"); do
             n="$(jq -r .number <<<"$row")"
+            id="$(jq -r .node_id <<<"$row")"; sha="$(jq -r .sha <<<"$row")"
+            # GitHub will not turn auto-merge on for a PR that can already merge ("clean
+            # status"): every gate passed. Then the App merges it now, pinned to the same
+            # commit; the main ruleset still checks the gates at the merge.
             # shellcheck disable=SC2016  # $id and $sha are GraphQL variables, not shell
-            if gh api graphql -f query='mutation($id: ID!, $sha: GitObjectID!) {
+            if out="$(gh api graphql -f query='mutation($id: ID!, $sha: GitObjectID!) {
                   enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $sha}) {
-                    pullRequest { number } } }' \
-                -f id="$(jq -r .node_id <<<"$row")" -f sha="$(jq -r .sha <<<"$row")" > /dev/null; then
+                    pullRequest { number } } }' -f id="$id" -f sha="$sha" 2>&1)"; then
               echo "Auto-merge on for #$n." | tee -a "$GITHUB_STEP_SUMMARY"
+            elif grep -qi 'clean status' <<<"$out" \
+                && gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=squash -f sha="$sha" > /dev/null; then
+              echo "#$n could already merge: merged it (squash)." | tee -a "$GITHUB_STEP_SUMMARY"
             else
+              echo "$out"
               echo "::warning::Could not turn auto-merge on for #$n (above). A conflict or a closed PR does this; so does an App without Contents: Read and write."
               failed=1
             fi
