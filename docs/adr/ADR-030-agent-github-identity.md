@@ -1,6 +1,6 @@
 # ADR-030: Agents open PRs as their own GitHub App
 
-- **Status:** accepted, 2026-12-11. The workflow is built (`.github/workflows/agent-pr.yml`) and does nothing until the owner creates the App (the steps below).
+- **Status:** accepted, 2026-12-11. The workflow is built (`.github/workflows/agent-pr.yml`). The owner created the App and stored its key on 2026-12-11 (UNVERIFIED from a session, which cannot read environments; the drill below verifies it once this merges).
 - **Builds on:** `docs/runbooks/change-control.md` (risk tiers and the Risk Gate), `docs/runbooks/cloud-sessions.md` (how sessions use GitHub)
 
 ## Context
@@ -31,7 +31,7 @@ A is recommended: no second account, short-lived tokens, and a key the session n
 ## What is built, and what is left
 - Built here: `.github/workflows/agent-pr.yml`; `AGENTS.md` rule 4 and `docs/runbooks/cloud-sessions.md` (agents open PRs through Agent PR); `docs/runbooks/change-control.md`.
 - Built in the weekly metrics PR: the App's PRs count as agent PRs (a `[bot]` author otherwise counts as Dependabot and is left out). The login is the repository variable `AGENT_LOGIN`, default `career-os-agent[bot]`.
-- Left until the App exists: its key in `.github/credentials.json` and `docs/runbooks/secrets.md`, with a yearly rotation date from the day the key is made. App keys do not expire on their own, and the weekly Credentials check cannot read GitHub, so the date is the one recorded.
+- Built in the credential inventory PR: the key in `.github/credentials.json` and `docs/runbooks/secrets.md`, with a yearly rotation date (2027-12-11). App keys do not expire on their own, and the weekly Credentials check cannot read GitHub, so the date is the one recorded.
 
 **Verify (drill):** from a session, open a docs-only PR and a high-risk PR through Agent PR. Both show `career-os-agent[bot]` as author and run CI. Risk Gate passes the first, waits on the second, and passes it after the owner approves.
 
