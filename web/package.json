@@ -22,9 +22,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
-  "overrides": {
-    "playwright-core": "1.63.0"
-  },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.65.2",
