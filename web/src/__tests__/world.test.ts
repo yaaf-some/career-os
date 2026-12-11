@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Application, Job, JobFit, StripItem } from '@/api/api';
 import {
   bottleOf,
+  deepJobs,
   driftLabel,
   fitRows,
   furthest,
@@ -18,6 +19,8 @@ import {
   tideOf,
   tideWord,
   waitUntil,
+  weightNote,
+  weightsOf,
   type HeadInput,
 } from '../app/world/world';
 
@@ -87,6 +90,58 @@ describe('the stone that holds a job under', () => {
     const rows = fitRows(fit([item('AWS', 'must', 'covered'), item('K8s', 'must', 'stretch'), item('Go', 'nice', 'stretch'), item('Rust', 'nice', 'missing')]));
     expect(rows.covered.map((s) => s.skill)).toEqual(['AWS']);
     expect(rows.gaps.map((s) => s.skill)).toEqual(['K8s', 'Rust']);
+  });
+});
+
+describe('the deep', () => {
+  const fit = (strip: StripItem[]) => ({ strip }) as JobFit;
+  const jobs = [
+    job('a', 49),
+    job('b', 12),
+    job('c', 30),
+    job('d', 50),
+    job('e', 0),
+    job('f', null),
+    job('g', 40, { triageStatus: 'skipped' } as Partial<Job>),
+    job('h', 45, { archivedAt: '2026-12-01T00:00:00Z' }),
+  ];
+
+  it('holds the open jobs matched 1 to 49, best first', () => {
+    const deep = deepJobs(jobs);
+    expect(deep.read.map((j) => j.id)).toEqual(['a', 'c', 'b']);
+    expect(deep.total).toBe(3);
+  });
+
+  it('reads at most twelve of them', () => {
+    const many = Array.from({ length: 15 }, (_, i) => job(`m${i}`, 10 + i));
+    const deep = deepJobs(many);
+    expect(deep.read).toHaveLength(12);
+    expect(deep.read[0].id).toBe('m14');
+    expect(deep.total).toBe(15);
+  });
+
+  it('gathers the stones into weights, the heaviest first, four at most', () => {
+    const k8s = fit([item('Kubernetes', 'must', 'missing')]);
+    const read = [
+      { job: job('a', 49), fit: fit([item('Go', 'nice', 'missing')]) },
+      { job: job('b', 45), fit: k8s },
+      { job: job('c', 40), fit: fit([item(' kubernetes ', 'must', 'missing')]) },
+      { job: job('d', 35), fit: fit([item('AWS', 'must', 'stretch')]) },
+      { job: job('e', 30), fit: fit([item('Rust', 'must', 'missing')]) },
+      { job: job('f', 25), fit: fit([item('Java', 'must', 'missing')]) },
+      { job: job('g', 20), fit: fit([item('AWS', 'must', 'covered')]) },
+      { job: job('h', 15), fit: null },
+    ];
+    const weights = weightsOf(read);
+    expect(weights.map((w) => w.skill)).toEqual(['Kubernetes', 'AWS', 'Go', 'Java']);
+    expect(weights[0].jobs.map((j) => j.id)).toEqual(['b', 'c']);
+    expect(weightsOf([])).toEqual([]);
+  });
+
+  it('says what a weight is in plain words', () => {
+    expect(weightNote({ level: 'must', coverage: 'stretch' })).toBe('A stretch from what you know');
+    expect(weightNote({ level: 'must', coverage: 'missing' })).toBe('A must-have not in your facts yet');
+    expect(weightNote({ level: 'nice', coverage: 'missing' })).toBe('A nice-to-have you miss');
   });
 });
 
@@ -220,6 +275,8 @@ describe('the heading', () => {
     edgeDays: 33,
     tideWeek: 34,
     tideUsual: 52,
+    deepTotal: 0,
+    deepReading: false,
     loading: false,
   };
 
@@ -237,6 +294,12 @@ describe('the heading', () => {
     expect(headFor('horizon', { ...base, edge: 0 }).title).toBe('Nothing at the edge');
     expect(headFor('sky', base)).toEqual({ title: 'Low tide this week', sub: '34 new postings. A usual week brings about 52.' });
     expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: 1 }).title).toBe('A usual tide this week');
+    expect(headFor('deep', base)).toEqual({ title: 'Nothing in the deep', sub: 'Jobs matching 1 to 49 wait here' });
+    expect(headFor('deep', { ...base, deepTotal: 1, deepReading: true })).toEqual({ title: 'Reading what keeps them down', sub: '1 job under the shallows' });
+    expect(headFor('deep', { ...base, deepTotal: 3 })).toEqual({
+      title: 'What keeps them down',
+      sub: '3 jobs under the shallows · tap a weight to see what it holds',
+    });
     expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: null })).toEqual({
       title: '1 new posting this week',
       sub: 'A few more weeks will show what is usual',

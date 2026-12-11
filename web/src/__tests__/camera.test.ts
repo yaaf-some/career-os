@@ -63,6 +63,9 @@ describe('camera helpers', () => {
     expect(nearest(3.6 * W, 0)).toBe('horizon');
     expect(nearest(6 * W, 0)).toBe('horizon');
     expect(nearest(2 * W, H * 0.6)).toBe('shallows');
+    expect(nearest(2 * W, H * 1.4)).toBe('shallows');
+    expect(nearest(2 * W, H * 1.6)).toBe('deep');
+    expect(nearest(2 * W, H * 4)).toBe('deep');
     expect(nearest(2 * W, -H * 0.4)).toBe('surface');
     expect(nearest(2 * W, -H * 0.6)).toBe('sky');
     expect(nearest(2 * W, -H * 2)).toBe('sky');
@@ -144,6 +147,18 @@ describe('createCamera', () => {
     await arrived;
     expect(cam.get()).toMatchObject({ x: 0, y: 0 });
     expect(path.filter((p) => p.x < 2 * W - 0.01).every((p) => p.y === 0)).toBe(true);
+  });
+
+  it('climbs straight up the column from the deep to the sky', async () => {
+    const c = fakeClock();
+    const cam = createCamera('deep', { reduce: () => false, clock: c.clock });
+    const path: CamState[] = [];
+    cam.subscribe((s) => path.push({ ...s }));
+    const arrived = cam.go('sky');
+    c.settle();
+    await arrived;
+    expect(cam.get()).toMatchObject({ x: 2 * W, y: -H });
+    expect(path.every((p) => p.x === 2 * W)).toBe(true);
   });
 
   it('sails out to sea from the shallows by the surface', async () => {

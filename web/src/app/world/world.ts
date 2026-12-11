@@ -6,7 +6,7 @@ import type { Application, FactList, Job, JobFit, SourceList, StripItem, Templat
  *
  * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
  * the Shore, the Surface, Out at sea and the Horizon sit in a row; the Sky sits over the Surface
- * and the Shallows under it.
+ * and the Shallows and the Deep under it.
  */
 export const W = 390;
 export const H = 844;
@@ -18,7 +18,7 @@ export const WATER = 384;
 export const LINE = 65;
 export const SHALLOW = 50;
 
-export type Place = 'sky' | 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows';
+export type Place = 'sky' | 'port' | 'shore' | 'surface' | 'sea' | 'horizon' | 'shallows' | 'deep';
 export const STOPS: Record<Place, { x: number; y: number }> = {
   sky: { x: 2 * W, y: -H },
   port: { x: 0, y: 0 },
@@ -27,13 +27,14 @@ export const STOPS: Record<Place, { x: number; y: number }> = {
   sea: { x: 3 * W, y: 0 },
   horizon: { x: 4 * W, y: 0 },
   shallows: { x: 2 * W, y: H },
+  deep: { x: 2 * W, y: 2 * H },
 };
 export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon'];
 export const ROW = ROW_NAMES.map((p) => STOPS[p].x);
 /** How far the row runs, from the Port to its last place. */
 export const ROW_END = ROW[ROW.length - 1];
 /** The column through the Surface, from the Sky down. */
-export const COLUMN_NAMES: Place[] = ['sky', 'surface', 'shallows'];
+export const COLUMN_NAMES: Place[] = ['sky', 'surface', 'shallows', 'deep'];
 export const COLUMN = COLUMN_NAMES.map((p) => STOPS[p].y);
 export const COLUMN_TOP = COLUMN[0];
 export const COLUMN_END = COLUMN[COLUMN.length - 1];
@@ -45,6 +46,7 @@ export const PLACE_NAMES: Record<Place, string> = {
   sea: 'Out at sea',
   horizon: 'Horizon',
   shallows: 'Shallows',
+  deep: 'Deep',
 };
 
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
@@ -126,6 +128,48 @@ export function stoneOf(fit: JobFit | null | undefined): StripItem | null {
     strip.find((s) => s.coverage === 'missing') ??
     null
   );
+}
+
+/** How many of the Deep's jobs are read for their weights: the ones closest to rising. */
+export const DEEP_READ = 12;
+/** How many weights hang in the Deep. */
+export const DEEP_WEIGHTS = 4;
+
+/** The Deep: openings matched under the Shallows (1 to 49), best first. The first few are read for what holds them. */
+export function deepJobs(jobs: readonly Job[]): { read: Job[]; total: number } {
+  const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) > 0 && (j.matchScore ?? 0) < SHALLOW).sort(byScore);
+  return { read: all.slice(0, DEEP_READ), total: all.length };
+}
+
+/** A weight in the Deep: one requirement, and the jobs it holds under. */
+export interface Weight {
+  skill: string;
+  level: StripItem['level'];
+  coverage: StripItem['coverage'];
+  jobs: Job[];
+}
+
+/**
+ * The weights: each read job's stone, gathered by requirement. The one holding the most jobs
+ * hangs first; four hang at most. A job with nothing found holding it hangs on no weight.
+ */
+export function weightsOf(read: readonly { job: Job; fit: JobFit | null | undefined }[]): Weight[] {
+  const by = new Map<string, Weight>();
+  for (const { job, fit } of read) {
+    const stone = stoneOf(fit);
+    if (!stone) continue;
+    const key = stone.skill.trim().toLowerCase();
+    const w = by.get(key);
+    if (w) w.jobs.push(job);
+    else by.set(key, { skill: stone.skill.trim(), level: stone.level, coverage: stone.coverage, jobs: [job] });
+  }
+  return [...by.values()].sort((a, b) => b.jobs.length - a.jobs.length || a.skill.localeCompare(b.skill)).slice(0, DEEP_WEIGHTS);
+}
+
+/** What a weight is, in plain words, from what your facts cover. */
+export function weightNote(w: Pick<Weight, 'level' | 'coverage'>): string {
+  if (w.coverage === 'stretch') return 'A stretch from what you know';
+  return w.level === 'must' ? 'A must-have not in your facts yet' : 'A nice-to-have you miss';
 }
 
 /** What your facts cover in a posting, and what they don't, for the logbook. */
@@ -367,6 +411,9 @@ export interface HeadInput {
   /** The Sky: new postings this week, and what a usual week brings (null before there is history). */
   tideWeek: number;
   tideUsual: number | null;
+  /** The Deep: how many jobs are under the Shallows, and whether their weights are still being read. */
+  deepTotal: number;
+  deepReading: boolean;
   loading: boolean;
 }
 
@@ -408,5 +455,11 @@ export function headFor(place: Place, d: HeadInput): { title: string; sub: strin
     case 'shallows':
       if (d.nearTotal === 0) return { title: 'Nothing just under your line', sub: `Jobs matching ${SHALLOW} to ${LINE - 1} wait here` };
       return { title: `${d.nearTotal} just under your line`, sub: 'Tap a stone to see what holds it' };
+    case 'deep': {
+      if (d.deepTotal === 0) return { title: 'Nothing in the deep', sub: `Jobs matching 1 to ${SHALLOW - 1} wait here` };
+      const n = plural(d.deepTotal, 'job', 'jobs');
+      if (d.deepReading) return { title: 'Reading what keeps them down', sub: `${n} under the shallows` };
+      return { title: 'What keeps them down', sub: `${n} under the shallows · tap a weight to see what it holds` };
+    }
   }
 }

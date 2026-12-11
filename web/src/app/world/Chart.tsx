@@ -12,7 +12,7 @@ const CELLS: { name: string; col: number; row: number; place?: Place }[] = [
   { name: 'Out at sea', col: 3, row: 1, place: 'sea' },
   { name: 'Horizon', col: 4, row: 1, place: 'horizon' },
   { name: 'Shallows', col: 2, row: 2, place: 'shallows' },
-  { name: 'Deep', col: 2, row: 3 },
+  { name: 'Deep', col: 2, row: 3, place: 'deep' },
   { name: 'Seabed', col: 2, row: 4 },
 ];
 

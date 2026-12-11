@@ -3,7 +3,7 @@
 Written 2026-12-09 at the end of a long design session, so a new session can pick up without the conversation. Read this, then `rebuild-goal.md` (its top section is the current direction), then `docs/research/2026-12-design-discovery.md` (the award-winner addendum explains why the direction looks the way it does).
 
 ## Pick up here (2026-12-11): the sea
-The WaterLine rebuild has started (`rebuild-goal.md`, its top section). The app now opens on the sea at `/` (`web/src/app/world/`, lazy, with its own `world.css`); Today moved to `/today`, and the bottom bar is Sea, Today and Search. Seven of the nine places are built (Sky, Port, Shore, Surface, Out at sea, Horizon, Shallows); the other two (Deep, Seabed) are next, as small stacked PRs, each with the owner's yes. Nothing merges without it.
+The WaterLine rebuild has started (`rebuild-goal.md`, its top section). The app now opens on the sea at `/` (`web/src/app/world/`, lazy, with its own `world.css`); Today moved to `/today`, and the bottom bar is Sea, Today and Search. Eight of the nine places are built (Sky, Port, Shore, Surface, Out at sea, Horizon, Shallows, Deep); the last (Seabed) is next, as small stacked PRs, each with the owner's yes. Nothing merges without it.
 
 ## Pick up here (2026-12-10, end of day)
 Everything planned for the phone-first app is built and merged (PRs 295–326); the full list is in `docs/roadmap.md`, "Status at 2026-12-10". Run one Sonnet session at a time and wait for the owner's yes before each next step.
