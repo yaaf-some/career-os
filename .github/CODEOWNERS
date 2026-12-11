@@ -1,7 +1,32 @@
-# The owner reviews everything. The pipeline, the infrastructure and the trust
-# rules are listed on their own so a change there is never missed in a large diff.
+# The owner reviews everything. The high-risk paths (.github/risk-paths) are listed on
+# their own so a change there is never missed in a large diff; the Risk Gate check and
+# the production-approval environment enforce them (docs/runbooks/change-control.md).
 * @yaaf-some
-/.github/workflows/ @yaaf-some
-/.github/CODEOWNERS @yaaf-some
+
+# How code reaches production
+/.github/ @yaaf-some
 /infra/ @yaaf-some
+
+# Who gets in, and what a caller may do
+/worker/src/access.ts @yaaf-some
+/worker/src/env.ts @yaaf-some
+/worker/src/security.ts @yaaf-some
+/worker/src/csrf.ts @yaaf-some
+/worker/src/app.ts @yaaf-some
+
+# What external text is allowed to do
+/worker/src/guard/ @yaaf-some
 /docs/trust.md @yaaf-some
+
+# The database and the Worker's configuration
+/worker/migrations/ @yaaf-some
+/worker/wrangler.jsonc @yaaf-some
+
+# Dependencies
+package.json @yaaf-some
+package-lock.json @yaaf-some
+
+# What agents are allowed to do
+/.claude/ @yaaf-some
+/CLAUDE.md @yaaf-some
+AGENTS.md @yaaf-some

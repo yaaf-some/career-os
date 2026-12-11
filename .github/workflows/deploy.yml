@@ -9,6 +9,13 @@ name: Deploy
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      # Release sets this from the change's risk tier (.github/risk-paths). A manual run of
+      # this workflow always waits for the owner (docs/runbooks/change-control.md).
+      require_approval:
+        type: boolean
+        required: false
+        default: true
     secrets:
       # CLOUDFLARE_API_TOKEN is deliberately NOT declared: it is an environment secret
       # (production). Declaring it makes the caller's empty value shadow it.
@@ -36,10 +43,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  approval:
+    name: Owner approval (high-risk release)
+    # A high-risk release, and every manual run, waits here for the owner. The environment
+    # holds no secrets; it exists only for its required reviewer.
+    if: vars.CF_BOOTSTRAPPED == 'true' && (github.event_name == 'workflow_dispatch' || inputs.require_approval)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-approval
+    permissions:
+      contents: read
+    steps:
+      - name: Fail closed unless the environment really has a required reviewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # An environment named in a workflow is created on first use with no protection,
+          # so a missing reviewer would let this job run without waiting. Refuse that.
+          n="$(gh api "repos/$REPO/environments/production-approval" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')"
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "::error::production-approval has no required reviewer (docs/runbooks/change-control.md, setup step 2). Deploy refused."
+            exit 1
+          fi
+          echo "Approved by a required reviewer of production-approval." >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Deploy to Cloudflare
+    needs: approval
     # Stays skipped until bootstrap is done: set repository variable CF_BOOTSTRAPPED=true.
-    if: vars.CF_BOOTSTRAPPED == 'true'
+    # Runs after the owner's approval, or when no approval was needed (skipped).
+    if: ${{ vars.CF_BOOTSTRAPPED == 'true' && !cancelled() && (needs.approval.result == 'success' || needs.approval.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
