@@ -67,6 +67,8 @@ export function TodayPage() {
     <main className="sea">
       <section className="sky" aria-label="Tide report" aria-busy={today.isPending || tracker.isPending}>
         <Report today={today} tracker={tracker} now={now} />
+        {/* The one act the report invites sits right under its sentence, on the first screen whatever floats. */}
+        {today.data && tracker.data && <StartPill batch={buildQueue(today.data, tracker.data).length} />}
         {shore.length > 0 && (
           <ul className="shore" aria-label="On the shore">
             {shore.map(({ job }) => (
@@ -109,7 +111,6 @@ export function TodayPage() {
             </ul>
           </section>
         )}
-        {today.data && tracker.data && <StartPill batch={buildQueue(today.data, tracker.data).length} />}
         {jobs.isPending ? (
           <p className="quiet" role="status">
             Loading your search.
