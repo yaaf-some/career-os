@@ -5,8 +5,9 @@ name: Risk
 # "Risk Gate" check, which the main ruleset requires:
 #   low, medium: passes. Agents may merge these once CI Gate is green (AGENTS.md rule 4).
 #   high:        fails until the owner approves the PR's latest commit in a review. An
-#                approval carries over a rebase or restack that leaves the PR's change
-#                exactly as approved (same patch-id; ADR-032).
+#                approval carries over a rebase, a merge of main, or a restack that
+#                leaves the PR's own change exactly as approved (same patch-id, read
+#                from git; ADR-032, ADR-034), even after GitHub dismisses it.
 # The classifier and its path list are read from the BASE branch, never from the PR, so a
 # PR cannot lower its own tier by editing them.
 
@@ -35,7 +36,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write  # the risk label
-      statuses: write       # record the patch-id the owner approved (risk-gate/approved-diff)
+      issues: read          # review dismissal events (ADR-034)
     steps:
       - name: Check out the base branch (the classifier the PR is judged by)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -140,48 +141,50 @@ jobs:
             exit 1
           fi
 
-          state="$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" \
-            --jq "[.[] | select(.user.login == \"$OWNER_LOGIN\" and (.state == \"APPROVED\" or .state == \"CHANGES_REQUESTED\" or .state == \"DISMISSED\"))] | last | [.state, .commit_id] | @tsv")"
-          review_state="$(printf '%s' "$state" | cut -f1)"
-          review_commit="$(printf '%s' "$state" | cut -f2)"
-          if [ "$review_state" != APPROVED ]; then
+          # The owner's approval that still stands: their latest decisive review, if it
+          # approves, or if it approved and GitHub (or anyone but them) dismissed it. GitHub
+          # dismisses an approval on any push that moves the merge base, even when the
+          # PR's own change is the same (#354, 2026-12-11), so whether it carries is
+          # decided below from git objects, not from GitHub's dismissal (ADR-034).
+          gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
+          : > "$RUNNER_TEMP/events.json"
+          for page in 1 2 3 4 5; do
+            gh api "repos/$REPO/issues/$PR/events?per_page=100&page=$page" > "$RUNNER_TEMP/page.json"
+            cat "$RUNNER_TEMP/page.json" >> "$RUNNER_TEMP/events.json"
+            [ "$(jq length "$RUNNER_TEMP/page.json")" -eq 100 ] || break
+          done
+          if grep -q '^  carries)' .github/scripts/approved-diff.sh 2> /dev/null; then
+            approved="$(bash .github/scripts/approved-diff.sh approval "$OWNER_LOGIN" "$RUNNER_TEMP/events.json" < "$RUNNER_TEMP/reviews.json" || true)"
+          else
+            # The base branch predates ADR-034: only an approval GitHub has left standing.
+            approved="$(jq -r --arg o "$OWNER_LOGIN" '[.[] | select(.user.login == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] | last | select(. != null and .state == "APPROVED") | .commit_id' "$RUNNER_TEMP/reviews.json")"
+          fi
+          if [ -z "$approved" ]; then
             echo "::error::High-risk change: waiting for $OWNER_LOGIN to approve commit ${HEAD_SHA:0:12}."
             exit 1
           fi
-
-          # The PR's change as a patch-id, to record with the approval or to compare with a
-          # recorded one. Only git objects are read; nothing from the PR runs.
-          patch=""
-          if [ -f .github/scripts/approved-diff.sh ]; then
-            git fetch -q --no-tags --unshallow origin 2> /dev/null || true
-            if git fetch -q --no-tags origin "$BASE_SHA" "$HEAD_SHA" 2> /dev/null; then
-              patch="$(bash .github/scripts/approved-diff.sh patch-id "$BASE_SHA" "$HEAD_SHA" 2> /dev/null || true)"
-            fi
-          fi
-
-          if [ "$review_commit" = "$HEAD_SHA" ]; then
+          if [ "$approved" = "$HEAD_SHA" ]; then
             echo "Approved by $OWNER_LOGIN at $HEAD_SHA." >> "$GITHUB_STEP_SUMMARY"
-            if [ -n "$patch" ] && [ "$patch" != empty ]; then
-              gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success \
-                -f context="$(bash .github/scripts/approved-diff.sh context)" \
-                -f description="$(bash .github/scripts/approved-diff.sh record "$PR" "$patch")" > /dev/null \
-                || echo "::warning::Could not record the approved change; a later rebase will need a new approval."
-            fi
             exit 0
           fi
 
-          # The owner approved an earlier commit, and GitHub has not dismissed that approval
-          # (main dismisses stale approvals when the change itself changes). It carries over
-          # only if this commit's change has the same patch-id Risk Gate recorded then.
-          if [ -n "$patch" ] && gh api "repos/$REPO/commits/$review_commit/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json" \
-            && bash .github/scripts/approved-diff.sh match "$PR" "$patch" 'github-actions[bot]' < "$RUNNER_TEMP/statuses.json"; then
-            echo "Approved by $OWNER_LOGIN at ${review_commit:0:12}; ${HEAD_SHA:0:12} has the same change (rebase or restack), so the approval carries over." >> "$GITHUB_STEP_SUMMARY"
-            gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success \
-              -f context="$(bash .github/scripts/approved-diff.sh context)" \
-              -f description="$(bash .github/scripts/approved-diff.sh record "$PR" "$patch")" > /dev/null || true
-            exit 0
+          # The owner approved an earlier commit. The approval carries over only if this
+          # commit's change is exactly the one approved: after a rebase or a merge of main,
+          # measured from the merge base; after a PR below it merged, measured from that
+          # PR's final commit. Only git objects are read; nothing from the PR runs.
+          if grep -q '^  carries)' .github/scripts/approved-diff.sh 2> /dev/null; then
+            git fetch -q --no-tags --unshallow origin 2> /dev/null || true
+            if git fetch -q --no-tags origin "$BASE_SHA" "$HEAD_SHA" "$approved" 2> /dev/null; then
+              landed="$(gh api "repos/$REPO/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
+                --jq ".[] | select(.merged_at != null and .number != $PR) | .head.sha")"
+              # shellcheck disable=SC2086  # one argument per merged PR's final commit
+              if how="$(bash .github/scripts/approved-diff.sh carries "$BASE_SHA" "$approved" "$HEAD_SHA" $landed)"; then
+                echo "Approved by $OWNER_LOGIN at ${approved:0:12}; ${HEAD_SHA:0:12} has the $how, so the approval carries over." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
           fi
-          echo "::error::High-risk change: $OWNER_LOGIN approved ${review_commit:0:12}, and ${HEAD_SHA:0:12} changes the PR since then. Waiting for a new approval."
+          echo "::error::High-risk change: $OWNER_LOGIN approved ${approved:0:12}, and ${HEAD_SHA:0:12} changes the PR since then. Waiting for a new approval."
           exit 1
 
   # Every Risk run reports its own "Risk Gate" check on the PR's head commit, and GitHub

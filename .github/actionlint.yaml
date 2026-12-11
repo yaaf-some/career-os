@@ -7,3 +7,5 @@ paths:
   .github/workflows/deploy.yml:
     ignore:
       - 'property "cloudflare_api_token" is not defined'
+      # The health check's token, also an environment secret (production).
+      - 'property "health_check_client_(id|secret)" is not defined'
