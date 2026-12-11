@@ -12,7 +12,7 @@
  */
 import { indexText, verifyQuote } from '../../../src/extract/quotes';
 import { parseReply } from '../../../src/extract/requirements';
-import { verifyItems, type KeptRequirement } from '../../../src/extract/run';
+import { type KeptRequirement, verifyItems } from '../../../src/extract/run';
 import { requirementTags } from '../../../src/scoring/adapter';
 import { tagsFor } from '../../../src/scoring/vocab';
 import type { ExpectedRequirement, GoldenPosting, RecordedReply, RecordingFile } from './types';
@@ -193,7 +193,8 @@ function tagScores(posting: GoldenPosting, kept: KeptRequirement[]) {
   const required = posting.expected.filter((e) => !e.optional);
   const expectedTags = new Map(requirementTags(required).map((t) => [t.key, t.weight]));
   const allowed = new Set<string>();
-  for (const e of posting.expected) for (const name of [e.skill, ...(e.aliases ?? [])]) for (const t of tagsFor(name)) allowed.add(t);
+  for (const e of posting.expected)
+    for (const name of [e.skill, ...(e.aliases ?? [])]) for (const t of tagsFor(name)) allowed.add(t);
   const got = requirementTags(kept);
   let found = 0;
   let weightAgree = 0;
@@ -226,7 +227,9 @@ export function scorePosting(posting: GoldenPosting, reply: RecordedReply | unde
   const { pairs, duplicates, extras, missed } = matchItems(posting, kept);
   const req = pairs.filter((p) => !p.expected.optional);
   const yearsPairs = pairs.filter((p) => p.expected.years !== null || p.got.years !== null);
-  const forbidden = (posting.forbidden ?? []).filter((f) => kept.some((k) => k.skill.toLowerCase().includes(f.toLowerCase())));
+  const forbidden = (posting.forbidden ?? []).filter((f) =>
+    kept.some((k) => k.skill.toLowerCase().includes(f.toLowerCase())),
+  );
   return {
     ...emptyScore(posting, 'scored'),
     requiredFound: req.length,
@@ -291,18 +294,42 @@ export function scoreRecording(postings: GoldenPosting[], recording: RecordingFi
     postings: scores,
     failed: scores.filter((s) => s.status === 'failed' || s.status === 'missing').length,
     guardMismatches: scores.filter((s) => s.status === 'guard_mismatch').length,
-    recall: ratio(sum(read, (s) => s.requiredFound), sum(read, (s) => s.required)),
-    mustRecall: ratio(sum(read, (s) => s.mustFound), sum(read, (s) => s.must)),
-    precision: ratio(sum(scored, (s) => s.kept - s.extras.length), sum(scored, (s) => s.kept)),
-    levelAccuracy: ratio(sum(scored, (s) => s.levelAgree), sum(scored, (s) => s.matched.length)),
-    yearsAccuracy: ratio(sum(scored, (s) => s.yearsAgree), sum(scored, (s) => s.yearsChecked)),
+    recall: ratio(
+      sum(read, (s) => s.requiredFound),
+      sum(read, (s) => s.required),
+    ),
+    mustRecall: ratio(
+      sum(read, (s) => s.mustFound),
+      sum(read, (s) => s.must),
+    ),
+    precision: ratio(
+      sum(scored, (s) => s.kept - s.extras.length),
+      sum(scored, (s) => s.kept),
+    ),
+    levelAccuracy: ratio(
+      sum(scored, (s) => s.levelAgree),
+      sum(scored, (s) => s.matched.length),
+    ),
+    yearsAccuracy: ratio(
+      sum(scored, (s) => s.yearsAgree),
+      sum(scored, (s) => s.yearsChecked),
+    ),
     unsupported: sum(scored, (s) => s.unsupported),
     malformed: sum(scored, (s) => s.malformed),
     forbiddenHits: sum(scored, (s) => s.forbiddenHits.length),
     longLabels: sum(scored, (s) => s.longLabels),
-    tagRecall: ratio(sum(read, (s) => s.expectedTagsFound), sum(read, (s) => s.expectedTags)),
-    tagPrecision: ratio(sum(scored, (s) => s.gotTagsAllowed), sum(scored, (s) => s.gotTags)),
-    tagWeightAccuracy: ratio(sum(scored, (s) => s.tagWeightAgree), sum(scored, (s) => s.expectedTagsFound)),
+    tagRecall: ratio(
+      sum(read, (s) => s.expectedTagsFound),
+      sum(read, (s) => s.expectedTags),
+    ),
+    tagPrecision: ratio(
+      sum(scored, (s) => s.gotTagsAllowed),
+      sum(scored, (s) => s.gotTags),
+    ),
+    tagWeightAccuracy: ratio(
+      sum(scored, (s) => s.tagWeightAgree),
+      sum(scored, (s) => s.expectedTagsFound),
+    ),
   };
 }
 
@@ -327,7 +354,16 @@ export function belowFloors(s: SetScore, f: Floors): string[] {
   const max = (k: 'failed' | 'guardMismatches' | 'forbiddenHits' | 'unsupported') => {
     if (s[k] > f[k]) out.push(`${k} ${s[k]} > ${f[k]}`);
   };
-  const min = (k: 'recall' | 'mustRecall' | 'precision' | 'levelAccuracy' | 'yearsAccuracy' | 'tagRecall' | 'tagPrecision') => {
+  const min = (
+    k:
+      | 'recall'
+      | 'mustRecall'
+      | 'precision'
+      | 'levelAccuracy'
+      | 'yearsAccuracy'
+      | 'tagRecall'
+      | 'tagPrecision',
+  ) => {
     if (s[k] < f[k]) out.push(`${k} ${s[k].toFixed(3)} < ${f[k]}`);
   };
   max('failed');
@@ -365,11 +401,16 @@ export function formatReport(s: SetScore): string {
   }
   const missed = s.postings.flatMap((p) => p.missed.map((e) => `- ${p.id}: missed ${e.level} "${e.skill}"`));
   const levels = s.postings.flatMap((p) =>
-    p.matched.filter((m) => m.got.level !== m.expected.level).map((m) => `- ${p.id}: "${m.got.skill}" read as ${m.got.level}, expected ${m.expected.level}`),
+    p.matched
+      .filter((m) => m.got.level !== m.expected.level)
+      .map((m) => `- ${p.id}: "${m.got.skill}" read as ${m.got.level}, expected ${m.expected.level}`),
   );
-  const extras = s.postings.flatMap((p) => p.extras.map((k) => `- ${p.id}: added ${k.level} "${k.skill}" from "${k.quote.slice(0, 80)}"`));
+  const extras = s.postings.flatMap((p) =>
+    p.extras.map((k) => `- ${p.id}: added ${k.level} "${k.skill}" from "${k.quote.slice(0, 80)}"`),
+  );
   if (missed.length) lines.push('', '### Missed', ...missed);
   if (levels.length) lines.push('', '### Wrong level', ...levels);
-  if (extras.length) lines.push('', '### Added (not in the set: check, and add to the set if right)', ...extras);
+  if (extras.length)
+    lines.push('', '### Added (not in the set: check, and add to the set if right)', ...extras);
   return lines.join('\n');
 }

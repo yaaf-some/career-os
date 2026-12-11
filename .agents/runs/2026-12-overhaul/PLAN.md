@@ -11,8 +11,8 @@
 
 | Wave | Scope | Status | Notes |
 |---|---|---|---|
-| **Wave 1** | ICM repo structure (`apps/`, `.agents/`, `CONTEXT.md`), fat-trimming, `AGENTS.md` compaction, `ADR-037`–`039` | `in_progress` | Current PR (`platform/wave1-icm-restructure`) |
-| **Wave 2** | `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin`, path-filtered & cached CI + composite actions | `pending` | Stacks on Wave 1 |
+| **Wave 1** | ICM repo structure (`apps/`, `.agents/`, `CONTEXT.md`), fat-trimming, `AGENTS.md` compaction, `ADR-037`–`039` | `pr_open` | Draft PR #371 (`platform/wave1-icm-restructure`), `CI Gate` green |
+| **Wave 2** | `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin`, path-filtered & cached CI + composite actions | `in_progress` | Stacked PR (`platform/wave2-monorepo-tooling-ci`) on Wave 1 |
 | **Wave 3** | WaterLine full-bleed iPhone viewport, `motion/react` 60/120Hz physics, 0-blur GPU rendering, continuous living-world horizon, real-motion WebKit E2E | `pending` | Stacks on Wave 2 |
 | **Wave 4** | Hono RPC (`hc<AppType>`) + `@hono/zod-validator` + isolated `[previews]` Worker PR Previews behind Access | `pending` | Requires owner preview Access approval |
 | **Wave 5** | `apps/sts` Ephemeral OIDC STS Worker + Cloudflare Secrets Store runtime migration + `HCSEC-2026-64` PR plan hardening + deleting static GitHub secrets | `pending` | Requires owner Secrets Store & master STS bootstrap |

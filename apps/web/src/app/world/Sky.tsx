@@ -1,5 +1,5 @@
-import { Cloud, Defs, FogBand, Gulls, Stars, lp, useSvgIds } from './art';
-import { W, type Tide } from './world';
+import { Cloud, Defs, FogBand, Gulls, lp, Stars, useSvgIds } from './art';
+import { type Tide, W } from './world';
 
 /** Where the sea starts at the bottom of the Sky: the Surface is one screen down. */
 const SEA = 792;
@@ -15,10 +15,24 @@ function Almanac({ tide }: { tide: Tide }) {
   return (
     <div className="w-tide">
       <span className="w-tide-kicker">Tide almanac · new postings</span>
-      <svg viewBox={`0 0 318 ${BH + 30}`} role="img" aria-label={`New postings each week for ${tide.weeks.length} weeks: ${tide.weeks.join(', ')}. This week, ${now}.`}>
+      <svg
+        viewBox={`0 0 318 ${BH + 30}`}
+        role="img"
+        aria-label={`New postings each week for ${tide.weeks.length} weeks: ${tide.weeks.join(', ')}. This week, ${now}.`}
+      >
         {tide.weeks.map((v, i) => {
           const h = Math.max(2, (v / max) * BH);
-          return <rect key={i} x={6 + i * STEP} y={BH - h} width={24} height={h} rx={3} className={i === tide.weeks.length - 1 ? 'w-tide-bar now' : 'w-tide-bar'} />;
+          return (
+            <rect
+              key={i}
+              x={6 + i * STEP}
+              y={BH - h}
+              width={24}
+              height={h}
+              rx={3}
+              className={i === tide.weeks.length - 1 ? 'w-tide-bar now' : 'w-tide-bar'}
+            />
+          );
         })}
         {usualY !== null && (
           <>
@@ -36,7 +50,8 @@ function Almanac({ tide }: { tide: Tide }) {
         </text>
       </svg>
       <span className="w-tide-note">
-        {tide.partial ? 'Counted from the jobs loaded here, so the real counts may be higher. ' : ''}The weather never moves your line.
+        {tide.partial ? 'Counted from the jobs loaded here, so the real counts may be higher. ' : ''}The
+        weather never moves your line.
       </span>
     </div>
   );
@@ -52,13 +67,34 @@ export function Sky({ tide }: { tide: Tide }) {
         <rect width={W} height={SEA + 2} fill={url('sky')} />
 
         <g data-par="0.3" data-px={2 * W}>
-          <Stars pts={[[30, 120], [74, 410], [120, 470], [160, 392], [214, 440], [262, 404], [330, 456], [356, 380], [44, 520], [290, 520], [196, 500], [100, 552]]} />
+          <Stars
+            pts={[
+              [30, 120],
+              [74, 410],
+              [120, 470],
+              [160, 392],
+              [214, 440],
+              [262, 404],
+              [330, 456],
+              [356, 380],
+              [44, 520],
+              [290, 520],
+              [196, 500],
+              [100, 552],
+            ]}
+          />
           <g className="n-only">
             <circle cx={300} cy={448} r={70} fill={url('pale')} opacity={0.2} />
             <circle cx={300} cy={448} r={14} className="f-moon" />
           </g>
           <g className="d-only">
-            <circle cx={300} cy={440} r={110} fill={url('glow')} style={{ opacity: 'calc(var(--w-glow) + 0.1)' }} />
+            <circle
+              cx={300}
+              cy={440}
+              r={110}
+              fill={url('glow')}
+              style={{ opacity: 'calc(var(--w-glow) + 0.1)' }}
+            />
             <circle cx={300} cy={440} r={26} className="f-sun" opacity={0.92} />
           </g>
           <Cloud x={70} y={402} s={1.2} drift={20} dur={46} op={0.85} />
@@ -70,18 +106,20 @@ export function Sky({ tide }: { tide: Tide }) {
         {/* The mist over the horizon: postings not read yet, drifting by as blank pages. */}
         <FogBand id={id} y={640} rx={280} op={0.5} drift={20} dur={36} ry={24} />
         {tide.mist > 0 &&
-          [0, 1, 2, 3, 4, 5].slice(0, Math.min(6, tide.mist)).map((k) => (
-            <rect
-              key={k}
-              x={-60}
-              y={664 + (k % 3) * 34}
-              width={44 + (k % 2) * 14}
-              height={18}
-              rx={4}
-              className="f-paper lp"
-              style={lp('w-mist', 34 + k * 5, {}, k * 5.5, true)}
-            />
-          ))}
+          [0, 1, 2, 3, 4, 5]
+            .slice(0, Math.min(6, tide.mist))
+            .map((k) => (
+              <rect
+                key={k}
+                x={-60}
+                y={664 + (k % 3) * 34}
+                width={44 + (k % 2) * 14}
+                height={18}
+                rx={4}
+                className="f-paper lp"
+                style={lp('w-mist', 34 + k * 5, {}, k * 5.5, true)}
+              />
+            ))}
         <FogBand id={id} y={700} rx={300} op={0.6} drift={-24} dur={42} ry={26} />
         <FogBand id={id} y={760} rx={300} op={0.7} drift={18} dur={30} ry={22} />
 
@@ -89,7 +127,11 @@ export function Sky({ tide }: { tide: Tide }) {
         <rect y={SEA} width={W} height={844 - SEA} fill={url('water')} />
         <rect y={SEA - 1} width={W} height={2} className="f-skylow" opacity={0.5} />
         <line x1={62} y1={844} x2={62} y2={746} className="s-ink" strokeWidth={3} />
-        <path d="M63 748 L90 754 L63 760 Z" className="f-lamp lp" style={{ ...lp('w-flag', 2.6), transformOrigin: '63px 754px' }} />
+        <path
+          d="M63 748 L90 754 L63 760 Z"
+          className="f-lamp lp"
+          style={{ ...lp('w-flag', 2.6), transformOrigin: '63px 754px' }}
+        />
         <circle cx={62} cy={742} r={16} fill={url('glow')} className="lit-only" opacity={0.7} />
       </svg>
 
@@ -97,7 +139,9 @@ export function Sky({ tide }: { tide: Tide }) {
       <div className="w-mist">
         <p className="w-mist-count">{tide.mist === 0 ? 'Clear skies' : `${tide.mist} in the mist`}</p>
         <p className="w-mist-line">
-          {tide.mist === 0 ? 'Every posting has been read.' : 'Not read yet. Each one settles at its own depth once it is read.'}
+          {tide.mist === 0
+            ? 'Every posting has been read.'
+            : 'Not read yet. Each one settles at its own depth once it is read.'}
         </p>
       </div>
     </>

@@ -7,11 +7,11 @@
 import { canonicalKey, hostLabel } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
-import { ADAPTERS, isProvider, isValidBoard, type Adapter, type Posting, type Provider } from './adapters';
+import { ADAPTERS, type Adapter, isProvider, isValidBoard, type Posting, type Provider } from './adapters';
+import { type Fetcher, type FetchOutcome, getJson } from './client';
 import { processFeedTask } from './feedProcess';
-import { isFeedProvider, type FeedSecrets } from './feeds';
-import { getJson, type Fetcher, type FetchOutcome } from './client';
-import { MAX_ATTEMPTS, gateFor, type ClaimedTask, type Gate } from './queue';
+import { type FeedSecrets, isFeedProvider } from './feeds';
+import { type ClaimedTask, type Gate, gateFor, MAX_ATTEMPTS } from './queue';
 
 /**
  * Sized so a full tick stays inside D1's 50-queries-per-invocation budget. Per tick the
@@ -92,7 +92,12 @@ interface ExistingJob {
  */
 export const GONE_MIN_LIVE = 4;
 
-async function goneStatements(db: D1Database, sourceId: string, keys: string[], now: string): Promise<D1PreparedStatement[]> {
+async function goneStatements(
+  db: D1Database,
+  sourceId: string,
+  keys: string[],
+  now: string,
+): Promise<D1PreparedStatement[]> {
   if (keys.length === 0) return [];
   const { results: gone } = await db
     .prepare(
@@ -108,16 +113,22 @@ async function goneStatements(db: D1Database, sourceId: string, keys: string[], 
   const first = gone[0];
   if (!first) return [];
   if (first.live >= GONE_MIN_LIVE && gone.length * 2 > first.live) {
-    console.log(JSON.stringify({ event: 'discovery_gone_skipped', candidates: gone.length, live: first.live }));
+    console.log(
+      JSON.stringify({ event: 'discovery_gone_skipped', candidates: gone.length, live: first.live }),
+    );
     return [];
   }
   const ids = JSON.stringify(gone.map((g) => g.id));
   return [
     db
-      .prepare(`UPDATE jobs SET archived_at = ?1, removed_reason = 'gone', updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`)
+      .prepare(
+        `UPDATE jobs SET archived_at = ?1, removed_reason = 'gone', updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`,
+      )
       .bind(now, ids),
     db
-      .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', NULL, 'gone' FROM json_each(?)`)
+      .prepare(
+        `INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', NULL, 'gone' FROM json_each(?)`,
+      )
       .bind(ids),
   ];
 }
@@ -128,10 +139,14 @@ function reappearedStatements(db: D1Database, ids: string[], now: string): D1Pre
   const json = JSON.stringify(ids);
   return [
     db
-      .prepare(`UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`)
+      .prepare(
+        `UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ?1 WHERE id IN (SELECT value FROM json_each(?2))`,
+      )
       .bind(now, json),
     db
-      .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', 'gone', 'back' FROM json_each(?)`)
+      .prepare(
+        `INSERT INTO job_events (id, job_id, kind, from_value, to_value) SELECT lower(hex(randomblob(16))), value, 'removed', 'gone', 'back' FROM json_each(?)`,
+      )
       .bind(json),
   ];
 }
@@ -139,7 +154,14 @@ function reappearedStatements(db: D1Database, ids: string[], now: string): D1Pre
 type Work = { kind: 'new' | 'changed'; posting: Posting; key: string; hash: string; jobId: string | null };
 
 /** The statement that ends a task. Run inside the task's final batch. */
-export const finishSql = (db: D1Database, id: string, state: 'done' | 'failed' | 'queued', notBefore: string | null, runId: string | null, now: string) =>
+export const finishSql = (
+  db: D1Database,
+  id: string,
+  state: 'done' | 'failed' | 'queued',
+  notBefore: string | null,
+  runId: string | null,
+  now: string,
+) =>
   db
     .prepare(
       `UPDATE fetch_tasks SET state = ?, lease_expires_at = ?, result_ref = COALESCE(?, result_ref), updated_at = ? WHERE id = ?`,
@@ -191,7 +213,9 @@ export async function endOnFetchFailure(
   }
   await db.batch([
     db
-      .prepare(`UPDATE sync_runs SET status = 'failed', items_fetched = 0, error_message = ?, finished_at = ? WHERE id = ?`)
+      .prepare(
+        `UPDATE sync_runs SET status = 'failed', items_fetched = 0, error_message = ?, finished_at = ? WHERE id = ?`,
+      )
       .bind(runError, now, runId),
     db.prepare('UPDATE sources SET last_error = ? WHERE id = ?').bind(lastError, gate.sourceId),
     usageSql(db, day, { requests: fetches, [`fetch.${gate.provider}`]: fetches }),
@@ -240,7 +264,9 @@ export async function processBoardTask(
 
   const runId = newId();
   await db
-    .prepare(`INSERT INTO sync_runs (id, run_type, status, meta_json, started_at) VALUES (?, 'discovery', 'running', ?, ?)`)
+    .prepare(
+      `INSERT INTO sync_runs (id, run_type, status, meta_json, started_at) VALUES (?, 'discovery', 'running', ?, ?)`,
+    )
     .bind(runId, JSON.stringify({ provider }), now)
     .run();
 
@@ -257,9 +283,13 @@ export async function processBoardTask(
     // A shape we do not recognise will not fix itself on retry: fail, record, do not guess.
     await db.batch([
       db
-        .prepare(`UPDATE sync_runs SET status = 'failed', error_message = 'unexpected list shape', finished_at = ? WHERE id = ?`)
+        .prepare(
+          `UPDATE sync_runs SET status = 'failed', error_message = 'unexpected list shape', finished_at = ? WHERE id = ?`,
+        )
         .bind(now, runId),
-      db.prepare('UPDATE sources SET last_error = ? WHERE id = ?').bind('unexpected list shape', gate.sourceId),
+      db
+        .prepare('UPDATE sources SET last_error = ? WHERE id = ?')
+        .bind('unexpected list shape', gate.sourceId),
       usageSql(db, day, { requests: fetches, [`fetch.${provider}`]: fetches }),
       finishSql(db, task.id, 'failed', null, runId, now),
     ]);
@@ -380,7 +410,9 @@ export async function processBoardTask(
       );
       statements.push(
         db
-          .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`)
+          .prepare(
+            `INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`,
+          )
           .bind(newId(), id),
       );
     } else {
@@ -392,7 +424,17 @@ export async function processBoardTask(
                              jd_text = COALESCE(?, jd_text), content_hash = ?, last_seen_at = ?, updated_at = ?
              WHERE id = ?`,
           )
-          .bind(p.title, p.location, p.workplaceType, p.postedAt, description, item.hash, now, now, item.jobId),
+          .bind(
+            p.title,
+            p.location,
+            p.workplaceType,
+            p.postedAt,
+            description,
+            item.hash,
+            now,
+            now,
+            item.jobId,
+          ),
       );
     }
   }
@@ -440,13 +482,33 @@ export async function processBoardTask(
     // A conflicting write (a race with a manual add) rolls the batch back. Retry later.
     await db.batch([
       db
-        .prepare(`UPDATE sync_runs SET status = 'failed', error_message = 'write failed; rolled back', finished_at = ? WHERE id = ?`)
+        .prepare(
+          `UPDATE sync_runs SET status = 'failed', error_message = 'write failed; rolled back', finished_at = ? WHERE id = ?`,
+        )
         .bind(now, runId),
-      finishSql(db, task.id, task.attempts < MAX_ATTEMPTS ? 'queued' : 'failed', later(now, RETRY_BASE_MS), runId, now),
+      finishSql(
+        db,
+        task.id,
+        task.attempts < MAX_ATTEMPTS ? 'queued' : 'failed',
+        later(now, RETRY_BASE_MS),
+        runId,
+        now,
+      ),
     ]);
     return { ...zero('requeued'), fetched: postings.length, fetches, errored: work.length };
   }
 
-  console.log(JSON.stringify({ event: 'discovery_task', provider, fetched: postings.length, inserted, changed, filtered, errored, status }));
+  console.log(
+    JSON.stringify({
+      event: 'discovery_task',
+      provider,
+      fetched: postings.length,
+      inserted,
+      changed,
+      filtered,
+      errored,
+      status,
+    }),
+  );
   return { status, fetched: postings.length, inserted, changed, filtered, errored, fetches };
 }

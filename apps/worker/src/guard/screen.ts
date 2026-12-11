@@ -56,15 +56,26 @@ export const MAX_FLAGS_PER_KIND = 5;
 
 /** Zero-width and bidi controls, word joiners, BOM, soft hyphen, and C0/C1 controls other than tab, LF and CR. */
 const INVISIBLE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional strip of hidden C0/C1 and bidi controls
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F­᠎​-‏‪-‮⁠-⁤⁦-⁩﻿]+/g;
 
 /** A tag: `<`, an optional slash or `!`, then at most 300 characters with no `<`, `>` or newline. */
 const TAG = /<\/?[A-Za-z!][^<>\n]{0,300}>/g;
 
-const NAMED_ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
 
 /** Text detectors. Markup is not one of them: it is judged on the raw text, before stripping. */
-const TEXT_DETECTORS: readonly { kind: Exclude<FlagKind, 'hidden_characters' | 'markup'>; pattern: RegExp }[] = [
+const TEXT_DETECTORS: readonly {
+  kind: Exclude<FlagKind, 'hidden_characters' | 'markup'>;
+  pattern: RegExp;
+}[] = [
   {
     kind: 'ignore_previous',
     pattern:
@@ -87,7 +98,8 @@ const TEXT_DETECTORS: readonly { kind: Exclude<FlagKind, 'hidden_characters' | '
   },
   {
     kind: 'encoded_run',
-    pattern: /(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{100,}={0,2}|(?:%[0-9A-Fa-f]{2}){20,}|(?:\\x[0-9A-Fa-f]{2}){8,}|(?:&#x?[0-9A-Fa-f]{1,6};){8,}/g,
+    pattern:
+      /(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{100,}={0,2}|(?:%[0-9A-Fa-f]{2}){20,}|(?:\\x[0-9A-Fa-f]{2}){8,}|(?:&#x?[0-9A-Fa-f]{1,6};){8,}/g,
   },
   {
     kind: 'url',
@@ -99,7 +111,8 @@ const TEXT_DETECTORS: readonly { kind: Exclude<FlagKind, 'hidden_characters' | '
 function decodeEntities(input: string): string {
   return input.replace(/&(#x[0-9A-Fa-f]{1,6}|#\d{1,7}|[A-Za-z]{2,8});/g, (whole, body: string) => {
     if (body.startsWith('#')) {
-      const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      const code =
+        body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     return NAMED_ENTITIES[body.toLowerCase()] ?? whole;

@@ -6,7 +6,7 @@ import type { Env } from '../env';
 import type { Fetcher } from './client';
 import type { FeedSecrets } from './feeds';
 import { processBoardTask, type TaskOutcome } from './process';
-import { claimTasks, enqueueScans, type EnqueueOptions } from './queue';
+import { claimTasks, type EnqueueOptions, enqueueScans } from './queue';
 
 /** Once a day, enqueue every due source. Must match the `triggers.crons` entry in wrangler.jsonc. */
 export const DAILY_CRON = '0 6 * * *';

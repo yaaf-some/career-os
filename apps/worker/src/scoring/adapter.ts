@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { titleHasTerm } from './gates';
-import { coverageOf, type Coverage } from './parts';
+import { type Coverage, coverageOf } from './parts';
 import type { Fact, PostingFacts, RemotePolicy, Requirement, RoleFamily, ScoringConfig } from './types';
 import { tagsFor } from './vocab';
 
@@ -22,7 +22,12 @@ const words = z.array(z.string().min(1).max(80)).max(200);
 export const profileConfigSchema = z.object({
   version: z.string().min(1).max(80),
   weights: z
-    .object({ stack: z.number().int().min(0), level: z.number().int().min(0), culture: z.number().int().min(0), logistics: z.number().int().min(0) })
+    .object({
+      stack: z.number().int().min(0),
+      level: z.number().int().min(0),
+      culture: z.number().int().min(0),
+      logistics: z.number().int().min(0),
+    })
     .refine((w) => w.stack + w.level + w.culture + w.logistics === 100, 'weights must sum to 100'),
   maxRequiredYears: z.number().int().min(0).max(40),
   ownerYears: z.number().int().min(0).max(60),
@@ -105,7 +110,12 @@ export function titlePrefilter(title: string, config: ProfileConfig): 'dealbreak
 
 /** Runs of whole words, so "SAP" matches "SAP Basis Engineer" and not "Sapphire". */
 export function phraseHits(text: string, terms: readonly string[]): string[] {
-  const norm = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter(Boolean).join(' ');
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9+#]+/)
+      .filter(Boolean)
+      .join(' ');
   const hay = ` ${norm(text)} `;
   return terms.filter((t) => norm(t).length > 0 && hay.includes(` ${norm(t)} `)).sort();
 }
@@ -117,7 +127,9 @@ export function requirementTags(reqs: readonly RequirementInput[]): Requirement[
     const w = r.level === 'must' ? 3 : 1;
     for (const key of tagsFor(r.skill)) best.set(key, Math.max(best.get(key) ?? 1, w) as 1 | 3);
   }
-  return [...best.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([key, weight]) => ({ key, weight }));
+  return [...best.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, weight]) => ({ key, weight }));
 }
 
 export function toPostingFacts(
@@ -168,7 +180,10 @@ export interface SupportedStripItem<F extends Fact = Fact> extends StripItem {
  * its best tag, through the same `coverageOf` the stack part scores with. Its support is
  * the facts of the tags that reach that coverage.
  */
-export function stripWithSupport<F extends Fact>(reqs: readonly RequirementInput[], bank: readonly F[]): SupportedStripItem<F>[] {
+export function stripWithSupport<F extends Fact>(
+  reqs: readonly RequirementInput[],
+  bank: readonly F[],
+): SupportedStripItem<F>[] {
   return reqs.map((r) => {
     const tags = tagsFor(r.skill);
     let coverage: Coverage | 'unknown' = 'unknown';

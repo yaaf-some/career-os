@@ -10,7 +10,7 @@
  *    certain: the owner is asked, and a feed does not add it.
  */
 import { parseAtsUrl, sameAts } from './ats';
-import { SIMILAR_TITLE, normCompany, placesCompatible, sameTitle, titleSimilarity } from './normalize';
+import { normCompany, placesCompatible, SIMILAR_TITLE, sameTitle, titleSimilarity } from './normalize';
 
 export type MatchHow = 'link' | 'ats' | 'title' | 'similar';
 
@@ -46,7 +46,10 @@ export const isCertain = (m: SameJob | null): boolean => m !== null && m.how !==
 
 export async function findSameJob(db: D1Database, cand: Candidate): Promise<SameJob | null> {
   if (cand.key) {
-    const row = await db.prepare('SELECT id FROM jobs WHERE canonical_key = ?').bind(cand.key).first<{ id: string }>();
+    const row = await db
+      .prepare('SELECT id FROM jobs WHERE canonical_key = ?')
+      .bind(cand.key)
+      .first<{ id: string }>();
     if (row) return { how: 'link', jobId: row.id };
   }
 
@@ -73,7 +76,9 @@ export async function findSameJob(db: D1Database, cand: Candidate): Promise<Same
   // Narrow in SQL by the company's longest word, then compare whole names in code.
   const word = company.split(' ').sort((a, b) => b.length - a.length)[0] ?? company;
   const { results } = await db
-    .prepare(`SELECT id, url, company, title, location FROM jobs WHERE instr(lower(company), ?) > 0 ORDER BY created_at LIMIT ${COMPANY_ROWS}`)
+    .prepare(
+      `SELECT id, url, company, title, location FROM jobs WHERE instr(lower(company), ?) > 0 ORDER BY created_at LIMIT ${COMPANY_ROWS}`,
+    )
     .bind(word)
     .all<Row>();
   return matchAmong(cand, results ?? []);
@@ -99,7 +104,8 @@ export function matchAmong(
     const placed = !!cand.location?.trim() && !!row.location?.trim();
     if (sameTitle(cand.title, row.title) && placed) return { how: 'title', jobId: row.id };
     const score = sameTitle(cand.title, row.title) ? 1 : titleSimilarity(cand.title, row.title);
-    if (score >= SIMILAR_TITLE && (!best || (best.score ?? 0) < score)) best = { how: 'similar', jobId: row.id, score: Math.round(score * 100) / 100 };
+    if (score >= SIMILAR_TITLE && (!best || (best.score ?? 0) < score))
+      best = { how: 'similar', jobId: row.id, score: Math.round(score * 100) / 100 };
   }
   return best;
 }

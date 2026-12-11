@@ -10,24 +10,37 @@ afterEach(() => {
 });
 
 const respond = (body: unknown, status = 200) =>
-  vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+  vi.fn(
+    async () =>
+      new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+  );
 
 describe('request', () => {
   it('sends the client header the Worker requires on writes', async () => {
     const fetch = respond({ ok: true });
     vi.stubGlobal('fetch', fetch);
     await request('/api/triage/1', { method: 'POST', body: '{}' });
-    const headers = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>;
+    const headers = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<
+      string,
+      string
+    >;
     expect(headers['X-CareerOS-Client']).toBe('web');
   });
 
   it('turns the Worker error body into an ApiError', async () => {
     vi.stubGlobal('fetch', respond({ error: 'not found', code: 'NOT_FOUND' }, 404));
-    await expect(request('/api/nope')).rejects.toMatchObject({ message: 'not found', status: 404, code: 'NOT_FOUND' });
+    await expect(request('/api/nope')).rejects.toMatchObject({
+      message: 'not found',
+      status: 404,
+      code: 'NOT_FOUND',
+    });
   });
 
   it('says plainly when the network is down', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Load failed'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Load failed'))),
+    );
     const err = await request('/api/today').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('NETWORK_ERROR');

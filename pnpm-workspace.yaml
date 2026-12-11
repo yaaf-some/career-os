@@ -1,0 +1,17 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+allowBuilds:
+  esbuild: true
+  workerd: true
+
+catalog:
+  '@types/node': '^26.6.11'
+  typescript: '^7.0.2'
+  vite: '^8.4.1'
+  vitest: '^5.1.2'
+  wrangler: '^4.172.0'
+
+minimumReleaseAgeExclude:
+  - '@cloudflare/vite-plugin@1.72.2'

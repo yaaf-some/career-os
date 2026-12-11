@@ -1,4 +1,4 @@
-import { Crab, Defs, FogBand, Glints, Gulls, Stars, lp, useSvgIds } from './art';
+import { Crab, Defs, FogBand, Glints, Gulls, lp, Stars, useSvgIds } from './art';
 import { STAGES, W } from './world';
 
 const HZ = 470;
@@ -47,7 +47,17 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
         <rect width={W} height={844} fill={url('sky')} />
 
         <g data-par="0.45" data-px={W}>
-          <Stars pts={[[40, 120], [130, 90], [210, 150], [300, 110], [360, 180], [80, 220], [250, 240]]} />
+          <Stars
+            pts={[
+              [40, 120],
+              [130, 90],
+              [210, 150],
+              [300, 110],
+              [360, 180],
+              [80, 220],
+              [250, 240],
+            ]}
+          />
           <g className="n-only">
             <circle cx={110} cy={430} r={60} fill={url('pale')} opacity={0.5} />
             <circle cx={110} cy={430} r={12} className="f-moon" />
@@ -56,13 +66,20 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
             <circle cx={110} cy={440} r={90} fill={url('pale')} />
             <circle cx={110} cy={440} r={22} className="f-sun" />
           </g>
-          <path d={`M-200 ${HZ} L-200 ${HZ - 6} L0 ${HZ - 10} Q40 ${HZ - 20} 80 ${HZ - 9} L120 ${HZ} Z`} className="f-far" />
+          <path
+            d={`M-200 ${HZ} L-200 ${HZ - 6} L0 ${HZ - 10} Q40 ${HZ - 20} 80 ${HZ - 9} L120 ${HZ} Z`}
+            className="f-far"
+          />
           <Gulls x={180} y={418} />
         </g>
 
         <g data-par="0.2" data-px={W}>
           <path d="M336 404 L520 364 L520 444 Z" fill={url('beam')} className="n-only" />
-          <path d="M268 492 Q282 452 312 444 Q342 438 362 452 Q384 462 390 476 L520 476 L520 500 L268 500 Z" className="f-ink" opacity={0.8} />
+          <path
+            d="M268 492 Q282 452 312 444 Q342 438 362 452 Q384 462 390 476 L520 476 L520 500 L268 500 Z"
+            className="f-ink"
+            opacity={0.8}
+          />
           <path d="M328 446 L331 412 L341 412 L344 446 Z" className="f-tower" />
           <rect x={330.6} y={424} width={11} height={5} className="f-ink" opacity={0.55} />
           <rect x={329} y={410} width={14} height={2.4} className="f-ink" />
@@ -73,13 +90,38 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
 
         <FogBand id={id} y={HZ - 6} rx={260} op={0.42} drift={20} dur={38} />
         <rect x={0} y={HZ} width={W} height={BEACH + 20 - HZ} fill={url('water')} />
-        <Glints rows={[[30, 500, 26], [150, 520, 18], [250, 540, 30], [80, 566, 16], [300, 580, 20]]} />
+        <Glints
+          rows={[
+            [30, 500, 26],
+            [150, 520, 18],
+            [250, 540, 30],
+            [80, 566, 16],
+            [300, 580, 20],
+          ]}
+        />
 
         <path d="M0 600 Q100 590 200 600 Q300 610 390 596 L390 844 L0 844 Z" fill={url('sand')} />
-        <path d="M0 600 Q100 590 200 600 Q300 610 390 596" className="s-line lp" strokeWidth={3} fill="none" style={lp('w-wash', 4, { '--y1': '12px', '--o0': 0.55, '--o1': 0.12 })} />
-        <path d="M0 630 Q120 622 250 634 T390 628" className="s-sanddark" strokeWidth={1.4} fill="none" opacity={0.7} />
+        <path
+          d="M0 600 Q100 590 200 600 Q300 610 390 596"
+          className="s-line lp"
+          strokeWidth={3}
+          fill="none"
+          style={lp('w-wash', 4, { '--y1': '12px', '--o0': 0.55, '--o1': 0.12 })}
+        />
+        <path
+          d="M0 630 Q120 622 250 634 T390 628"
+          className="s-sanddark"
+          strokeWidth={1.4}
+          fill="none"
+          opacity={0.7}
+        />
 
-        <path d="M228 652 Q270 642 334 650 L338 657 Q280 652 230 661 Z M300 648 l10 -12" className="f-ink s-ink" strokeWidth={1.2} opacity={0.75} />
+        <path
+          d="M228 652 Q270 642 334 650 L338 657 Q280 652 230 661 Z M300 648 l10 -12"
+          className="f-ink s-ink"
+          strokeWidth={1.2}
+          opacity={0.75}
+        />
         <g className="f-paper" opacity={0.85}>
           <path d="M206 742 a6 6 0 0 1 12 0 Z" />
           <path d="M352 724 a5 5 0 0 1 10 0 Z" />
@@ -88,13 +130,27 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
         <Crab x={250} y={770} s={0.9} />
 
         {prints(furthest).map(([x, y], i) => (
-          <ellipse key={i} cx={x} cy={y} rx={2.6} ry={4} className="f-sanddark" transform={`rotate(62 ${x} ${y})`} />
+          <ellipse
+            key={i}
+            cx={x}
+            cy={y}
+            rx={2.6}
+            ry={4}
+            className="f-sanddark"
+            transform={`rotate(62 ${x} ${y})`}
+          />
         ))}
 
         {STAKES.map(([x, y], i) => (
           <g key={i} className={i === furthest + 1 ? 'w-next' : undefined}>
             <rect x={x - 1.5} y={y - 26} width={3} height={28} className="f-ink" />
-            <circle cx={x} cy={y - 28} r={4.5} className={i <= furthest ? 'f-accent' : 'f-paper s-ink'} strokeWidth={1} />
+            <circle
+              cx={x}
+              cy={y - 28}
+              r={4.5}
+              className={i <= furthest ? 'f-accent' : 'f-paper s-ink'}
+              strokeWidth={1}
+            />
             <text x={x} y={y + 16} textAnchor="middle" className="w-label f-ink">
               {STAGES[i]} {counts[i] ?? 0}
             </text>
@@ -103,7 +159,13 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
       </svg>
 
       {bottle && (
-        <button type="button" className="w-bottle" style={{ left: 70, top: 624 }} onClick={onBottle} aria-label={bottleLabel}>
+        <button
+          type="button"
+          className="w-bottle"
+          style={{ left: 70, top: 624 }}
+          onClick={onBottle}
+          aria-label={bottleLabel}
+        >
           <svg viewBox="-45 -40 90 80" aria-hidden="true">
             <g transform="rotate(-72)">
               <rect x={-9} y={-22} width={18} height={30} rx={6} className="f-glass" opacity={0.9} />

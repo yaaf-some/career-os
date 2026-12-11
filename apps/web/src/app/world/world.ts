@@ -1,4 +1,13 @@
-import type { Application, FactList, Job, JobFit, SourceList, StripItem, TemplateList, Usage } from '@/api/api';
+import type {
+  Application,
+  FactList,
+  Job,
+  JobFit,
+  SourceList,
+  StripItem,
+  TemplateList,
+  Usage,
+} from '@/api/api';
 
 /**
  * The world's geometry and what lives in it, worked out from the API's own data.
@@ -102,18 +111,26 @@ export const NEAR_SLOTS: Slot[] = [
   { x: 212, y: 554, side: 'R' },
 ];
 
-const open = (j: Job) => j.triageStatus === 'pending_triage' && j.archivedAt === null && j.matchScore !== null;
-const byScore = (a: Job, b: Job) => (b.matchScore ?? 0) - (a.matchScore ?? 0) || a.title.localeCompare(b.title);
+const open = (j: Job) =>
+  j.triageStatus === 'pending_triage' && j.archivedAt === null && j.matchScore !== null;
+const byScore = (a: Job, b: Job) =>
+  (b.matchScore ?? 0) - (a.matchScore ?? 0) || a.title.localeCompare(b.title);
 
 /** The Surface: openings waiting on you at or over the line, best first. Four float; the rest drift below. */
 export function lineJobs(jobs: readonly Job[]): { floats: Job[]; below: number; total: number } {
   const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) >= LINE).sort(byScore);
-  return { floats: all.slice(0, SLOTS.length), below: Math.max(0, all.length - SLOTS.length), total: all.length };
+  return {
+    floats: all.slice(0, SLOTS.length),
+    below: Math.max(0, all.length - SLOTS.length),
+    total: all.length,
+  };
 }
 
 /** The Shallows: openings just under the line, best first, four at most. */
 export function shallowJobs(jobs: readonly Job[]): { near: Job[]; total: number } {
-  const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) >= SHALLOW && (j.matchScore ?? 0) < LINE).sort(byScore);
+  const all = jobs
+    .filter((j) => open(j) && (j.matchScore ?? 0) >= SHALLOW && (j.matchScore ?? 0) < LINE)
+    .sort(byScore);
   return { near: all.slice(0, NEAR_SLOTS.length), total: all.length };
 }
 
@@ -139,7 +156,9 @@ export const DEEP_WEIGHTS = 4;
 
 /** The Deep: openings matched under the Shallows (1 to 49), best first. The first few are read for what holds them. */
 export function deepJobs(jobs: readonly Job[]): { read: Job[]; total: number } {
-  const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) > 0 && (j.matchScore ?? 0) < SHALLOW).sort(byScore);
+  const all = jobs
+    .filter((j) => open(j) && (j.matchScore ?? 0) > 0 && (j.matchScore ?? 0) < SHALLOW)
+    .sort(byScore);
   return { read: all.slice(0, DEEP_READ), total: all.length };
 }
 
@@ -163,9 +182,12 @@ export function weightsOf(read: readonly { job: Job; fit: JobFit | null | undefi
     const key = stone.skill.trim().toLowerCase();
     const w = by.get(key);
     if (w) w.jobs.push(job);
-    else by.set(key, { skill: stone.skill.trim(), level: stone.level, coverage: stone.coverage, jobs: [job] });
+    else
+      by.set(key, { skill: stone.skill.trim(), level: stone.level, coverage: stone.coverage, jobs: [job] });
   }
-  return [...by.values()].sort((a, b) => b.jobs.length - a.jobs.length || a.skill.localeCompare(b.skill)).slice(0, DEEP_WEIGHTS);
+  return [...by.values()]
+    .sort((a, b) => b.jobs.length - a.jobs.length || a.skill.localeCompare(b.skill))
+    .slice(0, DEEP_WEIGHTS);
 }
 
 /** How many let-go jobs rest on the Seabed as cards; the rest are counted. */
@@ -179,7 +201,10 @@ export type Sunk = { kind: 'passed'; job: Job } | { kind: 'closed'; job: Job | n
  * applications that closed. Closed ones come first, the latest first, as only they carry a date;
  * then the ones you passed on, the newest first. Nothing here asks anything of you.
  */
-export function seabedOf(jobs: readonly Job[], entries: readonly Application[]): { shown: Sunk[]; passed: number; closed: number; total: number } {
+export function seabedOf(
+  jobs: readonly Job[],
+  entries: readonly Application[],
+): { shown: Sunk[]; passed: number; closed: number; total: number } {
   const byId = new Map(jobs.map((j) => [j.id, j]));
   const closed: Sunk[] = entries
     .filter((e) => e.stage === 'closed')
@@ -194,11 +219,16 @@ export function seabedOf(jobs: readonly Job[], entries: readonly Application[]):
 }
 
 /** A sunk job's role and company, whichever record carries them. */
-export const sunkName = (s: Sunk) => (s.kind === 'closed' ? { title: s.app.title, company: s.app.company } : { title: s.job.title, company: s.job.company });
+export const sunkName = (s: Sunk) =>
+  s.kind === 'closed'
+    ? { title: s.app.title, company: s.app.company }
+    : { title: s.job.title, company: s.job.company };
 
 /** What a sunk card says under its company: passed on, or the day it closed. */
 export const sunkWhen = (s: Sunk) =>
-  s.kind === 'closed' ? `Closed ${new Date(s.app.lastActivityAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Passed on';
+  s.kind === 'closed'
+    ? `Closed ${new Date(s.app.lastActivityAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+    : 'Passed on';
 
 /** What a weight is, in plain words, from what your facts cover. */
 export function weightNote(w: Pick<Weight, 'level' | 'coverage'>): string {
@@ -222,7 +252,14 @@ export function holdCount(entries: readonly Application[]): number {
 }
 
 export const STAGES = ['Sent', 'Replied', 'Call', 'Offer'] as const;
-const RANK: Record<Application['stage'], number> = { shortlisted: -1, closed: -1, applied: 0, recruiter: 1, interviewing: 2, offer: 3 };
+const RANK: Record<Application['stage'], number> = {
+  shortlisted: -1,
+  closed: -1,
+  applied: 0,
+  recruiter: 1,
+  interviewing: 2,
+  offer: 3,
+};
 
 /**
  * The stakes on the Shore: how many applications reached each step. Sent counts everything sent
@@ -291,10 +328,15 @@ const atEdge = (d: Drift) => d.days >= QUIET_DAYS && (d.app.nextFollowUpAt === n
  * Horizon. The most recently moved one drifts nearest; four show, the rest are counted. A bottle
  * is due a nudge once its follow-up date has come. The nudge is the one due longest.
  */
-export function seaBottles(entries: readonly Application[], now: Date): { bottles: Drift[]; total: number; due: number; nudge: Drift | null } {
+export function seaBottles(
+  entries: readonly Application[],
+  now: Date,
+): { bottles: Drift[]; total: number; due: number; nudge: Drift | null } {
   const all = drifts(entries, now).filter((d) => !atEdge(d));
   const due = all.filter((d) => d.due);
-  const nudge = due.length ? [...due].sort((a, b) => (a.app.nextFollowUpAt ?? '').localeCompare(b.app.nextFollowUpAt ?? ''))[0] : null;
+  const nudge = due.length
+    ? [...due].sort((a, b) => (a.app.nextFollowUpAt ?? '').localeCompare(b.app.nextFollowUpAt ?? ''))[0]
+    : null;
   return { bottles: all.slice(0, SEA_SLOTS.length), total: all.length, due: due.length, nudge };
 }
 
@@ -335,8 +377,12 @@ export function tideOf(jobs: readonly Job[], total: number, now: Date): Tide {
   }
   const first = weeks.findIndex((n) => n > 0);
   const earlier = first >= 0 && first < TIDE_WEEKS - 1 ? weeks.slice(first, TIDE_WEEKS - 1) : [];
-  const usual = earlier.length ? Math.max(1, Math.round(earlier.reduce((a, b) => a + b, 0) / earlier.length)) : null;
-  const mist = jobs.filter((j) => j.matchScore === null && j.triageStatus === 'pending_triage' && j.archivedAt === null).length;
+  const usual = earlier.length
+    ? Math.max(1, Math.round(earlier.reduce((a, b) => a + b, 0) / earlier.length))
+    : null;
+  const mist = jobs.filter(
+    (j) => j.matchScore === null && j.triageStatus === 'pending_triage' && j.archivedAt === null,
+  ).length;
   return { weeks, usual, mist, partial: total > jobs.length };
 }
 
@@ -357,7 +403,8 @@ export function driftLabel(days: number): string {
 /** The day's AI allowance, as the share left from 0 to 1, from the Worker's own count. Null when not counted. */
 export function iceLeft(usage: Usage | undefined): number | null {
   if (!usage) return null;
-  const m = usage.freePlan.find((p) => p.key.includes('neurons')) ?? usage.freePlan.find((p) => p.value !== null);
+  const m =
+    usage.freePlan.find((p) => p.key.includes('neurons')) ?? usage.freePlan.find((p) => p.value !== null);
   if (!m || m.value === null || m.limit <= 0) return null;
   return Math.max(0, Math.min(1, 1 - m.value / m.limit));
 }
@@ -410,10 +457,14 @@ export function stationStatus(id: Station['id'], d: PortData): string {
       return d.accentLabel;
     case 'cv':
       if (!d.cvTemplates) return 'Loading';
-      return d.cvTemplates.templates.length ? plural(d.cvTemplates.templates.length, 'template', 'templates') : 'No template yet';
+      return d.cvTemplates.templates.length
+        ? plural(d.cvTemplates.templates.length, 'template', 'templates')
+        : 'No template yet';
     case 'cover':
       if (!d.templates) return 'Loading';
-      return d.templates.templates.length ? plural(d.templates.templates.length, 'template', 'templates') : 'No template yet';
+      return d.templates.templates.length
+        ? plural(d.templates.templates.length, 'template', 'templates')
+        : 'No template yet';
     case 'facts':
       return d.facts ? `${d.facts.total} kept` : 'Loading';
     case 'usage': {
@@ -460,19 +511,30 @@ export function headFor(place: Place, d: HeadInput): { title: string; sub: strin
   switch (place) {
     case 'sky': {
       const n = plural(d.tideWeek, 'new posting', 'new postings');
-      if (d.tideUsual === null) return { title: `${n} this week`, sub: 'A few more weeks will show what is usual' };
+      if (d.tideUsual === null)
+        return { title: `${n} this week`, sub: 'A few more weeks will show what is usual' };
       const word = tideWord(d.tideWeek, d.tideUsual);
-      const title = word === 'low' ? 'Low tide this week' : word === 'high' ? 'High tide this week' : 'A usual tide this week';
+      const title =
+        word === 'low'
+          ? 'Low tide this week'
+          : word === 'high'
+            ? 'High tide this week'
+            : 'A usual tide this week';
       return { title, sub: `${n}. A usual week brings about ${d.tideUsual}.` };
     }
     case 'port':
       return { title: 'Your gear', sub: 'Tap a building to see or change it' };
     case 'shore':
-      if (d.bottle && !d.bottleRead) return { title: 'A bottle washed in', sub: 'Tap it to see who wrote back' };
+      if (d.bottle && !d.bottleRead)
+        return { title: 'A bottle washed in', sub: 'Tap it to see who wrote back' };
       if (d.sent === 0) return { title: 'Nothing sent yet', sub: 'Footprints start when you send one' };
       return { title: `${d.sent} sent, ${d.replied} replied`, sub: 'The stakes count how far each one got' };
     case 'surface':
-      if (d.lineTotal === 0) return { title: 'Nothing on your line', sub: d.hold ? `${d.hold} in the hold` : 'New jobs float up as they are read' };
+      if (d.lineTotal === 0)
+        return {
+          title: 'Nothing on your line',
+          sub: d.hold ? `${d.hold} in the hold` : 'New jobs float up as they are read',
+        };
       return {
         title: `${d.lineTotal} on your line`,
         sub: d.hold ? `${d.hold} in the hold · tap a float to reel it in` : 'Tap a float to reel it in',
@@ -481,26 +543,44 @@ export function headFor(place: Place, d: HeadInput): { title: string; sub: strin
       if (d.drifting === 0) return { title: 'No bottles out yet', sub: 'Each one you send drifts out here' };
       return {
         title: plural(d.drifting, 'bottle drifting', 'bottles drifting'),
-        sub: d.nudges === 0 ? 'None is due a nudge yet' : d.nudges === 1 ? 'One is due a nudge' : `${d.nudges} are due a nudge`,
+        sub:
+          d.nudges === 0
+            ? 'None is due a nudge yet'
+            : d.nudges === 1
+              ? 'One is due a nudge'
+              : `${d.nudges} are due a nudge`,
       };
     case 'horizon':
-      if (d.edge === 0) return { title: 'Nothing at the edge', sub: `Bottles quiet for ${QUIET_DAYS / 7} weeks end up here` };
+      if (d.edge === 0)
+        return { title: 'Nothing at the edge', sub: `Bottles quiet for ${QUIET_DAYS / 7} weeks end up here` };
       return {
         title: `${driftLabel(d.edgeDays)} quiet`,
         sub: d.edge === 1 ? 'One bottle reached the edge' : `${d.edge} bottles reached the edge`,
       };
     case 'shallows':
-      if (d.nearTotal === 0) return { title: 'Nothing just under your line', sub: `Jobs matching ${SHALLOW} to ${LINE - 1} wait here` };
+      if (d.nearTotal === 0)
+        return {
+          title: 'Nothing just under your line',
+          sub: `Jobs matching ${SHALLOW} to ${LINE - 1} wait here`,
+        };
       return { title: `${d.nearTotal} just under your line`, sub: 'Tap a stone to see what holds it' };
     case 'deep': {
-      if (d.deepTotal === 0) return { title: 'Nothing in the deep', sub: `Jobs matching 1 to ${SHALLOW - 1} wait here` };
+      if (d.deepTotal === 0)
+        return { title: 'Nothing in the deep', sub: `Jobs matching 1 to ${SHALLOW - 1} wait here` };
       const n = plural(d.deepTotal, 'job', 'jobs');
       if (d.deepReading) return { title: 'Reading what keeps them down', sub: `${n} under the shallows` };
-      return { title: 'What keeps them down', sub: `${n} under the shallows · tap a weight to see what it holds` };
+      return {
+        title: 'What keeps them down',
+        sub: `${n} under the shallows · tap a weight to see what it holds`,
+      };
     }
     case 'seabed': {
-      if (d.passed + d.closed === 0) return { title: 'Nothing let go yet', sub: 'Jobs you pass on and ones that close rest here' };
-      const parts = [d.passed ? `${d.passed} you passed on` : '', d.closed ? `${d.closed} that closed` : ''].filter(Boolean);
+      if (d.passed + d.closed === 0)
+        return { title: 'Nothing let go yet', sub: 'Jobs you pass on and ones that close rest here' };
+      const parts = [
+        d.passed ? `${d.passed} you passed on` : '',
+        d.closed ? `${d.closed} that closed` : '',
+      ].filter(Boolean);
       return { title: 'Let go', sub: `${parts.join(', ')}. Nothing here asks anything of you.` };
     }
   }

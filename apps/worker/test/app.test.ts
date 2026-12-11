@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import type { Env } from '../src/env';
-import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
+import { AUD, EMAIL, makeIssuer, TEAM } from './helpers';
 
 function env(overrides: Partial<Env> = {}): Env {
   return {
@@ -10,7 +10,9 @@ function env(overrides: Partial<Env> = {}): Env {
     ACCESS_AUD: AUD,
     ALLOWED_EMAIL: EMAIL,
     DB: { prepare: () => ({ first: async () => ({ 1: 1 }) }) } as unknown as D1Database,
-    ASSETS: { fetch: async () => new Response('<html>spa</html>', { headers: { 'content-type': 'text/html' } }) } as unknown as Fetcher,
+    ASSETS: {
+      fetch: async () => new Response('<html>spa</html>', { headers: { 'content-type': 'text/html' } }),
+    } as unknown as Fetcher,
     ...overrides,
   };
 }
@@ -35,7 +37,19 @@ describe('worker app', () => {
     const { app, sign } = await setup();
     const e = env({ SERVICE_CLIENTS: JSON.stringify({ 'w.access': 'widget', 'o.access': 'operator' }) });
     const as = async (cn: string, path: string, method = 'GET') =>
-      (await app.request(path, { method, headers: { 'cf-access-jwt-assertion': await sign({ email: undefined, common_name: cn }), 'x-careeros-client': 'web' } }, e)).status;
+      (
+        await app.request(
+          path,
+          {
+            method,
+            headers: {
+              'cf-access-jwt-assertion': await sign({ email: undefined, common_name: cn }),
+              'x-careeros-client': 'web',
+            },
+          },
+          e,
+        )
+      ).status;
     expect(await as('w.access', '/healthz')).toBe(200);
     expect(await as('w.access', '/')).toBe(403);
     expect(await as('w.access', '/api/me')).toBe(403);
@@ -49,32 +63,58 @@ describe('worker app', () => {
     const { app, sign } = await setup();
     const e = env({ SERVICE_CLIENTS: JSON.stringify({ 'h.access': 'health' }), GIT_SHA: 'abc123def456' });
     const as = async (path: string, method = 'GET') =>
-      app.request(path, { method, headers: { 'cf-access-jwt-assertion': await sign({ email: undefined, common_name: 'h.access' }), 'x-careeros-client': 'web' } }, e);
+      app.request(
+        path,
+        {
+          method,
+          headers: {
+            'cf-access-jwt-assertion': await sign({ email: undefined, common_name: 'h.access' }),
+            'x-careeros-client': 'web',
+          },
+        },
+        e,
+      );
     const health = await as('/healthz');
     expect(health.status).toBe(200);
     expect(((await health.json()) as { commit: string }).commit).toBe('abc123def456');
-    for (const path of ['/', '/api/me', '/api/today', '/api/version', '/assets/app.js']) expect((await as(path)).status).toBe(403);
+    for (const path of ['/', '/api/me', '/api/today', '/api/version', '/assets/app.js'])
+      expect((await as(path)).status).toBe(403);
     expect((await as('/api/operator/jobs', 'POST')).status).toBe(403);
   });
 
   it('fails closed (503) when Access config is missing', async () => {
     const { app, sign } = await setup();
-    const res = await app.request('/healthz', { headers: { 'cf-access-jwt-assertion': await sign() } }, env({ ACCESS_AUD: '' }));
+    const res = await app.request(
+      '/healthz',
+      { headers: { 'cf-access-jwt-assertion': await sign() } },
+      env({ ACCESS_AUD: '' }),
+    );
     expect(res.status).toBe(503);
   });
 
   it('serves health, identity and the SPA to the owner', async () => {
     const { authed } = await setup();
-    expect(await (await authed('/healthz')).json()).toEqual({ status: 'ok', service: 'career-os', version: 'workers', environment: 'test', commit: 'unknown' });
+    expect(await (await authed('/healthz')).json()).toEqual({
+      status: 'ok',
+      service: 'career-os',
+      version: 'workers',
+      environment: 'test',
+      commit: 'unknown',
+    });
     expect(await (await authed('/api/me')).json()).toEqual({ user: EMAIL });
     expect(await (await authed('/api/version')).json()).toEqual({ commit: 'unknown', environment: 'test' });
-    expect(await (await authed('/api/version', env({ GIT_SHA: 'abc123def456' }))).json()).toEqual({ commit: 'abc123def456', environment: 'test' });
+    expect(await (await authed('/api/version', env({ GIT_SHA: 'abc123def456' }))).json()).toEqual({
+      commit: 'abc123def456',
+      environment: 'test',
+    });
     expect(await (await authed('/jobs/123')).text()).toContain('spa');
   });
 
   it('adds security headers even when the assets binding returns locked (immutable) headers', async () => {
     // Real ASSETS responses have immutable headers; Response.redirect() does too.
-    const locked = { fetch: async () => Response.redirect('https://example.com/elsewhere', 302) } as unknown as Fetcher;
+    const locked = {
+      fetch: async () => Response.redirect('https://example.com/elsewhere', 302),
+    } as unknown as Fetcher;
     const { authed } = await setup();
     const res = await authed('/', env({ ASSETS: locked }));
     expect(res.status).toBe(302);
@@ -92,7 +132,13 @@ describe('worker app', () => {
   it('readyz reports 503 when D1 is down', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { authed } = await setup();
-    const db = { prepare: () => ({ first: async () => { throw new Error('boom'); } }) } as unknown as D1Database;
+    const db = {
+      prepare: () => ({
+        first: async () => {
+          throw new Error('boom');
+        },
+      }),
+    } as unknown as D1Database;
     expect((await authed('/readyz', env({ DB: db }))).status).toBe(503);
   });
 

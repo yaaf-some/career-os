@@ -6,9 +6,9 @@ import { HttpError, newId, nowIso, parseBody } from '../lib/http';
 import { checkDraft } from '../tailor/check';
 import { compose } from '../tailor/compose';
 import { composePrep } from '../tailor/prep';
-import { parseTemplate } from '../tailor/template';
+import type { DraftRow, StoredDraft } from '../tailor/store';
 import * as store from '../tailor/store';
-import type { StoredDraft, DraftRow } from '../tailor/store';
+import { parseTemplate } from '../tailor/template';
 
 /*
  * Tailoring (ADR-026, slice 2): the owner's templates, settings and cover-note drafts. Owner only:
@@ -57,9 +57,9 @@ function draftView(row: DraftRow) {
 export const tailor = new Hono<AppBindings>();
 
 tailor.get('/tailor/templates', async (c) => {
-  const { results } = await c.env.DB
-    .prepare('SELECT id, family, version, text, created_at AS createdAt FROM tailor_templates_current ORDER BY family')
-    .all();
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, family, version, text, created_at AS createdAt FROM tailor_templates_current ORDER BY family',
+  ).all();
   return c.json({ templates: results });
 });
 
@@ -84,7 +84,8 @@ tailor.put('/tailor/templates', async (c) => {
     ]);
   } catch (err) {
     // Another save of the same family won the race for this version number.
-    if (/UNIQUE/i.test(String(err))) throw new HttpError(409, 'template changed, reload and try again', 'CONFLICT');
+    if (/UNIQUE/i.test(String(err)))
+      throw new HttpError(409, 'template changed, reload and try again', 'CONFLICT');
     throw err;
   }
   return c.json({ id, family: body.family, version });
@@ -108,7 +109,9 @@ tailor.put('/tailor/settings', async (c) => {
     const found = new Set(results.map((r) => r.id));
     const missing = body.baselineFactIds.find((id) => !found.has(id));
     if (missing !== undefined) {
-      throw new HttpError(400, 'a baseline fact is not in the fact bank, or is retired', 'UNKNOWN_FACT', { factId: missing });
+      throw new HttpError(400, 'a baseline fact is not in the fact bank, or is retired', 'UNKNOWN_FACT', {
+        factId: missing,
+      });
     }
   }
   await db.batch([
@@ -120,7 +123,12 @@ tailor.put('/tailor/settings', async (c) => {
            baseline_fact_ids_json = excluded.baseline_fact_ids_json, max_bullets = excluded.max_bullets,
            updated_at = excluded.updated_at`,
       )
-      .bind(JSON.stringify(body.bannedPhrases), JSON.stringify(body.baselineFactIds), body.maxBullets, nowIso()),
+      .bind(
+        JSON.stringify(body.bannedPhrases),
+        JSON.stringify(body.baselineFactIds),
+        body.maxBullets,
+        nowIso(),
+      ),
     auditStatement(db, c.get('user'), 'tailor.settings', null, {
       bannedPhrases: body.bannedPhrases.length,
       baselineFactIds: body.baselineFactIds.length,
@@ -143,10 +151,19 @@ tailor.post('/jobs/:id/draft', async (c) => {
   if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   const prior = await store.currentDraft(db, id);
   if (prior?.status === 'frozen') {
-    throw new HttpError(409, 'this application was marked sent; its cover note is kept as sent', 'DRAFT_SENT');
+    throw new HttpError(
+      409,
+      'this application was marked sent; its cover note is kept as sent',
+      'DRAFT_SENT',
+    );
   }
   const input = await store.composeInputFor(db, job, body);
-  if (!input) throw new HttpError(409, 'no default template yet; add one with PUT /api/tailor/templates', 'TEMPLATE_MISSING');
+  if (!input)
+    throw new HttpError(
+      409,
+      'no default template yet; add one with PUT /api/tailor/templates',
+      'TEMPLATE_MISSING',
+    );
 
   const result = compose(input);
   if (!result.ok) throw store.refusal(result.error);
@@ -170,13 +187,25 @@ tailor.post('/jobs/:id/draft', async (c) => {
     record,
   };
   await db.batch([
-    db.prepare("UPDATE tailor_drafts SET superseded = 1 WHERE job_id = ? AND superseded = 0 AND status <> 'frozen'").bind(id),
+    db
+      .prepare(
+        "UPDATE tailor_drafts SET superseded = 1 WHERE job_id = ? AND superseded = 0 AND status <> 'frozen'",
+      )
+      .bind(id),
     db
       .prepare(
         `INSERT INTO tailor_drafts (id, job_id, kind, status, superseded, template_id, template_version, template_family, text, record_json)
          VALUES (?, ?, 'cover', 'draft', 0, ?, ?, ?, ?, ?)`,
       )
-      .bind(draftId, id, draft.templateId, draft.templateVersion, draft.templateFamily, draft.text, JSON.stringify(stored)),
+      .bind(
+        draftId,
+        id,
+        draft.templateId,
+        draft.templateVersion,
+        draft.templateFamily,
+        draft.text,
+        JSON.stringify(stored),
+      ),
     auditStatement(db, c.get('user'), 'tailor.compose', id, {
       draftId,
       templateId: draft.templateId,
@@ -221,18 +250,28 @@ tailor.post('/jobs/:id/draft/approve', async (c) => {
   if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   const row = await store.currentDraft(db, id);
   if (!row) throw new HttpError(404, 'no cover note for this job yet', 'NO_DRAFT');
-  if (row.status === 'frozen') throw new HttpError(409, 'this cover note was sent and is frozen', 'DRAFT_SENT');
+  if (row.status === 'frozen')
+    throw new HttpError(409, 'this cover note was sent and is frozen', 'DRAFT_SENT');
   if ((await store.appliedAt(db, id)) !== null) {
-    throw new HttpError(409, 'the application is already marked sent; a cover note can no longer be approved', 'ALREADY_SENT');
+    throw new HttpError(
+      409,
+      'the application is already marked sent; a cover note can no longer be approved',
+      'ALREADY_SENT',
+    );
   }
   const checked = await store.recheckDraft(db, row);
   if (!checked.ok) throw store.recheckError(checked.failure);
   if (row.status === 'draft') {
     await db.batch([
       db
-        .prepare("UPDATE tailor_drafts SET status = 'approved', approved_at = ? WHERE id = ? AND status = 'draft'")
+        .prepare(
+          "UPDATE tailor_drafts SET status = 'approved', approved_at = ? WHERE id = ? AND status = 'draft'",
+        )
         .bind(nowIso(), row.id),
-      auditStatement(db, c.get('user'), 'tailor.approve', id, { draftId: row.id, templateVersion: row.template_version }),
+      auditStatement(db, c.get('user'), 'tailor.approve', id, {
+        draftId: row.id,
+        templateVersion: row.template_version,
+      }),
     ]);
   }
   const fresh = await store.draftById(db, row.id);

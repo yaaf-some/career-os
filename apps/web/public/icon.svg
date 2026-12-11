@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Career OS</title>
   <!-- Career OS: the app's tick on its default cobalt accent, kept inside the maskable safe zone. -->
   <rect width="512" height="512" fill="#1b4fd6"/>
   <path d="M150 268 L224 342 L366 184" fill="none" stroke="#123a9e" stroke-width="56" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 14)"/>

@@ -6,6 +6,7 @@ import {
   driftLabel,
   fitRows,
   furthest,
+  type HeadInput,
   headFor,
   holdCount,
   horizonOf,
@@ -24,7 +25,6 @@ import {
   waitUntil,
   weightNote,
   weightsOf,
-  type HeadInput,
 } from '../app/world/world';
 
 const job = (id: string, matchScore: number | null, more: Partial<Job> = {}) =>
@@ -33,7 +33,8 @@ const job = (id: string, matchScore: number | null, more: Partial<Job> = {}) =>
 const app = (stage: Application['stage'], lastActivityAt = '2026-12-01T00:00:00Z', company = 'Acme') =>
   ({ stage, lastActivityAt, company }) as Application;
 
-const item = (skill: string, level: StripItem['level'], coverage: StripItem['coverage']) => ({ skill, level, coverage }) as StripItem;
+const item = (skill: string, level: StripItem['level'], coverage: StripItem['coverage']) =>
+  ({ skill, level, coverage }) as StripItem;
 
 describe('the light follows the clock', () => {
   it('picks dawn, day, dusk and night by the hour', () => {
@@ -90,7 +91,14 @@ describe('the stone that holds a job under', () => {
   });
 
   it('splits what your facts cover from what they miss', () => {
-    const rows = fitRows(fit([item('AWS', 'must', 'covered'), item('K8s', 'must', 'stretch'), item('Go', 'nice', 'stretch'), item('Rust', 'nice', 'missing')]));
+    const rows = fitRows(
+      fit([
+        item('AWS', 'must', 'covered'),
+        item('K8s', 'must', 'stretch'),
+        item('Go', 'nice', 'stretch'),
+        item('Rust', 'nice', 'missing'),
+      ]),
+    );
     expect(rows.covered.map((s) => s.skill)).toEqual(['AWS']);
     expect(rows.gaps.map((s) => s.skill)).toEqual(['K8s', 'Rust']);
   });
@@ -149,7 +157,16 @@ describe('the deep', () => {
 });
 
 describe('the shore and the hold', () => {
-  const entries = [app('shortlisted'), app('shortlisted'), app('applied'), app('applied'), app('recruiter', '2026-12-02T00:00:00Z', 'Older'), app('recruiter', '2026-12-05T00:00:00Z', 'Newer'), app('interviewing'), app('closed')];
+  const entries = [
+    app('shortlisted'),
+    app('shortlisted'),
+    app('applied'),
+    app('applied'),
+    app('recruiter', '2026-12-02T00:00:00Z', 'Older'),
+    app('recruiter', '2026-12-05T00:00:00Z', 'Newer'),
+    app('interviewing'),
+    app('closed'),
+  ];
 
   it('counts the hold and how far applications reached', () => {
     expect(holdCount(entries)).toBe(2);
@@ -224,7 +241,15 @@ describe('the sky', () => {
     job(id, 70, { createdAt: new Date(now.getTime() - daysAgo * 86_400_000).toISOString(), ...more });
 
   it('counts new postings a week at a time, oldest first, and the usual week from the first that brought any', () => {
-    const jobs = [arrived('a', 0.5), arrived('b', 3), arrived('c', 8), arrived('d', 9), arrived('e', 30), arrived('f', 70), arrived('g', -1)];
+    const jobs = [
+      arrived('a', 0.5),
+      arrived('b', 3),
+      arrived('c', 8),
+      arrived('d', 9),
+      arrived('e', 30),
+      arrived('f', 70),
+      arrived('g', -1),
+    ];
     const tide = tideOf(jobs, jobs.length, now);
     expect(tide.weeks).toEqual([0, 0, 0, 1, 0, 0, 2, 2]);
     // From the first week that brought any, up to last week: (1 + 0 + 0 + 2) / 4, rounded.
@@ -232,7 +257,12 @@ describe('the sky', () => {
     expect(tide.partial).toBe(false);
     expect(tideOf(jobs, 600, now).partial).toBe(true);
     expect(tideOf([arrived('a', 1)], 1, now).usual).toBeNull();
-    expect(tideOf([], 0, now)).toEqual({ weeks: [0, 0, 0, 0, 0, 0, 0, 0], usual: null, mist: 0, partial: false });
+    expect(tideOf([], 0, now)).toEqual({
+      weeks: [0, 0, 0, 0, 0, 0, 0, 0],
+      usual: null,
+      mist: 0,
+      partial: false,
+    });
   });
 
   it('counts the mist: postings not read yet that still wait on you', () => {
@@ -257,11 +287,22 @@ describe('the sky', () => {
 
 describe('the seabed', () => {
   const closedApp = (jobId: string, lastActivityAt: string) =>
-    ({ applicationId: `app-${jobId}`, jobId, title: `Role ${jobId}`, company: 'Acme', stage: 'closed', lastActivityAt }) as Application;
+    ({
+      applicationId: `app-${jobId}`,
+      jobId,
+      title: `Role ${jobId}`,
+      company: 'Acme',
+      stage: 'closed',
+      lastActivityAt,
+    }) as Application;
   const jobs = [
     job('p1', 60, { triageStatus: 'skipped', createdAt: '2026-12-01T00:00:00Z' } as Partial<Job>),
     job('p2', 40, { triageStatus: 'skipped', createdAt: '2026-12-08T00:00:00Z' } as Partial<Job>),
-    job('p3', 40, { triageStatus: 'skipped', createdAt: '2026-12-09T00:00:00Z', archivedAt: '2026-12-10T00:00:00Z' } as Partial<Job>),
+    job('p3', 40, {
+      triageStatus: 'skipped',
+      createdAt: '2026-12-09T00:00:00Z',
+      archivedAt: '2026-12-10T00:00:00Z',
+    } as Partial<Job>),
     job('x', 70, { triageStatus: 'blacklisted' } as Partial<Job>),
     job('c1', 80, { triageStatus: 'shortlisted', stage: 'closed' } as Partial<Job>),
   ];
@@ -273,7 +314,12 @@ describe('the seabed', () => {
 
   it('rests the closed ones first, the latest first, then the ones you passed on, newest first', () => {
     const bed = seabedOf(jobs, entries);
-    expect(bed.shown.map((s) => (s.kind === 'closed' ? s.app.jobId : s.job.id))).toEqual(['gone', 'c1', 'p2', 'p1']);
+    expect(bed.shown.map((s) => (s.kind === 'closed' ? s.app.jobId : s.job.id))).toEqual([
+      'gone',
+      'c1',
+      'p2',
+      'p1',
+    ]);
     expect(bed).toMatchObject({ passed: 2, closed: 2, total: 4 });
   });
 
@@ -284,7 +330,9 @@ describe('the seabed', () => {
   });
 
   it('shows four and counts the rest', () => {
-    const many = Array.from({ length: 7 }, (_, i) => job(`s${i}`, 10, { triageStatus: 'skipped', createdAt: `2026-12-0${i + 1}T00:00:00Z` } as Partial<Job>));
+    const many = Array.from({ length: 7 }, (_, i) =>
+      job(`s${i}`, 10, { triageStatus: 'skipped', createdAt: `2026-12-0${i + 1}T00:00:00Z` } as Partial<Job>),
+    );
     const bed = seabedOf(many, []);
     expect(bed.shown).toHaveLength(4);
     expect(bed.total).toBe(7);
@@ -335,25 +383,42 @@ describe('the heading', () => {
     expect(headFor('shallows', base).title).toBe('Nothing just under your line');
     expect(headFor('port', base).title).toBe('Your gear');
     expect(headFor('sea', base)).toEqual({ title: '2 bottles drifting', sub: 'One is due a nudge' });
-    expect(headFor('sea', { ...base, drifting: 1, nudges: 0 })).toEqual({ title: '1 bottle drifting', sub: 'None is due a nudge yet' });
+    expect(headFor('sea', { ...base, drifting: 1, nudges: 0 })).toEqual({
+      title: '1 bottle drifting',
+      sub: 'None is due a nudge yet',
+    });
     expect(headFor('sea', { ...base, drifting: 0, nudges: 0 }).title).toBe('No bottles out yet');
     expect(headFor('horizon', base)).toEqual({ title: '4 weeks quiet', sub: 'One bottle reached the edge' });
     expect(headFor('horizon', { ...base, edge: 3 }).sub).toBe('3 bottles reached the edge');
     expect(headFor('horizon', { ...base, edge: 0 }).title).toBe('Nothing at the edge');
-    expect(headFor('sky', base)).toEqual({ title: 'Low tide this week', sub: '34 new postings. A usual week brings about 52.' });
+    expect(headFor('sky', base)).toEqual({
+      title: 'Low tide this week',
+      sub: '34 new postings. A usual week brings about 52.',
+    });
     expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: 1 }).title).toBe('A usual tide this week');
-    expect(headFor('deep', base)).toEqual({ title: 'Nothing in the deep', sub: 'Jobs matching 1 to 49 wait here' });
-    expect(headFor('deep', { ...base, deepTotal: 1, deepReading: true })).toEqual({ title: 'Reading what keeps them down', sub: '1 job under the shallows' });
+    expect(headFor('deep', base)).toEqual({
+      title: 'Nothing in the deep',
+      sub: 'Jobs matching 1 to 49 wait here',
+    });
+    expect(headFor('deep', { ...base, deepTotal: 1, deepReading: true })).toEqual({
+      title: 'Reading what keeps them down',
+      sub: '1 job under the shallows',
+    });
     expect(headFor('deep', { ...base, deepTotal: 3 })).toEqual({
       title: 'What keeps them down',
       sub: '3 jobs under the shallows · tap a weight to see what it holds',
     });
-    expect(headFor('seabed', base)).toEqual({ title: 'Nothing let go yet', sub: 'Jobs you pass on and ones that close rest here' });
+    expect(headFor('seabed', base)).toEqual({
+      title: 'Nothing let go yet',
+      sub: 'Jobs you pass on and ones that close rest here',
+    });
     expect(headFor('seabed', { ...base, passed: 32, closed: 1 })).toEqual({
       title: 'Let go',
       sub: '32 you passed on, 1 that closed. Nothing here asks anything of you.',
     });
-    expect(headFor('seabed', { ...base, closed: 2 }).sub).toBe('2 that closed. Nothing here asks anything of you.');
+    expect(headFor('seabed', { ...base, closed: 2 }).sub).toBe(
+      '2 that closed. Nothing here asks anything of you.',
+    );
     expect(headFor('sky', { ...base, tideWeek: 1, tideUsual: null })).toEqual({
       title: '1 new posting this week',
       sub: 'A few more weeks will show what is usual',
@@ -362,7 +427,9 @@ describe('the heading', () => {
 
   it('points to an unread bottle and waits while loading', () => {
     expect(headFor('shore', { ...base, bottle: app('recruiter') }).title).toBe('A bottle washed in');
-    expect(headFor('shore', { ...base, bottle: app('recruiter'), bottleRead: true }).title).toBe('4 sent, 1 replied');
+    expect(headFor('shore', { ...base, bottle: app('recruiter'), bottleRead: true }).title).toBe(
+      '4 sent, 1 replied',
+    );
     expect(headFor('surface', { ...base, loading: true }).title).toBe('Reading the water');
   });
 });

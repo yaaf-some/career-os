@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { makeClient } from './api-helpers';
 
 async function shortlisted(c: Awaited<ReturnType<typeof makeClient>>) {
-  const { job } = (await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'SRE', company: 'Acme' })).json;
+  const { job } = (
+    await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'SRE', company: 'Acme' })
+  ).json;
   await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
   return job.id as string;
 }
@@ -20,10 +22,14 @@ describe('tracker', () => {
   it('undoing a send (back to shortlisted, follow-up cleared) leaves the application as it was', async () => {
     const c = await makeClient();
     const id = await shortlisted(c);
-    const before = c.db.sqlite.prepare('SELECT stage, applied_at, next_followup_at, notes FROM applications').get();
+    const before = c.db.sqlite
+      .prepare('SELECT stage, applied_at, next_followup_at, notes FROM applications')
+      .get();
     await c.patch('/api/tracker', { jobId: id, stage: 'applied', nextFollowUpAt: '2026-12-16T09:00:00Z' });
     await c.patch('/api/tracker', { jobId: id, stage: 'shortlisted', nextFollowUpAt: null });
-    expect(c.db.sqlite.prepare('SELECT stage, applied_at, next_followup_at, notes FROM applications').get()).toEqual(before);
+    expect(
+      c.db.sqlite.prepare('SELECT stage, applied_at, next_followup_at, notes FROM applications').get(),
+    ).toEqual(before);
     // So undoing the Pursue that came before it still removes the untouched application.
     await c.post(`/api/triage/${id}`, { action: 'restore' });
     expect(c.db.sqlite.prepare('SELECT count(*) AS n FROM applications').get()).toEqual({ n: 0 });
@@ -36,19 +42,28 @@ describe('tracker', () => {
     const first = c.db.sqlite.prepare('SELECT applied_at FROM applications').get() as { applied_at: string };
     expect(first.applied_at).toBeTruthy();
     await c.patch('/api/tracker', { jobId: id, stage: 'interviewing' });
-    const second = c.db.sqlite.prepare('SELECT applied_at, stage FROM applications').get() as { applied_at: string; stage: string };
+    const second = c.db.sqlite.prepare('SELECT applied_at, stage FROM applications').get() as {
+      applied_at: string;
+      stage: string;
+    };
     expect(second).toEqual({ applied_at: first.applied_at, stage: 'interviewing' });
-    expect(c.db.sqlite.prepare("SELECT to_value FROM job_events WHERE kind = 'stage' ORDER BY rowid").all()).toEqual([
-      { to_value: 'applied' },
-      { to_value: 'interviewing' },
-    ]);
+    expect(
+      c.db.sqlite.prepare("SELECT to_value FROM job_events WHERE kind = 'stage' ORDER BY rowid").all(),
+    ).toEqual([{ to_value: 'applied' }, { to_value: 'interviewing' }]);
   });
 
   it('updates follow-up and notes, and validates input', async () => {
     const c = await makeClient();
     const id = await shortlisted(c);
-    const res = await c.patch('/api/tracker', { jobId: id, nextFollowUpAt: '2027-01-05T09:00:00Z', notes: 'ping recruiter' });
-    expect(res.json.entries[0]).toMatchObject({ nextFollowUpAt: '2027-01-05T09:00:00Z', notes: 'ping recruiter' });
+    const res = await c.patch('/api/tracker', {
+      jobId: id,
+      nextFollowUpAt: '2027-01-05T09:00:00Z',
+      notes: 'ping recruiter',
+    });
+    expect(res.json.entries[0]).toMatchObject({
+      nextFollowUpAt: '2027-01-05T09:00:00Z',
+      notes: 'ping recruiter',
+    });
     expect((await c.patch('/api/tracker', { jobId: id, stage: 'bogus' })).status).toBe(400);
     expect((await c.patch('/api/tracker', { jobId: id, nextFollowUpAt: 'tomorrow' })).status).toBe(400);
     expect((await c.patch('/api/tracker', { jobId: 'missing', notes: 'x' })).status).toBe(404);
@@ -69,19 +84,35 @@ describe('tracker', () => {
 
   it('lists openings waiting for a decision, best match first', async () => {
     const c = await makeClient();
-    await c.post('/api/jobs', { url: 'https://acme.example/jobs/1', title: 'Platform Engineer', company: 'Acme' });
+    await c.post('/api/jobs', {
+      url: 'https://acme.example/jobs/1',
+      title: 'Platform Engineer',
+      company: 'Acme',
+    });
     const { json } = await c.get('/api/today');
     expect(json.openings).toEqual([
       expect.objectContaining({ title: 'Platform Engineer', company: 'Acme', matchScore: null }),
     ]);
-    expect(Object.keys(json.openings[0]).sort()).toEqual(['company', 'createdAt', 'id', 'location', 'matchScore', 'title', 'url']);
+    expect(Object.keys(json.openings[0]).sort()).toEqual([
+      'company',
+      'createdAt',
+      'id',
+      'location',
+      'matchScore',
+      'title',
+      'url',
+    ]);
     expect(json.openingsTotal).toBe(1);
   });
 
   it('shows the best five openings but counts them all', async () => {
     const c = await makeClient();
     for (let i = 1; i <= 7; i++) {
-      await c.post('/api/jobs', { url: `https://acme.example/jobs/${i}`, title: `Role ${i}`, company: 'Acme' });
+      await c.post('/api/jobs', {
+        url: `https://acme.example/jobs/${i}`,
+        title: `Role ${i}`,
+        company: 'Acme',
+      });
     }
     const { json } = await c.get('/api/today');
     expect(json.openings).toHaveLength(5);
@@ -90,24 +121,40 @@ describe('tracker', () => {
 });
 
 describe('sources', () => {
-  const body = { company: 'Acme', provider: 'greenhouse', careers_url: 'https://boards.greenhouse.io/acme', enabled: true };
+  const body = {
+    company: 'Acme',
+    provider: 'greenhouse',
+    careers_url: 'https://boards.greenhouse.io/acme',
+    enabled: true,
+  };
 
   it('creates, lists with a matched count, and toggles', async () => {
     const c = await makeClient();
     const created = await c.post('/api/sources', body);
     expect(created.status).toBe(201);
-    expect(created.json).toMatchObject({ company: 'Acme', provider: 'greenhouse', enabled: true, matched_count: 0 });
+    expect(created.json).toMatchObject({
+      company: 'Acme',
+      provider: 'greenhouse',
+      enabled: true,
+      matched_count: 0,
+    });
     const toggled = await c.patch(`/api/sources/${created.json.id}`, { enabled: false });
     expect(toggled.json.enabled).toBe(false);
     const list = await c.get('/api/sources');
-    expect(list.json.sources.filter((s: { provider: string }) => s.provider === 'greenhouse')).toHaveLength(1);
+    expect(list.json.sources.filter((s: { provider: string }) => s.provider === 'greenhouse')).toHaveLength(
+      1,
+    );
     expect(list.json.filtered_audit).toEqual([]);
   });
 
   it('only accepts https careers links and known providers', async () => {
     const c = await makeClient();
-    expect((await c.post('/api/sources', { ...body, careers_url: 'http://boards.greenhouse.io/acme' })).status).toBe(400);
-    expect((await c.post('/api/sources', { ...body, careers_url: 'https://u:p@evil.example/' })).status).toBe(400);
+    expect(
+      (await c.post('/api/sources', { ...body, careers_url: 'http://boards.greenhouse.io/acme' })).status,
+    ).toBe(400);
+    expect((await c.post('/api/sources', { ...body, careers_url: 'https://u:p@evil.example/' })).status).toBe(
+      400,
+    );
     expect((await c.post('/api/sources', { ...body, provider: 'workday' })).status).toBe(400);
   });
 
@@ -123,7 +170,9 @@ describe('sources', () => {
     const scan = await c.post('/api/sources/scan');
     expect(scan.status).toBe(202);
     expect(scan.json).toEqual({ queued: 0, status: 'queued' });
-    expect(c.db.sqlite.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'source.scan'").get()).toEqual({ n: 1 });
+    expect(
+      c.db.sqlite.prepare("SELECT count(*) AS n FROM audit_log WHERE action = 'source.scan'").get(),
+    ).toEqual({ n: 1 });
   });
 });
 
@@ -150,7 +199,12 @@ describe('settings', () => {
 describe('csrf and misc', () => {
   it('refuses writes without the client header, but allows reads', async () => {
     const c = await makeClient();
-    const res = await c.call('POST', '/api/jobs', { url: 'https://acme.example/j' }, { 'x-careeros-client': 'other' });
+    const res = await c.call(
+      'POST',
+      '/api/jobs',
+      { url: 'https://acme.example/j' },
+      { 'x-careeros-client': 'other' },
+    );
     expect(res.status).toBe(403);
     expect(res.json.code).toBe('CSRF_REJECTED');
     expect((await c.get('/api/jobs')).status).toBe(200);

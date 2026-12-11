@@ -23,7 +23,9 @@ describe('search board', () => {
       jobsError: new ApiError('internal error', 500, 'INTERNAL'),
       jobs: list(job()),
     });
-    expect((await screen.findByRole('alert')).textContent).toBe('Could not load your search: internal error.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not load your search: internal error.',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Site Reliability Engineer')).toBeTruthy();
     expect(jobs).toHaveBeenCalledTimes(2);
@@ -47,7 +49,11 @@ describe('search board', () => {
     expect(await screen.findByText('5 jobs, two need you. 2 waiting to be read and scored.')).toBeTruthy();
 
     const needs = screen.getByRole('region', { name: 'Needs you' });
-    expect(within(needs).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+    expect(
+      within(needs)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
       'Cloud EngineerSample Systems · example.comnot read yetTo send',
       'Platform EngineerExample Cloud · Remotenot read yetTo decide',
     ]);
@@ -61,7 +67,9 @@ describe('search board', () => {
   });
 
   it('shows Closed a page at a time', async () => {
-    const many = Array.from({ length: 60 }, (_, i) => job({ id: `p${i}`, title: `Passed ${i}`, triageStatus: 'skipped' }));
+    const many = Array.from({ length: 60 }, (_, i) =>
+      job({ id: `p${i}`, title: `Passed ${i}`, triageStatus: 'skipped' }),
+    );
     await openApp('/search', { jobs: list(...many) });
     const closed = (await screen.findByText('Closed')).closest('details')!;
     expect(within(closed).getAllByRole('listitem')).toHaveLength(25);
@@ -104,12 +112,11 @@ describe('search board', () => {
       ),
     });
     const needs = await screen.findByRole('region', { name: 'Needs you' });
-    expect(within(needs).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent)).toEqual([
-      'High Role',
-      'Low Role',
-      'Unread Role',
-      'Filtered Role',
-    ]);
+    expect(
+      within(needs)
+        .getAllByRole('listitem')
+        .map((li) => li.querySelector('.r-t')?.textContent),
+    ).toEqual(['High Role', 'Low Role', 'Unread Role', 'Filtered Role']);
   });
 
   it('opens a row in its sheet, which links the posting in a new tab only when the URL is safe', async () => {

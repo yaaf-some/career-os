@@ -17,7 +17,12 @@ const DEFAULT_TEMPLATE: Template = {
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('reduce'),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -36,7 +41,15 @@ async function openRow(title: string) {
 describe('row sheet', () => {
   it('opens from a row with the title, company, where line and posting text', async () => {
     await openApp('/search', {
-      jobs: list(job({ id: 'a', title: 'Platform Engineer', company: 'Example Cloud', location: 'Remote', matchScore: 82 })),
+      jobs: list(
+        job({
+          id: 'a',
+          title: 'Platform Engineer',
+          company: 'Example Cloud',
+          location: 'Remote',
+          matchScore: 82,
+        }),
+      ),
     });
     await openRow('Platform Engineer');
     expect(screen.getByText('Example Cloud', { selector: 'p' })).toBeTruthy();
@@ -72,15 +85,29 @@ describe('row sheet', () => {
   it('marks a picked job sent with a follow-up, and Undo puts it back to shortlisted', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
     await openApp('/search', {
-      jobs: list(job({ id: 's', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'shortlisted', nextFollowUpAt: null })),
+      jobs: list(
+        job({
+          id: 's',
+          title: 'Cloud Engineer',
+          triageStatus: 'shortlisted',
+          stage: 'shortlisted',
+          nextFollowUpAt: null,
+        }),
+      ),
     });
     await openRow('Cloud Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Mark sent' }));
     expect(await screen.findByText('Marked sent. Follow-up in a week.')).toBeTruthy();
-    expect(update).toHaveBeenLastCalledWith({ jobId: 's', stage: 'applied', nextFollowUpAt: expect.any(String) });
+    expect(update).toHaveBeenLastCalledWith({
+      jobId: 's',
+      stage: 'applied',
+      nextFollowUpAt: expect.any(String),
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(update).toHaveBeenLastCalledWith({ jobId: 's', stage: 'shortlisted', nextFollowUpAt: null }));
+    await waitFor(() =>
+      expect(update).toHaveBeenLastCalledWith({ jobId: 's', stage: 'shortlisted', nextFollowUpAt: null }),
+    );
   });
 
   it('puts a passed job back, with no undo offered', async () => {
@@ -113,7 +140,9 @@ describe('row sheet', () => {
   });
 
   it('offers no Remove for a job being tracked', async () => {
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer', triageStatus: 'shortlisted', stage: 'applied' })) });
+    await openApp('/search', {
+      jobs: list(job({ id: 'a', title: 'Platform Engineer', triageStatus: 'shortlisted', stage: 'applied' })),
+    });
     await openRow('Platform Engineer');
     expect(screen.queryByRole('button', { name: 'Remove from list' })).toBeNull();
   });
@@ -131,7 +160,15 @@ describe('row sheet', () => {
   it('says why a filtered posting was dropped, and gives it no match number', async () => {
     const dropped: JobFit = {
       profileLoaded: true,
-      fit: { verdict: 'drop', score: null, primaryRule: 'location', matchedRules: [], gaps: [], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },
+      fit: {
+        verdict: 'drop',
+        score: null,
+        primaryRule: 'location',
+        matchedRules: [],
+        gaps: [],
+        flags: [],
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
       strip: [],
     };
     await openApp('/search', {
@@ -190,36 +227,64 @@ describe('row sheet', () => {
   });
 
   it('offers only forward stages for a sent application, and none for one not sent or closed', () => {
-    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'applied' }))).toEqual(['recruiter', 'interviewing', 'closed']);
-    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'recruiter' }))).toEqual(['interviewing', 'closed']);
-    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'interviewing' }))).toEqual(['offer', 'closed']);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'applied' }))).toEqual([
+      'recruiter',
+      'interviewing',
+      'closed',
+    ]);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'recruiter' }))).toEqual([
+      'interviewing',
+      'closed',
+    ]);
+    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'interviewing' }))).toEqual([
+      'offer',
+      'closed',
+    ]);
     expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'offer' }))).toEqual(['closed']);
     expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'closed' }))).toEqual([]);
     expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'shortlisted' }))).toEqual([]);
     expect(outcomesFor(job({ triageStatus: 'pending_triage' }))).toEqual([]);
-    expect(outcomesFor(job({ triageStatus: 'shortlisted', stage: 'applied', archivedAt: '2026-12-01T00:00:00Z' }))).toEqual([]);
+    expect(
+      outcomesFor(job({ triageStatus: 'shortlisted', stage: 'applied', archivedAt: '2026-12-01T00:00:00Z' })),
+    ).toEqual([]);
   });
 
   it('records a reply with a follow-up a week out, and Undo puts the stage and follow-up back', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
     const due = '2026-12-12T09:00:00.000Z';
     await openApp('/search', {
-      jobs: list(job({ id: 'ap', title: 'Applied Role', triageStatus: 'shortlisted', stage: 'applied', nextFollowUpAt: due })),
+      jobs: list(
+        job({
+          id: 'ap',
+          title: 'Applied Role',
+          triageStatus: 'shortlisted',
+          stage: 'applied',
+          nextFollowUpAt: due,
+        }),
+      ),
     });
     await openRow('Applied Role');
     expect(screen.getByRole('heading', { name: 'Where it stands' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'They replied' }));
     expect(await screen.findByText('They replied. Follow-up in a week.')).toBeTruthy();
-    expect(update).toHaveBeenLastCalledWith({ jobId: 'ap', stage: 'recruiter', nextFollowUpAt: expect.any(String) });
+    expect(update).toHaveBeenLastCalledWith({
+      jobId: 'ap',
+      stage: 'recruiter',
+      nextFollowUpAt: expect.any(String),
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(update).toHaveBeenLastCalledWith({ jobId: 'ap', stage: 'applied', nextFollowUpAt: due }));
+    await waitFor(() =>
+      expect(update).toHaveBeenLastCalledWith({ jobId: 'ap', stage: 'applied', nextFollowUpAt: due }),
+    );
   });
 
   it('Closed ends the follow-ups', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
     await openApp('/search', {
-      jobs: list(job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' })),
+      jobs: list(
+        job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' }),
+      ),
     });
     await openRow('Interviewing Role');
     expect(screen.queryByRole('button', { name: 'They replied' })).toBeNull();
@@ -229,7 +294,9 @@ describe('row sheet', () => {
   });
 
   it('a failed move keeps the sheet open and says why', async () => {
-    vi.spyOn(api, 'updateApplication').mockRejectedValue(new ApiError('database unavailable', 503, 'UNAVAILABLE'));
+    vi.spyOn(api, 'updateApplication').mockRejectedValue(
+      new ApiError('database unavailable', 503, 'UNAVAILABLE'),
+    );
     await openApp('/search', {
       jobs: list(job({ id: 'ap', title: 'Applied Role', triageStatus: 'shortlisted', stage: 'applied' })),
     });
@@ -300,7 +367,16 @@ describe('interview prep on the row sheet', () => {
 
   it('shows the prep for an interviewing job: facts to talk about and what to prepare', async () => {
     vi.spyOn(api, 'prep').mockResolvedValue(PREP);
-    await openApp('/search', { jobs: list(job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'interviewing' })) });
+    await openApp('/search', {
+      jobs: list(
+        job({
+          id: 'i',
+          title: 'Site Reliability Engineer',
+          triageStatus: 'shortlisted',
+          stage: 'interviewing',
+        }),
+      ),
+    });
     await openRow('Site Reliability Engineer');
     const region = await screen.findByRole('region', { name: 'Interview prep' });
     expect(region.textContent).toContain('1 to talk about, 0 close, 1 to prepare.');
@@ -313,18 +389,31 @@ describe('interview prep on the row sheet', () => {
     vi.spyOn(api, 'prep').mockResolvedValue(PREP);
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } });
-    await openApp('/search', { jobs: list(job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'interviewing' })) });
+    await openApp('/search', {
+      jobs: list(
+        job({
+          id: 'i',
+          title: 'Site Reliability Engineer',
+          triageStatus: 'shortlisted',
+          stage: 'interviewing',
+        }),
+      ),
+    });
     await openRow('Site Reliability Engineer');
     fireEvent.click(await screen.findByRole('button', { name: 'Copy prep' }));
     await waitFor(() => expect(write).toHaveBeenCalled());
     const text = write.mock.calls[0]![0] as string;
-    expect(text).toContain('Talk about\nLinux (must have): "Linux administration"\n- Ran Linux servers for a staging stack');
+    expect(text).toContain(
+      'Talk about\nLinux (must have): "Linux administration"\n- Ran Linux servers for a staging stack',
+    );
     expect(text).toContain('Prepare\nHelm (nice to have): "Helm charts"\n- nothing in your facts yet');
   });
 
   it('is absent before an interview is near, and once closed', async () => {
     const prep = vi.spyOn(api, 'prep').mockResolvedValue(PREP);
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'applied' })) });
+    await openApp('/search', {
+      jobs: list(job({ id: 'a', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'applied' })),
+    });
     await openRow('Cloud Engineer');
     expect(screen.queryByRole('region', { name: 'Interview prep' })).toBeNull();
     expect(prep).not.toHaveBeenCalled();
@@ -332,8 +421,14 @@ describe('interview prep on the row sheet', () => {
 
   it('says when the posting has no requirements', async () => {
     vi.spyOn(api, 'prep').mockResolvedValue({ ...PREP, items: [], counts: { talk: 0, near: 0, prepare: 0 } });
-    await openApp('/search', { jobs: list(job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'recruiter' })) });
+    await openApp('/search', {
+      jobs: list(
+        job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'recruiter' }),
+      ),
+    });
     await openRow('Site Reliability Engineer');
-    expect((await screen.findByRole('region', { name: 'Interview prep' })).textContent).toContain('No requirements were read');
+    expect((await screen.findByRole('region', { name: 'Interview prep' })).textContent).toContain(
+      'No requirements were read',
+    );
   });
 });

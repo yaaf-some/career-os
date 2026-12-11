@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type CamState,
+  type Clock,
   createCamera,
   diveTint,
   easeTravel,
@@ -8,8 +10,6 @@ import {
   releaseTarget,
   rubber,
   travelSeconds,
-  type CamState,
-  type Clock,
 } from '../app/world/camera';
 import { H, W } from '../app/world/world';
 

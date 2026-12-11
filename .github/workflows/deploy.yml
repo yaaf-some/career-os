@@ -176,25 +176,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: |
-            apps/worker/package-lock.json
-            apps/web/package-lock.json
+      - uses: ./.github/actions/setup-workspace
       - name: Test and build web
-        working-directory: apps/web
-        run: npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
-      - working-directory: apps/worker
-        run: npm ci --no-audit --no-fund
+        run: pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test && pnpm --filter @career-os/web build
       - name: Test before shipping
-        working-directory: apps/worker
-        run: npm run typecheck && npm test
+        run: pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test
       - name: Resolve D1 id (created by the infra workflow, found by name)
         working-directory: apps/worker
         run: |
-          id="$(npx wrangler d1 list --json | jq -r '.[] | select(.name == "career-os") | (.uuid // .id)')"
+          set -euo pipefail
+          id="$(pnpm exec wrangler d1 list --json | jq -r '.[] | select(.name == "career-os") | (.uuid // .id)')"
           [ -n "$id" ] || { echo "D1 database career-os not found: run the Infra workflow first"; exit 1; }
           sed -i "s/REPLACE_AFTER: npx wrangler d1 create career-os/$id/" wrangler.jsonc
           grep -q REPLACE_AFTER wrangler.jsonc && { echo "placeholder still present"; exit 1; } || true
@@ -214,7 +205,7 @@ jobs:
         shell: bash
         run: |
           # A bookmark is a point in time Time Travel can restore to (7 days on the free plan).
-          info="$(npx wrangler d1 time-travel info career-os --json)"
+          info="$(pnpm exec wrangler d1 time-travel info career-os --json)"
           bookmark="$(jq -r '.bookmark // empty' <<< "$info")"
           [ -n "$bookmark" ] || { echo "Could not read a D1 bookmark; refusing to migrate without a restore point."; exit 1; }
           echo "D1_BOOKMARK=$bookmark" >> "$GITHUB_ENV"
@@ -225,7 +216,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Apply D1 migrations
         working-directory: apps/worker
-        run: npx wrangler d1 migrations apply career-os --remote
+        run: pnpm exec wrangler d1 migrations apply career-os --remote
       - name: Upload the Worker as a version (with its auth config; not yet serving)
         working-directory: apps/worker
         shell: bash
@@ -277,7 +268,7 @@ jobs:
              + ({ADZUNA_APP_ID: $adzuna_id, ADZUNA_APP_KEY: $adzuna_key, USAJOBS_API_KEY: $usajobs_key, USAJOBS_EMAIL: $usajobs_email}
                 | with_entries(select(.value != "")))
              + (if $analytics != "" then {CF_ACCOUNT_ID: $account, CF_ANALYTICS_TOKEN: $analytics} else {} end)' > "$secrets_file"
-          npx wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
+          pnpm exec wrangler versions upload --secrets-file "$secrets_file" --var "GIT_SHA:${GIT_SHA}" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
           rm -f "$secrets_file"
           version_id="$(jq -rs '[.[] | select(.type == "version-upload")] | last | .version_id // empty' "$WRANGLER_OUTPUT_FILE_PATH")"
           [ -n "$version_id" ] || { echo "Could not read the uploaded version id"; exit 1; }
@@ -352,7 +343,7 @@ jobs:
           exit 1
       - name: Promote the version to 100%
         working-directory: apps/worker
-        run: npx wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
+        run: pnpm exec wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
       - name: Smoke test (the site still refuses visitors without Access)
         id: smoke
         run: |
@@ -373,7 +364,7 @@ jobs:
         # wrangler.jsonc (`triggers.crons`) reach Cloudflare only through `triggers deploy`.
         # Without this step the scheduled handler never runs (found 2026-12-10).
         working-directory: apps/worker
-        run: npx wrangler triggers deploy
+        run: pnpm exec wrangler triggers deploy
       - name: Roll back the Worker if the smoke test failed
         # Only after the new version was promoted and its smoke test failed; a failure
         # before promotion changed nothing, and rolling back then would go one version too far.
@@ -381,5 +372,6 @@ jobs:
         working-directory: apps/worker
         run: |
           echo "::error::The smoke test failed after promotion. Rolling the Worker back to the previous deployment."
-          npx wrangler rollback --message "automatic rollback of ${NEW_VERSION}" --yes || echo "::error::Rollback failed; roll back by hand (docs/runbooks/deploy.md)."
+          npx_rollback_msg="automatic rollback of ${NEW_VERSION}"
+          pnpm exec wrangler rollback --message "$npx_rollback_msg" --yes || echo "::error::Rollback failed; roll back by hand (docs/runbooks/deploy.md)."
           echo "The D1 restore point from before this deploy is in the Restore point section of the job summary. Migrations are NOT undone by a Worker rollback."

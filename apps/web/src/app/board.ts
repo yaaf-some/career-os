@@ -84,8 +84,12 @@ export function buildBoard(jobs: Job[]): Board {
     board[group].push({ job, status });
   }
   // Array.prototype.sort is stable, so ties keep the API's order.
-  board.needs.sort((a, b) => (NEEDS_ORDER[a.status] ?? 9) - (NEEDS_ORDER[b.status] ?? 9) || byMatch(a.job, b.job));
-  board.waiting.sort((a, b) => (WAITING_ORDER[a.status] ?? 9) - (WAITING_ORDER[b.status] ?? 9) || byMatch(a.job, b.job));
+  board.needs.sort(
+    (a, b) => (NEEDS_ORDER[a.status] ?? 9) - (NEEDS_ORDER[b.status] ?? 9) || byMatch(a.job, b.job),
+  );
+  board.waiting.sort(
+    (a, b) => (WAITING_ORDER[a.status] ?? 9) - (WAITING_ORDER[b.status] ?? 9) || byMatch(a.job, b.job),
+  );
   board.closed.sort((a, b) => byMatch(a.job, b.job));
   return board;
 }

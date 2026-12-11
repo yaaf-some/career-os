@@ -5,7 +5,11 @@ const DAY = 24 * 60 * 60 * 1000;
 const since = (daysAgo = 1) => encodeURIComponent(new Date(Date.now() - daysAgo * DAY).toISOString());
 
 async function addJob(c: Awaited<ReturnType<typeof makeClient>>, n: number) {
-  const { json } = await c.post('/api/jobs', { url: `https://jobs.example/${n}`, title: `Role ${n}`, company: `Company ${n}` });
+  const { json } = await c.post('/api/jobs', {
+    url: `https://jobs.example/${n}`,
+    title: `Role ${n}`,
+    company: `Company ${n}`,
+  });
   return json.job.id as string;
 }
 

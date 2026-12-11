@@ -49,9 +49,7 @@ describe('no HTML sinks', () => {
 
   it('catches a planted sink', () => {
     expect(findSinks('el.innerHTML = untrusted;')).toEqual(['innerHTML']);
-    expect(findSinks('<div dangerouslySetInnerHTML={{ __html: x }} />')).toContain(
-      'dangerouslySetInnerHTML',
-    );
+    expect(findSinks('<div dangerouslySetInnerHTML={{ __html: x }} />')).toContain('dangerouslySetInnerHTML');
     expect(findSinks('window.eval(code)')).toEqual(['eval(']);
   });
 

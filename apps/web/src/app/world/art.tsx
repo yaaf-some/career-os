@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { type CSSProperties, useId } from 'react';
 import { H, W } from './world';
 
 /**
@@ -22,7 +22,10 @@ export function lp(k: string, d: number, vars: Vars = {}, dl = 0, once = false):
 }
 
 /** Opacity as a share of the light's glow (strong at night, faint by day). */
-export const glow = (k: number, extra: CSSProperties = {}): CSSProperties => ({ opacity: `calc(var(--w-glow) * ${k})`, ...extra });
+export const glow = (k: number, extra: CSSProperties = {}): CSSProperties => ({
+  opacity: `calc(var(--w-glow) * ${k})`,
+  ...extra,
+});
 
 /** Ids for one SVG's gradients and filters, safe to use in url(#…). */
 export function useSvgIds() {
@@ -77,7 +80,23 @@ export function Defs({ id }: { id: string }) {
   );
 }
 
-export function FogBand({ id, y, rx, op, drift, dur, ry = 11 }: { id: string; y: number; rx: number; op: number; drift: number; dur: number; ry?: number }) {
+export function FogBand({
+  id,
+  y,
+  rx,
+  op,
+  drift,
+  dur,
+  ry = 11,
+}: {
+  id: string;
+  y: number;
+  rx: number;
+  op: number;
+  drift: number;
+  dur: number;
+  ry?: number;
+}) {
   return (
     <ellipse
       cx={W / 2}
@@ -99,10 +118,24 @@ export function Gulls({ x, y }: { x: number; y: number }) {
     <g className="d-only">
       <g className="lp" style={lp('w-drift', 22, { '--x1': '34px', '--y1': '-8px' })}>
         <g transform={`translate(${x} ${y})`}>
-          <path d={WING} className="s-ink lp fb" strokeWidth={1.6} fill="none" strokeLinecap="round" style={lp('w-flap', 1.7)} />
+          <path
+            d={WING}
+            className="s-ink lp fb"
+            strokeWidth={1.6}
+            fill="none"
+            strokeLinecap="round"
+            style={lp('w-flap', 1.7)}
+          />
         </g>
         <g transform={`translate(${x + 26} ${y - 12}) scale(0.8)`}>
-          <path d={WING} className="s-ink lp fb" strokeWidth={1.6} fill="none" strokeLinecap="round" style={lp('w-flap', 1.9, {}, 0.4)} />
+          <path
+            d={WING}
+            className="s-ink lp fb"
+            strokeWidth={1.6}
+            fill="none"
+            strokeLinecap="round"
+            style={lp('w-flap', 1.9, {}, 0.4)}
+          />
         </g>
       </g>
     </g>
@@ -110,7 +143,21 @@ export function Gulls({ x, y }: { x: number; y: number }) {
 }
 
 /** A soft cloud, by day only, drifting a little. */
-export function Cloud({ x, y, s, drift, dur, op }: { x: number; y: number; s: number; drift: number; dur: number; op: number }) {
+export function Cloud({
+  x,
+  y,
+  s,
+  drift,
+  dur,
+  op,
+}: {
+  x: number;
+  y: number;
+  s: number;
+  drift: number;
+  dur: number;
+  op: number;
+}) {
   return (
     <g className="d-only">
       <g className="lp" style={lp('w-drift', dur, { '--x0': `${-drift}px`, '--x1': `${drift}px` })}>
@@ -126,23 +173,85 @@ export function Cloud({ x, y, s, drift, dur, op }: { x: number; y: number; s: nu
 }
 
 /** A bottle afloat, bobbing, half under the water. A due one sends out amber rings. */
-export function FloatingBottle({ x, y, s, ring = false, i = 0 }: { x: number; y: number; s: number; ring?: boolean; i?: number }) {
+export function FloatingBottle({
+  x,
+  y,
+  s,
+  ring = false,
+  i = 0,
+}: {
+  x: number;
+  y: number;
+  s: number;
+  ring?: boolean;
+  i?: number;
+}) {
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
       {ring &&
         [0, 1.4].map((dl) => (
-          <ellipse key={dl} cx={0} cy={6} rx={26} ry={5} className="s-lamp lp w-ring" strokeWidth={2} fill="none" style={lp('w-ripple', 2.8, {}, dl, true)} />
+          <ellipse
+            key={dl}
+            cx={0}
+            cy={6}
+            rx={26}
+            ry={5}
+            className="s-lamp lp w-ring"
+            strokeWidth={2}
+            fill="none"
+            style={lp('w-ripple', 2.8, {}, dl, true)}
+          />
         ))}
-      <g className="lp" style={{ ...lp('w-bob', 4.2 + (i % 3) * 0.7, { '--r0': '-26deg', '--r1': '-14deg', '--y1': '2.6px' }, i * 0.5), transformOrigin: '0px 0px' }}>
-        <rect x={-9} y={-22} width={18} height={30} rx={6} className="f-glass s-ink" opacity={0.9} strokeOpacity={0.5} strokeWidth={1.2} />
-        <rect x={-4} y={-31} width={8} height={10} rx={2} className="f-glass s-ink" opacity={0.9} strokeOpacity={0.5} strokeWidth={1.2} />
+      <g
+        className="lp"
+        style={{
+          ...lp(
+            'w-bob',
+            4.2 + (i % 3) * 0.7,
+            { '--r0': '-26deg', '--r1': '-14deg', '--y1': '2.6px' },
+            i * 0.5,
+          ),
+          transformOrigin: '0px 0px',
+        }}
+      >
+        <rect
+          x={-9}
+          y={-22}
+          width={18}
+          height={30}
+          rx={6}
+          className="f-glass s-ink"
+          opacity={0.9}
+          strokeOpacity={0.5}
+          strokeWidth={1.2}
+        />
+        <rect
+          x={-4}
+          y={-31}
+          width={8}
+          height={10}
+          rx={2}
+          className="f-glass s-ink"
+          opacity={0.9}
+          strokeOpacity={0.5}
+          strokeWidth={1.2}
+        />
         <rect x={-3.6} y={-37} width={7.2} height={7} rx={1.5} className="f-cork" />
         <rect x={-5} y={-16} width={10} height={17} rx={2} className="f-paper" opacity={0.95} />
         <path d="M-3 -11 h6 M-3 -7 h6 M-3 -3 h4" className="s-pencil" strokeWidth={0.8} />
         <rect x={5} y={-19} width={2} height={14} rx={1} className="f-shine" />
       </g>
       <rect x={-20} y={5} width={40} height={14} className="f-sea" opacity={0.72} />
-      <ellipse cx={0} cy={5} rx={17} ry={2.2} className="s-skylow lp w-ring" strokeWidth={1} fill="none" style={lp('w-ripple', 3.4, {}, i * 0.6, true)} />
+      <ellipse
+        cx={0}
+        cy={5}
+        rx={17}
+        ry={2.2}
+        className="s-skylow lp w-ring"
+        strokeWidth={1}
+        fill="none"
+        style={lp('w-ripple', 3.4, {}, i * 0.6, true)}
+      />
     </g>
   );
 }
@@ -156,12 +265,29 @@ export function Lantern({ id, x, y, r = 30 }: { id: string; x: number; y: number
         r={r}
         fill={`url(#${id}-glow)`}
         className="lp"
-        style={lp('w-fade', 2.6, { '--o0': 'calc(var(--w-glow) * 0.65)', '--o1': 'calc(var(--w-glow) * 0.9)' })}
+        style={lp('w-fade', 2.6, {
+          '--o0': 'calc(var(--w-glow) * 0.65)',
+          '--o1': 'calc(var(--w-glow) * 0.9)',
+        })}
       />
-      <g className="lp" style={{ ...lp('w-turn', 4.2, { '--r0': '-3deg', '--r1': '3deg' }), transformOrigin: `${x}px ${y - 4}px` }}>
+      <g
+        className="lp"
+        style={{
+          ...lp('w-turn', 4.2, { '--r0': '-3deg', '--r1': '3deg' }),
+          transformOrigin: `${x}px ${y - 4}px`,
+        }}
+      >
         <line x1={x} y1={y - 4} x2={x} y2={y} className="s-ink" strokeWidth={1} />
         <path d={`M${x - 4} ${y} h8 l-1 -1.5 h-6 z`} className="f-ink" />
-        <rect x={x - 3.5} y={y + 0.5} width={7} height={10} rx={1.5} className="f-lantern s-ink" strokeWidth={1} />
+        <rect
+          x={x - 3.5}
+          y={y + 0.5}
+          width={7}
+          height={10}
+          rx={1.5}
+          className="f-lantern s-ink"
+          strokeWidth={1}
+        />
         <rect x={x - 4} y={y + 10} width={8} height={1.8} className="f-ink" />
       </g>
     </g>
@@ -171,16 +297,45 @@ export function Lantern({ id, x, y, r = 30 }: { id: string; x: number; y: number
 export function Cat({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`} className="f-ink">
-      <ellipse cx={10} cy={0} rx={11} ry={6.5} className="lp" style={{ ...lp('w-breathe', 2.4), transformOrigin: '10px 6px' }} />
+      <ellipse
+        cx={10}
+        cy={0}
+        rx={11}
+        ry={6.5}
+        className="lp"
+        style={{ ...lp('w-breathe', 2.4), transformOrigin: '10px 6px' }}
+      />
       <circle cx={0} cy={-1} r={5} />
       <path d="M-3.6 -4.4 L-2.6 -9.4 L0.6 -5.4 Z M1.4 -5.6 L4.2 -9.4 L5 -4.2 Z" />
-      <path d="M20 2 q7 1 3 5.5 q-6 2.5 -16 0.5" className="s-ink" strokeWidth={3} fill="none" strokeLinecap="round" />
+      <path
+        d="M20 2 q7 1 3 5.5 q-6 2.5 -16 0.5"
+        className="s-ink"
+        strokeWidth={3}
+        fill="none"
+        strokeLinecap="round"
+      />
     </g>
   );
 }
 
 /** A window: warm and lit from dusk, pale by day. A cold one stays pale. */
-export function Window({ id, x, y, w, h, cold = false, glowR = 22 }: { id: string; x: number; y: number; w: number; h: number; cold?: boolean; glowR?: number }) {
+export function Window({
+  id,
+  x,
+  y,
+  w,
+  h,
+  cold = false,
+  glowR = 22,
+}: {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  cold?: boolean;
+  glowR?: number;
+}) {
   return (
     <g>
       {!cold && (
@@ -190,10 +345,21 @@ export function Window({ id, x, y, w, h, cold = false, glowR = 22 }: { id: strin
           r={glowR}
           fill={`url(#${id}-glow)`}
           className="lit-only lp"
-          style={lp('w-fade', 3 + (x % 3), { '--o0': 'calc(var(--w-glow) * 0.45)', '--o1': 'calc(var(--w-glow) * 0.7)' })}
+          style={lp('w-fade', 3 + (x % 3), {
+            '--o0': 'calc(var(--w-glow) * 0.45)',
+            '--o1': 'calc(var(--w-glow) * 0.7)',
+          })}
         />
       )}
-      <rect x={x} y={y} width={w} height={h} rx={1} className={cold ? 'f-skylow' : 'f-win'} opacity={cold ? 0.5 : undefined} />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={1}
+        className={cold ? 'f-skylow' : 'f-win'}
+        opacity={cold ? 0.5 : undefined}
+      />
     </g>
   );
 }
@@ -237,10 +403,21 @@ export function Crab({ x, y, s = 1 }: { x: number; y: number; s?: number }) {
     <g className="lp" style={lp('w-drift', 9, { '--x1': '46px' })}>
       <g transform={`translate(${x} ${y}) scale(${s})`} className="f-ink">
         <ellipse cx={0} cy={0} rx={9} ry={5.5} />
-        <path d="M-8 -2 L-14 -8 L-17 -5 M8 -2 L14 -8 L17 -5" className="s-ink" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+        <path
+          d="M-8 -2 L-14 -8 L-17 -5 M8 -2 L14 -8 L17 -5"
+          className="s-ink"
+          strokeWidth={1.6}
+          fill="none"
+          strokeLinecap="round"
+        />
         <circle cx={-17} cy={-6} r={2.6} />
         <circle cx={17} cy={-6} r={2.6} />
-        <path d="M-6 3 l-5 5 M-2 4 l-3 6 M2 4 l3 6 M6 3 l5 5" className="s-ink" strokeWidth={1.2} strokeLinecap="round" />
+        <path
+          d="M-6 3 l-5 5 M-2 4 l-3 6 M2 4 l3 6 M6 3 l5 5"
+          className="s-ink"
+          strokeWidth={1.2}
+          strokeLinecap="round"
+        />
       </g>
     </g>
   );
@@ -258,10 +435,24 @@ export function Kelp({ x, h, phase, lean = 1 }: { x: number; h: number; phase: n
     leaves.push([ex, y, k % 2 === 0 ? 1 : -1]);
   }
   return (
-    <g className="lp" style={{ ...lp('w-turn', 6.5 + phase, { '--r0': '-2.4deg', '--r1': '2.4deg' }, phase), transformOrigin: `${x}px ${H}px` }}>
+    <g
+      className="lp"
+      style={{
+        ...lp('w-turn', 6.5 + phase, { '--r0': '-2.4deg', '--r1': '2.4deg' }, phase),
+        transformOrigin: `${x}px ${H}px`,
+      }}
+    >
       <path d={d} className="s-kelp" strokeWidth={5} fill="none" strokeLinecap="round" />
       {leaves.map(([lx, ly, dir], i) => (
-        <ellipse key={i} cx={lx + dir * 11} cy={ly + 8} rx={13} ry={4.5} className="f-kelp" transform={`rotate(${dir * 28} ${lx + dir * 11} ${ly + 8})`} />
+        <ellipse
+          key={i}
+          cx={lx + dir * 11}
+          cy={ly + 8}
+          rx={13}
+          ry={4.5}
+          className="f-kelp"
+          transform={`rotate(${dir * 28} ${lx + dir * 11} ${ly + 8})`}
+        />
       ))}
     </g>
   );
@@ -293,7 +484,16 @@ export function Glints({ rows, o1 = 0.4 }: { rows: number[][]; o1?: number }) {
   return (
     <g>
       {rows.map(([x, y, w], i) => (
-        <rect key={i} x={x} y={y} width={w} height={1.4} rx={0.7} className="f-skylow lp" style={lp('w-fade', 3.2 + (i % 3), { '--o0': 0.06, '--o1': o1 }, i * 0.7)} />
+        <rect
+          key={i}
+          x={x}
+          y={y}
+          width={w}
+          height={1.4}
+          rx={0.7}
+          className="f-skylow lp"
+          style={lp('w-fade', 3.2 + (i % 3), { '--o0': 0.06, '--o1': o1 }, i * 0.7)}
+        />
       ))}
     </g>
   );

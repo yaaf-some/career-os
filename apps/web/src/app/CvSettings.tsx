@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
-import { api, useCvSettings, useCvTemplates, useFacts, type CvSection, type Fact } from '@/api/api';
-import { TemplatesSection, type TemplateDoc } from './CoverNoteSettings';
-import { CV_BASELINE_SECTIONS, CV_BASELINE_TEMPLATE, placeholderLeft } from './cvBaseline';
+import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { api, type CvSection, type Fact, useCvSettings, useCvTemplates, useFacts } from '@/api/api';
+import { type TemplateDoc, TemplatesSection } from './CoverNoteSettings';
 import { MAX_BULLETS, MIN_BULLETS, moveItem, parseMaxBullets } from './coverSettings';
+import { CV_BASELINE_SECTIONS, CV_BASELINE_TEMPLATE, placeholderLeft } from './cvBaseline';
 import { KIND_HEADING } from './facts';
 import { cvSettingsSaveLine, cvTemplateSaveLine } from './refusals';
 import { sectionName } from './TailoredCv';
@@ -22,7 +22,8 @@ const CV_DOC: TemplateDoc = {
   name: 'CV ',
   save: (family, text) => api.saveCvTemplate(family, text),
   slotLine: CV_SLOT_LINE,
-  defaultNote: 'Needed for every tailored CV. Write your whole CV frame here: name, contact, roles and dates.',
+  defaultNote:
+    'Needed for every tailored CV. Write your whole CV frame here: name, contact, roles and dates.',
   saveLine: cvTemplateSaveLine,
   starter: {
     text: CV_BASELINE_TEMPLATE,
@@ -35,7 +36,8 @@ const CV_DOC: TemplateDoc = {
   },
 };
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
 
 /** One section as the form holds it: the limit is the typed text until it is saved. */
 interface Draft {
@@ -46,25 +48,41 @@ interface Draft {
 }
 
 /** The sections the form will save, or the first problem in plain words. */
-export function buildSections(drafts: readonly Draft[]): { ok: true; value: CvSection[] } | { ok: false; error: string } {
+export function buildSections(
+  drafts: readonly Draft[],
+): { ok: true; value: CvSection[] } | { ok: false; error: string } {
   const seen = new Set<string>();
   const out: CvSection[] = [];
   for (const [i, d] of drafts.entries()) {
     const key = d.key.trim();
     if (!KEY.test(key)) {
-      return { ok: false, error: `Section ${i + 1}: a key is lower-case letters, digits and _, starting with a letter, up to 32 characters.` };
+      return {
+        ok: false,
+        error: `Section ${i + 1}: a key is lower-case letters, digits and _, starting with a letter, up to 32 characters.`,
+      };
     }
-    if (seen.has(key)) return { ok: false, error: `The key "${key}" is used twice. Each section needs its own.` };
+    if (seen.has(key))
+      return { ok: false, error: `The key "${key}" is used twice. Each section needs its own.` };
     seen.add(key);
     const maxBullets = parseMaxBullets(d.maxText);
-    if (maxBullets === null) return { ok: false, error: `"${key}": most bullets is a whole number from ${MIN_BULLETS} to ${MAX_BULLETS}.` };
+    if (maxBullets === null)
+      return {
+        ok: false,
+        error: `"${key}": most bullets is a whole number from ${MIN_BULLETS} to ${MAX_BULLETS}.`,
+      };
     out.push({ key, factIds: d.factIds, maxBullets });
   }
   return { ok: true, value: out };
 }
 
 /** The You sheet's "Tailored CV" section: what it is for, and the way into the page. */
-export function CvSettingsSection({ onOpen, buttonRef }: { onOpen: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
+export function CvSettingsSection({
+  onOpen,
+  buttonRef,
+}: {
+  onOpen: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
   return (
     <section className="sec cs" aria-labelledby="cvs-title">
       <h3 id="cvs-title">Tailored CV</h3>
@@ -111,7 +129,11 @@ function SectionsGroup() {
           <p className="err" role="alert">
             Could not load your sections: {messageOf(settings.error, 'try again later')}.
           </p>
-          <button type="button" className="btn sm" onClick={() => void client.invalidateQueries({ queryKey: ['cv-settings'] })}>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void client.invalidateQueries({ queryKey: ['cv-settings'] })}
+          >
             Try again
           </button>
         </>
@@ -126,7 +148,9 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
   const client = useQueryClient();
   const facts = useFacts();
   const nextId = useRef(initial.length);
-  const [drafts, setDrafts] = useState<Draft[]>(initial.map((s, i) => ({ id: i, key: s.key, factIds: s.factIds, maxText: String(s.maxBullets) })));
+  const [drafts, setDrafts] = useState<Draft[]>(
+    initial.map((s, i) => ({ id: i, key: s.key, factIds: s.factIds, maxText: String(s.maxBullets) })),
+  );
   const [message, setMessage] = useState('');
   const [error, setError] = useState<string | null>(null);
   const focusAfter = useRef<string | null>(null);
@@ -137,16 +161,20 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
   const statementOf = (id: string) => factById.get(id)?.statement ?? null;
   const placed = new Set(drafts.flatMap((d) => d.factIds));
   // Only facts a CV may cite are offered; the Worker refuses the rest at compose anyway.
-  const offer = factList.filter((f) => !placed.has(f.id) && f.status === 'verified' && f.allowedUses.includes('cv'));
+  const offer = factList.filter(
+    (f) => !placed.has(f.id) && f.status === 'verified' && f.allowedUses.includes('cv'),
+  );
 
   useEffect(() => {
+    void drafts;
     const target = focusAfter.current;
     if (target === null) return;
     focusAfter.current = null;
     listRef.current?.querySelector<HTMLElement>(`[data-focus="${target}"]`)?.focus({ preventScroll: true });
   }, [drafts]);
 
-  const update = (id: number, change: (d: Draft) => Draft) => setDrafts((list) => list.map((d) => (d.id === id ? change(d) : d)));
+  const update = (id: number, change: (d: Draft) => Draft) =>
+    setDrafts((list) => list.map((d) => (d.id === id ? change(d) : d)));
 
   const save = useMutation({
     mutationFn: (sections: CvSection[]) => api.saveCvSettings({ sections }),
@@ -169,7 +197,12 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
 
   /** The sections the baseline template names, empty, each with its starting limit. */
   function addBaseline() {
-    const added = CV_BASELINE_SECTIONS.map((s) => ({ id: nextId.current++, key: s.key, factIds: [], maxText: String(s.maxBullets) }));
+    const added = CV_BASELINE_SECTIONS.map((s) => ({
+      id: nextId.current++,
+      key: s.key,
+      factIds: [],
+      maxText: String(s.maxBullets),
+    }));
     setDrafts(added);
     focusAfter.current = `key-${added[0]!.id}`;
   }
@@ -191,9 +224,9 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
       }}
     >
       <p className="cs-note">
-        A section is a list on your CV, such as a role. Put each fact in the section it belongs to, in the order to show it. For each job,
-        the facts that answer its requirements go first, then the rest in your order, up to the section’s limit. Only verified facts
-        allowed on a CV are offered.
+        A section is a list on your CV, such as a role. Put each fact in the section it belongs to, in the
+        order to show it. For each job, the facts that answer its requirements go first, then the rest in your
+        order, up to the section’s limit. Only verified facts allowed on a CV are offered.
       </p>
       {facts.isPending && (
         <p className="cs-note" role="status">
@@ -207,7 +240,9 @@ function SectionsForm({ initial }: { initial: CvSection[] }) {
       )}
       {drafts.length === 0 && (
         <>
-          <p className="cs-note">No sections yet. Add one below, or add the baseline’s sections to match the baseline template.</p>
+          <p className="cs-note">
+            No sections yet. Add one below, or add the baseline’s sections to match the baseline template.
+          </p>
           <button type="button" className="btn sm" onClick={addBaseline}>
             Add the baseline sections
           </button>
@@ -327,7 +362,9 @@ function SectionEditor({
           const name = fact ? fact.statement : 'a fact that is no longer in your facts';
           return (
             <li key={id} className="cs-item">
-              <p className="cs-statement">{fact ? fact.statement : 'A fact that is no longer in your facts.'}</p>
+              <p className="cs-statement">
+                {fact ? fact.statement : 'A fact that is no longer in your facts.'}
+              </p>
               {fact && <p className="cs-tags">{KIND_HEADING[fact.kind]}</p>}
               <div className="cs-acts">
                 <button
@@ -336,7 +373,12 @@ function SectionEditor({
                   data-focus={`up-${draft.id}-${i}`}
                   disabled={i === 0}
                   aria-label={`Move up: ${name}`}
-                  onClick={() => onChange((d) => ({ ...d, factIds: moveItem(d.factIds, i, -1) }), `up-${draft.id}-${i - 1}`)}
+                  onClick={() =>
+                    onChange(
+                      (d) => ({ ...d, factIds: moveItem(d.factIds, i, -1) }),
+                      `up-${draft.id}-${i - 1}`,
+                    )
+                  }
                 >
                   Move up
                 </button>
@@ -346,7 +388,12 @@ function SectionEditor({
                   data-focus={`down-${draft.id}-${i}`}
                   disabled={i === draft.factIds.length - 1}
                   aria-label={`Move down: ${name}`}
-                  onClick={() => onChange((d) => ({ ...d, factIds: moveItem(d.factIds, i, 1) }), `down-${draft.id}-${i + 1}`)}
+                  onClick={() =>
+                    onChange(
+                      (d) => ({ ...d, factIds: moveItem(d.factIds, i, 1) }),
+                      `down-${draft.id}-${i + 1}`,
+                    )
+                  }
                 >
                   Move down
                 </button>
@@ -354,7 +401,12 @@ function SectionEditor({
                   type="button"
                   className="btn sm"
                   aria-label={`Remove: ${name}`}
-                  onClick={() => onChange((d) => ({ ...d, factIds: d.factIds.filter((_, j) => j !== i) }), `pick-${draft.id}`)}
+                  onClick={() =>
+                    onChange(
+                      (d) => ({ ...d, factIds: d.factIds.filter((_, j) => j !== i) }),
+                      `pick-${draft.id}`,
+                    )
+                  }
                 >
                   Remove
                 </button>
@@ -373,7 +425,13 @@ function SectionEditor({
       {factsReady && offer.length > 0 && (
         <div className="cs-add">
           <label htmlFor={pickId}>Add a fact to {title}</label>
-          <select id={pickId} data-focus={`pick-${draft.id}`} value={pick} onChange={(e) => setPick(e.target.value)} disabled={full}>
+          <select
+            id={pickId}
+            data-focus={`pick-${draft.id}`}
+            value={pick}
+            onChange={(e) => setPick(e.target.value)}
+            disabled={full}
+          >
             <option value="">Choose a fact</option>
             {offer.map((f) => (
               <option key={f.id} value={f.id}>
@@ -388,7 +446,10 @@ function SectionEditor({
             onClick={() => {
               const id = pick;
               setPick('');
-              onChange((d) => (d.factIds.includes(id) ? d : { ...d, factIds: [...d.factIds, id] }), `pick-${draft.id}`);
+              onChange(
+                (d) => (d.factIds.includes(id) ? d : { ...d, factIds: [...d.factIds, id] }),
+                `pick-${draft.id}`,
+              );
             }}
           >
             Add to section

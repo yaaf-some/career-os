@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { useWeek } from '@/api/api';
 import { Sheet } from './Sheet';
 import { buildWeek, weekStart } from './week';
@@ -44,8 +44,21 @@ export function YourWeek() {
               .join('. ')}
           >
             {summary.days.map((d, i) => (
-              <li key={i} aria-hidden="true" data-today={d.today || undefined} data-future={d.future || undefined}>
-                <span className="col" style={{ '--h': (d.decided + d.sent) / max, '--s': d.sent / Math.max(1, d.decided + d.sent) } as CSSProperties}>
+              <li
+                key={i}
+                aria-hidden="true"
+                data-today={d.today || undefined}
+                data-future={d.future || undefined}
+              >
+                <span
+                  className="col"
+                  style={
+                    {
+                      '--h': (d.decided + d.sent) / max,
+                      '--s': d.sent / Math.max(1, d.decided + d.sent),
+                    } as CSSProperties
+                  }
+                >
                   {d.sent > 0 && <i className="sent" />}
                   {d.decided > 0 && <i className="dec" />}
                 </span>

@@ -5,8 +5,8 @@ import { PREFILTER_PREFIX } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { auditStatement } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
-import { stripFor, type RequirementInput } from '../scoring/adapter';
-import { loadProfile, runScoring, MAX_SCORED_PER_RUN } from '../scoring/run';
+import { type RequirementInput, stripFor } from '../scoring/adapter';
+import { loadProfile, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(MAX_SCORED_PER_RUN).optional() });
 
@@ -62,7 +62,10 @@ fit.get('/jobs/:id/fit', async (c) => {
 
   const { profile } = await loadProfile(db);
   const reqs = (reqRes?.results ?? []) as RequirementInput[];
-  const override = await db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id).first<{ rule: string }>();
+  const override = await db
+    .prepare('SELECT rule FROM fit_overrides WHERE job_id = ?')
+    .bind(id)
+    .first<{ rule: string }>();
   return c.json({
     profileLoaded: profile !== null,
     /** The gate the owner overruled for this job, or null. */
@@ -92,7 +95,9 @@ fit.post('/jobs/:id/unfilter', async (c) => {
   const db = c.env.DB;
   const id = c.req.param('id');
   const latest = await db
-    .prepare('SELECT verdict, primary_rule AS rule FROM fit_results WHERE job_id = ? ORDER BY created_at DESC, id DESC LIMIT 1')
+    .prepare(
+      'SELECT verdict, primary_rule AS rule FROM fit_results WHERE job_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+    )
     .bind(id)
     .first<{ verdict: string; rule: string | null }>();
   if (!latest) {
@@ -100,7 +105,8 @@ fit.post('/jobs/:id/unfilter', async (c) => {
     if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
     throw new HttpError(409, 'this job has not been scored', 'NOT_FILTERED');
   }
-  if (latest.verdict !== 'drop' || latest.rule === null) throw new HttpError(409, 'this job was not filtered out', 'NOT_FILTERED');
+  if (latest.verdict !== 'drop' || latest.rule === null)
+    throw new HttpError(409, 'this job was not filtered out', 'NOT_FILTERED');
   await db.batch([
     db.prepare('INSERT OR IGNORE INTO fit_overrides (job_id, rule) VALUES (?, ?)').bind(id, latest.rule),
     // A posting the title pre-filter skipped was never read: put it back in line for the model.
@@ -120,7 +126,10 @@ fit.post('/jobs/:id/unfilter', async (c) => {
 fit.delete('/jobs/:id/unfilter', async (c) => {
   const db = c.env.DB;
   const id = c.req.param('id');
-  const row = await db.prepare('SELECT rule FROM fit_overrides WHERE job_id = ?').bind(id).first<{ rule: string }>();
+  const row = await db
+    .prepare('SELECT rule FROM fit_overrides WHERE job_id = ?')
+    .bind(id)
+    .first<{ rule: string }>();
   if (!row) throw new HttpError(404, 'no override for this job', 'NOT_FOUND');
   await db.batch([
     db.prepare('DELETE FROM fit_overrides WHERE job_id = ?').bind(id),

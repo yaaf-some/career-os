@@ -4,9 +4,18 @@
  * Nothing here calls a model.
  */
 import type { RoleFamily } from '../scoring/types';
-import { checkCv, CV_USES, type CvComposeInput, type CvDraft, type CvRecord, type CvSection } from './cv';
 import { findBannedPhrase } from './compose';
-import { familyOf, loadBank, loadRequirements, loadSettings, recheckCited, stringList, type JobRow, type RecheckFailure } from './store';
+import { CV_USES, type CvComposeInput, type CvDraft, type CvRecord, type CvSection, checkCv } from './cv';
+import {
+  familyOf,
+  type JobRow,
+  loadBank,
+  loadRequirements,
+  loadSettings,
+  type RecheckFailure,
+  recheckCited,
+  stringList,
+} from './store';
 import type { TemplateSource } from './types';
 
 /** The CV as stored in `tailor_cv_drafts.record_json`. */
@@ -35,7 +44,9 @@ const CV_COLUMNS =
 
 /** The owner's sections; anything malformed in the stored JSON reads as no sections. */
 export async function loadCvSections(db: D1Database): Promise<CvSection[]> {
-  const row = await db.prepare('SELECT sections_json AS sections FROM tailor_cv_settings WHERE id = 1').first<{ sections: string }>();
+  const row = await db
+    .prepare('SELECT sections_json AS sections FROM tailor_cv_settings WHERE id = 1')
+    .first<{ sections: string }>();
   try {
     const v: unknown = JSON.parse(row?.sections ?? '[]');
     if (!Array.isArray(v)) return [];
@@ -50,7 +61,9 @@ export async function loadCvSections(db: D1Database): Promise<CvSection[]> {
   }
 }
 
-export async function loadCvTemplates(db: D1Database): Promise<Partial<Record<'default' | RoleFamily, TemplateSource>>> {
+export async function loadCvTemplates(
+  db: D1Database,
+): Promise<Partial<Record<'default' | RoleFamily, TemplateSource>>> {
   const { results } = await db
     .prepare('SELECT id, family, version, text FROM tailor_cv_templates_current')
     .all<{ id: string; family: 'default' | RoleFamily; version: number; text: string }>();
@@ -69,7 +82,10 @@ export async function cvInputFor(db: D1Database, job: JobRow): Promise<CvCompose
   if (!dflt) return null;
   const bank = await loadBank(db);
   const inBank = new Set(bank.map((f) => f.id));
-  const sections = (await loadCvSections(db)).map((s) => ({ ...s, factIds: s.factIds.filter((id) => inBank.has(id)) }));
+  const sections = (await loadCvSections(db)).map((s) => ({
+    ...s,
+    factIds: s.factIds.filter((id) => inBank.has(id)),
+  }));
   return {
     templates: { ...templates, default: dflt },
     family: familyOf(job.roleFamily),
@@ -83,21 +99,28 @@ export async function cvInputFor(db: D1Database, job: JobRow): Promise<CvCompose
 
 export async function currentCv(db: D1Database, jobId: string): Promise<CvRow | null> {
   const row = await db
-    .prepare(`SELECT ${CV_COLUMNS} FROM tailor_cv_drafts WHERE job_id = ? AND superseded = 0 ORDER BY rowid DESC LIMIT 1`)
+    .prepare(
+      `SELECT ${CV_COLUMNS} FROM tailor_cv_drafts WHERE job_id = ? AND superseded = 0 ORDER BY rowid DESC LIMIT 1`,
+    )
     .bind(jobId)
     .first<CvRow>();
   return row ?? null;
 }
 
 export async function cvById(db: D1Database, id: string): Promise<CvRow | null> {
-  const row = await db.prepare(`SELECT ${CV_COLUMNS} FROM tailor_cv_drafts WHERE id = ?`).bind(id).first<CvRow>();
+  const row = await db
+    .prepare(`SELECT ${CV_COLUMNS} FROM tailor_cv_drafts WHERE id = ?`)
+    .bind(id)
+    .first<CvRow>();
   return row ?? null;
 }
 
 export function parseStoredCv(json: string): StoredCv | null {
   try {
     const v = JSON.parse(json) as StoredCv | null;
-    return v && v.record && v.record.template && Array.isArray(v.record.sections) && Array.isArray(v.sections) ? v : null;
+    return v && v.record && v.record.template && Array.isArray(v.record.sections) && Array.isArray(v.sections)
+      ? v
+      : null;
   } catch {
     return null;
   }
@@ -123,7 +146,11 @@ export async function recheckCv(db: D1Database, row: CvRow): Promise<CvRecheck> 
     .bind(row.template_id)
     .first<{ id: string; version: number; text: string }>();
   if (!tpl) return fail('template_missing', 'the CV template this was written from is gone; compose again');
-  if (tpl.version !== record.template.version || tpl.text !== record.template.text || record.template.id !== row.template_id) {
+  if (
+    tpl.version !== record.template.version ||
+    tpl.text !== record.template.text ||
+    record.template.id !== row.template_id
+  ) {
     return fail('template_changed', 'the CV template this was written from has changed; compose again');
   }
 
@@ -135,6 +162,9 @@ export async function recheckCv(db: D1Database, row: CvRow): Promise<CvRecheck> 
   if (!checked.ok) return fail('draft_check_failed', checked.error.message, { check: checked.error.code });
 
   const phrase = findBannedPhrase(row.text, (await loadSettings(db)).bannedPhrases);
-  if (phrase !== null) return fail('banned_phrase', `the CV contains the banned phrase "${phrase}"; compose again`, { check: 'banned_phrase' });
+  if (phrase !== null)
+    return fail('banned_phrase', `the CV contains the banned phrase "${phrase}"; compose again`, {
+      check: 'banned_phrase',
+    });
   return { ok: true, cv: stored };
 }

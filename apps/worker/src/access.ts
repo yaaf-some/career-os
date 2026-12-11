@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from 'jose';
 
 export interface AccessConfig {
   teamDomain: string;
@@ -41,7 +41,12 @@ function serviceRole(map: string | undefined, clientId: string): Role | null {
  * Owner-only reads that sit under /api: tailoring (ADR-026) is the owner's own writing, so the
  * operator's blanket read of /api does not reach it.
  */
-const OWNER_ONLY_PATHS: readonly RegExp[] = [/^\/api\/tailor(\/|$)/, /^\/api\/jobs\/[^/]+\/draft(\/|$)/, /^\/api\/jobs\/[^/]+\/cv(\/|$)/, /^\/api\/jobs\/[^/]+\/prep(\/|$)/];
+const OWNER_ONLY_PATHS: readonly RegExp[] = [
+  /^\/api\/tailor(\/|$)/,
+  /^\/api\/jobs\/[^/]+\/draft(\/|$)/,
+  /^\/api\/jobs\/[^/]+\/cv(\/|$)/,
+  /^\/api\/jobs\/[^/]+\/prep(\/|$)/,
+];
 
 /**
  * What a service token may reach. The owner reaches everything. The widget reads
@@ -54,12 +59,17 @@ export function roleAllows(role: Role, method: string, path: string): boolean {
   if (role === 'widget') return read && (path === '/api/today' || path === '/healthz');
   if (role === 'health') return read && path === '/healthz';
   if (role === 'operator') {
-    if (read) return (path.startsWith('/api/') && !OWNER_ONLY_PATHS.some((re) => re.test(path))) || path === '/healthz';
+    if (read)
+      return (
+        (path.startsWith('/api/') && !OWNER_ONLY_PATHS.some((re) => re.test(path))) || path === '/healthz'
+      );
     // Its writes, each checked by the Worker: hand back a posting's requirements (routes/operator.ts),
     // and hand over jobs a feed found, with the dry check first (routes/intake.ts).
     return (
       method === 'POST' &&
-      (path === '/api/operator/requirements' || path === '/api/operator/jobs' || path === '/api/operator/match')
+      (path === '/api/operator/requirements' ||
+        path === '/api/operator/jobs' ||
+        path === '/api/operator/match')
     );
   }
   return false;
@@ -97,7 +107,8 @@ export async function verifyAccess(
   }
   if (!token) return { ok: false, status: 401, reason: 'missing access assertion' };
 
-  const releaseAudience = config.releaseAudience && config.releaseAudience !== audience ? config.releaseAudience : '';
+  const releaseAudience =
+    config.releaseAudience && config.releaseAudience !== audience ? config.releaseAudience : '';
   try {
     const { payload } = await jwtVerify(token, getKey ?? accessJwks(teamDomain), {
       issuer: `https://${teamDomain}`,
@@ -109,7 +120,8 @@ export async function verifyAccess(
     const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
     const releaseOnly = !auds.includes(audience);
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
-    if (email && email === allowedEmail.toLowerCase() && !releaseOnly) return { ok: true, user: email, role: 'owner' };
+    if (email && email === allowedEmail.toLowerCase() && !releaseOnly)
+      return { ok: true, user: email, role: 'owner' };
     // A service-token assertion carries no email; its common_name is the token's client ID.
     const clientId = !email && typeof payload.common_name === 'string' ? payload.common_name : '';
     const role = serviceRole(config.serviceClients, clientId);

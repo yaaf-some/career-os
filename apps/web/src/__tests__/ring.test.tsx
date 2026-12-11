@@ -3,14 +3,17 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { countDone, dayKey, doneToday } from '@/app/dayCount';
 import { MAX_SEGMENTS, ringArcs } from '@/app/Ring';
-import { EMPTY_TODAY, opening, openApp } from './harness';
+import { EMPTY_TODAY, openApp, opening } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 const TWO_OPENINGS = {
   ...EMPTY_TODAY,
-  openings: [opening({ id: 'o1', title: 'Platform Engineer' }), opening({ id: 'o2', title: 'Cloud Engineer' })],
+  openings: [
+    opening({ id: 'o1', title: 'Platform Engineer' }),
+    opening({ id: 'o2', title: 'Cloud Engineer' }),
+  ],
   openingsTotal: 2,
 };
 

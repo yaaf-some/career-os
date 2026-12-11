@@ -1,48 +1,72 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { api, useCvTemplates, useFacts, useJobs, useSources, useTemplates, useTracker, useUsage, type Job, type StripItem } from '@/api/api';
-import { ACCENTS } from '../accents';
+import {
+  type CSSProperties,
+  memo,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  api,
+  type Job,
+  type StripItem,
+  useCvTemplates,
+  useFacts,
+  useJobs,
+  useSources,
+  useTemplates,
+  useTracker,
+  useUsage,
+} from '@/api/api';
 import { AddJobSheet } from '../AddJob';
+import { ACCENTS } from '../accents';
 import { useShell } from '../context';
 import { RowSheet } from '../RowSheet';
 import { useShared } from '../Today';
 import { Chart } from './Chart';
 import { clamp, createCamera, diveTint, fogAt, fogBoatX, nearest, releaseTarget, rubber } from './camera';
-import { Horizon } from './Horizon';
 import { Deep } from './Deep';
+import { Horizon } from './Horizon';
 import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
 import { Port } from './Port';
 import { Sea } from './Sea';
+import { Seabed } from './Seabed';
 import { Shallows } from './Shallows';
 import { Shore } from './Shore';
-import { Seabed } from './Seabed';
 import { Sky } from './Sky';
-import { Surface, type Fate } from './Surface';
+import { type Fate, Surface } from './Surface';
 import {
+  bottleOf,
   COLUMN,
   COLUMN_END,
   COLUMN_NAMES,
   COLUMN_TOP,
-  H,
-  LINE_X,
-  PLACE_NAMES,
-  ROW,
-  ROW_END,
-  ROW_NAMES,
-  STOPS,
-  W,
-  WATER,
-  bottleOf,
+  type Drift,
   deepJobs,
   furthest,
+  H,
   headFor,
   holdCount,
   horizonOf,
   iceBlocks,
   iceLeft,
+  LINE_X,
+  type Light,
   lineJobs,
+  PLACE_NAMES,
+  type Place,
   pickClock,
+  ROW,
+  ROW_END,
+  ROW_NAMES,
   readLight,
+  STOPS,
+  type Station,
+  type Sunk,
   saveLight,
   seaBottles,
   seabedOf,
@@ -50,13 +74,10 @@ import {
   shoreCounts,
   stationStatus,
   tideOf,
-  weightsOf,
-  type Drift,
-  type Light,
-  type Place,
-  type Station,
-  type Sunk,
+  W,
+  WATER,
   type Weight,
+  weightsOf,
 } from './world';
 import './world.css';
 
@@ -96,17 +117,18 @@ function useReducedMotion() {
   return reduce;
 }
 
+function readViewport() {
+  const w = typeof window === 'undefined' ? W : window.innerWidth;
+  const h = typeof window === 'undefined' ? H : window.innerHeight;
+  const s = Math.min(w / W, h / H);
+  return { s, ox: (w - W * s) / 2, oy: (h - H * s) / 2 };
+}
+
 /** Fits the 390 by 844 stage inside the window, letterboxed. */
 function useFit() {
-  const read = () => {
-    const w = typeof window === 'undefined' ? W : window.innerWidth;
-    const h = typeof window === 'undefined' ? H : window.innerHeight;
-    const s = Math.min(w / W, h / H);
-    return { s, ox: (w - W * s) / 2, oy: (h - H * s) / 2 };
-  };
-  const [fit, setFit] = useState(read);
+  const [fit, setFit] = useState(readViewport);
   useEffect(() => {
-    const on = () => setFit(read());
+    const on = () => setFit(readViewport());
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
@@ -114,7 +136,9 @@ function useFit() {
 }
 
 const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?: boolean }[]> = {
-  sky: [{ label: 'Surface ⌄', to: 'surface', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true }],
+  sky: [
+    { label: 'Surface ⌄', to: 'surface', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true },
+  ],
   port: [{ label: 'Shore ›', to: 'shore', at: { right: 12, bottom: 16 }, light: true }],
   shore: [
     { label: '‹ Port', to: 'port', at: { left: 12, bottom: 16 } },
@@ -124,7 +148,12 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
     { label: '‹ Shore', to: 'shore', at: { left: 12, top: 214 } },
     { label: '⌃ Sky', to: 'sky', at: { left: '50%', top: 214, translate: '-50% 0' } },
     { label: 'Out at sea ›', to: 'sea', at: { right: 12, top: 214 } },
-    { label: 'Lower the lantern · Shallows ⌄', to: 'shallows', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true },
+    {
+      label: 'Lower the lantern · Shallows ⌄',
+      to: 'shallows',
+      at: { left: '50%', bottom: 16, translate: '-50% 0' },
+      light: true,
+    },
   ],
   sea: [
     { label: '‹ Surface', to: 'surface', at: { left: 12, bottom: 16 }, light: true },
@@ -145,7 +174,8 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
 /** Positions given in stage units, turned into screen pixels for the unscaled HUD. */
 const scaled = (at: CSSProperties, s: number): CSSProperties => {
   const out: Record<string, unknown> = { ...at };
-  for (const k of ['left', 'right', 'top', 'bottom'] as const) if (typeof at[k] === 'number') out[k] = (at[k] as number) * s;
+  for (const k of ['left', 'right', 'top', 'bottom'] as const)
+    if (typeof at[k] === 'number') out[k] = (at[k] as number) * s;
   return out as CSSProperties;
 };
 
@@ -192,9 +222,16 @@ export default function World() {
   const counts = useMemo(() => shoreCounts(entries ?? []), [entries]);
   const bottle = useMemo(() => bottleOf(entries ?? []), [entries]);
   // The day moves on while the sea is open, so a follow-up can come due: the hour keeps it fresh.
-  const sea = useMemo(() => seaBottles(entries ?? [], new Date()), [entries, hour]);
-  const edge = useMemo(() => horizonOf(entries ?? [], new Date()), [entries, hour]);
-  const tide = useMemo(() => tideOf(all ?? [], jobs.data?.total ?? 0, new Date()), [all, jobs.data?.total, hour]);
+  const hourlyNow = useMemo(() => {
+    void hour;
+    return new Date();
+  }, [hour]);
+  const sea = useMemo(() => seaBottles(entries ?? [], hourlyNow), [entries, hourlyNow]);
+  const edge = useMemo(() => horizonOf(entries ?? [], hourlyNow), [entries, hourlyNow]);
+  const tide = useMemo(
+    () => tideOf(all ?? [], jobs.data?.total ?? 0, hourlyNow),
+    [all, jobs.data?.total, hourlyNow],
+  );
   const bed = useMemo(() => seabedOf(all ?? [], entries ?? []), [all, entries]);
   const bottleId = bottle ? `${bottle.applicationId}:${bottle.lastActivityAt}` : null;
   const [bottleSeen, setBottleSeen] = useState(readBottle);
@@ -248,7 +285,8 @@ export default function World() {
       for (const p of pars) p.g.style.transform = `translate(${(s.x - p.px) * p.k}px, 0)`;
       const f = fogAt(s.x, s.y);
       if (fog.current) fog.current.style.opacity = String(f * 0.9);
-      if (fogBoat.current) fogBoat.current.style.transform = `translate(${fogBoatX(s.x)}px, 452px) scale(${s.dir}, 1)`;
+      if (fogBoat.current)
+        fogBoat.current.style.transform = `translate(${fogBoatX(s.x)}px, 452px) scale(${s.dir}, 1)`;
       if (tint.current) tint.current.style.opacity = String(diveTint(s.x, s.y));
       const onColumn = Math.abs(s.x - 2 * W) < W;
       if (diver.current) diver.current.style.opacity = onColumn && s.y > 1 ? '1' : '0';
@@ -263,7 +301,8 @@ export default function World() {
         if (diverLamp.current) diverLamp.current.style.transform = `translate(${x}px, ${y}px)`;
         diverGlow.current?.setAttribute('r', String((timeRef.current === 'night' ? 40 : 28) + depth * 64));
       }
-      if (dot.current) dot.current.style.transform = `translate(${8 + (s.x / W) * 11}px, ${19 + (s.y / H) * 11}px)`;
+      if (dot.current)
+        dot.current.style.transform = `translate(${8 + (s.x / W) * 11}px, ${19 + (s.y / H) * 11}px)`;
       const n = nearest(s.x, s.y);
       if (n !== hereRef.current) {
         hereRef.current = n;
@@ -282,13 +321,33 @@ export default function World() {
   }, []);
 
   // Dragging: sideways along the row, up and down at the Surface.
-  const drag = useRef<{ id: number; x0: number; y0: number; cx: number; cy: number; axis: 'x' | 'y' | null; t: number; v: number; last: number } | null>(null);
+  const drag = useRef<{
+    id: number;
+    x0: number;
+    y0: number;
+    cx: number;
+    cy: number;
+    axis: 'x' | 'y' | null;
+    t: number;
+    v: number;
+    last: number;
+  } | null>(null);
   const dragged = useRef(false);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('dialog')) return;
     const s = cam.get();
     dragged.current = false;
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, cx: s.x, cy: s.y, axis: null, t: e.timeStamp, v: 0, last: 0 };
+    drag.current = {
+      id: e.pointerId,
+      x0: e.clientX,
+      y0: e.clientY,
+      cx: s.x,
+      cy: s.y,
+      axis: null,
+      t: e.timeStamp,
+      v: 0,
+      last: 0,
+    };
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const d = drag.current;
@@ -410,12 +469,20 @@ export default function World() {
     if (here === 'shallows' || here === 'deep') setBelow(true);
   }, [here]);
   const deepFits = useQueries({
-    queries: deep.read.map((j) => ({ queryKey: ['fit', j.id], queryFn: () => api.fit(j.id), enabled: below })),
+    queries: deep.read.map((j) => ({
+      queryKey: ['fit', j.id],
+      queryFn: () => api.fit(j.id),
+      enabled: below,
+    })),
   });
   const deepReading = deepFits.some((q) => q.isPending);
   // The fits change identity on every render; their update times say when their data changed.
   const fitsKey = deepFits.map((q) => q.dataUpdatedAt).join(',');
-  const weights = useMemo(() => weightsOf(deep.read.map((job, i) => ({ job, fit: deepFits[i]?.data }))), [deep, fitsKey]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fitsKey tracks dataUpdatedAt across queries
+  const weights = useMemo(
+    () => weightsOf(deep.read.map((job, i) => ({ job, fit: deepFits[i]?.data }))),
+    [deep, fitsKey],
+  );
   const [weight, setWeight] = useState<Weight | null>(null);
   const onWeight = useCallback((w: Weight) => setWeight(w), []);
   const [sunk, setSunk] = useState<Sunk | null>(null);
@@ -469,7 +536,13 @@ export default function World() {
   const stageStyle = {
     transform: `translate(${fit.ox}px, ${fit.oy}px) scale(${fit.s})`,
   } as CSSProperties;
-  const hudStyle = { left: fit.ox, top: fit.oy, width: W * fit.s, height: H * fit.s, '--s': fit.s } as CSSProperties;
+  const hudStyle = {
+    left: fit.ox,
+    top: fit.oy,
+    width: W * fit.s,
+    height: H * fit.s,
+    '--s': fit.s,
+  } as CSSProperties;
 
   return (
     <div
@@ -491,9 +564,20 @@ export default function World() {
       <div className="w-stage" style={stageStyle}>
         <div className="w-layer" ref={layer}>
           <section className="w-panel" style={{ left: 0, top: 0 }} inert={here !== 'port'} aria-label="Port">
-            <PortM status={status} ice={ice} sail={(cvTemplates.data?.templates.length ?? 0) > 0} sweep={sweep} onStation={onStation} />
+            <PortM
+              status={status}
+              ice={ice}
+              sail={(cvTemplates.data?.templates.length ?? 0) > 0}
+              sweep={sweep}
+              onStation={onStation}
+            />
           </section>
-          <section className="w-panel" style={{ left: W, top: 0 }} inert={here !== 'shore'} aria-label="Shore">
+          <section
+            className="w-panel"
+            style={{ left: W, top: 0 }}
+            inert={here !== 'shore'}
+            aria-label="Shore"
+          >
             <ShoreM
               counts={counts}
               furthest={furthest(counts)}
@@ -502,25 +586,60 @@ export default function World() {
               onBottle={onBottle}
             />
           </section>
-          <section className="w-panel" style={{ left: 2 * W, top: 0 }} inert={here !== 'surface'} aria-label="Surface">
+          <section
+            className="w-panel"
+            style={{ left: 2 * W, top: 0 }}
+            inert={here !== 'surface'}
+            aria-label="Surface"
+          >
             <SurfaceM floats={line.floats} below={line.below} hold={hold} fates={fates} onFloat={onFloat} />
           </section>
-          <section className="w-panel" style={{ left: STOPS.sea.x, top: 0 }} inert={here !== 'sea'} aria-label="Out at sea">
+          <section
+            className="w-panel"
+            style={{ left: STOPS.sea.x, top: 0 }}
+            inert={here !== 'sea'}
+            aria-label="Out at sea"
+          >
             <SeaM bottles={sea.bottles} total={sea.total} nudge={sea.nudge} onBottle={onDrift} />
           </section>
-          <section className="w-panel" style={{ left: STOPS.horizon.x, top: 0 }} inert={here !== 'horizon'} aria-label="Horizon">
+          <section
+            className="w-panel"
+            style={{ left: STOPS.horizon.x, top: 0 }}
+            inert={here !== 'horizon'}
+            aria-label="Horizon"
+          >
             <HorizonM edge={edge.edge} />
           </section>
-          <section className="w-panel" style={{ left: STOPS.sky.x, top: STOPS.sky.y }} inert={here !== 'sky'} aria-label="Sky">
+          <section
+            className="w-panel"
+            style={{ left: STOPS.sky.x, top: STOPS.sky.y }}
+            inert={here !== 'sky'}
+            aria-label="Sky"
+          >
             <SkyM tide={tide} />
           </section>
-          <section className="w-panel" style={{ left: 2 * W, top: H }} inert={here !== 'shallows'} aria-label="Shallows">
+          <section
+            className="w-panel"
+            style={{ left: 2 * W, top: H }}
+            inert={here !== 'shallows'}
+            aria-label="Shallows"
+          >
             <ShallowsM near={shallow.near} total={shallow.total} onStone={onStone} />
           </section>
-          <section className="w-panel" style={{ left: STOPS.deep.x, top: STOPS.deep.y }} inert={here !== 'deep'} aria-label="Deep">
+          <section
+            className="w-panel"
+            style={{ left: STOPS.deep.x, top: STOPS.deep.y }}
+            inert={here !== 'deep'}
+            aria-label="Deep"
+          >
             <DeepM weights={weights} total={deep.total} reading={deepReading} onWeight={onWeight} />
           </section>
-          <section className="w-panel" style={{ left: STOPS.seabed.x, top: STOPS.seabed.y }} inert={here !== 'seabed'} aria-label="Seabed">
+          <section
+            className="w-panel"
+            style={{ left: STOPS.seabed.x, top: STOPS.seabed.y }}
+            inert={here !== 'seabed'}
+            aria-label="Seabed"
+          >
             <SeabedM shown={bed.shown} total={bed.total} onSunk={onSunk} />
           </section>
         </div>
@@ -537,7 +656,7 @@ export default function World() {
           </g>
         </svg>
         <div className="w-fog" ref={fog} aria-hidden="true">
-          <svg viewBox={`0 0 ${W} ${H}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
             <rect width={W} height={H} className="f-fog" />
             <rect y={458} width={W} height={H - 458} className="f-sea" opacity={0.35} />
             <line x1={0} y1={457} x2={W} y2={457} className="s-line" strokeWidth={1} opacity={0.6} />
@@ -558,7 +677,12 @@ export default function World() {
           <h1 className="w-title">{head.title}</h1>
           <p className="w-sub">{head.sub}</p>
         </div>
-        <button type="button" className="w-corner" onClick={() => setChart(true)} aria-label="Open your chart">
+        <button
+          type="button"
+          className="w-corner"
+          onClick={() => setChart(true)}
+          aria-label="Open your chart"
+        >
           <svg viewBox="0 0 60 60" aria-hidden="true">
             <rect width={60} height={60} rx={3} className="f-chart" />
             <g className="s-pencil" strokeWidth={1} strokeDasharray="2 2.5">
@@ -576,7 +700,13 @@ export default function World() {
           </svg>
         </button>
         {HINTS[here].map((h) => (
-          <button key={h.label} type="button" className={h.light || dark ? 'w-hint light' : 'w-hint'} style={scaled(h.at, fit.s)} onClick={() => go(h.to)}>
+          <button
+            key={h.label}
+            type="button"
+            className={h.light || dark ? 'w-hint light' : 'w-hint'}
+            style={scaled(h.at, fit.s)}
+            onClick={() => go(h.to)}
+          >
             {h.label}
           </button>
         ))}

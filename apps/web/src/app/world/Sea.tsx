@@ -1,5 +1,5 @@
-import { Cloud, Defs, FloatingBottle, FogBand, Gulls, Stars, lp, useSvgIds } from './art';
-import { SEA_SLOTS, W, driftLabel, type Drift } from './world';
+import { Cloud, Defs, FloatingBottle, FogBand, Gulls, lp, Stars, useSvgIds } from './art';
+import { type Drift, driftLabel, SEA_SLOTS, W } from './world';
 
 const HZ = 300;
 const SWELLS = [326, 352, 386, 430, 488, 560, 650, 760];
@@ -24,7 +24,18 @@ export function Sea({ bottles, total, nudge, onBottle }: SeaProps) {
         <rect width={W} height={HZ + 2} fill={url('sky')} />
 
         <g data-par="0.45" data-px={3 * W}>
-          <Stars pts={[[130, 270], [176, 252], [222, 284], [268, 262], [316, 280], [362, 256], [90, 200], [240, 210]]} />
+          <Stars
+            pts={[
+              [130, 270],
+              [176, 252],
+              [222, 284],
+              [268, 262],
+              [316, 280],
+              [362, 256],
+              [90, 200],
+              [240, 210],
+            ]}
+          />
           <g className="n-only">
             <circle cx={62} cy={276} r={52} fill={url('pale')} opacity={0.22} />
             <circle cx={62} cy={276} r={11} className="f-moon" />
@@ -53,13 +64,30 @@ export function Sea({ bottles, total, nudge, onBottle }: SeaProps) {
         {SWELLS.map((y, k) => {
           const amp = 2 + k * 0.9;
           return (
-            <g key={y} className="lp" style={lp('w-drift', 7 + k, { '--x1': `${k % 2 ? -30 : 30}px` }, k * 0.5)}>
-              <path d={`M-40 ${y} Q20 ${y - amp} 80 ${y} T200 ${y} T320 ${y} T440 ${y}`} className="s-skylow" strokeWidth={1} fill="none" opacity={0.16} />
+            <g
+              key={y}
+              className="lp"
+              style={lp('w-drift', 7 + k, { '--x1': `${k % 2 ? -30 : 30}px` }, k * 0.5)}
+            >
+              <path
+                d={`M-40 ${y} Q20 ${y - amp} 80 ${y} T200 ${y} T320 ${y} T440 ${y}`}
+                className="s-skylow"
+                strokeWidth={1}
+                fill="none"
+                opacity={0.16}
+              />
             </g>
           );
         })}
         {/* The current that carries them out. */}
-        <path d="M20 844 Q110 640 200 540 Q280 450 344 310" className="s-line" strokeOpacity={0.3} strokeWidth={1.2} strokeDasharray="2 7" fill="none" />
+        <path
+          d="M20 844 Q110 640 200 540 Q280 450 344 310"
+          className="s-line"
+          strokeOpacity={0.3}
+          strokeWidth={1.2}
+          strokeDasharray="2 7"
+          fill="none"
+        />
         {bottles.map((d, i) => {
           const s = SEA_SLOTS[i];
           return <FloatingBottle key={d.app.applicationId} x={s.x} y={s.y} s={s.s} ring={d.due} i={i} />;
@@ -72,7 +100,8 @@ export function Sea({ bottles, total, nudge, onBottle }: SeaProps) {
             {nudge.app.company} · {nudge.app.title}
           </p>
           <p className="w-nudge-line">
-            {nudge.days >= 1 ? `Nothing has moved on it for ${driftLabel(nudge.days)}. ` : ''}A short follow-up is written and ready to copy.
+            {nudge.days >= 1 ? `Nothing has moved on it for ${driftLabel(nudge.days)}. ` : ''}A short
+            follow-up is written and ready to copy.
           </p>
           <button type="button" className="w-nudge-go" onClick={() => onBottle(nudge)}>
             Review follow-up
@@ -84,7 +113,13 @@ export function Sea({ bottles, total, nudge, onBottle }: SeaProps) {
         const s = SEA_SLOTS[i];
         return (
           // The visible words are the name (WCAG 2.5.3); the hidden ones only join them into a sentence.
-          <button key={d.app.applicationId} type="button" className="w-sent" style={{ left: s.tx, top: s.ty }} onClick={() => onBottle(d)}>
+          <button
+            key={d.app.applicationId}
+            type="button"
+            className="w-sent"
+            style={{ left: s.tx, top: s.ty }}
+            onClick={() => onBottle(d)}
+          >
             <span className="w-sent-org">{d.app.company}</span>
             <span className="vh">, {d.app.title}, </span>
             <span className="w-sent-days" data-due={d.due ? '' : undefined}>

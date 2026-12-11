@@ -1,16 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
+import { type Ref, useEffect, useId, useRef, useState } from 'react';
 import {
   api,
+  type Fact,
+  type TailorSettings,
+  type Template,
+  type TemplateFamily,
   useFacts,
   useSettings,
   useTemplates,
-  type Fact,
-  type Template,
-  type TailorSettings,
-  type TemplateFamily,
 } from '@/api/api';
-import { KIND_HEADING } from './facts';
 import {
   FAMILIES,
   FAMILY_LABEL,
@@ -19,18 +18,26 @@ import {
   MAX_PHRASE_LENGTH,
   MAX_PHRASES,
   MIN_BULLETS,
-  SLOT_LINE,
   moveItem,
   parseMaxBullets,
   parsePhrases,
   phrasesProblem,
+  SLOT_LINE,
 } from './coverSettings';
+import { KIND_HEADING } from './facts';
 import { settingsSaveLine, templateSaveLine } from './refusals';
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
 
 /** The You sheet's "Cover note" section: what it is for, and the way into the page. */
-export function CoverNoteSection({ onOpen, buttonRef }: { onOpen: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
+export function CoverNoteSection({
+  onOpen,
+  buttonRef,
+}: {
+  onOpen: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
   return (
     <section className="sec cs" aria-labelledby="cs-title">
       <h3 id="cs-title">Cover note</h3>
@@ -105,7 +112,11 @@ export function TemplatesSection({ doc = COVER_DOC }: { doc?: TemplateDoc }) {
           <p className="err" role="alert">
             Could not load your templates: {messageOf(templates.error, 'try again later')}.
           </p>
-          <button type="button" className="btn sm" onClick={() => void client.invalidateQueries({ queryKey: [doc.key] })}>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void client.invalidateQueries({ queryKey: [doc.key] })}
+          >
             Try again
           </button>
         </>
@@ -124,7 +135,15 @@ export function TemplatesSection({ doc = COVER_DOC }: { doc?: TemplateDoc }) {
 }
 
 /** One family's template: its text and version, and Save, which appends a new version. */
-function TemplateEditor({ doc, family, current }: { doc: TemplateDoc; family: TemplateFamily; current: Template | null }) {
+function TemplateEditor({
+  doc,
+  family,
+  current,
+}: {
+  doc: TemplateDoc;
+  family: TemplateFamily;
+  current: Template | null;
+}) {
   const client = useQueryClient();
   const fieldId = useId();
   const hintId = useId();
@@ -147,7 +166,10 @@ function TemplateEditor({ doc, family, current }: { doc: TemplateDoc; family: Te
     onError: (e) => setError(doc.saveLine(e)),
   });
 
-  const note = family === 'default' ? doc.defaultNote : 'Optional. A job in this family uses Default when this is empty.';
+  const note =
+    family === 'default'
+      ? doc.defaultNote
+      : 'Optional. A job in this family uses Default when this is empty.';
   const starter = family === 'default' ? doc.starter : undefined;
 
   return (
@@ -200,7 +222,12 @@ function TemplateEditor({ doc, family, current }: { doc: TemplateDoc; family: Te
           </button>
         </>
       )}
-      <button type="submit" className="btn go wide" aria-label={`Save ${label} template`} disabled={text.trim() === '' || save.isPending}>
+      <button
+        type="submit"
+        className="btn go wide"
+        aria-label={`Save ${label} template`}
+        disabled={text.trim() === '' || save.isPending}
+      >
         {save.isPending ? 'Saving…' : 'Save'}
       </button>
       <p className="cs-msg" aria-live="polite">
@@ -234,7 +261,11 @@ function SettingsSection() {
           <p className="err" role="alert">
             Could not load your settings: {messageOf(settings.error, 'try again later')}.
           </p>
-          <button type="button" className="btn sm" onClick={() => void client.invalidateQueries({ queryKey: ['settings'] })}>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => void client.invalidateQueries({ queryKey: ['settings'] })}
+          >
             Try again
           </button>
         </>
@@ -269,6 +300,7 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
 
   // After a move, add or remove, focus goes to the control the owner was on, not back to the top.
   useEffect(() => {
+    void baseline;
     const target = focusAfter.current;
     if (target === null) return;
     focusAfter.current = null;
@@ -294,7 +326,8 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
     const problem = phrasesProblem(phrases);
     if (problem) return { ok: false, error: problem };
     const maxBullets = parseMaxBullets(maxText);
-    if (maxBullets === null) return { ok: false, error: `Most bullets is a whole number from ${MIN_BULLETS} to ${MAX_BULLETS}.` };
+    if (maxBullets === null)
+      return { ok: false, error: `Most bullets is a whole number from ${MIN_BULLETS} to ${MAX_BULLETS}.` };
     return { ok: true, value: { bannedPhrases: phrases, baselineFactIds: baseline, maxBullets } };
   }
 
@@ -336,10 +369,16 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
     >
       <div className="cs-field">
         <label htmlFor={phrasesId}>Banned phrases, one per line</label>
-        <textarea id={phrasesId} rows={4} aria-describedby={`${phrasesId}-hint`} value={phrasesText} onChange={(e) => setPhrasesText(e.target.value)} />
+        <textarea
+          id={phrasesId}
+          rows={4}
+          aria-describedby={`${phrasesId}-hint`}
+          value={phrasesText}
+          onChange={(e) => setPhrasesText(e.target.value)}
+        />
         <p id={`${phrasesId}-hint`} className="cs-note">
-          A cover note with one of these is not written. Blank lines are ignored. Up to {MAX_PHRASES} phrases, each up to{' '}
-          {MAX_PHRASE_LENGTH} characters. You have {phraseCount} now.
+          A cover note with one of these is not written. Blank lines are ignored. Up to {MAX_PHRASES} phrases,
+          each up to {MAX_PHRASE_LENGTH} characters. You have {phraseCount} now.
         </p>
       </div>
 
@@ -355,13 +394,16 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
           value={maxText}
           onChange={(e) => setMaxText(e.target.value)}
         />
-        <p className="cs-note">From {MIN_BULLETS} to {MAX_BULLETS}.</p>
+        <p className="cs-note">
+          From {MIN_BULLETS} to {MAX_BULLETS}.
+        </p>
       </div>
 
       <div className="cs-baseline">
         <h5>Baseline facts, in order</h5>
         <p className="cs-note">
-          These fill the bullets that the job’s own requirements leave free, in this order. They never answer a requirement.
+          These fill the bullets that the job’s own requirements leave free, in this order. They never answer
+          a requirement.
         </p>
         {facts.isPending && (
           <p className="cs-note" role="status">
@@ -373,7 +415,9 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
             Could not load your facts: {messageOf(facts.error, 'try again later')}.
           </p>
         )}
-        {baseline.length === 0 && facts.isSuccess && <p className="cs-note">No baseline facts. Add some below.</p>}
+        {baseline.length === 0 && facts.isSuccess && (
+          <p className="cs-note">No baseline facts. Add some below.</p>
+        )}
         <div ref={listRef}>
           <ol className="cs-list">
             {baseline.map((id, i) => {
@@ -381,10 +425,19 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
               const name = fact ? fact.statement : 'a fact that is no longer in your facts';
               return (
                 <li key={id} className="cs-item">
-                  <p className="cs-statement">{fact ? fact.statement : 'A fact that is no longer in your facts.'}</p>
+                  <p className="cs-statement">
+                    {fact ? fact.statement : 'A fact that is no longer in your facts.'}
+                  </p>
                   {fact && <p className="cs-tags">{KIND_HEADING[fact.kind]}</p>}
                   <div className="cs-acts">
-                    <button type="button" className="btn sm" data-focus={`up-${i}`} disabled={i === 0} aria-label={`Move up: ${name}`} onClick={() => move(i, -1)}>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      data-focus={`up-${i}`}
+                      disabled={i === 0}
+                      aria-label={`Move up: ${name}`}
+                      onClick={() => move(i, -1)}
+                    >
                       Move up
                     </button>
                     <button
@@ -397,7 +450,12 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
                     >
                       Move down
                     </button>
-                    <button type="button" className="btn sm" aria-label={`Remove: ${name}`} onClick={() => remove(i)}>
+                    <button
+                      type="button"
+                      className="btn sm"
+                      aria-label={`Remove: ${name}`}
+                      onClick={() => remove(i)}
+                    >
                       Remove
                     </button>
                   </div>
@@ -411,9 +469,19 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
           <div className="cs-add">
             <label htmlFor={pickId}>Add a fact</label>
             {available.length === 0 ? (
-              <p className="cs-note">{factList.length === 0 ? 'No facts yet, so none can be added.' : 'Every fact is already in the baseline.'}</p>
+              <p className="cs-note">
+                {factList.length === 0
+                  ? 'No facts yet, so none can be added.'
+                  : 'Every fact is already in the baseline.'}
+              </p>
             ) : (
-              <select id={pickId} data-focus="pick" value={pick} onChange={(e) => setPick(e.target.value)} disabled={full}>
+              <select
+                id={pickId}
+                data-focus="pick"
+                value={pick}
+                onChange={(e) => setPick(e.target.value)}
+                disabled={full}
+              >
                 <option value="">Choose a fact</option>
                 {available.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -422,7 +490,12 @@ function SettingsForm({ initial }: { initial: TailorSettings }) {
                 ))}
               </select>
             )}
-            <button type="button" className="btn sm" onClick={add} disabled={pick === '' || full || available.length === 0}>
+            <button
+              type="button"
+              className="btn sm"
+              onClick={add}
+              disabled={pick === '' || full || available.length === 0}
+            >
               Add to baseline
             </button>
             {full && <p className="cs-note">The baseline holds up to {MAX_BASELINE} facts.</p>}

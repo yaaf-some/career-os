@@ -24,7 +24,11 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       headers: { 'Content-Type': 'application/json', 'X-CareerOS-Client': 'web', ...init.headers },
     });
   } catch {
-    throw new ApiError('Cannot reach Career OS. Check your connection, or sign in again.', 0, 'NETWORK_ERROR');
+    throw new ApiError(
+      'Cannot reach Career OS. Check your connection, or sign in again.',
+      0,
+      'NETWORK_ERROR',
+    );
   }
   if (!res.ok) {
     const text = await res.text();

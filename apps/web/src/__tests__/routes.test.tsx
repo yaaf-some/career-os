@@ -1,6 +1,7 @@
 /** The app's places (the sea, Today, Search), the preview address, and everything else as "Not here." */
-import { cleanup, render, screen } from '@testing-library/react';
+
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { routeTree } from '@/routes/router';
 

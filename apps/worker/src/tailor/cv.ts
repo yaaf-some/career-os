@@ -8,21 +8,21 @@
  * statement, byte for byte; everything else is template text or a cleaned posting field.
  * `checkCv` walks the text back to its record, and a CV that fails is never returned.
  */
-import { stripWithSupport, type RequirementInput } from '../scoring/adapter';
+import { type RequirementInput, stripWithSupport } from '../scoring/adapter';
 import type { RoleFamily } from '../scoring/types';
 import { statementProblem } from './check';
 import { citableReason, cleanPostingField, findBannedPhrase, pickBest } from './compose';
 import {
   BULLET_SEPARATOR,
-  COMPANY_CAP,
-  TITLE_CAP,
   type CitedBullet,
+  COMPANY_CAP,
   type GapItem,
   type Requirement,
   type Result,
   type TailorError,
   type TailorFact,
   type TemplateSource,
+  TITLE_CAP,
 } from './types';
 
 /** A CV cites only facts whose allowed uses include `cv` (ADR-027). */
@@ -110,46 +110,93 @@ export function parseCvTemplate(text: string): Result<CvTemplatePiece[]> {
     }
     if (at > i) pieces.push({ kind: 'text', text: text.slice(i, at) });
     const m = SLOT_AT_START.exec(text.slice(at));
-    if (!m) return fail({ code: 'template_malformed_slot', message: `"{{" at offset ${at} does not form a slot`, offset: at });
+    if (!m)
+      return fail({
+        code: 'template_malformed_slot',
+        message: `"{{" at offset ${at} does not form a slot`,
+        offset: at,
+      });
     const name = m[1]!;
     const key = m[2];
     if (name === 'section') {
       if (key === undefined || !CV_SECTION_KEY.test(key)) {
-        return fail({ code: 'template_malformed_slot', message: `a section slot at offset ${at} needs a key such as {{section:experience}}`, offset: at });
+        return fail({
+          code: 'template_malformed_slot',
+          message: `a section slot at offset ${at} needs a key such as {{section:experience}}`,
+          offset: at,
+        });
       }
-      if (keys.has(key)) return fail({ code: 'template_section_slot', message: `the section "${key}" appears twice`, slot: `section:${key}` });
+      if (keys.has(key))
+        return fail({
+          code: 'template_section_slot',
+          message: `the section "${key}" appears twice`,
+          slot: `section:${key}`,
+        });
       keys.add(key);
       pieces.push({ kind: 'section', key });
     } else if ((name === 'company' || name === 'title') && key === undefined) {
       pieces.push({ kind: 'slot', slot: name });
     } else {
-      return fail({ code: 'template_unknown_slot', message: `"${m[0]}" is not a CV slot`, slot: key === undefined ? name : `${name}:${key}` });
+      return fail({
+        code: 'template_unknown_slot',
+        message: `"${m[0]}" is not a CV slot`,
+        slot: key === undefined ? name : `${name}:${key}`,
+      });
     }
     i = at + m[0].length;
   }
   if (keys.size === 0) {
-    return fail({ code: 'template_section_slot', message: 'a CV template needs at least one {{section:key}} slot', slot: 'section' });
+    return fail({
+      code: 'template_section_slot',
+      message: 'a CV template needs at least one {{section:key}} slot',
+      slot: 'section',
+    });
   }
   return { ok: true, value: pieces };
 }
 
 /** Checks the owner's sections: keys, limits, and that no fact sits in two sections. */
 export function sectionsProblem(sections: readonly CvSection[]): TailorError | null {
-  if (sections.length > CV_MAX_SECTIONS) return { code: 'section_invalid', message: `at most ${CV_MAX_SECTIONS} sections` };
+  if (sections.length > CV_MAX_SECTIONS)
+    return { code: 'section_invalid', message: `at most ${CV_MAX_SECTIONS} sections` };
   const keys = new Set<string>();
   const facts = new Set<string>();
   for (const s of sections) {
-    if (!CV_SECTION_KEY.test(s.key)) return { code: 'section_invalid', message: `"${s.key}" is not a section key`, slot: `section:${s.key}` };
-    if (keys.has(s.key)) return { code: 'section_invalid', message: `the section "${s.key}" is listed twice`, slot: `section:${s.key}` };
+    if (!CV_SECTION_KEY.test(s.key))
+      return {
+        code: 'section_invalid',
+        message: `"${s.key}" is not a section key`,
+        slot: `section:${s.key}`,
+      };
+    if (keys.has(s.key))
+      return {
+        code: 'section_invalid',
+        message: `the section "${s.key}" is listed twice`,
+        slot: `section:${s.key}`,
+      };
     keys.add(s.key);
     if (!Number.isInteger(s.maxBullets) || s.maxBullets < 1 || s.maxBullets > 12) {
-      return { code: 'section_invalid', message: `the section "${s.key}" needs a limit from 1 to 12`, slot: `section:${s.key}` };
+      return {
+        code: 'section_invalid',
+        message: `the section "${s.key}" needs a limit from 1 to 12`,
+        slot: `section:${s.key}`,
+      };
     }
     if (s.factIds.length > CV_MAX_SECTION_FACTS) {
-      return { code: 'section_invalid', message: `the section "${s.key}" lists more than ${CV_MAX_SECTION_FACTS} facts`, slot: `section:${s.key}` };
+      return {
+        code: 'section_invalid',
+        message: `the section "${s.key}" lists more than ${CV_MAX_SECTION_FACTS} facts`,
+        slot: `section:${s.key}`,
+      };
     }
     for (const id of s.factIds) {
-      if (facts.has(id)) return { code: 'section_fact_repeated', message: 'a fact is in more than one section, or twice in one', factId: id, slot: `section:${s.key}` };
+      if (facts.has(id))
+        return {
+          code: 'section_fact_repeated',
+          message: 'a fact is in more than one section, or twice in one',
+          factId: id,
+          slot: `section:${s.key}`,
+        };
       facts.add(id);
     }
   }
@@ -162,7 +209,8 @@ export function composeCv(input: CvComposeInput): Result<CvDraft> {
 
   const phrases: string[] = [];
   for (const raw of input.bannedPhrases) {
-    if (raw.trim() === '') return fail({ code: 'banned_phrase_invalid', message: 'a banned phrase is blank' });
+    if (raw.trim() === '')
+      return fail({ code: 'banned_phrase_invalid', message: 'a banned phrase is blank' });
     phrases.push(raw);
   }
 
@@ -181,21 +229,34 @@ export function composeCv(input: CvComposeInput): Result<CvDraft> {
   for (const p of pieces.value) {
     if (p.kind !== 'section') continue;
     const s = byKey.get(p.key);
-    if (!s) return fail({ code: 'template_unknown_section', message: `the template names the section "${p.key}", which has no facts set up`, slot: `section:${p.key}` });
+    if (!s)
+      return fail({
+        code: 'template_unknown_section',
+        message: `the template names the section "${p.key}", which has no facts set up`,
+        slot: `section:${p.key}`,
+      });
     active.push(s);
   }
 
   const company = cleanPostingField(input.job.company, COMPANY_CAP);
-  if (company === null) return fail({ code: 'posting_field_empty', message: 'company is empty after cleaning', slot: 'company' });
+  if (company === null)
+    return fail({ code: 'posting_field_empty', message: 'company is empty after cleaning', slot: 'company' });
   const title = cleanPostingField(input.job.title, TITLE_CAP);
-  if (title === null) return fail({ code: 'posting_field_empty', message: 'title is empty after cleaning', slot: 'title' });
+  if (title === null)
+    return fail({ code: 'posting_field_empty', message: 'title is empty after cleaning', slot: 'title' });
 
   const bankById = new Map<string, TailorFact>();
   for (const f of input.bank) bankById.set(f.id, f);
   const sectionOf = new Map<string, string>();
   for (const s of active) {
     for (const id of s.factIds) {
-      if (!bankById.has(id)) return fail({ code: 'section_unknown_fact', message: 'a section names a fact that is not in the bank', factId: id, slot: `section:${s.key}` });
+      if (!bankById.has(id))
+        return fail({
+          code: 'section_unknown_fact',
+          message: 'a section names a fact that is not in the bank',
+          factId: id,
+          slot: `section:${s.key}`,
+        });
       sectionOf.set(id, s.key);
     }
   }
@@ -252,7 +313,9 @@ export function composeCv(input: CvComposeInput): Result<CvDraft> {
     }
     const best = pickBest(fits, it.tags);
     cited.add(best.id);
-    placed.get(sectionOf.get(best.id)!)!.push({ factId: best.id, versionId: best.versionId, statement: best.statement, answers: req });
+    placed
+      .get(sectionOf.get(best.id)!)!
+      .push({ factId: best.id, versionId: best.versionId, statement: best.statement, answers: req });
   }
 
   // Each section's own facts, in the owner's order, fill what the job left.
@@ -262,10 +325,16 @@ export function composeCv(input: CvComposeInput): Result<CvDraft> {
       const f = bankById.get(id)!;
       if (cited.has(f.id) || citableReason(f, CV_USES) !== null) continue;
       cited.add(f.id);
-      placed.get(s.key)!.push({ factId: f.id, versionId: f.versionId, statement: f.statement, answers: null });
+      placed
+        .get(s.key)!
+        .push({ factId: f.id, versionId: f.versionId, statement: f.statement, answers: null });
     }
     if (placed.get(s.key)!.length === 0) {
-      return fail({ code: 'section_empty', message: `the section "${s.key}" has no fact that a CV may cite`, slot: `section:${s.key}` });
+      return fail({
+        code: 'section_empty',
+        message: `the section "${s.key}" has no fact that a CV may cite`,
+        slot: `section:${s.key}`,
+      });
     }
   }
 
@@ -273,11 +342,20 @@ export function composeCv(input: CvComposeInput): Result<CvDraft> {
   for (const piece of pieces.value) {
     if (piece.kind === 'text') text += piece.text;
     else if (piece.kind === 'slot') text += piece.slot === 'company' ? company : title;
-    else text += placed.get(piece.key)!.map((b) => b.statement).join(BULLET_SEPARATOR);
+    else
+      text += placed
+        .get(piece.key)!
+        .map((b) => b.statement)
+        .join(BULLET_SEPARATOR);
   }
 
   const hit = findBannedPhrase(text, phrases);
-  if (hit !== null) return fail({ code: 'banned_phrase', message: `the CV contains the banned phrase "${hit}"`, phrase: hit });
+  if (hit !== null)
+    return fail({
+      code: 'banned_phrase',
+      message: `the CV contains the banned phrase "${hit}"`,
+      phrase: hit,
+    });
 
   const sections: CvSectionDraft[] = active.map((s) => ({ key: s.key, bullets: placed.get(s.key)! }));
   const checked = checkCv(text, cvRecordFor(template, { company, title }, sections));
@@ -285,12 +363,25 @@ export function composeCv(input: CvComposeInput): Result<CvDraft> {
 
   return {
     ok: true,
-    value: { templateId: template.id, templateVersion: template.version, templateFamily, text, sections, near, gaps, unused },
+    value: {
+      templateId: template.id,
+      templateVersion: template.version,
+      templateFamily,
+      text,
+      sections,
+      near,
+      gaps,
+      unused,
+    },
   };
 }
 
 /** The record the checker reads, from the template, the cleaned slots and the placed bullets. */
-export function cvRecordFor(template: TemplateSource, slots: { company: string; title: string }, sections: readonly CvSectionDraft[]): CvRecord {
+export function cvRecordFor(
+  template: TemplateSource,
+  slots: { company: string; title: string },
+  sections: readonly CvSectionDraft[],
+): CvRecord {
   return {
     template: { id: template.id, version: template.version, text: template.text },
     slots: { company: slots.company, title: slots.title },
@@ -309,7 +400,9 @@ export function checkCv(text: string, record: CvRecord): Result<true> {
   const parsed = parseCvTemplate(record.template.text);
   if (!parsed.ok) return parsed;
 
-  const templateKeys = parsed.value.filter((p): p is { kind: 'section'; key: string } => p.kind === 'section').map((p) => p.key);
+  const templateKeys = parsed.value
+    .filter((p): p is { kind: 'section'; key: string } => p.kind === 'section')
+    .map((p) => p.key);
   const recordKeys = record.sections.map((s) => s.key);
   if (templateKeys.length !== recordKeys.length || templateKeys.some((k, i) => recordKeys[i] !== k)) {
     return fail({ code: 'untraceable', message: 'the record’s sections do not match the template’s' });
@@ -317,13 +410,23 @@ export function checkCv(text: string, record: CvRecord): Result<true> {
 
   const seen = new Set<string>();
   for (const s of record.sections) {
-    if (s.cited.length === 0) return fail({ code: 'section_empty', message: `the section "${s.key}" has no bullet`, slot: `section:${s.key}` });
+    if (s.cited.length === 0)
+      return fail({
+        code: 'section_empty',
+        message: `the section "${s.key}" has no bullet`,
+        slot: `section:${s.key}`,
+      });
     for (const c of s.cited) {
-      if (seen.has(c.factId)) return fail({ code: 'fact_repeated', message: 'a fact is cited more than once', factId: c.factId });
+      if (seen.has(c.factId))
+        return fail({ code: 'fact_repeated', message: 'a fact is cited more than once', factId: c.factId });
       seen.add(c.factId);
       const problem = statementProblem(c.statement);
       if (problem !== null) {
-        return fail({ code: 'fact_statement_invalid', message: `a cited statement is ${problem === 'blank' ? 'blank' : 'multi-line'}`, factId: c.factId });
+        return fail({
+          code: 'fact_statement_invalid',
+          message: `a cited statement is ${problem === 'blank' ? 'blank' : 'multi-line'}`,
+          factId: c.factId,
+        });
       }
     }
   }
@@ -331,7 +434,11 @@ export function checkCv(text: string, record: CvRecord): Result<true> {
   let at = 0;
   const take = (s: string): TailorError | null => {
     if (!text.startsWith(s, at)) {
-      return { code: 'untraceable', message: `text at offset ${at} is not template text, a cited statement or a slot value`, offset: at };
+      return {
+        code: 'untraceable',
+        message: `text at offset ${at} is not template text, a cited statement or a slot value`,
+        offset: at,
+      };
     }
     at += s.length;
     return null;
@@ -342,8 +449,14 @@ export function checkCv(text: string, record: CvRecord): Result<true> {
     if (piece.kind === 'text') err = take(piece.text);
     else if (piece.kind === 'slot') {
       const value = record.slots[piece.slot];
-      if (value === undefined) return fail({ code: 'slot_unfilled', message: `slot "${piece.slot}" has no value`, slot: piece.slot });
-      if (value.trim() === '') return fail({ code: 'slot_empty', message: `slot "${piece.slot}" is empty`, slot: piece.slot });
+      if (value === undefined)
+        return fail({
+          code: 'slot_unfilled',
+          message: `slot "${piece.slot}" has no value`,
+          slot: piece.slot,
+        });
+      if (value.trim() === '')
+        return fail({ code: 'slot_empty', message: `slot "${piece.slot}" is empty`, slot: piece.slot });
       err = take(value);
     } else {
       const section = record.sections.find((s) => s.key === piece.key)!;
@@ -355,6 +468,7 @@ export function checkCv(text: string, record: CvRecord): Result<true> {
     if (err) return fail(err);
   }
 
-  if (at !== text.length) return fail({ code: 'untraceable', message: `text after offset ${at} is not accounted for`, offset: at });
+  if (at !== text.length)
+    return fail({ code: 'untraceable', message: `text after offset ${at} is not accounted for`, offset: at });
   return { ok: true, value: true };
 }

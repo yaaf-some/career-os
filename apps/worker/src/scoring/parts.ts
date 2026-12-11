@@ -25,7 +25,9 @@ function usable(f: Fact): boolean {
  * strength (a stable sort). Scoring reads only `strength`; coverage and the composer read `facts`.
  */
 export function matchTag<F extends Fact>(key: string, bank: readonly F[]): { strength: number; facts: F[] } {
-  const facts = bank.filter((f) => usable(f) && f.tags.includes(key)).sort((a, b) => STRENGTH[b.kind] - STRENGTH[a.kind]);
+  const facts = bank
+    .filter((f) => usable(f) && f.tags.includes(key))
+    .sort((a, b) => STRENGTH[b.kind] - STRENGTH[a.kind]);
   return { strength: facts.length ? STRENGTH[facts[0]!.kind] : 0, facts };
 }
 
@@ -43,10 +45,14 @@ export type Coverage = 'covered' | 'stretch' | 'missing';
  * from them, so a next-best fact can stand in for a used one): a covered tag takes project or
  * production facts, a stretch takes every usable fact, a missing tag none.
  */
-export function coverageOf<F extends Fact>(key: string, bank: readonly F[]): { coverage: Coverage; strength: number; facts: F[] } {
+export function coverageOf<F extends Fact>(
+  key: string,
+  bank: readonly F[],
+): { coverage: Coverage; strength: number; facts: F[] } {
   const { strength, facts } = matchTag(key, bank);
   const coverage: Coverage = strength >= STRENGTH.project ? 'covered' : strength > 0 ? 'stretch' : 'missing';
-  const floor = coverage === 'covered' ? STRENGTH.project : coverage === 'stretch' ? 1 : Number.POSITIVE_INFINITY;
+  const floor =
+    coverage === 'covered' ? STRENGTH.project : coverage === 'stretch' ? 1 : Number.POSITIVE_INFINITY;
   return { coverage, strength, facts: facts.filter((f) => STRENGTH[f.kind] >= floor) };
 }
 

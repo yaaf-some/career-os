@@ -1,13 +1,25 @@
 /** The cover-note page in You: templates (load, save a version, parse refusals) and settings (round trip, baseline, UNKNOWN_FACT). Placeholder data only. */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api, DEFAULT_SETTINGS, type Fact, type FactList, type Template, type TailorSettings } from '@/api/api';
+import {
+  api,
+  DEFAULT_SETTINGS,
+  type Fact,
+  type FactList,
+  type TailorSettings,
+  type Template,
+} from '@/api/api';
 import { ApiError } from '@/api/request';
 import { openApp } from './harness';
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('reduce'),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -36,7 +48,12 @@ const fact = (over: Partial<Fact> = {}): Fact => ({
 
 const FACTS: Fact[] = [
   fact(),
-  fact({ id: 'fx-2', statement: 'Built a placeholder lab on sample modules', kind: 'lab', tags: ['terraform'] }),
+  fact({
+    id: 'fx-2',
+    statement: 'Built a placeholder lab on sample modules',
+    kind: 'lab',
+    tags: ['terraform'],
+  }),
   fact({ id: 'fx-3', statement: 'Wrote a placeholder guide for the sample team', kind: 'project', tags: [] }),
 ];
 
@@ -90,12 +107,18 @@ describe('saving a template', () => {
   it('keeps Save disabled while the text is blank', async () => {
     await openCover({ templates: [DEFAULT_TEMPLATE] });
     fireEvent.change(field('Default template'), { target: { value: '   ' } });
-    expect((screen.getByRole('button', { name: 'Save Default template' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: 'Save Default template' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it.each([
     ['template_unknown_slot', '"nope" is not a slot', '"nope" is not a slot you can use'],
-    ['template_bullets_slot', 'the bullets slot must appear exactly once, found 2', 'must appear exactly once'],
+    [
+      'template_bullets_slot',
+      'the bullets slot must appear exactly once, found 2',
+      'must appear exactly once',
+    ],
     ['template_malformed_slot', '"{{" at offset 4 does not form a slot', 'does not start a slot you can use'],
   ])('shows a plain line for %s and keeps the text', async (code, workerMessage, line) => {
     vi.spyOn(api, 'saveTemplate').mockRejectedValue(new ApiError(workerMessage, 400, code));
@@ -110,7 +133,11 @@ describe('saving a template', () => {
 });
 
 describe('the settings', () => {
-  const SAVED: TailorSettings = { bannedPhrases: ['placeholder phrase'], baselineFactIds: ['fx-1'], maxBullets: 6 };
+  const SAVED: TailorSettings = {
+    bannedPhrases: ['placeholder phrase'],
+    baselineFactIds: ['fx-1'],
+    maxBullets: 6,
+  };
 
   it('loads the saved settings and saves the whole object back', async () => {
     const save = vi.spyOn(api, 'saveSettings').mockImplementation((s) => Promise.resolve(s));
@@ -118,12 +145,18 @@ describe('the settings', () => {
     expect(field('Banned phrases, one per line').value).toBe('placeholder phrase');
     expect((screen.getByLabelText('Most bullets in a cover note') as HTMLInputElement).value).toBe('6');
 
-    fireEvent.change(field('Banned phrases, one per line'), { target: { value: '  placeholder phrase  \n\n  second phrase\n' } });
+    fireEvent.change(field('Banned phrases, one per line'), {
+      target: { value: '  placeholder phrase  \n\n  second phrase\n' },
+    });
     fireEvent.change(screen.getByLabelText('Most bullets in a cover note'), { target: { value: '8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({ bannedPhrases: ['placeholder phrase', 'second phrase'], baselineFactIds: ['fx-1'], maxBullets: 8 }),
+      expect(save).toHaveBeenCalledWith({
+        bannedPhrases: ['placeholder phrase', 'second phrase'],
+        baselineFactIds: ['fx-1'],
+        maxBullets: 8,
+      }),
     );
     expect(await screen.findByText('Saved.')).toBeTruthy();
   });
@@ -144,7 +177,9 @@ describe('the settings', () => {
   });
 
   it('names the fact in plain words on UNKNOWN_FACT, and keeps the baseline', async () => {
-    vi.spyOn(api, 'saveSettings').mockRejectedValue(new ApiError('a baseline fact is not in the fact bank', 400, 'UNKNOWN_FACT', { factId: 'fx-2' }));
+    vi.spyOn(api, 'saveSettings').mockRejectedValue(
+      new ApiError('a baseline fact is not in the fact bank', 400, 'UNKNOWN_FACT', { factId: 'fx-2' }),
+    );
     await openCover({ facts: FACT_LIST, settings: { ...DEFAULT_SETTINGS, baselineFactIds: ['fx-2'] } });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     const alert = await screen.findByRole('alert');
@@ -154,7 +189,9 @@ describe('the settings', () => {
   });
 
   it('shows a line for a fact that is not on the list, without its id', async () => {
-    vi.spyOn(api, 'saveSettings').mockRejectedValue(new ApiError('x', 400, 'UNKNOWN_FACT', { factId: 'fx-gone' }));
+    vi.spyOn(api, 'saveSettings').mockRejectedValue(
+      new ApiError('x', 400, 'UNKNOWN_FACT', { factId: 'fx-gone' }),
+    );
     await openCover({ facts: FACT_LIST, settings: DEFAULT_SETTINGS });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
     const alert = await screen.findByRole('alert');
@@ -184,12 +221,23 @@ describe('the baseline picker', () => {
   });
 
   it('offers only facts not already in the baseline, and disables Move up on the first and Move down on the last', async () => {
-    await openCover({ facts: FACT_LIST, settings: { ...DEFAULT_SETTINGS, baselineFactIds: ['fx-1', 'fx-2'] } });
+    await openCover({
+      facts: FACT_LIST,
+      settings: { ...DEFAULT_SETTINGS, baselineFactIds: ['fx-1', 'fx-2'] },
+    });
     const select = screen.getByLabelText('Add a fact') as HTMLSelectElement;
-    const values = within(select).getAllByRole('option').map((o) => (o as HTMLOptionElement).value);
+    const values = within(select)
+      .getAllByRole('option')
+      .map((o) => (o as HTMLOptionElement).value);
     expect(values).toEqual(['', 'fx-3']);
-    expect((screen.getByRole('button', { name: /Move up: Ran a placeholder cluster/ }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: /Move down: Built a placeholder lab/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: /Move up: Ran a placeholder cluster/ }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole('button', { name: /Move down: Built a placeholder lab/ }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it('shows each baseline fact with its statement and kind, as text', async () => {
