@@ -30,7 +30,7 @@ Preconditions: you are signed in to GitHub as the repository owner, in a termina
    gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json
    ```
    If a ruleset or branch protection for `main` already exists, compare it first (`gh api repos/{owner}/{repo}/rulesets`) and keep whichever rule is stricter.
-2. Create the approval environment with yourself as required reviewer. In the browser: Settings → Environments → New environment → `production-approval` → Required reviewers: you → leave "Prevent self-review" off (you are the only reviewer) → Deployment branches: Selected, `main`. It holds no secrets.
+2. Give the approval environment a required reviewer: you. In the browser: Settings → Environments → `production-approval` (if a Release run already ran, GitHub created it empty on first use, so open that one; otherwise New environment) → tick Required reviewers, add yourself → leave "Prevent self-review" off (you are the only reviewer) → **Save protection rules** (nothing applies until you press it) → Deployment branches: Selected, `main`. The environments list should then show "1 protection rule" under it. It holds no secrets. If Release still fails with "production-approval has no required reviewer", the rule was not saved.
 3. Create the three labels once, so the first PR does not create them with default colours: `risk:low`, `risk:medium`, `risk:high`.
 
 **Verify:** open a PR that touches only `docs/`: Risk Gate passes with `risk:low`. Open one that touches `worker/src/csrf.ts`: Risk Gate fails with "waiting for … to approve". Run Deploy by hand: it stops at "Owner approval" until you approve.
