@@ -6,7 +6,7 @@ Status: UNVERIFIED (written 2026-12-11; no drill captured yet).
 
 ## How it works
 
-Every PR is sorted into a tier by the files it touches. The list is `.github/risk-paths`; the classifier is `.github/scripts/risk-tier.sh`, and both are read from `main`, never from the PR, so a PR cannot lower its own tier.
+Every PR is sorted into a tier by the files it touches. The list is `.github/risk-paths`; the classifier is `.github/scripts/risk-tier.sh`, and both are read from `main`, never from the PR, so a PR cannot lower its own tier. Where `main` has no classifier yet (this change's own PR, and any PR opened before it merged), the gate counts the PR as high.
 
 | Tier | What it covers | Who may merge | Before Deploy |
 |---|---|---|---|
