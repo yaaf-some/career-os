@@ -117,3 +117,49 @@ resource "cloudflare_zero_trust_access_application" "career_os" {
   auto_redirect_to_identity  = false
   tags                       = [cloudflare_zero_trust_access_tag.career_os.name]
 }
+
+# The release check (ADR-035). Deploy uploads each new version with the preview alias
+# "release" and checks it at release-career-os.<subdomain>.workers.dev before any
+# visitor gets it. That address is on Cloudflare's own workers.dev zone, so the zone's
+# Bot Fight Mode (which stays on) never sees the runner. This app puts Access in front
+# of it for Deploy's health token alone: no login, no other token. The Worker accepts
+# an assertion made for this app only from that token, and only for /healthz
+# (worker/src/access.ts). No subdomain or no token, no app.
+locals {
+  release_host  = "release-career-os.${var.workers_subdomain}.workers.dev"
+  release_check = nonsensitive(var.workers_subdomain != "" && length(var.deploy_check_token_ids) > 0)
+}
+
+resource "cloudflare_zero_trust_access_policy" "deploy_check" {
+  count      = local.release_check ? 1 : 0
+  account_id = var.account_id
+  name       = "career-os: deploy check"
+  decision   = "non_identity"
+
+  include = [for id in var.deploy_check_token_ids : {
+    service_token = { token_id = id }
+  }]
+}
+
+resource "cloudflare_zero_trust_access_application" "career_os_release" {
+  count      = local.release_check ? 1 : 0
+  account_id = var.account_id
+  name       = "career-os-release"
+  type       = "self_hosted"
+  domain     = local.release_host
+
+  destinations = [{
+    type = "public"
+    uri  = local.release_host
+  }]
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.deploy_check[0].id
+    precedence = 1
+  }]
+
+  session_duration          = "15m"
+  app_launcher_visible      = false
+  auto_redirect_to_identity = false
+  tags                      = [cloudflare_zero_trust_access_tag.career_os.name]
+}

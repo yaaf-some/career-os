@@ -41,6 +41,37 @@ describe('verifyAccess', () => {
     });
   });
 
+  describe('the release check app (ADR-035)', () => {
+    const RELEASE = 'release-aud-tag';
+    const clients = JSON.stringify({ 'health-id.access': 'health', 'operator-id.access': 'operator' });
+    const cfg = { ...config, releaseAudience: RELEASE, serviceClients: clients };
+    const service = (commonName: string) => ({ email: undefined, common_name: commonName });
+
+    it("lets Deploy's health token in through the release app", async () => {
+      const { getKey, sign } = await makeIssuer();
+      const res = await verifyAccess(await sign(service('health-id.access'), { aud: RELEASE }), cfg, getKey);
+      expect(res).toEqual({ ok: true, user: 'service:health', role: 'health' });
+    });
+
+    it('turns away every other identity that only the release app signed for', async () => {
+      const { getKey, sign } = await makeIssuer();
+      expect(await verifyAccess(await sign(service('operator-id.access'), { aud: RELEASE }), cfg, getKey)).toMatchObject({ ok: false, status: 403 });
+      expect(await verifyAccess(await sign({}, { aud: RELEASE }), cfg, getKey)).toMatchObject({ ok: false, status: 403 });
+    });
+
+    it('leaves the real app as it was', async () => {
+      const { getKey, sign } = await makeIssuer();
+      expect(await verifyAccess(await sign(), cfg, getKey)).toMatchObject({ ok: true, role: 'owner' });
+      expect(await verifyAccess(await sign(service('operator-id.access')), cfg, getKey)).toMatchObject({ ok: true, role: 'operator' });
+    });
+
+    it('accepts no release assertion when no release audience is set', async () => {
+      const { getKey, sign } = await makeIssuer();
+      const res = await verifyAccess(await sign(service('health-id.access'), { aud: RELEASE }), { ...config, serviceClients: clients }, getKey);
+      expect(res).toMatchObject({ ok: false, status: 401 });
+    });
+  });
+
   describe('roleAllows', () => {
     it.each([
       ['owner', 'POST', '/api/jobs', true],

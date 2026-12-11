@@ -109,24 +109,9 @@ jobs:
       - name: Init (remote encrypted state)
         working-directory: infra
         run: tofu init -input=false
-      - name: Find Deploy's health-check token (by name)
-        # Exact-name filter in the API. Its ID joins the service-token policy; masked
-        # because the plan is public on PRs. Without it, Deploy's signed-in check fails.
-        run: |
-          ids='[]'
-          if resp="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              "https://api.cloudflare.com/client/v4/accounts/${TF_VAR_account_id}/access/service_tokens?per_page=1000")"; then
-            ids="$(jq -c '[.result[] | select(.name == "career-os-deploy-token") | .id]' <<<"$resp")"
-            echo "Service tokens this plan token can see: $(jq '.result | length' <<<"$resp")"
-            if [ "$(jq '.result | length' <<<"$resp")" = 0 ]; then
-              echo "::warning::This plan token sees no Access service tokens. It needs Access: Service Tokens Read."
-            fi
-          else
-            echo "::warning::Could not list Access service tokens: this token needs Access: Service Tokens Read."
-          fi
-          for id in $(jq -r '.[]' <<<"$ids"); do echo "::add-mask::$id"; done
-          echo "career-os-deploy-token found: $(jq 'length' <<<"$ids")"
-          echo "TF_VAR_deploy_check_token_ids=$ids" >> "$GITHUB_ENV"
+      - name: Look up what the plan needs by name (Deploy's token, the workers.dev subdomain)
+        # infra/scripts/lookups.sh: masked values into GITHUB_ENV, warnings if a read fails.
+        run: bash infra/scripts/lookups.sh
       - name: Plan
         working-directory: infra
         shell: bash  # explicit bash enables pipefail, so a failed plan fails the job instead of hiding behind tee

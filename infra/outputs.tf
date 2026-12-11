@@ -21,3 +21,8 @@ output "deploy_check_token_found" {
   description = "Whether Access lets Deploy's health-check token (career-os-deploy-token) through. Shown in every plan, so a missing token is visible before Deploy's signed-in check fails."
   value       = nonsensitive(length(var.deploy_check_token_ids)) > 0
 }
+
+output "release_check_app" {
+  description = "Whether the release check's Access app is planned (ADR-035): it needs the workers.dev subdomain and Deploy's token. Without it, Deploy checks the new version but cannot sign in there, and says so."
+  value       = local.release_check
+}

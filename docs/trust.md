@@ -10,7 +10,7 @@ What the system believes, what it treats as untrusted, and what a compromise of 
 | Identity | Cloudflare Access, one allow policy, one email (`infra/access.tf`) | Everyone else is denied before the Worker runs |
 | Worker | Re-verifies the `Cf-Access-Jwt-Assertion` JWT: RS256 signature against the team JWKS, issuer, audience (AUD), expiry, and the allowed email (`worker/src/access.ts`) | 401 invalid/missing, 403 wrong identity |
 | Config | Missing team domain, AUD or email → **503** | Fails closed, never open |
-| Surface | Custom domain only: `workers.dev` and preview URLs are off | No unprotected second hostname |
+| Surface | Custom domain only: `workers.dev` is off. Version URLs are on so Deploy can check a new version before release (ADR-035); the `release` alias sits behind an Access app that admits Deploy's health token only, and the Worker refuses any request without a valid Access assertion on every hostname | No unprotected second hostname |
 | Browser | Strict CSP (no inline script or style, `worker/src/csp.ts`; the e2e suite runs under it), HSTS, `nosniff`, `frame-ancestors 'none'`, `no-store` on `/api` | |
 
 The Worker never trusts a request header for identity except the **signed** assertion. Plain headers such as `Cf-Access-Authenticated-User-Email` are ignored.
