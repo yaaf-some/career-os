@@ -56,13 +56,19 @@ jobs:
           BASE: ${{ inputs.base }}
           TITLE: ${{ inputs.title }}
           CLIENT_ID: ${{ vars.AGENT_APP_CLIENT_ID }}
-          HAS_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY != '' }}
+          HAS_KEY: ${{ secrets.AGENT_APP_PR_KEY != '' }}
         run: |
           set -euo pipefail
-          if [ -z "$CLIENT_ID" ] || [ "$HAS_KEY" != true ]; then
-            echo "::error::The agent App is not set up yet: the agent-pr environment needs AGENT_APP_CLIENT_ID and AGENT_APP_PRIVATE_KEY (ADR-030, owner steps)."
-            exit 1
+          missing=0
+          if [ -z "$CLIENT_ID" ]; then
+            echo "::error::The agent-pr environment has no variable AGENT_APP_CLIENT_ID (ADR-030, owner steps)."
+            missing=1
           fi
+          if [ "$HAS_KEY" != true ]; then
+            echo "::error::The agent-pr environment has no secret AGENT_APP_PR_KEY (ADR-030, owner steps)."
+            missing=1
+          fi
+          [ "$missing" = 0 ] || exit 1
           branch='^(claude|platform|feat|fix|docs)/[A-Za-z0-9._/-]+$'
           if ! [[ "$HEAD" =~ $branch ]] || [[ "$HEAD" == *..* ]]; then
             echo "::error::head must be an agent branch (claude/, platform/, feat/, fix/ or docs/ and letters, digits, . _ / -)."
@@ -82,7 +88,7 @@ jobs:
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
         with:
           client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
-          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          private-key: ${{ secrets.AGENT_APP_PR_KEY }}
           permission-pull-requests: write
           permission-contents: read
 
