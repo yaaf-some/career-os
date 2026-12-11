@@ -14,7 +14,7 @@ Add `-f 'inputs[base]=other-branch'` for a stacked PR. The dispatch returns noth
 ```sh
 gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | "\(.number) \(.user.login)"'
 ```
-The author should be `career-os-agent[bot]`. If no PR appears, read the Agent PR run (`gh api "repos/$REPO/actions/workflows/agent-pr.yml/runs?per_page=1"`, then its jobs, as under "Read a failed CI log").
+The author should be `career-os-agent-ys[bot]`. If no PR appears, read the Agent PR run (`gh api "repos/$REPO/actions/workflows/agent-pr.yml/runs?per_page=1"`, then its jobs, as under "Read a failed CI log").
 
 **Before the App exists** the run fails with "The agent App is not set up yet". Then open the PR directly and say so in its body. Write `pr.json` with Write:
 ```json
