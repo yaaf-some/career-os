@@ -2,8 +2,9 @@ name: Release
 
 # One workflow joins Infra and Deploy, so Deploy never races the apply.
 #  - A push to main whose change touches infra/ runs Infra first (plan, then the
-#    apply that waits for the owner's approval in the infra-apply environment),
-#    and Deploy runs only after the apply succeeded.
+#    apply: straight away when the plan is the one the owner approved on its PR, after
+#    the owner's approval otherwise; ADR-033), and Deploy runs only after the apply
+#    succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
 #  - workflow_dispatch does the full release (Infra, then Deploy).
 #  - The owner's approval of the pull request is the only approval a push release needs
@@ -88,7 +89,7 @@ jobs:
           SINCE: ${{ steps.range.outputs.since }}
         run: |
           # The release's risk tier, from main's own classifier, for the summary. infra/ is
-          # left out here because its apply already waits for the owner in infra-apply.
+          # left out here because Infra checks its plan against the owner's approval itself.
           # Deploy checks each commit's own tier and approval again (ADR-032).
           set -euo pipefail
           if [ -z "$SINCE" ]; then
@@ -106,6 +107,12 @@ jobs:
     needs: changes
     if: needs.changes.outputs.infra == 'true'
     uses: ./.github/workflows/infra.yml
+    permissions:
+      contents: read
+      pull-requests: read  # the merged PRs and the owner's reviews
+      statuses: write      # infra.yml's plan job declares it (PRs record their plan); a release only reads
+    with:
+      since: ${{ needs.changes.outputs.since }}
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
 
   deploy:
