@@ -33,7 +33,7 @@ const LEVER_ON = {
 };
 
 const openYou = async (data: Parameters<typeof openApp>[1] = {}) => {
-  const spies = await openApp('/', data);
+  const spies = await openApp('/today', data);
   fireEvent.click(await screen.findByRole('button', { name: 'You' }));
   await screen.findByRole('dialog', { name: 'You' });
   return spies;

@@ -154,7 +154,7 @@ const FACTS: FactList = {
 };
 
 const openCvPage = async (data: Parameters<typeof openApp>[1] = {}) => {
-  await openApp('/', { facts: FACTS, ...data });
+  await openApp('/today', { facts: FACTS, ...data });
   fireEvent.click(await screen.findByRole('button', { name: 'You' }));
   await screen.findByRole('dialog', { name: 'You' });
   fireEvent.click(screen.getByRole('button', { name: 'Edit tailored CV' }));

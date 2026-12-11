@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useToday, useTracker } from '@/api/api';
 import { Link } from '@tanstack/react-router';
 import { AddJobSheet } from './AddJob';
@@ -16,23 +16,31 @@ import { ScreenHead } from './Shell';
 /**
  * Something shared to the app: `/?add=1&url=…&text=…&title=…`, from the share sheet (Android and
  * desktop, the manifest's `share_target`) or an iPhone Shortcut (docs/runbooks/add-a-job.md).
- * Read once, then taken off the address so a reload does not open it again.
+ * Read when the screen first renders, and taken off the address once it is on screen, so a
+ * reload does not open it again. Reading is pure: a render React throws away (a lazy route
+ * that suspends, strict mode) must not lose what was shared.
  */
-function takeShared(): string | null {
+function readShared(): string | null {
   if (typeof window === 'undefined') return null;
   const q = new URLSearchParams(window.location.search);
   if (!['add', 'url', 'text', 'title'].some((k) => q.has(k))) return null;
-  const shared = [q.get('title'), q.get('text'), q.get('url')]
+  return [q.get('title'), q.get('text'), q.get('url')]
     .map((v) => v?.trim() ?? '')
     .filter((v, i, all) => v !== '' && all.indexOf(v) === i)
     .join('\n');
-  window.history.replaceState(window.history.state, '', window.location.pathname);
+}
+
+export function useShared(): string | null {
+  const [shared] = useState(readShared);
+  useEffect(() => {
+    if (shared !== null) window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, [shared]);
   return shared;
 }
 
 /** Add a job found anywhere: the button under the briefing, and the sheet it opens. */
 function AddFound() {
-  const [shared] = useState(takeShared);
+  const shared = useShared();
   const [open, setOpen] = useState(shared !== null);
   return (
     <>

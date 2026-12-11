@@ -5,6 +5,10 @@ interface SheetProps {
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** `logbook`: the world's leather-and-paper look (styled in world.css). */
+  variant?: 'logbook';
+  /** A short line over the title, such as where the thing was found. */
+  kicker?: string;
 }
 
 /** Past this many pixels of downward drag on the grabber, the sheet closes. */
@@ -19,15 +23,15 @@ const CLOSE_MS = 380;
  * (`closedby="any"` has not shipped in Safari, so the click is handled here) and a
  * downward drag on the grabber. Focus lands on the title when it opens.
  */
-export function Sheet({ open, onClose, title, children }: SheetProps) {
+export function Sheet({ open, onClose, title, children, variant, kicker }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const drag = useRef<number | null>(null);
   const titleId = useId();
   // On close the dialog slides away: keep the last content in it until the slide ends,
   // or the body would vanish first and the sheet would collapse instead of sliding.
-  const last = useRef({ title, children });
-  if (open) last.current = { title, children };
+  const last = useRef({ title, children, kicker });
+  if (open) last.current = { title, children, kicker };
   const [closing, setClosing] = useState(false);
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -53,7 +57,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
     }, reduced ? 0 : CLOSE_MS);
     return () => clearTimeout(t);
   }, [open]);
-  const shown = open ? { title, children } : last.current;
+  const shown = open ? { title, children, kicker } : last.current;
 
   useEffect(() => {
     const el = dialog.current;
@@ -88,7 +92,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
   return (
     <dialog
       ref={dialog}
-      className="sheet"
+      className={variant ? `sheet ${variant}` : 'sheet'}
       data-closing={!open && closing ? '' : undefined}
       // Escape asks the owner of the state to close, so the slide runs; the dialog is closed after it.
       onCancel={(e) => {
@@ -111,6 +115,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
             </button>
           </div>
           <div className="sheet-body">
+            {shown.kicker && <p className="sheet-kicker">{shown.kicker}</p>}
             <h2 id={titleId} ref={heading} tabIndex={-1}>
               {shown.title}
             </h2>

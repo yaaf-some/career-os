@@ -51,6 +51,8 @@ dialog { padding: 0; }
   --c-plum: oklch(0.42 0.14 330); --c-plum-on: var(--white); --c-plum-text: oklch(0.42 0.14 330); --c-plum-tint: oklch(0.9 0.04 330);
   --c-graphite: oklch(0.3 0.02 260); --c-graphite-on: var(--white); --c-graphite-text: oklch(0.3 0.02 260); --c-graphite-tint: oklch(0.9 0.01 260);
 
+  /* The deep sea behind the world while its own chunk and stylesheet (world.css) load. */
+  --w-wait: #123c44;
 }
 
 .app {
@@ -207,6 +209,9 @@ dialog { padding: 0; }
 
   /* The session: one card at a time, the actions docked at the thumb. The bottom bar steps aside. */
   &:has(.session) .nav { display: none; }
+  /* The sea fills the screen and has its own way around (the chart), so the bar steps aside there too. */
+  &:has(.world, .world-wait) .nav { display: none; }
+  .world-wait { position: fixed; inset: 0; background: var(--w-wait); }
   .session { max-width: 34rem; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 0.75rem) var(--edge) calc(1rem + env(safe-area-inset-bottom)); }
   .bar-top { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
   .bar-top .link { flex-shrink: 0; }
@@ -284,9 +289,10 @@ dialog { padding: 0; }
 
   /* Bottom bar: the highlight is one pill that slides to the place you tap. */
   .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ground); border-top: 1px solid var(--line); padding: 0.5rem var(--edge) calc(0.5rem + env(safe-area-inset-bottom)); }
-  .nav div { position: relative; max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-  .nav div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(50% - 0.25rem); border-radius: 12px; background: var(--accent-tint); transition: translate 420ms var(--spring); }
-  .nav div:has(a:last-child[aria-current="page"])::before { translate: calc(100% + 0.5rem) 0; }
+  .nav div { position: relative; max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+  .nav div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc((100% - 1rem) / 3); border-radius: 12px; background: var(--accent-tint); transition: translate 420ms var(--spring); }
+  .nav div:has(a:nth-child(2)[aria-current="page"])::before { translate: calc(100% + 0.5rem) 0; }
+  .nav div:has(a:nth-child(3)[aria-current="page"])::before { translate: calc(200% + 1rem) 0; }
   .nav a { position: relative; min-height: 3rem; display: grid; place-items: center; border-radius: 12px; font-weight: 800; text-decoration: none; color: var(--soft); transition: transform 320ms var(--spring), color 200ms ease-out; }
   .nav a[aria-current="page"] { color: var(--ink); }
   .nav a:active { transform: scale(0.94); transition-duration: 60ms; }
@@ -314,6 +320,7 @@ dialog { padding: 0; }
   .grab::before { content: ""; position: absolute; left: 50%; top: 0.5rem; translate: -50% 0; width: 2.5rem; height: 5px; border-radius: 3px; background: var(--line); }
   .sheet-body { padding: 0 var(--edge) calc(1.5rem + env(safe-area-inset-bottom)); }
   .sheet h2 { font: 800 2rem/1.05 var(--font-display); letter-spacing: -0.03em; }
+  .sheet-kicker { margin-bottom: 0.375rem; font-size: 0.8125rem; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: 0.06em; }
   .sec { margin-top: 1.75rem; }
   .build-line { margin-top: 2rem; font-size: 0.75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   .sec h3 { font: 700 1.0625rem/1.2 var(--font-body); margin-bottom: 0.5rem; }

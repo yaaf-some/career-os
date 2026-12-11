@@ -18,7 +18,7 @@ export function YouControls() {
 }
 
 /** "Scan now": queues the board scans. Off, with a plain line, while no provider is switched on. */
-function ScanNow() {
+export function ScanNow() {
   const client = useQueryClient();
   const sources = useSources();
   const policy = usePolicy();
@@ -77,7 +77,7 @@ function ScanNow() {
 }
 
 /** "Run extraction": one batch of postings, with the summary in plain words. */
-function Extraction() {
+export function Extraction() {
   const client = useQueryClient();
   const run = useMutation({
     mutationFn: () => api.runExtraction(),
@@ -110,7 +110,7 @@ function Extraction() {
 }
 
 /** The job boards: one switch each. The provider's line says whether its scans may run. */
-function Boards() {
+export function Boards() {
   const client = useQueryClient();
   const sources = useSources();
   const policy = usePolicy();
@@ -187,7 +187,7 @@ function Boards() {
 }
 
 /** Today's counts. Free-plan limits the Worker does not count are labelled, with no bar. */
-function UsageToday() {
+export function UsageToday() {
   const usage = useUsage();
 
   return (

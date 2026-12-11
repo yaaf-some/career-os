@@ -2,7 +2,7 @@ import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures
 
 test.describe('Today', () => {
   test('shows the briefing and fits the screen', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/today');
     await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
     await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
     await expect(page.getByRole('img', { name: /done today/ })).toBeVisible();
@@ -15,13 +15,13 @@ test.describe('Today', () => {
   });
 
   test('passes axe', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/today');
     await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
 
   test('adds a job pasted from LinkedIn: the fields fill in, it fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/today');
     await page.getByRole('button', { name: 'Add a job you found' }).click();
     const sheet = page.getByRole('dialog', { name: 'Add a job' });
     await expect(sheet).toBeVisible();
@@ -51,9 +51,85 @@ test.describe('Today', () => {
   });
 });
 
+test.describe('The sea', () => {
+  test('opens on the surface, fits the screen and passes axe', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open your chart' })).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('the arrow keys sail along the row and dive to the shallows', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowLeft');
+    await expect(place).toHaveText('Shore');
+    await page.keyboard.press('ArrowLeft');
+    await expect(place).toHaveText('Port');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowDown');
+    await expect(place).toHaveText('Shallows');
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.keyboard.press('ArrowUp');
+    await expect(place).toHaveText('Surface');
+  });
+
+  test('the chart opens as a logbook, passes axe and sails to the port', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    const chart = page.getByRole('dialog', { name: 'Your chart' });
+    await expect(chart).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await chart.getByRole('button', { name: /^Port/ }).click();
+    await expect(chart).toBeHidden();
+    await expect(page.locator('.w-place')).toHaveText('Port');
+  });
+
+  test('a sign in the port opens what it holds', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    // The sea loads after the page: wait for it before the keys.
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowLeft');
+    await expect(place).toHaveText('Shore');
+    await page.keyboard.press('ArrowLeft');
+    await expect(place).toHaveText('Port');
+    await page.getByRole('button', { name: /^Tackle shed/ }).click();
+    const log = page.getByRole('dialog', { name: 'Tackle shed' });
+    await expect(log).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('a job on the line opens on your deck', async ({ page }) => {
+    await page.goto('/');
+    const card = page.locator('.w-float-card').first();
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(page.getByText('On your deck')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('Today is a tap away', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await page.getByRole('link', { name: "Today's list" }).click();
+    await expect(page).toHaveURL(/\/today$/);
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
+  });
+});
+
 test.describe('Session: decide, undo, finish', () => {
   test('pursue, undo, pass and leave', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/today');
     await page.getByRole('link', { name: /Start/ }).click();
     await expect(page).toHaveURL(/\/session$/);
 
@@ -72,7 +148,7 @@ test.describe('Session: decide, undo, finish', () => {
     await expect(title).toHaveText('Junior DevOps Engineer');
 
     await page.getByRole('link', { name: 'Done for now' }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/today$/);
   });
 
   test('passes axe', async ({ page }) => {
@@ -257,7 +333,7 @@ test.describe('Search board', () => {
 
 test.describe('You sheet', () => {
   test('opens from the keyboard, picks an accent, closes with Escape', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/today');
     // Exact: "Your week" is a button on Today too.
     const you = page.getByRole('button', { name: 'You', exact: true });
     await you.focus();
@@ -274,7 +350,7 @@ test.describe('You sheet', () => {
   });
 
   test('the tailored CV page: templates and a new section fit the screen and pass axe', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/today');
     await page.getByRole('button', { name: 'You', exact: true }).click();
     await page.getByRole('button', { name: 'Edit tailored CV' }).click();
     const sheet = page.getByRole('dialog', { name: 'Tailored CV' });

@@ -57,7 +57,7 @@ describe('ring arcs', () => {
 
 describe('the ring on Today', () => {
   it('shows the round, and Start before anything is done', async () => {
-    await openApp('/', { today: TWO_OPENINGS });
+    await openApp('/today', { today: TWO_OPENINGS });
     expect((await screen.findByRole('img', { name: '0 of 2 done today' })).tagName.toLowerCase()).toBe('svg');
     expect(screen.getByRole('link', { name: /Start/ })).toBeTruthy();
   });
@@ -65,18 +65,18 @@ describe('the ring on Today', () => {
   it('counts what was cleared today, and says Keep going', async () => {
     countDone(1);
     countDone(1);
-    await openApp('/', { today: TWO_OPENINGS });
+    await openApp('/today', { today: TWO_OPENINGS });
     expect(await screen.findByRole('img', { name: '2 of 4 done today' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Keep going/ })).toBeTruthy();
   });
 
   it('is full when everything is cleared, and absent when nothing was there', async () => {
     countDone(1);
-    await openApp('/');
+    await openApp('/today');
     expect(await screen.findByRole('img', { name: '1 of 1 done today' })).toBeTruthy();
     cleanup();
     localStorage.clear();
-    await openApp('/');
+    await openApp('/today');
     await screen.findByText('Nothing needs you today. Tomorrow starts fresh.');
     expect(screen.queryByRole('img', { name: /done today/ })).toBeNull();
   });

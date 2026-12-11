@@ -6,7 +6,7 @@ import { YouSheet } from './YouSheet';
 import './app.css';
 
 /**
- * The app's root: the accent, the two places (Today and Search) in the bottom bar,
+ * The app's root: the accent, the three places (the sea, Today and Search) in the bottom bar,
  * and the You sheet that every screen opens from its top corner.
  */
 export function Shell() {
@@ -27,8 +27,9 @@ export function Shell() {
         <nav className="nav" aria-label="Places">
           <div>
             <Link to="/" activeOptions={{ exact: true }}>
-              Today
+              Sea
             </Link>
+            <Link to="/today">Today</Link>
             <Link to="/search">Search</Link>
           </div>
         </nav>

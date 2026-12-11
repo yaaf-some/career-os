@@ -1,6 +1,21 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { SearchPage, SessionPage, TodayPage } from '@/app/pages';
 import { Shell } from '@/app/Shell';
+
+/**
+ * The world is its own chunk, with its own stylesheet (world.css), so the plain screens load
+ * as fast as before and the first-load budget holds. The deep colour shows while it loads.
+ */
+const World = lazy(() => import('@/app/world/World'));
+
+function WorldPage() {
+  return (
+    <Suspense fallback={<div className="world-wait" role="status" aria-label="Loading the sea" />}>
+      <World />
+    </Suspense>
+  );
+}
 
 function NotFound() {
   return (
@@ -10,7 +25,7 @@ function NotFound() {
           Not <em>here.</em>
         </h1>
         <p className="sub">That page does not exist.</p>
-        <Link to="/" className="btn go act">
+        <Link to="/today" className="btn go act">
           Go to Today
         </Link>
       </main>
@@ -20,9 +35,10 @@ function NotFound() {
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
-/** The app's two places, Today (the briefing) and Search, inside the shell. */
+/** The world at the root, then the plain screens (Today, Search, the session) inside the shell. */
 const shellRoute = createRoute({ getParentRoute: () => rootRoute, id: 'shell', component: Shell });
-const todayRoute = createRoute({ getParentRoute: () => shellRoute, path: '/', component: TodayPage });
+const worldRoute = createRoute({ getParentRoute: () => shellRoute, path: '/', component: WorldPage });
+const todayRoute = createRoute({ getParentRoute: () => shellRoute, path: '/today', component: TodayPage });
 const searchRoute = createRoute({ getParentRoute: () => shellRoute, path: '/search', component: SearchPage });
 /** The session runs inside the shell (accent, You sheet) but hides the bottom bar while it runs. */
 const sessionRoute = createRoute({ getParentRoute: () => shellRoute, path: '/session', component: SessionPage });
@@ -36,7 +52,10 @@ const previewRoute = createRoute({
   },
 });
 
-export const routeTree = rootRoute.addChildren([shellRoute.addChildren([todayRoute, searchRoute, sessionRoute]), previewRoute]);
+export const routeTree = rootRoute.addChildren([
+  shellRoute.addChildren([worldRoute, todayRoute, searchRoute, sessionRoute]),
+  previewRoute,
+]);
 
 export const router = createRouter({
   routeTree,

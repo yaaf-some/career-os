@@ -12,9 +12,9 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-async function openForm(from: '/search' | '/' = '/search') {
+async function openForm(from: '/search' | '/today' = '/search') {
   const app = await openApp(from);
-  fireEvent.click(await screen.findByRole('button', { name: from === '/' ? 'Add a job you found' : 'Add a job' }));
+  fireEvent.click(await screen.findByRole('button', { name: from === '/today' ? 'Add a job you found' : 'Add a job' }));
   await screen.findByRole('heading', { name: 'Add a job' });
   return app;
 }
@@ -72,7 +72,7 @@ describe('add a job', () => {
       foundOn: { provider: 'lever', company: 'Acme', url: 'https://jobs.lever.co/acme/x', text: true },
       reading: true,
     });
-    await openForm('/');
+    await openForm('/today');
     fill('Link or posting', 'https://www.linkedin.com/jobs/view/4123456789');
     expect(screen.getByText(/LinkedIn can’t be read by the app/)).toBeTruthy();
     const posting = `Senior Solutions Engineer\nAcme · Los Angeles, CA · 1 week ago\nAbout the job\n${'Run demos for enterprise buyers. '.repeat(8)}`;
@@ -103,7 +103,7 @@ describe('add a job', () => {
       .spyOn(api, 'addJob')
       .mockResolvedValueOnce({ job: null, duplicate: false, descriptionResult: null, match: { how: 'similar', score: 0.67, job: close } })
       .mockResolvedValueOnce({ job: detail({ id: 'n3', title: 'Senior Solutions Engineer', company: 'Acme' }).job, duplicate: false, descriptionResult: null });
-    await openForm('/');
+    await openForm('/today');
     fill('Role', 'Senior Solutions Engineer');
     fill('Company', 'Acme');
     submit();
@@ -125,11 +125,12 @@ describe('add a job', () => {
     expect(await screen.findByText('Already in your search: SRE at Mock Networks. Its posting text was added.')).toBeTruthy();
   });
 
-  it('opens on Today with what was shared to the app', async () => {
+  it('opens on the sea with what was shared to the app', async () => {
     window.history.replaceState(null, '', '/?title=Solutions%20Engineer%20at%20Acme&url=https%3A%2F%2Facme.example%2Fjobs%2F9');
     await openApp('/');
     await screen.findByRole('heading', { name: 'Add a job' });
-    expect(value('Role')).toBe('Solutions Engineer');
+    // The sea is a lazy route: wait for it to open the sheet with what was shared.
+    await waitFor(() => expect(value('Role')).toBe('Solutions Engineer'));
     expect(value('Company')).toBe('Acme');
     expect(value('Link to the posting')).toBe('https://acme.example/jobs/9');
     expect(window.location.search).toBe('');
