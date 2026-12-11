@@ -45,7 +45,7 @@ export function travelSeconds(dist: number): number {
 
 /** The place nearest the camera: below half a screen down is the Shallows, otherwise the nearest stop on the row. */
 export function nearest(x: number, y: number): Place {
-  return y > H / 2 ? 'shallows' : ROW_NAMES[clamp(Math.round(x / W), 0, 2)];
+  return y > H / 2 ? 'shallows' : ROW_NAMES[clamp(Math.round(x / W), 0, ROW_NAMES.length - 1)];
 }
 
 /** Past either end the world gives a quarter of the pull, so it feels held rather than walled. */

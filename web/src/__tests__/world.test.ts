@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Application, Job, JobFit, StripItem } from '@/api/api';
 import {
   bottleOf,
+  driftLabel,
   fitRows,
   furthest,
   headFor,
@@ -9,6 +10,7 @@ import {
   iceBlocks,
   lineJobs,
   pickClock,
+  seaBottles,
   shallowJobs,
   shoreCounts,
   stoneOf,
@@ -100,6 +102,43 @@ describe('the shore and the hold', () => {
   });
 });
 
+describe('out at sea', () => {
+  const now = new Date('2026-12-11T12:00:00Z');
+  const sent = (company: string, lastActivityAt: string, nextFollowUpAt: string | null) =>
+    ({ applicationId: company, stage: 'applied', company, lastActivityAt, nextFollowUpAt }) as Application;
+  const entries = [
+    sent('Two days', '2026-12-09T09:00:00Z', '2026-12-16T09:00:00Z'),
+    sent('Nine days', '2026-12-02T09:00:00Z', '2026-12-09T09:00:00Z'),
+    sent('Five weeks', '2026-11-06T09:00:00Z', '2026-11-13T09:00:00Z'),
+    sent('Six days', '2026-12-05T09:00:00Z', null),
+    sent('Today', '2026-12-11T08:00:00Z', '2026-12-18T08:00:00Z'),
+    app('recruiter'),
+    app('shortlisted'),
+  ];
+
+  it('floats what you sent and nobody answered, newest nearest, four at most', () => {
+    const sea = seaBottles(entries, now);
+    expect(sea.total).toBe(5);
+    expect(sea.bottles.map((d) => d.app.company)).toEqual(['Today', 'Two days', 'Six days', 'Nine days']);
+    expect(sea.bottles.map((d) => d.days)).toEqual([0, 2, 6, 9]);
+  });
+
+  it('marks a bottle due once its follow-up date has come, and nudges the one due longest', () => {
+    const sea = seaBottles(entries, now);
+    expect(sea.bottles.filter((d) => d.due).map((d) => d.app.company)).toEqual(['Nine days']);
+    expect(sea.due).toBe(2);
+    expect(sea.nudge?.app.company).toBe('Five weeks');
+    expect(seaBottles([app('applied')], now).nudge).toBeNull();
+  });
+
+  it('says how long a bottle has drifted', () => {
+    expect(driftLabel(0)).toBe('Today');
+    expect(driftLabel(1)).toBe('1 day');
+    expect(driftLabel(13)).toBe('13 days');
+    expect(driftLabel(35)).toBe('5 weeks');
+  });
+});
+
 describe('the ice house', () => {
   it('fills five blocks from the share left', () => {
     expect(iceBlocks(1)).toEqual([1, 1, 1, 1, 1]);
@@ -109,7 +148,18 @@ describe('the ice house', () => {
 });
 
 describe('the heading', () => {
-  const base: HeadInput = { lineTotal: 3, hold: 1, nearTotal: 0, sent: 4, replied: 1, bottle: null, bottleRead: false, loading: false };
+  const base: HeadInput = {
+    lineTotal: 3,
+    hold: 1,
+    nearTotal: 0,
+    sent: 4,
+    replied: 1,
+    bottle: null,
+    bottleRead: false,
+    drifting: 2,
+    nudges: 1,
+    loading: false,
+  };
 
   it('says what is at each place in counts', () => {
     expect(headFor('surface', base).title).toBe('3 on your line');
@@ -117,6 +167,9 @@ describe('the heading', () => {
     expect(headFor('shore', base).title).toBe('4 sent, 1 replied');
     expect(headFor('shallows', base).title).toBe('Nothing just under your line');
     expect(headFor('port', base).title).toBe('Your gear');
+    expect(headFor('sea', base)).toEqual({ title: '2 bottles drifting', sub: 'One is due a nudge' });
+    expect(headFor('sea', { ...base, drifting: 1, nudges: 0 })).toEqual({ title: '1 bottle drifting', sub: 'None is due a nudge yet' });
+    expect(headFor('sea', { ...base, drifting: 0, nudges: 0 }).title).toBe('No bottles out yet');
   });
 
   it('points to an unread bottle and waits while loading', () => {

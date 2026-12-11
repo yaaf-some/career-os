@@ -32,15 +32,22 @@ const opening = (id: string, title: string, company: string, matchScore: number 
   createdAt: at(-1),
 });
 
-const application = (jobId: string, title: string, company: string, stage: Application['stage']): Application => ({
+const application = (
+  jobId: string,
+  title: string,
+  company: string,
+  stage: Application['stage'],
+  lastActivityDays = -2,
+  followUpDays: number | null = null,
+): Application => ({
   applicationId: `app-${jobId}`,
   jobId,
   company,
   title,
   stage,
   matchScore: 80,
-  lastActivityAt: at(-2),
-  nextFollowUpAt: null,
+  lastActivityAt: at(lastActivityDays),
+  nextFollowUpAt: followUpDays === null ? null : at(followUpDays),
   notes: '',
 });
 
@@ -124,8 +131,9 @@ export const DEMO_TRACKER: Tracker = {
   entries: [
     application('d-5', 'Associate SRE', 'Sample Systems', 'shortlisted'),
     application('d-6', 'Customer Success Engineer', 'Example Cloud', 'shortlisted'),
-    application('d-7', 'Cloud Support Engineer', 'Sample Systems', 'applied'),
-    application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'applied'),
+    // The same follow-up dates as Today's follow-ups above: the one at Mock Networks is due.
+    application('d-7', 'Cloud Support Engineer', 'Sample Systems', 'applied', -6.8, 0.2),
+    application('d-8', 'Site Reliability Engineer', 'Mock Networks', 'applied', -8.2, -1.2),
   ],
 };
 

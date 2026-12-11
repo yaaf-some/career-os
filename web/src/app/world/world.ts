@@ -5,7 +5,7 @@ import type { Application, FactList, Job, JobFit, SourceList, StripItem, Templat
  * Everything here is pure so it can be tested; nothing is shown that the API did not return.
  *
  * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
- * the Shore and the Surface sit in a row; the Shallows sit under the Surface.
+ * the Shore, the Surface and Out at sea sit in a row; the Shallows sit under the Surface.
  */
 export const W = 390;
 export const H = 844;
@@ -17,16 +17,19 @@ export const WATER = 384;
 export const LINE = 65;
 export const SHALLOW = 50;
 
-export type Place = 'port' | 'shore' | 'surface' | 'shallows';
+export type Place = 'port' | 'shore' | 'surface' | 'sea' | 'shallows';
 export const STOPS: Record<Place, { x: number; y: number }> = {
   port: { x: 0, y: 0 },
   shore: { x: W, y: 0 },
   surface: { x: 2 * W, y: 0 },
+  sea: { x: 3 * W, y: 0 },
   shallows: { x: 2 * W, y: H },
 };
-export const ROW = [0, W, 2 * W];
-export const ROW_NAMES: Place[] = ['port', 'shore', 'surface'];
-export const PLACE_NAMES: Record<Place, string> = { port: 'Port', shore: 'Shore', surface: 'Surface', shallows: 'Shallows' };
+export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea'];
+export const ROW = ROW_NAMES.map((p) => STOPS[p].x);
+/** How far the row runs, from the Port to its last place. */
+export const ROW_END = ROW[ROW.length - 1];
+export const PLACE_NAMES: Record<Place, string> = { port: 'Port', shore: 'Shore', surface: 'Surface', sea: 'Out at sea', shallows: 'Shallows' };
 
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
 export type Light = 'auto' | Time;
@@ -151,6 +154,50 @@ export function bottleOf(entries: readonly Application[]): Application | null {
   return [...replied].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))[0];
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** A sent application drifting out at sea: whole days since anything changed on it, and whether its follow-up is due. */
+export interface Drift {
+  app: Application;
+  days: number;
+  due: boolean;
+}
+
+/** Where the bottles drift at sea, nearest first: each smaller as it gets further out, with its tag beside it. */
+export const SEA_SLOTS = [
+  { x: 80, y: 712, s: 1.15, tx: 124, ty: 690 },
+  { x: 168, y: 566, s: 0.82, tx: 200, ty: 546 },
+  { x: 268, y: 430, s: 0.62, tx: 120, ty: 404 },
+  { x: 342, y: 322, s: 0.36, tx: 238, ty: 330 },
+];
+
+/**
+ * Out at sea: applications you sent that nobody has answered yet. The most recently moved one
+ * drifts nearest; four show, the rest are counted. A bottle is due a nudge once its follow-up
+ * date has come. The nudge is the one due longest.
+ */
+export function seaBottles(entries: readonly Application[], now: Date): { bottles: Drift[]; total: number; due: number; nudge: Drift | null } {
+  const t = now.getTime();
+  const all = entries
+    .filter((e) => e.stage === 'applied')
+    .map((app) => ({
+      app,
+      days: Math.max(0, Math.floor((t - Date.parse(app.lastActivityAt)) / DAY)),
+      due: app.nextFollowUpAt !== null && Date.parse(app.nextFollowUpAt) <= t,
+    }))
+    .sort((a, b) => b.app.lastActivityAt.localeCompare(a.app.lastActivityAt));
+  const due = all.filter((d) => d.due);
+  const nudge = due.length ? [...due].sort((a, b) => (a.app.nextFollowUpAt ?? '').localeCompare(b.app.nextFollowUpAt ?? ''))[0] : null;
+  return { bottles: all.slice(0, SEA_SLOTS.length), total: all.length, due: due.length, nudge };
+}
+
+/** How long a bottle has drifted, in words: today, days, then weeks. */
+export function driftLabel(days: number): string {
+  if (days < 1) return 'Today';
+  if (days < 14) return plural(days, 'day', 'days');
+  return plural(Math.floor(days / 7), 'week', 'weeks');
+}
+
 /** The day's AI allowance, as the share left from 0 to 1, from the Worker's own count. Null when not counted. */
 export function iceLeft(usage: Usage | undefined): number | null {
   if (!usage) return null;
@@ -233,6 +280,9 @@ export interface HeadInput {
   replied: number;
   bottle: Application | null;
   bottleRead: boolean;
+  /** Out at sea: sent and not answered yet, and how many of those are due a nudge. */
+  drifting: number;
+  nudges: number;
   loading: boolean;
 }
 
@@ -251,6 +301,12 @@ export function headFor(place: Place, d: HeadInput): { title: string; sub: strin
       return {
         title: `${d.lineTotal} on your line`,
         sub: d.hold ? `${d.hold} in the hold · tap a float to reel it in` : 'Tap a float to reel it in',
+      };
+    case 'sea':
+      if (d.drifting === 0) return { title: 'No bottles out yet', sub: 'Each one you send drifts out here' };
+      return {
+        title: plural(d.drifting, 'bottle drifting', 'bottles drifting'),
+        sub: d.nudges === 0 ? 'None is due a nudge yet' : d.nudges === 1 ? 'One is due a nudge' : `${d.nudges} are due a nudge`,
       };
     case 'shallows':
       if (d.nearTotal === 0) return { title: 'Nothing just under your line', sub: `Jobs matching ${SHALLOW} to ${LINE - 1} wait here` };

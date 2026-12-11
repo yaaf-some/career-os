@@ -57,7 +57,9 @@ describe('camera helpers', () => {
   it('names the nearest place', () => {
     expect(nearest(0, 0)).toBe('port');
     expect(nearest(W * 0.6, 0)).toBe('shore');
-    expect(nearest(5 * W, 0)).toBe('surface');
+    expect(nearest(2.4 * W, 0)).toBe('surface');
+    expect(nearest(2.6 * W, 0)).toBe('sea');
+    expect(nearest(5 * W, 0)).toBe('sea');
     expect(nearest(2 * W, H * 0.6)).toBe('shallows');
   });
 
@@ -125,6 +127,18 @@ describe('createCamera', () => {
     // Every point while the camera still moved sideways was already at the surface.
     const sideways = path.filter((p) => p.x < 2 * W - 0.01);
     expect(sideways.every((p) => p.y === 0)).toBe(true);
+  });
+
+  it('sails out to sea from the shallows by the surface', async () => {
+    const c = fakeClock();
+    const cam = createCamera('shallows', { reduce: () => false, clock: c.clock });
+    const path: CamState[] = [];
+    cam.subscribe((s) => path.push({ ...s }));
+    const arrived = cam.go('sea');
+    c.settle();
+    await arrived;
+    expect(cam.get()).toMatchObject({ x: 3 * W, y: 0 });
+    expect(path.filter((p) => p.x > 2 * W + 0.01).every((p) => p.y === 0)).toBe(true);
   });
 
   it('springs a released drag onto its target', () => {
