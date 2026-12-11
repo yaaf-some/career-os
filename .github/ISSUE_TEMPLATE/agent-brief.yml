@@ -1,0 +1,55 @@
+name: Agent brief
+description: A piece of work for a coding agent. Say what done looks like and how risky you expect it to be.
+title: "[brief] "
+labels: ["agent-brief"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A brief is read by an agent that was not in your head when you wrote it. Write what you want,
+        not how to do it. Add the `agent-ready` label when an agent may pick it up.
+        No personal data or secrets here: the repository is public (AGENTS.md rule 1).
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done, in a sentence or two.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done means
+      description: How you will check it. One line each; the agent checks these before opening the PR.
+      placeholder: |
+        - The Today screen shows …
+        - `npm test` covers …
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Expected risk
+      description: >-
+        The tier you expect the PR to land in (docs/runbooks/change-control.md). If the PR touches
+        riskier paths than this, Risk Gate says so on the PR.
+      options:
+        - low
+        - medium
+        - high
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: Out of bounds
+      description: Paths, systems or decisions the agent must leave alone, and anything it must ask you about first.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Links to ADRs, runbooks, earlier PRs or issues. Paste no secrets or personal data.
+    validations:
+      required: false
