@@ -39,7 +39,7 @@ const LIST: FactList = {
 
 /** Opens the You sheet, and the facts page from its section. */
 const openFacts = async (data: Parameters<typeof openApp>[1] = {}) => {
-  const spies = await openApp('/', data);
+  const spies = await openApp('/today', data);
   fireEvent.click(await screen.findByRole('button', { name: 'You' }));
   await screen.findByRole('dialog', { name: 'You' });
   return spies;

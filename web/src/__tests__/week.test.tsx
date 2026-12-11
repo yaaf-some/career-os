@@ -43,14 +43,14 @@ describe('buildWeek', () => {
 
 describe('Your week on Today', () => {
   it('stays away while nothing happened this week', async () => {
-    await openApp('/', { today: EMPTY_TODAY });
+    await openApp('/today', { today: EMPTY_TODAY });
     await screen.findByText('Nothing needs you today. Tomorrow starts fresh.');
     expect(screen.queryByRole('button', { name: /Your week/ })).toBeNull();
   });
 
   it('shows the counts and opens the recap with what was sent, as text', async () => {
     const now = new Date().toISOString();
-    const { week } = await openApp('/', {
+    const { week } = await openApp('/today', {
       week: {
         decided: [{ jobId: 'a', at: now }, { jobId: 'b', at: now }],
         sent: [{ jobId: 'c', at: now, title: '<b>Platform Engineer</b>', company: 'Example Cloud' }],

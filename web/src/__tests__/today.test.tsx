@@ -12,12 +12,12 @@ afterEach(() => {
 
 describe('briefing screen', () => {
   it('says it is loading while the API answers', async () => {
-    await openApp('/', { today: new Promise(() => {}) });
+    await openApp('/today', { today: new Promise(() => {}) });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Loading your briefing.');
   });
 
   it('shows what needs the owner, with the count in the headline', async () => {
-    await openApp('/', {
+    await openApp('/today', {
       today: {
         ...EMPTY_TODAY,
         openings: [opening()],
@@ -35,14 +35,14 @@ describe('briefing screen', () => {
   });
 
   it('is calm when nothing needs the owner', async () => {
-    await openApp('/');
+    await openApp('/today');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'All clear.');
     expect(screen.getByText('Nothing needs you today. Tomorrow starts fresh.')).toBeTruthy();
     expect(document.querySelector('.news')).toBeNull();
   });
 
   it('states a failure plainly and recovers on Try again', async () => {
-    const { today } = await openApp('/', { todayError: new ApiError('The service is unavailable', 503, null) });
+    const { today } = await openApp('/today', { todayError: new ApiError('The service is unavailable', 503, null) });
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Could not load your briefing: The service is unavailable.');
 

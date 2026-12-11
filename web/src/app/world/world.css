@@ -1,0 +1,319 @@
+/*
+ * The world (the sea at `/`). Loaded with the world's own chunk, so none of this counts
+ * against the first-load stylesheet. Every colour is here: the four lights each set the
+ * `--w-*` tokens, the SVG takes them through classes (`f-` fill, `s-` stroke, `c-` gradient
+ * stop), and the tokens are registered so the light can change over a couple of seconds.
+ * Idle movement is CSS keyframes driven by numeric custom properties set inline (art.tsx).
+ * Reduced motion switches every one of them off.
+ */
+
+@property --w-sky { syntax: "<color>"; inherits: true; initial-value: #cfe0db; }
+@property --w-skylow { syntax: "<color>"; inherits: true; initial-value: #eef2ea; }
+@property --w-far { syntax: "<color>"; inherits: true; initial-value: #a7c3bd; }
+@property --w-sea { syntax: "<color>"; inherits: true; initial-value: #4c8a88; }
+@property --w-deep { syntax: "<color>"; inherits: true; initial-value: #123c44; }
+@property --w-ink { syntax: "<color>"; inherits: true; initial-value: #1b3236; }
+@property --w-lamp { syntax: "<color>"; inherits: true; initial-value: #f0ad55; }
+@property --w-paper { syntax: "<color>"; inherits: true; initial-value: #f3e9d2; }
+@property --w-text { syntax: "<color>"; inherits: true; initial-value: #1f2a22; }
+@property --w-textsoft { syntax: "<color>"; inherits: true; initial-value: #5c5a48; }
+@property --w-hud { syntax: "<color>"; inherits: true; initial-value: #0b2a31; }
+@property --w-hudsoft { syntax: "<color>"; inherits: true; initial-value: #46666b; }
+@property --w-line { syntax: "<color>"; inherits: true; initial-value: #eaf2ec; }
+@property --w-fog { syntax: "<color>"; inherits: true; initial-value: #f4f6ef; }
+@property --w-tower { syntax: "<color>"; inherits: true; initial-value: #f4eee0; }
+@property --w-abyss { syntax: "<color>"; inherits: true; initial-value: #06232b; }
+@property --w-sand { syntax: "<color>"; inherits: true; initial-value: #eadcb9; }
+@property --w-sanddark { syntax: "<color>"; inherits: true; initial-value: #cdb991; }
+@property --w-kelp { syntax: "<color>"; inherits: true; initial-value: #2f5f4a; }
+@property --w-floor { syntax: "<color>"; inherits: true; initial-value: #34463f; }
+@property --w-board { syntax: "<color>"; inherits: true; initial-value: #efe2c8; }
+@property --w-glass { syntax: "<color>"; inherits: true; initial-value: #a7c8b9; }
+@property --w-ice { syntax: "<color>"; inherits: true; initial-value: #e6f4f2; }
+@property --w-glow { syntax: "<number>"; inherits: true; initial-value: 0.22; }
+
+/* The movement knobs are the element's own, never a parent's. */
+@property --k { syntax: "*"; inherits: false; }
+@property --d { syntax: "*"; inherits: false; }
+@property --dl { syntax: "*"; inherits: false; }
+@property --e { syntax: "*"; inherits: false; }
+@property --dir { syntax: "*"; inherits: false; }
+@property --x0 { syntax: "*"; inherits: false; }
+@property --x1 { syntax: "*"; inherits: false; }
+@property --y0 { syntax: "*"; inherits: false; }
+@property --y1 { syntax: "*"; inherits: false; }
+@property --o0 { syntax: "*"; inherits: false; }
+@property --o1 { syntax: "*"; inherits: false; }
+@property --r0 { syntax: "*"; inherits: false; }
+@property --r1 { syntax: "*"; inherits: false; }
+@property --sx0 { syntax: "*"; inherits: false; }
+@property --sx1 { syntax: "*"; inherits: false; }
+
+.app .world {
+  /* Day. */
+  --w-sky: #cfe0db; --w-skylow: #eef2ea; --w-far: #a7c3bd; --w-sea: #4c8a88; --w-deep: #123c44;
+  --w-ink: #1b3236; --w-lamp: #f0ad55; --w-paper: #f3e9d2; --w-text: #1f2a22; --w-textsoft: #5c5a48;
+  --w-hud: #0b2a31; --w-hudsoft: #46666b; --w-line: #eaf2ec; --w-fog: #f4f6ef; --w-tower: #f4eee0;
+  --w-abyss: #06232b; --w-sand: #eadcb9; --w-sanddark: #cdb991; --w-kelp: #2f5f4a; --w-floor: #34463f;
+  --w-board: #efe2c8; --w-glass: #a7c8b9; --w-ice: #e6f4f2; --w-glow: 0.22;
+  /* Fixed across the lights. */
+  --w-signtext: #1f180b; --w-signsoft: #4a3a1c; --w-signstatus: #66573a; --w-cork: #8a6a3f;
+  --w-moon: #ece3c7; --w-sun: #fbf4e1; --w-chart: #efe4c9; --w-chartcorner: #d9caa7; --w-pencil: #7a6c52;
+  --w-leather: #5a3923; --w-stitch: rgb(220 180 120 / 0.45); --w-yes: #2f5f4a; --w-gap: #9a5b0b;
+  --w-hudlight: #dff1ec; --w-hudlightsoft: #9cc4bf; --w-bio: #8fe6d6;
+  --w-shine: rgb(255 255 255 / 0.35); --w-veil: rgb(6 35 43 / 0.55); --w-veillight: rgb(244 246 239 / 0.82);
+  --w-snow: 0.4;
+  --w-ease: cubic-bezier(0.5, 0, 0.3, 1);
+
+  position: fixed; inset: 0; overflow: hidden; background: var(--w-deep);
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  font-family: var(--font-body);
+  transition-property: --w-sky, --w-skylow, --w-far, --w-sea, --w-deep, --w-ink, --w-lamp, --w-paper, --w-text, --w-textsoft,
+    --w-hud, --w-hudsoft, --w-line, --w-fog, --w-tower, --w-abyss, --w-sand, --w-sanddark, --w-kelp, --w-floor, --w-board,
+    --w-glass, --w-ice, --w-glow;
+  transition-duration: 2.4s;
+  transition-timing-function: ease-in-out;
+}
+.app .world[data-time="dawn"] {
+  --w-sky: #d3cedb; --w-skylow: #f3d9c6; --w-far: #a8afbd; --w-sea: #52818a; --w-deep: #143a46;
+  --w-ink: #222f3a; --w-lamp: #f0ad55; --w-paper: #f2e8d6; --w-text: #202631; --w-textsoft: #5b5866;
+  --w-hud: #1b2836; --w-hudsoft: #53627a; --w-line: #f1ecef; --w-fog: #f2eaea; --w-tower: #f1e9e2;
+  --w-abyss: #06212b; --w-sand: #e4d4bf; --w-sanddark: #c6b098; --w-kelp: #2e5a4c; --w-floor: #32433f; --w-glow: 0.4;
+}
+.app .world[data-time="dusk"] {
+  --w-sky: #b9b3a5; --w-skylow: #ecc9a0; --w-far: #8a9b96; --w-sea: #3b6e70; --w-deep: #0e3037;
+  --w-ink: #16272a; --w-lamp: #f3a73c; --w-paper: #efe1c4; --w-text: #221b10; --w-textsoft: #5e5340;
+  --w-hud: #14262a; --w-hudsoft: #3f5357; --w-line: #e9e1cf; --w-fog: #e7d9c3; --w-tower: #e9dfcb;
+  --w-abyss: #051d23; --w-sand: #dcc49c; --w-sanddark: #b89d74; --w-kelp: #294f3f; --w-floor: #2c3c36; --w-glow: 0.6;
+}
+.app .world[data-time="night"] {
+  --w-sky: #0b2026; --w-skylow: #17353b; --w-far: #1d3a40; --w-sea: #0e3840; --w-deep: #03131a;
+  --w-ink: #041216; --w-lamp: #f3a73c; --w-paper: #d8c8a2; --w-text: #1f180b; --w-textsoft: #5a4d33;
+  --w-hud: #dff1ec; --w-hudsoft: #9cc4bf; --w-line: #9cc4bf; --w-fog: #2a4a50; --w-tower: #2b464b;
+  --w-abyss: #020b0e; --w-sand: #34483f; --w-sanddark: #243630; --w-kelp: #163a2f; --w-floor: #1d2b27;
+  --w-board: #d6c49b; --w-glass: #4f7b78; --w-ice: #b9d9dc; --w-glow: 1; --w-snow: 0.55;
+}
+
+/* What shows only by night, only by day, or only once the lamps are lit (dusk and night). */
+.app .world:not([data-time="night"]) .n-only,
+.app .world[data-time="night"] .d-only,
+.app .world:is([data-time="day"], [data-time="dawn"]) .lit-only { display: none; }
+
+/* SVG colours. */
+.app .world {
+  .f-sky { fill: var(--w-sky); } .f-skylow { fill: var(--w-skylow); } .f-far { fill: var(--w-far); }
+  .f-sea { fill: var(--w-sea); } .f-deep { fill: var(--w-deep); } .f-ink { fill: var(--w-ink); }
+  .f-lamp { fill: var(--w-lamp); } .f-paper { fill: var(--w-paper); } .f-text { fill: var(--w-text); }
+  .f-line { fill: var(--w-line); } .f-fog { fill: var(--w-fog); } .f-tower { fill: var(--w-tower); }
+  .f-sand { fill: var(--w-sand); } .f-sanddark { fill: var(--w-sanddark); } .f-kelp { fill: var(--w-kelp); }
+  .f-floor { fill: var(--w-floor); } .f-moon { fill: var(--w-moon); } .f-sun { fill: var(--w-sun); }
+  .f-ice { fill: var(--w-ice); } .f-glass { fill: var(--w-glass); } .f-shine { fill: var(--w-shine); }
+  .f-cork { fill: var(--w-cork); } .f-chart { fill: var(--w-chart); } .f-chart-corner { fill: var(--w-chartcorner); }
+  .f-pencil { fill: var(--w-pencil); } .f-accent { fill: var(--accent); }
+  .s-ink { stroke: var(--w-ink); } .s-paper { stroke: var(--w-paper); } .s-line { stroke: var(--w-line); }
+  .s-deep { stroke: var(--w-deep); } .s-skylow { stroke: var(--w-skylow); } .s-kelp { stroke: var(--w-kelp); }
+  .s-sanddark { stroke: var(--w-sanddark); } .s-pencil { stroke: var(--w-pencil); } .s-accent { stroke: var(--accent); }
+  .c-sky { stop-color: var(--w-sky); } .c-skylow { stop-color: var(--w-skylow); } .c-sea { stop-color: var(--w-sea); }
+  .c-deep { stop-color: var(--w-deep); } .c-lamp { stop-color: var(--w-lamp); } .c-sand { stop-color: var(--w-sand); }
+  .c-sanddark { stop-color: var(--w-sanddark); }
+  /* A lantern's glass and a window: lit from dusk, pale paper by day. */
+  .f-lantern, .f-win { fill: var(--w-paper); }
+  .f-win { opacity: 0.5; }
+  &:is([data-time="dusk"], [data-time="night"]) :is(.f-lantern, .f-win) { fill: var(--w-lamp); opacity: 0.95; }
+  .w-ice-roof { opacity: 0.55; }
+  &[data-time="night"] .w-ice-roof { opacity: 0.3; }
+  .w-label { font: 700 12px var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; }
+  .w-tag { font: 700 8.5px var(--font-display); letter-spacing: 0.06em; }
+}
+
+/* Idle movement: one rule, the keyframe and its numbers set on each element. */
+.app .world .lp {
+  animation: var(--k) var(--d, 4s) var(--e, ease-in-out) var(--dl, 0s) infinite var(--dir, alternate) both;
+}
+.app .world .w-once { animation: var(--k) var(--d, 1s) ease-out both; }
+.app .world .fb { transform-box: fill-box; transform-origin: center; }
+.app .world .snow { opacity: var(--w-snow); }
+
+@keyframes w-drift { from { translate: var(--x0, 0px) var(--y0, 0px); } to { translate: var(--x1, 0px) var(--y1, 0px); } }
+@keyframes w-fade { from { opacity: var(--o0, 0.3); } to { opacity: var(--o1, 1); } }
+@keyframes w-turn { from { rotate: var(--r0, 0deg); } to { rotate: var(--r1, 0deg); } }
+@keyframes w-bob { from { rotate: var(--r0, 0deg); translate: 0 0; } to { rotate: var(--r1, 0deg); translate: 0 var(--y1, 0px); } }
+@keyframes w-flap { from { scale: 1 1; } to { scale: 1 0.55; } }
+@keyframes w-breathe { from { scale: 1 1; } to { scale: 1 1.08; } }
+@keyframes w-flag { from { scale: 1 1; } to { scale: 0.7 1; } }
+@keyframes w-skew { from { transform: skewX(-4deg); } to { transform: skewX(4deg); } }
+@keyframes w-sweep { from { scale: var(--sx0, 1) 1; } to { scale: var(--sx1, -1) 1; } }
+@keyframes w-sweep-once { 0% { opacity: 0; rotate: -24deg; } 30% { opacity: 1; } 100% { opacity: 0; rotate: 24deg; } }
+@keyframes w-fall {
+  0% { translate: 0 0; opacity: 0; }
+  20%, 80% { opacity: var(--w-snow); }
+  100% { translate: 0 60px; opacity: 0; }
+}
+@keyframes w-puff { from { translate: 0 0; scale: 0.6; opacity: 0.5; } to { translate: 10px -46px; scale: 1.8; opacity: 0; } }
+@keyframes w-drip { from { translate: 0 0; opacity: 1; } to { translate: 0 10px; opacity: 0; } }
+@keyframes w-wash { from { translate: 0 0; opacity: var(--o0, 0.55); } to { translate: 0 var(--y1, 12px); opacity: var(--o1, 0.12); } }
+@keyframes w-ripple { from { scale: 0.4; opacity: 0.7; } to { scale: 2.2; opacity: 0; } }
+@keyframes w-rise { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 0.6; } 100% { translate: 0 -320px; opacity: 0; } }
+@keyframes w-pulse { from { scale: 1; } to { scale: 1.3; } }
+@keyframes w-washin { from { translate: 156px -144px; rotate: 54deg; opacity: 0.4; } }
+@keyframes w-enter { from { translate: 0 420px; opacity: 0; } }
+@keyframes w-back {
+  0% { translate: calc(74px - var(--x)) calc(286px - var(--y)); scale: 0.6; rotate: -7deg; opacity: 1; }
+  45% { translate: calc(210px - var(--x)) calc(210px - var(--y)); scale: 0.5; rotate: 18deg; opacity: 1; }
+  100% { translate: calc(242px - var(--x)) calc(410px - var(--y)); scale: 0.35; rotate: 46deg; opacity: 0; }
+}
+@keyframes w-fadein { from { opacity: 0; } }
+
+.app .world {
+  .w-ring { transform-box: fill-box; transform-origin: center; }
+  .w-next circle { transform-box: fill-box; transform-origin: center; animation: w-pulse 1.2s ease-in-out infinite alternate; }
+
+  /* The stage: one place's worth, fitted to the window; the layer holds every place and slides under it. */
+  .w-stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; overflow: hidden; contain: layout paint; }
+  .w-layer { position: absolute; left: 0; top: 0; width: 1170px; height: 1688px; will-change: transform; }
+  .w-panel { position: absolute; width: 390px; height: 844px; overflow: hidden; }
+  .w-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .w-tint { position: absolute; inset: 0; background: var(--w-abyss); opacity: 0; pointer-events: none; }
+  .w-fog { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+  .w-fog svg, .w-diver { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .w-diver { opacity: 0; pointer-events: none; }
+  .w-diver-glow { opacity: calc(0.18 + var(--w-glow) * 0.22); filter: blur(10px); }
+
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  /* Signs on the Port's buildings: each opens the setting it names. */
+  .w-sign {
+    position: absolute; width: 128px; min-height: 60px; display: grid; gap: 1px; align-content: start; text-align: left;
+    padding: 6px 9px 7px; border: 0; border-radius: 4px; background: var(--w-board); color: var(--w-signtext);
+    box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
+    transition: translate 60ms ease-out, box-shadow 60ms ease-out;
+  }
+  .w-sign::before, .w-sign::after { content: ""; position: absolute; top: -12px; width: 1px; height: 12px; background: var(--w-ink); }
+  .w-sign::before { left: 22px; } .w-sign::after { right: 22px; }
+  .w-sign:active { translate: 0 3px; box-shadow: 0 1px 0 color-mix(in oklch, var(--w-ink) 45%, transparent); }
+  .w-sign-name { font: 800 12px/1.2 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--w-signsoft); }
+  .w-sign-holds { font: 600 12.5px/1.25 var(--font-body); }
+  .w-sign-status { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.3; color: var(--w-signstatus); }
+  .w-sign-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
+
+  /* Floats on your line. --x and --y are the slot, so a fate can be worked out from it. */
+  .w-float {
+    position: absolute; left: var(--x); top: var(--y); transform-origin: 0 0;
+    transition: translate 1.1s var(--w-ease), scale 1.1s var(--w-ease), rotate 1.1s var(--w-ease), opacity 0.9s ease-out;
+    animation: w-enter 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    animation-delay: calc(0.15s + var(--order, 0) * 0.18s);
+  }
+  .w-float[data-fate="deck"] { translate: calc(74px - var(--x)) calc(286px - var(--y)); scale: 0.6; rotate: -7deg; }
+  .w-float[data-fate="hold"] { translate: calc(28px - var(--x)) calc(300px - var(--y)); scale: 0.12; rotate: -12deg; opacity: 0; transition-duration: 0.9s; }
+  .w-float[data-fate="back"] { animation: w-back 1.5s ease-in-out forwards; }
+  .w-float-card {
+    position: relative; width: 100%; display: grid; gap: 2px; text-align: left; padding: 11px 12px 9px; border: 0; border-radius: 7px;
+    background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 50%, transparent);
+    animation: w-bob 3.6s ease-in-out infinite alternate; --y1: 3px;
+  }
+  .w-float[data-side="L"] .w-float-card { padding-right: 22px; }
+  .w-float[data-side="R"] .w-float-card { padding-left: 22px; }
+  .w-float-card:disabled { cursor: default; }
+  .w-eye { position: absolute; top: 5px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--w-ink); }
+  .w-float[data-side="L"] .w-eye { right: 9px; }
+  .w-float[data-side="R"] .w-eye { left: 9px; }
+  .w-float-role { font: 600 13.5px/1.2 var(--font-display); min-height: 32px; }
+  .w-float-org { font-size: 11.5px; line-height: 1.3; color: var(--w-textsoft); }
+  .w-float-score { font: 800 22px/1 var(--font-display); color: var(--accent-text); margin-top: 3px; }
+  .w-below { position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--w-hudlight); opacity: 0.72; }
+
+  /* The Shallows: cards just under your line, and the stone under each. */
+  .w-near {
+    position: absolute; display: grid; gap: 2px; padding: 10px 12px 9px; border-radius: 7px;
+    background: var(--w-paper); color: var(--w-text); opacity: 0.94;
+  }
+  .w-near-score { font: 800 20px/1 var(--font-display); color: var(--w-textsoft); margin-top: 3px; }
+  .w-stone { position: absolute; width: 88px; height: 60px; border: 0; padding: 0; background: transparent; border-radius: 30px; }
+
+  /* The Shore's bottle. */
+  .w-bottle { position: absolute; width: 90px; height: 80px; border: 0; padding: 0; background: transparent; }
+  .w-bottle svg { width: 100%; height: 100%; animation: w-washin 3.6s ease-out both; }
+
+  /* The HUD sits over the fitted stage in screen pixels, so its words keep their size. */
+  .w-hud { position: absolute; pointer-events: none; color: var(--w-hud); }
+  .w-hud[data-dark] { color: var(--w-hudlight); }
+  .w-hud > * { pointer-events: auto; }
+  .w-head { position: absolute; left: calc(20px * var(--s)); top: calc(44px * var(--s)); right: calc(92px * var(--s)); pointer-events: none; }
+  .w-place { font: 800 13px var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--w-hudsoft); }
+  .w-hud[data-dark] .w-place, .w-hud[data-dark] .w-sub { color: var(--w-hudlightsoft); }
+  .w-title { font: 700 19px/1.2 var(--font-display); margin-top: 4px; letter-spacing: -0.01em; }
+  .w-sub { font-size: 14px; line-height: 1.35; margin-top: 2px; color: var(--w-hudsoft); }
+  .w-corner {
+    position: absolute; top: calc(40px * var(--s)); right: calc(16px * var(--s)); width: 60px; height: 60px; padding: 0; border: 0;
+    background: transparent; rotate: -4deg; transition: rotate 320ms var(--spring);
+  }
+  .w-corner:active { rotate: 0deg; }
+  .w-corner svg { width: 100%; height: 100%; display: block; }
+  .w-hint {
+    position: absolute; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; white-space: nowrap;
+    font: 700 14px var(--font-body); color: var(--w-text); background: var(--w-veillight);
+  }
+  .w-hint.light { color: var(--w-hudlight); background: var(--w-veil); }
+  .w-pill {
+    position: absolute; left: 50%; top: calc(150px * var(--s)); translate: -50% 0; padding: 10px 16px; border-radius: 22px;
+    font-size: 14px; white-space: nowrap; color: var(--w-text); background: var(--w-veillight); pointer-events: none;
+    animation: w-fadein 600ms ease-out 900ms both;
+  }
+}
+
+/* The logbook: the world's sheets, leather with a paper page. */
+.app dialog.sheet.logbook {
+  background: var(--w-leather); padding: 0 8px; outline: 1px dashed var(--w-stitch); outline-offset: -5px;
+  .grab { padding-top: 0.5rem; }
+  .sheet-body {
+    border-radius: 6px 6px 0 0; padding-top: 1.25rem; color: var(--w-text);
+    background: var(--w-paper) repeating-linear-gradient(transparent 0 23px, color-mix(in oklch, var(--w-pencil) 18%, transparent) 23px 24px);
+  }
+  .sheet-kicker { color: var(--w-textsoft); }
+  h2 { font: 700 1.5rem/1.15 var(--font-display); letter-spacing: -0.02em; }
+}
+.app dialog.sheet.logbook {
+  .w-log-sub { color: var(--w-textsoft); margin-top: 0.5rem; line-height: 1.4; }
+  .w-log-h { font: 700 1.0625rem/1.2 var(--font-body); margin-top: 1.25rem; }
+  .w-log-score { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+  .w-log-num { font: 800 2.25rem/1 var(--font-display); color: var(--accent-text); }
+  .w-log-bar { flex: 1; height: 8px; border-radius: 4px; background: color-mix(in oklch, var(--w-pencil) 25%, transparent); overflow: hidden; }
+  .w-log-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .w-log-of { color: var(--w-textsoft); font-size: 0.9375rem; }
+  .w-log-rows { list-style: none; margin-top: 0.5rem; display: grid; gap: 0.4rem; }
+  .w-log-row { display: flex; align-items: center; gap: 0.6rem; }
+  .w-log-mark { width: 12px; height: 12px; border-radius: 50%; background: var(--w-yes); flex: none; }
+  .w-log-row.gap .w-log-mark { background: transparent; border: 2px dashed var(--w-gap); }
+  .w-log-note { color: var(--w-textsoft); }
+  .w-log-quote { margin-top: 1rem; padding-left: 0.75rem; border-left: 3px solid var(--w-pencil); font-style: italic; line-height: 1.45; }
+  .w-log-links { display: grid; gap: 0.6rem; margin-top: 0.75rem; }
+
+  /* The chart: the nine places on a cross. */
+  .w-map {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 1rem; padding: 10px; border-radius: 6px;
+    background: var(--w-chart);
+  }
+  .w-map-place {
+    grid-column: var(--col); grid-row: var(--row); min-height: 52px; padding: 4px; border-radius: 6px; border: 2px solid var(--w-pencil);
+    background: var(--w-paper); color: var(--w-text); font: 700 12px/1.15 var(--font-body); display: grid; place-content: center; gap: 2px;
+  }
+  .w-map-place:disabled { border-style: dashed; background: transparent; color: var(--w-pencil); cursor: default; }
+  .w-map-place[aria-current="location"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .w-map-fog { font-weight: 400; font-size: 10px; }
+  .w-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0.6rem; }
+  .w-chip {
+    min-height: 44px; padding: 0 14px; border-radius: 22px; border: 2px solid var(--w-pencil); background: var(--w-paper);
+    color: var(--w-text); font: 700 14px var(--font-body);
+  }
+  .w-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+}
+
+/* Reduced motion: the camera jumps (camera.ts), and nothing here moves on its own. */
+@media (prefers-reduced-motion: reduce) {
+  .app .world { transition-duration: 0s; }
+  .app .world :is(.lp, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-pill) { animation: none; transition: none; }
+  .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
+  .app .world :is(.w-sign, .w-corner) { transition: none; }
+  .app .world .w-sign:active { translate: none; }
+}

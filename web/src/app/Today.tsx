@@ -18,7 +18,7 @@ import { ScreenHead } from './Shell';
  * desktop, the manifest's `share_target`) or an iPhone Shortcut (docs/runbooks/add-a-job.md).
  * Read once, then taken off the address so a reload does not open it again.
  */
-function takeShared(): string | null {
+export function takeShared(): string | null {
   if (typeof window === 'undefined') return null;
   const q = new URLSearchParams(window.location.search);
   if (!['add', 'url', 'text', 'title'].some((k) => q.has(k))) return null;

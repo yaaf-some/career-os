@@ -1,0 +1,259 @@
+import type { Application, FactList, Job, JobFit, SourceList, StripItem, TemplateList, Usage } from '@/api/api';
+
+/**
+ * The world's geometry and what lives in it, worked out from the API's own data.
+ * Everything here is pure so it can be tested; nothing is shown that the API did not return.
+ *
+ * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
+ * the Shore and the Surface sit in a row; the Shallows sit under the Surface.
+ */
+export const W = 390;
+export const H = 844;
+export const CARD_W = 162;
+export const LINE_X = 196;
+export const WATER = 384;
+
+/** A job at or over this match floats at the Surface; under it, down to SHALLOW, it waits in the Shallows. */
+export const LINE = 65;
+export const SHALLOW = 50;
+
+export type Place = 'port' | 'shore' | 'surface' | 'shallows';
+export const STOPS: Record<Place, { x: number; y: number }> = {
+  port: { x: 0, y: 0 },
+  shore: { x: W, y: 0 },
+  surface: { x: 2 * W, y: 0 },
+  shallows: { x: 2 * W, y: H },
+};
+export const ROW = [0, W, 2 * W];
+export const ROW_NAMES: Place[] = ['port', 'shore', 'surface'];
+export const PLACE_NAMES: Record<Place, string> = { port: 'Port', shore: 'Shore', surface: 'Surface', shallows: 'Shallows' };
+
+export type Time = 'dawn' | 'day' | 'dusk' | 'night';
+export type Light = 'auto' | Time;
+export const LIGHT_KEY = 'career-os-world-light';
+
+/** The light that follows the owner's clock: dawn 5 to 8, day 8 to 17, dusk 17 to 20, night otherwise. */
+export function pickClock(hour: number): Time {
+  if (hour >= 5 && hour < 8) return 'dawn';
+  if (hour >= 8 && hour < 17) return 'day';
+  if (hour >= 17 && hour < 20) return 'dusk';
+  return 'night';
+}
+
+export function readLight(): Light {
+  try {
+    const v = localStorage.getItem(LIGHT_KEY);
+    return v === 'dawn' || v === 'day' || v === 'dusk' || v === 'night' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveLight(light: Light): void {
+  try {
+    if (light === 'auto') localStorage.removeItem(LIGHT_KEY);
+    else localStorage.setItem(LIGHT_KEY, light);
+  } catch {
+    // Storage can be off in private browsing; the light still changes for this visit.
+  }
+}
+
+export type Side = 'L' | 'R';
+export interface Slot {
+  x: number;
+  y: number;
+  side: Side;
+}
+/** Where the floats hang off your line at the Surface. */
+export const SLOTS: Slot[] = [
+  { x: 16, y: 430, side: 'L' },
+  { x: 212, y: 488, side: 'R' },
+  { x: 16, y: 566, side: 'L' },
+  { x: 212, y: 624, side: 'R' },
+];
+/** Where the jobs just under your line hang in the Shallows. */
+export const NEAR_SLOTS: Slot[] = [
+  { x: 16, y: 300, side: 'L' },
+  { x: 212, y: 372, side: 'R' },
+  { x: 16, y: 482, side: 'L' },
+  { x: 212, y: 554, side: 'R' },
+];
+
+const open = (j: Job) => j.triageStatus === 'pending_triage' && j.archivedAt === null && j.matchScore !== null;
+const byScore = (a: Job, b: Job) => (b.matchScore ?? 0) - (a.matchScore ?? 0) || a.title.localeCompare(b.title);
+
+/** The Surface: openings waiting on you at or over the line, best first. Four float; the rest drift below. */
+export function lineJobs(jobs: readonly Job[]): { floats: Job[]; below: number; total: number } {
+  const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) >= LINE).sort(byScore);
+  return { floats: all.slice(0, SLOTS.length), below: Math.max(0, all.length - SLOTS.length), total: all.length };
+}
+
+/** The Shallows: openings just under the line, best first, four at most. */
+export function shallowJobs(jobs: readonly Job[]): { near: Job[]; total: number } {
+  const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) >= SHALLOW && (j.matchScore ?? 0) < LINE).sort(byScore);
+  return { near: all.slice(0, NEAR_SLOTS.length), total: all.length };
+}
+
+/**
+ * The stone that holds a job under: the first must-have your facts miss, then the first
+ * must-have that is only a stretch, then the first nice-to-have you miss. Null when none.
+ */
+export function stoneOf(fit: JobFit | null | undefined): StripItem | null {
+  if (!fit) return null;
+  const strip = fit.strip.filter((s) => s.coverage !== 'unknown');
+  return (
+    strip.find((s) => s.level === 'must' && s.coverage === 'missing') ??
+    strip.find((s) => s.level === 'must' && s.coverage === 'stretch') ??
+    strip.find((s) => s.coverage === 'missing') ??
+    null
+  );
+}
+
+/** What your facts cover in a posting, and what they don't, for the logbook. */
+export function fitRows(fit: JobFit | null | undefined): { covered: StripItem[]; gaps: StripItem[] } {
+  if (!fit) return { covered: [], gaps: [] };
+  const strip = fit.strip.filter((s) => s.coverage !== 'unknown');
+  return {
+    covered: strip.filter((s) => s.coverage === 'covered'),
+    gaps: strip.filter((s) => s.coverage === 'missing' || (s.coverage === 'stretch' && s.level === 'must')),
+  };
+}
+
+/** In the hold: applications you chose to pursue and have not sent yet. */
+export function holdCount(entries: readonly Application[]): number {
+  return entries.filter((e) => e.stage === 'shortlisted').length;
+}
+
+export const STAGES = ['Sent', 'Replied', 'Call', 'Offer'] as const;
+const RANK: Record<Application['stage'], number> = { shortlisted: -1, closed: -1, applied: 0, recruiter: 1, interviewing: 2, offer: 3 };
+
+/**
+ * The stakes on the Shore: how many applications reached each step. Sent counts everything sent
+ * and still open, Replied what got a reply or further, Call what reached an interview, Offer offers.
+ */
+export function shoreCounts(entries: readonly Application[]): number[] {
+  return STAGES.map((_, i) => entries.filter((e) => RANK[e.stage] >= i).length);
+}
+
+/** How far the footprints run: the index of the furthest stake any application reached, or -1. */
+export function furthest(counts: readonly number[]): number {
+  let at = -1;
+  counts.forEach((n, i) => {
+    if (n > 0) at = i;
+  });
+  return at;
+}
+
+/** The bottle: the newest application you marked as replied, if any. */
+export function bottleOf(entries: readonly Application[]): Application | null {
+  const replied = entries.filter((e) => e.stage === 'recruiter');
+  if (replied.length === 0) return null;
+  return [...replied].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt))[0];
+}
+
+/** The day's AI allowance, as the share left from 0 to 1, from the Worker's own count. Null when not counted. */
+export function iceLeft(usage: Usage | undefined): number | null {
+  if (!usage) return null;
+  const m = usage.freePlan.find((p) => p.key.includes('neurons')) ?? usage.freePlan.find((p) => p.value !== null);
+  if (!m || m.value === null || m.limit <= 0) return null;
+  return Math.max(0, Math.min(1, 1 - m.value / m.limit));
+}
+
+/** How full each of the ice house's five blocks is, from the share left. */
+export function iceBlocks(left: number | null): number[] {
+  const l = left ?? 0;
+  return [0, 1, 2, 3, 4].map((k) => Math.max(0, Math.min(1, l * 5 - k)));
+}
+
+export interface Station {
+  id: 'boards' | 'lamp' | 'cv' | 'cover' | 'facts' | 'usage' | 'scan' | 'read';
+  name: string;
+  holds: string;
+  x: number;
+  y: number;
+}
+/** The Port: every building keeps one of your settings. */
+export const STATIONS: Station[] = [
+  { id: 'boards', name: 'Chart room', holds: 'Job boards', x: 96, y: 200 },
+  { id: 'lamp', name: 'Lamp room', holds: 'Accent colour', x: 236, y: 200 },
+  { id: 'cv', name: 'Sail loft', holds: 'Tailored CV', x: 18, y: 340 },
+  { id: 'cover', name: 'Writing desk', holds: 'Cover note', x: 236, y: 340 },
+  { id: 'facts', name: 'Tackle shed', holds: 'Your facts', x: 34, y: 472 },
+  { id: 'usage', name: 'Ice house', holds: 'Usage today', x: 244, y: 472 },
+  { id: 'scan', name: 'Net rack', holds: 'Find jobs', x: 22, y: 630 },
+  { id: 'read', name: 'Sorting table', holds: 'Read postings', x: 252, y: 630 },
+];
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+export interface PortData {
+  sources?: SourceList;
+  facts?: FactList;
+  templates?: TemplateList;
+  cvTemplates?: TemplateList;
+  usage?: Usage;
+  accentLabel: string;
+}
+
+/** The line under each sign, from what the API returned; a plain word while it loads. */
+export function stationStatus(id: Station['id'], d: PortData): string {
+  switch (id) {
+    case 'boards': {
+      if (!d.sources) return 'Loading';
+      const on = d.sources.sources.filter((s) => s.enabled).length;
+      return d.sources.sources.length === 0 ? 'None yet' : `${on} of ${d.sources.sources.length} on`;
+    }
+    case 'lamp':
+      return d.accentLabel;
+    case 'cv':
+      if (!d.cvTemplates) return 'Loading';
+      return d.cvTemplates.templates.length ? plural(d.cvTemplates.templates.length, 'template', 'templates') : 'No template yet';
+    case 'cover':
+      if (!d.templates) return 'Loading';
+      return d.templates.templates.length ? plural(d.templates.templates.length, 'template', 'templates') : 'No template yet';
+    case 'facts':
+      return d.facts ? `${d.facts.total} kept` : 'Loading';
+    case 'usage': {
+      if (!d.usage) return 'Loading';
+      const left = iceLeft(d.usage);
+      return left === null ? 'Not counted yet' : `${Math.round(left * 100)}% left today`;
+    }
+    case 'scan':
+      return 'Scan the boards';
+    case 'read':
+      return 'Read new ones';
+  }
+}
+
+export interface HeadInput {
+  lineTotal: number;
+  hold: number;
+  nearTotal: number;
+  sent: number;
+  replied: number;
+  bottle: Application | null;
+  bottleRead: boolean;
+  loading: boolean;
+}
+
+/** What the heading says at each place. Counts only, from the API. */
+export function headFor(place: Place, d: HeadInput): { title: string; sub: string } {
+  if (d.loading) return { title: 'Reading the water', sub: 'Your jobs are on their way' };
+  switch (place) {
+    case 'port':
+      return { title: 'Your gear', sub: 'Tap a building to see or change it' };
+    case 'shore':
+      if (d.bottle && !d.bottleRead) return { title: 'A bottle washed in', sub: 'Tap it to see who wrote back' };
+      if (d.sent === 0) return { title: 'Nothing sent yet', sub: 'Footprints start when you send one' };
+      return { title: `${d.sent} sent, ${d.replied} replied`, sub: 'The stakes count how far each one got' };
+    case 'surface':
+      if (d.lineTotal === 0) return { title: 'Nothing on your line', sub: d.hold ? `${d.hold} in the hold` : 'New jobs float up as they are read' };
+      return {
+        title: `${d.lineTotal} on your line`,
+        sub: d.hold ? `${d.hold} in the hold · tap a float to reel it in` : 'Tap a float to reel it in',
+      };
+    case 'shallows':
+      if (d.nearTotal === 0) return { title: 'Nothing just under your line', sub: `Jobs matching ${SHALLOW} to ${LINE - 1} wait here` };
+      return { title: `${d.nearTotal} just under your line`, sub: 'Tap a stone to see what holds it' };
+  }
+}

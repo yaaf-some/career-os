@@ -49,7 +49,7 @@ const FACT_LIST: FactList = {
 
 /** Opens the You sheet, then the cover-note page from its section. */
 const openCover = async (data: Parameters<typeof openApp>[1] = {}) => {
-  const spies = await openApp('/', data);
+  const spies = await openApp('/today', data);
   fireEvent.click(await screen.findByRole('button', { name: 'You' }));
   await screen.findByRole('dialog', { name: 'You' });
   fireEvent.click(screen.getByRole('button', { name: 'Edit cover note' }));

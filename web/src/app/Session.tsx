@@ -156,7 +156,7 @@ export function SessionPage() {
         <div className="dock">
           {errorLine}
           {undoBar}
-          <Link to="/" className="btn go wide">
+          <Link to="/today" className="btn go wide">
             Back to today
           </Link>
         </div>
@@ -281,7 +281,7 @@ function TopBar({ total, pos, done = false }: { total: number; pos: number; done
   return (
     <div className="bar-top">
       {!done && (
-        <Link to="/" className="link">
+        <Link to="/today" className="link">
           Done for now
         </Link>
       )}

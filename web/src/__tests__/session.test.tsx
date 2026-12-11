@@ -28,7 +28,7 @@ const title = () => screen.findByRole('heading', { level: 1 });
 
 describe('starting', () => {
   it('Today offers Start with the time it takes, and it opens the session', async () => {
-    await openApp('/', { today: TWO_OPENINGS });
+    await openApp('/today', { today: TWO_OPENINGS });
     const start = await screen.findByRole('link', { name: /Start/ });
     expect(start.textContent).toBe('Start about a minute');
     fireEvent.click(start);
@@ -37,7 +37,7 @@ describe('starting', () => {
   });
 
   it('Today has no Start when nothing waits', async () => {
-    await openApp('/');
+    await openApp('/today');
     await screen.findByText('Nothing needs you today. Tomorrow starts fresh.');
     expect(screen.queryByRole('link', { name: /Start/ })).toBeNull();
   });

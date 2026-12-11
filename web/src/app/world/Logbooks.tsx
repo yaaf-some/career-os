@@ -1,0 +1,211 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api, useFit, WRITE_KEYS, type Application, type Job, type StripItem } from '@/api/api';
+import { CoverNotePage } from '../CoverNoteSettings';
+import { CvSettingsPage } from '../CvSettings';
+import { Sheet } from '../Sheet';
+import { FactsPage } from '../YouFacts';
+import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
+import { STATIONS, fitRows, type Station } from './world';
+
+const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
+
+/** A building's logbook: the setting it keeps, as the You sheet shows it. */
+export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose: () => void }) {
+  const station = STATIONS.find((s) => s.id === id);
+  return (
+    <Sheet open={station !== undefined && id !== 'lamp'} onClose={onClose} title={station?.name ?? ''} kicker={station?.holds} variant="logbook">
+      {id === 'boards' && <Boards />}
+      {id === 'cv' && <CvSettingsPage onBack={onClose} />}
+      {id === 'cover' && <CoverNotePage onBack={onClose} />}
+      {id === 'facts' && <FactsPage onBack={onClose} />}
+      {id === 'usage' && <UsageToday />}
+      {id === 'scan' && <ScanNow />}
+      {id === 'read' && <Extraction />}
+    </Sheet>
+  );
+}
+
+function Row({ item, gap }: { item: StripItem; gap?: boolean }) {
+  return (
+    <li className={gap ? 'w-log-row gap' : 'w-log-row'}>
+      <span className="w-log-mark" aria-hidden="true" />
+      <span>
+        {item.skill}
+        {gap && <span className="w-log-note">{item.coverage === 'stretch' ? ' · a stretch' : ' · not in your facts'}</span>}
+      </span>
+    </li>
+  );
+}
+
+/**
+ * The opening you reeled in: what your facts cover and what they miss, then your choice.
+ * Into the hold shortlists it; throwing it back skips it. Closing without a choice lets it float again.
+ */
+export function CatchLog({
+  job,
+  onDecided,
+  onClose,
+  onRead,
+}: {
+  job: Job | null;
+  onDecided: (job: Job, fate: 'hold' | 'back') => void;
+  onClose: () => void;
+  onRead: (job: Job) => void;
+}) {
+  const client = useQueryClient();
+  const fit = useFit(job?.id ?? null);
+  const rows = fitRows(fit.data);
+  const [error, setError] = useState<string | null>(null);
+  const decide = useMutation({
+    mutationFn: ({ j, action }: { j: Job; action: 'shortlist' | 'skip' }) => api.triage(j.id, action),
+    onMutate: () => setError(null),
+    onSuccess: (_d, { j, action }) => {
+      onDecided(j, action === 'shortlist' ? 'hold' : 'back');
+      for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
+    },
+    onError: (err) => setError(messageOf(err, 'That did not save. Try again.')),
+  });
+
+  const score = job?.matchScore ?? 0;
+  return (
+    <Sheet open={job !== null} onClose={onClose} title={job?.title ?? ''} kicker="On your deck" variant="logbook">
+      {job && (
+        <>
+          <p className="w-log-sub">{place(job)}</p>
+          <div className="w-log-score">
+            <span className="w-log-num">{score}</span>
+            <span className="w-log-bar" aria-hidden="true">
+              <span style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
+            </span>
+            <span className="w-log-of">match</span>
+          </div>
+          {fit.isPending && <p className="w-log-sub">Reading what your facts cover.</p>}
+          {rows.covered.length > 0 && (
+            <>
+              <h3 className="w-log-h">Your facts cover</h3>
+              <ul className="w-log-rows">
+                {rows.covered.map((r) => (
+                  <Row key={r.skill} item={r} />
+                ))}
+              </ul>
+            </>
+          )}
+          {rows.gaps.length > 0 && (
+            <>
+              <h3 className="w-log-h">Still open</h3>
+              <ul className="w-log-rows">
+                {rows.gaps.map((r) => (
+                  <Row key={r.skill} item={r} gap />
+                ))}
+              </ul>
+            </>
+          )}
+          {error && (
+            <p className="err" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="sheet-acts">
+            <button type="button" className="btn go act" disabled={decide.isPending} onClick={() => decide.mutate({ j: job, action: 'shortlist' })}>
+              Into the hold
+            </button>
+            <button type="button" className="btn" disabled={decide.isPending} onClick={() => decide.mutate({ j: job, action: 'skip' })}>
+              Throw it back
+            </button>
+            <button type="button" className="btn wide" onClick={() => onRead(job)}>
+              Read the posting
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** The stone under an opening in the Shallows: the requirement that holds it under your line. */
+export function StoneLog({
+  stone,
+  onFacts,
+  onClose,
+}: {
+  stone: { job: Job; item: StripItem | null } | null;
+  onFacts: () => void;
+  onClose: () => void;
+}) {
+  const item = stone?.item ?? null;
+  return (
+    <Sheet
+      open={stone !== null}
+      onClose={onClose}
+      title={item ? `${item.skill} holds it under` : 'Nothing found holding it'}
+      kicker="A stone on your line"
+      variant="logbook"
+    >
+      {stone && (
+        <>
+          <p className="w-log-sub">
+            {stone.job.title} · {place(stone.job)} · {stone.job.matchScore}
+          </p>
+          {item ? (
+            <>
+              {item.quote && <blockquote className="w-log-quote">{item.quote}</blockquote>}
+              <p className="w-log-sub">
+                {item.level === 'must' ? 'The posting asks for it' : 'The posting would like it'}, and
+                {item.coverage === 'stretch' ? ' your facts only stretch to it.' : ' your facts do not show it yet.'} If you have it, add it to your facts.
+              </p>
+            </>
+          ) : (
+            <p className="w-log-sub">The posting's requirements did not show one gap that holds it under.</p>
+          )}
+          <div className="sheet-acts">
+            <button type="button" className="btn go act" onClick={onFacts}>
+              Open your facts
+            </button>
+            <button type="button" className="btn" onClick={onClose}>
+              Leave it for now
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** The bottle: an application you marked as replied. It says only what you marked. */
+export function LetterLog({
+  app,
+  open,
+  job,
+  onOpen,
+  onClose,
+}: {
+  app: Application | null;
+  open: boolean;
+  job: Job | null;
+  onOpen: (job: Job) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet open={open && app !== null} onClose={onClose} title={app ? `${app.company} wrote back` : ''} kicker="A bottle washed in" variant="logbook">
+      {app && (
+        <>
+          <p className="w-log-sub">
+            You marked that {app.company} replied about {app.title}.
+          </p>
+          <div className="sheet-acts">
+            {job && (
+              <button type="button" className="btn go act" onClick={() => onOpen(job)}>
+                Open it
+              </button>
+            )}
+            <button type="button" className="btn" onClick={onClose}>
+              Roll it up
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
