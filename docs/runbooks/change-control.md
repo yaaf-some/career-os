@@ -21,6 +21,12 @@ Four layers enforce it, and none of them depends on an agent behaving (the agent
 3. **production-approval.** Release works out the tier of what it ships (outside `infra/`, which already waits in `infra-apply`). A high release, and every manual run of Release or Deploy, waits for the owner in the `production-approval` environment. That job checks that the environment really has a required reviewer and refuses to deploy if not, because GitHub creates a named environment with no protection on first use.
 4. **CODEOWNERS** lists the high paths on their own, so GitHub asks the owner to review them.
 
+### Agent briefs
+
+Work for an agent starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/agent-brief.yml`): the goal, what done means, the expected risk tier, and what is out of bounds. Add the `agent-ready` label when an agent may pick it up. The agent links the brief in its PR (`Brief: #n`) and fills the template's "Made by" lines with the agent, model and session, so the history shows which changes an agent made and with what.
+
+Risk Gate compares the PR's tier with the brief's expected risk. A PR riskier than its brief gets the `risk:above-brief` label and a warning: the work reached further than you planned, so read the high-risk paths it lists. It does not change the gate; the tier alone does.
+
 ## Setup (owner, once)
 
 Preconditions: you are signed in to GitHub as the repository owner, in a terminal with `gh`.
@@ -31,7 +37,7 @@ Preconditions: you are signed in to GitHub as the repository owner, in a termina
    ```
    If a ruleset or branch protection for `main` already exists, compare it first (`gh api repos/{owner}/{repo}/rulesets`) and keep whichever rule is stricter.
 2. Give the approval environment a required reviewer: you. In the browser: Settings → Environments → `production-approval` (if a Release run already ran, GitHub created it empty on first use, so open that one; otherwise New environment) → tick Required reviewers, add yourself → leave "Prevent self-review" off (you are the only reviewer) → **Save protection rules** (nothing applies until you press it) → Deployment branches: Selected, `main`. The environments list should then show "1 protection rule" under it. It holds no secrets. If Release still fails with "production-approval has no required reviewer", the rule was not saved.
-3. Create the three labels once, so the first PR does not create them with default colours: `risk:low`, `risk:medium`, `risk:high`.
+3. Create the labels once, so the first PR does not create them with default colours: `risk:low`, `risk:medium`, `risk:high`, `risk:above-brief`, `agent-brief`, `agent-ready`.
 
 **Verify:** open a PR that touches only `docs/`: Risk Gate passes with `risk:low`. Open one that touches `worker/src/csrf.ts`: Risk Gate fails with "waiting for … to approve". Run Deploy by hand: it stops at "Owner approval" until you approve.
 
@@ -39,7 +45,7 @@ Preconditions: you are signed in to GitHub as the repository owner, in a termina
 
 ## Approving a high-risk PR
 
-Read the "High-risk paths in this PR" list in the Risk Gate summary, review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. A push after your approval needs a new approval (the check compares the approved commit with the PR's head).
+Read the "High-risk paths in this PR" list in the Risk Gate summary, and the reviewer agent's review if it is turned on ([reviewer-agent.md](reviewer-agent.md); a second opinion that never counts as an approval), review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. A push after your approval needs a new approval (the check compares the approved commit with the PR's head).
 
 ### Owner-authored high-risk PRs
 
