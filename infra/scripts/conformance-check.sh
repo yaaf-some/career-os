@@ -61,4 +61,12 @@ check "Rate-limit rule is present, enabled and blocking" \
 check "Unauthenticated request is refused (3xx or 4xx)" '.probe.code | tostring | test("^[34][0-9][0-9]$")'
 check "HSTS header is served"                 '.probe.hsts_header_present == true'
 
+# The app is built to cost nothing: on the free plan, a day past an allowance is refused, not billed.
+# A paid Workers plan would turn the same overrun into a charge (docs/runbooks/free-plan.md).
+if [ "$(jq -r '.plan.readable == true' <<< "$bundle" 2> /dev/null || echo false)" = "true" ]; then
+  check "Account is on the Workers free plan" '.plan.workers_paid == false'
+else
+  echo "WARN Plan not checked: the read-only token cannot read the account's subscriptions (Billing Read)"
+fi
+
 exit "$fail"

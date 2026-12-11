@@ -6,6 +6,13 @@ const mocks = vi.hoisted(() => ({
   runExtraction: vi.fn(),
   runScoring: vi.fn(),
   runMailTick: vi.fn(),
+  readFreePlan: vi.fn(),
+  refreshAccountUsage: vi.fn(),
+}));
+vi.mock('../src/usage/freePlan', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/usage/freePlan')>()),
+  readFreePlan: mocks.readFreePlan,
+  refreshAccountUsage: mocks.refreshAccountUsage,
 }));
 vi.mock('../src/scoring/run', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/scoring/run')>()),
@@ -46,7 +53,39 @@ describe('the scheduled export', () => {
     mocks.runDiscoveryTick.mockReset().mockResolvedValue(null);
     mocks.runExtraction.mockReset().mockResolvedValue({ processed: 0 });
     mocks.runScoring.mockReset().mockResolvedValue({ scored: 0 });
+    mocks.readFreePlan.mockReset().mockResolvedValue([]);
+    mocks.refreshAccountUsage.mockReset().mockResolvedValue(false);
     vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  const rowsWritten = (value: number) => [
+    { key: 'd1_rows_written', label: 'Database rows written', limit: 100_000, value, source: 'account', percent: Math.floor(value / 1000) },
+  ];
+
+  it('past 80% of a free-plan allowance, the scans, extraction and scoring wait; the log names only the metric', async () => {
+    mocks.readFreePlan.mockResolvedValue(rowsWritten(85_000));
+    const { settled } = await fire(FREQUENT_CRON);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(mocks.refreshAccountUsage).toHaveBeenCalledWith(expect.anything(), '2026-12-10');
+    expect(mocks.runDiscoveryTick).not.toHaveBeenCalled();
+    expect(mocks.runExtraction).not.toHaveBeenCalled();
+    expect(mocks.runScoring).not.toHaveBeenCalled();
+    const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(logged).toEqual([JSON.stringify({ event: 'background_paused', for: ['d1_rows_written'] })]);
+  });
+
+  it('below 80% the work runs as usual', async () => {
+    mocks.readFreePlan.mockResolvedValue(rowsWritten(79_999));
+    await fire(FREQUENT_CRON);
+    expect(mocks.runDiscoveryTick).toHaveBeenCalledTimes(1);
+    expect(mocks.runExtraction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a meter that cannot be read lets the work run', async () => {
+    mocks.readFreePlan.mockRejectedValue(new Error('d1 down'));
+    await fire(FREQUENT_CRON);
+    expect(mocks.runDiscoveryTick).toHaveBeenCalledTimes(1);
+    expect(mocks.runExtraction).toHaveBeenCalledTimes(1);
   });
 
   it('on the frequent cron runs the discovery tick and extraction, with a small limit', async () => {
