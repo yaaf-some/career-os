@@ -1,19 +1,27 @@
-import { Cloud, Defs, FogBand, Gulls, lp, Stars, useSvgIds } from './art';
-import { type Tide, W } from './world';
+import type { CSSProperties } from 'react';
+import { Cloud, Defs, FogBand, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
+import { type Tide, type ViewportFit, W } from './scene';
 
-/** Where the sea starts at the bottom of the Sky: the Surface is one screen down. */
-const SEA = 792;
 /** The almanac's bars: their full height, and the gap from one week to the next. */
 const BH = 96;
 const STEP = 39;
 
 /** The tide almanac: one bar a week, this week in amber, and the dashed line of a usual week. */
-function Almanac({ tide }: { tide: Tide }) {
+function Almanac({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
   const max = Math.max(...tide.weeks, tide.usual ?? 0, 1) * 1.15;
   const now = tide.weeks[tide.weeks.length - 1];
   const usualY = tide.usual === null ? null : BH - (tide.usual / max) * BH;
   return (
-    <div className="w-tide">
+    <div
+      className="w-tide"
+      style={
+        {
+          left: fit.colOx + 16,
+          width: fit.colW - 32,
+          '--tide-top': `${Math.round(138 * fit.sy)}px`,
+        } as CSSProperties
+      }
+    >
       <span className="w-tide-kicker">Tide almanac · new postings</span>
       <svg
         viewBox={`0 0 318 ${BH + 30}`}
@@ -58,13 +66,21 @@ function Almanac({ tide }: { tide: Tide }) {
 }
 
 /** The Sky: the market's weather over your sea, and the mist of postings not read yet. */
-export function Sky({ tide }: { tide: Tide }) {
+export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
   const { id, url } = useSvgIds();
+  const box = svgBox(fit);
+  const bottomY = box.y0 + box.fullH;
   return (
     <>
-      <svg viewBox={`0 0 ${W} 844`} className="w-art" aria-hidden="true">
+      <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect width={W} height={SEA + 2} fill={url('sky')} />
+        <defs>
+          <linearGradient id={`${id}-skyseam`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="c-skylow" stopOpacity="0" />
+            <stop offset="1" className="c-sky" stopOpacity="0.92" />
+          </linearGradient>
+        </defs>
+        <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('sky')} />
 
         <g data-par="0.3" data-px={2 * W}>
           <Stars
@@ -123,10 +139,9 @@ export function Sky({ tide }: { tide: Tide }) {
         <FogBand id={id} y={700} rx={300} op={0.6} drift={-24} dur={42} ry={26} />
         <FogBand id={id} y={760} rx={300} op={0.7} drift={18} dur={30} ry={22} />
 
-        {/* The sea, and your boat's masthead pennant coming up from the Surface. */}
-        <rect y={SEA} width={W} height={844 - SEA} fill={url('water')} />
-        <rect y={SEA - 1} width={W} height={2} className="f-skylow" opacity={0.5} />
-        <line x1={62} y1={844} x2={62} y2={746} className="s-ink" strokeWidth={3} />
+        {/* Soft lower sky-haze melting smoothly into the Surface sky, plus your boat's masthead pennant. */}
+        <rect x={box.x0} y={764} width={box.fullW} height={bottomY - 764} fill={url('skyseam')} />
+        <line x1={62} y1={bottomY} x2={62} y2={746} className="s-ink" strokeWidth={3} />
         <path
           d="M63 748 L90 754 L63 760 Z"
           className="f-lamp lp"
@@ -135,8 +150,8 @@ export function Sky({ tide }: { tide: Tide }) {
         <circle cx={62} cy={742} r={16} fill={url('glow')} className="lit-only" opacity={0.7} />
       </svg>
 
-      <Almanac tide={tide} />
-      <div className="w-mist">
+      <Almanac fit={fit} tide={tide} />
+      <div className="w-mist" style={{ top: Math.round(584 * fit.sy) }}>
         <p className="w-mist-count">{tide.mist === 0 ? 'Clear skies' : `${tide.mist} in the mist`}</p>
         <p className="w-mist-line">
           {tide.mist === 0

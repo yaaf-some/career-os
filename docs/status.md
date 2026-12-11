@@ -11,7 +11,7 @@ Active architectural overhaul roadmap: [Master Overhaul Plan](../.agents/runs/20
 - **Not built:** Profile editor, outbound mail, calendar (`404` JSON).
 - **Active Overhaul Waves (`2026-12-11`):**
   1. **Wave 1 (`pr_open`, PR #371):** ICM `CONTEXT.md` progressive-disclosure restructure under `apps/`, fat-trimming, `AGENTS.md` compaction, `ADR-037`–`039`. `CI Gate` green; awaiting owner `Risk Gate` approval.
-  2. **Wave 2 (`in_progress`):** `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin` unified local dev, DRY GitHub composite actions, path-filtered cached CI.
-  3. **Wave 3 (pending):** WaterLine full-bleed iPhone width, `motion/react` `LazyMotion` 60/120Hz springs, 0-blur GPU rendering, continuous living-world horizon, real-motion WebKit E2E.
+  2. **Wave 2 (`pr_open`, PR #372):** `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin` unified local dev, DRY GitHub composite actions, path-filtered cached CI. `CI Gate` green.
+  3. **Wave 3 (`in_progress`):** WaterLine full-bleed iPhone width, `motion/react` `LazyMotion` 60/120Hz critically-damped springs, 0-blur GPU rendering, neighbor culling, continuous living-world horizon, and real-motion WebKit E2E.
   4. **Wave 4 (pending):** Hono RPC (`hc<AppType>`) + isolated `[previews]` Worker PR Previews behind Access.
   5. **Wave 5 (pending):** Cloudflare Secrets Store + `apps/sts` OIDC Security Token Service Worker (removing static CF/R2/runtime secrets from GitHub).

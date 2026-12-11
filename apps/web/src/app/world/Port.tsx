@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Cat, Defs, FogBand, Gulls, glow, Lantern, lp, Stars, useSvgIds, Window } from './art';
-import { STATIONS, type Station, W } from './world';
+import { Cat, Defs, FogBand, Gulls, glow, Lantern, lp, Stars, svgBox, useSvgIds, Window } from './art';
+import { STATIONS, type Station, type ViewportFit } from './scene';
 
 const ICE = [
   [350, 457],
@@ -17,6 +17,7 @@ const RIPPLES = [
 ];
 
 interface PortProps {
+  fit: ViewportFit;
   /** The line under each sign. */
   status: (id: Station['id']) => string;
   /** How full each ice block is, 0 to 1. */
@@ -29,13 +30,23 @@ interface PortProps {
 }
 
 /** The Port: your settings, one building each, with a sign to open it. */
-export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
+export function Port({ fit, status, ice, sail, sweep, onStation }: PortProps) {
   const { id, url } = useSvgIds();
+  const box = svgBox(fit);
+  const rightX = box.x0 + box.fullW;
+  const bottomY = box.y0 + box.fullH;
+  const pilingStart = Math.floor(box.x0 / 48) * 48 + 16;
+  const pilings = Array.from(
+    { length: Math.ceil((rightX - pilingStart) / 48) + 1 },
+    (_, k) => pilingStart + k * 48,
+  );
+  const signW = Math.min(132, Math.floor((fit.colW - 44) / 2));
+
   return (
     <>
-      <svg viewBox={`0 0 ${W} 844`} className="w-art" aria-hidden="true">
+      <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect width={W} height={844} fill={url('sky')} />
+        <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('sky')} />
 
         <g data-par="0.45" data-px="0">
           <Stars
@@ -49,7 +60,7 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
             ]}
           />
           <path
-            d="M-240 222 L0 214 Q60 178 128 190 Q190 200 236 178 L390 168 L620 176 L620 844 L-240 844 Z"
+            d={`M${box.x0 - 160} 222 L0 214 Q60 178 128 190 Q190 200 236 178 L390 168 L${rightX + 160} 176 L${rightX + 160} ${bottomY} L${box.x0 - 160} ${bottomY} Z`}
             className="f-far"
             opacity={0.9}
           />
@@ -91,7 +102,11 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         <FogBand id={id} y={300} rx={240} op={0.32} drift={-20} dur={34} />
 
         {/* Terrace A: the chart room. */}
-        <path d="M0 218 Q70 206 130 214 Q170 220 206 214 L206 236 L0 236 Z" className="f-ink" opacity={0.3} />
+        <path
+          d={`M${box.x0} 218 L0 218 Q70 206 130 214 Q170 220 206 214 L206 236 L${box.x0} 236 Z`}
+          className="f-ink"
+          opacity={0.3}
+        />
         <g className="f-ink" opacity={0.5}>
           <rect x={40} y={142} width={44} height={76} />
           <path d="M38 143 Q62 112 86 143 Z" />
@@ -106,7 +121,7 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
 
         {/* Terrace B: the sail loft and the writing desk. */}
         <path
-          d="M0 330 Q90 322 180 330 Q280 338 390 324 L390 360 L0 360 Z"
+          d={`M${box.x0} 330 L0 330 Q90 322 180 330 Q280 338 390 324 L${rightX} 324 L${rightX} 360 L${box.x0} 360 Z`}
           className="f-ink"
           opacity={0.42}
         />
@@ -141,7 +156,7 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
 
         {/* Terrace C: the tackle shed and the ice house. */}
         <path
-          d="M0 462 Q110 454 200 462 Q300 470 390 458 L390 494 L0 494 Z"
+          d={`M${box.x0} 462 L0 462 Q110 454 200 462 Q300 470 390 458 L${rightX} 458 L${rightX} 494 L${box.x0} 494 Z`}
           className="f-ink"
           opacity={0.55}
         />
@@ -173,9 +188,22 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         <FogBand id={id} y={580} rx={240} op={0.3} drift={-16} dur={36} />
 
         {/* The quay: the net rack and the sorting table. */}
-        <path d="M0 590 L390 590 L390 712 L0 712 Z" className="f-ink" opacity={0.62} />
+        <path
+          d={`M${box.x0} 590 L${rightX} 590 L${rightX} 712 L${box.x0} 712 Z`}
+          className="f-ink"
+          opacity={0.62}
+        />
         {[604, 626, 650].map((y) => (
-          <line key={y} x1={0} y1={y} x2={W} y2={y} className="s-deep" strokeWidth={1} opacity={0.35} />
+          <line
+            key={y}
+            x1={box.x0}
+            y1={y}
+            x2={rightX}
+            y2={y}
+            className="s-deep"
+            strokeWidth={1}
+            opacity={0.35}
+          />
         ))}
         <g className="s-ink" strokeWidth={3}>
           <line x1={34} y1={552} x2={34} y2={620} />
@@ -202,9 +230,9 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         <line x1={350} y1={540} x2={350} y2={620} className="s-ink" strokeWidth={3} />
         <line x1={350} y1={544} x2={330} y2={544} className="s-ink" strokeWidth={2} />
         <Lantern id={id} x={330} y={548} r={34} />
-        <rect x={0} y={620} width={W} height={9} className="f-ink" />
-        {Array.from({ length: 9 }, (_, k) => (
-          <rect key={k} x={16 + 48 * k} y={629} width={6} height={86} className="f-ink" opacity={0.85} />
+        <rect x={box.x0} y={620} width={box.fullW} height={9} className="f-ink" />
+        {pilings.map((px) => (
+          <rect key={px} x={px} y={629} width={6} height={86} className="f-ink" opacity={0.85} />
         ))}
         <g transform="translate(208 606)" className="f-ink">
           <path d="M0 14 Q0 2 6 0 L7 -6 L9.5 -2 L12 -6 L13 0 Q18 4 16 14 Z" />
@@ -222,18 +250,25 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
         </g>
 
         {/* The harbour. */}
-        <rect x={0} y={712} width={W} height={132} fill={url('water')} />
-        <line x1={0} y1={711} x2={W} y2={711} className="s-skylow" strokeWidth={1} opacity={0.4} />
+        <rect
+          x={box.x0}
+          y={712}
+          width={box.fullW}
+          height={Math.max(132, bottomY - 712)}
+          fill={url('water')}
+        />
+        <line x1={box.x0} y1={711} x2={rightX} y2={711} className="s-skylow" strokeWidth={1} opacity={0.4} />
         {[89, 178, 330].map((x) => (
           <rect
             key={x}
-            x={x - 3}
-            y={722}
-            width={6}
-            height={64}
-            className="f-lamp lit-only"
-            style={glow(0.5)}
-            filter={url('blur2')}
+            x={x - 5}
+            y={720}
+            width={10}
+            height={68}
+            rx={5}
+            fill={url('reflect')}
+            className="lit-only"
+            style={glow(0.6)}
           />
         ))}
         {RIPPLES.map(([x, y, w], i) => (
@@ -273,7 +308,11 @@ export function Port({ status, ice, sail, sweep, onStation }: PortProps) {
           key={s.id}
           type="button"
           className="w-sign"
-          style={{ left: s.x, top: s.y }}
+          style={{
+            left: fit.colOx + Math.min(Math.round(s.x * fit.colS), fit.colW - signW - 12),
+            top: Math.round(s.y * fit.sy),
+            width: signW,
+          }}
           onClick={() => onStation(s.id)}
         >
           <span className="w-sign-name">{s.name}</span>

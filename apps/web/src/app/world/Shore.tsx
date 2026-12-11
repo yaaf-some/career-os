@@ -1,5 +1,5 @@
-import { Crab, Defs, FogBand, Glints, Gulls, lp, Stars, useSvgIds } from './art';
-import { STAGES, W } from './world';
+import { Crab, Defs, FogBand, Glints, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
+import { STAGES, svgToPxX, svgToPxY, type ViewportFit, W } from './scene';
 
 const HZ = 470;
 const BEACH = 600;
@@ -29,6 +29,7 @@ function prints(to: number): number[][] {
 }
 
 interface ShoreProps {
+  fit: ViewportFit;
   counts: number[];
   furthest: number;
   /** A bottle lies on the sand while a reply you marked has not been read here. */
@@ -38,13 +39,16 @@ interface ShoreProps {
 }
 
 /** The Shore: how far what you sent has got, as stakes in the sand and footprints to them. */
-export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: ShoreProps) {
+export function Shore({ fit, counts, furthest, bottle, bottleLabel, onBottle }: ShoreProps) {
   const { id, url } = useSvgIds();
+  const box = svgBox(fit);
+  const rightX = box.x0 + box.fullW;
+  const bottomY = box.y0 + box.fullH;
   return (
     <>
-      <svg viewBox={`0 0 ${W} 844`} className="w-art" aria-hidden="true">
+      <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect width={W} height={844} fill={url('sky')} />
+        <rect x={box.x0} y={box.y0} width={box.fullW} height={HZ + 10 - box.y0} fill={url('sky')} />
 
         <g data-par="0.45" data-px={W}>
           <Stars
@@ -67,7 +71,7 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
             <circle cx={110} cy={440} r={22} className="f-sun" />
           </g>
           <path
-            d={`M-200 ${HZ} L-200 ${HZ - 6} L0 ${HZ - 10} Q40 ${HZ - 20} 80 ${HZ - 9} L120 ${HZ} Z`}
+            d={`M${box.x0 - 120} ${HZ} L${box.x0 - 120} ${HZ - 6} L0 ${HZ - 10} Q40 ${HZ - 20} 80 ${HZ - 9} L120 ${HZ} Z`}
             className="f-far"
           />
           <Gulls x={180} y={418} />
@@ -76,7 +80,7 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
         <g data-par="0.2" data-px={W}>
           <path d="M336 404 L520 364 L520 444 Z" fill={url('beam')} className="n-only" />
           <path
-            d="M268 492 Q282 452 312 444 Q342 438 362 452 Q384 462 390 476 L520 476 L520 500 L268 500 Z"
+            d={`M268 492 Q282 452 312 444 Q342 438 362 452 Q384 462 390 476 L${rightX + 120} 476 L${rightX + 120} 500 L268 500 Z`}
             className="f-ink"
             opacity={0.8}
           />
@@ -89,7 +93,7 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
         </g>
 
         <FogBand id={id} y={HZ - 6} rx={260} op={0.42} drift={20} dur={38} />
-        <rect x={0} y={HZ} width={W} height={BEACH + 20 - HZ} fill={url('water')} />
+        <rect x={box.x0} y={HZ} width={box.fullW} height={BEACH + 30 - HZ} fill={url('water')} />
         <Glints
           rows={[
             [30, 500, 26],
@@ -100,16 +104,19 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
           ]}
         />
 
-        <path d="M0 600 Q100 590 200 600 Q300 610 390 596 L390 844 L0 844 Z" fill={url('sand')} />
         <path
-          d="M0 600 Q100 590 200 600 Q300 610 390 596"
+          d={`M${box.x0} 602 L0 600 Q100 590 200 600 Q300 610 390 596 L${rightX} 598 L${rightX} ${bottomY} L${box.x0} ${bottomY} Z`}
+          fill={url('sand')}
+        />
+        <path
+          d={`M${box.x0} 602 L0 600 Q100 590 200 600 Q300 610 390 596 L${rightX} 598`}
           className="s-line lp"
           strokeWidth={3}
           fill="none"
           style={lp('w-wash', 4, { '--y1': '12px', '--o0': 0.55, '--o1': 0.12 })}
         />
         <path
-          d="M0 630 Q120 622 250 634 T390 628"
+          d={`M${box.x0} 632 L0 630 Q120 622 250 634 T390 628 L${rightX} 630`}
           className="s-sanddark"
           strokeWidth={1.4}
           fill="none"
@@ -162,7 +169,7 @@ export function Shore({ counts, furthest, bottle, bottleLabel, onBottle }: Shore
         <button
           type="button"
           className="w-bottle"
-          style={{ left: 70, top: 624 }}
+          style={{ left: Math.round(svgToPxX(fit, 70)), top: Math.round(svgToPxY(fit, 624)) }}
           onClick={onBottle}
           aria-label={bottleLabel}
         >
