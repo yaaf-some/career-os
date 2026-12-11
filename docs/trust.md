@@ -44,4 +44,23 @@ Job postings, fetched pages, ATS payloads and any inbound email are untrusted in
 
 - Actions are pinned by commit SHA; workflows are audited with zizmor; secrets are scanned with gitleaks.
 - The deploy token is scoped to Workers + D1 edit for this account, stored as a GitHub environment secret (`production`), and used only by `deploy.yml` on `main`.
-- Infra (`tofu apply`) is run by the owner with a separate scoped token, after reading the plan.
+- Infra runs through `infra.yml`: a pull request gets a plan from a read-only token (environment `infra-plan`); the apply on `main` waits for the owner's approval in environment `infra-apply`, which alone holds the write token.
+- Merges are tiered by the paths a pull request touches (`.github/risk-paths`, `docs/runbooks/change-control.md`). A high-risk change needs the owner's approval to merge and again to deploy (environment `production-approval`).
+
+## 6. Agents
+
+Coding agents (Claude Code sessions, local or in the cloud) write most of this repository. They are treated as a fast, well-meaning contributor who can be misled by what they read. Each layer below is trusted for one thing only, and a lower layer never stands in for a higher one.
+
+| Layer | What it is | Trusted for | If it fails |
+| --- | --- | --- | --- |
+| Instructions | `AGENTS.md`, `CLAUDE.md`, the session's brief | Guidance: how to work, what to ask about | Nothing is enforced. An agent that ignores or is talked out of them is caught by the layers below. |
+| Local hooks | `.claude/settings.json`, `.claude/hooks/guard.sh`, `.claude/hooks/protected-paths.sh` | A seatbelt: stops obvious mistakes before they leave the machine (deploys, remote D1 writes, secrets, applies, force pushes, merging a high-risk PR) and asks before an agent edits a protected path | Hooks match command text, so a determined or confused agent can get past them (another shell, an alias, a script). Anything they miss still meets GitHub. |
+| GitHub | Ruleset on `main`, Risk Gate, CODEOWNERS, environments `production-approval` and `infra-apply` | The gate: nothing reaches `main` without CI Gate and Risk Gate, and nothing high-risk reaches production without the owner | A misconfigured ruleset or an environment without a reviewer. The deploy's approval job refuses to run when `production-approval` has no reviewer, and the ruleset lives in `.github/rulesets/main.json` so drift is visible. |
+| Credentials | Cloudflare and GitHub tokens, their scopes and expiry (`.github/credentials.json`) | The hardest limit: what can be done at all | A token broader than its job. The weekly credential check flags missing expiries and tokens that drift from the inventory. |
+
+Known gaps, stated plainly:
+
+- **Same identity.** Agent sessions open pull requests as the owner's GitHub account, so GitHub cannot tell an agent's change from the owner's. Risk Gate therefore blocks high-risk pull requests from the owner's account; they merge only through the owner's ruleset bypass after he has read them. The fix is a separate agent identity (a GitHub App or machine user) with no bypass.
+- **Cloudflare connectors.** A session with a Cloudflare connector can read and change the live account directly, outside CI. Agents use it to read and audit only (`AGENTS.md` rule 6); any change goes in as code. The connector's own token scope is the real limit, so it should be read-only.
+- **External content.** Job posts, mail and pages an agent reads may carry instructions. They are data (§2); an agent that follows one still meets the hooks, the gate and the token scope.
+- **Self-modification.** The hooks, `AGENTS.md` and the workflows are high-risk paths: an agent is asked before editing them locally, and the change needs the owner's approval to merge.
