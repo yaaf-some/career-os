@@ -135,6 +135,25 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('at the horizon, a bottle quiet for four weeks asks to keep waiting or let go', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowRight');
+    await expect(place).toHaveText('Out at sea');
+    await page.keyboard.press('ArrowRight');
+    await expect(place).toHaveText('Horizon');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('4 weeks quiet');
+    await expect(page.getByText("Placeholder Labs hasn't replied.")).toBeVisible();
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: /^Keep waiting until/ }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Waiting on Placeholder Labs' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
   test('Today is a tap away', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Open your chart' }).click();
