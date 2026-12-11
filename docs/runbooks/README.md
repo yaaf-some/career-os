@@ -4,6 +4,7 @@
 |---|---|
 | First-time setup of the whole stack | [bootstrap.md](bootstrap.md) |
 | Ship a change, roll back, handle migrations | [deploy.md](deploy.md) |
+| Risk tiers, the Risk Gate, approving a high-risk PR or release | [change-control.md](change-control.md) |
 | Change infra (plan in PR, gated apply) | [infra.md](infra.md) |
 | Rotate tokens and secrets | [secrets.md](secrets.md) |
 | Restore the database | [d1-restore.md](d1-restore.md) |
