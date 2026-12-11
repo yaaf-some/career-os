@@ -26,14 +26,17 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
 # Deploy's health check signs in with its own token, found by name, so adding
 # it needs no change to ACCESS_SERVICE_TOKEN_IDS. The Worker lets it read
 # /healthz only (role "health", worker/src/access.ts). Missing token, no entry.
+# The API filters by exact name; the list's items may come back without their
+# name, so they are not filtered again here (that dropped the token, 2026-12-11).
 data "cloudflare_zero_trust_access_service_tokens" "deploy_check" {
   account_id = var.account_id
   name       = "career-os-deploy-token"
+  max_items  = 5
 }
 
 locals {
   deploy_check_token_ids = [
-    for t in data.cloudflare_zero_trust_access_service_tokens.deploy_check.result : t.id if t.name == "career-os-deploy-token"
+    for t in data.cloudflare_zero_trust_access_service_tokens.deploy_check.result : t.id
   ]
   service_token_ids = concat(var.service_token_ids, local.deploy_check_token_ids)
 }
