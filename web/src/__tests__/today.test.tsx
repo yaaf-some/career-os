@@ -34,33 +34,38 @@ describe('tide report', () => {
         ],
       },
       tracker: { entries: [application()] },
+      jobs: { jobs: [job({ id: 'hi', matchScore: 82, triageStatus: 'pending_triage' })], total: 1 },
     });
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'Calm water. Four things today.');
     expect(screen.getByText('Friday morning')).toBeTruthy();
-    expect(screen.getByText('Two openings to decide')).toBeTruthy();
-    const afloat = screen.getByRole('list', { name: 'Above your line' });
-    expect(within(afloat).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Platform EngineerExample Cloudmatch 82']);
-    expect(screen.getByText('And 1 more in your search.')).toBeTruthy();
-    expect(screen.getByText('One application to send')).toBeTruthy();
-    expect(screen.getByText('One follow-up due')).toBeTruthy();
+    const surface = await screen.findByRole('region', { name: 'Surface' });
+    expect(within(surface).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Site Reliability EngineerSample Systemsmatch 82']);
+    expect(screen.getByRole('link', { name: /Start/ })).toBeTruthy();
     expect(screen.getByRole('separator', { name: 'Your line: a 65 match' })).toBeTruthy();
   });
 
-  it('puts replies on the shore, and points at the shallows', async () => {
+  it('puts replies on the shore, and the shallows under the line', async () => {
     await openApp('/', {
       tracker: { entries: [application({ stage: 'recruiter', company: 'Sample Systems' })] },
-      jobs: { jobs: [job({ id: 'near', matchScore: 60, triageStatus: 'pending_triage' })], total: 1 },
+      jobs: {
+        jobs: [
+          job({ id: 'near', matchScore: 60, triageStatus: 'pending_triage' }),
+          job({ id: 'back', title: 'Cloud Engineer', company: 'Sample Systems', triageStatus: 'shortlisted', stage: 'recruiter' }),
+        ],
+        total: 2,
+      },
     });
     const shore = await screen.findByRole('list', { name: 'On the shore' });
-    expect(shore.textContent).toBe('Sample Systems wrote back');
-    const drift = await screen.findByRole('link', { name: 'One job sits in the shallows, just under your line' });
-    expect(drift.getAttribute('href')).toBe('/search');
+    expect(shore.textContent).toBe('Sample Systems wrote back about Cloud Engineer.');
+    const shallows = await screen.findByRole('region', { name: 'Shallows' });
+    expect(within(shallows).getByText('Just under your line')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Surface' })).toBeNull();
   });
 
   it('is still when nothing needs the owner', async () => {
     await openApp('/');
     expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'Still water. Nothing needs you today.');
-    expect(document.querySelector('.news')).toBeNull();
+    expect(document.querySelector('.floats')).toBeNull();
     expect(screen.queryByRole('link', { name: /Start/ })).toBeNull();
   });
 

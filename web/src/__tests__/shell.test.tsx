@@ -1,7 +1,6 @@
-/** The shell: the bottom bar, the You sheet and the accent. */
+/** The shell: one place with no tabs, and the You sheet. */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACCENT_KEY, DEFAULT_ACCENT, readAccent } from '@/app/accents';
 import { openApp } from './harness';
 
 const open = async (href: string) => (await openApp(href)).router;
@@ -15,20 +14,16 @@ afterEach(() => {
 describe('shell', () => {
   it('is the app at /, with its own root', async () => {
     await open('/');
-    expect((await screen.findByRole('heading', { level: 1 })).textContent).toMatch(/^Still water\./);
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Still water\./));
     expect(document.querySelector('.app')).not.toBeNull();
   });
 
-  it('marks the current place in the bottom bar and moves between places', async () => {
-    await open('/');
-    const today = await screen.findByRole('link', { name: 'Today' });
-    const search = screen.getByRole('link', { name: 'Search' });
-    expect(today.getAttribute('aria-current')).toBe('page');
-    expect(search.getAttribute('aria-current')).toBeNull();
-    fireEvent.click(search);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Your search.' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Search' }).getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBeNull();
+  it('has no tabs: the water is the one place, and the old Search address lands on it', async () => {
+    const router = await open('/search');
+    expect(router.state.location.pathname).toBe('/');
+    await screen.findByRole('separator', { name: /Your line/ });
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Search' })).toBeNull();
   });
 
   it('opens You from the top corner, closes on Close, and on a tap outside', async () => {
@@ -52,38 +47,5 @@ describe('shell', () => {
     const dialog = await screen.findByRole('dialog', { name: 'You' });
     fireEvent.click(screen.getByRole('heading', { level: 2, name: 'You' }));
     expect(dialog.hasAttribute('open')).toBe(true);
-  });
-});
-
-describe('accent', () => {
-  it('starts on the default and offers all twelve in a group', async () => {
-    await open('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'You' }));
-    const group = await screen.findByRole('group', { name: 'Accent colour' });
-    expect(group.querySelectorAll('button')).toHaveLength(12);
-    expect(document.querySelector('.app')?.getAttribute('data-accent')).toBe(DEFAULT_ACCENT);
-    expect(screen.getByRole('button', { name: 'Cobalt' }).getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('applies a choice at once and remembers it', async () => {
-    await open('/');
-    fireEvent.click(await screen.findByRole('button', { name: 'You' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Red' }));
-    expect(document.querySelector('.app')?.getAttribute('data-accent')).toBe('red');
-    expect(screen.getByRole('button', { name: 'Red' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Cobalt' }).getAttribute('aria-pressed')).toBe('false');
-    expect(localStorage.getItem(ACCENT_KEY)).toBe('red');
-  });
-
-  it('restores the saved accent on the next visit', async () => {
-    localStorage.setItem(ACCENT_KEY, 'plum');
-    await open('/');
-    await screen.findByRole('heading', { level: 1 });
-    expect(document.querySelector('.app')?.getAttribute('data-accent')).toBe('plum');
-  });
-
-  it('falls back to the default for an unknown saved value', () => {
-    localStorage.setItem(ACCENT_KEY, 'neon');
-    expect(readAccent()).toBe(DEFAULT_ACCENT);
   });
 });

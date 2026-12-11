@@ -1,17 +1,15 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, redirect } from '@tanstack/react-router';
-import { SearchPage, SessionPage, TodayPage } from '@/app/pages';
+import { SessionPage, TodayPage } from '@/app/pages';
 import { Shell } from '@/app/Shell';
 
 function NotFound() {
   return (
     <div className="app">
       <main className="screen">
-        <h1 className="big">
-          Not <em>here.</em>
-        </h1>
+        <h1 className="big">Not here.</h1>
         <p className="sub">That page does not exist.</p>
         <Link to="/" className="btn go act">
-          Go to Today
+          Back to the water
         </Link>
       </main>
     </div>
@@ -20,23 +18,26 @@ function NotFound() {
 
 const rootRoute = createRootRoute({ component: Outlet, notFoundComponent: NotFound });
 
-/** The app's two places, Today (the briefing) and Search, inside the shell. */
+/** One place, the water (ADR-029): the tide report and everything under the line, in one scroll. */
 const shellRoute = createRoute({ getParentRoute: () => rootRoute, id: 'shell', component: Shell });
 const todayRoute = createRoute({ getParentRoute: () => shellRoute, path: '/', component: TodayPage });
-const searchRoute = createRoute({ getParentRoute: () => shellRoute, path: '/search', component: SearchPage });
-/** The session runs inside the shell (accent, You sheet) but hides the bottom bar while it runs. */
+/** The session is the dive from it, a card at a time, with the You sheet still in reach. */
 const sessionRoute = createRoute({ getParentRoute: () => shellRoute, path: '/session', component: SessionPage });
 
-/** The address the app was previewed at before it went live; the owner may have it saved. */
-const previewRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/next',
-  beforeLoad: () => {
-    throw redirect({ to: '/', replace: true });
-  },
-});
+/**
+ * Addresses the owner may have saved: `/next` (the preview before the app went live) and `/search`
+ * (its own tab before the water became one place). Both land on the water.
+ */
+const toWater = (path: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to: '/', replace: true });
+    },
+  });
 
-export const routeTree = rootRoute.addChildren([shellRoute.addChildren([todayRoute, searchRoute, sessionRoute]), previewRoute]);
+export const routeTree = rootRoute.addChildren([shellRoute.addChildren([todayRoute, sessionRoute]), toWater('/next'), toWater('/search')]);
 
 export const router = createRouter({
   routeTree,

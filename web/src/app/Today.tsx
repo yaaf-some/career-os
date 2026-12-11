@@ -4,20 +4,14 @@ import { Link } from '@tanstack/react-router';
 import { AddJobSheet } from './AddJob';
 import { DEFAULT_FLOOR, SHALLOWS } from './anchors';
 import { buildBoard, zones } from './board';
-import { buildBriefing, countWord, dayPart, shoreLines, tide, timeEstimate } from './briefing';
+import { buildBriefing, dayPart, onShore, shoreSay, tide, timeEstimate } from './briefing';
 import { buildQueue } from './queue';
 import { doneToday } from './dayCount';
+import { Dive, MatchTag, useRowSheet, ZoneHead } from './Dive';
 import { YourWeek } from './YourWeek';
 import { ScreenHead } from './Shell';
 import { Waterline } from './Waterline';
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/**
- * Home as a tide report (ADR-029): one sentence on the water, what is on the shore (someone
- * wrote back), what floats above the owner's line today, and the line itself with the week
- * under it. Nothing is shown that the API did not return.
- */
 /**
  * Something shared to the app: `/?add=1&url=…&text=…&title=…`, from the share sheet (Android and
  * desktop, the manifest's `share_target`) or an iPhone Shortcut (docs/runbooks/add-a-job.md).
@@ -35,7 +29,7 @@ function takeShared(): string | null {
   return shared;
 }
 
-/** Add a job found anywhere: the button under the briefing, and the sheet it opens. */
+/** Add a job found anywhere: a quiet button in the sky, and the sheet it opens. */
 function AddFound() {
   const [shared] = useState(takeShared);
   const [open, setOpen] = useState(shared !== null);
@@ -49,119 +43,157 @@ function AddFound() {
   );
 }
 
+/**
+ * The whole app is one body of water (ADR-029), and this is it. No tabs: the top is a tide report
+ * in the air (one sentence on the water, who wrote back, and what floats above the owner's line),
+ * the line itself is the match floor, and scrolling down dives through everything under it.
+ * Nothing is shown that the API did not return.
+ */
 export function TodayPage() {
   const today = useToday();
   const tracker = useTracker();
   const jobs = useJobs();
   const reach = useReach();
+  const { sheet, rowProps } = useRowSheet(jobs.data?.jobs);
 
-  if (today.isPending || tracker.isPending) {
-    return (
-      <main className="screen" aria-busy="true">
-        <ScreenHead>Today</ScreenHead>
+  const now = new Date();
+  const floor = reach.data?.floor ?? DEFAULT_FLOOR;
+  const board = jobs.data ? buildBoard(jobs.data.jobs) : null;
+  const water = board ? zones(board.needs, floor, SHALLOWS) : null;
+  // Someone wrote back: these wash up on the shore, the one warm, dry place.
+  const shore = board ? board.waiting.filter(({ job }) => onShore(job.stage)) : [];
+
+  return (
+    <main className="sea">
+      <section className="sky" aria-label="Tide report" aria-busy={today.isPending || tracker.isPending}>
+        <Report today={today} tracker={tracker} now={now} />
+        {shore.length > 0 && (
+          <ul className="shore" aria-label="On the shore">
+            {shore.map(({ job }) => (
+              <li key={job.id}>
+                <button
+                  type="button"
+                  className="back"
+                  aria-haspopup="dialog"
+                  ref={(el) => rowProps.register(job.id, el)}
+                  onClick={() => rowProps.onOpen(job.id)}
+                >
+                  {onShore(job.stage) && shoreSay(job.stage, job.company || 'Someone', job.title)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {water && water.surface.length > 0 && (
+          <section className="zone-sec surface" aria-label="Surface">
+            <ZoneHead name="Surface" hint="act on these" n={water.surface.length} />
+            <ul className="floats">
+              {water.surface.map(({ job, status }, i) => (
+                <li key={job.id} style={{ '--i': Math.min(i, 3) } as CSSProperties}>
+                  <button
+                    type="button"
+                    className="float"
+                    aria-haspopup="dialog"
+                    ref={(el) => rowProps.register(job.id, el)}
+                    onClick={() => rowProps.onOpen(job.id)}
+                  >
+                    <span className="r-main">
+                      <span className="r-t">{job.title}</span>
+                      <span className="r-s">{job.company}</span>
+                      {status === 'To send' && <span className="r-tag">To send</span>}
+                    </span>
+                    <MatchTag job={job} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {today.data && tracker.data && <StartPill batch={buildQueue(today.data, tracker.data).length} />}
+        {jobs.isPending ? (
+          <p className="quiet" role="status">
+            Loading your search.
+          </p>
+        ) : jobs.isError ? (
+          <div className="quiet">
+            <p role="alert">Could not load your search{jobs.error.message ? `: ${jobs.error.message}` : ''}.</p>
+            <button type="button" className="btn act" onClick={() => void jobs.refetch()}>
+              Try again
+            </button>
+          </div>
+        ) : jobs.data.jobs.length === 0 ? (
+          <p className="quiet">No jobs yet. Ones you add or find land here.</p>
+        ) : null}
+        <AddFound />
+      </section>
+      <Waterline floor={floor} />
+      <div className="under">
+        {board && water && <Dive board={board} water={water} reach={reach.data} tracker={tracker.data} rowProps={rowProps} />}
+        <YourWeek />
+      </div>
+      {sheet}
+    </main>
+  );
+}
+
+/**
+ * The report's headline: the day, then one sentence on the water. The heading stays in one place
+ * while the briefing loads, so the You link beside it is the same button throughout.
+ */
+function Report({ today, tracker, now }: { today: ReturnType<typeof useToday>; tracker: ReturnType<typeof useTracker>; now: Date }) {
+  const when = `${now.toLocaleDateString('en-GB', { weekday: 'long' })} ${dayPart(now.getHours())}`;
+  const pending = today.isPending || tracker.isPending;
+  const failed = !pending && (today.isError || tracker.isError);
+  const words = !pending && !failed && today.data && tracker.data ? tide(buildBriefing(today.data, tracker.data, now).total, now.getHours()) : null;
+  const reason = (today.error ?? tracker.error)?.message;
+
+  return (
+    <>
+      <ScreenHead when={when}>
+        {words ? (
+          <>
+            {words.say} <span className="say-sub">{words.sub}</span>
+          </>
+        ) : pending ? (
+          'Reading the water.'
+        ) : (
+          "Can't see the water."
+        )}
+      </ScreenHead>
+      {pending && (
         <p className="sub" role="status">
           Loading your briefing.
         </p>
-      </main>
-    );
-  }
+      )}
+      {failed && (
+        <>
+          <p className="sub" role="alert">
+            Could not load your briefing{reason ? `: ${reason}` : ''}.
+          </p>
+          <button
+            type="button"
+            className="btn act"
+            onClick={() => {
+              void today.refetch();
+              void tracker.refetch();
+            }}
+          >
+            Try again
+          </button>
+        </>
+      )}
+    </>
+  );
+}
 
-  if (today.isError || tracker.isError) {
-    const reason = (today.error ?? tracker.error)?.message;
-    return (
-      <main className="screen">
-        <ScreenHead>Today</ScreenHead>
-        <p className="sub" role="alert">
-          Could not load your briefing{reason ? `: ${reason}` : ''}.
-        </p>
-        <button
-          type="button"
-          className="btn go act"
-          onClick={() => {
-            void today.refetch();
-            void tracker.refetch();
-          }}
-        >
-          Try again
-        </button>
-      </main>
-    );
-  }
-
-  const now = new Date();
-  const hour = now.getHours();
-  const briefing = buildBriefing(today.data, tracker.data, now);
-  const words = tide(briefing.total, hour);
-  const floor = reach.data?.floor ?? DEFAULT_FLOOR;
-  // The openings that float: scored at or over the owner's line, the best three.
-  const afloat = today.data.openings
-    .filter((o): o is typeof o & { matchScore: number } => o.matchScore !== null && o.matchScore >= floor)
-    .sort((a, b) => b.matchScore - a.matchScore)
-    .slice(0, 3);
-  const rest = Math.max(today.data.openingsTotal, today.data.openings.length) - afloat.length;
-  const shore = shoreLines(tracker.data.entries);
-  const shallows = jobs.data ? zones(buildBoard(jobs.data.jobs).needs, floor, SHALLOWS).shallows.length : 0;
-  const batch = buildQueue(today.data, tracker.data).length;
+/** The one act the report invites, in the one warm colour: dive into what needs you, a card at a time. */
+function StartPill({ batch }: { batch: number }) {
   const done = doneToday();
-
+  if (batch === 0) return null;
   return (
-    <main className="screen tide-report">
-      <ScreenHead when={`${now.toLocaleDateString('en-GB', { weekday: 'long' })} ${dayPart(hour)}`}>
-        {words.say} <span className="say-sub">{words.sub}</span>
-      </ScreenHead>
-      {shore.length > 0 && (
-        <ul className="shore" aria-label="On the shore">
-          {shore.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      )}
-      {/* The dive: the one act the report invites, on the first screen. */}
-      {batch > 0 && (
-        <Link to="/session" className="btn go wide act start">
-          {done > 0 ? 'Keep going' : 'Start'} <span className="est">{done > 0 ? `${done} done, ${timeEstimate(batch)} left` : timeEstimate(batch)}</span>
-        </Link>
-      )}
-      {briefing.total > 0 && (
-        <ul className="news">
-          {briefing.lines.map((line, i) => (
-            <li key={line.kind} style={{ '--n': i } as CSSProperties}>
-              <p className="t">{line.title}</p>
-              {line.kind === 'decide' && afloat.length > 0 ? (
-                <>
-                  <ul className="afloat" aria-label="Above your line">
-                    {afloat.map((o) => (
-                      <li key={o.id}>
-                        <span className="what">
-                          <b>{o.title}</b>
-                          <span>{o.company}</span>
-                        </span>
-                        <span className="gauge">
-                          <span className="vh">match </span>
-                          {Math.round(o.matchScore)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {rest > 0 && <p className="s">And {rest} more in your search.</p>}
-                </>
-              ) : (
-                <p className="s">{line.detail}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <AddFound />
-      <div className="water">
-        <Waterline floor={floor} />
-        {shallows > 0 && (
-          <Link to="/search" className="drift">
-            {cap(countWord(shallows))} {shallows === 1 ? 'job sits' : 'jobs sit'} in the shallows, just under your line
-          </Link>
-        )}
-        <YourWeek />
-      </div>
-    </main>
+    <Link to="/session" className="btn go wide act start">
+      {done > 0 ? 'Keep going' : 'Start'}{' '}
+      <span className="est">{done > 0 ? `${done} done, ${timeEstimate(batch)} left` : timeEstimate(batch)}</span>
+    </Link>
   );
 }

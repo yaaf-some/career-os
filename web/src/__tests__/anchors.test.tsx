@@ -93,7 +93,7 @@ const shallow = {
 
 describe('anchors on Search', () => {
   it('names what holds each shallow job under, the most jobs first', async () => {
-    await openApp('/search', { jobs: shallow, reach: REACH });
+    await openApp('/', { jobs: shallow, reach: REACH });
     const first = await screen.findByRole('region', { name: 'Held under by on-call' });
     expect(within(first).getByText(/holds two jobs under your line\. All of them call it a must\./)).toBeTruthy();
     expect(within(first).getByText('Junior SRE')).toBeTruthy();
@@ -101,20 +101,19 @@ describe('anchors on Search', () => {
     expect(within(go).getByText(/holds one job under your line\. The posting calls it a must\./)).toBeTruthy();
 
     const rows = screen.getByRole('region', { name: 'Shallows' });
-    expect(within(rows).getAllByText('Held by on-call')).toHaveLength(2);
-    expect(within(rows).getByText('Held by Go')).toBeTruthy();
-    expect(screen.getByText('3 jobs. Nothing above your line yet, three just under it.')).toBeTruthy();
+    expect(within(rows).getAllByText('Held by: on-call')).toHaveLength(2);
+    expect(within(rows).getByText('Held by: Go')).toBeTruthy();
   });
 
   it('shows no anchors when no profile is loaded', async () => {
-    await openApp('/search', { jobs: shallow });
+    await openApp('/', { jobs: shallow });
     expect(await screen.findByRole('region', { name: 'Shallows' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: /Held under by/ })).toBeNull();
   });
 
   it('says how to add proof, and changes nothing', async () => {
     const triage = vi.spyOn(api, 'triage');
-    await openApp('/search', { jobs: shallow, reach: REACH });
+    await openApp('/', { jobs: shallow, reach: REACH });
     const go = await screen.findByRole('region', { name: 'Held under by Go' });
     fireEvent.click(within(go).getByRole('button', { name: 'I have proof' }));
     expect(within(go).getByRole('status').textContent).toBe(
@@ -124,7 +123,7 @@ describe('anchors on Search', () => {
   });
 
   it('keeps a plan on this device, and takes it off again', async () => {
-    await openApp('/search', { jobs: shallow, reach: REACH });
+    await openApp('/', { jobs: shallow, reach: REACH });
     const go = await screen.findByRole('region', { name: 'Held under by Go' });
     fireEvent.click(within(go).getByRole('button', { name: "I'll work on it" }));
     expect(readPlan()).toEqual(['go']);
@@ -137,7 +136,7 @@ describe('anchors on Search', () => {
 
   it('lets the held jobs sink only after a confirm, and passes on each one', async () => {
     const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skip' });
-    await openApp('/search', { jobs: shallow, reach: REACH });
+    await openApp('/', { jobs: shallow, reach: REACH });
     const held = await screen.findByRole('region', { name: 'Held under by on-call' });
     fireEvent.click(within(held).getByRole('button', { name: 'Let them sink' }));
     expect(triage).not.toHaveBeenCalled();
@@ -154,7 +153,7 @@ describe('anchors on Search', () => {
 
   it('keeps them when the confirm is turned down', async () => {
     const triage = vi.spyOn(api, 'triage');
-    await openApp('/search', { jobs: shallow, reach: REACH });
+    await openApp('/', { jobs: shallow, reach: REACH });
     const held = await screen.findByRole('region', { name: 'Held under by on-call' });
     fireEvent.click(within(held).getByRole('button', { name: 'Let them sink' }));
     fireEvent.click(within(held).getByRole('button', { name: 'Keep them' }));

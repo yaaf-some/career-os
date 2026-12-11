@@ -1,15 +1,15 @@
-/* Hallmark · custom · direction A, flat at rest and alive on touch · 2026-12-09 */
+/* Waterline · custom · 2026-12-11 (ADR-029) */
 /*
- * Career OS, phone first (docs/design/rebuild-goal.md). Everything is scoped to
- * `.app`, the shell's root. One loud accent on a calm ground, chosen by the owner
- * from twelve; flat at rest, alive on touch. Colour lives only in the `--c-*`
- * palette and the base tokens here, and `accents.test.ts` holds every accent to
- * 4.5:1 for its button text and its text on the ground.
+ * Career OS, phone first. Everything is scoped to `.app`, the shell's root. The app is one body of
+ * water: a pale sky at the top (the tide report), the owner's match floor as the surface, and
+ * everything under it darkening as you scroll down. The tide is the one warm colour: the line, the
+ * one act each screen invites, and what someone sent back. Colour lives only in the tokens here, and
+ * `palette.test.ts` holds every text pair to 4.5:1.
  */
 
 /* Reset: the browser's default margins, list markers, borders and form styling off. */
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
-html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: system-ui, -apple-system, sans-serif; background: var(--ground); }
+html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: system-ui, -apple-system, sans-serif; background: #041a20; color-scheme: dark; }
 body { line-height: inherit; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
 a { color: inherit; text-decoration: inherit; }
@@ -18,13 +18,15 @@ img, svg { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; background-color: transparent; border-radius: 0; }
 button { cursor: pointer; }
 dialog { padding: 0; }
+
+/* The body face: Instrument Sans (OFL). */
 @font-face {
-  font-family: "Rethink Sans";
-  src: url("/fonts/rethink-sans.woff2") format("woff2");
-  font-weight: 400 800;
+  font-family: "Instrument Sans";
+  src: url("/fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
 }
-/* The gauge face: scores, the line's number and the search's zone names. Barlow Semi Condensed (OFL). */
+/* The gauge face: every heading, score and button, read off the same instrument. Barlow Semi Condensed (OFL). */
 @font-face {
   font-family: "Barlow Semi Condensed";
   src: url("/fonts/barlow-semi-condensed-500.woff2") format("woff2");
@@ -38,65 +40,65 @@ dialog { padding: 0; }
   font-display: swap;
 }
 
-/* Colour tokens at :root; the accent mapping below stays on .app because `--accent` does. */
+/* The water, top to bottom, and the air over it. */
 :root {
-  /* The air over the water (ADR-029): a pale sea-glass ground and a deep teal ink, so the light screens
-     and the water under the owner's line read as one place. */
-  --ground: oklch(0.955 0.013 172);
-  --ink: oklch(0.266 0.038 215);
-  --soft: oklch(0.44 0.041 209);
-  --line: oklch(0.874 0.028 180);
-  --wash: oklch(0.925 0.021 178);
-  --white: oklch(0.99 0.004 170);
-  --edge-line: oklch(0.81 0.036 181);
-  --scrim: oklch(0.2 0.04 215 / 0.45);
+  --air-top: #f3f9f6;
+  --air: #e8f3ef;
+  --air-2: #d3e8e2;
+  --air-ink: #0b2a31;
+  --air-soft: #4b6b70;
+  --air-edge: #b9d6cf;
+  --air-tide: #7a4a00;
+  --air-danger: #a8261b;
 
-  /* The palette: fill, the ink that sits on it, a text tone that reads on the
-     ground, and a tint. */
-  --c-cobalt: oklch(0.5 0.21 262); --c-cobalt-on: var(--white); --c-cobalt-text: oklch(0.5 0.21 262); --c-cobalt-tint: oklch(0.9 0.05 262);
-  --c-violet: oklch(0.5 0.24 295); --c-violet-on: var(--white); --c-violet-text: oklch(0.5 0.24 295); --c-violet-tint: oklch(0.9 0.06 295);
-  --c-emerald: oklch(0.52 0.14 160); --c-emerald-on: var(--white); --c-emerald-text: oklch(0.5 0.14 160); --c-emerald-tint: oklch(0.9 0.05 160);
-  --c-tangerine: oklch(0.72 0.18 55); --c-tangerine-on: var(--ink); --c-tangerine-text: oklch(0.55 0.17 48); --c-tangerine-tint: oklch(0.92 0.06 60);
-  --c-chartreuse: oklch(0.88 0.2 120); --c-chartreuse-on: var(--ink); --c-chartreuse-text: oklch(0.5 0.14 128); --c-chartreuse-tint: oklch(0.94 0.08 120);
-  --c-sky: oklch(0.74 0.13 228); --c-sky-on: var(--ink); --c-sky-text: oklch(0.5 0.15 240); --c-sky-tint: oklch(0.92 0.05 228);
-  --c-red: oklch(0.55 0.22 27); --c-red-on: var(--white); --c-red-text: oklch(0.53 0.21 27); --c-red-tint: oklch(0.92 0.05 25);
-  --c-rose: oklch(0.56 0.22 355); --c-rose-on: var(--white); --c-rose-text: oklch(0.54 0.21 355); --c-rose-tint: oklch(0.92 0.05 355);
-  --c-teal: oklch(0.5 0.1 195); --c-teal-on: var(--white); --c-teal-text: oklch(0.48 0.1 195); --c-teal-tint: oklch(0.91 0.04 195);
-  --c-gold: oklch(0.82 0.16 85); --c-gold-on: var(--ink); --c-gold-text: oklch(0.52 0.12 75); --c-gold-tint: oklch(0.93 0.07 85);
-  --c-plum: oklch(0.42 0.14 330); --c-plum-on: var(--white); --c-plum-text: oklch(0.42 0.14 330); --c-plum-tint: oklch(0.9 0.04 330);
-  --c-graphite: oklch(0.3 0.02 260); --c-graphite-on: var(--white); --c-graphite-text: oklch(0.3 0.02 260); --c-graphite-tint: oklch(0.9 0.01 260);
-
-  /* The water under the owner's line (ADR-029). The tide is the one warm colour: the line itself and
-     the one choice it invites. Foam on deep passes 4.5:1 (accents.test.ts checks it). */
+  --shallow: #5fb3ad;
+  --mid: #16606a;
+  --reef: #0f4a54;
   --deep: #0a3640;
   --abyss: #041a20;
+  --floor: #020c0f;
+  --hull: #08262d;
+  --kelp: #2b6b72;
+
   --foam: #dff1ec;
   --foam-soft: #93bcb8;
   --tide: #f3a73c;
   --tide-ink: #3a2200;
+  --danger: #ffa494;
 
+  --sand: #f3e9d6;
+  --sand-card: #fff8ea;
+  --sand-edge: #e3cfa6;
+  --sand-ink: #4a3a1c;
 }
 
 .app {
-  /* Cobalt is the default accent; data-accent on .app picks another. */
-  --accent: var(--c-cobalt);
-  --on-accent: var(--c-cobalt-on);
-  --accent-text: var(--c-cobalt-text);
-  --accent-tint: var(--c-cobalt-tint);
-  --accent-deep: color-mix(in oklch, var(--accent) 72%, var(--ink));
+  /* Under the water is the default: every sheet, the session and the dive read on these. The sky turns them to air. */
+  --ground: var(--deep);
+  --ink: var(--foam);
+  --soft: var(--foam-soft);
+  --line: color-mix(in srgb, var(--foam) 16%, transparent);
+  --wash: color-mix(in srgb, var(--foam) 8%, transparent);
+  --white: var(--hull);
+  --edge-line: var(--kelp);
+  --scrim: rgb(2 12 15 / 0.62);
+  --accent: var(--tide);
+  --on-accent: var(--tide-ink);
+  --accent-text: var(--tide);
+  --accent-tint: color-mix(in srgb, var(--foam) 12%, transparent);
+  --err: var(--danger);
 
-  --font-display: "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-gauge: "Barlow Semi Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-display: "Barlow Semi Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+  --font-gauge: var(--font-display);
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --edge: 1.25rem;
-  --lip: 4px;
   --spring: linear(0, 0.35 12%, 0.82 26%, 1.06 40%, 1.04 52%, 0.99 70%, 1);
   --sheet-time: 360ms;
 
   min-height: 100dvh;
-  background: var(--ground);
+  background: var(--abyss);
   color: var(--ink);
-  font: 400 1.0625rem/1.45 var(--font-body);
+  font: 400 1.0625rem/1.5 var(--font-body);
   -webkit-tap-highlight-color: transparent;
   overflow-x: clip;
 
@@ -105,91 +107,175 @@ dialog { padding: 0; }
   h1, h2, h3 { text-wrap: balance; }
   ul { list-style: none; }
   button { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--tide); outline-offset: 3px; }
   h1:focus, h2:focus { outline: 0; }
 
-  /* Buttons: flat at rest on a thin edge, sink fast when pressed, spring back. */
+  /* Buttons are pills read off the gauge: a hull with a kelp edge, or the tide for the one act a screen invites. */
   .btn {
-    min-height: 3.25rem; padding: 0 1.1rem; border-radius: 14px; border: 2px solid var(--ink);
-    background: var(--ground); font-weight: 800; font-size: 1.0625rem; cursor: pointer;
-    box-shadow: 0 var(--lip) 0 var(--edge-line); margin-bottom: var(--lip);
-    transition: transform 320ms var(--spring), box-shadow 320ms var(--spring), background-color 160ms ease-out;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+    min-height: 3rem; padding: 0 1.1rem; border-radius: 12px; border: 1.5px solid var(--edge-line);
+    background: var(--white); color: var(--ink); font: 700 1.0625rem/1.1 var(--font-gauge); letter-spacing: 0.01em;
+    transition: transform 200ms var(--spring), background-color 160ms ease-out;
   }
-  .btn.go { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 var(--lip) 0 var(--accent-deep); }
-  .btn:active { transform: translateY(var(--lip)); box-shadow: 0 0 0 var(--edge-line); transition-duration: 60ms; transition-timing-function: ease-out; }
-  .btn.go:active { box-shadow: 0 0 0 var(--accent-deep); }
-  .btn:disabled { cursor: not-allowed; border-color: var(--line); background: var(--wash); color: var(--soft); box-shadow: 0 var(--lip) 0 var(--line); transform: none; }
-  .btn.sm { min-height: 2.75rem; font-size: 0.9375rem; padding: 0 0.9rem; border-radius: 999px; }
+  .btn.go { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .btn:active { transform: scale(0.97); transition-duration: 60ms; }
+  .btn:disabled { cursor: not-allowed; border-color: var(--line); background: var(--wash); color: var(--soft); transform: none; }
+  .btn.sm { min-height: 2.75rem; font-size: 0.9375rem; padding: 0 0.9rem; }
   .btn.wide { width: 100%; }
-  @media (hover: hover) {
-    .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 calc(var(--lip) + 1px) 0 var(--edge-line); }
-    .btn.go:not(:disabled):hover { box-shadow: 0 calc(var(--lip) + 1px) 0 var(--accent-deep); }
-  }
   .link {
-    min-height: 2.75rem; min-width: 2.75rem; padding: 0; border: 0; background: none; font-weight: 700;
-    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+    min-height: 2.75rem; min-width: 2.75rem; padding: 0; border: 0; background: none; font-weight: 600;
+    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer;
   }
   .link:active { opacity: 0.6; }
-
-  /* Screens */
-  .screen { max-width: 34rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 1rem) var(--edge) calc(7.5rem + env(safe-area-inset-bottom)); }
-  .top { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; color: var(--soft); font-size: 0.9375rem; }
-  /* Every screen's title is read off the same gauge as the scores: condensed, upright, a little tall. */
-  .big { font: 700 3.1rem/0.95 var(--font-gauge); letter-spacing: -0.01em; margin-top: 0.9rem; }
-  .big em { font-style: normal; color: var(--accent-text); }
+  .act { margin-top: 1.5rem; }
+  a.btn { text-decoration: none; }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sub { color: var(--soft); margin-top: 0.6rem; }
+  .quiet { margin-top: 1.5rem; color: var(--soft); }
+  .err { color: var(--err); font-size: 0.9375rem; font-weight: 600; padding-bottom: 0.5rem; }
 
-  /* Today as a tide report: a pale sky over the water, one sentence on how it is, the rest quieter. */
-  .tide-report { background: linear-gradient(var(--white), var(--ground) 14rem) no-repeat; }
-  .say-sub { display: block; margin-top: 0.35rem; font-weight: 500; font-size: 0.62em; line-height: 1.05; color: var(--soft); }
+  /* A screen of its own (the session, Not here): a column on the water. */
+  .screen { max-width: 34rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 1rem) var(--edge) calc(3rem + env(safe-area-inset-bottom)); }
+  .top { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; color: var(--soft); font-size: 0.9375rem; }
+  .big { font: 700 clamp(2.5rem, 11vw, 3.1rem)/0.98 var(--font-gauge); margin-top: 0.75rem; }
 
-  /* On the shore: someone wrote back. The one warm thing above the water, a strip of tide on the sand. */
+  /* The water: the sky, the line, and the dive, in one scroll. Content keeps to a phone's column. */
+  .sea { --col: max(var(--edge), calc((100vw - 34rem) / 2)); min-height: 100dvh; }
+
+  /* The sky: the tide report, in the air over the water. Its tokens turn to air. */
+  .sky {
+    --ground: var(--air); --ink: var(--air-ink); --soft: var(--air-soft);
+    --line: color-mix(in srgb, var(--air-ink) 14%, transparent); --wash: color-mix(in srgb, var(--air-ink) 6%, transparent);
+    --white: #fff; --edge-line: var(--air-edge); --accent-text: var(--air-tide); --err: var(--air-danger);
+    color: var(--ink);
+    background: var(--air) linear-gradient(var(--air-top), var(--air) 60%, var(--air-2));
+    padding: calc(env(safe-area-inset-top) + 0.75rem) var(--col) 2.25rem;
+    :focus-visible { outline-color: var(--air-ink); }
+    .btn.go:focus-visible { outline-color: var(--air-ink); }
+  }
+  .sky .big { color: var(--ink); }
+  .say-sub { font-weight: 500; color: var(--soft); }
+
+  /* On the shore: someone wrote back. The one warm, dry place, at the very top of the water. */
   .shore { display: grid; gap: 0.5rem; margin-top: 1.5rem; }
-  .shore li {
-    display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.5rem 0.9rem; border-radius: 12px;
-    background: color-mix(in srgb, var(--tide) 22%, var(--white)); color: var(--tide-ink); font-weight: 700;
-    box-shadow: inset 3px 0 0 var(--tide);
+  .back {
+    display: block; width: 100%; min-height: 2.75rem; padding: 0.7rem 0.9rem; border-radius: 12px; text-align: left;
+    background: var(--sand-card); border: 1px solid var(--sand-edge); color: var(--sand-ink);
+    font-size: 0.9375rem; line-height: 1.35; transition: transform 200ms var(--spring);
+  }
+  .back:active { transform: scale(0.98); transition-duration: 60ms; }
+
+  /* A zone's name sticks to the top while its rows scroll under it, on a blur of the water it names. */
+  .zone-sec { margin-top: 1.75rem; }
+  .zone {
+    position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+    margin: 0 calc(-1 * var(--col)); padding: 0.75rem var(--col) 0.5rem;
+    font: 700 1.125rem/1.2 var(--font-gauge); letter-spacing: 0.01em; color: var(--foam);
+    background: rgb(10 54 64 / 0.84); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .zone small { font: 500 0.9375rem/1.2 var(--font-gauge); color: var(--foam-soft); }
+  .sky .zone { background: rgb(232 243 239 / 0.86); color: var(--ink); }
+  .sky .zone small { color: var(--soft); }
+  .seabed .zone { background: rgb(2 12 15 / 0.88); }
+
+  /* What floats above the line: white cards riding the surface, every other one drifted a little out. */
+  .floats { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+  .floats li { animation: rise 520ms var(--spring) backwards; animation-delay: calc(var(--i, 0) * 70ms + 80ms); }
+  .floats li:nth-child(2n) { margin-left: 1.25rem; }
+  .float {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.5rem;
+    padding: 0.65rem 0.9rem; border-radius: 14px; text-align: left; background: #fff; color: var(--ink);
+    box-shadow: 0 10px 18px -14px var(--air-ink); transition: transform 200ms var(--spring);
+  }
+  .float:active { transform: scale(0.98); transition-duration: 60ms; }
+  .btn.start { justify-content: space-between; margin-top: 1.5rem; }
+  .start .est { font-family: var(--font-body); font-weight: 600; font-size: 0.875rem; }
+  .add-found { margin-top: 0.75rem; }
+
+  /* The line: the owner's match floor, drawn as the water's surface, with its number riding on it. */
+  .waterline {
+    position: relative; overflow: hidden; height: 1.5rem;
+    background: linear-gradient(var(--air-2) 50%, var(--shallow) 50%);
+  }
+  .waterline svg { width: 200%; height: 100%; max-width: none; animation: drift 14s linear infinite; }
+  .waterline path { fill: none; stroke: var(--tide); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  .wl-tag {
+    position: absolute; right: var(--col); top: 50%; translate: 0 -50%; padding: 0.15rem 0.5rem 0.1rem; border-radius: 6px;
+    background: var(--tide); color: var(--tide-ink); font: 700 1rem/1.1 var(--font-gauge); font-variant-numeric: tabular-nums;
   }
 
-  /* The briefing: what needs the owner, a few lines that rise in on open. */
-  .news { margin-top: 1.75rem; display: grid; gap: 1.25rem; }
-  .news > li { animation: rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms); }
-  .news .t { font: 700 1.25rem/1.2 var(--font-gauge); }
-  .news .s { font-size: 0.9375rem; color: var(--soft); margin-top: 0.15rem; }
-  .quiet { margin-top: 1.75rem; color: var(--soft); }
-
-  /* The openings that float over the line: white cards riding the surface, each a little further out. */
-  .afloat { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
-  .afloat li {
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0.9rem; border-radius: 14px;
-    background: var(--white); box-shadow: 0 10px 18px -14px var(--ink), inset 0 0 0 1px var(--line);
+  /* Under the line: the dive. The water darkens the further down you go. */
+  .under {
+    position: relative; min-height: 70dvh; padding: 0 var(--col) calc(4rem + env(safe-area-inset-bottom));
+    background-color: var(--deep);
+    background-image: linear-gradient(var(--shallow), var(--mid) 1.25rem, var(--reef) 3rem, var(--deep) 9rem, var(--abyss) 45rem, var(--floor) 90rem);
   }
-  .afloat li:nth-child(2) { margin-left: 1rem; }
-  .afloat li:nth-child(3) { margin-left: 2rem; }
-  .afloat .what { display: grid; min-width: 0; }
-  .afloat .what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .afloat .what span { font-size: 0.9375rem; color: var(--soft); }
-  .gauge { font: 700 1.6rem/1 var(--font-gauge); font-variant-numeric: tabular-nums; }
+  .under > .zone-sec:first-child { margin-top: 0; }
 
-  /* Under the line on Today: what drifts just below, then the week, deeper and quieter. */
-  .tide-report .water { margin-top: 2.25rem; }
-  .drift {
-    display: flex; align-items: center; min-height: 2.75rem; margin-top: 1.25rem; padding: 0.6rem 0.9rem; border-radius: 12px;
-    background: color-mix(in srgb, var(--abyss) 45%, transparent); box-shadow: inset 0 0 0 1px var(--line);
-    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px;
+  /* Rows: a job on one line, no boxes and no rules. The score reads off the gauge on the right. */
+  .rows { margin-top: 0.25rem; }
+  .rows li:nth-child(n + 12) { content-visibility: auto; contain-intrinsic-size: auto 4rem; }
+  .row {
+    display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.5rem; padding: 0.55rem 0; text-align: left;
+    transition: transform 200ms var(--spring);
+  }
+  .row:active { transform: scale(0.98); transition-duration: 60ms; }
+  .r-main { flex: 1; min-width: 0; display: grid; }
+  .r-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r-s { font-size: 0.875rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r-held { font-size: 0.875rem; color: var(--accent-text); }
+  .r-tag { font-size: 0.8125rem; font-weight: 600; color: var(--accent-text); }
+  .r-match { flex-shrink: 0; font: 700 1.6rem/1 var(--font-gauge); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
+  .r-match.muted { font: 600 0.8125rem/1.2 var(--font-body); color: var(--soft); }
+  /* The deep fades as it goes down: the titles and scores sink from foam toward the sea's own grey. */
+  .fade .rows li { --sink: calc(var(--i, 0) * 15%); }
+  .fade :is(.r-t, .r-match) { color: color-mix(in srgb, var(--foam-soft) var(--sink), var(--foam)); }
+
+  /* Out at sea: what was sent drifts out, the older the further, toward a horizon three weeks off. */
+  .bottles { display: grid; gap: 0.25rem; margin-top: 0.5rem; }
+  .bottles li { padding-left: calc(var(--far, 0) * 40%); }
+  .bottle {
+    display: flex; align-items: flex-start; gap: 0.75rem; width: 100%; min-height: 3rem; padding: 0.45rem 0; text-align: left;
+    transition: transform 200ms var(--spring);
+  }
+  .bottle:active { transform: scale(0.98); transition-duration: 60ms; }
+  .bottle i { flex: none; width: 14px; height: 14px; margin-top: 0.3rem; border-radius: 50%; background: var(--foam); box-shadow: 0 0 0 4px rgb(223 241 236 / 0.15); }
+  .bottle i[data-due] { background: var(--tide); animation: ripple 2.6s ease-out infinite; }
+  .bottle b { font-weight: 600; }
+  .horizon {
+    display: flex; justify-content: space-between; margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px dashed var(--kelp);
+    font: 500 0.875rem/1.2 var(--font-gauge); color: var(--soft);
   }
 
-  /* Your week: a quiet row on Today, and its recap in a sheet. Resets Monday; no streaks. */
+  /* An anchor: the one ask that holds jobs under, a chain down to its weight, and three honest answers. */
+  .anchors { display: grid; gap: 1rem; margin-top: 1rem; }
+  .anchor { padding: 1rem; border-radius: 16px; background: rgb(2 16 15 / 0.6); border: 1px solid var(--kelp); }
+  .anchor-lead { font-size: 1rem; }
+  .anchor-lead b { font: 700 1.375rem/1.1 var(--font-gauge); color: var(--tide); }
+  .anchor-jobs { margin-top: 0.6rem; display: grid; gap: 0.35rem; }
+  .anchor-jobs li { display: grid; }
+  .anchor .chain { width: 2px; height: 1.5rem; margin: 0.5rem 0 0 0.75rem; background: repeating-linear-gradient(var(--tide) 0 6px, transparent 6px 10px); }
+  .anchor-said { margin-top: 0.5rem; padding: 0.6rem 0.75rem; border-radius: 12px; background: var(--floor); color: var(--foam); font-size: 0.9375rem; }
+  .anchor-choices { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+  .anchor .btn[aria-pressed="true"] { outline: 2px solid var(--foam); outline-offset: 2px; }
+
+  /* The seabed: what the owner let sink, folded behind its count. */
+  .seabed summary { list-style: none; cursor: pointer; }
+  .seabed summary::-webkit-details-marker { display: none; }
+  .seabed summary > span:first-child::after { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin-left: 0.4em; background: currentColor; clip-path: polygon(20% 8%, 88% 50%, 20% 92%); transition: rotate 320ms var(--spring); }
+  .seabed[open] summary > span:first-child::after { rotate: 90deg; }
+  .settled { margin-top: 0.75rem; color: var(--soft); font-size: 0.9375rem; }
+
+  /* Your week: a quiet row at the bottom of the water, and its recap in a sheet. Resets Monday; no streaks. */
   .week-row {
-    display: grid; width: 100%; min-height: 3.25rem; margin-top: 1.75rem; padding: 0.6rem 0; text-align: left;
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer;
+    display: grid; width: 100%; min-height: 3.25rem; margin-top: 2.5rem; padding: 0.75rem 0 0; text-align: left;
+    border-top: 1px dashed var(--kelp); cursor: pointer;
   }
-  .week-row .t { font-weight: 700; }
+  .week-row .t { font: 700 1.125rem/1.2 var(--font-gauge); }
   .week-row .s { font-size: 0.9375rem; color: var(--soft); }
-  .week-row:active { background: var(--accent-tint); }
   .week-totals { display: flex; gap: 1.5rem; margin-top: 1rem; color: var(--soft); }
   .week-totals span { display: grid; }
-  .week-totals b { font: 800 3rem/1 var(--font-display); letter-spacing: -0.04em; color: var(--ink); }
+  .week-totals b { font: 700 3rem/1 var(--font-gauge); color: var(--ink); }
   .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 1.5rem; }
   .week-days li { display: grid; justify-items: center; gap: 0.35rem; }
   .week-days .col {
@@ -200,134 +286,36 @@ dialog { padding: 0; }
   .week-days .sent { flex: 0 0 calc(var(--h) * var(--s) * (7rem - 3px)); background: var(--accent); }
   .week-days .dec { flex: 0 0 calc(var(--h) * (1 - var(--s)) * (7rem - 3px)); background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent-text); }
   .week-days [data-future] .col { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-  .week-days .day { font-size: 0.875rem; font-weight: 700; color: var(--soft); }
+  .week-days .day { font-size: 0.875rem; font-weight: 600; color: var(--soft); }
   .week-days [data-today] .day { color: var(--accent-text); }
-  .week h3 { margin-top: 1.75rem; font: 800 1.25rem/1.2 var(--font-display); }
-  .week-sent li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+  .week h3 { margin-top: 1.75rem; font: 700 1.25rem/1.2 var(--font-gauge); }
+  .week-sent li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; }
   .week-sent .what { display: grid; min-width: 0; overflow-wrap: anywhere; }
   .week-sent .what span { color: var(--soft); font-size: 0.9375rem; }
   .week-sent .when { color: var(--soft); white-space: nowrap; }
   .week .quiet { margin-top: 1.25rem; }
-  .act { margin-top: 1.5rem; }
-  a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
-  /* The board: groups of one-line rows; a row tints and shrinks a little when pressed. */
-  .group { margin-top: 2rem; }
-  .group h2, .fold summary { display: flex; align-items: baseline; gap: 0.5ch; font: 800 1.375rem/1.2 var(--font-display); letter-spacing: -0.02em; }
-  .n { font: 700 0.9375rem/1 var(--font-body); color: var(--soft); letter-spacing: 0; }
-  .rows { margin-top: 0.5rem; }
-  .rows li { border-bottom: 1px solid var(--line); }
-  /* Rows past the first screenful skip layout and paint until scrolled near. */
-  .rows li:nth-child(n + 12) { content-visibility: auto; contain-intrinsic-size: auto 4.25rem; }
-  .row {
-    display: flex; align-items: center; gap: 0.75rem; min-height: 4.25rem; padding: 0.6rem 0.5rem; margin: 0 -0.5rem;
-    border-radius: 12px; text-decoration: none;
-    transition: transform 320ms var(--spring), background-color 160ms ease-out;
-  }
-  a.row:active { transform: scale(0.98); background: var(--accent-tint); transition-duration: 60ms; }
-  .r-main { flex: 1; min-width: 0; display: grid; }
-  .r-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .r-s { font-size: 0.9375rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The match and the status share one right-hand column, so their widths never add up beside the title. */
-  .r-side { flex-shrink: 0; display: grid; justify-items: end; gap: 0.15rem; text-align: right; }
-  .r-match { font-size: 1.125rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
-  .r-match.muted { font-size: 0.8125rem; font-weight: 700; color: var(--soft); }
-  .r-tag { flex-shrink: 0; font-size: 0.875rem; font-weight: 700; color: var(--soft); white-space: nowrap; }
-  .group.lead .r-tag { color: var(--accent-text); }
-  /* On the shore: someone wrote back, so these rows sit on warm sand at the very top. */
-  .group.shore .rows { margin-top: 0.75rem; display: grid; gap: 0.5rem; }
-  .group.shore .rows li { border: 0; }
-  .group.shore .row {
-    margin: 0; padding: 0.6rem 0.9rem; background: color-mix(in srgb, var(--tide) 22%, var(--white)); color: var(--tide-ink);
-    box-shadow: inset 3px 0 0 var(--tide);
-  }
-  .group.shore :is(.r-s, .r-tag, .r-match) { color: var(--tide-ink); }
-  .fold { margin-top: 2rem; }
-  .fold summary { list-style: none; min-height: 2.75rem; cursor: pointer; align-items: center; }
-  .fold summary::-webkit-details-marker { display: none; }
-  /* The marker sits right before the label: a triangle pointing on when closed, down when open. */
-  .fold summary::before {
-    content: ""; flex-shrink: 0; width: 0.6em; height: 0.6em; background: currentColor;
-    clip-path: polygon(20% 8%, 88% 50%, 20% 92%); transition: rotate 320ms var(--spring);
-  }
-  .fold[open] summary::before { rotate: 90deg; }
-
-  /* The search as water: scores read off a gauge, and every zone name is set in the same face. */
-  .r-match { font-family: var(--font-gauge); font-weight: 700; font-size: 1.375rem; letter-spacing: 0.01em; }
-  .r-match.muted { font-family: var(--font-body); }
-  .group h2 > span:first-child, .fold summary > span:first-child { font-family: var(--font-gauge); font-weight: 700; letter-spacing: 0.005em; }
-
-  /* Below the line the screen turns to water, edge to edge and down to the bottom, and its tokens
-     turn to foam so every row, fold and button inside reads on it unchanged. */
-  .water, .session {
-    --ground: var(--deep); --edge-line: color-mix(in srgb, var(--foam) 30%, var(--deep));
-    --ink: var(--foam); --soft: var(--foam-soft); --line: color-mix(in srgb, var(--foam) 18%, transparent);
-    --wash: color-mix(in srgb, var(--foam) 8%, transparent); --accent-tint: color-mix(in srgb, var(--foam) 12%, transparent);
-    --accent-text: var(--tide);
-  }
-  .water {
-    --accent-deep: color-mix(in srgb, var(--tide) 60%, var(--abyss));
-    position: relative; margin-top: 2.5rem; padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
-    margin-bottom: calc(-7.5rem - env(safe-area-inset-bottom));
-    color: var(--ink);
-    /* The colour under the gradient, so contrast checkers that do not read border-image see the water too. */
-    background-color: var(--deep);
-    border-image: linear-gradient(var(--deep), var(--abyss) 85%) fill 0 // 0 100vmax;
-  }
-  .water > .group:first-of-type, .water > .waterline + .group { margin-top: 1.25rem; }
-  .waterline { position: relative; overflow: hidden; height: 1.5rem; margin: -0.75rem calc(-1 * var(--edge)) 0; }
-  .waterline svg { width: 200%; height: 100%; max-width: none; animation: drift 14s linear infinite; }
-  .waterline path { fill: none; stroke: var(--tide); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-  .wl-tag {
-    position: absolute; right: var(--edge); top: 50%; translate: 0 -50%; padding: 0.1rem 0.5rem; border-radius: 999px;
-    background: var(--tide); color: var(--tide-ink); font: 700 1rem/1.2 var(--font-gauge); font-variant-numeric: tabular-nums;
-  }
-  .water .r-match { color: var(--foam); }
-
-  /* An anchor: the one ask that holds jobs under, a chain down to the choices, and the answer said back. */
-  .anchors { display: grid; gap: 1rem; margin-top: 1.25rem; }
-  .anchor { padding: 1rem; border-radius: 16px; background: color-mix(in srgb, var(--abyss) 55%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
-  .anchor-lead { font-size: 1.0625rem; }
-  .anchor-lead b { font: 700 1.25rem/1.2 var(--font-gauge); color: var(--tide); }
-  .anchor-jobs { margin-top: 0.6rem; }
-  .anchor-jobs li { display: grid; padding: 0.35rem 0; border-top: 1px solid var(--line); }
-  .anchor .chain { width: 2px; height: 1.25rem; margin: 0.5rem 0 0 0.75rem; background: repeating-linear-gradient(var(--foam-soft) 0 4px, transparent 4px 7px); }
-  .anchor-said { margin-top: 0.5rem; color: var(--soft); font-size: 0.9375rem; }
-  .anchor-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
-  .anchor .btn.go { border-color: var(--tide); background: var(--tide); color: var(--tide-ink); }
-  .anchor .btn[aria-pressed="true"] { background: var(--wash); }
-
-  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .btn.start { justify-content: space-between; margin-top: 2rem; }
-  .start .est { font-weight: 700; font-size: 0.9375rem; opacity: 0.85; }
-
-  /* The session is the dive: one card at a time, under the water, the actions docked at the thumb.
-     The bottom bar steps aside, and the whole screen goes deep (ADR-029). */
+  /* The session is the dive: one card at a time, under the water, the actions docked at the thumb. */
   &:has(.session) { background: var(--deep) linear-gradient(var(--deep), var(--abyss)) fixed; }
-  &:has(.session) .nav { display: none; }
   .session { max-width: 34rem; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 0.75rem) var(--edge) calc(1rem + env(safe-area-inset-bottom)); color: var(--ink); }
-  .session .card h1 { font-family: var(--font-gauge); font-weight: 700; letter-spacing: -0.005em; }
-  .session .score b { font-family: var(--font-gauge); font-weight: 700; letter-spacing: 0; }
-  .session .dock { background: var(--abyss); }
   .bar-top { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
   .bar-top .link { flex-shrink: 0; }
   .prog { flex: 1; display: flex; gap: 4px; }
   .prog i { flex: 1; height: 0.375rem; border-radius: 3px; background: var(--wash); transition: background-color 240ms ease-out; }
   .prog i.on { background: var(--accent); }
   .prog i.now { background: var(--accent-tint); }
-  .card { flex: 1; display: flex; flex-direction: column; padding-top: 1.5rem; animation: slide 360ms var(--spring); }
-  .kind { font-weight: 800; color: var(--accent-text); font-size: 0.9375rem; }
-  .card h1 { font: 800 2.4rem/1 var(--font-display); letter-spacing: -0.035em; margin-top: 0.35rem; }
-  .card .co { color: var(--soft); margin-top: 0.35rem; font-weight: 700; }
+  .card { position: relative; flex: 1; display: flex; flex-direction: column; padding-top: 1.5rem; animation: slide 360ms var(--spring); }
+  .kind { font: 500 1rem/1.2 var(--font-gauge); color: var(--accent-text); }
+  .card h1 { font: 700 2.5rem/1 var(--font-gauge); margin-top: 0.35rem; }
+  .card .co { color: var(--soft); margin-top: 0.35rem; font-weight: 600; }
   .where { color: var(--soft); font-size: 0.9375rem; }
   /* The match, big at the top right of the decide card: the first number the eye lands on. */
-  .card { position: relative; }
-  .score { position: absolute; top: 1.5rem; right: 0; display: grid; justify-items: end; color: var(--soft); font-size: 0.875rem; font-weight: 700; }
-  .score b { font: 800 3.25rem/0.9 var(--font-display); letter-spacing: -0.04em; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+  .score { position: absolute; top: 1.5rem; right: 0; display: grid; justify-items: end; color: var(--soft); font-size: 0.875rem; font-weight: 600; }
+  .score b { font: 700 3.25rem/0.9 var(--font-gauge); color: var(--accent-text); font-variant-numeric: tabular-nums; }
   .card:has(> .score) :is(.kind, h1) { padding-right: 4.5rem; }
   .read { margin-top: 1rem; font-size: 0.9375rem; color: var(--soft); }
   .post { margin-top: 1rem; font-size: 0.9375rem; display: grid; gap: 0.6rem; overflow-wrap: anywhere; }
-  .more summary { list-style: none; min-height: 2.75rem; display: flex; align-items: center; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .more summary { list-style: none; min-height: 2.75rem; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; cursor: pointer; }
   .more summary::-webkit-details-marker { display: none; }
   .more[open] summary { display: none; }
   .more p + p { margin-top: 0.6rem; }
@@ -344,59 +332,49 @@ dialog { padding: 0; }
   .legend i[data-s="missing"] { border-bottom: 3px dashed var(--soft); }
   .out { display: inline-flex; align-items: center; align-self: start; }
   .spacer { flex: 1; min-height: 1.5rem; }
-  .dock { position: sticky; bottom: 0; background: var(--ground); padding-top: 0.75rem; }
+  .dock { position: sticky; bottom: 0; background: var(--abyss); padding-top: 0.75rem; }
   .acts { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.6rem; }
   .acts.two { grid-template-columns: 1fr 1.4fr; }
   .undo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.9375rem; color: var(--soft); min-height: 2.75rem; }
-  .err { color: var(--c-red-text); font-size: 0.9375rem; font-weight: 700; padding-bottom: 0.5rem; }
   .copy-msg { font-size: 0.9375rem; color: var(--soft); }
   .copy-msg:empty { display: none; }
   .export { margin-top: 0.6rem; display: grid; gap: 0.4rem; }
   .export .acts.two { grid-template-columns: 1fr 1fr; }
-  .note { background: var(--wash); border-radius: 12px; padding: 1rem; margin-top: 1rem; font-size: 0.9375rem; user-select: text; -webkit-user-select: text; }
+  .note { background: var(--white); border: 1px solid var(--edge-line); border-radius: 12px; padding: 1rem; margin-top: 1rem; font-size: 0.9375rem; user-select: text; -webkit-user-select: text; }
 
   /* Hold to mark sent: the fill charges across the button while it is held. */
   .hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .hold::after { content: ""; position: absolute; inset: 0; background: var(--on-accent); opacity: 0.25; transform: scaleX(0); transform-origin: left; transition: transform 120ms ease-out; pointer-events: none; }
   .hold.charging::after { transform: scaleX(1); transition: transform 700ms linear; }
 
-  /* The finish card: what this session did, as three tiles. */
+  /* The finish card: what this session did, three numbers on the gauge. */
   .finish { flex: 1; display: flex; flex-direction: column; justify-content: center; }
   .finish .big { color: var(--ink); }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1.5rem; }
-  .stats div { background: var(--accent); color: var(--on-accent); border-radius: 14px; padding: 1rem 0.75rem; animation: rise 480ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 90ms); }
-  .stats b { display: block; font: 800 2.4rem/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-  .stats span { font-size: 0.875rem; font-weight: 700; }
+  .stats div { background: var(--white); border: 1px solid var(--edge-line); border-radius: 14px; padding: 1rem 0.75rem; animation: rise 480ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 90ms); }
+  .stats b { display: block; font: 700 2.6rem/1 var(--font-gauge); color: var(--accent-text); font-variant-numeric: tabular-nums; }
+  .stats span { font-size: 0.875rem; font-weight: 600; color: var(--soft); }
 
   /* Add a job */
   .sec-sub { color: var(--soft); margin-top: 0.5rem; }
   .form { display: grid; gap: 1.1rem; margin-top: 1.25rem; }
   .field { display: grid; gap: 0.3rem; }
-  .field label { font-weight: 700; font-size: 0.9375rem; }
+  .field label { font-weight: 600; font-size: 0.9375rem; }
   .field input, .field textarea {
-    width: 100%; min-height: 3rem; padding: 0.6rem 0.8rem; border: 2px solid var(--edge-line); border-radius: 12px;
+    width: 100%; min-height: 3rem; padding: 0.6rem 0.8rem; border: 1.5px solid var(--edge-line); border-radius: 12px;
     background: var(--white); font-size: 1.0625rem; transition: border-color 160ms ease-out;
   }
   .field textarea { resize: vertical; line-height: 1.4; }
   .field input:focus-visible, .field textarea:focus-visible { border-color: var(--accent); outline: 3px solid var(--accent-tint); outline-offset: 0; }
-  .field input[aria-invalid="true"] { border-color: var(--c-red-text); }
-  .form .ok { color: var(--accent-text); font-weight: 700; }
+  .field input[aria-invalid="true"] { border-color: var(--err); }
+  .form .ok { color: var(--accent-text); font-weight: 600; }
   .form .ok:empty, .form .err:empty { display: none; }
 
-  /* Bottom bar: the highlight is one pill that slides to the place you tap. */
-  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ground); border-top: 1px solid var(--line); padding: 0.5rem var(--edge) calc(0.5rem + env(safe-area-inset-bottom)); }
-  .nav div { position: relative; max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
-  .nav div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(50% - 0.25rem); border-radius: 12px; background: var(--accent-tint); transition: translate 420ms var(--spring); }
-  .nav div:has(a:last-child[aria-current="page"])::before { translate: calc(100% + 0.5rem) 0; }
-  .nav a { position: relative; min-height: 3rem; display: grid; place-items: center; border-radius: 12px; font-weight: 800; text-decoration: none; color: var(--soft); transition: transform 320ms var(--spring), color 200ms ease-out; }
-  .nav a[aria-current="page"] { color: var(--ink); }
-  .nav a:active { transform: scale(0.94); transition-duration: 60ms; }
-
-  /* Sheets */
+  /* Sheets rise out of the water: deep at the top, darker as they go. */
   dialog.sheet {
     position: fixed; inset: auto 0 0 0; margin: 0 auto; width: 100%; max-width: 34rem;
-    max-height: calc(100dvh - env(safe-area-inset-top) - 4rem); border: 0; padding: 0;
-    border-radius: 22px 22px 0 0; background: var(--ground); color: var(--ink);
+    max-height: calc(100dvh - env(safe-area-inset-top) - 4rem); border: 0; border-top: 1px solid var(--kelp); padding: 0;
+    border-radius: 22px 22px 0 0; background: var(--deep) linear-gradient(var(--deep), var(--abyss) 40rem); color: var(--ink);
     overflow: auto; overscroll-behavior: contain; transform: translateY(100%);
     transition-property: transform, display, overlay; transition-duration: var(--sheet-time);
     transition-timing-function: var(--spring); transition-behavior: allow-discrete;
@@ -411,37 +389,16 @@ dialog { padding: 0; }
   dialog.sheet[open]::backdrop { opacity: 1; }
   dialog.sheet[open][data-closing]::backdrop { opacity: 0; }
   @starting-style { dialog.sheet[open]::backdrop { opacity: 0; } }
-  .grab { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: center; height: 3.75rem; padding: 0 var(--edge); background: var(--ground); touch-action: none; }
-  .grab::before { content: ""; position: absolute; left: 50%; top: 0.5rem; translate: -50% 0; width: 2.5rem; height: 5px; border-radius: 3px; background: var(--line); }
+  .grab { position: sticky; top: 0; z-index: 2; display: flex; justify-content: flex-end; align-items: center; height: 3.75rem; padding: 0 var(--edge); background: var(--deep); touch-action: none; }
+  .grab::before { content: ""; position: absolute; left: 50%; top: 0.5rem; translate: -50% 0; width: 2.5rem; height: 5px; border-radius: 3px; background: var(--kelp); }
   .sheet-body { padding: 0 var(--edge) calc(1.5rem + env(safe-area-inset-bottom)); }
-  .sheet h2 { font: 800 2rem/1.05 var(--font-display); letter-spacing: -0.03em; }
+  .sheet h2 { font: 700 2.1rem/1.02 var(--font-gauge); }
   .sec { margin-top: 1.75rem; }
   .build-line { margin-top: 2rem; font-size: 0.75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
-  .sec h3 { font: 700 1.0625rem/1.2 var(--font-body); margin-bottom: 0.5rem; }
-
-  /* The accent picker: the chosen swatch rises onto a dark edge. */
-  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding-top: 0.5rem; }
-  .swatch {
-    min-height: 4.5rem; border-radius: 14px; border: 3px solid transparent; cursor: pointer; display: flex; align-items: end;
-    padding: 0.5rem; font-size: 0.875rem; font-weight: 800; box-shadow: 0 0 0 var(--ink);
-    transition: transform 360ms var(--spring), box-shadow 360ms var(--spring);
-  }
-  .swatch[aria-pressed="true"] { border-color: var(--ink); transform: translateY(-5px); box-shadow: 0 4px 0 var(--ink); }
-  .swatch:active { transform: translateY(2px) scale(0.97); box-shadow: 0 0 0 var(--ink); transition-duration: 60ms; }
+  .sec h3 { font: 700 1.125rem/1.2 var(--font-gauge); margin-bottom: 0.5rem; }
 }
 
-.app[data-accent="violet"] { --accent: var(--c-violet); --on-accent: var(--c-violet-on); --accent-text: var(--c-violet-text); --accent-tint: var(--c-violet-tint); }
-.app[data-accent="emerald"] { --accent: var(--c-emerald); --on-accent: var(--c-emerald-on); --accent-text: var(--c-emerald-text); --accent-tint: var(--c-emerald-tint); }
-.app[data-accent="tangerine"] { --accent: var(--c-tangerine); --on-accent: var(--c-tangerine-on); --accent-text: var(--c-tangerine-text); --accent-tint: var(--c-tangerine-tint); }
-.app[data-accent="chartreuse"] { --accent: var(--c-chartreuse); --on-accent: var(--c-chartreuse-on); --accent-text: var(--c-chartreuse-text); --accent-tint: var(--c-chartreuse-tint); }
-.app[data-accent="sky"] { --accent: var(--c-sky); --on-accent: var(--c-sky-on); --accent-text: var(--c-sky-text); --accent-tint: var(--c-sky-tint); }
-.app[data-accent="red"] { --accent: var(--c-red); --on-accent: var(--c-red-on); --accent-text: var(--c-red-text); --accent-tint: var(--c-red-tint); }
-.app[data-accent="rose"] { --accent: var(--c-rose); --on-accent: var(--c-rose-on); --accent-text: var(--c-rose-text); --accent-tint: var(--c-rose-tint); }
-.app[data-accent="teal"] { --accent: var(--c-teal); --on-accent: var(--c-teal-on); --accent-text: var(--c-teal-text); --accent-tint: var(--c-teal-tint); }
-.app[data-accent="gold"] { --accent: var(--c-gold); --on-accent: var(--c-gold-on); --accent-text: var(--c-gold-text); --accent-tint: var(--c-gold-tint); }
-.app[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
-.app[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
-
+@keyframes ripple { to { box-shadow: 0 0 0 16px rgb(243 167 60 / 0); } }
 @keyframes rise {
   from { transform: translateY(1rem); opacity: 0; }
 }
@@ -457,25 +414,24 @@ dialog { padding: 0; }
   100% { opacity: 0; transform: rotate(var(--r)) translate(9rem) scale(0.4); }
 }
 
-/* "Sent." floods the screen with the accent, from where the thumb held the button. */
+/* "Sent." floods the screen with the tide, from where the thumb held the button. */
 .app .flood {
   position: fixed; inset: 0; z-index: 20; display: grid; place-content: center start; padding: var(--edge);
   background: var(--accent); color: var(--on-accent); animation: flood 360ms var(--spring);
 }
-.app .flood h2 { font: 800 5rem/0.9 var(--font-display); letter-spacing: -0.05em; }
+.app .flood h2 { font: 700 5rem/0.9 var(--font-gauge); }
 .app .flood p { font-size: 1.125rem; margin-top: 0.75rem; }
 .app .burst { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 2px; background: var(--on-accent); opacity: 0; animation: burst 700ms ease-out forwards; }
 
-/* Reduced motion: everything becomes an instant state change. */
+/* Reduced motion: everything becomes an instant state change, and the water stops drifting. */
 @media (prefers-reduced-motion: reduce) {
-  .app .news li, .app .card, .app .stats div, .app .flood, .app .ring circle { animation: none; }
-  .app .ring circle { transition: none; }
+  .app .card, .app .stats div, .app .flood, .app .floats li { animation: none; }
   .app .burst { display: none; }
   .app .hold.charging::after { transition: none; }
   .app .prog i, .app .field input, .app .field textarea { transition: none; }
-  .app .btn, .app .swatch, .app .nav a, .app .nav div::before, .app .row, .app .fold summary::before { transition: none; }
-  .app a.row:active { transform: none; }
-  .app .btn:active, .app .swatch:active, .app .swatch[aria-pressed="true"] { transform: none; }
+  .app .btn, .app .row, .app .float, .app .bottle, .app .yc-switch { transition: none; }
+  .app .btn:active, .app .row:active, .app .float:active, .app .bottle:active { transform: none; }
+  .app .bottle i[data-due] { animation: none; }
   .app dialog.sheet, .app dialog.sheet::backdrop { transition-duration: 0s; }
   .app .waterline svg { animation: none; }
 }
@@ -484,7 +440,7 @@ dialog { padding: 0; }
 /* The strip: one bar per requirement, read by running a finger along it. */
 .app .fit { margin-top: 1rem; }
 .app .verdict { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
-.app .verdict b { font: 800 1.5rem/1 var(--font-display); letter-spacing: -0.02em; color: var(--accent-text); }
+.app .verdict b { font: 700 1.6rem/1 var(--font-gauge); color: var(--accent-text); }
 .app .verdict span { color: var(--soft); font-size: 0.9375rem; }
 .app .verdict.drop b { color: var(--ink); font-size: 1.125rem; }
 .app .strip {
@@ -511,21 +467,17 @@ dialog { padding: 0; }
 .app .overrule { display: block; margin-top: 0.25rem; }
 .app .overrule:disabled, .app .overruled .link:disabled { color: var(--soft); text-decoration-color: var(--line); cursor: progress; }
 .app .overruled { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; }
-/* The readout sits above the bars on a dark panel, sized in rem (so it follows the text size) for a two-line lead and a
+/* The readout sits above the bars on the abyss, sized in rem (so it follows the text size) for a two-line lead and a
    five-line quote, with the quote clamped beyond that, so a scrub never shifts the bars or anything below them. */
 .app .readout {
   margin-top: 0.75rem; margin-bottom: 0.75rem; height: 11rem; overflow: hidden; padding: 0.75rem 1rem; border-radius: 14px;
-  background: var(--ink); color: var(--wash); font-size: 0.9375rem; line-height: 1.4;
+  background: var(--abyss); color: var(--foam); box-shadow: inset 0 0 0 1px var(--line); font-size: 0.9375rem; line-height: 1.4;
 }
-.app .readout b { color: var(--white); }
+.app .readout b { color: var(--foam); }
 .app .readout .quote {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden;
-  margin-top: 0.25rem; overflow-wrap: anywhere; color: var(--line);
+  margin-top: 0.25rem; overflow-wrap: anywhere; color: var(--foam-soft);
 }
-/* In the dive the ink turns to foam, so the panel takes the abyss and its own foam instead of the swapped tokens. */
-.app .session .readout { background: var(--abyss); color: var(--foam); box-shadow: inset 0 0 0 1px var(--line); }
-.app .session .readout b { color: var(--foam); }
-.app .session .readout .quote { color: var(--foam-soft); }
 @keyframes grow {
   from { transform: scaleY(0.15); opacity: 0; }
 }
@@ -550,15 +502,15 @@ dialog { padding: 0; }
 .app .yc-t { font-weight: 700; overflow-wrap: anywhere; }
 .app .yc-s { font-size: 0.875rem; color: var(--soft); overflow-wrap: anywhere; }
 .app .yc-wide { grid-column: 1 / -1; }
-/* The switch: an accent pill when on, a grey pill when off, sunk onto its edge while pressed. */
+/* The switch: a tide pill when on, a hull pill when off. */
 .app .yc-switch {
-  min-width: 4.5rem; min-height: 2.75rem; padding: 0 0.9rem; border-radius: 999px; border: 2px solid var(--ink);
-  background: var(--ground); font-weight: 800; box-shadow: 0 var(--lip) 0 var(--edge-line); margin-bottom: var(--lip);
-  transition: transform 320ms var(--spring), box-shadow 320ms var(--spring), background-color 160ms ease-out;
+  min-width: 4.5rem; min-height: 2.75rem; padding: 0 0.9rem; border-radius: 12px; border: 1.5px solid var(--edge-line);
+  background: var(--white); font: 700 1rem/1 var(--font-gauge);
+  transition: transform 200ms var(--spring), background-color 160ms ease-out;
 }
-.app .yc-switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 var(--lip) 0 var(--accent-deep); }
-.app .yc-switch:active { transform: translateY(var(--lip)); box-shadow: 0 0 0 var(--edge-line); transition-duration: 60ms; }
-.app .yc-switch:disabled { cursor: not-allowed; border-color: var(--line); background: var(--wash); color: var(--soft); box-shadow: 0 var(--lip) 0 var(--line); transform: none; }
+.app .yc-switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.app .yc-switch:active { transform: scale(0.96); transition-duration: 60ms; }
+.app .yc-switch:disabled { cursor: not-allowed; border-color: var(--line); background: var(--wash); color: var(--soft); transform: none; }
 .app .yc-row { display: grid; gap: 0.15rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
 .app .yc-bar { display: block; height: 0.375rem; margin-top: 0.35rem; border-radius: 3px; background: var(--wash); overflow: hidden; }
 .app .yc-bar i { display: block; width: 100%; height: 100%; border-radius: 3px; background: var(--accent); transform: scaleX(var(--share, 0)); transform-origin: left; transition: transform 360ms var(--spring); }
@@ -618,23 +570,23 @@ dialog { padding: 0; }
 .app .cover { margin-top: 1rem; display: grid; gap: 0.75rem; }
 .app .cover .read { margin-top: 0; }
 .app .cover .form { margin-top: 0; }
-.app .cn-status { font-size: 0.875rem; font-weight: 800; color: var(--accent-text); }
+.app .cn-status { font-size: 0.875rem; font-weight: 700; color: var(--accent-text); }
 .app .cn-note { display: grid; gap: 0.75rem; background: var(--wash); border-radius: 12px; padding: 1rem; font-size: 0.9375rem; user-select: text; -webkit-user-select: text; }
 .app .cn-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .app .cn-list { display: grid; gap: 0.5rem; list-style: none; padding: 0; }
 .app .cn-list li { display: grid; gap: 0.1rem; overflow-wrap: anywhere; }
 .app .cn-cite { color: var(--soft); font-size: 0.875rem; }
-.app .cn-more h3 { font-size: 0.875rem; font-weight: 800; margin-top: 0.25rem; }
+.app .cn-more h3 { font-size: 0.875rem; font-weight: 700; margin-top: 0.25rem; }
 .app .cn-more ul { padding-left: 1.1rem; }
 .app .ip-group { display: grid; gap: 0.5rem; }
-.app .ip-group h3 { font-size: 0.875rem; font-weight: 800; }
+.app .ip-group h3 { font-size: 0.875rem; font-weight: 700; }
 .app .ip-list, .app .ip-facts { display: grid; gap: 0.6rem; list-style: none; padding: 0; }
 .app .ip-list > li { display: grid; gap: 0.15rem; overflow-wrap: anywhere; }
 .app .ip-skill { font-weight: 700; }
 .app .ip-facts { gap: 0.3rem; padding-left: 0.75rem; border-left: 3px solid var(--line); }
 .app .cv-title { font: 700 1rem/1.2 var(--font-body); }
 .app .cv-sec { display: grid; gap: 0.4rem; }
-.app .cv-sec h4 { font-size: 0.875rem; font-weight: 800; }
+.app .cv-sec h4 { font-size: 0.875rem; font-weight: 700; }
 .app .cv-section { display: grid; gap: 0.6rem; min-width: 0; margin: 0 0 0.75rem; padding: 0.75rem 0; border: 0; border-bottom: 1px solid var(--line); }
 .app .cv-section > .btn { justify-self: start; }
 

@@ -109,6 +109,27 @@ const SHORE_WORDS: Record<ShoreStage, (company: string) => string> = {
   offer: (c) => `An offer from ${c}`,
 };
 
+const SHORE_ABOUT: Record<ShoreStage, (company: string, title: string) => string> = {
+  recruiter: (c, t) => `${c} wrote back about ${t}.`,
+  interviewing: (c, t) => `You're interviewing with ${c} for ${t}.`,
+  offer: (c, t) => `${c} made you an offer for ${t}.`,
+};
+
+/** The card on the shore for one application: who is talking to the owner, and about which job. */
+export function shoreSay(stage: ShoreStage, company: string, title: string): string {
+  return SHORE_ABOUT[stage](company, title);
+}
+
+/**
+ * How far out a sent application has drifted: the words for its last activity, and its distance
+ * from 0 (sent today) to 1 (three weeks or more, the horizon).
+ */
+export function drift(lastActivityAt: string, now: Date = new Date()): { words: string; far: number } {
+  const days = Math.max(0, Math.floor((now.getTime() - new Date(lastActivityAt).getTime()) / DAY));
+  const words = days === 0 ? 'today' : days === 1 ? 'yesterday' : days < 14 ? `${days} days ago` : `${Math.floor(days / 7)} weeks ago`;
+  return { words, far: Math.min(1, days / 21) };
+}
+
 /** One line for each application where someone is talking to the owner, newest first, at most `max`. */
 export function shoreLines(entries: Tracker['entries'], max = 2): string[] {
   return entries

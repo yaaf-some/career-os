@@ -7,10 +7,11 @@ test.describe('Today', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/water\. .*things (today|can wait)/);
     await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
     await expect(page.getByRole('separator', { name: /Your line/ })).toBeAttached();
-    // Start sits on the first screen, inside the viewport, clear of the bottom bar.
+    // One screen, no tab bar: Start sits inside the first screenful.
+    await expect(page.getByRole('navigation')).toHaveCount(0);
     const start = await page.getByRole('link', { name: /Start/ }).boundingBox();
-    const nav = await page.locator('.nav').boundingBox();
-    expect(start && nav && start.y + start.height).toBeLessThanOrEqual(nav?.y ?? 0);
+    const height = page.viewportSize()?.height ?? 0;
+    expect(start && start.y + start.height).toBeLessThanOrEqual(height);
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
   });
@@ -135,10 +136,11 @@ test.describe('Session: decide, undo, finish', () => {
   });
 });
 
-test.describe('Search board', () => {
+test.describe('The dive', () => {
   test('sorts jobs around the line and fits the screen', async ({ page }) => {
-    await page.goto('/search');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your search.');
+    // The old Search address lands on the one screen.
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 2, name: /Surface/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: /Out at sea/ })).toBeVisible();
     await expect(page.getByRole('separator', { name: 'Your line: a 65 match' })).toBeVisible();
@@ -148,7 +150,7 @@ test.describe('Search board', () => {
   });
 
   test('a row opens its sheet and Escape closes it', async ({ page }) => {
-    await page.goto('/search');
+    await page.goto('/');
     await page.getByRole('button', { name: /^Platform Engineer/ }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
@@ -158,7 +160,7 @@ test.describe('Search board', () => {
   });
 
   test('Remove from list confirms, offers Undo, fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/search');
+    await page.goto('/');
     await page.getByRole('button', { name: /^Platform Engineer/ }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: 'Remove from list' })).toBeVisible();
@@ -176,7 +178,7 @@ test.describe('Search board', () => {
     test.use({ reducedMotion: 'no-preference' });
     for (const how of ['Close button', 'Escape']) {
       test(`${how} slides the sheet down before it is gone`, async ({ page }) => {
-        await page.goto('/search');
+        await page.goto('/');
         await page.getByRole('button', { name: /^Platform Engineer/ }).click();
         const sheet = page.getByRole('dialog');
         await expect(sheet).toBeVisible();
@@ -204,7 +206,7 @@ test.describe('Search board', () => {
   });
 
   test('Close hides the sheet (instantly under reduced motion)', async ({ page }) => {
-    await page.goto('/search');
+    await page.goto('/');
     await page.getByRole('button', { name: /^Platform Engineer/ }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet).toBeVisible();
@@ -214,7 +216,7 @@ test.describe('Search board', () => {
   });
 
   test('a job being pursued shows its cover note and tailored CV, and passes axe', async ({ page }) => {
-    await page.goto('/search');
+    await page.goto('/');
     await page.getByRole('button', { name: /^Associate SRE/ }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('region', { name: 'Cover note' })).toBeVisible();
@@ -227,8 +229,8 @@ test.describe('Search board', () => {
   });
 
   test('a sent application shows where it stands, fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Cloud Support Engineer/ }).click();
+    await page.goto('/');
+    await page.getByRole('region', { name: 'Out at sea' }).getByRole('button', { name: /Cloud Support Engineer/ }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('heading', { name: 'Where it stands' })).toBeVisible();
     for (const name of ['They replied', 'Interviewing', 'Closed']) {
@@ -240,8 +242,8 @@ test.describe('Search board', () => {
   });
 
   test('an interviewing job shows its interview prep, fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Site Reliability Engineer/ }).click();
+    await page.goto('/');
+    await page.getByRole('list', { name: 'On the shore' }).getByRole('button', { name: /for Site Reliability Engineer/ }).click();
     const sheet = page.getByRole('dialog');
     const prep = sheet.getByRole('region', { name: 'Interview prep' });
     await expect(prep).toBeVisible();
@@ -255,14 +257,14 @@ test.describe('Search board', () => {
   });
 
   test('passes axe', async ({ page }) => {
-    await page.goto('/search');
+    await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
   });
 });
 
 test.describe('You sheet', () => {
-  test('opens from the keyboard, picks an accent, closes with Escape', async ({ page }) => {
+  test('opens from the keyboard and closes with Escape', async ({ page }) => {
     await page.goto('/');
     // Exact: "Your week" is a button on Today too.
     const you = page.getByRole('button', { name: 'You', exact: true });
@@ -272,8 +274,8 @@ test.describe('You sheet', () => {
     await expect(sheet).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
 
-    await page.getByRole('button', { name: 'Emerald' }).click();
-    await expect(page.locator('.app')).toHaveAttribute('data-accent', 'emerald');
+    // The tide is the one warm colour: there is no colour picker.
+    await expect(sheet.getByRole('button', { name: 'Emerald' })).toHaveCount(0);
 
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();

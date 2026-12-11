@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/api/api';
-import { ACCENTS } from './accents';
-import { useShell } from './context';
 import { CoverNotePage, CoverNoteSection } from './CoverNoteSettings';
 import { CvSettingsPage, CvSettingsSection } from './CvSettings';
 import { FactsPage, FactsSection } from './YouFacts';
@@ -14,11 +12,10 @@ type Page = 'you' | 'facts' | 'cover' | 'cv';
 const TITLE: Record<Page, string> = { you: 'You', facts: 'Your facts', cover: 'Cover note', cv: 'Tailored CV' };
 
 /**
- * Settings for the owner: the accent, your facts and the cover note (each an inner page, so the
+ * Settings for the owner: your facts, the cover note and the tailored CV (each an inner page, so the
  * sheet stays one at a time), then the manual controls (scan, extraction, job boards, usage).
  */
 export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { accent, setAccent } = useShell();
   const [page, setPage] = useState<Page>('you');
   const factsButton = useRef<HTMLButtonElement>(null);
   const coverButton = useRef<HTMLButtonElement>(null);
@@ -54,23 +51,6 @@ export function YouSheet({ open, onClose }: { open: boolean; onClose: () => void
         <CvSettingsPage onBack={back('cv')} />
       ) : (
         <>
-          <div className="sec">
-            <h3>Accent</h3>
-            <div className="swatches" role="group" aria-label="Accent colour">
-              {ACCENTS.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className="swatch"
-                  aria-pressed={a.id === accent}
-                  style={{ background: `var(--c-${a.id})`, color: `var(--c-${a.id}-on)` }}
-                  onClick={() => setAccent(a.id)}
-                >
-                  {a.label}
-                </button>
-              ))}
-            </div>
-          </div>
           <FactsSection buttonRef={factsButton} onOpen={() => setPage('facts')} />
           <CoverNoteSection buttonRef={coverButton} onOpen={() => setPage('cover')} />
           <CvSettingsSection buttonRef={cvButton} onOpen={() => setPage('cv')} />

@@ -1,6 +1,6 @@
 /** The briefing's logic: what needs the owner, in plain words, from what the API returned. */
 import { describe, expect, it } from 'vitest';
-import { buildBriefing, countWord, dayPart, shoreLines, tide, timeEstimate } from '@/app/briefing';
+import { buildBriefing, countWord, dayPart, drift, shoreLines, shoreSay, tide, timeEstimate } from '@/app/briefing';
 import { application as entry, EMPTY_TODAY, EMPTY_TRACKER, opening as job } from './harness';
 
 const NOW = new Date('2026-12-09T10:00:00Z');
@@ -125,5 +125,25 @@ describe('headline and time', () => {
     expect(timeEstimate(2)).toBe('about a minute');
     expect(timeEstimate(4)).toBe('about 2 minutes');
     expect(timeEstimate(10)).toBe('about 5 minutes');
+  });
+});
+
+describe('the shore and the open sea', () => {
+  it('says who wrote back, and about which job', () => {
+    expect(shoreSay('recruiter', 'Example Cloud', 'Platform Engineer')).toBe('Example Cloud wrote back about Platform Engineer.');
+    expect(shoreSay('interviewing', 'Example Cloud', 'Platform Engineer')).toBe("You're interviewing with Example Cloud for Platform Engineer.");
+    expect(shoreSay('offer', 'Example Cloud', 'Platform Engineer')).toBe('Example Cloud made you an offer for Platform Engineer.');
+  });
+
+  it('drifts a sent application out by its age, and stops at three weeks', () => {
+    const at = (days: number) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+    expect(drift(at(0), NOW)).toEqual({ words: 'today', far: 0 });
+    expect(drift(at(1), NOW).words).toBe('yesterday');
+    expect(drift(at(5), NOW).words).toBe('5 days ago');
+    expect(drift(at(15), NOW).words).toBe('2 weeks ago');
+    expect(drift(at(21), NOW).far).toBe(1);
+    expect(drift(at(60), NOW).far).toBe(1);
+    // A clock a little behind the server never drifts it backwards.
+    expect(drift(at(-1), NOW)).toEqual({ words: 'today', far: 0 });
   });
 });

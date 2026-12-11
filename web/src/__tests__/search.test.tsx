@@ -1,4 +1,4 @@
-/** Search as water: loading, error with a retry, empty, the zones around the owner's line, and safe links. */
+/** The dive under the tide report: loading, error with a retry, empty, the zones around the owner's line, and safe links. */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/request';
@@ -14,12 +14,12 @@ const list = (...jobs: ReturnType<typeof job>[]) => ({ jobs, total: jobs.length 
 
 describe('search board', () => {
   it('says it is loading while the API answers', async () => {
-    await openApp('/search', { jobs: new Promise(() => {}) });
+    await openApp('/', { jobs: new Promise(() => {}) });
     expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Loading your search.');
   });
 
   it('shows the error and tries again', async () => {
-    const { jobs } = await openApp('/search', {
+    const { jobs } = await openApp('/', {
       jobsError: new ApiError('internal error', 500, 'INTERNAL'),
       jobs: list(job()),
     });
@@ -30,12 +30,12 @@ describe('search board', () => {
   });
 
   it('says so when there are no jobs', async () => {
-    await openApp('/search');
+    await openApp('/');
     expect(await screen.findByText('No jobs yet. Ones you add or find land here.')).toBeTruthy();
   });
 
   it('puts every job in its zone, and folds the seabed behind its count', async () => {
-    await openApp('/search', {
+    await openApp('/', {
       jobs: list(
         job({ id: 'a', title: 'Platform Engineer', company: 'Example Cloud', location: 'Remote' }),
         job({ id: 'b', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'shortlisted' }),
@@ -45,35 +45,33 @@ describe('search board', () => {
         job({ id: 'f', title: 'DevOps Engineer', company: 'Mock Networks', triageStatus: 'shortlisted', stage: 'recruiter' }),
       ),
     });
-    expect(await screen.findByText('6 jobs. One above your line. 1 waiting to be read and scored.')).toBeTruthy();
+    // Someone wrote back: on the shore, above the water, and not out at sea.
+    const shore = await screen.findByRole('list', { name: 'On the shore' });
+    expect(within(shore).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Mock Networks wrote back about DevOps Engineer.']);
 
-    // Someone wrote back: on the shore, first, and not out at sea.
-    const shore = screen.getByRole('region', { name: 'On the shore' });
-    expect(within(shore).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent)).toEqual(['DevOps Engineer']);
-    expect(document.querySelector('.group')?.getAttribute('aria-label')).toBe('On the shore');
-
-    const surface = screen.getByRole('region', { name: 'Surface' });
-    expect(within(surface).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Cloud EngineerSample Systems · example.comnot read yetTo send',
-    ]);
+    const titles = (name: string) =>
+      within(screen.getByRole('region', { name })).getAllByRole('listitem').map((li) => li.querySelector('.r-t')?.textContent);
+    expect(titles('Surface')).toEqual(['Cloud Engineer']);
+    expect(within(screen.getByRole('region', { name: 'Surface' })).getByText('To send')).toBeTruthy();
     const reading = screen.getByRole('region', { name: 'Still being read' });
     expect(within(reading).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
-      'Platform EngineerExample Cloud · Remotenot read yetTo decide',
+      'Platform EngineerExample Cloud, Remotenot read yet',
     ]);
     const atSea = screen.getByRole('region', { name: 'Out at sea' });
-    expect(within(atSea).getByText('Applied')).toBeTruthy();
-    expect(within(atSea).queryByText('Recruiter')).toBeNull();
+    expect(within(atSea).getByText('Support Engineer')).toBeTruthy();
+    expect(within(atSea).queryByText('DevOps Engineer')).toBeNull();
     expect(screen.getByRole('separator', { name: 'Your line: a 65 match' })).toBeTruthy();
 
     const closed = screen.getByText('Seabed').closest('details')!;
     expect(closed.open).toBe(false);
-    expect(within(closed).getByText('2')).toBeTruthy();
+    expect(closed.querySelector('summary')?.textContent).toBe('Seabed archived, 2');
+    expect(within(closed).getByText('Two jobs you let sink. They stay here, out of the way.')).toBeTruthy();
     expect(within(closed).getAllByText('Passed')).toHaveLength(2);
   });
 
   it('shows the seabed a page at a time', async () => {
     const many = Array.from({ length: 60 }, (_, i) => job({ id: `p${i}`, title: `Passed ${i}`, triageStatus: 'skipped' }));
-    await openApp('/search', { jobs: list(...many) });
+    await openApp('/', { jobs: list(...many) });
     const closed = (await screen.findByText('Seabed')).closest('details')!;
     expect(within(closed).getAllByRole('listitem')).toHaveLength(25);
     fireEvent.click(within(closed).getByRole('button', { name: /Show 25 more/ }));
@@ -84,7 +82,7 @@ describe('search board', () => {
   });
 
   it('shows each row its match: the number, filtered, or not read yet', async () => {
-    await openApp('/search', {
+    await openApp('/', {
       jobs: list(
         job({ id: 'n', title: 'Scored Role', matchScore: 81.6 }),
         job({ id: 'f', title: 'Filtered Role', matchScore: 0 }),
@@ -99,13 +97,13 @@ describe('search board', () => {
     expect(filtered.textContent).not.toMatch(/match/);
     const unread = within(screen.getByRole('region', { name: 'Still being read' })).getByRole('button', { name: /Unread Role/ });
     expect(within(unread).getByText('not read yet')).toBeTruthy();
-    // The number and the status share one right-hand column, so a long status cannot push the title away.
-    expect(unread.querySelector('.r-side')).toBeTruthy();
+    // The words sit in one column and the match in another, so a long title cannot push the number away.
     expect(unread.querySelector('.r-main')).toBeTruthy();
+    expect(unread.querySelector('.r-match')).toBeTruthy();
   });
 
   it('sorts by depth: over the line, then the shallows, then the deep, best match first in each', async () => {
-    await openApp('/search', {
+    await openApp('/', {
       // Given in an order that is not the sorted one, so the test proves the sort.
       jobs: list(
         job({ id: 'f', title: 'Filtered Role', matchScore: 0 }),
@@ -122,13 +120,12 @@ describe('search board', () => {
     expect(titles('Surface')).toEqual(['High Role', 'Line Role']);
     expect(titles('Shallows')).toEqual(['Shallower Role', 'Shallow Role']);
     expect(titles('Deep')).toEqual(['Low Role', 'Filtered Role']);
-    expect(screen.getByText('6 jobs. Two above your line, two just under it.')).toBeTruthy();
     // With nothing to say about them yet, shallow rows say only that they sit just under.
-    expect(within(screen.getByRole('region', { name: 'Shallows' })).getAllByText('Just under')).toHaveLength(2);
+    expect(within(screen.getByRole('region', { name: 'Shallows' })).getAllByText('Just under your line')).toHaveLength(2);
   });
 
   it('opens a row in its sheet, which links the posting in a new tab only when the URL is safe', async () => {
-    await openApp('/search', {
+    await openApp('/', {
       jobs: list(
         job({ id: 'ok', title: 'Safe Role', url: 'https://boards.example.com/jobs/1' }),
         job({ id: 'bad', title: 'Unsafe Role', url: 'javascript:alert(1)' }),

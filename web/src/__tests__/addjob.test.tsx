@@ -1,4 +1,4 @@
-/** Adding a job found anywhere, from Today or Search: paste, check the fields, add; a known or close job is reported. */
+/** Adding a job found anywhere, from the tide report: paste, check the fields, add; a known or close job is reported. */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/api';
@@ -12,9 +12,9 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-async function openForm(from: '/search' | '/' = '/search') {
-  const app = await openApp(from);
-  fireEvent.click(await screen.findByRole('button', { name: from === '/' ? 'Add a job you found' : 'Add a job' }));
+async function openForm() {
+  const app = await openApp('/');
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a job you found' }));
   await screen.findByRole('heading', { name: 'Add a job' });
   return app;
 }
@@ -72,7 +72,7 @@ describe('add a job', () => {
       foundOn: { provider: 'lever', company: 'Acme', url: 'https://jobs.lever.co/acme/x', text: true },
       reading: true,
     });
-    await openForm('/');
+    await openForm();
     fill('Link or posting', 'https://www.linkedin.com/jobs/view/4123456789');
     expect(screen.getByText(/LinkedIn can’t be read by the app/)).toBeTruthy();
     const posting = `Senior Solutions Engineer\nAcme · Los Angeles, CA · 1 week ago\nAbout the job\n${'Run demos for enterprise buyers. '.repeat(8)}`;
@@ -103,7 +103,7 @@ describe('add a job', () => {
       .spyOn(api, 'addJob')
       .mockResolvedValueOnce({ job: null, duplicate: false, descriptionResult: null, match: { how: 'similar', score: 0.67, job: close } })
       .mockResolvedValueOnce({ job: detail({ id: 'n3', title: 'Senior Solutions Engineer', company: 'Acme' }).job, duplicate: false, descriptionResult: null });
-    await openForm('/');
+    await openForm();
     fill('Role', 'Senior Solutions Engineer');
     fill('Company', 'Acme');
     submit();

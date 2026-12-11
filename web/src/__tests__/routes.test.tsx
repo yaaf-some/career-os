@@ -1,4 +1,4 @@
-/** The app's two places, the preview address, and everything else as "Not here." */
+/** The app's one place, the session, the old addresses that land on the water, and everything else as "Not here." */
 import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -15,7 +15,8 @@ async function land(href: string) {
 describe('routes', () => {
   it.each([
     ['/', '/'],
-    ['/search', '/search'],
+    ['/search', '/'],
+    ['/session', '/session'],
     ['/next', '/'],
   ])('%s lands on %s', async (href, pathname) => {
     expect((await land(href)).state.location.pathname).toBe(pathname);
