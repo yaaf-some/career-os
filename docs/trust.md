@@ -10,7 +10,7 @@ What the system believes, what it treats as untrusted, and what a compromise of 
 | Identity | Cloudflare Access, one allow policy, one email (`infra/access.tf`) | Everyone else is denied before the Worker runs |
 | Worker | Re-verifies the `Cf-Access-Jwt-Assertion` JWT: RS256 signature against the team JWKS, issuer, audience (AUD), expiry, and the allowed email (`worker/src/access.ts`) | 401 invalid/missing, 403 wrong identity |
 | Config | Missing team domain, AUD or email → **503** | Fails closed, never open |
-| Surface | Custom domain only: `workers.dev` and preview URLs are off | No unprotected second hostname |
+| Surface | Custom domain only: `workers.dev` is off. Version URLs are on so Deploy can check a new version before release (ADR-035); the `release` alias sits behind an Access app that admits Deploy's health token only, and the Worker refuses any request without a valid Access assertion on every hostname | No unprotected second hostname |
 | Browser | Strict CSP (no inline script or style, `worker/src/csp.ts`; the e2e suite runs under it), HSTS, `nosniff`, `frame-ancestors 'none'`, `no-store` on `/api` | |
 
 The Worker never trusts a request header for identity except the **signed** assertion. Plain headers such as `Cf-Access-Authenticated-User-Email` are ignored.
@@ -44,7 +44,7 @@ Job postings, fetched pages, ATS payloads and any inbound email are untrusted in
 
 - Actions are pinned by commit SHA; workflows are audited with zizmor; secrets are scanned with gitleaks.
 - The deploy token is scoped to Workers + D1 edit for this account, stored as a GitHub environment secret (`production`), and used only by `deploy.yml` on `main`.
-- Infra runs through `infra.yml`: a pull request gets a plan from a read-only token (environment `infra-plan`); the apply on `main` waits for the owner's approval in environment `infra-apply`, which alone holds the write token.
+- Infra runs through `infra.yml`: a pull request gets a plan from a read-only token (environment `infra-plan`); the apply on `main` runs only the plan the owner approved on that PR (ADR-033) or, for any other plan, after the owner's approval in `production-approval`; environment `infra-apply`, limited to `main`, alone holds the write token.
 - Merges are tiered by the paths a pull request touches (`.github/risk-paths`, `docs/runbooks/change-control.md`). A high-risk change needs the owner's approval to merge; that approval is also the release approval, and Deploy checks it again before shipping (ADR-032). A manual release waits for the owner in environment `production-approval`.
 
 ## 6. Agents

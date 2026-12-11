@@ -23,19 +23,28 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   }
 }
 
-# Named service tokens (the home-screen widget, the Claude operator) pass
+# Deploy's health check signs in with its own token, career-os-deploy-token.
+# The Infra plan job finds its ID by name with the Cloudflare API and passes it
+# in (TF_VAR_deploy_check_token_ids), so adding it needs no change to
+# ACCESS_SERVICE_TOKEN_IDS. (The provider's list data source returned nothing
+# for it, 2026-12-11.) The Worker lets it read /healthz only (role "health").
+locals {
+  service_token_ids = concat(var.service_token_ids, var.deploy_check_token_ids)
+}
+
+# Named service tokens (the home-screen widget, the Claude operator, Deploy's health check) pass
 # without a login. "non_identity", not "bypass": Access still signs an
 # assertion, so the Worker re-verifies it and maps the token's client ID to
 # what it may do (worker/src/access.ts). Only the listed tokens match, never
 # "any valid service token". No list, no policy.
 resource "cloudflare_zero_trust_access_policy" "service_tokens" {
   # How many tokens is not secret; which ones is (the plan is public on PRs).
-  count      = nonsensitive(length(var.service_token_ids)) > 0 ? 1 : 0
+  count      = nonsensitive(length(local.service_token_ids)) > 0 ? 1 : 0
   account_id = var.account_id
   name       = "career-os: named service tokens"
   decision   = "non_identity"
 
-  include = [for id in var.service_token_ids : {
+  include = [for id in local.service_token_ids : {
     service_token = { token_id = id }
   }]
 }
@@ -107,4 +116,50 @@ resource "cloudflare_zero_trust_access_application" "career_os" {
   enable_binding_cookie      = true
   auto_redirect_to_identity  = false
   tags                       = [cloudflare_zero_trust_access_tag.career_os.name]
+}
+
+# The release check (ADR-035). Deploy uploads each new version with the preview alias
+# "release" and checks it at release-career-os.<subdomain>.workers.dev before any
+# visitor gets it. That address is on Cloudflare's own workers.dev zone, so the zone's
+# Bot Fight Mode (which stays on) never sees the runner. This app puts Access in front
+# of it for Deploy's health token alone: no login, no other token. The Worker accepts
+# an assertion made for this app only from that token, and only for /healthz
+# (worker/src/access.ts). No subdomain or no token, no app.
+locals {
+  release_host  = "release-career-os.${var.workers_subdomain}.workers.dev"
+  release_check = nonsensitive(var.workers_subdomain != "" && length(var.deploy_check_token_ids) > 0)
+}
+
+resource "cloudflare_zero_trust_access_policy" "deploy_check" {
+  count      = local.release_check ? 1 : 0
+  account_id = var.account_id
+  name       = "career-os: deploy check"
+  decision   = "non_identity"
+
+  include = [for id in var.deploy_check_token_ids : {
+    service_token = { token_id = id }
+  }]
+}
+
+resource "cloudflare_zero_trust_access_application" "career_os_release" {
+  count      = local.release_check ? 1 : 0
+  account_id = var.account_id
+  name       = "career-os-release"
+  type       = "self_hosted"
+  domain     = local.release_host
+
+  destinations = [{
+    type = "public"
+    uri  = local.release_host
+  }]
+
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.deploy_check[0].id
+    precedence = 1
+  }]
+
+  session_duration          = "15m"
+  app_launcher_visible      = false
+  auto_redirect_to_identity = false
+  tags                      = [cloudflare_zero_trust_access_tag.career_os.name]
 }

@@ -54,7 +54,7 @@ deny_rules = [
      "Worker secrets are set by Deploy from GitHub secrets, never from a session."),
     (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b",
      "Changing repository secrets or variables is the owner's job."),
-    # Infrastructure: only CI applies, after the owner approves infra-apply.
+    # Infrastructure: only CI applies, and only a plan the owner approved (ADR-033).
     (r"\b(tofu|terraform)\b" + SEG + r"\b(apply|destroy|import|taint|untaint|force-unlock)\b",
      "Infra changes go through infra.yml and the owner's approval. No local apply."),
     (r"\b(tofu|terraform)\b" + SEG + r"\bstate\s+(rm|mv|push|replace-provider)\b",

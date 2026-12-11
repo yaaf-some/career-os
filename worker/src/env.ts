@@ -7,6 +7,11 @@ export interface Env {
   ACCESS_TEAM_DOMAIN: string;
   /** Application Audience (AUD) tag of the Access app (secret). */
   ACCESS_AUD: string;
+  /**
+   * Audience tag of the release check's Access app, in front of the new version's preview address
+   * (secret; optional, ADR-035). It admits Deploy's health token only.
+   */
+  ACCESS_AUD_RELEASE?: string;
   /** The one email address allowed in (secret). */
   ALLOWED_EMAIL: string;
   /** The commit this Worker was built from, set by the Deploy workflow (`wrangler versions upload --var`). */

@@ -312,8 +312,10 @@ export default function World() {
     }
   };
 
-  // Arrow keys sail and dive while no sheet is open.
-  useEffect(() => {
+  // Arrow keys sail and dive while no sheet is open. A layout effect, so the keys work
+  // from the moment the place name shows: with a plain effect, a key pressed in the
+  // frame after the first paint was lost (WebKit e2e on #355, Dec 11).
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement | null;
