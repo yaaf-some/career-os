@@ -37,6 +37,8 @@ Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `comp
 gh api -X PUT repos/$REPO/pulls/$N/merge -f merge_method=squash \
   -f commit_title='… (#N)' -F commit_message=@merge.txt --jq '.merged'
 ```
+A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` and `Risk Gate` are `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those three, and pin it in the call with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
+
 A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`. UNVERIFIED which of these a cloud session has; if neither, open the PR as `"draft": false` when you intend to merge it in the same session.
 
 ## Read a failed CI log

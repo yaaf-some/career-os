@@ -12,7 +12,7 @@ Every PR is sorted into a tier by the files it touches. The list is `.github/ris
 |---|---|---|---|
 | low | `web/`, `docs/` (not `docs/trust.md`), Worker tests, markdown | an agent, once CI Gate is green | nothing extra |
 | medium | the rest of `worker/`, `widget/`, anything not listed | an agent, once CI Gate is green | nothing extra |
-| high | access, env, CSP, CSRF and app wiring in the Worker, the posting guard, migrations, `wrangler.jsonc`, dependencies, `.github/`, `infra/`, `.claude/`, every `AGENTS.md`, `CLAUDE.md`, `docs/trust.md` | the owner only | the owner approves `production-approval` |
+| high | access, env, CSP, CSRF and app wiring in the Worker, the posting guard, migrations, `wrangler.jsonc`, dependencies, `.github/`, `infra/`, `.claude/`, every `AGENTS.md`, `CLAUDE.md`, `docs/trust.md` | an agent, once the owner has approved the latest commit of the App's PR and both gates are green; the owner, for a PR opened under his account | the owner approves `production-approval` |
 
 Four layers enforce it, and none of them depends on an agent behaving (the agent threat model in `docs/trust.md` says what each is trusted for):
 
@@ -49,13 +49,15 @@ Read the "High-risk paths in this PR" list in the Risk Gate summary, and the rev
 
 ### Owner-authored high-risk PRs
 
-Claude sessions sign in to GitHub as the owner, and GitHub does not let anyone approve their own PR. A high-risk PR opened under the owner's account, by the owner or by an agent before the agent App is set up (below), cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard refuses a merge call on a pull request labelled `risk:high` or with no risk label (`.claude/hooks/guard.sh`). The layers and their limits are in `docs/trust.md` §6.
+Claude sessions sign in to GitHub as the owner, and GitHub does not let anyone approve their own PR. A high-risk PR opened under the owner's account, by the owner or by an agent before the agent App is set up (below), cannot pass Risk Gate. The owner reads it and merges it in the browser with "Merge without waiting for requirements to be met (bypass rules)". Agents never use the bypass: AGENTS.md rule 4 forbids it, and the agent guard refuses a merge call on a `risk:high` pull request opened under the owner's account, and on one with no risk label (`.claude/hooks/guard.sh`). The layers and their limits are in `docs/trust.md` §6.
 
 This is the honest limit of the setup: a session pushes with the owner's credentials, so an agent that ignored its rules could also bypass. The production-approval step still stops a high-risk change at deploy.
 
 ### Agent PRs opened by the agent App
 
-Agents open their PRs through the **Agent PR** workflow (`.github/workflows/agent-pr.yml`), which opens them as the `career-os-agent` GitHub App. The PR's author is then the App, so the owner approves a high-risk agent PR in a normal review and Risk Gate passes; the bypass is left for the owner's own PRs. The design and the owner's steps to create the App are ADR-030 (`docs/adr/ADR-030-agent-github-identity.md`). Until the App exists, the workflow fails with "The agent App is not set up yet", and agents open PRs directly as before. Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner.
+Agents open their PRs through the **Agent PR** workflow (`.github/workflows/agent-pr.yml`), which opens them as the `career-os-agent` GitHub App. The PR's author is then the App, so the owner approves a high-risk agent PR in a normal review and Risk Gate passes; the bypass is left for the owner's own PRs. The design and the owner's steps to create the App are ADR-030 (`docs/adr/ADR-030-agent-github-identity.md`). Until the App exists, the workflow fails with "The agent App is not set up yet", and agents open PRs directly as before. Change `RISK_APPROVER` (repository variable) only if the approver is not the repository owner; the agent guard cannot read repository variables, so it then also needs `RISK_APPROVER` set in the session's environment.
+
+**Who merges it.** Your approval is the decision; the merge click is not. Once your latest review approves the App PR's latest commit and `CI Gate` and `Risk Gate` are green on it, the agent may squash-merge it (AGENTS.md rule 4). The merge call pins that commit (`-f sha=<head sha>`), so GitHub refuses it if anything was pushed after your approval, and the agent guard checks the author, your approval, the commit and both gates before it lets the call through. A push after your approval dismisses it, so the agent has to wait for a new one. You can still merge it yourself; nothing waits on the agent. What you give up is the merge as a last look: anything you approve may reach `main` without you pressing Merge. A high release still waits for you in `production-approval`.
 
 ## Approving a release
 
