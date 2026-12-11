@@ -39,7 +39,7 @@ gh api -X PUT repos/$REPO/pulls/$N/merge -f merge_method=squash \
 ```
 A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` and `Risk Gate` are `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those three, and pin it in the call with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
 
-Auto-merge is on for every agent PR into `main` without anyone asking: the Auto-merge workflow turns it on as the agent App when the PR is opened, marked ready or moved onto `main`, and sweeps every 15 minutes (ADR-036). GitHub merges it when every required check is green, which for a `risk:high` PR means after the owner approves. A session can also turn it on itself, straight away:
+Auto-merge is on for every agent PR into `main` without anyone asking: the Auto-merge workflow turns it on as the agent App after each Risk run on the PR, and sweeps every 15 minutes (which also covers a PR moved onto `main`) (ADR-036). GitHub merges it when every required check is green, which for a `risk:high` PR means after the owner approves. A session can also turn it on itself, straight away:
 ```sh
 gh api -X PUT repos/$REPO/pulls/N/ccr/auto_merge -f merge_method=squash
 ```
