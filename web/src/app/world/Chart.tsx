@@ -5,7 +5,7 @@ import type { Light, Place } from './world';
 
 /** The nine places, on a cross: the row you sail along, and the column you dive down. */
 const CELLS: { name: string; col: number; row: number; place?: Place }[] = [
-  { name: 'Sky', col: 2, row: 0 },
+  { name: 'Sky', col: 2, row: 0, place: 'sky' },
   { name: 'Port', col: 0, row: 1, place: 'port' },
   { name: 'Shore', col: 1, row: 1, place: 'shore' },
   { name: 'Surface', col: 2, row: 1, place: 'surface' },

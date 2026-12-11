@@ -1,7 +1,7 @@
-import { H, ROW, ROW_NAMES, STOPS, W, type Place } from './world';
+import { COLUMN_NAMES, COLUMN_TOP, H, ROW, ROW_NAMES, STOPS, W, type Place } from './world';
 
 /**
- * The camera that sails along the row and dives at the Surface. Pure maths first, then a small
+ * The camera that sails along the row, and rises or dives at the Surface. Pure maths first, then a small
  * engine that runs one requestAnimationFrame loop and tells its listeners where it is. No
  * animation library: a cubic-bezier tween for trips and a spring for releases.
  */
@@ -43,9 +43,10 @@ export function travelSeconds(dist: number): number {
   return Math.min(1.73, 0.93 + (Math.abs(dist) / W) * 0.4);
 }
 
-/** The place nearest the camera: below half a screen down is the Shallows, otherwise the nearest stop on the row. */
+/** The place nearest the camera: off the row by more than half a screen is a place on the column, otherwise the nearest stop on the row. */
 export function nearest(x: number, y: number): Place {
-  return y > H / 2 ? 'shallows' : ROW_NAMES[clamp(Math.round(x / W), 0, ROW_NAMES.length - 1)];
+  if (Math.abs(y) > H / 2) return COLUMN_NAMES[clamp(Math.round((y - COLUMN_TOP) / H), 0, COLUMN_NAMES.length - 1)];
+  return ROW_NAMES[clamp(Math.round(x / W), 0, ROW_NAMES.length - 1)];
 }
 
 /** Past either end the world gives a quarter of the pull, so it feels held rather than walled. */
@@ -74,9 +75,9 @@ export function springStep(x: number, v: number, target: number, dt: number): { 
   return { x: x + nv * dt, v: nv };
 }
 
-/** How thick the fog is between places on the row: none at a stop, thickest halfway. None while dived. */
+/** How thick the fog is between places on the row: none at a stop, thickest halfway. None off the row. */
 export function fogAt(x: number, y: number): number {
-  if (y > 3) return 0;
+  if (Math.abs(y) > 3) return 0;
   const d = Math.min(...ROW.map((r) => Math.abs(x - r)));
   return Math.pow(clamp(d / (W * 0.42), 0, 1), 1.25);
 }
@@ -115,7 +116,7 @@ const browserClock: Clock = {
 };
 
 /**
- * The camera. `go` sails to a place (rising first when it has to cross the row while dived),
+ * The camera. `go` sails to a place (back to the surface first when it has to cross the row from the column),
  * `drag` moves it under the finger, `release` lets a spring settle it, `stop` holds it where
  * it is. With `reduce` set, every trip is an instant jump.
  */
@@ -221,8 +222,8 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
       }
       const leg = (axis: 'x' | 'y', to: number): Leg => ({ axis, to, from: 0, start: 0, dur: 0 });
       const legs: Leg[] = [];
-      // Crossing the row while dived: rise to the surface first.
-      if (Math.abs(s.x - T.x) > 1 && s.y > 1) legs.push(leg('y', 0));
+      // Crossing the row while up in the sky or dived: come back to the surface first.
+      if (Math.abs(s.x - T.x) > 1 && Math.abs(s.y) > 1) legs.push(leg('y', 0));
       legs.push(leg('x', T.x), leg('y', T.y));
       return new Promise<void>((res) => {
         if (!begin(legs, clock.now())) {

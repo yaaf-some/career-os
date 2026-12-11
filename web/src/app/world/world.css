@@ -164,6 +164,7 @@
   100% { translate: calc(242px - var(--x)) calc(410px - var(--y)); scale: 0.35; rotate: 46deg; opacity: 0; }
 }
 @keyframes w-fadein { from { opacity: 0; } }
+@keyframes w-mist { 0% { translate: 0 0; opacity: 0; } 15%, 85% { opacity: 0.5; } 100% { translate: 520px 0; opacity: 0; } }
 
 .app .world {
   .w-ring { transform-box: fill-box; transform-origin: center; }
@@ -172,6 +173,7 @@
   /* The stage: one place's worth, fitted to the window; the layer holds every place and slides under it. */
   .w-stage { position: absolute; left: 0; top: 0; width: 390px; height: 844px; transform-origin: 0 0; overflow: hidden; contain: layout paint; }
   .w-layer { position: absolute; left: 0; top: 0; width: 1950px; height: 1688px; will-change: transform; }
+  /* The Sky sits a screen above the layer's top, over the Surface. */
   .w-panel { position: absolute; width: 390px; height: 844px; overflow: hidden; }
   .w-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .w-tint { position: absolute; inset: 0; background: var(--w-abyss); opacity: 0; pointer-events: none; }
@@ -283,6 +285,23 @@
   .w-edge-done .w-edge-btn { flex: none; }
   .w-edge-done + .w-edge-who { margin-top: 10px; }
   .w-edge-err { font-size: 13px; color: var(--w-gap); font-weight: 600; }
+
+  /* The Sky: the tide almanac and the mist. */
+  .w-tide {
+    position: absolute; left: 20px; top: 138px; width: 350px; padding: 14px 16px 12px; border-radius: 8px; rotate: -1deg;
+    background: var(--w-paper); color: var(--w-text); box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
+  }
+  .w-tide-kicker { display: block; font: 700 11px/1.3 var(--font-body); letter-spacing: 0.04em; color: var(--w-textsoft); }
+  .w-tide svg { display: block; width: 318px; height: 126px; margin-top: 8px; }
+  .w-tide-bar { fill: var(--w-textsoft); opacity: 0.4; }
+  .w-tide-bar.now { fill: var(--w-lamp); opacity: 1; }
+  .w-tide-usual { stroke: var(--w-text); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.6; }
+  .w-tide-label { font: 11px var(--font-body); fill: var(--w-textsoft); }
+  .w-tide-label.now { font-weight: 600; fill: var(--w-text); }
+  .w-tide-note { display: block; font-size: 12.5px; line-height: 1.35; color: var(--w-textsoft); margin-top: 4px; }
+  .w-mist { position: absolute; left: 0; right: 0; top: 584px; text-align: center; padding: 0 40px; }
+  .w-mist-count { font: 700 26px/1.2 var(--font-display); letter-spacing: 0.01em; color: var(--w-hud); }
+  .w-mist-line { font-size: 13px; line-height: 1.35; color: var(--w-hudsoft); margin-top: 2px; }
 
   /* The HUD sits over the fitted stage in screen pixels, so its words keep their size. */
   .w-hud { position: absolute; pointer-events: none; color: var(--w-hud); }

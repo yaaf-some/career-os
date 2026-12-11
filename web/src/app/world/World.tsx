@@ -13,8 +13,13 @@ import { Port } from './Port';
 import { Sea } from './Sea';
 import { Shallows } from './Shallows';
 import { Shore } from './Shore';
+import { Sky } from './Sky';
 import { Surface, type Fate } from './Surface';
 import {
+  COLUMN,
+  COLUMN_END,
+  COLUMN_NAMES,
+  COLUMN_TOP,
   H,
   LINE_X,
   PLACE_NAMES,
@@ -39,6 +44,7 @@ import {
   shallowJobs,
   shoreCounts,
   stationStatus,
+  tideOf,
   type Drift,
   type Light,
   type Place,
@@ -52,6 +58,7 @@ const SurfaceM = memo(Surface);
 const ShallowsM = memo(Shallows);
 const SeaM = memo(Sea);
 const HorizonM = memo(Horizon);
+const SkyM = memo(Sky);
 
 const BOTTLE_KEY = 'career-os-world-bottle';
 const readBottle = () => {
@@ -97,6 +104,7 @@ function useFit() {
 }
 
 const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?: boolean }[]> = {
+  sky: [{ label: 'Surface ⌄', to: 'surface', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true }],
   port: [{ label: 'Shore ›', to: 'shore', at: { right: 12, bottom: 16 }, light: true }],
   shore: [
     { label: '‹ Port', to: 'port', at: { left: 12, bottom: 16 } },
@@ -104,6 +112,7 @@ const HINTS: Record<Place, { label: string; to: Place; at: CSSProperties; light?
   ],
   surface: [
     { label: '‹ Shore', to: 'shore', at: { left: 12, top: 214 } },
+    { label: '⌃ Sky', to: 'sky', at: { left: '50%', top: 214, translate: '-50% 0' } },
     { label: 'Out at sea ›', to: 'sea', at: { right: 12, top: 214 } },
     { label: 'Lower the lantern · Shallows ⌄', to: 'shallows', at: { left: '50%', bottom: 16, translate: '-50% 0' }, light: true },
   ],
@@ -123,10 +132,11 @@ const scaled = (at: CSSProperties, s: number): CSSProperties => {
 };
 
 /**
- * The world: one sea, six places you sail between. The Port keeps your settings, the Shore
- * shows how far what you sent got, the Surface holds the openings over your match line, Out at
- * sea what you sent and nobody has answered yet, the Horizon what has been quiet for four weeks,
- * and the Shallows the openings just under the line. Everything shown comes from the API.
+ * The world: one sea, seven places you sail between. The Sky shows the market's weather, the
+ * Port keeps your settings, the Shore shows how far what you sent got, the Surface holds the
+ * openings over your match line, Out at sea what you sent and nobody has answered yet, the
+ * Horizon what has been quiet for four weeks, and the Shallows the openings just under the line.
+ * Everything shown comes from the API.
  */
 export default function World() {
   const shell = useShell();
@@ -165,6 +175,7 @@ export default function World() {
   // The day moves on while the sea is open, so a follow-up can come due: the hour keeps it fresh.
   const sea = useMemo(() => seaBottles(entries ?? [], new Date()), [entries, hour]);
   const edge = useMemo(() => horizonOf(entries ?? [], new Date()), [entries, hour]);
+  const tide = useMemo(() => tideOf(all ?? [], jobs.data?.total ?? 0, new Date()), [all, jobs.data?.total, hour]);
   const bottleId = bottle ? `${bottle.applicationId}:${bottle.lastActivityAt}` : null;
   const [bottleSeen, setBottleSeen] = useState(readBottle);
   const bottleRead = bottleId !== null && bottleSeen === bottleId;
@@ -266,7 +277,7 @@ export default function World() {
     const dy = e.clientY - d.y0;
     if (!d.axis) {
       if (Math.hypot(dx, dy) < SLOP) return;
-      const canX = d.cy < 1;
+      const canX = Math.abs(d.cy) < 1;
       const canY = Math.abs(d.cx - 2 * W) < 1;
       d.axis = Math.abs(dx) >= Math.abs(dy) ? (canX ? 'x' : null) : canY ? 'y' : null;
       if (!d.axis) {
@@ -280,7 +291,7 @@ export default function World() {
     }
     const delta = (d.axis === 'x' ? dx : dy) / fit.s;
     const raw = (d.axis === 'x' ? d.cx : d.cy) - delta;
-    const v = d.axis === 'x' ? rubber(raw, 0, ROW_END) : rubber(raw, 0, H);
+    const v = d.axis === 'x' ? rubber(raw, 0, ROW_END) : rubber(raw, COLUMN_TOP, COLUMN_END);
     const dt = Math.max(1, e.timeStamp - d.t);
     d.v = 0.8 * (((v - d.last) / dt) * 1000) + 0.2 * d.v;
     d.last = v;
@@ -296,8 +307,8 @@ export default function World() {
       const start = ROW.reduce((a, b) => (Math.abs(b - d.cx) < Math.abs(a - d.cx) ? b : a));
       cam.release('x', d.v, releaseTarget(s.x, d.v, start, ROW, W));
     } else {
-      const start = d.cy < H / 2 ? 0 : H;
-      cam.release('y', d.v, releaseTarget(s.y, d.v, start, [0, H], H));
+      const start = COLUMN.reduce((a, b) => (Math.abs(b - d.cy) < Math.abs(a - d.cy) ? b : a));
+      cam.release('y', d.v, releaseTarget(s.y, d.v, start, COLUMN, H));
     }
   };
 
@@ -311,11 +322,14 @@ export default function World() {
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
       const p = hereRef.current;
       const row = ROW_NAMES;
+      const col = COLUMN_NAMES;
+      const onRow = row.includes(p);
+      const onCol = col.includes(p);
       let to: Place | null = null;
-      if (e.key === 'ArrowLeft' && p !== 'shallows') to = row[Math.max(0, row.indexOf(p) - 1)];
-      if (e.key === 'ArrowRight' && p !== 'shallows') to = row[Math.min(row.length - 1, row.indexOf(p) + 1)];
-      if (e.key === 'ArrowDown' && p === 'surface') to = 'shallows';
-      if (e.key === 'ArrowUp' && p === 'shallows') to = 'surface';
+      if (e.key === 'ArrowLeft' && onRow) to = row[Math.max(0, row.indexOf(p) - 1)];
+      if (e.key === 'ArrowRight' && onRow) to = row[Math.min(row.length - 1, row.indexOf(p) + 1)];
+      if (e.key === 'ArrowUp' && onCol) to = col[Math.max(0, col.indexOf(p) - 1)];
+      if (e.key === 'ArrowDown' && onCol) to = col[Math.min(col.length - 1, col.indexOf(p) + 1)];
       if (to && to !== p) {
         e.preventDefault();
         setHint(false);
@@ -403,6 +417,8 @@ export default function World() {
     nudges: sea.due,
     edge: edge.total,
     edgeDays: edge.edge?.days ?? 0,
+    tideWeek: tide.weeks[tide.weeks.length - 1],
+    tideUsual: tide.usual,
     loading,
   });
   const dark = here === 'shallows';
@@ -451,6 +467,9 @@ export default function World() {
           </section>
           <section className="w-panel" style={{ left: STOPS.horizon.x, top: 0 }} inert={here !== 'horizon'} aria-label="Horizon">
             <HorizonM edge={edge.edge} />
+          </section>
+          <section className="w-panel" style={{ left: STOPS.sky.x, top: STOPS.sky.y }} inert={here !== 'sky'} aria-label="Sky">
+            <SkyM tide={tide} />
           </section>
           <section className="w-panel" style={{ left: 2 * W, top: H }} inert={here !== 'shallows'} aria-label="Shallows">
             <ShallowsM near={shallow.near} total={shallow.total} onStone={onStone} />
