@@ -14,13 +14,13 @@ merge to main      ──► release.yml: plan again ──► apply job waits �
 **Drift** (`drift.yml`). Daily, `tofu plan -detailed-exitcode` with the read-only token. Exit 0: nothing to do. Exit 2: the live account differs from `infra/`, so one issue labelled `drift` is opened (or commented on) listing resource addresses and actions, never values, because this repository is public. Exit 1 fails the run. It never applies; fix drift through a PR and the Infra workflow. The D1 database ignores its computed `file_size`, `num_tables` and `version` so a clean account plans to no changes. If the first runs report drift you did not cause, read the issue and the run's plan before acting.
 
 ## Making a change (works from a cloud session)
-1. Edit `infra/*.tf` on a branch; open a PR. `CI Gate` runs `tofu fmt -check` and `tofu validate`; the **Infra** workflow runs a real plan against live state and writes it to the summary.
-2. Read the plan. Checklist: only the expected resources change; the Access policy still has exactly one `include` (the owner email); no `bypass` or `everyone` rules appear; nothing is destroyed.
-3. Merge. The **Infra** run on `main` produces the plan again and stops at `infra-apply`.
-4. Approve in the Actions UI. Only the plan the job just made is applied (`tofu apply plan.bin`).
+1. Edit `infra/*.tf` on a branch; open a PR. `CI Gate` runs `tofu fmt -check` and `tofu validate`; the **Infra** workflow runs a real plan against live state, writes it to the summary, and records its fingerprint on the commit (status `infra-plan/approved-plan`).
+2. Read the plan before you approve the PR: approving the PR approves this plan. Checklist: only the expected resources change; the Access policy still has exactly one `include` (the owner email); no `bypass` or `everyone` rules appear; nothing is destroyed.
+3. Merge. The **Infra** run on `main` produces the plan again. If it is exactly the plan on the commit you approved (same fingerprint, recorded before your review), it is applied without asking (ADR-033). If not (Cloudflare changed since, several infra PRs land together, or a manual run), it waits for you in `production-approval`; read the new plan in the summary first.
+4. Only the plan the job just made is applied (`tofu apply plan.bin`), and the apply job checks the plan file's fingerprint again first.
 
 ## Security properties
-- **Least privilege per stage:** the plan job's token is read-only; the write token exists only in `infra-apply`, which needs your approval and only runs from `main`.
+- **Least privilege per stage:** the plan job's token is read-only; the write token exists only in `infra-apply`, which runs only from `main` and only after the plan was approved (your PR review of that exact plan, or `production-approval`).
 - **State is encrypted client-side** (AES-GCM, key derived from `TOFU_STATE_PASSPHRASE`) before it reaches R2, and the saved plan is encrypted too. `enforced = true` means an unencrypted state or plan is refused.
 - **State locking** (`use_lockfile`) plus `concurrency` stop overlapping runs.
 - **D1 is protected** with `prevent_destroy`.

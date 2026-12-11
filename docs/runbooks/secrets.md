@@ -5,7 +5,7 @@ All secrets live in GitHub (repository or environment secrets) or in Cloudflare.
 | Secret | Scope | Lives in | Rotate |
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` (read-only) | Plan | env `infra-plan` | quarterly |
-| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 | env `infra-apply` (reviewer-gated) | quarterly |
+| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 | env `infra-apply` (main only; owner-approved plans only) | quarterly |
 | `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read | env `production` | quarterly |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | repo | quarterly |
 | `TOFU_STATE_PASSPHRASE` | decrypts state and plans | repo (+ password manager) | only with a state re-key |

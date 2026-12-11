@@ -44,7 +44,7 @@ Job postings, fetched pages, ATS payloads and any inbound email are untrusted in
 
 - Actions are pinned by commit SHA; workflows are audited with zizmor; secrets are scanned with gitleaks.
 - The deploy token is scoped to Workers + D1 edit for this account, stored as a GitHub environment secret (`production`), and used only by `deploy.yml` on `main`.
-- Infra runs through `infra.yml`: a pull request gets a plan from a read-only token (environment `infra-plan`); the apply on `main` waits for the owner's approval in environment `infra-apply`, which alone holds the write token.
+- Infra runs through `infra.yml`: a pull request gets a plan from a read-only token (environment `infra-plan`); the apply on `main` runs only the plan the owner approved on that PR (ADR-033) or, for any other plan, after the owner's approval in `production-approval`; environment `infra-apply`, limited to `main`, alone holds the write token.
 - Merges are tiered by the paths a pull request touches (`.github/risk-paths`, `docs/runbooks/change-control.md`). A high-risk change needs the owner's approval to merge; that approval is also the release approval, and Deploy checks it again before shipping (ADR-032). A manual release waits for the owner in environment `production-approval`.
 
 ## 6. Agents
