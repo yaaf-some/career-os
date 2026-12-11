@@ -16,3 +16,8 @@ output "d1_database_id" {
   description = "ID of the D1 database (deploy.yml resolves it by name)."
   value       = cloudflare_d1_database.career_os.id
 }
+
+output "deploy_check_token_found" {
+  description = "Whether Access lets Deploy's health-check token (career-os-deploy-token) through. Shown in every plan, so a missing token is visible before Deploy's signed-in check fails."
+  value       = nonsensitive(length(var.deploy_check_token_ids)) > 0
+}

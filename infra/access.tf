@@ -23,19 +23,13 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   }
 }
 
-# Deploy's health check signs in with its own token, found by name, so adding
-# it needs no change to ACCESS_SERVICE_TOKEN_IDS. The Worker lets it read
-# /healthz only (role "health", worker/src/access.ts). Missing token, no entry.
-data "cloudflare_zero_trust_access_service_tokens" "deploy_check" {
-  account_id = var.account_id
-  name       = "career-os-deploy-token"
-}
-
+# Deploy's health check signs in with its own token, career-os-deploy-token.
+# The Infra plan job finds its ID by name with the Cloudflare API and passes it
+# in (TF_VAR_deploy_check_token_ids), so adding it needs no change to
+# ACCESS_SERVICE_TOKEN_IDS. (The provider's list data source returned nothing
+# for it, 2026-12-11.) The Worker lets it read /healthz only (role "health").
 locals {
-  deploy_check_token_ids = [
-    for t in data.cloudflare_zero_trust_access_service_tokens.deploy_check.result : t.id if t.name == "career-os-deploy-token"
-  ]
-  service_token_ids = concat(var.service_token_ids, local.deploy_check_token_ids)
+  service_token_ids = concat(var.service_token_ids, var.deploy_check_token_ids)
 }
 
 # Named service tokens (the home-screen widget, the Claude operator, Deploy's health check) pass
