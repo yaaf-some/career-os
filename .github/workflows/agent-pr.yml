@@ -1,0 +1,114 @@
+name: Agent PR
+
+# Opens an agent's pull request as the career-os-agent GitHub App, so the PR's author is
+# the App and the owner can approve a high-risk agent PR (ADR-030,
+# docs/adr/ADR-030-agent-github-identity.md).
+#
+# A session pushes its branch, then dispatches this workflow from main:
+#   gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
+#     -f 'inputs[head]=<branch>' -f 'inputs[title]=<title>' -F 'inputs[body]=@pr.md'
+# (docs/runbooks/cloud-sessions.md, "Open a draft PR").
+#
+# The App's key lives in the agent-pr environment, which only main may use, so a branch
+# cannot change this file and reach the key. The App can open PRs and read contents;
+# it cannot push, merge, approve or read secrets.
+
+on:
+  workflow_dispatch:
+    inputs:
+      head:
+        description: "The branch to open the PR from (claude/, platform/, feat/, fix/ or docs/)"
+        required: true
+        type: string
+      title:
+        description: "PR title"
+        required: true
+        type: string
+      body:
+        description: "PR description (Markdown)"
+        required: false
+        type: string
+        default: ""
+      base:
+        description: "The branch to merge into"
+        required: false
+        type: string
+        default: main
+
+permissions: {}
+
+concurrency:
+  group: agent-pr-${{ inputs.head }}
+  cancel-in-progress: false
+
+jobs:
+  open:
+    name: Open the PR as the agent App
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agent-pr
+    permissions: {}
+    steps:
+      - name: Check the inputs and that the App is set up
+        env:
+          HEAD: ${{ inputs.head }}
+          BASE: ${{ inputs.base }}
+          TITLE: ${{ inputs.title }}
+          CLIENT_ID: ${{ vars.AGENT_APP_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.AGENT_APP_PRIVATE_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CLIENT_ID" ] || [ "$HAS_KEY" != true ]; then
+            echo "::error::The agent App is not set up yet: the agent-pr environment needs AGENT_APP_CLIENT_ID and AGENT_APP_PRIVATE_KEY (ADR-030, owner steps)."
+            exit 1
+          fi
+          branch='^(claude|platform|feat|fix|docs)/[A-Za-z0-9._/-]+$'
+          if ! [[ "$HEAD" =~ $branch ]] || [[ "$HEAD" == *..* ]]; then
+            echo "::error::head must be an agent branch (claude/, platform/, feat/, fix/ or docs/ and letters, digits, . _ / -)."
+            exit 1
+          fi
+          if [ "$BASE" != main ] && { ! [[ "$BASE" =~ $branch ]] || [[ "$BASE" == *..* ]]; }; then
+            echo "::error::base must be main or another agent branch."
+            exit 1
+          fi
+          if [ -z "$TITLE" ] || [ "${#TITLE}" -gt 200 ]; then
+            echo "::error::title must be 1 to 200 characters."
+            exit 1
+          fi
+
+      - name: Mint a short-lived App token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+          permission-contents: read
+
+      - name: Open the draft PR
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD: ${{ inputs.head }}
+          BASE: ${{ inputs.base }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/branches/$HEAD" --jq .name > /dev/null
+          gh api "repos/$REPO/branches/$BASE" --jq .name > /dev/null
+
+          existing="$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$HEAD" --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            echo "A PR is already open for $HEAD: #$existing. Nothing opened." >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::A PR is already open for this branch: #$existing."
+            exit 0
+          fi
+
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          number="$(gh api "repos/$REPO/pulls" -f "title=$TITLE" -f "head=$HEAD" -f "base=$BASE" \
+            -F draft=true -F "body=@$RUNNER_TEMP/body.md" --jq .number)"
+          echo "Opened #$number from $HEAD into $BASE as the agent App." >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice::Opened #$number."
