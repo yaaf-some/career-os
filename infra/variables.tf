@@ -45,3 +45,10 @@ variable "deploy_check_token_ids" {
   default     = []
   sensitive   = true
 }
+
+variable "workers_subdomain" {
+  description = "The account's workers.dev subdomain, found in the Infra plan job (infra/scripts/lookups.sh). The release check's Access app sits on the new version's preview address under it (ADR-035). Empty leaves that app out."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

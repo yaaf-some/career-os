@@ -6,10 +6,12 @@
   "compatibility_flags": ["nodejs_compat"],
 
   // The only public entry is the custom domain, and Cloudflare Access sits in
-  // front of it (infra/access.tf). workers.dev and preview URLs are off so there
-  // is no second, unprotected hostname.
+  // front of it (infra/access.tf). workers.dev stays off. Version URLs are on for
+  // one reason: Deploy checks each new version at its "release" alias before
+  // promoting it (ADR-035). Access guards that alias for Deploy's token only, and the
+  // Worker refuses any request without a valid Access assertion, on every hostname.
   "workers_dev": false,
-  "preview_urls": false,
+  "preview_urls": true,
   // career.example.com is a placeholder: the Deploy workflow replaces it with the
   // real hostname, read from the Access app in Cloudflare (AGENTS.md rule 1).
   "routes": [{ "pattern": "career.example.com", "custom_domain": true }],
