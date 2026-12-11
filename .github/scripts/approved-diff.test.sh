@@ -99,6 +99,35 @@ printf 'extra\n' >> "$repo/app.txt"
 g add . && g commit -qm "merge main"
 sneaky="$(g rev-parse HEAD)"
 same "a merge that adds more does not carry"              no  "$(c "$main3" "$upper2" "$sneaky" "$lower2")"
+# The lower PR's branch moved on after the upper PR was approved (#355, 2026-12-11):
+# main was merged into the lower branch, then it was squash-merged, then main was
+# merged into the upper branch.
+g checkout -q main
+g checkout -qb lower3
+printf 'four\n' > "$repo/third.txt"
+g add . && g commit -qm lower3
+g checkout -qb upper3
+printf 'five\n' >> "$repo/third.txt"
+g commit -qam upper3
+upper3="$(g rev-parse HEAD)"
+g checkout -q main
+printf 'six\n' > "$repo/fourth.txt"
+g add . && g commit -qm "main moves"
+g checkout -q lower3
+g merge -q --no-edit main > /dev/null
+lower3="$(g rev-parse HEAD)"
+g checkout -q main
+g merge -q --squash lower3 > /dev/null && g commit -qm "lower3 (#3)"
+main4="$(g rev-parse HEAD)"
+g checkout -q upper3
+g merge -q --no-edit "$lower3" > /dev/null
+g merge -q --no-edit -X ours main > /dev/null
+updated3="$(g rev-parse HEAD)"
+same "a PR built on an older commit of a merged PR carries" yes "$(c "$main4" "$upper3" "$updated3" "$lower3")"
+printf 'extra\n' >> "$repo/third.txt"
+g commit -qam "more"
+same "and with more added it does not"                     no  "$(c "$main4" "$upper3" "$(g rev-parse HEAD)" "$lower3")"
+same "an unrelated merged PR does not help it"             no  "$(c "$main4" "$upper3" "$updated3" "$lower2")"
 same "an empty change never carries"                      no  "$(c "$main3" "$main3" "$main3")"
 
 # approval: the owner's approval that still stands.
