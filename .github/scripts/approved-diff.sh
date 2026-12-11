@@ -68,9 +68,18 @@ case "${1:-}" in
       exit 0
     fi
     for landed in "$@"; do
-      git merge-base --is-ancestor "$landed" "$approved" 2> /dev/null || continue
-      if [ "$(patch_id "$landed" "$approved")" = "$want" ]; then
-        echo "same change as approved, measured from ${landed:0:12}, the merged PR it was built on"
+      if git merge-base --is-ancestor "$landed" "$approved" 2> /dev/null; then
+        from="$landed"
+      else
+        # The merged PR's branch moved on after the approval (main merged into it,
+        # #355 on Dec 11), so measure from the last commit of it the approval was
+        # built on. It must be a commit of that PR's branch, not of the base branch.
+        from="$(git merge-base "$landed" "$approved" 2> /dev/null)" || continue
+        [ -n "$from" ] || continue
+        if git merge-base --is-ancestor "$from" "$base" 2> /dev/null; then continue; fi
+      fi
+      if [ "$(patch_id "$from" "$approved")" = "$want" ]; then
+        echo "same change as approved, measured from ${from:0:12}, on the merged PR it was built on"
         exit 0
       fi
     done
