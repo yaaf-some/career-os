@@ -94,5 +94,23 @@ expect "merge unlabelled"                 deny  "gh api -X PUT repos/o/r/pulls/1
 expect "merge with a variable number"     deny  "gh api -X PUT repos/o/r/pulls/\$N/merge -f merge_method=squash" "risk:low"
 expect "gh pr merge"                      deny  "gh pr merge 12 --squash"
 
+# Auto-merge (ADR-031): only while main requires both gates.
+# expect_auto <name> <allow|deny> <command> <main's required checks, comma-separated>
+expect_auto() {
+  local name="$1" want="$2" cmd="$3" required="$4" out got
+  out="$(payload "$cmd" | GUARD_FAKE_REQUIRED="$required" bash "$guard")"
+  if [[ "$out" == *'"deny"'* ]]; then got=deny; else got=allow; fi
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1)); echo "ok   $name"
+  else
+    fail=$((fail + 1)); echo "FAIL $name (wanted $want, got $got: $out)"
+  fi
+}
+auto_on="gh api -X PUT repos/o/r/pulls/12/ccr/auto_merge -f merge_method=squash"
+expect_auto "auto-merge, both gates required" allow "$auto_on" "CI Gate,Risk Gate"
+expect_auto "auto-merge, only CI Gate"        deny  "$auto_on" "CI Gate"
+expect_auto "auto-merge, rules unreadable"    deny  "$auto_on" ""
+expect_auto "auto-merge off"                  allow "gh api -X DELETE repos/o/r/pulls/12/ccr/auto_merge" "CI Gate"
+
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]
