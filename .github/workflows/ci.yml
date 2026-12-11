@@ -146,6 +146,16 @@ jobs:
           inputs: .github/workflows
           advanced-security: false
           annotations: true
+      - name: Change-control and guard tests (made-up inputs, no secrets)
+        run: |
+          set -euo pipefail
+          for t in .github/scripts/*.test.sh .claude/hooks/*.test.sh; do
+            [ -e "$t" ] || continue
+            echo "== $t"
+            bash "$t"
+          done
+      - name: Shellcheck the change-control scripts and agent hooks
+        run: shellcheck .github/scripts/*.sh .claude/hooks/*.sh
 
   ci-gate:
     name: CI Gate
