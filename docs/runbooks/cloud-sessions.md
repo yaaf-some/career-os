@@ -10,7 +10,7 @@ Push the branch, write the description to `pr.md` with Write, then have the agen
 gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
   -f 'inputs[head]=branch-name' -f 'inputs[title]=…' -F 'inputs[body]=@pr.md'
 ```
-Add `-f 'inputs[base]=other-branch'` for a stacked PR. The dispatch returns nothing; find the PR a few seconds later:
+For work in several steps, open a **stack**: one small PR per step, each with `-f 'inputs[base]=<branch of the PR below>'`. Agent PR puts it on top of that PR's GitHub stack. Each layer is reviewed and approved on its own; when a layer below merges, GitHub rebases the rest onto `main`, and the owner's approval carries over that restack as long as the layer's change is the same (ADR-032). Turn on auto-merge for every PR in the stack; it lands from the bottom up. The dispatch returns nothing; find the PR a few seconds later:
 ```sh
 gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | "\(.number) \(.user.login)"'
 ```

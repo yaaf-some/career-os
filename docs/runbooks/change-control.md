@@ -46,7 +46,11 @@ Preconditions: you are signed in to GitHub as the repository owner, in a termina
 
 ## Approving a high-risk PR
 
-Read the "High-risk paths in this PR" list in the Risk Gate summary, and the reviewer agent's review if it is turned on ([reviewer-agent.md](reviewer-agent.md); a second opinion that never counts as an approval), review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. That run then re-runs the red Risk Gate left on the same commit from before your approval (the "Refresh earlier Risk Gate results" job), because GitHub keeps every run's result and the old red one would otherwise still block the merge. If the PR stays blocked anyway, re-run the failed Risk run's jobs in Actions. A push after your approval needs a new approval (the check compares the approved commit with the PR's head).
+Read the "High-risk paths in this PR" list in the Risk Gate summary, and the reviewer agent's review if it is turned on ([reviewer-agent.md](reviewer-agent.md); a second opinion that never counts as an approval), review those files, then approve the PR in GitHub. Risk Gate re-runs on your review and turns green. That run then re-runs the red Risk Gate left on the same commit from before your approval (the "Refresh earlier Risk Gate results" job), because GitHub keeps every run's result and the old red one would otherwise still block the merge. If the PR stays blocked anyway, re-run the failed Risk run's jobs in Actions. A push that changes the PR after your approval needs a new approval. A rebase or restack that leaves the PR's change exactly as you approved it does not: when you approve, Risk Gate records the change's patch-id on that commit (status `risk-gate/approved-diff`), and a later commit with the same patch-id keeps your approval, as long as GitHub has not dismissed it (ADR-032).
+
+### Stacks
+
+An agent splits work of several steps into a stack: one small App PR per step, each opened on the branch of the PR below (Agent PR with `inputs[base]`, `docs/runbooks/cloud-sessions.md`), linked as a GitHub stack. Approve each layer as it is ready. The stack merges from the bottom up; when a layer merges, GitHub rebases the ones above onto `main`, and your approval of each carries over that restack because its change is unchanged. With auto-merge on every PR, approving is still your only step. Release ships every commit since the last successful release and Deploy checks each one, so a stack that lands as several commits is checked commit by commit.
 
 ### Owner-authored high-risk PRs
 

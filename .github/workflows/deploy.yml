@@ -10,13 +10,14 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      # Release sets this from the change's risk tier (.github/risk-paths). A push release
-      # deploys once its provenance checks out (ADR-032); a manual run of Release or of
-      # this workflow always waits for the owner (docs/runbooks/change-control.md).
-      risk:
+      # The previous tip of main, from Release. A push release deploys once every commit
+      # since then checks out (ADR-032); empty means the range could not be read, and the
+      # push is refused. A manual run of Release or of this workflow always waits for the
+      # owner (docs/runbooks/change-control.md).
+      since:
         type: string
         required: false
-        default: high
+        default: ""
     secrets:
       # CLOUDFLARE_API_TOKEN is deliberately NOT declared: it is an environment secret
       # (production). Declaring it makes the caller's empty value shadow it.
@@ -48,55 +49,79 @@ concurrency:
 
 jobs:
   provenance:
-    name: Owner approved the PR
-    # A push to main is the merge of a pull request the owner already approved (the ruleset
+    name: Owner approved the PRs
+    # A push to main is the merge of pull requests the owner already approved (the ruleset
     # requires a PR, CI Gate and Risk Gate, with no bypass). That approval is the release
-    # approval (ADR-032), so this job checks it again here instead of asking a second time:
-    # the commit must be the merge of exactly one PR to main and, for a high-risk release,
-    # the owner's latest review must approve that PR's final commit. Fails closed.
+    # approval (ADR-032), so this job checks it again here instead of asking a second time.
+    # Every commit the push brought (a stack lands as several) must be the squash merge of
+    # exactly one PR to main; for a commit whose own change is high risk, the owner's latest
+    # review must approve that PR's final commit, or an earlier commit with the same change
+    # (an approval carried over a rebase or restack, as Risk Gate recorded it). Fails closed.
     if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
+      statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Check the merged PR and the owner's approval
+      - name: Check each merged PR and the owner's approval
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
-          RISK: ${{ inputs.risk }}
+          SINCE: ${{ inputs.since }}
           OWNER_LOGIN: ${{ vars.RISK_APPROVER || github.repository_owner }}
         run: |
           set -euo pipefail
-          # GitHub links a merge commit to its PR within seconds; allow a short wait.
-          found=""
-          for attempt in 1 2 3 4; do
-            gh api "repos/$REPO/commits/$SHA/pulls" > "$RUNNER_TEMP/pulls.json"
-            if found="$(bash .github/scripts/release-provenance.sh pr "$SHA" < "$RUNNER_TEMP/pulls.json")"; then
-              break
+          refuse() {
+            echo "::error::$1 Deploy refused, nothing shipped. To ship it anyway, run Release by hand and approve it (docs/runbooks/change-control.md, \"Releases\")."
+            exit 1
+          }
+          [ -n "$SINCE" ] || refuse "Could not read what this push brought to main."
+          commits="$(git rev-list --first-parent --reverse "$SINCE..$SHA")"
+          [ -n "$commits" ] || refuse "No commits between ${SINCE:0:12} and ${SHA:0:12}."
+          for c in $commits; do
+            # GitHub links a merge commit to its PR within seconds; allow a short wait.
+            found=""
+            for attempt in 1 2 3 4; do
+              gh api "repos/$REPO/commits/$c/pulls" > "$RUNNER_TEMP/pulls.json"
+              if found="$(bash .github/scripts/release-provenance.sh pr "$c" < "$RUNNER_TEMP/pulls.json")"; then
+                break
+              fi
+              [ "$attempt" -lt 4 ] && sleep 15
+            done
+            [ -n "$found" ] || refuse "${c:0:12} did not come from a merged pull request."
+            read -r pr head <<< "$found"
+
+            git diff --name-only "$c^" "$c" -- . ':(exclude)infra/' | bash .github/scripts/risk-tier.sh > "$RUNNER_TEMP/tier"
+            tier="$(head -n 1 "$RUNNER_TEMP/tier")"
+            if [ "$tier" != high ]; then
+              echo "- ${c:0:12}: PR #$pr, $tier risk." >> "$GITHUB_STEP_SUMMARY"
+              continue
             fi
-            [ "$attempt" -lt 4 ] && sleep 15
+            gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
+            if bash .github/scripts/release-provenance.sh approved "$OWNER_LOGIN" "$head" < "$RUNNER_TEMP/reviews.json"; then
+              echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            # An approval of an earlier commit counts if it was not dismissed and Risk Gate
+            # recorded the same change for this PR then.
+            review="$(jq -r --arg o "$OWNER_LOGIN" '[.[] | select(.user.login == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] | last | select(. != null and .state == "APPROVED") | .commit_id' "$RUNNER_TEMP/reviews.json")"
+            [ -n "$review" ] || refuse "$OWNER_LOGIN's latest review of PR #$pr does not approve it."
+            base="$(gh api "repos/$REPO/pulls/$pr" --jq .base.sha)"
+            git fetch -q --no-tags origin "$base" "$head" 2> /dev/null || refuse "Could not fetch PR #$pr's commits to compare its change."
+            patch="$(bash .github/scripts/approved-diff.sh patch-id "$base" "$head")"
+            gh api "repos/$REPO/commits/$review/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
+            bash .github/scripts/approved-diff.sh match "$pr" "$patch" 'github-actions[bot]' < "$RUNNER_TEMP/statuses.json" \
+              || refuse "$OWNER_LOGIN approved PR #$pr at ${review:0:12}, and its final commit ${head:0:12} changes it since then."
+            echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${review:0:12}; same change at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
           done
-          if [ -z "$found" ]; then
-            echo "::error::${SHA:0:12} did not come from a merged pull request. Deploy refused; run Release by hand to ship it with your approval."
-            exit 1
-          fi
-          read -r pr head <<< "$found"
-          echo "Release of PR #$pr (risk: $RISK)." >> "$GITHUB_STEP_SUMMARY"
-          if [ "$RISK" != high ]; then
-            exit 0
-          fi
-          gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
-          if ! bash .github/scripts/release-provenance.sh approved "$OWNER_LOGIN" "$head" < "$RUNNER_TEMP/reviews.json"; then
-            echo "::error::$OWNER_LOGIN's latest review of PR #$pr does not approve its final commit ${head:0:12}. Deploy refused; run Release by hand to ship it with your approval."
-            exit 1
-          fi
-          echo "Approved by $OWNER_LOGIN on PR #$pr at ${head:0:12}; no second approval needed." >> "$GITHUB_STEP_SUMMARY"
+          echo "Every commit came from an approved PR; no second approval needed (ADR-032)." >> "$GITHUB_STEP_SUMMARY"
 
   approval:
     name: Owner approval (manual release)

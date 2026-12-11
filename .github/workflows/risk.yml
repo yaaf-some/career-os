@@ -4,7 +4,9 @@ name: Risk
 # Every PR gets a risk label from the files it touches (.github/risk-paths), and the
 # "Risk Gate" check, which the main ruleset requires:
 #   low, medium: passes. Agents may merge these once CI Gate is green (AGENTS.md rule 4).
-#   high:        fails until the owner approves the PR's latest commit in a review.
+#   high:        fails until the owner approves the PR's latest commit in a review. An
+#                approval carries over a rebase or restack that leaves the PR's change
+#                exactly as approved (same patch-id; ADR-032).
 # The classifier and its path list are read from the BASE branch, never from the PR, so a
 # PR cannot lower its own tier by editing them.
 
@@ -33,6 +35,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write  # the risk label
+      statuses: write       # record the patch-id the owner approved (risk-gate/approved-diff)
     steps:
       - name: Check out the base branch (the classifier the PR is judged by)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -45,6 +48,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           # The person who approves high-risk changes. Defaults to the repository owner.
           OWNER_LOGIN: ${{ vars.RISK_APPROVER || github.repository_owner }}
@@ -140,11 +144,44 @@ jobs:
             --jq "[.[] | select(.user.login == \"$OWNER_LOGIN\" and (.state == \"APPROVED\" or .state == \"CHANGES_REQUESTED\" or .state == \"DISMISSED\"))] | last | [.state, .commit_id] | @tsv")"
           review_state="$(printf '%s' "$state" | cut -f1)"
           review_commit="$(printf '%s' "$state" | cut -f2)"
-          if [ "$review_state" = APPROVED ] && [ "$review_commit" = "$HEAD_SHA" ]; then
+          if [ "$review_state" != APPROVED ]; then
+            echo "::error::High-risk change: waiting for $OWNER_LOGIN to approve commit ${HEAD_SHA:0:12}."
+            exit 1
+          fi
+
+          # The PR's change as a patch-id, to record with the approval or to compare with a
+          # recorded one. Only git objects are read; nothing from the PR runs.
+          patch=""
+          if [ -f .github/scripts/approved-diff.sh ]; then
+            git fetch -q --no-tags --unshallow origin 2> /dev/null || true
+            if git fetch -q --no-tags origin "$BASE_SHA" "$HEAD_SHA" 2> /dev/null; then
+              patch="$(bash .github/scripts/approved-diff.sh patch-id "$BASE_SHA" "$HEAD_SHA" 2> /dev/null || true)"
+            fi
+          fi
+
+          if [ "$review_commit" = "$HEAD_SHA" ]; then
             echo "Approved by $OWNER_LOGIN at $HEAD_SHA." >> "$GITHUB_STEP_SUMMARY"
+            if [ -n "$patch" ] && [ "$patch" != empty ]; then
+              gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success \
+                -f context="$(bash .github/scripts/approved-diff.sh context)" \
+                -f description="$(bash .github/scripts/approved-diff.sh record "$PR" "$patch")" > /dev/null \
+                || echo "::warning::Could not record the approved change; a later rebase will need a new approval."
+            fi
             exit 0
           fi
-          echo "::error::High-risk change: waiting for $OWNER_LOGIN to approve commit ${HEAD_SHA:0:12}."
+
+          # The owner approved an earlier commit, and GitHub has not dismissed that approval
+          # (main dismisses stale approvals when the change itself changes). It carries over
+          # only if this commit's change has the same patch-id Risk Gate recorded then.
+          if [ -n "$patch" ] && gh api "repos/$REPO/commits/$review_commit/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json" \
+            && bash .github/scripts/approved-diff.sh match "$PR" "$patch" 'github-actions[bot]' < "$RUNNER_TEMP/statuses.json"; then
+            echo "Approved by $OWNER_LOGIN at ${review_commit:0:12}; ${HEAD_SHA:0:12} has the same change (rebase or restack), so the approval carries over." >> "$GITHUB_STEP_SUMMARY"
+            gh api -X POST "repos/$REPO/statuses/$HEAD_SHA" -f state=success \
+              -f context="$(bash .github/scripts/approved-diff.sh context)" \
+              -f description="$(bash .github/scripts/approved-diff.sh record "$PR" "$patch")" > /dev/null || true
+            exit 0
+          fi
+          echo "::error::High-risk change: $OWNER_LOGIN approved ${review_commit:0:12}, and ${HEAD_SHA:0:12} changes the PR since then. Waiting for a new approval."
           exit 1
 
   # Every Risk run reports its own "Risk Gate" check on the PR's head commit, and GitHub

@@ -34,43 +34,68 @@ jobs:
     name: Did infra/ change?
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read  # the last release that succeeded
     outputs:
       infra: ${{ steps.diff.outputs.infra }}
       risk: ${{ steps.risk.outputs.risk }}
+      since: ${{ steps.range.outputs.since }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
-      - id: diff
+      - id: range
         env:
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          # A manual run is a full release. On a push, compare against the parent commit
-          # (a squash merge is one commit); if that cannot be read, assume infra changed.
-          if [ "$EVENT" != "push" ]; then
-            echo "infra=true" >> "$GITHUB_OUTPUT"
-          elif ! git rev-parse --verify HEAD^ > /dev/null 2>&1; then
+          # What this release ships: every commit since the last release that succeeded.
+          # A stack lands as several squash commits in one push, and a release that was
+          # cancelled, or replaced while it waited in the queue, shipped nothing, so neither
+          # the push's own range nor HEAD^ is enough. Empty when that cannot be read (a manual
+          # run, or no earlier release on this history): the release is then treated as full
+          # and high risk.
+          set -euo pipefail
+          since=""
+          if [ "$EVENT" = push ]; then
+            for sha in $(gh api "repos/$REPO/actions/workflows/release.yml/runs?branch=main&event=push&status=success&per_page=30" --jq '.workflow_runs[].head_sha'); do
+              if git merge-base --is-ancestor "$sha" HEAD 2> /dev/null && [ "$sha" != "$(git rev-parse HEAD)" ]; then
+                since="$sha"
+                break
+              fi
+            done
+          fi
+          echo "since=$since" >> "$GITHUB_OUTPUT"
+          echo "Ships the commits since ${since:-the start (full release)}." >> "$GITHUB_STEP_SUMMARY"
+      - id: diff
+        env:
+          SINCE: ${{ steps.range.outputs.since }}
+        run: |
+          # A manual run is a full release; so is a push whose range cannot be read.
+          if [ -z "$SINCE" ]; then
             echo "infra=true" >> "$GITHUB_OUTPUT"
           # Only files that change the plan count: not the test scripts or docs under infra/.
-          elif git diff --quiet HEAD^ HEAD -- infra/ ':(exclude)infra/scripts' ':(exclude)infra/*.md' ':(exclude)infra/*.example'; then
+          elif git diff --quiet "$SINCE" HEAD -- infra/ ':(exclude)infra/scripts' ':(exclude)infra/*.md' ':(exclude)infra/*.example'; then
             echo "infra=false" >> "$GITHUB_OUTPUT"
           else
             echo "infra=true" >> "$GITHUB_OUTPUT"
           fi
       - id: risk
         env:
-          EVENT: ${{ github.event_name }}
+          SINCE: ${{ steps.range.outputs.since }}
         run: |
-          # The release's risk tier, from main's own classifier. infra/ is left out here
-          # because its apply already waits for the owner in infra-apply. A manual run, or a
-          # push whose parent cannot be read, is treated as high.
+          # The release's risk tier, from main's own classifier, for the summary. infra/ is
+          # left out here because its apply already waits for the owner in infra-apply.
+          # Deploy checks each commit's own tier and approval again (ADR-032).
           set -euo pipefail
-          if [ "$EVENT" != "push" ] || ! git rev-parse --verify HEAD^ > /dev/null 2>&1; then
+          if [ -z "$SINCE" ]; then
             echo "risk=high" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git diff --name-only HEAD^ HEAD -- . ':(exclude)infra/' > "$RUNNER_TEMP/paths"
+          git diff --name-only "$SINCE" HEAD -- . ':(exclude)infra/' > "$RUNNER_TEMP/paths"
           bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
           tier="$(sed -n 1p "$RUNNER_TEMP/tier")"
           echo "risk=$tier" >> "$GITHUB_OUTPUT"
@@ -91,9 +116,10 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read
-      pull-requests: read  # Deploy's provenance job reads the merged PR and its reviews
+      pull-requests: read  # Deploy's provenance job reads the merged PRs and their reviews
+      statuses: read       # and the approved change Risk Gate recorded
     with:
-      risk: ${{ needs.changes.outputs.risk }}
+      since: ${{ needs.changes.outputs.since }}
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
 
   conformance:
