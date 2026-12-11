@@ -323,8 +323,9 @@ export default function World() {
     }
   };
 
-  // Arrow keys sail and dive while no sheet is open.
-  useEffect(() => {
+  // Arrow keys sail and dive while no sheet is open. Listening from layout keeps the keys live
+  // from the first frame the sea shows, not one task later when a busy phone runs effects.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement | null;
