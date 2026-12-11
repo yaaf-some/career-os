@@ -10,7 +10,7 @@ Push the branch, write the description to `pr.md` with Write, then have the agen
 gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
   -f 'inputs[head]=branch-name' -f 'inputs[title]=…' -F 'inputs[body]=@pr.md'
 ```
-For work in several steps, open a **stack**: one small PR per step, each with `-f 'inputs[base]=<branch of the PR below>'`. Agent PR puts it on top of that PR's GitHub stack. Each layer is reviewed and approved on its own; when a layer below merges, GitHub rebases the rest onto `main`, and the owner's approval carries over that restack as long as the layer's change is the same (ADR-032). Turn on auto-merge for every PR in the stack; it lands from the bottom up. The dispatch returns nothing; find the PR a few seconds later:
+For work in several steps, open a **stack**: one small PR per step, each with `-f 'inputs[base]=<branch of the PR below>'`. The layers are plain PRs on the branch below, not a linked GitHub stack, because GitHub refuses auto-merge on a linked stack (ADR-036). Each layer is reviewed and approved on its own; when a layer below merges, its branch is deleted, GitHub moves the next layer onto `main`, the owner's approval carries over as long as the layer's change is the same (ADR-034), and the Auto-merge workflow turns auto-merge on for it. Mark each layer ready once it is done; nothing else is needed for it to land. The dispatch returns nothing; find the PR a few seconds later:
 ```sh
 gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | "\(.number) \(.user.login)"'
 ```
@@ -39,7 +39,7 @@ gh api -X PUT repos/$REPO/pulls/$N/merge -f merge_method=squash \
 ```
 A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` and `Risk Gate` are `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those three, and pin it in the call with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
 
-Once `main` requires both `CI Gate` and `Risk Gate` (ADR-031), turn on auto-merge for an App PR instead of merging it yourself; GitHub merges it when every required check is green, which for a `risk:high` PR means after the owner approves:
+Auto-merge is on for every agent PR into `main` without anyone asking: the Auto-merge workflow turns it on as the agent App after each Risk run on the PR, and sweeps every 15 minutes (which also covers a PR moved onto `main`) (ADR-036). GitHub merges it when every required check is green, which for a `risk:high` PR means after the owner approves. A session can also turn it on itself, straight away:
 ```sh
 gh api -X PUT repos/$REPO/pulls/N/ccr/auto_merge -f merge_method=squash
 ```

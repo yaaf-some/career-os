@@ -1,0 +1,84 @@
+name: Auto-merge
+
+# Keeps auto-merge on for every agent PR into main (ADR-036), so the owner's approval is
+# the only step: GitHub merges once the owner approved and CI Gate and Risk Gate are green
+# (the main ruleset, no bypass; ADR-031). Auto-merge is turned on as the agent App, whose
+# merges start the release; a merge by this workflow's own GITHUB_TOKEN would not.
+#
+# When: after every Risk run (a PR opened, pushed, marked ready, or reviewed), plus every
+# 15 minutes for what that misses, such as GitHub moving a layer onto main when the PR
+# below merges (it turns auto-merge off then). workflow_run runs the copy on main, never
+# the PR's. Not pull_request_target: GitHub blocks it by default on public repositories
+# (2026-12-02), as the Reviewer workflow found. Each run sweeps every open PR.
+# Only PRs that the agent App opened, into main, not drafts. It is turned on only if the
+# head is still the commit this run saw. A later push still has to pass both gates, and
+# Risk Gate wants the owner's approval of that exact commit (ADR-034 carries an approval
+# over an update that keeps the change). Nothing here checks out or runs the PR's code.
+
+on:  # zizmor: ignore[dangerous-triggers] -- reviewed above: no PR code is checked out or run
+  workflow_run:
+    workflows: [Risk]
+    types: [completed]
+  schedule:
+    - cron: "4,19,34,49 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
+jobs:
+  enable:
+    name: Turn auto-merge on for agent PRs
+    # main only: the App key's environment admits main alone (workflow_run and schedule
+    # runs are on main; a dispatch from another branch is skipped).
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: agent-pr
+    permissions: {}
+    steps:
+      - name: Mint a short-lived App token (merging needs Contents write)
+        id: app
+        # Fails until the owner gives the App Contents: Read and write (ADR-036, owner step);
+        # the next step then warns instead of failing every 15 minutes.
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PR_KEY }}
+          permission-pull-requests: write
+          permission-contents: write
+
+      - name: Turn auto-merge on (squash, pinned to the head commit)
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          AGENT: ${{ vars.AGENT_LOGIN || 'career-os-agent-ys[bot]' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No App token with Contents write: give career-os-agent-ys Contents: Read and write (ADR-036, owner step). Auto-merge stays as it is."
+            exit 0
+          fi
+          prs="$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100")"
+          todo="$(jq -c --arg agent "$AGENT" '[.[] | select(.state == "open" and .base.ref == "main" and (.draft | not)
+            and .auto_merge == null and .user.login == $agent) | {number, node_id, sha: .head.sha}]' <<<"$prs")"
+          echo "Agent PRs into main without auto-merge: $(jq 'length' <<<"$todo")"
+          failed=0
+          for row in $(jq -c '.[]' <<<"$todo"); do
+            n="$(jq -r .number <<<"$row")"
+            # shellcheck disable=SC2016  # $id and $sha are GraphQL variables, not shell
+            if gh api graphql -f query='mutation($id: ID!, $sha: GitObjectID!) {
+                  enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $sha}) {
+                    pullRequest { number } } }' \
+                -f id="$(jq -r .node_id <<<"$row")" -f sha="$(jq -r .sha <<<"$row")" > /dev/null; then
+              echo "Auto-merge on for #$n." | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not turn auto-merge on for #$n (above). A conflict or a closed PR does this; so does an App without Contents: Read and write."
+              failed=1
+            fi
+          done
+          exit "$failed"
