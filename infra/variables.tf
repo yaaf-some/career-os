@@ -38,3 +38,10 @@ variable "rate_limit_requests" {
   type        = number
   default     = 100
 }
+
+variable "deploy_check_token_ids" {
+  description = "ID of Deploy's health-check service token (career-os-deploy-token), found by name in the Infra plan job. Empty until the owner creates it (docs/runbooks/secrets.md)."
+  type        = list(string)
+  default     = []
+  sensitive   = true
+}
