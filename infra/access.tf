@@ -23,19 +23,34 @@ resource "cloudflare_zero_trust_access_policy" "owner_only" {
   }
 }
 
-# Named service tokens (the home-screen widget, the Claude operator) pass
+# Deploy's health check signs in with its own token, found by name, so adding
+# it needs no change to ACCESS_SERVICE_TOKEN_IDS. The Worker lets it read
+# /healthz only (role "health", worker/src/access.ts). Missing token, no entry.
+data "cloudflare_zero_trust_access_service_tokens" "deploy_check" {
+  account_id = var.account_id
+  name       = "career-os-deploy-token"
+}
+
+locals {
+  deploy_check_token_ids = [
+    for t in data.cloudflare_zero_trust_access_service_tokens.deploy_check.result : t.id if t.name == "career-os-deploy-token"
+  ]
+  service_token_ids = concat(var.service_token_ids, local.deploy_check_token_ids)
+}
+
+# Named service tokens (the home-screen widget, the Claude operator, Deploy's health check) pass
 # without a login. "non_identity", not "bypass": Access still signs an
 # assertion, so the Worker re-verifies it and maps the token's client ID to
 # what it may do (worker/src/access.ts). Only the listed tokens match, never
 # "any valid service token". No list, no policy.
 resource "cloudflare_zero_trust_access_policy" "service_tokens" {
   # How many tokens is not secret; which ones is (the plan is public on PRs).
-  count      = nonsensitive(length(var.service_token_ids)) > 0 ? 1 : 0
+  count      = nonsensitive(length(local.service_token_ids)) > 0 ? 1 : 0
   account_id = var.account_id
   name       = "career-os: named service tokens"
   decision   = "non_identity"
 
-  include = [for id in var.service_token_ids : {
+  include = [for id in local.service_token_ids : {
     service_token = { token_id = id }
   }]
 }

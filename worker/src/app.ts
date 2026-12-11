@@ -55,7 +55,9 @@ export function createApp(options: AppOptions = {}) {
     await next();
   });
 
-  app.get('/healthz', (c) => c.json({ status: 'ok', service: 'career-os', version: 'workers', environment: c.env.ENVIRONMENT }));
+  app.get('/healthz', (c) =>
+    c.json({ status: 'ok', service: 'career-os', version: 'workers', environment: c.env.ENVIRONMENT, commit: c.env.GIT_SHA || 'unknown' }),
+  );
 
   app.get('/readyz', async (c) => {
     try {

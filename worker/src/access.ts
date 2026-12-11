@@ -6,19 +6,19 @@ export interface AccessConfig {
   allowedEmail: string;
   /**
    * JSON map of Access service-token client IDs to what they are:
-   * {"<client id>": "widget" | "operator"}. Unset, empty or malformed lets no token in.
+   * {"<client id>": "widget" | "operator" | "health"}. Unset, empty or malformed lets no token in.
    */
   serviceClients?: string;
 }
 
 /** Who is calling: the owner through a login, or a named service token. */
-export type Role = 'owner' | 'widget' | 'operator';
+export type Role = 'owner' | 'widget' | 'operator' | 'health';
 
 export type AccessResult =
   | { ok: true; user: string; role: Role }
   | { ok: false; status: 401 | 403 | 503; reason: string };
 
-const SERVICE_ROLES = new Set<Role>(['widget', 'operator']);
+const SERVICE_ROLES = new Set<Role>(['widget', 'operator', 'health']);
 
 function serviceRole(map: string | undefined, clientId: string): Role | null {
   if (!map || !clientId) return null;
@@ -40,13 +40,14 @@ const OWNER_ONLY_PATHS: readonly RegExp[] = [/^\/api\/tailor(\/|$)/, /^\/api\/jo
 
 /**
  * What a service token may reach. The owner reaches everything. The widget reads
- * the briefing only. The operator (a Claude cloud session) reads the API except the
+ * the briefing only. Deploy's health check (career-os-deploy-token) reads /healthz only. The operator (a Claude cloud session) reads the API except the
  * owner-only paths above; its writes are listed here one by one as they are built.
  */
 export function roleAllows(role: Role, method: string, path: string): boolean {
   if (role === 'owner') return true;
   const read = method === 'GET' || method === 'HEAD';
   if (role === 'widget') return read && (path === '/api/today' || path === '/healthz');
+  if (role === 'health') return read && path === '/healthz';
   if (role === 'operator') {
     if (read) return (path.startsWith('/api/') && !OWNER_ONLY_PATHS.some((re) => re.test(path))) || path === '/healthz';
     // Its writes, each checked by the Worker: hand back a posting's requirements (routes/operator.ts),
