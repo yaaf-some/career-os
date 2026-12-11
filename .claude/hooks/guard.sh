@@ -4,7 +4,7 @@
 # Needs only python3 (no jq).
 #
 # This hook is a seatbelt, not the gate (docs/trust.md §6): GitHub's ruleset, the Risk
-# Gate and the production-approval environment are what actually stop a change. The
+# Gate and Deploy's check of the owner's PR approval (ADR-032) are what actually stop a change. The
 # rules below stop the obvious ways an agent could reach production, the live database,
 # secrets or the repository's own controls without going through them.
 set -uo pipefail

@@ -6,9 +6,12 @@ name: Release
 #    and Deploy runs only after the apply succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
 #  - workflow_dispatch does the full release (Infra, then Deploy).
-#  - A release whose change touches a high-risk path outside infra/ (.github/risk-paths)
-#    waits for the owner in the production-approval environment before Deploy; so does
-#    every manual release (docs/runbooks/change-control.md).
+#  - The owner's approval of the pull request is the only approval a push release needs
+#    (ADR-032). Deploy first checks that the commit is the merge of a pull request and,
+#    for a high-risk release (.github/risk-paths, outside infra/), that the owner's latest
+#    review approved that PR's final commit; then it ships without waiting. A manual
+#    release skipped that review, so it still waits for the owner in production-approval
+#    (docs/runbooks/change-control.md).
 # Called workflows are used instead of workflow_run: a workflow_run trigger would
 # have to check the other workflow's conclusion and must not check out untrusted code.
 # If the owner rejects the apply, Infra fails and Deploy is skipped; run the Deploy
@@ -86,8 +89,11 @@ jobs:
     # Run when Infra succeeded or was skipped; never when it failed or was cancelled.
     if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
     uses: ./.github/workflows/deploy.yml
+    permissions:
+      contents: read
+      pull-requests: read  # Deploy's provenance job reads the merged PR and its reviews
     with:
-      require_approval: ${{ needs.changes.outputs.risk == 'high' }}
+      risk: ${{ needs.changes.outputs.risk }}
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
 
   conformance:
