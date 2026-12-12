@@ -9,6 +9,7 @@ Structure agent workflows using Interpretable Context Methodology (ICM) and prog
 - `.agents/runs/2026-12-overhaul/PLAN.md` (active multi-wave architecture plan)
 
 ## Structure
+- `skills/` -> Cross-agent reusable skills (canonical in `.agents/skills/`, symlinked into `.claude/skills/` for Claude + Antigravity parity)
 - `workflows/01_spec/` -> Scope, risk classification, ADR/design spec before edits
 - `workflows/02_build/` -> Branching, tight scoped changes, local tests
 - `workflows/03_verify/` -> Full verification gate, scratchpad commit/PR files, Agent App PR dispatch, CI check polling
