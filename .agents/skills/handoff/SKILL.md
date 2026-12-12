@@ -9,7 +9,7 @@ description: >-
 
 # Phase Handoff
 
-Write a high-density handoff (**hard cap: <= 500 words**) so a fresh Gemini/Antigravity or Claude session (macOS or Linux remote cloud container) resumes in one turn without re-reading large files or retrying dead ends.
+Write a high-density handoff (**hard cap: <= 500 words**) so a fresh Gemini/Antigravity or Claude session (macOS or Linux remote cloud container) resumes in one turn without re-reading large files or retrying dead ends. Triggered manually or automatically by the ~250k-token lifecycle hooks (`.agents/hooks.json` & `.claude/settings.json` via `handoff-threshold.py`, configurable with `HANDOFF_TOKEN_THRESHOLD`).
 
 ## Execution Budget (Max 2 Tool Calls)
 
