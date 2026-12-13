@@ -29,6 +29,7 @@ case "$args" in
   *"check-runs"*) echo success ;;
   *"pulls/101 "*"mergeable_state"*) echo "$STUB_PROTECTED_STATE" ;;
   *"pulls/102 "*"mergeable_state"*) echo clean ;;
+  *"--jq .user.login"*) echo "${STUB_AUTHOR:-career-os-agent-ys[bot]}" ;;
   *"pulls/"*"--jq .head.sha"*) echo feedface ;;
 esac
 exit 0
@@ -38,7 +39,7 @@ chmod +x "$work/bin/gh"
 run() {
   : > "$work/log"
   rm -f "$work/n"
-  PATH="$work/bin:$PATH" STUB_LOG="$work/log" STUB_DIR="$work" STUB_PROTECTED_STATE="$1" \
+  PATH="$work/bin:$PATH" STUB_LOG="$work/log" STUB_DIR="$work" STUB_PROTECTED_STATE="$1" STUB_AUTHOR="${2:-}" \
     GH_TOKEN=x REPO=o/r RUN_ID=7 CANARY_TRIES=1 bash "$here/ruleset-canary.sh" > "$work/out" 2>&1
 }
 
@@ -57,6 +58,10 @@ run clean; rc=$?
 if [ "$rc" -eq 1 ]; then ok "protected PR not blocked: exit 1"; else bad "protected PR not blocked: exit $rc"; fi
 if grep -q "code owner review is not being enforced" "$work/out"; then ok "says why it failed"; else bad "says why it failed"; fi
 has "cleanup also runs after a failure" 'PATCH repos/o/r/pulls/101 -f state=closed'
+
+run blocked yaaf-some; rc=$?
+if [ "$rc" -eq 3 ]; then ok "a code owner author is inconclusive: exit 3"; else bad "a code owner author is inconclusive: exit $rc"; fi
+hasnot "an inconclusive run opens no merge" '/merge'
 
 echo "passed $pass, failed $fail"
 [ "$fail" -eq 0 ]

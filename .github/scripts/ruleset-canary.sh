@@ -85,6 +85,14 @@ echo "Canaries: #$protected_pr (CODEOWNERS path), #$open_pr (no CODEOWNERS path)
 wait_ci "$protected_pr"
 wait_ci "$open_pr"
 
+# GitHub does not hold a PR for review when its author is the code owner (nobody else is
+# left to ask), so a canary opened by the owner proves nothing. Refuse to give a verdict.
+author="$(gh api "repos/$REPO/pulls/$protected_pr" --jq .user.login)"
+if grep -qiE "(^|[[:space:]])@${author%\[bot\]}([[:space:]]|$)" "$here/../CODEOWNERS"; then
+  echo "INCONCLUSIVE: the canary was opened by $author, a code owner. Run it as the agent App (ruleset-conformance.yml)."
+  exit 3
+fi
+
 rc=0
 for pair in "protected:$protected_pr" "open:$open_pr"; do
   kind="${pair%%:*}"; n="${pair##*:}"

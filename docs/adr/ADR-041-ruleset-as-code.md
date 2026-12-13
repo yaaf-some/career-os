@@ -34,4 +34,4 @@ ADR-040 moved the owner's review to GitHub's own mechanism (CODEOWNERS plus a ru
 
 ## Verification
 
-`ruleset.test.sh`, `codeowners.test.sh`, `release-provenance.test.sh`, `guard.test.sh` and `protected-paths.test.sh` run offline in CI. The live behaviour is verified by Ruleset conformance, whose canary is the check; change-control.md stays `UNVERIFIED` until its first green run.
+`ruleset.test.sh`, `codeowners.test.sh`, `release-provenance.test.sh`, `guard.test.sh` and `protected-paths.test.sh` run offline in CI. The live behaviour is verified by Ruleset conformance, whose canary is the check. The risk in Context item 3 was checked by hand on 2026-12-13: PR #380 (agent App author, `.github/` paths, `CI Gate` green, auto-merge armed) stayed `blocked` and unmerged, so code-owner review does hold at zero required approvals. The same check showed that a PR authored by the code owner is not held (a canary opened under the owner's login came back `clean`), which is why the canary must run as the App and refuses a verdict otherwise.

@@ -1,6 +1,6 @@
 # Change control: CODEOWNERS, CI Gate and the main ruleset
 
-Status: UNVERIFIED until Ruleset conformance has run its canary once on `main` (rewritten 2026-12-13 for ADR-041; the canary is how this document proves itself).
+Status: VERIFIED 2026-12-13 for the gate itself: PR #380 (authored by the agent App, on `.github/` paths) stayed `blocked` and unmerged with `CI Gate` green and auto-merge armed, so code-owner review holds with zero required approvals. Ruleset conformance repeats that proof every week; its first scheduled run on `main` is still pending (rewritten 2026-12-13 for ADR-041).
 
 **When:** approving a protected-path PR, changing what needs the owner, or reading why a PR or release did not move.
 
@@ -60,7 +60,7 @@ Open the PR in GitHub (the reviewer agent's comment, if it is on, lists what to 
 
 ### Owner-authored PRs on a protected path
 
-GitHub does not let anyone approve their own PR, and the ruleset has no bypass, so a PR the owner opens under their own account on a protected path can never merge. Close it and open the same branch through **Agent PR** (Actions → Agent PR → Run workflow from `main`, or the dispatch in [cloud-sessions.md](cloud-sessions.md)), so the App is the author and the owner approves it.
+GitHub does not hold a PR for code-owner review when its author is the code owner (nobody else is left to ask): a PR the owner opens under their own account merges once `CI Gate` is green, even on a protected path (observed 2026-12-13 with a canary). That is the owner's own change, so it is fine. Agent work is different, and it always goes through **Agent PR** (the dispatch in [cloud-sessions.md](cloud-sessions.md)), so the App is the author and the owner's review is required. The canary therefore runs as the App; it refuses a verdict if its author is a code owner.
 
 ### Agent PRs
 
