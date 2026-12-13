@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Shared ~250k-token auto-handoff hook for Antigravity/Gemini and Claude Code.
+"""Shared ~400k-token auto-handoff hook for Antigravity/Gemini and Claude Code.
 
 Reads hook JSON on stdin, checks the active transcript's latest context token count,
 debounces per session/compaction cycle, and emits tool-native JSON on stdout when
-context crosses HANDOFF_TOKEN_THRESHOLD (default: 250000). Always fails open (exit 0).
+context crosses HANDOFF_TOKEN_THRESHOLD (default: 400000). Always fails open (exit 0).
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import re
 import sys
 from typing import Any
 
-DEFAULT_THRESHOLD = 250_000
+DEFAULT_THRESHOLD = 400_000
 TAIL_BYTES = 262_144
 
 
