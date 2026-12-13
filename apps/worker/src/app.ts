@@ -11,6 +11,7 @@ import { fit } from './routes/fit';
 import { intake } from './routes/intake';
 import { jobs } from './routes/jobs';
 import { operator } from './routes/operator';
+import { place } from './routes/place';
 import { runs } from './routes/runs';
 import { settings } from './routes/settings';
 import { sources } from './routes/sources';
@@ -40,6 +41,7 @@ const apiRoutes = new Hono<AppBindings>()
   .route('/', extract)
   .route('/', usage)
   .route('/', week)
+  .route('/', place)
   .route('/', fit)
   .route('/', facts)
   .route('/', tailor)
