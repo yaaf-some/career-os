@@ -25,6 +25,7 @@ Adopt a **Hybrid Software Factory** that captures the best of both platforms at 
    - Extract DRY composite actions under `.github/actions/` (`setup-workspace`, `setup-tofu`, `cf-oidc`).
 
 2. **Adopt Cloudflare Workers Previews for Instant PR UI Review (Wave 4):**
+   - **Re-spec needed (2026-12-13):** `wrangler.jsonc` is gone (`ADR-042`). Bindings now live in `apps/web/cloudflare.config.ts`, so the `[previews]` wording below must be restated against that file before any Previews work starts. The Access app and the preview D1 still need owner approval.
    - Enable isolated `[previews]` bindings in `apps/worker/wrangler.jsonc` bound to a non-production `career-os-preview` D1 database (or demo mode), ensuring PR previews **never** read or write production D1.
    - Protect `*-career-os.<subdomain>.workers.dev` behind an owner-only wildcard Cloudflare Access application in `infra/access.tf`.
    - Connect Cloudflare Workers Builds strictly for branch/PR preview URLs (`pr-N-career-os.<subdomain>.workers.dev`), giving instant iPhone Safari testing before PR approval.
