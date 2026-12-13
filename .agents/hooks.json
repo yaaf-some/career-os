@@ -1,5 +1,5 @@
 {
-  "handoff-at-250k": {
+  "handoff-at-400k": {
     "PreInvocation": [
       {
         "type": "command",
