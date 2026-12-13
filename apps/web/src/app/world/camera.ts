@@ -120,9 +120,12 @@ export function lampScreenY(y: number): number {
   return 718 - y * 0.2476;
 }
 
-/** The lantern's light, full in the Shallows and dim by the Deep. */
+/**
+ * The lantern's light: full through the Shallows, dimming as it sinks, and gone by the time the
+ * camera rests in the Deep, so its line never crosses the Deep's cards.
+ */
 export function lampLight(y: number): number {
-  return 1 - 0.45 * clamp((y - H) / H, 0, 1);
+  return 1 - clamp((y - H) / H, 0, 1) ** 1.5;
 }
 
 export interface CamState {

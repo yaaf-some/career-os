@@ -102,8 +102,10 @@ describe('camera helpers', () => {
     expect(lampScreenY(2 * H)).toBeLessThan(H / 2);
     expect(lampLight(0)).toBe(1);
     expect(lampLight(H)).toBe(1);
-    expect(lampLight(2 * H)).toBeCloseTo(0.55);
-    expect(lampLight(3 * H)).toBeCloseTo(0.55);
+    expect(lampLight(1.5 * H)).toBeGreaterThan(0.5);
+    expect(lampLight(1.5 * H)).toBeLessThan(0.8);
+    expect(lampLight(2 * H)).toBe(0);
+    expect(lampLight(3 * H)).toBe(0);
   });
 
   it('names the nearest place', () => {

@@ -350,7 +350,7 @@ export default function World() {
       }
       if (tint.current) tint.current.style.opacity = String(diveTint(s.x, s.y));
       const onColumn = Math.abs(s.x - 2 * W) < W;
-      if (diver.current) diver.current.style.opacity = onColumn && s.y > 1 ? '1' : '0';
+      if (diver.current) diver.current.style.opacity = onColumn && s.y > 1 ? String(lampLight(s.y)) : '0';
       if (onColumn && s.y > 1) {
         const x = LINE_X + 2 * W - s.x;
         const y = lampScreenY(s.y);
@@ -361,7 +361,6 @@ export default function World() {
           diverLine.current.style.transform = `translate3d(${x}px, ${topY}px, 0) scale(1, ${lineLen})`;
         if (diverLamp.current) {
           diverLamp.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-          diverLamp.current.style.opacity = String(lampLight(s.y));
         }
         if (diverGlow.current) {
           const glowR = (timeRef.current === 'night' ? 40 : 28) + depth * 64;
