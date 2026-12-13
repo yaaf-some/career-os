@@ -170,6 +170,15 @@ describe('the scheduled export', () => {
     expect(config.assets?.notFoundHandling).toBe('single-page-application');
     expect(config.workersDev).toBe(false);
     expect(config.previewUrls).toBe(true);
-    expect(Object.keys(config.env ?? {})).toEqual(expect.arrayContaining(['ASSETS', 'DB', 'ENVIRONMENT']));
+    expect(Object.keys(config.env ?? {})).toEqual(
+      expect.arrayContaining([
+        'ASSETS',
+        'DB',
+        'ENVIRONMENT',
+        'ACCESS_TEAM_DOMAIN',
+        'ACCESS_AUD',
+        'ALLOWED_EMAIL',
+      ]),
+    );
   });
 });

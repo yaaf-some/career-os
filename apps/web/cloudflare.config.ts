@@ -62,6 +62,14 @@ export default defineConfig({
       // Only set in CI: `cf` evaluates this file at build time, so GIT_SHA must be in the
       // environment of `cf build`, not of the upload.
       GIT_SHA: process.env.GIT_SHA ? bindings.text(process.env.GIT_SHA) : false,
+      // The three values verifyAccess needs. Only names live here: Deploy uploads the values
+      // from a secrets file, and `pnpm dev` reads them from apps/web/.dev.vars (git-ignored).
+      // Plugin v2 passes a local value only to a secret declared here, so without these the
+      // Worker answers 503 "access not configured" in dev. The optional ones (ACCESS_AUD_RELEASE,
+      // SERVICE_CLIENTS) stay undeclared and are still uploaded by Deploy.
+      ACCESS_TEAM_DOMAIN: bindings.secret(),
+      ACCESS_AUD: bindings.secret(),
+      ALLOWED_EMAIL: bindings.secret(),
     },
   },
 });
