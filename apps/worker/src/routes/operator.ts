@@ -36,114 +36,113 @@ const submitSchema = z.object({
   requirements: z.array(z.unknown()).max(40),
 });
 
-export const operator = new Hono<AppBindings>();
-
 /**
  * Postings that still need their requirements: never read, waiting at `signals`, or failed by
  * the small model. A guarded posting is never handed out. Newest first, so the operator and the
  * Cron (oldest first) rarely meet. The text is the guard's cleaned text, as the model step reads it.
  */
-operator.get('/operator/queue', async (c) => {
-  const db = c.env.DB;
-  const asked = Number(c.req.query('limit') ?? MAX_QUEUE);
-  const limit = Math.min(MAX_QUEUE, Math.max(1, Number.isFinite(asked) ? Math.trunc(asked) : MAX_QUEUE));
-  const where = `j.jd_text IS NOT NULL AND trim(j.jd_text) <> '' AND j.archived_at IS NULL
+export const operator = new Hono<AppBindings>()
+  .get('/operator/queue', async (c) => {
+    const db = c.env.DB;
+    const asked = Number(c.req.query('limit') ?? MAX_QUEUE);
+    const limit = Math.min(MAX_QUEUE, Math.max(1, Number.isFinite(asked) ? Math.trunc(asked) : MAX_QUEUE));
+    const where = `j.jd_text IS NOT NULL AND trim(j.jd_text) <> '' AND j.archived_at IS NULL
                  AND (r.job_id IS NULL OR r.status IN ('signals', 'ai_failed'))`;
-  const [rows, count] = await db.batch([
-    db
-      .prepare(
-        `SELECT j.id, j.title, j.company, j.jd_text FROM jobs j
+    const [rows, count] = await db.batch([
+      db
+        .prepare(
+          `SELECT j.id, j.title, j.company, j.jd_text FROM jobs j
          LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1
          WHERE ${where}
          ORDER BY j.created_at DESC, j.id
          LIMIT ?2`,
-      )
-      .bind(EXTRACT_ENGINE_VERSION, SCAN_ROWS),
-    db
-      .prepare(
-        `SELECT count(*) AS n FROM jobs j LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1 WHERE ${where}`,
-      )
-      .bind(EXTRACT_ENGINE_VERSION),
-  ]);
-  const jobs: { id: string; title: string; company: string | null; text: string }[] = [];
-  let guarded = 0;
-  for (const row of (rows?.results ?? []) as {
-    id: string;
-    title: string;
-    company: string | null;
-    jd_text: string;
-  }[]) {
-    if (jobs.length >= limit) break;
-    const guard = screenPosting(row.jd_text);
-    if (guard.flags.some((f) => f.severity === 'high')) {
-      guarded++;
-      continue;
+        )
+        .bind(EXTRACT_ENGINE_VERSION, SCAN_ROWS),
+      db
+        .prepare(
+          `SELECT count(*) AS n FROM jobs j LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1 WHERE ${where}`,
+        )
+        .bind(EXTRACT_ENGINE_VERSION),
+    ]);
+    const jobs: { id: string; title: string; company: string | null; text: string }[] = [];
+    let guarded = 0;
+    for (const row of (rows?.results ?? []) as {
+      id: string;
+      title: string;
+      company: string | null;
+      jd_text: string;
+    }[]) {
+      if (jobs.length >= limit) break;
+      const guard = screenPosting(row.jd_text);
+      if (guard.flags.some((f) => f.severity === 'high')) {
+        guarded++;
+        continue;
+      }
+      jobs.push({
+        id: row.id,
+        title: row.title,
+        company: row.company,
+        text: guard.text.slice(0, MAX_POSTING_CHARS),
+      });
     }
-    jobs.push({
-      id: row.id,
-      title: row.title,
-      company: row.company,
-      text: guard.text.slice(0, MAX_POSTING_CHARS),
-    });
-  }
-  const remaining = ((count?.results?.[0] as { n: number } | undefined)?.n ?? 0) as number;
-  return c.json({ task: REQUIREMENTS_TASK, jobs, remaining, guardedSkipped: guarded });
-});
+    const remaining = ((count?.results?.[0] as { n: number } | undefined)?.n ?? 0) as number;
+    return c.json({ task: REQUIREMENTS_TASK, jobs, remaining, guardedSkipped: guarded });
+  })
 
-/** Hand back one posting's requirements. The Worker checks them; see the file comment. */
-operator.post('/operator/requirements', async (c) => {
-  const db = c.env.DB;
-  const dryRun = c.req.query('dryRun') === '1';
-  const body = await parseBody(c, submitSchema);
-  const parsed = parseReply({ requirements: body.requirements });
-  if (!parsed) throw new HttpError(400, 'requirements must be a list', 'BAD_REQUEST');
-  const job = await db
-    .prepare('SELECT id, title, jd_text FROM jobs WHERE id = ?')
-    .bind(body.jobId)
-    .first<{ id: string; title: string; jd_text: string | null }>();
-  if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
-  if (!job.jd_text || job.jd_text.trim() === '')
-    throw new HttpError(409, 'this job has no posting text', 'NO_TEXT');
-  const posting = { id: job.id, title: job.title, jd_text: job.jd_text };
+  /** Hand back one posting's requirements. The Worker checks them; see the file comment. */
+  .post('/operator/requirements', async (c) => {
+    const db = c.env.DB;
+    const dryRun = c.req.query('dryRun') === '1';
+    const body = await parseBody(c, submitSchema);
+    const parsed = parseReply({ requirements: body.requirements });
+    if (!parsed) throw new HttpError(400, 'requirements must be a list', 'BAD_REQUEST');
+    const job = await db
+      .prepare('SELECT id, title, jd_text FROM jobs WHERE id = ?')
+      .bind(body.jobId)
+      .first<{ id: string; title: string; jd_text: string | null }>();
+    if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
+    if (!job.jd_text || job.jd_text.trim() === '')
+      throw new HttpError(409, 'this job has no posting text', 'NO_TEXT');
+    const posting = { id: job.id, title: job.title, jd_text: job.jd_text };
 
-  if (dryRun) {
-    if (screenPosting(posting.jd_text).flags.some((f) => f.severity === 'high')) {
-      throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
+    if (dryRun) {
+      if (screenPosting(posting.jd_text).flags.some((f) => f.severity === 'high')) {
+        throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
+      }
+      const { kept, unsupported } = verifyItems(posting.jd_text, parsed.items);
+      return c.json({
+        dryRun: true,
+        kept,
+        droppedMalformed: parsed.malformed,
+        droppedUnsupported: unsupported,
+      });
     }
+
+    const { guarded } = await writeSignals(db, posting);
+    if (guarded) throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
     const { kept, unsupported } = verifyItems(posting.jd_text, parsed.items);
-    return c.json({
-      dryRun: true,
-      kept,
-      droppedMalformed: parsed.malformed,
-      droppedUnsupported: unsupported,
-    });
-  }
-
-  const { guarded } = await writeSignals(db, posting);
-  if (guarded) throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
-  const { kept, unsupported } = verifyItems(posting.jd_text, parsed.items);
-  const model = `operator:${body.model}`;
-  await db.batch([
-    ...completeStatements(db, job.id, model, kept, parsed.malformed, unsupported),
-    // Counts only, as for every AI call: never the posting, never the reply (docs/trust.md section 3).
-    db
-      .prepare(
-        `INSERT INTO ai_audit (id, task, tier, model, input_tokens, output_tokens, cache_hit, cost_micro_usd, ok, latency_ms)
+    const model = `operator:${body.model}`;
+    await db.batch([
+      ...completeStatements(db, job.id, model, kept, parsed.malformed, unsupported),
+      // Counts only, as for every AI call: never the posting, never the reply (docs/trust.md section 3).
+      db
+        .prepare(
+          `INSERT INTO ai_audit (id, task, tier, model, input_tokens, output_tokens, cache_hit, cost_micro_usd, ok, latency_ms)
          VALUES (?, ?, ?, ?, 0, 0, 0, 0, 1, NULL)`,
-      )
-      .bind(newId(), REQUIREMENTS_TASK, OPERATOR_TIER, body.model),
-    auditStatement(db, c.get('user'), 'extract.operator', job.id, {
-      model: body.model,
+        )
+        .bind(newId(), REQUIREMENTS_TASK, OPERATOR_TIER, body.model),
+      auditStatement(db, c.get('user'), 'extract.operator', job.id, {
+        model: body.model,
+        kept: kept.length,
+        droppedMalformed: parsed.malformed,
+        droppedUnsupported: unsupported,
+      }),
+    ]);
+    const scoring = await runScoring(c.env, { jobIds: [job.id] });
+    return c.json({
       kept: kept.length,
       droppedMalformed: parsed.malformed,
       droppedUnsupported: unsupported,
-    }),
-  ]);
-  const scoring = await runScoring(c.env, { jobIds: [job.id] });
-  return c.json({
-    kept: kept.length,
-    droppedMalformed: parsed.malformed,
-    droppedUnsupported: unsupported,
-    scoring,
+      scoring,
+    });
   });
-});

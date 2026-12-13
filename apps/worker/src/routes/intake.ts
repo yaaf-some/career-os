@@ -86,67 +86,6 @@ function refuse(result: Extract<IntakeResult, { status: 'invalid' }>): never {
   throw new HttpError(400, 'give the posting’s link, its text, or its role and company', 'INVALID_EMPTY');
 }
 
-export const intake = new Hono<AppBindings>();
-
-/**
- * The owner's Add a job. Answers 201 with the new job, or 200 with the job already there
- * (`duplicate`), or 200 with `job: null` and the close match to confirm (`match.how = 'similar'`):
- * send again with `addAnyway: true` to save it as a different job.
- */
-intake.post('/jobs', async (c) => {
-  const body = await parseBody(c, addSchema);
-  const db = c.env.DB;
-  const result = await intakeJob(db, body, {
-    sourceType: 'manual',
-    actor: c.get('user'),
-    fetcher: boardFetcher,
-  });
-  switch (result.status) {
-    case 'invalid':
-      return refuse(result);
-    case 'duplicate': {
-      // Adding a removed job by hand means the owner wants it back (a feed never brings one back).
-      const removed = await db
-        .prepare('SELECT removed_reason FROM jobs WHERE id = ?')
-        .bind(result.jobId)
-        .first<{ removed_reason: string | null }>();
-      if (removed?.removed_reason)
-        await db.batch(restoreStatements(db, c.get('user'), result.jobId, removed.removed_reason, 'add'));
-      return c.json({
-        job: await getJobRecord(db, result.jobId),
-        duplicate: true,
-        restored: Boolean(removed?.removed_reason),
-        descriptionResult: result.descriptionResult,
-        match: await matchJson(db, result.match),
-      });
-    }
-    case 'possible_duplicate':
-      return c.json({
-        job: null,
-        duplicate: false,
-        descriptionResult: null,
-        match: await matchJson(db, result.match),
-      });
-    case 'filtered':
-      // The owner's own adds are never filtered; this is for feeds.
-      throw new HttpError(422, 'outside your area', 'FILTERED');
-    case 'added': {
-      const job = await getJobRecord(db, result.jobId);
-      const reading = result.descriptionResult === 'saved' && readSoon(c, result.jobId);
-      return c.json(
-        {
-          job,
-          duplicate: false,
-          descriptionResult: result.descriptionResult,
-          foundOn: result.foundOn,
-          reading,
-        },
-        201,
-      );
-    }
-  }
-});
-
 /** Is this job already in the search? Reads only (no board requests, no writes). */
 async function matchOnly(c: Context<AppBindings>) {
   const body = await parseBody(c, matchSchema);
@@ -162,33 +101,93 @@ async function matchOnly(c: Context<AppBindings>) {
   return c.json({ match: same ? await matchJson(c.env.DB, same) : null });
 }
 
-intake.post('/jobs/match', matchOnly);
-
 /**
- * The operator lane's way in (docs/runbooks/operator.md): a feed, such as a daily Indeed search
- * run by a Claude session, hands over what it found. The Worker does every check: a job already
- * in the search, or close to one, is not added; one on a scanned board is saved from the board;
- * one clearly outside the owner's area is not saved. Added jobs wait for the Cron to read them.
+ * The owner's Add a job. Answers 201 with the new job, or 200 with the job already there
+ * (`duplicate`), or 200 with `job: null` and the close match to confirm (`match.how = 'similar'`):
+ * send again with `addAnyway: true` to save it as a different job.
  */
-intake.post('/operator/jobs', async (c) => {
-  const body = await parseBody(c, feedSchema);
-  const db = c.env.DB;
-  const result = await intakeJob(db, body, {
-    sourceType: 'discovery',
-    actor: c.get('user'),
-    fetcher: boardFetcher,
-  });
-  switch (result.status) {
-    case 'invalid':
-      return refuse(result);
-    case 'added':
-      return c.json({ status: 'added', jobId: result.jobId, foundOn: result.foundOn }, 201);
-    case 'filtered':
-      return c.json({ status: 'filtered', reason: result.reason });
-    case 'duplicate':
-    case 'possible_duplicate':
-      return c.json({ status: result.status, jobId: result.jobId, how: result.match.how });
-  }
-});
+export const intake = new Hono<AppBindings>()
+  .post('/jobs', async (c) => {
+    const body = await parseBody(c, addSchema);
+    const db = c.env.DB;
+    const result = await intakeJob(db, body, {
+      sourceType: 'manual',
+      actor: c.get('user'),
+      fetcher: boardFetcher,
+    });
+    switch (result.status) {
+      case 'invalid':
+        return refuse(result);
+      case 'duplicate': {
+        // Adding a removed job by hand means the owner wants it back (a feed never brings one back).
+        const removed = await db
+          .prepare('SELECT removed_reason FROM jobs WHERE id = ?')
+          .bind(result.jobId)
+          .first<{ removed_reason: string | null }>();
+        if (removed?.removed_reason)
+          await db.batch(restoreStatements(db, c.get('user'), result.jobId, removed.removed_reason, 'add'));
+        return c.json({
+          job: await getJobRecord(db, result.jobId),
+          duplicate: true,
+          restored: Boolean(removed?.removed_reason),
+          descriptionResult: result.descriptionResult,
+          match: await matchJson(db, result.match),
+        });
+      }
+      case 'possible_duplicate':
+        return c.json({
+          job: null,
+          duplicate: false,
+          descriptionResult: null,
+          match: await matchJson(db, result.match),
+        });
+      case 'filtered':
+        // The owner's own adds are never filtered; this is for feeds.
+        throw new HttpError(422, 'outside your area', 'FILTERED');
+      case 'added': {
+        const job = await getJobRecord(db, result.jobId);
+        const reading = result.descriptionResult === 'saved' && readSoon(c, result.jobId);
+        return c.json(
+          {
+            job,
+            duplicate: false,
+            descriptionResult: result.descriptionResult,
+            foundOn: result.foundOn,
+            reading,
+          },
+          201,
+        );
+      }
+    }
+  })
 
-intake.post('/operator/match', matchOnly);
+  .post('/jobs/match', matchOnly)
+
+  /**
+   * The operator lane's way in (docs/runbooks/operator.md): a feed, such as a daily Indeed search
+   * run by a Claude session, hands over what it found. The Worker does every check: a job already
+   * in the search, or close to one, is not added; one on a scanned board is saved from the board;
+   * one clearly outside the owner's area is not saved. Added jobs wait for the Cron to read them.
+   */
+  .post('/operator/jobs', async (c) => {
+    const body = await parseBody(c, feedSchema);
+    const db = c.env.DB;
+    const result = await intakeJob(db, body, {
+      sourceType: 'discovery',
+      actor: c.get('user'),
+      fetcher: boardFetcher,
+    });
+    switch (result.status) {
+      case 'invalid':
+        return refuse(result);
+      case 'added':
+        return c.json({ status: 'added', jobId: result.jobId, foundOn: result.foundOn }, 201);
+      case 'filtered':
+        return c.json({ status: 'filtered', reason: result.reason });
+      case 'duplicate':
+      case 'possible_duplicate':
+        return c.json({ status: result.status, jobId: result.jobId, how: result.match.how });
+    }
+  })
+
+  .post('/operator/match', matchOnly);

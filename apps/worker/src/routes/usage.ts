@@ -10,11 +10,10 @@ import { PAUSE_AT, pausedFor, readFreePlan } from '../usage/freePlan';
  * appears only when `usage_daily` or `ai_audit` holds it. With the analytics secrets set, the values
  * are the whole account's (`source: 'account'`), which includes work done outside this Worker;
  * without them, only the AI Neurons this Worker's own calls reported (`source: 'worker'`).
+ * `GET /usage` is today's counts (UTC day), read only. Board requests are outbound fetches, not
+ * Worker requests.
  */
-export const usage = new Hono<AppBindings>();
-
-/** Today's counts (UTC day), read only. Board requests are outbound fetches, not Worker requests. */
-usage.get('/usage', async (c) => {
+export const usage = new Hono<AppBindings>().get('/usage', async (c) => {
   const db = c.env.DB;
   const day = nowIso().slice(0, 10);
 

@@ -11,13 +11,11 @@ interface FollowUpRow {
   stage: string;
 }
 
-export const today = new Hono<AppBindings>();
-
 /**
  * What needs the owner today: follow-ups due within a day, and the openings still waiting for a
  * decision (the best five, and the total). Mail and calendar are not part of this deployment, so nothing here comes from them.
  */
-today.get('/today', async (c) => {
+export const today = new Hono<AppBindings>().get('/today', async (c) => {
   const db = c.env.DB;
   const now = new Date();
   const nowIsoString = now.toISOString();

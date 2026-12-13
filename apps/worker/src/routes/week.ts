@@ -15,9 +15,7 @@ const DECISIONS = ['job.shortlist', 'job.skip', 'job.blacklist', 'job.restore'] 
  * cancels the decision before it; a send from the application's `applied_at`, which an undone
  * send clears. Nothing is counted that the database does not hold.
  */
-export const week = new Hono<AppBindings>();
-
-week.get('/week', async (c) => {
+export const week = new Hono<AppBindings>().get('/week', async (c) => {
   const raw = c.req.query('since');
   const since = raw ? new Date(raw) : null;
   if (!since || Number.isNaN(since.getTime()))
