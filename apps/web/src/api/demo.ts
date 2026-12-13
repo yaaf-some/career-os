@@ -266,18 +266,63 @@ export const DEMO_POLICY: Policy = {
 export const DEMO_USAGE: Usage = {
   day: at(0).slice(0, 10),
   freePlan: [
-    { key: 'worker_requests', label: 'Worker requests', limit: 100000, value: null },
-    { key: 'd1_rows_read', label: 'Database rows read', limit: 5000000, value: null },
-    { key: 'd1_rows_written', label: 'Database rows written', limit: 100000, value: null },
-    { key: 'workers_ai_neurons', label: 'AI neurons', limit: 10000, value: 2140 },
+    {
+      key: 'worker_requests',
+      label: 'Worker requests',
+      limit: 100000,
+      value: null,
+      source: null,
+      percent: null,
+    },
+    {
+      key: 'd1_rows_read',
+      label: 'Database rows read',
+      limit: 5000000,
+      value: null,
+      source: null,
+      percent: null,
+    },
+    {
+      key: 'd1_rows_written',
+      label: 'Database rows written',
+      limit: 100000,
+      value: null,
+      source: null,
+      percent: null,
+    },
+    {
+      key: 'workers_ai_neurons',
+      label: 'AI neurons',
+      limit: 10000,
+      value: 2140,
+      source: 'worker',
+      percent: 21,
+    },
   ],
+  pauseAt: 0.8,
+  pausedFor: [],
   boards: [
     { provider: 'ashby', requests: 0, dailyCap: 200 },
     { provider: 'greenhouse', requests: 0, dailyCap: 200 },
     { provider: 'lever', requests: 0, dailyCap: 200 },
   ],
   scans: { rowsWritten: 0 },
-  ai: { calls: 0, tokens: 0 },
+  ai: { calls: 0, tokens: 0, refused: 0 },
+  costs: {
+    neuronMicroUsd: 11,
+    freeNeuronsPerDay: 10000,
+    extraction: {
+      from: at(-6).slice(0, 10),
+      to: at(0).slice(0, 10),
+      calls: 0,
+      refused: 0,
+      unreported: 0,
+      neurons: 0,
+      outcomes: 0,
+      shadowMicroUsd: 0,
+      perOutcomeMicroUsd: null,
+    },
+  },
 };
 
 /** Fictional facts for the facts screen. Statements are invented; nothing here is the owner's. */

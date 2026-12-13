@@ -13,6 +13,7 @@ import {
   scanContext,
   scanWords,
 } from '@/app/controls';
+import { EMPTY_USAGE } from './harness';
 
 const policy = (over: Partial<ProviderPolicy> = {}): ProviderPolicy => ({
   provider: 'lever',
@@ -173,14 +174,14 @@ describe('usage', () => {
 
   it('keeps only the counted rows, and gives a bar only to a board with a cap', () => {
     const usage: Usage = {
-      day: '2026-12-10',
+      ...EMPTY_USAGE,
       freePlan: [],
       boards: [
         { provider: 'lever', requests: 4, dailyCap: 200 },
         { provider: 'reddit', requests: 0, dailyCap: null },
       ],
       scans: { rowsWritten: 9 },
-      ai: { calls: 1, tokens: 42 },
+      ai: { calls: 1, tokens: 42, refused: 0 },
     };
     const rows = countedRows(usage);
     expect(rows.boards.map((b) => [b.name, b.share])).toEqual([

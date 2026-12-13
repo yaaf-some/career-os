@@ -20,35 +20,17 @@ import { json, rpc } from './rpc';
 /** Application stages, as the Worker stores them. */
 export type Stage = 'shortlisted' | 'applied' | 'recruiter' | 'interviewing' | 'offer' | 'closed';
 
+/**
+ * `GET /api/today`: the follow-ups due within a day, the best five openings waiting for a decision
+ * and how many are waiting in all. Read from the Worker's own route (`rpc.ts`), so the demo data
+ * must match it to compile.
+ */
+export type Today = InferResponseType<typeof rpc.today.$get>;
+
 /** A job still waiting for a decision. */
-export interface Opening {
-  id: string;
-  url: string;
-  company: string;
-  title: string;
-  location: string | null;
-  matchScore: number | null;
-  createdAt: string;
-}
+export type Opening = Today['openings'][number];
 
-export interface FollowUp {
-  jobId: string;
-  company: string;
-  title: string;
-  dueAt: string;
-  stage: Stage;
-  overdue: boolean;
-}
-
-/** `GET /api/today`. */
-export interface Today {
-  date: string;
-  followUpsDue: FollowUp[];
-  /** The best five openings. */
-  openings: Opening[];
-  /** How many openings are waiting for a decision in all. */
-  openingsTotal: number;
-}
+export type FollowUp = Today['followUpsDue'][number];
 
 /** Where a job stands on its own: still to decide, passed on, or picked. */
 export type TriageStatus = 'pending_scoring' | 'pending_triage' | 'shortlisted' | 'skipped' | 'blacklisted';
@@ -252,38 +234,17 @@ export interface ExtractionSummary {
   scoring?: { scored: number; dropped: number; stoppedFor: 'no_config' | 'no_facts' | null };
 }
 
-/** Mirrors `worker/src/usage/costs.ts`. Amounts are micro-dollars (1,000,000 = $1). */
-export interface ExtractionCost {
-  from: string;
-  to: string;
-  calls: number;
-  refused: number;
-  unreported: number;
-  neurons: number;
-  outcomes: number;
-  shadowMicroUsd: number;
-  perOutcomeMicroUsd: number | null;
-}
+/**
+ * `GET /api/usage`: today's counts, read from the Worker's own route (`rpc.ts`), so the demo data
+ * must match it to compile. A free-plan `value` is null where the Worker does not count the metric
+ * yet; `source` is the whole account's analytics or only this Worker's own count; `pausedFor` lists
+ * the allowances at `pauseAt` or more, while which the background scans wait; `costs` is the last 7
+ * days of extraction at Cloudflare's list price (micro-dollars, 1,000,000 = $1), nothing charged.
+ */
+export type Usage = InferResponseType<typeof rpc.usage.$get>;
 
-/** `GET /api/usage`: today's counts. `value` is null where the Worker does not count the metric yet. */
-export interface Usage {
-  day: string;
-  /** `source`: the whole account's analytics, or only this Worker's own count. */
-  freePlan: {
-    key: string;
-    label: string;
-    limit: number;
-    value: number | null;
-    source?: 'account' | 'worker' | null;
-  }[];
-  /** The allowances at 80% or more today; while any is listed, the background scans wait. */
-  pausedFor?: string[];
-  boards: { provider: string; requests: number; dailyCap: number | null }[];
-  scans: { rowsWritten: number };
-  ai: { calls: number; tokens: number; refused?: number };
-  /** The last 7 days of extraction priced at Cloudflare's list price; nothing is charged on the free plan. */
-  costs?: { neuronMicroUsd: number; freeNeuronsPerDay: number; extraction: ExtractionCost };
-}
+/** The extraction's cost over the last 7 days. */
+export type ExtractionCost = Usage['costs']['extraction'];
 
 /**
  * `GET /api/week?since=`: what was decided and sent since the start of the owner's week. Read from
@@ -466,7 +427,7 @@ const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 
 /** The calls the app makes. Tests replace these with `vi.spyOn`. */
 export const api = {
-  today: (): Promise<Today> => (demo() ? Promise.resolve(DEMO_TODAY) : request<Today>('/api/today')),
+  today: (): Promise<Today> => (demo() ? Promise.resolve(DEMO_TODAY) : json(rpc.today.$get())),
   version: (): Promise<{ commit: string; environment: string }> =>
     demo()
       ? Promise.resolve({ commit: 'demo', environment: 'demo' })
@@ -531,7 +492,7 @@ export const api = {
     demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources'),
   policy: (): Promise<Policy> =>
     demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy'),
-  usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : request<Usage>('/api/usage')),
+  usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : json(rpc.usage.$get())),
   week: (since: string): Promise<Week> =>
     demo() ? Promise.resolve(demoWeek(since)) : json(rpc.week.$get({ query: { since } })),
   setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
