@@ -170,6 +170,9 @@ export interface ExtractionSummary {
  */
 export type Usage = InferResponseType<typeof rpc.usage.$get>;
 
+/** `GET /api/place`: a coarse latitude and longitude (a tenth of a degree), or `null` without one. */
+export type PlaceAnswer = InferResponseType<typeof rpc.place.$get>;
+
 /** The extraction's cost over the last 7 days. */
 export type ExtractionCost = Usage['costs']['extraction'];
 
@@ -418,6 +421,8 @@ export const api = {
   policy: (): Promise<Policy> =>
     demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy'),
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : json(rpc.usage.$get())),
+  /** The coarse place Cloudflare sees the request from, for the world's sun; null in a demo build. */
+  place: (): Promise<PlaceAnswer> => (demo() ? Promise.resolve({ place: null }) : json(rpc.place.$get())),
   week: (since: string): Promise<Week> =>
     demo() ? Promise.resolve(demoWeek(since)) : json(rpc.week.$get({ query: { since } })),
   setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
@@ -553,6 +558,9 @@ export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api
 export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: () => api.sources() });
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => api.policy() });
 export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
+/** Where the sun is measured from. It barely moves, so it is read once and kept for the session. */
+export const usePlace = () =>
+  useQuery({ queryKey: ['place'], queryFn: () => api.place(), staleTime: Infinity, retry: false });
 export const useFacts = () => useQuery({ queryKey: ['facts'], queryFn: () => api.facts() });
 export const useTemplates = () => useQuery({ queryKey: ['templates'], queryFn: () => api.templates() });
 export const useSettings = () => useQuery({ queryKey: ['settings'], queryFn: () => api.settings() });

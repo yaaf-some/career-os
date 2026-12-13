@@ -151,7 +151,7 @@ test.describe('The sea', () => {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
-    await page.getByRole('button', { name: 'Surface ⌄' }).click();
+    await page.locator('.w-board').filter({ hasText: /^Surface$/ }).click();
     await expect(place).toHaveText('Surface');
   });
 
@@ -175,7 +175,7 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
     await sheet.getByRole('button', { name: 'Leave it for now' }).click();
     await expect(sheet).toBeHidden();
-    await page.getByRole('button', { name: '⌃ Shallows' }).click();
+    await page.locator('.w-board').filter({ hasText: /^Shallows$/ }).click();
     await expect(place).toHaveText('Shallows');
   });
 
@@ -207,7 +207,7 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
     await sheet.getByRole('button', { name: 'Leave it', exact: true }).click();
     await expect(sheet).toBeHidden();
-    await page.getByRole('button', { name: '⌃ Deep' }).click();
+    await page.locator('.w-board').filter({ hasText: /^Deep$/ }).click();
     await expect(place).toHaveText('Deep');
   });
 

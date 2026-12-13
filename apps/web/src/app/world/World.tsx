@@ -18,6 +18,7 @@ import {
   useCvTemplates,
   useFacts,
   useJobs,
+  usePlace,
   useSources,
   useTemplates,
   useTracker,
@@ -48,6 +49,7 @@ import {
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
 import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
+import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Seabed } from './Seabed';
@@ -76,7 +78,6 @@ import {
   lineJobs,
   PLACE_NAMES,
   type Place,
-  pickClock,
   ROW,
   ROW_END,
   ROW_NAMES,
@@ -162,47 +163,54 @@ function useFit(): ViewportFit {
   return fit;
 }
 
+/**
+ * A signboard: painted wood on two ropes whose pointed end faces the way it sails. The point is
+ * the arrow, so the words are only the place (and, for the dive, what the line does).
+ */
 type HintSpec = {
   label: string;
+  /** A second, smaller line on the board. */
+  sub?: string;
   to: Place;
+  dir: 'left' | 'right' | 'up' | 'down';
   edge: 'bottom' | 'topRow';
   align: 'left' | 'center' | 'right';
-  light?: boolean;
 };
 
 const HINTS: Record<Place, HintSpec[]> = {
-  sky: [{ label: 'Surface ⌄', to: 'surface', edge: 'bottom', align: 'center', light: true }],
-  port: [{ label: 'Shore ›', to: 'shore', edge: 'bottom', align: 'right', light: true }],
+  sky: [{ label: 'Surface', to: 'surface', dir: 'down', edge: 'bottom', align: 'center' }],
+  port: [{ label: 'Shore', to: 'shore', dir: 'right', edge: 'bottom', align: 'right' }],
   shore: [
-    { label: '‹ Port', to: 'port', edge: 'bottom', align: 'left' },
-    { label: 'Surface ›', to: 'surface', edge: 'bottom', align: 'right' },
+    { label: 'Port', to: 'port', dir: 'left', edge: 'bottom', align: 'left' },
+    { label: 'Surface', to: 'surface', dir: 'right', edge: 'bottom', align: 'right' },
   ],
   surface: [
-    { label: '‹ Shore', to: 'shore', edge: 'topRow', align: 'left' },
-    { label: '⌃ Sky', to: 'sky', edge: 'topRow', align: 'center' },
-    { label: 'Out at sea ›', to: 'sea', edge: 'topRow', align: 'right' },
+    { label: 'Shore', to: 'shore', dir: 'left', edge: 'topRow', align: 'left' },
+    { label: 'Sky', to: 'sky', dir: 'up', edge: 'topRow', align: 'center' },
+    { label: 'Out at sea', to: 'sea', dir: 'right', edge: 'topRow', align: 'right' },
     {
-      label: 'Lower the lantern · Shallows ⌄',
+      label: 'Lower the lantern',
+      sub: 'Shallows',
       to: 'shallows',
+      dir: 'down',
       edge: 'bottom',
       align: 'center',
-      light: true,
     },
   ],
   sea: [
-    { label: '‹ Surface', to: 'surface', edge: 'bottom', align: 'left', light: true },
-    { label: 'Horizon ›', to: 'horizon', edge: 'bottom', align: 'right', light: true },
+    { label: 'Surface', to: 'surface', dir: 'left', edge: 'bottom', align: 'left' },
+    { label: 'Horizon', to: 'horizon', dir: 'right', edge: 'bottom', align: 'right' },
   ],
-  horizon: [{ label: '‹ Out at sea', to: 'sea', edge: 'bottom', align: 'left', light: true }],
+  horizon: [{ label: 'Out at sea', to: 'sea', dir: 'left', edge: 'bottom', align: 'left' }],
   shallows: [
-    { label: '⌃ Surface', to: 'surface', edge: 'bottom', align: 'left', light: true },
-    { label: 'Deep ⌄', to: 'deep', edge: 'bottom', align: 'right', light: true },
+    { label: 'Surface', to: 'surface', dir: 'up', edge: 'bottom', align: 'left' },
+    { label: 'Deep', to: 'deep', dir: 'down', edge: 'bottom', align: 'right' },
   ],
   deep: [
-    { label: '⌃ Shallows', to: 'shallows', edge: 'bottom', align: 'left', light: true },
-    { label: 'Seabed ⌄', to: 'seabed', edge: 'bottom', align: 'right', light: true },
+    { label: 'Shallows', to: 'shallows', dir: 'up', edge: 'bottom', align: 'left' },
+    { label: 'Seabed', to: 'seabed', dir: 'down', edge: 'bottom', align: 'right' },
   ],
-  seabed: [{ label: '⌃ Deep', to: 'deep', edge: 'topRow', align: 'left', light: true }],
+  seabed: [{ label: 'Deep', to: 'deep', dir: 'up', edge: 'topRow', align: 'left' }],
 };
 
 /** Safe-area-aware screen positioning inside the crisp HUD column. */
@@ -238,12 +246,17 @@ export default function World() {
   const fit = useFit();
 
   const [light, setLightState] = useState<Light>(readLight);
-  const [hour, setHour] = useState(() => new Date().getHours());
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setHour(new Date().getHours()), 60_000);
+    const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
-  const time = light === 'auto' ? pickClock(hour) : light;
+  // The sun stands where Cloudflare says the owner is (GET /api/place); with no place, or until it
+  // arrives, it follows the clock.
+  const place = usePlace().data?.place ?? null;
+  const sun = useMemo(() => (place ? sunAt(now, place) : sunFromClock(now)), [place, now]);
+  const time = light === 'auto' ? timeOf(sun) : light;
+  const palette = useMemo(() => (light === 'auto' ? paletteAt(sun) : paletteOf(light)), [light, sun]);
   const setLight = useCallback((l: Light) => {
     saveLight(l);
     setLightState(l);
@@ -264,11 +277,8 @@ export default function World() {
   const hold = useMemo(() => holdCount(entries ?? []), [entries]);
   const counts = useMemo(() => shoreCounts(entries ?? []), [entries]);
   const bottle = useMemo(() => bottleOf(entries ?? []), [entries]);
-  // The day moves on while the sea is open, so a follow-up can come due: the hour keeps it fresh.
-  const hourlyNow = useMemo(() => {
-    void hour;
-    return new Date();
-  }, [hour]);
+  // The day moves on while the sea is open, so a follow-up can come due: the minute clock keeps it fresh.
+  const hourlyNow = now;
   const sea = useMemo(() => seaBottles(entries ?? [], hourlyNow), [entries, hourlyNow]);
   const edge = useMemo(() => horizonOf(entries ?? [], hourlyNow), [entries, hourlyNow]);
   const tide = useMemo(
@@ -654,6 +664,7 @@ export default function World() {
         ref={root}
         className="world"
         data-time={time}
+        style={palette as CSSProperties}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -863,15 +874,17 @@ export default function World() {
               <path d="M48 60 L60 48 L60 60 Z" className="f-chart-corner" />
             </svg>
           </button>
-          {HINTS[here].map((h) => (
+          {HINTS[here].map((h, i) => (
             <button
               key={h.label}
               type="button"
-              className={h.light || dark ? 'w-hint light' : 'w-hint'}
-              style={hintStyle(h, fit)}
+              className="w-board"
+              data-dir={h.dir}
+              style={{ ...hintStyle(h, fit), '--dl': `${-1.7 * (i + 1)}s` } as CSSProperties}
               onClick={() => go(h.to)}
             >
-              {h.label}
+              <span className="w-board-name">{h.label}</span>
+              {h.sub && <span className="w-board-sub">{h.sub}</span>}
             </button>
           ))}
           <AnimatePresence>
