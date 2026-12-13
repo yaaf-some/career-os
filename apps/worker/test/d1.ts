@@ -5,7 +5,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 /**
  * A just-enough D1 double over Node's built-in SQLite, so route tests run the real
  * migration SQL. Batches are transactional, like D1's. It is not a full D1 emulator:
- * the Workers runtime is exercised by `wrangler deploy --dry-run` and the post-deploy smoke test.
+ * the Workers runtime is exercised by `cf deploy --dry-run` and the post-deploy smoke test.
  */
 class Statement {
   constructor(

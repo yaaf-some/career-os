@@ -41,7 +41,7 @@ export interface FeedPosting extends Posting {
   salaryCurrency: string | null;
 }
 
-/** Secrets a feed may need. Set with `wrangler secret put`; never in the repo. */
+/** Secrets a feed may need. Uploaded by Deploy; never in the repo. */
 export interface FeedSecrets {
   ADZUNA_APP_ID?: string;
   ADZUNA_APP_KEY?: string;

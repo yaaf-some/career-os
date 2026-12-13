@@ -18,7 +18,7 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR ready (not draft) as th
 ### What needs the owner (`.github/CODEOWNERS`, the one list)
 
 - How code and infra reach production: `.github/`, `infra/`, `apps/sts/`.
-- Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/worker/wrangler.jsonc`, `docs/trust.md`.
+- Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
 - Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`, `.agents/hooks.json`, `.agents/hooks/`.
 
 Everything else auto-merges on `CI Gate`: `apps/web/`, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/runs/` and `skills/`, `.claude/skills/`, tests, `biome.json`, `pnpm-workspace.yaml`, and `package.json` / `pnpm-lock.yaml`.

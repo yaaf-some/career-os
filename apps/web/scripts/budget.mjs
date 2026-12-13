@@ -6,7 +6,7 @@
 // the PDF and Word export) has its own per-chunk cap, so a heavy library that
 // slips into the first load, or a lazy chunk that keeps growing, fails the build.
 //
-// Usage: node scripts/budget.mjs [distDir]   (default: dist)
+// Usage: node scripts/budget.mjs [distDir]   (default: the client assets in `cf build`'s output)
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,7 +20,7 @@ const BUDGET_KB = {
   lazyChunkJs: 420,
 };
 
-const dist = process.argv[2] ?? 'dist';
+const dist = process.argv[2] ?? '.cloudflare/output/v1/workers/default/assets';
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
 
 const gz = (file) => gzipSync(readFileSync(join(dist, file))).length / 1000;

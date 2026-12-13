@@ -29,6 +29,10 @@ SEG = r"[^\n;&|]*"
 # "git" with any options before the subcommand, e.g. git -C . push, git -c x=y push.
 GIT = r"\bgit\b(?:\s+-{1,2}[^\s]+(?:\s+[^\s-][^\s]*)?)*\s+"
 WRITE = r"(-X\s*|--method\s+)(POST|PUT|PATCH|DELETE)\b"
+# The `cf` CLI as a word of its own anywhere in a segment (so `pnpm --filter x exec cf ...`,
+# `pnpm dlx cf ...` and `VAR=1 cf ...` all count), or a node_modules/.bin path. A quoted word
+# such as 'cloudflare deploy notes' in a commit message is not a command word and passes.
+CF = r"(?:(?:^|[\s;&|(])(?:cf|cloudflare)(?=\s)|/\.bin/(?:cf|cloudflare)\b)"
 CONTROLS = r"/(rulesets|environments|branches/[^\s/]+/protection|collaborators|keys|hooks)\b"
 
 deny_rules = [
@@ -49,8 +53,18 @@ deny_rules = [
      "Writing to the live D1 database from a session is not allowed. Use a migration in a PR."),
     (r"\bwrangler\b" + SEG + r"\bd1\s+(delete|create)\b",
      "Creating or deleting D1 databases is the owner's call, through infra/."),
+    # The same three, for the `cf` CLI (ADR-042). `cf` talks to the live account unless
+    # --local is given, so the D1 rules ask for --local rather than --remote.
+    (CF + r"(?!" + SEG + r"--dry-run)" + SEG + r"\b(deploy|rollback|versions\s+(create|delete)|deployments\s+(create|delete))\b",
+     "Deploying from a session is not allowed. Merge a PR and let Release deploy it."),
+    (CF + r"(?!" + SEG + r"--local\b)" + SEG + r"\bd1\s+(query|raw|execute|import|migrations\s+apply|time-travel\s+restore)\b",
+     "Writing to the live D1 database from a session is not allowed. Use a migration in a PR (add --local to work on a scratch copy)."),
+    (CF + SEG + r"\bd1\s+(delete|create)\b",
+     "Creating or deleting D1 databases is the owner's call, through infra/."),
     # Secrets
     (r"\bwrangler\b" + SEG + r"\bsecret\s+(put|delete|bulk)\b",
+     "Worker secrets are set by Deploy from GitHub secrets, never from a session."),
+    (CF + SEG + r"\bsecrets\s+(update|delete|bulk|put)\b",
      "Worker secrets are set by Deploy from GitHub secrets, never from a session."),
     (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b",
      "Changing repository secrets or variables is the owner's job."),

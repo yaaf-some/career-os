@@ -4,8 +4,8 @@
  *
  * Opens the backup READ-ONLY, writes SQL for D1, prints counts only (never values).
  * The output holds personal data, so it refuses to write inside a git repository.
- * Load it with:  npx wrangler d1 execute career-os --remote --file <output.sql>
- * (after a restore point: npx wrangler d1 time-travel info career-os), then delete the file.
+ * Load it in chunks with `cf d1 query <database-id>` (docs/runbooks/import.md), after a restore
+ * point (`cf d1 time-travel get-bookmark <database-id>`), then delete the file.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';

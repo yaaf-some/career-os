@@ -12,7 +12,7 @@ PR-only and linear. GitHub is the whole workflow: checks, review, merge, deploy.
 
 | Job | Checks |
 |---|---|
-| worker | `npm audit`, typecheck, tests, `wrangler deploy --dry-run` bundle |
+| worker | `npm audit`, typecheck, tests, `cf build` and `cf deploy --prebuilt --dry-run` bundle |
 | web | `npm audit`, typecheck, tests, build |
 | infra | `tofu fmt -check`, `tofu init -backend=false`, `tofu validate` |
 | Infra workflow | plan on PRs (read-only), reviewer-gated apply on `main` |

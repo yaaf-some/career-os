@@ -1,4 +1,4 @@
-/** Bindings and configuration the Worker expects. Secrets are set with `wrangler secret put`. */
+/** Bindings and configuration the Worker expects. Secrets are uploaded by Deploy with each version (docs/runbooks/secrets.md). */
 export interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
@@ -14,7 +14,7 @@ export interface Env {
   ACCESS_AUD_RELEASE?: string;
   /** The one email address allowed in (secret). */
   ALLOWED_EMAIL: string;
-  /** The commit this Worker was built from, set by the Deploy workflow (`wrangler versions upload --var`). */
+  /** The commit this Worker was built from, set by the Deploy workflow (a binding in cloudflare.config.ts, read at `cf build`). */
   GIT_SHA?: string;
   /** Service tokens let in, as JSON {"<client id>": "widget" | "operator"} (secret; optional). */
   SERVICE_CLIENTS?: string;

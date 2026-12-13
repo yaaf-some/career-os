@@ -82,7 +82,7 @@ Enrollment happens in the Access App Launcher at your team domain, which `infra/
 
 **Order is safe either way:** the Worker fails closed (503 without its auth config, 401 without an Access assertion), so deploying before Access exists never exposes data.
 
-**Rollback:** `wrangler rollback` (see [deploy.md](deploy.md)). To remove protection deliberately, change the code and run the Infra workflow; the D1 database cannot be destroyed by OpenTofu (`prevent_destroy`).
+**Rollback:** a new deployment of the older version with `cf workers deployments create` (see [deploy.md](deploy.md)). To remove protection deliberately, change the code and run the Infra workflow; the D1 database cannot be destroyed by OpenTofu (`prevent_destroy`).
 
 ## DNSSEC
 

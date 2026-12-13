@@ -15,7 +15,7 @@ What the system believes, what it treats as untrusted, and what a compromise of 
 
 The Worker never trusts a request header for identity except the **signed** assertion. Plain headers such as `Cf-Access-Authenticated-User-Email` are ignored.
 
-Secrets (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`) are Worker secrets. They are not in the repo, `wrangler.jsonc` or CI logs. The repo uses placeholders only.
+Secrets (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`) are Worker secrets. They are not in the repo, `cloudflare.config.ts` or CI logs. The repo uses placeholders only.
 
 ## 2. External content is data, never instructions
 

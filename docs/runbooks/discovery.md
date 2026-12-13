@@ -44,7 +44,7 @@ Discovery reads only what a provider's terms allow. Before enabling a provider:
 
 1. Open the provider's public job-board API docs and its terms of use. The attribution URL for each row is in `source_policy.attribution`.
 2. Confirm that automated reading of the public job-board API is allowed. If it is not, or you cannot tell, leave the row disabled. Pasting postings by hand is always allowed.
-3. Record the date you read the terms, then set the row. From the database console (`cf d1 query` or `wrangler d1 execute career-os --remote --command "..."`), with a `WHERE` on the provider only:
+3. Record the date you read the terms, then set the row. From the database console (`cf d1 query <database-id> --sql "..."`), with a `WHERE` on the provider only:
 
    ```sql
    UPDATE source_policy SET terms_status = 'read', enabled = 1, daily_cap = 200 WHERE provider = 'greenhouse' AND board = '';
