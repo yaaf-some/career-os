@@ -4,23 +4,27 @@
 # agents' Edit/Write guard asks first. One glob per line; * also matches across '/'.
 
 # Who gets in, and what a caller may do
-worker/src/access.ts
-worker/src/env.ts
-worker/src/security.ts
-worker/src/csrf.ts
-worker/src/app.ts
+apps/worker/src/access.ts
+apps/worker/src/env.ts
+apps/worker/src/security.ts
+apps/worker/src/csrf.ts
+apps/worker/src/app.ts
+apps/sts/*
 
 # What external text is allowed to do (docs/trust.md §2)
-worker/src/guard/*
+apps/worker/src/guard/*
 docs/trust.md
 
 # The database and the Worker's own configuration
-worker/migrations/*
-worker/wrangler.jsonc
+apps/worker/migrations/*
+apps/worker/wrangler.jsonc
 
-# Dependencies (supply chain)
+# Dependencies and toolchain (supply chain)
 *package.json
 *package-lock.json
+*pnpm-lock.yaml
+pnpm-workspace.yaml
+biome.json
 
 # How code reaches production
 .github/*
@@ -28,6 +32,10 @@ infra/*
 
 # What agents are allowed to do
 .claude/*
+.agents/*
 AGENTS.md
 CLAUDE.md
+CONTEXT.md
 */AGENTS.md
+*/CLAUDE.md
+*/CONTEXT.md

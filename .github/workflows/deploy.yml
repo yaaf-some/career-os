@@ -181,25 +181,25 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
-            worker/package-lock.json
-            web/package-lock.json
+            apps/worker/package-lock.json
+            apps/web/package-lock.json
       - name: Test and build web
-        working-directory: web
+        working-directory: apps/web
         run: npm ci --no-audit --no-fund && npm run typecheck && npm test && npm run build
-      - working-directory: worker
+      - working-directory: apps/worker
         run: npm ci --no-audit --no-fund
       - name: Test before shipping
-        working-directory: worker
+        working-directory: apps/worker
         run: npm run typecheck && npm test
       - name: Resolve D1 id (created by the infra workflow, found by name)
-        working-directory: worker
+        working-directory: apps/worker
         run: |
           id="$(npx wrangler d1 list --json | jq -r '.[] | select(.name == "career-os") | (.uuid // .id)')"
           [ -n "$id" ] || { echo "D1 database career-os not found: run the Infra workflow first"; exit 1; }
           sed -i "s/REPLACE_AFTER: npx wrangler d1 create career-os/$id/" wrangler.jsonc
           grep -q REPLACE_AFTER wrangler.jsonc && { echo "placeholder still present"; exit 1; } || true
       - name: Resolve the public hostname (read from Cloudflare; never written in the repo)
-        working-directory: worker
+        working-directory: apps/worker
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
           host="$(curl -fsS -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" "$api/access/apps" \
@@ -210,7 +210,7 @@ jobs:
           sed -i "s/career\.example\.com/$host/" wrangler.jsonc
           grep -q 'career\.example\.com' wrangler.jsonc && { echo "route placeholder still present"; exit 1; } || true
       - name: Record a D1 restore point (Time Travel bookmark) before migrating
-        working-directory: worker
+        working-directory: apps/worker
         shell: bash
         run: |
           # A bookmark is a point in time Time Travel can restore to (7 days on the free plan).
@@ -224,10 +224,10 @@ jobs:
             echo "Restore with: \`npx wrangler d1 time-travel restore career-os --bookmark=$bookmark\` (docs/runbooks/d1-restore.md)"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Apply D1 migrations
-        working-directory: worker
+        working-directory: apps/worker
         run: npx wrangler d1 migrations apply career-os --remote
       - name: Upload the Worker as a version (with its auth config; not yet serving)
-        working-directory: worker
+        working-directory: apps/worker
         shell: bash
         env:
           ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
@@ -351,7 +351,7 @@ jobs:
           echo "::error::The new version did not answer healthy with commit ${GITHUB_SHA:0:12} (last HTTP $code). Nothing was promoted; the site keeps the version it had."
           exit 1
       - name: Promote the version to 100%
-        working-directory: worker
+        working-directory: apps/worker
         run: npx wrangler versions deploy "${NEW_VERSION}@100%" --message "release ${GITHUB_SHA:0:12}" --yes
       - name: Smoke test (the site still refuses visitors without Access)
         id: smoke
@@ -372,13 +372,13 @@ jobs:
         # `versions upload` and `versions deploy` ship code only: the cron schedules in
         # wrangler.jsonc (`triggers.crons`) reach Cloudflare only through `triggers deploy`.
         # Without this step the scheduled handler never runs (found 2026-12-10).
-        working-directory: worker
+        working-directory: apps/worker
         run: npx wrangler triggers deploy
       - name: Roll back the Worker if the smoke test failed
         # Only after the new version was promoted and its smoke test failed; a failure
         # before promotion changed nothing, and rolling back then would go one version too far.
         if: ${{ failure() && steps.smoke.outcome == 'failure' }}
-        working-directory: worker
+        working-directory: apps/worker
         run: |
           echo "::error::The smoke test failed after promotion. Rolling the Worker back to the previous deployment."
           npx wrangler rollback --message "automatic rollback of ${NEW_VERSION}" --yes || echo "::error::Rollback failed; roll back by hand (docs/runbooks/deploy.md)."

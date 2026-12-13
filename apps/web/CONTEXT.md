@@ -1,0 +1,24 @@
+# Web App (`apps/web/`)
+
+## Job
+Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving WaterLine (`/`), Today (`/today`), Search (`/search`), and Session (`/session`).
+
+## Read Scope
+- `docs/ui-contract.md` (tokens, type, depth, touch targets, a11y)
+- `docs/design/waterline-spec.md` (WaterLine 9-place specification & Safari target)
+- `apps/web/src/app/world/CONTEXT.md` before editing anything under `world/`
+
+## Invariants
+- Every style lives in `app.css` or lazy `world/world.css` under `.app` (`oklch` tokens only, no CSS frameworks).
+- Target browser is **iOS Safari / WebKit** (both Safari-with-toolbars and installed PWA).
+- Every API call uses `src/api/request.ts` (`X-CareerOS-Client: web`). Never show `demo.ts` data in live builds or invent facts the Worker did not return.
+- JS/CSS budgets enforced by `scripts/budget.mjs`: first-load JS <= 160 KB gzip, first-load CSS <= 10 KB gzip, lazy chunk <= 420 KB gzip.
+
+## Write Scope
+- Components in `src/app/`, API calls/hooks in `src/api/`, unit tests in `src/__tests__/`, Playwright WebKit specs in `e2e/`.
+- Changes to `package.json`, `package-lock.json`, or `CONTEXT.md` are `risk:high`.
+
+## Verification Gate
+```sh
+cd apps/web && npm run typecheck && npm test && npm run build && npm run e2e
+```

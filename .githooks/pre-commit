@@ -1,34 +1,27 @@
 #!/usr/bin/env bash
-# Local pre-commit (install with scripts/install-hooks.sh). Fast, and never blocks on a
-# missing tool: a skipped check prints a note and passes. CI Gate stays the only merge gate.
+# Local pre-commit. Fast and never blocks on a missing tool: a skipped check prints a note
+# and passes. CI Gate stays the only merge gate.
 set -uo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root" || exit 1
 fail=0
 
-# 1. Personal data on what this commit adds (same scanner CI uses).
-if [[ -x scripts/pii-scan.sh ]] || [[ -f scripts/pii-scan.sh ]]; then
-  bash scripts/pii-scan.sh HEAD >/tmp/pii-precommit.$$ 2>&1 || { cat /tmp/pii-precommit.$$; echo "pre-commit: personal-data scan found hits (see above)"; fail=1; }
-  rm -f /tmp/pii-precommit.$$
-fi
-
-# 2. Secrets in staged content.
+# 1. Secrets in staged content.
 if command -v gitleaks >/dev/null 2>&1; then
   gitleaks protect --staged --redact --no-banner -q || { echo "pre-commit: gitleaks found a possible secret"; fail=1; }
 else
   echo "pre-commit: gitleaks not installed, skipping secret check"
 fi
 
-# 3. Rust formatting, only when Rust is staged and cargo exists.
-if git diff --cached --name-only | grep -q '\.rs$'; then
-  if command -v cargo >/dev/null 2>&1; then
-    cargo fmt --all --check >/dev/null 2>&1 || { echo "pre-commit: cargo fmt needed (run: cargo fmt --all)"; fail=1; }
+# 2. Biome lint & format check on staged files (active once biome.json lands in Wave 2).
+if [ -f biome.json ]; then
+  if command -v pnpm >/dev/null 2>&1 && pnpm exec biome --version >/dev/null 2>&1; then
+    pnpm exec biome check --staged --no-errors-on-unmatched || fail=1
+  elif command -v npx >/dev/null 2>&1 && npx --no-install biome --version >/dev/null 2>&1; then
+    npx --no-install biome check --staged --no-errors-on-unmatched || fail=1
   else
-    echo "pre-commit: cargo not installed, skipping fmt check (CI still runs it)"
+    echo "pre-commit: biome not installed, skipping lint check"
   fi
 fi
 
-# 4. Skill links stay in sync.
-bash scripts/sync-skills.sh --check >/dev/null 2>&1 || { echo "pre-commit: .claude/skills out of sync (run: scripts/sync-skills.sh)"; fail=1; }
-
-exit $fail
+exit "$fail"
