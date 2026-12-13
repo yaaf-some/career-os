@@ -14,7 +14,7 @@ Single-user job-search OS on Cloudflare Workers Free Tier (`apps/worker/` Hono +
 | iOS Widget (`widget/`) | `widget/CONTEXT.md` | `docs/runbooks/widget.md` |
 | CI/CD & gates (`.github/`) | `.github/CONTEXT.md` | `docs/runbooks/change-control.md`, `docs/runbooks/deploy.md` |
 | Agent workflows (`.agents/`) | `.agents/CONTEXT.md` | `docs/runbooks/cloud-sessions.md`, `docs/agent-metrics.md` |
-| Architecture & ADRs (`docs/`) | `docs/CONTEXT.md` | `docs/charter.md`, `docs/adr/` (active: `017`–`039`) |
+| Architecture & ADRs (`docs/`) | `docs/CONTEXT.md` | `docs/charter.md`, `docs/adr/` (active: `017`–`042`) |
 
 ## Hard Rules
 
