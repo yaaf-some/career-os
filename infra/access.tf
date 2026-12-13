@@ -65,8 +65,12 @@ resource "cloudflare_zero_trust_access_policy" "launcher_owner_only" {
     email = { email = var.allowed_email }
   }]
 
+  # Cloudflare stores "" for the MFA session length when MFA is off, and the provider reads
+  # that back as a change from null on every plan. Stating "" matches the live value, so the
+  # daily Drift job stops reporting this policy (issue #374) without ignoring MFA changes.
   mfa_config = {
-    mfa_disabled = true
+    mfa_disabled     = true
+    session_duration = ""
   }
 }
 
