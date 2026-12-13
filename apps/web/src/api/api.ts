@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { InferResponseType } from 'hono/client';
+import type { InferRequestType, InferResponseType } from 'hono/client';
 import {
   DEMO_EXTRACTION,
   DEMO_FACTS,
@@ -147,30 +147,16 @@ export interface AddedJob {
 
 export type TriageAction = 'shortlist' | 'skip' | 'blacklist' | 'restore';
 
-/** `PATCH /api/tracker`: change one application. `null` clears the follow-up. */
-export interface ApplicationChange {
-  jobId: string;
-  stage?: Stage;
-  nextFollowUpAt?: string | null;
-  notes?: string;
-}
+/**
+ * `PATCH /api/tracker`: change one application. `null` clears the follow-up. Read from the
+ * Worker's own route (`rpc.ts`), as are the two types below.
+ */
+export type ApplicationChange = InferRequestType<typeof rpc.tracker.$patch>['json'];
 
-export interface Application {
-  applicationId: string;
-  jobId: string;
-  company: string;
-  title: string;
-  stage: Stage;
-  matchScore: number | null;
-  lastActivityAt: string;
-  nextFollowUpAt: string | null;
-  notes: string;
-}
+/** `GET /api/tracker` (and what `PATCH` answers with): every application. */
+export type Tracker = InferResponseType<typeof rpc.tracker.$get>;
 
-/** `GET /api/tracker`. */
-export interface Tracker {
-  entries: Application[];
-}
+export type Application = Tracker['entries'][number];
 
 /** A job board the owner has added (`GET /api/sources`), in the Worker's own shape. */
 export interface Source {
@@ -432,8 +418,7 @@ export const api = {
     demo()
       ? Promise.resolve({ commit: 'demo', environment: 'demo' })
       : request<{ commit: string; environment: string }>('/api/version'),
-  tracker: (): Promise<Tracker> =>
-    demo() ? Promise.resolve(DEMO_TRACKER) : request<Tracker>('/api/tracker'),
+  tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$get())),
   /** Every job in one read (the Worker allows up to 500 a page). */
   jobs: (): Promise<JobList> =>
     demo() ? Promise.resolve(DEMO_JOBS) : request<JobList>('/api/jobs?limit=500'),
@@ -470,9 +455,7 @@ export const api = {
       ? Promise.resolve({ removed: false })
       : request(`/api/jobs/${encodeURIComponent(id)}/unremove`, { method: 'POST', body: '{}' }),
   updateApplication: (change: ApplicationChange): Promise<Tracker> =>
-    demo()
-      ? Promise.resolve(DEMO_TRACKER)
-      : request<Tracker>('/api/tracker', { method: 'PATCH', body: JSON.stringify(change) }),
+    demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$patch({ json: change })),
   addJob: (job: NewJob): Promise<AddedJob> =>
     demo()
       ? Promise.resolve({
