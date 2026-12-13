@@ -51,13 +51,14 @@ expect "committed ruleset matches itself"    0 "$real_live" drift "$committed"
 printf '{"allow_auto_merge":true,"delete_branch_on_merge":true}' > "$tmp"
 expect "settings: match, extra live fields ignored" 0 '{"allow_auto_merge":true,"delete_branch_on_merge":true,"name":"x"}' settings "$tmp"
 expect "settings: auto-merge off"            1 '{"allow_auto_merge":false,"delete_branch_on_merge":true}' settings "$tmp"
-expect "settings: missing field"             1 '{"allow_auto_merge":true}' settings "$tmp"
+expect "settings: unreadable field is not drift" 0 '{"allow_auto_merge":true}' settings "$tmp"
 
 expect "verdict: protected and blocked"      0 '' verdict protected blocked
 expect "verdict: protected but clean fails"  1 '' verdict protected clean
 expect "verdict: protected but unknown fails" 1 '' verdict protected unknown
 expect "verdict: open and clean"             0 '' verdict open clean
 expect "verdict: open but blocked fails"     1 '' verdict open blocked
+expect "verdict: open and unstable passes"   0 '' verdict open unstable
 expect "verdict: bad kind"                   2 '' verdict other clean
 
 echo "passed $pass, failed $fail"

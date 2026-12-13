@@ -57,8 +57,10 @@ case "$cmd" in
     want="${2:?committed settings json}"
     live="$(cat)"
     out="$(jq -n --slurpfile want "$want" --argjson live "$live" '
-      $want[0] | to_entries[] | select($live[.key] != .value)
+      $want[0] | to_entries[] | select($live[.key] != null and $live[.key] != .value)
       | "setting \(.key): wanted \(.value), live \($live[.key])"' -r)"
+    # A field the token cannot read comes back absent, which is not drift; the apply
+    # workflow, which holds the admin token, checks every field.
     if [ -n "$out" ]; then
       printf '%s\n' "$out"
       exit 1
@@ -72,7 +74,8 @@ case "$cmd" in
     state="${3:?mergeable_state}"
     case "$kind:$state" in
       protected:blocked) echo "ok: the protected-path canary is held for review" ;;
-      open:clean) echo "ok: the other canary is free to merge" ;;
+      # unstable: only a check that is not required is still running or red; nothing waits on anyone.
+      open:clean|open:unstable|open:has_hooks) echo "ok: the other canary is free to merge ($state)" ;;
       protected:*) echo "FAIL: the protected-path canary is '$state', not 'blocked': code owner review is not being enforced"; exit 1 ;;
       open:*) echo "FAIL: the other canary is '$state', not 'clean': something blocks ordinary PRs"; exit 1 ;;
       *) echo "usage: ruleset.sh verdict <protected|open> <mergeable_state>" >&2; exit 2 ;;

@@ -5,45 +5,46 @@
 #   - one touches a CODEOWNERS path: once CI Gate is green it must still be "blocked"
 #     (waiting for the code owner review);
 #   - one touches no CODEOWNERS path: once CI Gate is green it must be "clean".
-# Both PRs are closed and their branches deleted on the way out. Needs GH_TOKEN (the App
+# Both PRs are closed and their branches deleted on the way out (and any left by a cancelled
+# earlier run are swept first). Needs GH_TOKEN (the App
 # token: contents and pull requests write), REPO and RUN_ID. Run by ruleset-conformance.yml.
 set -euo pipefail
 
 : "${GH_TOKEN:?}" "${REPO:?}" "${RUN_ID:?}"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tries="${CANARY_TRIES:-60}"   # 15 s each: up to 15 minutes for CI Gate
-branches=()
-prs=()
-
+# Close every canary PR and delete every canary branch, whoever opened them: this run, or
+# an earlier run that was cancelled before it could clean up. Runs first and on exit.
 # shellcheck disable=SC2329  # runs from the EXIT trap below
-cleanup() {
-  local n b
-  for n in "${prs[@]+"${prs[@]}"}"; do
+sweep() {
+  local n ref
+  for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+      --jq '.[] | select(.head.ref | startswith("chore/ruleset-canary-")) | .number' 2> /dev/null || true); do
     gh api -X PATCH "repos/$REPO/pulls/$n" -f state=closed > /dev/null 2>&1 || true
   done
-  for b in "${branches[@]+"${branches[@]}"}"; do
-    gh api -X DELETE "repos/$REPO/git/refs/heads/$b" > /dev/null 2>&1 || true
+  for ref in $(gh api "repos/$REPO/git/matching-refs/heads/chore/ruleset-canary-" --jq '.[].ref' 2> /dev/null || true); do
+    gh api -X DELETE "repos/$REPO/git/$ref" > /dev/null 2>&1 || true
   done
 }
-trap cleanup EXIT
+trap sweep EXIT
+sweep
 
 main_sha="$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)"
 
-# open_canary <kind> <path in the repo> -> prints the PR number
+# open_canary <kind> <path in the repo>: sets last_pr to the new PR's number. Not run in a
+# command substitution, so nothing it does is lost in a subshell.
+last_pr=""
 open_canary() {
-  local kind="$1" path="$2" branch content number
+  local kind="$1" path="$2" branch content
   branch="chore/ruleset-canary-$kind-$RUN_ID"
   gh api -X POST "repos/$REPO/git/refs" -f "ref=refs/heads/$branch" -f "sha=$main_sha" > /dev/null
-  branches+=("$branch")
   content="$(printf 'ruleset canary %s %s\n' "$kind" "$RUN_ID" | base64 | tr -d '\n')"
   gh api -X PUT "repos/$REPO/contents/$path" -f "message=chore: ruleset canary ($kind)" \
     -f "content=$content" -f "branch=$branch" > /dev/null
-  number="$(gh api "repos/$REPO/pulls" -f "title=chore: ruleset canary ($kind), closes itself" \
+  last_pr="$(gh api "repos/$REPO/pulls" -f "title=chore: ruleset canary ($kind), closes itself" \
     -f "head=$branch" -f base=main \
     -f "body=Throwaway PR from Ruleset conformance (run $RUN_ID). It is closed automatically and never merged." \
     --jq .number)"
-  prs+=("$number")
-  echo "$number"
 }
 
 # wait_ci <pr> -> returns once CI Gate is green on the PR's head; fails on red or timeout
@@ -75,8 +76,10 @@ state_of() {
   echo "$s"
 }
 
-protected_pr="$(open_canary protected .github/canary/ruleset-canary.txt)"
-open_pr="$(open_canary open .agents/runs/ruleset-canary/note.md)"
+open_canary protected .github/canary/ruleset-canary.txt
+protected_pr="$last_pr"
+open_canary open .agents/runs/ruleset-canary/note.md
+open_pr="$last_pr"
 echo "Canaries: #$protected_pr (CODEOWNERS path), #$open_pr (no CODEOWNERS path)"
 
 wait_ci "$protected_pr"

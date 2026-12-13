@@ -89,6 +89,11 @@ jobs:
               summary "Reviewer agent: PR #$PR is not an open PR to main, so nothing was reviewed."
               exit 0
             fi
+            case "$(gh api "repos/$REPO/pulls/$PR" --jq .head.ref)" in
+              chore/ruleset-canary-*)
+                summary "Reviewer agent: PR #$PR is a Ruleset conformance canary; it is never reviewed."
+                exit 0 ;;
+            esac
             if [ "$(printf '%s' "$pr_state" | cut -f2)" = true ]; then
               summary "Reviewer agent: PR #$PR is a draft; drafts are reviewed only when run by hand."
               exit 0
