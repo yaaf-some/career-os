@@ -7,15 +7,17 @@ import { auditStatement } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
 import { type RequirementInput, stripFor } from '../scoring/adapter';
 import { loadProfile, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
+import type { GateId, PartResult } from '../scoring/types';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(MAX_SCORED_PER_RUN).optional() });
 
-function parse(json: string | null): unknown {
-  if (json === null) return null;
+/** A JSON column the scoring run wrote (`scoring/run.ts`), or `fallback` when it is empty or unreadable. */
+function parse<T>(json: string | null, fallback: T): T {
+  if (json === null) return fallback;
   try {
-    return JSON.parse(json);
+    return (JSON.parse(json) as T | null) ?? fallback;
   } catch {
-    return null;
+    return fallback;
   }
 }
 
@@ -49,7 +51,7 @@ export const fit = new Hono<AppBindings>()
       | {
           verdict: 'drop' | 'score';
           score: number | null;
-          primaryRule: string | null;
+          primaryRule: GateId | null;
           matchedRules: string | null;
           parts: string | null;
           gaps: string | null;
@@ -64,7 +66,7 @@ export const fit = new Hono<AppBindings>()
     const override = await db
       .prepare('SELECT rule FROM fit_overrides WHERE job_id = ?')
       .bind(id)
-      .first<{ rule: string }>();
+      .first<{ rule: GateId }>();
     return c.json({
       profileLoaded: profile !== null,
       /** The gate the owner overruled for this job, or null. */
@@ -74,10 +76,10 @@ export const fit = new Hono<AppBindings>()
             verdict: row.verdict,
             score: row.score === null ? null : row.score / 100,
             primaryRule: row.primaryRule,
-            matchedRules: parse(row.matchedRules) ?? [],
-            parts: parse(row.parts) ?? [],
-            gaps: parse(row.gaps) ?? [],
-            flags: parse(row.flags) ?? [],
+            matchedRules: parse<GateId[]>(row.matchedRules, []),
+            parts: parse<PartResult[]>(row.parts, []),
+            gaps: parse<string[]>(row.gaps, []),
+            flags: parse<string[]>(row.flags, []),
             engineVersion: row.engineVersion,
             createdAt: row.createdAt,
           }

@@ -152,13 +152,16 @@ export function demoFit(id: string): JobFit {
   if (id === 'd-10') {
     return {
       profileLoaded: true,
+      overriddenRule: null,
       fit: {
         verdict: 'drop',
         score: null,
         primaryRule: 'level_title',
         matchedRules: [],
+        parts: [],
         gaps: [],
         flags: [],
+        engineVersion: 1,
         createdAt: '2026-12-01T00:00:00.000Z',
       },
       strip: [],
@@ -166,13 +169,16 @@ export function demoFit(id: string): JobFit {
   }
   return {
     profileLoaded: true,
+    overriddenRule: null,
     fit: {
       verdict: 'score',
       score: 71,
       primaryRule: null,
       matchedRules: [],
+      parts: [],
       gaps: ['on-call'],
       flags: [],
+      engineVersion: 1,
       createdAt: '2026-12-01T00:00:00.000Z',
     },
     strip: [
