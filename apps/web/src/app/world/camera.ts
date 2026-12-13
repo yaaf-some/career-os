@@ -1,4 +1,15 @@
-import { COLUMN_NAMES, COLUMN_TOP, H, type Place, ROW, ROW_NAMES, STOPS, W } from './scene';
+import {
+  COLUMN_NAMES,
+  COLUMN_TOP,
+  H,
+  type Place,
+  PORT_WATER,
+  ROW,
+  ROW_NAMES,
+  STOPS,
+  W,
+  WATER,
+} from './scene';
 
 /**
  * The camera that sails along the row, and rises or dives at the Surface. Pure maths first, then
@@ -38,14 +49,29 @@ export function releaseTarget(
   return clamp(target, Math.min(...stops), Math.max(...stops));
 }
 
-/** Near-critically-damped spring (zeta ~ 0.97): responsive, decisive settle (~500-650ms) without wallowing. */
+/** Near-critically-damped spring (zeta ~ 0.97) under the finger: a released drag settles decisively (~500-650ms). */
 export const SPRING = { stiffness: 240, damping: 30, mass: 1, restDelta: 0.5, restSpeed: 4 };
+
+/**
+ * The calmer springs `go()` sails on (zeta ~ 0.98): about 1.3 s between neighbours along the row and
+ * about 1.7 s up or down the column, slow enough to watch the lantern go down.
+ */
+export const TRAVEL = {
+  x: { stiffness: 36, damping: 11.8 },
+  y: { stiffness: 22, damping: 9.2 },
+};
 
 const SUB_STEP = 1 / 240;
 
 /** One step of a damped spring (semi-implicit Euler). */
-export function springStep(x: number, v: number, target: number, dt: number): { x: number; v: number } {
-  const a = (-SPRING.stiffness * (x - target) - SPRING.damping * v) / SPRING.mass;
+export function springStep(
+  x: number,
+  v: number,
+  target: number,
+  dt: number,
+  spring: { stiffness: number; damping: number } = SPRING,
+): { x: number; v: number } {
+  const a = (-spring.stiffness * (x - target) - spring.damping * v) / SPRING.mass;
   const nv = v + a * dt;
   return { x: x + nv * dt, v: nv };
 }
@@ -62,10 +88,44 @@ export function diveTint(x: number, y: number): number {
   return Math.abs(x - 2 * W) > 4 ? 0 : Math.sin(Math.PI * clamp(y / H, 0, 1)) * 0.28;
 }
 
-/** Where your boat silhouette sits in the mist overlay: it crosses the screen once per leg. */
-export function fogBoatX(x: number): number {
-  const f = (((x % W) + W) % W) / W;
-  return 80 + f * 150;
+/** How far the boat shrinks, and how far right it moves, to fit the Port's berth between the quay's signs. */
+const DOCK_SCALE = 0.28;
+const DOCK_SHIFT = 95;
+
+/**
+ * Where your boat rides, in art units from where it sits at the Surface. It stays on the screen's
+ * water when sailing the row, eases down into the Port's berth as the camera nears the Port, and
+ * rises or falls away with the camera up the Sky or down the column.
+ */
+export function boatPose(x: number, y: number, viewH: number): { dx: number; dy: number; scale: number } {
+  const dock = Math.abs(y) < 1 ? 1 - clamp(x / W, 0, 1) : 0;
+  return {
+    dx: DOCK_SHIFT * dock,
+    dy: -(y / H) * viewH + (PORT_WATER - WATER) * dock,
+    scale: 1 - DOCK_SCALE * dock,
+  };
+}
+
+/** A lean into the sail, in degrees, from the camera's sideways speed. */
+export function boatLean(vx: number): number {
+  return clamp(vx / 1200, -1, 1) * 2.5;
+}
+
+/**
+ * The lantern's height on the screen as the camera dives, in art units: it hangs low at the
+ * Surface and climbs the screen slowly, so it is still in view well into the Deep and only
+ * leaves the top near the Seabed.
+ */
+export function lampScreenY(y: number): number {
+  return 718 - y * 0.2476;
+}
+
+/**
+ * The lantern's light: full through the Shallows, dimming as it sinks, and gone by the time the
+ * camera rests in the Deep, so its line never crosses the Deep's cards.
+ */
+export function lampLight(y: number): number {
+  return 1 - clamp((y - H) / H, 0, 1) ** 1.5;
 }
 
 export interface CamState {
@@ -136,12 +196,17 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
     return legs.length > 0;
   };
 
-  const stepSpring = (axis: 'x' | 'y', to: number, dt: number): boolean => {
+  const stepSpring = (
+    axis: 'x' | 'y',
+    to: number,
+    dt: number,
+    spring: { stiffness: number; damping: number } = SPRING,
+  ): boolean => {
     let x = getPos(axis);
     let v = getVel(axis);
     const steps = Math.max(1, Math.ceil(dt / SUB_STEP));
     const h = dt / steps;
-    for (let i = 0; i < steps; i++) ({ x, v } = springStep(x, v, to, h));
+    for (let i = 0; i < steps; i++) ({ x, v } = springStep(x, v, to, h, spring));
     if (Math.abs(v) < SPRING.restSpeed && Math.abs(x - to) < SPRING.restDelta) {
       setPos(axis, to, 0);
       return true;
@@ -159,7 +224,7 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
 
     if (m.kind === 'legs') {
       const leg = m.legs[0];
-      if (dt > 0 && stepSpring(leg.axis, leg.to, dt)) {
+      if (dt > 0 && stepSpring(leg.axis, leg.to, dt, TRAVEL[leg.axis])) {
         m.legs.shift();
         if (!dropCompleted(m.legs)) {
           motion = null;

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Cloud, Defs, FogBand, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
-import { type Tide, type ViewportFit, W } from './scene';
+import { H, type Tide, type ViewportFit, W } from './scene';
 
 /** The almanac's bars: their full height, and the gap from one week to the next. */
 const BH = 96;
@@ -69,17 +69,10 @@ function Almanac({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
 export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
   const { id, url } = useSvgIds();
   const box = svgBox(fit);
-  const bottomY = box.y0 + box.fullH;
   return (
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
-        <Defs id={id} />
-        <defs>
-          <linearGradient id={`${id}-skyseam`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" className="c-skylow" stopOpacity="0" />
-            <stop offset="1" className="c-sky" stopOpacity="0.92" />
-          </linearGradient>
-        </defs>
+        <Defs id={id} oy={-H} />
         <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('sky')} />
 
         <g data-par="0.3" data-px={2 * W}>
@@ -99,20 +92,7 @@ export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
               [100, 552],
             ]}
           />
-          <g className="n-only">
-            <circle cx={300} cy={448} r={70} fill={url('pale')} opacity={0.2} />
-            <circle cx={300} cy={448} r={14} className="f-moon" />
-          </g>
-          <g className="d-only">
-            <circle
-              cx={300}
-              cy={440}
-              r={110}
-              fill={url('glow')}
-              style={{ opacity: 'calc(var(--w-glow) + 0.1)' }}
-            />
-            <circle cx={300} cy={440} r={26} className="f-sun" opacity={0.92} />
-          </g>
+          {/* No sun or moon here: the world has one, over the Surface. */}
           <Cloud x={70} y={402} s={1.2} drift={20} dur={46} op={0.85} />
           <Cloud x={250} y={520} s={0.9} drift={26} dur={52} op={0.75} />
           <Cloud x={160} y={460} s={0.6} drift={-18} dur={40} op={0.6} />
@@ -138,16 +118,6 @@ export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
             ))}
         <FogBand id={id} y={700} rx={300} op={0.6} drift={-24} dur={42} ry={26} />
         <FogBand id={id} y={760} rx={300} op={0.7} drift={18} dur={30} ry={22} />
-
-        {/* Soft lower sky-haze melting smoothly into the Surface sky, plus your boat's masthead pennant. */}
-        <rect x={box.x0} y={764} width={box.fullW} height={bottomY - 764} fill={url('skyseam')} />
-        <line x1={62} y1={bottomY} x2={62} y2={746} className="s-ink" strokeWidth={3} />
-        <path
-          d="M63 748 L90 754 L63 760 Z"
-          className="f-lamp lp"
-          style={{ ...lp('w-flag', 2.6), transformOrigin: '63px 754px' }}
-        />
-        <circle cx={62} cy={742} r={16} fill={url('glow')} className="lit-only" opacity={0.7} />
       </svg>
 
       <Almanac fit={fit} tide={tide} />

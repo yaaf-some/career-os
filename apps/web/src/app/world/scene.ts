@@ -21,7 +21,10 @@ export const W = 390;
 export const H = 844;
 export const CARD_W = 162;
 export const LINE_X = 196;
+/** Where the sea starts on the Surface, Out at sea, the Horizon and the Shore: one waterline all along the row. */
 export const WATER = 384;
+/** The Port's quay keeps its own waterline until the town is redrawn; your boat docks down to it. */
+export const PORT_WATER = 712;
 
 export interface ViewportFit {
   /** Physical viewport width and height (full-bleed stage). */

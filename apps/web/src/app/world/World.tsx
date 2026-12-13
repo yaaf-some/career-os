@@ -28,14 +28,18 @@ import { ACCENTS } from '../accents';
 import { useShell } from '../context';
 import { RowSheet } from '../RowSheet';
 import { useShared } from '../Today';
-import { svgBox } from './art';
+import { Defs, svgBox, useSvgIds } from './art';
+import { Boat } from './Boat';
 import { Chart } from './Chart';
 import {
+  boatLean,
+  boatPose,
   type CamState,
   clamp,
   createCamera,
   diveTint,
-  fogBoatX,
+  lampLight,
+  lampScreenY,
   mistAt,
   nearest,
   releaseTarget,
@@ -302,7 +306,7 @@ export default function World() {
   fitRef.current = fit;
   const root = useRef<HTMLDivElement>(null);
   const fog = useRef<HTMLDivElement>(null);
-  const fogBoat = useRef<SVGGElement>(null);
+  const boat = useRef<SVGGElement>(null);
   const tint = useRef<HTMLDivElement>(null);
   const diver = useRef<SVGSVGElement>(null);
   const diverLine = useRef<SVGGElement>(null);
@@ -340,20 +344,24 @@ export default function World() {
       }
       const m = mistAt(s.x, s.y);
       if (fog.current) fog.current.style.opacity = String(m);
-      if (fogBoat.current)
-        fogBoat.current.style.transform = `translate3d(${fogBoatX(s.x)}px, 452px, 0) scale(${s.dir}, 1)`;
+      if (boat.current) {
+        const b = boatPose(s.x, s.y, f.viewH);
+        boat.current.style.transform = `translate3d(${b.dx}px, ${b.dy}px, 0) scale(${b.scale}) rotate(${boatLean(s.vx)}deg)`;
+      }
       if (tint.current) tint.current.style.opacity = String(diveTint(s.x, s.y));
       const onColumn = Math.abs(s.x - 2 * W) < W;
-      if (diver.current) diver.current.style.opacity = onColumn && s.y > 1 ? '1' : '0';
+      if (diver.current) diver.current.style.opacity = onColumn && s.y > 1 ? String(lampLight(s.y)) : '0';
       if (onColumn && s.y > 1) {
         const x = LINE_X + 2 * W - s.x;
-        const y = 718 - s.y * 0.5782;
-        const topY = WATER - s.y + 6;
+        const y = lampScreenY(s.y);
+        const topY = WATER - s.y * (f.viewH / H) + 6;
         const depth = clamp(s.y / H, 0, 1);
         const lineLen = Math.max(0, y - topY);
         if (diverLine.current)
           diverLine.current.style.transform = `translate3d(${x}px, ${topY}px, 0) scale(1, ${lineLen})`;
-        if (diverLamp.current) diverLamp.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        if (diverLamp.current) {
+          diverLamp.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        }
         if (diverGlow.current) {
           const glowR = (timeRef.current === 'night' ? 40 : 28) + depth * 64;
           diverGlow.current.style.transform = `scale(${glowR / 100})`;
@@ -623,6 +631,7 @@ export default function World() {
   });
   const dark = here === 'shallows' || here === 'deep' || here === 'seabed';
   const box = useMemo(() => svgBox(fit), [fit]);
+  const boatIds = useSvgIds();
   const panelAt = (p: Place): CSSProperties => ({
     left: (STOPS[p].x / W) * fit.stageW,
     top: (STOPS[p].y / H) * fit.stageH,
@@ -699,14 +708,7 @@ export default function World() {
               inert={here !== 'surface'}
               aria-label="Surface"
             >
-              <SurfaceM
-                fit={fit}
-                floats={line.floats}
-                below={line.below}
-                hold={hold}
-                fates={fates}
-                onFloat={onFloat}
-              />
+              <SurfaceM fit={fit} floats={line.floats} below={line.below} fates={fates} onFloat={onFloat} />
             </section>
             <section
               className="w-panel"
@@ -770,6 +772,12 @@ export default function World() {
             </section>
           </m.div>
 
+          <svg className="w-boat" viewBox={box.viewBox} aria-hidden="true">
+            <Defs id={boatIds.id} />
+            <g ref={boat} style={{ transformOrigin: '96px 384px' }}>
+              <Boat id={boatIds.id} hold={hold} />
+            </g>
+          </svg>
           <div className="w-tint" ref={tint} aria-hidden="true" />
           <svg className="w-diver" ref={diver} viewBox={box.viewBox} aria-hidden="true">
             <defs>
@@ -816,30 +824,6 @@ export default function World() {
                 </radialGradient>
               </defs>
               <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill="url(#w-fog-rad)" />
-              <rect
-                x={box.x0}
-                y={458}
-                width={box.fullW}
-                height={box.y0 + box.fullH - 458}
-                className="f-sea"
-                opacity={0.28}
-              />
-              <line
-                x1={box.x0}
-                y1={457}
-                x2={box.x0 + box.fullW}
-                y2={457}
-                className="s-line"
-                strokeWidth={1}
-                opacity={0.55}
-              />
-              <g ref={fogBoat} className="f-ink">
-                <line x1={-6} y1={-70} x2={-6} y2={-6} className="s-ink" strokeWidth={2.4} />
-                <path d="M-4 -66 L-4 -10 L36 -10 Z" className="f-paper" />
-                <path d="M8 -28 h30 v22 h-30 z" />
-                <path d="M-58 -6 L58 -6 L51 8 Q46 14 34 14 L-44 14 Q-54 13 -58 6 Z" />
-                <path d="M-64 14 q-20 2 -46 -1" className="s-line" strokeWidth={1.2} fill="none" />
-              </g>
             </svg>
           </div>
         </div>

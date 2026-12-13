@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { Cloud, Defs, FloatingBottle, FogBand, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
-import { type Drift, driftLabel, SEA_SLOTS, svgToPxX, svgToPxY, type ViewportFit, W } from './scene';
+import { type Drift, driftLabel, SEA_SLOTS, svgToPxX, svgToPxY, type ViewportFit, W, WATER } from './scene';
 
-const HZ = 300;
+const HZ = WATER;
 const SWELLS = [326, 352, 386, 430, 488, 560, 650, 760];
 
 interface SeaProps {

@@ -1,7 +1,7 @@
 import { Crab, Defs, FogBand, Glints, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
-import { STAGES, svgToPxX, svgToPxY, type ViewportFit, W } from './scene';
+import { STAGES, svgToPxX, svgToPxY, type ViewportFit, W, WATER } from './scene';
 
-const HZ = 470;
+const HZ = WATER;
 const BEACH = 600;
 const STAKES = [
   [52, 786],

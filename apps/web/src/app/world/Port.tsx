@@ -255,7 +255,7 @@ export function Port({ fit, status, ice, sail, sweep, onStation }: PortProps) {
           y={712}
           width={box.fullW}
           height={Math.max(132, bottomY - 712)}
-          fill={url('water')}
+          fill={url('harbour')}
         />
         <line x1={box.x0} y1={711} x2={rightX} y2={711} className="s-skylow" strokeWidth={1} opacity={0.4} />
         {[89, 178, 330].map((x) => (
@@ -283,23 +283,7 @@ export function Port({ fit, status, ice, sail, sweep, onStation }: PortProps) {
             style={lp('w-fade', 3.4 + i * 0.6, { '--o0': 0.08, '--o1': 0.45 }, i)}
           />
         ))}
-        <g
-          className="lp"
-          style={{
-            ...lp('w-bob', 4.6, { '--r0': '-1.5deg', '--r1': '1.5deg', '--y1': '2px' }),
-            transformOrigin: '192px 712px',
-          }}
-        >
-          <line x1={168} y1={650} x2={168} y2={702} className="s-ink" strokeWidth={2} />
-          <path d="M170 652 L170 696 L204 696 Z" className="f-paper" />
-          <path
-            d="M136 700 L250 700 L243 714 Q238 720 226 720 L156 720 Q145 719 140 711 Z"
-            className="f-ink"
-          />
-          <path d="M206 690 h30 v10 h-30 z" className="f-ink" />
-          <path d="M250 701 Q262 672 274 640" className="s-ink" strokeWidth={1.6} fill="none" />
-          <Lantern id={id} x={150} y={672} r={26} />
-        </g>
+        {/* Your boat berths between the two signs: World.tsx docks the one boat here as the camera arrives. */}
         <Cat x={40} y={612} />
       </svg>
 
