@@ -14,6 +14,8 @@ Cloudflare Worker (Hono 5 + D1 + Workers AI + Email Routing) serving the authent
 - **Evidence before claims:** Extraction quotes must match raw `jd_text`; tailoring (`src/tailor/`) uses zero model text and re-checks cited fact versions against D1 before approval or freeze.
 - **Forward-only SQL:** `migrations/` must stay backward compatible with the prior deployed Worker version (`docs/runbooks/deploy.md`).
 
+- **Typed API (ADR-039):** each file in `src/routes/` is one chained `new Hono<AppBindings>().get(...).post(...)` expression, and `app.ts` chains them into `apiRoutes` and exports `AppType`. Keep it chained (a separate `app.get(...)` statement loses the type). Validate `query`/`param` input with `validate()` from `lib/http.ts` and JSON bodies with `parseBody`; both give the same `{error, code: 'INVALID_REQUEST'}` 400. `pnpm --filter @career-os/worker types` emits the declarations the web app reads (`dist/types`, git-ignored).
+
 ## Write Scope
 - Handlers in `src/routes/`, domain logic in `src/{discovery,extract,guard,intake,mail,scoring,tailor,usage}/`, SQL in `migrations/`, tests in `test/`.
 - Edits to `src/{access,env,security,csrf,app}.ts`, `src/guard/*`, `migrations/*`, `../web/cloudflare.config.ts` (the Worker's one Cloudflare config, ADR-042), or `CONTEXT.md` are owner-gated (CODEOWNERS, `ADR-041`).

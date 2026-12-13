@@ -8,11 +8,13 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
+    "types": "tsc -p tsconfig.rpc.json",
     "test": "vitest run",
     "golden:record": "esbuild tools/golden/run.ts --bundle --platform=node --format=esm --outfile=dist/golden-run.mjs --log-level=warning && node dist/golden-run.mjs"
   },
   "dependencies": {
-    "hono": "^5.0.0",
+    "@hono/zod-validator": "^0.9.1",
+    "hono": "catalog:",
     "jose": "^6.3.1",
     "postal-mime": "^4.2.1",
     "zod": "^4.6.7"

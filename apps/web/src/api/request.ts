@@ -13,16 +13,19 @@ export class ApiError extends Error {
 }
 
 /**
- * A JSON call to the Worker. Every call sends `X-CareerOS-Client: web`, which the Worker requires on
- * writes (a cross-site form cannot set it). Any failure, the network included, throws `ApiError`.
+ * The one fetch every call to the Worker goes through, by hand (`request`) or through the typed
+ * `hc` client (`rpc.ts`). It sends `X-CareerOS-Client: web`, which the Worker requires on writes
+ * (a cross-site form cannot set it), and returns only a successful response: any failure, the
+ * network included, throws `ApiError`.
  */
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function clientFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  // `init.headers` may be a Headers object (the typed client sends one), so merge, never spread.
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  for (const [key, value] of new Headers(init.headers)) headers.set(key, value);
+  headers.set('X-CareerOS-Client', 'web');
   let res: Response;
   try {
-    res = await fetch(path, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', 'X-CareerOS-Client': 'web', ...init.headers },
-    });
+    res = await fetch(input, { ...init, headers });
   } catch {
     throw new ApiError(
       'Cannot reach Career OS. Check your connection, or sign in again.',
@@ -42,6 +45,12 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     const message = typeof body.error === 'string' ? body.error : text || `Request failed (${res.status})`;
     throw new ApiError(message, res.status, typeof body.code === 'string' ? body.code : null, body);
   }
+  return res;
+}
+
+/** A JSON call to the Worker through `clientFetch`: the parsed body, or `undefined` for a 204. */
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await clientFetch(path, init);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }

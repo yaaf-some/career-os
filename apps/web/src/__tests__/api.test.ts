@@ -20,11 +20,18 @@ describe('request', () => {
     const fetch = respond({ ok: true });
     vi.stubGlobal('fetch', fetch);
     await request('/api/triage/1', { method: 'POST', body: '{}' });
-    const headers = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<
-      string,
-      string
-    >;
-    expect(headers['X-CareerOS-Client']).toBe('web');
+    const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(new Headers(init.headers).get('X-CareerOS-Client')).toBe('web');
+  });
+
+  it('keeps the headers a typed call sends and still adds the client header', async () => {
+    const fetch = respond({ since: '2026-12-07T00:00:00.000Z', decided: [], sent: [] });
+    vi.stubGlobal('fetch', fetch);
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    await api.week('2026-12-07T00:00:00.000Z');
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(String(url)).toBe('/api/week?since=2026-12-07T00%3A00%3A00.000Z');
+    expect(new Headers(init.headers).get('X-CareerOS-Client')).toBe('web');
   });
 
   it('turns the Worker error body into an ApiError', async () => {

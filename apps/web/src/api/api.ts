@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { InferResponseType } from 'hono/client';
 import {
   DEMO_EXTRACTION,
   DEMO_FACTS,
@@ -14,6 +15,7 @@ import {
   demoWeek,
 } from './demo';
 import { ApiError, request } from './request';
+import { json, rpc } from './rpc';
 
 /** Application stages, as the Worker stores them. */
 export type Stage = 'shortlisted' | 'applied' | 'recruiter' | 'interviewing' | 'offer' | 'closed';
@@ -283,13 +285,12 @@ export interface Usage {
   costs?: { neuronMicroUsd: number; freeNeuronsPerDay: number; extraction: ExtractionCost };
 }
 
-/** `GET /api/week?since=`: what was decided and sent since the start of the owner's week. */
-export interface Week {
-  since: string;
-  decided: { jobId: string; at: string }[];
-  /** Newest first. Title and company are the posting's text: shown as text only. */
-  sent: { jobId: string; at: string; title: string; company: string }[];
-}
+/**
+ * `GET /api/week?since=`: what was decided and sent since the start of the owner's week. Read from
+ * the Worker's own route (`rpc.ts`), so the demo data below must match it to compile. `sent` is
+ * newest first; title and company are the posting's text: shown as text only.
+ */
+export type Week = InferResponseType<typeof rpc.week.$get>;
 
 /** A fact's kind, as the Worker stores it. `wip` is shown as "In progress". */
 export type FactKind = 'production' | 'project' | 'lab' | 'wip';
@@ -532,7 +533,7 @@ export const api = {
     demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy'),
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : request<Usage>('/api/usage')),
   week: (since: string): Promise<Week> =>
-    demo() ? Promise.resolve(demoWeek(since)) : request<Week>(`/api/week?since=${encodeURIComponent(since)}`),
+    demo() ? Promise.resolve(demoWeek(since)) : json(rpc.week.$get({ query: { since } })),
   setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
     demo()
       ? Promise.resolve({
