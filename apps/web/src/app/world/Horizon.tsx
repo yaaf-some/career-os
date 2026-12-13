@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { type Application, api, WRITE_KEYS } from '@/api/api';
 import { Cloud, Defs, FloatingBottle, FogBand, lp, Stars, svgBox, useSvgIds } from './art';
-import { type Drift, svgToPxX, type ViewportFit, W, waitUntil } from './scene';
+import { type Drift, svgToPxX, type ViewportFit, W, WATER, waitUntil } from './scene';
 
-const HZ = 480;
+const HZ = WATER;
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

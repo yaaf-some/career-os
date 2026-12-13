@@ -285,7 +285,7 @@ test.describe('The sea with motion allowed', () => {
     let midSeen = false;
     let maxMist = 0;
     const started = Date.now();
-    while (Date.now() - started < 950) {
+    while (Date.now() - started < 2600) {
       const sample = await page.evaluate(() => {
         const layer = document.querySelector<HTMLElement>('.w-layer');
         const fog = document.querySelector<HTMLElement>('.w-fog');
@@ -303,7 +303,7 @@ test.describe('The sea with motion allowed', () => {
     }
 
     await expect(place).toHaveText('Out at sea');
-    expect(midSeen || Date.now() - started < 950).toBe(true);
+    expect(midSeen || Date.now() - started < 2600).toBe(true);
     expect(maxMist).toBeLessThanOrEqual(0.26);
   });
 

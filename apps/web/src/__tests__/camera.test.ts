@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  boatLean,
+  boatPose,
   type CamState,
   type Clock,
   createCamera,
   diveTint,
+  lampLight,
+  lampScreenY,
   mistAt,
   nearest,
   releaseTarget,
   rubber,
   SPRING,
   springStep,
+  TRAVEL,
 } from '../app/world/camera';
-import { H, W } from '../app/world/scene';
+import { H, PORT_WATER, W, WATER } from '../app/world/scene';
 
 /** A clock the test moves by hand: each step runs the one frame waiting, as the browser would. */
 function fakeClock() {
@@ -51,6 +56,54 @@ describe('camera helpers', () => {
     const next = springStep(2 * W, 0, W, 1 / 240);
     expect(next.x).toBeLessThan(2 * W);
     expect(next.v).toBeLessThan(0);
+  });
+
+  it('keeps the travel springs near critical damping and slower than the drag spring', () => {
+    for (const axis of ['x', 'y'] as const) {
+      const { stiffness, damping } = TRAVEL[axis];
+      const ratio = damping / (2 * Math.sqrt(stiffness));
+      expect(ratio).toBeGreaterThan(0.9);
+      expect(ratio).toBeLessThan(1.05);
+      expect(stiffness).toBeLessThan(SPRING.stiffness / 4);
+    }
+    // The column is calmer than the row, so the lantern can be followed down.
+    expect(TRAVEL.y.stiffness).toBeLessThan(TRAVEL.x.stiffness);
+  });
+
+  it('rides the boat on the screen water, berths it at the Port, and sinks it away with the dive', () => {
+    const at = (x: number, y: number) => boatPose(x, y, H);
+    expect(at(2 * W, 0)).toEqual({ dx: 0, dy: 0, scale: 1 });
+    expect(at(W, 0)).toEqual({ dx: 0, dy: 0, scale: 1 });
+    expect(at(4 * W, 0)).toEqual({ dx: 0, dy: 0, scale: 1 });
+    const port = at(0, 0);
+    expect(port.dy).toBe(PORT_WATER - WATER);
+    expect(port.scale).toBeLessThan(0.8);
+    expect(port.dx).toBeGreaterThan(0);
+    const half = at(W / 2, 0);
+    expect(half.dy).toBeCloseTo((PORT_WATER - WATER) / 2);
+    expect(half.scale).toBeGreaterThan(port.scale);
+    expect(at(2 * W, -H).dy).toBe(H);
+    expect(at(2 * W, H).dy).toBe(-H);
+    // On a taller screen the art is taller, and so is the distance the boat falls away.
+    expect(boatPose(2 * W, -H, H * 1.2).dy).toBeCloseTo(H * 1.2);
+  });
+
+  it('leans the boat into the sail by a few degrees at most', () => {
+    expect(boatLean(0)).toBe(0);
+    expect(boatLean(600)).toBeCloseTo(1.25);
+    expect(boatLean(-5000)).toBe(-2.5);
+  });
+
+  it('keeps the lantern in view into the Deep and dims it as it goes down', () => {
+    expect(lampScreenY(0)).toBe(718);
+    expect(lampScreenY(H)).toBeGreaterThan(400);
+    // At the Deep it is still on the screen, in its upper half.
+    expect(lampScreenY(2 * H)).toBeGreaterThan(100);
+    expect(lampScreenY(2 * H)).toBeLessThan(H / 2);
+    expect(lampLight(0)).toBe(1);
+    expect(lampLight(H)).toBe(1);
+    expect(lampLight(2 * H)).toBeCloseTo(0.55);
+    expect(lampLight(3 * H)).toBeCloseTo(0.55);
   });
 
   it('names the nearest place', () => {
@@ -99,7 +152,7 @@ describe('camera helpers', () => {
 });
 
 describe('createCamera', () => {
-  it('glides to an adjacent place via critically-damped spring (~450-750 ms) and notifies listeners', async () => {
+  it('glides to an adjacent place via a calm critically-damped spring (~1.1-1.8 s) and notifies listeners', async () => {
     const c = fakeClock();
     const cam = createCamera('surface', { reduce: () => false, clock: c.clock });
     const seen: CamState[] = [];
@@ -111,8 +164,8 @@ describe('createCamera', () => {
     expect(mid.x).toBeGreaterThan(W);
     expect(mid.target).toBe('shore');
     const elapsed = 120 + c.settle();
-    expect(elapsed).toBeGreaterThanOrEqual(400);
-    expect(elapsed).toBeLessThanOrEqual(750);
+    expect(elapsed).toBeGreaterThanOrEqual(1100);
+    expect(elapsed).toBeLessThanOrEqual(1800);
     expect(cam.get()).toMatchObject({ x: W, y: 0, dir: -1, target: null, vx: 0, vy: 0 });
     expect(c.pending()).toBe(false);
     await arrived;

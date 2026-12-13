@@ -1,5 +1,5 @@
 import { type CSSProperties, useId } from 'react';
-import { H, type ViewportFit, W } from './scene';
+import { H, type ViewportFit, W, WATER } from './scene';
 
 export interface SvgBox {
   viewBox: string;
@@ -58,14 +58,40 @@ export function useSvgIds() {
   return { id, url: (name: string) => `url(#${id}-${name})` };
 }
 
-export function Defs({ id }: { id: string }) {
+/** How far above the Surface's top edge the sky gradient starts, so it is already nearly full sky there. */
+const SKY_TOP = -200;
+
+/**
+ * `oy` is where this scene's own y=0 sits in the world, in art units from the Surface's (the Sky is
+ * `-H`). The sky and the sea are drawn in world coordinates, so every scene paints the same colour at
+ * the same height and the edges between neighbours cannot show.
+ */
+export function Defs({ id, oy = 0 }: { id: string; oy?: number }) {
   return (
     <defs>
-      <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+      <linearGradient
+        id={`${id}-sky`}
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        x2="0"
+        y1={SKY_TOP - oy}
+        y2={WATER - oy}
+      >
         <stop offset="0" className="c-sky" />
         <stop offset="1" className="c-skylow" />
       </linearGradient>
-      <linearGradient id={`${id}-water`} x1="0" y1="0" x2="0" y2="1">
+      <linearGradient
+        id={`${id}-water`}
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        x2="0"
+        y1={WATER - oy}
+        y2={H - oy}
+      >
+        <stop offset="0" className="c-sea" />
+        <stop offset="1" className="c-deep" />
+      </linearGradient>
+      <linearGradient id={`${id}-harbour`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" className="c-sea" />
         <stop offset="1" className="c-deep" />
       </linearGradient>

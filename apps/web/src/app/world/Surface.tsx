@@ -1,20 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Job } from '@/api/api';
-import {
-  Cat,
-  Defs,
-  FogBand,
-  Glints,
-  Gulls,
-  glow,
-  Lantern,
-  lp,
-  Snow,
-  Stars,
-  svgBox,
-  useSvgIds,
-  Window,
-} from './art';
+import { Defs, FogBand, Glints, Gulls, glow, lp, Snow, Stars, svgBox, useSvgIds } from './art';
 import {
   LINE_X,
   pxToSvgX,
@@ -36,7 +22,6 @@ interface SurfaceProps {
   fit: ViewportFit;
   floats: Job[];
   below: number;
-  hold: number;
   fates: Record<string, Fate>;
   onFloat: (job: Job) => void;
 }
@@ -91,7 +76,7 @@ function Float({
 }
 
 /** The Surface: your line, with the openings over the match line floating on it. */
-export function Surface({ fit, floats, below, hold, fates, onFloat }: SurfaceProps) {
+export function Surface({ fit, floats, below, fates, onFloat }: SurfaceProps) {
   const { id, url } = useSvgIds();
   const box = svgBox(fit);
   const rightX = box.x0 + box.fullW;
@@ -233,42 +218,7 @@ export function Surface({ fit, floats, below, hold, fates, onFloat }: SurfacePro
           />
         ))}
 
-        <g
-          className="lp"
-          style={{
-            ...lp('w-bob', 4.2, { '--r0': '-1.5deg', '--r1': '1.8deg', '--y1': '2.5px' }),
-            transformOrigin: '96px 384px',
-          }}
-        >
-          <line x1={62} y1={286} x2={62} y2={372} className="s-ink" strokeWidth={2.4} />
-          <line x1={62} y1={298} x2={76} y2={298} className="s-ink" strokeWidth={1.6} />
-          <path d="M60 292 L60 364 L20 364 Z" className="f-paper" />
-          <path d="M86 340 h46 v32 h-46 z M82 340 L136 340 L131 331 L87 331 Z" className="f-ink" />
-          <Window id={id} x={96} y={347} w={12} h={10} glowR={18} />
-          <path d="M22 372 L166 372 L158 389 Q152 396 138 396 L46 396 Q33 395 27 386 Z" className="f-ink" />
-          <g
-            className="lp"
-            style={{
-              ...lp('w-turn', 5.5, { '--r0': '-2deg', '--r1': '2deg' }),
-              transformOrigin: '146px 370px',
-            }}
-          >
-            <line x1={146} y1={370} x2={200} y2={292} className="s-ink" strokeWidth={1.8} />
-            <path d="M200 292 Q204 336 196 378" className="s-line" strokeWidth={0.9} fill="none" />
-            <circle cx={150} cy={364} r={4} className="f-paper s-ink" strokeWidth={1} />
-          </g>
-          <Cat x={36} y={366} />
-          <Lantern id={id} x={76} y={302} r={36} />
-          {hold > 0 && (
-            <g>
-              <rect x={92} y={358} width={40} height={11} rx={2} className="f-paper" />
-              <text x={112} y={366.6} textAnchor="middle" className="w-tag f-text">
-                HOLD {hold}
-              </text>
-            </g>
-          )}
-        </g>
-
+        {/* Your boat is not drawn here: World.tsx keeps one boat over every place. */}
         <g className="lp" style={lp('w-bob', 3.4, { '--y1': '3px' })}>
           <ellipse
             cx={LINE_X}

@@ -190,7 +190,8 @@
   .w-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .w-tint { position: absolute; inset: 0; background: var(--w-abyss); opacity: 0; pointer-events: none; }
   .w-fog { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-  .w-fog svg, .w-diver { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .w-fog svg, .w-diver, .w-boat { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .w-boat { pointer-events: none; }
   .w-diver { opacity: 0; pointer-events: none; }
   .w-diver-glow { opacity: calc(0.24 + var(--w-glow) * 0.32); transform-origin: 0px 9px; }
 
