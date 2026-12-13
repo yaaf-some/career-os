@@ -247,7 +247,7 @@ describe('You: usage today', () => {
       ...EMPTY_USAGE,
       boards: [{ provider: 'lever', requests: 50, dailyCap: 200 }],
       scans: { rowsWritten: 9 },
-      ai: { calls: 2, tokens: 160 },
+      ai: { calls: 2, tokens: 160, refused: 0 },
     };
     await openYou({ usage });
     expect(await screen.findByText('50 of your cap of 200 a day')).toBeTruthy();

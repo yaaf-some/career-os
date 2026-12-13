@@ -11,6 +11,18 @@ interface FollowUpRow {
   stage: string;
 }
 
+interface OpeningRow {
+  id: string;
+  url: string;
+  company: string;
+  title: string;
+  location: string | null;
+  matchScore: number | null;
+  createdAt: string;
+  source: string;
+  triageStatus: string;
+}
+
 /**
  * What needs the owner today: follow-ups due within a day, and the openings still waiting for a
  * decision (the best five, and the total). Mail and calendar are not part of this deployment, so nothing here comes from them.
@@ -43,11 +55,7 @@ export const today = new Hono<AppBindings>().get('/today', async (c) => {
   ]);
 
   // Clearly-elsewhere locations are off the briefing (lib/visibility.ts), so the best five and the count follow it.
-  const open = (
-    (waitingRows?.results ?? []) as Array<
-      Record<string, unknown> & { location: string | null; source: string; triageStatus: string }
-    >
-  ).filter((r) => !hiddenByLocation(r));
+  const open = ((waitingRows?.results ?? []) as OpeningRow[]).filter((r) => !hiddenByLocation(r));
   const openings = open.slice(0, 5).map(({ source: _s, triageStatus: _t, ...rest }) => rest);
 
   return c.json({
