@@ -8,7 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/budget.mjs",
+    "build": "cf build && node scripts/budget.mjs",
+    "build:check": "cf deploy --prebuilt --dry-run",
+    "migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local --dir ../worker/migrations",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -25,7 +27,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@playwright/test": "1.65.2",
     "@testing-library/react": "^16.3.0",
     "@types/node": "catalog:",
@@ -33,10 +35,10 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "cf": "1.1.0",
     "jsdom": "^31.0.1",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "wrangler": "catalog:"
+    "vitest": "catalog:"
   }
 }

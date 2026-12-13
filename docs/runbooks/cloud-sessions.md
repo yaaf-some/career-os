@@ -91,4 +91,4 @@ curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai
 A 403 or 302 from the app means the operator headers are missing or wrong; `false` from Cloudflare means the AI token is missing or lacks the permission.
 
 ## Tools
-Installed by the setup script: `gitleaks`, `shellcheck`, WebKit. Preinstalled: Node 22, `gh`, `jq`, Chromium with Playwright. `wrangler` comes from `worker/node_modules`. Not installed: `actionlint`, `zizmor`, OpenTofu, and Hallmark's `sloplint` (it lived on the Mac; until its source is in a cloud session, CI and the WebKit checks are the bar). `CI Gate` stays the merge check.
+Installed by the setup script: `gitleaks`, `shellcheck`, WebKit. Preinstalled: Node 22, `gh`, `jq`, Chromium with Playwright. `cf` comes from `apps/web/node_modules` (ADR-042); sessions use it for builds, dry runs and read-only commands, and the guard refuses anything that deploys or writes the live account. Not installed: `actionlint`, `zizmor`, OpenTofu, and Hallmark's `sloplint` (it lived on the Mac; until its source is in a cloud session, CI and the WebKit checks are the bar). `CI Gate` stays the merge check.

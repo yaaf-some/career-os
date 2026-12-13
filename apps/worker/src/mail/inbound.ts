@@ -15,7 +15,7 @@ import { intakeJob } from '../intake/intake';
 import { newId } from '../lib/http';
 import { type AlertFind, type AlertSite, alertSite, parseAlert } from './alerts';
 
-/** Must match the third `triggers.crons` entry in wrangler.jsonc. */
+/** Must match the third `triggers.scheduled` entry in apps/web/cloudflare.config.ts. */
 export const MAIL_CRON = '7,22,37,52 * * * *';
 /** Larger messages are not stored; an alert is well under this. */
 export const MAX_RAW_BYTES = 1_000_000;

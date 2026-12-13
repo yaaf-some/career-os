@@ -12,6 +12,7 @@ Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving WaterLine (`/`
 - Every style lives in `app.css` or lazy `world/world.css` under `.app` (`oklch` tokens only, no CSS frameworks).
 - Target browser is **iOS Safari / WebKit** (both Safari-with-toolbars and installed PWA).
 - Every API call uses `src/api/request.ts` (`X-CareerOS-Client: web`). Never show `demo.ts` data in live builds or invent facts the Worker did not return.
+- `cloudflare.config.ts` here is the Worker's one Cloudflare config (ADR-042; owner-gated, CODEOWNERS). `pnpm build` runs `cf build` into `.cloudflare/output/` (git-ignored); `pnpm build:check` is the credential-free `cf deploy --prebuilt --dry-run`. The e2e demo build (`VITE_DEMO_MODE=true`) skips the Worker plugin and writes `dist-demo`.
 - JS/CSS budgets enforced by `scripts/budget.mjs`: first-load JS <= 160 KB gzip, first-load CSS <= 10 KB gzip, lazy chunk <= 420 KB gzip.
 
 ## Write Scope

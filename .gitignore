@@ -35,6 +35,7 @@ e2e/artifacts/
 
 # Cloudflare / Wrangler / OpenTofu
 .wrangler/
+.cloudflare/
 .dev.vars
 apps/worker/dist/
 infra/.terraform/

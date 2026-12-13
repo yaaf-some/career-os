@@ -1,6 +1,6 @@
 # Secrets and tokens
 
-All secrets live in GitHub (repository or environment secrets) or in Cloudflare. None are in the repo, `wrangler.jsonc`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
+All secrets live in GitHub (repository or environment secrets) or in Cloudflare. None are in the repo, `cloudflare.config.ts`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
 
 | Secret | Scope | Lives in | Rotate |
 |---|---|---|---|

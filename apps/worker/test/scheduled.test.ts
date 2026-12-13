@@ -29,13 +29,25 @@ vi.mock('../src/mail/inbound', async (importOriginal) => ({
   runMailTick: mocks.runMailTick,
 }));
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { DAILY_CRON, FREQUENT_CRON } from '../src/discovery';
 import worker from '../src/index';
 import { MAIL_CRON } from '../src/mail/inbound';
 
 type Scheduled = NonNullable<typeof worker.scheduled>;
+
+/** The Worker's one Cloudflare config, which lives with the web app (ADR-042). */
+async function loadCloudflareConfig() {
+  const mod = await import('../../web/cloudflare.config');
+  return mod.default as unknown as {
+    worker: {
+      triggers?: { type: string; schedule?: string }[];
+      assets?: { runWorkerFirst?: boolean; notFoundHandling?: string };
+      workersDev?: boolean;
+      previewUrls?: boolean;
+      env?: Record<string, unknown>;
+    };
+  };
+}
 
 /** Runs the scheduled export with a context that collects its waitUntil promises. */
 async function fire(cron: string) {
@@ -144,9 +156,20 @@ describe('the scheduled export', () => {
     expect(mocks.runScoring).not.toHaveBeenCalled();
   });
 
-  it('the three cron strings in wrangler.jsonc are the ones the code checks', () => {
-    const config = readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8');
-    const crons = /"crons":\s*\[([^\]]*)\]/.exec(config)?.[1];
-    expect(JSON.parse(`[${crons}]`)).toEqual([DAILY_CRON, FREQUENT_CRON, MAIL_CRON]);
+  it('the three cron strings in cloudflare.config.ts are the ones the code checks', async () => {
+    const { worker: config } = await loadCloudflareConfig();
+    const crons = config.triggers?.flatMap((t) => (t.type === 'scheduled' ? [t.schedule] : []));
+    expect(crons).toEqual([DAILY_CRON, FREQUENT_CRON, MAIL_CRON]);
+  });
+
+  // The release rests on these (ADR-035, ADR-042): every request, assets included, passes the
+  // Worker's Access check; workers.dev stays off; Version URLs stay on for the release check.
+  it('cloudflare.config.ts keeps the Worker first, workers.dev off and Version URLs on', async () => {
+    const { worker: config } = await loadCloudflareConfig();
+    expect(config.assets?.runWorkerFirst).toBe(true);
+    expect(config.assets?.notFoundHandling).toBe('single-page-application');
+    expect(config.workersDev).toBe(false);
+    expect(config.previewUrls).toBe(true);
+    expect(Object.keys(config.env ?? {})).toEqual(expect.arrayContaining(['ASSETS', 'DB', 'ENVIRONMENT']));
   });
 });

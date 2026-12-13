@@ -10,4 +10,4 @@
 | **503** `access not configured` | A required secret is missing (by design: fail closed) | Re-run **Deploy** (it sets the config); check the job log for 'not found: run the Infra workflow first' |
 | **429/blocked** for 10 s | WAF burst limit | Wait; raise `rate_limit_requests` if legitimate |
 
-Logs: `npx wrangler tail` (look for `access_denied` events with `status` and `reason`).
+Logs: `npx wrangler tail career-os` (`cf` has no live tail yet) (look for `access_denied` events with `status` and `reason`).

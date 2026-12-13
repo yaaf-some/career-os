@@ -11,10 +11,10 @@ Loads the earlier Rust app's backup (sources, jobs with posting text, applicatio
    node tools/import-backup/cli.ts <backup>.db /path/outside/the/repo/import.sql
    ```
    It opens the backup read-only and prints counts only. It refuses to write inside a git repository. Check the counts against what you expect (about 56 sources, 200 jobs, a handful of applications).
-3. **Take a restore point:** `npx wrangler d1 time-travel info career-os` (or `cf d1 time-travel get-bookmark <database-id>`) and note the bookmark.
-4. **Load it:** `npx wrangler d1 execute career-os --remote --file /path/outside/the/repo/import.sql`. Every statement is `INSERT OR IGNORE` keyed on the original ids, so running it twice changes nothing the second time. It changes the production database, so it needs your go-ahead.
-   - **With the `cf` CLI instead of Wrangler** (Wrangler needs an API token in a non-interactive shell; `cf` uses its OAuth login): `cf d1 query` has no file option, so split the file into chunks of whole statements under about 400 KB (split on `;` outside quoted strings, and keep the order: sources, jobs, applications, events, or foreign keys fail), then run each with `cf d1 query <database-id> --sql="$(cat chunk.sql)"`. Write `--sql=` with the equals sign: the file starts with a `--` comment, which `--sql <value>` reads as another flag.
-5. **Verify:** `npx wrangler d1 execute career-os --remote --command "SELECT count(*) FROM jobs"` (or `cf d1 query <database-id> --sql "..."`), then open the app and look at Search.
+3. **Take a restore point:** `cf d1 time-travel get-bookmark <database-id>` and note the bookmark.
+4. **Load it** with `cf` (it takes the database id; `cf d1 list` shows it). It changes the production database, so it needs your go-ahead. Every statement is `INSERT OR IGNORE` keyed on the original ids, so running it twice changes nothing the second time.
+   - `cf d1 query` has no file option, so split the file into chunks of whole statements under about 400 KB (split on `;` outside quoted strings, and keep the order: sources, jobs, applications, events, or foreign keys fail), then run each with `cf d1 query <database-id> --sql="$(cat chunk.sql)"`. Write `--sql=` with the equals sign: the file starts with a `--` comment, which `--sql <value>` reads as another flag.
+5. **Verify:** `cf d1 query <database-id> --sql "SELECT count(*) FROM jobs"`, then open the app and look at Search.
 6. **Delete `import.sql`.** It holds personal data.
 7. **Undo, if needed:** restore the bookmark ([d1-restore.md](d1-restore.md)).
 

@@ -83,7 +83,7 @@ Email Routing (`infra/email.tf`) sends mail for `jobs@<zone>` to the Worker's `e
 
 ## Discovery (ADR-025)
 
-Two Cron Triggers (`worker/wrangler.jsonc`, `triggers.crons`) call one function, `runDiscoveryTick` in `worker/src/discovery/index.ts`, from the Worker's `scheduled` export:
+Two Cron Triggers (`apps/web/cloudflare.config.ts`, `triggers.scheduled`) call one function, `runDiscoveryTick` in `worker/src/discovery/index.ts`, from the Worker's `scheduled` export:
 
 1. **Daily, `0 6 * * *` UTC:** enqueue one `board_scan` task per due source (not scanned in the last 23 hours). One `INSERT ... SELECT`, so it costs a fixed number of queries whatever the source count.
 2. **Every 15 minutes, `*/15 * * * *`:** claim one task (lowest lease first, highest priority first) and process it.

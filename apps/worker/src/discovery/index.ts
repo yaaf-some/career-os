@@ -8,9 +8,9 @@ import type { FeedSecrets } from './feeds';
 import { processBoardTask, type TaskOutcome } from './process';
 import { claimTasks, type EnqueueOptions, enqueueScans } from './queue';
 
-/** Once a day, enqueue every due source. Must match the `triggers.crons` entry in wrangler.jsonc. */
+/** Once a day, enqueue every due source. Must match the first `triggers.scheduled` entry in apps/web/cloudflare.config.ts. */
 export const DAILY_CRON = '0 6 * * *';
-/** Every 15 minutes, process one claimed task. Must match `triggers.crons` in wrangler.jsonc. */
+/** Every 15 minutes, process one claimed task. Must match the second `triggers.scheduled` entry in apps/web/cloudflare.config.ts. */
 export const FREQUENT_CRON = '*/15 * * * *';
 
 /** A source counts as due when it has not been scanned in the last 23 hours. */
