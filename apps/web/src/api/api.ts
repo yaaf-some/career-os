@@ -8,6 +8,7 @@ import {
   DEMO_SOURCES,
   DEMO_TODAY,
   DEMO_TRACKER,
+  DEMO_TRIAGE,
   DEMO_USAGE,
   demoFit,
   demoJob,
@@ -32,46 +33,23 @@ export type Opening = Today['openings'][number];
 
 export type FollowUp = Today['followUpsDue'][number];
 
+/**
+ * `GET /api/jobs`: the visible jobs and how many there are in all. Read from the Worker's own
+ * route (`rpc.ts`), as are the job types below, so the demo data must match them to compile.
+ */
+export type JobList = InferResponseType<typeof rpc.jobs.$get>;
+
+/** One row of the list: a job, with its application's stage once it has one. */
+export type Job = JobList['jobs'][number];
+
 /** Where a job stands on its own: still to decide, passed on, or picked. */
-export type TriageStatus = 'pending_scoring' | 'pending_triage' | 'shortlisted' | 'skipped' | 'blacklisted';
+export type TriageStatus = Job['triageStatus'];
 
-/** One row of `GET /api/jobs`: a job, with its application's stage once it has one. */
-export interface Job {
-  id: string;
-  url: string;
-  company: string;
-  title: string;
-  location: string | null;
-  workplaceType: string | null;
-  source: string;
-  triageStatus: TriageStatus;
-  matchScore: number | null;
-  createdAt: string;
-  postedAt: string | null;
-  archivedAt: string | null;
-  stage: Stage | null;
-  nextFollowUpAt: string | null;
-}
-
-/** `GET /api/jobs`. */
-export interface JobList {
-  jobs: Job[];
-  total: number;
-}
+/** `GET /api/jobs/:id`: the job with its posting text, and its application if it has one. */
+export type JobDetail = InferResponseType<(typeof rpc.jobs)[':id']['$get']>;
 
 /** One job as `GET /api/jobs/:id` and `POST /api/jobs` return it: with its posting text, without the stage. */
-export type JobRecord = Omit<Job, 'stage' | 'nextFollowUpAt'> & { description: string | null };
-
-/** `GET /api/jobs/:id`. */
-export interface JobDetail {
-  job: JobRecord;
-  application: {
-    stage: Stage;
-    appliedAt: string | null;
-    nextFollowUpAt: string | null;
-    notes: string | null;
-  } | null;
-}
+export type JobRecord = JobDetail['job'];
 
 export type Coverage = 'covered' | 'stretch' | 'missing' | 'unknown';
 
@@ -145,7 +123,7 @@ export interface AddedJob {
   reading?: boolean;
 }
 
-export type TriageAction = 'shortlist' | 'skip' | 'blacklist' | 'restore';
+export type TriageAction = InferRequestType<(typeof rpc.triage)[':id']['$post']>['json']['action'];
 
 /**
  * `PATCH /api/tracker`: change one application. `null` clears the follow-up. Read from the
@@ -421,9 +399,11 @@ export const api = {
   tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$get())),
   /** Every job in one read (the Worker allows up to 500 a page). */
   jobs: (): Promise<JobList> =>
-    demo() ? Promise.resolve(DEMO_JOBS) : request<JobList>('/api/jobs?limit=500'),
+    demo() ? Promise.resolve(DEMO_JOBS) : json(rpc.jobs.$get({ query: { limit: '500' } })),
   job: (id: string): Promise<JobDetail> =>
-    demo() ? Promise.resolve(demoJob(id)) : request<JobDetail>(`/api/jobs/${encodeURIComponent(id)}`),
+    demo()
+      ? Promise.resolve(demoJob(id))
+      : json(rpc.jobs[':id'].$get({ param: { id: encodeURIComponent(id) } })),
   fit: (id: string): Promise<JobFit> =>
     demo() ? Promise.resolve(demoFit(id)) : request<JobFit>(`/api/jobs/${encodeURIComponent(id)}/fit`),
   /** "The filter was wrong": score this job with its gates off. */
@@ -438,22 +418,19 @@ export const api = {
       : request(`/api/jobs/${encodeURIComponent(id)}/unfilter`, { method: 'DELETE' }),
 
   // Writes. A demo build changes nothing and answers as if it had.
-  triage: (id: string, action: TriageAction): Promise<{ status: string }> =>
+  triage: (id: string, action: TriageAction): Promise<{ status: TriageStatus }> =>
     demo()
-      ? Promise.resolve({ status: action })
-      : request(`/api/triage/${encodeURIComponent(id)}`, {
-          method: 'POST',
-          body: JSON.stringify({ action }),
-        }),
+      ? Promise.resolve({ status: DEMO_TRIAGE[action] })
+      : json(rpc.triage[':id'].$post({ param: { id: encodeURIComponent(id) }, json: { action } })),
   /** Take a job off the list. The row stays in D1, so `unremoveJob` brings it back. */
   removeJob: (id: string): Promise<{ removed: boolean }> =>
     demo()
       ? Promise.resolve({ removed: true })
-      : request(`/api/jobs/${encodeURIComponent(id)}/remove`, { method: 'POST', body: '{}' }),
+      : json(rpc.jobs[':id'].remove.$post({ param: { id: encodeURIComponent(id) } })),
   unremoveJob: (id: string): Promise<{ removed: boolean }> =>
     demo()
       ? Promise.resolve({ removed: false })
-      : request(`/api/jobs/${encodeURIComponent(id)}/unremove`, { method: 'POST', body: '{}' }),
+      : json(rpc.jobs[':id'].unremove.$post({ param: { id: encodeURIComponent(id) } })),
   updateApplication: (change: ApplicationChange): Promise<Tracker> =>
     demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$patch({ json: change })),
   addJob: (job: NewJob): Promise<AddedJob> =>

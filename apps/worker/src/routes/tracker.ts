@@ -6,7 +6,8 @@ import { HttpError, jsonBody, newId, nowIso, parseBody } from '../lib/http';
 import * as cvStore from '../tailor/cvStore';
 import * as store from '../tailor/store';
 
-const STAGES = ['shortlisted', 'applied', 'recruiter', 'interviewing', 'offer', 'closed'] as const;
+export const STAGES = ['shortlisted', 'applied', 'recruiter', 'interviewing', 'offer', 'closed'] as const;
+export type Stage = (typeof STAGES)[number];
 
 const patchSchema = z.object({
   jobId: z.string().min(1).max(64),
@@ -20,7 +21,7 @@ interface TrackerRow {
   jobId: string;
   company: string;
   title: string;
-  stage: (typeof STAGES)[number];
+  stage: Stage;
   matchScore: number | null;
   nextFollowUpAt: string | null;
   notes: string | null;

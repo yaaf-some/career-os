@@ -2,9 +2,41 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
-import { HttpError, intParam, newId, nowIso, parseBody } from '../lib/http';
+import { HttpError, intParam, jsonBody, newId, nowIso, parseBody, validate } from '../lib/http';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
 import { SCORE_ORDER } from '../scoring/run';
+import type { Stage } from './tracker';
+
+/** Where a job stands on its own: still to decide, passed on, or picked. */
+export type TriageStatus = 'pending_scoring' | 'pending_triage' | 'shortlisted' | 'skipped' | 'blacklisted';
+
+/** A job as `JOB_FIELDS` reads it. */
+interface JobRow {
+  id: string;
+  url: string;
+  company: string;
+  title: string;
+  location: string | null;
+  workplaceType: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  source: string;
+  triageStatus: TriageStatus;
+  matchScore: number | null;
+  createdAt: string;
+  postedAt: string | null;
+  archivedAt: string | null;
+  removedReason: string | null;
+}
+
+/** One job with its posting text, as the single-job read and the intake routes return it. */
+export type JobRecord = JobRow & { description: string | null };
+
+/** One row of the list: the job, with its application's stage once it has one. */
+type JobListRow = JobRow & { stage: Stage | null; nextFollowUpAt: string | null };
+
+const listQuerySchema = z.object({ limit: z.string().optional(), offset: z.string().optional() });
 
 /** A job as the app reads it. The posting text is only in the single-job read, to keep the list light. */
 const JOB_FIELDS = `
@@ -33,11 +65,11 @@ const TRIAGE_STATUS = {
   restore: 'pending_triage',
 } as const;
 
-export async function getJobRecord(db: D1Database, id: string): Promise<Record<string, unknown> | null> {
+export async function getJobRecord(db: D1Database, id: string): Promise<JobRecord | null> {
   return db
     .prepare(`SELECT ${JOB_FIELDS}, j.jd_text AS description FROM jobs j WHERE j.id = ?`)
     .bind(id)
-    .first();
+    .first<JobRecord>();
 }
 
 /** What puts a removed job back on the lists: the row is untouched otherwise. */
@@ -60,9 +92,10 @@ export function restoreStatements(
 }
 
 export const jobs = new Hono<AppBindings>()
-  .get('/jobs', async (c) => {
-    const limit = intParam(c.req.query('limit'), 50, 1, MAX_PAGE);
-    const offset = intParam(c.req.query('offset'), 0, 0, 1_000_000);
+  .get('/jobs', validate('query', listQuerySchema), async (c) => {
+    const query = c.req.valid('query');
+    const limit = intParam(query.limit, 50, 1, MAX_PAGE);
+    const offset = intParam(query.offset, 0, 0, 1_000_000);
     const db = c.env.DB;
     // Rows under the match cutoff or clearly outside the owner's area stay in D1 but are off the
     // list. The score rule is SQL; the location rule is code (lib/visibility.ts), so the page is
@@ -77,7 +110,7 @@ export const jobs = new Hono<AppBindings>()
        LIMIT ${VISIBLE_SCAN_MAX}`,
       )
       .bind(...hidden.binds)
-      .all<{ location: string | null; source: string; triageStatus: string; stage: string | null }>();
+      .all<JobListRow>();
     const visible = results.filter((r) => !hiddenByLocation(r));
     const total = visible.length;
     const page = { results: visible.slice(offset, offset + limit) };
@@ -95,7 +128,12 @@ export const jobs = new Hono<AppBindings>()
        FROM applications WHERE job_id = ?`,
       )
       .bind(id)
-      .first();
+      .first<{
+        stage: Stage;
+        appliedAt: string | null;
+        nextFollowUpAt: string | null;
+        notes: string | null;
+      }>();
     return c.json({ job, application: application ?? null });
   })
 
@@ -109,14 +147,14 @@ export const jobs = new Hono<AppBindings>()
     return c.json({ status: 'ok' });
   })
 
-  .post('/triage/:id', async (c) => {
+  .post('/triage/:id', jsonBody(triageSchema), async (c) => {
     const id = c.req.param('id');
     const { action } = await parseBody(c, triageSchema);
     const db = c.env.DB;
     const current = await db
       .prepare('SELECT triage_status FROM jobs WHERE id = ?')
       .bind(id)
-      .first<{ triage_status: string }>();
+      .first<{ triage_status: TriageStatus }>();
     if (!current) throw new HttpError(404, 'job not found', 'NOT_FOUND');
 
     const next = TRIAGE_STATUS[action];

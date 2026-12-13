@@ -57,7 +57,7 @@ describe('starting', () => {
 
 describe('decide', () => {
   it('Pass skips the job, moves on, and Undo restores it', async () => {
-    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
     await openApp('/session', { today: TWO_OPENINGS });
     fireEvent.click(await screen.findByRole('button', { name: 'Pass' }));
     expect(await screen.findByText('Decide, 2 of 2')).toBeTruthy();
@@ -72,7 +72,7 @@ describe('decide', () => {
   });
 
   it('Pursue shortlists, and Later changes nothing', async () => {
-    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
     await openApp('/session', { today: TWO_OPENINGS });
     fireEvent.click(await screen.findByRole('button', { name: 'Pursue' }));
     await screen.findByText('Decide, 2 of 2');
@@ -202,7 +202,7 @@ describe('follow up', () => {
 
 describe('finish', () => {
   it('after a batch with more waiting: "Done for now." and another round', async () => {
-    vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
     const openings = Array.from({ length: 5 }, (_, i) => opening({ id: `o${i}`, title: `Role ${i}` }));
     await openApp('/session', { today: { ...EMPTY_TODAY, openings, openingsTotal: 49 } });
     for (let i = 1; i <= 5; i++) {
