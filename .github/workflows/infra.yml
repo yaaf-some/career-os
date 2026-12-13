@@ -17,7 +17,7 @@ name: Infra
 
 on:
   pull_request:
-    paths: ["infra/**", ".github/workflows/infra.yml"]
+    paths: ["infra/**", "!infra/scripts/**", "!infra/*.md", "!infra/*.example", ".github/workflows/infra.yml"]
   workflow_dispatch:
   workflow_call:
     inputs:

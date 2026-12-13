@@ -1,5 +1,7 @@
 # ADR-031: GitHub enforces the gates, with no bypass for anyone
 
+> Amended by ADR-040 (2026-12-13): Risk Gate is informational; scoped CODEOWNERS review replaces it.
+
 - **Status:** proposed, 2026-12-11. The code side is in this PR; the owner's settings steps below are not done yet.
 - **Builds on:** ADR-030 (the agent App opens agent PRs), `docs/runbooks/change-control.md`.
 

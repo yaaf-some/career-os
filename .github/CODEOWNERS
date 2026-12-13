@@ -1,38 +1,28 @@
-# The owner reviews everything. The high-risk paths (.github/risk-paths) are listed on
-# their own so a change there is never missed in a large diff; the Risk Gate check and
-# the production-approval environment enforce them (docs/runbooks/change-control.md).
-* @yaaf-some
+# Scoped owner review: only trust, auth, database schema, infra, CI/CD, and agent safety
+# rails require owner approval. All other changes (apps/web, Worker routes/domain, docs,
+# CONTEXT.md, skills/runs, dependencies) auto-merge once CI Gate passes.
+# Keep aligned 1:1 with .github/risk-paths and .claude/hooks/protected-paths.sh.
 
-# How code reaches production
+# How code and infra reach production
 /.github/ @yaaf-some
 /infra/ @yaaf-some
+/apps/sts/ @yaaf-some
 
-# Who gets in, and what a caller may do
+# Worker trust boundaries, schema, and bindings
 /apps/worker/src/access.ts @yaaf-some
 /apps/worker/src/env.ts @yaaf-some
 /apps/worker/src/security.ts @yaaf-some
 /apps/worker/src/csrf.ts @yaaf-some
 /apps/worker/src/app.ts @yaaf-some
-/apps/sts/ @yaaf-some
-
-# What external text is allowed to do
 /apps/worker/src/guard/ @yaaf-some
-/docs/trust.md @yaaf-some
-
-# The database and the Worker's configuration
 /apps/worker/migrations/ @yaaf-some
 /apps/worker/wrangler.jsonc @yaaf-some
+/docs/trust.md @yaaf-some
 
-# Dependencies and toolchain
-package.json @yaaf-some
-package-lock.json @yaaf-some
-pnpm-lock.yaml @yaaf-some
-pnpm-workspace.yaml @yaaf-some
-biome.json @yaaf-some
-
-# What agents are allowed to do
-/.claude/ @yaaf-some
-/.agents/ @yaaf-some
-CLAUDE.md @yaaf-some
-AGENTS.md @yaaf-some
-CONTEXT.md @yaaf-some
+# Agent safety rails (instructions & lifecycle hooks — skills, runs, and CONTEXT.md are auto-mergeable)
+/AGENTS.md @yaaf-some
+/CLAUDE.md @yaaf-some
+/.claude/hooks/ @yaaf-some
+/.claude/settings.json @yaaf-some
+/.agents/hooks.json @yaaf-some
+/.agents/hooks/ @yaaf-some

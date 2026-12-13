@@ -1,31 +1,22 @@
 name: Risk
 
-# Risk-tiered change control (docs/runbooks/change-control.md).
-# Every PR gets a risk label from the files it touches (.github/risk-paths), and the
-# "Risk Gate" check, which the main ruleset requires:
-#   low, medium: passes. Agents may merge these once CI Gate is green (AGENTS.md rule 4).
-#   high:        fails until the owner approves the PR's latest commit in a review. An
-#                approval carries over a rebase, a merge of main, or a restack that
-#                leaves the PR's own change exactly as approved (same patch-id, read
-#                from git; ADR-032, ADR-034), even after GitHub dismisses it.
-# The classifier and its path list are read from the BASE branch, never from the PR, so a
-# PR cannot lower its own tier by editing them.
+# Informational risk classification and labeling (docs/runbooks/change-control.md).
+# Reads .github/risk-paths and .github/scripts/risk-tier.sh from the base branch so a PR
+# cannot lower its own tier. Applies risk:low, risk:medium, or risk:high (and
+# risk:above-brief when exceeding the linked Agent brief), then exits 0.
+# Actual merge blocking for high-risk paths is enforced natively by GitHub CODEOWNERS +
+# Protect main (require_code_owner_review: true), with zero red->green check re-runs.
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
-  pull_request_review:
-    types: [submitted, dismissed]
 
 permissions:
   contents: read
 
-# A new push cancels the gate still running for the push before it. Review runs and
-# re-runs each get a group of their own (the run id), so the re-runs that the refresh job
-# below starts never cancel each other or the run that started them.
 concurrency:
-  group: risk-${{ github.event.pull_request.number }}-${{ (github.event_name == 'pull_request' && github.run_attempt == '1') && 'push' || github.run_id }}
+  group: risk-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -36,28 +27,21 @@ jobs:
     permissions:
       contents: read
       pull-requests: write  # the risk label
-      issues: read          # review dismissal events (ADR-034)
     steps:
       - name: Check out the base branch (the classifier the PR is judged by)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
-      - name: Classify, label, and gate
+
+      - name: Classify and label PR
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-          # The person who approves high-risk changes. Defaults to the repository owner.
-          OWNER_LOGIN: ${{ vars.RISK_APPROVER || github.repository_owner }}
         run: |
           set -euo pipefail
 
-          # Every changed path, both sides of a rename, page by page (REST only; GraphQL is
-          # not available to agents here).
           : > "$RUNNER_TEMP/paths"
           page=1
           while :; do
@@ -66,21 +50,17 @@ jobs:
             [ -z "$batch" ] && break
             printf '%s\n' "$batch" >> "$RUNNER_TEMP/paths"
             page=$((page + 1))
-            # GitHub lists at most 3000 files; past that, fail closed.
             if [ "$page" -gt 30 ]; then echo ".github/too-many-files-to-classify" >> "$RUNNER_TEMP/paths"; break; fi
           done
 
           if [ -f .github/scripts/risk-tier.sh ]; then
             bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
           else
-            # The base branch has no classifier yet: the PR that adds it, and any PR opened
-            # before it merged. Fail closed as high rather than trust the PR's own copy.
-            printf 'high\n%s\n' ".github/scripts/risk-tier.sh (not on the base branch yet)" > "$RUNNER_TEMP/tier"
+            printf 'high\n%s\n' ".github/scripts/risk-tier.sh (not on base branch)" > "$RUNNER_TEMP/tier"
           fi
           tier="$(head -n 1 "$RUNNER_TEMP/tier")"
           echo "tier: $tier"
 
-          # Exactly one risk label.
           for t in low medium high; do
             if [ "$t" != "$tier" ]; then
               gh api -X DELETE "repos/$REPO/issues/$PR/labels/risk:$t" > /dev/null 2>&1 || true
@@ -92,16 +72,15 @@ jobs:
             echo "## Risk: $tier"
             if [ "$tier" = high ]; then
               echo
-              echo "High-risk paths in this PR:"
-              # shellcheck disable=SC2016  # the backticks are Markdown, not a command
+              echo "Critical paths touched (native CODEOWNERS review required on merge):"
+              # shellcheck disable=SC2016  # backticks are Markdown, not a command
               tail -n +2 "$RUNNER_TEMP/tier" | sed 's/^/- `/; s/$/`/'
+            else
+              echo
+              echo "Non-critical change: eligible for auto-merge once \`CI Gate\` passes."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-          # The brief (an Agent brief issue the PR closes or refs) said how risky the work should
-          # be. A PR riskier than its brief gets the risk:above-brief label and a warning; it does
-          # not change the gate, which the tier alone decides. Bodies are read, never run.
-          # (The script is read from the base branch too; until it is there, there is nothing to compare.)
           : > "$RUNNER_TEMP/briefs"
           if [ -f .github/scripts/brief-risk.sh ]; then
             gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' | bash .github/scripts/brief-risk.sh issues > "$RUNNER_TEMP/briefs"
@@ -115,7 +94,7 @@ jobs:
             echo "Brief #$issue expected $expected." >> "$GITHUB_STEP_SUMMARY"
             if [ "$(bash .github/scripts/brief-risk.sh compare "$tier" "$expected")" = above ]; then
               above=yes
-              echo "::warning::This PR is $tier risk; its brief #$issue expected $expected. Check the high-risk paths above were meant."
+              echo "::warning::This PR is $tier risk; its brief #$issue expected $expected."
             fi
           done < "$RUNNER_TEMP/briefs"
           if [ "$above" = yes ]; then
@@ -123,106 +102,3 @@ jobs:
           else
             gh api -X DELETE "repos/$REPO/issues/$PR/labels/risk:above-brief" > /dev/null 2>&1 || true
           fi
-
-          if [ "$tier" != high ]; then
-            exit 0
-          fi
-
-          # High: the owner's latest review must approve this exact commit, and the owner
-          # must not be the PR's author (no one approves their own change).
-          if [ "$AUTHOR" = "$OWNER_LOGIN" ]; then
-            {
-              echo
-              echo "This PR was opened under the owner's own account, and no one can approve their own PR."
-              echo "Close it and open the same branch through the Agent PR workflow, so the App is the author"
-              echo "and the owner can approve it (docs/runbooks/change-control.md, \"Owner-authored high-risk PRs\", ADR-031)."
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::High-risk change opened under the owner's account: reopen it through Agent PR so the owner can approve it."
-            exit 1
-          fi
-
-          # The owner's approval that still stands: their latest decisive review, if it
-          # approves, or if it approved and GitHub (or anyone but them) dismissed it. GitHub
-          # dismisses an approval on any push that moves the merge base, even when the
-          # PR's own change is the same (#354, 2026-12-11), so whether it carries is
-          # decided below from git objects, not from GitHub's dismissal (ADR-034).
-          gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
-          : > "$RUNNER_TEMP/events.json"
-          for page in 1 2 3 4 5; do
-            gh api "repos/$REPO/issues/$PR/events?per_page=100&page=$page" > "$RUNNER_TEMP/page.json"
-            cat "$RUNNER_TEMP/page.json" >> "$RUNNER_TEMP/events.json"
-            [ "$(jq length "$RUNNER_TEMP/page.json")" -eq 100 ] || break
-          done
-          if grep -q '^  carries)' .github/scripts/approved-diff.sh 2> /dev/null; then
-            approved="$(bash .github/scripts/approved-diff.sh approval "$OWNER_LOGIN" "$RUNNER_TEMP/events.json" < "$RUNNER_TEMP/reviews.json" || true)"
-          else
-            # The base branch predates ADR-034: only an approval GitHub has left standing.
-            approved="$(jq -r --arg o "$OWNER_LOGIN" '[.[] | select(.user.login == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] | last | select(. != null and .state == "APPROVED") | .commit_id' "$RUNNER_TEMP/reviews.json")"
-          fi
-          if [ -z "$approved" ]; then
-            echo "::error::High-risk change: waiting for $OWNER_LOGIN to approve commit ${HEAD_SHA:0:12}."
-            exit 1
-          fi
-          if [ "$approved" = "$HEAD_SHA" ]; then
-            echo "Approved by $OWNER_LOGIN at $HEAD_SHA." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          # The owner approved an earlier commit. The approval carries over only if this
-          # commit's change is exactly the one approved: after a rebase or a merge of main,
-          # measured from the merge base; after a PR below it merged, measured from that
-          # PR's final commit. Only git objects are read; nothing from the PR runs.
-          if grep -q '^  carries)' .github/scripts/approved-diff.sh 2> /dev/null; then
-            git fetch -q --no-tags --unshallow origin 2> /dev/null || true
-            if git fetch -q --no-tags origin "$BASE_SHA" "$HEAD_SHA" "$approved" 2> /dev/null; then
-              landed="$(gh api "repos/$REPO/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
-                --jq ".[] | select(.merged_at != null and .number != $PR) | .head.sha")"
-              # shellcheck disable=SC2086  # one argument per merged PR's final commit
-              if how="$(bash .github/scripts/approved-diff.sh carries "$BASE_SHA" "$approved" "$HEAD_SHA" $landed)"; then
-                echo "Approved by $OWNER_LOGIN at ${approved:0:12}; ${HEAD_SHA:0:12} has the $how, so the approval carries over." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-            fi
-          fi
-          echo "::error::High-risk change: $OWNER_LOGIN approved ${approved:0:12}, and ${HEAD_SHA:0:12} changes the PR since then. Waiting for a new approval."
-          exit 1
-
-  # Every Risk run reports its own "Risk Gate" check on the PR's head commit, and GitHub
-  # keeps the failed check from before the approval next to the green one from the
-  # review, so the PR stayed blocked until someone re-ran the failed one (#331, Dec 11).
-  # Once an approval turns this run's gate green, re-run the failed Risk runs on the same
-  # commit. Each re-run reads the reviews again and passes on the approval itself, so
-  # approving is enough to unblock the merge. Nothing here can pass a gate: a re-run
-  # judges the PR exactly as the first run did, from the base branch's classifier.
-  refresh:
-    name: Refresh earlier Risk Gate results
-    needs: risk-gate
-    if: github.event_name == 'pull_request_review' && github.event.review.state == 'approved'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write  # re-run this workflow's failed runs
-    steps:
-      - name: Re-run the failed Risk runs on this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          THIS_RUN: ${{ github.run_id }}
-          WORKFLOW_PATH: .github/workflows/risk.yml
-        run: |
-          set -euo pipefail
-          runs="$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&per_page=100" \
-            --jq ".workflow_runs[] | select(.path == \"$WORKFLOW_PATH\" and (.conclusion == \"failure\" or .conclusion == \"cancelled\") and (.id | tostring) != \"$THIS_RUN\") | .id")"
-          if [ -z "$runs" ]; then
-            echo "No failed or cancelled Risk runs on ${HEAD_SHA:0:12}; nothing to refresh." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          for run in $runs; do
-            if gh api -X POST "repos/$REPO/actions/runs/$run/rerun-failed-jobs" > /dev/null; then
-              echo "Re-ran Risk run $run." >> "$GITHUB_STEP_SUMMARY"
-            else
-              # A fork's review gets a read-only token. Say how to unblock it by hand.
-              echo "::warning::Could not re-run Risk run $run. Re-run its failed jobs in Actions to clear the earlier red Risk Gate."
-            fi
-          done

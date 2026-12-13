@@ -4,7 +4,7 @@
 |---|---|
 | First-time setup of the whole stack | [bootstrap.md](bootstrap.md) |
 | Ship a change, roll back, handle migrations | [deploy.md](deploy.md) |
-| Risk tiers, the Risk Gate, approving a high-risk PR or release | [change-control.md](change-control.md) |
+| CODEOWNERS, CI Gate, auto-merge, approving a protected-path PR or release | [change-control.md](change-control.md) |
 | The reviewer agent's second opinion on high-risk PRs (opt-in, paid) | [reviewer-agent.md](reviewer-agent.md) |
 | Change infra (plan in PR, gated apply) | [infra.md](infra.md) |
 | Rotate tokens and secrets | [secrets.md](secrets.md) |

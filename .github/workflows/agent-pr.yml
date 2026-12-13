@@ -1,29 +1,15 @@
 name: Agent PR
 
 # Opens an agent's pull request as the career-os-agent GitHub App, so the PR's author is
-# the App and the owner can approve a high-risk agent PR (ADR-030,
-# docs/adr/ADR-030-agent-github-identity.md).
-#
-# A session pushes its branch, then dispatches this workflow from main:
-#   gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
-#     -f 'inputs[head]=<branch>' -f 'inputs[title]=<title>' -F 'inputs[body]=@pr.md'
-# (docs/runbooks/cloud-sessions.md, "Open a draft PR").
-#
-# Stacking: set inputs[base] to the branch of the agent PR below. Each layer is reviewed
-# on its own. When the layer below merges, its branch is deleted, GitHub retargets this PR
-# to main, the owner's approval carries over (ADR-034), and the Auto-merge workflow turns
-# auto-merge on for it (ADR-036). Layers are not linked as GitHub stacks, because GitHub
-# refuses auto-merge on a linked stack.
-#
-# The App's key lives in the agent-pr environment, which only main may use, so a branch
-# cannot change this file and reach the key. This workflow asks the App only for what it
-# needs to open a PR (pull requests: write, contents: read).
+# the App and the owner can review CODEOWNERS changes normally (ADR-030). Ready for review
+# by default with squash auto-merge armed immediately on creation so non-critical PRs land
+# automatically once CI Gate passes, and CODEOWNERS PRs land as soon as the owner approves.
 
 on:
   workflow_dispatch:
     inputs:
       head:
-        description: "The branch to open the PR from (claude/, platform/, feat/, fix/ or docs/)"
+        description: "The branch to open the PR from (claude/, platform/, feat/, fix/, docs/, chore/, or refactor/)"
         required: true
         type: string
       title:
@@ -36,10 +22,15 @@ on:
         type: string
         default: ""
       base:
-        description: "The branch to merge into: main, or the branch of the agent PR below to stack on it"
+        description: "Target branch (default: main)"
         required: false
         type: string
         default: main
+      draft:
+        description: "Open as draft instead of ready + auto-merge (default: false)"
+        required: false
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -75,13 +66,13 @@ jobs:
             missing=1
           fi
           [ "$missing" = 0 ] || exit 1
-          branch='^(claude|platform|feat|fix|docs)/[A-Za-z0-9._/-]+$'
+          branch='^(claude|platform|feat|fix|docs|chore|refactor)/[A-Za-z0-9._/-]+$'
           if ! [[ "$HEAD" =~ $branch ]] || [[ "$HEAD" == *..* ]]; then
-            echo "::error::head must be an agent branch (claude/, platform/, feat/, fix/ or docs/ and letters, digits, . _ / -)."
+            echo "::error::head must be an agent branch (claude/, platform/, feat/, fix/, docs/, chore/, or refactor/)."
             exit 1
           fi
-          if [ "$BASE" != main ] && { ! [[ "$BASE" =~ $branch ]] || [[ "$BASE" == *..* ]]; }; then
-            echo "::error::base must be main or another agent branch."
+          if [ "$BASE" != main ]; then
+            echo "::error::base must be main: every PR branches off main and merges alone (ADR-040)."
             exit 1
           fi
           if [ -z "$TITLE" ] || [ "${#TITLE}" -gt 200 ]; then
@@ -96,9 +87,9 @@ jobs:
           client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
           private-key: ${{ secrets.AGENT_APP_PR_KEY }}
           permission-pull-requests: write
-          permission-contents: read
+          permission-contents: write
 
-      - name: Open the draft PR
+      - name: Open the PR and arm auto-merge
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPO: ${{ github.repository }}
@@ -107,6 +98,7 @@ jobs:
           BASE: ${{ inputs.base }}
           TITLE: ${{ inputs.title }}
           BODY: ${{ inputs.body }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
           gh api "repos/$REPO/branches/$HEAD" --jq .name > /dev/null
@@ -119,15 +111,26 @@ jobs:
             exit 0
           fi
 
+          is_draft=false
+          [ "$DRAFT" = true ] && is_draft=true
+
           printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
-          number="$(gh api "repos/$REPO/pulls" -f "title=$TITLE" -f "head=$HEAD" -f "base=$BASE" \
-            -F draft=true -F "body=@$RUNNER_TEMP/body.md" --jq .number)"
-          echo "Opened #$number from $HEAD into $BASE as the agent App." >> "$GITHUB_STEP_SUMMARY"
+          pr="$(gh api "repos/$REPO/pulls" -f "title=$TITLE" -f "head=$HEAD" -f "base=$BASE" \
+            -F "draft=$is_draft" -F "body=@$RUNNER_TEMP/body.md" \
+            --jq '{number, node_id, sha: .head.sha}')"
+          number="$(jq -r .number <<<"$pr")"
+          node_id="$(jq -r .node_id <<<"$pr")"
+          sha="$(jq -r .sha <<<"$pr")"
+          echo "Opened #$number from $HEAD into $BASE (draft=$is_draft) as the agent App." >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::Opened #$number."
-          if [ "$BASE" != main ]; then
-            # Not linked as a GitHub stack: GitHub refuses auto-merge on linked stacks, and its
-            # merge queue (which takes stacks) needs an organization. When the PR below merges
-            # and its branch is deleted, GitHub retargets this one to main and Auto-merge turns
-            # auto-merge on for it (ADR-036).
-            echo "#$number sits on $BASE. When that PR merges, it moves to main and auto-merge turns on." >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$BASE" = main ] && [ "$is_draft" = false ]; then
+            # shellcheck disable=SC2016  # $id and $sha are GraphQL variables, not shell
+            if out="$(gh api graphql -f query='mutation($id: ID!, $sha: GitObjectID!) {
+                  enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $sha}) {
+                    pullRequest { number } } }' -f id="$node_id" -f sha="$sha" 2>&1)"; then
+              echo "Auto-merge (squash) armed on #$number." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Opened #$number, auto-merge deferred ($out); Auto-merge sweep will handle it once CI completes."
+            fi
           fi
