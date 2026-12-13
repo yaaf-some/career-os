@@ -8,12 +8,12 @@ import { z } from 'zod';
 import type { Fetcher } from '../discovery/client';
 import type { AppBindings, Env } from '../env';
 import { runExtraction } from '../extract/run';
-import { type IntakeResult, intakeJob, intakeUrl } from '../intake/intake';
+import { type FoundOn, type IntakeResult, intakeJob, intakeUrl } from '../intake/intake';
 import { findSameJob, type SameJob } from '../intake/match';
 import { canonicalKey } from '../lib/canonical';
-import { HttpError, parseBody } from '../lib/http';
+import { HttpError, jsonBody, parseBody } from '../lib/http';
 import { runScoring } from '../scoring/run';
-import { getJobRecord, restoreStatements } from './jobs';
+import { getJobRecord, type JobRecord, restoreStatements } from './jobs';
 
 const MAX_DESCRIPTION = 20_000;
 
@@ -41,6 +41,27 @@ const feedSchema = addSchema.omit({ addAnyway: true }).extend({
 });
 
 const matchSchema = addSchema.pick({ url: true, title: true, company: true, location: true });
+
+/**
+ * What `POST /jobs` answers: the new job (201), the one already there (`duplicate`, with the match
+ * that found it), or, when a job close to it is there, no job and the `similar` match to ask about.
+ * One declared shape, so the web's typed client reads the three answers as one (ADR-039).
+ */
+export type AddedJobBody = {
+  job: JobRecord | null;
+  duplicate: boolean;
+  /** A removed job the owner added by hand came back. */
+  restored?: boolean;
+  descriptionResult: 'saved' | 'kept_existing' | null;
+  match?: { how: SameJob['how']; score?: number; job: JobRecord | null };
+  /** It was on a job board the scanners read, and saved from there. */
+  foundOn?: FoundOn | null;
+  /** Its reading and match started at once. */
+  reading?: boolean;
+};
+
+/** Pins a `POST /jobs` answer to `AddedJobBody` without changing it. */
+const answer = (body: AddedJobBody): AddedJobBody => body;
 
 /** Test seam: the fetch the board lookup uses. */
 let boardFetcher: Fetcher = (url, init) => fetch(url, init);
@@ -107,7 +128,7 @@ async function matchOnly(c: Context<AppBindings>) {
  * send again with `addAnyway: true` to save it as a different job.
  */
 export const intake = new Hono<AppBindings>()
-  .post('/jobs', async (c) => {
+  .post('/jobs', jsonBody(addSchema), async (c) => {
     const body = await parseBody(c, addSchema);
     const db = c.env.DB;
     const result = await intakeJob(db, body, {
@@ -126,21 +147,25 @@ export const intake = new Hono<AppBindings>()
           .first<{ removed_reason: string | null }>();
         if (removed?.removed_reason)
           await db.batch(restoreStatements(db, c.get('user'), result.jobId, removed.removed_reason, 'add'));
-        return c.json({
-          job: await getJobRecord(db, result.jobId),
-          duplicate: true,
-          restored: Boolean(removed?.removed_reason),
-          descriptionResult: result.descriptionResult,
-          match: await matchJson(db, result.match),
-        });
+        return c.json(
+          answer({
+            job: await getJobRecord(db, result.jobId),
+            duplicate: true,
+            restored: Boolean(removed?.removed_reason),
+            descriptionResult: result.descriptionResult,
+            match: await matchJson(db, result.match),
+          }),
+        );
       }
       case 'possible_duplicate':
-        return c.json({
-          job: null,
-          duplicate: false,
-          descriptionResult: null,
-          match: await matchJson(db, result.match),
-        });
+        return c.json(
+          answer({
+            job: null,
+            duplicate: false,
+            descriptionResult: null,
+            match: await matchJson(db, result.match),
+          }),
+        );
       case 'filtered':
         // The owner's own adds are never filtered; this is for feeds.
         throw new HttpError(422, 'outside your area', 'FILTERED');
@@ -148,13 +173,13 @@ export const intake = new Hono<AppBindings>()
         const job = await getJobRecord(db, result.jobId);
         const reading = result.descriptionResult === 'saved' && readSoon(c, result.jobId);
         return c.json(
-          {
+          answer({
             job,
             duplicate: false,
             descriptionResult: result.descriptionResult,
             foundOn: result.foundOn,
             reading,
-          },
+          }),
           201,
         );
       }
