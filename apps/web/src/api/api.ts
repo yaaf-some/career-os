@@ -69,37 +69,22 @@ export type Coverage = StripItem['coverage'];
 
 export type FitRule = NonNullable<JobFit['overriddenRule']>;
 
-/** `POST /api/jobs`: what to add. Only the link is required. */
-/** Add a job: a link, the posting's text, or its role and company (the Worker needs one of the three). */
-export interface NewJob {
-  url?: string;
-  title?: string;
-  company?: string;
-  location?: string;
-  description?: string;
-  /** Where it was found (`linkedin`, `indeed`), for its tag. */
-  via?: string;
-  /** The owner saw the close match and says this is a different job. */
-  addAnyway?: boolean;
-}
-
-/** How the Worker knew a job was already there: the same link, the same board posting, the same role and place, or close. */
-export type MatchHow = 'link' | 'ats' | 'title' | 'similar';
+/**
+ * `POST /api/jobs`: what to add: a link, the posting's text, or its role and company (the Worker
+ * needs one of the three). `via` is where it was found (`linkedin`, `indeed`), for its tag;
+ * `addAnyway` says the owner saw the close match and this is a different job. Read from the
+ * Worker's own route (`rpc.ts`), as is the answer below.
+ */
+export type NewJob = InferRequestType<typeof rpc.jobs.$post>['json'];
 
 /**
- * `POST /api/jobs`: the new job (201), the one already there (`duplicate`), or, when a job close
- * to it is there, no job and the `similar` match to ask about.
+ * What `POST /api/jobs` answers: the new job (201), the one already there (`duplicate`), or, when
+ * a job close to it is there, no job and the `similar` match to ask about.
  */
-export interface AddedJob {
-  job: JobRecord | null;
-  duplicate: boolean;
-  descriptionResult: 'saved' | 'kept_existing' | null;
-  match?: { how: MatchHow; score?: number; job: JobRecord | null };
-  /** It was on a job board the scanners read, and saved from there. */
-  foundOn?: { provider: string; company: string; url: string; text: boolean } | null;
-  /** Its reading and match started at once. */
-  reading?: boolean;
-}
+export type AddedJob = InferResponseType<typeof rpc.jobs.$post>;
+
+/** How the Worker knew a job was already there: the same link, the same board posting, the same role and place, or close. */
+export type MatchHow = NonNullable<AddedJob['match']>['how'];
 
 export type TriageAction = InferRequestType<(typeof rpc.triage)[':id']['$post']>['json']['action'];
 
@@ -425,7 +410,7 @@ export const api = {
           descriptionResult: job.description ? 'saved' : null,
           reading: Boolean(job.description),
         })
-      : request<AddedJob>('/api/jobs', { method: 'POST', body: JSON.stringify(job) }),
+      : json(rpc.jobs.$post({ json: job })),
 
   // You: controls. Every call goes through request(), so the client header is always sent.
   sources: (): Promise<SourceList> =>
