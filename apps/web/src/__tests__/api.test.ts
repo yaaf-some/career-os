@@ -28,7 +28,8 @@ describe('request', () => {
     const fetch = respond({ since: '2026-12-07T00:00:00.000Z', decided: [], sent: [] });
     vi.stubGlobal('fetch', fetch);
     vi.stubEnv('VITE_DEMO_MODE', 'false');
-    await api.week('2026-12-07T00:00:00.000Z');
+    const week = await api.week('2026-12-07T00:00:00.000Z');
+    expect(week).toEqual({ since: '2026-12-07T00:00:00.000Z', decided: [], sent: [] });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(String(url)).toBe('/api/week?since=2026-12-07T00%3A00%3A00.000Z');
     expect(new Headers(init.headers).get('X-CareerOS-Client')).toBe('web');
@@ -59,6 +60,18 @@ describe('demo data', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
     vi.stubGlobal('fetch', respond({ error: 'unavailable' }, 503));
     await expect(api.today()).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('fails a typed call the same way, with the Worker code kept', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    vi.stubGlobal(
+      'fetch',
+      respond({ error: 'since: an ISO date-time is required', code: 'INVALID_REQUEST' }, 400),
+    );
+    await expect(api.week('2026-12-07T00:00:00.000Z')).rejects.toMatchObject({
+      status: 400,
+      code: 'INVALID_REQUEST',
+    });
   });
 
   it('shows no demo data for You when a live build fails', async () => {
