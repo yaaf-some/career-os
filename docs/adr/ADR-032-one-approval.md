@@ -1,5 +1,7 @@
 # ADR-032: The owner's PR approval is the only approval
 
+> Superseded in part by ADR-041 (2026-12-13): Deploy no longer re-checks approvals or patch-ids; it checks only that each commit came from one merged PR. "One approval only" stands, enforced by the ruleset.
+
 - **Status:** accepted, 2026-12-11 (the owner chose "One approval only", and asked for auto-merge and PR stacking with the right gates for agentic work, with no commands or steps for him after approving).
 - **Builds on:** ADR-030 (the agent App opens agent PRs), ADR-031 (the ruleset requires CI Gate and Risk Gate, with no bypass), `docs/runbooks/change-control.md`.
 

@@ -1,0 +1,139 @@
+name: Ruleset conformance
+
+# Proves the rules of main are the rules the repository says they are (ADR-041), so the
+# review gate never rests on an assumption. Two checks, no owner action:
+#  1. Drift: the live ruleset and repository settings equal .github/rulesets/main.json and
+#     .github/repo-settings.json.
+#  2. Canary: two throwaway PRs opened as the agent App, never armed for auto-merge. One
+#     touches a CODEOWNERS path and must stay "blocked" after CI Gate is green (so code
+#     owner review is enforced even with zero required approvals); the other touches no
+#     CODEOWNERS path and must be "clean". Both are closed again.
+# A failure opens (or updates) one issue labelled ruleset. Agent PR and the Auto-merge
+# sweep also refuse to arm auto-merge while the live ruleset is not ready, so a drifted
+# ruleset cannot let a protected path merge in the meantime.
+# When: weekly, after a change to the ruleset files lands on main, and on demand.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - .github/rulesets/**
+      - .github/repo-settings.json
+      - .github/CODEOWNERS
+      - .github/scripts/ruleset*.sh
+      - .github/workflows/ruleset-conformance.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ruleset-conformance
+  cancel-in-progress: false
+
+jobs:
+  conformance:
+    name: Drift and canary
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: agent-pr  # holds the agent App key; admits main only
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mint a short-lived App token
+        id: app
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PR_KEY }}
+          permission-pull-requests: write
+          permission-contents: write
+      - name: Drift against the committed files
+        id: drift
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          : > drift.txt
+          if ! gh api "repos/$REPO/rules/branches/main" | bash .github/scripts/ruleset.sh drift .github/rulesets/main.json >> drift.txt; then
+            echo "The live rules of main differ from .github/rulesets/main.json (above)." >> drift.txt
+          fi
+          if ! gh api "repos/$REPO" | bash .github/scripts/ruleset.sh settings .github/repo-settings.json >> drift.txt; then
+            echo "The live repository settings differ from .github/repo-settings.json (above)." >> drift.txt
+          fi
+          cat drift.txt
+          if [ -s drift.txt ]; then
+            echo "drifted=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Canary PRs (code owner review is enforced, ordinary PRs are free)
+        id: canary
+        if: steps.app.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if bash .github/scripts/ruleset-canary.sh 2>&1 | tee canary.txt; then
+            exit 0
+          fi
+          echo "failed=true" >> "$GITHUB_OUTPUT"
+      - name: Note that the canary did not run
+        if: steps.app.outputs.token == ''
+        run: |
+          echo "::warning::No agent App token, so the canary PRs did not run; drift was still checked."
+          echo "The canary did not run: no agent App token (see the agent-pr environment)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the issue on a failure, close it when green
+        if: always() && (steps.drift.outputs.drifted == 'true' || steps.canary.outputs.failed == 'true' || (steps.drift.outcome == 'success' && steps.canary.outcome == 'success'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DRIFTED: ${{ steps.drift.outputs.drifted }}
+          CANARY_FAILED: ${{ steps.canary.outputs.failed }}
+        run: |
+          set -euo pipefail
+          existing="$(gh api "repos/$REPO/issues?state=open&labels=ruleset&per_page=1" --jq '.[0].number // empty')"
+          if [ "$DRIFTED" != true ] && [ "$CANARY_FAILED" != true ]; then
+            if [ -n "$existing" ]; then
+              gh api -X PATCH "repos/$REPO/issues/$existing" -f state=closed -f state_reason=completed > /dev/null
+              echo "Ruleset conformance is green again; closed issue #$existing."
+            fi
+            exit 0
+          fi
+          {
+            echo "The rules of main do not match what the repository says (ADR-041)."
+            echo
+            if [ "$DRIFTED" = true ]; then
+              echo "**Drift** (live vs. committed; names only, no values beyond the rule settings):"
+              echo '```'
+              cat drift.txt
+              echo '```'
+            fi
+            if [ "$CANARY_FAILED" = true ]; then
+              echo "**Canary**:"
+              echo '```'
+              tail -n 20 canary.txt
+              echo '```'
+            fi
+            echo
+            echo "Until this is green, Agent PR and the Auto-merge sweep do not arm auto-merge."
+            echo "The Rulesets workflow reapplies .github/rulesets/main.json when the next change to it lands on main."
+            echo "Run: $RUN_URL"
+          } > body.md
+          if [ -n "$existing" ]; then
+            gh api -X POST "repos/$REPO/issues/$existing/comments" -F body=@body.md > /dev/null
+            echo "Commented on issue #$existing"
+          else
+            gh api -X POST "repos/$REPO/issues" -f title="Ruleset conformance failed" -f 'labels[]=ruleset' -F body=@body.md --jq '.number' | sed 's/^/Opened issue #/'
+          fi
+          echo "::error::Ruleset conformance failed. See the issue."
+          exit 1

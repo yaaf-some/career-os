@@ -10,7 +10,8 @@ name: Auto-merge
 # When: after every CI run, plus every 15 minutes. workflow_run runs the copy on main,
 # never the PR's. Not pull_request_target: GitHub blocks it by default on public
 # repositories (2026-12-02). Each run sweeps every open PR.
-# Only PRs that the agent App opened, into main, not drafts. It is turned on only if the
+# Only PRs that the agent App opened, into main, not drafts, and not the throwaway
+# canaries of Ruleset conformance (those must never merge). It is turned on only if the
 # head is still the commit this run saw. Nothing here checks out or runs the PR's code.
 
 on:  # zizmor: ignore[dangerous-triggers] -- reviewed above: no PR code is checked out or run
@@ -36,8 +37,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: agent-pr
-    permissions: {}
+    permissions:
+      contents: read  # check out main for the ruleset check
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Mint a short-lived App token (merging needs Contents write)
         id: app
         # Fails until the owner gives the App Contents: Read and write (ADR-036, owner step);
@@ -61,9 +66,15 @@ jobs:
             echo "::warning::No App token with Contents write: give career-os-agent-ys Contents: Read and write (ADR-036, owner step). Auto-merge stays as it is."
             exit 0
           fi
+          # Arm only while main really requires CI Gate and a code owner review (ADR-041).
+          if ! gh api "repos/$REPO/rules/branches/main" | bash .github/scripts/ruleset.sh ready; then
+            echo "::warning::main does not require CI Gate and a code owner review, so auto-merge stays off (see the Ruleset conformance issue)."
+            exit 0
+          fi
           prs="$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100")"
           todo="$(jq -c --arg agent "$AGENT" '[.[] | select(.state == "open" and .base.ref == "main" and (.draft | not)
-            and .auto_merge == null and .user.login == $agent) | {number, node_id, sha: .head.sha}]' <<<"$prs")"
+            and .auto_merge == null and .user.login == $agent
+            and (.head.ref | startswith("chore/ruleset-canary-") | not)) | {number, node_id, sha: .head.sha}]' <<<"$prs")"
           echo "Agent PRs into main without auto-merge: $(jq 'length' <<<"$todo")"
           failed=0
           for row in $(jq -c '.[]' <<<"$todo"); do

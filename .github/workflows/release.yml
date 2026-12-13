@@ -10,12 +10,10 @@ name: Release
 #    infra/ (docs, .agents/, .claude/, .github/, widget/) skips Deploy and Conformance
 #    too (ADR-040).
 #  - workflow_dispatch does the full release (Infra, then Deploy).
-#  - The owner's approval of the pull request is the only approval a push release needs
-#    (ADR-032). Deploy first checks that the commit is the merge of a pull request and,
-#    for a high-risk release (.github/risk-paths, outside infra/), that the owner's latest
-#    review approved that PR's final commit; then it ships without waiting. A manual
-#    release skipped that review, so it still waits for the owner in production-approval
-#    (docs/runbooks/change-control.md).
+#  - A push release needs no second approval: the ruleset already held the PR for the owner
+#    review on a protected path (ADR-041). Deploy only checks that every commit is the merge
+#    of a pull request. A manual release skipped that review, so it waits for the owner in
+#    production-approval (docs/runbooks/change-control.md).
 # Called workflows are used instead of workflow_run: a workflow_run trigger would
 # have to check the other workflow's conclusion and must not check out untrusted code.
 # If the owner rejects the apply, Infra fails and Deploy is skipped; run the Deploy
@@ -44,7 +42,6 @@ jobs:
     outputs:
       infra: ${{ steps.diff.outputs.infra }}
       runtime: ${{ steps.diff.outputs.runtime }}
-      risk: ${{ steps.risk.outputs.risk }}
       since: ${{ steps.range.outputs.since }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -61,8 +58,7 @@ jobs:
           # A stack lands as several squash commits in one push, and a release that was
           # cancelled, or replaced while it waited in the queue, shipped nothing, so neither
           # the push's own range nor HEAD^ is enough. Empty when that cannot be read (a manual
-          # run, or no earlier release on this history): the release is then treated as full
-          # and high risk.
+          # run, or no earlier release on this history): the release is then treated as full.
           set -euo pipefail
           since=""
           if [ "$EVENT" = push ]; then
@@ -99,23 +95,6 @@ jobs:
           else
             echo "runtime=true" >> "$GITHUB_OUTPUT"
           fi
-      - id: risk
-        env:
-          SINCE: ${{ steps.range.outputs.since }}
-        run: |
-          # The release's risk tier, from main's own classifier, for the summary. infra/ is
-          # left out here because Infra checks its plan against the owner's approval itself.
-          # Deploy checks each commit's own tier and approval again (ADR-032).
-          set -euo pipefail
-          if [ -z "$SINCE" ]; then
-            echo "risk=high" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git diff --name-only "$SINCE" HEAD -- . ':(exclude)infra/' > "$RUNNER_TEMP/paths"
-          bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
-          tier="$(sed -n 1p "$RUNNER_TEMP/tier")"
-          echo "risk=$tier" >> "$GITHUB_OUTPUT"
-          echo "Release risk: $tier" >> "$GITHUB_STEP_SUMMARY"
 
   infra:
     name: Infra

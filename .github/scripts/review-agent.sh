@@ -3,7 +3,7 @@
 # the workflow fetches the diff and calls the model; this script only builds the request
 # and turns the answer into the review text, so both can be tested offline.
 #
-#   review-agent.sh request <diff> <trust.md> <risk-paths> <high-paths>   -> request JSON
+#   review-agent.sh request <diff> <trust.md> <codeowners> <touched-paths>   -> request JSON
 #   review-agent.sh render  <response.json> <commit-sha>                   -> review Markdown
 #
 # Environment for request: REVIEWER_MODEL (required; the owner picks the model in the
@@ -46,8 +46,8 @@ EOF
 
 case "${1:-}" in
   request)
-    [ "$#" -eq 5 ] || { echo "usage: $0 request <diff> <trust.md> <risk-paths> <high-paths>" >&2; exit 2; }
-    diff_file="$2"; trust_file="$3"; risk_file="$4"; high_file="$5"
+    [ "$#" -eq 5 ] || { echo "usage: $0 request <diff> <trust.md> <codeowners> <touched-paths>" >&2; exit 2; }
+    diff_file="$2"; trust_file="$3"; owners_file="$4"; high_file="$5"
     if [ -z "$model" ]; then
       echo "REVIEWER_MODEL is not set" >&2
       exit 2
@@ -66,7 +66,7 @@ case "${1:-}" in
       --arg effort "$effort" \
       --arg system "$(system_prompt)" \
       --rawfile trust "$trust_file" \
-      --rawfile risk "$risk_file" \
+      --rawfile risk "$owners_file" \
       --rawfile high "$high_file" \
       --rawfile diff "$diff_file" \
       '{

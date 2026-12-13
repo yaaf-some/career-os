@@ -16,7 +16,7 @@ Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving WaterLine (`/`
 
 ## Write Scope
 - Components in `src/app/`, API calls/hooks in `src/api/`, unit tests in `src/__tests__/`, Playwright WebKit specs in `e2e/`.
-- Changes to `package.json`, root `pnpm-workspace.yaml` / `pnpm-lock.yaml`, `biome.json`, or `CONTEXT.md` are `risk:high`.
+- Changes to `package.json`, root `pnpm-workspace.yaml` / `pnpm-lock.yaml`, `biome.json`, or `CONTEXT.md` are owner-gated (CODEOWNERS, `ADR-041`).
 
 ## Verification Gate
 ```sh

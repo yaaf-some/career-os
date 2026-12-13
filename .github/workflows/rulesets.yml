@@ -1,0 +1,114 @@
+name: Rulesets
+
+# Applies .github/rulesets/main.json and .github/repo-settings.json to the live repository
+# whenever a change to them lands on main (ADR-041), so the rules of main are changed by a
+# reviewed PR and never by hand. Runs only on main, as a separate admin GitHub App
+# (Administration: write) that nothing else uses: the agent App cannot change rulesets.
+# Its key lives in the rulesets-apply environment, which this workflow limits to main on
+# every run. Without the App configured it only says so; Ruleset conformance still reports
+# drift as an issue, and Agent PR / Auto-merge stay unarmed while the live rules are not
+# ready, so nothing merges unreviewed in the meantime.
+# The ruleset has no bypass actors, so applying it cannot be used to skip review.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/rulesets/main.json
+      - .github/repo-settings.json
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rulesets-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    name: Apply the ruleset and settings
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: rulesets-apply
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is the admin App set up
+        id: gate
+        env:
+          CLIENT_ID: ${{ vars.RULESETS_APP_CLIENT_ID }}
+          HAS_KEY: ${{ secrets.RULESETS_APP_KEY != '' }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CLIENT_ID" ] && [ "$HAS_KEY" = true ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::The rulesets-apply environment has no admin App (RULESETS_APP_CLIENT_ID, RULESETS_APP_KEY), so nothing was applied. Ruleset conformance reports any drift."
+            echo "Nothing applied: the admin App is not configured in the rulesets-apply environment." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Mint a short-lived admin App token
+        id: app
+        if: steps.gate.outputs.configured == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+        with:
+          client-id: ${{ vars.RULESETS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RULESETS_APP_KEY }}
+          permission-administration: write
+      - name: Keep the environment main-only
+        if: steps.gate.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # A branch other than main must never be able to run a job that holds this key.
+          gh api -X PUT "repos/$REPO/environments/rulesets-apply" \
+            -F 'deployment_branch_policy[protected_branches]=false' \
+            -F 'deployment_branch_policy[custom_branch_policies]=true' > /dev/null
+          policies="$(gh api "repos/$REPO/environments/rulesets-apply/deployment-branch-policies" --jq '[.branch_policies[].name]')"
+          if ! jq -e 'index("main") != null' <<<"$policies" > /dev/null; then
+            gh api -X POST "repos/$REPO/environments/rulesets-apply/deployment-branch-policies" -f name=main -f type=branch > /dev/null
+          fi
+          for extra in $(jq -r '.[] | select(. != "main")' <<<"$policies"); do
+            id="$(gh api "repos/$REPO/environments/rulesets-apply/deployment-branch-policies" --jq ".branch_policies[] | select(.name == \"$extra\") | .id")"
+            gh api -X DELETE "repos/$REPO/environments/rulesets-apply/deployment-branch-policies/$id" > /dev/null
+          done
+      - name: Apply the ruleset
+        if: steps.gate.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          name="$(jq -r .name .github/rulesets/main.json)"
+          id="$(gh api "repos/$REPO/rulesets" --jq ".[] | select(.name == \"$name\") | .id" | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PUT "repos/$REPO/rulesets/$id" --input .github/rulesets/main.json > /dev/null
+            echo "Updated ruleset $name." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh api -X POST "repos/$REPO/rulesets" --input .github/rulesets/main.json > /dev/null
+            echo "Created ruleset $name." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Apply the repository settings
+        if: steps.gate.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/$REPO" --input .github/repo-settings.json > /dev/null
+          echo "Applied the repository settings." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the result
+        if: steps.gate.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/rules/branches/main" | bash .github/scripts/ruleset.sh drift .github/rulesets/main.json
+          gh api "repos/$REPO" | bash .github/scripts/ruleset.sh settings .github/repo-settings.json
+          echo "The live rules and settings match the committed files." >> "$GITHUB_STEP_SUMMARY"

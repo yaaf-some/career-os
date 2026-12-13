@@ -1,5 +1,7 @@
 # ADR-030: Agents open PRs as their own GitHub App
 
+> Amended by ADR-040 and ADR-041 (2026-12-13): the Risk Gate and risk tiers described below no longer exist; the `main` ruleset (CI Gate plus code-owner review) is the gate. The App identity itself stands.
+
 - **Status:** accepted, 2026-12-11. The workflow is built (`.github/workflows/agent-pr.yml`). The owner created the App and stored its key on 2026-12-11 (UNVERIFIED from a session, which cannot read environments; the drill below verifies it once this merges).
 - **Builds on:** `docs/runbooks/change-control.md` (risk tiers and the Risk Gate), `docs/runbooks/cloud-sessions.md` (how sessions use GitHub)
 

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Tests codeowners.sh against the real .github/CODEOWNERS and a made-up one.
+set -uo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script="$here/codeowners.sh"
+real="$here/../CODEOWNERS"
+pass=0
+fail=0
+
+# expect <name> <expected output> <path> [section] [file]
+expect() {
+  local name="$1" want="$2" path="$3" section="${4-}" file="${5:-$real}" got
+  got="$(printf '%s\n' "$path" | bash "$script" match "$section" "$file")"
+  if [ "$got" = "$want" ]; then
+    pass=$((pass + 1)); echo "ok   $name"
+  else
+    fail=$((fail + 1)); echo "FAIL $name (wanted '$want', got '$got')"
+  fi
+}
+
+expect "workflow is protected"        ".github/workflows/ci.yml"        ".github/workflows/ci.yml"
+expect "infra is protected"           "infra/dns.tf"                    "infra/dns.tf"
+expect "sts is protected"             "apps/sts/src/index.ts"           "apps/sts/src/index.ts"
+expect "access.ts is protected"       "apps/worker/src/access.ts"       "apps/worker/src/access.ts"
+expect "a migration is protected"     "apps/worker/migrations/0001.sql" "apps/worker/migrations/0001.sql"
+expect "trust doc is protected"       "docs/trust.md"                   "docs/trust.md"
+expect "root AGENTS.md is protected"  "AGENTS.md"                       "AGENTS.md"
+expect "agent hook is protected"      ".claude/hooks/guard.sh"          ".claude/hooks/guard.sh"
+expect "web is not"                   ""                                "apps/web/src/main.tsx"
+expect "a route is not"               ""                                "apps/worker/src/routes/jobs.ts"
+expect "docs are not"                 ""                                "docs/status.md"
+expect "a CONTEXT.md is not"          ""                                "apps/web/CONTEXT.md"
+expect "a skill is not"               ""                                ".claude/skills/github-rest/SKILL.md"
+expect "a lockfile is not"            ""                                "pnpm-lock.yaml"
+expect "nested AGENTS.md is not"      ""                                "apps/web/AGENTS.md"
+expect "rails: a hook"                ".claude/hooks/guard.sh"          ".claude/hooks/guard.sh" rails
+expect "rails: settings"              ".claude/settings.json"           ".claude/settings.json" rails
+expect "rails: AGENTS.md"             "AGENTS.md"                       "AGENTS.md" rails
+expect "rails: not a workflow"        ""                                ".github/workflows/ci.yml" rails
+expect "rails: not infra"             ""                                "infra/dns.tf" rails
+
+tmp="$(mktemp)"
+printf '# c\n/a/ @o\n*.sql @o\n#! rails\n/b.md @o\n' > "$tmp"
+expect "glob crosses /"               "x/y/z.sql"                       "x/y/z.sql" "" "$tmp"
+expect "directory prefix"             "a/deep/f"                        "a/deep/f" "" "$tmp"
+expect "no partial directory match"   ""                                "ab/f" "" "$tmp"
+expect "section only"                 ""                                "a/f" rails "$tmp"
+expect "section hit"                  "b.md"                            "b.md" rails "$tmp"
+rm -f "$tmp"
+
+echo "passed $pass, failed $fail"
+[ "$fail" -eq 0 ]

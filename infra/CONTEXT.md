@@ -10,7 +10,7 @@ OpenTofu configuration managing Cloudflare Access (owner passkey + service token
 ## Invariants
 - **CI-only state & apply:** Never run `tofu apply` locally. State lives encrypted in R2 (`backend.tf` + client-side AES-GCM).
 - **No secrets in `.tf` or git:** Sensitive values enter only via CI `TF_VAR_*` / environment variables; plans must pass `scripts/plan-gate.sh` (destroys/replaces fail without `allow-destroy` label).
-- **Owner approval required:** Every file under `infra/` is `risk:high`; production applies run only after PR plan-fingerprint match or `production-approval` (`ADR-033`).
+- **Owner approval required:** Every file under `infra/` is a CODEOWNERS path; production applies run only after PR plan-fingerprint match or `production-approval` (`ADR-033`).
 
 ## Write Scope
 - `.tf` modules, `scripts/*.sh`, and test suites `scripts/*.test.sh`.

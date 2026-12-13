@@ -45,8 +45,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: agent-pr
-    permissions: {}
+    permissions:
+      contents: read  # check out main for the ruleset check
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Check the inputs and that the App is set up
         env:
           HEAD: ${{ inputs.head }}
@@ -124,7 +128,17 @@ jobs:
           echo "Opened #$number from $HEAD into $BASE (draft=$is_draft) as the agent App." >> "$GITHUB_STEP_SUMMARY"
           echo "::notice::Opened #$number."
 
-          if [ "$BASE" = main ] && [ "$is_draft" = false ]; then
+          # Arm auto-merge only while main really requires CI Gate and a code owner review
+          # (ADR-041): otherwise a protected path would merge on a green CI alone. The PR
+          # stays open and unarmed; Ruleset conformance opens an issue about the drift.
+          ready=no
+          if gh api "repos/$REPO/rules/branches/main" | bash .github/scripts/ruleset.sh ready; then ready=yes; fi
+          if [ "$ready" = no ]; then
+            echo "::warning::main does not require CI Gate and a code owner review, so auto-merge was NOT armed on #$number."
+            echo "Auto-merge NOT armed on #$number: the live ruleset does not match .github/rulesets/main.json (see the Ruleset conformance issue)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$BASE" = main ] && [ "$is_draft" = false ] && [ "$ready" = yes ]; then
             # shellcheck disable=SC2016  # $id and $sha are GraphQL variables, not shell
             if out="$(gh api graphql -f query='mutation($id: ID!, $sha: GitObjectID!) {
                   enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $sha}) {

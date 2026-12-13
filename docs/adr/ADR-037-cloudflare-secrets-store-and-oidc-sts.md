@@ -45,5 +45,5 @@ Furthermore, on 2026-12-05 HashiCorp suffered supply-chain incident `HCSEC-2026-
 
 - (+) Static Cloudflare API tokens in GitHub drop from 3 to **0**; R2 keys drop from 2 to **0**; Worker runtime secrets in GitHub drop from 10+ to **0**.
 - (+) Compromised PR branches cannot read runtime secrets, state passphrases, or long-lived CF keys.
-- (−) Adds a small, critical Worker (`apps/sts`, protected under `.github/risk-paths`); Secrets Store is in open beta (100 secrets/account free).
+- (−) Adds a small, critical Worker (`apps/sts`, a CODEOWNERS path); Secrets Store is in open beta (100 secrets/account free).
 - (−) Requires one-time owner bootstrap in Wave 5 to populate Secrets Store and delete legacy GitHub secrets.

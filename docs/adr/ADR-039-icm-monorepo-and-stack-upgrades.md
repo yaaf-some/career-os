@@ -32,4 +32,4 @@ Rapid multi-agent handoffs left the project with a 16.5 KB `AGENTS.md`, overlapp
 
 - (+) Agents read ~60 lines at boot + ~35 lines per domain instead of loading 16.5 KB+ of mixed history, eliminating context rot.
 - (+) Unified linting, single dependency install, zero-codegen end-to-end API type safety, and native Framer-grade springs for WaterLine without breaking the 160 KB first-load budget or 10 ms Worker CPU limit.
-- (−) Wave 1–2 rename and lockfile migration touch `risk:high` paths and require one-time `pnpm` adoption in CI and cloud setup scripts.
+- (−) Wave 1–2 rename and lockfile migration touch CODEOWNERS paths and require one-time `pnpm` adoption in CI and cloud setup scripts.

@@ -31,19 +31,12 @@ gh api repos/$REPO/commits/$sha/check-runs --jq '.check_runs[] | "\(.name): \(.s
 ```
 Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `completed`; do not sleep for long fixed times.
 
-## Merge once `CI Gate` is green (squash)
-`CI Gate` must be `success`, and rule 4 of AGENTS.md says when to stop for the owner. Write the merge body to `merge.txt`, then:
+## Merging is not a session's job
+A session never merges and never turns auto-merge on or off; the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). Agent PR arms squash auto-merge when it opens the PR, the Auto-merge workflow re-arms any agent PR where that failed (every 15 minutes and after each CI run, ADR-036), and GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green and, on a CODEOWNERS path, the owner has approved. Nothing is left to do after the dispatch. If a PR sits open, read why:
 ```sh
-gh api -X PUT repos/$REPO/pulls/$N/merge -f merge_method=squash \
-  -f commit_title='… (#N)' -F commit_message=@merge.txt --jq '.merged'
+gh api repos/$REPO/pulls/$N --jq '{state: .mergeable_state, auto: (.auto_merge != null)}'
 ```
-Agents rarely merge by hand now: auto-merge is armed when Agent PR opens the PR, and the Auto-merge workflow re-arms any agent PR where that failed (every 15 minutes and after each CI run, ADR-036). A hand merge is for the exception. A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` is `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those, and pin it with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
-
-A session can also turn auto-merge on itself:
-```sh
-gh api -X PUT repos/$REPO/pulls/N/ccr/auto_merge -f merge_method=squash
-```
-The `ccr/auto_merge` path is the Claude session proxy's stand-in for GitHub's GraphQL auto-merge, so it works only in a Claude cloud session. The guard refuses it while `main` does not require `CI Gate` and a code owner's review. `-X DELETE` on the same path turns it off.
+`blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes, unless the Ruleset conformance issue is open, which means the live rules do not match the repository and auto-merge stays off until they do.
 
 A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`; or re-dispatch Agent PR without `inputs[draft]`.
 
