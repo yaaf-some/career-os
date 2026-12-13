@@ -102,13 +102,25 @@ const job = (o: Opening, triageStatus: Job['triageStatus'], stage: Job['stage'] 
   ...o,
   createdAt: o.id in ARRIVED ? at(ARRIVED[o.id]) : o.createdAt,
   workplaceType: null,
+  salaryMin: null,
+  salaryMax: null,
+  salaryCurrency: null,
   source: 'manual',
   triageStatus,
   postedAt: null,
   archivedAt: null,
+  removedReason: null,
   stage,
   nextFollowUpAt: null,
 });
+
+/** What a triage action leaves a job as, the same mapping the Worker makes. */
+export const DEMO_TRIAGE = {
+  shortlist: 'shortlisted',
+  skip: 'skipped',
+  blacklist: 'blacklisted',
+  restore: 'pending_triage',
+} as const;
 
 export const DEMO_JOBS: JobList = {
   jobs: [

@@ -58,7 +58,7 @@ describe('row sheet', () => {
   });
 
   it('calls Pass a skip, and Undo restores the job', async () => {
-    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
     await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
@@ -71,7 +71,7 @@ describe('row sheet', () => {
   });
 
   it('calls Pursue a shortlist, and Undo restores the job', async () => {
-    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
     await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Pursue' }));
@@ -111,7 +111,7 @@ describe('row sheet', () => {
   });
 
   it('puts a passed job back, with no undo offered', async () => {
-    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'ok' });
+    const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
     await openApp('/search', {
       jobs: list(job({ id: 'k', title: 'Old Role', triageStatus: 'skipped' })),
     });
