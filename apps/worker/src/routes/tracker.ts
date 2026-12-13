@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
-import { HttpError, newId, nowIso, parseBody } from '../lib/http';
+import { HttpError, jsonBody, newId, nowIso, parseBody } from '../lib/http';
 import * as cvStore from '../tailor/cvStore';
 import * as store from '../tailor/store';
 
@@ -20,7 +20,7 @@ interface TrackerRow {
   jobId: string;
   company: string;
   title: string;
-  stage: string;
+  stage: (typeof STAGES)[number];
   matchScore: number | null;
   nextFollowUpAt: string | null;
   notes: string | null;
@@ -54,7 +54,7 @@ async function listEntries(db: D1Database) {
 
 export const tracker = new Hono<AppBindings>()
   .get('/tracker', async (c) => c.json(await listEntries(c.env.DB)))
-  .patch('/tracker', async (c) => {
+  .patch('/tracker', jsonBody(patchSchema), async (c) => {
     const body = await parseBody(c, patchSchema);
     const db = c.env.DB;
     const current = await db

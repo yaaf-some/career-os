@@ -1,6 +1,7 @@
 import { zValidator } from '@hono/zod-validator';
-import type { Context } from 'hono';
-import type { ZodType } from 'zod';
+import type { Context, MiddlewareHandler } from 'hono';
+import type { ZodType, z } from 'zod';
+import type { AppBindings } from '../env';
 
 /** An error that maps straight to a JSON response: `{error, code}` (what the web client reads). */
 export class HttpError extends Error {
@@ -57,6 +58,19 @@ export function validate<Target extends 'query' | 'param' | 'header', Schema ext
   return zValidator(target, schema, (result) => {
     if (!result.success) throw invalidRequest(result.error);
   });
+}
+
+/**
+ * Types a route's JSON body for the web's `hc<AppType>` client (ADR-039) and does nothing else:
+ * the handler still reads it with `parseBody`, which caps its size and keeps the `BAD_JSON` and
+ * `INVALID_REQUEST` answers. Pass the same schema to both.
+ */
+export function jsonBody<Schema extends ZodType>(
+  _schema: Schema,
+): MiddlewareHandler<AppBindings, string, { in: { json: z.input<Schema> } }> {
+  return async (_c, next) => {
+    await next();
+  };
 }
 
 /** A clamped integer query parameter. */
