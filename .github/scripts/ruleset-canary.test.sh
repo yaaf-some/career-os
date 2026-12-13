@@ -43,7 +43,7 @@ run() {
 }
 
 run blocked; rc=$?
-[ "$rc" -eq 0 ] && ok "right verdicts: exit 0" || bad "right verdicts: exit $rc"
+if [ "$rc" -eq 0 ]; then ok "right verdicts: exit 0"; else bad "right verdicts: exit $rc"; fi
 has "protected canary branch is created" 'git/refs.*chore/ruleset-canary-protected-7'
 has "open canary branch is created" 'git/refs.*chore/ruleset-canary-open-7'
 has "the protected canary touches a CODEOWNERS path" 'contents/\.github/canary/'
@@ -54,8 +54,8 @@ has "the second canary PR is closed" 'PATCH repos/o/r/pulls/102 -f state=closed'
 has "both canary branches are deleted" 'DELETE repos/o/r/git/refs/heads/chore/ruleset-canary-open-7'
 
 run clean; rc=$?
-[ "$rc" -eq 1 ] && ok "protected PR not blocked: exit 1" || bad "protected PR not blocked: exit $rc"
-grep -q "code owner review is not being enforced" "$work/out" && ok "says why it failed" || bad "says why it failed"
+if [ "$rc" -eq 1 ]; then ok "protected PR not blocked: exit 1"; else bad "protected PR not blocked: exit $rc"; fi
+if grep -q "code owner review is not being enforced" "$work/out"; then ok "says why it failed"; else bad "says why it failed"; fi
 has "cleanup also runs after a failure" 'PATCH repos/o/r/pulls/101 -f state=closed'
 
 echo "passed $pass, failed $fail"
