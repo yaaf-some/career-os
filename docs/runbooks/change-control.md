@@ -42,16 +42,17 @@ Work starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/a
 
 ## Setup (owner, once)
 
-Order matters. `require_code_owner_review` is only safe once the scoped CODEOWNERS is on `main`; with the old `* @yaaf-some` line it would gate every PR.
+Order matters, and it is ruleset first. A PR runs its own copy of `risk.yml`, which always passes, and the old ruleset does not require a code-owner review, so merging the ADR-040 PR under the old ruleset would let it (and any later `.github/` PR) land on green CI alone. GitHub reads CODEOWNERS from the base branch, so with the new ruleset applied while `main` still has `* @yaaf-some`, every PR waits for you, including the ADR-040 PR. That is the safe window.
 
-1. Merge the ADR-040 PR (it still passes under the old ruleset: the Risk Gate job keeps its name and passes).
-2. Apply the ruleset, keeping its id, and remove classic branch protection (its admin exemption is a bypass):
+1. Apply the ruleset first, keeping its id (the ADR-040 PR stays a draft until then), and remove classic branch protection (its admin exemption is a bypass):
    ```
    gh api -X PUT repos/yaaf-some/career-os/rulesets/28168874 --input .github/rulesets/main.json
    gh api -X DELETE repos/yaaf-some/career-os/branches/main/protection
    ```
-3. Give `production-approval` a required reviewer (you): Settings → Environments → `production-approval` → Required reviewers → add yourself → leave "Prevent self-review" off → Save protection rules → Deployment branches: Selected, `main`. Without it, Release refuses to run.
-4. Create the labels once: `risk:low`, `risk:medium`, `risk:high`, `risk:above-brief`, `agent-brief`, `agent-ready`.
+2. Land PRs already open from the App (#373, #375) or approve them; every PR now needs your review until the scoped CODEOWNERS is on `main`. A PR opened under your own account cannot be approved by you: reopen it through Agent PR.
+3. Mark the ADR-040 PR ready, review it, approve it. It merges itself and the scoped CODEOWNERS takes effect.
+4. Give `production-approval` a required reviewer (you): Settings → Environments → `production-approval` → Required reviewers → add yourself → leave "Prevent self-review" off → Save protection rules → Deployment branches: Selected, `main`. Without it, Release refuses to run.
+5. Create the labels once: `risk:low`, `risk:medium`, `risk:high`, `risk:above-brief`, `agent-brief`, `agent-ready`.
 
 **Verify (two canary PRs through Agent PR):** a docs-only PR merges by itself once `CI Gate` is green, with no click. A PR touching `.github/CODEOWNERS` shows "Review required from code owner", and merges by itself right after you approve. If the second merges without your approval, `require_code_owner_review` or CODEOWNERS is not live: re-check step 2.
 

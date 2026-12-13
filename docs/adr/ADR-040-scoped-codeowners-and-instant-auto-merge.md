@@ -22,7 +22,8 @@ The Risk Gate was a custom required check that stayed red until the owner approv
 - (+) Docs, skills, tests, UI and ordinary Worker work reach `main` with no human click; protected paths need exactly one approval and then merge themselves.
 - (+) No fake-red check, no re-run hack, no stacked-PR state.
 - (−) An owner-authored PR on a protected path cannot merge (no one approves their own PR and there is no bypass). It must be opened through Agent PR. Documented in `change-control.md`.
-- (−) `require_code_owner_review` is only safe once this PR's CODEOWNERS is on `main`; applying the ruleset earlier gates every PR. Order is in `change-control.md` Setup.
+- (−) Rollout is ruleset first, then merge. A PR runs its own always-passing `risk.yml`, and the old ruleset requires no code-owner review, so merging first would let this PR and any `.github/` PR land on green CI alone. Applying the ruleset first makes the old `* @yaaf-some` CODEOWNERS gate every PR, this one included, until it merges. Order is in `change-control.md` Setup.
+- Nested instruction files (`apps/web/CLAUDE.md` is a one-line `@CONTEXT.md` import) are intentionally not protected: only the root `AGENTS.md` and `CLAUDE.md` define agent rules.
 - (−) Auto-merge on non-protected paths trusts `CI Gate`. A weak test is now a weak gate; the owner reads the weekly agent-metrics issue and reverts a bad merge.
 - The patch-id carry-over (`approved-diff.sh`) is no longer used by Risk; Deploy still uses it.
 

@@ -8,7 +8,7 @@
 
 ## Purpose
 
-A high-risk PR (Risk Gate, [change-control.md](change-control.md)) waits for the owner. The reviewer agent reads the PR's diff against `docs/trust.md` and posts one review with a written second opinion, so the owner starts from a list of what to look at, and the record shows that a second check was made. It never approves and never blocks: the review is a COMMENT, which Risk Gate and the ruleset do not count.
+A protected-path PR (CODEOWNERS, [change-control.md](change-control.md)) waits for the owner. The reviewer agent reads the PR's diff against `docs/trust.md` and posts one review with a written second opinion, so the owner starts from a list of what to look at, and the record shows that a second check was made. It never approves and never blocks: the review is a COMMENT, which Risk Gate and the ruleset do not count.
 
 ## What it does
 

@@ -51,7 +51,8 @@ jobs:
   provenance:
     name: Owner approved the PRs
     # A push to main is the merge of pull requests the owner already approved (the ruleset
-    # requires a PR, CI Gate and Risk Gate, with no bypass). That approval is the release
+    # requires a PR, CI Gate and a code-owner review on protected paths, with no bypass).
+    # That approval is the release
     # approval (ADR-032), so this job checks it again here instead of asking a second time.
     # Every commit the push brought (a stack lands as several) must be the squash merge of
     # exactly one PR to main; for a commit whose own change is high risk, the owner's latest
