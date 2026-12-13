@@ -21,7 +21,7 @@
 
 ## Made by
 
-<!-- Agents fill this in; a person deletes it or writes "by hand". Risk Gate reads the brief line. -->
+<!-- Agents fill this in; a person deletes it or writes "by hand". -->
 
 - Brief: #<!-- the Agent brief issue, if there is one -->
 - Agent: <!-- e.g. Claude Code, cloud session, or by hand -->

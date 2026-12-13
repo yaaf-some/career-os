@@ -1,5 +1,7 @@
 # ADR-040: Scoped CODEOWNERS, informational Risk label, instant auto-merge, runtime-scoped release
 
+> Amended by ADR-041 (2026-12-13): the informational Risk label, `approved-diff.sh` and the Deploy approval re-check are removed, and the ruleset is applied and proven by workflows instead of an owner rollout order.
+
 - **Status:** accepted, 2026-12-13.
 - **Amends:** ADR-031 (two required gates), ADR-034 (approval carry-over in Risk Gate), ADR-036 (auto-merge after Risk). ADR-030 (agent App), ADR-032 (Deploy provenance) and ADR-033 (infra plan approval) stand.
 - **Scope:** a single-owner hobby repository. A larger team would keep stricter rules (required reviewers, a merge queue, stacked PRs); this ADR does not argue those away, it records that they cost more than they protect here.

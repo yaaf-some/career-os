@@ -1,7 +1,9 @@
-# Scoped owner review: only trust, auth, database schema, infra, CI/CD, and agent safety
-# rails require owner approval. All other changes (apps/web, Worker routes/domain, docs,
-# CONTEXT.md, skills/runs, dependencies) auto-merge once CI Gate passes.
-# Keep aligned 1:1 with .github/risk-paths and .claude/hooks/protected-paths.sh.
+# The one list of paths that need the owner's review (ADR-041). Everything else
+# auto-merges once CI Gate passes. GitHub enforces it (the main ruleset requires a code
+# owner's review); .github/scripts/codeowners.sh reads it for the agent hook and the
+# reviewer agent, so there is no second list to keep in step.
+# "#! name" starts a section. The "rails" section is what the agent hook asks about before
+# an edit; other entries only get a note.
 
 # How code and infra reach production
 /.github/ @yaaf-some
@@ -20,6 +22,7 @@
 /docs/trust.md @yaaf-some
 
 # Agent safety rails (instructions & lifecycle hooks — skills, runs, and CONTEXT.md are auto-mergeable)
+#! rails
 /AGENTS.md @yaaf-some
 /CLAUDE.md @yaaf-some
 /.claude/hooks/ @yaaf-some

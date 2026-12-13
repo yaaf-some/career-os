@@ -1,6 +1,6 @@
 # ADR-036: Auto-merge is always on for agent PRs, turned on by the agent App
 
-> Amended by ADR-040 (2026-12-13): Risk Gate is informational; scoped CODEOWNERS review replaces it.
+> Amended by ADR-040 and ADR-041 (2026-12-13): scoped CODEOWNERS review replaces the Risk Gate; the ruleset is code.
 
 - **Status:** accepted, 2026-12-11 (the owner: "Let the App merge", so auto-merge stays on and the owner's approval is the only step).
 - **Amends:** ADR-030 point 1 (the App's permissions) and the stacking in `agent-pr.yml`.

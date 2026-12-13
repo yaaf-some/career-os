@@ -17,5 +17,5 @@ Structure agent workflows using Interpretable Context Methodology (ICM) and prog
 - `runs/<YYYY-MM>-<slug>/` -> Persistent execution plans, checklists, and handoff notes for multi-PR initiatives
 
 ## Invariants
-- All `.agents/*` edits are `risk:high` (`.github/risk-paths`).
+- `.agents/hooks.json` and `.agents/hooks/` are agent rails (`#! rails` in `.github/CODEOWNERS`): the edit hook asks first, and the owner reviews the PR (`ADR-041`).
 - Never commit secrets, PII, or temporary scratch outputs into `.agents/runs/`.

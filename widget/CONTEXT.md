@@ -12,7 +12,7 @@ iOS home-screen and lock-screen Scriptable widget displaying the daily Today bri
 - Plain, concise copy matching `Today` briefing counts; zero PII or secrets in repository files.
 
 ## Write Scope
-- `widget/today.js` (changes are `risk:medium`).
+- `widget/today.js` (not a CODEOWNERS path: auto-merges on `CI Gate`).
 
 ## Verification Gate
 Verify against `apps/worker/src/routes/today.ts` response schema and `docs/runbooks/widget.md` checklist on device.

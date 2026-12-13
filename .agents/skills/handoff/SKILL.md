@@ -28,7 +28,7 @@ Write a high-density handoff (**hard cap: <= 500 words**) so a fresh Gemini/Anti
 ## Required Structure (6 Compact Sections, <= 500 words total)
 
 1. **Goal & Scope** — Objective (preserve exact user wording), finished slice/wave, and **Approvals**: explicitly authorized scope vs. actions still requiring fresh owner approval (commits, pushes, PR ready/merge, `infra-apply`, live Cloudflare/D1 writes, secrets/tokens, destructive ops, paid calls).
-2. **Repo State** — Root path, branch, `HEAD` short SHA, PR/stack state if known (PR `#`, base branch, `CI Gate`/`Risk Gate` status — or `UNVERIFIED`), and dirty/untracked files per touched repo (cap at 20 paths + total count if more; `PWD` only if non-git). If stopping mid-error, note the last good state.
+2. **Repo State** — Root path, branch, `HEAD` short SHA, PR/stack state if known (PR `#`, base branch, `CI Gate` status — or `UNVERIFIED`), and dirty/untracked files per touched repo (cap at 20 paths + total count if more; `PWD` only if non-git). If stopping mid-error, note the last good state.
 3. **Decisions & Dead Ends** — One line each, prefixed strictly with:
    - `Settled:` confirmed choice + 1-line rationale (append `[ref: path#section, YYYY-MM-DD]` when backed by a durable doc or verified code check).
    - `Dead end [REJECTED — do not retry]:` failed approach -> verbatim 1-line error or blocker (promote durable dead ends to `docs/adr/`, `.agents/runs/<slug>/PLAN.md`, or `docs/runbooks/<topic>.md` such as `docs/runbooks/cloud-sessions.md` if they outlive this task).

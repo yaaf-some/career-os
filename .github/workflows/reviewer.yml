@@ -1,6 +1,6 @@
 name: Reviewer agent
 
-# A written second opinion on high-risk PRs (docs/runbooks/reviewer-agent.md). Off until
+# A written second opinion on PRs that touch a CODEOWNERS path (docs/runbooks/reviewer-agent.md). Off until
 # the owner sets the repository variable REVIEWER_ENABLED to "true", the variable
 # REVIEWER_MODEL, and the secret REVIEWER_ANTHROPIC_API_KEY, because each review is a paid
 # model call.
@@ -9,19 +9,19 @@ name: Reviewer agent
 # change what runs with the API key. Nothing from the PR is checked out or run. The diff
 # is fetched through the API and sent to the model as text, and the model has no tools.
 # The only thing written back is one COMMENT review, which never counts as an approval.
-# The classifier and the trust model are read from main too.
+# The protected-path list (CODEOWNERS) and the trust model are read from main too.
 # It used pull_request_target until GitHub began blocking that trigger by default on
 # public repositories (2026-12-02): every run then ended in startup_failure. A review
-# starts once Risk has run on a PR push; workflow_dispatch asks for one on demand.
+# starts once CI has run on a PR push; workflow_dispatch asks for one on demand.
 
 on:  # zizmor: ignore[dangerous-triggers] -- reviewed above: no PR code is checked out or run
   workflow_run:
-    workflows: [Risk]
+    workflows: [CI]
     types: [completed]
   workflow_dispatch:
     inputs:
       pr:
-        description: "PR number to review now (any tier, drafts included; a paid model call)"
+        description: "PR number to review now (drafts included; a paid model call)"
         required: true
         type: number
 
@@ -35,7 +35,7 @@ concurrency:
 jobs:
   review:
     name: Reviewer agent
-    # Off unless the owner turned it on. Then: after Risk runs on a PR push (not on a
+    # Off unless the owner turned it on. Then: after CI runs on a PR push (not on a
     # review), or when the owner runs it by hand for one PR.
     if: >-
       vars.REVIEWER_ENABLED == 'true' &&
@@ -46,11 +46,11 @@ jobs:
       contents: read
       pull-requests: write  # the one COMMENT review
     steps:
-      - name: Check out main (the classifier and the trust model)
+      - name: Check out main (CODEOWNERS and the trust model)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Classify, review, post
+      - name: Match protected paths, review, post
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -65,8 +65,8 @@ jobs:
           set -euo pipefail
           summary() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
 
-          # Which PR and commit. By hand: the PR's current head, any tier, drafts too.
-          # After Risk: the commit Risk judged, if it is still the head of an open, ready
+          # Which PR and commit. By hand: the PR's current head, drafts too.
+          # After CI: the commit CI ran on, if it is still the head of an open, ready
           # PR to main (a fork PR is not listed in the run, so it is looked up by commit).
           if [ "$EVENT" = workflow_dispatch ]; then
             MANUAL=yes
@@ -89,6 +89,11 @@ jobs:
               summary "Reviewer agent: PR #$PR is not an open PR to main, so nothing was reviewed."
               exit 0
             fi
+            case "$(gh api "repos/$REPO/pulls/$PR" --jq .head.ref)" in
+              chore/ruleset-canary-*)
+                summary "Reviewer agent: PR #$PR is a Ruleset conformance canary; it is never reviewed."
+                exit 0 ;;
+            esac
             if [ "$(printf '%s' "$pr_state" | cut -f2)" = true ]; then
               summary "Reviewer agent: PR #$PR is a draft; drafts are reviewed only when run by hand."
               exit 0
@@ -103,12 +108,12 @@ jobs:
             summary "Reviewer agent: REVIEWER_MODEL or REVIEWER_ANTHROPIC_API_KEY is not set, so nothing was reviewed."
             exit 0
           fi
-          if [ ! -f .github/scripts/risk-tier.sh ] || [ ! -f .github/scripts/review-agent.sh ]; then
-            summary "Reviewer agent: the classifier is not on main yet, so nothing was reviewed."
+          if [ ! -f .github/scripts/codeowners.sh ] || [ ! -f .github/scripts/review-agent.sh ]; then
+            summary "Reviewer agent: the CODEOWNERS matcher is not on main yet, so nothing was reviewed."
             exit 0
           fi
 
-          # Every changed path, both sides of a rename (as in Risk Gate).
+          # Every changed path, both sides of a rename.
           : > "$RUNNER_TEMP/paths"
           page=1
           while :; do
@@ -119,11 +124,9 @@ jobs:
             page=$((page + 1))
             [ "$page" -gt 30 ] && break
           done
-          bash .github/scripts/risk-tier.sh < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/tier"
-          tier="$(head -n 1 "$RUNNER_TEMP/tier")"
-          tail -n +2 "$RUNNER_TEMP/tier" > "$RUNNER_TEMP/high"
-          if [ "$tier" != high ] && [ "$MANUAL" != yes ]; then
-            summary "Reviewer agent: this PR is $tier risk; reviews run on high-risk PRs only."
+          bash .github/scripts/codeowners.sh match "" .github/CODEOWNERS < "$RUNNER_TEMP/paths" > "$RUNNER_TEMP/high" || true
+          if [ ! -s "$RUNNER_TEMP/high" ] && [ "$MANUAL" != yes ]; then
+            summary "Reviewer agent: this PR touches no CODEOWNERS path; reviews run on those PRs only."
             exit 0
           fi
 
@@ -139,7 +142,7 @@ jobs:
             summary "Reviewer agent: GitHub would not return this PR's diff (it may be too large), so nothing was reviewed."
             exit 0
           fi
-          if ! bash .github/scripts/review-agent.sh request "$RUNNER_TEMP/diff" docs/trust.md .github/risk-paths "$RUNNER_TEMP/high" > "$RUNNER_TEMP/request.json" 2> "$RUNNER_TEMP/why"; then
+          if ! bash .github/scripts/review-agent.sh request "$RUNNER_TEMP/diff" docs/trust.md .github/CODEOWNERS "$RUNNER_TEMP/high" > "$RUNNER_TEMP/request.json" 2> "$RUNNER_TEMP/why"; then
             summary "Reviewer agent: nothing was reviewed ($(head -c 200 "$RUNNER_TEMP/why"))."
             exit 0
           fi

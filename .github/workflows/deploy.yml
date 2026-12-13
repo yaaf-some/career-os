@@ -48,35 +48,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+
   provenance:
-    name: Owner approved the PRs
-    # A push to main is the merge of pull requests the owner already approved (the ruleset
-    # requires a PR, CI Gate and a code-owner review on protected paths, with no bypass).
-    # That approval is the release
-    # approval (ADR-032), so this job checks it again here instead of asking a second time.
-    # Every commit the push brought (a stack lands as several) must be the squash merge of
-    # exactly one PR to main; for a commit whose own change is high risk, the owner's latest
-    # review must approve that PR's final commit, or an earlier commit with the same change
-    # (an approval carried over a rebase, a merge of main or a restack, ADR-034). Fails closed.
+    name: Came from merged PRs
+    # A push to main is the merge of pull requests that passed CI Gate and, on a protected
+    # path, the owner review (the main ruleset, no bypass; ADR-041). That review is the
+    # release approval, so this only checks that every commit the push brought is the squash
+    # merge of exactly one PR, in case a commit reached main some other way. Fails closed.
     if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
-      issues: read  # review dismissal events
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Check each merged PR and the owner's approval
+      - name: Check each commit came from a merged PR
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
           SINCE: ${{ inputs.since }}
-          OWNER_LOGIN: ${{ vars.RISK_APPROVER || github.repository_owner }}
         run: |
           set -euo pipefail
           refuse() {
@@ -97,41 +92,9 @@ jobs:
               [ "$attempt" -lt 4 ] && sleep 15
             done
             [ -n "$found" ] || refuse "${c:0:12} did not come from a merged pull request."
-            read -r pr head <<< "$found"
-
-            git diff --name-only "$c^" "$c" -- . ':(exclude)infra/' | bash .github/scripts/risk-tier.sh > "$RUNNER_TEMP/tier"
-            tier="$(head -n 1 "$RUNNER_TEMP/tier")"
-            if [ "$tier" != high ]; then
-              echo "- ${c:0:12}: PR #$pr, $tier risk." >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" > "$RUNNER_TEMP/reviews.json"
-            : > "$RUNNER_TEMP/events.json"
-            for page in 1 2 3 4 5; do
-              gh api "repos/$REPO/issues/$pr/events?per_page=100&page=$page" > "$RUNNER_TEMP/page.json"
-              cat "$RUNNER_TEMP/page.json" >> "$RUNNER_TEMP/events.json"
-              [ "$(jq length "$RUNNER_TEMP/page.json")" -eq 100 ] || break
-            done
-            # The owner's approval that still stands, including one GitHub dismissed on a
-            # push that moved the merge base (ADR-034); Risk Gate judged it the same way.
-            review="$(bash .github/scripts/approved-diff.sh approval "$OWNER_LOGIN" "$RUNNER_TEMP/events.json" < "$RUNNER_TEMP/reviews.json" || true)"
-            [ -n "$review" ] || refuse "$OWNER_LOGIN's latest review of PR #$pr does not approve it."
-            if [ "$review" = "$head" ]; then
-              echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            # An approval of an earlier commit counts if the PR's final commit made exactly
-            # the change approved, read from git: measured on main as it was just before
-            # this merge ($c^), from the merge base or from a merged PR it was built on.
-            git fetch -q --no-tags origin "$head" "$review" 2> /dev/null || refuse "Could not fetch PR #$pr's commits to compare its change."
-            landed="$(gh api "repos/$REPO/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100" \
-              --jq ".[] | select(.merged_at != null and .number != $pr) | .head.sha")"
-            # shellcheck disable=SC2086  # one argument per merged PR's final commit
-            bash .github/scripts/approved-diff.sh carries "$c^" "$review" "$head" $landed > /dev/null \
-              || refuse "$OWNER_LOGIN approved PR #$pr at ${review:0:12}, and its final commit ${head:0:12} changes it since then."
-            echo "- ${c:0:12}: PR #$pr, high risk, approved by $OWNER_LOGIN at ${review:0:12}; same change at ${head:0:12}." >> "$GITHUB_STEP_SUMMARY"
+            read -r pr _ <<< "$found"
+            echo "- ${c:0:12}: PR #$pr." >> "$GITHUB_STEP_SUMMARY"
           done
-          echo "Every commit came from an approved PR; no second approval needed (ADR-032)." >> "$GITHUB_STEP_SUMMARY"
 
   approval:
     name: Owner approval (manual release)
@@ -156,7 +119,7 @@ jobs:
           n="$(gh api "repos/$REPO/environments/production-approval" \
             --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')"
           if [ "${n:-0}" -lt 1 ]; then
-            echo "::error::production-approval has no required reviewer (docs/runbooks/change-control.md, setup step 2). Deploy refused."
+            echo "::error::production-approval has no required reviewer (docs/runbooks/change-control.md). Deploy refused."
             exit 1
           fi
           echo "Approved by a required reviewer of production-approval." >> "$GITHUB_STEP_SUMMARY"

@@ -19,7 +19,7 @@ A single-user job-search operating system running entirely on Cloudflare's Free 
 | Identity | Cloudflare Access (passkey + named service tokens) + in-Worker RS256 JWT verification |
 | Edge security | WAF rate limiting, strict no-inline CSP, HSTS, DNSSEC, `workers.dev` disabled |
 | IaC | OpenTofu (`infra/`): encrypted R2 remote state, Access, WAF, zone hardening, Email Routing |
-| CI/CD | GitHub Actions: Biome lint, path-filtered cached `CI Gate` (`pnpm`, Playwright, OpenTofu), `gitleaks`, `zizmor`, `Risk Gate`, staged `Release -> Infra -> Deploy -> Conformance` |
+| CI/CD | GitHub Actions: Biome lint, path-filtered cached `CI Gate` (`pnpm`, Playwright, OpenTofu), `gitleaks`, `zizmor`, a ruleset-conformance canary, staged `Release -> Infra -> Deploy -> Conformance` |
 | Agent Routing | ICM + 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
 
 ## Repository layout
