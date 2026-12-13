@@ -15,7 +15,8 @@
     "isolatedModules": true,
     "types": ["vite/client", "node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@worker/*": ["../worker/dist/types/*"]
     }
   },
   "include": [

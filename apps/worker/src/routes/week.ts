@@ -1,6 +1,12 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import type { AppBindings } from '../env';
-import { HttpError } from '../lib/http';
+import { HttpError, validate } from '../lib/http';
+
+const SINCE_REQUIRED = 'since: an ISO date-time is required';
+const querySchema = z.object({
+  since: z.string({ error: 'an ISO date-time is required' }).min(1, 'an ISO date-time is required'),
+});
 
 /** The longest window the recap reads: a week, with room for the client's time zone. */
 const MAX_DAYS = 9;
@@ -15,11 +21,9 @@ const DECISIONS = ['job.shortlist', 'job.skip', 'job.blacklist', 'job.restore'] 
  * cancels the decision before it; a send from the application's `applied_at`, which an undone
  * send clears. Nothing is counted that the database does not hold.
  */
-export const week = new Hono<AppBindings>().get('/week', async (c) => {
-  const raw = c.req.query('since');
-  const since = raw ? new Date(raw) : null;
-  if (!since || Number.isNaN(since.getTime()))
-    throw new HttpError(400, 'since: an ISO date-time is required', 'INVALID_REQUEST');
+export const week = new Hono<AppBindings>().get('/week', validate('query', querySchema), async (c) => {
+  const since = new Date(c.req.valid('query').since);
+  if (Number.isNaN(since.getTime())) throw new HttpError(400, SINCE_REQUIRED, 'INVALID_REQUEST');
   const now = Date.now();
   if (since.getTime() > now || now - since.getTime() > MAX_DAYS * DAY) {
     throw new HttpError(400, `since: must be within the last ${MAX_DAYS} days`, 'INVALID_REQUEST');

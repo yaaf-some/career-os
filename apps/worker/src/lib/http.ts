@@ -1,3 +1,4 @@
+import { zValidator } from '@hono/zod-validator';
 import type { Context } from 'hono';
 import type { ZodType } from 'zod';
 
@@ -31,12 +32,31 @@ export async function parseBody<T>(c: Context, schema: ZodType<T>): Promise<T> {
     throw new HttpError(400, 'body is not valid JSON', 'BAD_JSON');
   }
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0];
-    const where = first && first.path.length > 0 ? `${first.path.join('.')}: ` : '';
-    throw new HttpError(400, `${where}${first?.message ?? 'invalid request'}`, 'INVALID_REQUEST');
-  }
+  if (!parsed.success) throw invalidRequest(parsed.error);
   return parsed.data;
+}
+
+/** The 400 every bad input gets: `path: message` of the first issue, code `INVALID_REQUEST`. */
+function invalidRequest(error: {
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): HttpError {
+  const first = error.issues[0];
+  const where = first && first.path.length > 0 ? `${first.path.join('.')}: ` : '';
+  return new HttpError(400, `${where}${first?.message ?? 'invalid request'}`, 'INVALID_REQUEST');
+}
+
+/**
+ * A zod validator for a route's `query`, `param` or `header` input. Same 400 body as `parseBody`,
+ * and it types the input for the web's `hc<AppType>` client (ADR-039). JSON bodies still go
+ * through `parseBody`, which also caps their size.
+ */
+export function validate<Target extends 'query' | 'param' | 'header', Schema extends ZodType>(
+  target: Target,
+  schema: Schema,
+) {
+  return zValidator(target, schema, (result) => {
+    if (!result.success) throw invalidRequest(result.error);
+  });
 }
 
 /** A clamped integer query parameter. */

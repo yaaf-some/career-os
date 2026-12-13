@@ -21,6 +21,34 @@ import { usage } from './routes/usage';
 import { week } from './routes/week';
 import { securityHeaders } from './security';
 
+/**
+ * Everything under `/api`, built as one chain so its types accumulate. The web app imports
+ * `AppType` (as a type, from the declarations `pnpm --filter @career-os/worker types` emits)
+ * and reads each route's input and response from it with `hc<AppType>` (ADR-039).
+ */
+const apiRoutes = new Hono<AppBindings>()
+  .use('*', requireClientHeader)
+  .get('/me', (c) => c.json({ user: c.get('user') }))
+  .get('/version', (c) => c.json({ commit: c.env.GIT_SHA || 'unknown', environment: c.env.ENVIRONMENT }))
+  .route('/', jobs)
+  .route('/', intake)
+  .route('/', tracker)
+  .route('/', sources)
+  .route('/', settings)
+  .route('/', today)
+  .route('/', runs)
+  .route('/', extract)
+  .route('/', usage)
+  .route('/', week)
+  .route('/', fit)
+  .route('/', facts)
+  .route('/', tailor)
+  .route('/', cv)
+  .route('/', operator)
+  .all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
+
+export type AppType = typeof apiRoutes;
+
 export interface AppOptions {
   /** Test seam: replaces the remote Access JWKS. */
   getKey?: JWTVerifyGetKey;
@@ -83,27 +111,7 @@ export function createApp(options: AppOptions = {}) {
     }
   });
 
-  const api = new Hono<AppBindings>();
-  api.use('*', requireClientHeader);
-  api.get('/me', (c) => c.json({ user: c.get('user') }));
-  api.get('/version', (c) => c.json({ commit: c.env.GIT_SHA || 'unknown', environment: c.env.ENVIRONMENT }));
-  api.route('/', jobs);
-  api.route('/', intake);
-  api.route('/', tracker);
-  api.route('/', sources);
-  api.route('/', settings);
-  api.route('/', today);
-  api.route('/', runs);
-  api.route('/', extract);
-  api.route('/', usage);
-  api.route('/', week);
-  api.route('/', fit);
-  api.route('/', facts);
-  api.route('/', tailor);
-  api.route('/', cv);
-  api.route('/', operator);
-  api.all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
-  app.route('/api', api);
+  app.route('/api', apiRoutes);
 
   // Anything else is the SPA / static assets.
   app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw));

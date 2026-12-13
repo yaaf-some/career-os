@@ -71,6 +71,11 @@ jobs:
             web=true
             e2e=true
           fi
+          # The web typechecks against the Worker's route types (ADR-039), so a Worker source
+          # change runs the web job too (not its browser tests).
+          if has_match '^apps/worker/src/'; then
+            web=true
+          fi
           if has_match '^(apps/worker/|apps/web/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             worker=true
           fi
