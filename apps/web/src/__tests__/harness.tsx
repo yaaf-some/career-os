@@ -219,7 +219,7 @@ export async function openApp(href: string, data: Data = {}) {
   if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
   vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(data.detail?.(id) ?? detail({ id })));
   vi.spyOn(api, 'fit').mockImplementation((id) =>
-    Promise.resolve(data.fit?.(id) ?? { profileLoaded: false, fit: null, strip: [] }),
+    Promise.resolve(data.fit?.(id) ?? { profileLoaded: false, overriddenRule: null, fit: null, strip: [] }),
   );
   const sources = vi
     .spyOn(api, 'sources')

@@ -160,13 +160,16 @@ describe('row sheet', () => {
   it('says why a filtered posting was dropped, and gives it no match number', async () => {
     const dropped: JobFit = {
       profileLoaded: true,
+      overriddenRule: null,
       fit: {
         verdict: 'drop',
         score: null,
         primaryRule: 'location',
         matchedRules: [],
+        parts: [],
         gaps: [],
         flags: [],
+        engineVersion: 1,
         createdAt: '2026-12-01T00:00:00.000Z',
       },
       strip: [],
