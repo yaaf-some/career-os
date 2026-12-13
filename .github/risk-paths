@@ -1,41 +1,27 @@
-# High-risk paths (docs/runbooks/change-control.md). A change to any of them waits for the
-# owner: GitHub's ruleset asks for a code owner review, the Risk Gate check stays red until
-# the owner approves, the release asks for production-approval before Deploy, and the
-# agents' Edit/Write guard asks first. One glob per line; * also matches across '/'.
+# Critical paths requiring owner CODEOWNERS review (kept 1:1 with .github/CODEOWNERS).
+# .claude/hooks/protected-paths.sh and .github/scripts/risk-tier.sh both read this list.
+# One glob per line; * also matches across '/'.
 
-# Who gets in, and what a caller may do
+# How code and infra reach production
+.github/*
+infra/*
+apps/sts/*
+
+# Worker trust boundaries, database migrations, and bindings
 apps/worker/src/access.ts
 apps/worker/src/env.ts
 apps/worker/src/security.ts
 apps/worker/src/csrf.ts
 apps/worker/src/app.ts
-apps/sts/*
-
-# What external text is allowed to do (docs/trust.md §2)
 apps/worker/src/guard/*
-docs/trust.md
-
-# The database and the Worker's own configuration
 apps/worker/migrations/*
 apps/worker/wrangler.jsonc
+docs/trust.md
 
-# Dependencies and toolchain (supply chain)
-*package.json
-*package-lock.json
-*pnpm-lock.yaml
-pnpm-workspace.yaml
-biome.json
-
-# How code reaches production
-.github/*
-infra/*
-
-# What agents are allowed to do
-.claude/*
-.agents/*
+# Agent safety rails (skills, runs, and CONTEXT.md are intentionally excluded)
 AGENTS.md
 CLAUDE.md
-CONTEXT.md
-*/AGENTS.md
-*/CLAUDE.md
-*/CONTEXT.md
+.claude/settings.json
+.claude/hooks/*
+.agents/hooks.json
+.agents/hooks/*

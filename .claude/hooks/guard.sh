@@ -92,9 +92,10 @@ for pattern, reason in deny_rules:
 if re.search(r"\bgh\s+pr\s+merge\b", cmd):
     deny("Merge with REST (docs/runbooks/cloud-sessions.md) so the risk label can be checked.")
 
-# Auto-merge (ADR-031): GitHub merges once every required check on main is green, so it is
-# only safe while main requires both CI Gate and Risk Gate. Turning it on is refused until
-# then; turning it off is always allowed. Read the rules; when they can't be read, refuse.
+# Auto-merge (ADR-040): GitHub merges once every required check on main is green, so it is
+# only safe while main requires CI Gate and a code owner's review (CODEOWNERS covers the
+# protected paths). Turning it on is refused until then; turning it off is always allowed.
+# Read the rules; when they can't be read, refuse.
 am = re.search(r"\bgh\s+api\b" + SEG + r"repos/([\w.-]+/[\w.-]+|\$\{?REPO\}?)/pulls/([^/\s]+)/ccr/auto_merge\b", cmd)
 if am is not None and not re.search(r"(-X\s*|--method\s+)DELETE\b", cmd):
     am_repo = am.group(1)
@@ -108,7 +109,8 @@ if am is not None and not re.search(r"(-X\s*|--method\s+)DELETE\b", cmd):
         try:
             out = subprocess.run(
                 ["gh", "api", f"repos/{am_repo}/rules/branches/main", "--jq",
-                 "[.[] | select(.type == \"required_status_checks\") | .parameters.required_status_checks[].context] | join(\",\")"],
+                 "[.[] | (select(.type == \"required_status_checks\") | .parameters.required_status_checks[].context), "
+                 "(select(.type == \"pull_request\" and .parameters.require_code_owner_review == true) | \"code-owner-review\")] | join(\",\")"],
                 capture_output=True, text=True, timeout=6)
             if out.returncode == 0:
                 required = [check for check in out.stdout.strip().split(",") if check]
@@ -116,9 +118,10 @@ if am is not None and not re.search(r"(-X\s*|--method\s+)DELETE\b", cmd):
             required = None
     if required is None:
         deny("Couldn't read main's required checks, so auto-merge stays off. Merge as rule 4 says.")
-    if not {"CI Gate", "Risk Gate"} <= set(required):
-        deny("main doesn't require both CI Gate and Risk Gate yet, so auto-merge could skip the owner's "
-             "approval (ADR-031, owner steps). Merge as rule 4 says.")
+    if not {"CI Gate", "code-owner-review"} <= set(required):
+        deny("main doesn't require CI Gate and a code owner's review yet, so auto-merge could skip the owner's "
+             "approval of a protected path (ADR-040, owner step: apply .github/rulesets/main.json). "
+             "Merge as rule 4 says.")
     sys.exit(0)
 
 # Merging a PR (AGENTS.md rule 4): agents may merge risk:low and risk:medium once checks
@@ -162,7 +165,7 @@ def gh_json(args):
 
 def high_pr_state(repo, number, owner):
     """The PR's author and latest commit, the owner's latest decisive review, and the
-    latest CI Gate and Risk Gate results on that commit. None when any of it can't be read."""
+    latest CI Gate result on that commit. None when any of it can't be read."""
     fake = os.environ.get("GUARD_FAKE_PR")  # tests only
     if os.environ.get("GUARD_FAKE_LABELS") is not None:
         return json.loads(fake) if fake else None
@@ -187,9 +190,9 @@ def high_pr_state(repo, number, owner):
 
 if "risk:high" in labels:
     # An agent may merge a risk:high PR only after the owner approved the exact commit being
-    # merged and Risk Gate passed on it (AGENTS.md rule 4). The call pins that commit with
+    # merged and CI Gate passed on it (AGENTS.md rule 4). The call pins that commit with
     # -f sha=<full sha>, so GitHub refuses the merge if anything was pushed since. The hook
-    # checks what GitHub should, in case main does not require Risk Gate (ADR-031).
+    # checks what the ruleset's code-owner review should (ADR-040), as a seatbelt.
     pin = re.search(r"\bsha=([0-9a-f]{40})\b", cmd)
     if pin is None:
         deny("A risk:high merge must pin the approved commit: add -f sha=<full head sha> "
@@ -204,12 +207,11 @@ if "risk:high" in labels:
         deny("The pinned sha is not the PR's latest commit. Read the head again and check the owner approved it.")
     if pr["review"] != ["APPROVED", pr["head"]]:
         deny("The owner hasn't approved this PR's latest commit, so it isn't an agent's to merge yet.")
-    for name in ("CI Gate", "Risk Gate"):
-        if pr["checks"].get(name) != "success":
-            deny(f"{name} hasn't passed on the PR's latest commit, so the merge is refused.")
+    if pr["checks"].get("CI Gate") != "success":
+        deny("CI Gate hasn't passed on the PR's latest commit, so the merge is refused.")
     sys.exit(0)
 if not ({"risk:low", "risk:medium"} & set(labels)):
-    deny("This PR has no risk label yet. Wait for the Risk Gate check, then merge.")
+    deny("This PR has no risk label yet. Wait for the Risk run to label it, then merge.")
 sys.exit(0)
 PY
 exit 0

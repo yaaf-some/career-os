@@ -4,13 +4,13 @@ Roadmap Track 1, item 8. In a cloud session the GitHub proxy rejects GraphQL, so
 
 Set once: `REPO=yaaf-some/career-os` (the repository path, never an email).
 
-## Open a draft PR
-Push the branch, write the description to `pr.md` with Write, then have the agent App open the PR (ADR-030), so the owner can approve it if it is high risk:
+## Open a PR
+Branch off `main`, push, write the description to `pr.md` with Write, then have the agent App open the PR (ADR-030, ADR-040). It opens ready (not draft) and arms squash auto-merge, so it lands when `CI Gate` is green, and, on a CODEOWNERS path, once the owner approves:
 ```sh
 gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
   -f 'inputs[head]=branch-name' -f 'inputs[title]=…' -F 'inputs[body]=@pr.md'
 ```
-For work in several steps, open a **stack**: one small PR per step, each with `-f 'inputs[base]=<branch of the PR below>'`. The layers are plain PRs on the branch below, not a linked GitHub stack, because GitHub refuses auto-merge on a linked stack (ADR-036). Each layer is reviewed and approved on its own; when a layer below merges, its branch is deleted, GitHub moves the next layer onto `main`, the owner's approval carries over as long as the layer's change is the same (ADR-034), and the Auto-merge workflow turns auto-merge on for it. Mark each layer ready once it is done; nothing else is needed for it to land. The dispatch returns nothing; find the PR a few seconds later:
+Add `-f 'inputs[draft]=true'` only for work in progress (no auto-merge until it is marked ready). There are no stacked PRs: every PR branches off `main`; if a step needs the one before it, wait for that PR to merge, then branch again. The dispatch returns nothing; find the PR a few seconds later:
 ```sh
 gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | "\(.number) \(.user.login)"'
 ```
@@ -18,7 +18,7 @@ The author should be `career-os-agent-ys[bot]`. If no PR appears, read the Agent
 
 **Before the App exists** the run fails with "The agent App is not set up yet". Then open the PR directly and say so in its body. Write `pr.json` with Write:
 ```json
-{ "title": "…", "head": "branch-name", "base": "main", "draft": true, "body": "…" }
+{ "title": "…", "head": "branch-name", "base": "main", "draft": false, "body": "…" }
 ```
 ```sh
 gh api repos/$REPO/pulls --input pr.json --jq '.number'
@@ -37,15 +37,15 @@ Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `comp
 gh api -X PUT repos/$REPO/pulls/$N/merge -f merge_method=squash \
   -f commit_title='… (#N)' -F commit_message=@merge.txt --jq '.merged'
 ```
-A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` and `Risk Gate` are `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those three, and pin it in the call with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
+Agents rarely merge by hand now: auto-merge is armed when Agent PR opens the PR, and the Auto-merge workflow re-arms any agent PR where that failed (every 15 minutes and after each CI run, ADR-036). A hand merge is for the exception. A `risk:high` PR merges only if the agent App opened it, the owner's latest review approves its latest commit, and `CI Gate` is `success` on that commit (rule 4). Read the head (`gh api repos/$REPO/pulls/N --jq .head.sha`), check those, and pin it with `-f sha=<the full sha>`; the guard refuses a `risk:high` merge without the pin or with any of the three missing. A `risk:high` PR under the owner's account stays the owner's.
 
-Auto-merge is on for every agent PR into `main` without anyone asking: the Auto-merge workflow turns it on as the agent App after each Risk run on the PR, and sweeps every 15 minutes (which also covers a PR moved onto `main`) (ADR-036). GitHub merges it when every required check is green, which for a `risk:high` PR means after the owner approves. A session can also turn it on itself, straight away:
+A session can also turn auto-merge on itself:
 ```sh
 gh api -X PUT repos/$REPO/pulls/N/ccr/auto_merge -f merge_method=squash
 ```
-The `ccr/auto_merge` path is the Claude session proxy's stand-in for GitHub's GraphQL auto-merge, so it works only in a Claude cloud session. The guard refuses it while `main` requires only `CI Gate`, because auto-merge would then skip the owner. `-X DELETE` on the same path turns it off.
+The `ccr/auto_merge` path is the Claude session proxy's stand-in for GitHub's GraphQL auto-merge, so it works only in a Claude cloud session. The guard refuses it while `main` does not require `CI Gate` and a code owner's review. `-X DELETE` on the same path turns it off.
 
-A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`. UNVERIFIED which of these a cloud session has; if neither, open the PR as `"draft": false` when you intend to merge it in the same session.
+A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`; or re-dispatch Agent PR without `inputs[draft]`.
 
 ## Read a failed CI log
 ```sh

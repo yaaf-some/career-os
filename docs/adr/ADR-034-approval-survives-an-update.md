@@ -1,5 +1,7 @@
 # ADR-034: An approval survives an update that keeps the PR's own change
 
+> Amended by ADR-040 (2026-12-13): Risk Gate is informational; scoped CODEOWNERS review replaces it.
+
 - **Status:** accepted, 2026-12-11 (the owner's "One approval only": a PR whose change the owner approved must not need a second approval because its branch was brought up to date).
 - **Amends:** ADR-032 point 3 (how an approval carries over).
 

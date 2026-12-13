@@ -6,6 +6,9 @@ name: Release
 #    the owner's approval otherwise; ADR-033), and Deploy runs only after the apply
 #    succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
+#  - A push that touches neither runtime code (apps/, packages/, dependency files) nor
+#    infra/ (docs, .agents/, .claude/, .github/, widget/) skips Deploy and Conformance
+#    too (ADR-040).
 #  - workflow_dispatch does the full release (Infra, then Deploy).
 #  - The owner's approval of the pull request is the only approval a push release needs
 #    (ADR-032). Deploy first checks that the commit is the merge of a pull request and,
@@ -40,6 +43,7 @@ jobs:
       actions: read  # the last release that succeeded
     outputs:
       infra: ${{ steps.diff.outputs.infra }}
+      runtime: ${{ steps.diff.outputs.runtime }}
       risk: ${{ steps.risk.outputs.risk }}
       since: ${{ steps.range.outputs.since }}
     steps:
@@ -78,11 +82,22 @@ jobs:
           # A manual run is a full release; so is a push whose range cannot be read.
           if [ -z "$SINCE" ]; then
             echo "infra=true" >> "$GITHUB_OUTPUT"
+            echo "runtime=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Only files that change the plan count: not the test scripts or docs under infra/.
-          elif git diff --quiet "$SINCE" HEAD -- infra/ ':(exclude)infra/scripts' ':(exclude)infra/*.md' ':(exclude)infra/*.example'; then
+          if git diff --quiet "$SINCE" HEAD -- infra/ ':(exclude)infra/scripts' ':(exclude)infra/*.md' ':(exclude)infra/*.example'; then
             echo "infra=false" >> "$GITHUB_OUTPUT"
           else
             echo "infra=true" >> "$GITHUB_OUTPUT"
+          fi
+          # What the Worker or the web build ships: apps/, packages/ and the dependency
+          # files (a lockfile-only merge must still deploy). Docs, tests-only dirs, .agents/,
+          # .claude/ and .github/ skip Deploy and Conformance (ADR-040).
+          if git diff --quiet "$SINCE" HEAD -- apps/ packages/ package.json pnpm-lock.yaml pnpm-workspace.yaml ':(exclude)*.md'; then
+            echo "runtime=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "runtime=true" >> "$GITHUB_OUTPUT"
           fi
       - id: risk
         env:
@@ -118,8 +133,9 @@ jobs:
   deploy:
     name: Deploy
     needs: [changes, infra]
-    # Run when Infra succeeded or was skipped; never when it failed or was cancelled.
-    if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') }}
+    # Run when Infra succeeded or was skipped, never when it failed or was cancelled, and only
+    # when the release carries runtime code (apps/, packages/, dependencies) or an infra apply.
+    if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') && (needs.changes.outputs.runtime == 'true' || needs.changes.outputs.infra == 'true') }}
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read

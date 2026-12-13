@@ -74,7 +74,7 @@ expect "cat .env"                         deny  "cat .env"
 # Merging: risk label decides.
 expect "merge low"                        allow "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" "risk:low"
 expect "merge medium"                     allow "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" "bug,risk:medium"
-# risk:high: only the App's PR, approved by the owner at its latest commit, with both gates green.
+# risk:high: only the App's PR, approved by the owner at its latest commit, with CI Gate green.
 head=1111111111111111111111111111111111111111
 old=2222222222222222222222222222222222222222
 merge_high="gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash -f sha=$head"
@@ -87,14 +87,13 @@ expect "merge high, owner's own PR"       deny  "$merge_high" "risk:high" "$(sta
 expect "merge high, no approval"          deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" null success failure)"
 expect "merge high, approved older commit" deny "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$old\"]" success failure)"
 expect "merge high, changes requested"    deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"CHANGES_REQUESTED\",\"$head\"]" success failure)"
-expect "merge high, Risk Gate not green"  deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$head\"]" success "")"
 expect "merge high, CI Gate failed"       deny  "$merge_high" "risk:high" "$(state 'career-os-agent-ys[bot]' "$head" "[\"APPROVED\",\"$head\"]" failure success)"
 expect "merge high, pinned an old commit" deny  "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash -f sha=$old" "risk:high" "$approved"
 expect "merge unlabelled"                 deny  "gh api -X PUT repos/o/r/pulls/12/merge -f merge_method=squash" ""
 expect "merge with a variable number"     deny  "gh api -X PUT repos/o/r/pulls/\$N/merge -f merge_method=squash" "risk:low"
 expect "gh pr merge"                      deny  "gh pr merge 12 --squash"
 
-# Auto-merge (ADR-031): only while main requires both gates.
+# Auto-merge (ADR-040): only while main requires CI Gate and a code-owner review.
 # expect_auto <name> <allow|deny> <command> <main's required checks, comma-separated>
 expect_auto() {
   local name="$1" want="$2" cmd="$3" required="$4" out got
@@ -107,8 +106,8 @@ expect_auto() {
   fi
 }
 auto_on="gh api -X PUT repos/o/r/pulls/12/ccr/auto_merge -f merge_method=squash"
-expect_auto "auto-merge, both gates required" allow "$auto_on" "CI Gate,Risk Gate"
-expect_auto "auto-merge, only CI Gate"        deny  "$auto_on" "CI Gate"
+expect_auto "auto-merge, CI Gate and code-owner review" allow "$auto_on" "CI Gate,code-owner-review"
+expect_auto "auto-merge, no code-owner review"   deny  "$auto_on" "CI Gate"
 expect_auto "auto-merge, rules unreadable"    deny  "$auto_on" ""
 expect_auto "auto-merge off"                  allow "gh api -X DELETE repos/o/r/pulls/12/ccr/auto_merge" "CI Gate"
 

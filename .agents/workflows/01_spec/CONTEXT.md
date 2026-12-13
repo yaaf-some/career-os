@@ -10,7 +10,7 @@ Frame the change before editing code: identify touched domains, risk tier, invar
 ## Process
 1. Read only the target domain `CONTEXT.md` and referenced Level 3 docs.
 2. Confirm whether the change crosses a `risk:high` path or requires owner approval (scope, Access policy, secrets/tokens, money, or PII; `AGENTS.md` rule 5).
-3. For multi-step changes, define a stacked PR plan (`base` on the PR below) or log it under `.agents/runs/<YYYY-MM>-<slug>/`.
+3. For multi-step changes, plan independent PRs that each branch off `main` (no stacks, `ADR-040`), or log the plan under `.agents/runs/<YYYY-MM>-<slug>/`.
 
 ## Verification Gate
 Written scope covers files, acceptance criteria, and verification commands with zero unapproved `risk:high` assumptions.
