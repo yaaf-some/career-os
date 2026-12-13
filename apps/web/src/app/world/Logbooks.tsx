@@ -18,7 +18,7 @@ import {
   sunkWhen,
   type Weight,
   weightNote,
-} from './world';
+} from './scene';
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;

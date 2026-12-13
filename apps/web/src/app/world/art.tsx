@@ -1,5 +1,30 @@
 import { type CSSProperties, useId } from 'react';
-import { H, W } from './world';
+import { H, type ViewportFit, W } from './scene';
+
+export interface SvgBox {
+  viewBox: string;
+  x0: number;
+  y0: number;
+  fullW: number;
+  fullH: number;
+  bleedX: number;
+  bleedY: number;
+}
+
+/** Expanded aspect-preserving SVG viewBox and bleed bounds for full-screen edge-to-edge drawing. */
+export function svgBox(fit: ViewportFit): SvgBox {
+  const padX = 80;
+  const padY = 40;
+  return {
+    viewBox: `${-fit.bleedX} ${-fit.bleedY} ${fit.viewW} ${fit.viewH}`,
+    x0: -fit.bleedX - padX,
+    y0: -fit.bleedY - padY,
+    fullW: fit.viewW + padX * 2,
+    fullH: fit.viewH + padY * 2,
+    bleedX: fit.bleedX,
+    bleedY: fit.bleedY,
+  };
+}
 
 /**
  * The world's small pieces of scenery, shared by the places. Colours come from the world's
@@ -70,12 +95,16 @@ export function Defs({ id }: { id: string }) {
         <stop offset="0" className="c-sand" />
         <stop offset="1" className="c-sanddark" />
       </linearGradient>
-      <filter id={`${id}-soft`} x="-20%" y="-200%" width="140%" height="500%">
-        <feGaussianBlur stdDeviation="7" />
-      </filter>
-      <filter id={`${id}-blur2`} x="-50%" y="-50%" width="200%" height="200%">
-        <feGaussianBlur stdDeviation="2.5" />
-      </filter>
+      <radialGradient id={`${id}-mist`}>
+        <stop offset="0" className="c-fog" stopOpacity="0.82" />
+        <stop offset="0.55" className="c-fog" stopOpacity="0.32" />
+        <stop offset="1" className="c-fog" stopOpacity="0" />
+      </radialGradient>
+      <linearGradient id={`${id}-reflect`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" className="c-lamp" stopOpacity="0.65" />
+        <stop offset="0.45" className="c-lamp" stopOpacity="0.28" />
+        <stop offset="1" className="c-lamp" stopOpacity="0" />
+      </linearGradient>
     </defs>
   );
 }
@@ -87,7 +116,7 @@ export function FogBand({
   op,
   drift,
   dur,
-  ry = 11,
+  ry = 18,
 }: {
   id: string;
   y: number;
@@ -101,11 +130,11 @@ export function FogBand({
     <ellipse
       cx={W / 2}
       cy={y}
-      rx={rx}
-      ry={ry}
-      className="f-fog lp"
+      rx={rx * 1.15}
+      ry={ry * 1.35}
+      fill={`url(#${id}-mist)`}
+      className="lp"
       opacity={op}
-      filter={`url(#${id}-soft)`}
       style={lp('w-drift', dur, { '--x0': `${-drift}px`, '--x1': `${drift}px` })}
     />
   );
@@ -381,13 +410,26 @@ export function Stars({ pts }: { pts: number[][] }) {
   );
 }
 
-export function Snow({ n, top, span, seed = 1 }: { n: number; top: number; span: number; seed?: number }) {
+export function Snow({
+  n,
+  top,
+  span,
+  seed = 1,
+  bleedX = 0,
+}: {
+  n: number;
+  top: number;
+  span: number;
+  seed?: number;
+  bleedX?: number;
+}) {
+  const width = Math.max(370, W + bleedX * 2 - 20);
   return (
     <g>
       {Array.from({ length: n }, (_, i) => (
         <circle
           key={i}
-          cx={((i * 73 * seed + 17) % 370) + 10}
+          cx={((i * 73 * seed + 17) % width) - bleedX + 10}
           cy={top + ((i * 131 + seed * 29) % span)}
           r={0.7 + (i % 3) * 0.45}
           className="f-line lp snow"

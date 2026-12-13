@@ -12,8 +12,8 @@
 | Wave | Scope | Status | Notes |
 |---|---|---|---|
 | **Wave 1** | ICM repo structure (`apps/`, `.agents/`, `CONTEXT.md`), fat-trimming, `AGENTS.md` compaction, `ADR-037`–`039` | `pr_open` | Draft PR #371 (`platform/wave1-icm-restructure`), `CI Gate` green |
-| **Wave 2** | `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin`, path-filtered & cached CI + composite actions | `in_progress` | Stacked PR (`platform/wave2-monorepo-tooling-ci`) on Wave 1 |
-| **Wave 3** | WaterLine full-bleed iPhone viewport, `motion/react` 60/120Hz physics, 0-blur GPU rendering, continuous living-world horizon, real-motion WebKit E2E | `pending` | Stacks on Wave 2 |
+| **Wave 2** | `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin`, path-filtered & cached CI + composite actions | `pr_open` | Stacked PR #372 (`platform/wave2-monorepo-tooling-ci`), `CI Gate` green |
+| **Wave 3** | WaterLine full-bleed iPhone viewport, `motion/react` 60/120Hz physics, 0-blur GPU rendering, continuous living-world horizon, real-motion WebKit E2E | `in_progress` | Stacked on Wave 2 (`feat/wave3-waterline-ux-motion`) |
 | **Wave 4** | Hono RPC (`hc<AppType>`) + `@hono/zod-validator` + isolated `[previews]` Worker PR Previews behind Access | `pending` | Requires owner preview Access approval |
 | **Wave 5** | `apps/sts` Ephemeral OIDC STS Worker + Cloudflare Secrets Store runtime migration + `HCSEC-2026-64` PR plan hardening + deleting static GitHub secrets | `pending` | Requires owner Secrets Store & master STS bootstrap |
 
@@ -42,6 +42,6 @@ Closes the December 5, 2026 `HCSEC-2026-64` CI secret-scraping blast radius with
 - **Cloudflare Workers Previews:** Isolated `[previews]` bindings (`career-os-preview` D1 or demo mode) behind a wildcard owner-only Access app (`*-career-os.<subdomain>.workers.dev`) for instant real-iPhone PR review before merging.
 
 ### 5. WaterLine UX & GPU Performance Fixes (`docs/design/waterline-spec.md`)
-- **Full-Bleed iPhone Width:** Replace `Math.min(w/W, h/H)` letterboxing (`~0.78` shrink in Safari) with width-filling scaling (`s = w / 390`, dynamic `viewH = h / s` on portrait/phones), safe-area gradient extensions, and synced `<meta name="theme-color">`.
-- **60/120fps Interruptible Motion:** Replace overdamped `stiffness: 36` spring, hardcoded `dt = 1/60/4` 120Hz bug, dead-tail easing, and `d.last = 0` drag velocity spike with `motion/react` `LazyMotion` critically damped springs (~550–700 ms).
-- **Zero-Blur Rendering & Living-World Continuity:** Replace 13 animated `<feGaussianBlur>` fog ellipses + `blur2` reflections + `.w-diver-glow` blur with soft gradients; cull/pause non-adjacent panels; replace the 90%-opaque `.w-fog` wall with translucent atmospheric mist over a unified continuous sky/horizon/dive backdrop; add full-width + real-motion WebKit E2E coverage.
+- **Full-Bleed iPhone Width:** Replace letterboxed `Math.min(w/W, h/H)` stage scaling with `computeViewport` full-screen edge-to-edge scaling, expanded aspect-preserving `svgBox` bleed, crisp 1:1 HTML columns, safe-area padding, and synced `<meta name="theme-color">`.
+- **60/120fps Interruptible Motion:** Replace overdamped `stiffness: 36` spring, hardcoded `dt = 1/60/4` 120Hz bug, dead-tail easing, and `d.last = 0` drag velocity spike with `motion/react` `LazyMotion` (`domAnimation`) + elapsed-time critically damped springs (~500–650 ms).
+- **Zero-Blur Rendering & Living-World Continuity:** Rename `world.ts` to `scene.ts` (resolving macOS APFS case collision); replace animated `<feGaussianBlur>` fog ellipses + `blur2` reflections + `.w-diver-glow` blur with soft gradients; cull/pause non-adjacent panels via `visiblePlaces`; replace the 90%-opaque `.w-fog` wall with translucent mist (`<= 0.24`) over a continuous sea backdrop; add full-width, 393×852 PWA, and real-motion WebKit E2E coverage.

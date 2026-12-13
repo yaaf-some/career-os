@@ -1,5 +1,5 @@
-import { lp, Snow, useSvgIds } from './art';
-import { H, W, type Weight, weightNote } from './world';
+import { lp, Snow, svgBox, useSvgIds } from './art';
+import { type ViewportFit, type Weight, weightNote } from './scene';
 
 /** Where the first weight hangs, and the drop from one to the next. */
 const ROW0 = 176;
@@ -11,6 +11,7 @@ const BIG =
   'M0 0 C40 -26 120 -30 190 -6 C210 0 220 6 236 -8 L232 10 L240 26 C222 14 212 16 190 22 C120 40 40 30 0 0 Z';
 
 interface DeepProps {
+  fit: ViewportFit;
   weights: Weight[];
   total: number;
   reading: boolean;
@@ -67,25 +68,34 @@ function Hang({ w, i }: { w: Weight; i: number }) {
 }
 
 /** The Deep: openings under the Shallows, and the few requirements that hold most of them down. */
-export function Deep({ weights, total, reading, onWeight }: DeepProps) {
+export function Deep({ fit, weights, total, reading, onWeight }: DeepProps) {
   const { id, url } = useSvgIds();
+  const box = svgBox(fit);
+  const wLeft = fit.colOx + Math.round(fit.colW * 0.37);
+  const wWidth = fit.colW - Math.round(fit.colW * 0.37) - 16;
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-art" aria-hidden="true">
+      <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <defs>
           <linearGradient id={`${id}-dp`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" className="c-deep" />
             <stop offset="1" className="c-abyss" />
           </linearGradient>
         </defs>
-        <rect width={W} height={H} fill={url('dp')} />
-        <Snow n={30} top={40} span={780} seed={7} />
+        <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('dp')} />
+        <Snow n={30} top={40} span={780} seed={7} bleedX={fit.bleedX} />
         <g transform="translate(0 760)">
           <path
             d={BIG}
             className="f-ink lp"
             opacity={0.5}
-            style={lp('w-drift', 90, { '--x0': '-300px', '--x1': '460px' }, 4, true)}
+            style={lp(
+              'w-drift',
+              90,
+              { '--x0': `${box.x0 - 240}px`, '--x1': `${box.x0 + box.fullW + 120}px` },
+              4,
+              true,
+            )}
           />
         </g>
         {Array.from({ length: 14 }, (_, k) => (
@@ -108,7 +118,7 @@ export function Deep({ weights, total, reading, onWeight }: DeepProps) {
           key={w.skill}
           type="button"
           className="w-weight"
-          style={{ top: ROW0 + i * STEP + 40 }}
+          style={{ left: wLeft, width: wWidth, top: Math.round((ROW0 + i * STEP + 40) * fit.sy) }}
           onClick={() => onWeight(w)}
         >
           {/* The visible words are the button's name; the spaces keep them apart when read aloud. */}
@@ -120,7 +130,10 @@ export function Deep({ weights, total, reading, onWeight }: DeepProps) {
         </button>
       ))}
       {total > 0 && !reading && weights.length === 0 && (
-        <p className="w-deep-none">
+        <p
+          className="w-deep-none"
+          style={{ left: fit.colOx + 40, width: fit.colW - 80, top: Math.round(360 * fit.sy) }}
+        >
           Nothing found holding these down. Their postings did not show a gap your facts miss.
         </p>
       )}

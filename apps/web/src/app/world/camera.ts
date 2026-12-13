@@ -1,47 +1,12 @@
-import { COLUMN_NAMES, COLUMN_TOP, H, type Place, ROW, ROW_NAMES, STOPS, W } from './world';
+import { COLUMN_NAMES, COLUMN_TOP, H, type Place, ROW, ROW_NAMES, STOPS, W } from './scene';
 
 /**
- * The camera that sails along the row, and rises or dives at the Surface. Pure maths first, then a small
- * engine that runs one requestAnimationFrame loop and tells its listeners where it is. No
- * animation library: a cubic-bezier tween for trips and a spring for releases.
+ * The camera that sails along the row, and rises or dives at the Surface. Pure maths first, then
+ * a frame-rate-independent critically-damped spring engine that settles cleanly on both 60Hz and
+ * 120Hz ProMotion screens.
  */
 
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-
-/** CSS cubic-bezier(x1, y1, x2, y2) as a function of progress 0 to 1. */
-export function bezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
-  const cx = 3 * x1;
-  const bx = 3 * (x2 - x1) - cx;
-  const ax = 1 - cx - bx;
-  const cy = 3 * y1;
-  const by = 3 * (y2 - y1) - cy;
-  const ay = 1 - cy - by;
-  const sx = (u: number) => ((ax * u + bx) * u + cx) * u;
-  const sy = (u: number) => ((ay * u + by) * u + cy) * u;
-  const dx = (u: number) => (3 * ax * u + 2 * bx) * u + cx;
-  return (t: number) => {
-    if (t <= 0) return 0;
-    if (t >= 1) return 1;
-    let u = t;
-    for (let i = 0; i < 8; i++) {
-      const e = sx(u) - t;
-      if (Math.abs(e) < 1e-6) break;
-      const d = dx(u);
-      if (Math.abs(d) < 1e-6) break;
-      u -= e / d;
-    }
-    u = clamp(u, 0, 1);
-    return sy(u);
-  };
-}
-
-/** Trips start gently and settle slowly. */
-export const easeTravel = bezier(0.5, 0, 0.18, 1);
-
-/** Seconds a trip of this many units takes: about 1.33 s from one place to the next, 1.73 s at most. */
-export function travelSeconds(dist: number): number {
-  return Math.min(1.73, 0.93 + (Math.abs(dist) / W) * 0.4);
-}
 
 /** The place nearest the camera: off the row by more than half a screen is a place on the column, otherwise the nearest stop on the row. */
 export function nearest(x: number, y: number): Place {
@@ -58,8 +23,8 @@ export function rubber(v: number, lo: number, hi: number): number {
 }
 
 /**
- * Where a released drag settles: a little more than a quarter of a step, or a flick that would
- * carry it that far in a third of a second, is enough to go on to the next stop.
+ * Where a released drag settles: a quarter of a step, or a flick that would carry it that far in
+ * a quarter of a second, is enough to go on to the next stop.
  */
 export function releaseTarget(
   pos: number,
@@ -68,12 +33,15 @@ export function releaseTarget(
   stops: readonly number[],
   step: number,
 ): number {
-  const pull = pos + vel * 0.32 - startStop;
-  const target = Math.abs(pull) > step * 0.28 ? startStop + Math.sign(pull) * step : startStop;
+  const pull = pos + vel * 0.25 - startStop;
+  const target = Math.abs(pull) > step * 0.25 ? startStop + Math.sign(pull) * step : startStop;
   return clamp(target, Math.min(...stops), Math.max(...stops));
 }
 
-export const SPRING = { stiffness: 36, damping: 15, mass: 1, restDelta: 0.4, restSpeed: 3 };
+/** Near-critically-damped spring (zeta ~ 0.97): responsive, decisive settle (~500-650ms) without wallowing. */
+export const SPRING = { stiffness: 240, damping: 30, mass: 1, restDelta: 0.5, restSpeed: 4 };
+
+const SUB_STEP = 1 / 240;
 
 /** One step of a damped spring (semi-implicit Euler). */
 export function springStep(x: number, v: number, target: number, dt: number): { x: number; v: number } {
@@ -82,19 +50,19 @@ export function springStep(x: number, v: number, target: number, dt: number): { 
   return { x: x + nv * dt, v: nv };
 }
 
-/** How thick the fog is between places on the row: none at a stop, thickest halfway. None off the row. */
-export function fogAt(x: number, y: number): number {
+/** Subtle atmospheric mist between places on the row (peaking at <= 0.24 so scenery stays visible). */
+export function mistAt(x: number, y: number): number {
   if (Math.abs(y) > 3) return 0;
   const d = Math.min(...ROW.map((r) => Math.abs(x - r)));
-  return clamp(d / (W * 0.42), 0, 1) ** 1.25;
+  return clamp(d / (W * 0.42), 0, 1) ** 1.35 * 0.24;
 }
 
-/** The dark that deepens halfway down the dive and lifts at the Shallows. */
+/** Gentle water darkening that deepens mid-dive without hiding scene details. */
 export function diveTint(x: number, y: number): number {
-  return Math.abs(x - 2 * W) > 4 ? 0 : Math.sin(Math.PI * clamp(y / H, 0, 1)) * 0.7;
+  return Math.abs(x - 2 * W) > 4 ? 0 : Math.sin(Math.PI * clamp(y / H, 0, 1)) * 0.28;
 }
 
-/** Where your boat sits in the fog: it crosses the screen once per leg. */
+/** Where your boat silhouette sits in the mist overlay: it crosses the screen once per leg. */
 export function fogBoatX(x: number): number {
   const f = (((x % W) + W) % W) / W;
   return 80 + f * 150;
@@ -105,12 +73,15 @@ export interface CamState {
   y: number;
   /** +1 sailing right, -1 sailing left. */
   dir: number;
+  vx: number;
+  vy: number;
+  target: Place | null;
 }
 
-type Leg = { axis: 'x' | 'y'; to: number; from: number; start: number; dur: number };
+type Leg = { axis: 'x' | 'y'; to: number };
 type Motion =
   | { kind: 'legs'; legs: Leg[]; done: () => void }
-  | { kind: 'spring'; axis: 'x' | 'y'; v: number; target: number }
+  | { kind: 'spring'; axis: 'x' | 'y'; target: number }
   | null;
 
 export interface Clock {
@@ -126,40 +97,56 @@ const browserClock: Clock = {
 };
 
 /**
- * The camera. `go` sails to a place (back to the surface first when it has to cross the row from the column),
- * `drag` moves it under the finger, `release` lets a spring settle it, `stop` holds it where
- * it is. With `reduce` set, every trip is an instant jump.
+ * The camera. `go` glides with critically-damped springs (returning to the surface first when
+ * crossing the row from the column), `drag` moves 1:1 under the finger, `release` lets momentum
+ * carry onto the chosen stop, and `stop` halts immediately when touched.
  */
 export function createCamera(start: Place, opts: { reduce: () => boolean; clock?: Clock }) {
   const clock = opts.clock ?? browserClock;
-  const s: CamState = { x: STOPS[start].x, y: STOPS[start].y, dir: 1 };
+  const s: CamState = { x: STOPS[start].x, y: STOPS[start].y, dir: 1, vx: 0, vy: 0, target: null };
   const listeners = new Set<(s: CamState) => void>();
   let motion: Motion = null;
   let raf = 0;
+  let prevT = 0;
 
   const emit = () => {
     for (const f of listeners) f(s);
   };
-  const set = (axis: 'x' | 'y', v: number) => {
+  const setPos = (axis: 'x' | 'y', v: number, vel: number) => {
     if (axis === 'x') {
       if (Math.abs(v - s.x) > 0.01) s.dir = v > s.x ? 1 : -1;
       s.x = v;
-    } else s.y = v;
+      s.vx = vel;
+    } else {
+      s.y = v;
+      s.vy = vel;
+    }
+  };
+  const getPos = (axis: 'x' | 'y') => (axis === 'x' ? s.x : s.y);
+  const getVel = (axis: 'x' | 'y') => (axis === 'x' ? s.vx : s.vy);
+  const atRest = (axis: 'x' | 'y', to: number) =>
+    Math.abs(to - getPos(axis)) < SPRING.restDelta && Math.abs(getVel(axis)) < SPRING.restSpeed;
+
+  /** Drops any legs already at rest on their target; returns false if nothing remains. */
+  const dropCompleted = (legs: Leg[]): boolean => {
+    while (legs.length && atRest(legs[0].axis, legs[0].to)) {
+      const done = legs.shift();
+      if (done) setPos(done.axis, done.to, 0);
+    }
+    return legs.length > 0;
   };
 
-  /** Starts the first leg that has somewhere to go, dropping the rest. False when none is left. */
-  const begin = (legs: Leg[], t: number): boolean => {
-    while (legs.length) {
-      const leg = legs[0];
-      leg.from = leg.axis === 'x' ? s.x : s.y;
-      if (Math.abs(leg.to - leg.from) >= 1) {
-        leg.start = t;
-        leg.dur = travelSeconds(leg.to - leg.from);
-        return true;
-      }
-      set(leg.axis, leg.to);
-      legs.shift();
+  const stepSpring = (axis: 'x' | 'y', to: number, dt: number): boolean => {
+    let x = getPos(axis);
+    let v = getVel(axis);
+    const steps = Math.max(1, Math.ceil(dt / SUB_STEP));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) ({ x, v } = springStep(x, v, to, h));
+    if (Math.abs(v) < SPRING.restSpeed && Math.abs(x - to) < SPRING.restDelta) {
+      setPos(axis, to, 0);
+      return true;
     }
+    setPos(axis, x, v);
     return false;
   };
 
@@ -167,43 +154,43 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
     raf = 0;
     const m = motion;
     if (!m) return;
+    const dt = clamp((t - prevT) / 1000, 0, 0.05);
+    prevT = t;
+
     if (m.kind === 'legs') {
       const leg = m.legs[0];
-      const p = clamp((t - leg.start) / (leg.dur * 1000), 0, 1);
-      set(leg.axis, leg.from + (leg.to - leg.from) * easeTravel(p));
-      if (p >= 1) {
+      if (dt > 0 && stepSpring(leg.axis, leg.to, dt)) {
         m.legs.shift();
-        if (!begin(m.legs, t)) {
+        if (!dropCompleted(m.legs)) {
           motion = null;
+          s.target = null;
           emit();
           m.done();
           return;
         }
       }
-    } else {
-      let x = m.axis === 'x' ? s.x : s.y;
-      let v = m.v;
-      // Fixed small steps keep the spring stable on a slow frame.
-      const steps = 4;
-      for (let i = 0; i < steps; i++) ({ x, v } = springStep(x, v, m.target, 1 / 60 / steps));
-      m.v = v;
-      if (Math.abs(v) < SPRING.restSpeed && Math.abs(x - m.target) < SPRING.restDelta) {
-        x = m.target;
-        motion = null;
-      }
-      set(m.axis, x);
+    } else if (dt > 0 && stepSpring(m.axis, m.target, dt)) {
+      motion = null;
+      s.target = null;
     }
+
     emit();
     if (motion) raf = clock.frame(tick);
   };
 
   const run = () => {
+    prevT = clock.now();
     if (!raf) raf = clock.frame(tick);
   };
 
-  const stop = () => {
+  const stop = (keepVelocity = false) => {
     if (motion?.kind === 'legs') motion.done();
     motion = null;
+    s.target = null;
+    if (!keepVelocity) {
+      s.vx = 0;
+      s.vy = 0;
+    }
     if (raf) clock.cancel(raf);
     raf = 0;
   };
@@ -215,55 +202,66 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
       f(s);
       return () => void listeners.delete(f);
     },
-    stop,
+    stop: () => stop(false),
     /** Jump straight to a place, as reduced motion does. */
     jump(to: Place) {
-      stop();
+      stop(false);
       s.x = STOPS[to].x;
       s.y = STOPS[to].y;
       emit();
     },
     go(to: Place): Promise<void> {
-      stop();
+      stop(true);
       const T = STOPS[to];
       if (opts.reduce()) {
         s.x = T.x;
         s.y = T.y;
+        s.vx = 0;
+        s.vy = 0;
+        s.target = null;
         emit();
         return Promise.resolve();
       }
-      const leg = (axis: 'x' | 'y', to: number): Leg => ({ axis, to, from: 0, start: 0, dur: 0 });
       const legs: Leg[] = [];
-      // Crossing the row while up in the sky or dived: come back to the surface first.
-      if (Math.abs(s.x - T.x) > 1 && Math.abs(s.y) > 1) legs.push(leg('y', 0));
-      legs.push(leg('x', T.x), leg('y', T.y));
+      // Crossing the row while up in the sky or dived: return to the surface first.
+      if (Math.abs(s.x - T.x) > 1 && Math.abs(s.y) > 1) {
+        legs.push({ axis: 'y', to: 0 });
+      } else if (Math.abs(s.x - T.x) <= 1) {
+        // Already aligned on the column: settle residual x momentum cleanly before vertical motion.
+        s.vx = 0;
+      }
+      legs.push({ axis: 'x', to: T.x }, { axis: 'y', to: T.y });
       return new Promise<void>((res) => {
-        if (!begin(legs, clock.now())) {
+        if (!dropCompleted(legs)) {
+          s.target = null;
           emit();
           res();
           return;
         }
+        s.target = to;
         motion = { kind: 'legs', legs, done: res };
         run();
       });
     },
     drag(axis: 'x' | 'y', v: number) {
-      stop();
-      set(axis, v);
+      stop(false);
+      setPos(axis, v, 0);
       emit();
     },
     release(axis: 'x' | 'y', vel: number, target: number) {
-      stop();
+      stop(false);
       if (opts.reduce()) {
-        set(axis, target);
+        setPos(axis, target, 0);
         emit();
         return;
       }
-      motion = { kind: 'spring', axis, v: vel, target };
+      setPos(axis, getPos(axis), vel);
+      s.target = nearest(axis === 'x' ? target : s.x, axis === 'y' ? target : s.y);
+      motion = { kind: 'spring', axis, target };
       run();
     },
     dispose() {
-      stop();
+      stop(false);
       listeners.clear();
     },
   };

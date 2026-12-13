@@ -11,8 +11,9 @@ interface SheetProps {
   kicker?: string;
 }
 
-/** Past this many pixels of downward drag on the grabber, the sheet closes. */
+/** Past this many pixels of downward drag on the grabber, or a brisk flick downward, the sheet closes. */
 const DISMISS_DRAG = 90;
+const DISMISS_VEL = 480;
 
 /** How long the closing slide runs (the CSS `--sheet-time`); the content stays until it ends. */
 const CLOSE_MS = 380;
@@ -26,7 +27,7 @@ const CLOSE_MS = 380;
 export function Sheet({ open, onClose, title, children, variant, kicker }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const drag = useRef<number | null>(null);
+  const drag = useRef<{ y0: number; lastY: number; lastT: number; vy: number } | null>(null);
   const titleId = useId();
   // On close the dialog slides away: keep the last content in it until the slide ends,
   // or the body would vanish first and the sheet would collapse instead of sliding.
@@ -76,21 +77,33 @@ export function Sheet({ open, onClose, title, children, variant, kicker }: Sheet
 
   const startDrag = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button') || !dialog.current) return;
-    drag.current = e.clientY;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { y0: e.clientY, lastY: e.clientY, lastT: e.timeStamp, vy: 0 };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events in tests may not map to an active pointer.
+    }
     dialog.current.style.transition = 'none';
   };
   const moveDrag = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current === null || !dialog.current) return;
-    dialog.current.style.transform = `translateY(${Math.max(0, e.clientY - drag.current)}px)`;
+    const d = drag.current;
+    if (!d || !dialog.current) return;
+    const dt = Math.max(1, e.timeStamp - d.lastT);
+    const instantV = ((e.clientY - d.lastY) / dt) * 1000;
+    d.vy = 0.7 * instantV + 0.3 * d.vy;
+    d.lastY = e.clientY;
+    d.lastT = e.timeStamp;
+    dialog.current.style.transform = `translateY(${Math.max(0, e.clientY - d.y0)}px)`;
   };
   const endDrag = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current === null || !dialog.current) return;
-    const distance = e.clientY - drag.current;
+    const d = drag.current;
+    if (!d || !dialog.current) return;
+    const distance = e.clientY - d.y0;
+    const velocity = d.vy;
     drag.current = null;
     dialog.current.style.transition = '';
     dialog.current.style.transform = '';
-    if (distance > DISMISS_DRAG) onClose();
+    if (distance > DISMISS_DRAG || (distance > 32 && velocity > DISMISS_VEL)) onClose();
   };
 
   return (

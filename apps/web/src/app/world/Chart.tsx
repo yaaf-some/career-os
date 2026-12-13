@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
 import { Sheet } from '../Sheet';
-import type { Light, Place } from './world';
+import type { Light, Place } from './scene';
 
 /** The nine places, on a cross: the row you sail along, and the column you dive down. */
 const CELLS: { name: string; col: number; row: number; place?: Place }[] = [

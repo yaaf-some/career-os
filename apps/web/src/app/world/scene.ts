@@ -13,15 +13,69 @@ import type {
  * The world's geometry and what lives in it, worked out from the API's own data.
  * Everything here is pure so it can be tested; nothing is shown that the API did not return.
  *
- * The world is one stage of 390 by 844 units per place, scaled to the screen. The Port,
- * the Shore, the Surface, Out at sea and the Horizon sit in a row; the Sky sits over the Surface
- * and the Shallows, the Deep and the Seabed under it.
+ * Logical stage coordinates use a 390 by 844 design basis mapped edge-to-edge onto any
+ * screen via `computeViewport`. The Port, the Shore, the Surface, Out at sea and the Horizon
+ * sit in a row; the Sky sits over the Surface and the Shallows, the Deep and the Seabed under it.
  */
 export const W = 390;
 export const H = 844;
 export const CARD_W = 162;
 export const LINE_X = 196;
 export const WATER = 384;
+
+export interface ViewportFit {
+  /** Physical viewport width and height (full-bleed stage). */
+  stageW: number;
+  stageH: number;
+  /** Aspect-preserving scale for SVG artwork so circles never distort. */
+  artScale: number;
+  /** SVG viewBox dimensions and centered horizontal/vertical bleed around the 390x844 core. */
+  viewW: number;
+  viewH: number;
+  bleedX: number;
+  bleedY: number;
+  /** Offset of the 390x844 core art inside the full-bleed stage, in CSS pixels. */
+  artOx: number;
+  artOy: number;
+  /** Crisp 1:1 native-pixel HTML content column (full phone width, capped at 440px on wide screens). */
+  colW: number;
+  colOx: number;
+  colS: number;
+  /** Vertical proportion relative to the 844px design height. */
+  sy: number;
+}
+
+/** Maps a physical viewport onto a full-bleed stage with aspect-preserving SVG bleed and 1:1 HTML columns. */
+export function computeViewport(w: number, h: number): ViewportFit {
+  const stageW = Number.isFinite(w) ? Math.max(1, w) : W;
+  const stageH = Number.isFinite(h) ? Math.max(1, h) : H;
+  const artScale = Math.min(stageW / W, stageH / H);
+  const viewW = stageW / artScale;
+  const viewH = stageH / artScale;
+  const bleedX = (viewW - W) / 2;
+  const bleedY = (viewH - H) / 2;
+  const colW = Math.min(stageW, 440);
+  return {
+    stageW,
+    stageH,
+    artScale,
+    viewW,
+    viewH,
+    bleedX,
+    bleedY,
+    artOx: bleedX * artScale,
+    artOy: bleedY * artScale,
+    colW,
+    colOx: (stageW - colW) / 2,
+    colS: colW / W,
+    sy: stageH / H,
+  };
+}
+
+export const svgToPxX = (fit: ViewportFit, svgX: number): number => fit.artOx + svgX * fit.artScale;
+export const svgToPxY = (fit: ViewportFit, svgY: number): number => fit.artOy + svgY * fit.artScale;
+export const pxToSvgX = (fit: ViewportFit, px: number): number => (px - fit.artOx) / fit.artScale;
+export const pxToSvgY = (fit: ViewportFit, py: number): number => (py - fit.artOy) / fit.artScale;
 
 /** A job at or over this match floats at the Surface; under it, down to SHALLOW, it waits in the Shallows. */
 export const LINE = 65;
@@ -60,7 +114,79 @@ export const PLACE_NAMES: Record<Place, string> = {
   seabed: 'Seabed',
 };
 
+function directNeighbors(p: Place): Place[] {
+  switch (p) {
+    case 'sky':
+      return ['surface'];
+    case 'port':
+      return ['shore'];
+    case 'shore':
+      return ['port', 'surface'];
+    case 'surface':
+      return ['shore', 'sea', 'sky', 'shallows'];
+    case 'sea':
+      return ['surface', 'horizon'];
+    case 'horizon':
+      return ['sea'];
+    case 'shallows':
+      return ['surface', 'deep'];
+    case 'deep':
+      return ['shallows', 'seabed'];
+    case 'seabed':
+      return ['deep'];
+  }
+}
+
+function addLineSegment(set: Set<Place>, line: readonly Place[], a: Place, b: Place) {
+  const ia = line.indexOf(a);
+  const ib = line.indexOf(b);
+  if (ia < 0 || ib < 0) return;
+  const lo = Math.min(ia, ib);
+  const hi = Math.max(ia, ib);
+  for (let i = lo; i <= hi; i++) set.add(line[i]);
+}
+
+/**
+ * Returns the active place, its direct orthogonal neighbors, and (during an active jump) every
+ * place along the travel route plus the destination's neighbors so offscreen panels can pause safely.
+ */
+export function visiblePlaces(here: Place, target?: Place | null): Set<Place> {
+  const visible = new Set<Place>([here, ...directNeighbors(here)]);
+  if (!target || target === here) return visible;
+  for (const n of directNeighbors(target)) visible.add(n);
+  visible.add(target);
+  const hereOnRow = ROW_NAMES.includes(here);
+  const targetOnRow = ROW_NAMES.includes(target);
+  const hereOnCol = COLUMN_NAMES.includes(here);
+  const targetOnCol = COLUMN_NAMES.includes(target);
+  if (hereOnRow && targetOnRow) {
+    addLineSegment(visible, ROW_NAMES, here, target);
+  } else if (hereOnCol && targetOnCol) {
+    addLineSegment(visible, COLUMN_NAMES, here, target);
+  } else {
+    // Switching between row and column returns via the Surface first, matching camera.go().
+    addLineSegment(visible, hereOnRow ? ROW_NAMES : COLUMN_NAMES, here, 'surface');
+    addLineSegment(visible, targetOnRow ? ROW_NAMES : COLUMN_NAMES, 'surface', target);
+  }
+  return visible;
+}
+
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
+
+const THEME_COLORS: Record<Time, { sky: string; deep: string; abyss: string }> = {
+  day: { sky: '#cfe0db', deep: '#123c44', abyss: '#06232b' },
+  dawn: { sky: '#d3cedb', deep: '#143a46', abyss: '#06212b' },
+  dusk: { sky: '#b9b3a5', deep: '#0e3037', abyss: '#051d23' },
+  night: { sky: '#0b2026', deep: '#03131a', abyss: '#020b0e' },
+};
+
+/** Exact top-edge palette colour for browser chrome (`<meta name="theme-color">`) at `(time, place)`. */
+export function themeColorFor(time: Time, place: Place): string {
+  const palette = THEME_COLORS[time];
+  if (place === 'seabed') return palette.abyss;
+  if (place === 'shallows' || place === 'deep') return palette.deep;
+  return palette.sky;
+}
 export type Light = 'auto' | Time;
 export const LIGHT_KEY = 'career-os-world-light';
 
@@ -98,17 +224,17 @@ export interface Slot {
 }
 /** Where the floats hang off your line at the Surface. */
 export const SLOTS: Slot[] = [
-  { x: 16, y: 430, side: 'L' },
-  { x: 212, y: 488, side: 'R' },
-  { x: 16, y: 566, side: 'L' },
-  { x: 212, y: 624, side: 'R' },
+  { x: 16, y: 408, side: 'L' },
+  { x: 212, y: 456, side: 'R' },
+  { x: 16, y: 548, side: 'L' },
+  { x: 212, y: 596, side: 'R' },
 ];
 /** Where the jobs just under your line hang in the Shallows. */
 export const NEAR_SLOTS: Slot[] = [
-  { x: 16, y: 300, side: 'L' },
-  { x: 212, y: 372, side: 'R' },
-  { x: 16, y: 482, side: 'L' },
-  { x: 212, y: 554, side: 'R' },
+  { x: 16, y: 216, side: 'L' },
+  { x: 212, y: 286, side: 'R' },
+  { x: 16, y: 436, side: 'L' },
+  { x: 212, y: 506, side: 'R' },
 ];
 
 const open = (j: Job) =>
@@ -299,7 +425,7 @@ export const SEA_SLOTS = [
   { x: 80, y: 712, s: 1.15, tx: 124, ty: 690 },
   { x: 168, y: 566, s: 0.82, tx: 200, ty: 546 },
   { x: 268, y: 430, s: 0.62, tx: 120, ty: 404 },
-  { x: 342, y: 322, s: 0.36, tx: 238, ty: 330 },
+  { x: 342, y: 322, s: 0.36, tx: 238, ty: 322 },
 ];
 
 /** After this many quiet days a bottle reaches the Horizon, unless you chose to keep waiting. */

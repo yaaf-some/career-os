@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { type Application, api, WRITE_KEYS } from '@/api/api';
-import { Cloud, Defs, FloatingBottle, FogBand, lp, Stars, useSvgIds } from './art';
-import { type Drift, W, waitUntil } from './world';
+import { Cloud, Defs, FloatingBottle, FogBand, lp, Stars, svgBox, useSvgIds } from './art';
+import { type Drift, svgToPxX, type ViewportFit, W, waitUntil } from './scene';
 
 const HZ = 480;
 
@@ -12,6 +12,7 @@ const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 interface HorizonProps {
+  fit: ViewportFit;
   edge: Drift | null;
 }
 
@@ -21,7 +22,7 @@ type Last = { app: Application; kind: 'wait' | 'go'; until: string };
  * The question at the edge: keep waiting two more weeks (a follow-up date that sends it back
  * out to sea until then) or let it go (closed). Either one can be undone here.
  */
-function EdgeCard({ edge }: { edge: Drift | null }) {
+function EdgeCard({ fit, edge }: { fit: ViewportFit; edge: Drift | null }) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,11 +72,14 @@ function EdgeCard({ edge }: { edge: Drift | null }) {
   return (
     <>
       {app && !last && (
-        <p className="w-below" style={{ top: 760 }}>
+        <p className="w-below" style={{ top: Math.round(742 * fit.sy) }}>
           Letting one go marks it closed. You can undo it here.
         </p>
       )}
-      <div className="w-edge">
+      <div
+        className="w-edge"
+        style={{ left: fit.colOx + 16, width: fit.colW - 32, top: Math.round(528 * fit.sy) }}
+      >
         {last && (
           <div className="w-edge-done">
             <p role="status">
@@ -116,13 +120,15 @@ function EdgeCard({ edge }: { edge: Drift | null }) {
 }
 
 /** The Horizon: where bottles quiet for four weeks end up, one question at a time. */
-export function Horizon({ edge }: HorizonProps) {
+export function Horizon({ fit, edge }: HorizonProps) {
   const { id, url } = useSvgIds();
+  const box = svgBox(fit);
+  const bottomY = box.y0 + box.fullH;
   return (
     <>
-      <svg viewBox={`0 0 ${W} 844`} className="w-art" aria-hidden="true">
+      <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect width={W} height={HZ + 2} fill={url('sky')} />
+        <rect x={box.x0} y={box.y0} width={box.fullW} height={HZ + 2 - box.y0} fill={url('sky')} />
 
         <g data-par="0.45" data-px={4 * W}>
           <Stars
@@ -162,8 +168,8 @@ export function Horizon({ edge }: HorizonProps) {
 
         <FogBand id={id} y={HZ - 8} rx={300} op={0.6} drift={22} dur={40} ry={16} />
         <FogBand id={id} y={HZ - 30} rx={260} op={0.3} drift={-18} dur={48} ry={14} />
-        <rect y={HZ} width={W} height={844 - HZ} fill={url('water')} />
-        <rect y={HZ - 1} width={W} height={2} className="f-skylow" opacity={0.6} />
+        <rect x={box.x0} y={HZ} width={box.fullW} height={bottomY - HZ} fill={url('water')} />
+        <rect x={box.x0} y={HZ - 1} width={box.fullW} height={2} className="f-skylow" opacity={0.6} />
         {/* The sun's or the moon's path on the water. */}
         {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
           <rect
@@ -203,11 +209,18 @@ export function Horizon({ edge }: HorizonProps) {
       </svg>
 
       {edge && (
-        <p className="w-edge-tag" aria-hidden="true">
+        <p
+          className="w-edge-tag"
+          style={{
+            left: Math.max(fit.colOx + 16, Math.round(svgToPxX(fit, 56))),
+            top: Math.round(496 * fit.sy),
+          }}
+          aria-hidden="true"
+        >
           {edge.app.company}
         </p>
       )}
-      <EdgeCard edge={edge} />
+      <EdgeCard fit={fit} edge={edge} />
     </>
   );
 }

@@ -4,14 +4,14 @@ import {
   type Clock,
   createCamera,
   diveTint,
-  easeTravel,
-  fogAt,
+  mistAt,
   nearest,
   releaseTarget,
   rubber,
-  travelSeconds,
+  SPRING,
+  springStep,
 } from '../app/world/camera';
-import { H, W } from '../app/world/world';
+import { H, W } from '../app/world/scene';
 
 /** A clock the test moves by hand: each step runs the one frame waiting, as the browser would. */
 function fakeClock() {
@@ -34,24 +34,23 @@ function fakeClock() {
     waiting = null;
     f?.(now);
   };
-  /** Runs frames 16 ms apart until nothing is waiting, or a minute has passed. */
-  const settle = () => {
-    for (let i = 0; i < 3750 && waiting; i++) step(16);
+  /** Runs frames stepMs apart until nothing is waiting (or 10 s), returning total ms. */
+  const settle = (stepMs = 16) => {
+    const start = now;
+    for (let i = 0; i < 625 && waiting; i++) step(stepMs);
+    return now - start;
   };
   return { clock, step, settle, pending: () => waiting !== null };
 }
 
 describe('camera helpers', () => {
-  it('takes about 1.33 s from one place to the next and never more than 1.73 s', () => {
-    expect(travelSeconds(W)).toBeCloseTo(1.33, 2);
-    expect(travelSeconds(-W)).toBeCloseTo(1.33, 2);
-    expect(travelSeconds(10 * W)).toBe(1.73);
-  });
-
-  it('eases from rest to rest', () => {
-    expect(easeTravel(0)).toBeCloseTo(0, 3);
-    expect(easeTravel(1)).toBeCloseTo(1, 3);
-    expect(easeTravel(0.5)).toBeGreaterThan(0.5);
+  it('configures near-critically-damped spring constants and steps toward target', () => {
+    const dampingRatio = SPRING.damping / (2 * Math.sqrt(SPRING.stiffness * SPRING.mass));
+    expect(dampingRatio).toBeGreaterThan(0.9);
+    expect(dampingRatio).toBeLessThan(1.05);
+    const next = springStep(2 * W, 0, W, 1 / 240);
+    expect(next.x).toBeLessThan(2 * W);
+    expect(next.v).toBeLessThan(0);
   });
 
   it('names the nearest place', () => {
@@ -88,40 +87,66 @@ describe('camera helpers', () => {
     expect(releaseTarget(2 * W + 200, 0, 2 * W, stops, W)).toBe(2 * W);
   });
 
-  it('keeps the fog to the crossings and the dark to the dive', () => {
-    expect(fogAt(W, 0)).toBe(0);
-    expect(fogAt(W * 1.5, 0)).toBeGreaterThan(0.5);
-    expect(fogAt(W * 1.5, 40)).toBe(0);
+  it('keeps crossing mist subtle (<= 0.24) and the dive tint light (<= 0.28)', () => {
+    expect(mistAt(W, 0)).toBe(0);
+    expect(mistAt(W * 1.5, 0)).toBeGreaterThan(0.15);
+    expect(mistAt(W * 1.5, 0)).toBeLessThanOrEqual(0.24);
+    expect(mistAt(W * 1.5, 40)).toBe(0);
     expect(diveTint(2 * W, 0)).toBe(0);
-    expect(diveTint(2 * W, H / 2)).toBeCloseTo(0.7, 2);
+    expect(diveTint(2 * W, H / 2)).toBeCloseTo(0.28, 2);
     expect(diveTint(W, H / 2)).toBe(0);
   });
 });
 
 describe('createCamera', () => {
-  it('sails to the next place in about 1.33 s and tells listeners as it goes', async () => {
+  it('glides to an adjacent place via critically-damped spring (~450-750 ms) and notifies listeners', async () => {
     const c = fakeClock();
     const cam = createCamera('surface', { reduce: () => false, clock: c.clock });
     const seen: CamState[] = [];
     cam.subscribe((s) => seen.push({ ...s }));
     const arrived = cam.go('shore');
-    c.step(665);
-    const half = cam.get().x;
-    expect(half).toBeLessThan(2 * W);
-    expect(half).toBeGreaterThan(W);
-    c.step(700);
-    expect(cam.get().x).toBe(W);
+    c.step(120);
+    const mid = cam.get();
+    expect(mid.x).toBeLessThan(2 * W);
+    expect(mid.x).toBeGreaterThan(W);
+    expect(mid.target).toBe('shore');
+    const elapsed = 120 + c.settle();
+    expect(elapsed).toBeGreaterThanOrEqual(400);
+    expect(elapsed).toBeLessThanOrEqual(750);
+    expect(cam.get()).toMatchObject({ x: W, y: 0, dir: -1, target: null, vx: 0, vy: 0 });
     expect(c.pending()).toBe(false);
     await arrived;
-    expect(cam.get().dir).toBe(-1);
     expect(seen.length).toBeGreaterThan(2);
+  });
+
+  it('follows the same physical trajectory at 60Hz and 120Hz', async () => {
+    const c60 = fakeClock();
+    const c120 = fakeClock();
+    const cam60 = createCamera('surface', { reduce: () => false, clock: c60.clock });
+    const cam120 = createCamera('surface', { reduce: () => false, clock: c120.clock });
+    const done60 = cam60.go('shore');
+    const done120 = cam120.go('shore');
+
+    for (let i = 0; i < 15; i++) c60.step(1000 / 60);
+    for (let i = 0; i < 30; i++) c120.step(1000 / 120);
+    expect(Math.abs(cam60.get().x - cam120.get().x)).toBeLessThan(2);
+
+    for (let i = 0; i < 15; i++) c60.step(1000 / 60);
+    for (let i = 0; i < 30; i++) c120.step(1000 / 120);
+    expect(Math.abs(cam60.get().x - cam120.get().x)).toBeLessThan(1.5);
+
+    c60.settle(1000 / 60);
+    c120.settle(1000 / 120);
+    await Promise.all([done60, done120]);
+    expect(cam60.get().x).toBe(W);
+    expect(cam120.get().x).toBe(W);
   });
 
   it('jumps straight there under reduced motion', async () => {
     const c = fakeClock();
     const cam = createCamera('surface', { reduce: () => true, clock: c.clock });
     await cam.go('port');
-    expect(cam.get()).toMatchObject({ x: 0, y: 0 });
+    expect(cam.get()).toMatchObject({ x: 0, y: 0, target: null });
     expect(c.pending()).toBe(false);
   });
 

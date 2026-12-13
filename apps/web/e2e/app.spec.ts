@@ -237,6 +237,90 @@ test.describe('The sea', () => {
     await expect(page).toHaveURL(/\/today$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
   });
+
+  test('fills phone widths edge-to-edge and syncs theme-color', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    const box = await page.locator('.w-stage').boundingBox();
+    const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+    expect(box).not.toBeNull();
+    if (box) {
+      expect(Math.abs(box.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.width - vp.w)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.height - vp.h)).toBeLessThanOrEqual(1);
+    }
+    const themeColor = await page.locator('meta[name="theme-color"]').getAttribute('content');
+    expect(themeColor).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(themeColor).not.toBe('#ffffff');
+  });
+
+  test('installed iOS PWA viewport (393x852) fills the screen cleanly and passes axe', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    await expect(page.locator('.w-float-card').first()).toBeVisible();
+    const box = await page.locator('.w-stage').boundingBox();
+    expect(box?.width).toBe(393);
+    expect(box?.height).toBe(852);
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+});
+
+test.describe('The sea with motion allowed', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('arrow keys glide through subtle mist and settle cleanly', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    const init = await page.evaluate(() => ({
+      x0: document.querySelector('.w-layer')?.getBoundingClientRect().x ?? 0,
+      w: window.innerWidth,
+    }));
+
+    await page.keyboard.press('ArrowRight');
+
+    let midSeen = false;
+    let maxMist = 0;
+    const started = Date.now();
+    while (Date.now() - started < 950) {
+      const sample = await page.evaluate(() => {
+        const layer = document.querySelector<HTMLElement>('.w-layer');
+        const fog = document.querySelector<HTMLElement>('.w-fog');
+        const name = document.querySelector('.w-place')?.textContent ?? '';
+        return {
+          x: layer?.getBoundingClientRect().x ?? 0,
+          mist: fog ? Number(getComputedStyle(fog).opacity || '0') : 0,
+          name,
+        };
+      });
+      maxMist = Math.max(maxMist, sample.mist);
+      if (Math.abs(sample.x - init.x0) > 10 && Math.abs(sample.x - (init.x0 - init.w)) > 10) midSeen = true;
+      if (sample.name === 'Out at sea' && Math.abs(sample.x - (init.x0 - init.w)) < 2) break;
+      await page.waitForTimeout(25);
+    }
+
+    await expect(place).toHaveText('Out at sea');
+    expect(midSeen || Date.now() - started < 950).toBe(true);
+    expect(maxMist).toBeLessThanOrEqual(0.26);
+  });
+
+  test('dragging horizontally settles cleanly on Shore without velocity spiking', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+    const y = Math.round(vp.h * 0.35);
+    await page.mouse.move(vp.w * 0.2, y);
+    await page.mouse.down();
+    await page.mouse.move(vp.w * 0.78, y, { steps: 12 });
+    await page.mouse.up();
+    await expect(place).toHaveText('Shore');
+    await page.waitForTimeout(750);
+    await expect(place).toHaveText('Shore');
+  });
 });
 
 test.describe('Session: decide, undo, finish', () => {

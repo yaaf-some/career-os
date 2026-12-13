@@ -8,15 +8,17 @@ Lazy-loaded `/` living-sea interface connecting nine navigable places (Sky, Port
 - `docs/ui-contract.md` (full-bleed phone viewport, GPU motion, touch & a11y rules)
 
 ## Invariants
-- **Full-bleed mobile viewport:** Portrait/phone stages fill 100% of screen width edge-to-edge (no letterboxing); HUD and cards stay within safe-area insets.
-- **60/120fps WebKit GPU path:** Zero `<feGaussianBlur>` filters and zero CSS `filter: blur()` in animated scene layers (use soft SVG gradients instead); pause/hide non-adjacent offscreen panels; avoid oversized layer `will-change` or per-frame SVG attribute churn.
-- **Interruptible real-time motion:** Use elapsed-time (`dt`) physics / `motion` `LazyMotion` springs (`>=` Wave 3); jump cleanly under `prefers-reduced-motion`.
-- **No invented data:** Every count, card, stone, weight, bottle, and tide bar comes from `world.ts` pure projections of API responses.
+- **Full-bleed mobile viewport:** `computeViewport` maps `.w-stage` to 100% of screen width/height edge-to-edge (no letterboxing), scales SVGs cleanly with expanded `svgBox` bleed, lays out HTML cards in a crisp 1:1 `<= 440px` column within safe-area insets, and syncs `<meta name="theme-color">`.
+- **60/120fps WebKit GPU path:** Zero `<feGaussianBlur>` filters, zero CSS `filter: blur()`, and zero oversized `1950px` layers (`world-perf.test.ts`); `visiblePlaces` marks offscreen panels `data-idle` to pause animations; diver lamp updates use GPU `transform` only.
+- **Interruptible real-time motion:** Elapsed-time (`dt`) critically-damped springs (`stiffness: 240, damping: 30`) paired with `motion/react` `LazyMotion` (`domAnimation` strict) + `MotionValue` strictly inside lazy `apps/web/src/app/world/` (`0 KB` added to first-load JS); jumps cleanly under `prefers-reduced-motion`.
+- **No invented data:** Every count, card, stone, weight, bottle, and tide bar comes from `scene.ts` pure projections of API responses.
 
 ## Write Scope
-- World scene components, `world.css`, `world.ts` pure logic, `camera.ts` / motion hooks, and `Logbooks.tsx` / `Chart.tsx`. Keep lazy-loaded strictly behind `router.tsx` `lazy()`.
+- World scene components (`Port`, `Shore`, `Surface`, `Sea`, `Horizon`, `Sky`, `Shallows`, `Deep`, `Seabed`), `art.tsx`, `world.css`, `scene.ts` pure logic, `camera.ts` physics, `World.tsx`, `Logbooks.tsx`, and `Chart.tsx`. Keep strictly lazy-loaded behind `router.tsx` `lazy()`.
 
 ## Verification Gate
 ```sh
-cd apps/web && npm test && npm run build && npm run e2e
+pnpm --filter @career-os/web test
+pnpm --filter @career-os/web build
+pnpm --filter @career-os/web e2e
 ```
