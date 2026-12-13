@@ -8,7 +8,7 @@
 //
 // Usage: node scripts/budget.mjs [distDir]   (default: dist)
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -67,7 +67,7 @@ for (const { file, kb } of lazy) line(`lazy chunk ${file}`, kb, BUDGET_KB.lazyCh
 if (failures.length > 0) {
   console.error(
     `budget: ${failures.length} over budget. Keep heavy libraries behind import(), ` +
-      'or raise the number in web/scripts/budget.mjs in a PR that says why.',
+      'or raise the number in apps/web/scripts/budget.mjs in a PR that says why.',
   );
   process.exit(1);
 }

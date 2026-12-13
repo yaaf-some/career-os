@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { buildQueue, followUpFrom, nudgeText, SESSION_SIZE, waiting } from '@/app/queue';
 import { application, EMPTY_TODAY, EMPTY_TRACKER, opening } from './harness';
 
-const openings = (n: number) => Array.from({ length: n }, (_, i) => opening({ id: `o${i}`, title: `Role ${i}` }));
-const toSend = (n: number) => Array.from({ length: n }, (_, i) => application({ jobId: `s${i}`, stage: 'shortlisted' }));
+const openings = (n: number) =>
+  Array.from({ length: n }, (_, i) => opening({ id: `o${i}`, title: `Role ${i}` }));
+const toSend = (n: number) =>
+  Array.from({ length: n }, (_, i) => application({ jobId: `s${i}`, stage: 'shortlisted' }));
 const due = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
     jobId: `f${i}`,
@@ -21,7 +23,10 @@ describe('buildQueue', () => {
   });
 
   it('takes a short batch: three to decide, one to send, one follow-up, in briefing order', () => {
-    const q = buildQueue({ ...EMPTY_TODAY, openings: openings(5), openingsTotal: 49, followUpsDue: due(3) }, { entries: toSend(6) });
+    const q = buildQueue(
+      { ...EMPTY_TODAY, openings: openings(5), openingsTotal: 49, followUpsDue: due(3) },
+      { entries: toSend(6) },
+    );
     expect(q.map((s) => s.kind)).toEqual(['decide', 'decide', 'decide', 'send', 'follow']);
     expect(q).toHaveLength(SESSION_SIZE);
   });
@@ -33,13 +38,23 @@ describe('buildQueue', () => {
 
   it('only shortlisted applications are ones to send, and carries their follow-up for undo', () => {
     const q = buildQueue(EMPTY_TODAY, {
-      entries: [application({ jobId: 'a', stage: 'applied' }), application({ jobId: 'b', stage: 'shortlisted', nextFollowUpAt: null })],
+      entries: [
+        application({ jobId: 'a', stage: 'applied' }),
+        application({ jobId: 'b', stage: 'shortlisted', nextFollowUpAt: null }),
+      ],
     });
-    expect(q).toEqual([{ kind: 'send', jobId: 'b', title: 'Cloud Engineer', company: 'Fixture Labs', followUpAt: null }]);
+    expect(q).toEqual([
+      { kind: 'send', jobId: 'b', title: 'Cloud Engineer', company: 'Fixture Labs', followUpAt: null },
+    ]);
   });
 
   it('counts everything waiting, using the total of openings', () => {
-    expect(waiting({ ...EMPTY_TODAY, openings: openings(5), openingsTotal: 49, followUpsDue: due(1) }, { entries: toSend(6) })).toBe(56);
+    expect(
+      waiting(
+        { ...EMPTY_TODAY, openings: openings(5), openingsTotal: 49, followUpsDue: due(1) },
+        { entries: toSend(6) },
+      ),
+    ).toBe(56);
   });
 });
 

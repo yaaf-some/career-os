@@ -27,7 +27,11 @@ describe('buildWeek', () => {
     const w = buildWeek(
       {
         since: weekStart(THURSDAY).toISOString(),
-        decided: [{ jobId: 'a', at: local(7, 9) }, { jobId: 'b', at: local(7, 23) }, { jobId: 'c', at: local(10, 8) }],
+        decided: [
+          { jobId: 'a', at: local(7, 9) },
+          { jobId: 'b', at: local(7, 23) },
+          { jobId: 'c', at: local(10, 8) },
+        ],
         sent: [{ jobId: 'd', at: local(9, 12), title: 'Role', company: 'Company' }],
       },
       THURSDAY,
@@ -52,7 +56,10 @@ describe('Your week on Today', () => {
     const now = new Date().toISOString();
     const { week } = await openApp('/today', {
       week: {
-        decided: [{ jobId: 'a', at: now }, { jobId: 'b', at: now }],
+        decided: [
+          { jobId: 'a', at: now },
+          { jobId: 'b', at: now },
+        ],
         sent: [{ jobId: 'c', at: now, title: '<b>Platform Engineer</b>', company: 'Example Cloud' }],
       },
     });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { indexText, verifyQuote } from '../../src/extract/quotes';
-import { classifyRoleFamily, extractSignals, MAX_SIGNALS_PER_KIND } from '../../src/extract/signals';
 import { buildPrompt, parseReply } from '../../src/extract/requirements';
+import { classifyRoleFamily, extractSignals, MAX_SIGNALS_PER_KIND } from '../../src/extract/signals';
 import { CUSTOMER_POSTING } from './fixtures';
 
 describe('verbatim quote check', () => {
@@ -39,12 +39,15 @@ describe('deterministic signal patterns', () => {
   });
 
   it('finds export-control and citizenship rules, and not ordinary words', () => {
-    const kinds = (t: string) => extractSignals(t).filter((h) => h.kind === 'export_control').map((h) => h.phrase);
-    expect(kinds('ITAR REQUIREMENTS: To conform to U.S. Government export regulations, applicant must be a U.S. citizen')).toEqual([
-      'ITAR',
-      'export regulations',
-      'U.S. citizen',
-    ]);
+    const kinds = (t: string) =>
+      extractSignals(t)
+        .filter((h) => h.kind === 'export_control')
+        .map((h) => h.phrase);
+    expect(
+      kinds(
+        'ITAR REQUIREMENTS: To conform to U.S. Government export regulations, applicant must be a U.S. citizen',
+      ),
+    ).toEqual(['ITAR', 'export regulations', 'U.S. citizen']);
     expect(kinds('Must be a US person or hold a green card.')).toEqual(['US person', 'green card']);
     expect(kinds('Help us persuade customers; our exports grow; iterate fast.')).toEqual([]);
   });
@@ -57,7 +60,9 @@ describe('deterministic signal patterns', () => {
   it('finds the travel percentage and the pay range as written', () => {
     const hits = extractSignals(CUSTOMER_POSTING);
     expect(hits.find((h) => h.kind === 'travel')?.phrase).toBe('Travel: 25%');
-    expect(extractSignals('Base $95k - $110k plus bonus').find((h) => h.kind === 'pay_range')?.phrase).toBe('$95k - $110k');
+    expect(extractSignals('Base $95k - $110k plus bonus').find((h) => h.kind === 'pay_range')?.phrase).toBe(
+      '$95k - $110k',
+    );
   });
 
   it('finds nothing in an empty or unrelated text', () => {
@@ -94,6 +99,9 @@ describe('requirements prompt and reply parsing', () => {
         { level: 'must', skill: 'Go', years: 99, quote: 'Go experience' },
       ],
     });
-    expect(parsed).toEqual({ items: [{ level: 'must', skill: 'Go', years: 2, quote: 'Go experience' }], malformed: 2 });
+    expect(parsed).toEqual({
+      items: [{ level: 'must', skill: 'Go', years: 2, quote: 'Go experience' }],
+      malformed: 2,
+    });
   });
 });

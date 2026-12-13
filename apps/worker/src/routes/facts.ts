@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
 import { HttpError, newId, parseBody } from '../lib/http';
-import type { AppBindings } from '../env';
 import { factTags } from '../scoring/run';
 
 export const FACT_KINDS = ['production', 'project', 'lab', 'wip'] as const;
@@ -48,12 +48,10 @@ export const facts = new Hono<AppBindings>();
  * computes for each (stored plus vocabulary), and the counts the You sheet shows.
  */
 facts.get('/facts', async (c) => {
-  const { results } = await c.env.DB
-    .prepare(
-      `SELECT fact_id AS id, statement, source_ref, tags_json, kind, status, allowed_uses_json
+  const { results } = await c.env.DB.prepare(
+    `SELECT fact_id AS id, statement, source_ref, tags_json, kind, status, allowed_uses_json
        FROM facts_current WHERE retired = 0 ORDER BY statement COLLATE NOCASE, fact_id`,
-    )
-    .all<ListRow>();
+  ).all<ListRow>();
 
   const counts: Record<(typeof FACT_KINDS)[number], number> = { production: 0, project: 0, lab: 0, wip: 0 };
   let untagged = 0;
@@ -113,11 +111,16 @@ facts.post('/facts/:id/retire', async (c) => {
           body.reason,
         ),
       // Ids only: the statement and the reason stay out of the audit trail.
-      auditStatement(db, c.get('user'), 'fact.retire', id, { versionId, version, previousVersionId: current.id }),
+      auditStatement(db, c.get('user'), 'fact.retire', id, {
+        versionId,
+        version,
+        previousVersionId: current.id,
+      }),
     ]);
   } catch (err) {
     // Another retire of the same fact won the race for this version number.
-    if (/UNIQUE/i.test(String(err))) throw new HttpError(409, 'fact changed, reload and try again', 'CONFLICT');
+    if (/UNIQUE/i.test(String(err)))
+      throw new HttpError(409, 'fact changed, reload and try again', 'CONFLICT');
     throw err;
   }
   return c.json({ id, version, retired: true });

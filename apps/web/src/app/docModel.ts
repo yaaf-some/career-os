@@ -32,7 +32,10 @@ const BULLET = /^(?:[-*•])\s+(.*)$/;
  * contact line (no `@`, `|` or digits). Null otherwise.
  */
 export function nameLine(text: string): string | null {
-  const first = text.replace(/\r\n?/g, '\n').split('\n').find((l) => l.trim() !== '');
+  const first = text
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .find((l) => l.trim() !== '');
   if (first === undefined) return null;
   const line = first.trim();
   if (HEADING.test(line) || BULLET.test(line) || /[@|0-9]/.test(line) || line.length > 80) return null;
@@ -89,13 +92,16 @@ export function toDocModel(text: string, title: string, options: { cv?: boolean 
 
 /** What goes in a file name: letters, digits, spaces and a few marks; nothing a file system refuses. */
 function clean(part: string): string {
-  return part
-    .normalize('NFC')
-    .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 60)
-    .trim();
+  return (
+    part
+      .normalize('NFC')
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional filename control-character strip
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60)
+      .trim()
+  );
 }
 
 /**

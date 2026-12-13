@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/api/request';
-import { application, EMPTY_TODAY, opening, openApp } from './harness';
+import { application, EMPTY_TODAY, openApp, opening } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -22,12 +22,22 @@ describe('briefing screen', () => {
         ...EMPTY_TODAY,
         openings: [opening()],
         followUpsDue: [
-          { jobId: 'f', company: 'Mock Networks', title: 'Cloud Support', dueAt: '2026-12-06T08:00:00Z', overdue: true, stage: 'applied' },
+          {
+            jobId: 'f',
+            company: 'Mock Networks',
+            title: 'Cloud Support',
+            dueAt: '2026-12-06T08:00:00Z',
+            overdue: true,
+            stage: 'applied',
+          },
         ],
       },
       tracker: { entries: [application()] },
     });
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty('textContent', 'Three things today.');
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveProperty(
+      'textContent',
+      'Three things today.',
+    );
     expect(screen.getByText('One opening to decide')).toBeTruthy();
     expect(screen.getByText('Platform Engineer at Example Cloud, match 82.')).toBeTruthy();
     expect(screen.getByText('One application to send')).toBeTruthy();
@@ -42,12 +52,16 @@ describe('briefing screen', () => {
   });
 
   it('states a failure plainly and recovers on Try again', async () => {
-    const { today } = await openApp('/today', { todayError: new ApiError('The service is unavailable', 503, null) });
+    const { today } = await openApp('/today', {
+      todayError: new ApiError('The service is unavailable', 503, null),
+    });
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Could not load your briefing: The service is unavailable.');
 
     today.mockResolvedValue({ ...EMPTY_TODAY, openings: [opening()] });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('One thing today.'));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('One thing today.'),
+    );
   });
 });

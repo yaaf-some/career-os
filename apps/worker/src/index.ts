@@ -18,7 +18,8 @@ const app = createApp();
 const SCHEDULED_EXTRACT_LIMIT = 2;
 
 /** A failed tick is logged by name only. Errors can echo request text, so they are not logged. */
-const logTickFailed = (task: string) => () => console.log(JSON.stringify({ event: 'scheduled_task_failed', task }));
+const logTickFailed = (task: string) => () =>
+  console.log(JSON.stringify({ event: 'scheduled_task_failed', task }));
 
 /**
  * The free-plan meter (src/usage/freePlan.ts): read the account's totals (when its secrets are

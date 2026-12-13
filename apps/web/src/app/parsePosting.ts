@@ -23,7 +23,8 @@ const URL_RE = /https?:\/\/[^\s<>"'`]+/i;
 const PLACE_RE =
   /(,\s*[A-Z]{2}\b|\b(remote|hybrid|on-?site|united states|los angeles|california|anywhere)\b|\b[A-Z][a-z]+,\s*[A-Z][a-z]+)/i;
 /** Lines a copied page starts with that are buttons and labels, not the posting. */
-const NOISE_LINE = /^(linkedin|indeed|save|saved|apply|easy apply|apply now|share|show more|show less|report this job|promoted|actively recruiting|\d+ (applicants?|people clicked apply).*|reposted .*|posted .*|\d+ (days?|weeks?|hours?|months?) ago.*|jobs?|home|menu|sign in|join now)$/i;
+const NOISE_LINE =
+  /^(linkedin|indeed|save|saved|apply|easy apply|apply now|share|show more|show less|report this job|promoted|actively recruiting|\d+ (applicants?|people clicked apply).*|reposted .*|posted .*|\d+ (days?|weeks?|hours?|months?) ago.*|jobs?|home|menu|sign in|join now)$/i;
 
 export function viaFor(url: string | undefined): string | undefined {
   if (!url) return undefined;
@@ -40,7 +41,11 @@ export function viaFor(url: string | undefined): string | undefined {
 }
 
 const clean = (s: string | undefined, max: number): string | undefined => {
-  const v = s?.replace(/\s+/g, ' ').trim().replace(/^[-–—|·•:]+|[-–—|·•:]+$/g, '').trim();
+  const v = s
+    ?.replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[-–—|·•:]+|[-–—|·•:]+$/g, '')
+    .trim();
   return v ? v.slice(0, max) : undefined;
 };
 
@@ -68,7 +73,8 @@ export function parsePasted(raw: string): PastedPosting {
 function fromShareLine(line: string): Partial<PastedPosting> {
   const s = stripSite(line.replace(/\s+/g, ' ').trim());
   if (s === '') return {};
-  const checkOut = /(?:check out this job|job opening|i'?m hiring|we'?re hiring)\s+at\s+(.+?)\s*[:–—-]\s*(.+)$/i.exec(s);
+  const checkOut =
+    /(?:check out this job|job opening|i'?m hiring|we'?re hiring)\s+at\s+(.+?)\s*[:–—-]\s*(.+)$/i.exec(s);
   if (checkOut) return { company: clean(checkOut[1], 200), title: clean(checkOut[2], 300) };
   const dashed = s.split(/\s+[–—-]\s+/);
   if (dashed.length >= 2 && dashed.length <= 3) {

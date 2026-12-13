@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, useDraft, useTemplates, type Draft, type DraftRequirement } from '@/api/api';
+import { api, type Draft, type DraftRequirement, useDraft, useTemplates } from '@/api/api';
 import { ExportButtons } from './ExportButtons';
 import { needsTemplate, refusalLine, TEMPLATE_LINE } from './refusals';
 
@@ -134,7 +134,9 @@ export function CoverNote({ jobId, sent = false }: { jobId: string; sent?: boole
             {d.bullets.map((b) => (
               <li key={b.factId}>
                 <span className="cn-fact">{b.statement}</span>
-                <span className="cn-cite">{b.answers ? `Answers ${req(b.answers)}` : 'From your baseline'}</span>
+                <span className="cn-cite">
+                  {b.answers ? `Answers ${req(b.answers)}` : 'From your baseline'}
+                </span>
               </li>
             ))}
           </ul>
@@ -180,11 +182,23 @@ export function CoverNote({ jobId, sent = false }: { jobId: string; sent?: boole
         <div className="form">
           <div className="field">
             <label htmlFor="cn-why">Why this company</label>
-            <textarea id="cn-why" rows={3} maxLength={1000} value={whyCompany} onChange={(e) => setWhyCompany(e.target.value)} />
+            <textarea
+              id="cn-why"
+              rows={3}
+              maxLength={1000}
+              value={whyCompany}
+              onChange={(e) => setWhyCompany(e.target.value)}
+            />
           </div>
           <div className="field">
             <label htmlFor="cn-closing">Closing</label>
-            <textarea id="cn-closing" rows={3} maxLength={1000} value={closing} onChange={(e) => setClosing(e.target.value)} />
+            <textarea
+              id="cn-closing"
+              rows={3}
+              maxLength={1000}
+              value={closing}
+              onChange={(e) => setClosing(e.target.value)}
+            />
           </div>
           <button type="button" className="btn wide" disabled={busy} onClick={() => void write()}>
             Write the note

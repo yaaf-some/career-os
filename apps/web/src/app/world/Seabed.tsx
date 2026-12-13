@@ -1,5 +1,5 @@
-import { Defs, Lantern, Snow, lp, useSvgIds } from './art';
-import { H, SUNK_SHOWN, W, sunkName, sunkWhen, type Sunk } from './world';
+import { Defs, Lantern, lp, Snow, useSvgIds } from './art';
+import { H, SUNK_SHOWN, type Sunk, sunkName, sunkWhen, W } from './world';
 
 /** Where the sea floor rises to. */
 const FLOOR = 572;
@@ -50,9 +50,23 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
           <path d="M262 360 L300 372 L262 378 Z" opacity={0.7} />
           <path d="M330 444 L352 380 L358 382 L338 446 Z" />
         </g>
-        <path d="M196 470 Q230 448 300 446 L390 440" className="s-bio" strokeOpacity={0.12} strokeWidth={1.2} fill="none" />
+        <path
+          d="M196 470 Q230 448 300 446 L390 440"
+          className="s-bio"
+          strokeOpacity={0.12}
+          strokeWidth={1.2}
+          fill="none"
+        />
         {[230, 270, 310, 350].map((x, k) => (
-          <circle key={x} cx={x} cy={500 - k * 2} r={6} className="f-trench s-lamp" strokeOpacity={k === 2 ? 0.5 : 0.12} strokeWidth={1.2} />
+          <circle
+            key={x}
+            cx={x}
+            cy={500 - k * 2}
+            r={6}
+            className="f-trench s-lamp"
+            strokeOpacity={k === 2 ? 0.5 : 0.12}
+            strokeWidth={1.2}
+          />
         ))}
         {[0, 1, 2].map((k) => (
           <circle
@@ -79,10 +93,23 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
         {/* The sea floor. */}
         <path d={floor} fill={url('floor')} />
         {[606, 660, 750, 800].map((y, k) => (
-          <path key={y} d={`M${k % 2 ? 20 : 120} ${y} q30 -5 60 0 t60 0`} className="s-floordark" strokeWidth={1.2} fill="none" opacity={0.7} />
+          <path
+            key={y}
+            d={`M${k % 2 ? 20 : 120} ${y} q30 -5 60 0 t60 0`}
+            className="s-floordark"
+            strokeWidth={1.2}
+            fill="none"
+            opacity={0.7}
+          />
         ))}
         {/* An anchor, half sunk. */}
-        <g className="s-anchor" strokeWidth={4} fill="none" strokeLinecap="round" transform="rotate(-18 70 560)">
+        <g
+          className="s-anchor"
+          strokeWidth={4}
+          fill="none"
+          strokeLinecap="round"
+          transform="rotate(-18 70 560)"
+        >
           <circle cx={70} cy={520} r={6} />
           <line x1={70} y1={526} x2={70} y2={574} />
           <line x1={58} y1={536} x2={82} y2={536} />
@@ -98,10 +125,17 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
             strokeWidth={2}
             fill="none"
             strokeLinecap="round"
-            style={{ ...lp('w-turn', 4 + k, { '--r0': '-6deg', '--r1': '6deg' }, k), transformOrigin: `${x}px ${FLOOR + 4}px` }}
+            style={{
+              ...lp('w-turn', 4 + k, { '--r0': '-6deg', '--r1': '6deg' }, k),
+              transformOrigin: `${x}px ${FLOOR + 4}px`,
+            }}
           />
         ))}
-        <path d="M344 800 l4 -9 l4 9 l9 1 l-7 6 l2 9 l-8 -5 l-8 5 l2 -9 l-7 -6 z" className="f-star" opacity={0.7} />
+        <path
+          d="M344 800 l4 -9 l4 9 l9 1 l-7 6 l2 9 l-8 -5 l-8 5 l2 -9 l-7 -6 z"
+          className="f-star"
+          opacity={0.7}
+        />
 
         {/* Your lantern, all the way down. */}
         <line x1={286} y1={0} x2={286} y2={150} className="s-line" strokeOpacity={0.5} strokeWidth={0.9} />
@@ -122,14 +156,21 @@ export function Seabed({ shown, total, onSunk }: SeabedProps) {
             onClick={() => onSunk(s)}
           >
             {/* The visible words are the card's name; the spaces keep them apart when read aloud. */}
-            <span className="w-sunk-role">{title}</span>{' '}
-            <span className="w-sunk-org">{company}</span>{' '}
+            <span className="w-sunk-role">{title}</span> <span className="w-sunk-org">{company}</span>{' '}
             <span className="w-sunk-when">{when}</span>
           </button>
         );
       })}
-      {total > SUNK_SHOWN && <p className="w-below" style={{ top: 784 }}>and {total - SUNK_SHOWN} more, the latest first</p>}
-      {total === 0 && <p className="w-below" style={{ top: 640 }}>Nothing rests here yet.</p>}
+      {total > SUNK_SHOWN && (
+        <p className="w-below" style={{ top: 784 }}>
+          and {total - SUNK_SHOWN} more, the latest first
+        </p>
+      )}
+      {total === 0 && (
+        <p className="w-below" style={{ top: 640 }}>
+          Nothing rests here yet.
+        </p>
+      )}
     </>
   );
 }

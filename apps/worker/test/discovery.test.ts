@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { DAILY_CRON, FREQUENT_CRON, requestScan, runDiscoveryTick } from '../src/discovery';
 import { ADAPTERS, type Provider } from '../src/discovery/adapters';
 import { parseRetryAfter } from '../src/discovery/client';
-import { DAILY_CRON, FREQUENT_CRON, requestScan, runDiscoveryTick } from '../src/discovery';
 import { boardFor, MAX_POSTINGS_PER_TICK } from '../src/discovery/process';
 import { claimTasks, enqueueScans, LEASE_MS, MAX_ATTEMPTS } from '../src/discovery/queue';
 import { FakeD1 } from './d1';
@@ -19,7 +19,9 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 type Handler = (url: string) => Response | Promise<Response>;
-const mockFetch = (handler: Handler) => vi.fn(async (input: RequestInfo | URL) => handler(String(input))) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
+const mockFetch = (handler: Handler) =>
+  vi.fn(async (input: RequestInfo | URL) => handler(String(input))) as unknown as typeof fetch &
+    ReturnType<typeof vi.fn>;
 
 function setup() {
   const d1 = new FakeD1();
@@ -27,11 +29,15 @@ function setup() {
   const env = { DB: db } as unknown as Parameters<typeof runDiscoveryTick>[0];
   const seed = (id: string, provider: Provider, board: string, enabled = 1, company = 'Example Co') =>
     d1.sqlite
-      .prepare('INSERT INTO sources (id, company, provider, careers_url, board_id, enabled) VALUES (?, ?, ?, ?, ?, ?)')
+      .prepare(
+        'INSERT INTO sources (id, company, provider, careers_url, board_id, enabled) VALUES (?, ?, ?, ?, ?, ?)',
+      )
       .run(id, company, provider, `https://careers.example.com/${provider}/${board}`, board, enabled);
   /** Opens one provider for discovery: the policy row becomes read and enabled. */
   const openPolicy = (provider: Provider) =>
-    d1.sqlite.prepare("UPDATE source_policy SET enabled = 1, terms_status = 'read' WHERE provider = ?").run(provider);
+    d1.sqlite
+      .prepare("UPDATE source_policy SET enabled = 1, terms_status = 'read' WHERE provider = ?")
+      .run(provider);
   const count = (sql: string) => (d1.sqlite.prepare(sql).get() as { n: number }).n;
   return { d1, db, env, seed, openPolicy, count };
 }
@@ -115,16 +121,39 @@ describe('adapters (fictional fixtures, no network)', () => {
     expect(postings[0]?.workplaceType).toBe('remote');
     expect(postings[0]?.postedAt).toBe('2026-12-04T12:00:00.000Z');
     expect(postings[0]?.description).toBe('Help customers adopt Example Works.\n\nSQL Python');
-    expect(ADAPTERS.recruitee.listUrl('example-works')).toBe('https://example-works.recruitee.com/api/offers/');
+    expect(ADAPTERS.recruitee.listUrl('example-works')).toBe(
+      'https://example-works.recruitee.com/api/offers/',
+    );
     expect(() => ADAPTERS.recruitee.listUrl('evil.com/x')).toThrow();
   });
 
   it('recruitee: the board is the careers subdomain, and only a host label is accepted', () => {
-    const gate = { sourceId: 's', company: 'Example Works', provider: 'recruitee', boardId: null, careersUrl: 'https://example-works.recruitee.com/', policyId: 'p', dailyCap: 200, optionsJson: null };
+    const gate = {
+      sourceId: 's',
+      company: 'Example Works',
+      provider: 'recruitee',
+      boardId: null,
+      careersUrl: 'https://example-works.recruitee.com/',
+      policyId: 'p',
+      dailyCap: 200,
+      optionsJson: null,
+    };
     expect(boardFor(gate, ADAPTERS.recruitee)).toBe('example-works');
-    expect(boardFor({ ...gate, careersUrl: 'https://careers.example.com/jobs' }, ADAPTERS.recruitee)).toBeNull();
-    expect(boardFor({ ...gate, boardId: 'Bad_Label', careersUrl: 'https://careers.example.com/' }, ADAPTERS.recruitee)).toBeNull();
-    expect(boardFor({ ...gate, provider: 'workable', careersUrl: 'https://apply.workable.com/example-labs/' }, ADAPTERS.workable)).toBe('example-labs');
+    expect(
+      boardFor({ ...gate, careersUrl: 'https://careers.example.com/jobs' }, ADAPTERS.recruitee),
+    ).toBeNull();
+    expect(
+      boardFor(
+        { ...gate, boardId: 'Bad_Label', careersUrl: 'https://careers.example.com/' },
+        ADAPTERS.recruitee,
+      ),
+    ).toBeNull();
+    expect(
+      boardFor(
+        { ...gate, provider: 'workable', careersUrl: 'https://apply.workable.com/example-labs/' },
+        ADAPTERS.workable,
+      ),
+    ).toBe('example-labs');
   });
 
   it('rejects a list of an unexpected shape rather than guessing', () => {
@@ -172,17 +201,21 @@ describe('policy gate (ADR-025 section 3)', () => {
     openPolicy('greenhouse');
     seed('s1', 'greenhouse', 'example-co');
     await requestScan(db, { now: NOW });
-    d1.sqlite.exec("UPDATE sources SET enabled = 0");
+    d1.sqlite.exec('UPDATE sources SET enabled = 0');
     const fetcher = mockFetch(() => json({}));
     await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
     expect(fetcher).not.toHaveBeenCalled();
-    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe('failed');
+    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe(
+      'failed',
+    );
   });
 
   it('the database refuses a forbidden policy that is enabled', () => {
     const { d1 } = setup();
     expect(() =>
-      d1.sqlite.exec("UPDATE source_policy SET terms_status = 'forbidden', enabled = 1 WHERE provider = 'lever'"),
+      d1.sqlite.exec(
+        "UPDATE source_policy SET terms_status = 'forbidden', enabled = 1 WHERE provider = 'lever'",
+      ),
     ).toThrow();
   });
 });
@@ -206,17 +239,28 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
     expect(fetcher).toHaveBeenCalledTimes(3);
 
     const rows = d1.sqlite
-      .prepare("SELECT source_type, triage_status, source_id, jd_text, company, url FROM jobs ORDER BY url")
+      .prepare('SELECT source_type, triage_status, source_id, jd_text, company, url FROM jobs ORDER BY url')
       .all() as Array<Record<string, string>>;
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ source_type: 'ats_board', triage_status: 'pending_triage', source_id: 's1', company: 'Example Co' });
+    expect(rows[0]).toMatchObject({
+      source_type: 'ats_board',
+      triage_status: 'pending_triage',
+      source_id: 's1',
+      company: 'Example Co',
+    });
     expect(rows[0]?.jd_text).toContain('Example Cloud');
-    expect(count("SELECT count(*) AS n FROM job_events WHERE kind = 'created' AND to_value = 'pending_triage'")).toBe(2);
+    expect(
+      count("SELECT count(*) AS n FROM job_events WHERE kind = 'created' AND to_value = 'pending_triage'"),
+    ).toBe(2);
 
-    const run = d1.sqlite.prepare('SELECT run_type, status, items_fetched, items_ingested FROM sync_runs').get();
+    const run = d1.sqlite
+      .prepare('SELECT run_type, status, items_fetched, items_ingested FROM sync_runs')
+      .get();
     // the third fixture row has a javascript: link, so the adapter drops it before counting
     expect(run).toEqual({ run_type: 'discovery', status: 'succeeded', items_fetched: 2, items_ingested: 2 });
-    const usage = d1.sqlite.prepare("SELECT value FROM usage_daily WHERE metric = 'rows_written'").get() as { value: number };
+    const usage = d1.sqlite.prepare("SELECT value FROM usage_daily WHERE metric = 'rows_written'").get() as {
+      value: number;
+    };
     expect(usage.value).toBe(2);
   });
 
@@ -226,22 +270,36 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
     openPolicy('recruitee');
     seed('sr', 'smartrecruiters', 'ExampleCo', 1, 'Example Co');
     d1.sqlite
-      .prepare("INSERT INTO sources (id, company, provider, careers_url, board_id, enabled) VALUES ('rc', 'Example Works', 'recruitee', 'https://example-works.recruitee.com/', NULL, 1)")
+      .prepare(
+        "INSERT INTO sources (id, company, provider, careers_url, board_id, enabled) VALUES ('rc', 'Example Works', 'recruitee', 'https://example-works.recruitee.com/', NULL, 1)",
+      )
       .run();
     expect(await requestScan(db, { now: NOW })).toBe(2);
 
     const fetcher = mockFetch((url) => {
-      if (url.startsWith('https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?')) return json(fixture('smartrecruiters-list.json'));
+      if (url.startsWith('https://api.smartrecruiters.com/v1/companies/ExampleCo/postings?'))
+        return json(fixture('smartrecruiters-list.json'));
       if (url.endsWith('/postings/744000000000001')) return json(fixture('smartrecruiters-detail.json'));
-      if (url === 'https://example-works.recruitee.com/api/offers/') return json(fixture('recruitee-list.json'));
-      return json({ jobAd: { sections: { jobDescription: { title: 'Job Description', text: '<p>Run the platform.</p>' } } } });
+      if (url === 'https://example-works.recruitee.com/api/offers/')
+        return json(fixture('recruitee-list.json'));
+      return json({
+        jobAd: {
+          sections: { jobDescription: { title: 'Job Description', text: '<p>Run the platform.</p>' } },
+        },
+      });
     });
     const first = await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
     const second = await runDiscoveryTick(env, FREQUENT_CRON, later(60_000), fetcher);
     expect([first?.inserted, second?.inserted].sort()).toEqual([1, 2]);
 
-    const rows = d1.sqlite.prepare('SELECT title, company, source_type, jd_text FROM jobs ORDER BY title').all() as Array<Record<string, string>>;
-    expect(rows.map((r) => r.title)).toEqual(['Customer Engineer', 'Platform Engineer', 'Solutions Engineer']);
+    const rows = d1.sqlite
+      .prepare('SELECT title, company, source_type, jd_text FROM jobs ORDER BY title')
+      .all() as Array<Record<string, string>>;
+    expect(rows.map((r) => r.title)).toEqual([
+      'Customer Engineer',
+      'Platform Engineer',
+      'Solutions Engineer',
+    ]);
     expect(rows.every((r) => r.source_type === 'ats_board')).toBe(true);
     expect(rows[2]?.jd_text).toContain('Build proofs of concept');
     expect(rows[0]?.company).toBe('Example Works');
@@ -257,15 +315,30 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
       )
       .run();
     const partial = { ...(fixture('smartrecruiters-list.json') as Record<string, unknown>), totalFound: 250 };
-    const fetcher = mockFetch((url) => (url.includes('/postings?') ? json(partial) : json(fixture('smartrecruiters-detail.json'))));
+    const fetcher = mockFetch((url) =>
+      url.includes('/postings?') ? json(partial) : json(fixture('smartrecruiters-detail.json')),
+    );
     await requestScan(db, { now: NOW });
     await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
-    expect(d1.sqlite.prepare("SELECT removed_reason FROM jobs WHERE id = 'old'").get()).toEqual({ removed_reason: null });
+    expect(d1.sqlite.prepare("SELECT removed_reason FROM jobs WHERE id = 'old'").get()).toEqual({
+      removed_reason: null,
+    });
 
     // The same board read whole does mark it gone.
     await requestScan(db, { now: later(60_000) });
-    await runDiscoveryTick(env, FREQUENT_CRON, later(60_000), mockFetch((url) => (url.includes('/postings?') ? json(fixture('smartrecruiters-list.json')) : json(fixture('smartrecruiters-detail.json')))));
-    expect(d1.sqlite.prepare("SELECT removed_reason FROM jobs WHERE id = 'old'").get()).toEqual({ removed_reason: 'gone' });
+    await runDiscoveryTick(
+      env,
+      FREQUENT_CRON,
+      later(60_000),
+      mockFetch((url) =>
+        url.includes('/postings?')
+          ? json(fixture('smartrecruiters-list.json'))
+          : json(fixture('smartrecruiters-detail.json')),
+      ),
+    );
+    expect(d1.sqlite.prepare("SELECT removed_reason FROM jobs WHERE id = 'old'").get()).toEqual({
+      removed_reason: 'gone',
+    });
   });
 
   it('a rerun of an unchanged board writes nothing and makes only the list call', async () => {
@@ -332,7 +405,9 @@ describe('discovery run (greenhouse, with a mocked fetch)', () => {
     const second = await runDiscoveryTick(env, FREQUENT_CRON, later(3 * 60 * 1000), mockFetch(handler));
     expect(second?.inserted).toBe(7);
     expect(second?.status).toBe('done');
-    expect((d1.sqlite.prepare('SELECT count(*) AS n FROM jobs').get() as { n: number }).n).toBe(MAX_POSTINGS_PER_TICK + 7);
+    expect((d1.sqlite.prepare('SELECT count(*) AS n FROM jobs').get() as { n: number }).n).toBe(
+      MAX_POSTINGS_PER_TICK + 7,
+    );
   });
 });
 
@@ -346,11 +421,16 @@ describe('failures: 429, blocks, faults and leases', () => {
     const outcome = await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
     expect(outcome?.status).toBe('requeued');
     expect(fetcher).toHaveBeenCalledTimes(1);
-    const task = d1.sqlite.prepare('SELECT state, lease_expires_at FROM fetch_tasks').get() as { state: string; lease_expires_at: string };
+    const task = d1.sqlite.prepare('SELECT state, lease_expires_at FROM fetch_tasks').get() as {
+      state: string;
+      lease_expires_at: string;
+    };
     expect(task.state).toBe('queued');
     expect(task.lease_expires_at).toBe(later(120_000).toISOString());
-    expect(d1.sqlite.prepare("SELECT status FROM sync_runs").get()).toEqual({ status: 'failed' });
-    expect(d1.sqlite.prepare("SELECT last_error FROM sources WHERE id = 's1'").get()).toEqual({ last_error: 'rate limited' });
+    expect(d1.sqlite.prepare('SELECT status FROM sync_runs').get()).toEqual({ status: 'failed' });
+    expect(d1.sqlite.prepare("SELECT last_error FROM sources WHERE id = 's1'").get()).toEqual({
+      last_error: 'rate limited',
+    });
 
     // Still inside the back-off: nothing is claimed, nothing is fetched.
     const again = mockFetch(() => json(fixture('greenhouse-list.json')));
@@ -363,9 +443,18 @@ describe('failures: 429, blocks, faults and leases', () => {
     openPolicy('greenhouse');
     seed('s1', 'greenhouse', 'example-co');
     await requestScan(db, { now: NOW });
-    await runDiscoveryTick(env, FREQUENT_CRON, NOW, mockFetch(() => json({}, 403)));
-    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe('failed');
-    expect(d1.sqlite.prepare("SELECT last_error FROM sources WHERE id = 's1'").get()).toEqual({ last_error: 'HTTP 403' });
+    await runDiscoveryTick(
+      env,
+      FREQUENT_CRON,
+      NOW,
+      mockFetch(() => json({}, 403)),
+    );
+    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe(
+      'failed',
+    );
+    expect(d1.sqlite.prepare("SELECT last_error FROM sources WHERE id = 's1'").get()).toEqual({
+      last_error: 'HTTP 403',
+    });
     const again = mockFetch(() => json(fixture('greenhouse-list.json')));
     await runDiscoveryTick(env, FREQUENT_CRON, later(LEASE_MS * 100), again);
     expect(again).not.toHaveBeenCalled();
@@ -385,7 +474,12 @@ describe('failures: 429, blocks, faults and leases', () => {
       t += 24 * 60 * 60 * 1000;
     }
     expect(broken).toHaveBeenCalledTimes(MAX_ATTEMPTS);
-    expect((d1.sqlite.prepare('SELECT state, attempts FROM fetch_tasks').get() as { state: string; attempts: number })).toEqual({
+    expect(
+      d1.sqlite.prepare('SELECT state, attempts FROM fetch_tasks').get() as {
+        state: string;
+        attempts: number;
+      },
+    ).toEqual({
       state: 'failed',
       attempts: MAX_ATTEMPTS,
     });
@@ -403,7 +497,9 @@ describe('failures: 429, blocks, faults and leases', () => {
     const reclaimed = await claimTasks(db, later(LEASE_MS + 1000).toISOString(), 1);
     expect(reclaimed).toHaveLength(1);
     expect(reclaimed[0]?.attempts).toBe(2);
-    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe('leased');
+    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe(
+      'leased',
+    );
   });
 
   it('a task whose attempts are used up is failed on claim, never leased again', async () => {
@@ -413,7 +509,9 @@ describe('failures: 429, blocks, faults and leases', () => {
     await requestScan(db, { now: NOW });
     d1.sqlite.exec(`UPDATE fetch_tasks SET attempts = ${MAX_ATTEMPTS}`);
     expect(await claimTasks(db, NOW.toISOString(), 1)).toHaveLength(0);
-    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe('failed');
+    expect((d1.sqlite.prepare('SELECT state FROM fetch_tasks').get() as { state: string }).state).toBe(
+      'failed',
+    );
   });
 
   it('the daily cap stops fetches for the day and defers to the next UTC midnight', async () => {
@@ -421,12 +519,17 @@ describe('failures: 429, blocks, faults and leases', () => {
     openPolicy('greenhouse');
     d1.sqlite.exec("UPDATE source_policy SET daily_cap = 1 WHERE provider = 'greenhouse'");
     seed('s1', 'greenhouse', 'example-co');
-    d1.sqlite.exec("INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09', 'fetch.greenhouse', 1)");
+    d1.sqlite.exec(
+      "INSERT INTO usage_daily (day, metric, value) VALUES ('2026-12-09', 'fetch.greenhouse', 1)",
+    );
     await requestScan(db, { now: NOW });
     const fetcher = mockFetch(() => json(fixture('greenhouse-list.json')));
     await runDiscoveryTick(env, FREQUENT_CRON, NOW, fetcher);
     expect(fetcher).not.toHaveBeenCalled();
-    const task = d1.sqlite.prepare('SELECT state, lease_expires_at FROM fetch_tasks').get() as { state: string; lease_expires_at: string };
+    const task = d1.sqlite.prepare('SELECT state, lease_expires_at FROM fetch_tasks').get() as {
+      state: string;
+      lease_expires_at: string;
+    };
     expect(task).toEqual({ state: 'queued', lease_expires_at: '2026-12-10T00:00:00.000Z' });
   });
 });
@@ -453,7 +556,14 @@ describe('batch and queue plumbing', () => {
   });
 
   it('the provider list is the only set of providers the adapters cover', () => {
-    expect(Object.keys(ADAPTERS).sort()).toEqual(['ashby', 'greenhouse', 'lever', 'recruitee', 'smartrecruiters', 'workable']);
+    expect(Object.keys(ADAPTERS).sort()).toEqual([
+      'ashby',
+      'greenhouse',
+      'lever',
+      'recruitee',
+      'smartrecruiters',
+      'workable',
+    ]);
   });
 });
 
@@ -469,12 +579,18 @@ describe('dead postings (a complete scan no longer lists the job)', () => {
   });
   const scan = async (ctx: ReturnType<typeof setup>, ids: number[], at: Date) => {
     await requestScan(ctx.db, { now: at });
-    const handler: Handler = (url) => (url.endsWith('/v1/boards/example-co/jobs') ? json(listOf(ids)) : json({ content: 'text' }));
+    const handler: Handler = (url) =>
+      url.endsWith('/v1/boards/example-co/jobs') ? json(listOf(ids)) : json({ content: 'text' });
     return runDiscoveryTick(ctx.env, FREQUENT_CRON, at, mockFetch(handler));
   };
   const reasons = (ctx: ReturnType<typeof setup>) =>
     Object.fromEntries(
-      (ctx.d1.sqlite.prepare('SELECT title, removed_reason AS r FROM jobs ORDER BY title').all() as { title: string; r: string | null }[]).map((x) => [x.title, x.r]),
+      (
+        ctx.d1.sqlite.prepare('SELECT title, removed_reason AS r FROM jobs ORDER BY title').all() as {
+          title: string;
+          r: string | null;
+        }[]
+      ).map((x) => [x.title, x.r]),
     );
 
   it('removes a vanished job as gone, brings it back when it is listed again, and never touches acted-on ones', async () => {
@@ -488,7 +604,9 @@ describe('dead postings (a complete scan no longer lists the job)', () => {
     ctx.d1.sqlite.prepare("UPDATE jobs SET triage_status = 'shortlisted' WHERE title = 'Role 10'").run();
     await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8], later(24 * 3600 * 1000));
     expect(reasons(ctx)).toMatchObject({ 'Role 9': 'gone', 'Role 10': null, 'Role 1': null });
-    expect(ctx.d1.sqlite.prepare("SELECT archived_at IS NOT NULL AS a FROM jobs WHERE title = 'Role 9'").get()).toEqual({ a: 1 });
+    expect(
+      ctx.d1.sqlite.prepare("SELECT archived_at IS NOT NULL AS a FROM jobs WHERE title = 'Role 9'").get(),
+    ).toEqual({ a: 1 });
 
     await scan(ctx, [1, 2, 3, 4, 5, 6, 7, 8, 9], later(48 * 3600 * 1000));
     expect(reasons(ctx)['Role 9']).toBeNull();

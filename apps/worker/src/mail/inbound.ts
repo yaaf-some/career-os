@@ -13,7 +13,7 @@ import type { Fetcher } from '../discovery/client';
 import type { Env } from '../env';
 import { intakeJob } from '../intake/intake';
 import { newId } from '../lib/http';
-import { alertSite, parseAlert, type AlertFind, type AlertSite } from './alerts';
+import { type AlertFind, type AlertSite, alertSite, parseAlert } from './alerts';
 
 /** Must match the third `triggers.crons` entry in wrangler.jsonc. */
 export const MAIL_CRON = '7,22,37,52 * * * *';
@@ -32,7 +32,11 @@ export function fromAddress(header: string | null): string | null {
 
 type MailEnv = Pick<Env, 'DB' | 'ALLOWED_EMAIL'>;
 
-export async function receiveMail(message: ForwardableEmailMessage, env: MailEnv, now: Date = new Date()): Promise<'stored' | 'forwarded' | 'dropped'> {
+export async function receiveMail(
+  message: ForwardableEmailMessage,
+  env: MailEnv,
+  now: Date = new Date(),
+): Promise<'stored' | 'forwarded' | 'dropped'> {
   const site = alertSite(fromAddress(message.headers.get('from')));
   if (!site || message.rawSize > MAX_RAW_BYTES) {
     // Not an alert this app reads: hand it to the owner rather than lose it.
@@ -48,7 +52,9 @@ export async function receiveMail(message: ForwardableEmailMessage, env: MailEnv
   }
   const raw = await new Response(message.raw).text();
   const iso = now.toISOString();
-  await env.DB.prepare(`INSERT INTO inbound_mail (id, received_at, site, raw, status, updated_at) VALUES (?, ?, ?, ?, 'new', ?)`)
+  await env.DB.prepare(
+    `INSERT INTO inbound_mail (id, received_at, site, raw, status, updated_at) VALUES (?, ?, ?, ?, 'new', ?)`,
+  )
     .bind(newId(), iso, site, raw, iso)
     .run();
   console.log(JSON.stringify({ event: 'mail_stored', site, bytes: message.rawSize }));
@@ -72,11 +78,17 @@ export interface MailTick {
 
 const defaultFetcher: Fetcher = (url, init) => fetch(url, init);
 
-export async function runMailTick(env: Pick<Env, 'DB'>, now: Date = new Date(), fetcher: Fetcher = defaultFetcher): Promise<MailTick> {
+export async function runMailTick(
+  env: Pick<Env, 'DB'>,
+  now: Date = new Date(),
+  fetcher: Fetcher = defaultFetcher,
+): Promise<MailTick> {
   const db = env.DB;
   const iso = now.toISOString();
   const row = await db
-    .prepare(`SELECT id, site, raw, status, finds_json, next_index FROM inbound_mail WHERE status IN ('new', 'parsed') ORDER BY received_at, id LIMIT 1`)
+    .prepare(
+      `SELECT id, site, raw, status, finds_json, next_index FROM inbound_mail WHERE status IN ('new', 'parsed') ORDER BY received_at, id LIMIT 1`,
+    )
     .first<MailRow>();
   if (!row) return { step: 'idle' };
 
@@ -86,15 +98,22 @@ export async function runMailTick(env: Pick<Env, 'DB'>, now: Date = new Date(), 
     try {
       const email = await PostalMime.parse(row.raw ?? '');
       subject = (email.subject ?? '').slice(0, 200) || null;
-      const html = email.html ?? (email.text ? `<pre>${email.text.replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')}</pre>` : '');
+      const html =
+        email.html ??
+        (email.text ? `<pre>${email.text.replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')}</pre>` : '');
       finds = parseAlert(row.site, html);
     } catch {
-      await db.prepare(`UPDATE inbound_mail SET status = 'failed', raw = NULL, updated_at = ? WHERE id = ?`).bind(iso, row.id).run();
+      await db
+        .prepare(`UPDATE inbound_mail SET status = 'failed', raw = NULL, updated_at = ? WHERE id = ?`)
+        .bind(iso, row.id)
+        .run();
       return { step: 'parsed', found: 0 };
     }
     // The raw message is dropped here: only the finds are kept.
     await db
-      .prepare(`UPDATE inbound_mail SET status = ?, subject = ?, raw = NULL, finds_json = ?, found = ?, updated_at = ? WHERE id = ?`)
+      .prepare(
+        `UPDATE inbound_mail SET status = ?, subject = ?, raw = NULL, finds_json = ?, found = ?, updated_at = ? WHERE id = ?`,
+      )
       .bind(finds.length === 0 ? 'done' : 'parsed', subject, JSON.stringify(finds), finds.length, iso, row.id)
       .run();
     console.log(JSON.stringify({ event: 'mail_parsed', site: row.site, found: finds.length }));
@@ -125,7 +144,9 @@ export async function runMailTick(env: Pick<Env, 'DB'>, now: Date = new Date(), 
   }
   const next = row.next_index + batch.length;
   await db
-    .prepare(`UPDATE inbound_mail SET next_index = ?, added = added + ?, status = ?, updated_at = ? WHERE id = ?`)
+    .prepare(
+      `UPDATE inbound_mail SET next_index = ?, added = added + ?, status = ?, updated_at = ? WHERE id = ?`,
+    )
     .bind(next, added, next >= finds.length ? 'done' : 'parsed', iso, row.id)
     .run();
   console.log(JSON.stringify({ event: 'mail_intake', site: row.site, taken: batch.length, added }));

@@ -91,7 +91,11 @@ export async function getBody(fetcher: Fetcher, url: string, opts: GetOptions): 
     return { ok: false, kind: 'failed', status: null, reason: 'network' };
   }
   if (res.status === 429) {
-    return { ok: false, kind: 'rate_limited', retryAfterSec: parseRetryAfter(res.headers.get('retry-after')) };
+    return {
+      ok: false,
+      kind: 'rate_limited',
+      retryAfterSec: parseRetryAfter(res.headers.get('retry-after')),
+    };
   }
   if (res.status === 401 || res.status === 403 || res.status === 404) {
     return { ok: false, kind: 'blocked', status: res.status };

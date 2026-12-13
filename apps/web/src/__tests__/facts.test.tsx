@@ -25,9 +25,19 @@ const fact = (over: Partial<Fact> = {}): Fact => ({
 
 const FACTS: Fact[] = [
   fact(),
-  fact({ id: 'fx-2', statement: 'Built a lab with Terraform modules for Sample Systems', kind: 'lab', tags: ['terraform'] }),
+  fact({
+    id: 'fx-2',
+    statement: 'Built a lab with Terraform modules for Sample Systems',
+    kind: 'lab',
+    tags: ['terraform'],
+  }),
   fact({ id: 'fx-3', statement: 'Wrote internal guides for the example team', kind: 'project', tags: [] }),
-  fact({ id: 'fx-4', statement: 'Ran a second production cluster for Example Cloud', kind: 'production', tags: ['kubernetes'] }),
+  fact({
+    id: 'fx-4',
+    statement: 'Ran a second production cluster for Example Cloud',
+    kind: 'production',
+    tags: ['kubernetes'],
+  }),
 ];
 
 const LIST: FactList = {
@@ -53,18 +63,24 @@ const openFactsPage = async () => {
 describe('the count line', () => {
   it('reads the total and the kinds that have facts, in plain words', () => {
     expect(countLine(LIST)).toBe('4 facts: 2 from production work, 1 from projects, 1 from labs.');
-    expect(countLine({ total: 1, counts: { production: 0, project: 0, lab: 0, wip: 1 } })).toBe('1 fact: 1 in progress.');
+    expect(countLine({ total: 1, counts: { production: 0, project: 0, lab: 0, wip: 1 } })).toBe(
+      '1 fact: 1 in progress.',
+    );
     expect(countLine(EMPTY_FACTS)).toBe('No facts yet.');
   });
 
   it('shows the count in the You sheet', async () => {
     await openFacts({ facts: LIST });
-    expect(await screen.findByText('4 facts: 2 from production work, 1 from projects, 1 from labs.')).toBeTruthy();
+    expect(
+      await screen.findByText('4 facts: 2 from production work, 1 from projects, 1 from labs.'),
+    ).toBeTruthy();
   });
 
   it('says plainly when loading the facts fails, with Try again', async () => {
     await openFacts({ factsError: new ApiError('database busy', 503, null) });
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not load your facts: database busy.');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Could not load your facts: database busy.',
+    );
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 });
@@ -91,8 +107,12 @@ describe('the facts page', () => {
   it('gives a fact with no tag the plain note', async () => {
     await openFacts({ facts: LIST });
     const page = await openFactsPage();
-    const row = within(page).getByText('Wrote internal guides for the example team').closest('li') as HTMLElement;
-    expect(within(row).getByText('No skill the app knows, so it does not count toward a match.')).toBeTruthy();
+    const row = within(page)
+      .getByText('Wrote internal guides for the example team')
+      .closest('li') as HTMLElement;
+    expect(
+      within(row).getByText('No skill the app knows, so it does not count toward a match.'),
+    ).toBeTruthy();
   });
 
   it('goes back to the You page with Back', async () => {
@@ -109,11 +129,15 @@ describe('retiring a fact', () => {
     const retire = vi.spyOn(api, 'retireFact').mockResolvedValue({ id: 'fx-2', version: 2, retired: true });
     const spies = await openFacts({ facts: LIST });
     await openFactsPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Retire: Built a lab with Terraform modules for Sample Systems' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retire: Built a lab with Terraform modules for Sample Systems' }),
+    );
 
     const submit = screen.getByRole('button', { name: 'Retire fact' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Why retire it? Up to 200 characters.'), { target: { value: '  Not a real lab  ' } });
+    fireEvent.change(screen.getByLabelText('Why retire it? Up to 200 characters.'), {
+      target: { value: '  Not a real lab  ' },
+    });
     expect(submit.disabled).toBe(false);
     fireEvent.click(submit);
 
@@ -122,13 +146,21 @@ describe('retiring a fact', () => {
   });
 
   it('shows a failure in an alert and keeps the form open', async () => {
-    vi.spyOn(api, 'retireFact').mockRejectedValue(new ApiError('fact is already retired', 409, 'ALREADY_RETIRED'));
+    vi.spyOn(api, 'retireFact').mockRejectedValue(
+      new ApiError('fact is already retired', 409, 'ALREADY_RETIRED'),
+    );
     await openFacts({ facts: LIST });
     await openFactsPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Retire: Ran Kubernetes clusters for Example Cloud' }));
-    fireEvent.change(screen.getByLabelText('Why retire it? Up to 200 characters.'), { target: { value: 'Wrong employer' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retire: Ran Kubernetes clusters for Example Cloud' }),
+    );
+    fireEvent.change(screen.getByLabelText('Why retire it? Up to 200 characters.'), {
+      target: { value: 'Wrong employer' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Retire fact' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not retire it: fact is already retired.');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Could not retire it: fact is already retired.',
+    );
     expect(screen.getByRole('button', { name: 'Retire fact' })).toBeTruthy();
   });
 
@@ -136,7 +168,9 @@ describe('retiring a fact', () => {
     const retire = vi.spyOn(api, 'retireFact');
     await openFacts({ facts: LIST });
     await openFactsPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Retire: Ran Kubernetes clusters for Example Cloud' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Retire: Ran Kubernetes clusters for Example Cloud' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('button', { name: 'Retire fact' })).toBeNull();
     expect(retire).not.toHaveBeenCalled();

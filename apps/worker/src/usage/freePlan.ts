@@ -87,7 +87,10 @@ export async function fetchAccountUsage(
     return null;
   }
   if (!res.ok) return null;
-  const body = (await res.json().catch(() => null)) as { data?: { viewer?: { accounts?: AccountData[] } }; errors?: unknown[] } | null;
+  const body = (await res.json().catch(() => null)) as {
+    data?: { viewer?: { accounts?: AccountData[] } };
+    errors?: unknown[];
+  } | null;
   const account = body?.data?.viewer?.accounts?.[0];
   if (!account || (Array.isArray(body?.errors) && body.errors.length > 0)) return null;
   return {
@@ -99,7 +102,11 @@ export async function fetchAccountUsage(
 }
 
 /** Reads the account's totals and stores them (each replaces the last read, it is not added). */
-export async function refreshAccountUsage(env: Env, day: string, fetcher: typeof fetch = fetch): Promise<boolean> {
+export async function refreshAccountUsage(
+  env: Env,
+  day: string,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
   const usage = await fetchAccountUsage(env, day, fetcher);
   if (!usage) return false;
   const db = env.DB;
@@ -142,5 +149,7 @@ export async function readFreePlan(db: D1Database, day: string): Promise<FreePla
 
 /** The allowances at or past PAUSE_AT, by key; empty when the background work may run. */
 export function pausedFor(entries: FreePlanEntry[]): FreePlanKey[] {
-  return entries.filter((e) => PAUSE_KEYS.includes(e.key) && e.value !== null && e.value >= e.limit * PAUSE_AT).map((e) => e.key);
+  return entries
+    .filter((e) => PAUSE_KEYS.includes(e.key) && e.value !== null && e.value >= e.limit * PAUSE_AT)
+    .map((e) => e.key);
 }

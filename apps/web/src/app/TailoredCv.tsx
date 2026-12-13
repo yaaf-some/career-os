@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, useCv, useCvTemplates, type Cv, type CvUnused, type DraftRequirement } from '@/api/api';
+import { api, type Cv, type CvUnused, type DraftRequirement, useCv, useCvTemplates } from '@/api/api';
 import { ExportButtons } from './ExportButtons';
 import { CV_TEMPLATE_LINE, cvRefusalLine, needsTemplate } from './refusals';
 
@@ -121,11 +121,16 @@ export function TailoredCv({ jobId, sent = false }: { jobId: string; sent?: bool
           {d.sections.map((s) => (
             <div key={s.key} className="cv-sec">
               <h4>{sectionName(s.key)}</h4>
-              <ul className="cn-list" aria-label={`Each line in ${sectionName(s.key)} and where it comes from`}>
+              <ul
+                className="cn-list"
+                aria-label={`Each line in ${sectionName(s.key)} and where it comes from`}
+              >
                 {s.bullets.map((b) => (
                   <li key={b.factId}>
                     <span className="cn-fact">{b.statement}</span>
-                    <span className="cn-cite">{b.answers ? `Answers ${req(b.answers)}` : 'From this section, in your order'}</span>
+                    <span className="cn-cite">
+                      {b.answers ? `Answers ${req(b.answers)}` : 'From this section, in your order'}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -172,7 +177,12 @@ export function TailoredCv({ jobId, sent = false }: { jobId: string; sent?: bool
               Copy CV
             </button>
             {d.status === 'draft' && (
-              <button type="button" className="btn go" disabled={busy} onClick={() => void run(() => api.approveCv(jobId), 'Approved')}>
+              <button
+                type="button"
+                className="btn go"
+                disabled={busy}
+                onClick={() => void run(() => api.approveCv(jobId), 'Approved')}
+              >
                 Approve CV
               </button>
             )}
@@ -182,7 +192,12 @@ export function TailoredCv({ jobId, sent = false }: { jobId: string; sent?: bool
       )}
 
       {!frozen && (
-        <button type="button" className="btn wide" disabled={busy} onClick={() => void run(() => api.composeCv(jobId), 'CV written')}>
+        <button
+          type="button"
+          className="btn wide"
+          disabled={busy}
+          onClick={() => void run(() => api.composeCv(jobId), 'CV written')}
+        >
           {d ? 'Write the CV again' : 'Write the CV'}
         </button>
       )}

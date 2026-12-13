@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useJobs, type Job } from '@/api/api';
+import { type Job, useJobs } from '@/api/api';
 import { AddJobSheet } from './AddJob';
-import { buildBoard, host, matchMark, type BoardRow } from './board';
+import { type BoardRow, buildBoard, host, matchMark } from './board';
 import { countWord } from './briefing';
 import { RowSheet } from './RowSheet';
 import { ScreenHead } from './Shell';
@@ -74,8 +74,13 @@ export function SearchPage() {
   // copy so its "Removed" line and Undo stay on screen until it is closed.
   const found = selected === null ? null : (jobs.data.jobs.find((j) => j.id === selected) ?? null);
   if (found) lastJob.current = found;
-  const selectedJob: Job | null = found ?? (selected !== null && lastJob.current?.id === selected ? lastJob.current : null);
-  const rowProps = { onOpen: open, register: (id: string, el: HTMLButtonElement | null) => (el ? rowEls.current.set(id, el) : rowEls.current.delete(id)) };
+  const selectedJob: Job | null =
+    found ?? (selected !== null && lastJob.current?.id === selected ? lastJob.current : null);
+  const rowProps = {
+    onOpen: open,
+    register: (id: string, el: HTMLButtonElement | null) =>
+      el ? rowEls.current.set(id, el) : rowEls.current.delete(id),
+  };
 
   return (
     <main className="screen">
@@ -92,7 +97,8 @@ export function SearchPage() {
       ) : (
         <>
           <p className="sub">
-            {count} {count === 1 ? 'job' : 'jobs'}, {countWord(board.needs.length)} {board.needs.length === 1 ? 'needs' : 'need'} you.
+            {count} {count === 1 ? 'job' : 'jobs'}, {countWord(board.needs.length)}{' '}
+            {board.needs.length === 1 ? 'needs' : 'need'} you.
             {unread > 0 && ` ${unread} waiting to be read and scored.`}
           </p>
           <Group title="Needs you" rows={board.needs} lead {...rowProps} />
@@ -134,7 +140,12 @@ function ClosedRows({ rows, ...props }: { rows: BoardRow[] } & RowProps) {
   );
 }
 
-function Group({ title, rows, lead = false, ...props }: { title: string; rows: BoardRow[]; lead?: boolean } & RowProps) {
+function Group({
+  title,
+  rows,
+  lead = false,
+  ...props
+}: { title: string; rows: BoardRow[]; lead?: boolean } & RowProps) {
   if (rows.length === 0) return null;
   return (
     <section className={lead ? 'group lead' : 'group'} aria-label={title}>

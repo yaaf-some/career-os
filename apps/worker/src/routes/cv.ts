@@ -3,12 +3,21 @@ import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
 import { HttpError, newId, nowIso, parseBody } from '../lib/http';
-import { COMPANY_CAP, TITLE_CAP } from '../tailor/types';
 import { cleanPostingField } from '../tailor/compose';
-import { checkCv, composeCv, cvRecordFor, parseCvTemplate, sectionsProblem, CV_MAX_SECTIONS, CV_MAX_SECTION_FACTS, CV_SECTION_KEY } from '../tailor/cv';
-import * as cvStore from '../tailor/cvStore';
+import {
+  CV_MAX_SECTION_FACTS,
+  CV_MAX_SECTIONS,
+  CV_SECTION_KEY,
+  checkCv,
+  composeCv,
+  cvRecordFor,
+  parseCvTemplate,
+  sectionsProblem,
+} from '../tailor/cv';
 import type { CvRow, StoredCv } from '../tailor/cvStore';
+import * as cvStore from '../tailor/cvStore';
 import * as store from '../tailor/store';
+import { COMPANY_CAP, TITLE_CAP } from '../tailor/types';
 
 /*
  * The tailored CV (ADR-027): the owner's CV templates, their sections, and CV drafts per job.
@@ -57,9 +66,9 @@ function cvView(row: CvRow) {
 export const cv = new Hono<AppBindings>();
 
 cv.get('/tailor/cv/templates', async (c) => {
-  const { results } = await c.env.DB
-    .prepare('SELECT id, family, version, text, created_at AS createdAt FROM tailor_cv_templates_current ORDER BY family')
-    .all();
+  const { results } = await c.env.DB.prepare(
+    'SELECT id, family, version, text, created_at AS createdAt FROM tailor_cv_templates_current ORDER BY family',
+  ).all();
   return c.json({ templates: results });
 });
 
@@ -77,11 +86,14 @@ cv.put('/tailor/cv/templates', async (c) => {
   const id = newId();
   try {
     await db.batch([
-      db.prepare('INSERT INTO tailor_cv_templates (id, family, version, text) VALUES (?, ?, ?, ?)').bind(id, body.family, version, body.text),
+      db
+        .prepare('INSERT INTO tailor_cv_templates (id, family, version, text) VALUES (?, ?, ?, ?)')
+        .bind(id, body.family, version, body.text),
       auditStatement(db, c.get('user'), 'tailor.cv_template', id, { family: body.family, version }),
     ]);
   } catch (err) {
-    if (/UNIQUE/i.test(String(err))) throw new HttpError(409, 'template changed, reload and try again', 'CONFLICT');
+    if (/UNIQUE/i.test(String(err)))
+      throw new HttpError(409, 'template changed, reload and try again', 'CONFLICT');
     throw err;
   }
   return c.json({ id, family: body.family, version });
@@ -93,7 +105,13 @@ cv.get('/tailor/cv/settings', async (c) => c.json({ sections: await cvStore.load
 cv.put('/tailor/cv/settings', async (c) => {
   const body = await parseBody(c, settingsSchema);
   const problem = sectionsProblem(body.sections);
-  if (problem) throw new HttpError(400, problem.message, problem.code === 'section_fact_repeated' ? 'FACT_REPEATED' : 'INVALID_REQUEST', store.dropUndefined({ factId: problem.factId, slot: problem.slot }));
+  if (problem)
+    throw new HttpError(
+      400,
+      problem.message,
+      problem.code === 'section_fact_repeated' ? 'FACT_REPEATED' : 'INVALID_REQUEST',
+      store.dropUndefined({ factId: problem.factId, slot: problem.slot }),
+    );
   const db = c.env.DB;
   const ids = body.sections.flatMap((s) => s.factIds);
   if (ids.length > 0) {
@@ -105,7 +123,9 @@ cv.put('/tailor/cv/settings', async (c) => {
     const found = new Set(results.map((r) => r.id));
     const missing = ids.find((id) => !found.has(id));
     if (missing !== undefined) {
-      throw new HttpError(400, 'a section fact is not in the fact bank, or is retired', 'UNKNOWN_FACT', { factId: missing });
+      throw new HttpError(400, 'a section fact is not in the fact bank, or is retired', 'UNKNOWN_FACT', {
+        factId: missing,
+      });
     }
   }
   await db.batch([
@@ -115,7 +135,10 @@ cv.put('/tailor/cv/settings', async (c) => {
          ON CONFLICT (id) DO UPDATE SET sections_json = excluded.sections_json, updated_at = excluded.updated_at`,
       )
       .bind(JSON.stringify(body.sections), nowIso()),
-    auditStatement(db, c.get('user'), 'tailor.cv_settings', null, { sections: body.sections.length, facts: ids.length }),
+    auditStatement(db, c.get('user'), 'tailor.cv_settings', null, {
+      sections: body.sections.length,
+      facts: ids.length,
+    }),
   ]);
   return c.json({ sections: await cvStore.loadCvSections(db) });
 });
@@ -130,9 +153,15 @@ cv.post('/jobs/:id/cv', async (c) => {
   const job = await store.loadJob(db, id);
   if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   const prior = await cvStore.currentCv(db, id);
-  if (prior?.status === 'frozen') throw new HttpError(409, 'this application was marked sent; its CV is kept as sent', 'DRAFT_SENT');
+  if (prior?.status === 'frozen')
+    throw new HttpError(409, 'this application was marked sent; its CV is kept as sent', 'DRAFT_SENT');
   const input = await cvStore.cvInputFor(db, job);
-  if (!input) throw new HttpError(409, 'no default CV template yet; add one with PUT /api/tailor/cv/templates', 'TEMPLATE_MISSING');
+  if (!input)
+    throw new HttpError(
+      409,
+      'no default CV template yet; add one with PUT /api/tailor/cv/templates',
+      'TEMPLATE_MISSING',
+    );
 
   const result = composeCv(input);
   if (!result.ok) throw store.refusal(result.error);
@@ -142,7 +171,10 @@ cv.post('/jobs/:id/cv', async (c) => {
   // Rebuilt from the composed pieces; the checker must trace the text to it, or nothing is stored.
   const record = cvRecordFor(
     template,
-    { company: cleanPostingField(job.company, COMPANY_CAP) ?? '', title: cleanPostingField(job.title, TITLE_CAP) ?? '' },
+    {
+      company: cleanPostingField(job.company, COMPANY_CAP) ?? '',
+      title: cleanPostingField(job.title, TITLE_CAP) ?? '',
+    },
     draft.sections,
   );
   const checked = checkCv(draft.text, record);
@@ -160,13 +192,25 @@ cv.post('/jobs/:id/cv', async (c) => {
     record,
   };
   await db.batch([
-    db.prepare("UPDATE tailor_cv_drafts SET superseded = 1 WHERE job_id = ? AND superseded = 0 AND status <> 'frozen'").bind(id),
+    db
+      .prepare(
+        "UPDATE tailor_cv_drafts SET superseded = 1 WHERE job_id = ? AND superseded = 0 AND status <> 'frozen'",
+      )
+      .bind(id),
     db
       .prepare(
         `INSERT INTO tailor_cv_drafts (id, job_id, status, superseded, template_id, template_version, template_family, text, record_json)
          VALUES (?, ?, 'draft', 0, ?, ?, ?, ?, ?)`,
       )
-      .bind(cvId, id, draft.templateId, draft.templateVersion, draft.templateFamily, draft.text, JSON.stringify(stored)),
+      .bind(
+        cvId,
+        id,
+        draft.templateId,
+        draft.templateVersion,
+        draft.templateFamily,
+        draft.text,
+        JSON.stringify(stored),
+      ),
     auditStatement(db, c.get('user'), 'tailor.cv_compose', id, {
       cvId,
       templateId: draft.templateId,
@@ -197,14 +241,25 @@ cv.post('/jobs/:id/cv/approve', async (c) => {
   if (!row) throw new HttpError(404, 'no CV for this job yet', 'NO_DRAFT');
   if (row.status === 'frozen') throw new HttpError(409, 'this CV was sent and is frozen', 'DRAFT_SENT');
   if ((await store.appliedAt(db, id)) !== null) {
-    throw new HttpError(409, 'the application is already marked sent; a CV can no longer be approved', 'ALREADY_SENT');
+    throw new HttpError(
+      409,
+      'the application is already marked sent; a CV can no longer be approved',
+      'ALREADY_SENT',
+    );
   }
   const checked = await cvStore.recheckCv(db, row);
   if (!checked.ok) throw store.recheckError(checked.failure);
   if (row.status === 'draft') {
     await db.batch([
-      db.prepare("UPDATE tailor_cv_drafts SET status = 'approved', approved_at = ? WHERE id = ? AND status = 'draft'").bind(nowIso(), row.id),
-      auditStatement(db, c.get('user'), 'tailor.cv_approve', id, { cvId: row.id, templateVersion: row.template_version }),
+      db
+        .prepare(
+          "UPDATE tailor_cv_drafts SET status = 'approved', approved_at = ? WHERE id = ? AND status = 'draft'",
+        )
+        .bind(nowIso(), row.id),
+      auditStatement(db, c.get('user'), 'tailor.cv_approve', id, {
+        cvId: row.id,
+        templateVersion: row.template_version,
+      }),
     ]);
   }
   const fresh = await cvStore.cvById(db, row.id);

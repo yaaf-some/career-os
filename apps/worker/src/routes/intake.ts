@@ -3,21 +3,27 @@
  * the operator lane's feed. Both check the search and the job boards first, so a job is never
  * saved twice; the dry check (`…/match`) only reads.
  */
-import { Hono, type Context } from 'hono';
+import { type Context, Hono } from 'hono';
 import { z } from 'zod';
-import type { AppBindings, Env } from '../env';
-import { HttpError, parseBody } from '../lib/http';
 import type { Fetcher } from '../discovery/client';
+import type { AppBindings, Env } from '../env';
 import { runExtraction } from '../extract/run';
-import { runScoring } from '../scoring/run';
+import { type IntakeResult, intakeJob, intakeUrl } from '../intake/intake';
 import { findSameJob, type SameJob } from '../intake/match';
-import { intakeJob, intakeUrl, type IntakeResult } from '../intake/intake';
 import { canonicalKey } from '../lib/canonical';
+import { HttpError, parseBody } from '../lib/http';
+import { runScoring } from '../scoring/run';
 import { getJobRecord, restoreStatements } from './jobs';
 
 const MAX_DESCRIPTION = 20_000;
 
-const field = (max: number) => z.string().trim().max(max).optional().transform((v) => (v === '' ? undefined : v));
+const field = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => (v === '' ? undefined : v));
 
 const addSchema = z.object({
   url: z.string().max(2048).optional(),
@@ -68,7 +74,11 @@ async function readAndScore(env: Env, jobId: string): Promise<void> {
 }
 
 async function matchJson(db: D1Database, match: SameJob) {
-  return { how: match.how, ...(match.score !== undefined ? { score: match.score } : {}), job: await getJobRecord(db, match.jobId) };
+  return {
+    how: match.how,
+    ...(match.score !== undefined ? { score: match.score } : {}),
+    job: await getJobRecord(db, match.jobId),
+  };
 }
 
 function refuse(result: Extract<IntakeResult, { status: 'invalid' }>): never {
@@ -86,14 +96,22 @@ export const intake = new Hono<AppBindings>();
 intake.post('/jobs', async (c) => {
   const body = await parseBody(c, addSchema);
   const db = c.env.DB;
-  const result = await intakeJob(db, body, { sourceType: 'manual', actor: c.get('user'), fetcher: boardFetcher });
+  const result = await intakeJob(db, body, {
+    sourceType: 'manual',
+    actor: c.get('user'),
+    fetcher: boardFetcher,
+  });
   switch (result.status) {
     case 'invalid':
       return refuse(result);
     case 'duplicate': {
       // Adding a removed job by hand means the owner wants it back (a feed never brings one back).
-      const removed = await db.prepare('SELECT removed_reason FROM jobs WHERE id = ?').bind(result.jobId).first<{ removed_reason: string | null }>();
-      if (removed?.removed_reason) await db.batch(restoreStatements(db, c.get('user'), result.jobId, removed.removed_reason, 'add'));
+      const removed = await db
+        .prepare('SELECT removed_reason FROM jobs WHERE id = ?')
+        .bind(result.jobId)
+        .first<{ removed_reason: string | null }>();
+      if (removed?.removed_reason)
+        await db.batch(restoreStatements(db, c.get('user'), result.jobId, removed.removed_reason, 'add'));
       return c.json({
         job: await getJobRecord(db, result.jobId),
         duplicate: true,
@@ -103,14 +121,28 @@ intake.post('/jobs', async (c) => {
       });
     }
     case 'possible_duplicate':
-      return c.json({ job: null, duplicate: false, descriptionResult: null, match: await matchJson(db, result.match) });
+      return c.json({
+        job: null,
+        duplicate: false,
+        descriptionResult: null,
+        match: await matchJson(db, result.match),
+      });
     case 'filtered':
       // The owner's own adds are never filtered; this is for feeds.
       throw new HttpError(422, 'outside your area', 'FILTERED');
     case 'added': {
       const job = await getJobRecord(db, result.jobId);
       const reading = result.descriptionResult === 'saved' && readSoon(c, result.jobId);
-      return c.json({ job, duplicate: false, descriptionResult: result.descriptionResult, foundOn: result.foundOn, reading }, 201);
+      return c.json(
+        {
+          job,
+          duplicate: false,
+          descriptionResult: result.descriptionResult,
+          foundOn: result.foundOn,
+          reading,
+        },
+        201,
+      );
     }
   }
 });
@@ -141,7 +173,11 @@ intake.post('/jobs/match', matchOnly);
 intake.post('/operator/jobs', async (c) => {
   const body = await parseBody(c, feedSchema);
   const db = c.env.DB;
-  const result = await intakeJob(db, body, { sourceType: 'discovery', actor: c.get('user'), fetcher: boardFetcher });
+  const result = await intakeJob(db, body, {
+    sourceType: 'discovery',
+    actor: c.get('user'),
+    fetcher: boardFetcher,
+  });
   switch (result.status) {
     case 'invalid':
       return refuse(result);

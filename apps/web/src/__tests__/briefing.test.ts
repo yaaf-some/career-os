@@ -1,7 +1,7 @@
 /** The briefing's logic: what needs the owner, in plain words, from what the API returned. */
 import { describe, expect, it } from 'vitest';
 import { buildBriefing, countWord, headline, timeEstimate } from '@/app/briefing';
-import { application as entry, EMPTY_TODAY, EMPTY_TRACKER, opening as job } from './harness';
+import { EMPTY_TODAY, EMPTY_TRACKER, application as entry, opening as job } from './harness';
 
 const NOW = new Date('2026-12-09T10:00:00Z');
 const followUp = (company: string, dueAt: string) => ({
@@ -30,14 +30,25 @@ describe('buildBriefing', () => {
       {
         kind: 'decide',
         title: 'Three openings to decide',
-        detail: 'Platform Engineer at Example Cloud, match 82. Support Engineer at Sample Systems. And 1 more.',
+        detail:
+          'Platform Engineer at Example Cloud, match 82. Support Engineer at Sample Systems. And 1 more.',
       },
     ]);
   });
 
   it('counts every waiting opening, not just the five Today names', () => {
-    const openings = [job({ id: 'a' }), job({ id: 'b' }), job({ id: 'c' }), job({ id: 'd' }), job({ id: 'e' })];
-    const { lines, total } = buildBriefing({ ...EMPTY_TODAY, openings, openingsTotal: 49 }, EMPTY_TRACKER, NOW);
+    const openings = [
+      job({ id: 'a' }),
+      job({ id: 'b' }),
+      job({ id: 'c' }),
+      job({ id: 'd' }),
+      job({ id: 'e' }),
+    ];
+    const { lines, total } = buildBriefing(
+      { ...EMPTY_TODAY, openings, openingsTotal: 49 },
+      EMPTY_TRACKER,
+      NOW,
+    );
     expect(total).toBe(49);
     expect(lines[0].title).toBe('49 openings to decide');
     expect(lines[0].detail).toMatch(/\. And 47 more\.$/);
@@ -79,7 +90,11 @@ describe('buildBriefing', () => {
 
   it('puts the lines in the order decide, send, follow up, and totals them', () => {
     const { lines, total } = buildBriefing(
-      { ...EMPTY_TODAY, openings: [job()], followUpsDue: [followUp('Mock Networks', '2026-12-08T08:00:00Z')] },
+      {
+        ...EMPTY_TODAY,
+        openings: [job()],
+        followUpsDue: [followUp('Mock Networks', '2026-12-08T08:00:00Z')],
+      },
       { entries: [entry()] },
       NOW,
     );

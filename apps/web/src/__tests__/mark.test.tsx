@@ -2,12 +2,18 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StripItem } from '@/api/api';
-import { markedCounts, markParagraph } from '@/app/mark';
 import { MarkedPosting } from '@/app/MarkedPosting';
+import { markedCounts, markParagraph } from '@/app/mark';
 
 afterEach(cleanup);
 
-const item = (skill: string, coverage: StripItem['coverage'], quote: string): StripItem => ({ skill, level: 'must', quote, tags: [], coverage });
+const item = (skill: string, coverage: StripItem['coverage'], quote: string): StripItem => ({
+  skill,
+  level: 'must',
+  quote,
+  tags: [],
+  coverage,
+});
 
 const TEXT = 'You will run Kubernetes clusters, write Terraform and take a share of on-call.';
 const ITEMS = [

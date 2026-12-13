@@ -20,8 +20,20 @@ export const CONFIG: ScoringConfig = {
 };
 
 export const BANK: Fact[] = [
-  { id: 'f1', tags: ['linux', 'bash'], kind: 'production', status: 'verified', allowedUses: ['scoring', 'resume'] },
-  { id: 'f2', tags: ['terraform', 'iac'], kind: 'project', status: 'verified', allowedUses: ['scoring', 'resume'] },
+  {
+    id: 'f1',
+    tags: ['linux', 'bash'],
+    kind: 'production',
+    status: 'verified',
+    allowedUses: ['scoring', 'resume'],
+  },
+  {
+    id: 'f2',
+    tags: ['terraform', 'iac'],
+    kind: 'project',
+    status: 'verified',
+    allowedUses: ['scoring', 'resume'],
+  },
   { id: 'f3', tags: ['kubernetes'], kind: 'lab', status: 'draft', allowedUses: ['scoring'] },
   { id: 'f4', tags: ['observability'], kind: 'wip', status: 'wip', allowedUses: ['scoring'] },
   // Present in the bank but not allowed to back a score.
@@ -153,7 +165,10 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
       family: 'customer_facing',
       title: 'Solutions Engineer I',
       requirements: [{ key: 'linux', weight: 2 }],
-      signals: [{ kind: 'mentoring', phrase: 'paired onboarding' }, { kind: 'quota', phrase: 'quota' }],
+      signals: [
+        { kind: 'mentoring', phrase: 'paired onboarding' },
+        { kind: 'quota', phrase: 'quota' },
+      ],
       travelPercent: 40,
     }),
   },

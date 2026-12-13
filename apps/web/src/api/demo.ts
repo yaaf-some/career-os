@@ -54,8 +54,22 @@ const application = (
 export const DEMO_TODAY: Today = {
   date: at(0).slice(0, 10),
   followUpsDue: [
-    { jobId: 'd-7', company: 'Sample Systems', title: 'Cloud Support Engineer', dueAt: at(0.2), stage: 'applied', overdue: false },
-    { jobId: 'd-8', company: 'Mock Networks', title: 'Site Reliability Engineer', dueAt: at(-1.2), stage: 'applied', overdue: true },
+    {
+      jobId: 'd-7',
+      company: 'Sample Systems',
+      title: 'Cloud Support Engineer',
+      dueAt: at(0.2),
+      stage: 'applied',
+      overdue: false,
+    },
+    {
+      jobId: 'd-8',
+      company: 'Mock Networks',
+      title: 'Site Reliability Engineer',
+      dueAt: at(-1.2),
+      stage: 'applied',
+      overdue: true,
+    },
   ],
   openings: [
     opening('d-1', 'Platform Engineer', 'Example Cloud', 91),
@@ -67,7 +81,22 @@ export const DEMO_TODAY: Today = {
 };
 
 /** Days ago each demo job arrived, spread over seven weeks so the Sky's tide almanac has a history. */
-const ARRIVED: Record<string, number> = { 'd-1': -1, 'd-2': -2, 'd-3': -3, 'd-4': -0.5, 'd-5': -12, 'd-6': -20, 'd-7': -26, 'd-8': -33, 'd-9': -40, 'd-10': -47, 'd-11': -9, 'd-12': -16, 'd-13': -30, 'd-14': -36 };
+const ARRIVED: Record<string, number> = {
+  'd-1': -1,
+  'd-2': -2,
+  'd-3': -3,
+  'd-4': -0.5,
+  'd-5': -12,
+  'd-6': -20,
+  'd-7': -26,
+  'd-8': -33,
+  'd-9': -40,
+  'd-10': -47,
+  'd-11': -9,
+  'd-12': -16,
+  'd-13': -30,
+  'd-14': -36,
+};
 
 const job = (o: Opening, triageStatus: Job['triageStatus'], stage: Job['stage'] = null): Job => ({
   ...o,
@@ -111,25 +140,73 @@ export function demoFit(id: string): JobFit {
   if (id === 'd-10') {
     return {
       profileLoaded: true,
-      fit: { verdict: 'drop', score: null, primaryRule: 'level_title', matchedRules: [], gaps: [], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },
+      fit: {
+        verdict: 'drop',
+        score: null,
+        primaryRule: 'level_title',
+        matchedRules: [],
+        gaps: [],
+        flags: [],
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
       strip: [],
     };
   }
   return {
     profileLoaded: true,
-    fit: { verdict: 'score', score: 71, primaryRule: null, matchedRules: [], gaps: ['on-call'], flags: [], createdAt: '2026-12-01T00:00:00.000Z' },
+    fit: {
+      verdict: 'score',
+      score: 71,
+      primaryRule: null,
+      matchedRules: [],
+      gaps: ['on-call'],
+      flags: [],
+      createdAt: '2026-12-01T00:00:00.000Z',
+    },
     strip: [
-      { skill: 'Kubernetes', level: 'must', quote: 'run Kubernetes clusters', tags: ['kubernetes'], coverage: 'covered' },
-      { skill: 'Terraform', level: 'must', quote: 'write Terraform', tags: ['iac', 'terraform'], coverage: 'stretch' },
-      { skill: 'CI pipelines', level: 'must', quote: 'own CI pipelines', tags: ['ci-cd'], coverage: 'covered' },
-      { skill: 'On-call', level: 'nice', quote: 'take a share of on-call', tags: ['on-call'], coverage: 'missing' },
-      { skill: 'Public cloud', level: 'must', quote: 'experience with a public cloud', tags: ['cloud'], coverage: 'covered' },
+      {
+        skill: 'Kubernetes',
+        level: 'must',
+        quote: 'run Kubernetes clusters',
+        tags: ['kubernetes'],
+        coverage: 'covered',
+      },
+      {
+        skill: 'Terraform',
+        level: 'must',
+        quote: 'write Terraform',
+        tags: ['iac', 'terraform'],
+        coverage: 'stretch',
+      },
+      {
+        skill: 'CI pipelines',
+        level: 'must',
+        quote: 'own CI pipelines',
+        tags: ['ci-cd'],
+        coverage: 'covered',
+      },
+      {
+        skill: 'On-call',
+        level: 'nice',
+        quote: 'take a share of on-call',
+        tags: ['on-call'],
+        coverage: 'missing',
+      },
+      {
+        skill: 'Public cloud',
+        level: 'must',
+        quote: 'experience with a public cloud',
+        tags: ['cloud'],
+        coverage: 'covered',
+      },
     ],
   };
 }
 
 export function demoJob(id: string): JobDetail {
-  const row = DEMO_JOBS.jobs.find((j) => j.id === id) ?? job(opening(id, 'Platform Engineer', 'Example Cloud', null), 'pending_triage');
+  const row =
+    DEMO_JOBS.jobs.find((j) => j.id === id) ??
+    job(opening(id, 'Platform Engineer', 'Example Cloud', null), 'pending_triage');
   const { stage, nextFollowUpAt, ...rest } = row;
   return {
     job: { ...rest, description: DEMO_TEXT },
@@ -258,8 +335,12 @@ export const DEMO_FACTS: FactList = {
 export function demoWeek(since: string): Week {
   const start = new Date(since).getTime();
   const now = Date.now();
-  const when = (days: number, hours: number) => new Date(Math.min(start + days * DAY + hours * 60 * 60 * 1000, now - 60_000)).toISOString();
-  const decided = [0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3].map((d, i) => ({ jobId: `w-${i}`, at: when(d, 9 + i) }));
+  const when = (days: number, hours: number) =>
+    new Date(Math.min(start + days * DAY + hours * 60 * 60 * 1000, now - 60_000)).toISOString();
+  const decided = [0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3].map((d, i) => ({
+    jobId: `w-${i}`,
+    at: when(d, 9 + i),
+  }));
   return {
     since,
     decided: decided.filter((d) => new Date(d.at).getTime() >= start),
@@ -295,7 +376,13 @@ export function demoPrep(_id: string): Prep {
         quote: 'run Kubernetes clusters',
         state: 'talk',
         why: null,
-        facts: [{ factId: 'demo-fact-1', versionId: 'demo-fact-1-v1', statement: 'Ran a Kubernetes cluster for a sample service' }],
+        facts: [
+          {
+            factId: 'demo-fact-1',
+            versionId: 'demo-fact-1-v1',
+            statement: 'Ran a Kubernetes cluster for a sample service',
+          },
+        ],
       },
       {
         skill: 'Terraform',
@@ -303,9 +390,22 @@ export function demoPrep(_id: string): Prep {
         quote: 'write Terraform',
         state: 'near',
         why: null,
-        facts: [{ factId: 'demo-fact-2', versionId: 'demo-fact-2-v1', statement: 'Built a lab with Terraform modules for Sample Systems' }],
+        facts: [
+          {
+            factId: 'demo-fact-2',
+            versionId: 'demo-fact-2-v1',
+            statement: 'Built a lab with Terraform modules for Sample Systems',
+          },
+        ],
       },
-      { skill: 'On-call', level: 'nice', quote: 'take a share of on-call', state: 'prepare', why: 'missing', facts: [] },
+      {
+        skill: 'On-call',
+        level: 'nice',
+        quote: 'take a share of on-call',
+        state: 'prepare',
+        why: 'missing',
+        facts: [],
+      },
     ],
   };
 }

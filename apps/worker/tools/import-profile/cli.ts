@@ -40,7 +40,10 @@ if (insideGitRepo(out)) {
 }
 
 try {
-  const { sql, report } = generateProfileSql(parse(readFileSync(skillsPath, 'utf8')), parse(readFileSync(targetingPath, 'utf8')));
+  const { sql, report } = generateProfileSql(
+    parse(readFileSync(skillsPath, 'utf8')),
+    parse(readFileSync(targetingPath, 'utf8')),
+  );
   writeFileSync(out, sql, { mode: 0o600 });
   console.log(JSON.stringify(report, null, 2));
 } catch (err) {

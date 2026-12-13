@@ -1,0 +1,67 @@
+name: Setup OpenTofu
+description: Install checksum-verified OpenTofu binary, with optional caching for uncredentialed CI.
+
+inputs:
+  version:
+    description: OpenTofu version to install
+    required: false
+    default: "1.10.6"
+  sha256:
+    description: Expected SHA-256 of tofu_<version>_linux_amd64.tar.gz
+    required: false
+    default: "b6b46b4fd8dd0b96e624f2a2d5fbc4efae2fc0174529b37292775c847c2e7d2c"
+  cache:
+    description: Enable GitHub Actions cache for binary and providers (use only on uncredentialed jobs)
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Cache OpenTofu binary
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/.local/tofu/${{ inputs.version }}
+        key: tofu-bin-${{ runner.os }}-${{ inputs.version }}-${{ inputs.sha256 }}
+
+    - name: Cache OpenTofu provider plugins
+      if: inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/.terraform.d/plugin-cache
+        key: tofu-providers-${{ runner.os }}-${{ hashFiles('infra/.terraform.lock.hcl', 'infra/versions.tf') }}
+
+    - name: Enable OpenTofu provider cache
+      if: inputs.cache == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/.terraform.d/plugin-cache"
+        echo "TF_PLUGIN_CACHE_DIR=$HOME/.terraform.d/plugin-cache" >> "$GITHUB_ENV"
+
+    - name: Install OpenTofu (checksum-verified)
+      shell: bash
+      env:
+        TOFU_VERSION: ${{ inputs.version }}
+        TOFU_SHA256: ${{ inputs.sha256 }}
+        USE_CACHE: ${{ inputs.cache }}
+      run: |
+        set -euo pipefail
+        cached_bin="${HOME}/.local/tofu/${TOFU_VERSION}/tofu"
+        if [ "$USE_CACHE" = "true" ] && [ -x "$cached_bin" ]; then
+          sudo install "$cached_bin" /usr/local/bin/tofu
+          exit 0
+        fi
+        workdir="${RUNNER_TEMP}/tofu-install"
+        mkdir -p "$workdir"
+        archive="tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+        curl -fsSLo "${workdir}/${archive}" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/${archive}"
+        echo "${TOFU_SHA256}  ${workdir}/${archive}" | sha256sum --check
+        tar -xzf "${workdir}/${archive}" -C "$workdir" tofu
+        if [ "$USE_CACHE" = "true" ]; then
+          mkdir -p "$(dirname "$cached_bin")"
+          install -m 0755 "${workdir}/tofu" "$cached_bin"
+        fi
+        sudo install "${workdir}/tofu" /usr/local/bin/tofu
+        rm -rf "$workdir"

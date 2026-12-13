@@ -3,11 +3,11 @@
  * appended version, and the scoring run seeing the change. Every fact and posting is SYNTHETIC.
  */
 import { describe, expect, it } from 'vitest';
-import { makeClient } from './api-helpers';
-import { FakeD1 } from './d1';
+import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
 import type { ProfileConfig } from '../src/scoring/adapter';
 import { runScoring } from '../src/scoring/run';
-import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
+import { makeClient } from './api-helpers';
+import type { FakeD1 } from './d1';
 
 const CONFIG: ProfileConfig = {
   version: 'test-profile-1',
@@ -42,7 +42,11 @@ async function seedBank(d1: FakeD1) {
   await addFact(d1, 'f4', 'Learning Rust for tooling', 'wip');
 }
 
-const rows = (d1: FakeD1, sql: string) => d1.prepare(sql).all().then((r) => r.results as Record<string, unknown>[]);
+const rows = (d1: FakeD1, sql: string) =>
+  d1
+    .prepare(sql)
+    .all()
+    .then((r) => r.results as Record<string, unknown>[]);
 
 describe('GET /api/facts', () => {
   it('lists current, unretired facts with the tags the scorer computes, and the counts', async () => {
@@ -85,10 +89,25 @@ describe('POST /api/facts/:id/retire', () => {
     const res = await c.post('/api/facts/f1/retire', { reason: 'Wrong employer' });
     expect(res.status).toBe(200);
     expect(res.json).toEqual({ id: 'f1', version: 2, retired: true });
-    const versions = await rows(c.db, "SELECT version, retired, retired_reason, statement, kind FROM fact_versions WHERE fact_id = 'f1' ORDER BY version");
+    const versions = await rows(
+      c.db,
+      "SELECT version, retired, retired_reason, statement, kind FROM fact_versions WHERE fact_id = 'f1' ORDER BY version",
+    );
     expect(versions).toEqual([
-      { version: 1, retired: 0, retired_reason: null, statement: 'Ran Kubernetes clusters for Example Cloud', kind: 'production' },
-      { version: 2, retired: 1, retired_reason: 'Wrong employer', statement: 'Ran Kubernetes clusters for Example Cloud', kind: 'production' },
+      {
+        version: 1,
+        retired: 0,
+        retired_reason: null,
+        statement: 'Ran Kubernetes clusters for Example Cloud',
+        kind: 'production',
+      },
+      {
+        version: 2,
+        retired: 1,
+        retired_reason: 'Wrong employer',
+        statement: 'Ran Kubernetes clusters for Example Cloud',
+        kind: 'production',
+      },
     ]);
   });
 
@@ -96,7 +115,10 @@ describe('POST /api/facts/:id/retire', () => {
     const c = await makeClient();
     await seedBank(c.db);
     await c.post('/api/facts/f1/retire', { reason: 'Wrong employer' });
-    const audit = await rows(c.db, "SELECT action, target, detail_json FROM audit_log WHERE action = 'fact.retire'");
+    const audit = await rows(
+      c.db,
+      "SELECT action, target, detail_json FROM audit_log WHERE action = 'fact.retire'",
+    );
     expect(audit).toHaveLength(1);
     expect(audit[0]?.target).toBe('f1');
     expect(String(audit[0]?.detail_json)).not.toContain('Ran Kubernetes');
@@ -135,7 +157,12 @@ describe('POST /api/facts/:id/retire', () => {
   it('refuses a write without the client header', async () => {
     const c = await makeClient();
     await seedBank(c.db);
-    const res = await c.call('POST', '/api/facts/f1/retire', { reason: 'Wrong employer' }, { 'x-careeros-client': '' });
+    const res = await c.call(
+      'POST',
+      '/api/facts/f1/retire',
+      { reason: 'Wrong employer' },
+      { 'x-careeros-client': '' },
+    );
     expect(res.status).toBe(403);
     expect(res.json.code).toBe('CSRF_REJECTED');
     const n = await rows(c.db, "SELECT count(*) AS n FROM fact_versions WHERE fact_id = 'f1'");
@@ -146,8 +173,17 @@ describe('POST /api/facts/:id/retire', () => {
 describe('scoring sees a retired fact', () => {
   it('rescores the postings that depended on the bank once a fact is retired', async () => {
     const c = await makeClient();
-    const run = (sql: string, ...p: unknown[]) => c.db.prepare(sql).bind(...p).run();
-    await run('INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)', 'c1', 'hash-1', JSON.stringify(CONFIG));
+    const run = (sql: string, ...p: unknown[]) =>
+      c.db
+        .prepare(sql)
+        .bind(...p)
+        .run();
+    await run(
+      'INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)',
+      'c1',
+      'hash-1',
+      JSON.stringify(CONFIG),
+    );
     await addFact(c.db, 'f1', 'Ran Kubernetes clusters for Example Cloud', 'production', ['kubernetes']);
     await addFact(c.db, 'f2', 'Built a lab with Terraform modules', 'lab', ['terraform']);
     await run(

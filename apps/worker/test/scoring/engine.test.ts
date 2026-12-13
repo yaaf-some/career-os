@@ -87,8 +87,16 @@ describe('the rubric', () => {
   });
 
   it('a lab counts for less than verified production work', () => {
-    const lab = evaluate({ ...byName('no-requirements'), requirements: [{ key: 'kubernetes', weight: 2 }] }, BANK, CONFIG);
-    const prod = evaluate({ ...byName('no-requirements'), requirements: [{ key: 'linux', weight: 2 }] }, BANK, CONFIG);
+    const lab = evaluate(
+      { ...byName('no-requirements'), requirements: [{ key: 'kubernetes', weight: 2 }] },
+      BANK,
+      CONFIG,
+    );
+    const prod = evaluate(
+      { ...byName('no-requirements'), requirements: [{ key: 'linux', weight: 2 }] },
+      BANK,
+      CONFIG,
+    );
     if (lab.verdict !== 'score' || prod.verdict !== 'score') throw new Error('expected scores');
     expect(lab.score).toBeLessThan(prod.score);
   });
@@ -97,7 +105,8 @@ describe('the rubric', () => {
     const a = evaluate(byName('customer-facing-with-travel'), BANK, CONFIG);
     const b = evaluate({ ...byName('customer-facing-with-travel'), travelPercent: 0 }, BANK, CONFIG);
     const c = evaluate({ ...byName('customer-facing-with-travel'), travelPercent: 100 }, BANK, CONFIG);
-    if (a.verdict !== 'score' || b.verdict !== 'score' || c.verdict !== 'score') throw new Error('expected scores');
+    if (a.verdict !== 'score' || b.verdict !== 'score' || c.verdict !== 'score')
+      throw new Error('expected scores');
     expect(a.score).toBe(b.score);
     expect(a.score).toBe(c.score);
     expect(a.info.travelPercent).toBe(40);
@@ -128,7 +137,11 @@ describe('reproducibility', () => {
           signals: shuffle(g.posting.signals),
           dealbreakerHits: shuffle(g.posting.dealbreakerHits),
         };
-        const cfg = { ...CONFIG, seniorTitleTerms: shuffle(CONFIG.seniorTitleTerms), cultureUp: shuffle(CONFIG.cultureUp) };
+        const cfg = {
+          ...CONFIG,
+          seniorTitleTerms: shuffle(CONFIG.seniorTitleTerms),
+          cultureUp: shuffle(CONFIG.cultureUp),
+        };
         expect(JSON.stringify(evaluate(p, shuffle(BANK), cfg))).toBe(want);
       }
     }

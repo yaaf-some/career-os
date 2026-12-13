@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { requestScan } from '../discovery';
+import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
 import { parsePostingUrl } from '../lib/canonical';
-import { requestScan } from '../discovery';
 import { HttpError, newId, parseBody } from '../lib/http';
-import type { AppBindings } from '../env';
 
 const PROVIDERS = [
   'greenhouse',
@@ -58,7 +58,9 @@ async function getSource(db: D1Database, id: string) {
 export const sources = new Hono<AppBindings>();
 
 sources.get('/sources', async (c) => {
-  const { results } = await c.env.DB.prepare(`${SOURCE_SELECT} ORDER BY s.company COLLATE NOCASE, s.id`).all<SourceRow>();
+  const { results } = await c.env.DB.prepare(
+    `${SOURCE_SELECT} ORDER BY s.company COLLATE NOCASE, s.id`,
+  ).all<SourceRow>();
   // The filtered-posting audit arrives with discovery (phase 3); the field keeps the web contract.
   return c.json({ sources: results.map(toApi), filtered_audit: [] });
 });
@@ -68,11 +70,15 @@ sources.get('/sources', async (c) => {
  * terms say. The owner changes these by hand (docs/runbooks/discovery.md), never from the app.
  */
 sources.get('/sources/policy', async (c) => {
-  const { results } = await c.env.DB
-    .prepare("SELECT provider, enabled, terms_status FROM source_policy WHERE board = '' ORDER BY provider")
-    .all<{ provider: string; enabled: number; terms_status: string }>();
+  const { results } = await c.env.DB.prepare(
+    "SELECT provider, enabled, terms_status FROM source_policy WHERE board = '' ORDER BY provider",
+  ).all<{ provider: string; enabled: number; terms_status: string }>();
   return c.json({
-    policies: results.map((r) => ({ provider: r.provider, enabled: r.enabled === 1, terms_status: r.terms_status })),
+    policies: results.map((r) => ({
+      provider: r.provider,
+      enabled: r.enabled === 1,
+      terms_status: r.terms_status,
+    })),
   });
 });
 
@@ -98,7 +104,10 @@ sources.patch('/sources/:id', async (c) => {
   const id = c.req.param('id');
   const { enabled } = await parseBody(c, patchSchema);
   const db = c.env.DB;
-  const update = await db.prepare('UPDATE sources SET enabled = ? WHERE id = ?').bind(enabled ? 1 : 0, id).run();
+  const update = await db
+    .prepare('UPDATE sources SET enabled = ? WHERE id = ?')
+    .bind(enabled ? 1 : 0, id)
+    .run();
   if ((update.meta.changes ?? 0) === 0) throw new HttpError(404, 'source not found', 'NOT_FOUND');
   await auditStatement(db, c.get('user'), enabled ? 'source.enable' : 'source.disable', id).run();
   return c.json(await getSource(db, id));

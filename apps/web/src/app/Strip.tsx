@@ -1,6 +1,6 @@
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { api, WRITE_KEYS, type FitRule, type JobFit, type StripItem } from '@/api/api';
+import { type CSSProperties, type PointerEvent, useRef, useState } from 'react';
+import { api, type FitRule, type JobFit, type StripItem, WRITE_KEYS } from '@/api/api';
 
 /** Why a posting was filtered out, in the owner's words. */
 export const RULE_WORDS: Record<FitRule, string> = {
@@ -22,7 +22,11 @@ const READ: Record<'covered' | 'stretch' | 'missing', string> = {
 /** The scored items (a label the app cannot match to a skill is left out) and how many are covered. */
 export function stripCounts(strip: readonly StripItem[]) {
   const scored = strip.filter((s) => s.coverage !== 'unknown');
-  return { scored, covered: scored.filter((s) => s.coverage === 'covered').length, unknown: strip.length - scored.length };
+  return {
+    scored,
+    covered: scored.filter((s) => s.coverage === 'covered').length,
+    unknown: strip.length - scored.length,
+  };
 }
 
 /**
@@ -155,7 +159,11 @@ function useOverrule(jobId: string | undefined) {
     setError(null);
     try {
       await call(jobId);
-      await Promise.all([['fit', jobId], ...WRITE_KEYS].map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+      await Promise.all(
+        [['fit', jobId], ...WRITE_KEYS].map((queryKey) =>
+          client.invalidateQueries({ queryKey: [...queryKey] }),
+        ),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
     } finally {
@@ -182,7 +190,12 @@ export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
           <span>{RULE_WORDS[fit.fit.primaryRule]}.</span>
         </p>
         {jobId && (
-          <button type="button" className="link overrule" onClick={overrule.unfilter} disabled={overrule.busy}>
+          <button
+            type="button"
+            className="link overrule"
+            onClick={overrule.unfilter}
+            disabled={overrule.busy}
+          >
             The filter was wrong
           </button>
         )}
@@ -206,7 +219,11 @@ export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
       <>
         {overruled}
         {err}
-        <p className="read">{fit.strip.length === 0 ? 'Its requirements are not read yet.' : 'None of its requirements name a skill the app knows yet.'}</p>
+        <p className="read">
+          {fit.strip.length === 0
+            ? 'Its requirements are not read yet.'
+            : 'None of its requirements name a skill the app knows yet.'}
+        </p>
       </>
     );
   }
@@ -218,7 +235,9 @@ export function FitBlock({ fit, jobId }: { fit: JobFit; jobId?: string }) {
         <b>
           {covered} of {scored.length}
         </b>
-        <span>covered by your facts{unknown > 0 ? `, and ${unknown} more the app cannot match to a skill` : ''}</span>
+        <span>
+          covered by your facts{unknown > 0 ? `, and ${unknown} more the app cannot match to a skill` : ''}
+        </span>
       </p>
       <Strip items={scored} />
     </div>

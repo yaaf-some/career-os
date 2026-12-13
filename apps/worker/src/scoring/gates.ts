@@ -7,7 +7,11 @@ type GateTest = (p: PostingFacts, c: ScoringConfig) => boolean;
  * words, so "Lead" fires on "Team Lead" but not on "Leadership".
  */
 export function titleHasTerm(titleText: string, terms: readonly string[]): boolean {
-  const words = (s: string) => s.toLowerCase().split(/[^a-z0-9+#]+/).filter(Boolean);
+  const words = (s: string) =>
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9+#]+/)
+      .filter(Boolean);
   const title = ` ${words(titleText).join(' ')} `;
   return terms.some((t) => {
     const term = words(t).join(' ');
@@ -26,8 +30,7 @@ const TESTS: Record<GateId, GateTest> = {
   level_title: (p, c) => titleHasTerm(p.title, c.seniorTitleTerms),
   level_years: (p, c) => p.years.hard && p.years.min !== null && p.years.min > c.maxRequiredYears,
   degree: (p, c) => c.dropOnRequiredDegree && p.degreeRequired === true,
-  pay: (p, c) =>
-    p.comp.commissionOnly || (p.comp.baseMin !== null && p.comp.baseMin < c.baseFloor),
+  pay: (p, c) => p.comp.commissionOnly || (p.comp.baseMin !== null && p.comp.baseMin < c.baseFloor),
 };
 
 /** Every gate that fires, in the fixed GATE_ORDER. */

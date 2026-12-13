@@ -52,7 +52,9 @@ export class FakeD1 {
   constructor() {
     this.sqlite.exec('PRAGMA foreign_keys = ON');
     const dir = join(import.meta.dirname, '../migrations');
-    for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+    for (const file of readdirSync(dir)
+      .filter((f) => f.endsWith('.sql'))
+      .sort()) {
       this.sqlite.exec(readFileSync(join(dir, file), 'utf8'));
     }
   }

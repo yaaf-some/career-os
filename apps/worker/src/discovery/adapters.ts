@@ -77,7 +77,12 @@ export const isRecord = (v: unknown): v is Record<string, unknown> =>
 export function cleanText(v: unknown, max: number): string | null {
   if (typeof v === 'number' && Number.isFinite(v)) return String(v);
   if (typeof v !== 'string') return null;
-  const cleaned = v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const cleaned = v
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character strip
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
   return cleaned === '' ? null : cleaned;
 }
 
@@ -106,12 +111,20 @@ function workplaceFrom(v: unknown): WorkplaceType | null {
   }
 }
 
-const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+};
 
 function decodeEntities(input: string): string {
   return input.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, body: string) => {
     if (body.startsWith('#')) {
-      const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      const code =
+        body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
       return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     return NAMED_ENTITIES[body.toLowerCase()] ?? whole;
@@ -277,11 +290,15 @@ const smartrecruiters: Adapter = {
       const companyId = cleanText(company.identifier, 100);
       if (!externalId || !title || !companyId || !isValidBoard(companyId)) continue;
       // The list carries no public link; this is the documented shape of the posting page.
-      const url = httpUrl(`https://jobs.smartrecruiters.com/${encodeURIComponent(companyId)}/${encodeURIComponent(externalId)}`);
+      const url = httpUrl(
+        `https://jobs.smartrecruiters.com/${encodeURIComponent(companyId)}/${encodeURIComponent(externalId)}`,
+      );
       if (!url) continue;
       const loc = isRecord(job.location) ? job.location : {};
-      const location = cleanText(loc.fullLocation, LOCATION_MAX) ?? joinPlace(loc.city, loc.region, loc.country);
-      const workplaceType: WorkplaceType | null = loc.remote === true ? 'remote' : loc.hybrid === true ? 'hybrid' : null;
+      const location =
+        cleanText(loc.fullLocation, LOCATION_MAX) ?? joinPlace(loc.city, loc.region, loc.country);
+      const workplaceType: WorkplaceType | null =
+        loc.remote === true ? 'remote' : loc.hybrid === true ? 'hybrid' : null;
       const releasedDate = isoFromString(job.releasedDate);
       out.push({
         externalId,
@@ -315,7 +332,8 @@ const smartrecruiters: Adapter = {
 const workable: Adapter = {
   provider: 'workable',
   needsDetail: false,
-  listUrl: (board) => `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(board)}?details=true`,
+  listUrl: (board) =>
+    `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(board)}?details=true`,
   detailUrl: () => {
     throw new Error('workable lists descriptions; no detail call');
   },
@@ -329,7 +347,9 @@ const workable: Adapter = {
       const title = cleanText(job.title, TITLE_MAX);
       const externalId = cleanText(job.shortcode, 80) ?? cleanText(job.code, 80);
       if (!url || !title || !externalId) continue;
-      const firstPlace = Array.isArray(job.locations) ? job.locations.find((l) => isRecord(l) && l.hidden !== true) : undefined;
+      const firstPlace = Array.isArray(job.locations)
+        ? job.locations.find((l) => isRecord(l) && l.hidden !== true)
+        : undefined;
       const location = isRecord(firstPlace)
         ? joinPlace(firstPlace.city, firstPlace.region, firstPlace.country)
         : joinPlace(job.city, job.state, job.country);
@@ -356,7 +376,9 @@ const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /** Recruitee writes times as `2026-12-04 12:00:00 UTC`; ISO strings pass through. */
 const recruiteeTime = (v: unknown): string | null =>
-  typeof v === 'string' ? isoFromString(v.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/, '$1T$2Z')) : null;
+  typeof v === 'string'
+    ? isoFromString(v.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC$/, '$1T$2Z'))
+    : null;
 
 const recruitee: Adapter = {
   provider: 'recruitee',
@@ -386,7 +408,13 @@ const recruitee: Adapter = {
       if (!url || !title || !externalId) continue;
       const location = cleanText(job.location, LOCATION_MAX) ?? joinPlace(job.city, job.country);
       const workplaceType: WorkplaceType | null =
-        job.remote === true ? 'remote' : job.hybrid === true ? 'hybrid' : job.on_site === true ? 'onsite' : null;
+        job.remote === true
+          ? 'remote'
+          : job.hybrid === true
+            ? 'hybrid'
+            : job.on_site === true
+              ? 'onsite'
+              : null;
       const parts = [job.description, job.requirements]
         .map((h) => (typeof h === 'string' ? htmlToText(h) : ''))
         .filter((t) => t !== '');
@@ -407,7 +435,14 @@ const recruitee: Adapter = {
   },
 };
 
-export const ADAPTERS: Record<Provider, Adapter> = { greenhouse, lever, ashby, smartrecruiters, workable, recruitee };
+export const ADAPTERS: Record<Provider, Adapter> = {
+  greenhouse,
+  lever,
+  ashby,
+  smartrecruiters,
+  workable,
+  recruitee,
+};
 
 export const PROVIDERS = Object.keys(ADAPTERS) as Provider[];
 

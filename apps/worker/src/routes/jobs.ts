@@ -1,10 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
 import { HttpError, intParam, newId, nowIso, parseBody } from '../lib/http';
-import type { AppBindings } from '../env';
-import { SCORE_ORDER } from '../scoring/run';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
+import { SCORE_ORDER } from '../scoring/run';
 
 /** A job as the app reads it. The posting text is only in the single-job read, to keep the list light. */
 const JOB_FIELDS = `
@@ -34,7 +34,10 @@ const TRIAGE_STATUS = {
 } as const;
 
 export async function getJobRecord(db: D1Database, id: string): Promise<Record<string, unknown> | null> {
-  return db.prepare(`SELECT ${JOB_FIELDS}, j.jd_text AS description FROM jobs j WHERE j.id = ?`).bind(id).first();
+  return db
+    .prepare(`SELECT ${JOB_FIELDS}, j.jd_text AS description FROM jobs j WHERE j.id = ?`)
+    .bind(id)
+    .first();
 }
 
 export const jobs = new Hono<AppBindings>();
@@ -109,7 +112,9 @@ jobs.post('/triage/:id', async (c) => {
   if (action === 'shortlist') {
     statements.push(
       db
-        .prepare("INSERT INTO applications (id, job_id, stage) VALUES (?, ?, 'shortlisted') ON CONFLICT (job_id) DO NOTHING")
+        .prepare(
+          "INSERT INTO applications (id, job_id, stage) VALUES (?, ?, 'shortlisted') ON CONFLICT (job_id) DO NOTHING",
+        )
         .bind(newId(), id),
     );
   }
@@ -131,9 +136,17 @@ jobs.post('/triage/:id', async (c) => {
 });
 
 /** What puts a removed job back on the lists: the row is untouched otherwise. */
-export function restoreStatements(db: D1Database, actor: string, id: string, reason: string, via: 'undo' | 'scan' | 'add') {
+export function restoreStatements(
+  db: D1Database,
+  actor: string,
+  id: string,
+  reason: string,
+  via: 'undo' | 'scan' | 'add',
+) {
   return [
-    db.prepare('UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ? WHERE id = ?').bind(nowIso(), id),
+    db
+      .prepare('UPDATE jobs SET archived_at = NULL, removed_reason = NULL, updated_at = ? WHERE id = ?')
+      .bind(nowIso(), id),
     db
       .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
       .bind(newId(), id, 'removed', reason, 'back'),
@@ -159,11 +172,17 @@ jobs.post('/jobs/:id/remove', async (c) => {
   if (!row) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   if (row.removed_reason !== null) return c.json({ removed: true, reason: row.removed_reason });
   if (row.tracked) {
-    throw new HttpError(409, 'this job is being tracked; close it there instead of removing it', 'JOB_TRACKED');
+    throw new HttpError(
+      409,
+      'this job is being tracked; close it there instead of removing it',
+      'JOB_TRACKED',
+    );
   }
   const now = nowIso();
   await db.batch([
-    db.prepare("UPDATE jobs SET archived_at = ?, removed_reason = 'owner', updated_at = ? WHERE id = ?").bind(now, now, id),
+    db
+      .prepare("UPDATE jobs SET archived_at = ?, removed_reason = 'owner', updated_at = ? WHERE id = ?")
+      .bind(now, now, id),
     db
       .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, NULL, ?)')
       .bind(newId(), id, 'removed', 'owner'),
@@ -176,7 +195,10 @@ jobs.post('/jobs/:id/remove', async (c) => {
 jobs.post('/jobs/:id/unremove', async (c) => {
   const id = c.req.param('id');
   const db = c.env.DB;
-  const row = await db.prepare('SELECT removed_reason FROM jobs WHERE id = ?').bind(id).first<{ removed_reason: string | null }>();
+  const row = await db
+    .prepare('SELECT removed_reason FROM jobs WHERE id = ?')
+    .bind(id)
+    .first<{ removed_reason: string | null }>();
   if (!row) throw new HttpError(404, 'job not found', 'NOT_FOUND');
   if (row.removed_reason === null) return c.json({ removed: false });
   await db.batch(restoreStatements(db, c.get('user'), id, row.removed_reason, 'undo'));

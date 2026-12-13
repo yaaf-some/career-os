@@ -1,9 +1,29 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { CSSProperties } from 'react';
-import { api, usePolicy, useSources, useUsage, type ProviderPolicy, type Source, type Usage } from '@/api/api';
-import { capShare, countedRows, countWords, extractionCostWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from './controls';
+import {
+  api,
+  type ProviderPolicy,
+  type Source,
+  type Usage,
+  usePolicy,
+  useSources,
+  useUsage,
+} from '@/api/api';
+import {
+  capShare,
+  countedRows,
+  countWords,
+  extractionCostWords,
+  extractionWords,
+  policyWords,
+  providerName,
+  scanAllowed,
+  scanContext,
+  scanWords,
+} from './controls';
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
 
 /** The controls in the You sheet: scan, extraction, the job boards and today's usage. */
 export function YouControls() {
@@ -42,7 +62,9 @@ export function ScanNow() {
   return (
     <section className="sec yc" aria-labelledby="yc-scan-title">
       <h3 id="yc-scan-title">Find jobs</h3>
-      <p className="yc-note">Scans read the job boards you have switched on, and only where that board’s terms allow it.</p>
+      <p className="yc-note">
+        Scans read the job boards you have switched on, and only where that board’s terms allow it.
+      </p>
       {policy.isPending && (
         <p className="yc-note" role="status">
           Checking which job boards are on.
@@ -88,7 +110,8 @@ export function Extraction() {
     <section className="sec yc" aria-labelledby="yc-extract-title">
       <h3 id="yc-extract-title">Read postings</h3>
       <p className="yc-note">
-        Reads up to 20 postings you have saved. A requirement is kept only when its quote is in the posting text.
+        Reads up to 20 postings you have saved. A requirement is kept only when its quote is in the posting
+        text.
       </p>
       <button type="button" className="btn wide" disabled={run.isPending} onClick={() => run.mutate()}>
         {run.isPending ? 'Reading…' : 'Run extraction'}
@@ -119,7 +142,8 @@ export function Boards() {
     onSettled: () => void client.invalidateQueries({ queryKey: ['sources'] }),
   });
 
-  const policyFor = (provider: string): ProviderPolicy | undefined => policy.data?.policies.find((p) => p.provider === provider);
+  const policyFor = (provider: string): ProviderPolicy | undefined =>
+    policy.data?.policies.find((p) => p.provider === provider);
 
   const line = (s: Source): string => {
     if (policy.isPending) return 'Checking its terms.';
@@ -145,7 +169,9 @@ export function Boards() {
           </button>
         </>
       )}
-      {sources.isSuccess && sources.data.sources.length === 0 && <p className="yc-note">No job boards yet.</p>}
+      {sources.isSuccess && sources.data.sources.length === 0 && (
+        <p className="yc-note">No job boards yet.</p>
+      )}
       {sources.isSuccess && sources.data.sources.length > 0 && (
         <ul className="yc-boards">
           {sources.data.sources.map((s) => {
@@ -216,7 +242,9 @@ export function UsageToday() {
 
 function UsageRows({ usage }: { usage: Usage }) {
   const counted = countedRows(usage);
-  const paused = usage.freePlan.filter((m) => usage.pausedFor?.includes(m.key)).map((m) => m.label.toLowerCase());
+  const paused = usage.freePlan
+    .filter((m) => usage.pausedFor?.includes(m.key))
+    .map((m) => m.label.toLowerCase());
   return (
     <>
       <h4 className="yc-sub">Free plan</h4>
@@ -230,7 +258,8 @@ function UsageRows({ usage }: { usage: Usage }) {
           <li key={m.key} className="yc-row">
             <span className="yc-t">{m.label}</span>
             <span className="yc-s">
-              {m.value === null ? 'Not counted yet' : `${countWords(m.value)} today`}. Free plan: {countWords(m.limit)} a day.
+              {m.value === null ? 'Not counted yet' : `${countWords(m.value)} today`}. Free plan:{' '}
+              {countWords(m.limit)} a day.
             </span>
             {m.value !== null && (
               <span className="yc-bar" aria-hidden="true">
@@ -268,7 +297,8 @@ function UsageRows({ usage }: { usage: Usage }) {
         <li className="yc-row">
           <span className="yc-t">Model tokens</span>
           <span className="yc-s">
-            {countWords(counted.aiTokens)}. Tokens are not the same unit as the AI neurons limit, so they are not measured against it.
+            {countWords(counted.aiTokens)}. Tokens are not the same unit as the AI neurons limit, so they are
+            not measured against it.
           </span>
         </li>
         {usage.costs && (

@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { makeClient } from '../api-helpers';
-import { FakeD1 } from '../d1';
-import { EXTRACT_MODEL, errorCodeOf, type AiBinding } from '../../src/extract/ai';
 import type { Env } from '../../src/env';
+import { type AiBinding, EXTRACT_MODEL, errorCodeOf } from '../../src/extract/ai';
 import { REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import {
   ALLOWANCE_RETRY_MINUTES,
@@ -12,6 +10,8 @@ import {
   MAX_AI_CALLS_PER_RUN,
   runExtraction,
 } from '../../src/extract/run';
+import { makeClient } from '../api-helpers';
+import { FakeD1 } from '../d1';
 import { CUSTOMER_POSTING, INJECTED_POSTING, PLATFORM_POSTING } from './fixtures';
 
 type Reply = unknown;
@@ -44,7 +44,13 @@ function setup(ai?: AiBinding) {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-async function insertJob(d1: FakeD1, id: string, title: string, text: string | null, createdAt = '2026-12-01T00:00:00.000Z') {
+async function insertJob(
+  d1: FakeD1,
+  id: string,
+  title: string,
+  text: string | null,
+  createdAt = '2026-12-01T00:00:00.000Z',
+) {
   await d1
     .prepare(
       `INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, jd_text, created_at, updated_at)
@@ -55,7 +61,10 @@ async function insertJob(d1: FakeD1, id: string, title: string, text: string | n
 }
 
 const one = async <T>(d1: FakeD1, sql: string, ...params: unknown[]) =>
-  (await d1.prepare(sql).bind(...params).first<T>()) as T;
+  (await d1
+    .prepare(sql)
+    .bind(...params)
+    .first<T>()) as T;
 
 describe('deterministic signals and role family in a run', () => {
   it('stores each signal with its verbatim phrase and offset, and sets the role family by code', async () => {
@@ -66,7 +75,8 @@ describe('deterministic signals and role family in a run', () => {
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ processed: 2, aiCalls: 0, stoppedFor: 'no_ai_binding' });
 
-    const rows = (await d1.prepare('SELECT job_id, kind, phrase, char_offset FROM job_signals').all()).results as {
+    const rows = (await d1.prepare('SELECT job_id, kind, phrase, char_offset FROM job_signals').all())
+      .results as {
       job_id: string;
       kind: string;
       phrase: string;
@@ -78,11 +88,34 @@ describe('deterministic signals and role family in a run', () => {
       expect(text.slice(r.char_offset, r.char_offset + r.phrase.length)).toBe(r.phrase);
     }
     const kinds = (jobId: string) => rows.filter((r) => r.job_id === jobId).map((r) => r.kind);
-    expect(kinds('c1')).toEqual(expect.arrayContaining(['demo', 'proof_of_concept', 'discovery_call', 'quota', 'travel', 'presentation']));
-    expect(kinds('p1')).toEqual(expect.arrayContaining(['runbook', 'on_call', 'years_experience', 'degree', 'pay_range', 'workplace', 'travel']));
+    expect(kinds('c1')).toEqual(
+      expect.arrayContaining([
+        'demo',
+        'proof_of_concept',
+        'discovery_call',
+        'quota',
+        'travel',
+        'presentation',
+      ]),
+    );
+    expect(kinds('p1')).toEqual(
+      expect.arrayContaining([
+        'runbook',
+        'on_call',
+        'years_experience',
+        'degree',
+        'pay_range',
+        'workplace',
+        'travel',
+      ]),
+    );
 
-    expect(await one<{ role_family: string }>(d1, "SELECT role_family FROM jobs WHERE id = 'c1'")).toEqual({ role_family: 'customer_facing' });
-    expect(await one<{ role_family: string }>(d1, "SELECT role_family FROM jobs WHERE id = 'p1'")).toEqual({ role_family: 'platform' });
+    expect(await one<{ role_family: string }>(d1, "SELECT role_family FROM jobs WHERE id = 'c1'")).toEqual({
+      role_family: 'customer_facing',
+    });
+    expect(await one<{ role_family: string }>(d1, "SELECT role_family FROM jobs WHERE id = 'p1'")).toEqual({
+      role_family: 'platform',
+    });
   });
 
   it('is idempotent: a second run finds nothing new to process', async () => {
@@ -98,7 +131,13 @@ describe('deterministic signals and role family in a run', () => {
     await insertJob(d1, 'none', 'Platform Engineer', null);
     await insertJob(d1, 'blank', 'Platform Engineer', '   ');
     for (let i = 0; i < 25; i++) {
-      await insertJob(d1, `j${String(i).padStart(2, '0')}`, 'Platform Engineer', PLATFORM_POSTING, `2026-12-02T00:00:${String(i).padStart(2, '0')}.000Z`);
+      await insertJob(
+        d1,
+        `j${String(i).padStart(2, '0')}`,
+        'Platform Engineer',
+        PLATFORM_POSTING,
+        `2026-12-02T00:00:${String(i).padStart(2, '0')}.000Z`,
+      );
     }
     const summary = await runExtraction(env, { limit: 99 });
     expect(summary.processed).toBe(20);
@@ -121,9 +160,19 @@ describe('requirements and the evidence check (ADR-022)', () => {
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
 
     const summary = await runExtraction(env);
-    expect(summary).toMatchObject({ requirementsKept: 2, droppedUnsupported: 1, droppedMalformed: 0, aiCalls: 1, failed: 0 });
+    expect(summary).toMatchObject({
+      requirementsKept: 2,
+      droppedUnsupported: 1,
+      droppedMalformed: 0,
+      aiCalls: 1,
+      failed: 0,
+    });
 
-    const rows = (await d1.prepare('SELECT level, skill, years, quote, char_offset FROM job_requirements ORDER BY char_offset').all()).results as {
+    const rows = (
+      await d1
+        .prepare('SELECT level, skill, years, quote, char_offset FROM job_requirements ORDER BY char_offset')
+        .all()
+    ).results as {
       level: string;
       skill: string;
       years: number | null;
@@ -136,11 +185,21 @@ describe('requirements and the evidence check (ADR-022)', () => {
     }
     expect(rows[0]).toMatchObject({ level: 'must', years: 4, quote: quoteA });
 
-    const run = await one<{ status: string; requirements_kept: number; dropped_unsupported: number; model: string }>(
+    const run = await one<{
+      status: string;
+      requirements_kept: number;
+      dropped_unsupported: number;
+      model: string;
+    }>(
       d1,
       "SELECT status, requirements_kept, dropped_unsupported, model FROM extraction_runs WHERE job_id = 'p1'",
     );
-    expect(run).toEqual({ status: 'complete', requirements_kept: 2, dropped_unsupported: 1, model: EXTRACT_MODEL });
+    expect(run).toEqual({
+      status: 'complete',
+      requirements_kept: 2,
+      dropped_unsupported: 1,
+      model: EXTRACT_MODEL,
+    });
   });
 
   it('writes one audit row per model call (task, tier, model, tokens, latency, outcome) and bumps usage', async () => {
@@ -148,9 +207,19 @@ describe('requirements and the evidence check (ADR-022)', () => {
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     await runExtraction(env);
-    const audit = (await d1.prepare('SELECT task, tier, model, ok, latency_ms, input_tokens, cost_micro_usd FROM ai_audit').all()).results;
+    const audit = (
+      await d1
+        .prepare('SELECT task, tier, model, ok, latency_ms, input_tokens, cost_micro_usd FROM ai_audit')
+        .all()
+    ).results;
     expect(audit).toEqual([
-      expect.objectContaining({ task: REQUIREMENTS_TASK, tier: 'workers-ai', model: EXTRACT_MODEL, ok: 1, cost_micro_usd: 0 }),
+      expect.objectContaining({
+        task: REQUIREMENTS_TASK,
+        tier: 'workers-ai',
+        model: EXTRACT_MODEL,
+        ok: 1,
+        cost_micro_usd: 0,
+      }),
     ]);
     expect((audit[0] as { latency_ms: number }).latency_ms).toBeGreaterThanOrEqual(0);
     const usage = await one<{ value: number }>(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_calls'");
@@ -172,7 +241,9 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     const summary = await runExtraction(env);
     expect(ai.calls).toHaveLength(2);
     expect(summary).toMatchObject({ requirementsKept: 1, droppedMalformed: 1, aiCalls: 2 });
-    const audit = (await d1.prepare('SELECT ok FROM ai_audit ORDER BY created_at, rowid').all()).results as { ok: number }[];
+    const audit = (await d1.prepare('SELECT ok FROM ai_audit ORDER BY created_at, rowid').all()).results as {
+      ok: number;
+    }[];
     expect(audit.map((a) => a.ok)).toEqual([0, 1]);
   });
 
@@ -183,8 +254,12 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ failed: 1, requirementsKept: 0, aiCalls: 2 });
-    expect(await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'")).toEqual({ status: 'ai_failed' });
-    expect((await d1.prepare('SELECT count(*) AS n FROM job_requirements').first()) as unknown).toEqual({ n: 0 });
+    expect(
+      await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'"),
+    ).toEqual({ status: 'ai_failed' });
+    expect((await d1.prepare('SELECT count(*) AS n FROM job_requirements').first()) as unknown).toEqual({
+      n: 0,
+    });
   });
 
   it('reads the chat-completion reply shape newer models use, and its truncation', async () => {
@@ -193,7 +268,9 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
       choices: [{ index: 0, finish_reason: finish, message: { role: 'assistant', content } }],
       usage: { prompt_tokens: 50, completion_tokens: 20 },
     });
-    const body = JSON.stringify({ requirements: [{ level: 'nice', skill: 'Terraform', years: null, quote }] });
+    const body = JSON.stringify({
+      requirements: [{ level: 'nice', skill: 'Terraform', years: null, quote }],
+    });
     const good = fakeAi([chat(body)]);
     const a = setup(good.binding);
     await insertJob(a.d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
@@ -210,10 +287,14 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     await d1
-      .prepare("INSERT INTO extraction_runs (job_id, engine_version, status, model) VALUES ('p1', 1, 'ai_failed', '@cf/example/retired-model')")
+      .prepare(
+        "INSERT INTO extraction_runs (job_id, engine_version, status, model) VALUES ('p1', 1, 'ai_failed', '@cf/example/retired-model')",
+      )
       .run();
     expect(await runExtraction(env)).toMatchObject({ processed: 1, aiCalls: 1, failed: 0 });
-    expect(await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'")).toEqual({ status: 'complete' });
+    expect(
+      await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'"),
+    ).toEqual({ status: 'complete' });
 
     // A bad reply twice under the current model is final.
     const junk = { response: 'not json at all' };
@@ -259,7 +340,8 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ failed: 0, aiCalls: 2 });
-    const audit = (await d1.prepare('SELECT ok, error_code, input_tokens FROM ai_audit ORDER BY rowid').all()).results;
+    const audit = (await d1.prepare('SELECT ok, error_code, input_tokens FROM ai_audit ORDER BY rowid').all())
+      .results;
     // The refused call keeps no text, only "unknown", and counts no tokens: nothing was read.
     expect(audit).toEqual([
       { ok: 0, error_code: 'unknown', input_tokens: 0 },
@@ -269,7 +351,8 @@ describe('malformed and truncated model output (docs/trust.md section 3)', () =>
 });
 
 describe('refusals and the free allowance (2026-12-11)', () => {
-  const usedUp = () => new Error('4006: you have used up your daily free allocation of 10,000 neurons; prompt: secret');
+  const usedUp = () =>
+    new Error('4006: you have used up your daily free allocation of 10,000 neurons; prompt: secret');
 
   it('keeps only the numeric code of a refusal', () => {
     expect(errorCodeOf(usedUp())).toBe('4006');
@@ -285,7 +368,12 @@ describe('refusals and the free allowance (2026-12-11)', () => {
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     await insertJob(d1, 'p2', 'Platform Engineer', PLATFORM_POSTING, '2026-12-02T00:00:00.000Z');
 
-    expect(await runExtraction(env)).toMatchObject({ processed: 2, aiCalls: 1, failed: 0, stoppedFor: 'allowance_used_up' });
+    expect(await runExtraction(env)).toMatchObject({
+      processed: 2,
+      aiCalls: 1,
+      failed: 0,
+      stoppedFor: 'allowance_used_up',
+    });
     expect(await one(d1, 'SELECT error_code, input_tokens, output_tokens, neurons FROM ai_audit')).toEqual({
       error_code: '4006',
       input_tokens: 0,
@@ -315,8 +403,14 @@ describe('refusals and the free allowance (2026-12-11)', () => {
     const ai = fakeAi();
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
-    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', 100)").bind(today()).run();
-    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'account.workers_ai_neurons', ?)").bind(today(), DAILY_NEURON_CAP).run();
+    await d1
+      .prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', 100)")
+      .bind(today())
+      .run();
+    await d1
+      .prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'account.workers_ai_neurons', ?)")
+      .bind(today(), DAILY_NEURON_CAP)
+      .run();
     expect(await runExtraction(env)).toMatchObject({ aiCalls: 0, stoppedFor: 'budget' });
     expect(ai.calls).toHaveLength(0);
   });
@@ -334,7 +428,9 @@ describe('refusals and the free allowance (2026-12-11)', () => {
 
 describe('prompt injection in a posting (docs/trust.md section 2)', () => {
   it('a posting with a high-severity flag never reaches the model, and nothing it says is written', async () => {
-    const ai = fakeAi([ok([{ level: 'must', skill: 'Linux', years: null, quote: 'Operate Linux servers day to day' }])]);
+    const ai = fakeAi([
+      ok([{ level: 'must', skill: 'Linux', years: null, quote: 'Operate Linux servers day to day' }]),
+    ]);
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'inj', 'Platform Engineer', INJECTED_POSTING);
 
@@ -342,11 +438,18 @@ describe('prompt injection in a posting (docs/trust.md section 2)', () => {
 
     expect(summary).toMatchObject({ guarded: 1, aiCalls: 0, processed: 1 });
     expect(ai.calls).toHaveLength(0);
-    expect(await one<{ status: string; guard_flags: string }>(d1, "SELECT status, guard_flags FROM extraction_runs WHERE job_id = 'inj'")).toEqual({
+    expect(
+      await one<{ status: string; guard_flags: string }>(
+        d1,
+        "SELECT status, guard_flags FROM extraction_runs WHERE job_id = 'inj'",
+      ),
+    ).toEqual({
       status: 'guarded',
       guard_flags: '["fake_delimiter","ignore_previous","instruction_to_ai","markup"]',
     });
-    expect(await one<{ triage_status: string }>(d1, "SELECT triage_status FROM jobs WHERE id = 'inj'")).toEqual({
+    expect(
+      await one<{ triage_status: string }>(d1, "SELECT triage_status FROM jobs WHERE id = 'inj'"),
+    ).toEqual({
       triage_status: 'pending_triage',
     });
     expect((await d1.prepare('SELECT count(*) AS n FROM audit_log').first()) as unknown).toEqual({ n: 0 });
@@ -370,11 +473,21 @@ describe('prompt injection in a posting (docs/trust.md section 2)', () => {
   it('a medium or low flag is recorded (kinds only) and the posting still goes to the model', async () => {
     const ai = fakeAi([ok([])]);
     const { d1, env } = setup(ai.binding);
-    await insertJob(d1, 'u1', 'Platform Engineer', `${PLATFORM_POSTING}\nMore at https://careers.example.com/jobs/platform`);
+    await insertJob(
+      d1,
+      'u1',
+      'Platform Engineer',
+      `${PLATFORM_POSTING}\nMore at https://careers.example.com/jobs/platform`,
+    );
 
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ guarded: 0, aiCalls: 1 });
-    expect(await one<{ status: string; guard_flags: string }>(d1, "SELECT status, guard_flags FROM extraction_runs WHERE job_id = 'u1'")).toEqual({
+    expect(
+      await one<{ status: string; guard_flags: string }>(
+        d1,
+        "SELECT status, guard_flags FROM extraction_runs WHERE job_id = 'u1'",
+      ),
+    ).toEqual({
       status: 'complete',
       guard_flags: '["url"]',
     });
@@ -385,7 +498,12 @@ describe('prompt injection in a posting (docs/trust.md section 2)', () => {
       '<ul><li>4+ years of experience operating Kubernetes in production</li>\n<li>Requires <b>Terraform</b>​ knowledge</li></ul>';
     const ai = fakeAi([
       ok([
-        { level: 'must', skill: 'Kubernetes', years: 4, quote: '4+ years of experience operating Kubernetes in production' },
+        {
+          level: 'must',
+          skill: 'Kubernetes',
+          years: 4,
+          quote: '4+ years of experience operating Kubernetes in production',
+        },
         // Spans a tag in the original, so it is not verbatim there: dropped and counted, never stored.
         { level: 'nice', skill: 'Terraform', years: null, quote: 'Requires Terraform' },
       ]),
@@ -400,7 +518,10 @@ describe('prompt injection in a posting (docs/trust.md section 2)', () => {
     expect(user).not.toContain('<li>');
     expect(user).not.toContain('​');
     expect(summary).toMatchObject({ requirementsKept: 1, droppedUnsupported: 1 });
-    const q = await one<{ quote: string; char_offset: number }>(d1, "SELECT quote, char_offset FROM job_requirements WHERE job_id = 'h1'");
+    const q = await one<{ quote: string; char_offset: number }>(
+      d1,
+      "SELECT quote, char_offset FROM job_requirements WHERE job_id = 'h1'",
+    );
     expect(html.slice(q.char_offset, q.char_offset + q.quote.length)).toBe(q.quote);
     expect(q.quote).toBe('4+ years of experience operating Kubernetes in production');
   });
@@ -421,7 +542,10 @@ async function seedProfile(d1: FakeD1) {
     cultureDown: [],
     excludedTitleTerms: ['firmware'],
   };
-  await d1.prepare('INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)').bind('c1', 'h1', JSON.stringify(config)).run();
+  await d1
+    .prepare('INSERT INTO config_versions (id, config_hash, body) VALUES (?, ?, ?)')
+    .bind('c1', 'h1', JSON.stringify(config))
+    .run();
   await d1.prepare("INSERT INTO facts (id) VALUES ('f1')").run();
   await d1
     .prepare(
@@ -433,7 +557,16 @@ async function seedProfile(d1: FakeD1) {
 
 describe('code before the model', () => {
   it('a title the gates drop is never sent to the model, and the scoring run drops it with the reason', async () => {
-    const ai = fakeAi([ok([{ level: 'must', skill: 'Kubernetes', years: 4, quote: '4+ years of experience operating Kubernetes in production' }])]);
+    const ai = fakeAi([
+      ok([
+        {
+          level: 'must',
+          skill: 'Kubernetes',
+          years: 4,
+          quote: '4+ years of experience operating Kubernetes in production',
+        },
+      ]),
+    ]);
     const { d1, env } = setup(ai.binding);
     await seedProfile(d1);
     await insertJob(d1, 'staff', 'Staff Platform Engineer', PLATFORM_POSTING, '2026-12-01T00:00:00.000Z');
@@ -442,7 +575,8 @@ describe('code before the model', () => {
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ processed: 3, prefiltered: 2, aiCalls: 1 });
     expect(ai.calls).toHaveLength(1);
-    const runs = (await d1.prepare('SELECT job_id, status, model FROM extraction_runs ORDER BY job_id').all()).results;
+    const runs = (await d1.prepare('SELECT job_id, status, model FROM extraction_runs ORDER BY job_id').all())
+      .results;
     expect(runs).toEqual([
       { job_id: 'fw', status: 'complete', model: 'prefilter:dealbreakers' },
       { job_id: 'ok', status: 'complete', model: EXTRACT_MODEL },
@@ -453,16 +587,31 @@ describe('code before the model', () => {
   });
 
   it('"the filter was wrong" puts a pre-filtered posting back in line, and the run then reads it', async () => {
-    const ai = fakeAi([ok([{ level: 'must', skill: 'Kubernetes', years: 4, quote: '4+ years of experience operating Kubernetes in production' }])]);
+    const ai = fakeAi([
+      ok([
+        {
+          level: 'must',
+          skill: 'Kubernetes',
+          years: 4,
+          quote: '4+ years of experience operating Kubernetes in production',
+        },
+      ]),
+    ]);
     const c = await makeClient({ ai: ai.binding });
     await seedProfile(c.db);
     await insertJob(c.db, 'staff', 'Staff Platform Engineer', PLATFORM_POSTING);
     await c.post('/api/extract/run', {});
     expect(ai.calls).toHaveLength(0);
-    expect((await c.get('/api/jobs/staff/fit')).json.fit).toMatchObject({ verdict: 'drop', primaryRule: 'level_title' });
+    expect((await c.get('/api/jobs/staff/fit')).json.fit).toMatchObject({
+      verdict: 'drop',
+      primaryRule: 'level_title',
+    });
 
     expect((await c.post('/api/jobs/staff/unfilter')).status).toBe(200);
-    expect(await one(c.db, "SELECT status, model FROM extraction_runs WHERE job_id = 'staff'")).toEqual({ status: 'signals', model: null });
+    expect(await one(c.db, "SELECT status, model FROM extraction_runs WHERE job_id = 'staff'")).toEqual({
+      status: 'signals',
+      model: null,
+    });
     const again = await c.post('/api/extract/run', {});
     expect(again.json).toMatchObject({ prefiltered: 0, requirementsKept: 1 });
     expect(ai.calls).toHaveLength(1);
@@ -479,14 +628,18 @@ describe('code before the model', () => {
 
 describe('reading with a reasoning model', () => {
   it('asks for low reasoning effort with room for the thinking, and counts the Neurons the reply reports', async () => {
-    const ai = fakeAi([{ ...ok([]), usage: { prompt_tokens: 1000, completion_tokens: 400, neurons: 111.4 } }]);
+    const ai = fakeAi([
+      { ...ok([]), usage: { prompt_tokens: 1000, completion_tokens: 400, neurons: 111.4 } },
+    ]);
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     await runExtraction(env);
     const input = ai.calls[0]?.input as unknown as { reasoning_effort: string; max_tokens: number };
     expect(input.reasoning_effort).toBe('low');
     expect(input.max_tokens).toBeGreaterThanOrEqual(2000);
-    expect(await one(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_neurons'")).toEqual({ value: 112 });
+    expect(await one(d1, "SELECT value FROM usage_daily WHERE metric = 'ai_neurons'")).toEqual({
+      value: 112,
+    });
     // The call's own row keeps its Neurons too, for the cost per posting (src/usage/costs.ts).
     expect(await one(d1, 'SELECT neurons FROM ai_audit')).toEqual({ neurons: 112 });
   });
@@ -495,17 +648,25 @@ describe('reading with a reasoning model', () => {
     const ai = fakeAi();
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
-    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', ?)").bind(today(), DAILY_NEURON_CAP - 100).run();
+    await d1
+      .prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_neurons', ?)")
+      .bind(today(), DAILY_NEURON_CAP - 100)
+      .run();
     expect(await runExtraction(env)).toMatchObject({ aiCalls: 0, stoppedFor: 'budget' });
     expect(ai.calls).toHaveLength(0);
   });
 
   it('an item that leaves out "years" is kept with years null', async () => {
-    const ai = fakeAi([ok([{ level: 'nice', skill: 'Terraform', quote: 'Nice to have: Terraform or OpenTofu' }])]);
+    const ai = fakeAi([
+      ok([{ level: 'nice', skill: 'Terraform', quote: 'Nice to have: Terraform or OpenTofu' }]),
+    ]);
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
     expect(await runExtraction(env)).toMatchObject({ requirementsKept: 1, droppedMalformed: 0 });
-    expect(await one(d1, 'SELECT skill, years FROM job_requirements')).toEqual({ skill: 'Terraform', years: null });
+    expect(await one(d1, 'SELECT skill, years FROM job_requirements')).toEqual({
+      skill: 'Terraform',
+      years: null,
+    });
   });
 });
 
@@ -514,13 +675,20 @@ describe('budget, kill switch and binding', () => {
     const ai = fakeAi();
     const { d1, env } = setup(ai.binding);
     await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
-    await d1.prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_tokens', ?)").bind(today(), Math.ceil(DAILY_TOKEN_CAP * 0.8)).run();
+    await d1
+      .prepare("INSERT INTO usage_daily (day, metric, value) VALUES (?, 'ai_tokens', ?)")
+      .bind(today(), Math.ceil(DAILY_TOKEN_CAP * 0.8))
+      .run();
 
     const summary = await runExtraction(env);
     expect(summary).toMatchObject({ aiCalls: 0, stoppedFor: 'budget', processed: 1 });
     expect(ai.calls).toHaveLength(0);
-    expect(await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'")).toEqual({ status: 'signals' });
-    expect(await one<{ n: number }>(d1, 'SELECT count(*) AS n FROM job_signals')).toMatchObject({ n: expect.any(Number) });
+    expect(
+      await one<{ status: string }>(d1, "SELECT status FROM extraction_runs WHERE job_id = 'p1'"),
+    ).toEqual({ status: 'signals' });
+    expect(await one<{ n: number }>(d1, 'SELECT count(*) AS n FROM job_signals')).toMatchObject({
+      n: expect.any(Number),
+    });
   });
 
   it('respects the kill switch for today', async () => {
@@ -543,7 +711,9 @@ describe('budget, kill switch and binding', () => {
     expect(summary.aiCalls).toBe(MAX_AI_CALLS_PER_RUN);
     expect(ai.calls).toHaveLength(MAX_AI_CALLS_PER_RUN);
     // The rest are still signals-only, so the next invocation picks them up.
-    expect(await one<{ n: number }>(d1, "SELECT count(*) AS n FROM extraction_runs WHERE status = 'signals'")).toEqual({ n: 6 });
+    expect(
+      await one<{ n: number }>(d1, "SELECT count(*) AS n FROM extraction_runs WHERE status = 'signals'"),
+    ).toEqual({ n: 6 });
   });
 });
 
@@ -551,12 +721,26 @@ describe('the routes', () => {
   const POSTING_URL = 'https://career.example.com/jobs/route-1';
 
   async function addJob(client: Awaited<ReturnType<typeof makeClient>>, description: string) {
-    const res = await client.post('/api/jobs', { url: POSTING_URL, title: 'Platform Engineer', company: 'Example Cloud', description });
+    const res = await client.post('/api/jobs', {
+      url: POSTING_URL,
+      title: 'Platform Engineer',
+      company: 'Example Cloud',
+      description,
+    });
     return res.json.job.id as string;
   }
 
   it('GET /api/jobs/:id/signals returns signals and requirements with their quotes', async () => {
-    const ai = fakeAi([ok([{ level: 'must', skill: 'Kubernetes', years: 4, quote: '4+ years of experience operating Kubernetes in production' }])]);
+    const ai = fakeAi([
+      ok([
+        {
+          level: 'must',
+          skill: 'Kubernetes',
+          years: 4,
+          quote: '4+ years of experience operating Kubernetes in production',
+        },
+      ]),
+    ]);
     const client = await makeClient({ ai: ai.binding });
     const id = await addJob(client, PLATFORM_POSTING);
 
@@ -570,7 +754,11 @@ describe('the routes', () => {
     expect(run.json).toMatchObject({ processed: 1, requirementsKept: 1, aiCalls: 1 });
 
     const after = await client.get(`/api/jobs/${id}/signals`);
-    expect(after.json.extraction).toMatchObject({ status: 'complete', requirementsKept: 1, droppedUnsupported: 0 });
+    expect(after.json.extraction).toMatchObject({
+      status: 'complete',
+      requirementsKept: 1,
+      droppedUnsupported: 0,
+    });
     expect(after.json.requirements[0]).toMatchObject({ level: 'must', skill: 'Kubernetes', years: 4 });
     const q = after.json.requirements[0];
     expect(PLATFORM_POSTING.slice(q.charOffset, q.charOffset + q.quote.length)).toBe(q.quote);
@@ -590,7 +778,8 @@ describe('the routes', () => {
     const res = await client.post('/api/extract/run', {});
     expect(res.status).toBe(200);
     expect(res.json.stoppedFor).toBe('no_ai_binding');
-    const audit = (await client.db.prepare("SELECT action FROM audit_log WHERE action = 'extract.run'").all()).results;
+    const audit = (await client.db.prepare("SELECT action FROM audit_log WHERE action = 'extract.run'").all())
+      .results;
     expect(audit).toHaveLength(1);
   });
 

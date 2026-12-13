@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api, WRITE_KEYS, type AddedJob, type NewJob } from '@/api/api';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type AddedJob, api, type NewJob, WRITE_KEYS } from '@/api/api';
 import { safeLink } from './board';
 import { parsePasted, viaFor } from './parsePosting';
 import { Sheet } from './Sheet';
@@ -15,7 +15,8 @@ const PROVIDER: Record<string, string> = { greenhouse: 'Greenhouse', lever: 'Lev
 function resultLine(r: AddedJob): string {
   if (!r.job) return '';
   const what = `${r.job.title} at ${r.job.company}`;
-  if (r.duplicate) return `Already in your search: ${what}.${r.descriptionResult === 'saved' ? ' Its posting text was added.' : ''}`;
+  if (r.duplicate)
+    return `Already in your search: ${what}.${r.descriptionResult === 'saved' ? ' Its posting text was added.' : ''}`;
   const board = r.foundOn
     ? ` It is on ${r.foundOn.company}’s ${PROVIDER[r.foundOn.provider] ?? r.foundOn.provider} board, so it was saved from there${r.foundOn.text ? ' with the full posting' : ''}.`
     : '';
@@ -30,7 +31,15 @@ function resultLine(r: AddedJob): string {
  * The Worker checks the search and the scanned job boards first: a job already there is not
  * added twice, and one close to a job there is put to the owner.
  */
-export function AddJobSheet({ open, onClose, initial }: { open: boolean; onClose: () => void; initial?: string }) {
+export function AddJobSheet({
+  open,
+  onClose,
+  initial,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initial?: string;
+}) {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,10 +67,9 @@ export function AddJobSheet({ open, onClose, initial }: { open: boolean; onClose
     });
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the sheet opens with something shared to it
   useEffect(() => {
     if (open && initial) takePaste(initial);
-    // Only when the sheet opens with something shared to it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial]);
 
   const reset = () => {
@@ -100,7 +108,13 @@ export function AddJobSheet({ open, onClose, initial }: { open: boolean; onClose
       document.getElementById('add-paste')?.focus();
       return;
     }
-    const job: NewJob = { url, title: value('title'), company: value('company'), location: value('location'), description: parsed.text };
+    const job: NewJob = {
+      url,
+      title: value('title'),
+      company: value('company'),
+      location: value('location'),
+      description: parsed.text,
+    };
     if (via) job.via = via;
     if (addAnyway) job.addAnyway = true;
     setBusy(true);
@@ -110,7 +124,9 @@ export function AddJobSheet({ open, onClose, initial }: { open: boolean; onClose
       setResult(added);
       if (added.job) {
         reset();
-        await Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+        await Promise.all(
+          WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add the job.');
@@ -131,7 +147,9 @@ export function AddJobSheet({ open, onClose, initial }: { open: boolean; onClose
 
   return (
     <Sheet open={open} onClose={close} title="Add a job">
-      <p className="sec-sub">Paste a link, a share, or the whole posting. The fields fill in; check them, then add.</p>
+      <p className="sec-sub">
+        Paste a link, a share, or the whole posting. The fields fill in; check them, then add.
+      </p>
       <form
         className="form"
         onSubmit={(e: FormEvent<HTMLFormElement>) => {
@@ -187,15 +205,36 @@ export function AddJobSheet({ open, onClose, initial }: { open: boolean; onClose
         </div>
         <div className="field">
           <label htmlFor="add-title">Role</label>
-          <input id="add-title" name="title" autoComplete="off" enterKeyHint="next" value={fields.title} onChange={set('title')} />
+          <input
+            id="add-title"
+            name="title"
+            autoComplete="off"
+            enterKeyHint="next"
+            value={fields.title}
+            onChange={set('title')}
+          />
         </div>
         <div className="field">
           <label htmlFor="add-company">Company</label>
-          <input id="add-company" name="company" autoComplete="organization" enterKeyHint="next" value={fields.company} onChange={set('company')} />
+          <input
+            id="add-company"
+            name="company"
+            autoComplete="organization"
+            enterKeyHint="next"
+            value={fields.company}
+            onChange={set('company')}
+          />
         </div>
         <div className="field">
           <label htmlFor="add-location">Where</label>
-          <input id="add-location" name="location" autoComplete="off" enterKeyHint="done" value={fields.location} onChange={set('location')} />
+          <input
+            id="add-location"
+            name="location"
+            autoComplete="off"
+            enterKeyHint="done"
+            value={fields.location}
+            onChange={set('location')}
+          />
         </div>
         <p id="add-msg" className={error ? 'err' : 'ok'} role="status" aria-live="polite">
           {error ?? (result ? resultLine(result) : '')}

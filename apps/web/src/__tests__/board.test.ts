@@ -88,7 +88,11 @@ describe('showsCoverNote', () => {
     expect(showsCoverNote(job({ triageStatus: 'shortlisted', stage: 'applied' }))).toBe(true);
     expect(showsCoverNote(job({ triageStatus: 'pending_triage' }))).toBe(false);
     expect(showsCoverNote(job({ triageStatus: 'skipped' }))).toBe(false);
-    expect(showsCoverNote(job({ triageStatus: 'shortlisted', stage: 'applied', archivedAt: '2026-12-01T00:00:00Z' }))).toBe(false);
+    expect(
+      showsCoverNote(
+        job({ triageStatus: 'shortlisted', stage: 'applied', archivedAt: '2026-12-01T00:00:00Z' }),
+      ),
+    ).toBe(false);
   });
 });
 

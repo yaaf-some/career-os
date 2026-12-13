@@ -3,16 +3,24 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type JobFit, type StripItem } from '@/api/api';
 import { stripCounts } from '@/app/Strip';
-import { EMPTY_TODAY, detail, opening, openApp } from './harness';
+import { detail, EMPTY_TODAY, openApp, opening } from './harness';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-const TODAY = { ...EMPTY_TODAY, openings: [opening({ id: 'o1', title: 'Platform Engineer' })], openingsTotal: 1 };
+const TODAY = {
+  ...EMPTY_TODAY,
+  openings: [opening({ id: 'o1', title: 'Platform Engineer' })],
+  openingsTotal: 1,
+};
 
-const item = (skill: string, coverage: StripItem['coverage'], level: StripItem['level'] = 'must'): StripItem => ({
+const item = (
+  skill: string,
+  coverage: StripItem['coverage'],
+  level: StripItem['level'] = 'must',
+): StripItem => ({
   skill,
   level,
   quote: `we use ${skill}`,
@@ -22,11 +30,24 @@ const item = (skill: string, coverage: StripItem['coverage'], level: StripItem['
 
 const scored = (strip: StripItem[]): JobFit => ({
   profileLoaded: true,
-  fit: { verdict: 'score', score: 64, primaryRule: null, matchedRules: [], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+  fit: {
+    verdict: 'score',
+    score: 64,
+    primaryRule: null,
+    matchedRules: [],
+    gaps: [],
+    flags: [],
+    createdAt: '2026-12-10T00:00:00.000Z',
+  },
   strip,
 });
 
-const STRIP = [item('Kubernetes', 'covered'), item('Terraform', 'stretch'), item('Go', 'missing', 'nice'), item('Teamwork', 'unknown')];
+const STRIP = [
+  item('Kubernetes', 'covered'),
+  item('Terraform', 'stretch'),
+  item('Go', 'missing', 'nice'),
+  item('Teamwork', 'unknown'),
+];
 
 describe('stripCounts', () => {
   it('leaves unknown labels out of the bars and counts the covered ones', () => {
@@ -39,10 +60,18 @@ describe('stripCounts', () => {
 
 describe('the strip on the decide card', () => {
   it('shows one bar per scored requirement and how many are covered', async () => {
-    await openApp('/session', { today: TODAY, fit: () => scored(STRIP), detail: (id) => detail({ id, matchScore: 64 }) });
+    await openApp('/session', {
+      today: TODAY,
+      fit: () => scored(STRIP),
+      detail: (id) => detail({ id, matchScore: 64 }),
+    });
     const group = await screen.findByRole('group', { name: /Requirements/ });
     const bars = within(group).getAllByRole('button');
-    expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual(['Kubernetes: covered', 'Terraform: stretch', 'Go: missing']);
+    expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Kubernetes: covered',
+      'Terraform: stretch',
+      'Go: missing',
+    ]);
     expect(screen.getByText('1 of 3')).toBeTruthy();
     expect(screen.getByText(/and 1 more the app cannot match to a skill/)).toBeTruthy();
     expect(document.querySelector('.score')?.textContent).toBe('64 match');
@@ -56,14 +85,21 @@ describe('the strip on the decide card', () => {
     await openApp('/session', {
       today: TODAY,
       fit: () => scored(STRIP),
-      detail: (id) => detail({ id, description: 'First paragraph.\n\nOn this team we use Kubernetes daily, and we use Go.' }),
+      detail: (id) =>
+        detail({
+          id,
+          description: 'First paragraph.\n\nOn this team we use Kubernetes daily, and we use Go.',
+        }),
     });
     const more = await screen.findByText('Read the posting');
     const details = more.closest('details')!;
     expect(details.open).toBe(false);
     expect(screen.queryByText('Read the whole posting')).toBeNull();
     // Inside, the posting has the owner's facts marked where it says them.
-    const marks = [...details.querySelectorAll('mark')].map((m) => [m.getAttribute('data-s'), m.firstChild?.textContent]);
+    const marks = [...details.querySelectorAll('mark')].map((m) => [
+      m.getAttribute('data-s'),
+      m.firstChild?.textContent,
+    ]);
     expect(marks).toEqual([
       ['covered', 'we use Kubernetes'],
       ['missing', 'we use Go'],
@@ -74,7 +110,11 @@ describe('the strip on the decide card', () => {
   it('reads a bar from the keyboard, quoting the posting as text', async () => {
     await openApp('/session', {
       today: TODAY,
-      fit: () => scored([item('Kubernetes', 'covered'), { ...item('Go', 'missing', 'nice'), quote: '<b>Go</b> a plus' }]),
+      fit: () =>
+        scored([
+          item('Kubernetes', 'covered'),
+          { ...item('Go', 'missing', 'nice'), quote: '<b>Go</b> a plus' },
+        ]),
     });
     const group = await screen.findByRole('group', { name: /Requirements/ });
     const go = within(group).getByRole('button', { name: 'Go: missing' });
@@ -88,13 +128,30 @@ describe('the strip on the decide card', () => {
   });
 
   it('a finger drag picks the bar under it', async () => {
-    await openApp('/session', { today: TODAY, fit: () => scored([item('A', 'covered'), item('B', 'stretch')]) });
+    await openApp('/session', {
+      today: TODAY,
+      fit: () => scored([item('A', 'covered'), item('B', 'stretch')]),
+    });
     const group = await screen.findByRole('group', { name: /Requirements/ });
-    group.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 80, right: 200, bottom: 80, x: 0, y: 0, toJSON: () => ({}) });
+    group.getBoundingClientRect = () => ({
+      left: 0,
+      width: 200,
+      top: 0,
+      height: 80,
+      right: 200,
+      bottom: 80,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
     fireEvent.pointerDown(group, { clientX: 20, pointerId: 1 });
-    expect(within(group).getByRole('button', { name: 'A: covered' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(group).getByRole('button', { name: 'A: covered' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     fireEvent.pointerMove(group, { clientX: 150, pointerId: 1 });
-    expect(within(group).getByRole('button', { name: 'B: stretch' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(group).getByRole('button', { name: 'B: stretch' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(screen.getByText(/A stretch: only lab or in-progress work backs it/)).toBeTruthy();
   });
 
@@ -104,7 +161,15 @@ describe('the strip on the decide card', () => {
       detail: (id) => detail({ id, matchScore: 0 }),
       fit: () => ({
         profileLoaded: true,
-        fit: { verdict: 'drop', score: null, primaryRule: 'level_title', matchedRules: ['level_title'], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+        fit: {
+          verdict: 'drop',
+          score: null,
+          primaryRule: 'level_title',
+          matchedRules: ['level_title'],
+          gaps: [],
+          flags: [],
+          createdAt: '2026-12-10T00:00:00.000Z',
+        },
         strip: [],
       }),
     });
@@ -118,7 +183,15 @@ describe('the strip on the decide card', () => {
     const dropped: JobFit = {
       profileLoaded: true,
       overriddenRule: null,
-      fit: { verdict: 'drop', score: null, primaryRule: 'dealbreakers', matchedRules: ['dealbreakers'], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+      fit: {
+        verdict: 'drop',
+        score: null,
+        primaryRule: 'dealbreakers',
+        matchedRules: ['dealbreakers'],
+        gaps: [],
+        flags: [],
+        createdAt: '2026-12-10T00:00:00.000Z',
+      },
       strip: [],
     };
     const through: JobFit = { ...scored([item('Kubernetes', 'covered')]), overriddenRule: 'dealbreakers' };
@@ -134,7 +207,9 @@ describe('the strip on the decide card', () => {
     await openApp('/session', { today: TODAY, fit: () => state });
     fireEvent.click(await screen.findByRole('button', { name: 'The filter was wrong' }));
     expect(unfilter).toHaveBeenCalledWith('o1');
-    expect(await screen.findByText(/You let this one through, though its title is in a field you ruled out/)).toBeTruthy();
+    expect(
+      await screen.findByText(/You let this one through, though its title is in a field you ruled out/),
+    ).toBeTruthy();
     expect(screen.getByRole('group', { name: /Requirements/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter it again' }));
@@ -148,7 +223,15 @@ describe('the strip on the decide card', () => {
       today: TODAY,
       fit: () => ({
         profileLoaded: true,
-        fit: { verdict: 'drop', score: null, primaryRule: 'pay', matchedRules: ['pay'], gaps: [], flags: [], createdAt: '2026-12-10T00:00:00.000Z' },
+        fit: {
+          verdict: 'drop',
+          score: null,
+          primaryRule: 'pay',
+          matchedRules: ['pay'],
+          gaps: [],
+          flags: [],
+          createdAt: '2026-12-10T00:00:00.000Z',
+        },
         strip: [],
       }),
     });

@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
 import { HttpError, newId, nowIso, parseBody } from '../lib/http';
-import type { AppBindings } from '../env';
 import * as cvStore from '../tailor/cvStore';
 import * as store from '../tailor/store';
 
@@ -111,7 +111,9 @@ tracker.patch('/tracker', async (c) => {
         if (!checked.ok) throw store.recheckError(checked.failure);
         statements.push(
           db
-            .prepare("UPDATE tailor_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'")
+            .prepare(
+              "UPDATE tailor_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'",
+            )
             .bind(nowIso(), draft.id),
           auditStatement(db, c.get('user'), 'tailor.freeze', body.jobId, { draftId: draft.id }),
         );
@@ -123,7 +125,9 @@ tracker.patch('/tracker', async (c) => {
         if (!checked.ok) throw store.recheckError(checked.failure, 'cv');
         statements.push(
           db
-            .prepare("UPDATE tailor_cv_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'")
+            .prepare(
+              "UPDATE tailor_cv_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'",
+            )
             .bind(nowIso(), cv.id),
           auditStatement(db, c.get('user'), 'tailor.cv_freeze', body.jobId, { cvId: cv.id }),
         );

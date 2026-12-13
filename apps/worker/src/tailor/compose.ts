@@ -6,17 +6,16 @@
  * item, a missing or unknown requirement is a gap. An owner baseline fills only what is left.
  * Every piece of the text is then checked by `checkDraft`, and a failing draft is never returned.
  */
-import { stripWithSupport, type RequirementInput } from '../scoring/adapter';
+import { type RequirementInput, stripWithSupport } from '../scoring/adapter';
 import { STRENGTH } from '../scoring/parts';
 import type { RoleFamily } from '../scoring/types';
-import { checkDraft, statementProblem, type DraftRecord } from './check';
+import { checkDraft, type DraftRecord, statementProblem } from './check';
 import { parseTemplate, type TemplatePiece } from './template';
 import {
   BULLET_SEPARATOR,
+  type CitedBullet,
   COMPANY_CAP,
   DEFAULT_MAX_BULLETS,
-  TITLE_CAP,
-  type CitedBullet,
   type Draft,
   type GapItem,
   type Requirement,
@@ -25,6 +24,7 @@ import {
   type TailorError,
   type TailorFact,
   type TemplateSource,
+  TITLE_CAP,
   type UnusedItem,
 } from './types';
 
@@ -53,8 +53,9 @@ const fail = (error: TailorError): { ok: false; error: TailorError } => ({ ok: f
  * Character classes are built from escape text, not from literal characters, so that no
  * invisible or line-separator character can end up inside a regex literal.
  */
-const INVISIBLE_AND_BIDI = new RegExp('[\\u200B-\\u200D\\u2060\\uFEFF\\u202A-\\u202E\\u2066-\\u2069]', 'g');
-const CONTROL_AND_LINE_BREAKS = new RegExp('[\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]', 'g');
+const INVISIBLE_AND_BIDI = /[\u200B-\u200D\u2060\uFEFF\u202A-\u202E\u2066-\u2069]/g;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character strip
+const CONTROL_AND_LINE_BREAKS = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
 const MARKUP = /[<>`*_[\]#|{}\\~]/g;
 
 /**
@@ -113,7 +114,8 @@ export function pickBest(free: readonly TailorFact[], itemTags: readonly string[
 
 export function compose(input: ComposeInput): Result<Draft> {
   const max = input.maxBullets ?? DEFAULT_MAX_BULLETS;
-  if (!Number.isInteger(max) || max < 1 || max > 12) return fail({ code: 'option_invalid', message: 'maxBullets must be an integer from 1 to 12' });
+  if (!Number.isInteger(max) || max < 1 || max > 12)
+    return fail({ code: 'option_invalid', message: 'maxBullets must be an integer from 1 to 12' });
   if (input.citableUses.length === 0 || input.citableUses.some((u) => u.trim() === '')) {
     return fail({ code: 'option_invalid', message: 'citableUses must name at least one use' });
   }
@@ -146,14 +148,21 @@ export function compose(input: ComposeInput): Result<Draft> {
   }
 
   const company = cleanPostingField(input.job.company, COMPANY_CAP);
-  if (company === null) return fail({ code: 'posting_field_empty', message: 'company is empty after cleaning', slot: 'company' });
+  if (company === null)
+    return fail({ code: 'posting_field_empty', message: 'company is empty after cleaning', slot: 'company' });
   const title = cleanPostingField(input.job.title, TITLE_CAP);
-  if (title === null) return fail({ code: 'posting_field_empty', message: 'title is empty after cleaning', slot: 'title' });
+  if (title === null)
+    return fail({ code: 'posting_field_empty', message: 'title is empty after cleaning', slot: 'title' });
 
   const byId = new Map<string, TailorFact>();
   for (const f of input.bank) byId.set(f.id, f);
   for (const id of input.baselineFactIds ?? []) {
-    if (!byId.has(id)) return fail({ code: 'baseline_unknown_fact', message: 'a baseline fact is not in the bank', factId: id });
+    if (!byId.has(id))
+      return fail({
+        code: 'baseline_unknown_fact',
+        message: 'a baseline fact is not in the bank',
+        factId: id,
+      });
   }
 
   // Job matches: must before nice, then posting order.
@@ -228,8 +237,10 @@ export function compose(input: ComposeInput): Result<Draft> {
       continue;
     }
     const value = values[piece.slot];
-    if (value === undefined) return fail({ code: 'slot_unfilled', message: `slot "${piece.slot}" has no value`, slot: piece.slot });
-    if (value.trim() === '') return fail({ code: 'slot_empty', message: `slot "${piece.slot}" is empty`, slot: piece.slot });
+    if (value === undefined)
+      return fail({ code: 'slot_unfilled', message: `slot "${piece.slot}" has no value`, slot: piece.slot });
+    if (value.trim() === '')
+      return fail({ code: 'slot_empty', message: `slot "${piece.slot}" is empty`, slot: piece.slot });
     text += value;
   }
 
@@ -237,7 +248,12 @@ export function compose(input: ComposeInput): Result<Draft> {
     text,
     banned.map((b) => b.raw),
   );
-  if (hit !== null) return fail({ code: 'banned_phrase', message: `the draft contains the banned phrase "${hit}"`, phrase: hit });
+  if (hit !== null)
+    return fail({
+      code: 'banned_phrase',
+      message: `the draft contains the banned phrase "${hit}"`,
+      phrase: hit,
+    });
 
   const record: DraftRecord = {
     template: { id: template.id, version: template.version, text: template.text },

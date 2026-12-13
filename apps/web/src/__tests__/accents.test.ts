@@ -55,7 +55,9 @@ describe('accents', () => {
   });
 
   it.each(ACCENTS.map((a) => a.id))('%s: button text, text tone and current-place tint all read', (id) => {
-    expect(contrast(color(`--c-${id}-on`), color(`--c-${id}`)), 'button text on fill').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color(`--c-${id}-on`), color(`--c-${id}`)), 'button text on fill').toBeGreaterThanOrEqual(
+      4.5,
+    );
     expect(contrast(color(`--c-${id}-text`), ground), 'text tone on ground').toBeGreaterThanOrEqual(4.5);
     expect(contrast(ink, color(`--c-${id}-tint`)), 'ink on tint').toBeGreaterThanOrEqual(4.5);
   });

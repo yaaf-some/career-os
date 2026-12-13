@@ -99,13 +99,11 @@ jobs:
         with:
           fetch-depth: 0  # the release walks the commits it ships
           persist-credentials: false
-      - name: Install OpenTofu (pinned, checksum-verified)
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
-          echo "${TOFU_SHA256}  tofu_${TOFU_VERSION}_linux_amd64.tar.gz" | sha256sum --check
-          tar -xzf "tofu_${TOFU_VERSION}_linux_amd64.tar.gz" tofu
-          sudo install tofu /usr/local/bin/tofu
+      - uses: ./.github/actions/setup-tofu
+        with:
+          version: ${{ env.TOFU_VERSION }}
+          sha256: ${{ env.TOFU_SHA256 }}
+          cache: "false"
       - name: Init (remote encrypted state)
         working-directory: infra
         run: tofu init -input=false
@@ -277,13 +275,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - name: Install OpenTofu (pinned, checksum-verified)
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
-          echo "${TOFU_SHA256}  tofu_${TOFU_VERSION}_linux_amd64.tar.gz" | sha256sum --check
-          tar -xzf "tofu_${TOFU_VERSION}_linux_amd64.tar.gz" tofu
-          sudo install tofu /usr/local/bin/tofu
+      - uses: ./.github/actions/setup-tofu
+        with:
+          version: ${{ env.TOFU_VERSION }}
+          sha256: ${{ env.TOFU_SHA256 }}
+          cache: "false"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: plan

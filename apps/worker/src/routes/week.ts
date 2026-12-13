@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import { HttpError } from '../lib/http';
 import type { AppBindings } from '../env';
+import { HttpError } from '../lib/http';
 
 /** The longest window the recap reads: a week, with room for the client's time zone. */
 const MAX_DAYS = 9;
@@ -20,7 +20,8 @@ export const week = new Hono<AppBindings>();
 week.get('/week', async (c) => {
   const raw = c.req.query('since');
   const since = raw ? new Date(raw) : null;
-  if (!since || Number.isNaN(since.getTime())) throw new HttpError(400, 'since: an ISO date-time is required', 'INVALID_REQUEST');
+  if (!since || Number.isNaN(since.getTime()))
+    throw new HttpError(400, 'since: an ISO date-time is required', 'INVALID_REQUEST');
   const now = Date.now();
   if (since.getTime() > now || now - since.getTime() > MAX_DAYS * DAY) {
     throw new HttpError(400, `since: must be within the last ${MAX_DAYS} days`, 'INVALID_REQUEST');

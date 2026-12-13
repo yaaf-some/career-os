@@ -2,7 +2,15 @@ import type { Week } from '@/api/api';
 
 /** Monday to Sunday, as the recap's columns are labelled. */
 export const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
-export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+export const DAY_NAMES = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+] as const;
 
 /** The start of the owner's week: Monday at local midnight. The recap resets then, with no trace. */
 export function weekStart(now: Date = new Date()): Date {

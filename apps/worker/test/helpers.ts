@@ -1,4 +1,4 @@
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWK } from 'jose';
+import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose';
 
 export const TEAM = 'example-team.cloudflareaccess.com';
 export const AUD = 'test-aud-tag';
@@ -8,7 +8,10 @@ export async function makeIssuer() {
   const { publicKey, privateKey } = await generateKeyPair('RS256');
   const jwk: JWK = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
   const getKey = createLocalJWKSet({ keys: [jwk] });
-  const sign = (claims: Record<string, unknown> = {}, opts: { iss?: string; aud?: string; exp?: string | number } = {}) =>
+  const sign = (
+    claims: Record<string, unknown> = {},
+    opts: { iss?: string; aud?: string; exp?: string | number } = {},
+  ) =>
     new SignJWT({ email: EMAIL, ...claims })
       .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
       .setIssuer(opts.iss ?? `https://${TEAM}`)

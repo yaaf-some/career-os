@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { api, useFit, useJob, WRITE_KEYS, type Job } from '@/api/api';
+import { api, type Job, useFit, useJob, WRITE_KEYS } from '@/api/api';
 import { host, isSent, matchMark, safeLink, showsCoverNote, showsPrep } from './board';
 import { CoverNote } from './CoverNote';
 import { InterviewPrep } from './InterviewPrep';
-import { TailoredCv } from './TailoredCv';
-import { Sheet } from './Sheet';
-import { FitBlock } from './Strip';
 import { followUpFrom } from './queue';
 import { refusalLine } from './refusals';
+import { Sheet } from './Sheet';
+import { FitBlock } from './Strip';
+import { TailoredCv } from './TailoredCv';
 
 /** What the sheet can do to a job, given its state (triage and application). */
 export type RowAction = 'pass' | 'pursue' | 'sent' | 'back';
@@ -94,7 +94,8 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
     if (done) doneLine.current?.focus({ preventScroll: true });
   }, [done]);
 
-  const refresh = () => Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+  const refresh = () =>
+    Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
 
   /** Run one write, then show its confirmation and refetch. A failed write keeps the sheet open and says why. */
   async function act(write: () => Promise<unknown>, next: Done, onOk?: () => void) {
@@ -132,7 +133,10 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
   const dropped = fit.data?.fit?.verdict === 'drop' || (job !== null && matchMark(job).kind === 'filtered');
   const href = detail.data ? safeLink(detail.data.job.url) : job ? safeLink(job.url) : null;
   const where = job
-    ? [job.location ?? host(job.url), job.matchScore === null || dropped ? null : `match ${Math.round(job.matchScore)}`]
+    ? [
+        job.location ?? host(job.url),
+        job.matchScore === null || dropped ? null : `match ${Math.round(job.matchScore)}`,
+      ]
         .filter(Boolean)
         .join(' · ')
     : '';
@@ -187,7 +191,9 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
               Could not load the posting: {detail.error.message}
             </p>
           )}
-          {detail.data && paragraphs.length === 0 && <p className="read">No posting text is saved for this one. Open the posting to read it.</p>}
+          {detail.data && paragraphs.length === 0 && (
+            <p className="read">No posting text is saved for this one. Open the posting to read it.</p>
+          )}
           {paragraphs.length > 0 && (
             <div className="post">
               {paragraphs.slice(0, 2).map((p, i) => (
@@ -253,10 +259,23 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
                   disabled={busy}
                   onClick={() => {
                     const before = job.nextFollowUpAt;
-                    void act(() => api.updateApplication({ jobId: job.id, stage: 'applied', nextFollowUpAt: followUpFrom() }), {
-                      message: 'Marked sent. Follow-up in a week.',
-                      undo: () => api.updateApplication({ jobId: job.id, stage: 'shortlisted', nextFollowUpAt: before }),
-                    });
+                    void act(
+                      () =>
+                        api.updateApplication({
+                          jobId: job.id,
+                          stage: 'applied',
+                          nextFollowUpAt: followUpFrom(),
+                        }),
+                      {
+                        message: 'Marked sent. Follow-up in a week.',
+                        undo: () =>
+                          api.updateApplication({
+                            jobId: job.id,
+                            stage: 'shortlisted',
+                            nextFollowUpAt: before,
+                          }),
+                      },
+                    );
                   }}
                 >
                   Mark sent
@@ -267,7 +286,12 @@ export function RowSheet({ job, onClose }: { job: Job | null; onClose: () => voi
                   type="button"
                   className="btn wide"
                   disabled={busy}
-                  onClick={() => void act(() => api.triage(job.id, 'restore'), { message: 'Put back. It waits for a decision.', undo: null })}
+                  onClick={() =>
+                    void act(() => api.triage(job.id, 'restore'), {
+                      message: 'Put back. It waits for a decision.',
+                      undo: null,
+                    })
+                  }
                 >
                   Put back
                 </button>

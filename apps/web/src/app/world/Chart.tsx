@@ -59,7 +59,13 @@ export function Chart({ open, onClose, here, onGo, light, onLight, onAdd, onYou 
       <h3 className="w-log-h">Light</h3>
       <div className="w-chips" role="group" aria-label="Light">
         {LIGHTS.map((l) => (
-          <button key={l.id} type="button" className="w-chip" aria-pressed={light === l.id} onClick={() => onLight(l.id)}>
+          <button
+            key={l.id}
+            type="button"
+            className="w-chip"
+            aria-pressed={light === l.id}
+            onClick={() => onLight(l.id)}
+          >
             {l.label}
           </button>
         ))}

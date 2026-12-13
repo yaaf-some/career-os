@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FakeD1 } from './d1';
-import { makeClient } from './api-helpers';
 import { REQUIREMENTS_TASK } from '../src/extract/requirements';
-import { NEURON_MICRO_USD, extractionCost } from '../src/usage/costs';
+import { extractionCost, NEURON_MICRO_USD } from '../src/usage/costs';
+import { makeClient } from './api-helpers';
+import { FakeD1 } from './d1';
 
 const TODAY = '2026-12-11';
 
@@ -67,7 +67,13 @@ describe('extraction cost per posting', () => {
   it('gives no cost per posting when nothing was extracted, never a divide by zero', async () => {
     const d1 = new FakeD1();
     const cost = await extractionCost(d1.asD1(), TODAY);
-    expect(cost).toMatchObject({ calls: 0, neurons: 0, outcomes: 0, shadowMicroUsd: 0, perOutcomeMicroUsd: null });
+    expect(cost).toMatchObject({
+      calls: 0,
+      neurons: 0,
+      outcomes: 0,
+      shadowMicroUsd: 0,
+      perOutcomeMicroUsd: null,
+    });
   });
 
   it('is in GET /api/usage with the price it used', async () => {

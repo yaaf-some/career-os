@@ -1,9 +1,25 @@
 /** The plain-word rules behind You's controls: when scans are on, what a summary says, and the usage caps. */
 import { describe, expect, it } from 'vitest';
 import type { ExtractionSummary, ProviderPolicy, Source, Usage } from '@/api/api';
-import { capShare, countedRows, dollars, extractionCostWords, extractionWords, policyWords, providerName, scanAllowed, scanContext, scanWords } from '@/app/controls';
+import {
+  capShare,
+  countedRows,
+  dollars,
+  extractionCostWords,
+  extractionWords,
+  policyWords,
+  providerName,
+  scanAllowed,
+  scanContext,
+  scanWords,
+} from '@/app/controls';
 
-const policy = (over: Partial<ProviderPolicy> = {}): ProviderPolicy => ({ provider: 'lever', enabled: false, terms_status: 'unclear', ...over });
+const policy = (over: Partial<ProviderPolicy> = {}): ProviderPolicy => ({
+  provider: 'lever',
+  enabled: false,
+  terms_status: 'unclear',
+  ...over,
+});
 
 const source = (over: Partial<Source> = {}): Source => ({
   id: 's',
@@ -44,7 +60,9 @@ describe('policyWords', () => {
     expect(policyWords(policy({ enabled: true, terms_status: 'read' }))).toBe('Scanning on.');
     expect(policyWords(policy())).toBe('Off until you read its terms.');
     expect(policyWords(policy({ enabled: false, terms_status: 'read' }))).toBe('Off.');
-    expect(policyWords(policy({ enabled: true, terms_status: 'forbidden' }))).toBe('Off. Its terms do not allow scans.');
+    expect(policyWords(policy({ enabled: true, terms_status: 'forbidden' }))).toBe(
+      'Off. Its terms do not allow scans.',
+    );
     expect(policyWords(undefined)).toBe('No scans for this provider.');
   });
 });
@@ -55,7 +73,9 @@ describe('scanContext and scanWords', () => {
   it('reports the scans as off while no provider is on', () => {
     const ctx = scanContext([source()], [policy()]);
     expect(ctx).toEqual({ anyAllowed: false, anyBoardOn: false });
-    expect(scanWords({ queued: 0, status: 'queued' }, ctx)).toBe('Board scans are off until you turn a provider on.');
+    expect(scanWords({ queued: 0, status: 'queued' }, ctx)).toBe(
+      'Board scans are off until you turn a provider on.',
+    );
   });
 
   it('needs a switched-on board on an allowed provider to say a board is on', () => {
@@ -66,15 +86,21 @@ describe('scanContext and scanWords', () => {
 
   it('words the queued count, singular and plural', () => {
     const ctx = { anyAllowed: true, anyBoardOn: true };
-    expect(scanWords({ queued: 1, status: 'queued' }, ctx)).toBe('Queued 1 board scan. Scans run one at a time, every 15 minutes.');
-    expect(scanWords({ queued: 3, status: 'queued' }, ctx)).toBe('Queued 3 board scans. Scans run one at a time, every 15 minutes.');
+    expect(scanWords({ queued: 1, status: 'queued' }, ctx)).toBe(
+      'Queued 1 board scan. Scans run one at a time, every 15 minutes.',
+    );
+    expect(scanWords({ queued: 3, status: 'queued' }, ctx)).toBe(
+      'Queued 3 board scans. Scans run one at a time, every 15 minutes.',
+    );
   });
 });
 
 describe('extractionWords', () => {
   it('reads a full batch in plain sentences', () => {
     expect(
-      extractionWords(summary({ processed: 2, requirementsKept: 7, droppedMalformed: 1, droppedUnsupported: 1, failed: 1 })),
+      extractionWords(
+        summary({ processed: 2, requirementsKept: 7, droppedMalformed: 1, droppedUnsupported: 1, failed: 1 }),
+      ),
     ).toEqual([
       'Read 2 postings.',
       'Kept 7 requirements.',
@@ -84,7 +110,10 @@ describe('extractionWords', () => {
   });
 
   it('uses the singular for one of each', () => {
-    expect(extractionWords(summary({ processed: 1, requirementsKept: 1 }))).toEqual(['Read 1 posting.', 'Kept 1 requirement.']);
+    expect(extractionWords(summary({ processed: 1, requirementsKept: 1 }))).toEqual([
+      'Read 1 posting.',
+      'Kept 1 requirement.',
+    ]);
   });
 
   it('says how many postings the filters skipped before the model', () => {
@@ -96,23 +125,34 @@ describe('extractionWords', () => {
 
   it('names guarded postings and the scoring that followed', () => {
     expect(
-      extractionWords(summary({ processed: 3, requirementsKept: 4, guarded: 1, scoring: { scored: 3, dropped: 1, stoppedFor: null } })),
+      extractionWords(
+        summary({
+          processed: 3,
+          requirementsKept: 4,
+          guarded: 1,
+          scoring: { scored: 3, dropped: 1, stoppedFor: null },
+        }),
+      ),
     ).toEqual([
       'Read 3 postings.',
       'Kept 4 requirements.',
       'Kept 1 posting from the model: it looked like an attempt to steer it.',
       'Scored 3 postings; 1 filtered out, 2 left to rank.',
     ]);
-    expect(extractionWords(summary({ processed: 1, scoring: { scored: 0, dropped: 0, stoppedFor: 'no_facts' } })).at(-1)).toBe(
-      'Not scored: your profile is not loaded yet.',
-    );
+    expect(
+      extractionWords(
+        summary({ processed: 1, scoring: { scored: 0, dropped: 0, stoppedFor: 'no_facts' } }),
+      ).at(-1),
+    ).toBe('Not scored: your profile is not loaded yet.');
   });
 
   it('says why it stopped, in each case', () => {
     expect(extractionWords(summary({ processed: 1, stoppedFor: 'budget' })).at(-1)).toBe(
       'Stopped early: today’s model budget is used up. The rest waits for tomorrow.',
     );
-    expect(extractionWords(summary({ processed: 1, stoppedFor: 'kill_switch' })).at(-1)).toBe('Stopped: model calls are switched off.');
+    expect(extractionWords(summary({ processed: 1, stoppedFor: 'kill_switch' })).at(-1)).toBe(
+      'Stopped: model calls are switched off.',
+    );
     expect(extractionWords(summary({ processed: 1, stoppedFor: 'no_ai_binding' })).at(-1)).toBe(
       'Stopped: the model is not connected, so only the plain signals were saved.',
     );
@@ -151,13 +191,30 @@ describe('usage', () => {
   });
 
   it('words the cost at list price, per posting, and never rounds a small cost to $0.00', () => {
-    const cost = { from: '2026-12-05', to: '2026-12-11', calls: 5, refused: 2, unreported: 0, neurons: 1000, outcomes: 2, shadowMicroUsd: 11000, perOutcomeMicroUsd: 5500 };
+    const cost = {
+      from: '2026-12-05',
+      to: '2026-12-11',
+      calls: 5,
+      refused: 2,
+      unreported: 0,
+      neurons: 1000,
+      outcomes: 2,
+      shadowMicroUsd: 11000,
+      perOutcomeMicroUsd: 5500,
+    };
     expect(extractionCostWords(cost)).toBe(
       '1,000 Neurons in 7 days, $0.01 at list price; 2 postings read, about $0.0055 each. Not charged on the free plan. 2 calls were refused.',
     );
-    expect(extractionCostWords({ ...cost, refused: 0, outcomes: 0, perOutcomeMicroUsd: null, neurons: 0, shadowMicroUsd: 0 })).toBe(
-      '0 Neurons in 7 days, $0 at list price; no postings read yet. Not charged on the free plan.',
-    );
+    expect(
+      extractionCostWords({
+        ...cost,
+        refused: 0,
+        outcomes: 0,
+        perOutcomeMicroUsd: null,
+        neurons: 0,
+        shadowMicroUsd: 0,
+      }),
+    ).toBe('0 Neurons in 7 days, $0 at list price; no postings read yet. Not charged on the free plan.');
     expect(dollars(206_305)).toBe('$0.21');
   });
 

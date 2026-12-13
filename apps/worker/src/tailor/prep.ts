@@ -3,7 +3,7 @@
  * owner's own verified fact statements, copied byte for byte, or is listed as something to
  * prepare. Reads the same strip as the decide card and the cover note.
  */
-import { stripWithSupport, type RequirementInput } from '../scoring/adapter';
+import { type RequirementInput, stripWithSupport } from '../scoring/adapter';
 import { STRENGTH } from '../scoring/parts';
 import { statementProblem } from './check';
 import type { TailorFact } from './types';

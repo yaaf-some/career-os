@@ -68,7 +68,8 @@ const STOP_WORDS: Record<NonNullable<ExtractionSummary['stoppedFor']>, string> =
   kill_switch: 'Stopped: model calls are switched off.',
   no_ai_binding: 'Stopped: the model is not connected, so only the plain signals were saved.',
   model_unavailable: 'Stopped: the model did not answer. Those postings wait for a later run.',
-  allowance_used_up: 'Stopped: the account’s free AI allowance for today is used up. The next try is in an hour.',
+  allowance_used_up:
+    'Stopped: the account’s free AI allowance for today is used up. The next try is in an hour.',
   backoff: 'Waiting: the last model calls got no answer, so the next try is in half an hour.',
 };
 
@@ -87,10 +88,14 @@ export function extractionWords(s: ExtractionSummary): string[] {
   }
   if (s.failed > 0) lines.push(`${s.failed} could not be finished.`);
   if (s.guarded) {
-    lines.push(`Kept ${s.guarded} ${plural(s.guarded, 'posting', 'postings')} from the model: ${s.guarded === 1 ? 'it looked' : 'they looked'} like an attempt to steer it.`);
+    lines.push(
+      `Kept ${s.guarded} ${plural(s.guarded, 'posting', 'postings')} from the model: ${s.guarded === 1 ? 'it looked' : 'they looked'} like an attempt to steer it.`,
+    );
   }
   if (s.prefiltered) {
-    lines.push(`Skipped ${s.prefiltered} ${plural(s.prefiltered, 'posting', 'postings')} your filters already rule out, without asking the model.`);
+    lines.push(
+      `Skipped ${s.prefiltered} ${plural(s.prefiltered, 'posting', 'postings')} your filters already rule out, without asking the model.`,
+    );
   }
   if (s.stoppedFor) lines.push(STOP_WORDS[s.stoppedFor]);
   const sc = s.scoring;
@@ -127,7 +132,10 @@ export function extractionCostWords(cost: ExtractionCost): string {
     cost.perOutcomeMicroUsd === null
       ? 'no postings read yet'
       : `${countWords(cost.outcomes)} ${plural(cost.outcomes, 'posting', 'postings')} read, about ${dollars(cost.perOutcomeMicroUsd)} each`;
-  const refused = cost.refused > 0 ? ` ${countWords(cost.refused)} ${plural(cost.refused, 'call was', 'calls were')} refused.` : '';
+  const refused =
+    cost.refused > 0
+      ? ` ${countWords(cost.refused)} ${plural(cost.refused, 'call was', 'calls were')} refused.`
+      : '';
   return `${total}; ${each}. Not charged on the free plan.${refused}`;
 }
 

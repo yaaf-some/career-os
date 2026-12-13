@@ -1,11 +1,13 @@
 import { createApp } from '../src/app';
-import type { AiBinding } from '../src/extract/ai';
 import type { Env } from '../src/env';
+import type { AiBinding } from '../src/extract/ai';
 import { FakeD1 } from './d1';
-import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
+import { AUD, EMAIL, makeIssuer, TEAM } from './helpers';
 
 /** An authenticated client for the whole app over a fresh, migrated in-memory database. */
-export async function makeClient(options: { ai?: AiBinding; serviceClients?: string; ctx?: ExecutionContext } = {}) {
+export async function makeClient(
+  options: { ai?: AiBinding; serviceClients?: string; ctx?: ExecutionContext } = {},
+) {
   const { getKey, sign } = await makeIssuer();
   const app = createApp({ getKey });
   const d1 = new FakeD1();

@@ -1,11 +1,14 @@
 /** The profile importer, on SYNTHETIC profile files only (AGENTS.md rule 1). */
 import { describe, expect, it } from 'vitest';
-import { FakeD1 } from './d1';
+import { loadProfile, runScoring } from '../src/scoring/run';
 import { generateProfileSql } from '../tools/import-profile/lib';
-import { runScoring, loadProfile } from '../src/scoring/run';
+import { FakeD1 } from './d1';
 
 const SKILLS = {
-  strong_production: { orchestration: ['Kubernetes', 'Docker'], notes: ["NOTE: a process manager is not a skill", "Team's O'Reilly-style docs"] },
+  strong_production: {
+    orchestration: ['Kubernetes', 'Docker'],
+    notes: ['NOTE: a process manager is not a skill', "Team's O'Reilly-style docs"],
+  },
   working_hands_on: { cloud: ['AWS (IAM, S3)', 'Terraform'], self_hosted_infra: ['Traefik'] },
   active_learning_wip: ['EKS Auto Mode'],
   not_my_lane: ['Firmware'],
@@ -44,11 +47,21 @@ describe('import-profile', () => {
     for (const stmt of sql.trim().split('\n')) await d1.prepare(stmt).run();
     const n = (await d1.prepare('SELECT count(*) AS n FROM fact_versions').first<{ n: number }>())!.n;
     expect(n).toBe(7);
-    const quoted = await d1.prepare("SELECT statement FROM fact_versions WHERE statement LIKE 'Team%'").first<{ statement: string }>();
+    const quoted = await d1
+      .prepare("SELECT statement FROM fact_versions WHERE statement LIKE 'Team%'")
+      .first<{ statement: string }>();
     expect(quoted?.statement).toBe("Team's O'Reilly-style docs");
     const { profile } = await loadProfile(d1.asD1());
-    expect(profile?.config).toMatchObject({ ownerYears: 2, baseFloor: 70000, seniorTitleTerms: ['Staff', 'Head of'], excludedTitleTerms: ['Firmware'] });
-    expect(profile?.bank.find((f) => f.tags.includes('kubernetes'))).toMatchObject({ kind: 'production', status: 'verified' });
+    expect(profile?.config).toMatchObject({
+      ownerYears: 2,
+      baseFloor: 70000,
+      seniorTitleTerms: ['Staff', 'Head of'],
+      excludedTitleTerms: ['Firmware'],
+    });
+    expect(profile?.bank.find((f) => f.tags.includes('kubernetes'))).toMatchObject({
+      kind: 'production',
+      status: 'verified',
+    });
     expect(profile?.bank.find((f) => f.tags.includes('terraform'))).toMatchObject({ kind: 'project' });
     expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 0, dropped: 0, stoppedFor: null });
   });

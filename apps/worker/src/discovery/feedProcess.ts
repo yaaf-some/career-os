@@ -14,23 +14,31 @@ import { normCompany } from '../intake/normalize';
 import { canonicalKey } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
-import { profileConfigSchema, titlePrefilter, type ProfileConfig } from '../scoring/adapter';
-import { getBody, type Fetcher } from './client';
-import { feedOptions, FEEDS, missingSecrets, titleMatches, type FeedPosting, type FeedProvider, type FeedSecrets } from './feeds';
+import { type ProfileConfig, profileConfigSchema, titlePrefilter } from '../scoring/adapter';
+import { type Fetcher, getBody } from './client';
 import {
-  contentHash,
+  FEEDS,
+  type FeedPosting,
+  type FeedProvider,
+  type FeedSecrets,
+  feedOptions,
+  missingSecrets,
+  titleMatches,
+} from './feeds';
+import {
   CONTINUE_DELAY_MS,
+  contentHash,
   endOnFetchFailure,
   finishSql,
   later,
   MAX_POSTINGS_PER_TICK,
   RETRY_BASE_MS,
+  type TaskOutcome,
   usageSql,
   utcDayAfter,
   zero,
-  type TaskOutcome,
 } from './process';
-import { MAX_ATTEMPTS, type ClaimedTask, type Gate } from './queue';
+import { type ClaimedTask, type Gate, MAX_ATTEMPTS } from './queue';
 
 /** The owner's latest scoring config, for the title gates. Null when none is loaded: nothing is dropped. */
 async function loadConfig(db: D1Database): Promise<ProfileConfig | null> {
@@ -48,7 +56,13 @@ async function loadConfig(db: D1Database): Promise<ProfileConfig | null> {
 /** Rows read for the company-and-title dedupe in one scan. */
 const SAME_COMPANY_ROWS = 2000;
 
-type Work = { kind: 'new' | 'changed'; posting: FeedPosting; key: string; hash: string; jobId: string | null };
+type Work = {
+  kind: 'new' | 'changed';
+  posting: FeedPosting;
+  key: string;
+  hash: string;
+  jobId: string | null;
+};
 
 export async function processFeedTask(
   db: D1Database,
@@ -77,7 +91,9 @@ export async function processFeedTask(
   if (missing.length > 0) {
     // Names only, never values. Terminal: a retry cannot set a secret.
     await db.batch([
-      db.prepare('UPDATE sources SET last_error = ? WHERE id = ?').bind(`not configured: ${missing.join(', ')}`, gate.sourceId),
+      db
+        .prepare('UPDATE sources SET last_error = ? WHERE id = ?')
+        .bind(`not configured: ${missing.join(', ')}`, gate.sourceId),
       finishSql(db, task.id, 'failed', null, null, now),
     ]);
     return zero('failed');
@@ -86,7 +102,9 @@ export async function processFeedTask(
   const opts = feedOptions(gate.optionsJson, adapter);
   const runId = newId();
   await db
-    .prepare(`INSERT INTO sync_runs (id, run_type, status, meta_json, started_at) VALUES (?, 'discovery', 'running', ?, ?)`)
+    .prepare(
+      `INSERT INTO sync_runs (id, run_type, status, meta_json, started_at) VALUES (?, 'discovery', 'running', ?, ?)`,
+    )
     .bind(runId, JSON.stringify({ provider }), now)
     .run();
 
@@ -102,8 +120,14 @@ export async function processFeedTask(
       if (next === null) {
         // Nothing to read yet (no thread this month): a clean, empty run.
         await db.batch([
-          db.prepare(`UPDATE sync_runs SET status = 'succeeded', items_fetched = 0, finished_at = ? WHERE id = ?`).bind(now, runId),
-          db.prepare('UPDATE sources SET last_scanned_at = ?, last_error = NULL WHERE id = ?').bind(now, gate.sourceId),
+          db
+            .prepare(
+              `UPDATE sync_runs SET status = 'succeeded', items_fetched = 0, finished_at = ? WHERE id = ?`,
+            )
+            .bind(now, runId),
+          db
+            .prepare('UPDATE sources SET last_scanned_at = ?, last_error = NULL WHERE id = ?')
+            .bind(now, gate.sourceId),
           usageSql(db, day, { requests: fetches, [`fetch.${provider}`]: fetches }),
           finishSql(db, task.id, 'done', null, runId, now),
         ]);
@@ -117,9 +141,13 @@ export async function processFeedTask(
   } catch {
     await db.batch([
       db
-        .prepare(`UPDATE sync_runs SET status = 'failed', error_message = 'unexpected list shape', finished_at = ? WHERE id = ?`)
+        .prepare(
+          `UPDATE sync_runs SET status = 'failed', error_message = 'unexpected list shape', finished_at = ? WHERE id = ?`,
+        )
         .bind(now, runId),
-      db.prepare('UPDATE sources SET last_error = ? WHERE id = ?').bind('unexpected list shape', gate.sourceId),
+      db
+        .prepare('UPDATE sources SET last_error = ? WHERE id = ?')
+        .bind('unexpected list shape', gate.sourceId),
       usageSql(db, day, { requests: fetches, [`fetch.${provider}`]: fetches }),
       finishSql(db, task.id, 'failed', null, runId, now),
     ]);
@@ -131,7 +159,11 @@ export async function processFeedTask(
   let filtered = 0;
   const candidates: FeedPosting[] = [];
   for (const p of postings) {
-    if (!titleMatches(p.title, opts.terms) || isExcludedLocation(p.location) || (config && titlePrefilter(p.title, config))) {
+    if (
+      !titleMatches(p.title, opts.terms) ||
+      isExcludedLocation(p.location) ||
+      (config && titlePrefilter(p.title, config))
+    ) {
       filtered++;
       continue;
     }
@@ -145,7 +177,13 @@ export async function processFeedTask(
        FROM jobs WHERE canonical_key IN (SELECT value FROM json_each(?))`,
     )
     .bind(JSON.stringify(keys))
-    .all<{ id: string; key: string; sourceType: string; sourceId: string | null; contentHash: string | null }>();
+    .all<{
+      id: string;
+      key: string;
+      sourceType: string;
+      sourceId: string | null;
+      contentHash: string | null;
+    }>();
   const byKey = new Map(existingRows.map((r) => [r.key, r]));
 
   // Cross-source dedupe (intake/match.ts): one read of the jobs at these companies, narrowed in
@@ -154,7 +192,12 @@ export async function processFeedTask(
     ...new Set(
       candidates
         .filter((p) => !byKey.has(canonicalKey(p.url)))
-        .map((p) => normCompany(p.company).split(' ').sort((a, b) => b.length - a.length)[0] ?? '')
+        .map(
+          (p) =>
+            normCompany(p.company)
+              .split(' ')
+              .sort((a, b) => b.length - a.length)[0] ?? '',
+        )
         .filter((w) => w.length >= 2),
     ),
   ];
@@ -192,7 +235,11 @@ export async function processFeedTask(
     }
     if (existing) {
       // Only this feed's own row is ever updated; the owner's and other sources' rows are left alone.
-      if (existing.sourceType !== 'discovery' || existing.sourceId !== gate.sourceId || existing.contentHash === hash) {
+      if (
+        existing.sourceType !== 'discovery' ||
+        existing.sourceId !== gate.sourceId ||
+        existing.contentHash === hash
+      ) {
         filtered++;
         continue;
       }
@@ -242,7 +289,9 @@ export async function processFeedTask(
             now,
           ),
         db
-          .prepare(`INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`)
+          .prepare(
+            `INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`,
+          )
           .bind(newId(), id),
       );
     } else {
@@ -254,14 +303,28 @@ export async function processFeedTask(
                              content_hash = ?, last_seen_at = ?, updated_at = ?
              WHERE id = ?`,
           )
-          .bind(p.title, p.location, p.workplaceType, p.postedAt, p.description, item.hash, now, now, item.jobId),
+          .bind(
+            p.title,
+            p.location,
+            p.workplaceType,
+            p.postedAt,
+            p.description,
+            item.hash,
+            now,
+            now,
+            item.jobId,
+          ),
       );
     }
   }
 
   const status: TaskOutcome['status'] = remaining ? 'requeued' : 'done';
   statements.push(
-    usageSql(db, day, { requests: fetches, [`fetch.${provider}`]: fetches, rows_written: inserted + changed }),
+    usageSql(db, day, {
+      requests: fetches,
+      [`fetch.${provider}`]: fetches,
+      rows_written: inserted + changed,
+    }),
     db
       .prepare(
         `UPDATE sync_runs SET status = 'succeeded', items_fetched = ?, items_ingested = ?, items_filtered = ?, items_errored = 0,
@@ -273,7 +336,9 @@ export async function processFeedTask(
     statements.push(finishSql(db, task.id, 'queued', later(now, CONTINUE_DELAY_MS), runId, now));
   } else {
     statements.push(
-      db.prepare('UPDATE sources SET last_scanned_at = ?, last_error = NULL WHERE id = ?').bind(now, gate.sourceId),
+      db
+        .prepare('UPDATE sources SET last_scanned_at = ?, last_error = NULL WHERE id = ?')
+        .bind(now, gate.sourceId),
       finishSql(db, task.id, 'done', null, runId, now),
     );
   }
@@ -283,13 +348,32 @@ export async function processFeedTask(
   } catch {
     await db.batch([
       db
-        .prepare(`UPDATE sync_runs SET status = 'failed', error_message = 'write failed; rolled back', finished_at = ? WHERE id = ?`)
+        .prepare(
+          `UPDATE sync_runs SET status = 'failed', error_message = 'write failed; rolled back', finished_at = ? WHERE id = ?`,
+        )
         .bind(now, runId),
-      finishSql(db, task.id, task.attempts < MAX_ATTEMPTS ? 'queued' : 'failed', later(now, RETRY_BASE_MS), runId, now),
+      finishSql(
+        db,
+        task.id,
+        task.attempts < MAX_ATTEMPTS ? 'queued' : 'failed',
+        later(now, RETRY_BASE_MS),
+        runId,
+        now,
+      ),
     ]);
     return { ...zero('requeued'), fetched: postings.length, fetches, errored: work.length };
   }
 
-  console.log(JSON.stringify({ event: 'discovery_task', provider, fetched: postings.length, inserted, changed, filtered, status }));
+  console.log(
+    JSON.stringify({
+      event: 'discovery_task',
+      provider,
+      fetched: postings.length,
+      inserted,
+      changed,
+      filtered,
+      status,
+    }),
+  );
   return { status, fetched: postings.length, inserted, changed, filtered, errored: 0, fetches };
 }

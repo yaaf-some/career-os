@@ -8,12 +8,18 @@
  * config, the fact bank, the engine, or its extraction.
  */
 import type { Env } from '../env';
-import { newId } from '../lib/http';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
-import { profileConfigSchema, toPostingFacts, type ProfileConfig, type RequirementInput, type SignalInput } from './adapter';
+import { newId } from '../lib/http';
+import {
+  type ProfileConfig,
+  profileConfigSchema,
+  type RequirementInput,
+  type SignalInput,
+  toPostingFacts,
+} from './adapter';
 import { evaluate } from './engine';
-import { tagsFor } from './vocab';
 import { ENGINE_VERSION, type Fact, type FactKind, type FactStatus } from './types';
+import { tagsFor } from './vocab';
 
 /**
  * The rank bucket for a list ordered by fit (SQL over `jobs j`): scored first, then not
@@ -62,9 +68,13 @@ export function factTags(tagsJson: string, statement: string): string[] {
 }
 
 /** The newest config and the current, unretired facts. Null parts mean "not loaded yet". */
-export async function loadProfile(db: D1Database): Promise<{ profile: LoadedProfile | null; stoppedFor: ScoringSummary['stoppedFor'] }> {
+export async function loadProfile(
+  db: D1Database,
+): Promise<{ profile: LoadedProfile | null; stoppedFor: ScoringSummary['stoppedFor'] }> {
   const [cfgRes, factRes] = await db.batch([
-    db.prepare('SELECT config_hash AS hash, body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1'),
+    db.prepare(
+      'SELECT config_hash AS hash, body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1',
+    ),
     db.prepare(
       `SELECT fact_id AS id, version, statement, tags_json AS tags, kind, status, allowed_uses_json AS uses
        FROM facts_current WHERE retired = 0 ORDER BY fact_id`,
@@ -168,7 +178,9 @@ export async function runScoring(
   const marks = ids.map(() => '?').join(',');
   const [sigRes, reqRes] = await db.batch([
     db
-      .prepare(`SELECT job_id AS jobId, kind, phrase FROM job_signals WHERE engine_version = ? AND job_id IN (${marks}) ORDER BY char_offset, id`)
+      .prepare(
+        `SELECT job_id AS jobId, kind, phrase FROM job_signals WHERE engine_version = ? AND job_id IN (${marks}) ORDER BY char_offset, id`,
+      )
       .bind(EXTRACT_ENGINE_VERSION, ...ids),
     db
       .prepare(
@@ -183,7 +195,10 @@ export async function runScoring(
   }
   const reqs = new Map<string, RequirementInput[]>();
   for (const r of (reqRes?.results ?? []) as (RequirementInput & { jobId: string })[]) {
-    reqs.set(r.jobId, [...(reqs.get(r.jobId) ?? []), { level: r.level, skill: r.skill, years: r.years, quote: r.quote }]);
+    reqs.set(r.jobId, [
+      ...(reqs.get(r.jobId) ?? []),
+      { level: r.level, skill: r.skill, years: r.years, quote: r.quote },
+    ]);
   }
 
   // One atomic batch: a result row and the mirrored score per posting (D1 binds at most 100 values, so ids stay ≤ 50).
@@ -191,7 +206,11 @@ export async function runScoring(
   let dropped = 0;
   for (const job of jobs) {
     const facts = toPostingFacts(job, signals.get(job.id) ?? [], reqs.get(job.id) ?? [], profile.config);
-    const evaluated = evaluate(facts, profile.bank, job.overridden ? gatesOff(profile.config) : profile.config);
+    const evaluated = evaluate(
+      facts,
+      profile.bank,
+      job.overridden ? gatesOff(profile.config) : profile.config,
+    );
     const result =
       job.overridden && evaluated.verdict === 'score'
         ? { ...evaluated, flags: [...evaluated.flags, OVERRIDE_FLAG].sort() }

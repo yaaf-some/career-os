@@ -20,5 +20,5 @@ Cloudflare Worker (Hono 5 + D1 + Workers AI + Email Routing) serving the authent
 
 ## Verification Gate
 ```sh
-cd apps/worker && npm run typecheck && npm test && npx wrangler deploy --dry-run --outdir dist
+pnpm lint && pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test && pnpm --filter @career-os/worker build:check
 ```

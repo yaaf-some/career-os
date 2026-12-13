@@ -28,7 +28,9 @@ export const NO_TAG_NOTE = 'No skill the app knows, so it does not count toward 
  */
 export function countLine(list: Pick<FactList, 'total' | 'counts'>): string {
   if (list.total === 0) return 'No facts yet.';
-  const parts = KIND_ORDER.filter((k) => (list.counts[k] ?? 0) > 0).map((k) => `${list.counts[k]} ${KIND_PHRASE[k]}`);
+  const parts = KIND_ORDER.filter((k) => (list.counts[k] ?? 0) > 0).map(
+    (k) => `${list.counts[k]} ${KIND_PHRASE[k]}`,
+  );
   return `${list.total} ${list.total === 1 ? 'fact' : 'facts'}: ${parts.join(', ')}.`;
 }
 

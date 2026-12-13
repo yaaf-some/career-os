@@ -21,8 +21,8 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { EXTRACT_MODEL, EXTRACT_REASONING_EFFORT, runJsonTask, type AiBinding } from '../../src/extract/ai';
-import { MAX_REPLY_TOKENS, REQUIREMENTS_TASK, buildPrompt, parseReply } from '../../src/extract/requirements';
+import { type AiBinding, EXTRACT_MODEL, EXTRACT_REASONING_EFFORT, runJsonTask } from '../../src/extract/ai';
+import { buildPrompt, MAX_REPLY_TOKENS, parseReply, REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import { MAX_ATTEMPTS } from '../../src/extract/run';
 import { screenPosting } from '../../src/guard/screen';
 import { GOLDEN_POSTINGS } from '../../test/extract/golden/postings';
@@ -44,7 +44,9 @@ const out = arg('out') ?? `test/extract/golden/recordings/${slug}.json`;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
 if (!dryRun && !/^[0-9a-f]{32}$/.test(account ?? '')) {
   // An Access client ID (it ends in `.access`) here is the usual mix-up. The value is never printed.
-  console.error('CLOUDFLARE_ACCOUNT_ID is missing or is not a 32-character account ID (docs/runbooks/cloud-sessions.md).');
+  console.error(
+    'CLOUDFLARE_ACCOUNT_ID is missing or is not a 32-character account ID (docs/runbooks/cloud-sessions.md).',
+  );
   process.exit(2);
 }
 
@@ -55,18 +57,23 @@ class StopRun extends Error {}
 const rest: AiBinding = {
   async run(m, input) {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (process.env.CLOUDFLARE_API_TOKEN) headers.Authorization = `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`;
+    if (process.env.CLOUDFLARE_API_TOKEN)
+      headers.Authorization = `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`;
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${m}`, {
       method: 'POST',
       headers,
       body: JSON.stringify(input),
     });
-    const body = (await res.json().catch(() => ({}))) as { result?: unknown; errors?: { code?: number; message?: string }[] };
+    const body = (await res.json().catch(() => ({}))) as {
+      result?: unknown;
+      errors?: { code?: number; message?: string }[];
+    };
     if (!res.ok) {
       const codes = (body.errors ?? []).map((e) => e.code);
       // 4006: the day's free allocation is used up; 401 and 403: no token, or one without Workers AI.
       // Only the status and codes are shown, never the message.
-      if ([401, 403, 429].includes(res.status) || codes.includes(4006)) throw new StopRun(`HTTP ${res.status} ${codes.join(',')}`);
+      if ([401, 403, 429].includes(res.status) || codes.includes(4006))
+        throw new StopRun(`HTTP ${res.status} ${codes.join(',')}`);
       throw new Error(`HTTP ${res.status} ${codes.join(',')}`);
     }
     return body.result;
@@ -89,7 +96,9 @@ for (const p of postings) {
   }
   if (dryRun) {
     const prompt = buildPrompt(guard.text);
-    console.log(`${p.id}: would call ${model}, about ${Math.ceil((prompt.system.length + prompt.user.length) / 4)} input tokens`);
+    console.log(
+      `${p.id}: would call ${model}, about ${Math.ceil((prompt.system.length + prompt.user.length) / 4)} input tokens`,
+    );
     continue;
   }
   if (neurons >= maxNeurons) {
@@ -108,12 +117,19 @@ for (const p of postings) {
               return await rest.run(m, input);
             } catch (e) {
               lastError = e instanceof Error ? e.message : 'unknown error';
-              if (e instanceof StopRun) stopped = `${e.message}: no token, a token without Workers AI Read, or the day's free allocation used up`;
+              if (e instanceof StopRun)
+                stopped = `${e.message}: no token, a token without Workers AI Read, or the day's free allocation used up`;
               throw e;
             }
           },
         },
-        { model, system: prompt.system, user: prompt.user, maxTokens: MAX_REPLY_TOKENS, reasoningEffort: effort },
+        {
+          model,
+          system: prompt.system,
+          user: prompt.user,
+          maxTokens: MAX_REPLY_TOKENS,
+          reasoningEffort: effort,
+        },
       );
       reply.inputTokens! += res.inputTokens;
       reply.outputTokens! += res.outputTokens;
@@ -164,7 +180,9 @@ const recording: RecordingFile = {
 };
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, `${JSON.stringify(recording, null, 2)}\n`);
-console.log(`\n${replies.length}/${postings.length} postings recorded, ${Math.round(neurons)} Neurons, written to ${out}`);
+console.log(
+  `\n${replies.length}/${postings.length} postings recorded, ${Math.round(neurons)} Neurons, written to ${out}`,
+);
 if (stopped) {
   console.log(`Stopped early: ${stopped}. Run again with --only for the rest, or tomorrow.`);
   process.exit(1);

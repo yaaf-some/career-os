@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { usePrep, type Prep, type PrepItem } from '@/api/api';
+import { type Prep, type PrepItem, usePrep } from '@/api/api';
 import { refusalLine } from './refusals';
 
 const LEVEL = { must: 'must have', nice: 'nice to have' } as const;
@@ -18,9 +18,21 @@ export function prepText(prep: Prep): string {
     for (const i of items) lines.push(`${i.skill} (${LEVEL[i.level]}): "${i.quote}"`, ...detail(i));
   };
   const facts = (i: PrepItem) => i.facts.map((f) => `- ${f.statement}`);
-  group('Talk about', prep.items.filter((i) => i.state === 'talk'), facts);
-  group('Close, frame with care', prep.items.filter((i) => i.state === 'near'), facts);
-  group('Prepare', prep.items.filter((i) => i.state === 'prepare'), (i) => (i.why ? [`- ${WHY[i.why]}`] : []));
+  group(
+    'Talk about',
+    prep.items.filter((i) => i.state === 'talk'),
+    facts,
+  );
+  group(
+    'Close, frame with care',
+    prep.items.filter((i) => i.state === 'near'),
+    facts,
+  );
+  group(
+    'Prepare',
+    prep.items.filter((i) => i.state === 'prepare'),
+    (i) => (i.why ? [`- ${WHY[i.why]}`] : []),
+  );
   return lines.join('\n');
 }
 
@@ -89,16 +101,31 @@ export function InterviewPrep({ jobId }: { jobId: string }) {
     <section className="cover" aria-label="Interview prep">
       <h3>Interview prep</h3>
       {d.items.length === 0 ? (
-        <p className="read">No requirements were read from this posting, so there is nothing to prepare from. Read the posting itself.</p>
+        <p className="read">
+          No requirements were read from this posting, so there is nothing to prepare from. Read the posting
+          itself.
+        </p>
       ) : (
         <>
           <p className="read">
             {d.counts.talk} to talk about, {d.counts.near} close, {d.counts.prepare} to prepare.
           </p>
           <article className="cn-note">
-            <Group title="Talk about" note="Your verified facts, in your words." items={d.items.filter((i) => i.state === 'talk')} />
-            <Group title="Close" note="Nearly covered. Say what is true and no more." items={d.items.filter((i) => i.state === 'near')} />
-            <Group title="Prepare" note="Nothing to say yet. Work on these before the interview." items={d.items.filter((i) => i.state === 'prepare')} />
+            <Group
+              title="Talk about"
+              note="Your verified facts, in your words."
+              items={d.items.filter((i) => i.state === 'talk')}
+            />
+            <Group
+              title="Close"
+              note="Nearly covered. Say what is true and no more."
+              items={d.items.filter((i) => i.state === 'near')}
+            />
+            <Group
+              title="Prepare"
+              note="Nothing to say yet. Work on these before the interview."
+              items={d.items.filter((i) => i.state === 'prepare')}
+            />
             <div className="acts two">
               <button type="button" className="btn" onClick={() => void copy()}>
                 Copy prep

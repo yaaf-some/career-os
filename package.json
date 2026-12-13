@@ -1,0 +1,23 @@
+{
+  "name": "career-os",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @career-os/web dev",
+    "dev:split": "pnpm --parallel --filter @career-os/worker --filter @career-os/web dev",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm --filter @career-os/web build && pnpm --filter @career-os/worker build:check",
+    "e2e": "pnpm --filter @career-os/web e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10"
+  }
+}

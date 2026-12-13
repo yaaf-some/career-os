@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type ExtractionSummary, type Source, type Usage } from '@/api/api';
 import { ApiError } from '@/api/request';
-import { EMPTY_USAGE, SHIPPED_POLICY, openApp } from './harness';
+import { EMPTY_USAGE, openApp, SHIPPED_POLICY } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -58,7 +58,9 @@ describe('You: find jobs (scan now)', () => {
     const scan = vi.spyOn(api, 'scanNow').mockResolvedValue({ queued: 2, status: 'queued' });
     await openYou({ policy: LEVER_ON, sources: { sources: [board()], filtered_audit: [] } });
     fireEvent.click(await screen.findByRole('button', { name: 'Scan now' }));
-    expect(await screen.findByText('Queued 2 board scans. Scans run one at a time, every 15 minutes.')).toBeTruthy();
+    expect(
+      await screen.findByText('Queued 2 board scans. Scans run one at a time, every 15 minutes.'),
+    ).toBeTruthy();
     expect(scan).toHaveBeenCalledTimes(1);
   });
 
@@ -73,12 +75,19 @@ describe('You: find jobs (scan now)', () => {
     vi.spyOn(api, 'scanNow').mockResolvedValue({ queued: 0, status: 'queued' });
     await openYou({ policy: LEVER_ON, sources: { sources: [board()], filtered_audit: [] } });
     fireEvent.click(await screen.findByRole('button', { name: 'Scan now' }));
-    expect(await screen.findByText('Nothing new to queue. Every switched-on board is already waiting for its scan.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Nothing new to queue. Every switched-on board is already waiting for its scan.',
+      ),
+    ).toBeTruthy();
   });
 
   it('says no board is on when none is switched on', async () => {
     vi.spyOn(api, 'scanNow').mockResolvedValue({ queued: 0, status: 'queued' });
-    await openYou({ policy: LEVER_ON, sources: { sources: [board({ enabled: false })], filtered_audit: [] } });
+    await openYou({
+      policy: LEVER_ON,
+      sources: { sources: [board({ enabled: false })], filtered_audit: [] },
+    });
     fireEvent.click(await screen.findByRole('button', { name: 'Scan now' }));
     expect(await screen.findByText('No job board is switched on to scan. Switch one on below.')).toBeTruthy();
   });
@@ -109,13 +118,23 @@ describe('You: run extraction', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Run extraction' }));
     expect(await screen.findByText('Read 3 postings.')).toBeTruthy();
     expect(screen.getByText('Kept 5 requirements.')).toBeTruthy();
-    expect(screen.getByText('Dropped 1: the quote was not in the posting, or the answer was malformed.')).toBeTruthy();
-    expect(screen.getByText('Stopped early: today’s model budget is used up. The rest waits for tomorrow.')).toBeTruthy();
+    expect(
+      screen.getByText('Dropped 1: the quote was not in the posting, or the answer was malformed.'),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Stopped early: today’s model budget is used up. The rest waits for tomorrow.'),
+    ).toBeTruthy();
     expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('says when nothing was waiting', async () => {
-    vi.spyOn(api, 'runExtraction').mockResolvedValue({ ...summary, processed: 0, requirementsKept: 0, droppedMalformed: 0, stoppedFor: null });
+    vi.spyOn(api, 'runExtraction').mockResolvedValue({
+      ...summary,
+      processed: 0,
+      requirementsKept: 0,
+      droppedMalformed: 0,
+      stoppedFor: null,
+    });
     await openYou();
     fireEvent.click(await screen.findByRole('button', { name: 'Run extraction' }));
     expect(await screen.findByText('Nothing is waiting for extraction.')).toBeTruthy();
@@ -125,7 +144,9 @@ describe('You: run extraction', () => {
     vi.spyOn(api, 'runExtraction').mockRejectedValue(new ApiError('internal error', 500, 'INTERNAL'));
     await openYou();
     fireEvent.click(await screen.findByRole('button', { name: 'Run extraction' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Could not read the postings: internal error.');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not read the postings: internal error.',
+    );
   });
 });
 
@@ -154,7 +175,19 @@ describe('You: job boards', () => {
   it('shows each board with its provider and what its terms allow', async () => {
     await openYou({
       policy: LEVER_ON,
-      sources: { sources: [board(), board({ id: 'src-2', company: 'Fixture Labs', provider: 'greenhouse', enabled: false, last_error: 'rate limited' })], filtered_audit: [] },
+      sources: {
+        sources: [
+          board(),
+          board({
+            id: 'src-2',
+            company: 'Fixture Labs',
+            provider: 'greenhouse',
+            enabled: false,
+            last_error: 'rate limited',
+          }),
+        ],
+        filtered_audit: [],
+      },
     });
     expect(await screen.findByText('Lever. Scanning on.')).toBeTruthy();
     expect(screen.getByText('Greenhouse. Off until you read its terms.')).toBeTruthy();
@@ -162,7 +195,9 @@ describe('You: job boards', () => {
   });
 
   it('turns a board on and off through the API', async () => {
-    const setEnabled = vi.spyOn(api, 'setSourceEnabled').mockImplementation(async (id, enabled) => board({ id, enabled }));
+    const setEnabled = vi
+      .spyOn(api, 'setSourceEnabled')
+      .mockImplementation(async (id, enabled) => board({ id, enabled }));
     await openYou({ sources: { sources: [board({ enabled: false })], filtered_audit: [] } });
     const toggle = await screen.findByRole('switch', { name: 'Scan Example Cloud' });
     expect(toggle.getAttribute('aria-checked')).toBe('false');
@@ -174,8 +209,12 @@ describe('You: job boards', () => {
     vi.spyOn(api, 'setSourceEnabled').mockRejectedValue(new ApiError('internal error', 500, 'INTERNAL'));
     await openYou({ sources: { sources: [board()], filtered_audit: [] } });
     fireEvent.click(await screen.findByRole('switch', { name: 'Scan Example Cloud' }));
-    expect((await screen.findByRole('alert')).textContent).toBe('Could not change Example Cloud: internal error.');
-    expect(screen.getByRole('switch', { name: 'Scan Example Cloud' }).getAttribute('aria-checked')).toBe('true');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not change Example Cloud: internal error.',
+    );
+    expect(screen.getByRole('switch', { name: 'Scan Example Cloud' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
   });
 });
 

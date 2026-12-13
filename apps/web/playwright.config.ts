@@ -26,7 +26,7 @@ export default defineConfig({
     { name: 'Desktop Chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
-    command: `npx vite build --outDir dist-demo --emptyOutDir && npx vite preview --outDir dist-demo --port ${PORT} --strictPort`,
+    command: `pnpm exec vite build --outDir dist-demo --emptyOutDir && pnpm exec vite preview --outDir dist-demo --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     env: { VITE_DEMO_MODE: 'true' },
     reuseExistingServer: !process.env.CI,

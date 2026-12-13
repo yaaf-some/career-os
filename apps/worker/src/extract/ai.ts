@@ -40,7 +40,14 @@ export interface JsonTaskInput {
  * `errorCode`: on `call_failed` only, the code Cloudflare put on the error (see `errorCodeOf`).
  */
 export type JsonTaskResult =
-  | { ok: true; value: unknown; inputTokens: number; outputTokens: number; neurons: number | null; latencyMs: number }
+  | {
+      ok: true;
+      value: unknown;
+      inputTokens: number;
+      outputTokens: number;
+      neurons: number | null;
+      latencyMs: number;
+    }
   | {
       ok: false;
       reason: 'call_failed' | 'truncated' | 'empty';
@@ -109,17 +116,21 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
   const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   // Two reply shapes: the classic `{ response, usage }`, and the OpenAI-style chat
   // completion (`choices[0].message.content`, `choices[0].finish_reason`) newer models use.
-  const choice = (Array.isArray(obj.choices) && obj.choices[0] && typeof obj.choices[0] === 'object' ? obj.choices[0] : {}) as Record<
+  const choice = (
+    Array.isArray(obj.choices) && obj.choices[0] && typeof obj.choices[0] === 'object' ? obj.choices[0] : {}
+  ) as Record<string, unknown>;
+  const message = (choice.message && typeof choice.message === 'object' ? choice.message : {}) as Record<
     string,
     unknown
   >;
-  const message = (choice.message && typeof choice.message === 'object' ? choice.message : {}) as Record<string, unknown>;
   const response = obj.response ?? message.content;
   const finish = obj.finish_reason ?? choice.finish_reason;
   const usage = (obj.usage && typeof obj.usage === 'object' ? obj.usage : {}) as Record<string, unknown>;
   const inputTokens = typeof usage.prompt_tokens === 'number' ? usage.prompt_tokens : estimatedIn;
   const outputTokens =
-    typeof usage.completion_tokens === 'number' ? usage.completion_tokens : estimateTokens(String(response ?? ''));
+    typeof usage.completion_tokens === 'number'
+      ? usage.completion_tokens
+      : estimateTokens(String(response ?? ''));
   const neurons = typeof usage.neurons === 'number' && Number.isFinite(usage.neurons) ? usage.neurons : null;
 
   // A reply that stopped at the token limit is truncated. Never accepted (docs/trust.md section 3).

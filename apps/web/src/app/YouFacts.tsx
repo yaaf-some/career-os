@@ -1,12 +1,19 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
-import { api, useFacts, type Fact } from '@/api/api';
+import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { api, type Fact, useFacts } from '@/api/api';
 import { countLine, groupFacts, NO_TAG_NOTE } from './facts';
 
-const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
+const messageOf = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
 
 /** The You sheet's "Your facts" section: the count line and the way into the facts page. */
-export function FactsSection({ onOpen, buttonRef }: { onOpen: () => void; buttonRef?: Ref<HTMLButtonElement> }) {
+export function FactsSection({
+  onOpen,
+  buttonRef,
+}: {
+  onOpen: () => void;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
   const facts = useFacts();
   return (
     <section className="sec yf" aria-labelledby="yf-title">
@@ -117,9 +124,18 @@ function FactRow({ fact }: { fact: Fact }) {
   return (
     <li className="yf-fact">
       <p className="yf-statement">{fact.statement}</p>
-      {fact.tags.length > 0 ? <p className="yf-tags">{fact.tags.join(' · ')}</p> : <p className="yf-note">{NO_TAG_NOTE}</p>}
+      {fact.tags.length > 0 ? (
+        <p className="yf-tags">{fact.tags.join(' · ')}</p>
+      ) : (
+        <p className="yf-note">{NO_TAG_NOTE}</p>
+      )}
       {!retiring && (
-        <button type="button" className="btn sm" aria-label={`Retire: ${fact.statement}`} onClick={() => setRetiring(true)}>
+        <button
+          type="button"
+          className="btn sm"
+          aria-label={`Retire: ${fact.statement}`}
+          onClick={() => setRetiring(true)}
+        >
           Retire
         </button>
       )}

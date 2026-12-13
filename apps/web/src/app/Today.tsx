@@ -1,13 +1,13 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { useToday, useTracker } from '@/api/api';
 import { Link } from '@tanstack/react-router';
+import { type CSSProperties, useEffect, useState } from 'react';
+import { useToday, useTracker } from '@/api/api';
 import { AddJobSheet } from './AddJob';
 import { buildBriefing, headline, timeEstimate } from './briefing';
-import { buildQueue } from './queue';
 import { doneToday } from './dayCount';
+import { buildQueue } from './queue';
 import { Ring } from './Ring';
-import { YourWeek } from './YourWeek';
 import { ScreenHead } from './Shell';
+import { YourWeek } from './YourWeek';
 
 /**
  * Home: what needs the owner today, a few lines each with the thing itself. Nothing is

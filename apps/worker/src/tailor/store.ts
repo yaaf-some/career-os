@@ -9,18 +9,18 @@ import type { RequirementInput } from '../scoring/adapter';
 import { factTags } from '../scoring/run';
 import type { FactKind, FactStatus, RoleFamily } from '../scoring/types';
 import { checkDraft, type DraftRecord } from './check';
-import { cleanPostingField, findBannedPhrase, type ComposeInput } from './compose';
+import { type ComposeInput, cleanPostingField, findBannedPhrase } from './compose';
 import { parseTemplate } from './template';
 import {
+  type CitedBullet,
   COMPANY_CAP,
   DEFAULT_MAX_BULLETS,
-  OWNER_SLOTS,
-  TITLE_CAP,
-  type CitedBullet,
   type Draft,
+  OWNER_SLOTS,
   type TailorError,
   type TailorFact,
   type TemplateSource,
+  TITLE_CAP,
 } from './types';
 
 /** The uses a cover note may cite (ADR-026 decision 2: a cover note accepts `cover` or `cv`). */
@@ -74,7 +74,8 @@ export type Recheck = { ok: true; draft: StoredDraft } | { ok: false; failure: R
 export const DRAFT_COLUMNS =
   'id, job_id, status, template_id, template_version, template_family, text, record_json, created_at, approved_at, frozen_at';
 
-export const familyOf = (roleFamily: string | null): RoleFamily => (roleFamily === 'customer_facing' ? 'customer_facing' : 'platform');
+export const familyOf = (roleFamily: string | null): RoleFamily =>
+  roleFamily === 'customer_facing' ? 'customer_facing' : 'platform';
 
 /** A JSON array of strings from a stored column; anything else reads as empty. */
 export function stringList(json: string | null | undefined): string[] {
@@ -93,11 +94,17 @@ export async function loadSettings(db: D1Database): Promise<TailorSettings> {
     )
     .first<{ banned: string; baseline: string; maxBullets: number }>();
   if (!row) return { bannedPhrases: [], baselineFactIds: [], maxBullets: DEFAULT_MAX_BULLETS };
-  return { bannedPhrases: stringList(row.banned), baselineFactIds: stringList(row.baseline), maxBullets: row.maxBullets };
+  return {
+    bannedPhrases: stringList(row.banned),
+    baselineFactIds: stringList(row.baseline),
+    maxBullets: row.maxBullets,
+  };
 }
 
 /** The current version of each template family that has one. */
-export async function loadTemplates(db: D1Database): Promise<Partial<Record<'default' | RoleFamily, TemplateSource>>> {
+export async function loadTemplates(
+  db: D1Database,
+): Promise<Partial<Record<'default' | RoleFamily, TemplateSource>>> {
   const { results } = await db
     .prepare('SELECT id, family, version, text FROM tailor_templates_current')
     .all<{ id: string; family: 'default' | RoleFamily; version: number; text: string }>();
@@ -117,7 +124,15 @@ export async function loadBank(db: D1Database): Promise<TailorFact[]> {
       `SELECT id AS versionId, fact_id AS factId, statement, tags_json AS tags, kind, status, allowed_uses_json AS uses
        FROM facts_current WHERE retired = 0 ORDER BY fact_id`,
     )
-    .all<{ versionId: string; factId: string; statement: string; tags: string; kind: FactKind; status: FactStatus; uses: string }>();
+    .all<{
+      versionId: string;
+      factId: string;
+      statement: string;
+      tags: string;
+      kind: FactKind;
+      status: FactStatus;
+      uses: string;
+    }>();
   return results.map((r) => ({
     id: r.factId,
     versionId: r.versionId,
@@ -183,7 +198,12 @@ export async function composeInputFor(
  * The record the checker reads, rebuilt from the composed draft. It must check against the
  * composed text, or the draft is not stored.
  */
-export function recordFor(draft: Draft, template: TemplateSource, job: JobRow, owner: { whyCompany: string; closing: string }): DraftRecord {
+export function recordFor(
+  draft: Draft,
+  template: TemplateSource,
+  job: JobRow,
+  owner: { whyCompany: string; closing: string },
+): DraftRecord {
   return {
     template: { id: template.id, version: template.version, text: template.text },
     slots: {
@@ -192,31 +212,50 @@ export function recordFor(draft: Draft, template: TemplateSource, job: JobRow, o
       why_company: owner.whyCompany,
       closing: owner.closing,
     },
-    cited: draft.bullets.map((b: CitedBullet) => ({ factId: b.factId, versionId: b.versionId, statement: b.statement })),
+    cited: draft.bullets.map((b: CitedBullet) => ({
+      factId: b.factId,
+      versionId: b.versionId,
+      statement: b.statement,
+    })),
   };
 }
 
 export async function currentDraft(db: D1Database, jobId: string): Promise<DraftRow | null> {
   const row = await db
-    .prepare(`SELECT ${DRAFT_COLUMNS} FROM tailor_drafts WHERE job_id = ? AND superseded = 0 ORDER BY rowid DESC LIMIT 1`)
+    .prepare(
+      `SELECT ${DRAFT_COLUMNS} FROM tailor_drafts WHERE job_id = ? AND superseded = 0 ORDER BY rowid DESC LIMIT 1`,
+    )
     .bind(jobId)
     .first<DraftRow>();
   return row ?? null;
 }
 
 export async function draftById(db: D1Database, id: string): Promise<DraftRow | null> {
-  const row = await db.prepare(`SELECT ${DRAFT_COLUMNS} FROM tailor_drafts WHERE id = ?`).bind(id).first<DraftRow>();
+  const row = await db
+    .prepare(`SELECT ${DRAFT_COLUMNS} FROM tailor_drafts WHERE id = ?`)
+    .bind(id)
+    .first<DraftRow>();
   return row ?? null;
 }
 
 /** A 409 that names the fact or check that failed; the draft stays as it was. */
 export function recheckError(f: RecheckFailure, document?: 'cv'): HttpError {
-  return new HttpError(409, f.message, f.code, dropUndefined({ factId: f.factId, versionId: f.versionId, check: f.check, document }));
+  return new HttpError(
+    409,
+    f.message,
+    f.code,
+    dropUndefined({ factId: f.factId, versionId: f.versionId, check: f.check, document }),
+  );
 }
 
 /** A checker or composer refusal as a 422 body: the code, the message, and where it happened. */
 export function refusal(e: TailorError): HttpError {
-  return new HttpError(422, e.message, e.code, dropUndefined({ slot: e.slot, phrase: e.phrase, factId: e.factId, offset: e.offset }));
+  return new HttpError(
+    422,
+    e.message,
+    e.code,
+    dropUndefined({ slot: e.slot, phrase: e.phrase, factId: e.factId, offset: e.offset }),
+  );
 }
 
 export function dropUndefined(o: Record<string, unknown>): Record<string, unknown> {
@@ -225,7 +264,10 @@ export function dropUndefined(o: Record<string, unknown>): Record<string, unknow
 
 /** The application's applied time, or null (no application, or not yet sent). */
 export async function appliedAt(db: D1Database, jobId: string): Promise<string | null> {
-  const row = await db.prepare('SELECT applied_at AS appliedAt FROM applications WHERE job_id = ?').bind(jobId).first<{ appliedAt: string | null }>();
+  const row = await db
+    .prepare('SELECT applied_at AS appliedAt FROM applications WHERE job_id = ?')
+    .bind(jobId)
+    .first<{ appliedAt: string | null }>();
   return row?.appliedAt ?? null;
 }
 
@@ -259,17 +301,27 @@ export async function recheckDraft(db: D1Database, row: DraftRow): Promise<Reche
     .prepare('SELECT id, version, text FROM tailor_templates WHERE id = ?')
     .bind(row.template_id)
     .first<{ id: string; version: number; text: string }>();
-  if (!tpl) return fail('template_missing', 'the template this draft was written from is gone; compose again');
-  if (tpl.version !== record.template.version || tpl.text !== record.template.text || record.template.id !== row.template_id) {
+  if (!tpl)
+    return fail('template_missing', 'the template this draft was written from is gone; compose again');
+  if (
+    tpl.version !== record.template.version ||
+    tpl.text !== record.template.text ||
+    record.template.id !== row.template_id
+  ) {
     return fail('template_changed', 'the template this draft was written from has changed; compose again');
   }
 
   const pieces = parseTemplate(record.template.text);
-  if (!pieces.ok) return fail('template_invalid', `the template no longer parses: ${pieces.error.message}`, { check: pieces.error.code });
+  if (!pieces.ok)
+    return fail('template_invalid', `the template no longer parses: ${pieces.error.message}`, {
+      check: pieces.error.code,
+    });
   for (const slot of OWNER_SLOTS) {
     const used = pieces.value.some((p) => p.kind === 'slot' && p.slot === slot);
     if (used && (record.slots[slot] ?? '').trim() === '') {
-      return fail('owner_input_empty', `${slot} is empty; the owner must write it before approval`, { check: 'owner_input_empty' });
+      return fail('owner_input_empty', `${slot} is empty; the owner must write it before approval`, {
+        check: 'owner_input_empty',
+      });
     }
   }
 
@@ -281,7 +333,10 @@ export async function recheckDraft(db: D1Database, row: DraftRow): Promise<Reche
 
   // The owner's banned phrases as they are now, not as they were at compose.
   const phrase = findBannedPhrase(row.text, (await loadSettings(db)).bannedPhrases);
-  if (phrase !== null) return fail('banned_phrase', `the draft contains the banned phrase "${phrase}"; compose again`, { check: 'banned_phrase' });
+  if (phrase !== null)
+    return fail('banned_phrase', `the draft contains the banned phrase "${phrase}"; compose again`, {
+      check: 'banned_phrase',
+    });
   return { ok: true, draft: stored };
 }
 
@@ -304,25 +359,35 @@ export async function recheckCited(
   });
   for (const c of cited) {
     const version = await db
-      .prepare('SELECT fact_id AS factId, statement, status, allowed_uses_json AS uses FROM fact_versions WHERE id = ?')
+      .prepare(
+        'SELECT fact_id AS factId, statement, status, allowed_uses_json AS uses FROM fact_versions WHERE id = ?',
+      )
       .bind(c.versionId)
       .first<{ factId: string; statement: string; status: string; uses: string }>();
     if (!version || version.factId !== c.factId) {
-      return f('fact_version_missing', 'a cited fact version is no longer in the fact bank; compose again', c);
+      return f(
+        'fact_version_missing',
+        'a cited fact version is no longer in the fact bank; compose again',
+        c,
+      );
     }
     const current = await db
       .prepare('SELECT id, retired FROM facts_current WHERE fact_id = ?')
       .bind(c.factId)
       .first<{ id: string; retired: number }>();
-    if (!current) return f('fact_version_missing', 'a cited fact is no longer in the fact bank; compose again', c);
+    if (!current)
+      return f('fact_version_missing', 'a cited fact is no longer in the fact bank; compose again', c);
     if (current.retired === 1) return f('fact_retired', 'a cited fact was retired; compose again', c);
-    if (current.id !== c.versionId) return f('fact_superseded', 'a cited fact gained a newer version; compose again', c);
-    if (version.status !== 'verified') return f('fact_not_verified', 'a cited fact is no longer verified; compose again', c);
+    if (current.id !== c.versionId)
+      return f('fact_superseded', 'a cited fact gained a newer version; compose again', c);
+    if (version.status !== 'verified')
+      return f('fact_not_verified', 'a cited fact is no longer verified; compose again', c);
     if (!stringList(version.uses).some((u) => uses.includes(u))) {
       return f('fact_use_not_allowed', `a cited fact may no longer be used in ${docName}; compose again`, c);
     }
     // Byte for byte: no trimming, no normalising. A statement edited in D1 blocks the draft.
-    if (version.statement !== c.statement) return f('fact_statement_changed', 'a cited fact statement was edited; compose again', c);
+    if (version.statement !== c.statement)
+      return f('fact_statement_changed', 'a cited fact statement was edited; compose again', c);
   }
   return null;
 }

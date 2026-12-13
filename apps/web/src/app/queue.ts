@@ -25,11 +25,23 @@ export function followUpFrom(now: Date = new Date()): string {
 /** Everything waiting, by kind, from the Today and Tracker responses. */
 function pools(today: Today, tracker: Tracker) {
   return {
-    decide: today.openings.map((o): Step => ({ kind: 'decide', jobId: o.id, title: o.title, company: o.company })),
+    decide: today.openings.map(
+      (o): Step => ({ kind: 'decide', jobId: o.id, title: o.title, company: o.company }),
+    ),
     send: tracker.entries
       .filter((e) => e.stage === 'shortlisted')
-      .map((e): Step => ({ kind: 'send', jobId: e.jobId, title: e.title, company: e.company, followUpAt: e.nextFollowUpAt })),
-    follow: today.followUpsDue.map((f): Step => ({ kind: 'follow', jobId: f.jobId, title: f.title, company: f.company, dueAt: f.dueAt })),
+      .map(
+        (e): Step => ({
+          kind: 'send',
+          jobId: e.jobId,
+          title: e.title,
+          company: e.company,
+          followUpAt: e.nextFollowUpAt,
+        }),
+      ),
+    follow: today.followUpsDue.map(
+      (f): Step => ({ kind: 'follow', jobId: f.jobId, title: f.title, company: f.company, dueAt: f.dueAt }),
+    ),
   };
 }
 
@@ -42,14 +54,22 @@ export function waiting(today: Today, tracker: Tracker): number {
 /** The batch for one session: each kind's share first, then any free places from the rest, in briefing order. */
 export function buildQueue(today: Today, tracker: Tracker): Step[] {
   const p = pools(today, tracker);
-  const take = { decide: Math.min(SHARE.decide, p.decide.length), send: Math.min(SHARE.send, p.send.length), follow: Math.min(SHARE.follow, p.follow.length) };
+  const take = {
+    decide: Math.min(SHARE.decide, p.decide.length),
+    send: Math.min(SHARE.send, p.send.length),
+    follow: Math.min(SHARE.follow, p.follow.length),
+  };
   let free = SESSION_SIZE - take.decide - take.send - take.follow;
   for (const kind of ['decide', 'send', 'follow'] as const) {
     const extra = Math.min(free, p[kind].length - take[kind]);
     take[kind] += extra;
     free -= extra;
   }
-  return [...p.decide.slice(0, take.decide), ...p.send.slice(0, take.send), ...p.follow.slice(0, take.follow)];
+  return [
+    ...p.decide.slice(0, take.decide),
+    ...p.send.slice(0, take.send),
+    ...p.follow.slice(0, take.follow),
+  ];
 }
 
 /** A plain nudge, filled from the role and company. No AI: the owner edits it in their mail app. */

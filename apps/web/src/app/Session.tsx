@@ -1,15 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { api, useFit, useJob, useToday, useTracker, WRITE_KEYS } from '@/api/api';
+import { host, safeLink } from './board';
 import { CoverNote } from './CoverNote';
 import { countDone } from './dayCount';
-import { TailoredCv } from './TailoredCv';
-import { host, safeLink } from './board';
-import { buildQueue, followUpFrom, nudgeText, waiting, type Step } from './queue';
-import { FitBlock, stripCounts } from './Strip';
 import { MarkedPosting } from './MarkedPosting';
+import { buildQueue, followUpFrom, nudgeText, type Step, waiting } from './queue';
 import { refusalLine } from './refusals';
+import { FitBlock, stripCounts } from './Strip';
+import { TailoredCv } from './TailoredCv';
 
 /** What one finished step did, and how to take it back. */
 interface Done {
@@ -20,7 +20,8 @@ interface Done {
 }
 
 const HOLD_MS = 700;
-const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * The session: one thing at a time from a short batch (decide, send, follow up), a progress bar,
@@ -48,10 +49,17 @@ export function SessionPage() {
     }
   }, [queue, today.data, tracker.data]);
 
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [pos, queue]);
+  useEffect(() => {
+    void pos;
+    void queue;
+    heading.current?.focus({ preventScroll: true });
+  }, [pos, queue]);
 
   // The cover note changes when an application is marked sent or undone, so its draft is read again too.
-  const refresh = () => Promise.all([...WRITE_KEYS, ['draft']].map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+  const refresh = () =>
+    Promise.all(
+      [...WRITE_KEYS, ['draft']].map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })),
+    );
 
   /**
    * Run a step's write (if any), then move on. A failed write keeps the step and says why: a 409
@@ -105,10 +113,13 @@ export function SessionPage() {
   const celebrate = () =>
     new Promise<void>((resolve) => {
       setFlood(true);
-      setTimeout(() => {
-        setFlood(false);
-        resolve();
-      }, reduceMotion() ? 900 : 1500);
+      setTimeout(
+        () => {
+          setFlood(false);
+          resolve();
+        },
+        reduceMotion() ? 900 : 1500,
+      );
     });
 
   if (today.isError || tracker.isError) {
@@ -152,7 +163,13 @@ export function SessionPage() {
     return (
       <main className="session">
         <TopBar total={queue.length} pos={pos} done />
-        <Finish log={log} left={left} empty={queue.length === 0} headingRef={heading} onAnother={() => void anotherRound()} />
+        <Finish
+          log={log}
+          left={left}
+          empty={queue.length === 0}
+          headingRef={heading}
+          onAnother={() => void anotherRound()}
+        />
         <div className="dock">
           {errorLine}
           {undoBar}
@@ -188,14 +205,23 @@ export function SessionPage() {
                     disabled={busy}
                     onClick={() =>
                       void finish(
-                        { tally: 'decided', message: 'Passed. It moves to Closed.', undo: () => api.triage(step.jobId, 'restore') },
+                        {
+                          tally: 'decided',
+                          message: 'Passed. It moves to Closed.',
+                          undo: () => api.triage(step.jobId, 'restore'),
+                        },
                         () => api.triage(step.jobId, 'skip'),
                       )
                     }
                   >
                     Pass
                   </button>
-                  <button type="button" className="btn" disabled={busy} onClick={() => void finish({ tally: 'later', message: 'Left for later.', undo: null })}>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void finish({ tally: 'later', message: 'Left for later.', undo: null })}
+                  >
                     Later
                   </button>
                   <button
@@ -204,7 +230,11 @@ export function SessionPage() {
                     disabled={busy}
                     onClick={() =>
                       void finish(
-                        { tally: 'decided', message: 'Pursuing. It joins the ones to send.', undo: () => api.triage(step.jobId, 'restore') },
+                        {
+                          tally: 'decided',
+                          message: 'Pursuing. It joins the ones to send.',
+                          undo: () => api.triage(step.jobId, 'restore'),
+                        },
                         () => api.triage(step.jobId, 'shortlist'),
                       )
                     }
@@ -220,7 +250,12 @@ export function SessionPage() {
           <SendBody jobId={step.jobId}>
             <Dock undoBar={undoBar} errorLine={errorLine}>
               <div className="acts two">
-                <button type="button" className="btn" disabled={busy} onClick={() => void finish({ tally: 'later', message: 'Left for later.', undo: null })}>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => void finish({ tally: 'later', message: 'Left for later.', undo: null })}
+                >
                   Later
                 </button>
                 <HoldButton
@@ -230,9 +265,19 @@ export function SessionPage() {
                       {
                         tally: 'sent',
                         message: 'Marked sent. Follow-up in a week.',
-                        undo: () => api.updateApplication({ jobId: step.jobId, stage: 'shortlisted', nextFollowUpAt: step.followUpAt }),
+                        undo: () =>
+                          api.updateApplication({
+                            jobId: step.jobId,
+                            stage: 'shortlisted',
+                            nextFollowUpAt: step.followUpAt,
+                          }),
                       },
-                      () => api.updateApplication({ jobId: step.jobId, stage: 'applied', nextFollowUpAt: followUpFrom() }),
+                      () =>
+                        api.updateApplication({
+                          jobId: step.jobId,
+                          stage: 'applied',
+                          nextFollowUpAt: followUpFrom(),
+                        }),
                       celebrate,
                     )
                   }
@@ -301,7 +346,15 @@ function TopBar({ total, pos, done = false }: { total: number; pos: number; done
   );
 }
 
-function Dock({ undoBar, errorLine, children }: { undoBar: ReactNode; errorLine: ReactNode; children: ReactNode }) {
+function Dock({
+  undoBar,
+  errorLine,
+  children,
+}: {
+  undoBar: ReactNode;
+  errorLine: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <div className="dock">
       {errorLine}
@@ -321,7 +374,10 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
   const dropped = fit.data?.fit?.verdict === 'drop';
   const where = job ? (job.location ?? host(job.url)) : '';
   const match = job && job.matchScore !== null && !dropped ? Math.round(job.matchScore) : null;
-  const paragraphs = (job?.description ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const paragraphs = (job?.description ?? '')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   // With a strip to judge by, the strip leads and the posting waits one tap away; without one, the text is the evidence.
   const stripFirst = !!fit.data && !dropped && stripCounts(fit.data.strip).scored.length > 0;
   const shown = stripFirst ? 0 : 2;
@@ -352,7 +408,9 @@ function DecideBody({ jobId, dock }: { jobId: string; dock: () => ReactNode }) {
           Open the posting
         </a>
       )}
-      {job && paragraphs.length === 0 && <p className="read">No posting text is saved for this one. Open the posting to read it.</p>}
+      {job && paragraphs.length === 0 && (
+        <p className="read">No posting text is saved for this one. Open the posting to read it.</p>
+      )}
       {paragraphs.length > 0 && (
         <div className="post">
           {/* Posting text is external data: rendered as text, never as markup (docs/trust.md). */}
@@ -453,7 +511,15 @@ function FollowBody({
  * Press and hold to confirm: a slip of the thumb cannot mark an application sent. Works with a
  * pointer (touch or mouse) and with Enter or Space held down.
  */
-function HoldButton({ disabled, onHeld, children }: { disabled: boolean; onHeld: () => void; children: ReactNode }) {
+function HoldButton({
+  disabled,
+  onHeld,
+  children,
+}: {
+  disabled: boolean;
+  onHeld: () => void;
+  children: ReactNode;
+}) {
   const [charging, setCharging] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const start = () => {
@@ -470,35 +536,40 @@ function HoldButton({ disabled, onHeld, children }: { disabled: boolean; onHeld:
     timer.current = null;
     setCharging(false);
   };
-  useEffect(() => stop, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
   return (
     <>
-    <span id="hold-hint" className="vh">
-      Press and hold for a moment.
-    </span>
-    <button
-      type="button"
-      className={charging ? 'btn go hold charging' : 'btn go hold'}
-      disabled={disabled}
-      aria-describedby="hold-hint"
-      onPointerDown={(e) => {
-        e.preventDefault();
-        start();
-      }}
-      onPointerUp={stop}
-      onPointerLeave={stop}
-      onPointerCancel={stop}
-      onContextMenu={(e) => e.preventDefault()}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+      <span id="hold-hint" className="vh">
+        Press and hold for a moment.
+      </span>
+      <button
+        type="button"
+        className={charging ? 'btn go hold charging' : 'btn go hold'}
+        disabled={disabled}
+        aria-describedby="hold-hint"
+        onPointerDown={(e) => {
           e.preventDefault();
           start();
-        }
-      }}
-      onKeyUp={stop}
-    >
-      {children}
-    </button>
+        }}
+        onPointerUp={stop}
+        onPointerLeave={stop}
+        onPointerCancel={stop}
+        onContextMenu={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
+            e.preventDefault();
+            start();
+          }
+        }}
+        onKeyUp={stop}
+      >
+        {children}
+      </button>
     </>
   );
 }
@@ -532,7 +603,11 @@ function Finish({
           </>
         )}
       </h1>
-      <p className="sub">{more ? `${left} more ${left === 1 ? 'is' : 'are'} waiting, whenever you are.` : 'Tomorrow starts fresh.'}</p>
+      <p className="sub">
+        {more
+          ? `${left} more ${left === 1 ? 'is' : 'are'} waiting, whenever you are.`
+          : 'Tomorrow starts fresh.'}
+      </p>
       {!empty && (
         <div className="stats">
           {(

@@ -31,8 +31,8 @@ vi.mock('../src/mail/inbound', async (importOriginal) => ({
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import worker from '../src/index';
 import { DAILY_CRON, FREQUENT_CRON } from '../src/discovery';
+import worker from '../src/index';
 import { MAIL_CRON } from '../src/mail/inbound';
 
 type Scheduled = NonNullable<typeof worker.scheduled>;
@@ -59,7 +59,14 @@ describe('the scheduled export', () => {
   });
 
   const rowsWritten = (value: number) => [
-    { key: 'd1_rows_written', label: 'Database rows written', limit: 100_000, value, source: 'account', percent: Math.floor(value / 1000) },
+    {
+      key: 'd1_rows_written',
+      label: 'Database rows written',
+      limit: 100_000,
+      value,
+      source: 'account',
+      percent: Math.floor(value / 1000),
+    },
   ];
 
   it('past 80% of a free-plan allowance, the scans, extraction and scoring wait; the log names only the metric', async () => {
@@ -107,7 +114,9 @@ describe('the scheduled export', () => {
     mocks.runExtraction.mockRejectedValue(new Error('boom'));
     await fire(FREQUENT_CRON);
     expect(mocks.runScoring).toHaveBeenCalledWith(expect.anything(), { limit: 20 });
-    expect(mocks.runScoring.mock.invocationCallOrder[0]!).toBeGreaterThan(mocks.runExtraction.mock.invocationCallOrder[0]!);
+    expect(mocks.runScoring.mock.invocationCallOrder[0]!).toBeGreaterThan(
+      mocks.runExtraction.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('a failing discovery tick does not stop extraction', async () => {

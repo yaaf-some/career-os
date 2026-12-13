@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { Job } from '@/api/api';
-import { Cat, Defs, FogBand, Glints, Gulls, Lantern, Snow, Stars, Window, glow, lp, useSvgIds } from './art';
-import { CARD_W, LINE_X, SLOTS, W, WATER, type Slot } from './world';
+import { Cat, Defs, FogBand, Glints, Gulls, glow, Lantern, lp, Snow, Stars, useSvgIds, Window } from './art';
+import { CARD_W, LINE_X, SLOTS, type Slot, W, WATER } from './world';
 
 export type Fate = 'deck' | 'hold' | 'back';
 
@@ -17,7 +17,19 @@ interface SurfaceProps {
 
 const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
-function Float({ job, slot, order, fate, onTap }: { job: Job; slot: Slot; order: number; fate?: Fate; onTap: () => void }) {
+function Float({
+  job,
+  slot,
+  order,
+  fate,
+  onTap,
+}: {
+  job: Job;
+  slot: Slot;
+  order: number;
+  fate?: Fate;
+  onTap: () => void;
+}) {
   return (
     <div
       className="w-float"
@@ -56,7 +68,17 @@ export function Surface({ floats, below, hold, fates, onFloat }: SurfaceProps) {
         <rect width={W} height={WATER} fill={url('sky')} />
 
         <g data-par="0.45" data-px={2 * W}>
-          <Stars pts={[[40, 96], [92, 150], [150, 118], [212, 84], [248, 182], [356, 210], [120, 236]]} />
+          <Stars
+            pts={[
+              [40, 96],
+              [92, 150],
+              [150, 118],
+              [212, 84],
+              [248, 182],
+              [356, 210],
+              [120, 236],
+            ]}
+          />
           <circle cx={300} cy={150} r={13} className="f-moon n-only" />
           <g className="d-only">
             <circle cx={300} cy={160} r={96} fill={url('pale')} />
@@ -65,7 +87,13 @@ export function Surface({ floats, below, hold, fates, onFloat }: SurfaceProps) {
           <Gulls x={220} y={214} />
           <path d="M-200 386 L-200 376 L0 371 Q28 361 58 369 Q84 356 114 370 L146 386 Z" className="f-far" />
           <path d="M236 386 Q266 368 298 363 Q330 361 354 372 L560 376 L560 386 Z" className="f-far" />
-          <circle cx={44} cy={364} r={2} className="f-lamp n-only lp" style={lp('w-fade', 1.8, { '--o0': 0.2, '--o1': 1 })} />
+          <circle
+            cx={44}
+            cy={364}
+            r={2}
+            className="f-lamp n-only lp"
+            style={lp('w-fade', 1.8, { '--o0': 0.2, '--o1': 1 })}
+          />
         </g>
 
         <FogBand id={id} y={262} rx={260} op={0.38} drift={26} dur={38} />
@@ -76,8 +104,25 @@ export function Surface({ floats, below, hold, fates, onFloat }: SurfaceProps) {
           <path d="M262 390 L312 390 L236 720 L166 720 Z" />
           <path d="M318 390 L338 390 L292 690 L262 690 Z" />
         </g>
-        <Glints rows={[[24, 396, 26], [120, 402, 18], [250, 395, 30], [330, 404, 20], [60, 414, 14], [300, 418, 16]]} />
-        <rect x={66} y={392} width={8} height={70} className="f-lamp lit-only" style={glow(0.4)} filter={url('blur2')} />
+        <Glints
+          rows={[
+            [24, 396, 26],
+            [120, 402, 18],
+            [250, 395, 30],
+            [330, 404, 20],
+            [60, 414, 14],
+            [300, 418, 16],
+          ]}
+        />
+        <rect
+          x={66}
+          y={392}
+          width={8}
+          height={70}
+          className="f-lamp lit-only"
+          style={glow(0.4)}
+          filter={url('blur2')}
+        />
         <Snow n={20} top={410} span={380} seed={2} />
 
         {live.map((j, i) => {
@@ -86,7 +131,13 @@ export function Surface({ floats, below, hold, fates, onFloat }: SurfaceProps) {
           const ex = s.side === 'L' ? s.x + CARD_W - 13 : s.x + 13;
           return (
             <g key={j.id} className="w-branch">
-              <path d={`M${LINE_X} ${y - 12} Q${(LINE_X + ex) / 2} ${y - 6} ${ex} ${y}`} className="s-line" strokeWidth={1} fill="none" opacity={0.7} />
+              <path
+                d={`M${LINE_X} ${y - 12} Q${(LINE_X + ex) / 2} ${y - 6} ${ex} ${y}`}
+                className="s-line"
+                strokeWidth={1}
+                fill="none"
+                opacity={0.7}
+              />
               <circle cx={LINE_X} cy={y - 12} r={1.6} className="f-line" />
             </g>
           );
@@ -100,17 +151,39 @@ export function Surface({ floats, below, hold, fates, onFloat }: SurfaceProps) {
           <path d={FISH} transform="translate(390 796) scale(-0.8 0.8)" className="f-ink" opacity={0.3} />
         </g>
         {[0, 1].map((k) => (
-          <ellipse key={k} cx={322} cy={WATER + 4} rx={10} ry={2.5} className="s-line lp w-ring" strokeWidth={1} fill="none" style={lp('w-ripple', 5, {}, k * 2.5, true)} />
+          <ellipse
+            key={k}
+            cx={322}
+            cy={WATER + 4}
+            rx={10}
+            ry={2.5}
+            className="s-line lp w-ring"
+            strokeWidth={1}
+            fill="none"
+            style={lp('w-ripple', 5, {}, k * 2.5, true)}
+          />
         ))}
 
-        <g className="lp" style={{ ...lp('w-bob', 4.2, { '--r0': '-1.5deg', '--r1': '1.8deg', '--y1': '2.5px' }), transformOrigin: '96px 384px' }}>
+        <g
+          className="lp"
+          style={{
+            ...lp('w-bob', 4.2, { '--r0': '-1.5deg', '--r1': '1.8deg', '--y1': '2.5px' }),
+            transformOrigin: '96px 384px',
+          }}
+        >
           <line x1={62} y1={286} x2={62} y2={372} className="s-ink" strokeWidth={2.4} />
           <line x1={62} y1={298} x2={76} y2={298} className="s-ink" strokeWidth={1.6} />
           <path d="M60 292 L60 364 L20 364 Z" className="f-paper" />
           <path d="M86 340 h46 v32 h-46 z M82 340 L136 340 L131 331 L87 331 Z" className="f-ink" />
           <Window id={id} x={96} y={347} w={12} h={10} glowR={18} />
           <path d="M22 372 L166 372 L158 389 Q152 396 138 396 L46 396 Q33 395 27 386 Z" className="f-ink" />
-          <g className="lp" style={{ ...lp('w-turn', 5.5, { '--r0': '-2deg', '--r1': '2deg' }), transformOrigin: '146px 370px' }}>
+          <g
+            className="lp"
+            style={{
+              ...lp('w-turn', 5.5, { '--r0': '-2deg', '--r1': '2deg' }),
+              transformOrigin: '146px 370px',
+            }}
+          >
             <line x1={146} y1={370} x2={200} y2={292} className="s-ink" strokeWidth={1.8} />
             <path d="M200 292 Q204 336 196 378" className="s-line" strokeWidth={0.9} fill="none" />
             <circle cx={150} cy={364} r={4} className="f-paper s-ink" strokeWidth={1} />
@@ -128,7 +201,16 @@ export function Surface({ floats, below, hold, fates, onFloat }: SurfaceProps) {
         </g>
 
         <g className="lp" style={lp('w-bob', 3.4, { '--y1': '3px' })}>
-          <ellipse cx={LINE_X} cy={WATER + 1} rx={12} ry={2.4} className="s-line" strokeWidth={1} fill="none" opacity={0.6} />
+          <ellipse
+            cx={LINE_X}
+            cy={WATER + 1}
+            rx={12}
+            ry={2.4}
+            className="s-line"
+            strokeWidth={1}
+            fill="none"
+            opacity={0.6}
+          />
           <line x1={LINE_X} y1={WATER - 13} x2={LINE_X} y2={WATER - 7} className="s-ink" strokeWidth={1.4} />
           <path d="M189 383 a7 7 0 0 1 14 0 Z" className="f-accent" />
           <path d="M189 383 a7 7 0 0 0 14 0 Z" className="f-paper" />

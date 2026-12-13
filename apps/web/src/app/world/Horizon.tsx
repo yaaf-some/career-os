@@ -1,13 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, WRITE_KEYS, type Application } from '@/api/api';
-import { Cloud, Defs, FloatingBottle, FogBand, Stars, lp, useSvgIds } from './art';
-import { W, waitUntil, type Drift } from './world';
+import { type Application, api, WRITE_KEYS } from '@/api/api';
+import { Cloud, Defs, FloatingBottle, FogBand, lp, Stars, useSvgIds } from './art';
+import { type Drift, W, waitUntil } from './world';
 
 const HZ = 480;
 
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const longDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 
 interface HorizonProps {
   edge: Drift | null;
@@ -24,7 +26,8 @@ function EdgeCard({ edge }: { edge: Drift | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<Last | null>(null);
-  const refresh = () => Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
+  const refresh = () =>
+    Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
 
   async function run(write: () => Promise<unknown>, next: Last | null, fail: string) {
     setBusy(true);
@@ -42,12 +45,25 @@ function EdgeCard({ edge }: { edge: Drift | null }) {
 
   const keep = (app: Application) => {
     const until = waitUntil(new Date());
-    void run(() => api.updateApplication({ jobId: app.jobId, nextFollowUpAt: until }), { app, kind: 'wait', until }, 'That did not save. Try again.');
+    void run(
+      () => api.updateApplication({ jobId: app.jobId, nextFollowUpAt: until }),
+      { app, kind: 'wait', until },
+      'That did not save. Try again.',
+    );
   };
   const letGo = (app: Application) =>
-    void run(() => api.updateApplication({ jobId: app.jobId, stage: 'closed', nextFollowUpAt: null }), { app, kind: 'go', until: '' }, 'That did not save. Try again.');
+    void run(
+      () => api.updateApplication({ jobId: app.jobId, stage: 'closed', nextFollowUpAt: null }),
+      { app, kind: 'go', until: '' },
+      'That did not save. Try again.',
+    );
   const undo = (l: Last) =>
-    void run(() => api.updateApplication({ jobId: l.app.jobId, stage: 'applied', nextFollowUpAt: l.app.nextFollowUpAt }), null, 'Could not undo.');
+    void run(
+      () =>
+        api.updateApplication({ jobId: l.app.jobId, stage: 'applied', nextFollowUpAt: l.app.nextFollowUpAt }),
+      null,
+      'Could not undo.',
+    );
 
   const app = edge?.app ?? null;
   if (!app && !last) return null;
@@ -63,7 +79,9 @@ function EdgeCard({ edge }: { edge: Drift | null }) {
         {last && (
           <div className="w-edge-done">
             <p role="status">
-              {last.kind === 'wait' ? `Waiting on ${last.app.company} until ${longDate(last.until)}.` : `Let go of ${last.app.company}. It is marked closed.`}
+              {last.kind === 'wait'
+                ? `Waiting on ${last.app.company} until ${longDate(last.until)}.`
+                : `Let go of ${last.app.company}. It is marked closed.`}
             </p>
             <button type="button" className="w-edge-btn" disabled={busy} onClick={() => undo(last)}>
               Undo
@@ -74,7 +92,8 @@ function EdgeCard({ edge }: { edge: Drift | null }) {
           <>
             <p className="w-edge-who">{app.company} hasn't replied.</p>
             <p className="w-edge-line">
-              {app.title}, quiet since {longDate(app.lastActivityAt)}. Keep waiting two more weeks, or let it go?
+              {app.title}, quiet since {longDate(app.lastActivityAt)}. Keep waiting two more weeks, or let it
+              go?
             </p>
             <div className="w-edge-acts">
               <button type="button" className="w-edge-btn wide" disabled={busy} onClick={() => keep(app)}>
@@ -106,13 +125,35 @@ export function Horizon({ edge }: HorizonProps) {
         <rect width={W} height={HZ + 2} fill={url('sky')} />
 
         <g data-par="0.45" data-px={4 * W}>
-          <Stars pts={[[30, 150], [80, 220], [140, 170], [200, 250], [260, 160], [330, 240], [360, 330], [40, 340], [110, 300], [300, 390], [180, 360], [70, 420], [240, 420]]} />
+          <Stars
+            pts={[
+              [30, 150],
+              [80, 220],
+              [140, 170],
+              [200, 250],
+              [260, 160],
+              [330, 240],
+              [360, 330],
+              [40, 340],
+              [110, 300],
+              [300, 390],
+              [180, 360],
+              [70, 420],
+              [240, 420],
+            ]}
+          />
           <g className="n-only">
             <circle cx={195} cy={HZ - 24} r={90} fill={url('pale')} opacity={0.2} />
             <circle cx={195} cy={HZ - 24} r={22} className="f-moon" />
           </g>
           <g className="d-only">
-            <circle cx={195} cy={HZ} r={150} fill={url('glow')} style={{ opacity: 'calc(var(--w-glow) + 0.14)' }} />
+            <circle
+              cx={195}
+              cy={HZ}
+              r={150}
+              fill={url('glow')}
+              style={{ opacity: 'calc(var(--w-glow) + 0.14)' }}
+            />
             <circle cx={195} cy={HZ} r={40} className="f-sun" opacity={0.92} />
           </g>
           <Cloud x={80} y={320} s={1} drift={18} dur={50} op={0.7} />
@@ -137,13 +178,26 @@ export function Horizon({ edge }: HorizonProps) {
           />
         ))}
         {/* A bell buoy marks the edge. */}
-        <g className="lp" style={{ ...lp('w-bob', 4.6, { '--r0': '-6deg', '--r1': '6deg', '--y1': '1.5px' }), transformOrigin: '306px 494px' }}>
+        <g
+          className="lp"
+          style={{
+            ...lp('w-bob', 4.6, { '--r0': '-6deg', '--r1': '6deg', '--y1': '1.5px' }),
+            transformOrigin: '306px 494px',
+          }}
+        >
           <path d="M296 494 L300 462 L312 462 L316 494 Z" className="s-ink" fill="none" strokeWidth={2} />
           <path d="M298 478 L314 478" className="s-ink" strokeWidth={1.6} />
           <path d="M300 488 a6 6 0 0 1 12 0 Z" className="f-ink" />
           <path d="M290 494 h32 l-4 7 h-24 z" className="f-ink" />
           <circle cx={306} cy={458} r={3} className="f-lamp" />
-          <circle cx={306} cy={458} r={16} fill={url('glow')} className="lit-only lp" style={lp('w-fade', 2, { '--o0': 0, '--o1': 0.9 })} />
+          <circle
+            cx={306}
+            cy={458}
+            r={16}
+            fill={url('glow')}
+            className="lit-only lp"
+            style={lp('w-fade', 2, { '--o0': 0, '--o1': 0.9 })}
+          />
         </g>
         {edge && <FloatingBottle x={150} y={492} s={0.5} i={2} />}
       </svg>

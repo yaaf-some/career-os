@@ -48,7 +48,10 @@ export function buildBriefing(today: Today, tracker: Tracker, now: Date = new Da
       kind: 'decide',
       title: cap(`${countWord(openings)} ${plural(openings, 'opening', 'openings')} to decide`),
       detail: list(
-        today.openings.map((j) => `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${Math.round(j.matchScore)}`}`),
+        today.openings.map(
+          (j) =>
+            `${j.title} at ${j.company}${j.matchScore === null ? '' : `, match ${Math.round(j.matchScore)}`}`,
+        ),
         openings,
       ),
     });
@@ -59,7 +62,9 @@ export function buildBriefing(today: Today, tracker: Tracker, now: Date = new Da
   if (toSend.length > 0) {
     lines.push({
       kind: 'send',
-      title: cap(`${countWord(toSend.length)} ${plural(toSend.length, 'application', 'applications')} to send`),
+      title: cap(
+        `${countWord(toSend.length)} ${plural(toSend.length, 'application', 'applications')} to send`,
+      ),
       detail: list(toSend.map((e) => `${e.title} at ${e.company}`)),
     });
   }

@@ -10,12 +10,12 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
-import { auditStatement } from '../lib/audit';
-import { HttpError, newId, parseBody } from '../lib/http';
-import { screenPosting } from '../guard/screen';
-import { MAX_POSTING_CHARS, REQUIREMENTS_TASK, parseReply } from '../extract/requirements';
+import { MAX_POSTING_CHARS, parseReply, REQUIREMENTS_TASK } from '../extract/requirements';
 import { completeStatements, verifyItems, writeSignals } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
+import { screenPosting } from '../guard/screen';
+import { auditStatement } from '../lib/audit';
+import { HttpError, newId, parseBody } from '../lib/http';
 import { runScoring } from '../scoring/run';
 
 /** Postings handed out per request; a batch is small so each reading starts fresh. */
@@ -60,19 +60,31 @@ operator.get('/operator/queue', async (c) => {
       )
       .bind(EXTRACT_ENGINE_VERSION, SCAN_ROWS),
     db
-      .prepare(`SELECT count(*) AS n FROM jobs j LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1 WHERE ${where}`)
+      .prepare(
+        `SELECT count(*) AS n FROM jobs j LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1 WHERE ${where}`,
+      )
       .bind(EXTRACT_ENGINE_VERSION),
   ]);
   const jobs: { id: string; title: string; company: string | null; text: string }[] = [];
   let guarded = 0;
-  for (const row of (rows?.results ?? []) as { id: string; title: string; company: string | null; jd_text: string }[]) {
+  for (const row of (rows?.results ?? []) as {
+    id: string;
+    title: string;
+    company: string | null;
+    jd_text: string;
+  }[]) {
     if (jobs.length >= limit) break;
     const guard = screenPosting(row.jd_text);
     if (guard.flags.some((f) => f.severity === 'high')) {
       guarded++;
       continue;
     }
-    jobs.push({ id: row.id, title: row.title, company: row.company, text: guard.text.slice(0, MAX_POSTING_CHARS) });
+    jobs.push({
+      id: row.id,
+      title: row.title,
+      company: row.company,
+      text: guard.text.slice(0, MAX_POSTING_CHARS),
+    });
   }
   const remaining = ((count?.results?.[0] as { n: number } | undefined)?.n ?? 0) as number;
   return c.json({ task: REQUIREMENTS_TASK, jobs, remaining, guardedSkipped: guarded });
@@ -90,7 +102,8 @@ operator.post('/operator/requirements', async (c) => {
     .bind(body.jobId)
     .first<{ id: string; title: string; jd_text: string | null }>();
   if (!job) throw new HttpError(404, 'job not found', 'NOT_FOUND');
-  if (!job.jd_text || job.jd_text.trim() === '') throw new HttpError(409, 'this job has no posting text', 'NO_TEXT');
+  if (!job.jd_text || job.jd_text.trim() === '')
+    throw new HttpError(409, 'this job has no posting text', 'NO_TEXT');
   const posting = { id: job.id, title: job.title, jd_text: job.jd_text };
 
   if (dryRun) {
@@ -98,7 +111,12 @@ operator.post('/operator/requirements', async (c) => {
       throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
     }
     const { kept, unsupported } = verifyItems(posting.jd_text, parsed.items);
-    return c.json({ dryRun: true, kept, droppedMalformed: parsed.malformed, droppedUnsupported: unsupported });
+    return c.json({
+      dryRun: true,
+      kept,
+      droppedMalformed: parsed.malformed,
+      droppedUnsupported: unsupported,
+    });
   }
 
   const { guarded } = await writeSignals(db, posting);
@@ -122,5 +140,10 @@ operator.post('/operator/requirements', async (c) => {
     }),
   ]);
   const scoring = await runScoring(c.env, { jobIds: [job.id] });
-  return c.json({ kept: kept.length, droppedMalformed: parsed.malformed, droppedUnsupported: unsupported, scoring });
+  return c.json({
+    kept: kept.length,
+    droppedMalformed: parsed.malformed,
+    droppedUnsupported: unsupported,
+    scoring,
+  });
 });

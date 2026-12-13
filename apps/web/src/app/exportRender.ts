@@ -5,10 +5,10 @@
  * real bullets, with no tables or images, so applicant tracking systems read every line in order.
  */
 import { Document, HeadingLevel, LevelFormat, Packer, Paragraph, TextRun } from 'docx';
-import pdfMake from 'pdfmake/build/pdfmake';
-import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import mediumUrl from 'pdfmake/build/fonts/Roboto/Roboto-Medium.ttf?url';
 import regularUrl from 'pdfmake/build/fonts/Roboto/Roboto-Regular.ttf?url';
+import pdfMake from 'pdfmake/build/pdfmake';
+import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import type { DocModel } from './docModel';
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -20,8 +20,16 @@ const INK = '1A1A1A';
 export async function renderDocx(model: DocModel): Promise<Blob> {
   const children = model.blocks.flatMap((b) => {
     // The name is a plain bold paragraph, not Word's Title style, so every parser reads it as body text.
-    if (b.kind === 'name') return [new Paragraph({ keepNext: true, spacing: { after: 60 }, children: [new TextRun({ text: b.text, bold: true, size: 32 })] })];
-    if (b.kind === 'heading') return [new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(b.text)] })];
+    if (b.kind === 'name')
+      return [
+        new Paragraph({
+          keepNext: true,
+          spacing: { after: 60 },
+          children: [new TextRun({ text: b.text, bold: true, size: 32 })],
+        }),
+      ];
+    if (b.kind === 'heading')
+      return [new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(b.text)] })];
     if (b.kind === 'bullets') {
       return b.items.map(
         (t, i) =>
@@ -37,7 +45,14 @@ export async function renderDocx(model: DocModel): Promise<Blob> {
         // A role's lead line stays on the page with its first bullet.
         keepNext: b.lead,
         spacing: { after: b.lead ? 40 : 120 },
-        children: b.lines.map((t, i) => new TextRun({ text: t, break: i === 0 ? undefined : 1, bold: b.lead && i === 0 ? true : undefined })),
+        children: b.lines.map(
+          (t, i) =>
+            new TextRun({
+              text: t,
+              break: i === 0 ? undefined : 1,
+              bold: b.lead && i === 0 ? true : undefined,
+            }),
+        ),
       }),
     ];
   });
@@ -65,11 +80,25 @@ export async function renderDocx(model: DocModel): Promise<Blob> {
       config: [
         {
           reference: 'bullet',
-          levels: [{ level: 0, format: LevelFormat.BULLET, text: '•', style: { paragraph: { indent: { left: 360, hanging: 240 } } } }],
+          levels: [
+            {
+              level: 0,
+              format: LevelFormat.BULLET,
+              text: '•',
+              style: { paragraph: { indent: { left: 360, hanging: 240 } } },
+            },
+          ],
         },
       ],
     },
-    sections: [{ properties: { page: { size: LETTER_TWIPS, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 } } }, children }],
+    sections: [
+      {
+        properties: {
+          page: { size: LETTER_TWIPS, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 } },
+        },
+        children,
+      },
+    ],
   });
   const blob = await Packer.toBlob(doc);
   return blob.type === DOCX_TYPE ? blob : new Blob([blob], { type: DOCX_TYPE });
@@ -91,7 +120,12 @@ function loadFonts(): Promise<void> {
     .then(([regular, medium]) => {
       pdfMake.addVirtualFileSystem({ 'Roboto-Regular.ttf': regular, 'Roboto-Medium.ttf': medium });
       pdfMake.setFonts({
-        Roboto: { normal: 'Roboto-Regular.ttf', bold: 'Roboto-Medium.ttf', italics: 'Roboto-Regular.ttf', bolditalics: 'Roboto-Medium.ttf' },
+        Roboto: {
+          normal: 'Roboto-Regular.ttf',
+          bold: 'Roboto-Medium.ttf',
+          italics: 'Roboto-Regular.ttf',
+          bolditalics: 'Roboto-Medium.ttf',
+        },
       });
     })
     .catch((e: unknown) => {
@@ -124,7 +158,9 @@ export async function renderPdf(model: DocModel): Promise<Blob> {
     pageMargins: [54, 54, 54, 54],
     content,
     // A heading never ends a page: it moves to the next page with the lines it leads.
-    pageBreakBefore: (node, rest) => (node.headlineLevel === 1 || node.headlineLevel === 2) && (rest.getFollowingNodesOnPage?.() ?? []).length === 0,
+    pageBreakBefore: (node, rest) =>
+      (node.headlineLevel === 1 || node.headlineLevel === 2) &&
+      (rest.getFollowingNodesOnPage?.() ?? []).length === 0,
     defaultStyle: { font: 'Roboto', fontSize: 10.5, lineHeight: 1.25, color: `#${INK}` },
     styles: {
       name: { fontSize: 16, bold: true, margin: [0, 0, 0, 3] },

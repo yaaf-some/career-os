@@ -1,25 +1,25 @@
 /** Shared test setup: the app's router, a query client, and the API answered from test data. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
+import { render } from '@testing-library/react';
 import { vi } from 'vitest';
 import {
-  api,
-  DEFAULT_SETTINGS,
-  type TailorSettings,
   type Application,
+  api,
+  type Cv,
+  type CvSection,
+  DEFAULT_SETTINGS,
+  type Draft,
   type FactList,
   type Job,
   type JobDetail,
   type JobFit,
   type JobList,
   type JobRecord,
-  type Draft,
-  type Cv,
-  type CvSection,
   type Opening,
   type Policy,
   type SourceList,
+  type TailorSettings,
   type Template,
   type Today,
   type Tracker,
@@ -71,9 +71,15 @@ export const job = (over: Partial<Job> = {}): Job => ({
 });
 
 /** A single-job read: the job with posting text, and its application if given. */
-export const detail = (over: Partial<JobRecord> = {}, application: JobDetail['application'] = null): JobDetail => {
+export const detail = (
+  over: Partial<JobRecord> = {},
+  application: JobDetail['application'] = null,
+): JobDetail => {
   const { stage: _stage, nextFollowUpAt: _next, ...rest } = job();
-  return { job: { ...rest, description: 'First paragraph of the posting.\n\nSecond paragraph.', ...over }, application };
+  return {
+    job: { ...rest, description: 'First paragraph of the posting.\n\nSecond paragraph.', ...over },
+    application,
+  };
 };
 
 export const EMPTY_TODAY: Today = { date: '2026-12-09', followUpsDue: [], openings: [], openingsTotal: 0 };
@@ -119,7 +125,12 @@ interface Data {
   week?: Omit<Week, 'since'>;
 }
 
-export const EMPTY_FACTS: FactList = { facts: [], total: 0, counts: { production: 0, project: 0, lab: 0, wip: 0 }, untagged: 0 };
+export const EMPTY_FACTS: FactList = {
+  facts: [],
+  total: 0,
+  counts: { production: 0, project: 0, lab: 0, wip: 0 },
+  untagged: 0,
+};
 
 /** The policy as it ships: every provider off, its terms not yet read. */
 export const SHIPPED_POLICY: Policy = {
@@ -150,30 +161,46 @@ export const EMPTY_USAGE: Usage = {
 export async function openApp(href: string, data: Data = {}) {
   const today = vi.spyOn(api, 'today').mockImplementation(() => Promise.resolve(data.today ?? EMPTY_TODAY));
   if (data.todayError) today.mockRejectedValueOnce(data.todayError);
-  const tracker = vi.spyOn(api, 'tracker').mockImplementation(() => Promise.resolve(data.tracker ?? EMPTY_TRACKER));
-  const jobs = vi.spyOn(api, 'jobs').mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
+  const tracker = vi
+    .spyOn(api, 'tracker')
+    .mockImplementation(() => Promise.resolve(data.tracker ?? EMPTY_TRACKER));
+  const jobs = vi
+    .spyOn(api, 'jobs')
+    .mockImplementation(() => Promise.resolve(data.jobs ?? { jobs: [], total: 0 }));
   if (data.jobsError) jobs.mockRejectedValueOnce(data.jobsError);
   vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(data.detail?.(id) ?? detail({ id })));
   vi.spyOn(api, 'fit').mockImplementation((id) =>
     Promise.resolve(data.fit?.(id) ?? { profileLoaded: false, fit: null, strip: [] }),
   );
-  const sources = vi.spyOn(api, 'sources').mockImplementation(() => Promise.resolve(data.sources ?? { sources: [], filtered_audit: [] }));
+  const sources = vi
+    .spyOn(api, 'sources')
+    .mockImplementation(() => Promise.resolve(data.sources ?? { sources: [], filtered_audit: [] }));
   if (data.sourcesError) sources.mockRejectedValueOnce(data.sourcesError);
-  const policy = vi.spyOn(api, 'policy').mockImplementation(() => Promise.resolve(data.policy ?? SHIPPED_POLICY));
+  const policy = vi
+    .spyOn(api, 'policy')
+    .mockImplementation(() => Promise.resolve(data.policy ?? SHIPPED_POLICY));
   if (data.policyError) policy.mockRejectedValueOnce(data.policyError);
   const usage = vi.spyOn(api, 'usage').mockImplementation(() => Promise.resolve(data.usage ?? EMPTY_USAGE));
   if (data.usageError) usage.mockRejectedValueOnce(data.usageError);
   const facts = vi.spyOn(api, 'facts').mockImplementation(() => Promise.resolve(data.facts ?? EMPTY_FACTS));
   if (data.factsError) facts.mockRejectedValueOnce(data.factsError);
-  const templates = vi.spyOn(api, 'templates').mockImplementation(() => Promise.resolve({ templates: data.templates ?? [] }));
+  const templates = vi
+    .spyOn(api, 'templates')
+    .mockImplementation(() => Promise.resolve({ templates: data.templates ?? [] }));
   if (data.templatesError) templates.mockRejectedValueOnce(data.templatesError);
   vi.spyOn(api, 'draft').mockImplementation(() => Promise.resolve(data.draft ?? null));
-  const settings = vi.spyOn(api, 'settings').mockImplementation(() => Promise.resolve(data.settings ?? DEFAULT_SETTINGS));
+  const settings = vi
+    .spyOn(api, 'settings')
+    .mockImplementation(() => Promise.resolve(data.settings ?? DEFAULT_SETTINGS));
   if (data.settingsError) settings.mockRejectedValueOnce(data.settingsError);
-  vi.spyOn(api, 'cvTemplates').mockImplementation(() => Promise.resolve({ templates: data.cvTemplates ?? [] }));
+  vi.spyOn(api, 'cvTemplates').mockImplementation(() =>
+    Promise.resolve({ templates: data.cvTemplates ?? [] }),
+  );
   vi.spyOn(api, 'cv').mockImplementation(() => Promise.resolve(data.cv ?? null));
   vi.spyOn(api, 'cvSettings').mockImplementation(() => Promise.resolve({ sections: data.cvSections ?? [] }));
-  const week = vi.spyOn(api, 'week').mockImplementation((since) => Promise.resolve({ since, decided: [], sent: [], ...data.week }));
+  const week = vi
+    .spyOn(api, 'week')
+    .mockImplementation((since) => Promise.resolve({ since, decided: [], sent: [], ...data.week }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [href] }) });
   await router.load();

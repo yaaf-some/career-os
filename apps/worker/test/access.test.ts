@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roleAllows, verifyAccess } from '../src/access';
-import { AUD, EMAIL, TEAM, makeIssuer } from './helpers';
+import { AUD, EMAIL, makeIssuer, TEAM } from './helpers';
 
 const config = { teamDomain: TEAM, audience: AUD, allowedEmail: EMAIL };
 
@@ -18,8 +18,15 @@ describe('verifyAccess', () => {
     it('lets a named token in with its role', async () => {
       const { getKey, sign } = await makeIssuer();
       const cfg = { ...config, serviceClients: clients };
-      expect(await verifyAccess(await sign(service('widget-id.access')), cfg, getKey)).toEqual({ ok: true, user: 'service:widget', role: 'widget' });
-      expect(await verifyAccess(await sign(service('operator-id.access')), cfg, getKey)).toMatchObject({ ok: true, role: 'operator' });
+      expect(await verifyAccess(await sign(service('widget-id.access')), cfg, getKey)).toEqual({
+        ok: true,
+        user: 'service:widget',
+        role: 'widget',
+      });
+      expect(await verifyAccess(await sign(service('operator-id.access')), cfg, getKey)).toMatchObject({
+        ok: true,
+        role: 'operator',
+      });
     });
 
     it.each([
@@ -27,16 +34,26 @@ describe('verifyAccess', () => {
       ['no map configured', undefined, 'widget-id.access'],
       ['an empty map', '{}', 'widget-id.access'],
       ['a malformed map', '{not json', 'widget-id.access'],
-      ['a map naming a role that does not exist', JSON.stringify({ 'widget-id.access': 'owner' }), 'widget-id.access'],
+      [
+        'a map naming a role that does not exist',
+        JSON.stringify({ 'widget-id.access': 'owner' }),
+        'widget-id.access',
+      ],
       ['an array instead of a map', JSON.stringify(['widget-id.access']), 'widget-id.access'],
     ])('403 for %s', async (_name, map, cn) => {
       const { getKey, sign } = await makeIssuer();
-      expect(await verifyAccess(await sign(service(cn)), { ...config, serviceClients: map }, getKey)).toMatchObject({ ok: false, status: 403 });
+      expect(
+        await verifyAccess(await sign(service(cn)), { ...config, serviceClients: map }, getKey),
+      ).toMatchObject({ ok: false, status: 403 });
     });
 
     it('a token cannot borrow a role while also carrying a wrong email', async () => {
       const { getKey, sign } = await makeIssuer();
-      const res = await verifyAccess(await sign({ email: 'other@example.com', common_name: 'widget-id.access' }), { ...config, serviceClients: clients }, getKey);
+      const res = await verifyAccess(
+        await sign({ email: 'other@example.com', common_name: 'widget-id.access' }),
+        { ...config, serviceClients: clients },
+        getKey,
+      );
       expect(res).toMatchObject({ ok: false, status: 403 });
     });
   });
@@ -55,19 +72,31 @@ describe('verifyAccess', () => {
 
     it('turns away every other identity that only the release app signed for', async () => {
       const { getKey, sign } = await makeIssuer();
-      expect(await verifyAccess(await sign(service('operator-id.access'), { aud: RELEASE }), cfg, getKey)).toMatchObject({ ok: false, status: 403 });
-      expect(await verifyAccess(await sign({}, { aud: RELEASE }), cfg, getKey)).toMatchObject({ ok: false, status: 403 });
+      expect(
+        await verifyAccess(await sign(service('operator-id.access'), { aud: RELEASE }), cfg, getKey),
+      ).toMatchObject({ ok: false, status: 403 });
+      expect(await verifyAccess(await sign({}, { aud: RELEASE }), cfg, getKey)).toMatchObject({
+        ok: false,
+        status: 403,
+      });
     });
 
     it('leaves the real app as it was', async () => {
       const { getKey, sign } = await makeIssuer();
       expect(await verifyAccess(await sign(), cfg, getKey)).toMatchObject({ ok: true, role: 'owner' });
-      expect(await verifyAccess(await sign(service('operator-id.access')), cfg, getKey)).toMatchObject({ ok: true, role: 'operator' });
+      expect(await verifyAccess(await sign(service('operator-id.access')), cfg, getKey)).toMatchObject({
+        ok: true,
+        role: 'operator',
+      });
     });
 
     it('accepts no release assertion when no release audience is set', async () => {
       const { getKey, sign } = await makeIssuer();
-      const res = await verifyAccess(await sign(service('health-id.access'), { aud: RELEASE }), { ...config, serviceClients: clients }, getKey);
+      const res = await verifyAccess(
+        await sign(service('health-id.access'), { aud: RELEASE }),
+        { ...config, serviceClients: clients },
+        getKey,
+      );
       expect(res).toMatchObject({ ok: false, status: 401 });
     });
   });
@@ -113,13 +142,19 @@ describe('verifyAccess', () => {
     ['expired', { exp: Math.floor(Date.now() / 1000) - 60 }],
   ])('401 for %s', async (_name, opts) => {
     const { getKey, sign } = await makeIssuer();
-    expect(await verifyAccess(await sign({}, opts), config, getKey)).toMatchObject({ ok: false, status: 401 });
+    expect(await verifyAccess(await sign({}, opts), config, getKey)).toMatchObject({
+      ok: false,
+      status: 401,
+    });
   });
 
   it('401 for a token signed by an unknown key', async () => {
     const trusted = await makeIssuer();
     const attacker = await makeIssuer();
-    expect(await verifyAccess(await attacker.sign(), config, trusted.getKey)).toMatchObject({ ok: false, status: 401 });
+    expect(await verifyAccess(await attacker.sign(), config, trusted.getKey)).toMatchObject({
+      ok: false,
+      status: 401,
+    });
   });
 
   it('401 for garbage', async () => {

@@ -59,7 +59,9 @@ export function ExportButtons({ jobId, kind, text }: { jobId: string; kind: Kind
       setMessage(how === 'cancelled' ? null : how === 'shared' ? `${name} ready` : `${name} downloaded`);
     } catch {
       setMessage(null);
-      setError(`The ${format === 'pdf' ? 'PDF' : 'Word file'} could not be made. Try again, or copy the text instead.`);
+      setError(
+        `The ${format === 'pdf' ? 'PDF' : 'Word file'} could not be made. Try again, or copy the text instead.`,
+      );
     } finally {
       setBusy(null);
     }
@@ -68,10 +70,22 @@ export function ExportButtons({ jobId, kind, text }: { jobId: string; kind: Kind
   return (
     <div className="export">
       <div className="acts two">
-        <button type="button" className="btn" disabled={busy !== null} onClick={() => void run('pdf')} aria-label={`${kind} as PDF`}>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void run('pdf')}
+          aria-label={`${kind} as PDF`}
+        >
           PDF
         </button>
-        <button type="button" className="btn" disabled={busy !== null} onClick={() => void run('docx')} aria-label={`${kind} as Word`}>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy !== null}
+          onClick={() => void run('docx')}
+          aria-label={`${kind} as Word`}
+        >
           Word
         </button>
       </div>

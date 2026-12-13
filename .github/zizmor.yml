@@ -1,8 +1,13 @@
 rules:
-  # release.yml calls local reusable workflows with the documented "./" form. The
-  # newer "$/" form is not confirmed for github.com yet, so this low finding is accepted.
+  # Local reusable workflows and composite actions use the documented "./" form. The
+  # newer "$/" form is not supported for composite actions / confirmed on github.com yet,
+  # so this low finding is accepted.
   self-repository:
     ignore:
+      - ci.yml
+      - deploy.yml
+      - drift.yml
+      - infra.yml
       - release.yml
   # The called workflows are in this repository and need the environment secret
   # CLOUDFLARE_API_TOKEN, which reaches them only with inherit.

@@ -1,5 +1,5 @@
 import type { StripItem } from '@/api/api';
-import { markedCounts, markParagraph, type MarkKind } from './mark';
+import { type MarkKind, markedCounts, markParagraph } from './mark';
 
 const WORD: Record<MarkKind, string> = { covered: 'covered', stretch: 'stretch', missing: 'missing' };
 
@@ -30,7 +30,10 @@ export function MarkedPosting({ paragraphs, items }: { paragraphs: string[]; ite
             r.mark ? (
               <mark key={j} data-s={r.mark.kind}>
                 {r.text}
-                <span className="vh"> ({r.mark.skill}, {WORD[r.mark.kind]})</span>
+                <span className="vh">
+                  {' '}
+                  ({r.mark.skill}, {WORD[r.mark.kind]})
+                </span>
               </mark>
             ) : (
               r.text

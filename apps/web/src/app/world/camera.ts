@@ -1,4 +1,4 @@
-import { COLUMN_NAMES, COLUMN_TOP, H, ROW, ROW_NAMES, STOPS, W, type Place } from './world';
+import { COLUMN_NAMES, COLUMN_TOP, H, type Place, ROW, ROW_NAMES, STOPS, W } from './world';
 
 /**
  * The camera that sails along the row, and rises or dives at the Surface. Pure maths first, then a small
@@ -45,7 +45,8 @@ export function travelSeconds(dist: number): number {
 
 /** The place nearest the camera: off the row by more than half a screen is a place on the column, otherwise the nearest stop on the row. */
 export function nearest(x: number, y: number): Place {
-  if (Math.abs(y) > H / 2) return COLUMN_NAMES[clamp(Math.round((y - COLUMN_TOP) / H), 0, COLUMN_NAMES.length - 1)];
+  if (Math.abs(y) > H / 2)
+    return COLUMN_NAMES[clamp(Math.round((y - COLUMN_TOP) / H), 0, COLUMN_NAMES.length - 1)];
   return ROW_NAMES[clamp(Math.round(x / W), 0, ROW_NAMES.length - 1)];
 }
 
@@ -60,7 +61,13 @@ export function rubber(v: number, lo: number, hi: number): number {
  * Where a released drag settles: a little more than a quarter of a step, or a flick that would
  * carry it that far in a third of a second, is enough to go on to the next stop.
  */
-export function releaseTarget(pos: number, vel: number, startStop: number, stops: readonly number[], step: number): number {
+export function releaseTarget(
+  pos: number,
+  vel: number,
+  startStop: number,
+  stops: readonly number[],
+  step: number,
+): number {
   const pull = pos + vel * 0.32 - startStop;
   const target = Math.abs(pull) > step * 0.28 ? startStop + Math.sign(pull) * step : startStop;
   return clamp(target, Math.min(...stops), Math.max(...stops));
@@ -79,7 +86,7 @@ export function springStep(x: number, v: number, target: number, dt: number): { 
 export function fogAt(x: number, y: number): number {
   if (Math.abs(y) > 3) return 0;
   const d = Math.min(...ROW.map((r) => Math.abs(x - r)));
-  return Math.pow(clamp(d / (W * 0.42), 0, 1), 1.25);
+  return clamp(d / (W * 0.42), 0, 1) ** 1.25;
 }
 
 /** The dark that deepens halfway down the dive and lifts at the Shallows. */
@@ -101,7 +108,10 @@ export interface CamState {
 }
 
 type Leg = { axis: 'x' | 'y'; to: number; from: number; start: number; dur: number };
-type Motion = { kind: 'legs'; legs: Leg[]; done: () => void } | { kind: 'spring'; axis: 'x' | 'y'; v: number; target: number } | null;
+type Motion =
+  | { kind: 'legs'; legs: Leg[]; done: () => void }
+  | { kind: 'spring'; axis: 'x' | 'y'; v: number; target: number }
+  | null;
 
 export interface Clock {
   now: () => number;
@@ -127,7 +137,9 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
   let motion: Motion = null;
   let raf = 0;
 
-  const emit = () => listeners.forEach((f) => f(s));
+  const emit = () => {
+    for (const f of listeners) f(s);
+  };
   const set = (axis: 'x' | 'y', v: number) => {
     if (axis === 'x') {
       if (Math.abs(v - s.x) > 0.01) s.dir = v > s.x ? 1 : -1;

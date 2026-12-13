@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { AppBindings } from '../env';
-import { SCORE_ORDER } from '../scoring/run';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
+import { SCORE_ORDER } from '../scoring/run';
 
 interface FollowUpRow {
   jobId: string;
@@ -45,9 +45,11 @@ today.get('/today', async (c) => {
   ]);
 
   // Clearly-elsewhere locations are off the briefing (lib/visibility.ts), so the best five and the count follow it.
-  const open = ((waitingRows?.results ?? []) as Array<Record<string, unknown> & { location: string | null; source: string; triageStatus: string }>).filter(
-    (r) => !hiddenByLocation(r),
-  );
+  const open = (
+    (waitingRows?.results ?? []) as Array<
+      Record<string, unknown> & { location: string | null; source: string; triageStatus: string }
+    >
+  ).filter((r) => !hiddenByLocation(r));
   const openings = open.slice(0, 5).map(({ source: _s, triageStatus: _t, ...rest }) => rest);
 
   return c.json({
