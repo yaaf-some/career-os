@@ -55,74 +55,73 @@ async function getSource(db: D1Database, id: string) {
   return row ? toApi(row) : null;
 }
 
-export const sources = new Hono<AppBindings>();
-
-sources.get('/sources', async (c) => {
-  const { results } = await c.env.DB.prepare(
-    `${SOURCE_SELECT} ORDER BY s.company COLLATE NOCASE, s.id`,
-  ).all<SourceRow>();
-  // The filtered-posting audit arrives with discovery (phase 3); the field keeps the web contract.
-  return c.json({ sources: results.map(toApi), filtered_audit: [] });
-});
-
-/**
- * The collection policy per provider, read-only: whether each provider is switched on and what its
- * terms say. The owner changes these by hand (docs/runbooks/discovery.md), never from the app.
- */
-sources.get('/sources/policy', async (c) => {
-  const { results } = await c.env.DB.prepare(
-    "SELECT provider, enabled, terms_status FROM source_policy WHERE board = '' ORDER BY provider",
-  ).all<{ provider: string; enabled: number; terms_status: string }>();
-  return c.json({
-    policies: results.map((r) => ({
-      provider: r.provider,
-      enabled: r.enabled === 1,
-      terms_status: r.terms_status,
-    })),
-  });
-});
-
-sources.post('/sources', async (c) => {
-  const body = await parseBody(c, createSchema);
-  const url = parsePostingUrl(body.careers_url);
-  // Sources are fetched by the Worker later, so only https is accepted.
-  if (!url || url.protocol !== 'https:') {
-    throw new HttpError(400, 'careers_url must be an https link', 'INVALID_URL');
-  }
-  const db = c.env.DB;
-  const id = newId();
-  await db.batch([
-    db
-      .prepare('INSERT INTO sources (id, company, provider, careers_url, enabled) VALUES (?, ?, ?, ?, ?)')
-      .bind(id, body.company, body.provider, url.toString(), body.enabled ? 1 : 0),
-    auditStatement(db, c.get('user'), 'source.create', id, { provider: body.provider }),
-  ]);
-  return c.json(await getSource(db, id), 201);
-});
-
-sources.patch('/sources/:id', async (c) => {
-  const id = c.req.param('id');
-  const { enabled } = await parseBody(c, patchSchema);
-  const db = c.env.DB;
-  const update = await db
-    .prepare('UPDATE sources SET enabled = ? WHERE id = ?')
-    .bind(enabled ? 1 : 0, id)
-    .run();
-  if ((update.meta.changes ?? 0) === 0) throw new HttpError(404, 'source not found', 'NOT_FOUND');
-  await auditStatement(db, c.get('user'), enabled ? 'source.enable' : 'source.disable', id).run();
-  return c.json(await getSource(db, id));
-});
-
 const scanSchema = z.object({ source_id: z.string().min(1).max(64).optional() });
 
-// "Scan now" queues high-priority board scans through the discovery queue (ADR-025 5a).
-// The scans run on the next cron ticks, so this returns at once with the number queued.
-sources.post('/sources/scan', async (c) => {
-  const body = await parseBody(c, scanSchema);
-  const db = c.env.DB;
-  const scope = body.source_id === undefined ? 'all' : body.source_id;
-  const options = body.source_id === undefined ? {} : { sourceId: body.source_id };
-  const queued = await requestScan(db, options);
-  await auditStatement(db, c.get('user'), 'source.scan', body.source_id ?? null, { scope, queued }).run();
-  return c.json({ queued, status: 'queued' }, 202);
-});
+export const sources = new Hono<AppBindings>()
+  .get('/sources', async (c) => {
+    const { results } = await c.env.DB.prepare(
+      `${SOURCE_SELECT} ORDER BY s.company COLLATE NOCASE, s.id`,
+    ).all<SourceRow>();
+    // The filtered-posting audit arrives with discovery (phase 3); the field keeps the web contract.
+    return c.json({ sources: results.map(toApi), filtered_audit: [] });
+  })
+
+  /**
+   * The collection policy per provider, read-only: whether each provider is switched on and what its
+   * terms say. The owner changes these by hand (docs/runbooks/discovery.md), never from the app.
+   */
+  .get('/sources/policy', async (c) => {
+    const { results } = await c.env.DB.prepare(
+      "SELECT provider, enabled, terms_status FROM source_policy WHERE board = '' ORDER BY provider",
+    ).all<{ provider: string; enabled: number; terms_status: string }>();
+    return c.json({
+      policies: results.map((r) => ({
+        provider: r.provider,
+        enabled: r.enabled === 1,
+        terms_status: r.terms_status,
+      })),
+    });
+  })
+
+  .post('/sources', async (c) => {
+    const body = await parseBody(c, createSchema);
+    const url = parsePostingUrl(body.careers_url);
+    // Sources are fetched by the Worker later, so only https is accepted.
+    if (!url || url.protocol !== 'https:') {
+      throw new HttpError(400, 'careers_url must be an https link', 'INVALID_URL');
+    }
+    const db = c.env.DB;
+    const id = newId();
+    await db.batch([
+      db
+        .prepare('INSERT INTO sources (id, company, provider, careers_url, enabled) VALUES (?, ?, ?, ?, ?)')
+        .bind(id, body.company, body.provider, url.toString(), body.enabled ? 1 : 0),
+      auditStatement(db, c.get('user'), 'source.create', id, { provider: body.provider }),
+    ]);
+    return c.json(await getSource(db, id), 201);
+  })
+
+  .patch('/sources/:id', async (c) => {
+    const id = c.req.param('id');
+    const { enabled } = await parseBody(c, patchSchema);
+    const db = c.env.DB;
+    const update = await db
+      .prepare('UPDATE sources SET enabled = ? WHERE id = ?')
+      .bind(enabled ? 1 : 0, id)
+      .run();
+    if ((update.meta.changes ?? 0) === 0) throw new HttpError(404, 'source not found', 'NOT_FOUND');
+    await auditStatement(db, c.get('user'), enabled ? 'source.enable' : 'source.disable', id).run();
+    return c.json(await getSource(db, id));
+  })
+
+  // "Scan now" queues high-priority board scans through the discovery queue (ADR-025 5a).
+  // The scans run on the next cron ticks, so this returns at once with the number queued.
+  .post('/sources/scan', async (c) => {
+    const body = await parseBody(c, scanSchema);
+    const db = c.env.DB;
+    const scope = body.source_id === undefined ? 'all' : body.source_id;
+    const options = body.source_id === undefined ? {} : { sourceId: body.source_id };
+    const queued = await requestScan(db, options);
+    await auditStatement(db, c.get('user'), 'source.scan', body.source_id ?? null, { scope, queued }).run();
+    return c.json({ queued, status: 'queued' }, 202);
+  });

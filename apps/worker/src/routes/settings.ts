@@ -16,34 +16,32 @@ const isSettingKey = (key: string): key is SettingKey => Object.hasOwn(VALUE_SCH
 
 const bodySchema = z.object({ value: z.unknown() });
 
-export const settings = new Hono<AppBindings>();
-
-settings.get('/settings', async (c) => {
-  const { results } = await c.env.DB.prepare(
-    'SELECT key, value_json, updated_at FROM settings ORDER BY key',
-  ).all();
-  return c.json({ settings: results });
-});
-
-settings.put('/settings/:key', async (c) => {
-  const key = c.req.param('key');
-  if (!isSettingKey(key)) throw new HttpError(404, 'unknown setting', 'UNKNOWN_SETTING');
-  const { value } = await parseBody(c, bodySchema);
-  const parsed = VALUE_SCHEMAS[key].safeParse(value);
-  if (!parsed.success) {
-    throw new HttpError(400, `invalid value for ${key}`, 'INVALID_REQUEST');
-  }
-  const db = c.env.DB;
-  const updatedAt = nowIso();
-  const valueJson = JSON.stringify(parsed.data);
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
+export const settings = new Hono<AppBindings>()
+  .get('/settings', async (c) => {
+    const { results } = await c.env.DB.prepare(
+      'SELECT key, value_json, updated_at FROM settings ORDER BY key',
+    ).all();
+    return c.json({ settings: results });
+  })
+  .put('/settings/:key', async (c) => {
+    const key = c.req.param('key');
+    if (!isSettingKey(key)) throw new HttpError(404, 'unknown setting', 'UNKNOWN_SETTING');
+    const { value } = await parseBody(c, bodySchema);
+    const parsed = VALUE_SCHEMAS[key].safeParse(value);
+    if (!parsed.success) {
+      throw new HttpError(400, `invalid value for ${key}`, 'INVALID_REQUEST');
+    }
+    const db = c.env.DB;
+    const updatedAt = nowIso();
+    const valueJson = JSON.stringify(parsed.data);
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO settings (key, value_json, updated_at) VALUES (?, ?, ?)
          ON CONFLICT (key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`,
-      )
-      .bind(key, valueJson, updatedAt),
-    auditStatement(db, c.get('user'), 'setting.update', key),
-  ]);
-  return c.json({ key, value_json: valueJson, updated_at: updatedAt });
-});
+        )
+        .bind(key, valueJson, updatedAt),
+      auditStatement(db, c.get('user'), 'setting.update', key),
+    ]);
+    return c.json({ key, value_json: valueJson, updated_at: updatedAt });
+  });

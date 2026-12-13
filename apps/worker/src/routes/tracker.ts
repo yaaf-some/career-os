@@ -52,88 +52,86 @@ async function listEntries(db: D1Database) {
   };
 }
 
-export const tracker = new Hono<AppBindings>();
+export const tracker = new Hono<AppBindings>()
+  .get('/tracker', async (c) => c.json(await listEntries(c.env.DB)))
+  .patch('/tracker', async (c) => {
+    const body = await parseBody(c, patchSchema);
+    const db = c.env.DB;
+    const current = await db
+      .prepare('SELECT id, stage, applied_at FROM applications WHERE job_id = ?')
+      .bind(body.jobId)
+      .first<{ id: string; stage: string; applied_at: string | null }>();
+    if (!current) throw new HttpError(404, 'no application for this job; shortlist it first', 'NOT_FOUND');
 
-tracker.get('/tracker', async (c) => c.json(await listEntries(c.env.DB)));
-
-tracker.patch('/tracker', async (c) => {
-  const body = await parseBody(c, patchSchema);
-  const db = c.env.DB;
-  const current = await db
-    .prepare('SELECT id, stage, applied_at FROM applications WHERE job_id = ?')
-    .bind(body.jobId)
-    .first<{ id: string; stage: string; applied_at: string | null }>();
-  if (!current) throw new HttpError(404, 'no application for this job; shortlist it first', 'NOT_FOUND');
-
-  const sets: string[] = [];
-  const values: unknown[] = [];
-  if (body.stage !== undefined) {
-    sets.push('stage = ?');
-    values.push(body.stage);
-    if (body.stage === 'applied' && current.applied_at === null) {
-      sets.push('applied_at = ?');
+    const sets: string[] = [];
+    const values: unknown[] = [];
+    if (body.stage !== undefined) {
+      sets.push('stage = ?');
+      values.push(body.stage);
+      if (body.stage === 'applied' && current.applied_at === null) {
+        sets.push('applied_at = ?');
+        values.push(nowIso());
+      }
+      // Shortlisted means decided but not sent, so moving back to it (undoing a send) clears the
+      // sent time; a later restore can then remove the untouched application as it should.
+      if (body.stage === 'shortlisted') sets.push('applied_at = NULL');
+    }
+    if (body.nextFollowUpAt !== undefined) {
+      sets.push('next_followup_at = ?');
+      values.push(body.nextFollowUpAt);
+    }
+    if (body.notes !== undefined) {
+      sets.push('notes = ?');
+      values.push(body.notes);
+    }
+    if (sets.length > 0) {
+      sets.push('updated_at = ?');
       values.push(nowIso());
-    }
-    // Shortlisted means decided but not sent, so moving back to it (undoing a send) clears the
-    // sent time; a later restore can then remove the untouched application as it should.
-    if (body.stage === 'shortlisted') sets.push('applied_at = NULL');
-  }
-  if (body.nextFollowUpAt !== undefined) {
-    sets.push('next_followup_at = ?');
-    values.push(body.nextFollowUpAt);
-  }
-  if (body.notes !== undefined) {
-    sets.push('notes = ?');
-    values.push(body.notes);
-  }
-  if (sets.length > 0) {
-    sets.push('updated_at = ?');
-    values.push(nowIso());
-    const statements = [
-      db.prepare(`UPDATE applications SET ${sets.join(', ')} WHERE id = ?`).bind(...values, current.id),
-      auditStatement(db, c.get('user'), 'application.update', body.jobId, {
-        fields: Object.keys(body).filter((k) => k !== 'jobId'),
-      }),
-    ];
-    if (body.stage !== undefined && body.stage !== current.stage) {
-      statements.push(
-        db
-          .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
-          .bind(newId(), body.jobId, 'stage', current.stage, body.stage),
-      );
-    }
-    // Marking sent (ADR-026 decision 10): an approved cover note is re-checked against D1 first,
-    // and refused (409) if a cited fact changed. On success it is frozen in the same batch.
-    if (body.stage === 'applied' && current.stage !== 'applied') {
-      const draft = await store.currentDraft(db, body.jobId);
-      if (draft?.status === 'approved') {
-        const checked = await store.recheckDraft(db, draft);
-        if (!checked.ok) throw store.recheckError(checked.failure);
+      const statements = [
+        db.prepare(`UPDATE applications SET ${sets.join(', ')} WHERE id = ?`).bind(...values, current.id),
+        auditStatement(db, c.get('user'), 'application.update', body.jobId, {
+          fields: Object.keys(body).filter((k) => k !== 'jobId'),
+        }),
+      ];
+      if (body.stage !== undefined && body.stage !== current.stage) {
         statements.push(
           db
-            .prepare(
-              "UPDATE tailor_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'",
-            )
-            .bind(nowIso(), draft.id),
-          auditStatement(db, c.get('user'), 'tailor.freeze', body.jobId, { draftId: draft.id }),
+            .prepare('INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, ?, ?, ?)')
+            .bind(newId(), body.jobId, 'stage', current.stage, body.stage),
         );
       }
-      // The tailored CV (ADR-027) follows the same rule; its refusal names the document.
-      const cv = await cvStore.currentCv(db, body.jobId);
-      if (cv?.status === 'approved') {
-        const checked = await cvStore.recheckCv(db, cv);
-        if (!checked.ok) throw store.recheckError(checked.failure, 'cv');
-        statements.push(
-          db
-            .prepare(
-              "UPDATE tailor_cv_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'",
-            )
-            .bind(nowIso(), cv.id),
-          auditStatement(db, c.get('user'), 'tailor.cv_freeze', body.jobId, { cvId: cv.id }),
-        );
+      // Marking sent (ADR-026 decision 10): an approved cover note is re-checked against D1 first,
+      // and refused (409) if a cited fact changed. On success it is frozen in the same batch.
+      if (body.stage === 'applied' && current.stage !== 'applied') {
+        const draft = await store.currentDraft(db, body.jobId);
+        if (draft?.status === 'approved') {
+          const checked = await store.recheckDraft(db, draft);
+          if (!checked.ok) throw store.recheckError(checked.failure);
+          statements.push(
+            db
+              .prepare(
+                "UPDATE tailor_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'",
+              )
+              .bind(nowIso(), draft.id),
+            auditStatement(db, c.get('user'), 'tailor.freeze', body.jobId, { draftId: draft.id }),
+          );
+        }
+        // The tailored CV (ADR-027) follows the same rule; its refusal names the document.
+        const cv = await cvStore.currentCv(db, body.jobId);
+        if (cv?.status === 'approved') {
+          const checked = await cvStore.recheckCv(db, cv);
+          if (!checked.ok) throw store.recheckError(checked.failure, 'cv');
+          statements.push(
+            db
+              .prepare(
+                "UPDATE tailor_cv_drafts SET status = 'frozen', frozen_at = ? WHERE id = ? AND status = 'approved'",
+              )
+              .bind(nowIso(), cv.id),
+            auditStatement(db, c.get('user'), 'tailor.cv_freeze', body.jobId, { cvId: cv.id }),
+          );
+        }
       }
+      await db.batch(statements);
     }
-    await db.batch(statements);
-  }
-  return c.json(await listEntries(db));
-});
+    return c.json(await listEntries(db));
+  });
