@@ -95,8 +95,8 @@ export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
                 width={44 + (k % 2) * 14}
                 height={18}
                 rx={4}
-                className="f-paper lp"
-                style={lp('w-mist', 34 + k * 5, {}, k * 5.5, true)}
+                className="f-paper lp w-leaf"
+                style={lp('w-mist', 34 + k * 5, { '--rest': `${110 + k * 50}px` }, k * 5.5, true)}
               />
             ))}
         <FogBand id={id} y={700} rx={300} op={0.6} drift={-24} dur={42} ry={26} />

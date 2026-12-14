@@ -436,6 +436,26 @@ test.describe('The sea', () => {
     });
   }
 
+  test('in the Sky, with nothing moving, no page of mist sits cut off at the edge of the screen', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('.w-place')).toHaveText('Sky');
+    const leaves = await page.evaluate(() =>
+      [...document.querySelectorAll('[data-place="sky"] .w-leaf')].map((el) => {
+        const b = el.getBoundingClientRect();
+        return { left: b.left, right: b.right, width: innerWidth };
+      }),
+    );
+    expect(leaves.length).toBeGreaterThan(0);
+    for (const l of leaves) {
+      expect(l.left).toBeGreaterThanOrEqual(0);
+      expect(l.right).toBeLessThanOrEqual(l.width);
+    }
+  });
+
   test('installed iOS PWA viewport (393x852) fills the screen cleanly and passes axe', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto('/');
