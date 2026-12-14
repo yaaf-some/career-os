@@ -55,10 +55,10 @@
 
 .app .world {
   /* The palette (sky, sea, paper, wood, glow...) is not here: light.ts sets it inline from the sun. */
-  /* The world's one lettering: the system serif (New York on iOS), so it costs no bytes. */
-  --w-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
-  /* Inked by hand on the object: a handwriting face every iPhone has, no download. */
-  --w-hand: "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive;
+  /* The world's one lettering: IM Fell English (self-hosted), then the old-style serifs every iPhone has. */
+  --w-serif: "IM Fell English", "Iowan Old Style", Palatino, ui-serif, Georgia, serif;
+  /* Inked on the object: the same old face, so a hand-written page and a printed one read as one book. */
+  --w-hand: "IM Fell English", "Iowan Old Style", Palatino, Georgia, serif;
   /* Fixed across the lights. */
   --w-signtext: #1f180b; --w-signsoft: #4a3a1c; --w-signstatus: #66573a; --w-cork: #8a6a3f;
   --w-moon: #ece3c7; --w-sun: #fbf4e1; --w-chart: #efe4c9; --w-chartcorner: #d9caa7; --w-pencil: #7a6c52;
