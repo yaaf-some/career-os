@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
-import { hintDone, hintSeen } from './hints';
+import { GhostFinger } from './Ghost';
+import { useHints } from './hints';
 import { fitWords, noteFacts } from './scene';
 
 /** How far (px) a note is pushed or pulled before it is kept or let go, or swiped aside to hang back. */
@@ -66,7 +67,13 @@ function NoteDialog({
   const titleId = useId();
   const [leaving, setLeaving] = useState<'up' | 'down' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [hint] = useState(() => !hintSeen('note'));
+  // The first note shows its gesture once, ever: a ghost finger, or two small arrows with Reduce Motion.
+  const hints = useHints();
+  const [ghosted, setGhosted] = useState(false);
+  const [still] = useState(
+    () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
+  const hint = hints.ready && hints.show('note') && !ghosted;
 
   useEffect(() => {
     const el = dialog.current;
@@ -81,7 +88,7 @@ function NoteDialog({
     mutationFn: (action: 'shortlist' | 'skip') => api.triage(job.id, action),
     onMutate: () => setError(null),
     onSuccess: (_d, action) => {
-      hintDone('note');
+      hints.done('note');
       onDecided(job, action === 'shortlist' ? 'hold' : 'back');
       for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
     },
@@ -103,7 +110,7 @@ function NoteDialog({
   };
   const hangBack = () => {
     if (decide.isPending) return;
-    hintDone('note');
+    hints.done('note');
     onClose();
   };
 
@@ -149,7 +156,16 @@ function NoteDialog({
         if (e.target === e.currentTarget) hangBack();
       }}
     >
-      {hint && (
+      {hint && !still && (
+        <GhostFinger
+          gesture="note"
+          onDone={() => {
+            setGhosted(true);
+            hints.done('note');
+          }}
+        />
+      )}
+      {hint && still && (
         <>
           <p className="w-note-way up" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">

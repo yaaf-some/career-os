@@ -8,6 +8,11 @@ import { HttpError, nowIso, parseBody } from '../lib/http';
 const VALUE_SCHEMAS = {
   home_location_area: z.string().trim().min(1).max(200),
   travel_mode: z.enum(['drive', 'transit']),
+  /** The one-time hints already shown (a short slug each), so a new device never repeats one. */
+  hints_shown: z
+    .array(z.string().regex(/^[a-z0-9-]{1,32}$/))
+    .max(16)
+    .transform((names) => [...new Set(names)]),
 } as const;
 
 type SettingKey = keyof typeof VALUE_SCHEMAS;

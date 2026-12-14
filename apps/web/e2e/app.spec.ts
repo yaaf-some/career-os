@@ -153,6 +153,19 @@ test.describe('The sea', () => {
     await expect(page.locator('.w-place')).toHaveText('Port');
   });
 
+  /** Goes to a place by the plain list of places (the way the keyboard and VoiceOver do). */
+  async function goTo(page: import('@playwright/test').Page, name: string) {
+    const button = page
+      .getByRole('navigation', { name: 'Places' })
+      .getByRole('button', { name: new RegExp(`^${name}`) });
+    // A sheet that has just closed can still hold the page inert for a beat: wait until focus lands.
+    await expect(async () => {
+      await button.focus();
+      await expect(button).toBeFocused({ timeout: 500 });
+    }).toPass();
+    await page.keyboard.press('Enter');
+  }
+
   /** Sails to the Port by key. */
   async function toPort(page: import('@playwright/test').Page) {
     await page.goto('/');
@@ -164,6 +177,119 @@ test.describe('The sea', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(place).toHaveText('Port');
   }
+
+  test('no signboards: the places are a plain list for the keyboard and VoiceOver', async ({ page }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await expect(page.locator('.w-board')).toHaveCount(0);
+    const list = page.getByRole('navigation', { name: 'Places' });
+    // All nine, in the chart's order, the current one marked.
+    await expect(list.getByRole('button')).toHaveText([
+      /^Sky/,
+      /^Port/,
+      /^Shore/,
+      /^Surface, you are here/,
+      /^Out at sea/,
+      /^Horizon/,
+      /^Shallows/,
+      /^Deep/,
+      /^Seabed/,
+    ]);
+    await expect(list.getByRole('button', { name: /^Surface/ })).toHaveAttribute('aria-current', 'location');
+    // It also says where something waits, in words.
+    await expect(
+      list.getByRole('button', { name: /^Shallows.*posting waits just under your line/ }),
+    ).toHaveCount(1);
+    await goTo(page, 'Seabed');
+    await expect(place).toHaveText('Seabed');
+    await goTo(page, 'Port');
+    await expect(place).toHaveText('Port');
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('living cues drift toward where something waits, and stand quiet where nothing does', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    // The posting just under the line: the lantern line hangs down toward the Shallows.
+    await expect(
+      page.locator('.w-cue[data-kind="lantern"][data-dir="down"][data-to="shallows"]'),
+    ).toHaveCount(1);
+    // Jobs wait on the line, so from the Shore a gull drifts toward the Surface, and from the Sky too.
+    await page.keyboard.press('ArrowLeft');
+    await expect(place).toHaveText('Shore');
+    await expect(page.locator('.w-cue[data-kind="gull"][data-dir="right"][data-to="surface"]')).toHaveCount(
+      1,
+    );
+    await expect(page.locator('.w-cue[data-dir="left"]')).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowUp');
+    await expect(place).toHaveText('Sky');
+    await expect(page.locator('.w-cue[data-kind="gull"][data-dir="down"][data-to="surface"]')).toHaveCount(1);
+    // Cues are scenery: hidden from assistive tech and never a target.
+    for (const cue of await page.locator('.w-cue').all()) {
+      await expect(cue).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('with Reduce Motion nothing is traced: no ghost finger, and the note keeps two still arrows', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    await page.waitForTimeout(800);
+    await expect(page.locator('.w-ghost')).toHaveCount(0);
+    // Cues stand still, but they are there.
+    await expect(page.locator('.w-cue[data-kind="lantern"]')).toHaveCount(1);
+    expect(
+      await page
+        .locator('.w-cue')
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName),
+    ).toBe('none');
+    await page.locator('.w-float-card').first().click();
+    await expect(page.locator('.w-note')).toBeVisible();
+    await expect(page.locator('.w-note-way')).toHaveCount(2);
+    await expect(page.locator('.w-ghost')).toHaveCount(0);
+  });
+
+  test.describe('with motion', () => {
+    test.use({ reducedMotion: 'no-preference' });
+
+    test('a ghost finger traces the swipe once, and never again', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      const ghost = page.locator('.w-ghost[data-gesture="swipe"]');
+      await expect(ghost).toHaveCount(1);
+      expect(await ghost.getAttribute('aria-hidden')).toBe('true');
+      // It plays through and goes.
+      await expect(ghost).toHaveCount(0, { timeout: 12_000 });
+      await page.reload();
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      await page.waitForTimeout(1200);
+      await expect(page.locator('.w-ghost')).toHaveCount(0);
+    });
+
+    test('a ghost finger shows the push and pull on the first wet note only', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      await page.locator('.w-float-card').first().press('Enter');
+      await expect(page.locator('.w-note')).toBeVisible();
+      await expect(page.locator('.w-ghost[data-gesture="note"]')).toHaveCount(1);
+      await page.getByRole('button', { name: 'Hang it back' }).press('Enter');
+      await expect(page.locator('.w-note')).toHaveCount(0);
+      // Hanging it back counts as having seen it: the next note shows no finger.
+      await page.locator('.w-float-card').first().press('Enter');
+      await expect(page.locator('.w-note')).toBeVisible();
+      await expect(page.locator('.w-ghost')).toHaveCount(0);
+    });
+  });
 
   test('every building is reachable by keyboard and opens an inked page that Escape closes', async ({
     page,
@@ -376,10 +502,7 @@ test.describe('The sea', () => {
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
-    await page
-      .locator('.w-board')
-      .filter({ hasText: /^Surface$/ })
-      .click();
+    await goTo(page, 'Surface');
     await expect(place).toHaveText('Surface');
   });
 
@@ -453,10 +576,7 @@ test.describe('The sea', () => {
     await weight.click();
     await expect(weight).toHaveAttribute('aria-expanded', 'false');
     await expect(page.locator('.w-lift')).toHaveCount(0);
-    await page
-      .locator('.w-board')
-      .filter({ hasText: /^Shallows$/ })
-      .click();
+    await goTo(page, 'Shallows');
     await expect(place).toHaveText('Shallows');
   });
 
@@ -488,10 +608,7 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
     await sheet.getByRole('button', { name: 'Leave it', exact: true }).click();
     await expect(sheet).toBeHidden();
-    await page
-      .locator('.w-board')
-      .filter({ hasText: /^Deep$/ })
-      .click();
+    await goTo(page, 'Deep');
     await expect(place).toHaveText('Deep');
   });
 

@@ -176,6 +176,98 @@ export function visiblePlaces(here: Place, target?: Place | null): Set<Place> {
   return visible;
 }
 
+/** What the world already knows is waiting, counted from the data it loaded. */
+export interface WaitingData {
+  /** A reply bottle has washed up on the Shore and was not opened yet. */
+  reply: boolean;
+  /** Follow-ups due out at sea. */
+  due: number;
+  /** Postings floating on your line. */
+  fresh: number;
+  /** Bottles quiet for four weeks at the Horizon. */
+  edge: number;
+  /** Postings just under your line, in the Shallows. */
+  under: number;
+}
+
+/** Every place that has something waiting, with the reason in plain words (also read aloud in the place list). */
+export function waitingPlaces(d: WaitingData): Partial<Record<Place, string>> {
+  const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+  const waiting: Partial<Record<Place, string>> = {};
+  if (d.reply) waiting.shore = 'a reply is waiting';
+  if (d.fresh > 0)
+    waiting.surface = many(d.fresh, 'posting waits on your line', 'postings wait on your line');
+  if (d.due > 0) waiting.sea = many(d.due, 'follow-up is due', 'follow-ups are due');
+  if (d.edge > 0) waiting.horizon = many(d.edge, 'bottle has gone quiet', 'bottles have gone quiet');
+  if (d.under > 0)
+    waiting.shallows = many(
+      d.under,
+      'posting waits just under your line',
+      'postings wait just under your line',
+    );
+  return waiting;
+}
+
+/** The next place on the way from one place to another: along the row or the column, else back to the Surface first. */
+export function stepToward(from: Place, to: Place): Place {
+  if (from === to) return from;
+  const i = ROW_NAMES.indexOf(from);
+  const j = ROW_NAMES.indexOf(to);
+  if (i >= 0 && j >= 0) return ROW_NAMES[i + Math.sign(j - i)];
+  const a = COLUMN_NAMES.indexOf(from);
+  const b = COLUMN_NAMES.indexOf(to);
+  if (a >= 0 && b >= 0) return COLUMN_NAMES[a + Math.sign(b - a)];
+  return stepToward(from, 'surface');
+}
+
+/** How many places away one place is, going the way the boat goes. */
+export function routeLength(from: Place, to: Place): number {
+  let at = from;
+  let n = 0;
+  while (at !== to && n < 9) {
+    at = stepToward(at, to);
+    n++;
+  }
+  return n;
+}
+
+export type CueDir = 'left' | 'right' | 'up' | 'down';
+export type CueKind = 'gull' | 'flotsam' | 'lantern';
+/** A living cue: a creature or thing in the water that points the way to where something waits. */
+export interface Cue {
+  kind: CueKind;
+  to: Place;
+  dir: CueDir;
+}
+
+/** What points the way to each place: a gull to the Shore, the Surface and Out at sea, flotsam on the current to the Horizon, the lantern line down to the Shallows. */
+const CUE_KIND: Partial<Record<Place, CueKind>> = {
+  shore: 'gull',
+  surface: 'gull',
+  sea: 'gull',
+  horizon: 'flotsam',
+  shallows: 'lantern',
+};
+
+/**
+ * The cues to show in a place: one for each way you could go to reach something that waits, the
+ * nearest first. Two things waiting the same way are one cue, so no direction shows twice.
+ */
+export function cuesFrom(here: Place, waiting: Partial<Record<Place, string>>): Cue[] {
+  const targets = (Object.keys(waiting) as Place[])
+    .filter((p) => p !== here && CUE_KIND[p])
+    .sort((a, b) => routeLength(here, a) - routeLength(here, b));
+  const cues: Cue[] = [];
+  for (const to of targets) {
+    const next = STOPS[stepToward(here, to)];
+    const now = STOPS[here];
+    const dir: CueDir = next.x > now.x ? 'right' : next.x < now.x ? 'left' : next.y > now.y ? 'down' : 'up';
+    const kind = CUE_KIND[to];
+    if (kind && !cues.some((c) => c.dir === dir)) cues.push({ kind, to, dir });
+  }
+  return cues;
+}
+
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';
 
 const THEME_COLORS: Record<Time, { sky: string; deep: string; abyss: string }> = {

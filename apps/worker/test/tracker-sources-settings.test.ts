@@ -188,6 +188,33 @@ describe('settings', () => {
     ]);
   });
 
+  it('keeps the hints already shown as one short list, without repeats, and reads it back', async () => {
+    const c = await makeClient();
+    const put = await c.put('/api/settings/hints_shown', { value: ['swipe', 'note', 'swipe'] });
+    expect(put.status).toBe(200);
+    const { json } = await c.get('/api/settings');
+    expect(json.settings).toEqual([
+      expect.objectContaining({ key: 'hints_shown', value_json: '["swipe","note"]' }),
+    ]);
+    // Saving again replaces the whole list.
+    await c.put('/api/settings/hints_shown', { value: ['note'] });
+    expect((await c.get('/api/settings')).json.settings[0].value_json).toBe('["note"]');
+  });
+
+  it('refuses a hints list that is not short slugs', async () => {
+    const c = await makeClient();
+    for (const value of [
+      'swipe',
+      [1],
+      ['Has Spaces'],
+      ['x'.repeat(33)],
+      Array.from({ length: 17 }, (_, i) => `h${i}`),
+    ]) {
+      expect((await c.put('/api/settings/hints_shown', { value })).status).toBe(400);
+    }
+    expect((await c.get('/api/settings')).json.settings).toEqual([]);
+  });
+
   it('rejects unknown keys and invalid values', async () => {
     const c = await makeClient();
     expect((await c.put('/api/settings/anything_else', { value: 'x' })).status).toBe(404);
