@@ -319,7 +319,9 @@ test.describe('The sea', () => {
         page.evaluate(() => {
           const bands = Array.from(document.querySelectorAll<HTMLElement>('.w-sea-band'));
           return bands.map((band) => {
-            const drift = band.getAnimations().find((a) => (a as CSSAnimation).animationName === 'w-sea-drift');
+            const drift = band
+              .getAnimations()
+              .find((a) => (a as CSSAnimation).animationName === 'w-sea-drift');
             const timing = drift?.effect?.getComputedTiming();
             if (drift && typeof timing?.duration === 'number') drift.currentTime = 0.99 * timing.duration;
             const r = band.getBoundingClientRect();
