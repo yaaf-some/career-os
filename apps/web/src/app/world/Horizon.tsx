@@ -139,6 +139,22 @@ export function Horizon({ fit, edge }: HorizonProps) {
         <FogBand id={id} y={HZ - 30} rx={260} op={0.3} drift={-18} dur={48} ry={14} />
         <rect x={box.x0} y={HZ} width={box.fullW} height={bottomY - HZ} fill={url('water')} />
         <rect x={box.x0} y={HZ - 1} width={box.fullW} height={2} className="f-skylow" opacity={0.6} />
+        {/* The light's path on the water, under whichever body the canvas shows: where it sits, how
+            strong and what colour are `--w-path-*`, set from `lightPath` when the look changes. */}
+        <g className="w-path">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
+            <rect
+              key={k}
+              x={195 - (14 + k * 7) / 2 + (k % 2 ? 6 : -6)}
+              y={HZ + 8 + k * 14}
+              width={14 + k * 7}
+              height={1.8}
+              rx={0.9}
+              className="f-path lp"
+              style={lp('w-fade', 2.4 + (k % 3), { '--o0': 0.1, '--o1': 0.5 }, k * 0.3)}
+            />
+          ))}
+        </g>
         {/* A bell buoy marks the edge. */}
         <g
           className="lp"

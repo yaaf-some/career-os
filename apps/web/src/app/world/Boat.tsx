@@ -32,7 +32,10 @@ export function Boat({ id, hold }: { id: string; hold: number }) {
         <circle cx={150} cy={364} r={4} className="f-paper s-ink" strokeWidth={1} />
       </g>
       <Cat x={36} y={366} />
-      <Lantern id={id} x={76} y={302} r={36} />
+      {/* The one-shot swing on landing (World.tsx) turns this group about the lantern's hook. */}
+      <g className="w-lantern" style={{ transformOrigin: '76px 298px' }}>
+        <Lantern id={id} x={76} y={302} r={36} />
+      </g>
       {hold > 0 && (
         <g>
           <rect x={92} y={358} width={40} height={11} rx={2} className="f-paper" />

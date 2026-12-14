@@ -39,6 +39,8 @@ import {
   clamp,
   createCamera,
   diveTint,
+  LANTERN_SWING,
+  LANTERN_SWING_MS,
   lampLight,
   lampScreenY,
   mistAt,
@@ -46,6 +48,7 @@ import {
   releaseTarget,
   rubber,
 } from './camera';
+import { rgba } from './colour';
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
 import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
@@ -100,7 +103,7 @@ import {
   type Weight,
   weightsOf,
 } from './scene';
-import { moonPhase, SUN_FOR } from './skyMath';
+import { lightPath, moonPhase, SUN_FOR } from './skyMath';
 import { createSkyPainter, type SkyLook, type SkyPainter } from './skyPaint';
 import './world.css';
 
@@ -127,6 +130,16 @@ const readBottle = () => {
 const SLOP = 8;
 const HINT_MS = 9000;
 const DECK_MS = 520;
+
+/** One decaying swing of the boat's lantern, the way the boat was going; none under reduced motion. */
+function swingLantern(boat: SVGGElement | null, dir: number, reduce: boolean) {
+  const el = boat?.querySelector<SVGGElement>('.w-lantern');
+  if (!el || reduce || typeof el.animate !== 'function') return;
+  el.animate(
+    LANTERN_SWING.map((k) => ({ offset: k.offset, rotate: `${k.deg * (dir < 0 ? -1 : 1)}deg` })),
+    { duration: LANTERN_SWING_MS, easing: 'ease-in-out' },
+  );
+}
 
 function useReducedMotion() {
   const q = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -358,7 +371,11 @@ export default function World() {
   const timeRef = useRef(time);
   timeRef.current = time;
   const parsRef = useRef<{ g: SVGGElement; k: number; px: number; panel: HTMLElement | null }[]>([]);
-  const skyCanvas = useRef<HTMLCanvasElement>(null);
+  const heave = useRef<HTMLDivElement>(null);
+  const movingRef = useRef(false);
+  const skyBox = useRef<HTMLDivElement>(null);
+  const skyGrad = useRef<HTMLCanvasElement>(null);
+  const skyFar = useRef<HTMLCanvasElement>(null);
   const skyRef = useRef<SkyPainter | null>(null);
 
   const layerX = useMotionValue(-(STOPS.surface.x / W) * fit.stageW);
@@ -434,7 +451,12 @@ export default function World() {
       }
       if (dot.current)
         dot.current.style.transform = `translate3d(${8 + (s.x / W) * 11}px, ${19 + (s.y / H) * 11}px, 0)`;
-      if (s.target !== null || drag.current?.axis) {
+      const moving = s.target !== null || !!drag.current?.axis;
+      if (moving !== movingRef.current) {
+        movingRef.current = moving;
+        heave.current?.toggleAttribute('data-moving', moving);
+      }
+      if (moving) {
         settledRef.current = false;
         return;
       }
@@ -444,6 +466,7 @@ export default function World() {
       // Landed: now, and only now, the place changes, far panels rest, and deferred work runs.
       settledRef.current = true;
       paintIdle(visiblePlaces(n), true);
+      if (n !== hereRef.current) swingLantern(boat.current, s.dir, reduceRef.current);
       hereRef.current = n;
       setHere(n);
       const waiting = afterGlide.current;
@@ -455,7 +478,8 @@ export default function World() {
 
   // The sky painter comes first, so the subscribe below finds it. (No 2D canvas: no painter, no sky.)
   useLayoutEffect(() => {
-    const painter = skyCanvas.current ? createSkyPainter(skyCanvas.current) : null;
+    const [box, gradient, far] = [skyBox.current, skyGrad.current, skyFar.current];
+    const painter = box && gradient && far ? createSkyPainter({ box, gradient, far }) : null;
     skyRef.current = painter;
     return () => {
       painter?.dispose();
@@ -466,6 +490,12 @@ export default function World() {
   // A new light (the sun moved on, a light was chosen) eases the canvas as the tokens ease.
   useLayoutEffect(() => {
     skyRef.current?.look(skyLook, reduceRef.current);
+    // The light's path on the Horizon's water follows the body the canvas shows (the tokens ease it).
+    const path = lightPath(skyLook.sun);
+    const style = root.current?.style;
+    style?.setProperty('--w-path-x', `${path.x - 195}px`);
+    style?.setProperty('--w-path-o', String(Math.round(path.strength * 100) / 100));
+    style?.setProperty('--w-path', rgba(path.colour));
   }, [skyLook]);
 
   useLayoutEffect(() => {
@@ -743,119 +773,129 @@ export default function World() {
       >
         <div className="w-stage" style={stageStyle}>
           <div className="w-backdrop" aria-hidden="true" />
-          <div className="w-sky" aria-hidden="true">
-            <canvas ref={skyCanvas} />
+          <div className="w-sky" aria-hidden="true" ref={skyBox}>
+            <canvas className="w-sky-grad" ref={skyGrad} />
+            <canvas className="w-sky-far" ref={skyFar} />
           </div>
-          <m.div className="w-layer" style={{ x: layerX, y: layerY }}>
-            <section
-              className="w-panel"
-              style={panelAt('port')}
-              data-place="port"
-              inert={here !== 'port'}
-              aria-label="Port"
-            >
-              <PortM
-                fit={fit}
-                status={status}
-                ice={ice}
-                sail={(cvTemplates.data?.templates.length ?? 0) > 0}
-                sweep={sweep}
-                onStation={onStation}
-              />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('shore')}
-              data-place="shore"
-              inert={here !== 'shore'}
-              aria-label="Shore"
-            >
-              <ShoreM
-                fit={fit}
-                counts={counts}
-                furthest={furthest(counts)}
-                bottle={bottle !== null && !bottleRead}
-                bottleLabel={bottle ? `A bottle from ${bottle.company}` : ''}
-                onBottle={onBottle}
-              />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('surface')}
-              data-place="surface"
-              inert={here !== 'surface'}
-              aria-label="Surface"
-            >
-              <SurfaceM fit={fit} floats={line.floats} below={line.below} fates={fates} onFloat={onFloat} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('sea')}
-              data-place="sea"
-              inert={here !== 'sea'}
-              aria-label="Out at sea"
-            >
-              <SeaM fit={fit} bottles={sea.bottles} total={sea.total} nudge={sea.nudge} onBottle={onDrift} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('horizon')}
-              data-place="horizon"
-              inert={here !== 'horizon'}
-              aria-label="Horizon"
-            >
-              <HorizonM fit={fit} edge={edge.edge} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('sky')}
-              data-place="sky"
-              inert={here !== 'sky'}
-              aria-label="Sky"
-            >
-              <SkyM fit={fit} tide={tide} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('shallows')}
-              data-place="shallows"
-              inert={here !== 'shallows'}
-              aria-label="Shallows"
-            >
-              <ShallowsM fit={fit} near={shallow.near} total={shallow.total} onStone={onStone} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('deep')}
-              data-place="deep"
-              inert={here !== 'deep'}
-              aria-label="Deep"
-            >
-              <DeepM
-                fit={fit}
-                weights={weights}
-                total={deep.total}
-                reading={deepReading}
-                onWeight={onWeight}
-              />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('seabed')}
-              data-place="seabed"
-              inert={here !== 'seabed'}
-              aria-label="Seabed"
-            >
-              <SeabedM fit={fit} shown={bed.shown} total={bed.total} onSunk={onSunk} />
-            </section>
-          </m.div>
+          {/* The places and the boat rise and fall a little together, like a boat at anchor; it holds still while the camera moves. */}
+          <div className="w-heave" ref={heave}>
+            <m.div className="w-layer" style={{ x: layerX, y: layerY }}>
+              <section
+                className="w-panel"
+                style={panelAt('port')}
+                data-place="port"
+                inert={here !== 'port'}
+                aria-label="Port"
+              >
+                <PortM
+                  fit={fit}
+                  status={status}
+                  ice={ice}
+                  sail={(cvTemplates.data?.templates.length ?? 0) > 0}
+                  sweep={sweep}
+                  onStation={onStation}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('shore')}
+                data-place="shore"
+                inert={here !== 'shore'}
+                aria-label="Shore"
+              >
+                <ShoreM
+                  fit={fit}
+                  counts={counts}
+                  furthest={furthest(counts)}
+                  bottle={bottle !== null && !bottleRead}
+                  bottleLabel={bottle ? `A bottle from ${bottle.company}` : ''}
+                  onBottle={onBottle}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('surface')}
+                data-place="surface"
+                inert={here !== 'surface'}
+                aria-label="Surface"
+              >
+                <SurfaceM fit={fit} floats={line.floats} below={line.below} fates={fates} onFloat={onFloat} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('sea')}
+                data-place="sea"
+                inert={here !== 'sea'}
+                aria-label="Out at sea"
+              >
+                <SeaM
+                  fit={fit}
+                  bottles={sea.bottles}
+                  total={sea.total}
+                  nudge={sea.nudge}
+                  onBottle={onDrift}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('horizon')}
+                data-place="horizon"
+                inert={here !== 'horizon'}
+                aria-label="Horizon"
+              >
+                <HorizonM fit={fit} edge={edge.edge} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('sky')}
+                data-place="sky"
+                inert={here !== 'sky'}
+                aria-label="Sky"
+              >
+                <SkyM fit={fit} tide={tide} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('shallows')}
+                data-place="shallows"
+                inert={here !== 'shallows'}
+                aria-label="Shallows"
+              >
+                <ShallowsM fit={fit} near={shallow.near} total={shallow.total} onStone={onStone} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('deep')}
+                data-place="deep"
+                inert={here !== 'deep'}
+                aria-label="Deep"
+              >
+                <DeepM
+                  fit={fit}
+                  weights={weights}
+                  total={deep.total}
+                  reading={deepReading}
+                  onWeight={onWeight}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('seabed')}
+                data-place="seabed"
+                inert={here !== 'seabed'}
+                aria-label="Seabed"
+              >
+                <SeabedM fit={fit} shown={bed.shown} total={bed.total} onSunk={onSunk} />
+              </section>
+            </m.div>
 
-          <svg className="w-boat" viewBox={box.viewBox} aria-hidden="true">
-            <Defs id={boatIds.id} />
-            <g ref={boat} style={{ transformOrigin: '96px 384px' }}>
-              <Boat id={boatIds.id} hold={hold} />
-            </g>
-          </svg>
+            <svg className="w-boat" viewBox={box.viewBox} aria-hidden="true">
+              <Defs id={boatIds.id} />
+              <g ref={boat} style={{ transformOrigin: '96px 384px' }}>
+                <Boat id={boatIds.id} hold={hold} />
+              </g>
+            </svg>
+          </div>
           <div className="w-tint" ref={tint} aria-hidden="true" />
           <svg className="w-diver" ref={diver} viewBox={box.viewBox} aria-hidden="true">
             <defs>

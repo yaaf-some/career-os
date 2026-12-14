@@ -73,35 +73,52 @@ test.describe('The sea', () => {
       await page.addInitScript((l) => localStorage.setItem('career-os-world-light', l), light);
       await page.goto('/');
       await expect(page.locator('.w-place')).toHaveText('Surface');
-      // A pixel near the top: the sky's own colour, bright by day and dark by night.
+      // The sky is a box that rides the camera by transform, holding a thin gradient sheet and one far
+      // sheet. Read the gradient where the screen's row 8 falls on it (from the sheet's own rect).
       const sky = () =>
         page.evaluate(() => {
-          const c = document.querySelector<HTMLCanvasElement>('.w-sky canvas');
-          const d = c?.getContext('2d')?.getImageData(8, 8, 1, 1).data;
+          const box = document.querySelector<HTMLElement>('.w-sky');
+          const g = document.querySelector<HTMLCanvasElement>('.w-sky-grad');
+          const far = document.querySelector<HTMLCanvasElement>('.w-sky-far');
+          const r = g?.getBoundingClientRect();
+          const row = r ? Math.floor(((8 - r.top) / r.height) * (g?.height ?? 0)) : -1;
+          const inside = !!g && row >= 0 && row < g.height;
+          const d = inside ? g.getContext('2d')?.getImageData(0, row, 1, 1).data : undefined;
+          // How many pixels of the far sheet are lit: stars and the moon by night, the sun glow by day.
+          const f = far?.getContext('2d')?.getImageData(0, 0, far.width, far.height).data;
+          let lit = 0;
+          if (f) for (let i = 3; i < f.length; i += 4) if (f[i] > 0) lit++;
           return {
-            size: c ? c.width * c.height : 0,
-            hidden: c?.closest('[aria-hidden="true"]') !== null,
-            pointer: c ? getComputedStyle(c).pointerEvents : '',
+            size: g && far ? g.width * g.height + far.width * far.height : 0,
+            hidden: box?.closest('[aria-hidden="true"]') !== null,
+            pointer: box ? getComputedStyle(box).pointerEvents : '',
+            bottom: box?.getBoundingClientRect().bottom ?? 0,
+            visible: box ? getComputedStyle(box).visibility !== 'hidden' : false,
             rgba: d ? Array.from(d) : [],
+            lit,
           };
         });
       const at = await sky();
       expect(at.size).toBeGreaterThan(0);
       expect(at.hidden).toBe(true);
       expect(at.pointer).toBe('none');
+      expect(at.lit).toBeGreaterThan(0);
       const [r, g, b, a] = at.rgba;
       expect(a).toBe(255);
+      // The sky's own colour near the top: bright by day and dark by night.
       const mean = (r + g + b) / 3;
       if (light === 'day') expect(mean).toBeGreaterThan(180);
       else expect(mean).toBeLessThan(60);
-      // The Sky place is still sky; diving leaves nothing painted behind the sea.
+      // The Sky place is still sky; diving leaves nothing of it on the screen behind the sea.
       await page.keyboard.press('ArrowUp');
       await expect(page.locator('.w-place')).toHaveText('Sky');
       expect((await sky()).rgba[3]).toBe(255);
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('ArrowDown');
       await expect(page.locator('.w-place')).toHaveText('Shallows');
-      expect((await sky()).rgba[3]).toBe(0);
+      const dived = await sky();
+      expect(dived.bottom).toBeLessThanOrEqual(1);
+      expect(dived.visible).toBe(false);
     });
   }
 

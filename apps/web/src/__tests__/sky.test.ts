@@ -8,17 +8,23 @@ import { computeViewport, H, W } from '../app/world/scene';
 import {
   bodies,
   FAR_X,
+  farDx,
+  farField,
   farX,
   farY,
+  gradientSpan,
   illumination,
+  lagFrame,
+  lagStep,
+  lightPath,
   litShape,
+  MOON,
   makeStars,
   moonPhase,
+  SKY_END,
+  STAR_AREA,
   STAR_BOTTOM,
-  STAR_TOP,
   SUN_FOR,
-  starSpan,
-  starX,
   sunSpot,
   sunWarmth,
 } from '../app/world/skyMath';
@@ -129,13 +135,43 @@ describe('which body shows', () => {
 });
 
 describe('where the far bodies hang', () => {
-  it('drifts at a fraction of the camera, settling at the row end, and trails the speed only while moving', () => {
-    expect(farX(215, 4 * W, 0)).toBe(215);
-    expect(farX(215, 2 * W, 0)).toBeCloseTo(215 + FAR_X * 2 * W);
-    expect(farX(215, 0, 0)).toBeGreaterThan(farX(215, 2 * W, 0));
-    // Sailing right drags the far layer a touch to the right of where it will rest; at rest, no trail.
-    expect(farX(215, 2 * W, 600)).toBeGreaterThan(farX(215, 2 * W, 0));
-    expect(farX(215, 2 * W, 0)).toBe(farX(215, 2 * W));
+  it('drifts at a fraction of the camera, settling at the row end', () => {
+    expect(farX(215, 4 * W)).toBe(215);
+    expect(farX(215, 2 * W)).toBeCloseTo(215 + FAR_X * 2 * W);
+    expect(farX(215, 0)).toBeGreaterThan(farX(215, 2 * W));
+    expect(farDx(2 * W)).toBeCloseTo(FAR_X * 2 * W);
+  });
+
+  it('follows the camera late, and sits exactly on it once it is still', () => {
+    // One-pole: each frame closes part of the gap, never overshooting, and never going back.
+    let x = 0;
+    for (let i = 0; i < 90; i++) {
+      const next = lagStep(x, 100, 1 / 60);
+      expect(next).toBeGreaterThanOrEqual(x);
+      expect(next).toBeLessThanOrEqual(100);
+      x = next;
+    }
+    expect(x).toBeGreaterThan(99);
+    // The same at any frame rate, give or take: 120 Hz covers about what two 60 Hz frames do.
+    expect(lagStep(0, 100, 1 / 120)).toBeLessThan(lagStep(0, 100, 1 / 60));
+    expect(lagStep(0, 100, 0)).toBe(0);
+    const behind = lagFrame({ x: 10, y: 5 }, 100, 50, false, 1 / 60);
+    expect(behind.x).toBeGreaterThan(10);
+    expect(behind.x).toBeLessThan(100);
+    expect(lagFrame({ x: 10, y: 5 }, 100, 50, true, 1 / 60)).toEqual({ x: 100, y: 50 });
+    expect(lagFrame(null, 100, 50, false, 1 / 60)).toEqual({ x: 100, y: 50 });
+  });
+
+  it("lays the light's path under the one body in the sky: the moon by night, the sun by day, fainter when high", () => {
+    const night = lightPath(SUN_FOR.night);
+    expect(night.x).toBe(MOON.baseX);
+    expect(night.strength).toBeCloseTo(1);
+    const dusk = lightPath(SUN_FOR.dusk);
+    expect(dusk.x).toBe(sunSpot(SUN_FOR.dusk).x);
+    expect(dusk.strength).toBeGreaterThan(lightPath(SUN_FOR.day).strength);
+    expect(lightPath(SUN_FOR.day).strength).toBeGreaterThan(0.2);
+    // Low light is amber, noon is nearly white.
+    expect(dusk.colour[2]).toBeLessThan(lightPath(SUN_FOR.day).colour[2]);
   });
 
   it('rises more slowly than the foreground as the camera dives', () => {
@@ -157,25 +193,42 @@ describe('where the far bodies hang', () => {
     expect(sunWarmth({ alt: 40, rising: true })).toBe(0);
   });
 
-  it('keeps the same stars every visit, inside the field, and wraps the field as the camera sails', () => {
-    const stars = makeStars();
-    expect(makeStars()).toEqual(stars);
+  it('keeps the same stars every visit, spread over the whole sheet and none below the waterline', () => {
+    const fit = computeViewport(390, 844);
+    const field = farField(fit.viewW, fit.viewH, fit.bleedX, fit.bleedY);
+    const stars = makeStars(field);
+    expect(makeStars(field)).toEqual(stars);
     expect(stars.length).toBeGreaterThan(40);
+    expect(stars.length).toBeCloseTo(((field.x1 - field.x0) * (STAR_BOTTOM - field.y0)) / STAR_AREA, -1);
     for (const s of stars) {
-      expect(s.u).toBeGreaterThanOrEqual(0);
-      expect(s.u).toBeLessThan(1);
-      expect(s.y).toBeGreaterThanOrEqual(STAR_TOP);
+      expect(s.x).toBeGreaterThanOrEqual(field.x0);
+      expect(s.x).toBeLessThanOrEqual(field.x1);
+      expect(s.y).toBeGreaterThanOrEqual(field.y0);
       expect(s.y).toBeLessThanOrEqual(STAR_BOTTOM);
     }
-    const span = starSpan(390);
-    for (const camX of [-500, 0, 390, 1560, 4000]) {
-      const x = starX(0.37, camX, span);
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x).toBeLessThan(span);
+    // A bigger stage gets more stars, not bigger ones.
+    const wide = computeViewport(1440, 900);
+    expect(makeStars(farField(wide.viewW, wide.viewH, wide.bleedX, wide.bleedY)).length).toBeGreaterThan(
+      stars.length,
+    );
+  });
+
+  it('covers every far-space point a screen can show, for a phone and a wide stage', () => {
+    for (const [w, h] of [
+      [390, 844],
+      [1440, 900],
+    ]) {
+      const f = computeViewport(w, h);
+      const field = farField(f.viewW, f.viewH, f.bleedX, f.bleedY);
+      // Leftmost screen at the camera's far-left end (largest shift) and rightmost at the row's end (none).
+      expect(field.x0).toBeLessThanOrEqual(-f.bleedX - farDx(0));
+      expect(field.x1).toBeGreaterThanOrEqual(f.viewW - f.bleedX - farDx(4 * W));
+      // Highest screen at the Sky place (a screen up, a quarter-rate rise).
+      expect(field.y0).toBeLessThanOrEqual(-f.bleedY - 0.25 * f.viewH);
+      const g = gradientSpan(f.viewH, f.bleedY);
+      expect(g.top).toBeLessThanOrEqual(-f.bleedY - f.viewH);
+      expect(g.bottom).toBe(SKY_END);
     }
-    // Sailing right slides the stars left, more slowly than the foreground.
-    expect(starX(0.5, 100, span)).toBeLessThan(starX(0.5, 0, span));
-    expect(starX(0.5, 0, span) - starX(0.5, 100, span)).toBeLessThan(100);
   });
 });
 
@@ -244,8 +297,23 @@ function fakeCanvas() {
     fillStyle: '',
     globalAlpha: 1,
   };
-  const canvas = { width: 0, height: 0, getContext: () => ctx } as unknown as HTMLCanvasElement;
+  const canvas = {
+    width: 0,
+    height: 0,
+    style: {} as Record<string, string>,
+    getContext: () => ctx,
+  } as unknown as HTMLCanvasElement;
   return { canvas, calls };
+}
+
+/** The clipping box, the gradient sheet and the far sheet, each recording its own draws. */
+function fakeSky() {
+  const grad = fakeCanvas();
+  const far = fakeCanvas();
+  const box = { style: {} as Record<string, string> } as unknown as HTMLElement;
+  let t = 0;
+  const painter = createSkyPainter({ box, gradient: grad.canvas, far: far.canvas }, () => (t += 16));
+  return { painter, box, grad, far };
 }
 
 const cam = (over: Partial<CamState> = {}): CamState => ({
@@ -258,64 +326,130 @@ const cam = (over: Partial<CamState> = {}): CamState => ({
   ...over,
 });
 
+const fit = computeViewport(390, 844);
+
 describe('createSkyPainter', () => {
   it('has no painter where there is no 2d canvas', () => {
-    const none = { getContext: () => null } as unknown as HTMLCanvasElement;
-    expect(createSkyPainter(none)).toBeNull();
+    const none = { style: {}, getContext: () => null } as unknown as HTMLCanvasElement;
+    const box = { style: {} } as unknown as HTMLElement;
+    expect(createSkyPainter({ box, gradient: none, far: none })).toBeNull();
     const throws = {
+      style: {},
       getContext: () => {
         throw new Error('no canvas');
       },
     } as unknown as HTMLCanvasElement;
-    expect(createSkyPainter(throws)).toBeNull();
+    expect(createSkyPainter({ box, gradient: throws, far: throws })).toBeNull();
   });
 
-  it('sizes the canvas to the stage and paints the gradient, the stars and the moon at night', () => {
-    const { canvas, calls } = fakeCanvas();
-    const painter = createSkyPainter(canvas);
-    const fit = computeViewport(390, 844);
+  it('paints the gradient on a thin sheet and the stars and the moon on the far sheet at night', () => {
+    const { painter, grad, far } = fakeSky();
     painter?.look(look(true), true);
     painter?.frame(cam(), fit);
-    expect(canvas.width).toBe(390);
-    expect(canvas.height).toBe(844);
-    expect(calls.linear).toBe(1);
-    expect(calls.arc).toBeGreaterThan(20);
+    expect(grad.canvas.width).toBe(2);
+    expect(grad.canvas.height).toBeGreaterThan(1000);
+    expect(grad.calls.linear).toBe(1);
+    expect(far.calls.arc).toBeGreaterThan(40);
     // One moon: a halo, a limb and a terminator.
-    expect(calls.ellipse).toBe(1);
-    expect(calls.radial).toBe(1);
+    expect(far.calls.ellipse).toBe(1);
+    expect(far.calls.radial).toBe(1);
+    expect(far.canvas.width).toBeGreaterThan(fit.stageW);
   });
 
   it('paints the sun glow and no moon or stars by day, and never both bodies', () => {
-    const { canvas, calls } = fakeCanvas();
-    const painter = createSkyPainter(canvas);
+    const { painter, far } = fakeSky();
     painter?.look(look(false), true);
-    painter?.frame(cam(), computeViewport(390, 844));
-    expect(calls.ellipse).toBeUndefined();
-    expect(calls.radial).toBe(1);
+    painter?.frame(cam(), fit);
+    expect(far.calls.ellipse).toBeUndefined();
+    expect(far.calls.radial).toBe(1);
     // The sun's disc is the one arc.
-    expect(calls.arc).toBe(1);
+    expect(far.calls.arc).toBe(1);
   });
 
-  it('paints nothing once the camera has dived below the sky, and clears only once', () => {
-    const { canvas, calls } = fakeCanvas();
-    const painter = createSkyPainter(canvas);
-    const fit = computeViewport(390, 844);
+  it('draws nothing at all while the camera glides: it only moves the sheets', () => {
+    const { painter, grad, far, box } = fakeSky();
     painter?.look(look(true), true);
     painter?.frame(cam(), fit);
-    const fills = calls.fillRect;
-    painter?.frame(cam({ y: 2 * H }), fit);
-    painter?.frame(cam({ y: 2.5 * H }), fit);
-    expect(calls.fillRect).toBe(fills);
-    expect(calls.clearRect).toBe(2);
+    const drawn = () => JSON.stringify([grad.calls, far.calls]);
+    const before = drawn();
+    const seen = new Set<string>();
+    for (let i = 1; i <= 120; i++) {
+      painter?.frame(cam({ x: 2 * W + i * 8, y: i * 4, vx: 480, vy: 240, target: 'horizon' }), fit);
+      seen.add(`${box.style.transform}|${far.canvas.style.transform}`);
+    }
+    expect(drawn()).toBe(before);
+    // ... and the sheets really moved.
+    expect(seen.size).toBeGreaterThan(100);
   });
 
-  it('draws the new look on the next frame, and not at all without a look or a frame', () => {
-    const { canvas, calls } = fakeCanvas();
-    const painter = createSkyPainter(canvas);
+  it('draws again when the size changes, and only then', () => {
+    const { painter, grad, far } = fakeSky();
+    painter?.look(look(true), true);
+    painter?.frame(cam(), fit);
     painter?.frame(cam(), computeViewport(390, 844));
-    expect(calls.linear).toBeUndefined();
+    expect(grad.calls.linear).toBe(1);
+    painter?.frame(cam(), computeViewport(430, 932));
+    expect(grad.calls.linear).toBe(2);
+    expect(far.calls.clearRect).toBe(2);
+  });
+
+  it('rides the foreground with the gradient box, and the far sheet a quarter as far', () => {
+    const { painter, box, far } = fakeSky();
+    painter?.look(look(true), true);
+    painter?.frame(cam({ y: 0 }), fit);
+    const y = (el: { style: { transform: string } }) =>
+      Number(/, (-?[\d.]+)px, 0/.exec(el.style.transform)?.[1]);
+    const boxAt0 = y(box);
+    const farAt0 = y(far.canvas);
+    painter?.frame(cam({ y: 400 }), fit);
+    expect(boxAt0 - y(box)).toBeCloseTo(400 * (fit.viewH / 844) * fit.artScale);
+    // The far sheet sits inside the box, so on screen it moves a quarter as far: box moves -k, sheet +0.75k in it.
+    const screenFar = (b: number, f: number) => b + f;
+    expect(screenFar(boxAt0, farAt0) - screenFar(y(box), y(far.canvas))).toBeCloseTo(
+      0.25 * 400 * (fit.viewH / 844) * fit.artScale,
+    );
+  });
+
+  it('hides the sky once the camera has dived below it, and shows it again on the way up', () => {
+    const { painter, box } = fakeSky();
+    painter?.look(look(true), true);
+    painter?.frame(cam(), fit);
+    expect(box.style.visibility).toBeUndefined();
+    painter?.frame(cam({ y: 2 * 844 }), fit);
+    expect(box.style.visibility).toBe('hidden');
+    painter?.frame(cam({ y: 0 }), fit);
+    expect(box.style.visibility).toBe('visible');
+  });
+
+  it('draws the new look when it arrives, and not at all without a size', () => {
+    const { painter, grad } = fakeSky();
     painter?.look(look(false), true);
-    expect(calls.linear).toBe(1);
+    expect(grad.calls.linear).toBeUndefined();
+    painter?.frame(cam(), fit);
+    expect(grad.calls.linear).toBe(1);
+    painter?.look(look(true), true);
+    expect(grad.calls.linear).toBe(2);
+  });
+
+  it('eases a light change, but applies a tick of the clock at once', () => {
+    const raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 1);
+    try {
+      const { painter, grad } = fakeSky();
+      painter?.look(look(false), true);
+      painter?.frame(cam(), fit);
+      const drawn = grad.calls.linear;
+      // A minute of the clock: the sun is a hair lower; nothing eases, it draws now.
+      const tick: SkyLook = { ...look(false), sun: { ...SUN_FOR.day, alt: SUN_FOR.day.alt - 0.5 } };
+      painter?.look(tick);
+      expect(grad.calls.linear).toBe((drawn ?? 0) + 1);
+      expect(raf).not.toHaveBeenCalled();
+      // A new light: it eases, so the first step is on the next animation frame.
+      painter?.look(look(true));
+      expect(raf).toHaveBeenCalledTimes(1);
+      expect(grad.calls.linear).toBe((drawn ?? 0) + 1);
+    } finally {
+      raf.mockRestore();
+    }
   });
 });
 
@@ -341,10 +475,17 @@ describe('the sky is drawn once, on the canvas', () => {
     expect(src).toMatch(/createRadialGradient/);
   });
 
-  it('the canvas is hidden from assistive tech and ignores the pointer', () => {
+  it('the canvases sit in one hidden wrapper that ignores the pointer', () => {
     expect(read('World.tsx')).toMatch(
-      /<div className="w-sky" aria-hidden="true">\s*<canvas ref=\{skyCanvas\} \/>\s*<\/div>/,
+      /<div className="w-sky" aria-hidden="true" ref=\{skyBox\}>\s*<canvas className="w-sky-grad" ref=\{skyGrad\} \/>\s*<canvas className="w-sky-far" ref=\{skyFar\} \/>\s*<\/div>/,
     );
     expect(read('world.css')).toMatch(/\.w-sky[^{]*\{[^}]*pointer-events: none/);
+  });
+
+  it('the painter never draws from a camera frame', () => {
+    // Draws happen from `look` and a size change; `frame` only moves the sheets.
+    const src = read('skyPaint.ts');
+    const frame = src.slice(src.indexOf('frame(cam, nextFit, dt)'), src.indexOf('dispose()'));
+    expect(frame).not.toMatch(/draw\(|drawGradient|drawFar|fillRect|clearRect/);
   });
 });

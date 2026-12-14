@@ -1,6 +1,7 @@
 import { clamp } from './camera';
+import { mixRgb, type Rgb } from './colour';
 import type { Sun } from './light';
-import { H, STOPS, type Time, W, WATER } from './scene';
+import { H, STOPS, type Time, WATER } from './scene';
 
 /**
  * The far sky: pure maths for the one canvas behind the places (gradient, stars, one big faded moon
@@ -78,23 +79,81 @@ export function bodies(sun: Sun): Bodies {
 export const FAR_X = 0.08;
 /** How far it rises for each art unit the camera dives. A quarter, so up in the Sky place the moon hangs in the open sky between the card and the mist. */
 export const FAR_Y = 0.25;
-export const STAR_Y = 0.6;
-/** The extra trail behind the camera's speed, in seconds: far layers lag the foreground a touch, and settle with it. */
-export const TRAIL = 0.05;
+/**
+ * How far behind the camera the far layers look, in seconds. They are placed by a lagged camera (a
+ * one-pole filter of the real one), so they trail with the same parallax as everything else, never
+ * run against it (a filtered monotone path is monotone), and land exactly where a still camera puts them.
+ */
+export const TAU = 0.12;
 
-/** The row's far end, where the moon's and the sun's drift settles to its base place. */
+/** The row's far end, where the far layers rest at their base place. */
 const FAR_END = STOPS.horizon.x;
 
 export const MOON = { baseX: 215, worldY: 170, r: 40 };
 
-/** Where a far body hangs on screen, in art units from the world's left, for a camera at `camX`, going `vx`. */
-export function farX(baseX: number, camX: number, vx = 0): number {
-  return baseX + FAR_X * (FAR_END - camX) + TRAIL * vx;
+/** How far the whole far sheet is shifted across for a camera at `camX`: one transform moves moon, sun and stars. */
+export function farDx(camX: number): number {
+  return FAR_X * (FAR_END - camX);
 }
 
-/** And down from the Surface's top, for a camera `camArtY` art units down and going `vy` that fast. */
-export function farY(worldY: number, camArtY: number, vy = 0, rate = FAR_Y): number {
-  return worldY - rate * camArtY + TRAIL * vy;
+/** And up or down, for a camera `camArtY` art units down. */
+export function farDy(camArtY: number): number {
+  return -FAR_Y * camArtY;
+}
+
+/** Where a far body hangs on screen, in art units from the world's left, for a (lagged) camera at `camX`. */
+export function farX(baseX: number, camX: number): number {
+  return baseX + farDx(camX);
+}
+
+/** And down from the Surface's top, for a (lagged) camera `camArtY` art units down. */
+export function farY(worldY: number, camArtY: number): number {
+  return worldY + farDy(camArtY);
+}
+
+/** Where the lagged camera is: `x` along the row, `y` in art units down. */
+export interface Lag {
+  x: number;
+  y: number;
+}
+
+/** One step of a one-pole filter: `lag` closes on `target` as if it were `tau` seconds behind. */
+export function lagStep(lag: number, target: number, dt: number, tau = TAU): number {
+  return lag + (target - lag) * (1 - Math.exp(-Math.max(0, dt) / tau));
+}
+
+/** The lagged camera after a frame `dt` seconds long: it follows a moving camera and sits exactly on a still one. */
+export function lagFrame(lag: Lag | null, x: number, y: number, still: boolean, dt: number): Lag {
+  if (!lag || still) return { x, y };
+  return { x: lagStep(lag.x, x, dt), y: lagStep(lag.y, y, dt) };
+}
+
+/** The sheet the far canvas paints, in far-space art units (before the shift above). */
+export interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** Past what a lag or a rubber band could ever reach, so the sheet's edge is never on screen. */
+const FAR_MARGIN = 60;
+/** How far above the Surface the camera goes (the Sky place, plus the rubber band) in screens. */
+const UP_SCREENS = 1.3;
+
+/** The sheet the far canvas must cover for a stage `viewW` by `viewH` art units: every far-space point a screen can show. */
+export function farField(viewW: number, viewH: number, bleedX: number, bleedY: number): Rect {
+  return {
+    x0: -bleedX - FAR_X * FAR_END - FAR_MARGIN,
+    y0: -bleedY - FAR_Y * UP_SCREENS * viewH - FAR_MARGIN,
+    x1: viewW - bleedX + FAR_MARGIN,
+    y1: WATER + FAR_MARGIN,
+  };
+}
+
+/** The sheet the sky gradient lives on: art y of its top and bottom, so it covers the screen from the Sky place to `SKY_END`. */
+export function gradientSpan(viewH: number, bleedY: number): { top: number; bottom: number } {
+  return { top: -(UP_SCREENS * viewH + bleedY), bottom: SKY_END };
 }
 
 /** The sun: low and to the east at dawn, high and central at noon, low in the west at dusk. */
@@ -111,22 +170,47 @@ export function sunWarmth(sun: Sun): number {
   return clamp(1 - sun.alt / 18, 0, 1);
 }
 
+export const MOON_COLOUR: Rgb = [236, 227, 199];
+export const SUN_COLOUR: Rgb = [251, 244, 225];
+export const WARM_COLOUR: Rgb = [240, 173, 85];
+
+/** The colour of the sun's glow: white at noon, amber as it sinks. */
+export function sunTint(sun: Sun): Rgb {
+  return mixRgb(SUN_COLOUR, WARM_COLOUR, 0.55 * sunWarmth(sun));
+}
+
+/**
+ * The light's path on the water at the row's far end (the Horizon, where the far bodies rest at
+ * their base place): `x` in art units from the place's left, how `strength` shows (0 to 1) and
+ * its colour. One body at a time: the sun's by day, the moon's by night, fainter when the sun is high.
+ */
+export function lightPath(sun: Sun): { x: number; strength: number; colour: Rgb } {
+  const b = bodies(sun);
+  if (b.sun >= b.moon) {
+    // Strongest with a low sun, which throws the longest path; it is there once the sun is up.
+    return {
+      x: sunSpot(sun).x,
+      strength: smooth((sun.alt + 2) / 6) * (1 - 0.6 * clamp(sun.alt / 50, 0, 1)),
+      colour: sunTint(sun),
+    };
+  }
+  return { x: MOON.baseX, strength: b.moon, colour: MOON_COLOUR };
+}
+
 /* ---- Stars ---------------------------------------------------------------------------------- */
 
 export interface Star {
-  /** Across one tile of the field, 0 to 1; the field wraps. */
-  u: number;
-  /** Down the world, art units from the Surface's top. */
+  /** Far-space art units: across from the world's left, down from the Surface's top. */
+  x: number;
   y: number;
   r: number;
   a: number;
 }
 
-/** The field spans from the Sky place's top down to just above the waterline. */
-export const STAR_TOP = -800;
+/** One star for this many square art units of sheet. */
+export const STAR_AREA = 5500;
+/** The lowest a star hangs: just above the waterline. */
 export const STAR_BOTTOM = WATER - 40;
-/** Art units one tile of the field is wide. */
-export const STAR_TILE = 480;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -139,25 +223,18 @@ function mulberry32(seed: number): () => number {
   };
 }
 
-/** The same stars every visit: seeded, so the sky is a place you know. */
-export function makeStars(count = 90, seed = 7): Star[] {
+/** The same stars every visit for the same sheet: seeded, spread evenly over it, one per `STAR_AREA`, none below the waterline. */
+export function makeStars(field: Rect, seed = 7): Star[] {
   const rnd = mulberry32(seed);
-  return Array.from({ length: count }, (_, i) => ({
-    u: rnd(),
-    y: lerp(STAR_TOP, STAR_BOTTOM, rnd()),
+  const bottom = Math.min(field.y1, STAR_BOTTOM);
+  const count = Math.round(((field.x1 - field.x0) * (bottom - field.y0)) / STAR_AREA);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => ({
+    x: lerp(field.x0, field.x1, rnd()),
+    y: lerp(field.y0, bottom, rnd()),
     r: i % 5 === 0 ? 1.4 : 0.9,
     a: 0.35 + 0.5 * rnd(),
   }));
 }
 
-/** A star's screen x, wrapped into `[0, span)`: the field slides at `FAR_X` as the camera sails. */
-export function starX(u: number, camX: number, span: number, vx = 0): number {
-  const x = u * span - FAR_X * 1.5 * camX + TRAIL * vx;
-  return ((x % span) + span) % span;
-}
-
 /** The screen's art height of the world, for tests and the painter alike: `H` of camera is one screen of `viewH`. */
 export const camArtY = (camY: number, viewH: number): number => camY * (viewH / H);
-
-/** The size of one tile of the field for a screen this wide. */
-export const starSpan = (viewW: number): number => Math.max(STAR_TILE, viewW + W * 0.2);

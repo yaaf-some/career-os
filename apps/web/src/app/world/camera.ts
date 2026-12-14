@@ -132,6 +132,20 @@ export function boatPose(x: number, y: number, viewH: number): { dx: number; dy:
   };
 }
 
+/**
+ * The boat's lantern on landing: it swings on on the way the boat was going (`dir`, 1 or -1), then
+ * back and forth with less each time, until it hangs still. Degrees at each keyframe offset.
+ */
+export const LANTERN_SWING = [
+  { offset: 0, deg: 7 },
+  { offset: 0.3, deg: -4.4 },
+  { offset: 0.55, deg: 2.6 },
+  { offset: 0.78, deg: -1.2 },
+  { offset: 1, deg: 0 },
+] as const;
+/** How long (ms) the swing takes to settle. */
+export const LANTERN_SWING_MS = 1800;
+
 /** A lean into the sail, in degrees, from the camera's sideways speed. */
 export function boatLean(vx: number): number {
   return clamp(vx / 1200, -1, 1) * 2.5;
