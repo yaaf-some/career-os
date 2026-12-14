@@ -546,6 +546,8 @@
   .app .world { transition-duration: 0s; }
   .app .world :is(.lp, .w-heave, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-pill, .w-board) { animation: none; transition: none; }
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
+  /* The mist's pages only exist as a drift (they start off the left edge); at rest each lies soft in the mist, in view, not stuck half out of the picture. */
+  .app .world .w-leaf { translate: var(--rest, 120px) 0; opacity: 0.5; }
   .app .world :is(.w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure, .w-fish svg) { animation: none; }
   .app .world :is(.w-note, .w-page) { transition: none; }
   .app .world .w-drip, .app .world .w-cast { display: none; }
