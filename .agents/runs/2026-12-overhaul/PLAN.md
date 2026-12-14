@@ -14,7 +14,7 @@
 | **Wave 1** | ICM repo structure (`apps/`, `.agents/`, `CONTEXT.md`), fat-trimming, `AGENTS.md` compaction, `ADR-037`–`039` | `merged` | PR #371 |
 | **Wave 2** | `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin`, path-filtered & cached CI + composite actions | `merged` | PR #372; the Cloudflare tooling then moved to the `cf` CLI and plugin v2 (PR #385, `ADR-042`) |
 | **Wave 3** | WaterLine full-bleed iPhone viewport, `motion/react` 60/120Hz physics, 0-blur GPU rendering, continuous living-world horizon, real-motion WebKit E2E | `merged` | PR #373 |
-| **Wave 4** | Hono RPC (`hc<AppType>`) + `@hono/zod-validator` + isolated Worker PR Previews behind Access | `in_progress` | Hono RPC on `feat/hono-rpc`; Previews need a re-spec against `apps/web/cloudflare.config.ts` and owner Access approval |
+| **Wave 4** | Hono RPC (`hc<AppType>`) + `@hono/zod-validator` (Worker PR Previews dropped, `ADR-038`) | `merged` | PRs #392, #393, #423, #424: every web call goes through `rpc.ts`; Previews not planned (2026-12-14) |
 | **Wave 5** | `apps/sts` Ephemeral OIDC STS Worker + Cloudflare Secrets Store runtime migration + `HCSEC-2026-64` PR plan hardening + deleting static GitHub secrets | `pending` | Requires owner Secrets Store & master STS bootstrap |
 
 ---
@@ -39,7 +39,7 @@ Closes the December 5, 2026 `HCSEC-2026-64` CI secret-scraping blast radius with
 
 ### 4. Hybrid CI/CD Software Factory (`ADR-038`)
 - **GitHub Actions:** Path-filtered `changes` job under single required `CI Gate`, cached Playwright WebKit/Chromium + OpenTofu + `pnpm` store, shared `apps/web/dist` artifact, and full `Release -> Infra -> Deploy (Time Travel bookmark, D1 migrate, ADR-035 release alias check, triggers deploy, auto-rollback) -> Conformance` orchestration.
-- **Cloudflare Workers Previews:** Isolated `[previews]` bindings (`career-os-preview` D1 or demo mode) behind a wildcard owner-only Access app (`*-career-os.<subdomain>.workers.dev`) for instant real-iPhone PR review before merging.
+- **Cloudflare Workers Previews (dropped 2026-12-14, `ADR-038`):** the plan was isolated `[previews]` bindings behind a wildcard owner-only Access app. Worker Previews run through `wrangler preview`, which the repo no longer uses (`ADR-042`; `cf` has no preview command), and the owner reviews UI on the phone after merge.
 
 ### 5. WaterLine UX & GPU Performance Fixes (`docs/design/waterline-spec.md`)
 - **Full-Bleed iPhone Width:** Replace letterboxed `Math.min(w/W, h/H)` stage scaling with `computeViewport` full-screen edge-to-edge scaling, expanded aspect-preserving `svgBox` bleed, crisp 1:1 HTML columns, safe-area padding, and synced `<meta name="theme-color">`.
