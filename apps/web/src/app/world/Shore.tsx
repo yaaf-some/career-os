@@ -1,8 +1,7 @@
-import { Crab, Defs, FogBand, Glints, Gulls, lp, svgBox, useSvgIds } from './art';
+import { Crab, Defs, FogBand, lp, svgBox, useSvgIds } from './art';
 import { STAGES, svgToPxX, svgToPxY, type ViewportFit, W, WATER } from './scene';
 
 const HZ = WATER;
-const BEACH = 600;
 const STAKES = [
   [52, 786],
   [138, 752],
@@ -55,36 +54,10 @@ export function Shore({ fit, counts, furthest, bottle, bottleLabel, onBottle }: 
             d={`M${box.x0 - 120} ${HZ} L${box.x0 - 120} ${HZ - 6} L0 ${HZ - 10} Q40 ${HZ - 20} 80 ${HZ - 9} L120 ${HZ} Z`}
             className="f-far"
           />
-          <Gulls x={180} y={418} />
-        </g>
-
-        <g data-par="0.2" data-px={W}>
-          <path d="M336 404 L520 364 L520 444 Z" fill={url('beam')} className="n-only" />
-          <path
-            d={`M268 492 Q282 452 312 444 Q342 438 362 452 Q384 462 390 476 L${rightX + 120} 476 L${rightX + 120} 500 L268 500 Z`}
-            className="f-ink"
-            opacity={0.8}
-          />
-          <path d="M328 446 L331 412 L341 412 L344 446 Z" className="f-tower" />
-          <rect x={330.6} y={424} width={11} height={5} className="f-ink" opacity={0.55} />
-          <rect x={329} y={410} width={14} height={2.4} className="f-ink" />
-          <circle cx={336} cy={404} r={26} fill={url('glow')} style={{ opacity: 'var(--w-glow)' }} />
-          <rect x={331.5} y={399} width={9} height={9} className="f-accent" />
-          <path d="M329.5 399 L336 392 L342.5 399 Z" className="f-ink" />
         </g>
 
         <FogBand id={id} y={HZ - 6} rx={260} op={0.42} drift={20} dur={38} />
-        <rect x={box.x0} y={HZ} width={box.fullW} height={BEACH + 30 - HZ} fill={url('water')} />
-        <Glints
-          rows={[
-            [30, 500, 26],
-            [150, 520, 18],
-            [250, 540, 30],
-            [80, 566, 16],
-            [300, 580, 20],
-          ]}
-        />
-
+        {/* The sea itself is the canvas behind (waterPaint.ts), not drawn here; the beach below covers its foot. */}
         <path
           d={`M${box.x0} 602 L0 600 Q100 590 200 600 Q300 610 390 596 L${rightX} 598 L${rightX} ${bottomY} L${box.x0} ${bottomY} Z`}
           fill={url('sand')}

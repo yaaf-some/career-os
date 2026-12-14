@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Cloud, Defs, FogBand, Gulls, lp, svgBox, useSvgIds } from './art';
-import { H, type Tide, type ViewportFit, W } from './scene';
+import { type Tide, type ViewportFit, W } from './scene';
 
 /** The almanac's bars: their full height, and the gap from one week to the next. */
 const BH = 96;
@@ -72,7 +72,7 @@ export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
   return (
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
-        <Defs id={id} oy={-H} />
+        <Defs id={id} />
 
         {/* The sky, the stars and the moon are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.3" data-px={2 * W}>

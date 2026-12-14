@@ -123,7 +123,6 @@ function EdgeCard({ fit, edge }: { fit: ViewportFit; edge: Drift | null }) {
 export function Horizon({ fit, edge }: HorizonProps) {
   const { id, url } = useSvgIds();
   const box = svgBox(fit);
-  const bottomY = box.y0 + box.fullH;
   return (
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
@@ -137,7 +136,7 @@ export function Horizon({ fit, edge }: HorizonProps) {
 
         <FogBand id={id} y={HZ - 8} rx={300} op={0.6} drift={22} dur={40} ry={16} />
         <FogBand id={id} y={HZ - 30} rx={260} op={0.3} drift={-18} dur={48} ry={14} />
-        <rect x={box.x0} y={HZ} width={box.fullW} height={bottomY - HZ} fill={url('water')} />
+        {/* The sea itself is the canvas behind (waterPaint.ts), not drawn here. */}
         <rect x={box.x0} y={HZ - 1} width={box.fullW} height={2} className="f-skylow" opacity={0.6} />
         {/* The light's path on the water, under whichever body the canvas shows: where it sits, how
             strong and what colour are `--w-path-*`, set from `lightPath` when the look changes. */}

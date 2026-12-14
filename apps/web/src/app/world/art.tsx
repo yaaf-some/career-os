@@ -1,5 +1,5 @@
 import { type CSSProperties, useId } from 'react';
-import { H, type ViewportFit, W, WATER } from './scene';
+import { H, type ViewportFit, W } from './scene';
 
 export interface SvgBox {
   viewBox: string;
@@ -59,24 +59,12 @@ export function useSvgIds() {
 }
 
 /**
- * `oy` is where this scene's own y=0 sits in the world, in art units from the Surface's (the Sky is
- * `-H`). The sea is drawn in world coordinates, so every scene paints the same colour at the same
- * height and the edges between neighbours cannot show. (The sky is the canvas behind: `skyPaint.ts`.)
+ * The gradients and glows the scenes share. (The sky and the sea of the row are the canvases
+ * behind: `skyPaint.ts`, `waterPaint.ts`.)
  */
-export function Defs({ id, oy = 0 }: { id: string; oy?: number }) {
+export function Defs({ id }: { id: string }) {
   return (
     <defs>
-      <linearGradient
-        id={`${id}-water`}
-        gradientUnits="userSpaceOnUse"
-        x1="0"
-        x2="0"
-        y1={WATER - oy}
-        y2={H - oy}
-      >
-        <stop offset="0" className="c-sea" />
-        <stop offset="1" className="c-deep" />
-      </linearGradient>
       <linearGradient id={`${id}-harbour`} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" className="c-sea" />
         <stop offset="1" className="c-deep" />
@@ -523,26 +511,6 @@ export function Shafts({ id }: { id: string }) {
           fill={`url(#${id}-shaft)`}
           className="lp"
           style={lp('w-fade', 5 + k * 1.3, { '--o0': 0.35, '--o1': 0.8 }, k * 0.9)}
-        />
-      ))}
-    </g>
-  );
-}
-
-/** Thin glints on the water. */
-export function Glints({ rows, o1 = 0.4 }: { rows: number[][]; o1?: number }) {
-  return (
-    <g>
-      {rows.map(([x, y, w], i) => (
-        <rect
-          key={i}
-          x={x}
-          y={y}
-          width={w}
-          height={1.4}
-          rx={0.7}
-          className="f-skylow lp"
-          style={lp('w-fade', 3.2 + (i % 3), { '--o0': 0.06, '--o1': o1 }, i * 0.7)}
         />
       ))}
     </g>

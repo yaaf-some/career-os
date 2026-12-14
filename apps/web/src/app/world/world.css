@@ -136,6 +136,7 @@
 @keyframes w-breathe { from { scale: 1 1; } to { scale: 1 1.08; } }
 @keyframes w-flag { from { scale: 1 1; } to { scale: 0.7 1; } }
 @keyframes w-heave { from { translate: 0 -1.5px; } to { translate: 0 1.5px; } }
+@keyframes w-sea-drift { from { translate: 0 0; } to { translate: calc(var(--tile, 0px) * -1) 0; } }
 @keyframes w-sway { from { rotate: -1.3deg; } to { rotate: 1.3deg; } }
 @keyframes w-cue { 0%, 100% { opacity: 0; translate: 0 0; } 18% { opacity: 0.7; } 82% { opacity: 0.7; } 100% { opacity: 0; translate: var(--cx, 0px) var(--cy, 0px); } }
 @keyframes w-wingbeat { from { scale: 1 1; } to { scale: 1 0.55; } }
@@ -198,6 +199,15 @@
   .w-sky { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; pointer-events: none; will-change: transform; }
   .w-sky canvas { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
   .w-sky-grad { width: 100%; height: 100%; }
+  /* The sea behind the row (waterPaint.ts), in the world layer so it rides with the places and heaves with them: a clipping box
+     from the Shore to the Horizon, a thin gradient sheet stretched across it, and a window kept on the screen holding two bands
+     of swell lines. Sizes and transforms are set by script; the bands drift on their own (paused while the camera moves). */
+  .w-sea { position: absolute; overflow: hidden; pointer-events: none; }
+  .w-sea canvas { position: absolute; left: 0; top: 0; display: block; pointer-events: none; }
+  .w-sea-grad { width: 100%; height: 100%; }
+  .w-sea-view { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
+  .w-sea-band { will-change: transform; animation: w-sea-drift var(--drift, 60s) linear infinite; }
+  .w-heave[data-moving] .w-sea-band { animation-play-state: paused; }
   /* The places and the boat heave a few pixels, together and only up and down; paused (data-moving) while the camera moves. */
   .w-heave { position: absolute; inset: 0; animation: w-heave 5.6s ease-in-out infinite alternate; }
   .w-heave[data-moving] { animation-play-state: paused; }
@@ -598,7 +608,7 @@
 /* Reduced motion: the camera jumps (camera.ts), and nothing here moves on its own. */
 @media (prefers-reduced-motion: reduce) {
   .app .world { transition-duration: 0s; }
-  .app .world :is(.lp, .w-heave, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-lift li, .w-weight) { animation: none; transition: none; }
+  .app .world :is(.lp, .w-heave, .w-sea-band, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-lift li, .w-weight) { animation: none; transition: none; }
   .app .world .w-cue { animation: none; opacity: 0.7; }
   .app .world .w-cue .w-wing, .app .world .w-cue[data-kind="lantern"] svg { animation: none; }
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }

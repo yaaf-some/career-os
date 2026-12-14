@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Job } from '@/api/api';
-import { Defs, FogBand, Glints, Gulls, glow, lp, Snow, svgBox, useSvgIds } from './art';
+import { Defs, FogBand, Gulls, glow, lp, Snow, svgBox, useSvgIds } from './art';
 import {
   HIGH_FIT,
   LINE_X,
@@ -111,11 +111,11 @@ export function Surface({ fit, floats, below, fates, onFloat }: SurfaceProps) {
         <g data-par="0.45" data-px={2 * W}>
           <Gulls x={220} y={214} />
           <path
-            d={`M${box.x0 - 120} 386 L${box.x0 - 120} 376 L0 371 Q28 361 58 369 Q84 356 114 370 L146 386 Z`}
+            d={`M${box.x0 - 120} ${WATER} L${box.x0 - 120} 376 L0 371 Q28 361 58 369 Q84 356 114 370 L146 ${WATER} Z`}
             className="f-far"
           />
           <path
-            d={`M236 386 Q266 368 298 363 Q330 361 354 372 L${rightX + 120} 376 L${rightX + 120} 386 Z`}
+            d={`M236 ${WATER} Q266 368 298 363 Q330 361 354 372 L${rightX + 120} 376 L${rightX + 120} ${WATER} Z`}
             className="f-far"
           />
           <circle
@@ -130,21 +130,11 @@ export function Surface({ fit, floats, below, fates, onFloat }: SurfaceProps) {
         <FogBand id={id} y={262} rx={260} op={0.38} drift={26} dur={38} />
         <FogBand id={id} y={362} rx={230} op={0.55} drift={18} dur={30} />
 
-        <rect x={box.x0} y={WATER} width={box.fullW} height={bottomY - WATER} fill={url('water')} />
+        {/* The sea itself is the canvas behind (waterPaint.ts), not drawn here. */}
         <g className="f-skylow" opacity={0.12}>
           <path d="M262 390 L312 390 L236 720 L166 720 Z" />
           <path d="M318 390 L338 390 L292 690 L262 690 Z" />
         </g>
-        <Glints
-          rows={[
-            [24, 396, 26],
-            [120, 402, 18],
-            [250, 395, 30],
-            [330, 404, 20],
-            [60, 414, 14],
-            [300, 418, 16],
-          ]}
-        />
         <rect
           x={64}
           y={390}

@@ -56,7 +56,7 @@ import { Horizon } from './Horizon';
 import { useHints } from './hints';
 import { Logbook } from './Logbook';
 import { DriftLog, LetterLog, StationLog, SunkLog } from './Logbooks';
-import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
+import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf, waterAt, waterOf } from './light';
 import { WetNote } from './Note';
 import { Port } from './Port';
 import { Sea } from './Sea';
@@ -113,6 +113,7 @@ import {
 import { useShared } from './shared';
 import { lightPath, moonPhase, SUN_FOR } from './skyMath';
 import { createSkyPainter, type SkyLook, type SkyPainter } from './skyPaint';
+import { createWaterPainter, type WaterLook, type WaterPainter } from './waterPaint';
 import './world.css';
 
 const PortM = memo(Port);
@@ -253,6 +254,11 @@ export default function World() {
     }),
     [light, sun, now],
   );
+  // And the canvas sea, from the same bands and palettes.
+  const waterLook = useMemo<WaterLook>(
+    () => ({ ...(light === 'auto' ? waterAt(sun) : waterOf(light)), alt: skyLook.sun.alt }),
+    [light, sun, skyLook],
+  );
   const setLight = useCallback((l: Light) => {
     saveLight(l);
     setLightState(l);
@@ -379,6 +385,12 @@ export default function World() {
   const skyGrad = useRef<HTMLCanvasElement>(null);
   const skyFar = useRef<HTMLCanvasElement>(null);
   const skyRef = useRef<SkyPainter | null>(null);
+  const waterBox = useRef<HTMLDivElement>(null);
+  const waterGrad = useRef<HTMLCanvasElement>(null);
+  const waterView = useRef<HTMLDivElement>(null);
+  const waterFar = useRef<HTMLCanvasElement>(null);
+  const waterNear = useRef<HTMLCanvasElement>(null);
+  const waterRef = useRef<WaterPainter | null>(null);
 
   const layerX = useMotionValue(-(STOPS.surface.x / W) * fit.stageW);
   const layerY = useMotionValue(-(STOPS.surface.y / H) * fit.stageH);
@@ -422,6 +434,7 @@ export default function World() {
       layerX.set(-(s.x / W) * f.stageW);
       layerY.set(-(s.y / H) * f.stageH);
       skyRef.current?.frame(s, f);
+      waterRef.current?.frame(s, f);
       for (const p of parsRef.current) {
         if (p.panel?.hasAttribute('data-idle')) continue;
         p.g.style.transform = `translate3d(${(s.x - p.px) * p.k}px, 0, 0)`;
@@ -491,7 +504,29 @@ export default function World() {
     };
   }, []);
 
+  // The sea's painter, likewise, before the subscribe. (No 2D canvas: no painter, no canvas sea.)
+  useLayoutEffect(() => {
+    const [box, gradient, view, far, near] = [
+      waterBox.current,
+      waterGrad.current,
+      waterView.current,
+      waterFar.current,
+      waterNear.current,
+    ];
+    const painter =
+      box && gradient && view && far && near ? createWaterPainter({ box, gradient, view, far, near }) : null;
+    waterRef.current = painter;
+    return () => {
+      painter?.dispose();
+      waterRef.current = null;
+    };
+  }, []);
+
   // A new light (the sun moved on, a light was chosen) eases the canvas as the tokens ease.
+  useLayoutEffect(() => {
+    waterRef.current?.look(waterLook, reduceRef.current);
+  }, [waterLook]);
+
   useLayoutEffect(() => {
     skyRef.current?.look(skyLook, reduceRef.current);
     // The light's path on the Horizon's water follows the body the canvas shows (the tokens ease it).
@@ -815,6 +850,14 @@ export default function World() {
           {/* The places and the boat rise and fall a little together, like a boat at anchor; it holds still while the camera moves. */}
           <div className="w-heave" ref={heave}>
             <m.div className="w-layer" style={{ x: layerX, y: layerY }}>
+              {/* The sea behind the row (waterPaint.ts): in the layer, so it rides with the places. */}
+              <div className="w-sea" aria-hidden="true" ref={waterBox}>
+                <canvas className="w-sea-grad" ref={waterGrad} />
+                <div className="w-sea-view" ref={waterView}>
+                  <canvas className="w-sea-band" ref={waterFar} />
+                  <canvas className="w-sea-band" ref={waterNear} />
+                </div>
+              </div>
               <section
                 className="w-panel"
                 style={panelAt('port')}

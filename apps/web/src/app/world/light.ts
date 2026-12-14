@@ -271,3 +271,29 @@ export function skyAt(sun: Sun): SkyColours {
 export function skyOf(time: Time): SkyColours {
   return skyOfPalette(NAMED[time], NAMED[time], 0);
 }
+
+/** The colours the canvas water is drawn with, as RGB: the surface, the depth it fades to, and the pale of its glints. */
+export interface WaterColours {
+  sea: Rgb;
+  deep: Rgb;
+  glint: Rgb;
+}
+
+const waterOfPalette = (a: Palette, b: Palette, t: number): WaterColours => {
+  const u = Math.min(1, Math.max(0, t));
+  return {
+    sea: mixRgb(hexToRgb(a.sea), hexToRgb(b.sea), u),
+    deep: mixRgb(hexToRgb(a.deep), hexToRgb(b.deep), u),
+    glint: mixRgb(hexToRgb(a.skylow), hexToRgb(b.skylow), u),
+  };
+};
+
+/** The water's colours for this sun: the same bands and palettes as `paletteAt` (`--w-sea`, `--w-deep`, and the sky's haze for its glints). */
+export function waterAt(sun: Sun): WaterColours {
+  return waterOfPalette(...band(sun));
+}
+
+/** And for a chosen light. */
+export function waterOf(time: Time): WaterColours {
+  return waterOfPalette(NAMED[time], NAMED[time], 0);
+}
