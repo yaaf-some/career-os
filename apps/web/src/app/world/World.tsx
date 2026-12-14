@@ -14,7 +14,6 @@ import {
 import {
   api,
   type Job,
-  type StripItem,
   useCvTemplates,
   useFacts,
   useJobs,
@@ -54,7 +53,7 @@ import { rgba } from './colour';
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
 import { Logbook } from './Logbook';
-import { DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
+import { DriftLog, LetterLog, StationLog, SunkLog } from './Logbooks';
 import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
 import { Port } from './Port';
@@ -105,7 +104,6 @@ import {
   visiblePlaces,
   W,
   WATER,
-  type Weight,
   weightsOf,
 } from './scene';
 import { lightPath, moonPhase, SUN_FOR } from './skyMath';
@@ -746,13 +744,11 @@ export default function World() {
     () => weightsOf(deep.read.map((job, i) => ({ job, fit: deepFits[i]?.data }))),
     [deep, fitsKey],
   );
-  const [weight, setWeight] = useState<Weight | null>(null);
-  const onWeight = useCallback((w: Weight) => setWeight(w), []);
   const [sunk, setSunk] = useState<Sunk | null>(null);
   const onSunk = useCallback((s: Sunk) => setSunk(s), []);
 
-  const [stone, setStone] = useState<{ job: Job; item: StripItem | null } | null>(null);
-  const onStone = useCallback((job: Job, item: StripItem | null) => setStone({ job, item }), []);
+  // A stone or a lifted weight's tag shows its job as the wet note, the same one the Surface's tags open.
+  const onUnder = useCallback((job: Job) => setCaught(job), []);
   const [letter, setLetter] = useState(false);
   const onBottle = useCallback(() => {
     setLetter(true);
@@ -928,7 +924,7 @@ export default function World() {
                 inert={here !== 'shallows'}
                 aria-label="Shallows"
               >
-                <ShallowsM fit={fit} near={shallow.near} total={shallow.total} onStone={onStone} />
+                <ShallowsM fit={fit} near={shallow.near} total={shallow.total} onStone={onUnder} />
               </section>
               <section
                 className="w-panel"
@@ -937,13 +933,7 @@ export default function World() {
                 inert={here !== 'deep'}
                 aria-label="Deep"
               >
-                <DeepM
-                  fit={fit}
-                  weights={weights}
-                  total={deep.total}
-                  reading={deepReading}
-                  onWeight={onWeight}
-                />
+                <DeepM fit={fit} weights={weights} total={deep.total} reading={deepReading} onJob={onUnder} />
               </section>
               <section
                 className="w-panel"
@@ -1132,26 +1122,6 @@ export default function World() {
           onRead={(j) => {
             setSunk(null);
             setReading(j);
-          }}
-        />
-        <WeightLog
-          weight={weight}
-          onClose={() => setWeight(null)}
-          onOpen={(j) => {
-            setWeight(null);
-            setReading(j);
-          }}
-          onFacts={() => {
-            setWeight(null);
-            setStation('facts');
-          }}
-        />
-        <StoneLog
-          stone={stone}
-          onClose={() => setStone(null)}
-          onFacts={() => {
-            setStone(null);
-            setStation('facts');
           }}
         />
         <LetterLog

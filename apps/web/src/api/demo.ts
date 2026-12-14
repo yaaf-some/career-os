@@ -131,6 +131,8 @@ export const DEMO_JOBS: JobList = {
     job(opening('d-8', 'Site Reliability Engineer', 'Mock Networks', 80), 'shortlisted', 'interviewing'),
     job(opening('d-9', 'Solutions Engineer', 'Fixture Labs', 60), 'skipped'),
     job(opening('d-10', 'Senior Staff Architect', 'Demo Data Co', null), 'skipped'),
+    // Just under your line: it floats in the Shallows over its stone.
+    job(opening('d-15', 'Systems Administrator', 'Demo Data Co', 56), 'pending_triage'),
     // Under the Shallows: these three wait in the Deep.
     job(opening('d-11', 'Network Engineer', 'Mock Networks', 41), 'pending_triage'),
     job(opening('d-12', 'Database Administrator', 'Fixture Labs', 38), 'pending_triage'),
@@ -138,7 +140,7 @@ export const DEMO_JOBS: JobList = {
     // Sent and closed: it rests on the Seabed with the two passed on above.
     job(opening('d-14', 'Backend Engineer', 'Example Systems', 70), 'shortlisted', 'closed'),
   ],
-  total: 14,
+  total: 15,
 };
 
 const DEMO_TEXT =

@@ -1,9 +1,14 @@
+import { type CSSProperties, useState } from 'react';
+import type { Job } from '@/api/api';
 import { lp, Snow, svgBox, useSvgIds } from './art';
-import { type ViewportFit, type Weight, weightNote } from './scene';
+import { svgToPxX, svgToPxY, type ViewportFit, type Weight, weightNote } from './scene';
 
 /** Where the first weight hangs, and the drop from one to the next. */
 const ROW0 = 176;
 const STEP = 140;
+/** The weight hangs from this x, and its ring sits this far below the row's top. */
+const SX = 72;
+const RING = 62;
 /** Glowing jobs drawn round a weight, at most. */
 const DOTS = 14;
 /** Something large passes far off. */
@@ -15,20 +20,23 @@ interface DeepProps {
   weights: Weight[];
   total: number;
   reading: boolean;
-  onWeight: (w: Weight) => void;
+  /** A touch on a lifted tag shows that job as the wet note. */
+  onJob: (job: Job) => void;
 }
 
-/** One weight on the floor of its row, the jobs it holds glowing over it on threads. */
+const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
+
+/** The weight's width in pixels grows with the jobs it holds, so the heaviest looks it. */
+export const weightWidth = (jobs: number) => Math.round(92 + Math.min(jobs, 12) * 5);
+
+/** The jobs a weight holds glowing over it on threads, tied to its ring. */
 function Hang({ w, i }: { w: Weight; i: number }) {
   const top = ROW0 + i * STEP;
-  const sx = 72;
-  const sy = top + 104;
   const n = Math.min(DOTS, w.jobs.length);
-  const r = 9 + n * 0.85;
   const dots = Array.from({ length: n }, (_, k) => {
     const a = (k / n) * Math.PI * 2 + i;
     const rad = 16 + (k % 3) * 11;
-    return [sx + Math.cos(a) * rad * 1.5, top + 34 + Math.sin(a) * rad * 0.7];
+    return [SX + Math.cos(a) * rad * 1.5, top + 34 + Math.sin(a) * rad * 0.7];
   });
   return (
     <g>
@@ -38,8 +46,8 @@ function Hang({ w, i }: { w: Weight; i: number }) {
             key={`l${k}`}
             x1={x}
             y1={y}
-            x2={sx}
-            y2={sy - r}
+            x2={SX}
+            y2={top + RING}
             className="s-bio"
             strokeOpacity={0.14}
             strokeWidth={0.7}
@@ -58,21 +66,16 @@ function Hang({ w, i }: { w: Weight; i: number }) {
           </g>
         ))}
       </g>
-      <path
-        d={`M${sx - r} ${sy + r * 0.25} Q${sx - r} ${sy - r} ${sx} ${sy - r} Q${sx + r * 1.1} ${sy - r * 0.9} ${sx + r} ${sy + r * 0.3} Q${sx} ${sy + r * 0.8} ${sx - r} ${sy + r * 0.25} Z`}
-        className="f-ink s-bio"
-        strokeOpacity={0.18}
-      />
     </g>
   );
 }
 
 /** The Deep: openings under the Shallows, and the few requirements that hold most of them down. */
-export function Deep({ fit, weights, total, reading, onWeight }: DeepProps) {
+export function Deep({ fit, weights, total, reading, onJob }: DeepProps) {
   const { id, url } = useSvgIds();
   const box = svgBox(fit);
-  const wLeft = fit.colOx + Math.round(fit.colW * 0.37);
-  const wWidth = fit.colW - Math.round(fit.colW * 0.37) - 16;
+  // The weight whose jobs are lifted onto the water as tags, if any.
+  const [lifted, setLifted] = useState<string | null>(null);
   return (
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
@@ -113,22 +116,61 @@ export function Deep({ fit, weights, total, reading, onWeight }: DeepProps) {
         ))}
       </svg>
 
-      {weights.map((w, i) => (
-        <button
-          key={w.skill}
-          type="button"
-          className="w-weight"
-          style={{ left: wLeft, width: wWidth, top: Math.round((ROW0 + i * STEP + 40) * fit.sy) }}
-          onClick={() => onWeight(w)}
-        >
-          {/* The visible words are the button's name; the spaces keep them apart when read aloud. */}
-          <span className="w-weight-ask">{w.skill}</span>{' '}
-          <span className="w-weight-holds">
-            Holds {w.jobs.length} {w.jobs.length === 1 ? 'job' : 'jobs'} under
-          </span>{' '}
-          <span className="w-weight-note">{weightNote(w)}</span>
-        </button>
-      ))}
+      {weights.map((w, i) => {
+        const wide = weightWidth(w.jobs.length);
+        const open = lifted === w.skill;
+        const row = ROW0 + i * STEP;
+        const top = Math.round(svgToPxY(fit, row + RING));
+        const left = Math.round(svgToPxX(fit, SX) - wide / 2);
+        const sideLeft = left + wide + 14;
+        const sideWidth = fit.colOx + fit.colW - 16 - sideLeft;
+        const holds = `Holds ${w.jobs.length} ${w.jobs.length === 1 ? 'job' : 'jobs'} under`;
+        return (
+          <div key={w.skill} className="w-deep-row" data-dim={lifted !== null && !open ? '' : undefined}>
+            <button
+              type="button"
+              className="w-weight"
+              style={
+                { left, top, width: wide, height: Math.max(46, Math.round(wide * 0.68)) } as CSSProperties
+              }
+              aria-expanded={open}
+              onClick={() => setLifted(open ? null : w.skill)}
+            >
+              <span className="w-weight-ring" aria-hidden="true" />
+              <span className="w-weight-body">
+                {/* The requirement is inked on the weight; the spaces keep the words apart when read aloud. */}
+                <span className="w-weight-ink">{w.skill}</span>{' '}
+                <span className="vh">
+                  {holds}. {weightNote(w)}
+                </span>
+              </span>
+            </button>
+            {!open && (
+              <p
+                className="w-weight-cap"
+                style={{ left: sideLeft, top, width: sideWidth }}
+                aria-hidden="true"
+              >
+                <span className="w-weight-holds">{holds}</span>
+                <span className="w-weight-note">{weightNote(w)}</span>
+              </p>
+            )}
+            {open && (
+              <ul className="w-lift" style={{ left: sideLeft, top: top - 6, width: sideWidth }}>
+                {w.jobs.map((j, k) => (
+                  <li key={j.id} style={{ '--order': k } as CSSProperties}>
+                    <button type="button" className="w-float-card w-lift-tag" onClick={() => onJob(j)}>
+                      <span className="w-float-role">{j.title}</span>
+                      {/* The tag shows the role only; the company is for the ear. */}
+                      {place(j) && <span className="vh"> at {place(j)}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
       {total > 0 && !reading && weights.length === 0 && (
         <p
           className="w-deep-none"

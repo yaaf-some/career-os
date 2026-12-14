@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { type Application, api, type Job, type StripItem, WRITE_KEYS } from '@/api/api';
+import { type Application, api, type Job, WRITE_KEYS } from '@/api/api';
 import { CoverNotePage } from '../CoverNoteSettings';
 import { CvSettingsPage } from '../CvSettings';
 import { followUpFrom, nudgeText } from '../queue';
@@ -8,21 +8,10 @@ import { Sheet } from '../Sheet';
 import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
 import { FactsPage } from '../YouFacts';
 import { InkedPage } from './InkedPage';
-import {
-  type Drift,
-  driftLabel,
-  STATIONS,
-  type Station,
-  type Sunk,
-  sunkName,
-  sunkWhen,
-  type Weight,
-  weightNote,
-} from './scene';
+import { type Drift, driftLabel, STATIONS, type Station, type Sunk, sunkName, sunkWhen } from './scene';
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
-const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
 /** A building's page: the setting it keeps, as the You sheet shows it, on an inked page. */
 export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose: () => void }) {
@@ -39,60 +28,6 @@ export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose:
       {id === 'scan' && <ScanNow />}
       {id === 'read' && <Extraction />}
     </InkedPage>
-  );
-}
-
-/** The stone under an opening in the Shallows: the requirement that holds it under your line. */
-/** A weight in the Deep: one requirement, and the jobs it holds under. */
-export function WeightLog({
-  weight,
-  onOpen,
-  onFacts,
-  onClose,
-}: {
-  weight: Weight | null;
-  onOpen: (job: Job) => void;
-  onFacts: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Sheet
-      open={weight !== null}
-      onClose={onClose}
-      title={weight?.skill ?? ''}
-      kicker="A weight in the Deep"
-      variant="logbook"
-    >
-      {weight && (
-        <>
-          <p className="w-log-sub">
-            {weightNote(weight)}. It is what holds{' '}
-            {weight.jobs.length === 1 ? 'this job' : `these ${weight.jobs.length} jobs`} under. If you have
-            it, add it to your facts.
-          </p>
-          <ul className="w-log-jobs">
-            {weight.jobs.map((j) => (
-              <li key={j.id}>
-                <button type="button" className="w-log-job" onClick={() => onOpen(j)}>
-                  <span>
-                    {j.title} · {j.matchScore}
-                  </span>
-                  <span className="w-log-job-org">{place(j)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="sheet-acts">
-            <button type="button" className="btn go act" onClick={onFacts}>
-              Open your facts
-            </button>
-            <button type="button" className="btn" onClick={onClose}>
-              Leave it for now
-            </button>
-          </div>
-        </>
-      )}
-    </Sheet>
   );
 }
 
@@ -194,57 +129,6 @@ export function SunkLog({
             )}
             <button type="button" className="btn" onClick={onClose}>
               Leave it
-            </button>
-          </div>
-        </>
-      )}
-    </Sheet>
-  );
-}
-
-export function StoneLog({
-  stone,
-  onFacts,
-  onClose,
-}: {
-  stone: { job: Job; item: StripItem | null } | null;
-  onFacts: () => void;
-  onClose: () => void;
-}) {
-  const item = stone?.item ?? null;
-  return (
-    <Sheet
-      open={stone !== null}
-      onClose={onClose}
-      title={item ? `${item.skill} holds it under` : 'Nothing found holding it'}
-      kicker="A stone on your line"
-      variant="logbook"
-    >
-      {stone && (
-        <>
-          <p className="w-log-sub">
-            {stone.job.title} · {place(stone.job)} · {stone.job.matchScore}
-          </p>
-          {item ? (
-            <>
-              {item.quote && <blockquote className="w-log-quote">{item.quote}</blockquote>}
-              <p className="w-log-sub">
-                {item.level === 'must' ? 'The posting asks for it' : 'The posting would like it'}, and
-                {item.coverage === 'stretch'
-                  ? ' your facts only stretch to it.'
-                  : ' your facts do not show it yet.'}{' '}
-                If you have it, add it to your facts.
-              </p>
-            </>
-          ) : (
-            <p className="w-log-sub">The posting's requirements did not show one gap that holds it under.</p>
-          )}
-          <div className="sheet-acts">
-            <button type="button" className="btn go act" onClick={onFacts}>
-              Open your facts
-            </button>
-            <button type="button" className="btn" onClick={onClose}>
-              Leave it for now
             </button>
           </div>
         </>

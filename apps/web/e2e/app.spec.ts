@@ -383,7 +383,36 @@ test.describe('The sea', () => {
     await expect(place).toHaveText('Surface');
   });
 
-  test('in the deep, a weight shows what holds jobs under and opens their list', async ({ page }) => {
+  test('in the shallows, a job floats over a stone with the requirement inked on it, and opens as the wet note', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const place = page.locator('.w-place');
+    await expect(place).toHaveText('Surface');
+    await page.keyboard.press('ArrowDown');
+    await expect(place).toHaveText('Shallows');
+    const stone = page.getByRole('button', { name: /^Systems Administrator.*Terraform holds it under/ });
+    await expect(stone).toBeVisible();
+    // The requirement is inked on the stone itself, small; the tag over it shows the role only.
+    await expect(stone.locator('.w-stone-ink')).toHaveText('Terraform');
+    expect(await stone.locator('.w-near-tag').innerText()).toBe('Systems Administrator');
+    // No card with a score, and no list sheet.
+
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+    await stone.click();
+    const note = page.locator('.w-note');
+    await expect(note).toBeVisible();
+    await expect(note.getByText('Systems Administrator')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Hang it back' }).press('Enter');
+    await expect(note).toHaveCount(0);
+  });
+
+  test('in the deep, a weight has its requirement inked on it, and a touch lifts its jobs as tags', async ({
+    page,
+  }) => {
     await page.goto('/');
     const place = page.locator('.w-place');
     await expect(place).toHaveText('Surface');
@@ -394,15 +423,36 @@ test.describe('The sea', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('What keeps them down');
     const weight = page.getByRole('button', { name: /^Terraform\s+Holds 3 jobs under/ });
     await expect(weight).toBeVisible();
+    await expect(weight.locator('.w-weight-ink')).toHaveText('Terraform');
+    await expect(weight).toHaveAttribute('aria-expanded', 'false');
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
+
+    // A touch lifts the jobs it holds onto the water as role-only tags, and no list sheet opens.
     await weight.click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('button', { name: /^Network Engineer/ })).toBeVisible();
+    await expect(weight).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    const tag = page.getByRole('button', { name: /^Network Engineer/ });
+    await expect(tag).toBeVisible();
+    await expect(page.locator('.w-lift-tag .w-float-role')).toHaveText([
+      'Network Engineer',
+      'Database Administrator',
+      'Release Manager',
+    ]);
+    expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
-    await sheet.getByRole('button', { name: 'Leave it for now' }).click();
-    await expect(sheet).toBeHidden();
+
+    // One touch from the note.
+    await tag.click();
+    await expect(page.locator('.w-note')).toBeVisible();
+    await page.getByRole('button', { name: 'Hang it back' }).press('Enter');
+    await expect(page.locator('.w-note')).toHaveCount(0);
+
+    // Touching the weight again puts them back.
+    await weight.click();
+    await expect(weight).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.w-lift')).toHaveCount(0);
     await page
       .locator('.w-board')
       .filter({ hasText: /^Shallows$/ })
