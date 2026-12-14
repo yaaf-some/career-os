@@ -143,7 +143,7 @@ export const wrap = (v: number, m: number): number => ((v % m) + m) % m;
 export interface WaterFrame {
   /** The window's left edge inside the sheet: it follows the camera along the sheet, and stays on the screen. */
   windowX: number;
-  /** Where each band's left edge sits in the window (zero or less: one tile's width of it is always spare). */
+  /** Where each band's left edge sits in the window (zero or less, down to one tile left: the CSS drift takes up to one more, so the canvas is two tiles wider than the screen). */
   bands: number[];
   /** The sheet is wholly off the screen (the camera has dived below it or climbed away). */
   hidden: boolean;

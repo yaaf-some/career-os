@@ -162,8 +162,8 @@ export function createWaterPainter(
     bands.forEach((band, i) => {
       const { canvas } = sheets[i];
       const tilePx = band.tile * k;
-      // Wide enough for the screen and one tile to spare, which the slide and the drift each take up.
-      const w = f.stageW + tilePx;
+      // Wide enough for the screen and two tiles to spare: the slide (`waterFrame`) and the CSS drift each carry it up to one tile left.
+      const w = f.stageW + 2 * tilePx;
       const h = band.span * k;
       canvas.style.top = px((band.top - WATER) * k);
       canvas.style.width = px(w);

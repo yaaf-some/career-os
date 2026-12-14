@@ -262,7 +262,8 @@ describe('createWaterPainter', () => {
       expect(b.calls.quadraticCurveTo).toBeGreaterThan(0);
       expect(b.props['--tile']).toBe(`${Math.round(band.tile * fit.artScale * 100) / 100}px`);
       expect(b.props['--drift']).toBe(`${band.drift}s`);
-      expect(b.canvas.width).toBeGreaterThanOrEqual(fit.stageW + band.tile * fit.artScale - 1);
+      // The slide and the drift each take up to one tile, so two tiles are spare past the screen.
+      expect(b.canvas.width).toBeGreaterThanOrEqual(fit.stageW + 2 * band.tile * fit.artScale - 1);
     }
   });
 
