@@ -316,6 +316,72 @@ test.describe('The sea with motion allowed', () => {
     expect(maxMist).toBeLessThanOrEqual(0.26);
   });
 
+  for (const how of ['a key', 'a swipe'] as const) {
+    test(`${how} glides with no panel or place-name change until it lands`, async ({ page }) => {
+      await page.goto('/');
+      const place = page.locator('.w-place');
+      await expect(place).toHaveText('Surface');
+      // Log every change to a panel's idle or inert state and to the place name, with where the
+      // world layer stood at that moment, plus every position the layer passes through.
+      await page.evaluate(() => {
+        const layer = document.querySelector<HTMLElement>('.w-layer');
+        const head = document.querySelector('.w-head');
+        if (!layer || !head) throw new Error('world not drawn');
+        const at = () => {
+          const r = layer.getBoundingClientRect();
+          return { x: r.x, y: r.y };
+        };
+        const log: { kind: 'panel' | 'head' | 'move' | 'release'; x: number; y: number }[] = [];
+        (window as unknown as { glideLog: typeof log }).glideLog = log;
+        // A swipe's glide sets off where the finger lets go.
+        window.addEventListener('pointerup', () => log.push({ kind: 'release', ...at() }), true);
+        const mo = new MutationObserver((records) => {
+          for (const r of records) {
+            const kind = r.target === layer ? 'move' : head.contains(r.target) ? 'head' : 'panel';
+            log.push({ kind, ...at() });
+          }
+        });
+        mo.observe(layer, { attributes: true, attributeFilter: ['style'] });
+        for (const p of document.querySelectorAll('.w-panel'))
+          mo.observe(p, { attributes: true, attributeFilter: ['data-idle', 'inert'] });
+        mo.observe(head, { subtree: true, childList: true, characterData: true });
+      });
+      const start = await page.evaluate(
+        () => document.querySelector('.w-layer')?.getBoundingClientRect().x ?? 0,
+      );
+
+      if (how === 'a key') {
+        await page.keyboard.press('ArrowRight');
+        await expect(place).toHaveText('Out at sea');
+      } else {
+        const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+        const y = Math.round(vp.h * 0.35);
+        await page.mouse.move(vp.w * 0.2, y);
+        await page.mouse.down();
+        await page.mouse.move(vp.w * 0.6, y, { steps: 10 });
+        await page.mouse.up();
+        await expect(place).toHaveText('Shore');
+      }
+      await page.waitForTimeout(300);
+
+      const { log, end } = await page.evaluate(() => ({
+        log: (window as unknown as { glideLog: { kind: string; x: number; y: number }[] }).glideLog,
+        end: document.querySelector('.w-layer')?.getBoundingClientRect().x ?? 0,
+      }));
+      const near = (x: number, to: number) => Math.abs(x - to) < 2;
+      const setOff = log.find((e) => e.kind === 'release')?.x ?? start;
+      const still = (x: number) => near(x, start) || near(x, setOff) || near(x, end);
+      // The layer really travelled, and glided through the middle after the finger let go.
+      expect(Math.abs(end - start)).toBeGreaterThan(100);
+      expect(log.some((e) => e.kind === 'move' && !still(e.x))).toBe(true);
+      // Panels and the heading change only before the glide sets off or once it has landed (the
+      // demo data can still be arriving at the start), and the new name shows on landing.
+      const midway = log.filter((e) => (e.kind === 'panel' || e.kind === 'head') && !still(e.x));
+      expect(midway).toEqual([]);
+      expect(log.some((e) => e.kind === 'head' && near(e.x, end))).toBe(true);
+    });
+  }
+
   test('dragging horizontally settles cleanly on Shore without velocity spiking', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');

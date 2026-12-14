@@ -245,12 +245,21 @@ export default function World() {
   reduceRef.current = reduce;
   const fit = useFit();
 
+  // Nothing re-renders mid-glide: work that would (the minute clock, the hint timing out) waits here
+  // until the camera has landed, and runs then.
+  const settledRef = useRef(false);
+  const afterGlide = useRef<(() => void)[]>([]);
+  const whenStill = useCallback((f: () => void) => {
+    if (settledRef.current) f();
+    else afterGlide.current.push(f);
+  }, []);
+
   const [light, setLightState] = useState<Light>(readLight);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
+    const t = setInterval(() => whenStill(() => setNow(new Date())), 60_000);
     return () => clearInterval(t);
-  }, []);
+  }, [whenStill]);
   // The sun stands where Cloudflare says the owner is (GET /api/place); with no place, or until it
   // arrives, it follows the clock.
   const place = usePlace().data?.place ?? null;
@@ -308,10 +317,22 @@ export default function World() {
 
   // The camera, and where it is.
   const [cam] = useState(() => createCamera('surface', { reduce: () => reduceRef.current }));
+  // `here` is the place the camera last landed on: it changes only once a glide or drag is over.
   const [here, setHere] = useState<Place>('surface');
-  const [target, setTarget] = useState<Place | null>(null);
   const hereRef = useRef<Place>('surface');
   const targetRef = useRef<Place | null>(null);
+  // Dragging: sideways along the row, up and down at the Surface (1:1 finger tracking).
+  const drag = useRef<{
+    id: number;
+    x0: number;
+    y0: number;
+    cx: number;
+    cy: number;
+    axis: 'x' | 'y' | null;
+    t: number;
+    v: number;
+    last: number;
+  } | null>(null);
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const root = useRef<HTMLDivElement>(null);
@@ -344,8 +365,28 @@ export default function World() {
     };
   }, []);
 
+  /**
+   * Shows the places in `show` (and, with `hideRest`, hides the others) by toggling `data-idle`
+   * straight on the panels: React never owns the attribute, so it never flips mid-glide.
+   */
+  const paintIdle = useCallback((show: Set<Place>, hideRest: boolean) => {
+    for (const el of root.current?.querySelectorAll<HTMLElement>('.w-panel[data-place]') ?? []) {
+      const shown = show.has(el.dataset.place as Place);
+      if (shown) el.removeAttribute('data-idle');
+      else if (hideRest) el.setAttribute('data-idle', '');
+    }
+  }, []);
+
   const applyFrame = useCallback(
     (s: CamState, f = fitRef.current) => {
+      if (s.target && s.target !== targetRef.current) {
+        // A glide sets off: wake every place it can pass before the first frame moves, so none
+        // pops in (or paints one stale frame) on the way.
+        const show = visiblePlaces(hereRef.current, s.target);
+        for (const p of visiblePlaces(nearest(s.x, s.y), s.target)) show.add(p);
+        paintIdle(show, false);
+      }
+      targetRef.current = s.target;
       layerX.set(-(s.x / W) * f.stageW);
       layerY.set(-(s.y / H) * f.stageH);
       for (const p of parsRef.current) {
@@ -379,17 +420,23 @@ export default function World() {
       }
       if (dot.current)
         dot.current.style.transform = `translate3d(${8 + (s.x / W) * 11}px, ${19 + (s.y / H) * 11}px, 0)`;
+      if (s.target !== null || drag.current?.axis) {
+        settledRef.current = false;
+        return;
+      }
+      // A jump under reduced motion lands without ever moving, so a new place counts as landing too.
       const n = nearest(s.x, s.y);
-      if (n !== hereRef.current) {
-        hereRef.current = n;
-        setHere(n);
-      }
-      if (s.target !== targetRef.current) {
-        targetRef.current = s.target;
-        setTarget(s.target);
-      }
+      if (settledRef.current && n === hereRef.current) return;
+      // Landed: now, and only now, the place changes, far panels rest, and deferred work runs.
+      settledRef.current = true;
+      paintIdle(visiblePlaces(n), true);
+      hereRef.current = n;
+      setHere(n);
+      const waiting = afterGlide.current;
+      afterGlide.current = [];
+      for (const w of waiting) w();
     },
-    [layerX, layerY],
+    [layerX, layerY, paintIdle],
   );
 
   useLayoutEffect(() => {
@@ -404,33 +451,19 @@ export default function World() {
     return cam.subscribe(applyFrame);
   }, [cam, applyFrame]);
 
-  const visible = useMemo(() => visiblePlaces(here, target), [here, target]);
-
   useLayoutEffect(() => {
-    if (visible.size > 0) applyFrame(cam.get(), fit);
-  }, [fit, visible, cam, applyFrame]);
+    applyFrame(cam.get(), fit);
+  }, [fit, cam, applyFrame]);
 
   const go = useCallback((p: Place) => void cam.go(p), [cam]);
 
   // The hint shows until the first drag, or for nine seconds.
   const [hint, setHint] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setHint(false), HINT_MS);
+    const t = setTimeout(() => whenStill(() => setHint(false)), HINT_MS);
     return () => clearTimeout(t);
-  }, []);
+  }, [whenStill]);
 
-  // Dragging: sideways along the row, up and down at the Surface (1:1 finger tracking).
-  const drag = useRef<{
-    id: number;
-    x0: number;
-    y0: number;
-    cx: number;
-    cy: number;
-    axis: 'x' | 'y' | null;
-    t: number;
-    v: number;
-    last: number;
-  } | null>(null);
   const dragged = useRef(false);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('dialog')) return;
@@ -507,7 +540,9 @@ export default function World() {
       if (document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
-      const p = hereRef.current;
+      // Mid-glide, a key goes on from where the camera is heading, not from where it set off.
+      const s = cam.get();
+      const p = s.target ?? nearest(s.x, s.y);
       const row = ROW_NAMES;
       const col = COLUMN_NAMES;
       const onRow = row.includes(p);
@@ -683,7 +718,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('port')}
-              data-idle={visible.has('port') ? undefined : ''}
+              data-place="port"
               inert={here !== 'port'}
               aria-label="Port"
             >
@@ -699,7 +734,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('shore')}
-              data-idle={visible.has('shore') ? undefined : ''}
+              data-place="shore"
               inert={here !== 'shore'}
               aria-label="Shore"
             >
@@ -715,7 +750,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('surface')}
-              data-idle={visible.has('surface') ? undefined : ''}
+              data-place="surface"
               inert={here !== 'surface'}
               aria-label="Surface"
             >
@@ -724,7 +759,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('sea')}
-              data-idle={visible.has('sea') ? undefined : ''}
+              data-place="sea"
               inert={here !== 'sea'}
               aria-label="Out at sea"
             >
@@ -733,7 +768,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('horizon')}
-              data-idle={visible.has('horizon') ? undefined : ''}
+              data-place="horizon"
               inert={here !== 'horizon'}
               aria-label="Horizon"
             >
@@ -742,7 +777,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('sky')}
-              data-idle={visible.has('sky') ? undefined : ''}
+              data-place="sky"
               inert={here !== 'sky'}
               aria-label="Sky"
             >
@@ -751,7 +786,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('shallows')}
-              data-idle={visible.has('shallows') ? undefined : ''}
+              data-place="shallows"
               inert={here !== 'shallows'}
               aria-label="Shallows"
             >
@@ -760,7 +795,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('deep')}
-              data-idle={visible.has('deep') ? undefined : ''}
+              data-place="deep"
               inert={here !== 'deep'}
               aria-label="Deep"
             >
@@ -775,7 +810,7 @@ export default function World() {
             <section
               className="w-panel"
               style={panelAt('seabed')}
-              data-idle={visible.has('seabed') ? undefined : ''}
+              data-place="seabed"
               inert={here !== 'seabed'}
               aria-label="Seabed"
             >
