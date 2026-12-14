@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { type Job, useFit } from '@/api/api';
 import { Crab, Defs, Kelp, lp, Shafts, svgBox, useSvgIds } from './art';
 import { H, NEAR_SLOTS, pxToSvgX, pxToSvgY, type Slot, stoneOf, type ViewportFit, W } from './scene';
+import { TagText } from './TagText';
 
 const SCHOOL = [
   [0, 720],
@@ -19,8 +20,6 @@ interface ShallowsProps {
   /** A touch on a job or its stone shows the job as the wet note. */
   onStone: (job: Job) => void;
 }
-
-const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
 /** A job floating just under your line, a role-only tag over the stone that holds it down. */
 function Near({
@@ -51,17 +50,14 @@ function Near({
       onClick={() => onStone(job)}
     >
       <span className="w-float-card w-near-tag">
-        <span className="w-float-role">{job.title}</span>
+        <TagText job={job} />
       </span>
       {/* The requirement is inked on the stone, small; the wet note has the rest. */}
       <span className="w-stone" data-found={stone ? 'yes' : 'no'}>
         {stone && <span className="w-stone-ink">{stone.skill}</span>}
       </span>{' '}
-      {/* The visible words are the name (WCAG 2.5.3); the hidden ones only add where it is and what holds it. */}
-      <span className="vh">
-        {place(job) ? `at ${place(job)}. ` : ''}
-        {label}.
-      </span>
+      {/* The visible words are the name (WCAG 2.5.3); the hidden ones only add what holds it. */}
+      <span className="vh">{label}.</span>
     </button>
   );
 }

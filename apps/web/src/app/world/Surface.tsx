@@ -14,6 +14,7 @@ import {
   W,
   WATER,
 } from './scene';
+import { TagText } from './TagText';
 
 export type Fate = 'deck' | 'hold' | 'back';
 
@@ -29,8 +30,6 @@ interface SurfaceProps {
   fates: Record<string, Fate>;
   onFloat: (job: Job) => void;
 }
-
-const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
 function Float({
   job,
@@ -63,9 +62,8 @@ function Float({
       {/* The visible words are the name (WCAG 2.5.3); the hidden ones only join them into a sentence. */}
       <button type="button" className="w-float-card" onClick={onTap} disabled={fate !== undefined}>
         <span className="w-eye" aria-hidden="true" />
-        <span className="w-float-role">{job.title}</span>
-        {/* The tag shows the role only; the company is for the ear, and the fit is on the note. */}
-        {place(job) && <span className="vh"> at {place(job)}</span>}
+        {/* The tag says the role, the company, where and when; the fit is on the note. */}
+        <TagText job={job} />
       </button>
       {(job.matchScore ?? 0) >= HIGH_FIT && (
         <span className="w-fish" aria-hidden="true">

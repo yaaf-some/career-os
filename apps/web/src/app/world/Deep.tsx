@@ -2,6 +2,7 @@ import { type CSSProperties, useState } from 'react';
 import type { Job } from '@/api/api';
 import { lp, Snow, svgBox, useSvgIds } from './art';
 import { svgToPxX, svgToPxY, type ViewportFit, type Weight, weightNote } from './scene';
+import { TagText } from './TagText';
 
 /** Where the first weight hangs, and the drop from one to the next. */
 const ROW0 = 176;
@@ -23,8 +24,6 @@ interface DeepProps {
   /** A touch on a lifted tag shows that job as the wet note. */
   onJob: (job: Job) => void;
 }
-
-const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
 /** The weight's width in pixels grows with the jobs it holds, so the heaviest looks it. */
 export const weightWidth = (jobs: number) => Math.round(92 + Math.min(jobs, 12) * 5);
@@ -160,9 +159,7 @@ export function Deep({ fit, weights, total, reading, onJob }: DeepProps) {
                 {w.jobs.map((j, k) => (
                   <li key={j.id} style={{ '--order': k } as CSSProperties}>
                     <button type="button" className="w-float-card w-lift-tag" onClick={() => onJob(j)}>
-                      <span className="w-float-role">{j.title}</span>
-                      {/* The tag shows the role only; the company is for the ear. */}
-                      {place(j) && <span className="vh"> at {place(j)}</span>}
+                      <TagText job={j} />
                     </button>
                   </li>
                 ))}

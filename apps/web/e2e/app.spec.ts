@@ -318,12 +318,20 @@ test.describe('The sea', () => {
     await expect(log).toHaveCount(0);
   });
 
-  test('a job on the line is a tag with its role only, and opens as a wet note', async ({ page }) => {
+  test('a job on the line is a tag with its role, company, place and age, and opens as a wet note', async ({
+    page,
+  }) => {
     await page.goto('/');
     const tag = page.locator('.w-float-card').first();
     await expect(tag).toBeVisible();
-    // No score and no number on the tag.
+    // The company is on the tag's face, with when it was found; no score and no number in the role.
+    await expect(tag.locator('.w-float-org')).not.toBeEmpty();
+    await expect(tag.locator('.w-float-meta').last()).toHaveText(
+      /^found (today|yesterday|\d+ (days|weeks|months) ago)$/,
+    );
     expect(await tag.locator('.w-float-role').innerText()).not.toMatch(/\d/);
+    // The tag's name is those same words: nothing is read twice.
+    await expect(tag.locator('.vh')).toHaveCount(0);
     await tag.click();
     const note = page.locator('.w-note');
     await expect(note).toBeVisible();
@@ -480,9 +488,10 @@ test.describe('The sea', () => {
     await expect(place).toHaveText('Shallows');
     const stone = page.getByRole('button', { name: /^Systems Administrator.*Terraform holds it under/ });
     await expect(stone).toBeVisible();
-    // The requirement is inked on the stone itself, small; the tag over it shows the role only.
+    // The requirement is inked on the stone itself, small; the tag over it names the role and the company.
     await expect(stone.locator('.w-stone-ink')).toHaveText('Terraform');
-    expect(await stone.locator('.w-near-tag').innerText()).toBe('Systems Administrator');
+    await expect(stone.locator('.w-near-tag .w-float-role')).toHaveText('Systems Administrator');
+    await expect(stone.locator('.w-near-tag .w-float-org')).not.toBeEmpty();
     // No card with a score, and no list sheet.
 
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
