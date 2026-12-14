@@ -169,13 +169,87 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test('a job on the line opens on your deck', async ({ page }) => {
+  test('a job on the line is a tag with its role only, and opens as a wet note', async ({ page }) => {
     await page.goto('/');
-    const card = page.locator('.w-float-card').first();
-    await expect(card).toBeVisible();
-    await card.click();
-    await expect(page.getByText('On your deck')).toBeVisible();
+    const tag = page.locator('.w-float-card').first();
+    await expect(tag).toBeVisible();
+    // No score and no number on the tag.
+    expect(await tag.locator('.w-float-role').innerText()).not.toMatch(/\d/);
+    await tag.click();
+    const note = page.locator('.w-note');
+    await expect(note).toBeVisible();
+    // The fit is in words, never a number, and nothing of the old sheet is left.
+    await expect(note.locator('.w-note-fit')).toHaveText(/a strong match|a good match|worth a look/);
+    await expect(note.getByText(/^\d+(\.\d+)?$/)).toHaveCount(0);
+    await expect(page.getByText('On your deck')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Into the hold$|^Throw it back$/ })).toHaveCount(0);
     expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('a wet note hangs back with its control, or keeps or lets go without a gesture', async ({ page }) => {
+    await page.goto('/');
+    const tag = page.locator('.w-float-card').first();
+    await tag.click();
+    await expect(page.locator('.w-note')).toBeVisible();
+    await page.getByRole('button', { name: 'Hang it back' }).press('Enter');
+    await expect(page.locator('.w-note')).toHaveCount(0);
+    // Hung back: the tag is still on the line and can be caught again.
+    await expect(tag).toBeEnabled();
+    await tag.click();
+    await expect(page.locator('.w-note')).toBeVisible();
+    await page.getByRole('button', { name: 'Keep it in the logbook' }).press('Enter');
+    await expect(page.locator('.w-note')).toHaveCount(0);
+  });
+
+  test('pushing a wet note up keeps it and pulling it down lets it go', async ({ page }) => {
+    await page.goto('/');
+    for (const dy of [-170, 170]) {
+      const tag = page.locator('.w-float-card:enabled').first();
+      await tag.click();
+      const note = page.locator('.w-note');
+      await expect(note).toBeVisible();
+      const box = await note.boundingBox();
+      if (!box) throw new Error('note has no box');
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 8 });
+      await page.mouse.up();
+      await expect(page.locator('.w-note')).toHaveCount(0);
+    }
+  });
+
+  test('a small drag settles a wet note back, and the camera stays put while it is held', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.locator('.w-float-card').first().click();
+    const note = page.locator('.w-note');
+    await expect(note).toBeVisible();
+    const box = await note.boundingBox();
+    if (!box) throw new Error('note has no box');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 30, { steps: 4 });
+    await page.mouse.up();
+    await expect(note).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+  });
+
+  test("the cabin opens the logbook's index, which closes with Escape", async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    await page.getByRole('button', { name: /^Open your logbook/ }).press('Enter');
+    await expect(page.getByRole('heading', { name: 'Your logbook' })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('heading', { name: 'Your logbook' })).toHaveCount(0);
+    // The boat no longer carries a HOLD label.
+    await expect(page.getByText(/^HOLD \d+$/)).toHaveCount(0);
   });
 
   test('out at sea, the bottle due a nudge opens with the nudge to copy', async ({ page }) => {

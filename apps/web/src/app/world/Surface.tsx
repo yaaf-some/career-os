@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Job } from '@/api/api';
 import { Defs, FogBand, Glints, Gulls, glow, lp, Snow, svgBox, useSvgIds } from './art';
 import {
+  HIGH_FIT,
   LINE_X,
   pxToSvgX,
   pxToSvgY,
@@ -17,6 +18,9 @@ import {
 export type Fate = 'deck' | 'hold' | 'back';
 
 const FISH = 'M0 0 C8 -7 26 -7 34 0 C26 7 8 7 0 0 Z M33 0 L44 -7 L41 0 L44 7 Z';
+
+/** Where the boat's rod ends in art units (`Boat.tsx`), where a cast sets off from. */
+const ROD_TIP = { x: 200, y: 292 };
 
 interface SurfaceProps {
   fit: ViewportFit;
@@ -60,17 +64,19 @@ function Float({
       <button type="button" className="w-float-card" onClick={onTap} disabled={fate !== undefined}>
         <span className="w-eye" aria-hidden="true" />
         <span className="w-float-role">{job.title}</span>
-        {place(job) && (
-          <span className="w-float-org">
-            <span className="vh"> at </span>
-            {place(job)}
-          </span>
-        )}
-        <span className="w-float-score">
-          <span className="vh">, match </span>
-          {job.matchScore}
-        </span>
+        {/* The tag shows the role only; the company is for the ear, and the fit is on the note. */}
+        {place(job) && <span className="vh"> at {place(job)}</span>}
       </button>
+      {(job.matchScore ?? 0) >= HIGH_FIT && (
+        <span className="w-fish" aria-hidden="true">
+          <svg viewBox="-2 -9 48 18" width="22" height="9" aria-hidden="true">
+            <path d={FISH} />
+          </svg>
+          <svg viewBox="-2 -9 48 18" width="16" height="7" aria-hidden="true">
+            <path d={FISH} />
+          </svg>
+        </span>
+      )}
     </div>
   );
 }
@@ -169,6 +175,19 @@ export function Surface({ fit, floats, below, fates, onFloat }: SurfaceProps) {
                 opacity={0.7}
               />
               <circle cx={LINE_X} cy={y - 12} r={1.6} className="f-line" />
+              {fates[j.id] === 'deck' && (
+                <>
+                  {/* The cast: the line arcs from the rod's tip to the tag, and the lure lands beside it. */}
+                  <path
+                    d={`M${ROD_TIP.x} ${ROD_TIP.y} Q${(ROD_TIP.x + ex) / 2} ${Math.min(ROD_TIP.y, y) - 60} ${ex} ${y}`}
+                    className="s-ink w-cast"
+                    strokeWidth={1.1}
+                    fill="none"
+                    pathLength={1}
+                  />
+                  <circle cx={ex} cy={y} r={3} className="f-accent w-lure" />
+                </>
+              )}
             </g>
           );
         })}

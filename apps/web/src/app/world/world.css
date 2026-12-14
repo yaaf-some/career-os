@@ -61,6 +61,8 @@
   --w-rope: #b99a68;
   /* The world's one lettering: the system serif (New York on iOS), so it costs no bytes. */
   --w-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+  /* Inked by hand on the object: a handwriting face every iPhone has, no download. */
+  --w-hand: "Bradley Hand", "Noteworthy", "Segoe Print", "Comic Sans MS", cursive;
   /* Fixed across the lights. */
   --w-signtext: #1f180b; --w-signsoft: #4a3a1c; --w-signstatus: #66573a; --w-cork: #8a6a3f;
   --w-moon: #ece3c7; --w-sun: #fbf4e1; --w-chart: #efe4c9; --w-chartcorner: #d9caa7; --w-pencil: #7a6c52;
@@ -153,6 +155,15 @@
 @keyframes w-pulse { from { scale: 1; } to { scale: 1.3; } }
 @keyframes w-washin { from { translate: 156px -144px; rotate: 54deg; opacity: 0.4; } }
 @keyframes w-enter { from { translate: 0 420px; opacity: 0; } }
+@keyframes w-cast { to { stroke-dashoffset: 0; } }
+@keyframes w-lure { to { opacity: 1; } }
+@keyframes w-orbit {
+  from { transform: rotate(0deg) translateX(46px) rotate(0deg); }
+  to { transform: rotate(360deg) translateX(46px) rotate(-360deg); }
+}
+@keyframes w-note-drip { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 0.8; } 100% { translate: 0 46px; opacity: 0; } }
+@keyframes w-unfold { from { scale: 0.7; opacity: 0; translate: 0 40px; } }
+@keyframes w-veil { from { opacity: 0; } }
 @keyframes w-back {
   0% { translate: calc(var(--deck-x, 74px) - var(--x)) calc(var(--deck-y, 286px) - var(--y)); scale: 0.6; rotate: -7deg; opacity: 1; }
   45% { translate: calc(var(--arc-x, 210px) - var(--x)) calc(var(--arc-y, 210px) - var(--y)); scale: 0.5; rotate: 18deg; opacity: 1; }
@@ -245,7 +256,70 @@
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   }
   .w-float-org { font-size: 11.5px; line-height: 1.25; color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .w-float-score { font: 800 23px/1 var(--w-serif); color: var(--accent-text); margin-top: 2px; font-variant-numeric: lining-nums; }
+  /* The cast: the line arcs from the rod's tip to the tag, the lure lands, and then the tag reels up to the boat. */
+  .w-cast { stroke-dasharray: 1; stroke-dashoffset: 1; animation: w-cast 0.38s ease-out forwards; }
+  .w-lure { opacity: 0; animation: w-lure 0.12s 0.32s ease-out forwards; }
+  .w-float[data-fate="deck"] { transition-delay: 0.4s; }
+  /* A high fit is told by fish circling its float, never a number. */
+  .w-fish { position: absolute; top: -6px; left: 50%; width: 0; height: 0; pointer-events: none; }
+  .w-fish svg { position: absolute; fill: var(--w-ink); opacity: 0.4; translate: -50% -50%; }
+  .w-fish svg:first-child { animation: w-orbit 9s linear infinite; }
+  .w-fish svg:last-child { animation: w-orbit 13s linear infinite reverse; animation-delay: -4s; }
+
+  /* The wet note, held close: the world dimmed into haze behind it (no blur), one paper with no ruled lines. */
+  .w-note-veil {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+    display: grid; place-items: center; overflow: hidden; touch-action: none;
+    background: color-mix(in oklch, var(--w-skylow) 88%, transparent); color: var(--w-text);
+    animation: w-veil 0.35s ease-out backwards;
+  }
+  .w-note-veil::backdrop { background: transparent; }
+  .w-note, .w-page {
+    position: relative; width: min(86vw, 340px); padding: 30px 26px 28px; border-radius: 4px 14px 6px 10px;
+    background: var(--w-paper); color: var(--w-text); touch-action: none; user-select: none; -webkit-user-select: none;
+    box-shadow: inset 0 -4px 0 color-mix(in oklch, var(--w-ink) 16%, transparent), 0 0 0 1px color-mix(in oklch, var(--w-ink) 22%, transparent);
+  }
+  .w-note { animation: w-unfold 0.5s var(--w-ease) backwards; }
+  .w-note:not([data-drag]) { transition: transform 0.28s var(--w-ease), translate 0.45s ease-in, scale 0.45s ease-in, opacity 0.4s ease-in; }
+  .w-note[data-leaving="up"] { translate: 0 -62vh; scale: 0.5; opacity: 0; }
+  .w-note[data-leaving="down"] { translate: 0 62vh; scale: 0.9; opacity: 0; }
+  .w-note-role { font: 700 25px/1.12 var(--w-serif); margin: 0 26px 6px 0; }
+  .w-note-role:focus, .w-page-title:focus { outline: none; }
+  .w-note-org { font: 500 15px/1.3 var(--w-hand); color: var(--w-textsoft); margin: 0; }
+  .w-note-fit { font: 600 18px/1.3 var(--w-hand); color: var(--accent-text); margin: 14px 0 0; }
+  .w-note-facts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font: 500 16px/1.3 var(--w-hand); }
+  .w-note-facts li::before { content: "\2013\00a0"; color: var(--w-textsoft); }
+  .w-note-err { margin: 12px 0 0; font: 600 14px/1.3 var(--w-hand); color: var(--w-text); }
+  /* The folded corner: touching it turns the note over to the posting. */
+  .w-note-corner {
+    position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; padding: 0; cursor: pointer;
+    background: linear-gradient(225deg, var(--w-skylow) 50%, color-mix(in oklch, var(--w-ink) 18%, var(--w-paper)) 50%); border-bottom-left-radius: 8px;
+  }
+  .w-drip {
+    position: absolute; bottom: -8px; width: 7px; height: 11px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+    background: color-mix(in oklch, var(--w-sea) 70%, var(--w-paper)); opacity: 0.8; animation: w-note-drip 3.4s ease-in infinite;
+  }
+  .w-drip.a { left: 22%; } .w-drip.b { left: 54%; animation-delay: -1.3s; } .w-drip.c { left: 78%; animation-delay: -2.2s; }
+  /* The first-time arrows at the top and bottom edge. */
+  .w-note-way {
+    position: absolute; left: 0; right: 0; display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0;
+    font: 600 16px/1 var(--w-hand); color: var(--w-text); opacity: 0.55; pointer-events: none;
+  }
+  .w-note-way svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .w-note-way.up { top: max(24px, env(safe-area-inset-top)); } .w-note-way.down { bottom: max(24px, env(safe-area-inset-bottom)); }
+  /* The logbook's index: one inked page of what you kept. */
+  .w-page { padding: 26px 22px 22px; max-height: 76vh; overflow: auto; touch-action: pan-y; animation: w-unfold 0.45s var(--w-ease) backwards; }
+  .w-page-title { font: 700 22px/1.2 var(--w-serif); margin: 0 0 12px; }
+  .w-page-empty { font: 500 16px/1.4 var(--w-hand); color: var(--w-textsoft); margin: 0; }
+  .w-page-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .w-page-line {
+    display: grid; grid-template-columns: 14px 1fr; column-gap: 8px; width: 100%; min-height: 44px; padding: 6px 0; margin: 0; border: 0; background: none;
+    text-align: left; color: inherit; font: inherit; cursor: pointer; align-content: center;
+  }
+  .w-page-mark { grid-row: 1 / 3; align-self: center; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--w-ink); }
+  .w-page-role { font: 700 16px/1.2 var(--w-serif); }
+  .w-page-org { font: 500 14px/1.3 var(--w-hand); color: var(--w-textsoft); }
+  .w-cabin { cursor: pointer; pointer-events: all; }
   .w-below { position: absolute; left: 0; right: 0; text-align: center; font-size: 12px; color: var(--w-hudlight); opacity: 0.72; }
 
   /* The Shallows: cards just under your line, and the stone under each. */
@@ -464,6 +538,9 @@
   .app .world { transition-duration: 0s; }
   .app .world :is(.lp, .w-heave, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-pill, .w-board) { animation: none; transition: none; }
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
+  .app .world :is(.w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure, .w-fish svg) { animation: none; }
+  .app .world :is(.w-note, .w-page) { transition: none; }
+  .app .world .w-drip, .app .world .w-cast { display: none; }
   .app .world :is(.w-sign, .w-corner) { transition: none; }
   .app .world .w-sign:active { translate: none; }
   .app .world :is(.w-sent, .w-nudge-go, .w-edge-btn, .w-weight, .w-sunk):active { scale: none; }

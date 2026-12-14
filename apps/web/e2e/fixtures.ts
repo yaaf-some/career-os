@@ -23,11 +23,15 @@ export { expect };
 export const overflowX = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
-/** Visible buttons and links smaller than 44 by 44 px (docs/ui-contract.md). Returns their names. */
+/**
+ * Visible buttons and links smaller than 44 by 44 px (docs/ui-contract.md). Returns their names.
+ * Controls kept only for the keyboard and VoiceOver (`.vh`) are not touch targets.
+ */
 export const smallTargets = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('button, a[href], input:not([type=hidden]), [role=button]')]
       .filter((el) => {
+        if (el.closest('.vh')) return false;
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
       })

@@ -5,7 +5,7 @@ import { Cat, Lantern, lp, Window } from './art';
  * with the camera, so it is always there: at the Surface it sits exactly where the floats land.
  * Art units are the same as the places' (the 390 by 844 design basis); the hull rides at the waterline.
  */
-export function Boat({ id, hold }: { id: string; hold: number }) {
+export function Boat({ id, hold, onCabin }: { id: string; hold: number; onCabin: () => void }) {
   return (
     <g
       className="lp"
@@ -36,14 +36,21 @@ export function Boat({ id, hold }: { id: string; hold: number }) {
       <g className="w-lantern" style={{ transformOrigin: '76px 298px' }}>
         <Lantern id={id} x={76} y={302} r={36} />
       </g>
+      {/* The cabin keeps your logbook: its window warms as the logbook fills, and touching the cabin opens it. */}
       {hold > 0 && (
-        <g>
-          <rect x={92} y={358} width={40} height={11} rx={2} className="f-paper" />
-          <text x={112} y={366.6} textAnchor="middle" className="w-tag f-text">
-            HOLD {hold}
-          </text>
-        </g>
+        <rect
+          x={96}
+          y={347}
+          width={12}
+          height={10}
+          rx={1}
+          className="f-lamp"
+          opacity={Math.min(0.9, 0.25 + hold * 0.1)}
+        />
       )}
+      {/* A touch area only: the boat is hidden from assistive tech, and World.tsx holds the real button. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: a touch area for the pointer; the keyboard has the real button. */}
+      <rect className="w-cabin" x={80} y={329} width={56} height={44} fill="transparent" onClick={onCabin} />
     </g>
   );
 }
