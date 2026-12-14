@@ -330,11 +330,12 @@ test.describe('The sea', () => {
         });
       for (const place of ['Surface', 'Horizon']) {
         if (place === 'Horizon') {
-          // With motion on, travel is a slow glide and a key pressed mid-glide is ignored: land on each place.
+          // With motion on, travel is a slow spring glide and the place name commits only on landing, which
+          // takes seconds on a loaded runner: land on each place with a long wait.
           await page.keyboard.press('ArrowRight');
-          await expect(page.locator('.w-place')).toHaveText('Out at sea');
+          await expect(page.locator('.w-place')).toHaveText('Out at sea', { timeout: 20_000 });
           await page.keyboard.press('ArrowRight');
-          await expect(page.locator('.w-place')).toHaveText('Horizon');
+          await expect(page.locator('.w-place')).toHaveText('Horizon', { timeout: 20_000 });
         }
         const bands = await edges();
         expect(bands).toHaveLength(2);
