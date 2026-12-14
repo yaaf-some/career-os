@@ -161,6 +161,64 @@ through every place at night.
   you have that skill, you write it in as a fact and the jobs rise toward the Shallows. This needs the
   profile editor, which is not built yet.
 
+### Round 6: cards and signs (2026-12-14, after PR 3 "glide and sky")
+
+The owner walked the live build on an iPhone: the glide is smooth, but the cards and signs from
+earlier PRs still stand where the grill decided they should not. This round pins what replaces them and
+which order to build in. Nothing here is built yet.
+
+- **The deck sheet goes, whole.** The owner dislikes all four parts of it: it is a bottom sheet (grab
+  handle, Close button), the ruled cream paper with heavy outlines, the three buttons (Into the hold,
+  Throw it back, Read the posting), and the content (a `82.92` score and a list of facts). The wet note
+  of interaction rounds 1 and 2 replaces it; nothing of the sheet is kept.
+- **What is written on the wet note.** The role, the company, the fit in words ("a strong match", never
+  a number) and two facts that cover it, in ink. No list, no score, no buttons.
+- **The posting link is a lifted corner.** The note's corner is folded; touching it opens the posting,
+  like turning the note over. There is no link line and no "Read the posting" button.
+- **The Port loses its eight cards.** Chart room, Lamp room, Sail loft, Writing desk, Tackle shed, Ice
+  house, Net rack and Sorting table stop being cards. Round 4 stands: a lit window means something there
+  wants you, and touching a building names it and opens it.
+- **Stones and weights are objects in the water.** A Shallows stone or a Deep weight sits under its
+  float with the requirement inked on it, small; touching it opens the note. They stop being cards.
+- **Nav signs stay until the cues exist.** The "Out at sea" signboard from PR #401 is removed in the same
+  PR that adds the living cues (a gull, flotsam, the lantern line, round 1), so no direction is ever
+  left unmarked.
+- **Build order: the catch first.** Then the Port's windows, then the stones and weights, then the nav
+  cues with the signboards' removal.
+- **Overscroll.** The owner finds pulling past the Port or the Horizon awkward: the places stop at their
+  edge and the plain backdrop shows. The fix is to extend the Port's and the Horizon's art by about half
+  a screen past each end and make the pull firmer, and to check the Sky and Seabed ends too. It is a
+  small PR of its own.
+
+A second pass the same day settled what was unclear:
+
+- **The float tag shows the role only.** No number and no words on the tag; a high-fit job is told by a
+  few fish circling its float (round 4). The fit in words lives on the note. This replaces round 3's
+  "fit as a whole number" on the tag.
+- **Until the full logbook exists, the cabin opens one plain index of kept jobs** (role, company, a small
+  mark). Job pages, the letter and sealing are their own ticket.
+- **Four Port windows light:** no tailored CV or cover-note template (Sail loft, Writing desk), new
+  postings waiting (Net rack), postings waiting to be extracted (Sorting table), and the day's AI
+  allowance nearly used (Ice house).
+- **Port buildings open as an inked logbook-style page**, not a bottom sheet with a grab handle and a
+  Close button; one paper across the whole world.
+- **Assumed, not asked** (the owner can change them in the tickets): the fit words are "a strong
+  match" (85 and up), "a good match" (75 to 84) and "worth a look" (65 to 74); the note's two facts are
+  the first two covered requirements; touching a Deep weight lifts its jobs onto the water as the same
+  small tags; each cue's data (gull to where something waits, flotsam to the Horizon, the lantern line
+  to the Shallows).
+
+Tickets (GitHub issues, `agent-brief` and `waterline` labels; one PR each, each branched off `main`):
+
+1. [#405](https://github.com/yaaf-some/career-os/issues/405) Overscroll edges.
+2. [#406](https://github.com/yaaf-some/career-os/issues/406) The catch: cast, wet note, keep or let go.
+3. [#407](https://github.com/yaaf-some/career-os/issues/407) The logbook in full. Needs open question 2
+   answered first.
+4. [#408](https://github.com/yaaf-some/career-os/issues/408) Port windows and inked pages.
+5. [#409](https://github.com/yaaf-some/career-os/issues/409) Stones and weights as objects. Builds on #406.
+6. [#410](https://github.com/yaaf-some/career-os/issues/410) Living cues and the end of the signboards.
+   Needs open question 6 answered first.
+
 ## Open questions
 
 For the next grill session:
