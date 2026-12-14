@@ -2,10 +2,11 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
-import { HttpError, newId, parseBody } from '../lib/http';
+import { HttpError, jsonBody, newId, parseBody } from '../lib/http';
 import { factTags } from '../scoring/run';
 
 export const FACT_KINDS = ['production', 'project', 'lab', 'wip'] as const;
+export const FACT_STATUSES = ['verified', 'draft', 'wip', 'tbd'] as const;
 
 const retireSchema = z.object({ reason: z.string().trim().min(1).max(200) });
 
@@ -61,8 +62,8 @@ export const facts = new Hono<AppBindings>()
       return {
         id: r.id,
         statement: r.statement,
-        kind: r.kind,
-        status: r.status,
+        kind: r.kind as (typeof FACT_KINDS)[number],
+        status: r.status as (typeof FACT_STATUSES)[number],
         sourceRef: r.source_ref,
         allowedUses: parseList(r.allowed_uses_json),
         tags,
@@ -76,7 +77,7 @@ export const facts = new Hono<AppBindings>()
    * so this appends the next version with `retired = 1`; the current view then hides the fact, and the
    * scorer's facts hash changes, so the next scoring run rescores what depended on it.
    */
-  .post('/facts/:id/retire', async (c) => {
+  .post('/facts/:id/retire', jsonBody(retireSchema), async (c) => {
     const id = c.req.param('id');
     const body = await parseBody(c, retireSchema);
     const db = c.env.DB;

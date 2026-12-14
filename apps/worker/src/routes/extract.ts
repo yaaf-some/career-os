@@ -4,7 +4,7 @@ import type { AppBindings } from '../env';
 import { runExtraction } from '../extract/run';
 import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { auditStatement } from '../lib/audit';
-import { HttpError, parseBody } from '../lib/http';
+import { HttpError, jsonBody, parseBody } from '../lib/http';
 import { runScoring } from '../scoring/run';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(20).optional() });
@@ -51,7 +51,7 @@ export const extract = new Hono<AppBindings>()
   })
 
   /** Owner-triggered extraction batch (at most 20 postings). Audited; the counts go in the audit detail. */
-  .post('/extract/run', async (c) => {
+  .post('/extract/run', jsonBody(runSchema), async (c) => {
     const body = await parseBody(c, runSchema);
     const summary = await runExtraction(c.env, { limit: body.limit });
     await auditStatement(c.env.DB, c.get('user'), 'extract.run', null, { ...summary }).run();

@@ -4,7 +4,7 @@ import { requestScan } from '../discovery';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
 import { parsePostingUrl } from '../lib/canonical';
-import { HttpError, newId, parseBody } from '../lib/http';
+import { HttpError, jsonBody, newId, parseBody } from '../lib/http';
 
 const PROVIDERS = [
   'greenhouse',
@@ -73,7 +73,7 @@ export const sources = new Hono<AppBindings>()
   .get('/sources/policy', async (c) => {
     const { results } = await c.env.DB.prepare(
       "SELECT provider, enabled, terms_status FROM source_policy WHERE board = '' ORDER BY provider",
-    ).all<{ provider: string; enabled: number; terms_status: string }>();
+    ).all<{ provider: string; enabled: number; terms_status: 'read' | 'unclear' | 'forbidden' }>();
     return c.json({
       policies: results.map((r) => ({
         provider: r.provider,
@@ -101,7 +101,7 @@ export const sources = new Hono<AppBindings>()
     return c.json(await getSource(db, id), 201);
   })
 
-  .patch('/sources/:id', async (c) => {
+  .patch('/sources/:id', jsonBody(patchSchema), async (c) => {
     const id = c.req.param('id');
     const { enabled } = await parseBody(c, patchSchema);
     const db = c.env.DB;
@@ -111,12 +111,14 @@ export const sources = new Hono<AppBindings>()
       .run();
     if ((update.meta.changes ?? 0) === 0) throw new HttpError(404, 'source not found', 'NOT_FOUND');
     await auditStatement(db, c.get('user'), enabled ? 'source.enable' : 'source.disable', id).run();
-    return c.json(await getSource(db, id));
+    const source = await getSource(db, id);
+    if (!source) throw new HttpError(404, 'source not found', 'NOT_FOUND');
+    return c.json(source);
   })
 
   // "Scan now" queues high-priority board scans through the discovery queue (ADR-025 5a).
   // The scans run on the next cron ticks, so this returns at once with the number queued.
-  .post('/sources/scan', async (c) => {
+  .post('/sources/scan', jsonBody(scanSchema), async (c) => {
     const body = await parseBody(c, scanSchema);
     const db = c.env.DB;
     const scope = body.source_id === undefined ? 'all' : body.source_id;
