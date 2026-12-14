@@ -119,6 +119,9 @@ describe('You: run extraction', () => {
     droppedUnsupported: 0,
     failed: 0,
     stoppedFor: 'budget',
+    guarded: 0,
+    prefiltered: 0,
+    scoring: { scored: 0, dropped: 0, stoppedFor: null },
   };
 
   it('runs one batch and shows the summary in plain words, with why it stopped', async () => {

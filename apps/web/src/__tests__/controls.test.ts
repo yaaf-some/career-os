@@ -43,6 +43,9 @@ const summary = (over: Partial<ExtractionSummary> = {}): ExtractionSummary => ({
   droppedUnsupported: 0,
   failed: 0,
   stoppedFor: null,
+  guarded: 0,
+  prefiltered: 0,
+  scoring: { scored: 0, dropped: 0, stoppedFor: null },
   ...over,
 });
 

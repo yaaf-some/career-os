@@ -402,6 +402,9 @@ export const DEMO_EXTRACTION: ExtractionSummary = {
   droppedUnsupported: 1,
   failed: 0,
   stoppedFor: null,
+  guarded: 0,
+  prefiltered: 0,
+  scoring: { scored: 0, dropped: 0, stoppedFor: null },
 };
 
 /** A demo interview prep: one requirement to talk to, one near, one to prepare. Sample text only. */

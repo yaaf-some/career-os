@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
-import { HttpError, nowIso, parseBody } from '../lib/http';
+import { HttpError, jsonBody, nowIso, parseBody } from '../lib/http';
 
 /** Only these keys can be written, each with its own validation: no free-form settings. */
 const VALUE_SCHEMAS = {
@@ -25,10 +25,10 @@ export const settings = new Hono<AppBindings>()
   .get('/settings', async (c) => {
     const { results } = await c.env.DB.prepare(
       'SELECT key, value_json, updated_at FROM settings ORDER BY key',
-    ).all();
+    ).all<{ key: string; value_json: string; updated_at: string }>();
     return c.json({ settings: results });
   })
-  .put('/settings/:key', async (c) => {
+  .put('/settings/:key', jsonBody(bodySchema), async (c) => {
     const key = c.req.param('key');
     if (!isSettingKey(key)) throw new HttpError(404, 'unknown setting', 'UNKNOWN_SETTING');
     const { value } = await parseBody(c, bodySchema);

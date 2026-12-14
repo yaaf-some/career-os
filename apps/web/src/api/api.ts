@@ -97,67 +97,23 @@ export type Tracker = InferResponseType<typeof rpc.tracker.$get>;
 
 export type Application = Tracker['entries'][number];
 
-/** A job board the owner has added (`GET /api/sources`), in the Worker's own shape. */
-export interface Source {
-  id: string;
-  company: string;
-  provider: string;
-  careers_url: string;
-  enabled: boolean;
-  last_scanned_at: string | null;
-  last_error: string | null;
-  matched_count: number;
-}
+/**
+ * `GET /api/sources`: the job boards the owner has added, read from the Worker's own route
+ * (`rpc.ts`), as are the types below, so the demo data must match them to compile.
+ */
+export type SourceList = InferResponseType<typeof rpc.sources.$get>;
+export type Source = SourceList['sources'][number];
 
-/** `GET /api/sources`. */
-export interface SourceList {
-  sources: Source[];
-  filtered_audit: unknown[];
-}
-
-/** One provider's switch and terms (`GET /api/sources/policy`). Read-only in the app. */
-export interface ProviderPolicy {
-  provider: string;
-  enabled: boolean;
-  terms_status: 'read' | 'unclear' | 'forbidden';
-}
-
-/** `GET /api/sources/policy`. */
-export interface Policy {
-  policies: ProviderPolicy[];
-}
+/** `GET /api/sources/policy`: one provider's switch and terms. Read-only in the app. */
+export type Policy = InferResponseType<typeof rpc.sources.policy.$get>;
+export type ProviderPolicy = Policy['policies'][number];
 
 /** `POST /api/sources/scan`: how many scans were queued. They run on the next 15-minute ticks. */
-export interface ScanResult {
-  queued: number;
-  status: 'queued';
-}
-
-export type ExtractionStop =
-  | 'budget'
-  | 'kill_switch'
-  | 'no_ai_binding'
-  | 'model_unavailable'
-  | 'allowance_used_up'
-  | 'backoff';
+export type ScanResult = InferResponseType<typeof rpc.sources.scan.$post>;
 
 /** `POST /api/extract/run`: what one batch did. */
-export interface ExtractionSummary {
-  processed: number;
-  signalRows: number;
-  aiCalls: number;
-  requirementsKept: number;
-  droppedMalformed: number;
-  droppedUnsupported: number;
-  failed: number;
-  stoppedFor: ExtractionStop | null;
-  /** Postings kept from the model by the posting guard (docs/trust.md §2). */
-  guarded?: number;
-  /** Postings whose title your filters already drop: no model call spent on them. */
-  prefiltered?: number;
-  /** The scoring run that follows each extraction. */
-  scoring?: { scored: number; dropped: number; stoppedFor: 'no_config' | 'no_facts' | null };
-}
+export type ExtractionSummary = InferResponseType<typeof rpc.extract.run.$post>;
+export type ExtractionStop = NonNullable<ExtractionSummary['stoppedFor']>;
 
 /**
  * `GET /api/usage`: today's counts, read from the Worker's own route (`rpc.ts`), so the demo data
@@ -174,36 +130,20 @@ export type PlaceAnswer = InferResponseType<typeof rpc.place.$get>;
 /** The extraction's cost over the last 7 days. */
 export type ExtractionCost = Usage['costs']['extraction'];
 
+/**
+ * `GET /api/facts`: the current, unretired facts, with the counts the You sheet shows, read from the
+ * Worker's own route (`rpc.ts`). A fact's statement is the owner's text, shown as text only; `tags`
+ * are the skills the scorer computes for it, and `untagged` counts those with none (they do not
+ * count toward a match).
+ */
+export type FactList = InferResponseType<typeof rpc.facts.$get>;
+export type Fact = FactList['facts'][number];
+
 /** A fact's kind, as the Worker stores it. `wip` is shown as "In progress". */
-export type FactKind = 'production' | 'project' | 'lab' | 'wip';
-
-/** One current fact (`GET /api/facts`): the statement is the owner's text, shown as text only. */
-export interface Fact {
-  id: string;
-  statement: string;
-  kind: FactKind;
-  status: 'verified' | 'draft' | 'wip' | 'tbd';
-  sourceRef: string | null;
-  allowedUses: string[];
-  /** The skill tags the scorer computes for it, sorted. Empty: no skill the app knows. */
-  tags: string[];
-}
-
-/** `GET /api/facts`: the current, unretired facts, with the counts the You sheet shows. */
-export interface FactList {
-  facts: Fact[];
-  total: number;
-  counts: Record<FactKind, number>;
-  /** Facts with no tag: they do not count toward a match. */
-  untagged: number;
-}
+export type FactKind = Fact['kind'];
 
 /** `POST /api/facts/:id/retire`: the fact's new version, which is retired. */
-export interface RetiredFact {
-  id: string;
-  version: number;
-  retired: true;
-}
+export type RetiredFact = InferResponseType<(typeof rpc.facts)[':id']['retire']['$post']>;
 
 /** A template family. `default` is used for every job whose family has no template of its own. */
 export type TemplateFamily = 'default' | 'platform' | 'customer_facing';
@@ -358,10 +298,8 @@ export function parseHints(valueJson: string | undefined): string[] {
 }
 
 export const api = {
-  version: (): Promise<{ commit: string; environment: string }> =>
-    demo()
-      ? Promise.resolve({ commit: 'demo', environment: 'demo' })
-      : request<{ commit: string; environment: string }>('/api/version'),
+  version: (): Promise<InferResponseType<typeof rpc.version.$get>> =>
+    demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : json(rpc.version.$get()),
   tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$get())),
   /** Every job in one read (the Worker allows up to 500 a page). */
   jobs: (): Promise<JobList> =>
@@ -416,20 +354,18 @@ export const api = {
       : json(rpc.jobs.$post({ json: job })),
 
   // You: controls. Every call goes through request(), so the client header is always sent.
-  sources: (): Promise<SourceList> =>
-    demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources'),
-  policy: (): Promise<Policy> =>
-    demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy'),
+  sources: (): Promise<SourceList> => (demo() ? Promise.resolve(DEMO_SOURCES) : json(rpc.sources.$get())),
+  policy: (): Promise<Policy> => (demo() ? Promise.resolve(DEMO_POLICY) : json(rpc.sources.policy.$get())),
   /** The one-time hints already shown, kept in the Worker so a new device never repeats one. A demo build has none. */
   hintsShown: async (): Promise<string[]> => {
     if (demo()) return [];
-    const { settings } = await request<{ settings: { key: string; value_json: string }[] }>('/api/settings');
+    const { settings } = await json(rpc.settings.$get());
     return parseHints(settings.find((s) => s.key === 'hints_shown')?.value_json);
   },
   /** Saves the whole list of hints shown. A demo build changes nothing and answers as if it had. */
   saveHintsShown: async (names: string[]): Promise<string[]> => {
     if (demo()) return names;
-    await request('/api/settings/hints_shown', { method: 'PUT', body: JSON.stringify({ value: names }) });
+    await rpc.settings[':key'].$put({ param: { key: 'hints_shown' }, json: { value: names } });
     return names;
   },
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : json(rpc.usage.$get())),
@@ -441,30 +377,20 @@ export const api = {
           ...(DEMO_SOURCES.sources.find((s) => s.id === id) ?? DEMO_SOURCES.sources[0]),
           enabled,
         })
-      : request<Source>(`/api/sources/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ enabled }),
-        }),
+      : json(rpc.sources[':id'].$patch({ param: { id: encodeURIComponent(id) }, json: { enabled } })),
   /** "Scan now": queues the scans; they run on the next ticks. A demo build queues nothing. */
   scanNow: (): Promise<ScanResult> =>
-    demo()
-      ? Promise.resolve({ queued: 0, status: 'queued' })
-      : request<ScanResult>('/api/sources/scan', { method: 'POST', body: '{}' }),
+    demo() ? Promise.resolve({ queued: 0, status: 'queued' }) : json(rpc.sources.scan.$post({ json: {} })),
   runExtraction: (): Promise<ExtractionSummary> =>
-    demo()
-      ? Promise.resolve({ ...DEMO_EXTRACTION })
-      : request<ExtractionSummary>('/api/extract/run', { method: 'POST', body: '{}' }),
+    demo() ? Promise.resolve({ ...DEMO_EXTRACTION }) : json(rpc.extract.run.$post({ json: {} })),
 
   /** Your facts: the current, unretired bank. */
-  facts: (): Promise<FactList> => (demo() ? Promise.resolve(DEMO_FACTS) : request<FactList>('/api/facts')),
+  facts: (): Promise<FactList> => (demo() ? Promise.resolve(DEMO_FACTS) : json(rpc.facts.$get())),
   /** Retire one fact with a reason. A demo build changes nothing and answers as if it had. */
   retireFact: (id: string, reason: string): Promise<RetiredFact> =>
     demo()
       ? Promise.resolve({ id, version: 2, retired: true })
-      : request<RetiredFact>(`/api/facts/${encodeURIComponent(id)}/retire`, {
-          method: 'POST',
-          body: JSON.stringify({ reason }),
-        }),
+      : json(rpc.facts[':id'].retire.$post({ param: { id: encodeURIComponent(id) }, json: { reason } })),
 
   /** Tailoring: the templates. A demo build has none, so the cover note asks for one. */
   templates: (): Promise<TemplateList> =>
