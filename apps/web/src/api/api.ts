@@ -13,7 +13,7 @@ import {
   demoJob,
   demoPrep,
 } from './demo';
-import { ApiError, request } from './request';
+import { ApiError } from './request';
 import { json, rpc } from './rpc';
 
 /** Application stages, as the Worker stores them. */
@@ -145,137 +145,51 @@ export type FactKind = Fact['kind'];
 /** `POST /api/facts/:id/retire`: the fact's new version, which is retired. */
 export type RetiredFact = InferResponseType<(typeof rpc.facts)[':id']['retire']['$post']>;
 
-/** A template family. `default` is used for every job whose family has no template of its own. */
-export type TemplateFamily = 'default' | 'platform' | 'customer_facing';
-
-/** One current template (`GET /api/tailor/templates`). Its text is the owner's words: shown as text only. */
-export interface Template {
-  id: string;
-  family: TemplateFamily;
-  version: number;
-  text: string;
-  createdAt: string;
-}
+/**
+ * Tailoring, read from the Worker's own routes (`rpc.ts`), so the demo data must match them to
+ * compile. A template's text and a draft's words are the owner's: shown as text only.
+ */
 
 /** `GET /api/tailor/templates`: the current version of each family that has one. */
-export interface TemplateList {
-  templates: Template[];
-}
+export type TemplateList = InferResponseType<typeof rpc.tailor.templates.$get>;
+export type Template = TemplateList['templates'][number];
+
+/** A template family. `default` is used for every job whose family has no template of its own. */
+export type TemplateFamily = Template['family'];
 
 /** `PUT /api/tailor/templates` answers with the version it appended. */
-export interface TemplateSaved {
-  id: string;
-  family: TemplateFamily;
-  version: number;
-}
+export type TemplateSaved = InferResponseType<typeof rpc.tailor.templates.$put>;
 
 /** The owner's tailoring settings (`GET`/`PUT /api/tailor/settings`, the whole object each time). */
-export interface TailorSettings {
-  bannedPhrases: string[];
-  baselineFactIds: string[];
-  maxBullets: number;
-}
+export type TailorSettings = InferResponseType<typeof rpc.tailor.settings.$get>;
 
 /** The settings as the Worker has them when nothing is saved yet (docs/runbooks/tailoring.md). */
 export const DEFAULT_SETTINGS: TailorSettings = { bannedPhrases: [], baselineFactIds: [], maxBullets: 4 };
 
+/** A cover note (`GET` and `POST /api/jobs/:id/draft`, and its approval). */
+export type Draft = InferResponseType<(typeof rpc.jobs)[':id']['draft']['$get']>;
+
 /** A requirement a draft points at: the posting's skill and level, and its quote (posting text: data). */
-export interface DraftRequirement {
-  skill: string;
-  level: 'must' | 'nice';
-  quote: string;
-}
+export type DraftRequirement = Draft['near'][number];
 
 /** One bullet: a fact's statement, copied byte for byte. `answers` is null for an owner baseline bullet. */
-export interface DraftBullet {
-  factId: string;
-  versionId: string;
-  statement: string;
-  answers: DraftRequirement | null;
-}
+export type DraftBullet = Draft['bullets'][number];
 
-export interface DraftGap extends DraftRequirement {
-  reason: 'missing' | 'unknown' | 'no_citable_fact';
-  /** Why each supporting fact could not be cited ("fact id: reason"). */
-  reasons: string[];
-}
+/** A requirement with no citable fact, and why. */
+export type DraftGap = Draft['gaps'][number];
 
-/** A cover note (`GET` and `POST /api/jobs/:id/draft`, and its approval). */
-export interface Draft {
-  id: string;
-  jobId: string;
-  kind: 'cover';
-  status: 'draft' | 'approved' | 'frozen';
-  text: string;
-  templateId: string;
-  templateVersion: number;
-  templateFamily: TemplateFamily;
-  bullets: DraftBullet[];
-  near: DraftRequirement[];
-  gaps: DraftGap[];
-  unused: unknown[];
-  createdAt: string;
-  approvedAt: string | null;
-  frozenAt: string | null;
-}
-
-/** One fact to talk about: the owner's own statement, copied byte for byte. */
-export interface PrepFact {
-  factId: string;
-  versionId: string;
-  statement: string;
-}
-
-/** One requirement in the interview prep (ADR-028). `quote` is posting text: shown as text only. */
-export interface PrepItem extends DraftRequirement {
-  state: 'talk' | 'near' | 'prepare';
-  why: 'missing' | 'unknown' | 'unverified' | null;
-  facts: PrepFact[];
-}
-
-/** `GET /api/jobs/:id/prep`. */
-export interface Prep {
-  company: string;
-  title: string;
-  items: PrepItem[];
-  counts: { talk: number; near: number; prepare: number };
-}
-
-/** One section of the owner's CV (ADR-027): its key, the facts that may go in it in order, and its limit. */
-export interface CvSection {
-  key: string;
-  factIds: string[];
-  maxBullets: number;
-}
+/** `GET /api/jobs/:id/prep` (ADR-028): what to talk about, near and prepare for. Quotes are posting text. */
+export type Prep = InferResponseType<(typeof rpc.jobs)[':id']['prep']['$get']>;
+export type PrepItem = Prep['items'][number];
+export type PrepFact = PrepItem['facts'][number];
 
 /** `GET`/`PUT /api/tailor/cv/settings`: the whole list of sections each time. */
-export interface CvSettings {
-  sections: CvSection[];
-}
-
-/** A covered requirement that got no bullet on the CV, and why. */
-export interface CvUnused extends DraftRequirement {
-  reason: 'not_in_cv' | 'fact_already_cited' | 'over_limit';
-}
+export type CvSettings = InferResponseType<typeof rpc.tailor.cv.settings.$get>;
+export type CvSection = CvSettings['sections'][number];
 
 /** A tailored CV (`GET` and `POST /api/jobs/:id/cv`, and its approval). Shown as text only. */
-export interface Cv {
-  id: string;
-  jobId: string;
-  kind: 'cv';
-  status: 'draft' | 'approved' | 'frozen';
-  text: string;
-  templateId: string;
-  templateVersion: number;
-  templateFamily: TemplateFamily;
-  sections: { key: string; bullets: DraftBullet[] }[];
-  near: DraftRequirement[];
-  gaps: DraftGap[];
-  unused: CvUnused[];
-  createdAt: string;
-  approvedAt: string | null;
-  frozenAt: string | null;
-}
+export type Cv = InferResponseType<(typeof rpc.jobs)[':id']['cv']['$get']>;
+export type CvUnused = Cv['unused'][number];
 
 /** The owner's own words for one note, typed for each job. */
 export interface DraftInput {
@@ -394,34 +308,31 @@ export const api = {
 
   /** Tailoring: the templates. A demo build has none, so the cover note asks for one. */
   templates: (): Promise<TemplateList> =>
-    demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/templates'),
+    demo() ? Promise.resolve({ templates: [] }) : json(rpc.tailor.templates.$get()),
   /** Appends the next version of one family's template. The Worker parses it first; a refusal is a 400 and nothing is saved. */
   saveTemplate: (family: TemplateFamily, text: string): Promise<TemplateSaved> =>
     demo()
       ? Promise.resolve({ id: 'demo', family, version: 1 })
-      : request<TemplateSaved>('/api/tailor/templates', {
-          method: 'PUT',
-          body: JSON.stringify({ family, text }),
-        }),
+      : json(rpc.tailor.templates.$put({ json: { family, text } })),
   /** The owner's settings: banned phrases, the baseline fact ids in order, and the bullet limit. */
   settings: (): Promise<TailorSettings> =>
-    demo() ? Promise.resolve(DEFAULT_SETTINGS) : request<TailorSettings>('/api/tailor/settings'),
+    demo() ? Promise.resolve(DEFAULT_SETTINGS) : json(rpc.tailor.settings.$get()),
   /** Saves the whole settings object. A demo build changes nothing and answers as if it had. */
   saveSettings: (settings: TailorSettings): Promise<TailorSettings> =>
-    demo()
-      ? Promise.resolve(settings)
-      : request<TailorSettings>('/api/tailor/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+    demo() ? Promise.resolve(settings) : json(rpc.tailor.settings.$put({ json: settings })),
   /** The job's current cover note, or null when none has been written yet (the Worker answers 404). */
   draft: (jobId: string): Promise<Draft | null> =>
     demo()
       ? Promise.resolve(null)
-      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft`).catch((e: unknown) => {
+      : json(rpc.jobs[':id'].draft.$get({ param: { id: encodeURIComponent(jobId) } })).catch((e: unknown) => {
           if (e instanceof ApiError && e.status === 404) return null;
           throw e;
         }),
   /** The interview prep for a job: each requirement with the facts to talk about and what to prepare. */
   prep: (jobId: string): Promise<Prep> =>
-    demo() ? Promise.resolve(demoPrep(jobId)) : request<Prep>(`/api/jobs/${encodeURIComponent(jobId)}/prep`),
+    demo()
+      ? Promise.resolve(demoPrep(jobId))
+      : json(rpc.jobs[':id'].prep.$get({ param: { id: encodeURIComponent(jobId) } })),
   /** Writes a cover note from the owner's two paragraphs. A new note replaces the job's unsent one. */
   composeDraft: (jobId: string, input: DraftInput): Promise<Draft> =>
     demo()
@@ -432,43 +343,32 @@ export const api = {
             'TEMPLATE_MISSING',
           ),
         )
-      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft`, {
-          method: 'POST',
-          body: JSON.stringify(input),
-        }),
+      : json(rpc.jobs[':id'].draft.$post({ param: { id: encodeURIComponent(jobId) }, json: input })),
   /** Approves the current note after the Worker re-checks it against D1. */
   approveDraft: (jobId: string): Promise<Draft> =>
     demo()
       ? Promise.reject(new ApiError('there is no cover note for this job yet', 404, 'NO_DRAFT'))
-      : request<Draft>(`/api/jobs/${encodeURIComponent(jobId)}/draft/approve`, {
-          method: 'POST',
-          body: '{}',
-        }),
+      : json(rpc.jobs[':id'].draft.approve.$post({ param: { id: encodeURIComponent(jobId) } })),
 
   /** The tailored CV's templates (ADR-027). A demo build has none, so the CV asks for one. */
   cvTemplates: (): Promise<TemplateList> =>
-    demo() ? Promise.resolve({ templates: [] }) : request<TemplateList>('/api/tailor/cv/templates'),
+    demo() ? Promise.resolve({ templates: [] }) : json(rpc.tailor.cv.templates.$get()),
   /** Appends the next version of one family's CV template. A refusal is a 400 and nothing is saved. */
   saveCvTemplate: (family: TemplateFamily, text: string): Promise<TemplateSaved> =>
     demo()
       ? Promise.resolve({ id: 'demo', family, version: 1 })
-      : request<TemplateSaved>('/api/tailor/cv/templates', {
-          method: 'PUT',
-          body: JSON.stringify({ family, text }),
-        }),
+      : json(rpc.tailor.cv.templates.$put({ json: { family, text } })),
   /** The owner's CV sections. */
   cvSettings: (): Promise<CvSettings> =>
-    demo() ? Promise.resolve({ sections: [] }) : request<CvSettings>('/api/tailor/cv/settings'),
+    demo() ? Promise.resolve({ sections: [] }) : json(rpc.tailor.cv.settings.$get()),
   /** Saves the whole list of sections. A demo build changes nothing and answers as if it had. */
   saveCvSettings: (settings: CvSettings): Promise<CvSettings> =>
-    demo()
-      ? Promise.resolve(settings)
-      : request<CvSettings>('/api/tailor/cv/settings', { method: 'PUT', body: JSON.stringify(settings) }),
+    demo() ? Promise.resolve(settings) : json(rpc.tailor.cv.settings.$put({ json: settings })),
   /** The job's current CV, or null when none has been written yet. */
   cv: (jobId: string): Promise<Cv | null> =>
     demo()
       ? Promise.resolve(null)
-      : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv`).catch((e: unknown) => {
+      : json(rpc.jobs[':id'].cv.$get({ param: { id: encodeURIComponent(jobId) } })).catch((e: unknown) => {
           if (e instanceof ApiError && e.status === 404) return null;
           throw e;
         }),
@@ -482,12 +382,12 @@ export const api = {
             'TEMPLATE_MISSING',
           ),
         )
-      : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv`, { method: 'POST', body: '{}' }),
+      : json(rpc.jobs[':id'].cv.$post({ param: { id: encodeURIComponent(jobId) } })),
   /** Approves the current CV after the Worker re-checks it against D1. */
   approveCv: (jobId: string): Promise<Cv> =>
     demo()
       ? Promise.reject(new ApiError('there is no CV for this job yet', 404, 'NO_DRAFT'))
-      : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv/approve`, { method: 'POST', body: '{}' }),
+      : json(rpc.jobs[':id'].cv.approve.$post({ param: { id: encodeURIComponent(jobId) } })),
 };
 
 export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: () => api.sources() });

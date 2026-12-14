@@ -13,8 +13,8 @@ export class ApiError extends Error {
 }
 
 /**
- * The one fetch every call to the Worker goes through, by hand (`request`) or through the typed
- * `hc` client (`rpc.ts`). It sends `X-CareerOS-Client: web`, which the Worker requires on writes
+ * The one fetch every call to the Worker goes through: the typed
+ * `hc` client (`rpc.ts`) uses it. It sends `X-CareerOS-Client: web`, which the Worker requires on writes
  * (a cross-site form cannot set it), and returns only a successful response: any failure, the
  * network included, throws `ApiError`.
  */
@@ -46,11 +46,4 @@ export async function clientFetch(input: RequestInfo | URL, init: RequestInit = 
     throw new ApiError(message, res.status, typeof body.code === 'string' ? body.code : null, body);
   }
   return res;
-}
-
-/** A JSON call to the Worker through `clientFetch`: the parsed body, or `undefined` for a 204. */
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await clientFetch(path, init);
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
 }
