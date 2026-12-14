@@ -484,20 +484,6 @@ function LetterPage({
     }
   }
 
-  async function unseal() {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.updateApplication({ jobId: job.id, stage: 'shortlisted', nextFollowUpAt: null });
-      setSealed(false);
-      await refresh();
-    } catch (e) {
-      setError(refusalLine(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const href = safeLink(job.url);
   const ready = hasTemplate && words.whyCompany.trim() !== '' && words.closing.trim() !== '';
 
@@ -604,13 +590,16 @@ function LetterPage({
             Fold and seal it
           </button>
           {!note && hasTemplate && <p className="w-page-sub">Write the letter first, then seal it.</p>}
-          <p className="w-page-sub">Sealing marks it sent. You still apply from the posting's own page.</p>
+          <p className="w-page-sub">
+            Sealing marks it sent and keeps the letter as it is. You still apply from the posting's own page.
+          </p>
         </div>
       )}
 
       {sealed && (
         <div className="w-sealed" role="status">
           <p className="w-note-fit">Sealed. Marked sent; the next follow-up is in a week.</p>
+          <p className="w-page-sub">The letter is kept as it was sealed.</p>
           {href && (
             <p className="w-page-link">
               <a href={href} target="_blank" rel="noopener noreferrer">
@@ -618,9 +607,6 @@ function LetterPage({
               </a>
             </p>
           )}
-          <button type="button" className="w-page-act" disabled={busy} onClick={() => void unseal()}>
-            Undo
-          </button>
         </div>
       )}
     </>

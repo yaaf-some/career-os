@@ -262,9 +262,9 @@ describe('sealing', () => {
     expect(screen.getByRole('link', { name: 'Apply at the posting' }).getAttribute('href')).toBe(
       'https://www.example.com/jobs/1',
     );
-    // Undo puts it back among the kept.
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    await waitFor(() => expect(calls.at(-1)).toBe('mark:shortlisted'));
+    // A sealed letter cannot be reopened (the Worker keeps it frozen), so there is no Undo to offer.
+    expect(screen.getByText('The letter is kept as it was sealed.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('is not marked sent when the Worker refuses the approval', async () => {
