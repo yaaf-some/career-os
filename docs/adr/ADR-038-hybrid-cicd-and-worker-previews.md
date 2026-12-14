@@ -1,6 +1,6 @@
 # ADR-038: Hybrid CI/CD — Path-Filtered Cached GitHub Actions + Cloudflare Workers Previews
 
-- **Status:** accepted, 2026-12-11 (Wave 1 specification; CI caching in Wave 2; Worker Previews in Wave 4).
+- **Status:** accepted, 2026-12-11 (Wave 1 specification; CI caching in Wave 2). **Amended 2026-12-14: decision 2 (Worker Previews) is withdrawn**, see the note under Decision.
 - **Builds on:** `ADR-030`–`ADR-036`, `docs/costs.md`.
 
 ## Context
@@ -24,7 +24,7 @@ Adopt a **Hybrid Software Factory** that captures the best of both platforms at 
    - Cache the `pnpm` store, Playwright WebKit/Chromium binaries (keyed by lockfile version), and OpenTofu binary + provider cache.
    - Extract DRY composite actions under `.github/actions/` (`setup-workspace`, `setup-tofu`, `cf-oidc`).
 
-2. **Adopt Cloudflare Workers Previews for Instant PR UI Review (Wave 4):**
+2. **Withdrawn (2026-12-14, owner decision): Cloudflare Workers Previews for instant PR UI review.** Cloudflare's Worker Previews are created with `wrangler preview` and configured in a `previews` block of the Wrangler file. The repo removed Wrangler for the `cf` CLI (`ADR-042`), and `cf` has no preview command, so the design below cannot be built without re-adding Wrangler, a preview D1 and an Access app. The owner reviews UI on the phone after merge instead, so none of it is built. If it is wanted later, the two routes are a demo-data-only static preview Worker (no D1, secrets or Access needed), or Wrangler previews with their own D1 and an owner-only Access app. The original text is kept for the record:
    - **Re-spec needed (2026-12-13):** `wrangler.jsonc` is gone (`ADR-042`). Bindings now live in `apps/web/cloudflare.config.ts`, so the `[previews]` wording below must be restated against that file before any Previews work starts. The Access app and the preview D1 still need owner approval.
    - Enable isolated `[previews]` bindings in `apps/worker/wrangler.jsonc` bound to a non-production `career-os-preview` D1 database (or demo mode), ensuring PR previews **never** read or write production D1.
    - Protect `*-career-os.<subdomain>.workers.dev` behind an owner-only wildcard Cloudflare Access application in `infra/access.tf`.
@@ -33,6 +33,6 @@ Adopt a **Hybrid Software Factory** that captures the best of both platforms at 
 ## Consequences
 
 - (+) Docs-only PRs clear `CI Gate` in seconds; UI and API PRs avoid redundant builds and browser re-downloads.
-- (+) Owner can test WaterLine touch feel on a real iPhone via an Access-protected Cloudflare Preview URL for every UI PR before merging.
+- (withdrawn, 2026-12-14) Owner can test WaterLine touch feel on a real iPhone via an Access-protected Cloudflare Preview URL for every UI PR before merging.
 - (+) Preserves every safety guarantee of `release.yml`, `deploy.yml`, and `infra.yml`.
-- (−) Maintains two lightweight integration surfaces (GitHub Actions for gates/production, Workers Builds for PR preview URLs), isolated by `wrangler.jsonc` `[previews]` and Cloudflare Access.
+- (+) Only one integration surface remains (GitHub Actions) now that Previews are withdrawn.
