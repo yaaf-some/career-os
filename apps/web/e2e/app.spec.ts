@@ -330,7 +330,9 @@ test.describe('The sea', () => {
         });
       for (const place of ['Surface', 'Horizon']) {
         if (place === 'Horizon') {
+          // With motion on, travel is a slow glide and a key pressed mid-glide is ignored: land on each place.
           await page.keyboard.press('ArrowRight');
+          await expect(page.locator('.w-place')).toHaveText('Out at sea');
           await page.keyboard.press('ArrowRight');
           await expect(page.locator('.w-place')).toHaveText('Horizon');
         }
