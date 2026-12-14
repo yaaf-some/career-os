@@ -3,11 +3,13 @@ import type {
   FactList,
   Job,
   JobFit,
+  Policy,
   SourceList,
   StripItem,
   TemplateList,
   Usage,
 } from '@/api/api';
+import { scanAllowed } from '../controls';
 
 /**
  * The world's geometry and what lives in it, worked out from the API's own data.
@@ -627,6 +629,40 @@ export interface PortData {
   cvTemplates?: TemplateList;
   usage?: Usage;
   accentLabel: string;
+  /** Which providers may be scanned (the terms, and whether you turned them on). */
+  policy?: Policy;
+}
+
+/** The Ice house's window lights once this share of today's allowance or less is left. */
+export const ICE_LOW = 0.2;
+
+/**
+ * Which Port windows are lit, each with why in a plain line. A window is lit only when something there
+ * wants you, and only from data already loaded: no CV or cover-note template (Sail loft, Writing desk),
+ * a board that has never been scanned (Net rack), postings not read yet (Sorting table), and today's AI
+ * allowance nearly used (Ice house). Nothing is lit while its data is still loading.
+ */
+export function litStations(d: PortData & { unread: number }): Partial<Record<Station['id'], string>> {
+  const lit: Partial<Record<Station['id'], string>> = {};
+  if (d.cvTemplates && d.cvTemplates.templates.length === 0) lit.cv = 'No CV template yet';
+  if (d.templates && d.templates.templates.length === 0) lit.cover = 'No cover-note template yet';
+  // Only a board a scan could actually read counts: it is on, its provider's terms allow it, and it was never scanned.
+  const policies = d.policy?.policies;
+  if (
+    policies &&
+    d.sources?.sources.some(
+      (s) =>
+        s.enabled &&
+        s.last_scanned_at === null &&
+        scanAllowed(policies.find((p) => p.provider === s.provider)),
+    )
+  )
+    lit.scan = 'A board has not been scanned yet';
+  if (d.unread > 0) lit.read = plural(d.unread, 'posting is', 'postings are') + ' not read yet';
+  const left = iceLeft(d.usage);
+  if (left !== null && left <= ICE_LOW)
+    lit.usage = `Only ${Math.round(left * 100)}% of today's allowance is left`;
+  return lit;
 }
 
 /** The line under each sign, from what the API returned; a plain word while it loads. */

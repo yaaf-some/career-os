@@ -7,6 +7,7 @@ import { followUpFrom, nudgeText } from '../queue';
 import { Sheet } from '../Sheet';
 import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
 import { FactsPage } from '../YouFacts';
+import { InkedPage } from './InkedPage';
 import {
   type Drift,
   driftLabel,
@@ -23,17 +24,13 @@ const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 const place = (j: Job) => [j.company, j.location].filter(Boolean).join(' · ');
 
-/** A building's logbook: the setting it keeps, as the You sheet shows it. */
+/** A building's page: the setting it keeps, as the You sheet shows it, on an inked page. */
 export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose: () => void }) {
   const station = STATIONS.find((s) => s.id === id);
+  // The Lamp room has no page: touching it turns the lamp to the next colour.
+  if (!station || id === 'lamp') return null;
   return (
-    <Sheet
-      open={station !== undefined && id !== 'lamp'}
-      onClose={onClose}
-      title={station?.name ?? ''}
-      kicker={station?.holds}
-      variant="logbook"
-    >
+    <InkedPage key={station.id} title={station.name} kicker={station.holds} onClose={onClose}>
       {id === 'boards' && <Boards />}
       {id === 'cv' && <CvSettingsPage onBack={onClose} />}
       {id === 'cover' && <CoverNotePage onBack={onClose} />}
@@ -41,7 +38,7 @@ export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose:
       {id === 'usage' && <UsageToday />}
       {id === 'scan' && <ScanNow />}
       {id === 'read' && <Extraction />}
-    </Sheet>
+    </InkedPage>
   );
 }
 

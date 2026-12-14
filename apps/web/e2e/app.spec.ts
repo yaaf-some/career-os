@@ -153,7 +153,8 @@ test.describe('The sea', () => {
     await expect(page.locator('.w-place')).toHaveText('Port');
   });
 
-  test('a sign in the port opens what it holds', async ({ page }) => {
+  /** Sails to the Port by key. */
+  async function toPort(page: import('@playwright/test').Page) {
     await page.goto('/');
     const place = page.locator('.w-place');
     // The sea loads after the page: wait for it before the keys.
@@ -162,11 +163,69 @@ test.describe('The sea', () => {
     await expect(place).toHaveText('Shore');
     await page.keyboard.press('ArrowLeft');
     await expect(place).toHaveText('Port');
-    await page.getByRole('button', { name: /^Tackle shed/ }).click();
+  }
+
+  test('every building is reachable by keyboard and opens an inked page that Escape closes', async ({
+    page,
+  }) => {
+    await toPort(page);
+    // The list for the keyboard and VoiceOver: all eight, each saying what it holds.
+    for (const name of [
+      'Chart room',
+      'Lamp room',
+      'Sail loft',
+      'Writing desk',
+      'Tackle shed',
+      'Ice house',
+      'Net rack',
+      'Sorting table',
+    ])
+      await expect(page.getByRole('button', { name: new RegExp(`^${name},`) })).toHaveCount(1);
+    await page.getByRole('button', { name: /^Tackle shed/ }).press('Enter');
     const log = page.getByRole('dialog', { name: 'Tackle shed' });
     await expect(log).toBeVisible();
     expect(await overflowX(page)).toBeLessThanOrEqual(0);
     expect(await axeViolations(page)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(log).toHaveCount(0);
+  });
+
+  test('the Port carries no boards: a lit window says something wants you, a touch names the building and opens it', async ({
+    page,
+  }) => {
+    await toPort(page);
+    // The eight cards are gone.
+    await expect(page.locator('.w-sign')).toHaveCount(0);
+    // The demo has no CV or cover-note template, so those two windows are lit, and quiet buildings are not.
+    await expect(page.locator('[data-lit="cv"]')).toHaveCount(1);
+    await expect(page.locator('[data-lit="cover"]')).toHaveCount(1);
+    // One posting is not read yet, so the Sorting table is lit; the demo's boards cannot be scanned (their
+    // terms are unread), so the Net rack is not, because a lit window must lead to something to do.
+    await expect(page.locator('[data-lit="read"]')).toHaveCount(1);
+    await expect(page.locator('[data-lit="scan"]')).toHaveCount(0);
+    await expect(page.locator('[data-lit="facts"]')).toHaveCount(0);
+    await expect(page.locator('[data-lit="boards"]')).toHaveCount(0);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // A touch writes the name, and opens the building's page.
+    await page.locator('rect[data-station="cv"]').click();
+    await expect(page.locator('.w-bname')).toHaveText('Sail loft');
+    const log = page.getByRole('dialog', { name: 'Sail loft' });
+    await expect(log).toBeVisible();
+    // An inked page: no grab handle, no bottom sheet and no visible Close button.
+    await expect(page.locator('dialog.sheet[open]')).toHaveCount(0);
+    await expect(log.locator('.grab')).toHaveCount(0);
+    await expect(log.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // A pull down on its top edge closes it.
+    const head = await log.locator('.w-station-head').boundingBox();
+    if (!head) throw new Error('the page has no top edge');
+    await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(head.x + head.width / 2, head.y + head.height / 2 + 220, { steps: 8 });
+    await page.mouse.up();
+    await expect(log).toHaveCount(0);
   });
 
   test('a job on the line is a tag with its role only, and opens as a wet note', async ({ page }) => {

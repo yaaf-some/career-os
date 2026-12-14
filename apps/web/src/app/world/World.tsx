@@ -19,6 +19,7 @@ import {
   useFacts,
   useJobs,
   usePlace,
+  usePolicy,
   useSources,
   useTemplates,
   useTracker,
@@ -82,6 +83,7 @@ import {
   LINE_X,
   type Light,
   lineJobs,
+  litStations,
   PLACE_NAMES,
   type Place,
   ROW,
@@ -326,6 +328,7 @@ export default function World() {
   const tracker = useTracker();
   const usage = useUsage();
   const sources = useSources();
+  const policy = usePolicy();
   const facts = useFacts();
   const templates = useTemplates();
   const cvTemplates = useCvTemplates();
@@ -364,6 +367,30 @@ export default function World() {
       }),
     [sources.data, facts.data, templates.data, cvTemplates.data, usage.data, accentLabel],
   );
+
+  // The Port's lit windows: each says something there wants you, from data already loaded.
+  const lit = useMemo(
+    () =>
+      litStations({
+        sources: sources.data,
+        templates: templates.data,
+        cvTemplates: cvTemplates.data,
+        usage: usage.data,
+        accentLabel,
+        policy: policy.data,
+        unread: tide.mist,
+      }),
+    [sources.data, templates.data, cvTemplates.data, usage.data, policy.data, accentLabel, tide.mist],
+  );
+  // Touching a building writes its name for a moment.
+  const [named, setNamed] = useState<Station['id'] | null>(null);
+  const nameTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(nameTimer.current), []);
+  const nameStation = useCallback((id: Station['id']) => {
+    setNamed(id);
+    clearTimeout(nameTimer.current);
+    nameTimer.current = setTimeout(() => setNamed(null), 1400);
+  }, []);
 
   // The camera, and where it is.
   const [cam] = useState(() => createCamera('surface', { reduce: () => reduceRef.current }));
@@ -827,9 +854,12 @@ export default function World() {
                 <PortM
                   fit={fit}
                   status={status}
+                  lit={lit}
+                  named={named}
                   ice={ice}
                   sail={(cvTemplates.data?.templates.length ?? 0) > 0}
                   sweep={sweep}
+                  onTouch={nameStation}
                   onStation={onStation}
                 />
               </section>
