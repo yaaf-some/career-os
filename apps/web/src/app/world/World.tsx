@@ -52,8 +52,9 @@ import {
 import { rgba } from './colour';
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
-import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
+import { DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
 import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
+import { KeptIndex, WetNote } from './Note';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Seabed } from './Seabed';
@@ -77,6 +78,7 @@ import {
   horizonOf,
   iceBlocks,
   iceLeft,
+  keptOf,
   LINE_X,
   type Light,
   lineJobs,
@@ -130,7 +132,8 @@ const readBottle = () => {
 /** How far the finger moves before a drag picks an axis. */
 const SLOP = 8;
 const HINT_MS = 9000;
-const DECK_MS = 520;
+/** A cast takes 380 ms to land its lure, then the tag reels up to the boat: the note opens after both. */
+const DECK_MS = 920;
 
 /** One decaying swing of the boat's lantern, the way the boat was going; none under reduced motion. */
 function swingLantern(boat: SVGGElement | null, dir: number, reduce: boolean) {
@@ -671,6 +674,11 @@ export default function World() {
 
   const [reading, setReading] = useState<Job | null>(null);
 
+  // The cabin keeps your logbook: touching it opens the index of what you kept.
+  const kept = useMemo(() => keptOf(entries ?? []), [entries]);
+  const [logbook, setLogbook] = useState(false);
+  const openLogbook = useCallback(() => setLogbook(true), []);
+
   // The Deep reads what holds its jobs down only once you have been below the Surface.
   const deep = useMemo(() => deepJobs(all ?? []), [all]);
   const [below, setBelow] = useState(false);
@@ -899,9 +907,12 @@ export default function World() {
             <svg className="w-boat" viewBox={box.viewBox} aria-hidden="true">
               <Defs id={boatIds.id} />
               <g ref={boat} style={{ transformOrigin: '96px 384px' }}>
-                <Boat id={boatIds.id} hold={hold} />
+                <Boat id={boatIds.id} hold={hold} onCabin={openLogbook} />
               </g>
             </svg>
+            <button type="button" className="vh" onClick={openLogbook}>
+              {hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
+            </button>
           </div>
           <div className="w-tint" ref={tint} aria-hidden="true" />
           <svg className="w-diver" ref={diver} viewBox={box.viewBox} aria-hidden="true">
@@ -1037,12 +1048,22 @@ export default function World() {
           }}
         />
         <StationLog id={station} onClose={() => setStation(null)} />
-        <CatchLog
+        <WetNote
           job={caught}
           onDecided={onDecided}
           onClose={releaseCatch}
           onRead={(j) => {
             releaseCatch();
+            setReading(j);
+          }}
+        />
+        <KeptIndex
+          open={logbook}
+          kept={kept}
+          jobs={all ?? []}
+          onClose={() => setLogbook(false)}
+          onRead={(j) => {
+            setLogbook(false);
             setReading(j);
           }}
         />

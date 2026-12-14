@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { type Application, api, type Job, type StripItem, useFit, WRITE_KEYS } from '@/api/api';
+import { type Application, api, type Job, type StripItem, WRITE_KEYS } from '@/api/api';
 import { CoverNotePage } from '../CoverNoteSettings';
 import { CvSettingsPage } from '../CvSettings';
 import { followUpFrom, nudgeText } from '../queue';
@@ -10,7 +10,6 @@ import { FactsPage } from '../YouFacts';
 import {
   type Drift,
   driftLabel,
-  fitRows,
   STATIONS,
   type Station,
   type Sunk,
@@ -42,123 +41,6 @@ export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose:
       {id === 'usage' && <UsageToday />}
       {id === 'scan' && <ScanNow />}
       {id === 'read' && <Extraction />}
-    </Sheet>
-  );
-}
-
-function Row({ item, gap }: { item: StripItem; gap?: boolean }) {
-  return (
-    <li className={gap ? 'w-log-row gap' : 'w-log-row'}>
-      <span className="w-log-mark" aria-hidden="true" />
-      <span>
-        {item.skill}
-        {gap && (
-          <span className="w-log-note">
-            {item.coverage === 'stretch' ? ' · a stretch' : ' · not in your facts'}
-          </span>
-        )}
-      </span>
-    </li>
-  );
-}
-
-/**
- * The opening you reeled in: what your facts cover and what they miss, then your choice.
- * Into the hold shortlists it; throwing it back skips it. Closing without a choice lets it float again.
- */
-export function CatchLog({
-  job,
-  onDecided,
-  onClose,
-  onRead,
-}: {
-  job: Job | null;
-  onDecided: (job: Job, fate: 'hold' | 'back') => void;
-  onClose: () => void;
-  onRead: (job: Job) => void;
-}) {
-  const client = useQueryClient();
-  const fit = useFit(job?.id ?? null);
-  const rows = fitRows(fit.data);
-  const [error, setError] = useState<string | null>(null);
-  const decide = useMutation({
-    mutationFn: ({ j, action }: { j: Job; action: 'shortlist' | 'skip' }) => api.triage(j.id, action),
-    onMutate: () => setError(null),
-    onSuccess: (_d, { j, action }) => {
-      onDecided(j, action === 'shortlist' ? 'hold' : 'back');
-      for (const key of WRITE_KEYS) void client.invalidateQueries({ queryKey: [...key] });
-    },
-    onError: (err) => setError(messageOf(err, 'That did not save. Try again.')),
-  });
-
-  const score = job?.matchScore ?? 0;
-  return (
-    <Sheet
-      open={job !== null}
-      onClose={onClose}
-      title={job?.title ?? ''}
-      kicker="On your deck"
-      variant="logbook"
-    >
-      {job && (
-        <>
-          <p className="w-log-sub">{place(job)}</p>
-          <div className="w-log-score">
-            <span className="w-log-num">{score}</span>
-            <span className="w-log-bar" aria-hidden="true">
-              <span style={{ width: `${Math.max(0, Math.min(100, score))}%` }} />
-            </span>
-            <span className="w-log-of">match</span>
-          </div>
-          {fit.isPending && <p className="w-log-sub">Reading what your facts cover.</p>}
-          {rows.covered.length > 0 && (
-            <>
-              <h3 className="w-log-h">Your facts cover</h3>
-              <ul className="w-log-rows">
-                {rows.covered.map((r) => (
-                  <Row key={r.skill} item={r} />
-                ))}
-              </ul>
-            </>
-          )}
-          {rows.gaps.length > 0 && (
-            <>
-              <h3 className="w-log-h">Still open</h3>
-              <ul className="w-log-rows">
-                {rows.gaps.map((r) => (
-                  <Row key={r.skill} item={r} gap />
-                ))}
-              </ul>
-            </>
-          )}
-          {error && (
-            <p className="err" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="sheet-acts">
-            <button
-              type="button"
-              className="btn go act"
-              disabled={decide.isPending}
-              onClick={() => decide.mutate({ j: job, action: 'shortlist' })}
-            >
-              Into the hold
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={decide.isPending}
-              onClick={() => decide.mutate({ j: job, action: 'skip' })}
-            >
-              Throw it back
-            </button>
-            <button type="button" className="btn wide" onClick={() => onRead(job)}>
-              Read the posting
-            </button>
-          </div>
-        </>
-      )}
     </Sheet>
   );
 }

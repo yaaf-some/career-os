@@ -375,6 +375,29 @@ export function fitRows(fit: JobFit | null | undefined): { covered: StripItem[];
   };
 }
 
+/** A float at or over this fit has fish circling it: the best ones catch the eye without a number. */
+export const HIGH_FIT = 85;
+
+/** A job's fit in words for the wet note, never a number. Only jobs at the line (65) and over are on it. */
+export function fitWords(score: number | null | undefined): string {
+  const s = score ?? 0;
+  if (s >= HIGH_FIT) return 'a strong match';
+  if (s >= 75) return 'a good match';
+  return 'worth a look';
+}
+
+/** The two facts written on a wet note: the first two skills your facts cover. */
+export function noteFacts(fit: JobFit | null | undefined): StripItem[] {
+  return fitRows(fit).covered.slice(0, 2);
+}
+
+/** What the cabin's index lists: applications you kept and have not sent, the latest first. */
+export function keptOf(entries: readonly Application[]): Application[] {
+  return entries
+    .filter((e) => e.stage === 'shortlisted')
+    .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+}
+
 /** In the hold: applications you chose to pursue and have not sent yet. */
 export function holdCount(entries: readonly Application[]): number {
   return entries.filter((e) => e.stage === 'shortlisted').length;
