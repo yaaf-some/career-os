@@ -25,6 +25,7 @@ import {
   sunkWhen,
   svgToPxX,
   svgToPxY,
+  tagLines,
   themeColorFor,
   tideOf,
   tideWord,
@@ -469,6 +470,38 @@ describe('viewport geometry, visibility culling, and theme colour', () => {
     }
     expect(jump.has('port')).toBe(false);
     expect(jump.has('sky')).toBe(false);
+  });
+
+  it('a paper tag names the company, where it is and when it was found, and drops what is missing', () => {
+    const now = new Date('2026-12-14T12:00:00Z');
+    const full = job('a', 70, {
+      company: 'Acme Cloud',
+      location: 'Austin, TX',
+      workplaceType: 'hybrid',
+      createdAt: '2026-12-11T09:00:00Z',
+    });
+    expect(tagLines(full, now)).toEqual({
+      company: 'Acme Cloud',
+      where: 'Austin, TX · hybrid',
+      found: 'found 3 days ago',
+    });
+    const bare = job('b', 70, {
+      company: ' Globex ',
+      location: null,
+      workplaceType: null,
+      createdAt: '2026-12-14T01:00:00Z',
+    });
+    expect(tagLines(bare, now)).toEqual({ company: 'Globex', where: '', found: 'found today' });
+    const old = job('c', 70, {
+      company: 'Initech',
+      workplaceType: 'on_site',
+      createdAt: '2026-10-01T00:00:00Z',
+    });
+    expect(tagLines(old, now)).toMatchObject({ where: 'on site', found: 'found 2 months ago' });
+    expect(
+      tagLines(job('d', 70, { company: 'Umbrella', createdAt: '2026-12-13T05:00:00Z' }), now).found,
+    ).toBe('found yesterday');
+    expect(tagLines(job('e', 70, { company: 'Hooli', createdAt: 'not a date' }), now).found).toBe('');
   });
 
   it('picks the matching top-edge theme colour for time and place', () => {

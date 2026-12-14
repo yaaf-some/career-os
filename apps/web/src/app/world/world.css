@@ -252,10 +252,11 @@
   .w-float[data-side="L"] .w-eye { right: 9px; }
   .w-float[data-side="R"] .w-eye { left: 9px; }
   .w-float-role {
-    font: 700 14px/1.14 var(--w-serif); min-height: 32px;
+    font: 700 14px/1.14 var(--w-serif);
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
   }
-  .w-float-org { font-size: 11.5px; line-height: 1.25; color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-float-org { font: 700 12px/1.25 var(--w-serif); color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-float-meta { font: 400 11px/1.25 var(--w-serif); color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* The cast: the line arcs from the rod's tip to the tag, the lure lands, and then the tag reels up to the boat. */
   .w-cast { stroke-dasharray: 1; stroke-dashoffset: 1; animation: w-cast 0.38s ease-out forwards; }
   .w-lure { opacity: 0; animation: w-lure 0.12s 0.32s ease-out forwards; }

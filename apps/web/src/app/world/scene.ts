@@ -565,6 +565,28 @@ export function bottleOf(entries: readonly Application[]): Application | null {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** How long ago a posting was found, in a few plain words. */
+export function foundAgo(createdAt: string, now: Date): string | null {
+  const age = now.getTime() - Date.parse(createdAt);
+  if (!(age >= 0)) return null;
+  const days = Math.floor(age / DAY);
+  if (days < 1) return 'found today';
+  if (days === 1) return 'found yesterday';
+  if (days < 14) return `found ${days} days ago`;
+  if (days < 60) return `found ${Math.floor(days / 7)} weeks ago`;
+  return `found ${Math.floor(days / 30)} months ago`;
+}
+
+/** What a paper tag says under the role: the company, where it is, and when it was found. Empty parts are left out. */
+export function tagLines(job: Job, now: Date): { company: string; where: string; found: string } {
+  const workplace = job.workplaceType ? job.workplaceType.replace(/[_-]/g, ' ').toLowerCase() : '';
+  return {
+    company: job.company?.trim() ?? '',
+    where: [job.location?.trim(), workplace].filter(Boolean).join(' · '),
+    found: foundAgo(job.createdAt, now) ?? '',
+  };
+}
+
 /** A sent application drifting out at sea: whole days since anything changed on it, and whether its follow-up is due. */
 export interface Drift {
   app: Application;

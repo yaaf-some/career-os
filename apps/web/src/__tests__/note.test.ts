@@ -119,11 +119,13 @@ describe('the deck sheet is gone, the wet note stands in for it', () => {
     expect(read('Logbooks.tsx')).not.toContain('On your deck');
   });
 
-  it('a float tag carries the role only: no score and no company on its face', () => {
+  it('a float tag says the role, the company, where and when: no score on its face', () => {
     const surface = read('Surface.tsx');
     expect(surface).not.toContain('w-float-score');
     expect(surface).not.toContain('matchScore}');
-    expect(surface).toMatch(/className="vh"> at /);
+    expect(surface).toContain('<TagText job={job} />');
+    // The same words are the tag's name, so nothing is read twice.
+    expect(surface).not.toMatch(/className="vh"> at /);
   });
 
   it('the boat carries no HOLD label, its cabin window warms and the cabin opens the logbook', () => {
