@@ -18,7 +18,7 @@ Dear {{company}} team,
 Applying for {{title}}.
 ```
 
-In the app, open You, then Cover note, and write the Default template in its box; Save appends a version and the page shows its number. The API below is the fallback.
+In the app, open the Writing desk in the Port (the cover note page) and write the Default template in its box; Save appends a version and the page shows its number. The API below is the fallback.
 
 Save it with `PUT /api/tailor/templates`, body `{"family": "default", "text": "..."}`. The Worker parses it first. If it does not parse, the answer is a 400 with the parse error's code (`template_unknown_slot`, `template_bullets_slot`, `template_malformed_slot`, `template_empty`), and nothing is saved. A save that parses appends the next version; older versions stay in D1 and cannot be edited or deleted.
 
@@ -28,7 +28,7 @@ To add a template for one role family, use `"family": "platform"` or `"family": 
 
 ## 2. Seed the settings (owner step)
 
-In the app, You, then Cover note, then Settings: one phrase per line, the bullet limit (1 to 12), and the baseline facts picked from your facts and put in order with Move up and Move down. Save settings sends the whole object. The API below is the fallback.
+In the app, the Writing desk, then Settings: one phrase per line, the bullet limit (1 to 12), and the baseline facts picked from your facts and put in order with Move up and Move down. Save settings sends the whole object. The API below is the fallback.
 
 `PUT /api/tailor/settings` takes the whole settings object each time:
 
@@ -48,7 +48,7 @@ In the app, You, then Cover note, then Settings: one phrase per line, the bullet
 
 Fact ids come from `GET /api/facts`. A fact is citable in a cover note only when it is the current version, `verified`, not retired, and its allowed uses include `cover` or `cv`. If a fact you expected is not cited, check those four things first.
 
-## 3. Compose and approve (in the app: the cover note on the send card)
+## 3. Compose and approve (in the app: the letter in the logbook)
 
 `POST /api/jobs/:id/draft` with `{"whyCompany": "...", "closing": "..."}` composes the cover note. `whyCompany` and `closing` are your own words, typed for each job; a blank one is refused (422, `owner_input_empty`). `GET /api/jobs/:id/draft` reads the current draft. `POST /api/jobs/:id/draft/approve` approves it after a re-check against D1.
 
@@ -58,7 +58,7 @@ A new compose replaces the job's earlier draft that is not yet sent.
 
 An approved or sent cover note or CV has two buttons, PDF and Word. The file is made on the phone (pdfmake and docx.js, loaded on the first tap; nothing goes to a server) and holds the approved text and nothing else. On iPhone the share sheet opens (Save to Files, Mail, Pages); elsewhere the file downloads, named `<Company> - <Role> - CV.pdf`. A draft has no export: approve first.
 
-How the text is laid out, so write templates with it in mind: a line starting with `# ` or `## ` is a heading, a line starting with `- `, `* ` or `• ` is a bullet (the composer already writes each fact as a `- ` line), a blank line ends a paragraph, and lines next to each other stay one paragraph, one line each. In a CV, the first line is set larger when it reads as a name (no `@`, `|` or digits), and the first line of a paragraph right above bullets (a role's title line) is set bold; no word changes. Pages are US Letter, a heading never ends a page, the file's author property is the name, and a CV's file name starts with it (`<Name> - <Company> - <Role> - CV.pdf`). Why, and how the files parse: `docs/runbooks/cv-baseline.md`. Last tweaks happen in the Word file in Pages or Word, not in the app (the owner's choice, 2026-12-10): change a fact or a template in You to change what the app writes.
+How the text is laid out, so write templates with it in mind: a line starting with `# ` or `## ` is a heading, a line starting with `- `, `* ` or `• ` is a bullet (the composer already writes each fact as a `- ` line), a blank line ends a paragraph, and lines next to each other stay one paragraph, one line each. In a CV, the first line is set larger when it reads as a name (no `@`, `|` or digits), and the first line of a paragraph right above bullets (a role's title line) is set bold; no word changes. Pages are US Letter, a heading never ends a page, the file's author property is the name, and a CV's file name starts with it (`<Name> - <Company> - <Role> - CV.pdf`). Why, and how the files parse: `docs/runbooks/cv-baseline.md`. Last tweaks happen in the Word file in Pages or Word, not in the app (the owner's choice, 2026-12-10): change a fact or a template in the Port to change what the app writes.
 
 ## 4. What a refusal means
 
@@ -98,7 +98,7 @@ A frozen note cannot be changed or deleted in D1: the database refuses the write
 
 The CV follows the same rules with its own template and sections. Only facts whose allowed uses include `cv` appear on a CV (the facts imported from the skills list have it); a fact allowed only for `cover` never does.
 
-In the app: You, then Tailored CV, for the CV templates and the sections; the CV itself sits under the cover note on the send step and in a pursued job's row sheet (Write the CV, Copy CV, Approve CV, then PDF and Word once approved). The API below is the fallback.
+In the app: the Sail loft in the Port for the CV templates and the sections; the CV itself is read with the cover note in the logbook's letter. The API below is the fallback.
 
 **The CV template (owner step).** Your whole CV frame in your own words: name, contact, each role with its dates, education. The quickest start is the baseline: in an empty Default box, **Start from the baseline** fills in a one-column, ATS-safe frame with `<…>` placeholders, and Save refuses until none is left; **Add the baseline sections** adds its six sections. The research behind it and the guide to which facts go in each section: `docs/runbooks/cv-baseline.md`. Where a list of bullets goes, write `- {{section:<key>}}` with a key you choose (lower case, letters, digits and `_`, starting with a letter), once per key. `{{company}}` and `{{title}}` are allowed; nothing else is. Example with placeholders:
 
