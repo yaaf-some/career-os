@@ -356,6 +356,16 @@ export interface DraftInput {
 const demo = () => import.meta.env.VITE_DEMO_MODE === 'true';
 
 /** The calls the app makes. Tests replace these with `vi.spyOn`. */
+/** The hints list as the Worker stores it (a JSON array of slugs); anything else is an empty list. */
+export function parseHints(valueJson: string | undefined): string[] {
+  try {
+    const parsed: unknown = valueJson ? JSON.parse(valueJson) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 export const api = {
   today: (): Promise<Today> => (demo() ? Promise.resolve(DEMO_TODAY) : json(rpc.today.$get())),
   version: (): Promise<{ commit: string; environment: string }> =>
@@ -420,6 +430,18 @@ export const api = {
     demo() ? Promise.resolve(DEMO_SOURCES) : request<SourceList>('/api/sources'),
   policy: (): Promise<Policy> =>
     demo() ? Promise.resolve(DEMO_POLICY) : request<Policy>('/api/sources/policy'),
+  /** The one-time hints already shown, kept in the Worker so a new device never repeats one. A demo build has none. */
+  hintsShown: async (): Promise<string[]> => {
+    if (demo()) return [];
+    const { settings } = await request<{ settings: { key: string; value_json: string }[] }>('/api/settings');
+    return parseHints(settings.find((s) => s.key === 'hints_shown')?.value_json);
+  },
+  /** Saves the whole list of hints shown. A demo build changes nothing and answers as if it had. */
+  saveHintsShown: async (names: string[]): Promise<string[]> => {
+    if (demo()) return names;
+    await request('/api/settings/hints_shown', { method: 'PUT', body: JSON.stringify({ value: names }) });
+    return names;
+  },
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : json(rpc.usage.$get())),
   /** The coarse place Cloudflare sees the request from, for the world's sun; null in a demo build. */
   place: (): Promise<PlaceAnswer> => (demo() ? Promise.resolve({ place: null }) : json(rpc.place.$get())),

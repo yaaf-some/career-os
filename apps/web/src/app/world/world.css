@@ -27,13 +27,10 @@
 @property --w-sanddark { syntax: "<color>"; inherits: true; initial-value: #cdb991; }
 @property --w-kelp { syntax: "<color>"; inherits: true; initial-value: #2f5f4a; }
 @property --w-floor { syntax: "<color>"; inherits: true; initial-value: #34463f; }
-@property --w-board { syntax: "<color>"; inherits: true; initial-value: #efe2c8; }
+
 @property --w-glass { syntax: "<color>"; inherits: true; initial-value: #a7c8b9; }
 @property --w-ice { syntax: "<color>"; inherits: true; initial-value: #e6f4f2; }
 @property --w-glow { syntax: "<number>"; inherits: true; initial-value: 0.22; }
-@property --w-wood { syntax: "<color>"; inherits: true; initial-value: #4a3626; }
-@property --w-woodlit { syntax: "<color>"; inherits: true; initial-value: #7a5a3e; }
-@property --w-chalk { syntax: "<color>"; inherits: true; initial-value: #f0e8d2; }
 /* The light's path on the Horizon's water: set from script (`lightPath`) when the look changes. */
 @property --w-path { syntax: "<color>"; inherits: true; initial-value: #fbf4e1; }
 @property --w-path-o { syntax: "<number>"; inherits: true; initial-value: 0; }
@@ -58,7 +55,6 @@
 
 .app .world {
   /* The palette (sky, sea, paper, wood, glow...) is not here: light.ts sets it inline from the sun. */
-  --w-rope: #b99a68;
   /* The world's one lettering: the system serif (New York on iOS), so it costs no bytes. */
   --w-serif: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
   /* Inked by hand on the object: a handwriting face every iPhone has, no download. */
@@ -75,8 +71,8 @@
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   font-family: var(--font-body);
   transition-property: --w-sky, --w-skylow, --w-far, --w-sea, --w-deep, --w-ink, --w-lamp, --w-paper, --w-text, --w-textsoft,
-    --w-hud, --w-hudsoft, --w-line, --w-fog, --w-tower, --w-abyss, --w-sand, --w-sanddark, --w-kelp, --w-floor, --w-board,
-    --w-glass, --w-ice, --w-glow, --w-wood, --w-woodlit, --w-chalk, --w-path, --w-path-o, --w-path-x;
+    --w-hud, --w-hudsoft, --w-line, --w-fog, --w-tower, --w-abyss, --w-sand, --w-sanddark, --w-kelp, --w-floor,
+    --w-glass, --w-ice, --w-glow, --w-path, --w-path-o, --w-path-x;
   transition-duration: 2.4s;
   transition-timing-function: ease-in-out;
 }
@@ -138,6 +134,15 @@
 @keyframes w-flag { from { scale: 1 1; } to { scale: 0.7 1; } }
 @keyframes w-heave { from { translate: 0 -1.5px; } to { translate: 0 1.5px; } }
 @keyframes w-sway { from { rotate: -1.3deg; } to { rotate: 1.3deg; } }
+@keyframes w-cue { 0%, 100% { opacity: 0; translate: 0 0; } 18% { opacity: 0.7; } 82% { opacity: 0.7; } 100% { opacity: 0; translate: var(--cx, 0px) var(--cy, 0px); } }
+@keyframes w-wingbeat { from { scale: 1 1; } to { scale: 1 0.55; } }
+@keyframes w-ghost-swipe {
+  0% { opacity: 0; translate: 64px 0; } 8% { opacity: 0.85; } 36% { opacity: 0.85; translate: -64px 0; } 44% { opacity: 0; translate: -64px 0; }
+  45% { opacity: 0; translate: 0 -44px; } 52% { opacity: 0.85; translate: 0 -44px; } 86% { opacity: 0.85; translate: 0 44px; } 100% { opacity: 0; translate: 0 44px; }
+}
+@keyframes w-ghost-note {
+  0% { opacity: 0; translate: 0 0; } 10% { opacity: 0.85; translate: 0 0; } 34% { opacity: 0.85; translate: 0 -62px; } 54% { opacity: 0.85; translate: 0 0; } 80% { opacity: 0.85; translate: 0 62px; } 100% { opacity: 0; translate: 0 62px; }
+}
 @keyframes w-hang { from { rotate: -2.2deg; } to { rotate: 2.2deg; } }
 @keyframes w-skew { from { transform: skewX(-4deg); } to { transform: skewX(4deg); } }
 @keyframes w-sweep { from { scale: var(--sx0, 1) 1; } to { scale: var(--sx1, -1) 1; } }
@@ -507,44 +512,27 @@
   }
   .w-corner:active { rotate: 0deg; }
   .w-corner svg { width: 100%; height: 100%; display: block; }
-  /* A signboard: painted wood on two ropes, the pointed end facing the way you sail. It sways a degree or
-     so on its ropes (each on its own beat), and presses in when touched. The wood is drawn by ::before so the
-     focus ring is not clipped to the point. */
-  .w-board {
-    position: absolute; min-height: 44px; min-width: 76px; padding: 6px 15px 7px; border: 0; background: transparent;
-    display: grid; gap: 0; align-content: center; justify-items: start; white-space: nowrap; text-align: left;
-    isolation: isolate; /* its own stacking context, so the wood (z-index -1) never slips behind the world */
-    transform-origin: 50% -12px; animation: w-sway 6.4s ease-in-out infinite alternate; animation-delay: var(--dl, 0s);
-    transition: scale 120ms var(--w-ease);
-  }
-  .w-board::before {
-    content: ""; position: absolute; inset: 0; z-index: -1;
-    background:
-      linear-gradient(180deg, var(--w-woodlit) 0 2px, transparent 2px),
-      linear-gradient(180deg, transparent calc(50% - 0.5px), rgb(0 0 0 / 0.28) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-      var(--w-wood);
-  }
-  .w-board::after {
-    content: ""; position: absolute; top: -26px; left: 14px; right: 14px; height: 26px;
-    background:
-      linear-gradient(to top, var(--w-rope), transparent) left / 2px 100% no-repeat,
-      linear-gradient(to top, var(--w-rope), transparent) right / 2px 100% no-repeat;
-  }
-  .w-board[data-dir="right"] { padding-right: 24px; }
-  .w-board[data-dir="left"] { padding-left: 24px; justify-items: end; text-align: right; }
-  .w-board[data-dir="right"]::before { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
-  .w-board[data-dir="left"]::before { clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%); }
-  .w-board[data-dir="up"] { padding-top: 12px; justify-items: center; text-align: center; }
-  .w-board[data-dir="down"] { padding-bottom: 12px; justify-items: center; text-align: center; }
-  .w-board[data-dir="up"]::before { clip-path: polygon(0 8px, 50% 0, 100% 8px, 100% 100%, 0 100%); }
-  .w-board[data-dir="down"]::before { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), 50% 100%, 0 calc(100% - 8px)); }
-  .w-board:active { scale: 0.95; animation-play-state: paused; }
-  .w-board-name { font: 700 15px/1.15 var(--w-serif); color: var(--w-chalk); }
-  .w-board-sub { font: italic 600 12px/1.2 var(--w-serif); color: color-mix(in oklch, var(--w-chalk) 78%, var(--w-wood)); }
-  .w-pill {
-    position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 98px); translate: -50% 0; padding: 10px 16px; border-radius: 22px;
-    font: italic 600 17px/1.3 var(--w-serif); white-space: nowrap; color: var(--w-hudsoft); pointer-events: none;
-  }
+  /* Living cues: a gull, flotsam or the lantern line at the edge, drifting toward where something waits. */
+  .w-cue { position: absolute; pointer-events: none; color: var(--w-hudsoft); opacity: 0; animation: w-cue 7s ease-in-out infinite; }
+  .w-hud[data-dark] .w-cue { color: var(--w-hudlightsoft); }
+  .w-cue svg { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .w-cue .w-fill { fill: currentColor; stroke: none; }
+  .w-cue .w-lamp { fill: var(--w-lamp); stroke: none; }
+  .w-cue[data-dir="left"] { left: 12px; top: 52%; --cx: -34px; --cy: 0px; }
+  .w-cue[data-dir="right"] { right: 12px; top: 52%; --cx: 34px; --cy: 0px; }
+  .w-cue[data-dir="up"] { right: 84px; top: calc(env(safe-area-inset-top, 0px) + 22px); --cx: 0px; --cy: -26px; }
+  .w-cue[data-dir="down"] { left: 50%; bottom: max(22px, env(safe-area-inset-bottom, 0px)); margin-left: -20px; --cx: 0px; --cy: 28px; }
+  .w-cue[data-kind="gull"] .w-wing { transform-origin: 20px 12px; animation: w-wingbeat 1.1s ease-in-out infinite alternate; }
+  .w-cue[data-kind="lantern"] svg { transform-origin: 12px 0; animation: w-hang 4.2s ease-in-out infinite alternate; }
+  .w-cue[data-dir="left"] svg { scale: -1 1; }
+  /* A ghost finger traces a gesture once, then never again. */
+  .w-ghost { position: absolute; left: 50%; top: 60%; width: 40px; height: 52px; margin-left: -20px; pointer-events: none; opacity: 0; color: oklch(0.97 0.02 85); }
+  .w-ghost svg { display: block; fill: color-mix(in oklch, currentColor 30%, transparent); filter: drop-shadow(0 1px 3px oklch(0.2 0.03 220 / 0.5)); stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .w-ghost .w-ghost-ring { fill: none; stroke-width: 1.2; stroke-dasharray: 2 3; }
+  .w-ghost[data-gesture="swipe"] { animation: w-ghost-swipe 3.8s ease-in-out 1 forwards; }
+  .w-ghost[data-gesture="note"] { top: 46%; animation: w-ghost-note 3.4s ease-in-out 1 forwards; }
+  /* The lists for assistive tech: hidden from sight, first on the page. */
+  .w-places { margin: 0; padding: 0; }
 }
 
 /* The logbook: the world's sheets, leather with a paper page. */
@@ -603,7 +591,9 @@
 /* Reduced motion: the camera jumps (camera.ts), and nothing here moves on its own. */
 @media (prefers-reduced-motion: reduce) {
   .app .world { transition-duration: 0s; }
-  .app .world :is(.lp, .w-heave, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-pill, .w-board, .w-lift li, .w-weight) { animation: none; transition: none; }
+  .app .world :is(.lp, .w-heave, .w-once, .w-float, .w-float-card, .w-bottle svg, .w-next circle, .w-lift li, .w-weight) { animation: none; transition: none; }
+  .app .world .w-cue { animation: none; opacity: 0.7; }
+  .app .world .w-cue .w-wing, .app .world .w-cue[data-kind="lantern"] svg { animation: none; }
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
   /* The mist's pages only exist as a drift (they start off the left edge); at rest each lies soft in the mist, in view, not stuck half out of the picture. */
   .app .world .w-leaf { translate: var(--rest, 120px) 0; opacity: 0.5; }

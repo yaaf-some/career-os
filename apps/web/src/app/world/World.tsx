@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query';
-import { AnimatePresence, domAnimation, LazyMotion, m, useMotionValue } from 'motion/react';
+import { domAnimation, LazyMotion, m, useMotionValue } from 'motion/react';
 import {
   type CSSProperties,
   memo,
@@ -32,6 +32,7 @@ import { useShared } from '../Today';
 import { Defs, svgBox, useSvgIds } from './art';
 import { Boat } from './Boat';
 import { Chart } from './Chart';
+import { Cues } from './Cues';
 import {
   boatLean,
   boatPose,
@@ -51,7 +52,9 @@ import {
 } from './camera';
 import { rgba } from './colour';
 import { Deep } from './Deep';
+import { GhostFinger } from './Ghost';
 import { Horizon } from './Horizon';
+import { useHints } from './hints';
 import { Logbook } from './Logbook';
 import { DriftLog, LetterLog, StationLog, SunkLog } from './Logbooks';
 import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
@@ -70,6 +73,7 @@ import {
   COLUMN_NAMES,
   COLUMN_TOP,
   computeViewport,
+  cuesFrom,
   type Drift,
   deepJobs,
   furthest,
@@ -104,6 +108,7 @@ import {
   visiblePlaces,
   W,
   WATER,
+  waitingPlaces,
   weightsOf,
 } from './scene';
 import { lightPath, moonPhase, SUN_FOR } from './skyMath';
@@ -131,7 +136,6 @@ const readBottle = () => {
 
 /** How far the finger moves before a drag picks an axis. */
 const SLOP = 8;
-const HINT_MS = 9000;
 /** A cast takes 380 ms to land its lure, then the tag reels up to the boat: the note opens after both. */
 const DECK_MS = 920;
 
@@ -202,73 +206,6 @@ function useFit(): ViewportFit {
     };
   }, []);
   return fit;
-}
-
-/**
- * A signboard: painted wood on two ropes whose pointed end faces the way it sails. The point is
- * the arrow, so the words are only the place (and, for the dive, what the line does).
- */
-type HintSpec = {
-  label: string;
-  /** A second, smaller line on the board. */
-  sub?: string;
-  to: Place;
-  dir: 'left' | 'right' | 'up' | 'down';
-  edge: 'bottom' | 'topRow';
-  align: 'left' | 'center' | 'right';
-};
-
-const HINTS: Record<Place, HintSpec[]> = {
-  sky: [{ label: 'Surface', to: 'surface', dir: 'down', edge: 'bottom', align: 'center' }],
-  port: [{ label: 'Shore', to: 'shore', dir: 'right', edge: 'bottom', align: 'right' }],
-  shore: [
-    { label: 'Port', to: 'port', dir: 'left', edge: 'bottom', align: 'left' },
-    { label: 'Surface', to: 'surface', dir: 'right', edge: 'bottom', align: 'right' },
-  ],
-  surface: [
-    { label: 'Shore', to: 'shore', dir: 'left', edge: 'topRow', align: 'left' },
-    { label: 'Sky', to: 'sky', dir: 'up', edge: 'topRow', align: 'center' },
-    { label: 'Out at sea', to: 'sea', dir: 'right', edge: 'topRow', align: 'right' },
-    {
-      label: 'Lower the lantern',
-      sub: 'Shallows',
-      to: 'shallows',
-      dir: 'down',
-      edge: 'bottom',
-      align: 'center',
-    },
-  ],
-  sea: [
-    { label: 'Surface', to: 'surface', dir: 'left', edge: 'bottom', align: 'left' },
-    { label: 'Horizon', to: 'horizon', dir: 'right', edge: 'bottom', align: 'right' },
-  ],
-  horizon: [{ label: 'Out at sea', to: 'sea', dir: 'left', edge: 'bottom', align: 'left' }],
-  shallows: [
-    { label: 'Surface', to: 'surface', dir: 'up', edge: 'bottom', align: 'left' },
-    { label: 'Deep', to: 'deep', dir: 'down', edge: 'bottom', align: 'right' },
-  ],
-  deep: [
-    { label: 'Shallows', to: 'shallows', dir: 'up', edge: 'bottom', align: 'left' },
-    { label: 'Seabed', to: 'seabed', dir: 'down', edge: 'bottom', align: 'right' },
-  ],
-  seabed: [{ label: 'Deep', to: 'deep', dir: 'up', edge: 'topRow', align: 'left' }],
-};
-
-/** Safe-area-aware screen positioning inside the crisp HUD column. */
-function hintStyle(h: HintSpec, fit: ViewportFit): CSSProperties {
-  const vertical: CSSProperties =
-    h.edge === 'bottom'
-      ? { bottom: 'max(14px, env(safe-area-inset-bottom, 0px))' }
-      : {
-          top: `max(calc(env(safe-area-inset-top, 0px) + 106px), ${Math.round(196 * fit.sy)}px)`,
-        };
-  const horizontal: CSSProperties =
-    h.align === 'left'
-      ? { left: 12 }
-      : h.align === 'right'
-        ? { right: 12 }
-        : { left: '50%', translate: '-50% 0' };
-  return { ...vertical, ...horizontal };
 }
 
 /**
@@ -396,6 +333,20 @@ export default function World() {
   const [here, setHere] = useState<Place>('surface');
   const hereRef = useRef<Place>('surface');
   const targetRef = useRef<Place | null>(null);
+  // What waits where, from data already loaded, and the living cues that lead you toward it. The same
+  // reasons are read aloud in the place list, so no direction is ever marked only by a picture.
+  const waiting = useMemo(
+    () =>
+      waitingPlaces({
+        reply: bottle !== null && !bottleRead,
+        due: sea.due,
+        fresh: line.floats.length,
+        edge: edge.total,
+        under: shallow.total,
+      }),
+    [bottle, bottleRead, sea.due, line.floats.length, edge.total, shallow.total],
+  );
+  const cues = useMemo(() => cuesFrom(here, waiting), [here, waiting]);
   // Dragging: sideways along the row, up and down at the Surface (1:1 finger tracking).
   const drag = useRef<{
     id: number;
@@ -569,12 +520,17 @@ export default function World() {
 
   const go = useCallback((p: Place) => void cam.go(p), [cam]);
 
-  // The hint shows until the first drag, or for nine seconds.
-  const [hint, setHint] = useState(true);
-  useEffect(() => {
-    const t = setTimeout(() => whenStill(() => setHint(false)), HINT_MS);
-    return () => clearTimeout(t);
-  }, [whenStill]);
+  // A ghost finger traces the swipe once, ever, on every device (the Worker keeps the flag). Using the
+  // world yourself, by a drag or a key, ends it early and counts as having seen it.
+  const hints = useHints();
+  const [ghostOff, setGhostOff] = useState(false);
+  const swipeDone = hints.done;
+  const learned = useCallback(() => {
+    setGhostOff(true);
+    swipeDone('swipe');
+  }, [swipeDone]);
+  // Only at the Surface, where the world begins, and never with Reduce Motion (nothing moves then).
+  const showSwipe = here === 'surface' && !ghostOff && !reduce && hints.ready && hints.show('swipe');
 
   const dragged = useRef(false);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -611,7 +567,7 @@ export default function World() {
       d.last = d.axis === 'x' ? d.cx : d.cy;
       d.t = e.timeStamp;
       d.v = 0;
-      setHint(false);
+      learned();
       cam.stop();
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -666,13 +622,13 @@ export default function World() {
       if (e.key === 'ArrowDown' && onCol) to = col[Math.min(col.length - 1, col.indexOf(p) + 1)];
       if (to && to !== p) {
         e.preventDefault();
-        setHint(false);
+        learned();
         void cam.go(to);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [cam]);
+  }, [cam, learned]);
 
   // Sheets.
   const [station, setStation] = useState<Station['id'] | null>(null);
@@ -831,6 +787,25 @@ export default function World() {
           }
         }}
       >
+        {/* The places, as a plain list for the keyboard and VoiceOver: first on the page, hidden from sight. */}
+        <nav aria-label="Places">
+          <ul className="w-places">
+            {(Object.keys(PLACE_NAMES) as Place[]).map((p) => (
+              <li key={p}>
+                <button
+                  type="button"
+                  className="vh"
+                  aria-current={p === here ? 'location' : undefined}
+                  onClick={() => go(p)}
+                >
+                  {PLACE_NAMES[p]}
+                  {p === here ? ', you are here' : ''}
+                  {waiting[p] ? `, ${waiting[p]}` : ''}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <div className="w-stage" style={stageStyle}>
           <div className="w-backdrop" aria-hidden="true" />
           <div className="w-sky" aria-hidden="true" ref={skyBox}>
@@ -1041,33 +1016,8 @@ export default function World() {
               <path d="M48 60 L60 48 L60 60 Z" className="f-chart-corner" />
             </svg>
           </button>
-          {HINTS[here].map((h, i) => (
-            <button
-              key={h.label}
-              type="button"
-              className="w-board"
-              data-dir={h.dir}
-              style={{ ...hintStyle(h, fit), '--dl': `${-1.7 * (i + 1)}s` } as CSSProperties}
-              onClick={() => go(h.to)}
-            >
-              <span className="w-board-name">{h.label}</span>
-              {h.sub && <span className="w-board-sub">{h.sub}</span>}
-            </button>
-          ))}
-          <AnimatePresence>
-            {hint && (
-              <m.p
-                className="w-pill"
-                role="status"
-                initial={reduce ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: reduce ? 0 : 0.28 }}
-              >
-                Drag sideways to sail, down to dive
-              </m.p>
-            )}
-          </AnimatePresence>
+          <Cues cues={cues} />
+          {showSwipe && <GhostFinger gesture="swipe" onDone={learned} />}
         </div>
 
         <Chart
