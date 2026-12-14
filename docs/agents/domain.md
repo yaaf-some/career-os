@@ -4,16 +4,14 @@ How the engineering skills should consume this repo's domain documentation. Layo
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root.
+- **`docs/glossary.md`**: this repo's glossary. Where a skill says `GLOSSARY.md`, use this file; do not create a second one at the root.
 - **`docs/adr/`**: the ADRs that touch the area you are about to work in.
-
-If a file does not exist, proceed silently. `/domain-modeling` creates `GLOSSARY.md` when terms are actually resolved.
 
 The `CONTEXT.md` files are not glossaries: they route work to the right docs (`AGENTS.md`, Context Routing).
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (issue title, refactor proposal, hypothesis, test name), use the term as `GLOSSARY.md` defines it. If the concept is missing, either you are inventing language the project does not use, or there is a gap to note for `/domain-modeling`.
+When your output names a domain concept (issue title, refactor proposal, hypothesis, test name), use the term as the glossary defines it. If the concept is missing, either you are inventing language the project does not use, or there is a gap to note for `/domain-modeling`.
 
 ## Flag ADR conflicts
 
