@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Cloud, Defs, FogBand, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
+import { Cloud, Defs, FogBand, Gulls, lp, svgBox, useSvgIds } from './art';
 import { H, type Tide, type ViewportFit, W } from './scene';
 
 /** The almanac's bars: their full height, and the gap from one week to the next. */
@@ -67,32 +67,15 @@ function Almanac({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
 
 /** The Sky: the market's weather over your sea, and the mist of postings not read yet. */
 export function Sky({ fit, tide }: { fit: ViewportFit; tide: Tide }) {
-  const { id, url } = useSvgIds();
+  const { id } = useSvgIds();
   const box = svgBox(fit);
   return (
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} oy={-H} />
-        <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('sky')} />
 
+        {/* The sky, the stars and the moon are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.3" data-px={2 * W}>
-          <Stars
-            pts={[
-              [30, 120],
-              [74, 410],
-              [120, 470],
-              [160, 392],
-              [214, 440],
-              [262, 404],
-              [330, 456],
-              [356, 380],
-              [44, 520],
-              [290, 520],
-              [196, 500],
-              [100, 552],
-            ]}
-          />
-          {/* No sun or moon here: the world has one, over the Surface. */}
           <Cloud x={70} y={402} s={1.2} drift={20} dur={46} op={0.85} />
           <Cloud x={250} y={520} s={0.9} drift={26} dur={52} op={0.75} />
           <Cloud x={160} y={460} s={0.6} drift={-18} dur={40} op={0.6} />

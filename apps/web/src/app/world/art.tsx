@@ -58,28 +58,14 @@ export function useSvgIds() {
   return { id, url: (name: string) => `url(#${id}-${name})` };
 }
 
-/** How far above the Surface's top edge the sky gradient starts, so it is already nearly full sky there. */
-const SKY_TOP = -200;
-
 /**
  * `oy` is where this scene's own y=0 sits in the world, in art units from the Surface's (the Sky is
- * `-H`). The sky and the sea are drawn in world coordinates, so every scene paints the same colour at
- * the same height and the edges between neighbours cannot show.
+ * `-H`). The sea is drawn in world coordinates, so every scene paints the same colour at the same
+ * height and the edges between neighbours cannot show. (The sky is the canvas behind: `skyPaint.ts`.)
  */
 export function Defs({ id, oy = 0 }: { id: string; oy?: number }) {
   return (
     <defs>
-      <linearGradient
-        id={`${id}-sky`}
-        gradientUnits="userSpaceOnUse"
-        x1="0"
-        x2="0"
-        y1={SKY_TOP - oy}
-        y2={WATER - oy}
-      >
-        <stop offset="0" className="c-sky" />
-        <stop offset="1" className="c-skylow" />
-      </linearGradient>
       <linearGradient
         id={`${id}-water`}
         gradientUnits="userSpaceOnUse"
@@ -99,10 +85,6 @@ export function Defs({ id, oy = 0 }: { id: string; oy?: number }) {
         <stop offset="0" className="c-lamp" stopOpacity="0.9" />
         <stop offset="0.35" className="c-lamp" stopOpacity="0.35" />
         <stop offset="1" className="c-lamp" stopOpacity="0" />
-      </radialGradient>
-      <radialGradient id={`${id}-pale`}>
-        <stop offset="0" className="c-skylow" stopOpacity="0.95" />
-        <stop offset="1" className="c-skylow" stopOpacity="0" />
       </radialGradient>
       <linearGradient id={`${id}-beam`} x1="0" y1="0" x2="1" y2="0">
         <stop offset="0" className="c-lamp" stopOpacity="0.55" />

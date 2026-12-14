@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Job } from '@/api/api';
-import { Defs, FogBand, Glints, Gulls, glow, lp, Snow, Stars, svgBox, useSvgIds } from './art';
+import { Defs, FogBand, Glints, Gulls, glow, lp, Snow, svgBox, useSvgIds } from './art';
 import {
   LINE_X,
   pxToSvgX,
@@ -102,25 +102,9 @@ export function Surface({ fit, floats, below, fates, onFloat }: SurfaceProps) {
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect x={box.x0} y={box.y0} width={box.fullW} height={WATER - box.y0 + 2} fill={url('sky')} />
 
+        {/* The sky, the stars, the moon and the sun are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.45" data-px={2 * W}>
-          <Stars
-            pts={[
-              [40, 96],
-              [92, 150],
-              [150, 118],
-              [212, 84],
-              [248, 182],
-              [356, 210],
-              [120, 236],
-            ]}
-          />
-          <circle cx={300} cy={150} r={13} className="f-moon n-only" />
-          <g className="d-only">
-            <circle cx={300} cy={160} r={96} fill={url('pale')} />
-            <circle cx={300} cy={160} r={24} className="f-sun" />
-          </g>
           <Gulls x={220} y={214} />
           <path
             d={`M${box.x0 - 120} 386 L${box.x0 - 120} 376 L0 371 Q28 361 58 369 Q84 356 114 370 L146 386 Z`}

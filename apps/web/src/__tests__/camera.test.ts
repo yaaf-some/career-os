@@ -10,13 +10,16 @@ import {
   lampScreenY,
   mistAt,
   nearest,
+  REST,
   releaseTarget,
   rubber,
-  SPRING,
+  SOFT_START,
+  seedSpeed,
+  softStart,
   springStep,
   TRAVEL,
 } from '../app/world/camera';
-import { H, PORT_WATER, W, WATER } from '../app/world/scene';
+import { COLUMN, H, PORT_WATER, ROW, W, WATER } from '../app/world/scene';
 
 /** A clock the test moves by hand: each step runs the one frame waiting, as the browser would. */
 function fakeClock() {
@@ -49,25 +52,38 @@ function fakeClock() {
 }
 
 describe('camera helpers', () => {
-  it('configures near-critically-damped spring constants and steps toward target', () => {
-    const dampingRatio = SPRING.damping / (2 * Math.sqrt(SPRING.stiffness * SPRING.mass));
-    expect(dampingRatio).toBeGreaterThan(0.9);
-    expect(dampingRatio).toBeLessThan(1.05);
-    const next = springStep(2 * W, 0, W, 1 / 240);
-    expect(next.x).toBeLessThan(2 * W);
-    expect(next.v).toBeLessThan(0);
-  });
-
-  it('keeps the travel springs near critical damping and slower than the drag spring', () => {
+  it('keeps the travel springs near critical damping, the column calmer than the row', () => {
     for (const axis of ['x', 'y'] as const) {
       const { stiffness, damping } = TRAVEL[axis];
       const ratio = damping / (2 * Math.sqrt(stiffness));
       expect(ratio).toBeGreaterThan(0.9);
       expect(ratio).toBeLessThan(1.05);
-      expect(stiffness).toBeLessThan(SPRING.stiffness / 4);
     }
     // The column is calmer than the row, so the lantern can be followed down.
     expect(TRAVEL.y.stiffness).toBeLessThan(TRAVEL.x.stiffness);
+    const next = springStep(2 * W, 0, W, 1 / 240, TRAVEL.x);
+    expect(next.x).toBeLessThan(2 * W);
+    expect(next.v).toBeLessThan(0);
+  });
+
+  it('builds the spring up smoothly over the soft start', () => {
+    expect(softStart(0)).toBe(0);
+    expect(softStart(SOFT_START / 2)).toBeCloseTo(0.5);
+    expect(softStart(SOFT_START)).toBe(1);
+    expect(softStart(5)).toBe(1);
+    for (let t = 0; t < SOFT_START; t += 0.01) expect(softStart(t + 0.01)).toBeGreaterThan(softStart(t));
+    // With no spring yet, a seeded speed carries on undamped rather than being braked.
+    expect(springStep(0, 600, W, 1 / 240, TRAVEL.x, 0).v).toBe(600);
+  });
+
+  it('seeds a glide with the finger speed, capped so a hard flick cannot overshoot', () => {
+    const most = 0.6 * Math.sqrt(TRAVEL.x.stiffness) * W;
+    expect(seedSpeed(0, 400, W, TRAVEL.x)).toBe(400);
+    expect(seedSpeed(0, 3200, W, TRAVEL.x)).toBeCloseTo(most);
+    expect(seedSpeed(W, -3200, 0, TRAVEL.x)).toBeCloseTo(-most);
+    // A swipe flicked away from its stop is capped the same way, so it cannot drift off.
+    expect(seedSpeed(W + 20, 3200, W, TRAVEL.x)).toBeCloseTo(0.6 * Math.sqrt(TRAVEL.x.stiffness) * 20);
+    expect(seedSpeed(W, 500, W, TRAVEL.x)).toBe(0);
   });
 
   it('rides the boat on the screen water, berths it at the Port, and sinks it away with the dive', () => {
@@ -255,13 +271,99 @@ describe('createCamera', () => {
     expect(path.filter((p) => p.x > 2 * W + 0.01).every((p) => p.y === 0)).toBe(true);
   });
 
-  it('springs a released drag onto its target', () => {
+  it('glides a released drag onto its target', () => {
     const c = fakeClock();
     const cam = createCamera('shore', { reduce: () => false, clock: c.clock });
     cam.drag('x', W + 150);
     cam.release('x', 300, 2 * W);
     c.settle();
-    expect(cam.get().x).toBe(2 * W);
+    expect(cam.get()).toMatchObject({ x: 2 * W, vx: 0, target: null });
+    expect(c.pending()).toBe(false);
+  });
+
+  it('names the destination to listeners before the first frame moves, for a tap and a swipe', () => {
+    const c = fakeClock();
+    const cam = createCamera('shore', { reduce: () => false, clock: c.clock });
+    const seen: CamState[] = [];
+    cam.subscribe((s) => seen.push({ ...s }));
+    void cam.go('surface');
+    expect(seen.at(-1)).toMatchObject({ x: W, target: 'surface' });
+    cam.drag('x', W + 120);
+    cam.release('x', 400, 2 * W);
+    expect(seen.at(-1)).toMatchObject({ x: W + 120, target: 'surface' });
+  });
+
+  it('eases away from rest instead of jerking', () => {
+    const c = fakeClock();
+    const cam = createCamera('surface', { reduce: () => false, clock: c.clock });
+    void cam.go('shore');
+    const speeds: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      c.step(16);
+      speeds.push(Math.abs(cam.get().vx));
+    }
+    // The first frame barely moves, and the speed builds frame over frame through the soft start.
+    expect(2 * W - cam.get().x).toBeGreaterThan(0);
+    expect(speeds[0]).toBeLessThan(5);
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i]).toBeGreaterThan(speeds[i - 1]);
+  });
+
+  it('carries the finger speed on into the glide instead of braking it', () => {
+    const c = fakeClock();
+    const cam = createCamera('shore', { reduce: () => false, clock: c.clock });
+    cam.drag('x', W + 120);
+    cam.release('x', 600, 2 * W);
+    c.step(16);
+    expect(cam.get().vx).toBeGreaterThan(590);
+    c.step(16);
+    expect(cam.get().vx).toBeGreaterThan(570);
+  });
+
+  it('settles a swipe in about the time a tap takes, not in a snap', () => {
+    const tap = fakeClock();
+    const tapCam = createCamera('shore', { reduce: () => false, clock: tap.clock });
+    void tapCam.go('surface');
+    const tapMs = tap.settle();
+
+    const swipe = fakeClock();
+    const swipeCam = createCamera('shore', { reduce: () => false, clock: swipe.clock });
+    swipeCam.drag('x', W + W / 4);
+    swipeCam.release('x', 500, 2 * W);
+    const swipeMs = swipe.settle();
+
+    expect(Math.abs(swipeMs - tapMs) / tapMs).toBeLessThan(0.15);
+  });
+
+  it('never overshoots its stop, whatever the drag and the flick, on the row or the column', () => {
+    const cases: { axis: 'x' | 'y'; stops: readonly number[]; step: number; from: number }[] = [
+      { axis: 'x', stops: ROW, step: W, from: W },
+      { axis: 'y', stops: COLUMN, step: H, from: H },
+    ];
+    for (const { axis, stops, step, from } of cases) {
+      for (const pull of [-0.9, -0.6, -0.3, -0.1, 0.1, 0.3, 0.6, 0.9]) {
+        for (const vel of [-3200, -1800, -600, 0, 600, 1800, 3200]) {
+          const c = fakeClock();
+          const cam = createCamera(axis === 'x' ? 'shore' : 'shallows', {
+            reduce: () => false,
+            clock: c.clock,
+          });
+          const pos = from + pull * step;
+          const to = releaseTarget(pos, vel, from, stops, step);
+          cam.drag(axis, pos);
+          cam.release(axis, vel, to);
+          const side = Math.sign(to - pos);
+          let worst = 0;
+          for (let i = 0; i < 625 && c.pending(); i++) {
+            c.step(1000 / 60);
+            const at = cam.get()[axis];
+            // How far past the stop it has gone, in the direction it had to travel.
+            if (side !== 0) worst = Math.max(worst, (at - to) * side);
+          }
+          expect(cam.get()[axis], `${axis} pull ${pull} vel ${vel}`).toBe(to);
+          expect(worst, `${axis} pull ${pull} vel ${vel}`).toBeLessThanOrEqual(REST.delta);
+        }
+      }
+    }
   });
 
   it('a new trip stops the old one and settles its promise', async () => {

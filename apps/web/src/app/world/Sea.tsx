@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Cloud, Defs, FloatingBottle, FogBand, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
+import { Cloud, Defs, FloatingBottle, FogBand, Gulls, lp, svgBox, useSvgIds } from './art';
 import { type Drift, driftLabel, SEA_SLOTS, svgToPxX, svgToPxY, type ViewportFit, W, WATER } from './scene';
 
 const HZ = WATER;
@@ -28,25 +28,9 @@ export function Sea({ fit, bottles, total, nudge, onBottle }: SeaProps) {
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect x={box.x0} y={box.y0} width={box.fullW} height={HZ + 2 - box.y0} fill={url('sky')} />
 
+        {/* The sky, the stars and the moon are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.45" data-px={3 * W}>
-          <Stars
-            pts={[
-              [130, 270],
-              [176, 252],
-              [222, 284],
-              [268, 262],
-              [316, 280],
-              [362, 256],
-              [90, 200],
-              [240, 210],
-            ]}
-          />
-          <g className="n-only">
-            <circle cx={62} cy={276} r={52} fill={url('pale')} opacity={0.22} />
-            <circle cx={62} cy={276} r={11} className="f-moon" />
-          </g>
           <Cloud x={300} y={278} s={0.8} drift={14} dur={44} op={0.8} />
           <Gulls x={60} y={276} />
         </g>
@@ -54,20 +38,6 @@ export function Sea({ fit, bottles, total, nudge, onBottle }: SeaProps) {
         <FogBand id={id} y={HZ - 4} rx={260} op={0.5} drift={18} dur={38} />
         <rect x={box.x0} y={HZ} width={box.fullW} height={bottomY - HZ} fill={url('water')} />
         <rect x={box.x0} y={HZ - 1} width={box.fullW} height={2} className="f-skylow" opacity={0.55} />
-        <g className="n-only">
-          {[0, 1, 2, 3, 4, 5].map((k) => (
-            <rect
-              key={k}
-              x={54 - k * 3}
-              y={HZ + 6 + k * 16}
-              width={16 + k * 6}
-              height={1.6}
-              rx={0.8}
-              className="f-moon lp"
-              style={lp('w-fade', 2.6 + (k % 3), { '--o0': 0.08, '--o1': 0.4 }, k * 0.4)}
-            />
-          ))}
-        </g>
         {SWELLS.map((y, k) => {
           const amp = 2 + k * 0.9;
           const tail = swellSegments.map((t) => `${t} ${y}`).join(' ');

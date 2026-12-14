@@ -66,6 +66,62 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  for (const light of ['day', 'night'] as const) {
+    test(`the canvas sky paints the ${light} sky behind the places, hidden from assistive tech, and clears when you dive`, async ({
+      page,
+    }) => {
+      await page.addInitScript((l) => localStorage.setItem('career-os-world-light', l), light);
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      // The sky is a box that rides the camera by transform, holding a thin gradient sheet and one far
+      // sheet. Read the gradient where the screen's row 8 falls on it (from the sheet's own rect).
+      const sky = () =>
+        page.evaluate(() => {
+          const box = document.querySelector<HTMLElement>('.w-sky');
+          const g = document.querySelector<HTMLCanvasElement>('.w-sky-grad');
+          const far = document.querySelector<HTMLCanvasElement>('.w-sky-far');
+          const r = g?.getBoundingClientRect();
+          const row = r ? Math.floor(((8 - r.top) / r.height) * (g?.height ?? 0)) : -1;
+          const inside = !!g && row >= 0 && row < g.height;
+          const d = inside ? g.getContext('2d')?.getImageData(0, row, 1, 1).data : undefined;
+          // How many pixels of the far sheet are lit: stars and the moon by night, the sun glow by day.
+          const f = far?.getContext('2d')?.getImageData(0, 0, far.width, far.height).data;
+          let lit = 0;
+          if (f) for (let i = 3; i < f.length; i += 4) if (f[i] > 0) lit++;
+          return {
+            size: g && far ? g.width * g.height + far.width * far.height : 0,
+            hidden: box?.closest('[aria-hidden="true"]') !== null,
+            pointer: box ? getComputedStyle(box).pointerEvents : '',
+            bottom: box?.getBoundingClientRect().bottom ?? 0,
+            visible: box ? getComputedStyle(box).visibility !== 'hidden' : false,
+            rgba: d ? Array.from(d) : [],
+            lit,
+          };
+        });
+      const at = await sky();
+      expect(at.size).toBeGreaterThan(0);
+      expect(at.hidden).toBe(true);
+      expect(at.pointer).toBe('none');
+      expect(at.lit).toBeGreaterThan(0);
+      const [r, g, b, a] = at.rgba;
+      expect(a).toBe(255);
+      // The sky's own colour near the top: bright by day and dark by night.
+      const mean = (r + g + b) / 3;
+      if (light === 'day') expect(mean).toBeGreaterThan(180);
+      else expect(mean).toBeLessThan(60);
+      // The Sky place is still sky; diving leaves nothing of it on the screen behind the sea.
+      await page.keyboard.press('ArrowUp');
+      await expect(page.locator('.w-place')).toHaveText('Sky');
+      expect((await sky()).rgba[3]).toBe(255);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.w-place')).toHaveText('Shallows');
+      const dived = await sky();
+      expect(dived.bottom).toBeLessThanOrEqual(1);
+      expect(dived.visible).toBe(false);
+    });
+  }
+
   test('the arrow keys sail along the row and dive to the shallows', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');
@@ -316,6 +372,74 @@ test.describe('The sea with motion allowed', () => {
     expect(maxMist).toBeLessThanOrEqual(0.26);
   });
 
+  for (const how of ['a key', 'a swipe'] as const) {
+    test(`${how} glides with no panel or place-name change until it lands`, async ({ page }) => {
+      await page.goto('/');
+      const place = page.locator('.w-place');
+      await expect(place).toHaveText('Surface');
+      // Log every change to a panel's idle or inert state and to the place name, with where the
+      // world layer stood at that moment, plus every position the layer passes through.
+      await page.evaluate(() => {
+        const layer = document.querySelector<HTMLElement>('.w-layer');
+        const head = document.querySelector('.w-head');
+        if (!layer || !head) throw new Error('world not drawn');
+        const at = () => {
+          const r = layer.getBoundingClientRect();
+          return { x: r.x, y: r.y };
+        };
+        const log: { kind: 'panel' | 'head' | 'move' | 'release'; x: number; y: number }[] = [];
+        (window as unknown as { glideLog: typeof log }).glideLog = log;
+        // A swipe's glide sets off where the finger lets go.
+        window.addEventListener('pointerup', () => log.push({ kind: 'release', ...at() }), true);
+        const mo = new MutationObserver((records) => {
+          for (const r of records) {
+            const kind = r.target === layer ? 'move' : head.contains(r.target) ? 'head' : 'panel';
+            log.push({ kind, ...at() });
+          }
+        });
+        mo.observe(layer, { attributes: true, attributeFilter: ['style'] });
+        for (const p of document.querySelectorAll('.w-panel'))
+          mo.observe(p, { attributes: true, attributeFilter: ['data-idle', 'inert'] });
+        mo.observe(head, { subtree: true, childList: true, characterData: true });
+      });
+      const start = await page.evaluate(
+        () => document.querySelector('.w-layer')?.getBoundingClientRect().x ?? 0,
+      );
+
+      if (how === 'a key') {
+        await page.keyboard.press('ArrowRight');
+        // A glide is paced by elapsed time but steps at most 50 ms a frame, so a slow CI runner
+        // (software WebKit, a layout read on every frame here) lands later than a phone does.
+        await expect(place).toHaveText('Out at sea', { timeout: 20_000 });
+      } else {
+        const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+        const y = Math.round(vp.h * 0.35);
+        await page.mouse.move(vp.w * 0.2, y);
+        await page.mouse.down();
+        await page.mouse.move(vp.w * 0.6, y, { steps: 10 });
+        await page.mouse.up();
+        await expect(place).toHaveText('Shore', { timeout: 20_000 });
+      }
+      await page.waitForTimeout(300);
+
+      const { log, end } = await page.evaluate(() => ({
+        log: (window as unknown as { glideLog: { kind: string; x: number; y: number }[] }).glideLog,
+        end: document.querySelector('.w-layer')?.getBoundingClientRect().x ?? 0,
+      }));
+      const near = (x: number, to: number) => Math.abs(x - to) < 2;
+      const setOff = log.find((e) => e.kind === 'release')?.x ?? start;
+      const still = (x: number) => near(x, start) || near(x, setOff) || near(x, end);
+      // The layer really travelled, and glided through the middle after the finger let go.
+      expect(Math.abs(end - start)).toBeGreaterThan(100);
+      expect(log.some((e) => e.kind === 'move' && !still(e.x))).toBe(true);
+      // Panels and the heading change only before the glide sets off or once it has landed (the
+      // demo data can still be arriving at the start), and the new name shows on landing.
+      const midway = log.filter((e) => (e.kind === 'panel' || e.kind === 'head') && !still(e.x));
+      expect(midway).toEqual([]);
+      expect(log.some((e) => e.kind === 'head' && near(e.x, end))).toBe(true);
+    });
+  }
+
   test('dragging horizontally settles cleanly on Shore without velocity spiking', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');
@@ -326,7 +450,7 @@ test.describe('The sea with motion allowed', () => {
     await page.mouse.down();
     await page.mouse.move(vp.w * 0.78, y, { steps: 12 });
     await page.mouse.up();
-    await expect(place).toHaveText('Shore');
+    await expect(place).toHaveText('Shore', { timeout: 20_000 });
     await page.waitForTimeout(750);
     await expect(place).toHaveText('Shore');
   });

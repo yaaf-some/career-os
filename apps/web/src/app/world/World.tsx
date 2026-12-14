@@ -39,6 +39,8 @@ import {
   clamp,
   createCamera,
   diveTint,
+  LANTERN_SWING,
+  LANTERN_SWING_MS,
   lampLight,
   lampScreenY,
   mistAt,
@@ -46,10 +48,11 @@ import {
   releaseTarget,
   rubber,
 } from './camera';
+import { rgba } from './colour';
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
 import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
-import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
+import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Seabed } from './Seabed';
@@ -100,6 +103,8 @@ import {
   type Weight,
   weightsOf,
 } from './scene';
+import { lightPath, moonPhase, SUN_FOR } from './skyMath';
+import { createSkyPainter, type SkyLook, type SkyPainter } from './skyPaint';
 import './world.css';
 
 const PortM = memo(Port);
@@ -125,6 +130,20 @@ const readBottle = () => {
 const SLOP = 8;
 const HINT_MS = 9000;
 const DECK_MS = 520;
+
+/** One decaying swing of the boat's lantern, the way the boat was going; none under reduced motion. */
+function swingLantern(boat: SVGGElement | null, dir: number, reduce: boolean) {
+  const el = boat?.querySelector<SVGGElement>('.w-lantern');
+  if (!el || reduce || typeof el.animate !== 'function') return;
+  try {
+    el.animate(
+      LANTERN_SWING.map((k) => ({ offset: k.offset, rotate: `${k.deg * (dir < 0 ? -1 : 1)}deg` })),
+      { duration: LANTERN_SWING_MS, easing: 'ease-in-out' },
+    );
+  } catch {
+    // A swing is garnish: a browser that cannot animate `rotate` just leaves the lantern still.
+  }
+}
 
 function useReducedMotion() {
   const q = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -245,18 +264,36 @@ export default function World() {
   reduceRef.current = reduce;
   const fit = useFit();
 
+  // Nothing re-renders mid-glide: work that would (the minute clock, the hint timing out) waits here
+  // until the camera has landed, and runs then.
+  const settledRef = useRef(false);
+  const afterGlide = useRef<(() => void)[]>([]);
+  const whenStill = useCallback((f: () => void) => {
+    if (settledRef.current) f();
+    else afterGlide.current.push(f);
+  }, []);
+
   const [light, setLightState] = useState<Light>(readLight);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
+    const t = setInterval(() => whenStill(() => setNow(new Date())), 60_000);
     return () => clearInterval(t);
-  }, []);
+  }, [whenStill]);
   // The sun stands where Cloudflare says the owner is (GET /api/place); with no place, or until it
   // arrives, it follows the clock.
   const place = usePlace().data?.place ?? null;
   const sun = useMemo(() => (place ? sunAt(now, place) : sunFromClock(now)), [place, now]);
   const time = light === 'auto' ? timeOf(sun) : light;
   const palette = useMemo(() => (light === 'auto' ? paletteAt(sun) : paletteOf(light)), [light, sun]);
+  // The canvas sky is drawn from the same bands and palettes, with tonight's moon.
+  const skyLook = useMemo<SkyLook>(
+    () => ({
+      ...(light === 'auto' ? skyAt(sun) : skyOf(light)),
+      sun: light === 'auto' ? sun : SUN_FOR[light],
+      phase: moonPhase(now),
+    }),
+    [light, sun, now],
+  );
   const setLight = useCallback((l: Light) => {
     saveLight(l);
     setLightState(l);
@@ -308,10 +345,22 @@ export default function World() {
 
   // The camera, and where it is.
   const [cam] = useState(() => createCamera('surface', { reduce: () => reduceRef.current }));
+  // `here` is the place the camera last landed on: it changes only once a glide or drag is over.
   const [here, setHere] = useState<Place>('surface');
-  const [target, setTarget] = useState<Place | null>(null);
   const hereRef = useRef<Place>('surface');
   const targetRef = useRef<Place | null>(null);
+  // Dragging: sideways along the row, up and down at the Surface (1:1 finger tracking).
+  const drag = useRef<{
+    id: number;
+    x0: number;
+    y0: number;
+    cx: number;
+    cy: number;
+    axis: 'x' | 'y' | null;
+    t: number;
+    v: number;
+    last: number;
+  } | null>(null);
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const root = useRef<HTMLDivElement>(null);
@@ -326,6 +375,12 @@ export default function World() {
   const timeRef = useRef(time);
   timeRef.current = time;
   const parsRef = useRef<{ g: SVGGElement; k: number; px: number; panel: HTMLElement | null }[]>([]);
+  const heave = useRef<HTMLDivElement>(null);
+  const movingRef = useRef(false);
+  const skyBox = useRef<HTMLDivElement>(null);
+  const skyGrad = useRef<HTMLCanvasElement>(null);
+  const skyFar = useRef<HTMLCanvasElement>(null);
+  const skyRef = useRef<SkyPainter | null>(null);
 
   const layerX = useMotionValue(-(STOPS.surface.x / W) * fit.stageW);
   const layerY = useMotionValue(-(STOPS.surface.y / H) * fit.stageH);
@@ -344,10 +399,31 @@ export default function World() {
     };
   }, []);
 
+  /**
+   * Shows the places in `show` (and, with `hideRest`, hides the others) by toggling `data-idle`
+   * straight on the panels: React never owns the attribute, so it never flips mid-glide.
+   */
+  const paintIdle = useCallback((show: Set<Place>, hideRest: boolean) => {
+    for (const el of root.current?.querySelectorAll<HTMLElement>('.w-panel[data-place]') ?? []) {
+      const shown = show.has(el.dataset.place as Place);
+      if (shown) el.removeAttribute('data-idle');
+      else if (hideRest) el.setAttribute('data-idle', '');
+    }
+  }, []);
+
   const applyFrame = useCallback(
     (s: CamState, f = fitRef.current) => {
+      if (s.target && s.target !== targetRef.current) {
+        // A glide sets off: wake every place it can pass before the first frame moves, so none
+        // pops in (or paints one stale frame) on the way.
+        const show = visiblePlaces(hereRef.current, s.target);
+        for (const p of visiblePlaces(nearest(s.x, s.y), s.target)) show.add(p);
+        paintIdle(show, false);
+      }
+      targetRef.current = s.target;
       layerX.set(-(s.x / W) * f.stageW);
       layerY.set(-(s.y / H) * f.stageH);
+      skyRef.current?.frame(s, f);
       for (const p of parsRef.current) {
         if (p.panel?.hasAttribute('data-idle')) continue;
         p.g.style.transform = `translate3d(${(s.x - p.px) * p.k}px, 0, 0)`;
@@ -379,18 +455,54 @@ export default function World() {
       }
       if (dot.current)
         dot.current.style.transform = `translate3d(${8 + (s.x / W) * 11}px, ${19 + (s.y / H) * 11}px, 0)`;
+      const moving = s.target !== null || !!drag.current?.axis;
+      if (moving !== movingRef.current) {
+        movingRef.current = moving;
+        heave.current?.toggleAttribute('data-moving', moving);
+      }
+      if (moving) {
+        settledRef.current = false;
+        return;
+      }
+      // A jump under reduced motion lands without ever moving, so a new place counts as landing too.
       const n = nearest(s.x, s.y);
-      if (n !== hereRef.current) {
-        hereRef.current = n;
-        setHere(n);
-      }
-      if (s.target !== targetRef.current) {
-        targetRef.current = s.target;
-        setTarget(s.target);
-      }
+      if (settledRef.current && n === hereRef.current) return;
+      // Landed: now, and only now, the place changes, far panels rest, and deferred work runs.
+      settledRef.current = true;
+      paintIdle(visiblePlaces(n), true);
+      const arrived = n !== hereRef.current;
+      hereRef.current = n;
+      setHere(n);
+      const waiting = afterGlide.current;
+      afterGlide.current = [];
+      for (const w of waiting) w();
+      // Last, so a browser that balks at the swing can never hold the landing back.
+      if (arrived) swingLantern(boat.current, s.dir, reduceRef.current);
     },
-    [layerX, layerY],
+    [layerX, layerY, paintIdle],
   );
+
+  // The sky painter comes first, so the subscribe below finds it. (No 2D canvas: no painter, no sky.)
+  useLayoutEffect(() => {
+    const [box, gradient, far] = [skyBox.current, skyGrad.current, skyFar.current];
+    const painter = box && gradient && far ? createSkyPainter({ box, gradient, far }) : null;
+    skyRef.current = painter;
+    return () => {
+      painter?.dispose();
+      skyRef.current = null;
+    };
+  }, []);
+
+  // A new light (the sun moved on, a light was chosen) eases the canvas as the tokens ease.
+  useLayoutEffect(() => {
+    skyRef.current?.look(skyLook, reduceRef.current);
+    // The light's path on the Horizon's water follows the body the canvas shows (the tokens ease it).
+    const path = lightPath(skyLook.sun);
+    const style = root.current?.style;
+    style?.setProperty('--w-path-x', `${path.x - 195}px`);
+    style?.setProperty('--w-path-o', String(Math.round(path.strength * 100) / 100));
+    style?.setProperty('--w-path', rgba(path.colour));
+  }, [skyLook]);
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -404,33 +516,19 @@ export default function World() {
     return cam.subscribe(applyFrame);
   }, [cam, applyFrame]);
 
-  const visible = useMemo(() => visiblePlaces(here, target), [here, target]);
-
   useLayoutEffect(() => {
-    if (visible.size > 0) applyFrame(cam.get(), fit);
-  }, [fit, visible, cam, applyFrame]);
+    applyFrame(cam.get(), fit);
+  }, [fit, cam, applyFrame]);
 
   const go = useCallback((p: Place) => void cam.go(p), [cam]);
 
   // The hint shows until the first drag, or for nine seconds.
   const [hint, setHint] = useState(true);
   useEffect(() => {
-    const t = setTimeout(() => setHint(false), HINT_MS);
+    const t = setTimeout(() => whenStill(() => setHint(false)), HINT_MS);
     return () => clearTimeout(t);
-  }, []);
+  }, [whenStill]);
 
-  // Dragging: sideways along the row, up and down at the Surface (1:1 finger tracking).
-  const drag = useRef<{
-    id: number;
-    x0: number;
-    y0: number;
-    cx: number;
-    cy: number;
-    axis: 'x' | 'y' | null;
-    t: number;
-    v: number;
-    last: number;
-  } | null>(null);
   const dragged = useRef(false);
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as HTMLElement).closest('dialog')) return;
@@ -507,7 +605,9 @@ export default function World() {
       if (document.querySelector('dialog[open]')) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
-      const p = hereRef.current;
+      // Mid-glide, a key goes on from where the camera is heading, not from where it set off.
+      const s = cam.get();
+      const p = s.target ?? nearest(s.x, s.y);
       const row = ROW_NAMES;
       const col = COLUMN_NAMES;
       const onRow = row.includes(p);
@@ -679,116 +779,129 @@ export default function World() {
       >
         <div className="w-stage" style={stageStyle}>
           <div className="w-backdrop" aria-hidden="true" />
-          <m.div className="w-layer" style={{ x: layerX, y: layerY }}>
-            <section
-              className="w-panel"
-              style={panelAt('port')}
-              data-idle={visible.has('port') ? undefined : ''}
-              inert={here !== 'port'}
-              aria-label="Port"
-            >
-              <PortM
-                fit={fit}
-                status={status}
-                ice={ice}
-                sail={(cvTemplates.data?.templates.length ?? 0) > 0}
-                sweep={sweep}
-                onStation={onStation}
-              />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('shore')}
-              data-idle={visible.has('shore') ? undefined : ''}
-              inert={here !== 'shore'}
-              aria-label="Shore"
-            >
-              <ShoreM
-                fit={fit}
-                counts={counts}
-                furthest={furthest(counts)}
-                bottle={bottle !== null && !bottleRead}
-                bottleLabel={bottle ? `A bottle from ${bottle.company}` : ''}
-                onBottle={onBottle}
-              />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('surface')}
-              data-idle={visible.has('surface') ? undefined : ''}
-              inert={here !== 'surface'}
-              aria-label="Surface"
-            >
-              <SurfaceM fit={fit} floats={line.floats} below={line.below} fates={fates} onFloat={onFloat} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('sea')}
-              data-idle={visible.has('sea') ? undefined : ''}
-              inert={here !== 'sea'}
-              aria-label="Out at sea"
-            >
-              <SeaM fit={fit} bottles={sea.bottles} total={sea.total} nudge={sea.nudge} onBottle={onDrift} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('horizon')}
-              data-idle={visible.has('horizon') ? undefined : ''}
-              inert={here !== 'horizon'}
-              aria-label="Horizon"
-            >
-              <HorizonM fit={fit} edge={edge.edge} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('sky')}
-              data-idle={visible.has('sky') ? undefined : ''}
-              inert={here !== 'sky'}
-              aria-label="Sky"
-            >
-              <SkyM fit={fit} tide={tide} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('shallows')}
-              data-idle={visible.has('shallows') ? undefined : ''}
-              inert={here !== 'shallows'}
-              aria-label="Shallows"
-            >
-              <ShallowsM fit={fit} near={shallow.near} total={shallow.total} onStone={onStone} />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('deep')}
-              data-idle={visible.has('deep') ? undefined : ''}
-              inert={here !== 'deep'}
-              aria-label="Deep"
-            >
-              <DeepM
-                fit={fit}
-                weights={weights}
-                total={deep.total}
-                reading={deepReading}
-                onWeight={onWeight}
-              />
-            </section>
-            <section
-              className="w-panel"
-              style={panelAt('seabed')}
-              data-idle={visible.has('seabed') ? undefined : ''}
-              inert={here !== 'seabed'}
-              aria-label="Seabed"
-            >
-              <SeabedM fit={fit} shown={bed.shown} total={bed.total} onSunk={onSunk} />
-            </section>
-          </m.div>
+          <div className="w-sky" aria-hidden="true" ref={skyBox}>
+            <canvas className="w-sky-grad" ref={skyGrad} />
+            <canvas className="w-sky-far" ref={skyFar} />
+          </div>
+          {/* The places and the boat rise and fall a little together, like a boat at anchor; it holds still while the camera moves. */}
+          <div className="w-heave" ref={heave}>
+            <m.div className="w-layer" style={{ x: layerX, y: layerY }}>
+              <section
+                className="w-panel"
+                style={panelAt('port')}
+                data-place="port"
+                inert={here !== 'port'}
+                aria-label="Port"
+              >
+                <PortM
+                  fit={fit}
+                  status={status}
+                  ice={ice}
+                  sail={(cvTemplates.data?.templates.length ?? 0) > 0}
+                  sweep={sweep}
+                  onStation={onStation}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('shore')}
+                data-place="shore"
+                inert={here !== 'shore'}
+                aria-label="Shore"
+              >
+                <ShoreM
+                  fit={fit}
+                  counts={counts}
+                  furthest={furthest(counts)}
+                  bottle={bottle !== null && !bottleRead}
+                  bottleLabel={bottle ? `A bottle from ${bottle.company}` : ''}
+                  onBottle={onBottle}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('surface')}
+                data-place="surface"
+                inert={here !== 'surface'}
+                aria-label="Surface"
+              >
+                <SurfaceM fit={fit} floats={line.floats} below={line.below} fates={fates} onFloat={onFloat} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('sea')}
+                data-place="sea"
+                inert={here !== 'sea'}
+                aria-label="Out at sea"
+              >
+                <SeaM
+                  fit={fit}
+                  bottles={sea.bottles}
+                  total={sea.total}
+                  nudge={sea.nudge}
+                  onBottle={onDrift}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('horizon')}
+                data-place="horizon"
+                inert={here !== 'horizon'}
+                aria-label="Horizon"
+              >
+                <HorizonM fit={fit} edge={edge.edge} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('sky')}
+                data-place="sky"
+                inert={here !== 'sky'}
+                aria-label="Sky"
+              >
+                <SkyM fit={fit} tide={tide} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('shallows')}
+                data-place="shallows"
+                inert={here !== 'shallows'}
+                aria-label="Shallows"
+              >
+                <ShallowsM fit={fit} near={shallow.near} total={shallow.total} onStone={onStone} />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('deep')}
+                data-place="deep"
+                inert={here !== 'deep'}
+                aria-label="Deep"
+              >
+                <DeepM
+                  fit={fit}
+                  weights={weights}
+                  total={deep.total}
+                  reading={deepReading}
+                  onWeight={onWeight}
+                />
+              </section>
+              <section
+                className="w-panel"
+                style={panelAt('seabed')}
+                data-place="seabed"
+                inert={here !== 'seabed'}
+                aria-label="Seabed"
+              >
+                <SeabedM fit={fit} shown={bed.shown} total={bed.total} onSunk={onSunk} />
+              </section>
+            </m.div>
 
-          <svg className="w-boat" viewBox={box.viewBox} aria-hidden="true">
-            <Defs id={boatIds.id} />
-            <g ref={boat} style={{ transformOrigin: '96px 384px' }}>
-              <Boat id={boatIds.id} hold={hold} />
-            </g>
-          </svg>
+            <svg className="w-boat" viewBox={box.viewBox} aria-hidden="true">
+              <Defs id={boatIds.id} />
+              <g ref={boat} style={{ transformOrigin: '96px 384px' }}>
+                <Boat id={boatIds.id} hold={hold} />
+              </g>
+            </svg>
+          </div>
           <div className="w-tint" ref={tint} aria-hidden="true" />
           <svg className="w-diver" ref={diver} viewBox={box.viewBox} aria-hidden="true">
             <defs>
