@@ -114,7 +114,7 @@ describe('the deck sheet is gone, the wet note stands in for it', () => {
   it('the world renders the note and the logbook index, not the old sheet', () => {
     const world = read('World.tsx');
     expect(world).toContain('<WetNote');
-    expect(world).toContain('<KeptIndex');
+    expect(world).toContain('<Logbook');
     expect(world).not.toContain('CatchLog');
     expect(read('Logbooks.tsx')).not.toContain('On your deck');
   });

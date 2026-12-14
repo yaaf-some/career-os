@@ -52,9 +52,10 @@ import {
 import { rgba } from './colour';
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
+import { Logbook } from './Logbook';
 import { DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
 import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
-import { KeptIndex, WetNote } from './Note';
+import { WetNote } from './Note';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Seabed } from './Seabed';
@@ -78,7 +79,6 @@ import {
   horizonOf,
   iceBlocks,
   iceLeft,
-  keptOf,
   LINE_X,
   type Light,
   lineJobs,
@@ -146,6 +146,24 @@ function swingLantern(boat: SVGGElement | null, dir: number, reduce: boolean) {
     );
   } catch {
     // A swing is garnish: a browser that cannot animate `rotate` just leaves the lantern still.
+  }
+}
+
+/** The send moment: the boat's lantern swells warm for a breath and settles; none under reduced motion. */
+function flareLantern(boat: SVGGElement | null, reduce: boolean) {
+  const el = boat?.querySelector<SVGGElement>('.w-lantern');
+  if (!el || reduce || typeof el.animate !== 'function') return;
+  try {
+    el.animate(
+      [
+        { scale: 1, offset: 0 },
+        { scale: 1.7, offset: 0.3 },
+        { scale: 1, offset: 1 },
+      ],
+      { duration: 1500, easing: 'ease-in-out' },
+    );
+  } catch {
+    // A flare is garnish: a browser that cannot animate `scale` just leaves the lantern as it is.
   }
 }
 
@@ -674,10 +692,11 @@ export default function World() {
 
   const [reading, setReading] = useState<Job | null>(null);
 
-  // The cabin keeps your logbook: touching it opens the index of what you kept.
-  const kept = useMemo(() => keptOf(entries ?? []), [entries]);
-  const [logbook, setLogbook] = useState(false);
-  const openLogbook = useCallback(() => setLogbook(true), []);
+  // The cabin keeps your logbook: touching it opens the index of what you kept and sent. A bottle whose
+  // follow-up is due opens it on that job's own page (`at`), with the nudge ready.
+  const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
+  const openLogbook = useCallback(() => setLogbook({ open: true, at: null }), []);
+  const sealedRef = useRef(false);
 
   // The Deep reads what holds its jobs down only once you have been below the Surface.
   const deep = useMemo(() => deepJobs(all ?? []), [all]);
@@ -720,7 +739,10 @@ export default function World() {
   }, [bottleId]);
   const bottleJob = bottle ? (all?.find((j) => j.id === bottle.jobId) ?? null) : null;
   const [drift, setDrift] = useState<Drift | null>(null);
-  const onDrift = useCallback((d: Drift) => setDrift(d), []);
+  const onDrift = useCallback((d: Drift) => {
+    if (d.due) setLogbook({ open: true, at: d.app.jobId });
+    else setDrift(d);
+  }, []);
   const driftJob = drift ? (all?.find((j) => j.id === drift.app.jobId) ?? null) : null;
 
   const [chart, setChart] = useState(false);
@@ -1057,14 +1079,21 @@ export default function World() {
             setReading(j);
           }}
         />
-        <KeptIndex
-          open={logbook}
-          kept={kept}
+        <Logbook
+          open={logbook.open}
+          at={logbook.at}
+          entries={entries ?? []}
           jobs={all ?? []}
-          onClose={() => setLogbook(false)}
-          onRead={(j) => {
-            setLogbook(false);
-            setReading(j);
+          onClose={() => {
+            setLogbook({ open: false, at: null });
+            // Sealing a letter marks it sent: the lantern flares warm once the page is shut and the boat is in view.
+            if (sealedRef.current) {
+              sealedRef.current = false;
+              window.setTimeout(() => flareLantern(boat.current, reduceRef.current), 260);
+            }
+          }}
+          onSealed={() => {
+            sealedRef.current = true;
           }}
         />
         <SunkLog

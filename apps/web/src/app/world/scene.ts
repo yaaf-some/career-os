@@ -398,6 +398,38 @@ export function keptOf(entries: readonly Application[]): Application[] {
     .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
 }
 
+/** Where a job in the logbook stands, in the order the Shore counts it. Sealing a letter marks it sent, so there is no mark between kept and sent. */
+export type Mark = 'kept' | 'sent' | 'replied' | 'call' | 'offer';
+
+export const MARK_WORD: Record<Mark, string> = {
+  kept: 'Kept',
+  sent: 'Sent',
+  replied: 'Replied',
+  call: 'Call',
+  offer: 'Offer',
+};
+
+const MARK_BY_STAGE: Record<Application['stage'], Mark | null> = {
+  shortlisted: 'kept',
+  applied: 'sent',
+  recruiter: 'replied',
+  interviewing: 'call',
+  offer: 'offer',
+  closed: null,
+};
+
+/** The mark an application carries in the logbook, or null once it is closed (it rests on the Seabed). */
+export function markOf(app: Application): Mark | null {
+  return MARK_BY_STAGE[app.stage];
+}
+
+/** Every job the logbook keeps: kept and sent, replied, called or offered; not closed. Latest activity first. */
+export function logbookOf(entries: readonly Application[]): Application[] {
+  return entries
+    .filter((e) => markOf(e) !== null)
+    .sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+}
+
 /** In the hold: applications you chose to pursue and have not sent yet. */
 export function holdCount(entries: readonly Application[]): number {
   return entries.filter((e) => e.stage === 'shortlisted').length;

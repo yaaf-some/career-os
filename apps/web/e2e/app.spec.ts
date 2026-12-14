@@ -262,11 +262,47 @@ test.describe('The sea', () => {
     await expect(page.getByRole('button', { name: /^Mock Networks/ })).toBeVisible();
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
+    // A bottle that is due opens the logbook on that job's own page, with the nudge ready.
     await page.getByRole('button', { name: 'Review follow-up' }).click();
-    const log = page.getByRole('dialog', { name: 'Mock Networks' });
-    await expect(log).toBeVisible();
-    await expect(log.getByRole('button', { name: 'Copy nudge' })).toBeVisible();
+    const book = page.getByRole('dialog', { name: 'Your logbook' });
+    await expect(book).toBeVisible();
+    await expect(book.getByRole('heading', { name: 'Site Reliability Engineer' })).toBeVisible();
+    await expect(book.getByRole('button', { name: 'Copy the nudge' })).toBeVisible();
     expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test("the logbook turns from its index to a job's page and its letter, and back with Escape", async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.locator('.w-place')).toHaveText('Surface');
+    await page.getByRole('button', { name: /^Open your logbook/ }).press('Enter');
+    const book = page.getByRole('dialog', { name: 'Your logbook' });
+    // Each job carries a word for where it stands, the same stages the Shore counts.
+    await expect(book.getByRole('button', { name: /Associate SRE.*Kept/ })).toBeVisible();
+    await expect(book.getByRole('button', { name: /Cloud Support Engineer.*Sent/ })).toBeVisible();
+    await expect(book.getByText('Backend Engineer')).toHaveCount(0);
+    expect(await smallTargets(page)).toEqual([]);
+
+    await book.getByRole('button', { name: /Associate SRE/ }).click();
+    await expect(book.getByRole('heading', { name: 'Associate SRE' })).toBeVisible();
+    await expect(book.getByRole('link', { name: /^Open the posting/ })).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+
+    await book.getByRole('button', { name: 'Write the letter' }).click();
+    await expect(book.getByRole('heading', { name: 'The letter' })).toBeVisible();
+    // The demo has no template, so it says so and offers nothing to seal.
+    await expect(book.getByText(/needs a template/i)).toBeVisible();
+    await expect(book.getByRole('button', { name: 'Fold and seal it' })).toBeDisabled();
+    expect(await axeViolations(page)).toEqual([]);
+
+    // Escape turns back a page at a time, then closes.
+    await page.keyboard.press('Escape');
+    await expect(book.getByRole('heading', { name: 'Associate SRE' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(book.getByRole('heading', { name: 'Your logbook' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(book).toHaveCount(0);
   });
 
   test('up in the sky, the tide almanac and the mist read clearly', async ({ page }) => {

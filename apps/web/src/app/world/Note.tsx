@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type PointerEvent, useEffect, useId, useRef, useState } from 'react';
-import { type Application, api, type Job, useFit, WRITE_KEYS } from '@/api/api';
+import { api, type Job, useFit, WRITE_KEYS } from '@/api/api';
 import { hintDone, hintSeen } from './hints';
 import { fitWords, noteFacts } from './scene';
 
@@ -211,126 +211,6 @@ function NoteDialog({
         </button>
         <button type="button" className="vh" onClick={hangBack} disabled={decide.isPending}>
           Hang it back
-        </button>
-      </div>
-    </dialog>
-  );
-}
-
-/** What the cabin's index of kept jobs shows for one entry. */
-export function keptLine(app: Application): { title: string; company: string } {
-  return { title: app.title, company: app.company };
-}
-
-/**
- * The logbook's index: one inked page of the jobs you kept (role, company, a mark). It is a modal dialog
- * too; a tap on the water around it, Escape or a pull down closes it. Job pages come later.
- */
-export function KeptIndex({
-  open,
-  kept,
-  jobs,
-  onClose,
-  onRead,
-}: {
-  open: boolean;
-  kept: readonly Application[];
-  jobs: readonly Job[];
-  onClose: () => void;
-  onRead: (job: Job) => void;
-}) {
-  return open ? <IndexDialog kept={kept} jobs={jobs} onClose={onClose} onRead={onRead} /> : null;
-}
-
-function IndexDialog({
-  kept,
-  jobs,
-  onClose,
-  onRead,
-}: {
-  kept: readonly Application[];
-  jobs: readonly Job[];
-  onClose: () => void;
-  onRead: (job: Job) => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const page = useRef<HTMLDivElement>(null);
-  const grab = useRef<number | null>(null);
-  const titleId = useId();
-  const byId = new Map(jobs.map((j) => [j.id, j]));
-
-  useEffect(() => {
-    const el = dialog.current;
-    if (!el || el.open) return;
-    if (typeof el.showModal === 'function') el.showModal();
-    else el.setAttribute('open', '');
-    el.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
-  }, []);
-
-  const down = (e: PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    grab.current = e.clientY;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-  };
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (grab.current === null || !page.current) return;
-    page.current.style.transform = `translate3d(0, ${Math.max(0, e.clientY - grab.current)}px, 0)`;
-  };
-  const up = (e: PointerEvent<HTMLDivElement>) => {
-    const from = grab.current;
-    grab.current = null;
-    if (from === null) return;
-    if (e.clientY - from >= NOTE_DECIDE) onClose();
-    else page.current?.style.removeProperty('transform');
-  };
-
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
-    <dialog
-      ref={dialog}
-      className="w-note-veil"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div ref={page} className="w-page" onPointerDown={down} onPointerMove={move} onPointerUp={up}>
-        <h2 id={titleId} className="w-page-title" tabIndex={-1}>
-          Your logbook
-        </h2>
-        {kept.length === 0 ? (
-          <p className="w-page-empty">Nothing kept yet. Reel one in and push it up.</p>
-        ) : (
-          <ul className="w-page-lines">
-            {kept.map((app) => {
-              const job = byId.get(app.jobId);
-              const line = keptLine(app);
-              return (
-                <li key={app.applicationId}>
-                  {job ? (
-                    <button type="button" className="w-page-line" onClick={() => onRead(job)}>
-                      <span className="w-page-mark" aria-hidden="true" />
-                      <span className="w-page-role">{line.title}</span>
-                      <span className="w-page-org">{line.company}</span>
-                    </button>
-                  ) : (
-                    <p className="w-page-line">
-                      <span className="w-page-mark" aria-hidden="true" />
-                      <span className="w-page-role">{line.title}</span>
-                      <span className="w-page-org">{line.company}</span>
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <button type="button" className="vh" onClick={onClose}>
-          Close the logbook
         </button>
       </div>
     </dialog>
