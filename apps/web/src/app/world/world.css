@@ -66,6 +66,9 @@
   --w-hudlight: #dff1ec; --w-hudlightsoft: #9cc4bf; --w-bio: #8fe6d6;
   --w-shine: rgb(255 255 255 / 0.35); --w-veil: rgb(6 35 43 / 0.55); --w-veillight: rgb(244 246 239 / 0.82);
   --w-ease: cubic-bezier(0.5, 0, 0.3, 1);
+  /* The accent as text on the paper. The accent's own text colour is tuned for the app's pale surface, and misses 4.5:1 on
+     the darker night paper; blending it toward the paper's ink keeps the hue and clears the bar by day and by night. */
+  --w-link: color-mix(in oklch, var(--accent-text) 60%, var(--w-text));
 
   position: fixed; inset: 0; overflow: hidden; background: var(--w-deep);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -288,6 +291,9 @@
   .w-note, .w-page {
     position: relative; width: min(86vw, 340px); padding: 30px 26px 28px; border-radius: 4px 14px 6px 10px;
     background: var(--w-paper); color: var(--w-text); touch-action: none; user-select: none; -webkit-user-select: none;
+    /* The app's sheets hang inside the page and set their quiet text in `--soft`, a cool grey tuned for pale grounds;
+       on the darker night paper it falls just under 4.5:1. The world's own soft ink is tuned for each light's paper. */
+    --soft: var(--w-textsoft);
     box-shadow: inset 0 -4px 0 color-mix(in oklch, var(--w-ink) 16%, transparent), 0 0 0 1px color-mix(in oklch, var(--w-ink) 22%, transparent);
   }
   .w-note { animation: w-unfold 0.5s var(--w-ease) backwards; }
@@ -297,7 +303,7 @@
   .w-note-role { font: 700 25px/1.12 var(--w-serif); margin: 0 26px 6px 0; }
   .w-note-role:focus, .w-page-title:focus { outline: none; }
   .w-note-org { font: 500 15px/1.3 var(--w-hand); color: var(--w-textsoft); margin: 0; }
-  .w-note-fit { font: 600 18px/1.3 var(--w-hand); color: var(--accent-text); margin: 14px 0 0; }
+  .w-note-fit { font: 600 18px/1.3 var(--w-hand); color: var(--w-link); margin: 14px 0 0; }
   .w-note-facts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font: 500 16px/1.3 var(--w-hand); }
   .w-note-facts li::before { content: "\2013\00a0"; color: var(--w-textsoft); }
   .w-note-err { margin: 12px 0 0; font: 600 14px/1.3 var(--w-hand); color: var(--w-text); }
@@ -352,7 +358,7 @@
   /* A job's page and its letter, on the same inked paper: handwriting for what is yours, serif for what is the template's. */
   .w-page-back {
     display: inline-flex; align-items: center; min-height: 44px; margin: -10px 0 4px -6px; padding: 0 6px; border: 0; background: none;
-    font: 600 15px/1 var(--w-hand); color: var(--accent-text); cursor: pointer;
+    font: 600 15px/1 var(--w-hand); color: var(--w-link); cursor: pointer;
   }
   .w-page-act {
     display: block; width: 100%; min-height: 44px; margin: 14px 0 0; padding: 8px 14px; border: 1.5px solid var(--w-ink); border-radius: 6px 12px 7px 10px;
@@ -361,7 +367,7 @@
   .w-page-act:disabled { opacity: 0.45; cursor: default; }
   .w-page-act.seal { background: var(--w-ink); color: var(--w-paper); }
   .w-page-link { margin: 12px 0 0; font: 600 16px/1.3 var(--w-hand); }
-  .w-page-link a { color: var(--accent-text); text-underline-offset: 3px; display: inline-block; min-height: 44px; line-height: 44px; }
+  .w-page-link a { color: var(--w-link); text-underline-offset: 3px; display: inline-block; min-height: 44px; line-height: 44px; }
   .w-page-sub { margin: 10px 0 0; font: 500 14px/1.4 var(--w-hand); color: var(--w-textsoft); }
   .w-page-h { margin: 16px 0 6px; font: 700 15px/1.2 var(--w-serif); }
   .w-page-quote { margin: 0; padding: 0 0 0 10px; border-left: 2px solid color-mix(in oklch, var(--w-ink) 30%, transparent); font: 500 15px/1.4 var(--w-hand); user-select: text; -webkit-user-select: text; }
