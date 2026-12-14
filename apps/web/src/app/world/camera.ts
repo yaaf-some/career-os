@@ -49,29 +49,55 @@ export function releaseTarget(
   return clamp(target, Math.min(...stops), Math.max(...stops));
 }
 
-/** Near-critically-damped spring (zeta ~ 0.97) under the finger: a released drag settles decisively (~500-650ms). */
-export const SPRING = { stiffness: 240, damping: 30, mass: 1, restDelta: 0.5, restSpeed: 4 };
+export type Spring = { stiffness: number; damping: number };
 
 /**
- * The calmer springs `go()` sails on (zeta ~ 0.98): about 1.3 s between neighbours along the row and
- * about 1.7 s up or down the column, slow enough to watch the lantern go down.
+ * The one spring every glide sails on, a sign tap and a released swipe alike (zeta ~ 0.98): about
+ * 1.6 s between neighbours along the row and about 2 s up or down the column, slow enough to watch
+ * the lantern go down.
  */
-export const TRAVEL = {
+export const TRAVEL: { x: Spring; y: Spring } = {
   x: { stiffness: 36, damping: 11.8 },
   y: { stiffness: 22, damping: 9.2 },
 };
 
+/** A glide has landed once it is this close (art units) and this slow (art units per second). */
+export const REST = { delta: 0.5, speed: 4 };
+
+/** How long (s) a glide takes to build its spring up from nothing, so it eases away instead of jerking. */
+export const SOFT_START = 0.35;
+
+/** How much of the spring a glide has `t` seconds in (smoothstep from 0 to 1 over `SOFT_START`). */
+export function softStart(t: number): number {
+  const u = clamp(t / SOFT_START, 0, 1);
+  return u * u * (3 - 2 * u);
+}
+
+/**
+ * The speed a released swipe hands its glide: the finger's own, up to six tenths of the speed that
+ * would just reach the stop without passing it, so even a hard flick lands long with no bounce.
+ */
+export function seedSpeed(pos: number, vel: number, to: number, spring: Spring): number {
+  const most = 0.6 * Math.sqrt(spring.stiffness) * Math.abs(to - pos);
+  return Math.sign(vel) * Math.min(Math.abs(vel), most);
+}
+
 const SUB_STEP = 1 / 240;
 
-/** One step of a damped spring (semi-implicit Euler). */
+/**
+ * One step of a damped spring (semi-implicit Euler). `ramp` (0 to 1) scales the stiffness, and the
+ * damping by its square root, so the spring keeps its damping ratio while it builds up and a seeded
+ * speed carries on instead of being braked.
+ */
 export function springStep(
   x: number,
   v: number,
   target: number,
   dt: number,
-  spring: { stiffness: number; damping: number } = SPRING,
+  spring: Spring,
+  ramp = 1,
 ): { x: number; v: number } {
-  const a = (-spring.stiffness * (x - target) - spring.damping * v) / SPRING.mass;
+  const a = -ramp * spring.stiffness * (x - target) - Math.sqrt(ramp) * spring.damping * v;
   const nv = v + a * dt;
   return { x: x + nv * dt, v: nv };
 }
@@ -139,10 +165,8 @@ export interface CamState {
 }
 
 type Leg = { axis: 'x' | 'y'; to: number };
-type Motion =
-  | { kind: 'legs'; legs: Leg[]; done: () => void }
-  | { kind: 'spring'; axis: 'x' | 'y'; target: number }
-  | null;
+/** The legs still to sail, seconds into the current one, and what to call on arrival or when stopped. */
+type Motion = { legs: Leg[]; t: number; done: () => void } | null;
 
 export interface Clock {
   now: () => number;
@@ -185,29 +209,33 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
   const getPos = (axis: 'x' | 'y') => (axis === 'x' ? s.x : s.y);
   const getVel = (axis: 'x' | 'y') => (axis === 'x' ? s.vx : s.vy);
   const atRest = (axis: 'x' | 'y', to: number) =>
-    Math.abs(to - getPos(axis)) < SPRING.restDelta && Math.abs(getVel(axis)) < SPRING.restSpeed;
+    Math.abs(to - getPos(axis)) < REST.delta && Math.abs(getVel(axis)) < REST.speed;
 
-  /** Drops any legs already at rest on their target; returns false if nothing remains. */
-  const dropCompleted = (legs: Leg[]): boolean => {
+  /**
+   * Drops any legs already at rest on their target, then readies the next one: whatever speed the
+   * camera carries on its axis seeds the glide, capped so it cannot overshoot. Returns false if
+   * nothing remains.
+   */
+  const nextLeg = (legs: Leg[]): boolean => {
     while (legs.length && atRest(legs[0].axis, legs[0].to)) {
       const done = legs.shift();
       if (done) setPos(done.axis, done.to, 0);
     }
-    return legs.length > 0;
+    const leg = legs[0];
+    if (!leg) return false;
+    const pos = getPos(leg.axis);
+    setPos(leg.axis, pos, seedSpeed(pos, getVel(leg.axis), leg.to, TRAVEL[leg.axis]));
+    return true;
   };
 
-  const stepSpring = (
-    axis: 'x' | 'y',
-    to: number,
-    dt: number,
-    spring: { stiffness: number; damping: number } = SPRING,
-  ): boolean => {
+  /** Steps the leg `dt` seconds on from `t0` seconds into it; true once it has landed. */
+  const stepLeg = ({ axis, to }: Leg, t0: number, dt: number): boolean => {
     let x = getPos(axis);
     let v = getVel(axis);
     const steps = Math.max(1, Math.ceil(dt / SUB_STEP));
     const h = dt / steps;
-    for (let i = 0; i < steps; i++) ({ x, v } = springStep(x, v, to, h, spring));
-    if (Math.abs(v) < SPRING.restSpeed && Math.abs(x - to) < SPRING.restDelta) {
+    for (let i = 0; i < steps; i++) ({ x, v } = springStep(x, v, to, h, TRAVEL[axis], softStart(t0 + i * h)));
+    if (Math.abs(v) < REST.speed && Math.abs(x - to) < REST.delta) {
       setPos(axis, to, 0);
       return true;
     }
@@ -222,11 +250,13 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
     const dt = clamp((t - prevT) / 1000, 0, 0.05);
     prevT = t;
 
-    if (m.kind === 'legs') {
-      const leg = m.legs[0];
-      if (dt > 0 && stepSpring(leg.axis, leg.to, dt, TRAVEL[leg.axis])) {
+    if (dt > 0) {
+      const landed = stepLeg(m.legs[0], m.t, dt);
+      m.t += dt;
+      if (landed) {
         m.legs.shift();
-        if (!dropCompleted(m.legs)) {
+        m.t = 0;
+        if (!nextLeg(m.legs)) {
           motion = null;
           s.target = null;
           emit();
@@ -234,22 +264,23 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
           return;
         }
       }
-    } else if (dt > 0 && stepSpring(m.axis, m.target, dt)) {
-      motion = null;
-      s.target = null;
     }
 
     emit();
     if (motion) raf = clock.frame(tick);
   };
 
-  const run = () => {
+  /** Sets off on the legs: names the destination to listeners at once, before the first frame moves. */
+  const sail = (legs: Leg[], target: Place, done: () => void) => {
+    s.target = target;
+    motion = { legs, t: 0, done };
+    emit();
     prevT = clock.now();
     if (!raf) raf = clock.frame(tick);
   };
 
   const stop = (keepVelocity = false) => {
-    if (motion?.kind === 'legs') motion.done();
+    motion?.done();
     motion = null;
     s.target = null;
     if (!keepVelocity) {
@@ -297,15 +328,13 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
       }
       legs.push({ axis: 'x', to: T.x }, { axis: 'y', to: T.y });
       return new Promise<void>((res) => {
-        if (!dropCompleted(legs)) {
+        if (!nextLeg(legs)) {
           s.target = null;
           emit();
           res();
           return;
         }
-        s.target = to;
-        motion = { kind: 'legs', legs, done: res };
-        run();
+        sail(legs, to, res);
       });
     },
     drag(axis: 'x' | 'y', v: number) {
@@ -313,6 +342,7 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
       setPos(axis, v, 0);
       emit();
     },
+    /** A released swipe glides on the same spring as a tap, seeded with the finger's speed. */
     release(axis: 'x' | 'y', vel: number, target: number) {
       stop(false);
       if (opts.reduce()) {
@@ -321,9 +351,13 @@ export function createCamera(start: Place, opts: { reduce: () => boolean; clock?
         return;
       }
       setPos(axis, getPos(axis), vel);
-      s.target = nearest(axis === 'x' ? target : s.x, axis === 'y' ? target : s.y);
-      motion = { kind: 'spring', axis, target };
-      run();
+      const legs: Leg[] = [{ axis, to: target }];
+      const place = nearest(axis === 'x' ? target : s.x, axis === 'y' ? target : s.y);
+      if (!nextLeg(legs)) {
+        emit();
+        return;
+      }
+      sail(legs, place, () => {});
     },
     dispose() {
       stop(false);
