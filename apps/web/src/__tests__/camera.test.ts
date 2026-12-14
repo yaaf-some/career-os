@@ -6,6 +6,7 @@ import {
   type Clock,
   createCamera,
   diveTint,
+  GIVE,
   lampLight,
   lampScreenY,
   mistAt,
@@ -143,10 +144,36 @@ describe('camera helpers', () => {
     expect(nearest(2 * W, -H * 2)).toBe('sky');
   });
 
-  it('gives a quarter of the pull past either end', () => {
-    expect(rubber(-100, 0, 780)).toBe(-25);
-    expect(rubber(880, 0, 780)).toBe(805);
-    expect(rubber(300, 0, 780)).toBe(300);
+  it('gives a sixth of the pull past either end at first, and less and less after', () => {
+    expect(rubber(300, 0, 780, GIVE.x)).toBe(300);
+    expect(rubber(0, 0, 780, GIVE.x)).toBe(0);
+    // The first few units: close to a sixth of the way (a little under, as it already eases).
+    expect(rubber(-6, 0, 780, GIVE.x)).toBeCloseTo(-1, 1);
+    expect(rubber(786, 0, 780, GIVE.x)).toBeCloseTo(781, 1);
+    // Every pull yields less than the one before for the same extra distance.
+    const at = (over: number) => -rubber(-over, 0, 780, GIVE.x);
+    expect(at(120) - at(60)).toBeLessThan(at(60) - at(0));
+    expect(at(400) - at(300)).toBeLessThan(at(100) - at(0));
+  });
+
+  it('never gives more than it can show, however far the finger goes', () => {
+    for (const over of [100, 400, 5000, 1e6]) {
+      expect(0 - rubber(-over, 0, 780, GIVE.x)).toBeLessThanOrEqual(GIVE.x);
+      expect(rubber(780 + over, 0, 780, GIVE.x) - 780).toBeLessThanOrEqual(GIVE.x);
+      expect(0 - rubber(-over, 0, 780, GIVE.y)).toBeLessThanOrEqual(GIVE.y);
+    }
+    // Under the overhang of the art past each end (`svgBox`: 80 sideways, 40 up and down).
+    expect(GIVE.x).toBeLessThan(80);
+    expect(GIVE.y).toBeLessThan(40);
+  });
+
+  it('is monotonic: pulling further never moves the world back', () => {
+    let last = 0;
+    for (let over = 0; over <= 800; over += 10) {
+      const given = 0 - rubber(-over, 0, 780, GIVE.x);
+      expect(given).toBeGreaterThanOrEqual(last);
+      last = given;
+    }
   });
 
   it('settles a short drag back and a long drag or a flick on the next stop', () => {

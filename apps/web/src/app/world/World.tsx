@@ -39,6 +39,7 @@ import {
   clamp,
   createCamera,
   diveTint,
+  GIVE,
   LANTERN_SWING,
   LANTERN_SWING_MS,
   lampLight,
@@ -575,7 +576,7 @@ export default function World() {
     const f = fitRef.current;
     const delta = d.axis === 'x' ? (dx / f.stageW) * W : (dy / f.stageH) * H;
     const raw = (d.axis === 'x' ? d.cx : d.cy) - delta;
-    const v = d.axis === 'x' ? rubber(raw, 0, ROW_END) : rubber(raw, COLUMN_TOP, COLUMN_END);
+    const v = d.axis === 'x' ? rubber(raw, 0, ROW_END, GIVE.x) : rubber(raw, COLUMN_TOP, COLUMN_END, GIVE.y);
     const dt = Math.max(1, e.timeStamp - d.t);
     d.v = 0.8 * (((v - d.last) / dt) * 1000) + 0.2 * d.v;
     d.last = v;

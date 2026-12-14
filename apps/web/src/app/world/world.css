@@ -186,6 +186,14 @@
   .w-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: visible; }
   .w-panel { position: absolute; width: var(--stage-w); height: var(--stage-h); overflow: hidden; }
   .w-panel[data-idle] { visibility: hidden; }
+  /* The four end places let their art run on past the edge nothing lies beyond (the pad that `svgBox`
+     draws), so a pull past an end shows more world, never a bare backdrop. `GIVE` keeps a pull inside it. */
+  .w-panel:is([data-place="port"], [data-place="horizon"], [data-place="sky"], [data-place="seabed"]) { overflow: visible; }
+  .w-panel:is([data-place="port"], [data-place="horizon"], [data-place="sky"], [data-place="seabed"]) .w-art { overflow: visible; }
+  .w-panel[data-place="port"] { clip-path: inset(0 0 0 -160px); }
+  .w-panel[data-place="horizon"] { clip-path: inset(0 -160px 0 0); }
+  .w-panel[data-place="sky"] { clip-path: inset(-120px 0 0 0); }
+  .w-panel[data-place="seabed"] { clip-path: inset(0 0 -120px 0); }
   .w-panel[data-idle] .lp { animation-play-state: paused; }
   .w-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .w-tint { position: absolute; inset: 0; background: var(--w-abyss); opacity: 0; pointer-events: none; }

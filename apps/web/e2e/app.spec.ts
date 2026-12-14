@@ -319,6 +319,49 @@ test.describe('The sea', () => {
     expect(themeColor).not.toBe('#ffffff');
   });
 
+  for (const end of [
+    { key: 'ArrowLeft', name: 'Port', place: 'port', dir: 1 },
+    { key: 'ArrowRight', name: 'Horizon', place: 'horizon', dir: -1 },
+  ] as const) {
+    test(`pulling past the ${end.name} shows more of its world, never a bare edge`, async ({ page }) => {
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      await page.keyboard.press(end.key);
+      await page.keyboard.press(end.key);
+      await expect(page.locator('.w-place')).toHaveText(end.name);
+      const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+      const y = Math.round(vp.h * 0.6);
+      const panel = page.locator(`.w-panel[data-place="${end.place}"]`);
+      const at = async () => {
+        const b = await panel.boundingBox();
+        if (!b) throw new Error('place has no box');
+        return b;
+      };
+      const rest = await at();
+      await page.mouse.move(vp.w / 2, y);
+      await page.mouse.down();
+      // A long pull the wrong way, far past what the world will give.
+      await page.mouse.move(vp.w / 2 + end.dir * (vp.w * 0.9), y, { steps: 14 });
+      const pulled = await at();
+      // The world really gave a little, but only a little...
+      const gave = Math.abs(pulled.x - rest.x);
+      expect(gave).toBeGreaterThan(8);
+      expect(gave).toBeLessThan(rest.width * 0.2);
+      // ...and just past the place's own edge is still this place's art, not the bare backdrop.
+      const beyondX = end.dir > 0 ? pulled.x - 6 : pulled.x + pulled.width + 5;
+      const placeBeyond = await page.evaluate(
+        ([x, py]) =>
+          document
+            .elementsFromPoint(x, py)
+            .map((el) => el.closest<HTMLElement>('.w-panel')?.dataset.place)
+            .find(Boolean),
+        [beyondX, y] as const,
+      );
+      expect(placeBeyond).toBe(end.place);
+      await page.mouse.up();
+    });
+  }
+
   test('installed iOS PWA viewport (393x852) fills the screen cleanly and passes axe', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto('/');
