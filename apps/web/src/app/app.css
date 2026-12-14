@@ -9,7 +9,7 @@
 
 /* Reset: the browser's default margins, list markers, borders and form styling off. */
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
-html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: system-ui, -apple-system, sans-serif; background: var(--ground); }
+html { line-height: 1.5; -webkit-text-size-adjust: 100%; font-family: "Iowan Old Style", Palatino, ui-serif, Georgia, serif; background: var(--ground); }
 body { line-height: inherit; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
 a { color: inherit; text-decoration: inherit; }
@@ -18,11 +18,23 @@ img, svg { display: block; max-width: 100%; }
 button, input, select, textarea { font: inherit; color: inherit; background-color: transparent; border-radius: 0; }
 button { cursor: pointer; }
 dialog { padding: 0; }
+/* IM Fell English: a digitised seventeenth-century face. One weight exists, so the face claims the whole range
+   (no smeared fake bold); size and spacing do the work of emphasis. */
 @font-face {
-  font-family: "Rethink Sans";
-  src: url("/fonts/rethink-sans.woff2") format("woff2");
-  font-weight: 400 800;
+  font-family: "IM Fell English";
+  src: url("/fonts/im-fell-english.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
   font-display: swap;
+  unicode-range: U+0000-002F, U+003A-24FF; /* everything but 0-9: its old-style figures read as letters */
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("/fonts/im-fell-english-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0000-002F, U+003A-24FF; /* everything but 0-9: its old-style figures read as letters */
 }
 
 /* Colour tokens at :root; the accent mapping below stays on .app because `--accent` does. */
@@ -63,8 +75,8 @@ dialog { padding: 0; }
   --accent-tint: var(--c-cobalt-tint);
   --accent-deep: color-mix(in oklch, var(--accent) 72%, var(--ink));
 
-  --font-display: "Rethink Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-body: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "IM Fell English", "Iowan Old Style", Palatino, ui-serif, Georgia, serif;
+  --font-body: "Iowan Old Style", Palatino, ui-serif, Georgia, serif;
   --edge: 1.25rem;
   --lip: 4px;
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
