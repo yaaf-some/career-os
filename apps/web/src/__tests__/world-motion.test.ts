@@ -25,9 +25,10 @@ describe("the boat's lantern swings once on landing", () => {
 
   it('swings only on a real landing, never under reduced motion, and the boat carries the group it turns', () => {
     const world = read('World.tsx');
-    expect(world).toMatch(
-      /if \(n !== hereRef\.current\) swingLantern\(boat\.current, s\.dir, reduceRef\.current\)/,
-    );
+    expect(world).toMatch(/if \(arrived\) swingLantern\(boat\.current, s\.dir, reduceRef\.current\)/);
+    // The landing (place name, deferred work) comes first: a swing can never hold it back.
+    expect(world.indexOf('setHere(n)')).toBeLessThan(world.indexOf('if (arrived) swingLantern'));
+    expect(world).toMatch(/try \{\s+el\.animate\(/);
     expect(world).toMatch(/if \(!el \|\| reduce/);
     expect(read('Boat.tsx')).toMatch(/className="w-lantern"/);
   });

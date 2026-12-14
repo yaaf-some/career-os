@@ -135,10 +135,14 @@ const DECK_MS = 520;
 function swingLantern(boat: SVGGElement | null, dir: number, reduce: boolean) {
   const el = boat?.querySelector<SVGGElement>('.w-lantern');
   if (!el || reduce || typeof el.animate !== 'function') return;
-  el.animate(
-    LANTERN_SWING.map((k) => ({ offset: k.offset, rotate: `${k.deg * (dir < 0 ? -1 : 1)}deg` })),
-    { duration: LANTERN_SWING_MS, easing: 'ease-in-out' },
-  );
+  try {
+    el.animate(
+      LANTERN_SWING.map((k) => ({ offset: k.offset, rotate: `${k.deg * (dir < 0 ? -1 : 1)}deg` })),
+      { duration: LANTERN_SWING_MS, easing: 'ease-in-out' },
+    );
+  } catch {
+    // A swing is garnish: a browser that cannot animate `rotate` just leaves the lantern still.
+  }
 }
 
 function useReducedMotion() {
@@ -466,12 +470,14 @@ export default function World() {
       // Landed: now, and only now, the place changes, far panels rest, and deferred work runs.
       settledRef.current = true;
       paintIdle(visiblePlaces(n), true);
-      if (n !== hereRef.current) swingLantern(boat.current, s.dir, reduceRef.current);
+      const arrived = n !== hereRef.current;
       hereRef.current = n;
       setHere(n);
       const waiting = afterGlide.current;
       afterGlide.current = [];
       for (const w of waiting) w();
+      // Last, so a browser that balks at the swing can never hold the landing back.
+      if (arrived) swingLantern(boat.current, s.dir, reduceRef.current);
     },
     [layerX, layerY, paintIdle],
   );
