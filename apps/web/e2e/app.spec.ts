@@ -67,6 +67,74 @@ test.describe('The sea', () => {
     });
   }
 
+  for (const [light, sea, deep] of [
+    ['day', [76, 138, 136], [18, 60, 68]],
+    ['night', [14, 56, 64], [3, 19, 26]],
+  ] as const) {
+    test(`the canvas sea paints the ${light} water behind the row, hidden from assistive tech, and is gone at the port and in the dive`, async ({
+      page,
+    }) => {
+      await page.addInitScript((l) => localStorage.setItem('career-os-world-light', l), light);
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      // The sea is a clipping box in the world layer: a thin gradient sheet and two bands of swell lines.
+      const read = () =>
+        page.evaluate(() => {
+          const box = document.querySelector<HTMLElement>('.w-sea');
+          const g = document.querySelector<HTMLCanvasElement>('.w-sea-grad');
+          const bands = Array.from(document.querySelectorAll<HTMLCanvasElement>('.w-sea-band'));
+          const at = (row: number) => Array.from(g?.getContext('2d')?.getImageData(0, row, 1, 1).data ?? []);
+          const lit = (c: HTMLCanvasElement) => {
+            const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data;
+            let n = 0;
+            if (d) for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+            return n;
+          };
+          const r = box?.getBoundingClientRect();
+          return {
+            hidden: box?.closest('[aria-hidden="true"]') !== null,
+            pointer: box ? getComputedStyle(box).pointerEvents : '',
+            visible: box ? getComputedStyle(box).visibility !== 'hidden' : false,
+            top: r?.top ?? 0,
+            left: r?.left ?? 0,
+            bottom: r?.bottom ?? 0,
+            vh: window.innerHeight,
+            vw: window.innerWidth,
+            surface: at(0),
+            foot: at((g?.height ?? 1) - 1),
+            lit: bands.map(lit),
+          };
+        });
+      const at = await read();
+      expect(at.hidden).toBe(true);
+      expect(at.pointer).toBe('none');
+      expect(at.visible).toBe(true);
+      // The surface colour at the waterline and the depth colour at the foot: the palette's own, to a step of rounding.
+      for (let i = 0; i < 3; i++) {
+        expect(Math.abs(at.surface[i] - sea[i])).toBeLessThanOrEqual(2);
+        expect(Math.abs(at.foot[i] - deep[i])).toBeLessThanOrEqual(2);
+      }
+      expect(at.surface[3]).toBe(255);
+      // Both bands carry swell lines.
+      for (const n of at.lit) expect(n).toBeGreaterThan(0);
+      // The waterline falls a little under the middle of the screen, and the sea runs on to the screen's foot.
+      expect(at.top).toBeGreaterThan(at.vh * 0.35);
+      expect(at.top).toBeLessThan(at.vh * 0.55);
+      expect(Math.abs(at.bottom - at.vh)).toBeLessThanOrEqual(2);
+      // At the Port the sea has not begun: its edge is at or past the screen's.
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await expect(page.locator('.w-place')).toHaveText('Port');
+      expect((await read()).left).toBeGreaterThanOrEqual(at.vw - 2);
+      // Diving leaves none of it behind the Shallows.
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.w-place')).toHaveText('Shallows');
+      expect((await read()).visible).toBe(false);
+    });
+  }
+
   test('the arrow keys sail along the row and dive to the shallows', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');
@@ -648,17 +716,22 @@ test.describe('The sea', () => {
       const gave = Math.abs(pulled.x - rest.x);
       expect(gave).toBeGreaterThan(8);
       expect(gave).toBeLessThan(rest.width * 0.2);
-      // ...and just past the place's own edge is still this place's art, not the bare backdrop.
+      // ...and just past the place's own edge is still this place's art, not the bare backdrop. (The
+      // Horizon's water there is the canvas sea, which ignores the pointer, so it is found by its box.)
       const beyondX = end.dir > 0 ? pulled.x - 6 : pulled.x + pulled.width + 5;
       const placeBeyond = await page.evaluate(
-        ([x, py]) =>
-          document
+        ([x, py]) => {
+          const place = document
             .elementsFromPoint(x, py)
             .map((el) => el.closest<HTMLElement>('.w-panel')?.dataset.place)
-            .find(Boolean),
+            .find(Boolean);
+          const sea = document.querySelector('.w-sea')?.getBoundingClientRect();
+          const inSea = !!sea && x >= sea.left && x <= sea.right && py >= sea.top && py <= sea.bottom;
+          return place ?? (inSea ? 'sea' : undefined);
+        },
         [beyondX, y] as const,
       );
-      expect(placeBeyond).toBe(end.place);
+      expect(end.place === 'horizon' ? [end.place, 'sea'] : [end.place]).toContain(placeBeyond);
       await page.mouse.up();
     });
   }

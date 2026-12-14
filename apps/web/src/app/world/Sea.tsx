@@ -1,9 +1,8 @@
 import type { CSSProperties } from 'react';
-import { Cloud, Defs, FloatingBottle, FogBand, Gulls, lp, svgBox, useSvgIds } from './art';
+import { Cloud, Defs, FloatingBottle, FogBand, Gulls, svgBox, useSvgIds } from './art';
 import { type Drift, driftLabel, SEA_SLOTS, svgToPxX, svgToPxY, type ViewportFit, W, WATER } from './scene';
 
 const HZ = WATER;
-const SWELLS = [326, 352, 386, 430, 488, 560, 650, 760];
 
 interface SeaProps {
   fit: ViewportFit;
@@ -18,12 +17,8 @@ const tagLine = (d: Drift) => `${driftLabel(d.days)}${d.due ? ' · nudge due' : 
 
 /** Out at sea: what you sent and nobody has answered yet, drifting out on the current. */
 export function Sea({ fit, bottles, total, nudge, onBottle }: SeaProps) {
-  const { id, url } = useSvgIds();
+  const { id } = useSvgIds();
   const box = svgBox(fit);
-  const bottomY = box.y0 + box.fullH;
-  const swellStart = Math.floor((box.x0 - 120) / 120) * 120;
-  const swellCount = Math.ceil((box.fullW + 240) / 120);
-  const swellSegments = Array.from({ length: swellCount }, (_, s) => `T${swellStart + 120 + s * 120}`);
   return (
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
@@ -36,27 +31,8 @@ export function Sea({ fit, bottles, total, nudge, onBottle }: SeaProps) {
         </g>
 
         <FogBand id={id} y={HZ - 4} rx={260} op={0.5} drift={18} dur={38} />
-        <rect x={box.x0} y={HZ} width={box.fullW} height={bottomY - HZ} fill={url('water')} />
+        {/* The sea and its swell are the canvas behind (waterPaint.ts), not drawn here. */}
         <rect x={box.x0} y={HZ - 1} width={box.fullW} height={2} className="f-skylow" opacity={0.55} />
-        {SWELLS.map((y, k) => {
-          const amp = 2 + k * 0.9;
-          const tail = swellSegments.map((t) => `${t} ${y}`).join(' ');
-          return (
-            <g
-              key={y}
-              className="lp"
-              style={lp('w-drift', 7 + k, { '--x1': `${k % 2 ? -30 : 30}px` }, k * 0.5)}
-            >
-              <path
-                d={`M${swellStart} ${y} Q${swellStart + 30} ${y - amp} ${swellStart + 60} ${y} ${tail}`}
-                className="s-skylow"
-                strokeWidth={1}
-                fill="none"
-                opacity={0.16}
-              />
-            </g>
-          );
-        })}
         {/* The current that carries them out. */}
         <path
           d="M20 844 Q110 640 200 540 Q280 450 344 310"
