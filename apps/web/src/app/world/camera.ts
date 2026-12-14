@@ -26,10 +26,23 @@ export function nearest(x: number, y: number): Place {
   return ROW_NAMES[clamp(Math.round(x / W), 0, ROW_NAMES.length - 1)];
 }
 
-/** Past either end the world gives a quarter of the pull, so it feels held rather than walled. */
-export function rubber(v: number, lo: number, hi: number): number {
-  if (v < lo) return lo - (lo - v) * 0.25;
-  if (v > hi) return hi + (v - hi) * 0.25;
+/** How much of the finger's pull past an end the world gives at first (a sixth), easing off from there. */
+export const PULL = 1 / 6;
+/**
+ * The most the world ever gives past an end, in camera units: along the row, and up or down the
+ * column. Each is under the art's overhang past the end panels (80 units sideways, 40 up and down,
+ * `svgBox`), so a pull never shows more than the picture, however far the finger goes.
+ */
+export const GIVE = { x: 56, y: 32 } as const;
+
+/**
+ * Past either end the world gives a sixth of the pull at first, then less and less, and never more
+ * than `give`: held rather than walled, and never past the edge of the art.
+ */
+export function rubber(v: number, lo: number, hi: number, give: number): number {
+  const soft = (over: number) => give * (1 - Math.exp((-over * PULL) / give));
+  if (v < lo) return lo - soft(lo - v);
+  if (v > hi) return hi + soft(v - hi);
   return v;
 }
 
