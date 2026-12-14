@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
-import { HttpError, newId, nowIso, parseBody } from '../lib/http';
+import { HttpError, jsonBody, newId, nowIso, parseBody } from '../lib/http';
 import { cleanPostingField } from '../tailor/compose';
 import {
   CV_MAX_SECTION_FACTS,
@@ -24,6 +24,15 @@ import { COMPANY_CAP, TITLE_CAP } from '../tailor/types';
  * Owner only (access.ts). Every write is one db.batch with an audit row of ids and counts, never
  * statements or template text.
  */
+
+/** A current template row, as the list answers it. */
+interface TemplateRow {
+  id: string;
+  family: 'default' | 'platform' | 'customer_facing';
+  version: number;
+  text: string;
+  createdAt: string;
+}
 
 const templateSchema = z.object({
   family: z.enum(['default', 'platform', 'customer_facing']),
@@ -67,12 +76,12 @@ export const cv = new Hono<AppBindings>()
   .get('/tailor/cv/templates', async (c) => {
     const { results } = await c.env.DB.prepare(
       'SELECT id, family, version, text, created_at AS createdAt FROM tailor_cv_templates_current ORDER BY family',
-    ).all();
+    ).all<TemplateRow>();
     return c.json({ templates: results });
   })
 
   /** Appends the next version of a family's CV template. Refused unless it parses. */
-  .put('/tailor/cv/templates', async (c) => {
+  .put('/tailor/cv/templates', jsonBody(templateSchema), async (c) => {
     const body = await parseBody(c, templateSchema);
     const parsed = parseCvTemplate(body.text);
     if (!parsed.ok) throw new HttpError(400, parsed.error.message, parsed.error.code);
@@ -101,7 +110,7 @@ export const cv = new Hono<AppBindings>()
   .get('/tailor/cv/settings', async (c) => c.json({ sections: await cvStore.loadCvSections(c.env.DB) }))
 
   /** Replaces the owner's sections. Every fact must be current and unretired, and in one section only. */
-  .put('/tailor/cv/settings', async (c) => {
+  .put('/tailor/cv/settings', jsonBody(settingsSchema), async (c) => {
     const body = await parseBody(c, settingsSchema);
     const problem = sectionsProblem(body.sections);
     if (problem)

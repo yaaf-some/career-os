@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
 import { auditStatement } from '../lib/audit';
-import { HttpError, newId, nowIso, parseBody } from '../lib/http';
+import { HttpError, jsonBody, newId, nowIso, parseBody } from '../lib/http';
 import { checkDraft } from '../tailor/check';
 import { compose } from '../tailor/compose';
 import { composePrep } from '../tailor/prep';
@@ -15,6 +15,15 @@ import { parseTemplate } from '../tailor/template';
  * access.ts keeps these paths away from the operator and the widget. Every write is one db.batch
  * with an audit row that names ids and counts, never statements, template text or phrases.
  */
+
+/** A current template row, as the list answers it. */
+interface TemplateRow {
+  id: string;
+  family: 'default' | 'platform' | 'customer_facing';
+  version: number;
+  text: string;
+  createdAt: string;
+}
 
 const templateSchema = z.object({
   family: z.enum(['default', 'platform', 'customer_facing']),
@@ -58,12 +67,12 @@ export const tailor = new Hono<AppBindings>()
   .get('/tailor/templates', async (c) => {
     const { results } = await c.env.DB.prepare(
       'SELECT id, family, version, text, created_at AS createdAt FROM tailor_templates_current ORDER BY family',
-    ).all();
+    ).all<TemplateRow>();
     return c.json({ templates: results });
   })
 
   /** Appends the next version of a family's template. Refused unless the template parses. */
-  .put('/tailor/templates', async (c) => {
+  .put('/tailor/templates', jsonBody(templateSchema), async (c) => {
     const body = await parseBody(c, templateSchema);
     const parsed = parseTemplate(body.text);
     if (!parsed.ok) throw new HttpError(400, parsed.error.message, parsed.error.code);
@@ -92,7 +101,7 @@ export const tailor = new Hono<AppBindings>()
 
   .get('/tailor/settings', async (c) => c.json(await store.loadSettings(c.env.DB)))
 
-  .put('/tailor/settings', async (c) => {
+  .put('/tailor/settings', jsonBody(settingsSchema), async (c) => {
     const body = await parseBody(c, settingsSchema);
     const db = c.env.DB;
     if (new Set(body.baselineFactIds).size !== body.baselineFactIds.length) {
@@ -142,7 +151,7 @@ export const tailor = new Hono<AppBindings>()
    * and (409) when the current draft was sent (frozen) or no default template exists. A new draft
    * supersedes the job's earlier, unfrozen drafts.
    */
-  .post('/jobs/:id/draft', async (c) => {
+  .post('/jobs/:id/draft', jsonBody(draftSchema), async (c) => {
     const db = c.env.DB;
     const id = c.req.param('id');
     const body = await parseBody(c, draftSchema);

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/api';
 import { DEMO_TRACKER } from '@/api/demo';
-import { ApiError, request } from '@/api/request';
+import { ApiError, clientFetch } from '@/api/request';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -15,11 +15,11 @@ const respond = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
   );
 
-describe('request', () => {
+describe('clientFetch', () => {
   it('sends the client header the Worker requires on writes', async () => {
     const fetch = respond({ ok: true });
     vi.stubGlobal('fetch', fetch);
-    await request('/api/triage/1', { method: 'POST', body: '{}' });
+    await clientFetch('/api/triage/1', { method: 'POST', body: '{}' });
     const init = (fetch.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(new Headers(init.headers).get('X-CareerOS-Client')).toBe('web');
   });
@@ -37,7 +37,7 @@ describe('request', () => {
 
   it('turns the Worker error body into an ApiError', async () => {
     vi.stubGlobal('fetch', respond({ error: 'not found', code: 'NOT_FOUND' }, 404));
-    await expect(request('/api/nope')).rejects.toMatchObject({
+    await expect(clientFetch('/api/nope')).rejects.toMatchObject({
       message: 'not found',
       status: 404,
       code: 'NOT_FOUND',
@@ -49,7 +49,7 @@ describe('request', () => {
       'fetch',
       vi.fn(async () => Promise.reject(new TypeError('Load failed'))),
     );
-    const err = await request('/api/today').catch((e: unknown) => e);
+    const err = await clientFetch('/api/today').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect((err as ApiError).code).toBe('NETWORK_ERROR');
   });
