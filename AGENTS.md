@@ -28,3 +28,17 @@ Single-user job-search OS on Cloudflare Workers Free Tier (`apps/worker/` Hono +
 8. **Design for portability.** Standard Web APIs, plain SQL, thin adapters around Cloudflare bindings (`D1`, `Workers AI`, `Cron`, `SecretsStore`).
 9. **Edit with file tools.** Never use heredocs (`<<EOF`) or inline file-writing scripts. Commit messages and PR bodies go in scratch files (`git commit -F`, `gh api … -F body=@file`).
 10. **Keep docs true.** Update the local `CONTEXT.md`, `docs/status.md`, matching runbook, or ADR in the same PR when behavior or operations change.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on this repo (public). External PRs are not a request surface. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, alongside `agent-brief` and `waterline`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` (created when needed) and `docs/adr/`. See `docs/agents/domain.md`.
