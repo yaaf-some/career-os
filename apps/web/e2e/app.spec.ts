@@ -408,7 +408,9 @@ test.describe('The sea with motion allowed', () => {
 
       if (how === 'a key') {
         await page.keyboard.press('ArrowRight');
-        await expect(place).toHaveText('Out at sea');
+        // A glide is paced by elapsed time but steps at most 50 ms a frame, so a slow CI runner
+        // (software WebKit, a layout read on every frame here) lands later than a phone does.
+        await expect(place).toHaveText('Out at sea', { timeout: 20_000 });
       } else {
         const vp = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
         const y = Math.round(vp.h * 0.35);
@@ -416,7 +418,7 @@ test.describe('The sea with motion allowed', () => {
         await page.mouse.down();
         await page.mouse.move(vp.w * 0.6, y, { steps: 10 });
         await page.mouse.up();
-        await expect(place).toHaveText('Shore');
+        await expect(place).toHaveText('Shore', { timeout: 20_000 });
       }
       await page.waitForTimeout(300);
 
@@ -448,7 +450,7 @@ test.describe('The sea with motion allowed', () => {
     await page.mouse.down();
     await page.mouse.move(vp.w * 0.78, y, { steps: 12 });
     await page.mouse.up();
-    await expect(place).toHaveText('Shore');
+    await expect(place).toHaveText('Shore', { timeout: 20_000 });
     await page.waitForTimeout(750);
     await expect(place).toHaveText('Shore');
   });
