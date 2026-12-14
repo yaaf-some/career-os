@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   api,
   type Fact,
@@ -30,26 +30,7 @@ import { settingsSaveLine, templateSaveLine } from './refusals';
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
-/** The You sheet's "Cover note" section: what it is for, and the way into the page. */
-export function CoverNoteSection({
-  onOpen,
-  buttonRef,
-}: {
-  onOpen: () => void;
-  buttonRef?: Ref<HTMLButtonElement>;
-}) {
-  return (
-    <section className="sec cs" aria-labelledby="cs-title">
-      <h3 id="cs-title">Cover note</h3>
-      <p className="cs-note">Your templates and the settings every cover note is built from.</p>
-      <button type="button" className="btn wide" ref={buttonRef} onClick={onOpen}>
-        Edit cover note
-      </button>
-    </section>
-  );
-}
-
-/** The cover-note page, an inner page of the You sheet: the templates, then the settings. */
+/** The cover-note page (the Port's cover building): the templates, then the settings. */
 export function CoverNotePage({ onBack }: { onBack: () => void }) {
   const backButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {

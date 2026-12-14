@@ -3,8 +3,12 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Draft, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
+import { CoverNote } from '@/app/CoverNote';
 import { TEMPLATE_LINE } from '@/app/refusals';
-import { application, openApp } from './harness';
+import { application, mount } from './harness';
+
+const openNote = (data: Parameters<typeof mount>[1] = {}) =>
+  mount(<CoverNote jobId="s1" sent={false} />, data);
 
 beforeEach(() => {
   localStorage.clear();
@@ -59,25 +63,18 @@ const DRAFT: Draft = {
 const SEND = {
   entries: [application({ jobId: 's1', title: 'Associate SRE', stage: 'shortlisted', nextFollowUpAt: null })],
 };
-const REFUSAL_LINE = (el: HTMLElement | null) => el?.textContent;
 
 describe('no default template', () => {
-  it('shows one plain line and nothing else, and sending still works', async () => {
-    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue({ entries: [] });
-    await openApp('/session', { tracker: SEND, templates: [] });
+  it('shows one plain line and nothing else', async () => {
+    await openNote({ tracker: SEND, templates: [] });
     expect(await screen.findByText(TEMPLATE_LINE)).toBeTruthy();
     expect(screen.queryByLabelText('Why this company')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Write the note' })).toBeNull();
-
-    const hold = await screen.findByRole('button', { name: 'Hold to mark sent' });
-    fireEvent.pointerDown(hold);
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
-    expect(update.mock.calls[0][0]).toMatchObject({ jobId: 's1', stage: 'applied' });
   });
 
   it('a template that is not the default does not count', async () => {
     const platform: Template = { ...DEFAULT_TEMPLATE, id: 't2', family: 'platform' };
-    await openApp('/session', { tracker: SEND, templates: [platform] });
+    await openNote({ tracker: SEND, templates: [platform] });
     expect(await screen.findByText(TEMPLATE_LINE)).toBeTruthy();
   });
 });
@@ -85,7 +82,7 @@ describe('no default template', () => {
 describe('writing a note', () => {
   it('composes from the two paragraphs and shows the note, its bullets, near and gaps', async () => {
     const compose = vi.spyOn(api, 'composeDraft').mockResolvedValue(DRAFT);
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE] });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE] });
     fireEvent.change(await screen.findByLabelText('Why this company'), {
       target: { value: 'A short reason.' },
     });
@@ -105,14 +102,14 @@ describe('writing a note', () => {
 
   it('shows the note as text, never as markup', async () => {
     vi.spyOn(api, 'composeDraft').mockResolvedValue({ ...DRAFT, text: 'Hi <img src=x onerror="alert(1)">' });
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE] });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE] });
     fireEvent.click(await screen.findByRole('button', { name: 'Write the note' }));
     expect(await screen.findByText(/<img src=x/)).toBeTruthy();
     expect(document.querySelector('.cn-note img')).toBeNull();
   });
 
   it('an existing draft is shown on open, with its status', async () => {
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     expect(await screen.findByText('Draft')).toBeTruthy();
     expect(document.querySelector('.cn-text')?.textContent).toBe(DRAFT.text);
   });
@@ -136,14 +133,14 @@ describe('refusals', () => {
     ['DRAFT_SENT', 409, 'This application was marked sent, so its cover note is kept as sent.'],
   ])('%s shows its plain line', async (code, status, words) => {
     vi.spyOn(api, 'composeDraft').mockRejectedValueOnce(new ApiError('the worker says so', status, code));
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE] });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE] });
     fireEvent.click(await screen.findByRole('button', { name: 'Write the note' }));
     expect((await screen.findByRole('alert')).textContent).toBe(words);
   });
 
   it('an unknown code shows the Worker message, never a hidden error', async () => {
     vi.spyOn(api, 'composeDraft').mockRejectedValueOnce(new ApiError('a new message', 422, 'SOMETHING_NEW'));
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE] });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE] });
     fireEvent.click(await screen.findByRole('button', { name: 'Write the note' }));
     expect((await screen.findByRole('alert')).textContent).toBe('a new message');
   });
@@ -154,7 +151,7 @@ describe('approve', () => {
     const approve = vi
       .spyOn(api, 'approveDraft')
       .mockResolvedValue({ ...DRAFT, status: 'approved', approvedAt: '2026-12-10T10:00:00Z' });
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(document.querySelector('.cn-status')?.textContent).toBe('Approved'));
     expect(approve).toHaveBeenCalledWith('s1');
@@ -164,7 +161,7 @@ describe('approve', () => {
 
   it('a failed re-check shows its line and the note stays a draft', async () => {
     vi.spyOn(api, 'approveDraft').mockRejectedValueOnce(new ApiError('fact retired', 409, 'fact_retired'));
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'A fact in the note was retired. Write the note again.',
@@ -176,7 +173,7 @@ describe('approve', () => {
 
 describe('frozen (sent)', () => {
   it('shows the note as kept, with no compose and no approve', async () => {
-    await openApp('/session', {
+    await openNote({
       tracker: SEND,
       templates: [DEFAULT_TEMPLATE],
       draft: { ...DRAFT, status: 'frozen', frozenAt: '2026-12-10T11:00:00Z' },
@@ -192,7 +189,7 @@ describe('copy', () => {
   it('copies the note text to the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
     await waitFor(() => expect(document.querySelector('.copy-msg')?.textContent).toBe('Copied'));
     expect(writeText).toHaveBeenCalledWith(DRAFT.text);
@@ -203,34 +200,10 @@ describe('copy', () => {
       ...navigator,
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
     });
-    await openApp('/session', { tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
+    await openNote({ tracker: SEND, templates: [DEFAULT_TEMPLATE], draft: DRAFT });
     fireEvent.click(await screen.findByRole('button', { name: 'Copy' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'Copy failed. Select the note above and copy it yourself.',
     );
-  });
-});
-
-describe('mark sent after a re-check refusal', () => {
-  it('keeps the step, shows the reason in the error line, and the owner can write the note again', async () => {
-    const update = vi
-      .spyOn(api, 'updateApplication')
-      .mockRejectedValueOnce(new ApiError('a banned phrase is in the note', 409, 'banned_phrase'));
-    await openApp('/session', {
-      tracker: SEND,
-      templates: [DEFAULT_TEMPLATE],
-      draft: { ...DRAFT, status: 'approved' },
-    });
-    const hold = await screen.findByRole('button', { name: 'Hold to mark sent' });
-    fireEvent.pointerDown(hold);
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
-
-    const alert = await screen.findByRole('alert');
-    expect(REFUSAL_LINE(alert)).toBe(
-      'The note has a phrase you banned. Change the fact or the template that carries it, then write the note again.',
-    );
-    expect(screen.getByText('Send, 1 of 1')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hold to mark sent' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Write the note' })).toBeTruthy();
   });
 });

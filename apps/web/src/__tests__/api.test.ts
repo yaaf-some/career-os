@@ -1,7 +1,7 @@
 /** The API layer: the client header, the error shape, and no demo data in a live build. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/api';
-import { DEMO_TODAY } from '@/api/demo';
+import { DEMO_TRACKER } from '@/api/demo';
 import { ApiError, request } from '@/api/request';
 
 afterEach(() => {
@@ -25,13 +25,13 @@ describe('request', () => {
   });
 
   it('keeps the headers a typed call sends and still adds the client header', async () => {
-    const fetch = respond({ since: '2026-12-07T00:00:00.000Z', decided: [], sent: [] });
+    const fetch = respond({ entries: [] });
     vi.stubGlobal('fetch', fetch);
     vi.stubEnv('VITE_DEMO_MODE', 'false');
-    const week = await api.week('2026-12-07T00:00:00.000Z');
-    expect(week).toEqual({ since: '2026-12-07T00:00:00.000Z', decided: [], sent: [] });
+    const tracker = await api.tracker();
+    expect(tracker).toEqual({ entries: [] });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
-    expect(String(url)).toBe('/api/week?since=2026-12-07T00%3A00%3A00.000Z');
+    expect(String(url)).toBe('/api/tracker');
     expect(new Headers(init.headers).get('X-CareerOS-Client')).toBe('web');
   });
 
@@ -59,16 +59,13 @@ describe('demo data', () => {
   it('is never shown by a live build, even when the API fails', async () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
     vi.stubGlobal('fetch', respond({ error: 'unavailable' }, 503));
-    await expect(api.today()).rejects.toBeInstanceOf(ApiError);
+    await expect(api.tracker()).rejects.toBeInstanceOf(ApiError);
   });
 
   it('fails a typed call the same way, with the Worker code kept', async () => {
     vi.stubEnv('VITE_DEMO_MODE', 'false');
-    vi.stubGlobal(
-      'fetch',
-      respond({ error: 'since: an ISO date-time is required', code: 'INVALID_REQUEST' }, 400),
-    );
-    await expect(api.week('2026-12-07T00:00:00.000Z')).rejects.toMatchObject({
+    vi.stubGlobal('fetch', respond({ error: 'the tracker is not available', code: 'INVALID_REQUEST' }, 400));
+    await expect(api.tracker()).rejects.toMatchObject({
       status: 400,
       code: 'INVALID_REQUEST',
     });
@@ -96,7 +93,7 @@ describe('demo data', () => {
     vi.stubEnv('VITE_DEMO_MODE', 'true');
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
-    expect(await api.today()).toBe(DEMO_TODAY);
+    expect(await api.tracker()).toBe(DEMO_TRACKER);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

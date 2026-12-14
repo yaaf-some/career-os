@@ -18,12 +18,13 @@ The app opens on one navigable nautical world arranged on a cross (horizontal ro
 
 Light follows the owner's local clock in four palettes (**dawn** 05–08, **day** 08–17, **dusk** 17–20, **night** 20–05) or is chosen manually on **Your chart**.
 
-## 2. Plain List Screens (`/today`, `/search`, `/session`)
+## 2. The Sea Is the Only Screen
 
-Accessible in one tap from **Your chart** (and sharing the bottom bar on list routes):
-- **Today (`/today`):** Morning briefing ("Since yesterday" pending counts), daily progress ring (`dayCount.ts`, midnight reset, no streaks), Your week recap (`YourWeek.tsx`), Start button into `/session`, and Add a job.
-- **Session (`/session`):** One-at-a-time batch (`queue.ts`): Decide (requirement strip with finger scrub, marked posting, filter override), Send (cover note, tailored CV, PDF/Word export, hold-to-mark-sent flood), Follow up (plain nudge copy), all with undo.
-- **Search (`/search`):** Full status board (`Needs you`, `Waiting on them`, `Closed`), opening `RowSheet` with forward-only `Where it stands`, `Interview prep` (`They replied` / `Interviewing`), and soft `Remove from list`.
+There are no list screens. `/` is the sea; `/today`, `/search` and `/session` no longer exist (a plain "Not here." page links back to the sea), `/next` redirects to `/`, and there is no bottom bar and no You sheet (the owner's call, 2026-12-14: the earlier Today, Search and Session screens were not this project). What they did now lives in the world:
+- **Reading a posting:** a tag opens the wet note; "Read the posting" opens `RowSheet` (the strip, the posting, `Where it stands`, cover note, tailored CV, `Interview prep`, soft `Remove from list`).
+- **Settings and facts:** the Port's buildings (`StationLog` in `world/Logbooks.tsx`) hold the facts, cover note, tailored CV, job boards, extraction, Scan now and today's usage, each on an inked page.
+- **Adding a job:** the chart's "Add a job you found", or the share sheet (`?add=1`, read by `world/shared.ts`).
+- **The accent:** cycled from the Port's Lamp room.
 
 ## 3. Target Device, Viewport, Motion & Voice
 

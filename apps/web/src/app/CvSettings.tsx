@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, type CvSection, type Fact, useCvSettings, useCvTemplates, useFacts } from '@/api/api';
 import { type TemplateDoc, TemplatesSection } from './CoverNoteSettings';
 import { MAX_BULLETS, MIN_BULLETS, moveItem, parseMaxBullets } from './coverSettings';
@@ -75,26 +75,7 @@ export function buildSections(
   return { ok: true, value: out };
 }
 
-/** The You sheet's "Tailored CV" section: what it is for, and the way into the page. */
-export function CvSettingsSection({
-  onOpen,
-  buttonRef,
-}: {
-  onOpen: () => void;
-  buttonRef?: Ref<HTMLButtonElement>;
-}) {
-  return (
-    <section className="sec cs" aria-labelledby="cvs-title">
-      <h3 id="cvs-title">Tailored CV</h3>
-      <p className="cs-note">Your CV templates, and which facts go in each section.</p>
-      <button type="button" className="btn wide" ref={buttonRef} onClick={onOpen}>
-        Edit tailored CV
-      </button>
-    </section>
-  );
-}
-
-/** The CV page, an inner page of the You sheet: the CV templates, then the sections. */
+/** The CV page (the Port's CV building): the CV templates, then the sections. */
 export function CvSettingsPage({ onBack }: { onBack: () => void }) {
   const backButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {

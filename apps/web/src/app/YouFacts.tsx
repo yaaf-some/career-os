@@ -1,52 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type Ref, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api, type Fact, useFacts } from '@/api/api';
 import { countLine, groupFacts, NO_TAG_NOTE } from './facts';
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
-/** The You sheet's "Your facts" section: the count line and the way into the facts page. */
-export function FactsSection({
-  onOpen,
-  buttonRef,
-}: {
-  onOpen: () => void;
-  buttonRef?: Ref<HTMLButtonElement>;
-}) {
-  const facts = useFacts();
-  return (
-    <section className="sec yf" aria-labelledby="yf-title">
-      <h3 id="yf-title">Your facts</h3>
-      <p className="yf-note">The facts every match score is built from. Retire one that is wrong.</p>
-      {facts.isPending && (
-        <p className="yf-note" role="status">
-          Loading your facts.
-        </p>
-      )}
-      {facts.isError && (
-        <>
-          <p className="err" role="alert">
-            Could not load your facts: {messageOf(facts.error, 'try again later')}.
-          </p>
-          <button type="button" className="btn sm" onClick={() => void facts.refetch()}>
-            Try again
-          </button>
-        </>
-      )}
-      {facts.isSuccess && (
-        <>
-          <p className="yf-count">{countLine(facts.data)}</p>
-          <button type="button" className="btn wide" ref={buttonRef} onClick={onOpen}>
-            See your facts
-          </button>
-        </>
-      )}
-    </section>
-  );
-}
-
-/** The facts page, an inner page of the You sheet: the facts by kind, each with its tags and a Retire. */
+/** The facts page (the Port's facts building): the facts by kind, each with its tags and a Retire. */
 export function FactsPage({ onBack }: { onBack: () => void }) {
   const facts = useFacts();
   const backButton = useRef<HTMLButtonElement>(null);

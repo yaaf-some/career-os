@@ -1,20 +1,24 @@
-/** The strip on the decide card: coverage per requirement, the scrub readout, and the filter reason. */
+/** The strip on the job sheet: coverage per requirement, the scrub readout, and the filter reason. */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, type JobFit, type StripItem } from '@/api/api';
 import { stripCounts } from '@/app/Strip';
-import { detail, EMPTY_TODAY, openApp, opening } from './harness';
+import { detail, job, openJobList } from './harness';
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
-const TODAY = {
-  ...EMPTY_TODAY,
-  openings: [opening({ id: 'o1', title: 'Platform Engineer' })],
-  openingsTotal: 1,
-};
+const LIST = { jobs: [job({ id: 'o1', title: 'Platform Engineer' })], total: 1 };
+
+/** Opens the one job's sheet, as the wet note's "Read the posting" does. */
+async function openStrip(data: Parameters<typeof openJobList>[0] = {}) {
+  const spies = openJobList({ jobs: LIST, ...data });
+  fireEvent.click(await screen.findByRole('button', { name: /Platform Engineer/ }));
+  await screen.findByRole('heading', { name: 'Platform Engineer' });
+  return spies;
+}
 
 const item = (
   skill: string,
@@ -61,10 +65,9 @@ describe('stripCounts', () => {
   });
 });
 
-describe('the strip on the decide card', () => {
+describe('the strip on the job sheet', () => {
   it('shows one bar per scored requirement and how many are covered', async () => {
-    await openApp('/session', {
-      today: TODAY,
+    await openStrip({
       fit: () => scored(STRIP),
       detail: (id) => detail({ id, matchScore: 64 }),
     });
@@ -77,42 +80,14 @@ describe('the strip on the decide card', () => {
     ]);
     expect(screen.getByText('1 of 3')).toBeTruthy();
     expect(screen.getByText(/and 1 more the app cannot match to a skill/)).toBeTruthy();
-    expect(document.querySelector('.score')?.textContent).toBe('64 match');
     // The readout sits above the bars and opens on the count in words.
     const readout = document.querySelector('.readout')!;
     expect(readout.textContent).toMatch(/^1 covered, 1 stretch, 1 missing\. Run a finger along the bars/);
     expect(readout.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('leads with the strip and keeps the posting one tap away', async () => {
-    await openApp('/session', {
-      today: TODAY,
-      fit: () => scored(STRIP),
-      detail: (id) =>
-        detail({
-          id,
-          description: 'First paragraph.\n\nOn this team we use Kubernetes daily, and we use Go.',
-        }),
-    });
-    const more = await screen.findByText('Read the posting');
-    const details = more.closest('details')!;
-    expect(details.open).toBe(false);
-    expect(screen.queryByText('Read the whole posting')).toBeNull();
-    // Inside, the posting has the owner's facts marked where it says them.
-    const marks = [...details.querySelectorAll('mark')].map((m) => [
-      m.getAttribute('data-s'),
-      m.firstChild?.textContent,
-    ]);
-    expect(marks).toEqual([
-      ['covered', 'we use Kubernetes'],
-      ['missing', 'we use Go'],
-    ]);
-    expect(within(details).getByText('1 covered')).toBeTruthy();
-  });
-
   it('reads a bar from the keyboard, quoting the posting as text', async () => {
-    await openApp('/session', {
-      today: TODAY,
+    await openStrip({
       fit: () =>
         scored([
           item('Kubernetes', 'covered'),
@@ -131,8 +106,7 @@ describe('the strip on the decide card', () => {
   });
 
   it('a finger drag picks the bar under it', async () => {
-    await openApp('/session', {
-      today: TODAY,
+    await openStrip({
       fit: () => scored([item('A', 'covered'), item('B', 'stretch')]),
     });
     const group = await screen.findByRole('group', { name: /Requirements/ });
@@ -159,8 +133,7 @@ describe('the strip on the decide card', () => {
   });
 
   it('says why a posting was filtered, with no match number', async () => {
-    await openApp('/session', {
-      today: TODAY,
+    await openStrip({
       detail: (id) => detail({ id, matchScore: 0 }),
       fit: () => ({
         profileLoaded: true,
@@ -212,7 +185,7 @@ describe('the strip on the decide card', () => {
       state = dropped;
       return { unfiltered: false };
     });
-    await openApp('/session', { today: TODAY, fit: () => state });
+    await openStrip({ fit: () => state });
     fireEvent.click(await screen.findByRole('button', { name: 'The filter was wrong' }));
     expect(unfilter).toHaveBeenCalledWith('o1');
     expect(
@@ -227,8 +200,7 @@ describe('the strip on the decide card', () => {
 
   it('shows a failed overrule as an alert and keeps the card', async () => {
     vi.spyOn(api, 'unfilter').mockRejectedValue(new Error('offline'));
-    await openApp('/session', {
-      today: TODAY,
+    await openStrip({
       fit: () => ({
         profileLoaded: true,
         overriddenRule: null,
@@ -252,12 +224,11 @@ describe('the strip on the decide card', () => {
   });
 
   it('shows nothing when no profile is loaded, and a note when requirements are not read yet', async () => {
-    await openApp('/session', { today: TODAY });
-    await screen.findByRole('heading', { level: 1 });
+    await openStrip();
     expect(screen.queryByRole('group', { name: /Requirements/ })).toBeNull();
     cleanup();
     vi.restoreAllMocks();
-    await openApp('/session', { today: TODAY, fit: () => scored([]) });
+    await openStrip({ fit: () => scored([]) });
     expect(await screen.findByText('Its requirements are not read yet.')).toBeTruthy();
   });
 });

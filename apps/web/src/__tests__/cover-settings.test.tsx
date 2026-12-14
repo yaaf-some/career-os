@@ -1,5 +1,5 @@
 /** The cover-note page in You: templates (load, save a version, parse refusals) and settings (round trip, baseline, UNKNOWN_FACT). Placeholder data only. */
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   api,
@@ -10,7 +10,8 @@ import {
   type Template,
 } from '@/api/api';
 import { ApiError } from '@/api/request';
-import { openApp } from './harness';
+import { StationLog } from '@/app/world/Logbooks';
+import { mount } from './harness';
 
 beforeEach(() => {
   localStorage.clear();
@@ -64,14 +65,13 @@ const FACT_LIST: FactList = {
   untagged: 1,
 };
 
-/** Opens the You sheet, then the cover-note page from its section. */
-const openCover = async (data: Parameters<typeof openApp>[1] = {}) => {
-  const spies = await openApp('/today', data);
-  fireEvent.click(await screen.findByRole('button', { name: 'You' }));
-  await screen.findByRole('dialog', { name: 'You' });
-  fireEvent.click(screen.getByRole('button', { name: 'Edit cover note' }));
-  const page = await screen.findByRole('dialog', { name: 'Cover note' });
+/** Opens the cover-note page as the Port's building shows it, once the facts it lists have arrived. */
+const openCover = async (data: Parameters<typeof mount>[1] = {}) => {
+  const spies = mount(<StationLog id="cover" onClose={() => {}} />, data);
+  const page = await screen.findByRole('dialog');
   await screen.findByRole('button', { name: 'Save settings' });
+  await waitFor(() => expect(spies.facts).toHaveBeenCalled());
+  await act(async () => {});
   return { ...spies, page };
 };
 
@@ -244,14 +244,5 @@ describe('the baseline picker', () => {
     await openCover({ facts: FACT_LIST, settings: { ...DEFAULT_SETTINGS, baselineFactIds: ['fx-2'] } });
     expect(screen.getByText('Built a placeholder lab on sample modules')).toBeTruthy();
     expect(screen.getByText('Labs')).toBeTruthy();
-  });
-});
-
-describe('the cover-note page', () => {
-  it('goes back to the You page and returns focus to the section button', async () => {
-    await openCover({ templates: [DEFAULT_TEMPLATE] });
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await screen.findByRole('dialog', { name: 'You' });
-    expect(document.activeElement?.textContent).toBe('Edit cover note');
   });
 });

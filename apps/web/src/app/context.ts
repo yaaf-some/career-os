@@ -4,7 +4,6 @@ import type { AccentId } from './accents';
 export interface ShellContext {
   accent: AccentId;
   setAccent: (id: AccentId) => void;
-  openYou: () => void;
 }
 
 export const Context = createContext<ShellContext | null>(null);

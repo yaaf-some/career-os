@@ -1,60 +1,5 @@
 import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures';
 
-test.describe('Today', () => {
-  test('shows the briefing and fits the screen', async ({ page }) => {
-    await page.goto('/today');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
-    await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
-    await expect(page.getByRole('img', { name: /done today/ })).toBeVisible();
-    // The ring and Start both sit on the first screen, Start inside the viewport, clear of the bottom bar.
-    const start = await page.getByRole('link', { name: /Start/ }).boundingBox();
-    const nav = await page.locator('.nav').boundingBox();
-    expect(start && nav && start.y + start.height).toBeLessThanOrEqual(nav?.y ?? 0);
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-  });
-
-  test('passes axe', async ({ page }) => {
-    await page.goto('/today');
-    await expect(page.getByRole('link', { name: /Start/ })).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-  });
-
-  test('adds a job pasted from LinkedIn: the fields fill in, it fits the screen and passes axe', async ({
-    page,
-  }) => {
-    await page.goto('/today');
-    await page.getByRole('button', { name: 'Add a job you found' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Add a job' });
-    await expect(sheet).toBeVisible();
-    const paste = sheet.getByLabel('Link or posting');
-    await paste.fill('https://www.linkedin.com/jobs/view/4123456789');
-    await expect(sheet.getByText(/LinkedIn can’t be read by the app/)).toBeVisible();
-    await paste.fill(
-      `https://www.linkedin.com/jobs/view/4123456789\nSenior Solutions Engineer\nAcme · Los Angeles, CA (Hybrid) · 1 week ago\nAbout the job\n${'Run demos for enterprise buyers and own the proof of concept. '.repeat(5)}`,
-    );
-    await expect(sheet.getByLabel('Role')).toHaveValue('Senior Solutions Engineer');
-    await expect(sheet.getByLabel('Company')).toHaveValue('Acme');
-    await expect(sheet.getByLabel('Where')).toHaveValue('Los Angeles, CA (Hybrid)');
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-    expect(await axeViolations(page)).toEqual([]);
-    await sheet.getByRole('button', { name: 'Add job' }).click();
-    await expect(sheet.getByRole('status')).toHaveText(
-      'Added Senior Solutions Engineer at Acme. Reading it now: its match shows in a minute.',
-    );
-  });
-
-  test('opens Add a job with what was shared to the app', async ({ page }) => {
-    await page.goto('/?title=Solutions%20Engineer%20at%20Acme&url=https%3A%2F%2Facme.example%2Fjobs%2F9');
-    const sheet = page.getByRole('dialog', { name: 'Add a job' });
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByLabel('Link to the posting')).toHaveValue('https://acme.example/jobs/9');
-    await expect(sheet.getByLabel('Role')).toHaveValue('Solutions Engineer');
-    await expect(page).toHaveURL(/\/$/);
-  });
-});
-
 test.describe('The sea', () => {
   test('opens on the surface, fits the screen and passes axe', async ({ page }) => {
     await page.goto('/');
@@ -177,6 +122,25 @@ test.describe('The sea', () => {
     await page.keyboard.press('ArrowLeft');
     await expect(place).toHaveText('Port');
   }
+
+  test('the sea is the only screen: the old list screens are gone and nothing links to them', async ({
+    page,
+  }) => {
+    for (const path of ['/today', '/search', '/session']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not here.');
+      await page.getByRole('link', { name: 'Back to the sea' }).click();
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+    }
+    // No bottom bar, no link to a list, and the chart offers only the map, the light and adding a job.
+    await expect(
+      page.locator('nav.nav, a[href="/today"], a[href="/search"], a[href="/session"]'),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    await expect(page.getByRole('link')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a job you found' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'You', exact: true })).toHaveCount(0);
+  });
 
   test('no signboards: the places are a plain list for the keyboard and VoiceOver', async ({ page }) => {
     await page.goto('/');
@@ -631,14 +595,6 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test('Today is a tap away', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Open your chart' }).click();
-    await page.getByRole('link', { name: "Today's list" }).click();
-    await expect(page).toHaveURL(/\/today$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('things today');
-  });
-
   test('fills phone widths edge-to-edge and syncs theme-color', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.w-place')).toHaveText('Surface');
@@ -853,256 +809,5 @@ test.describe('The sea with motion allowed', () => {
     await expect(place).toHaveText('Shore', { timeout: 20_000 });
     await page.waitForTimeout(750);
     await expect(place).toHaveText('Shore');
-  });
-});
-
-test.describe('Session: decide, undo, finish', () => {
-  test('pursue, undo, pass and leave', async ({ page }) => {
-    await page.goto('/today');
-    await page.getByRole('link', { name: /Start/ }).click();
-    await expect(page).toHaveURL(/\/session$/);
-
-    const title = page.getByRole('heading', { level: 1 });
-    await expect(title).toHaveText('Platform Engineer');
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-
-    await page.getByRole('button', { name: 'Pursue' }).click();
-    await expect(title).toHaveText('Junior DevOps Engineer');
-
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(title).toHaveText('Platform Engineer');
-
-    await page.getByRole('button', { name: 'Pass' }).click();
-    await expect(title).toHaveText('Junior DevOps Engineer');
-
-    await page.getByRole('link', { name: 'Done for now' }).click();
-    await expect(page).toHaveURL(/\/today$/);
-  });
-
-  test('passes axe', async ({ page }) => {
-    await page.goto('/session');
-    await expect(page.getByRole('button', { name: 'Pursue' })).toBeVisible();
-    await expect(page.getByText('Read the posting')).toBeVisible();
-    // The action dock is sticky, so on a long card it covers whatever is near the bottom of the
-    // screen until the page is scrolled (axe's target-size rule sees that overlap). Check the card
-    // scrolled to its end, where the dock sits below the content. The controls that matter most,
-    // the link and the actions, are clear of it at the top (see the next test).
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    expect(await axeViolations(page)).toEqual([]);
-  });
-
-  test('the posting link is clear of the action dock at the top of the card', async ({ page }) => {
-    await page.goto('/session');
-    // The readout keeps its full height, so on a small phone the link can start below the fold: scroll to it, as a thumb would.
-    await page
-      .getByRole('link', { name: 'Open the posting' })
-      .evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    const link = await page.getByRole('link', { name: 'Open the posting' }).boundingBox();
-    const dock = await page.getByRole('button', { name: 'Pass' }).boundingBox();
-    expect(link && dock && link.y + link.height <= dock.y).toBe(true);
-  });
-
-  test('the strip stays put whether the fact runs one line or many', async ({ page }) => {
-    await page.goto('/session');
-    const bar = page.getByRole('button', { name: /^Kubernetes: covered/ });
-    await bar.focus();
-    await page.keyboard.press('Enter');
-    const quote = page.locator('.readout .quote');
-    const stripY = async () => (await page.locator('.strip').boundingBox())?.y ?? -1;
-    await quote.evaluate((el) => (el.textContent = '\u201cShort.\u201d'));
-    const one = await stripY();
-    await quote.evaluate(
-      (el) =>
-        (el.textContent = Array(5)
-          .fill('A line of the posting that is long enough to wrap onto more than one line here.')
-          .join(' ')),
-    );
-    const five = await stripY();
-    await quote.evaluate(
-      (el) => (el.textContent = Array(60).fill('Far too long for the card to hold.').join(' ')),
-    );
-    const many = await stripY();
-    expect(five).toBe(one);
-    expect(many).toBe(one);
-  });
-
-  test('works from the keyboard, with no swipe or drag', async ({ page }) => {
-    await page.goto('/session');
-    const title = page.getByRole('heading', { level: 1 });
-    await expect(title).toHaveText('Platform Engineer');
-
-    // Each requirement of the strip is a button, so it can be read without scrubbing.
-    const strip = page.getByRole('button', { name: /^Kubernetes: covered/ });
-    await strip.focus();
-    await page.keyboard.press('Enter');
-    await expect(strip).toHaveAttribute('aria-pressed', 'true');
-
-    const pursue = page.getByRole('button', { name: 'Pursue' });
-    await pursue.focus();
-    await expect(pursue).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(title).toHaveText('Junior DevOps Engineer');
-  });
-});
-
-test.describe('Search board', () => {
-  test('groups jobs and fits the screen', async ({ page }) => {
-    await page.goto('/search');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your search.');
-    await expect(page.getByRole('heading', { level: 2, name: /Needs you/ })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2, name: /Waiting on them/ })).toBeVisible();
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-  });
-
-  test('a row opens its sheet and Escape closes it', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Platform Engineer/ }).click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
-  });
-
-  test('Remove from list confirms, offers Undo, fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Platform Engineer/ }).click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('button', { name: 'Remove from list' })).toBeVisible();
-    expect(await smallTargets(page)).toEqual([]);
-    await sheet.getByRole('button', { name: 'Remove from list' }).click();
-    await expect(sheet.getByText('Removed from your list. Nothing is deleted.')).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Pass' })).toHaveCount(0);
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await axeViolations(page)).toEqual([]);
-    await sheet.getByRole('button', { name: 'Undo' }).click();
-    await expect(sheet.getByRole('button', { name: 'Remove from list' })).toBeVisible();
-  });
-
-  test.describe('with motion allowed', () => {
-    test.use({ reducedMotion: 'no-preference' });
-    for (const how of ['Close button', 'Escape']) {
-      test(`${how} slides the sheet down before it is gone`, async ({ page }) => {
-        await page.goto('/search');
-        await page.getByRole('button', { name: /^Platform Engineer/ }).click();
-        const sheet = page.getByRole('dialog');
-        await expect(sheet).toBeVisible();
-        await page.waitForTimeout(700); // let the opening slide finish
-        const slid = await page.evaluate(async (useButton) => {
-          const d = document.querySelector<HTMLDialogElement>('dialog.sheet[open]')!;
-          const top0 = d.getBoundingClientRect().top;
-          if (useButton) d.querySelector<HTMLButtonElement>('.grab button')!.click();
-          else d.dispatchEvent(new Event('cancel', { cancelable: true }));
-          let lowest = top0;
-          let stillOpenMidSlide = false;
-          for (let i = 0; i < 8; i++) {
-            await new Promise((r) => setTimeout(r, 40));
-            if (!document.contains(d)) break;
-            lowest = Math.max(lowest, d.getBoundingClientRect().top);
-            if (d.open && d.getBoundingClientRect().top > top0 + 20) stillOpenMidSlide = true;
-          }
-          return { moved: lowest - top0, stillOpenMidSlide };
-        }, how === 'Close button');
-        expect(slid.stillOpenMidSlide).toBe(true);
-        expect(slid.moved).toBeGreaterThan(20);
-        await expect(page.locator('dialog.sheet[open]')).toHaveCount(0);
-      });
-    }
-  });
-
-  test('Close hides the sheet (instantly under reduced motion)', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Platform Engineer/ }).click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(sheet).toBeHidden();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-  });
-
-  test('a job being pursued shows its cover note and tailored CV, and passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Associate SRE/ }).click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('region', { name: 'Cover note' })).toBeVisible();
-    const cv = sheet.getByRole('region', { name: 'Tailored CV' });
-    await expect(cv.getByRole('heading', { name: 'Tailored CV' })).toBeVisible();
-    // A demo build has no CV template, so the CV asks for one and offers nothing else.
-    await expect(cv).toContainText('needs a CV template');
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await axeViolations(page)).toEqual([]);
-  });
-
-  test('a sent application shows where it stands, fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Cloud Support Engineer/ }).click();
-    const sheet = page.getByRole('dialog');
-    await expect(sheet.getByRole('heading', { name: 'Where it stands' })).toBeVisible();
-    for (const name of ['They replied', 'Interviewing', 'Closed']) {
-      await expect(sheet.getByRole('button', { name })).toBeVisible();
-    }
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-    expect(await axeViolations(page)).toEqual([]);
-  });
-
-  test('an interviewing job shows its interview prep, fits the screen and passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await page.getByRole('button', { name: /^Site Reliability Engineer/ }).click();
-    const sheet = page.getByRole('dialog');
-    const prep = sheet.getByRole('region', { name: 'Interview prep' });
-    await expect(prep).toBeVisible();
-    await expect(prep).toContainText('1 to talk about, 1 close, 1 to prepare.');
-    await expect(prep).toContainText('Ran a Kubernetes cluster for a sample service');
-    await expect(prep).toContainText('nothing in your facts yet');
-    await expect(prep.getByRole('button', { name: 'Copy prep' })).toBeVisible();
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-    expect(await axeViolations(page)).toEqual([]);
-  });
-
-  test('passes axe', async ({ page }) => {
-    await page.goto('/search');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-  });
-});
-
-test.describe('You sheet', () => {
-  test('opens from the keyboard, picks an accent, closes with Escape', async ({ page }) => {
-    await page.goto('/today');
-    // Exact: "Your week" is a button on Today too.
-    const you = page.getByRole('button', { name: 'You', exact: true });
-    await you.focus();
-    await page.keyboard.press('Enter');
-    const sheet = page.getByRole('dialog');
-    await expect(sheet).toBeVisible();
-    expect(await axeViolations(page)).toEqual([]);
-
-    await page.getByRole('button', { name: 'Emerald' }).click();
-    await expect(page.locator('.app')).toHaveAttribute('data-accent', 'emerald');
-
-    await page.keyboard.press('Escape');
-    await expect(sheet).toBeHidden();
-  });
-
-  test('the tailored CV page: templates and a new section fit the screen and pass axe', async ({ page }) => {
-    await page.goto('/today');
-    await page.getByRole('button', { name: 'You', exact: true }).click();
-    await page.getByRole('button', { name: 'Edit tailored CV' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Tailored CV' });
-    await expect(sheet.getByRole('textbox', { name: 'CV Default template' })).toBeVisible();
-    await sheet.getByRole('button', { name: 'Add a section' }).click();
-    await expect(sheet.getByLabel('Key, as in {{section:key}}')).toBeFocused();
-    await sheet.getByLabel('Key, as in {{section:key}}').fill('recent');
-    await expect(sheet.getByRole('group', { name: 'recent' })).toBeVisible();
-    expect(await overflowX(page)).toBeLessThanOrEqual(0);
-    expect(await smallTargets(page)).toEqual([]);
-    expect(await axeViolations(page)).toEqual([]);
-
-    await sheet.getByRole('button', { name: 'Back' }).click();
-    await expect(page.getByRole('button', { name: 'Edit tailored CV' })).toBeFocused();
   });
 });

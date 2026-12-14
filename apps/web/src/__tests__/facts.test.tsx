@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Fact, type FactList } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { countLine, groupFacts } from '@/app/facts';
-import { EMPTY_FACTS, openApp } from './harness';
+import { StationLog } from '@/app/world/Logbooks';
+import { EMPTY_FACTS, mount } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -47,18 +48,11 @@ const LIST: FactList = {
   untagged: 1,
 };
 
-/** Opens the You sheet, and the facts page from its section. */
-const openFacts = async (data: Parameters<typeof openApp>[1] = {}) => {
-  const spies = await openApp('/today', data);
-  fireEvent.click(await screen.findByRole('button', { name: 'You' }));
-  await screen.findByRole('dialog', { name: 'You' });
-  return spies;
-};
+/** Opens the facts page as the Port's facts building shows it. */
+const openFacts = async (data: Parameters<typeof mount>[1] = {}) =>
+  mount(<StationLog id="facts" onClose={() => {}} />, data);
 
-const openFactsPage = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: 'See your facts' }));
-  return screen.findByRole('dialog', { name: 'Your facts' });
-};
+const openFactsPage = async () => screen.findByRole('dialog');
 
 describe('the count line', () => {
   it('reads the total and the kinds that have facts, in plain words', () => {
@@ -113,14 +107,6 @@ describe('the facts page', () => {
     expect(
       within(row).getByText('No skill the app knows, so it does not count toward a match.'),
     ).toBeTruthy();
-  });
-
-  it('goes back to the You page with Back', async () => {
-    await openFacts({ facts: LIST });
-    await openFactsPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(await screen.findByRole('button', { name: 'See your facts' })).toBeTruthy();
-    expect(screen.getByRole('dialog', { name: 'You' })).toBeTruthy();
   });
 });
 

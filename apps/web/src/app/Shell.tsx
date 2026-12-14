@@ -1,57 +1,24 @@
-import { Link, Outlet } from '@tanstack/react-router';
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import { Outlet } from '@tanstack/react-router';
+import { useCallback, useMemo, useState } from 'react';
 import { type AccentId, readAccent, saveAccent } from './accents';
-import { Context, useShell } from './context';
-import { YouSheet } from './YouSheet';
+import { Context } from './context';
 import './app.css';
 
-/**
- * The app's root: the accent, the three places (the sea, Today and Search) in the bottom bar,
- * and the You sheet that every screen opens from its top corner.
- */
+/** The app's root: it holds the accent (the Lamp room in the Port cycles it) around the sea. */
 export function Shell() {
   const [accent, setAccentState] = useState<AccentId>(readAccent);
-  const [youOpen, setYouOpen] = useState(false);
 
   const setAccent = useCallback((id: AccentId) => {
     saveAccent(id);
     setAccentState(id);
   }, []);
-  const openYou = useCallback(() => setYouOpen(true), []);
-  const value = useMemo(() => ({ accent, setAccent, openYou }), [accent, setAccent, openYou]);
+  const value = useMemo(() => ({ accent, setAccent }), [accent, setAccent]);
 
   return (
     <Context.Provider value={value}>
       <div className="app" data-accent={accent}>
         <Outlet />
-        <nav className="nav" aria-label="Places">
-          <div>
-            <Link to="/" activeOptions={{ exact: true }}>
-              Sea
-            </Link>
-            <Link to="/today">Today</Link>
-            <Link to="/search">Search</Link>
-          </div>
-        </nav>
-        <YouSheet open={youOpen} onClose={() => setYouOpen(false)} />
       </div>
     </Context.Provider>
-  );
-}
-
-/** The date line, the You link and the big title that every screen starts with. */
-export function ScreenHead({ children }: { children: ReactNode }) {
-  const { openYou } = useShell();
-  const date = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  return (
-    <>
-      <div className="top">
-        <span>{date}</span>
-        <button type="button" className="link" onClick={openYou}>
-          You
-        </button>
-      </div>
-      <h1 className="big">{children}</h1>
-    </>
   );
 }

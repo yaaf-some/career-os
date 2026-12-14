@@ -3,7 +3,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type ExtractionSummary, type Source, type Usage } from '@/api/api';
 import { ApiError } from '@/api/request';
-import { EMPTY_USAGE, openApp, SHIPPED_POLICY } from './harness';
+import { Boards, Extraction, ScanNow, UsageToday } from '@/app/YouControls';
+import { EMPTY_USAGE, mount, SHIPPED_POLICY } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -32,10 +33,18 @@ const LEVER_ON = {
   ],
 };
 
-const openYou = async (data: Parameters<typeof openApp>[1] = {}) => {
-  const spies = await openApp('/today', data);
-  fireEvent.click(await screen.findByRole('button', { name: 'You' }));
-  await screen.findByRole('dialog', { name: 'You' });
+const openYou = async (data: Parameters<typeof mount>[1] = {}) => {
+  // The controls as the Port's buildings show them, together on one page.
+  const spies = mount(
+    <>
+      <ScanNow />
+      <Extraction />
+      <Boards />
+      <UsageToday />
+    </>,
+    data,
+  );
+  await screen.findByRole('button', { name: 'Scan now' });
   return spies;
 };
 

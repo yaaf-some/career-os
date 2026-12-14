@@ -3,7 +3,11 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv, Template } from '@/api/api';
 import { exportFileName, nameLine, toDocModel } from '@/app/docModel';
-import { application, openApp } from './harness';
+import { TailoredCv } from '@/app/TailoredCv';
+import { application, mount } from './harness';
+
+const openCv = (data: Parameters<typeof mount>[1] = {}) =>
+  mount(<TailoredCv jobId="s1" sent={false} />, data);
 
 describe('the document model', () => {
   it('reads headings, paragraphs and bullets without changing a word', () => {
@@ -122,7 +126,7 @@ describe('the export buttons', () => {
   });
 
   it('offers no export before the CV is approved', async () => {
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: cv('draft') });
+    await openCv({ tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: cv('draft') });
     const section = await cvSection();
     await within(section).findByText('Draft');
     expect(within(section).queryByRole('button', { name: 'CV as PDF' })).toBeNull();
@@ -132,7 +136,7 @@ describe('the export buttons', () => {
     const created = vi.fn((_: Blob) => 'blob:x');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: cv('approved') });
+    await openCv({ tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: cv('approved') });
     const section = await cvSection();
     fireEvent.click(await within(section).findByRole('button', { name: 'CV as Word' }));
     await waitFor(() => expect(click).toHaveBeenCalled());
