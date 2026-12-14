@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { Cat, Defs, FogBand, Gulls, glow, Lantern, lp, Stars, svgBox, useSvgIds, Window } from './art';
+import { Cat, Defs, FogBand, Gulls, glow, Lantern, lp, svgBox, useSvgIds, Window } from './art';
 import { STATIONS, type Station, type ViewportFit } from './scene';
 
 const ICE = [
@@ -46,19 +46,9 @@ export function Port({ fit, status, ice, sail, sweep, onStation }: PortProps) {
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect x={box.x0} y={box.y0} width={box.fullW} height={box.fullH} fill={url('sky')} />
 
+        {/* The sky and the stars are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.45" data-px="0">
-          <Stars
-            pts={[
-              [26, 126],
-              [118, 108],
-              [180, 150],
-              [222, 112],
-              [338, 132],
-              [440, 120],
-            ]}
-          />
           <path
             d={`M${box.x0 - 160} 222 L0 214 Q60 178 128 190 Q190 200 236 178 L390 168 L${rightX + 160} 176 L${rightX + 160} ${bottomY} L${box.x0 - 160} ${bottomY} Z`}
             className="f-far"

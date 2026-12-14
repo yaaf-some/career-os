@@ -1,4 +1,4 @@
-import { Crab, Defs, FogBand, Glints, Gulls, lp, Stars, svgBox, useSvgIds } from './art';
+import { Crab, Defs, FogBand, Glints, Gulls, lp, svgBox, useSvgIds } from './art';
 import { STAGES, svgToPxX, svgToPxY, type ViewportFit, W, WATER } from './scene';
 
 const HZ = WATER;
@@ -48,28 +48,9 @@ export function Shore({ fit, counts, furthest, bottle, bottleLabel, onBottle }: 
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect x={box.x0} y={box.y0} width={box.fullW} height={HZ + 10 - box.y0} fill={url('sky')} />
 
+        {/* The sky, the stars, the moon and the sun are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.45" data-px={W}>
-          <Stars
-            pts={[
-              [40, 120],
-              [130, 90],
-              [210, 150],
-              [300, 110],
-              [360, 180],
-              [80, 220],
-              [250, 240],
-            ]}
-          />
-          <g className="n-only">
-            <circle cx={110} cy={430} r={60} fill={url('pale')} opacity={0.5} />
-            <circle cx={110} cy={430} r={12} className="f-moon" />
-          </g>
-          <g className="d-only">
-            <circle cx={110} cy={440} r={90} fill={url('pale')} />
-            <circle cx={110} cy={440} r={22} className="f-sun" />
-          </g>
           <path
             d={`M${box.x0 - 120} ${HZ} L${box.x0 - 120} ${HZ - 6} L0 ${HZ - 10} Q40 ${HZ - 20} 80 ${HZ - 9} L120 ${HZ} Z`}
             className="f-far"

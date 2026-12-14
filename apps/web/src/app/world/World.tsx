@@ -49,7 +49,7 @@ import {
 import { Deep } from './Deep';
 import { Horizon } from './Horizon';
 import { CatchLog, DriftLog, LetterLog, StationLog, StoneLog, SunkLog, WeightLog } from './Logbooks';
-import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
+import { paletteAt, paletteOf, skyAt, skyOf, sunAt, sunFromClock, timeOf } from './light';
 import { Port } from './Port';
 import { Sea } from './Sea';
 import { Seabed } from './Seabed';
@@ -100,6 +100,8 @@ import {
   type Weight,
   weightsOf,
 } from './scene';
+import { moonPhase, SUN_FOR } from './skyMath';
+import { createSkyPainter, type SkyLook, type SkyPainter } from './skyPaint';
 import './world.css';
 
 const PortM = memo(Port);
@@ -266,6 +268,15 @@ export default function World() {
   const sun = useMemo(() => (place ? sunAt(now, place) : sunFromClock(now)), [place, now]);
   const time = light === 'auto' ? timeOf(sun) : light;
   const palette = useMemo(() => (light === 'auto' ? paletteAt(sun) : paletteOf(light)), [light, sun]);
+  // The canvas sky is drawn from the same bands and palettes, with tonight's moon.
+  const skyLook = useMemo<SkyLook>(
+    () => ({
+      ...(light === 'auto' ? skyAt(sun) : skyOf(light)),
+      sun: light === 'auto' ? sun : SUN_FOR[light],
+      phase: moonPhase(now),
+    }),
+    [light, sun, now],
+  );
   const setLight = useCallback((l: Light) => {
     saveLight(l);
     setLightState(l);
@@ -347,6 +358,8 @@ export default function World() {
   const timeRef = useRef(time);
   timeRef.current = time;
   const parsRef = useRef<{ g: SVGGElement; k: number; px: number; panel: HTMLElement | null }[]>([]);
+  const skyCanvas = useRef<HTMLCanvasElement>(null);
+  const skyRef = useRef<SkyPainter | null>(null);
 
   const layerX = useMotionValue(-(STOPS.surface.x / W) * fit.stageW);
   const layerY = useMotionValue(-(STOPS.surface.y / H) * fit.stageH);
@@ -389,6 +402,7 @@ export default function World() {
       targetRef.current = s.target;
       layerX.set(-(s.x / W) * f.stageW);
       layerY.set(-(s.y / H) * f.stageH);
+      skyRef.current?.frame(s, f);
       for (const p of parsRef.current) {
         if (p.panel?.hasAttribute('data-idle')) continue;
         p.g.style.transform = `translate3d(${(s.x - p.px) * p.k}px, 0, 0)`;
@@ -438,6 +452,21 @@ export default function World() {
     },
     [layerX, layerY, paintIdle],
   );
+
+  // The sky painter comes first, so the subscribe below finds it. (No 2D canvas: no painter, no sky.)
+  useLayoutEffect(() => {
+    const painter = skyCanvas.current ? createSkyPainter(skyCanvas.current) : null;
+    skyRef.current = painter;
+    return () => {
+      painter?.dispose();
+      skyRef.current = null;
+    };
+  }, []);
+
+  // A new light (the sun moved on, a light was chosen) eases the canvas as the tokens ease.
+  useLayoutEffect(() => {
+    skyRef.current?.look(skyLook, reduceRef.current);
+  }, [skyLook]);
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -714,6 +743,9 @@ export default function World() {
       >
         <div className="w-stage" style={stageStyle}>
           <div className="w-backdrop" aria-hidden="true" />
+          <div className="w-sky" aria-hidden="true">
+            <canvas ref={skyCanvas} />
+          </div>
           <m.div className="w-layer" style={{ x: layerX, y: layerY }}>
             <section
               className="w-panel"

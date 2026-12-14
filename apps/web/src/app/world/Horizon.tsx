@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { type Application, api, WRITE_KEYS } from '@/api/api';
-import { Cloud, Defs, FloatingBottle, FogBand, lp, Stars, svgBox, useSvgIds } from './art';
+import { Cloud, Defs, FloatingBottle, FogBand, lp, svgBox, useSvgIds } from './art';
 import { type Drift, svgToPxX, type ViewportFit, W, WATER, waitUntil } from './scene';
 
 const HZ = WATER;
@@ -128,40 +128,9 @@ export function Horizon({ fit, edge }: HorizonProps) {
     <>
       <svg viewBox={box.viewBox} className="w-art" aria-hidden="true">
         <Defs id={id} />
-        <rect x={box.x0} y={box.y0} width={box.fullW} height={HZ + 2 - box.y0} fill={url('sky')} />
 
+        {/* The sky, the stars, the moon and the sun are the canvas behind (skyPaint.ts), not drawn here. */}
         <g data-par="0.45" data-px={4 * W}>
-          <Stars
-            pts={[
-              [30, 150],
-              [80, 220],
-              [140, 170],
-              [200, 250],
-              [260, 160],
-              [330, 240],
-              [360, 330],
-              [40, 340],
-              [110, 300],
-              [300, 390],
-              [180, 360],
-              [70, 420],
-              [240, 420],
-            ]}
-          />
-          <g className="n-only">
-            <circle cx={195} cy={HZ - 24} r={90} fill={url('pale')} opacity={0.2} />
-            <circle cx={195} cy={HZ - 24} r={22} className="f-moon" />
-          </g>
-          <g className="d-only">
-            <circle
-              cx={195}
-              cy={HZ}
-              r={150}
-              fill={url('glow')}
-              style={{ opacity: 'calc(var(--w-glow) + 0.14)' }}
-            />
-            <circle cx={195} cy={HZ} r={40} className="f-sun" opacity={0.92} />
-          </g>
           <Cloud x={80} y={320} s={1} drift={18} dur={50} op={0.7} />
           <Cloud x={300} y={260} s={0.7} drift={-14} dur={44} op={0.6} />
         </g>
@@ -170,19 +139,6 @@ export function Horizon({ fit, edge }: HorizonProps) {
         <FogBand id={id} y={HZ - 30} rx={260} op={0.3} drift={-18} dur={48} ry={14} />
         <rect x={box.x0} y={HZ} width={box.fullW} height={bottomY - HZ} fill={url('water')} />
         <rect x={box.x0} y={HZ - 1} width={box.fullW} height={2} className="f-skylow" opacity={0.6} />
-        {/* The sun's or the moon's path on the water. */}
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
-          <rect
-            key={k}
-            x={195 - (14 + k * 7) / 2 + (k % 2 ? 6 : -6)}
-            y={HZ + 8 + k * 14}
-            width={14 + k * 7}
-            height={1.8}
-            rx={0.9}
-            className="f-sun lp"
-            style={lp('w-fade', 2.4 + (k % 3), { '--o0': 0.1, '--o1': 0.5 }, k * 0.3)}
-          />
-        ))}
         {/* A bell buoy marks the edge. */}
         <g
           className="lp"

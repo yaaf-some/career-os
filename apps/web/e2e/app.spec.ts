@@ -66,6 +66,45 @@ test.describe('The sea', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  for (const light of ['day', 'night'] as const) {
+    test(`the canvas sky paints the ${light} sky behind the places, hidden from assistive tech, and clears when you dive`, async ({
+      page,
+    }) => {
+      await page.addInitScript((l) => localStorage.setItem('career-os-world-light', l), light);
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      // A pixel near the top: the sky's own colour, bright by day and dark by night.
+      const sky = () =>
+        page.evaluate(() => {
+          const c = document.querySelector<HTMLCanvasElement>('.w-sky canvas');
+          const d = c?.getContext('2d')?.getImageData(8, 8, 1, 1).data;
+          return {
+            size: c ? c.width * c.height : 0,
+            hidden: c?.closest('[aria-hidden="true"]') !== null,
+            pointer: c ? getComputedStyle(c).pointerEvents : '',
+            rgba: d ? Array.from(d) : [],
+          };
+        });
+      const at = await sky();
+      expect(at.size).toBeGreaterThan(0);
+      expect(at.hidden).toBe(true);
+      expect(at.pointer).toBe('none');
+      const [r, g, b, a] = at.rgba;
+      expect(a).toBe(255);
+      const mean = (r + g + b) / 3;
+      if (light === 'day') expect(mean).toBeGreaterThan(180);
+      else expect(mean).toBeLessThan(60);
+      // The Sky place is still sky; diving leaves nothing painted behind the sea.
+      await page.keyboard.press('ArrowUp');
+      await expect(page.locator('.w-place')).toHaveText('Sky');
+      expect((await sky()).rgba[3]).toBe(255);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(page.locator('.w-place')).toHaveText('Shallows');
+      expect((await sky()).rgba[3]).toBe(0);
+    });
+  }
+
   test('the arrow keys sail along the row and dive to the shallows', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');

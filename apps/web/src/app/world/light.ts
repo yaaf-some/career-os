@@ -1,3 +1,4 @@
+import { hexToRgb, mixRgb, type Rgb } from './colour';
 import type { Time } from './scene';
 
 /**
@@ -230,15 +231,43 @@ function blend(a: Palette, b: Palette, t: number): Record<string, string | numbe
   return out;
 }
 
-/** The world's colours for this sun: night, then the twilight of the side the sun is on, then day. */
-export function paletteAt(sun: Sun): Record<string, string | number> {
+/** The two palettes this sun lies between, and how far along from the first to the second: night, then the twilight of the side the sun is on, then day. */
+function band(sun: Sun): [Palette, Palette, number] {
   const twilight = sun.rising ? DAWN : DUSK;
-  if (sun.alt >= TWILIGHT_ALT)
-    return blend(twilight, DAY, (sun.alt - TWILIGHT_ALT) / (DAY_ALT - TWILIGHT_ALT));
-  return blend(NIGHT, twilight, (sun.alt - NIGHT_ALT) / (TWILIGHT_ALT - NIGHT_ALT));
+  if (sun.alt >= TWILIGHT_ALT) return [twilight, DAY, (sun.alt - TWILIGHT_ALT) / (DAY_ALT - TWILIGHT_ALT)];
+  return [NIGHT, twilight, (sun.alt - NIGHT_ALT) / (TWILIGHT_ALT - NIGHT_ALT)];
+}
+
+/** The world's colours for this sun. */
+export function paletteAt(sun: Sun): Record<string, string | number> {
+  return blend(...band(sun));
 }
 
 /** A chosen light is its palette exactly. */
 export function paletteOf(time: Time): Record<string, string | number> {
   return blend(NAMED[time], NAMED[time], 0);
+}
+
+/** The two colours the canvas sky is drawn with, as RGB: the top, and the haze at the waterline. */
+export interface SkyColours {
+  sky: Rgb;
+  skylow: Rgb;
+}
+
+const skyOfPalette = (a: Palette, b: Palette, t: number): SkyColours => {
+  const u = Math.min(1, Math.max(0, t));
+  return {
+    sky: mixRgb(hexToRgb(a.sky), hexToRgb(b.sky), u),
+    skylow: mixRgb(hexToRgb(a.skylow), hexToRgb(b.skylow), u),
+  };
+};
+
+/** The sky's colours for this sun: the same bands and palettes as `paletteAt`, so the canvas and the tokens agree. */
+export function skyAt(sun: Sun): SkyColours {
+  return skyOfPalette(...band(sun));
+}
+
+/** And for a chosen light. */
+export function skyOf(time: Time): SkyColours {
+  return skyOfPalette(NAMED[time], NAMED[time], 0);
 }
