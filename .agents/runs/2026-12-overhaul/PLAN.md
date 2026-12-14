@@ -39,7 +39,7 @@ Closes the December 5, 2026 `HCSEC-2026-64` CI secret-scraping blast radius with
 
 ### 4. Hybrid CI/CD Software Factory (`ADR-038`)
 - **GitHub Actions:** Path-filtered `changes` job under single required `CI Gate`, cached Playwright WebKit/Chromium + OpenTofu + `pnpm` store, shared `apps/web/dist` artifact, and full `Release -> Infra -> Deploy (Time Travel bookmark, D1 migrate, ADR-035 release alias check, triggers deploy, auto-rollback) -> Conformance` orchestration.
-- **Cloudflare Workers Previews (dropped 2026-12-14, `ADR-038`):** the plan was isolated `[previews]` bindings behind a wildcard owner-only Access app. Worker Previews run through `wrangler preview`, which the repo no longer uses (`ADR-042`; `cf` has no preview command), and the owner reviews UI on the phone after merge.
+- **Cloudflare Workers Previews (dropped 2026-12-14, `ADR-038`):** the plan was isolated `[previews]` bindings behind a wildcard owner-only Access app. The owner reviews UI on the phone after merge. Tooling is not the blocker (`cf previews deploy` exists); building it needs a `previews` config, a preview D1 or demo data, an Access app and a credentialed CI or Workers Builds step (`ADR-038` correction).
 
 ### 5. WaterLine UX & GPU Performance Fixes (`docs/design/waterline-spec.md`)
 - **Full-Bleed iPhone Width:** Replace letterboxed `Math.min(w/W, h/H)` stage scaling with `computeViewport` full-screen edge-to-edge scaling, expanded aspect-preserving `svgBox` bleed, crisp 1:1 HTML columns, safe-area padding, and synced `<meta name="theme-color">`.
