@@ -67,6 +67,64 @@ test.describe('The sea', () => {
     });
   }
 
+  // The light is pinned, so these do not depend on the hour the suite runs at: the demo world otherwise follows the
+  // clock, and the night paper is the darker, harder one. Each accent's text must clear 4.5:1 on it.
+  const ACCENTS = [
+    'cobalt',
+    'violet',
+    'emerald',
+    'tangerine',
+    'chartreuse',
+    'sky',
+    'red',
+    'rose',
+    'teal',
+    'gold',
+    'plum',
+    'graphite',
+  ];
+  for (const light of ['day', 'night']) {
+    for (const view of ['wet note', 'logbook page']) {
+      test(`every accent reads on the ${light} paper: the ${view} passes contrast`, async ({ page }) => {
+        await page.addInitScript((l) => localStorage.setItem('career-os-world-light', l), light);
+        await page.goto('/');
+        await expect(page.locator('.w-place')).toHaveText('Surface');
+        if (view === 'wet note') {
+          await page.locator('.w-float-card').first().press('Enter');
+          await expect(page.locator('.w-note')).toBeVisible();
+        } else {
+          await page.getByRole('button', { name: /^Open your logbook/ }).press('Enter');
+          const book = page.getByRole('dialog', { name: 'Your logbook' });
+          await book.getByRole('button', { name: /Associate SRE/ }).click();
+          await expect(book.getByRole('link', { name: /^Open the posting/ })).toBeVisible();
+        }
+        // The paper's colours ease in over a couple of seconds; measure once they have settled.
+        await page.waitForTimeout(2600);
+        for (const id of ACCENTS) {
+          await page.evaluate((a) => document.querySelector('.app')?.setAttribute('data-accent', a), id);
+          expect(await axeViolations(page), `${id} on the ${light} paper`).toEqual([]);
+        }
+      });
+    }
+  }
+
+  for (const light of ['day', 'night']) {
+    test(`the Port's sheets keep their quiet text readable on the ${light} paper`, async ({ page }) => {
+      await page.addInitScript((l) => localStorage.setItem('career-os-world-light', l), light);
+      await toPort(page);
+      // The paper's colours ease in over a couple of seconds; measure once they have settled.
+      await page.waitForTimeout(2600);
+      for (const name of ['Sail loft', 'Writing desk', 'Tackle shed', 'Ice house']) {
+        await page.getByRole('button', { name: new RegExp(`^${name},`) }).press('Enter');
+        const sheet = page.getByRole('dialog', { name });
+        await expect(sheet).toBeVisible();
+        expect(await axeViolations(page), `${name} on the ${light} paper`).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+      }
+    });
+  }
+
   test('the arrow keys sail along the row and dive to the shallows', async ({ page }) => {
     await page.goto('/');
     const place = page.locator('.w-place');
