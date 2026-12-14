@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Draft, type JobFit, type Prep, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { outcomesFor } from '@/app/RowSheet';
-import { EMPTY_TRACKER, job, openApp } from './harness';
+import { EMPTY_TRACKER, job, openJobList } from './harness';
 
 // Placeholder data only: no real names, facts or postings.
 const DEFAULT_TEMPLATE: Template = {
@@ -40,7 +40,7 @@ async function openRow(title: string) {
 
 describe('row sheet', () => {
   it('opens from a row with the title, company, where line and posting text', async () => {
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({
           id: 'a',
@@ -59,7 +59,7 @@ describe('row sheet', () => {
 
   it('calls Pass a skip, and Undo restores the job', async () => {
     const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openJobList({ jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Pass' }));
     expect(await screen.findByText('Passed. It moves to Closed.')).toBeTruthy();
@@ -72,7 +72,7 @@ describe('row sheet', () => {
 
   it('calls Pursue a shortlist, and Undo restores the job', async () => {
     const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openJobList({ jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Pursue' }));
     expect(await screen.findByText('Pursuing. It joins the ones to send.')).toBeTruthy();
@@ -84,7 +84,7 @@ describe('row sheet', () => {
 
   it('marks a picked job sent with a follow-up, and Undo puts it back to shortlisted', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({
           id: 's',
@@ -112,7 +112,7 @@ describe('row sheet', () => {
 
   it('puts a passed job back, with no undo offered', async () => {
     const triage = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'skipped' });
-    await openApp('/search', {
+    await openJobList({
       jobs: list(job({ id: 'k', title: 'Old Role', triageStatus: 'skipped' })),
     });
     // The Closed fold is shut; its rows are still in the page, so the row is found by its text.
@@ -127,7 +127,7 @@ describe('row sheet', () => {
   it('removes a job from the list, shows only the confirmation, and Undo brings the sheet back', async () => {
     const remove = vi.spyOn(api, 'removeJob').mockResolvedValue({ removed: true });
     const unremove = vi.spyOn(api, 'unremoveJob').mockResolvedValue({ removed: false });
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openJobList({ jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
     expect(await screen.findByText('Removed from your list. Nothing is deleted.')).toBeTruthy();
@@ -140,7 +140,7 @@ describe('row sheet', () => {
   });
 
   it('offers no Remove for a job being tracked', async () => {
-    await openApp('/search', {
+    await openJobList({
       jobs: list(job({ id: 'a', title: 'Platform Engineer', triageStatus: 'shortlisted', stage: 'applied' })),
     });
     await openRow('Platform Engineer');
@@ -149,7 +149,7 @@ describe('row sheet', () => {
 
   it('shows a failed write in an alert and keeps the sheet open', async () => {
     vi.spyOn(api, 'triage').mockRejectedValue(new ApiError('The Worker refused that.', 500, 'INTERNAL'));
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
+    await openJobList({ jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
     await openRow('Platform Engineer');
     fireEvent.click(screen.getByRole('button', { name: 'Pursue' }));
     expect((await screen.findByRole('alert')).textContent).toBe('The Worker refused that.');
@@ -174,7 +174,7 @@ describe('row sheet', () => {
       },
       strip: [],
     };
-    await openApp('/search', {
+    await openJobList({
       // The Worker stores a filtered posting as a match of exactly 0.
       jobs: list(job({ id: 'a', title: 'Platform Engineer', location: 'Remote', matchScore: 0 })),
       fit: () => dropped,
@@ -204,7 +204,7 @@ describe('row sheet', () => {
       approvedAt: null,
       frozenAt: '2026-12-10T10:00:00Z',
     } as Draft;
-    await openApp('/search', {
+    await openJobList({
       templates: [DEFAULT_TEMPLATE],
       jobs: list(
         job({ id: 'p', title: 'Pursued Role', triageStatus: 'shortlisted' }),
@@ -255,7 +255,7 @@ describe('row sheet', () => {
   it('records a reply with a follow-up a week out, and Undo puts the stage and follow-up back', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
     const due = '2026-12-12T09:00:00.000Z';
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({
           id: 'ap',
@@ -284,7 +284,7 @@ describe('row sheet', () => {
 
   it('Closed ends the follow-ups', async () => {
     const update = vi.spyOn(api, 'updateApplication').mockResolvedValue(EMPTY_TRACKER);
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' }),
       ),
@@ -300,7 +300,7 @@ describe('row sheet', () => {
     vi.spyOn(api, 'updateApplication').mockRejectedValue(
       new ApiError('database unavailable', 503, 'UNAVAILABLE'),
     );
-    await openApp('/search', {
+    await openJobList({
       jobs: list(job({ id: 'ap', title: 'Applied Role', triageStatus: 'shortlisted', stage: 'applied' })),
     });
     await openRow('Applied Role');
@@ -310,7 +310,7 @@ describe('row sheet', () => {
   });
 
   it('a sent job past applied keeps its note, and one sent without a note offers no compose form', async () => {
-    await openApp('/search', {
+    await openJobList({
       templates: [DEFAULT_TEMPLATE],
       jobs: list(
         job({ id: 'iv', title: 'Interviewing Role', triageStatus: 'shortlisted', stage: 'interviewing' }),
@@ -339,15 +339,6 @@ describe('row sheet', () => {
     expect(screen.queryByText('Never sent.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Write the note' })).toBeNull();
   });
-
-  it('returns focus to the row when the sheet closes', async () => {
-    await openApp('/search', { jobs: list(job({ id: 'a', title: 'Platform Engineer' })) });
-    const heading = await openRow('Platform Engineer');
-    expect(heading).toBeTruthy();
-    const row = screen.getByRole('button', { name: /Platform Engineer/ });
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(document.activeElement).toBe(row));
-  });
 });
 
 describe('interview prep on the row sheet', () => {
@@ -370,7 +361,7 @@ describe('interview prep on the row sheet', () => {
 
   it('shows the prep for an interviewing job: facts to talk about and what to prepare', async () => {
     vi.spyOn(api, 'prep').mockResolvedValue(PREP);
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({
           id: 'i',
@@ -392,7 +383,7 @@ describe('interview prep on the row sheet', () => {
     vi.spyOn(api, 'prep').mockResolvedValue(PREP);
     const write = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: write } });
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({
           id: 'i',
@@ -414,7 +405,7 @@ describe('interview prep on the row sheet', () => {
 
   it('is absent before an interview is near, and once closed', async () => {
     const prep = vi.spyOn(api, 'prep').mockResolvedValue(PREP);
-    await openApp('/search', {
+    await openJobList({
       jobs: list(job({ id: 'a', title: 'Cloud Engineer', triageStatus: 'shortlisted', stage: 'applied' })),
     });
     await openRow('Cloud Engineer');
@@ -424,7 +415,7 @@ describe('interview prep on the row sheet', () => {
 
   it('says when the posting has no requirements', async () => {
     vi.spyOn(api, 'prep').mockResolvedValue({ ...PREP, items: [], counts: { talk: 0, near: 0, prepare: 0 } });
-    await openApp('/search', {
+    await openJobList({
       jobs: list(
         job({ id: 'i', title: 'Site Reliability Engineer', triageStatus: 'shortlisted', stage: 'recruiter' }),
       ),

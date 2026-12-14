@@ -28,7 +28,6 @@ import { AddJobSheet } from '../AddJob';
 import { ACCENTS } from '../accents';
 import { useShell } from '../context';
 import { RowSheet } from '../RowSheet';
-import { useShared } from '../Today';
 import { Defs, svgBox, useSvgIds } from './art';
 import { Boat } from './Boat';
 import { Chart } from './Chart';
@@ -111,6 +110,7 @@ import {
   waitingPlaces,
   weightsOf,
 } from './scene';
+import { useShared } from './shared';
 import { lightPath, moonPhase, SUN_FOR } from './skyMath';
 import { createSkyPainter, type SkyLook, type SkyPainter } from './skyPaint';
 import './world.css';
@@ -1033,10 +1033,6 @@ export default function World() {
           onAdd={() => {
             setChart(false);
             setAdding(true);
-          }}
-          onYou={() => {
-            setChart(false);
-            shell.openYou();
           }}
         />
         <StationLog id={station} onClose={() => setStation(null)} />

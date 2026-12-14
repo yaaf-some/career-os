@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import type { CSSProperties } from 'react';
 import { Sheet } from '../Sheet';
 import type { Light, Place } from './scene';
@@ -32,11 +31,10 @@ interface ChartProps {
   light: Light;
   onLight: (l: Light) => void;
   onAdd: () => void;
-  onYou: () => void;
 }
 
-/** Your chart: every place on one map, the light, and the plain screens for when you want a list. */
-export function Chart({ open, onClose, here, onGo, light, onLight, onAdd, onYou }: ChartProps) {
+/** Your chart: every place on one map, the light, and a way to add a job you found. */
+export function Chart({ open, onClose, here, onGo, light, onLight, onAdd }: ChartProps) {
   return (
     <Sheet open={open} onClose={onClose} title="Your chart" variant="logbook">
       <div className="w-map" role="group" aria-label="Places">
@@ -71,22 +69,9 @@ export function Chart({ open, onClose, here, onGo, light, onLight, onAdd, onYou 
         ))}
       </div>
 
-      <h3 className="w-log-h">As a list</h3>
       <div className="w-log-links">
-        <Link to="/today" className="btn wide">
-          Today's list
-        </Link>
-        <Link to="/search" className="btn wide">
-          Every job
-        </Link>
-        <Link to="/session" className="btn wide">
-          Work through today
-        </Link>
         <button type="button" className="btn wide" onClick={onAdd}>
           Add a job you found
-        </button>
-        <button type="button" className="btn wide" onClick={onYou}>
-          You
         </button>
       </div>
     </Sheet>

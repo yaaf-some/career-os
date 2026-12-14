@@ -120,169 +120,26 @@ dialog { padding: 0; }
   }
   .link:active { opacity: 0.6; }
 
-  /* Screens */
-  .screen { max-width: 34rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 1rem) var(--edge) calc(7.5rem + env(safe-area-inset-bottom)); }
-  .top { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; color: var(--soft); font-size: 0.9375rem; }
-  .big { font: 800 3.1rem/0.95 var(--font-display); letter-spacing: -0.045em; margin-top: 0.9rem; }
-  .big em { font-style: normal; color: var(--accent-text); }
-  .sub { color: var(--soft); margin-top: 0.6rem; }
-
-  /* The briefing: a few lines, each with a small accent square; they rise in on open. */
-  .news { margin-top: 1.5rem; display: grid; gap: 1.25rem; }
-  .news li {
-    display: grid; grid-template-columns: 0.75rem 1fr; column-gap: 0.75rem;
-    animation: rise 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 70ms + 80ms);
-  }
-  .news li > * { grid-column: 2; }
-  .news li::before { grid-column: 1; grid-row: 1 / span 2; content: ""; width: 0.75rem; height: 0.75rem; border-radius: 3px; background: var(--accent); margin-top: 0.4rem; }
-  .news .t { font-weight: 700; }
-  .news .s { font-size: 0.9375rem; color: var(--soft); }
-  .quiet { margin-top: 1.75rem; color: var(--soft); }
-
-  /* Today's ring: a segment per thing in the round, filled with the accent as each is cleared. */
-  .ring { position: relative; width: min(13rem, 56vw); aspect-ratio: 1; margin: 1.25rem auto 0; }
-  .ring svg { width: 100%; height: 100%; }
-  .ring circle { fill: none; stroke-width: 22; transition: stroke 320ms ease-out; }
-  .ring circle.off { stroke: var(--accent-tint); }
-  .ring circle.on { stroke: var(--accent); animation: fill-in 520ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 60ms + 120ms); }
-  .ring figcaption { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; }
-  .ring-n { font: 800 3.5rem/1 var(--font-display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
-  .ring-l { font-size: 0.9375rem; color: var(--soft); }
-  .ring[data-all-done] .ring-n { color: var(--accent-text); }
-
-  /* Your week: a quiet row on Today, and its recap in a sheet. Resets Monday; no streaks. */
-  .week-row {
-    display: grid; width: 100%; min-height: 3.25rem; margin-top: 1.75rem; padding: 0.6rem 0; text-align: left;
-    border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); cursor: pointer;
-  }
-  .week-row .t { font-weight: 700; }
-  .week-row .s { font-size: 0.9375rem; color: var(--soft); }
-  .week-row:active { background: var(--accent-tint); }
-  .week-totals { display: flex; gap: 1.5rem; margin-top: 1rem; color: var(--soft); }
-  .week-totals span { display: grid; }
-  .week-totals b { font: 800 3rem/1 var(--font-display); letter-spacing: -0.04em; color: var(--ink); }
-  .week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 1.5rem; }
-  .week-days li { display: grid; justify-items: center; gap: 0.35rem; }
-  .week-days .col {
-    width: 100%; height: 7rem; display: flex; flex-direction: column; justify-content: end; gap: 3px;
-    border-radius: 8px; background: var(--wash);
-  }
-  .week-days .col i { display: block; border-radius: 6px; }
-  .week-days .sent { flex: 0 0 calc(var(--h) * var(--s) * (7rem - 3px)); background: var(--accent); }
-  .week-days .dec { flex: 0 0 calc(var(--h) * (1 - var(--s)) * (7rem - 3px)); background: var(--accent-tint); box-shadow: inset 0 0 0 2px var(--accent-text); }
-  .week-days [data-future] .col { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-  .week-days .day { font-size: 0.875rem; font-weight: 700; color: var(--soft); }
-  .week-days [data-today] .day { color: var(--accent-text); }
-  .week h3 { margin-top: 1.75rem; font: 800 1.25rem/1.2 var(--font-display); }
-  .week-sent li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
-  .week-sent .what { display: grid; min-width: 0; overflow-wrap: anywhere; }
-  .week-sent .what span { color: var(--soft); font-size: 0.9375rem; }
-  .week-sent .when { color: var(--soft); white-space: nowrap; }
-  .week .quiet { margin-top: 1.25rem; }
   .act { margin-top: 1.5rem; }
-  a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-
-  /* The board: groups of one-line rows; a row tints and shrinks a little when pressed. */
-  .group { margin-top: 2rem; }
-  .group h2, .fold summary { display: flex; align-items: baseline; gap: 0.5ch; font: 800 1.375rem/1.2 var(--font-display); letter-spacing: -0.02em; }
-  .n { font: 700 0.9375rem/1 var(--font-body); color: var(--soft); letter-spacing: 0; }
-  .rows { margin-top: 0.5rem; }
-  .rows li { border-bottom: 1px solid var(--line); }
-  /* Rows past the first screenful skip layout and paint until scrolled near. */
-  .rows li:nth-child(n + 12) { content-visibility: auto; contain-intrinsic-size: auto 4.25rem; }
-  .row {
-    display: flex; align-items: center; gap: 0.75rem; min-height: 4.25rem; padding: 0.6rem 0.5rem; margin: 0 -0.5rem;
-    border-radius: 12px; text-decoration: none;
-    transition: transform 320ms var(--spring), background-color 160ms ease-out;
-  }
-  a.row:active { transform: scale(0.98); background: var(--accent-tint); transition-duration: 60ms; }
-  .r-main { flex: 1; min-width: 0; display: grid; }
-  .r-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .r-s { font-size: 0.9375rem; color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* The match and the status share one right-hand column, so their widths never add up beside the title. */
-  .r-side { flex-shrink: 0; display: grid; justify-items: end; gap: 0.15rem; text-align: right; }
-  .r-match { font-size: 1.125rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink); }
-  .r-match.muted { font-size: 0.8125rem; font-weight: 700; color: var(--soft); }
-  .r-tag { flex-shrink: 0; font-size: 0.875rem; font-weight: 700; color: var(--soft); white-space: nowrap; }
-  .group.lead .r-tag { color: var(--accent-text); }
-  .fold { margin-top: 2rem; }
-  .fold summary { list-style: none; min-height: 2.75rem; cursor: pointer; align-items: center; }
-  .fold summary::-webkit-details-marker { display: none; }
-  /* The marker sits right before the label: a triangle pointing on when closed, down when open. */
-  .fold summary::before {
-    content: ""; flex-shrink: 0; width: 0.6em; height: 0.6em; background: currentColor;
-    clip-path: polygon(20% 8%, 88% 50%, 20% 92%); transition: rotate 320ms var(--spring);
-  }
-  .fold[open] summary::before { rotate: 90deg; }
 
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .btn.start { justify-content: space-between; margin-top: 2rem; }
-  .start .est { font-weight: 700; font-size: 0.9375rem; opacity: 0.85; }
 
-  /* The session: one card at a time, the actions docked at the thumb. The bottom bar steps aside. */
-  &:has(.session) .nav { display: none; }
-  /* The sea fills the screen and has its own way around (the chart), so the bar steps aside there too. */
-  &:has(.world, .world-wait) .nav { display: none; }
   .world-wait { position: fixed; inset: 0; background: var(--w-wait); }
-  .session { max-width: 34rem; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top) + 0.75rem) var(--edge) calc(1rem + env(safe-area-inset-bottom)); }
-  .bar-top { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
-  .bar-top .link { flex-shrink: 0; }
-  .prog { flex: 1; display: flex; gap: 4px; }
-  .prog i { flex: 1; height: 0.375rem; border-radius: 3px; background: var(--wash); transition: background-color 240ms ease-out; }
-  .prog i.on { background: var(--accent); }
-  .prog i.now { background: var(--accent-tint); }
-  .card { flex: 1; display: flex; flex-direction: column; padding-top: 1.5rem; animation: slide 360ms var(--spring); }
-  .kind { font-weight: 800; color: var(--accent-text); font-size: 0.9375rem; }
-  .card h1 { font: 800 2.4rem/1 var(--font-display); letter-spacing: -0.035em; margin-top: 0.35rem; }
-  .card .co { color: var(--soft); margin-top: 0.35rem; font-weight: 700; }
   .where { color: var(--soft); font-size: 0.9375rem; }
-  /* The match, big at the top right of the decide card: the first number the eye lands on. */
-  .card { position: relative; }
-  .score { position: absolute; top: 1.5rem; right: 0; display: grid; justify-items: end; color: var(--soft); font-size: 0.875rem; font-weight: 700; }
-  .score b { font: 800 3.25rem/0.9 var(--font-display); letter-spacing: -0.04em; color: var(--accent-text); font-variant-numeric: tabular-nums; }
-  .card:has(> .score) :is(.kind, h1) { padding-right: 4.5rem; }
   .read { margin-top: 1rem; font-size: 0.9375rem; color: var(--soft); }
   .post { margin-top: 1rem; font-size: 0.9375rem; display: grid; gap: 0.6rem; overflow-wrap: anywhere; }
   .more summary { list-style: none; min-height: 2.75rem; display: flex; align-items: center; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .more summary::-webkit-details-marker { display: none; }
   .more[open] summary { display: none; }
   .more p + p { margin-top: 0.6rem; }
-  /* The posting with your facts marked: line style as well as colour tells covered, stretch and missing apart. */
-  .post mark { color: inherit; background: none; text-decoration-line: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; text-decoration-skip-ink: none; }
-  .post mark[data-s="covered"] { background: var(--accent-tint); text-decoration-color: var(--accent-text); border-radius: 3px; }
-  .post mark[data-s="stretch"] { text-decoration-style: dotted; text-decoration-color: var(--accent-text); }
-  .post mark[data-s="missing"] { text-decoration-style: dashed; text-decoration-color: var(--soft); }
-  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; color: var(--soft); font-size: 0.875rem; margin-bottom: 0.25rem; }
-  .legend .key { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .legend i { width: 1.1rem; height: 0.7rem; border-bottom: 3px solid var(--accent-text); }
-  .legend i[data-s="covered"] { background: var(--accent-tint); border-radius: 2px; }
-  .legend i[data-s="stretch"] { border-bottom-style: dotted; }
-  .legend i[data-s="missing"] { border-bottom: 3px dashed var(--soft); }
   .out { display: inline-flex; align-items: center; align-self: start; }
-  .spacer { flex: 1; min-height: 1.5rem; }
-  .dock { position: sticky; bottom: 0; background: var(--ground); padding-top: 0.75rem; }
   .acts { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.6rem; }
   .acts.two { grid-template-columns: 1fr 1.4fr; }
-  .undo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.9375rem; color: var(--soft); min-height: 2.75rem; }
   .err { color: var(--c-red-text); font-size: 0.9375rem; font-weight: 700; padding-bottom: 0.5rem; }
   .copy-msg { font-size: 0.9375rem; color: var(--soft); }
   .copy-msg:empty { display: none; }
   .export { margin-top: 0.6rem; display: grid; gap: 0.4rem; }
   .export .acts.two { grid-template-columns: 1fr 1fr; }
-  .note { background: var(--wash); border-radius: 12px; padding: 1rem; margin-top: 1rem; font-size: 0.9375rem; user-select: text; -webkit-user-select: text; }
-
-  /* Hold to mark sent: the fill charges across the button while it is held. */
-  .hold { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .hold::after { content: ""; position: absolute; inset: 0; background: var(--on-accent); opacity: 0.25; transform: scaleX(0); transform-origin: left; transition: transform 120ms ease-out; pointer-events: none; }
-  .hold.charging::after { transform: scaleX(1); transition: transform 700ms linear; }
-
-  /* The finish card: what this session did, as three tiles. */
-  .finish { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-  .finish .big { color: var(--ink); }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 1.5rem; }
-  .stats div { background: var(--accent); color: var(--on-accent); border-radius: 14px; padding: 1rem 0.75rem; animation: rise 480ms var(--spring) backwards; animation-delay: calc(var(--n, 0) * 90ms); }
-  .stats b { display: block; font: 800 2.4rem/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-  .stats span { font-size: 0.875rem; font-weight: 700; }
 
   /* Add a job */
   .sec-sub { color: var(--soft); margin-top: 0.5rem; }
@@ -298,16 +155,6 @@ dialog { padding: 0; }
   .field input[aria-invalid="true"] { border-color: var(--c-red-text); }
   .form .ok { color: var(--accent-text); font-weight: 700; }
   .form .ok:empty, .form .err:empty { display: none; }
-
-  /* Bottom bar: the highlight is one pill that slides to the place you tap. */
-  .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--ground); border-top: 1px solid var(--line); padding: 0.5rem var(--edge) calc(0.5rem + env(safe-area-inset-bottom)); }
-  .nav div { position: relative; max-width: 34rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
-  .nav div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc((100% - 1rem) / 3); border-radius: 12px; background: var(--accent-tint); transition: translate 420ms var(--spring); }
-  .nav div:has(a:nth-child(2)[aria-current="page"])::before { translate: calc(100% + 0.5rem) 0; }
-  .nav div:has(a:nth-child(3)[aria-current="page"])::before { translate: calc(200% + 1rem) 0; }
-  .nav a { position: relative; min-height: 3rem; display: grid; place-items: center; border-radius: 12px; font-weight: 800; text-decoration: none; color: var(--soft); transition: transform 320ms var(--spring), color 200ms ease-out; }
-  .nav a[aria-current="page"] { color: var(--ink); }
-  .nav a:active { transform: scale(0.94); transition-duration: 60ms; }
 
   /* Sheets */
   dialog.sheet {
@@ -334,18 +181,7 @@ dialog { padding: 0; }
   .sheet h2 { font: 800 2rem/1.05 var(--font-display); letter-spacing: -0.03em; }
   .sheet-kicker { margin-bottom: 0.375rem; font-size: 0.8125rem; font-weight: 700; color: var(--soft); text-transform: uppercase; letter-spacing: 0.06em; }
   .sec { margin-top: 1.75rem; }
-  .build-line { margin-top: 2rem; font-size: 0.75rem; color: var(--soft); font-variant-numeric: tabular-nums; }
   .sec h3 { font: 700 1.0625rem/1.2 var(--font-body); margin-bottom: 0.5rem; }
-
-  /* The accent picker: the chosen swatch rises onto a dark edge. */
-  .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; padding-top: 0.5rem; }
-  .swatch {
-    min-height: 4.5rem; border-radius: 14px; border: 3px solid transparent; cursor: pointer; display: flex; align-items: end;
-    padding: 0.5rem; font-size: 0.875rem; font-weight: 800; box-shadow: 0 0 0 var(--ink);
-    transition: transform 360ms var(--spring), box-shadow 360ms var(--spring);
-  }
-  .swatch[aria-pressed="true"] { border-color: var(--ink); transform: translateY(-5px); box-shadow: 0 4px 0 var(--ink); }
-  .swatch:active { transform: translateY(2px) scale(0.97); box-shadow: 0 0 0 var(--ink); transition-duration: 60ms; }
 }
 
 @supports (animation-timing-function: linear(0, 1)) {
@@ -364,43 +200,12 @@ dialog { padding: 0; }
 .app[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
 .app[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
 
-@keyframes rise {
-  from { transform: translateY(1rem); opacity: 0; }
-}
-@keyframes slide {
-  from { transform: translateX(2.5rem); opacity: 0; }
-}
-@keyframes flood {
-  from { clip-path: circle(0 at 50% 92%); }
-  to { clip-path: circle(150% at 50% 92%); }
-}
-@keyframes fill-in {
-  from { stroke: var(--accent-tint); }
-}
-@keyframes burst {
-  0% { opacity: 1; transform: rotate(var(--r)) translate(0); }
-  100% { opacity: 0; transform: rotate(var(--r)) translate(9rem) scale(0.4); }
-}
-
-/* "Sent." floods the screen with the accent, from where the thumb held the button. */
-.app .flood {
-  position: fixed; inset: 0; z-index: 20; display: grid; place-content: center start; padding: var(--edge);
-  background: var(--accent); color: var(--on-accent); animation: flood 360ms var(--spring);
-}
-.app .flood h2 { font: 800 5rem/0.9 var(--font-display); letter-spacing: -0.05em; }
-.app .flood p { font-size: 1.125rem; margin-top: 0.75rem; }
-.app .burst { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; border-radius: 2px; background: var(--on-accent); opacity: 0; animation: burst 700ms ease-out forwards; }
 
 /* Reduced motion: everything becomes an instant state change. */
 @media (prefers-reduced-motion: reduce) {
-  .app .news li, .app .card, .app .stats div, .app .flood, .app .ring circle { animation: none; }
-  .app .ring circle { transition: none; }
-  .app .burst { display: none; }
-  .app .hold.charging::after { transition: none; }
-  .app .prog i, .app .field input, .app .field textarea { transition: none; }
-  .app .btn, .app .swatch, .app .nav a, .app .nav div::before, .app .row, .app .fold summary::before { transition: none; }
-  .app a.row:active { transform: none; }
-  .app .btn:active, .app .swatch:active, .app .swatch[aria-pressed="true"] { transform: none; }
+  .app .field input, .app .field textarea { transition: none; }
+  .app .btn { transition: none; }
+  .app .btn:active { transform: none; }
   .app dialog.sheet, .app dialog.sheet::backdrop { transition-duration: 0s; }
 }
 
@@ -488,10 +293,8 @@ dialog { padding: 0; }
 }
 
 /* You: facts */
-.app .yf { margin-top: 2.25rem; }
 .app .yf-count { margin-top: 0.5rem; font-weight: 700; }
 .app .yf-note { color: var(--soft); font-size: 0.9375rem; margin-top: 0.4rem; }
-.app .yf .btn { margin-top: 0.75rem; }
 .app .yf-page { display: grid; gap: 0.5rem; }
 .app .yf-page > .btn { justify-self: start; }
 .app .yf-group { margin-top: 1.5rem; }
@@ -509,9 +312,7 @@ dialog { padding: 0; }
 .app .yf-form input:focus-visible { border-color: var(--accent); outline: 3px solid var(--accent-tint); outline-offset: 0; }
 .app .yf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-/* Board: row sheet */
-.app button.row { width: 100%; text-align: left; background: none; }
-.app button.row:active { transform: scale(0.98); background: var(--accent-tint); transition-duration: 60ms; }
+/* The job sheet */
 .app .sheet-co { color: var(--soft); font-size: 1.0625rem; margin-top: 0.4rem; }
 .app .sheet-acts { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
 .app .sheet-acts .btn { flex: 1 1 8rem; }
@@ -521,6 +322,10 @@ dialog { padding: 0; }
 .app .sheet-stand h3 { font: 700 1.0625rem/1.2 var(--font-body); }
 .app .sheet-stand .sheet-acts { margin-top: 0.75rem; }
 /* Remove from the list: quiet, last, away from the main actions. */
+.app .sheet .err { margin-top: 1rem; }
+.app .not-here { max-width: 30rem; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 4rem) var(--edge) 2rem; display: grid; gap: 0.75rem; justify-items: start; }
+.app .not-here h1 { font: 400 2.25rem/1.1 var(--font-display); }
+.app .not-here a { font-weight: 700; text-underline-offset: 3px; min-height: 2.75rem; display: inline-flex; align-items: center; }
 .app .sheet-remove { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .app .sheet-remove .where { margin-top: 0.5rem; }
 .app .sheet-done {
@@ -528,10 +333,6 @@ dialog { padding: 0; }
   margin-top: 1.25rem; font-size: 0.9375rem; font-weight: 700; color: var(--accent-text); border-radius: 8px;
 }
 .app .sheet-done:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-.app .sheet .err { margin-top: 1rem; }
-@media (prefers-reduced-motion: reduce) {
-  .app button.row:active { transform: none; }
-}
 
 /* The cover note on the send card (ADR-026). Static: no motion, so nothing to switch off. */
 .app .cover { margin-top: 1rem; display: grid; gap: 0.75rem; }
@@ -558,9 +359,7 @@ dialog { padding: 0; }
 .app .cv-section > .btn { justify-self: start; }
 
 /* You: the cover-note section and its page (templates and settings). Static, no motion. */
-.app .cs { margin-top: 2.25rem; }
 .app .cs-note { color: var(--soft); font-size: 0.9375rem; margin-top: 0.4rem; }
-.app .cs .btn { margin-top: 0.75rem; }
 .app .cs-page { display: grid; gap: 0.5rem; }
 .app .cs-page > .btn { justify-self: start; }
 .app .cs-group { margin-top: 1.5rem; }
@@ -598,5 +397,3 @@ dialog { padding: 0; }
 .app .add-ask .t { font-weight: 700; }
 .app .add-ask .s { color: var(--soft); margin-top: 0.25rem; }
 .app .add-ask .sheet-acts { margin-top: 1rem; }
-/* Today: the way in for a job found anywhere, under the briefing. */
-.app .add-found { margin-top: 1.5rem; }

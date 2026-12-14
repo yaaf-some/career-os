@@ -1,9 +1,10 @@
-/** Adding a job found anywhere, from Today or Search: paste, check the fields, add; a known or close job is reported. */
+/** Adding a job found anywhere, from the chart: paste, check the fields, add; a known or close job is reported. */
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '@/api/api';
+import { api, useJobs } from '@/api/api';
 import { ApiError } from '@/api/request';
-import { detail, openApp } from './harness';
+import { AddJobSheet } from '@/app/AddJob';
+import { detail, mount, openApp } from './harness';
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
@@ -12,10 +13,18 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-async function openForm(from: '/search' | '/today' = '/search') {
-  const app = await openApp(from);
-  fireEvent.click(
-    await screen.findByRole('button', { name: from === '/today' ? 'Add a job you found' : 'Add a job' }),
+/** Keeps the list of jobs on screen's behalf, so adding one can be seen to refresh it. */
+function JobsWatcher() {
+  useJobs();
+  return null;
+}
+
+async function openForm() {
+  const app = mount(
+    <>
+      <JobsWatcher />
+      <AddJobSheet open onClose={() => {}} />
+    </>,
   );
   await screen.findByRole('heading', { name: 'Add a job' });
   return app;
@@ -71,7 +80,7 @@ describe('add a job', () => {
     await waitFor(() => expect(jobs.mock.calls.length).toBeGreaterThan(1));
   });
 
-  it('from Today: a pasted LinkedIn posting fills the fields and is sent with its text', async () => {
+  it('a pasted LinkedIn posting fills the fields and is sent with its text', async () => {
     const add = vi.spyOn(api, 'addJob').mockResolvedValue({
       job: detail({ id: 'n2', title: 'Senior Solutions Engineer', company: 'Acme' }).job,
       duplicate: false,
@@ -79,7 +88,7 @@ describe('add a job', () => {
       foundOn: { provider: 'lever', company: 'Acme', url: 'https://jobs.lever.co/acme/x', text: true },
       reading: true,
     });
-    await openForm('/today');
+    await openForm();
     fill('Link or posting', 'https://www.linkedin.com/jobs/view/4123456789');
     expect(screen.getByText(/LinkedIn can’t be read by the app/)).toBeTruthy();
     const posting = `Senior Solutions Engineer\nAcme · Los Angeles, CA · 1 week ago\nAbout the job\n${'Run demos for enterprise buyers. '.repeat(8)}`;
@@ -119,7 +128,7 @@ describe('add a job', () => {
         duplicate: false,
         descriptionResult: null,
       });
-    await openForm('/today');
+    await openForm();
     fill('Role', 'Senior Solutions Engineer');
     fill('Company', 'Acme');
     submit();
@@ -135,7 +144,7 @@ describe('add a job', () => {
     });
   });
 
-  it('reports a job already in the search', async () => {
+  it('reports a job already on the list', async () => {
     vi.spyOn(api, 'addJob').mockResolvedValue({
       job: detail({ title: 'SRE', company: 'Mock Networks' }).job,
       duplicate: true,

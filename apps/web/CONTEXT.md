@@ -1,7 +1,7 @@
 # Web App (`apps/web/`)
 
 ## Job
-Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving WaterLine (`/`), Today (`/today`), Search (`/search`), and Session (`/session`).
+Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen: the WaterLine sea at `/`. There are no list screens, no bottom bar and no You sheet (`/today`, `/search`, `/session` show "Not here."; `/next` redirects to `/`).
 
 ## Read Scope
 - `docs/ui-contract.md` (tokens, type, depth, touch targets, a11y)

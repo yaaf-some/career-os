@@ -1,12 +1,17 @@
 /** The tailored CV beside the cover note, and its page in You (ADR-027). Placeholder data only. */
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, type Cv, type Fact, type FactList, type Template } from '@/api/api';
 import { ApiError } from '@/api/request';
 import { buildSections } from '@/app/CvSettings';
 import { CV_BASELINE_SECTIONS, CV_BASELINE_TEMPLATE, placeholderLeft } from '@/app/cvBaseline';
 import { CV_TEMPLATE_LINE } from '@/app/refusals';
-import { application, openApp } from './harness';
+import { TailoredCv } from '@/app/TailoredCv';
+import { StationLog } from '@/app/world/Logbooks';
+import { application, mount } from './harness';
+
+const openCv = (data: Parameters<typeof mount>[1] = {}) =>
+  mount(<TailoredCv jobId="s1" sent={false} />, data);
 
 beforeEach(() => {
   localStorage.clear();
@@ -73,7 +78,7 @@ const cvSection = () => screen.findByRole('region', { name: 'Tailored CV' });
 
 describe('the CV on the send step', () => {
   it('asks for a CV template when there is none, and offers nothing else', async () => {
-    await openApp('/session', { tracker: SEND });
+    await openCv({ tracker: SEND });
     const cv = await cvSection();
     expect(within(cv).getByText(CV_TEMPLATE_LINE)).toBeTruthy();
     expect(within(cv).queryByRole('button', { name: 'Write the CV' })).toBeNull();
@@ -81,7 +86,7 @@ describe('the CV on the send step', () => {
 
   it('writes the CV and shows each section with where every line comes from', async () => {
     const compose = vi.spyOn(api, 'composeCv').mockResolvedValue(CV);
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE] });
+    await openCv({ tracker: SEND, cvTemplates: [CV_TEMPLATE] });
     const cv = await cvSection();
     fireEvent.click(within(cv).getByRole('button', { name: 'Write the CV' }));
     await waitFor(() => expect(within(cv).getByText('Draft')).toBeTruthy());
@@ -98,7 +103,7 @@ describe('the CV on the send step', () => {
   });
 
   it('shows the CV as text, never as markup', async () => {
-    await openApp('/session', {
+    await openCv({
       tracker: SEND,
       cvTemplates: [CV_TEMPLATE],
       cv: { ...CV, text: 'Hi <img src=x onerror="alert(1)">' },
@@ -113,7 +118,7 @@ describe('the CV on the send step', () => {
       .spyOn(api, 'approveCv')
       .mockRejectedValueOnce(new ApiError('fact retired', 409, 'fact_retired'))
       .mockResolvedValueOnce({ ...CV, status: 'approved', approvedAt: '2026-12-10T10:00:00Z' });
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: CV });
+    await openCv({ tracker: SEND, cvTemplates: [CV_TEMPLATE], cv: CV });
     const cv = await cvSection();
     fireEvent.click(await within(cv).findByRole('button', { name: 'Approve CV' }));
     expect((await within(cv).findByRole('alert')).textContent).toBe(
@@ -135,14 +140,14 @@ describe('the CV on the send step', () => {
     ],
   ])('%s shows its plain line', async (code, words) => {
     vi.spyOn(api, 'composeCv').mockRejectedValueOnce(new ApiError('the worker says so', 422, code));
-    await openApp('/session', { tracker: SEND, cvTemplates: [CV_TEMPLATE] });
+    await openCv({ tracker: SEND, cvTemplates: [CV_TEMPLATE] });
     const cv = await cvSection();
     fireEvent.click(within(cv).getByRole('button', { name: 'Write the CV' }));
     expect((await within(cv).findByRole('alert')).textContent).toBe(words);
   });
 
   it('a frozen CV is shown as kept, with nothing to write or approve', async () => {
-    await openApp('/session', {
+    await openCv({
       tracker: SEND,
       cvTemplates: [CV_TEMPLATE],
       cv: { ...CV, status: 'frozen', approvedAt: 'x', frozenAt: 'y' },
@@ -151,26 +156,6 @@ describe('the CV on the send step', () => {
     expect(await within(cv).findByText('Sent, kept as it was sent')).toBeTruthy();
     expect(within(cv).queryByRole('button', { name: /Write the CV/ })).toBeNull();
     expect(within(cv).queryByRole('button', { name: 'Approve CV' })).toBeNull();
-  });
-
-  it('a refusal at Mark sent that names the CV is said in the CV’s words, and the step stays', async () => {
-    const update = vi.spyOn(api, 'updateApplication').mockRejectedValueOnce(
-      new ApiError('a cited fact was retired', 409, 'fact_retired', {
-        code: 'fact_retired',
-        document: 'cv',
-      }),
-    );
-    await openApp('/session', {
-      tracker: SEND,
-      cvTemplates: [CV_TEMPLATE],
-      cv: { ...CV, status: 'approved', approvedAt: 'x' },
-    });
-    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Hold to mark sent' }));
-    await waitFor(() => expect(update).toHaveBeenCalledTimes(1), { timeout: 2000 });
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'A fact in the CV was retired. Write the CV again.',
-    );
-    expect(screen.getByRole('button', { name: 'Hold to mark sent' })).toBeTruthy();
   });
 });
 
@@ -195,13 +180,12 @@ const FACTS: FactList = {
   untagged: 3,
 };
 
-const openCvPage = async (data: Parameters<typeof openApp>[1] = {}) => {
-  await openApp('/today', { facts: FACTS, ...data });
-  fireEvent.click(await screen.findByRole('button', { name: 'You' }));
-  await screen.findByRole('dialog', { name: 'You' });
-  fireEvent.click(screen.getByRole('button', { name: 'Edit tailored CV' }));
-  await screen.findByRole('dialog', { name: 'Tailored CV' });
+const openCvPage = async (data: Parameters<typeof mount>[1] = {}) => {
+  const spies = mount(<StationLog id="cv" onClose={() => {}} />, { facts: FACTS, ...data });
+  await screen.findByRole('dialog');
   await screen.findByRole('button', { name: 'Save sections' });
+  await waitFor(() => expect(spies.facts).toHaveBeenCalled());
+  await act(async () => {});
 };
 
 describe('the CV page in You', () => {

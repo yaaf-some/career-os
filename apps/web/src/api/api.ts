@@ -6,14 +6,12 @@ import {
   DEMO_JOBS,
   DEMO_POLICY,
   DEMO_SOURCES,
-  DEMO_TODAY,
   DEMO_TRACKER,
   DEMO_TRIAGE,
   DEMO_USAGE,
   demoFit,
   demoJob,
   demoPrep,
-  demoWeek,
 } from './demo';
 import { ApiError, request } from './request';
 import { json, rpc } from './rpc';
@@ -175,13 +173,6 @@ export type PlaceAnswer = InferResponseType<typeof rpc.place.$get>;
 
 /** The extraction's cost over the last 7 days. */
 export type ExtractionCost = Usage['costs']['extraction'];
-
-/**
- * `GET /api/week?since=`: what was decided and sent since the start of the owner's week. Read from
- * the Worker's own route (`rpc.ts`), so the demo data below must match it to compile. `sent` is
- * newest first; title and company are the posting's text: shown as text only.
- */
-export type Week = InferResponseType<typeof rpc.week.$get>;
 
 /** A fact's kind, as the Worker stores it. `wip` is shown as "In progress". */
 export type FactKind = 'production' | 'project' | 'lab' | 'wip';
@@ -367,7 +358,6 @@ export function parseHints(valueJson: string | undefined): string[] {
 }
 
 export const api = {
-  today: (): Promise<Today> => (demo() ? Promise.resolve(DEMO_TODAY) : json(rpc.today.$get())),
   version: (): Promise<{ commit: string; environment: string }> =>
     demo()
       ? Promise.resolve({ commit: 'demo', environment: 'demo' })
@@ -445,8 +435,6 @@ export const api = {
   usage: (): Promise<Usage> => (demo() ? Promise.resolve(DEMO_USAGE) : json(rpc.usage.$get())),
   /** The coarse place Cloudflare sees the request from, for the world's sun; null in a demo build. */
   place: (): Promise<PlaceAnswer> => (demo() ? Promise.resolve({ place: null }) : json(rpc.place.$get())),
-  week: (since: string): Promise<Week> =>
-    demo() ? Promise.resolve(demoWeek(since)) : json(rpc.week.$get({ query: { since } })),
   setSourceEnabled: (id: string, enabled: boolean): Promise<Source> =>
     demo()
       ? Promise.resolve({
@@ -576,7 +564,6 @@ export const api = {
       : request<Cv>(`/api/jobs/${encodeURIComponent(jobId)}/cv/approve`, { method: 'POST', body: '{}' }),
 };
 
-export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api.today() });
 export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: () => api.sources() });
 export const usePolicy = () => useQuery({ queryKey: ['policy'], queryFn: () => api.policy() });
 export const useUsage = () => useQuery({ queryKey: ['usage'], queryFn: () => api.usage() });
@@ -602,8 +589,5 @@ export const useJob = (id: string | null) =>
 export const useFit = (id: string | null) =>
   useQuery({ queryKey: ['fit', id], queryFn: () => api.fit(id as string), enabled: id !== null });
 
-export const useWeek = (since: string) =>
-  useQuery({ queryKey: ['week', since], queryFn: () => api.week(since) });
-
-/** Every write changes what Today, the tracker, the board and the week show; refetch them after one. */
-export const WRITE_KEYS = [['today'], ['tracker'], ['jobs'], ['week']] as const;
+/** Every write changes what the tracker and the board show; refetch them after one. */
+export const WRITE_KEYS = [['tracker'], ['jobs']] as const;

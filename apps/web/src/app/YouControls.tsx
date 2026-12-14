@@ -25,18 +25,6 @@ import {
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
 
-/** The controls in the You sheet: scan, extraction, the job boards and today's usage. */
-export function YouControls() {
-  return (
-    <>
-      <ScanNow />
-      <Extraction />
-      <Boards />
-      <UsageToday />
-    </>
-  );
-}
-
 /** "Scan now": queues the board scans. Off, with a plain line, while no provider is switched on. */
 export function ScanNow() {
   const client = useQueryClient();

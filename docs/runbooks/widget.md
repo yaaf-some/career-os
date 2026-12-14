@@ -42,7 +42,7 @@ Keychain.set("careeros.clientSecret", "<client secret from the token file>");
 Tapping the widget opens the web app at your host.
 
 ### 4. Check it
-Open the script in the app and tap play. You should see the same counts as the Today screen of the web app.
+Open the script in the app and tap play. You should see counts that match `GET /api/today` (the web app no longer has a Today screen).
 
 ## Verify
 - The widget shows **N openings waiting** and **N follow-ups due**, with the time it was updated. Compare with the web app.
