@@ -441,7 +441,8 @@ test.describe('The sea with motion allowed', () => {
       await page.waitForTimeout(25);
     }
 
-    await expect(place).toHaveText('Out at sea');
+    // The camera clamps each frame's time step, so a slow CI frame rate stretches the glide: allow it time to land.
+    await expect(place).toHaveText('Out at sea', { timeout: 20_000 });
     expect(midSeen || Date.now() - started < 2600).toBe(true);
     expect(maxMist).toBeLessThanOrEqual(0.26);
   });
