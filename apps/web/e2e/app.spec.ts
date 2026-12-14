@@ -308,6 +308,40 @@ test.describe('The sea', () => {
       await expect(page.locator('.w-ghost')).toHaveCount(0);
     });
 
+    test('the swell bands still cover the screen at the end of their drift, at the Surface and the Horizon', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await expect(page.locator('.w-place')).toHaveText('Surface');
+      // The drift never runs under the suite's default reduced motion, so run it here and jump each band to
+      // the last hundredth of its loop, where it has slid furthest from where it was drawn.
+      const edges = () =>
+        page.evaluate(() => {
+          const bands = Array.from(document.querySelectorAll<HTMLElement>('.w-sea-band'));
+          return bands.map((band) => {
+            const drift = band.getAnimations().find((a) => (a as CSSAnimation).animationName === 'w-sea-drift');
+            const timing = drift?.effect?.getComputedTiming();
+            if (drift && typeof timing?.duration === 'number') drift.currentTime = 0.99 * timing.duration;
+            const r = band.getBoundingClientRect();
+            return { drifting: !!drift, left: r.left, right: r.right, vw: window.innerWidth };
+          });
+        });
+      for (const place of ['Surface', 'Horizon']) {
+        if (place === 'Horizon') {
+          await page.keyboard.press('ArrowRight');
+          await page.keyboard.press('ArrowRight');
+          await expect(page.locator('.w-place')).toHaveText('Horizon');
+        }
+        const bands = await edges();
+        expect(bands).toHaveLength(2);
+        for (const b of bands) {
+          expect(b.drifting).toBe(true);
+          expect(b.left).toBeLessThanOrEqual(0);
+          expect(b.right).toBeGreaterThanOrEqual(b.vw);
+        }
+      }
+    });
+
     test('a ghost finger shows the push and pull on the first wet note only', async ({ page }) => {
       await page.goto('/');
       await expect(page.locator('.w-place')).toHaveText('Surface');
