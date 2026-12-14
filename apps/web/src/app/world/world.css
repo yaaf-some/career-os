@@ -171,6 +171,8 @@
 }
 @keyframes w-fadein { from { opacity: 0; } }
 @keyframes w-mist { 0% { translate: 0 0; opacity: 0; } 15%, 85% { opacity: 0.5; } 100% { translate: 520px 0; opacity: 0; } }
+@keyframes w-flicker { from { opacity: 0.8; } to { opacity: 1; } }
+@keyframes w-name { 0% { opacity: 0; translate: 0 4px; } 15%, 75% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
 
 .app .world {
   .w-ring { transform-box: fill-box; transform-origin: center; }
@@ -216,21 +218,6 @@
 
   button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-
-  /* Signs on the Port's buildings: each opens the setting it names. */
-  .w-sign {
-    position: absolute; min-height: 60px; display: grid; gap: 1px; align-content: start; text-align: left;
-    padding: 6px 9px 7px; border: 0; border-radius: 4px; background: var(--w-board); color: var(--w-signtext);
-    box-shadow: 0 4px 0 color-mix(in oklch, var(--w-ink) 45%, transparent);
-    transition: translate 60ms ease-out, box-shadow 60ms ease-out;
-  }
-  .w-sign::before, .w-sign::after { content: ""; position: absolute; top: -12px; width: 1px; height: 12px; background: var(--w-ink); }
-  .w-sign::before { left: 22px; } .w-sign::after { right: 22px; }
-  .w-sign:active { translate: 0 3px; box-shadow: 0 1px 0 color-mix(in oklch, var(--w-ink) 45%, transparent); }
-  .w-sign-name { font: 800 12px/1.2 var(--font-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--w-signsoft); }
-  .w-sign-holds { font: 600 12.5px/1.25 var(--font-body); }
-  .w-sign-status { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1.3; color: var(--w-signstatus); }
-  .w-sign-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 
   /* Floats on your line. --x and --y are the slot, so a fate lands on the boat at any viewport size. */
   .w-float {
@@ -324,6 +311,20 @@
     display: grid; grid-template-columns: 16px 1fr; column-gap: 10px; width: 100%; min-height: 44px; padding: 6px 0; margin: 0; border: 0; background: none;
     text-align: left; color: inherit; font: inherit; cursor: pointer; align-content: center;
   }
+  /* The Port: a lit window, the name written on touch, and a building's touch area. */
+  .w-bld { pointer-events: all; cursor: pointer; }
+  .w-lit { pointer-events: none; animation: w-flicker 3.6s ease-in-out infinite alternate; }
+  .w-lit .f-lamp { opacity: 0.85; }
+  .w-bname {
+    font: 600 15px var(--w-hand); fill: var(--w-text); paint-order: stroke; stroke: var(--w-paper); stroke-width: 4px; stroke-linejoin: round;
+    pointer-events: none; animation: w-name 1.4s ease-out both;
+  }
+  /* A station's page: the logbook's paper, with the setting inside it. It has no handle and no Close button. */
+  .w-station { max-height: 82vh; overflow-y: auto; overscroll-behavior: contain; user-select: text; -webkit-user-select: text; touch-action: pan-y; }
+  .w-station-head { touch-action: none; margin: -6px -6px 8px; padding: 6px; cursor: grab; }
+  .w-station-kicker { margin: 0; font: 600 14px/1.2 var(--w-hand); color: var(--w-textsoft); }
+  .w-station .w-page-title { margin: 2px 0 10px; }
+  .w-station .err { margin-top: 1rem; }
   .w-page-markbox { grid-row: 1 / 3; align-self: center; display: grid; place-items: center; width: 16px; height: 16px; }
   .w-page-glyph { display: inline-block; vertical-align: -3px; overflow: visible; }
   .w-page-glyph .g-line { fill: none; stroke: var(--w-ink); stroke-width: 1.5; }
@@ -532,7 +533,7 @@
   .sheet-kicker { color: var(--w-textsoft); }
   h2 { font: 700 1.5rem/1.15 var(--font-display); letter-spacing: -0.02em; }
 }
-.app dialog.sheet.logbook {
+.app :is(dialog.sheet.logbook, .w-station) {
   .w-log-sub { color: var(--w-textsoft); margin-top: 0.5rem; line-height: 1.4; }
   .w-log-h { font: 700 1.0625rem/1.2 var(--font-body); margin-top: 1.25rem; }
   .w-log-score { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
@@ -581,10 +582,9 @@
   .app .world .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
   /* The mist's pages only exist as a drift (they start off the left edge); at rest each lies soft in the mist, in view, not stuck half out of the picture. */
   .app .world .w-leaf { translate: var(--rest, 120px) 0; opacity: 0.5; }
-  .app .world :is(.w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure, .w-fish svg) { animation: none; }
+  .app .world :is(.w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure, .w-fish svg, .w-lit, .w-bname) { animation: none; }
   .app .world :is(.w-note, .w-page) { transition: none; }
   .app .world .w-drip, .app .world .w-cast { display: none; }
-  .app .world :is(.w-sign, .w-corner) { transition: none; }
-  .app .world .w-sign:active { translate: none; }
+  .app .world .w-corner { transition: none; }
   .app .world :is(.w-sent, .w-nudge-go, .w-edge-btn, .w-weight, .w-sunk):active { scale: none; }
 }
