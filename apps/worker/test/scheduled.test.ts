@@ -138,7 +138,53 @@ describe('the scheduled export', () => {
     expect(mocks.runDiscoveryTick).toHaveBeenCalledTimes(1);
     expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
     const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
-    expect(logged).toEqual([JSON.stringify({ event: 'scheduled_task_failed', task: 'extraction' })]);
+    expect(logged[0]).toBe(JSON.stringify({ event: 'scheduled_task_failed', task: 'extraction' }));
+    expect(logged.join('\n')).not.toContain('echoed');
+    expect(JSON.parse(logged[1] ?? 'null')).toMatchObject({ event: 'extraction_tick', extraction: null });
+  });
+
+  it('logs one summary line per frequent tick, with counts and stop reasons only', async () => {
+    mocks.runExtraction.mockResolvedValue({
+      processed: 2,
+      signalRows: 9,
+      aiCalls: 0,
+      requirementsKept: 0,
+      droppedMalformed: 0,
+      droppedUnsupported: 0,
+      failed: 0,
+      guarded: 0,
+      prefiltered: 1,
+      stoppedFor: 'allowance_used_up',
+      // Anything else a summary might carry stays out of the log.
+      title: 'Platform Engineer at Example',
+    });
+    mocks.runScoring.mockResolvedValue({ scored: 3, dropped: 1, stoppedFor: null });
+    await fire(FREQUENT_CRON);
+    const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(logged).toEqual([
+      JSON.stringify({
+        event: 'extraction_tick',
+        extraction: {
+          processed: 2,
+          aiCalls: 0,
+          requirementsKept: 0,
+          failed: 0,
+          guarded: 0,
+          prefiltered: 1,
+          stoppedFor: 'allowance_used_up',
+        },
+        scoring: { scored: 3, dropped: 1, stoppedFor: null },
+      }),
+    ]);
+  });
+
+  it('a failing scoring step is logged by name and the summary still goes out', async () => {
+    mocks.runScoring.mockRejectedValue(new Error('d1 echoed a title'));
+    const { settled } = await fire(FREQUENT_CRON);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(logged[0]).toBe(JSON.stringify({ event: 'scheduled_task_failed', task: 'scoring' }));
+    expect(JSON.parse(logged[1] ?? 'null')).toMatchObject({ event: 'extraction_tick', scoring: null });
   });
 
   it('the two cron strings in cloudflare.config.ts are the ones the code checks', async () => {

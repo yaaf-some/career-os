@@ -176,3 +176,5 @@ Standard `Request`/`Response`, Hono, plain SQLite SQL, and OpenTelemetry-friendl
 ## Observability
 
 Workers observability (logs + traces) is on. Logs are structured JSON with an `event` field (`access_denied`, `readyz_failed`, …) and never contain tokens, emails beyond the allowed owner, or posting text.
+
+Each frequent Cron tick that runs extraction writes one `extraction_tick` line: extraction's `processed`, `aiCalls`, `requirementsKept`, `failed`, `guarded`, `prefiltered` and `stoppedFor`, and scoring's `scored`, `dropped` and `stoppedFor` (a step that threw is `null`, and `scheduled_task_failed` names it). To see whether extraction is moving, filter Workers Logs on `event = extraction_tick`: a run of ticks with `aiCalls: 0` and the same `stoppedFor` (`allowance_used_up`, `backoff`, `model_unavailable`, `budget`) says why the queue is stalled. `background_paused` means the free-plan meter held the whole tick.
