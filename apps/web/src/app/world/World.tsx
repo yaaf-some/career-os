@@ -51,6 +51,7 @@ import {
   rubber,
 } from './camera';
 import { rgba } from './colour';
+import { usePlaceCrossfade } from './crossfade';
 import { Deep } from './Deep';
 import { GhostFinger } from './Ghost';
 import { Horizon } from './Horizon';
@@ -223,6 +224,7 @@ export default function World() {
   const reduce = useReducedMotion();
   const reduceRef = useRef(reduce);
   reduceRef.current = reduce;
+  const { phase: xfadePhase, transition: xfade } = usePlaceCrossfade(reduce);
   const fit = useFit();
 
   // Nothing re-renders mid-glide: work that would (the minute clock, the hint timing out) waits here
@@ -554,7 +556,13 @@ export default function World() {
     applyFrame(cam.get(), fit);
   }, [fit, cam, applyFrame]);
 
-  const go = useCallback((p: Place) => void cam.go(p), [cam]);
+  const go = useCallback(
+    (p: Place) => {
+      if (reduceRef.current && p !== hereRef.current) xfade(() => void cam.go(p));
+      else void cam.go(p);
+    },
+    [cam, xfade],
+  );
 
   // A ghost finger traces the swipe once, ever, on every device (the Worker keeps the flag). Using the
   // world yourself, by a drag or a key, ends it early and counts as having seen it.
@@ -811,6 +819,7 @@ export default function World() {
         ref={root}
         className="world"
         data-time={time}
+        data-xfade={xfadePhase}
         style={palette as CSSProperties}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

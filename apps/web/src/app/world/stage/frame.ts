@@ -37,11 +37,15 @@ export const LAYERS = [
 
 export type LayerName = (typeof LAYERS)[number]['name'];
 
-/** Points the live light hangs on, in frame pixels. */
+/** Points the live light and boat interactions hang on, in frame pixels. */
 export const SPOTS = {
   /** The boat rocks about where its keel meets the water. */
   pivot: { x: 790, y: 1050 },
   lantern: { x: 778, y: 958 },
+  /** The boat's cabin/stern where the logbook lives. */
+  cabin: { x: 760, y: 1018 },
+  /** The tip of the fishing rod over the bow, where a cast sets off from. */
+  rodTip: { x: 945, y: 952 },
   /** The lantern's reflection, lost when the frame was split into layers, is drawn live here. */
   reflection: { x: 778, y: 1112 },
   lighthouse: { x: 1129, y: 656 },
@@ -73,6 +77,13 @@ export function view(width: number, height: number): Rect {
   const x = Math.min(Math.max(FOCUS.x - w / 2, mx), FRAME.w - w - mx);
   const y = Math.min(Math.max(FOCUS.y - h / 2, my), FRAME.h - h - my);
   return { x, y, w, h };
+}
+
+/** Maps a point in frame pixels onto CSS pixels inside a `width` by `height` stage. */
+export function frameToScreen(fx: number, fy: number, width: number, height: number) {
+  const v = view(width, height);
+  const scale = width > 0 ? width / v.w : 1;
+  return { x: (fx - v.x) * scale, y: (fy - v.y) * scale, scale };
 }
 
 /**

@@ -1,7 +1,7 @@
 # Web App (`apps/web/`)
 
 ## Job
-Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: since W2 the Boat, drawn live with three.js behind a poster (`src/app/world/Stage.tsx`, ADR-044). There are no list screens, no bottom bar and no You sheet (`/today`, `/search`, `/session` show "Not here."; `/next` redirects to `/`).
+Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: since W2/W3 the Boat, drawn live with three.js behind a poster (`src/app/world/Stage.tsx`, ADR-044, #448), with fishing floats, the wet-note catch, the unified logbook job page (no separate sheet), the chart with four warm lamp colours (`amber` default), living cues, and the Reduce Motion opacity crossfade. There are no list screens, no bottom bar and no You sheet (`/today`, `/search`, `/session` show "Not here."; `/next` redirects to `/`).
 
 ## Read Scope
 - `docs/ui-contract.md` (tokens, type, depth, touch targets, a11y)

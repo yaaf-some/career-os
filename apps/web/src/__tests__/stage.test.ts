@@ -3,7 +3,17 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bob, FRAME, LAYERS, posterBox, SWAY, sway, view } from '@/app/world/stage/frame';
+import {
+  bob,
+  FRAME,
+  frameToScreen,
+  LAYERS,
+  posterBox,
+  SPOTS,
+  SWAY,
+  sway,
+  view,
+} from '@/app/world/stage/frame';
 
 /** Phones, tablets and desktops, portrait and landscape, in CSS pixels. */
 const SCREENS = [
@@ -45,14 +55,22 @@ describe('view', () => {
   });
 });
 
-describe('posterBox', () => {
-  it.each(SCREENS)('covers the whole %ix%i screen', (w, h) => {
+describe('posterBox and frameToScreen', () => {
+  it.each(SCREENS)('covers the whole %ix%i screen and keeps cabin/rodTip visible', (w, h) => {
     const b = posterBox(w, h);
     expect(b.x).toBeLessThanOrEqual(0);
     expect(b.y).toBeLessThanOrEqual(0);
     expect(b.x + b.w).toBeGreaterThanOrEqual(w - 1e-6);
     expect(b.y + b.h).toBeGreaterThanOrEqual(h - 1e-6);
     expect(b.w / b.h).toBeCloseTo(FRAME.w / FRAME.h, 6);
+
+    for (const spot of [SPOTS.cabin, SPOTS.rodTip]) {
+      const p = frameToScreen(spot.x, spot.y, w, h);
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(w);
+      expect(p.y).toBeGreaterThan(0);
+      expect(p.y).toBeLessThan(h);
+    }
   });
 });
 

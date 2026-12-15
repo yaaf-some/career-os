@@ -2,8 +2,9 @@ import type { Page } from '@playwright/test';
 import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures';
 
 /**
- * Since W2 the world is one place, the Boat, drawn live with three.js behind a poster (ADR-044,
- * docs/design/redesign-plan.md). These tests replace the ones written against the SVG world.
+ * Since W2/W3 the world starts at the Boat, drawn live with three.js behind a poster (ADR-044,
+ * #448), with fishing floats, the wet note catch, the unified logbook job page (no separate sheet),
+ * the chart with four warm lamp colours, living cues, and a pure-opacity Reduce Motion crossfade.
  */
 
 /** Whether this browser can give the scene a GPU context at all (headless runs may not). */
@@ -42,16 +43,21 @@ async function fps(page: Page) {
 }
 
 test.describe('The Boat', () => {
-  test('opens on the Boat, fills the screen and passes axe', async ({ page }) => {
+  test('opens on the Boat with floats, living cues, hidden place list and passes axe', async ({ page }) => {
     await page.goto('/');
     await settle(page);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Boat');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.locator('.w-place')).toHaveText('Boat');
     const places = page.getByRole('navigation', { name: 'Places' });
-    await expect(places.getByRole('button')).toHaveCount(1);
-    await expect(places.getByRole('button', { name: 'The Boat, you are here' })).toHaveAttribute(
+    await expect(places.getByRole('button', { name: /Boat, you are here/ })).toHaveAttribute(
       'aria-current',
       'location',
     );
+    await expect(places.getByRole('button', { name: /Open water, .*follow-up/ })).toBeVisible();
+    await expect(places.getByRole('button', { name: /Below, .*just under your line/ })).toBeVisible();
+    await expect(page.locator('.w-cue[data-dir="right"]')).toHaveAttribute('data-kind', 'gull');
+    await expect(page.locator('.w-cue[data-dir="down"]')).toHaveAttribute('data-kind', 'lantern');
+
     const size = page.viewportSize();
     const box = await page.locator('.wl-stage').boundingBox();
     expect(box?.x).toBe(0);
@@ -107,7 +113,7 @@ test.describe('The Boat', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not here.');
       await page.getByRole('link', { name: 'Back to the sea' }).click();
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Boat');
+      await expect(page.locator('.w-place')).toHaveText('Boat');
     }
     await expect(page.locator('a[href="/today"], a[href="/search"], a[href="/session"]')).toHaveCount(0);
   });
@@ -115,12 +121,100 @@ test.describe('The Boat', () => {
   test('the old preview address opens the Boat', async ({ page }) => {
     await page.goto('/next');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Boat');
+    await expect(page.locator('.w-place')).toHaveText('Boat');
   });
 
-  test('with Reduce Motion the scene draws one still frame', async ({ page, browserName }) => {
+  test('fishing floats carry no scores and cast into the wet note, which turns straight into the logbook job page', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await settle(page);
+
+    const floatBtn = page.getByRole('button', { name: /Platform Engineer/ });
+    await expect(floatBtn).toBeVisible();
+    await expect(floatBtn).not.toContainText(/\b91\b/);
+    await floatBtn.click();
+
+    const noteDialog = page.getByRole('dialog');
+    await expect(noteDialog.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
+    await expect(noteDialog.getByText('a strong match')).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+
+    // The folded corner opens the unified job page in the logbook — never a separate sheet.
+    await noteDialog.getByRole('button', { name: 'Read the posting' }).click();
+    const logbook = page.getByRole('dialog', { name: 'Your logbook' });
+    await expect(logbook).toBeVisible();
+    await expect(page.locator('dialog.sheet')).toHaveCount(0);
+    await expect(logbook.getByText(/Example Cloud is hiring/)).toBeVisible();
+    await expect(logbook.getByText(/3 of 5/)).toBeVisible();
+    await expect(logbook.getByRole('button', { name: 'Keep it in the logbook' })).toBeVisible();
+    await expect(logbook.getByRole('button', { name: 'Remove from list' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+
+    await page.keyboard.press('Escape');
+    await expect(logbook).toBeHidden();
+  });
+
+  test('the cabin opens the logbook index, turns to a job, its letter and CV, and passes axe', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await settle(page);
+
+    await page.getByRole('button', { name: /Open your logbook/ }).click();
+    const logbook = page.getByRole('dialog', { name: 'Your logbook' });
+    await expect(logbook.getByRole('heading', { name: 'Your logbook' })).toBeVisible();
+    await expect(logbook.getByText('Associate SRE')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+
+    await logbook.getByRole('button', { name: /Associate SRE/ }).click();
+    await expect(logbook.getByRole('heading', { name: 'Associate SRE' })).toBeVisible();
+    await expect(logbook.getByRole('heading', { name: 'Where it stands' })).toBeVisible();
+    await expect(logbook.getByRole('heading', { name: 'Interview prep' })).toBeVisible();
+    await logbook.getByRole('button', { name: 'Write the letter' }).click();
+    await expect(logbook.getByRole('heading', { name: 'The letter' })).toBeVisible();
+    await expect(logbook.getByText('The cover note needs a template.')).toBeVisible();
+    await expect(logbook.getByText('The tailored CV needs a CV template.')).toBeVisible();
+    await expect(logbook.getByRole('button', { name: 'Fold and seal it' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+  });
+
+  test('the chart stays aboard with four warm lamp colours (amber default) and passes axe in each', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await settle(page);
+
+    await expect(page.locator('.app')).toHaveAttribute('data-accent', 'amber');
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    const chart = page.getByRole('dialog', { name: 'Your chart' });
+    await expect(chart.getByRole('button', { name: 'Amber' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(chart.getByRole('button', { name: 'Add a job you found' })).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+
+    for (const [id, label] of [
+      ['tallow', 'Tallow'],
+      ['hearth', 'Hearth'],
+      ['copper', 'Copper'],
+      ['amber', 'Amber'],
+    ] as const) {
+      await chart.getByRole('button', { name: label }).click();
+      await expect(page.locator('.app')).toHaveAttribute('data-accent', id);
+      expect(await axeViolations(page)).toEqual([]);
+    }
+  });
+
+  test('with Reduce Motion the scene draws one still frame and crossfades cleanly', async ({
+    page,
+    browserName,
+  }) => {
     await page.goto('/?stats');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-xfade', 'idle');
     if (!(await settle(page))) return;
     // No loop runs, so no frame rate is ever reported.
     await page.waitForTimeout(1500);

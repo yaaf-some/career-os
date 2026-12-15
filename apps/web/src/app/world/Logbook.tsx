@@ -10,15 +10,20 @@ import {
   useCvTemplates,
   useDraft,
   useFit,
+  useJob,
   useTemplates,
   WRITE_KEYS,
 } from '@/api/api';
-import { host, safeLink } from '../board';
+import { host, safeLink, showsPrep } from '../board';
+import { ExportButtons } from '../ExportButtons';
+import { InterviewPrep } from '../InterviewPrep';
+import { actionsFor, OUTCOME_WORDS, outcomesFor, paragraphsOf } from '../jobActions';
 import { followUpFrom, nudgeText } from '../queue';
 import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../refusals';
+import { FitBlock } from '../Strip';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
-import { fitWords, logbookOf, MARK_WORD, type Mark, markOf, noteFacts } from './scene';
+import { fitWords, LINE, logbookOf, MARK_WORD, type Mark, markOf, noteFacts } from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
 export type LogbookPage = { at: 'index' } | { at: 'job' | 'letter'; jobId: string };
@@ -55,9 +60,9 @@ export function MarkGlyph({ mark }: { mark: Mark }) {
 
 /**
  * The logbook: one inked page that turns. The index lists what you kept and sent with a mark for
- * where each stands; a job's page holds the role, the fit in words, the facts that cover it, the
- * posting link and the letter. It is a modal dialog, so the world cannot move under it; a tap on the
- * water around it, Escape, or a pull down on the index closes it.
+ * where each stands; a job's page holds the posting, fit strip, stage, CV & letter, interview prep
+ * and remove (#448 — no separate sheet). It is a modal dialog, so the world cannot move under it;
+ * a tap on the water around it, Escape, or a pull down on the index closes it.
  */
 export function Logbook({
   open,
@@ -68,7 +73,7 @@ export function Logbook({
   onSealed,
 }: {
   open: boolean;
-  /** A job id to open on its own page (a bottle that is due), or null for the index. */
+  /** A job id to open on its own page (a wet note or a due bottle), or null for the index. */
   at: string | null;
   entries: readonly Application[];
   jobs: readonly Job[];
@@ -76,7 +81,14 @@ export function Logbook({
   onSealed: () => void;
 }) {
   return open ? (
-    <LogbookDialog at={at} entries={entries} jobs={jobs} onClose={onClose} onSealed={onSealed} />
+    <LogbookDialog
+      key={at ?? 'index'}
+      at={at}
+      entries={entries}
+      jobs={jobs}
+      onClose={onClose}
+      onSealed={onSealed}
+    />
   ) : null;
 }
 
@@ -153,6 +165,7 @@ function LogbookDialog({
       <div
         ref={page}
         className="w-page"
+        data-turn={view.at}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -171,6 +184,7 @@ function LogbookDialog({
         )}
         {view.at === 'job' && (
           <JobPage
+            key={view.jobId}
             job={job}
             app={app}
             onBack={at ? onClose : () => setView({ at: 'index' })}
@@ -245,7 +259,16 @@ function IndexPage({
   );
 }
 
-/** A job's page: who and what, how well it fits in words, the facts that cover it, the link, and the letter. */
+interface Done {
+  message: string;
+  undo: (() => Promise<unknown>) | null;
+}
+
+/**
+ * One job's logbook page (#448): the posting, fit strip, stage, letter & CV link, interview prep,
+ * and remove all live here; there is no separate sheet. Works for both kept/sent jobs and
+ * unkept postings opened from a wet note's folded corner.
+ */
 function JobPage({
   job,
   app,
@@ -259,8 +282,20 @@ function JobPage({
   backWord: string;
   onLetter: () => void;
 }) {
+  const client = useQueryClient();
+  const detail = useJob(job?.id ?? null);
   const fit = useFit(job?.id ?? null);
-  if (!job || !app) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [removed, setRemoved] = useState(false);
+  const doneLine = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (done) doneLine.current?.focus({ preventScroll: true });
+  }, [done]);
+
+  if (!job) {
     return (
       <>
         <h2 className="w-page-title" tabIndex={-1}>
@@ -273,10 +308,57 @@ function JobPage({
       </>
     );
   }
-  const mark = markOf(app);
+
+  const effectiveJob: Job = {
+    ...job,
+    stage: app?.stage ?? job.stage,
+    nextFollowUpAt: app?.nextFollowUpAt ?? job.nextFollowUpAt,
+    triageStatus: app && job.triageStatus === 'pending_triage' ? 'shortlisted' : job.triageStatus,
+  };
+  const mark = app ? markOf(app) : null;
   const facts = noteFacts(fit.data);
-  const href = safeLink(job.url);
+  const href = safeLink(detail.data?.job.url ?? job.url);
   const sent = mark !== null && mark !== 'kept';
+  const paragraphsList = paragraphsOf(detail.data?.job.description);
+  const actions = actionsFor(effectiveJob);
+  const outcomes = outcomesFor(effectiveJob);
+  const canRemove = effectiveJob.stage === null && !effectiveJob.archivedAt;
+  const canWrite = app !== null || effectiveJob.triageStatus === 'shortlisted' || effectiveJob.stage !== null;
+
+  const refresh = () =>
+    Promise.all(WRITE_KEYS.map((queryKey) => client.invalidateQueries({ queryKey: [...queryKey] })));
+
+  async function act(write: () => Promise<unknown>, next: Done, onOk?: () => void) {
+    setBusy(true);
+    setError(null);
+    try {
+      await write();
+      setDone(next);
+      onOk?.();
+      await refresh();
+    } catch (e) {
+      setError(refusalLine(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function undo() {
+    if (!done?.undo) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await done.undo();
+      setDone(null);
+      setRemoved(false);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? `Could not undo: ${e.message}` : 'Could not undo.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <button type="button" className="w-page-back" onClick={onBack}>
@@ -287,6 +369,7 @@ function JobPage({
       </h2>
       <p className="w-note-org">
         {job.company}
+        {job.location && !mark ? ` · ${job.location}` : ''}
         {mark && (
           <span className="w-page-stage">
             {' '}
@@ -294,25 +377,200 @@ function JobPage({
           </span>
         )}
       </p>
-      <p className="w-note-fit">{fitWords(job.matchScore)}</p>
-      {facts.length > 0 && (
-        <ul className="w-note-facts">
-          {facts.map((f) => (
-            <li key={f.skill}>{f.skill}</li>
-          ))}
-        </ul>
+
+      {removed ? (
+        done && (
+          <p className="w-page-done" role="status" tabIndex={-1} ref={doneLine}>
+            <span>{done.message}</span>
+            {done.undo && (
+              <button type="button" className="w-page-undo" disabled={busy} onClick={() => void undo()}>
+                Undo
+              </button>
+            )}
+          </p>
+        )
+      ) : (
+        <>
+          {(job.matchScore ?? 0) >= LINE && <p className="w-note-fit">{fitWords(job.matchScore)}</p>}
+          {facts.length > 0 && (
+            <ul className="w-note-facts">
+              {facts.map((f) => (
+                <li key={f.skill}>{f.skill}</li>
+              ))}
+            </ul>
+          )}
+
+          {fit.data && <FitBlock fit={fit.data} jobId={job.id} />}
+
+          {detail.isPending && (
+            <p className="w-page-sub" role="status">
+              Loading the posting.
+            </p>
+          )}
+          {detail.isError && (
+            <p className="w-note-err" role="alert">
+              Could not load the posting: {detail.error.message}
+            </p>
+          )}
+          {detail.data && paragraphsList.length === 0 && (
+            <p className="w-page-sub">No posting text is saved for this one. Open the posting to read it.</p>
+          )}
+          {paragraphsList.length > 0 && (
+            <div className="post">
+              {paragraphsList.slice(0, 2).map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+              {paragraphsList.length > 2 && (
+                <details className="more">
+                  <summary>Read the whole posting</summary>
+                  {paragraphsList.slice(2).map((p, i) => (
+                    <p key={i}>{p}</p>
+                  ))}
+                </details>
+              )}
+            </div>
+          )}
+
+          {href && (
+            <p className="w-page-link">
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                Open the posting{host(job.url) ? ` at ${host(job.url)}` : ''}
+              </a>
+            </p>
+          )}
+
+          {(actions.includes('pursue') || actions.includes('pass') || actions.includes('back')) && (
+            <div className="w-page-acts">
+              {actions.includes('pursue') && (
+                <button
+                  type="button"
+                  className="w-page-act seal"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => api.triage(job.id, 'shortlist'), {
+                      message: 'Kept in the logbook.',
+                      undo: () => api.triage(job.id, 'restore'),
+                    })
+                  }
+                >
+                  Keep it in the logbook
+                </button>
+              )}
+              {actions.includes('pass') && (
+                <button
+                  type="button"
+                  className="w-page-act"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => api.triage(job.id, 'skip'), {
+                      message: 'Let go. It rests on the Seabed.',
+                      undo: () => api.triage(job.id, 'restore'),
+                    })
+                  }
+                >
+                  Let it go
+                </button>
+              )}
+              {actions.includes('back') && (
+                <button
+                  type="button"
+                  className="w-page-act"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => api.triage(job.id, 'restore'), {
+                      message: 'Put back. It waits on your line.',
+                      undo: null,
+                    })
+                  }
+                >
+                  Put back
+                </button>
+              )}
+            </div>
+          )}
+
+          {sent && mark === 'sent' && app && <Nudge app={app} />}
+
+          {outcomes.length > 0 && (
+            <section className="w-page-sec" aria-labelledby="w-page-stand">
+              <h3 id="w-page-stand" className="w-page-h">
+                Where it stands
+              </h3>
+              <div className="w-page-acts">
+                {outcomes.map((to) => (
+                  <button
+                    key={to}
+                    type="button"
+                    className={to === 'closed' ? 'w-page-act' : 'w-page-act seal'}
+                    disabled={busy}
+                    onClick={() => {
+                      const before = {
+                        stage: effectiveJob.stage ?? 'applied',
+                        nextFollowUpAt: effectiveJob.nextFollowUpAt,
+                      };
+                      const nextFollowUpAt = to === 'closed' ? null : followUpFrom();
+                      void act(() => api.updateApplication({ jobId: job.id, stage: to, nextFollowUpAt }), {
+                        message: OUTCOME_WORDS[to].done,
+                        undo: () => api.updateApplication({ jobId: job.id, ...before }),
+                      });
+                    }}
+                  >
+                    {OUTCOME_WORDS[to].button}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {canWrite && (
+            <button type="button" className="w-page-act" onClick={onLetter}>
+              {sent ? 'Read the letter as sent' : 'Write the letter'}
+            </button>
+          )}
+
+          {showsPrep(effectiveJob) && <InterviewPrep jobId={job.id} />}
+
+          {canRemove && !done && (
+            <div className="w-page-remove">
+              <button
+                type="button"
+                className="w-page-act"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    () => api.removeJob(job.id),
+                    {
+                      message: 'Removed from your list. Nothing is deleted.',
+                      undo: () => api.unremoveJob(job.id),
+                    },
+                    () => setRemoved(true),
+                  )
+                }
+              >
+                Remove from list
+              </button>
+              <p className="w-page-sub">For a posting that no longer exists. You can undo it.</p>
+            </div>
+          )}
+
+          {done && (
+            <p className="w-page-done" role="status" tabIndex={-1} ref={doneLine}>
+              <span>{done.message}</span>
+              {done.undo && (
+                <button type="button" className="w-page-undo" disabled={busy} onClick={() => void undo()}>
+                  Undo
+                </button>
+              )}
+            </p>
+          )}
+        </>
       )}
-      {href && (
-        <p className="w-page-link">
-          <a href={href} target="_blank" rel="noopener noreferrer">
-            Open the posting{host(job.url) ? ` at ${host(job.url)}` : ''}
-          </a>
+
+      {error && (
+        <p className="w-note-err" role="alert">
+          {error}
         </p>
       )}
-      {sent && mark === 'sent' && <Nudge app={app} />}
-      <button type="button" className="w-page-act" onClick={onLetter}>
-        {sent ? 'Read the letter as sent' : 'Write the letter'}
-      </button>
     </>
   );
 }
@@ -396,8 +654,8 @@ function Nudge({ app }: { app: Application }) {
 /**
  * The letter: the cover note and the tailored CV, read as one page. Every word is yours, a fact copied
  * word for word, or the template's (ADR-026), so the one thing to rewrite in place is your own two
- * paragraphs; the Worker writes the letter again from them and checks it. Sealing approves what is
- * written and marks the job sent.
+ * paragraphs; the Worker writes the letter again from them and checks it. Copy and PDF/Word export
+ * live here alongside sealing, which approves what is written and marks the job sent.
  */
 function LetterPage({
   job,
@@ -417,6 +675,7 @@ function LetterPage({
   const cv = useCv(job.id);
   const [words, setWords] = useState<OwnWords>(() => loadWords(job.id));
   const [busy, setBusy] = useState(false);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sealed, setSealed] = useState(false);
   const alreadySent = app !== null && markOf(app) !== 'kept';
@@ -435,6 +694,7 @@ function LetterPage({
   async function write() {
     setBusy(true);
     setError(null);
+    setCopyMessage(null);
     try {
       const fresh = await api.composeDraft(job.id, words);
       saveWords(job.id, words);
@@ -450,6 +710,7 @@ function LetterPage({
   async function writeCv() {
     setBusy(true);
     setError(null);
+    setCopyMessage(null);
     try {
       client.setQueryData<Cv | null>(['cv', job.id], await api.composeCv(job.id));
     } catch (e) {
@@ -457,6 +718,47 @@ function LetterPage({
       void client.invalidateQueries({ queryKey: ['cv', job.id] });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function approveLetter() {
+    setBusy(true);
+    setError(null);
+    setCopyMessage(null);
+    try {
+      client.setQueryData<Draft | null>(['draft', job.id], await api.approveDraft(job.id));
+      setCopyMessage('Letter approved');
+    } catch (e) {
+      setError(refusalLine(e));
+      void client.invalidateQueries({ queryKey: ['draft', job.id] });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function approveCv() {
+    setBusy(true);
+    setError(null);
+    setCopyMessage(null);
+    try {
+      client.setQueryData<Cv | null>(['cv', job.id], await api.approveCv(job.id));
+      setCopyMessage('CV approved');
+    } catch (e) {
+      setError(cvRefusalLine(e));
+      void client.invalidateQueries({ queryKey: ['cv', job.id] });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setError(null);
+      setCopyMessage(`${label} copied`);
+    } catch {
+      setCopyMessage(null);
+      setError('Copy failed. Select the text above and copy it yourself.');
     }
   }
 
@@ -499,6 +801,10 @@ function LetterPage({
         {job.title} · {job.company}
       </p>
 
+      <p className="w-page-sub" role="status" aria-live="polite">
+        {copyMessage ?? ''}
+      </p>
+
       {error && (
         <p className="w-note-err" role="alert">
           {error}
@@ -525,6 +831,26 @@ function LetterPage({
               {note.bullets.length === 1 ? 'One line is' : `${note.bullets.length} lines are`} your own facts,
               word for word.
             </p>
+          )}
+          {note && (
+            <div className="w-page-acts">
+              <button type="button" className="w-page-act" onClick={() => void copy(note.text, 'Letter')}>
+                Copy letter
+              </button>
+              {!alreadySent && note.status === 'draft' && (
+                <button
+                  type="button"
+                  className="w-page-act"
+                  disabled={busy}
+                  onClick={() => void approveLetter()}
+                >
+                  Approve letter
+                </button>
+              )}
+            </div>
+          )}
+          {note && note.status !== 'draft' && (
+            <ExportButtons jobId={job.id} kind="Cover note" text={note.text} />
           )}
         </section>
       )}
@@ -571,6 +897,19 @@ function LetterPage({
               {alreadySent ? 'No CV was kept for this application.' : 'Not written yet.'}
             </p>
           )}
+          {cvNow && (
+            <div className="w-page-acts">
+              <button type="button" className="w-page-act" onClick={() => void copy(cvNow.text, 'CV')}>
+                Copy CV
+              </button>
+              {!alreadySent && cvNow.status === 'draft' && (
+                <button type="button" className="w-page-act" disabled={busy} onClick={() => void approveCv()}>
+                  Approve CV
+                </button>
+              )}
+            </div>
+          )}
+          {cvNow && cvNow.status !== 'draft' && <ExportButtons jobId={job.id} kind="CV" text={cvNow.text} />}
           {!alreadySent && (
             <button type="button" className="w-page-act" disabled={busy} onClick={() => void writeCv()}>
               {cvNow ? 'Write the CV again' : 'Write the CV'}
