@@ -1,4 +1,11 @@
-import type { Fact, FactKind, PartResult, PostingFacts, ScoringConfig } from './types';
+import {
+  type Fact,
+  type FactKind,
+  OUTSIDE_VOCABULARY,
+  type PartResult,
+  type PostingFacts,
+  type ScoringConfig,
+} from './types';
 
 /**
  * All arithmetic is on integers. A part is `weight * 100` hundredths times a
@@ -13,6 +20,12 @@ function share(weight: number, num: number, den: number): number {
 
 /** Support strength in percent: verified production work counts more than a lab. */
 export const STRENGTH: Record<FactKind, number> = { production: 100, project: 80, lab: 70, wip: 40 };
+
+/** Missing information earns half, never full marks (grill round 11). */
+const UNKNOWN_PCT = 50;
+
+/** The level part loses this much per year asked beyond the owner's, and for a strict degree the owner lacks. */
+const STRETCH_STEP = 25;
 
 /** A fact may back a score only when its status and allowed uses say so. */
 function usable(f: Fact): boolean {
@@ -77,54 +90,66 @@ export function stackPart(
   let num = 0;
   let den = 0;
   let matched = 0;
+  let outside = 0;
   const gaps: string[] = [];
   for (const r of reqs) {
+    den += r.weight * 100;
+    // A requirement the vocabulary cannot name is unknown: half credit, so it still weighs and one
+    // known tag alone can no longer earn the whole part. It is not a gap: no tag says it is missing.
+    if (r.key.startsWith(OUTSIDE_VOCABULARY)) {
+      num += r.weight * UNKNOWN_PCT;
+      outside += 1;
+      continue;
+    }
     const s = bestStrength(r.key, bank);
     num += r.weight * s;
-    den += r.weight * 100;
     if (s > 0) matched += 1;
     else gaps.push(r.key);
   }
   gaps.sort();
+  const known = reqs.length - outside;
   return {
     part: {
       name: 'stack',
       weight: c.weights.stack,
       hundredths: share(c.weights.stack, num, den),
-      reason: `matched ${matched} of ${reqs.length} requirements${gaps.length ? `; gaps: ${gaps.join(', ')}` : ''}`,
+      reason: `matched ${matched} of ${known} known requirements${outside ? `; ${outside} outside the vocabulary at half credit` : ''}${gaps.length ? `; gaps: ${gaps.join(', ')}` : ''}`,
     },
     gaps,
-    flags: [],
+    flags: outside ? ['requirements_outside_vocabulary'] : [],
   };
 }
 
-export function levelPart(p: PostingFacts, c: ScoringConfig): PartResult {
-  // 100% when the ask is within the owner's years; 25 points lost per extra year.
+export function levelPart(p: PostingFacts, c: ScoringConfig): { part: PartResult; flags: string[] } {
   const years = p.years.min;
-  const over = years === null ? 0 : Math.max(0, years - c.ownerYears);
-  const pct = Math.max(0, 100 - 25 * over);
+  const flags: string[] = [];
+  let pct: number;
+  let why: string;
+  if (years === null) {
+    pct = UNKNOWN_PCT;
+    why = 'years not stated: half credit';
+  } else {
+    // 100% when the ask is within the owner's years; a step lost per extra year.
+    pct = 100 - STRETCH_STEP * Math.max(0, years - c.ownerYears);
+    why = `${years} years asked, ${c.ownerYears} held`;
+    // Above the owner's maximum is a stretch, never a drop (grill round 12).
+    if (years > c.maxRequiredYears) flags.push('years_stretch');
+  }
+  // A strict degree the owner does not hold is a stretch, not a drop. "Or equivalent" is met upstream.
+  if (p.degreeRequired === true && !c.degreeHeld) {
+    pct -= STRETCH_STEP;
+    why += '; a strict degree requirement';
+    flags.push('degree_stretch');
+  }
+  pct = Math.max(0, pct);
   return {
-    name: 'level',
-    weight: c.weights.level,
-    hundredths: share(c.weights.level, pct, 100),
-    reason:
-      years === null
-        ? 'years not stated; full credit'
-        : `${years} years asked, ${c.ownerYears} held: ${pct}% reachable`,
-  };
-}
-
-export function culturePart(p: PostingFacts, c: ScoringConfig): PartResult {
-  const kinds = new Set(p.signals.map((s) => s.kind));
-  const up = c.cultureUp.filter((k) => kinds.has(k)).length;
-  const down = c.cultureDown.filter((k) => kinds.has(k)).length;
-  // Start at 50%; +15 per positive kind, -20 per negative kind; clamp 0..100.
-  const pct = Math.min(100, Math.max(0, 50 + 15 * up - 20 * down));
-  return {
-    name: 'culture',
-    weight: c.weights.culture,
-    hundredths: share(c.weights.culture, pct, 100),
-    reason: `${up} positive and ${down} negative signal kinds: ${pct}%`,
+    part: {
+      name: 'level',
+      weight: c.weights.level,
+      hundredths: share(c.weights.level, pct, 100),
+      reason: `${why}: ${pct}% reachable`,
+    },
+    flags,
   };
 }
 

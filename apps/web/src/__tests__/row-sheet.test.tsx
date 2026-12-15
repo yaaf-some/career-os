@@ -181,7 +181,7 @@ describe('row sheet', () => {
     });
     await openRow('Platform Engineer');
     expect(await screen.findByText('Filtered out')).toBeTruthy();
-    expect(screen.getByText('it is outside your commute.')).toBeTruthy();
+    expect(screen.getByText('it is not where you can work from.')).toBeTruthy();
     expect(screen.getByText('Remote')).toBeTruthy();
     expect(screen.queryByText(/match 0/)).toBeNull();
   });

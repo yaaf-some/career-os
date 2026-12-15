@@ -3,8 +3,8 @@
  *
  * Pure: no database, no clock. A field the stored rows cannot answer stays null
  * ("the posting does not say"), and the engine treats null as unknown, never as a
- * reason to drop. Commute, a hard years requirement and a hard degree requirement
- * are not guessed: extraction does not find them yet.
+ * reason to drop. Clearance, degree, years and pay come from the reader's checked quotes
+ * (extract/facts.ts); where the posting is comes from the owner's home (lib/visibility.ts).
  */
 import { z } from 'zod';
 import {
@@ -15,10 +15,19 @@ import {
   payBaseMin,
   yearsStated,
 } from '../extract/facts';
-import type { HomeLocation } from '../lib/visibility';
-import { titleHasTerm } from './gates';
+import { TECHNICAL_TITLE_TERMS } from '../extract/order';
+import { type HomeLocation, locationVerdict } from '../lib/visibility';
+import { titleHasTerm, titleNames } from './gates';
 import { type Coverage, coverageOf } from './parts';
-import type { Fact, PostingFacts, RemotePolicy, Requirement, RoleFamily, ScoringConfig } from './types';
+import {
+  type Fact,
+  OUTSIDE_VOCABULARY,
+  type PostingFacts,
+  type RemotePolicy,
+  type Requirement,
+  type RoleFamily,
+  type ScoringConfig,
+} from './types';
 import { tagsFor } from './vocab';
 
 /** The owner's config as stored in config_versions.body: the engine's config plus targeting. */
@@ -30,6 +39,7 @@ export interface ProfileConfig extends ScoringConfig {
 }
 
 const words = z.array(z.string().min(1).max(80)).max(200);
+const weight = z.number().int().min(0);
 const homeLocationSchema = z.object({
   base: z.string().min(1).max(120),
   area: words,
@@ -41,27 +51,51 @@ const homeLocationSchema = z.object({
     })
     .optional(),
 });
-export const profileConfigSchema = z.object({
-  version: z.string().min(1).max(80),
-  weights: z
-    .object({
-      stack: z.number().int().min(0),
-      level: z.number().int().min(0),
-      culture: z.number().int().min(0),
-      logistics: z.number().int().min(0),
-    })
-    .refine((w) => w.stack + w.level + w.culture + w.logistics === 100, 'weights must sum to 100'),
-  maxRequiredYears: z.number().int().min(0).max(40),
-  ownerYears: z.number().int().min(0).max(60),
-  baseFloor: z.number().int().min(0),
-  seniorTitleTerms: words,
-  dropOnRequiredDegree: z.boolean(),
-  dropOnClearance: z.boolean(),
-  cultureUp: words,
-  cultureDown: words,
-  excludedTitleTerms: words,
-  location: homeLocationSchema.optional(),
-});
+/**
+ * A stored config body. Configs written before engine 5 still parse: their culture weight moves to
+ * the stack part (the culture part is gone, grill round 11), and their `dropOnClearance`,
+ * `dropOnRequiredDegree`, `cultureUp` and `cultureDown` are read and dropped. A copy that says
+ * nothing about a clearance or a degree holds none; one that names no work terms gets the defaults.
+ */
+export const profileConfigSchema = z
+  .object({
+    version: z.string().min(1).max(80),
+    weights: z
+      .object({ stack: weight, level: weight, logistics: weight, culture: weight.optional() })
+      .refine((w) => w.stack + w.level + w.logistics + (w.culture ?? 0) === 100, 'weights must sum to 100'),
+    maxRequiredYears: z.number().int().min(0).max(40),
+    ownerYears: z.number().int().min(0).max(60),
+    baseFloor: z.number().int().min(0),
+    seniorTitleTerms: words,
+    workTitleTerms: words.optional(),
+    clearanceHeld: z.boolean().optional(),
+    degreeHeld: z.boolean().optional(),
+    excludedTitleTerms: words,
+    location: homeLocationSchema.optional(),
+    dropOnRequiredDegree: z.boolean().optional(),
+    dropOnClearance: z.boolean().optional(),
+    cultureUp: words.optional(),
+    cultureDown: words.optional(),
+  })
+  .transform(
+    (c): ProfileConfig => ({
+      version: c.version,
+      weights: {
+        stack: c.weights.stack + (c.weights.culture ?? 0),
+        level: c.weights.level,
+        logistics: c.weights.logistics,
+      },
+      maxRequiredYears: c.maxRequiredYears,
+      ownerYears: c.ownerYears,
+      baseFloor: c.baseFloor,
+      seniorTitleTerms: c.seniorTitleTerms,
+      workTitleTerms: c.workTitleTerms ?? [...TECHNICAL_TITLE_TERMS],
+      clearanceHeld: c.clearanceHeld ?? false,
+      degreeHeld: c.degreeHeld ?? false,
+      excludedTitleTerms: c.excludedTitleTerms,
+      ...(c.location ? { location: c.location } : {}),
+    }),
+  );
 
 /**
  * Words that put a posting above the owner's level (II and below are in; III and above are out).
@@ -110,6 +144,7 @@ export function parseProfileConfig(body: string): ProfileConfig | null {
 
 export interface JobInput {
   title: string;
+  location: string | null;
   roleFamily: string | null;
   workplaceType: string | null;
   salaryMin: number | null;
@@ -165,12 +200,16 @@ function travelPercent(signals: readonly SignalInput[]): number | null {
 }
 
 /**
- * The gates a title alone can fire, checked before any model reads the posting: the owner's
- * excluded fields (`dealbreakers`, which come first in GATE_ORDER) and seniority (`level_title`).
- * The scoring run applies the same tests, so a posting skipped here is dropped there with the
- * same reason.
+ * The gates a title alone can fire, checked before any model reads the posting, in GATE_ORDER:
+ * the kind of work (`kind`), the owner's excluded fields (`dealbreakers`) and seniority
+ * (`level_title`). The scoring run applies the same tests, so a posting skipped here is dropped
+ * there with the same reason.
  */
-export function titlePrefilter(title: string, config: ProfileConfig): 'dealbreakers' | 'level_title' | null {
+export function titlePrefilter(
+  title: string,
+  config: ProfileConfig,
+): 'kind' | 'dealbreakers' | 'level_title' | null {
+  if (config.workTitleTerms.length > 0 && !titleNames(title, config.workTitleTerms)) return 'kind';
   if (phraseHits(title, config.excludedTitleTerms).length > 0) return 'dealbreakers';
   if (titleHasTerm(title, config.seniorTitleTerms)) return 'level_title';
   return null;
@@ -188,12 +227,30 @@ export function phraseHits(text: string, terms: readonly string[]): string[] {
   return terms.filter((t) => norm(t).length > 0 && hay.includes(` ${norm(t)} `)).sort();
 }
 
-/** Requirement rows to weighted tags: a must is 3, a nice-to-have 1; a tag keeps its highest weight. */
+/** A requirement's own words as a key: lowercase, words only, at most 80 characters. */
+function outsideKey(skill: string): string | null {
+  const text = skill
+    .toLowerCase()
+    .split(/[^a-z0-9+#]+/)
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 80)
+    .trim();
+  return text === '' ? null : `${OUTSIDE_VOCABULARY}${text}`;
+}
+
+/**
+ * Requirement rows to weighted tags: a must is 3, a nice-to-have 1; a tag keeps its highest weight.
+ * A requirement that names no tag keeps its own words (`other:...`), so it still weighs in the stack
+ * part instead of counting for nothing.
+ */
 export function requirementTags(reqs: readonly RequirementInput[]): Requirement[] {
   const best = new Map<string, 1 | 3>();
   for (const r of reqs) {
     const w = r.level === 'must' ? 3 : 1;
-    for (const key of tagsFor(r.skill)) best.set(key, Math.max(best.get(key) ?? 1, w) as 1 | 3);
+    const tags = tagsFor(r.skill);
+    const keys = tags.length > 0 ? tags : [outsideKey(r.skill)].filter((k): k is string => k !== null);
+    for (const key of keys) best.set(key, Math.max(best.get(key) ?? 1, w) as 1 | 3);
   }
   return [...best.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -216,18 +273,19 @@ export function toPostingFacts(
   // The pay a feed or board listed comes first; the posting's own words fill the gap.
   const baseMin = listed ?? payBaseMin(stated.pay);
   const years = yearsStated(stated.years);
+  // The same rule the lists hide by, so a score and the lists never disagree about where a job is.
+  const where = locationVerdict(job.location, config.location);
   return {
     title: job.title,
     family,
     remotePolicy: remotePolicy(job, found),
-    commuteOk: null,
+    place: where === 'drop' ? 'elsewhere' : where === 'keep' ? 'fits' : null,
     clearanceRequired: clearanceRequired(stated.clearance),
     years: years ?? { min: yearsAsked(found, reqs), hard: false },
     degreeRequired: degreeRequired(stated.degree),
     comp: { baseMin, commissionOnly: false },
     dealbreakerHits: phraseHits(job.title, config.excludedTitleTerms),
     requirements: requirementTags(reqs),
-    signals: found.map((s) => ({ kind: s.kind, phrase: s.phrase })),
     travelPercent: travelPercent(found),
   };
 }

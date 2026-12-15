@@ -8,15 +8,22 @@ import type { Fact, PostingFacts, ScoringConfig } from '../../src/scoring/types'
 
 export const CONFIG: ScoringConfig = {
   version: 'test-1',
-  weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+  weights: { stack: 60, level: 25, logistics: 15 },
   maxRequiredYears: 3,
   ownerYears: 1,
   baseFloor: 70000,
   seniorTitleTerms: ['senior', 'staff', 'principal', 'lead', 'manager', 'director'],
-  dropOnRequiredDegree: true,
-  dropOnClearance: true,
-  cultureUp: ['runbooks', 'mentoring'],
-  cultureDown: ['on_call_heavy', 'quota'],
+  workTitleTerms: [
+    'platform',
+    'site reliability',
+    'sre',
+    'devops',
+    'cloud',
+    'solutions engineer',
+    'engineer',
+  ],
+  clearanceHeld: false,
+  degreeHeld: false,
 };
 
 export const BANK: Fact[] = [
@@ -45,14 +52,13 @@ const base: PostingFacts = {
   title: 'Platform Engineer I',
   family: 'platform',
   remotePolicy: 'remote',
-  commuteOk: null,
+  place: null,
   clearanceRequired: false,
   years: { min: 1, hard: true },
   degreeRequired: false,
   comp: { baseMin: 90000, commissionOnly: false },
   dealbreakerHits: [],
   requirements: [],
-  signals: [],
   travelPercent: null,
 };
 
@@ -68,7 +74,6 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
         { key: 'linux', weight: 3 },
         { key: 'terraform', weight: 2 },
       ],
-      signals: [{ kind: 'runbooks', phrase: 'maintain runbooks' }],
     }),
   },
   {
@@ -93,9 +98,24 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
     }),
   },
   {
+    name: 'outside-the-vocabulary',
+    expect: 'scores: a requirement no tag names counts at half credit and is flagged, not a gap',
+    posting: make({
+      requirements: [
+        { key: 'linux', weight: 3 },
+        { key: 'other:mainframe batch scheduling', weight: 3 },
+      ],
+    }),
+  },
+  {
     name: 'no-requirements',
     expect: 'neutral stack half credit and a flag, not a drop',
     posting: make({}),
+  },
+  {
+    name: 'not-the-kind-of-work',
+    expect: 'drops on kind: the title names none of the work terms',
+    posting: make({ title: 'Account Executive' }),
   },
   {
     name: 'senior-title',
@@ -104,7 +124,7 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
   },
   {
     name: 'years-hard-over',
-    expect: 'drops on level_years (5 required, limit 3)',
+    expect: 'scores as a stretch: 5 required is over the limit of 3, so a flag and a low level part',
     posting: make({ years: { min: 5, hard: true } }),
   },
   {
@@ -124,7 +144,7 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
   },
   {
     name: 'unknown-never-drops',
-    expect: 'scores with flags: pay, years, remote policy all unknown',
+    expect: 'scores with flags: pay, years, remote policy all unknown, at half credit not full',
     posting: make({
       remotePolicy: 'unknown',
       years: { min: null, hard: false },
@@ -135,18 +155,23 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
   },
   {
     name: 'degree-required',
-    expect: 'drops on degree',
+    expect: 'scores as a stretch: a strict degree the owner lacks costs level credit',
     posting: make({ degreeRequired: true }),
   },
   {
-    name: 'out-of-radius-onsite',
+    name: 'onsite-elsewhere',
     expect: 'drops on location',
-    posting: make({ remotePolicy: 'onsite', commuteOk: false }),
+    posting: make({ remotePolicy: 'onsite', place: 'elsewhere' }),
   },
   {
-    name: 'out-of-radius-but-remote',
-    expect: 'scores: remote postings are not location-gated',
-    posting: make({ remotePolicy: 'remote', commuteOk: false }),
+    name: 'remote-limited-to-another-region',
+    expect: 'drops on location: remote, but only for a region that leaves the owner out',
+    posting: make({ remotePolicy: 'remote', place: 'elsewhere' }),
+  },
+  {
+    name: 'hybrid-in-the-area',
+    expect: 'scores: hybrid where the owner lives',
+    posting: make({ remotePolicy: 'hybrid', place: 'fits' }),
   },
   {
     name: 'several-gates',
@@ -160,15 +185,20 @@ export const GOLDEN: { name: string; posting: PostingFacts; expect: string }[] =
   },
   {
     name: 'customer-facing-with-travel',
-    expect: 'scores; travel is information only and changes nothing',
+    expect: 'scores the same as the platform twin; travel is information only',
     posting: make({
       family: 'customer_facing',
       title: 'Solutions Engineer I',
       requirements: [{ key: 'linux', weight: 2 }],
-      signals: [
-        { kind: 'mentoring', phrase: 'paired onboarding' },
-        { kind: 'quota', phrase: 'quota' },
-      ],
+      travelPercent: 40,
+    }),
+  },
+  {
+    name: 'platform-twin',
+    expect: 'scores the same as the customer-facing case',
+    posting: make({
+      title: 'Platform Engineer I',
+      requirements: [{ key: 'linux', weight: 2 }],
       travelPercent: 40,
     }),
   },

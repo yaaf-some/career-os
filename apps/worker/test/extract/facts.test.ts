@@ -152,15 +152,11 @@ Pay: $150,000 - $180,000`;
     const config = parseProfileConfig(
       JSON.stringify({
         version: 'facts-test',
-        weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+        weights: { stack: 60, level: 25, logistics: 15 },
         maxRequiredYears: 3,
         ownerYears: 2,
         baseFloor: 0,
         seniorTitleTerms: [],
-        dropOnRequiredDegree: false,
-        dropOnClearance: false,
-        cultureUp: [],
-        cultureDown: [],
         excludedTitleTerms: [],
       }),
     );
@@ -184,7 +180,6 @@ Pay: $150,000 - $180,000`;
     expect(facts.degreeRequired).toBe(false);
     expect(facts.years).toEqual({ min: 5, hard: true });
     expect(facts.comp.baseMin).toBe(150000);
-    expect(facts.signals).toEqual([{ kind: 'years_experience', phrase: '10 years experience' }]);
 
     // Pay a board listed comes first; with no stated facts, years fall back to the signals, soft.
     const listed = toPostingFacts(

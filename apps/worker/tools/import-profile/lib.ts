@@ -104,23 +104,17 @@ export function configFrom(t: z.infer<typeof targetingSchema>): ProfileConfig {
   const w = t.scoring_weights;
   return profileConfigSchema.parse({
     version: `targeting-${t.updated_at ?? 'undated'}`,
+    // The culture part is gone (engine 5): its weight goes to the stack part.
     weights: {
-      stack: w.role_stack,
+      stack: w.role_stack + w.vibe_culture,
       level: w.level_reachability,
-      culture: w.vibe_culture,
       logistics: w.logistics_comp,
     },
     maxRequiredYears: t.scanner_filters.max_yoe,
     ownerYears: t.candidate.years_of_experience,
     baseFloor: t.compensation.minimum,
     seniorTitleTerms: t.scanner_filters.excluded_seniority,
-    // A degree gates only when the posting makes it a hard requirement, which extraction
-    // does not detect yet, so in practice this never fires.
-    dropOnRequiredDegree: true,
-    dropOnClearance: false,
-    // Signal kinds found by code (src/extract/signals.ts).
-    cultureUp: ['runbook', 'agent'],
-    cultureDown: ['quota'],
+    // Left out: the work terms (the defaults apply), and a held clearance or degree (none).
     excludedTitleTerms: t.scanner_filters.excluded_domains,
   });
 }

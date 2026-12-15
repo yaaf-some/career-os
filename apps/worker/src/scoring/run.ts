@@ -111,6 +111,7 @@ export async function loadProfile(
 interface Candidate {
   id: string;
   title: string;
+  location: string | null;
   roleFamily: string | null;
   workplaceType: string | null;
   salaryMin: number | null;
@@ -122,14 +123,14 @@ export const OVERRIDE_FLAG = 'gates_overridden';
 
 /** The owner's config with every gate off: an overridden job ranks by its parts alone. */
 function gatesOff(c: ProfileConfig): ProfileConfig {
+  const { location: _location, ...rest } = c;
   return {
-    ...c,
+    ...rest,
+    workTitleTerms: [],
     seniorTitleTerms: [],
     excludedTitleTerms: [],
-    dropOnClearance: false,
-    dropOnRequiredDegree: false,
+    clearanceHeld: true,
     baseFloor: 0,
-    maxRequiredYears: 40,
   };
 }
 
@@ -149,7 +150,7 @@ export async function runScoring(
   // including an override added or removed since (the result's flag says which it used).
   const picked = await db
     .prepare(
-      `SELECT j.id, j.title, j.role_family AS roleFamily, j.workplace_type AS workplaceType,
+      `SELECT j.id, j.title, j.location, j.role_family AS roleFamily, j.workplace_type AS workplaceType,
               j.salary_min AS salaryMin, j.salary_currency AS salaryCurrency,
               (o.job_id IS NOT NULL) AS overridden
        FROM jobs j
@@ -201,12 +202,9 @@ export async function runScoring(
   const stmts: D1PreparedStatement[] = [];
   let dropped = 0;
   for (const job of jobs) {
-    const facts = toPostingFacts(job, signals.get(job.id) ?? [], reqs.get(job.id) ?? [], profile.config);
-    const evaluated = evaluate(
-      facts,
-      profile.bank,
-      job.overridden ? gatesOff(profile.config) : profile.config,
-    );
+    const config = job.overridden ? gatesOff(profile.config) : profile.config;
+    const facts = toPostingFacts(job, signals.get(job.id) ?? [], reqs.get(job.id) ?? [], config);
+    const evaluated = evaluate(facts, profile.bank, config);
     const result =
       job.overridden && evaluated.verdict === 'score'
         ? { ...evaluated, flags: [...evaluated.flags, OVERRIDE_FLAG].sort() }
