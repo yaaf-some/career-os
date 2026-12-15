@@ -28,7 +28,7 @@ export const accountMetric = (key: FreePlanKey) => `account.${key}`;
 
 /**
  * At this share of any allowance below, the scheduled scans, extraction and scoring stop for the
- * rest of the UTC day; pages, the API and inbound mail keep working. AI Neurons are left out:
+ * rest of the UTC day; pages and the API keep working. AI Neurons are left out:
  * the extraction run has its own Neuron cap and simply stops asking (worker/src/extract/run.ts).
  */
 export const PAUSE_AT = 0.8;

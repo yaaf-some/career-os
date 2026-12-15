@@ -20,7 +20,7 @@ Career-OS is built to cost nothing. On the free plan, a day past an allowance is
 | Workers AI Neurons | 10,000 | account analytics, and the Worker's own calls | the model step stops at its own cap (8,000, `DAILY_NEURON_CAP`) |
 
 - Without the analytics token, only the Worker's own AI Neurons are counted; the other three show "Not counted yet" on You → Usage.
-- Pages, the API and inbound mail keep working while the background work waits.
+- Pages and the API keep working while the background work waits.
 - A refused model call keeps only its numeric code (`ai_audit.error_code`), never the message. After a 4006 the run asks again at most once an hour; after two other refusals in a row it waits 30 minutes. Before this, each 15-minute tick asked twice and was refused twice, all day.
 - Refused calls count no tokens: they were not billed. (Their estimated tokens used to fill the daily token ceiling.)
 - What the model work would cost at list price, and per posting read, is under You → Usage → "Model cost". Every service, its allowance and what would start a charge is in `docs/costs.md`.

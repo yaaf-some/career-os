@@ -48,9 +48,18 @@ resource "cloudflare_zone_dnssec" "zone" {
   status  = "active"
 }
 
-# This domain sends no mail of its own. A reject DMARC policy says so, so nobody
-# can spoof it. The apex SPF record is Email Routing's own (email.tf, 2026-12-10);
-# the null SPF record that stood here until then would have been a second one.
+# This domain sends and receives no mail. A null SPF record and a reject DMARC policy
+# say so, so nobody can spoof it. (Email Routing for job alerts was removed on
+# 2026-12-15, so the apex SPF record is ours again.)
+resource "cloudflare_dns_record" "spf_null" {
+  zone_id = var.zone_id
+  name    = data.cloudflare_zone.this.name
+  type    = "TXT"
+  ttl     = 3600
+  content = "\"v=spf1 -all\""
+  comment = "career-os: apex sends no mail"
+}
+
 resource "cloudflare_dns_record" "dmarc_reject" {
   zone_id = var.zone_id
   name    = "_dmarc"

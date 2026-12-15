@@ -75,7 +75,7 @@ living cues and the contrast checks. A failed iPhone test reverts the change and
 
 | # | Ticket | Needs | Label | Notes |
 |---|---|---|---|---|
-| P1 | Second sign-in address | none | `ready-for-agent` | Owner approval (Access, secret). `access.ts` compares one string; both Access policies and `TF_VAR_allowed_email`; Conformance asserts exactly one identity; fix "one identity/user" wording in charter, `trust.md`, `costs.md`; `inbound.ts` keeps forwarding to one address |
+| P1 | Second sign-in address | none | `ready-for-agent` | Owner approval (Access, secret). `access.ts` compares one string; both Access policies and `TF_VAR_allowed_email`; Conformance asserts exactly one identity; fix "one identity/user" wording in charter, `trust.md`, `costs.md` |
 | P2 | Passkey re-check before owner changes | none | `ready-for-agent` | ADR-029 part 2; owner approval (Access) |
 | P3 | AI Gateway in front of Workers AI | none | `ready-for-agent` | Logs and rate limits only; Guardrails off |
 | P4 | Threat model, runbooks, AI guardrail tests, and the Demo's security page | W11, P2, P3 | `ready-for-agent` | |
