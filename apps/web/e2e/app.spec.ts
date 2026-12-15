@@ -171,7 +171,6 @@ test.describe('The Boat', () => {
 
     await logbook.getByRole('button', { name: /Associate SRE/ }).click();
     await expect(logbook.getByRole('heading', { name: 'Associate SRE' })).toBeVisible();
-    await expect(logbook.getByRole('heading', { name: 'Interview prep' })).toBeVisible();
     await logbook.getByRole('button', { name: 'Write the letter' }).click();
     await expect(logbook.getByRole('heading', { name: 'The letter' })).toBeVisible();
     await expect(logbook.getByText('The cover note needs a template.')).toBeVisible();

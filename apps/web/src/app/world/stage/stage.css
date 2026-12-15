@@ -516,7 +516,9 @@
   .app .wl .wl-xfade { transition: opacity 0.48s ease-in-out; }
   .app .wl[data-xfade="out"] .wl-xfade { opacity: 0; }
   .app .wl-poster { transition: none; }
-  .app .wl :is(.w-float, .w-float-card, .w-fish svg, .w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure) {
+  .app .wl :is(.w-float, .w-float-card, .w-fish svg, .w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure),
+  .app .wl .w-fish svg:first-child,
+  .app .wl .w-fish svg:last-child {
     animation: none;
   }
   .app .wl .w-cue { animation: none; opacity: 0.7; }
