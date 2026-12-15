@@ -1,6 +1,6 @@
 # ADR-044: The World is drawn with three.js
 
-- **Status:** accepted 2026-12-15, pending the on-phone test; not built
+- **Status:** accepted 2026-12-15; built in W2 (three.js 0.187.0, the Boat), pending the on-phone test
 - **Builds on:** ADR-039, `docs/design/stack-survey.md`
 
 ## Context

@@ -29,6 +29,8 @@ To set or replace a key, either:
 - **Dashboard:** Workers & Pages → `career-os` → Settings → Variables and Secrets → Add (type Secret), or edit the existing one.
 - **`cf`, from your own terminal:** `read -rs v && pnpm exec cf workers secrets update ADZUNA_APP_KEY --worker career-os --type secret_text --text "$v"; unset v` (run in `apps/web`; `read -rs` keeps the value off the screen and out of your shell history).
 
+Either way the Worker is then marked as last changed outside a release, and `cf workers versions create` refuses to upload the next version from CI. The next release sees that and goes live with `cf deploy --force` instead, without the check at its release address; the smoke test and rollback still run, and the release after it is back on the normal path ([deploy.md](deploy.md)).
+
 To turn a feed or the meter off, delete the secret the same way. When moving from the old setup, delete these keys from GitHub too (`gh secret delete <name>`, and with `--env production` if they were copied there).
 
 ## Moving the repository secrets into environments (owner, once)

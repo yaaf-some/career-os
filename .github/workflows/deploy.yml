@@ -189,7 +189,7 @@ jobs:
           pending="$(pnpm exec cf d1 migrations list "$CAREER_OS_D1_ID" --dir ../worker/migrations)"
           jq -e 'length == 0' <<<"$pending" >/dev/null \
             || { echo "::error::Migrations are still unapplied after apply. Nothing was uploaded."; exit 1; }
-      - name: Upload the Worker as a version (with its auth config; not yet serving)
+      - name: Upload the Worker as a version (with its auth config; not yet serving, unless the dashboard changed it)
         working-directory: apps/web
         shell: bash
         env:
@@ -246,9 +246,29 @@ jobs:
           # in Cloudflare.
           secret_names() { jq -r '[(.result // .) | (.resources.bindings // .bindings // [])[] | select(.type == "secret_text") | .name] | sort | .[]'; }
           before="$(pnpm exec cf workers versions get latest --worker career-os | secret_names || true)"
-          # Upload what `cf build` recorded (the commit, hostname and D1 id are already in it).
-          # `versions create` never deploys: the version serves nobody until it is promoted.
-          pnpm exec cf workers versions create --prebuilt --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
+          # A key added or changed in the dashboard (ADR-046) leaves the Worker marked as last
+          # changed there. `cf workers versions create` then refuses to upload in CI, and cf 1.1.0
+          # has no override for it; `cf deploy --force` is cf's documented override ("allow
+          # upload in CI despite conflicting remote Worker changes"). That path goes live at once,
+          # so the release-address check is skipped this time; the smoke test and rollback still
+          # run. The next release is back on the normal path (found 2026-12-15, run 49550558312).
+          last_from="$(curl -fsS -H "$auth" "$api/workers/services/career-os" | jq -r '.result.default_environment.script.last_deployed_from // empty')"
+          if [ "$last_from" = dash ] || [ "$last_from" = api ]; then
+            echo "::warning::The Worker was last changed outside cf ($last_from), so this release goes live without the check at its release address."
+            echo "Release path: the Worker was last changed outside cf ($last_from); uploaded with \`cf deploy --force\`, live at once, release-address check skipped." >> "$GITHUB_STEP_SUMMARY"
+            current="$(pnpm exec cf workers deployments list --worker career-os)"
+            prev="$(jq -c '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions // [] | map({version_id, percentage})' <<<"$current")"
+            [ "$prev" != "[]" ] && [ -n "$prev" ] || { echo "::error::Could not read the versions serving now. Nothing was uploaded."; rm -f "$secrets_file"; exit 1; }
+            echo "PREVIOUS_VERSIONS=$prev" >> "$GITHUB_ENV"
+            echo "Serving before this release: $prev"
+            pnpm exec cf deploy --prebuilt --force --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}"
+            echo "FORCED_LIVE=yes" >> "$GITHUB_ENV"
+          else
+            # Upload what `cf build` recorded (the commit, hostname and D1 id are already in it).
+            # `versions create` never deploys: the version serves nobody until it is promoted.
+            pnpm exec cf workers versions create --prebuilt --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
+            echo "FORCED_LIVE=no" >> "$GITHUB_ENV"
+          fi
           rm -f "$secrets_file"
           # The upload prints no machine-readable id, so read the newest version back and
           # insist it carries this commit's tag: a concurrent upload would carry another.
@@ -300,6 +320,7 @@ jobs:
             echo "Release check skipped: $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           }
+          [ "${FORCED_LIVE:-no}" = no ] || skip "The Worker was last changed in the dashboard, so this release went live with \`cf deploy --force\` and has no release address."
           [ "$RELEASE_APP" = yes ] || skip "The release check's Access app is not there yet (the Infra workflow makes it)."
           [ -n "$RELEASE_URL" ] || skip "${RELEASE_NOTE:-No release address.}"
           [ -n "$HEALTH_ID" ] && [ -n "$HEALTH_SECRET" ] || skip "HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production."
@@ -351,6 +372,14 @@ jobs:
           CF_SEND_TELEMETRY: "false"
         run: |
           set -euo pipefail
+          if [ "${FORCED_LIVE:-no}" = yes ]; then
+            # `cf deploy --force` already put it live; the upload step kept what served before.
+            after="$(pnpm exec cf workers deployments list --worker career-os)"
+            jq -e --arg v "$NEW_VERSION" '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions | length == 1 and .[0].version_id == $v and .[0].percentage == 100' <<<"$after" >/dev/null \
+              || { echo "::error::The deployment list does not show ${NEW_VERSION} at 100% after cf deploy."; exit 1; }
+            echo "Live at 100% through cf deploy: ${NEW_VERSION}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # Remember what serves now, so a failed smoke test can put it back (`cf` has no
           # rollback command: rolling back is a new deployment of the old versions).
           current="$(pnpm exec cf workers deployments list --worker career-os)"
@@ -394,12 +423,14 @@ jobs:
       - name: Roll back the Worker if the smoke test failed
         # Only after the new version was promoted and its smoke test failed; a failure
         # before promotion changed nothing, and rolling back then would go one version too far.
-        if: ${{ failure() && steps.smoke.outcome == 'failure' }}
+        # On the `cf deploy --force` path the new version is live from the upload on, so any
+        # failure before the smoke test passes rolls back too.
+        if: ${{ failure() && (steps.smoke.outcome == 'failure' || (env.FORCED_LIVE == 'yes' && steps.smoke.outcome != 'success')) }}
         working-directory: apps/web
         env:
           CF_SEND_TELEMETRY: "false"
         run: |
-          echo "::error::The smoke test failed after promotion. Rolling the Worker back to the previous deployment."
+          echo "::error::The new version failed after it went live. Rolling the Worker back to the previous deployment."
           if [ -z "${PREVIOUS_VERSIONS:-}" ] || [ "$PREVIOUS_VERSIONS" = "[]" ]; then
             echo "::error::There was no earlier deployment to go back to; roll back by hand (docs/runbooks/deploy.md)."
           else
@@ -407,10 +438,12 @@ jobs:
               || echo "::error::Rollback failed; roll back by hand (docs/runbooks/deploy.md)."
             # A command can exit 0 without having done the thing: read the deployment back.
             after="$(pnpm exec cf workers deployments list --worker career-os || true)"
-            if jq -e --arg v "$NEW_VERSION" '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions | any(.version_id == $v) | not' <<<"$after" >/dev/null 2>&1; then
-              echo "Rolled back: ${NEW_VERSION} no longer serves." >> "$GITHUB_STEP_SUMMARY"
+            # Compare with what served before, not with NEW_VERSION, which the forced path may
+            # not have read yet when it failed.
+            if jq -e --argjson p "$PREVIOUS_VERSIONS" '(if type == "object" then (.result // .) else . end | if type == "object" then .deployments else . end) | first | .versions | map(.version_id) | sort == ($p | map(.version_id) | sort)' <<<"$after" >/dev/null 2>&1; then
+              echo "Rolled back: the versions that served before this release serve again." >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "::error::The deployment list still shows ${NEW_VERSION}; roll back by hand (docs/runbooks/deploy.md)."
+              echo "::error::The deployment list does not show the versions that served before this release; roll back by hand (docs/runbooks/deploy.md)."
             fi
           fi
           echo "The D1 restore point from before this deploy is in the Restore point section of the job summary. Migrations are NOT undone by a Worker rollback."
