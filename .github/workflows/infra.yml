@@ -13,10 +13,12 @@ name: Infra
 #    runs only from main.
 # State is remote (R2) and encrypted client-side; plan files are encrypted too.
 # Plan gate: a PR whose plan destroys or replaces anything fails unless it
-# carries the allow-destroy label (re-run the plan after adding it).
+# carries the allow-destroy label. Adding a label runs the plan again by itself
+# (a "Re-run" of the old run keeps the old labels, so it can't see the new one).
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths: ["infra/**", "!infra/scripts/**", "!infra/*.md", "!infra/*.example", ".github/workflows/infra.yml"]
   workflow_dispatch:
   workflow_call:
