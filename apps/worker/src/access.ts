@@ -8,6 +8,12 @@ export interface AccessConfig {
    * own preview address. An assertion made for it admits Deploy's health token and nothing else.
    */
   releaseAudience?: string;
+  /**
+   * Audience tag of the passkey step-up Access app (ADR-029 part 2), the one scoped to the paths
+   * that ask for a fresh passkey. Its assertion admits the owner and nobody else, and marks the
+   * request as stepped up. Unset, nothing is stepped up and nothing else changes.
+   */
+  stepUpAudience?: string;
   allowedEmail: string;
   /**
    * JSON map of Access service-token client IDs to what they are:
@@ -20,7 +26,7 @@ export interface AccessConfig {
 export type Role = 'owner' | 'widget' | 'operator' | 'health';
 
 export type AccessResult =
-  | { ok: true; user: string; role: Role }
+  | { ok: true; user: string; role: Role; stepUp?: boolean }
   | { ok: false; status: 401 | 403 | 503; reason: string };
 
 const SERVICE_ROLES = new Set<Role>(['widget', 'operator', 'health']);
@@ -46,6 +52,7 @@ const OWNER_ONLY_PATHS: readonly RegExp[] = [
   /^\/api\/jobs\/[^/]+\/draft(\/|$)/,
   /^\/api\/jobs\/[^/]+\/cv(\/|$)/,
   /^\/api\/jobs\/[^/]+\/prep(\/|$)/,
+  /^\/api\/step-up(\/|$)/,
 ];
 
 /**
@@ -109,23 +116,33 @@ export async function verifyAccess(
 
   const releaseAudience =
     config.releaseAudience && config.releaseAudience !== audience ? config.releaseAudience : '';
+  const stepUpAudience =
+    config.stepUpAudience && config.stepUpAudience !== audience && config.stepUpAudience !== releaseAudience
+      ? config.stepUpAudience
+      : '';
+  const accepted = [audience, releaseAudience, stepUpAudience].filter(Boolean);
   try {
     const { payload } = await jwtVerify(token, getKey ?? accessJwks(teamDomain), {
       issuer: `https://${teamDomain}`,
-      audience: releaseAudience ? [audience, releaseAudience] : audience,
+      audience: accepted.length > 1 ? accepted : audience,
       algorithms: ['RS256'],
     });
+    const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    const main = auds.includes(audience);
+    // The step-up app asks for a fresh passkey (ADR-029 part 2); only the owner can pass it.
+    const stepUp = stepUpAudience !== '' && auds.includes(stepUpAudience);
     // An assertion made only for the release check's app reaches the health check and nothing else,
     // whoever it names: that app sits in front of a preview address, not the real site (ADR-035).
-    const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
-    const releaseOnly = !auds.includes(audience);
+    const release = releaseAudience !== '' && auds.includes(releaseAudience);
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
-    if (email && email === allowedEmail.toLowerCase() && !releaseOnly)
-      return { ok: true, user: email, role: 'owner' };
+    if (email && email === allowedEmail.toLowerCase() && (main || stepUp))
+      return stepUp
+        ? { ok: true, user: email, role: 'owner', stepUp: true }
+        : { ok: true, user: email, role: 'owner' };
     // A service-token assertion carries no email; its common_name is the token's client ID.
     const clientId = !email && typeof payload.common_name === 'string' ? payload.common_name : '';
     const role = serviceRole(config.serviceClients, clientId);
-    if (role && (!releaseOnly || role === 'health')) return { ok: true, user: `service:${role}`, role };
+    if (role && (main || (role === 'health' && release))) return { ok: true, user: `service:${role}`, role };
     return { ok: false, status: 403, reason: 'identity not allowed' };
   } catch {
     return { ok: false, status: 401, reason: 'invalid access assertion' };

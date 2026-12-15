@@ -15,6 +15,8 @@ What the system believes, what it treats as untrusted, and what a compromise of 
 
 The Worker never trusts a request header for identity except the **signed** assertion. Plain headers such as `Cf-Access-Authenticated-User-Email` are ignored.
 
+**Passkey re-check (ADR-029 part 2, stage 1).** A second Access app, `career-os-step-up` (`infra/step_up.tf`), guards `/api/step-up` with the owner's passkey policy and a 5-minute session, so Access asks for the passkey again once that session lapses. The Worker accepts its audience (`ACCESS_AUD_STEPUP`) for the owner's email alone, never a service token, and marks such a request `stepUp`; without that audience a request is never marked. Today only the test path `GET /api/step-up/check` sits behind it and it changes nothing. The owner-change routes join it in stage 2.
+
 Secrets (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`) are Worker secrets. They are not in the repo, `cloudflare.config.ts` or CI logs. The repo uses placeholders only.
 
 ## 2. External content is data, never instructions

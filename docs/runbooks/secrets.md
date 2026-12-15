@@ -18,7 +18,7 @@ All CI secrets live in GitHub **environment** secrets, in environments that admi
 | `USAJOBS_API_KEY` / `USAJOBS_EMAIL` (optional) | the USAJOBS job feed; the email is personal data, so it lives only here | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when USAJOBS asks |
 | `CF_ANALYTICS_TOKEN` (optional) | the token `career-os-app-read`, read only: the free-plan meter ([free-plan.md](free-plan.md)) and the daily key check (below) | Worker secret only, set by you in Cloudflare (below); Deploy sets `CF_ACCOUNT_ID` beside it | yearly; set an expiry |
 
-The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the `production` environment's secrets. There is nothing to paste by hand.
+The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`, and `ACCESS_AUD_RELEASE` and `ACCESS_AUD_STEPUP` when their Access apps exist) is **set by the Deploy workflow** from Cloudflare's API and the `production` environment's secrets. There is nothing to paste by hand. `ACCESS_AUD_STEPUP` is the audience of the passkey re-check's Access app, `career-os-step-up` (ADR-029); left unset, the Worker marks no request as re-checked.
 
 ## The app's own keys: set on the Worker, never in GitHub
 
