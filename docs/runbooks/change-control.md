@@ -17,7 +17,7 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR ready (not draft) as th
 
 ### What needs the owner (`.github/CODEOWNERS`, the one list)
 
-- How code and infra reach production: `.github/`, `infra/`, `apps/sts/`.
+- How code and infra reach production: `.github/`, `infra/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
 - Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`, `.agents/hooks.json`, `.agents/hooks/`.
 

@@ -33,7 +33,6 @@ expect "a workflow"                note  MultiEdit "$root/.github/workflows/ci.y
 expect "the hook itself"           ask   Edit  "$root/.claude/hooks/guard.sh"
 expect "agent settings"            ask   Edit  "$root/.claude/settings.json"
 expect "agent factory (auto-merges)" allow Edit  "$root/.agents/CONTEXT.md"
-expect "STS worker"                note  Write "$root/apps/sts/src/index.ts"
 expect "apps/web/CONTEXT.md (auto-merges)" allow Edit  "$root/apps/web/CONTEXT.md"
 expect "AGENTS.md"                 ask   Edit  "$root/AGENTS.md"
 expect "the trust doc"             note  Edit  "$root/docs/trust.md"

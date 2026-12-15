@@ -8,7 +8,7 @@ A single-user job-search operating system running entirely on Cloudflare's Free 
                                                         ▼
                                   Worker (Hono 5, TS)  ─┴─ re-verifies JWT (fail closed)
                                     │        │         │
-                               React PWA   D1 (SQLite) Workers AI + Discovery/Mail Crons
+                               React PWA   D1 (SQLite) Workers AI + Discovery Crons
 ```
 
 | Concern | Choice |
