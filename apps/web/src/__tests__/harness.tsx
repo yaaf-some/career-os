@@ -196,6 +196,7 @@ export const EMPTY_USAGE: Usage = {
       perOutcomeMicroUsd: null,
     },
   },
+  credentials: { checkedAt: null, lines: [] },
 };
 
 /**

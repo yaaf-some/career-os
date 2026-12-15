@@ -77,6 +77,7 @@ export const DEMO_TODAY: Today = {
     opening('d-4', 'Infrastructure Engineer', 'Placeholder Inc', null),
   ],
   openingsTotal: 4,
+  credentials: { checkedAt: at(-0.1), lines: [] },
 };
 
 /** Days ago each demo job arrived, spread over seven weeks so the Sky's tide almanac has a history. */
@@ -342,6 +343,7 @@ export const DEMO_USAGE: Usage = {
       perOutcomeMicroUsd: null,
     },
   },
+  credentials: { checkedAt: at(-0.1), lines: [] },
 };
 
 /** Fictional facts for the facts screen. Statements are invented; nothing here is the owner's. */

@@ -754,7 +754,8 @@ export const ICE_LOW = 0.2;
  * Which Port windows are lit, each with why in a plain line. A window is lit only when something there
  * wants you, and only from data already loaded: no CV or cover-note template (Sail loft, Writing desk),
  * a board that has never been scanned (Net rack), postings not read yet (Sorting table), and today's AI
- * allowance nearly used (Ice house). Nothing is lit while its data is still loading.
+ * allowance nearly used or a line from the daily key check (Ice house). Nothing is lit while its data is
+ * still loading.
  */
 export function litStations(d: PortData & { unread: number }): Partial<Record<Station['id'], string>> {
   const lit: Partial<Record<Station['id'], string>> = {};
@@ -776,6 +777,9 @@ export function litStations(d: PortData & { unread: number }): Partial<Record<St
   const left = iceLeft(d.usage);
   if (left !== null && left <= ICE_LOW)
     lit.usage = `Only ${Math.round(left * 100)}% of today's allowance is left`;
+  // The daily key check outranks the allowance: a key about to lapse locks you out of more than a day's scans.
+  const keys = d.usage?.credentials.lines.length ?? 0;
+  if (keys > 0) lit.usage = plural(keys, 'key needs', 'keys need') + ' you';
   return lit;
 }
 

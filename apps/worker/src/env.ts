@@ -24,8 +24,10 @@ export interface Env {
    */
   AI?: import('./extract/ai').AiBinding;
   /**
-   * The free-plan meter (src/usage/freePlan.ts, secrets; optional): the account id and a token with
-   * Account Analytics Read only. Without them the meter shows only what this Worker counts itself.
+   * The free-plan meter (src/usage/freePlan.ts) and the daily key check (src/credentials/), secrets,
+   * optional: the account id and the read-only token `career-os-app-read` (Account Analytics, Account
+   * API Tokens, Access: Service Tokens and Audit Logs, all Read). Without them the meter shows only what
+   * this Worker counts itself, and the key check shows one line saying it cannot run.
    */
   CF_ACCOUNT_ID?: string;
   CF_ANALYTICS_TOKEN?: string;

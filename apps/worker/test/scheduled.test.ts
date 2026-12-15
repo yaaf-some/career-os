@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({
   runScoring: vi.fn(),
   readFreePlan: vi.fn(),
   refreshAccountUsage: vi.fn(),
+  runCredentialsCheckIfDue: vi.fn(),
 }));
+vi.mock('../src/credentials/run', () => ({ runCredentialsCheckIfDue: mocks.runCredentialsCheckIfDue }));
 vi.mock('../src/usage/freePlan', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/usage/freePlan')>()),
   readFreePlan: mocks.readFreePlan,
@@ -61,7 +63,25 @@ describe('the scheduled export', () => {
     mocks.runScoring.mockReset().mockResolvedValue({ scored: 0 });
     mocks.readFreePlan.mockReset().mockResolvedValue([]);
     mocks.refreshAccountUsage.mockReset().mockResolvedValue(false);
+    mocks.runCredentialsCheckIfDue.mockReset().mockResolvedValue(null);
     vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  it('offers every tick to the key check, even while the meter pauses the background work', async () => {
+    mocks.readFreePlan.mockResolvedValue(rowsWritten(95_000));
+    await fire(DAILY_CRON);
+    await fire(FREQUENT_CRON);
+    expect(mocks.runCredentialsCheckIfDue.mock.calls.map((c) => c[1])).toEqual([DAILY_CRON, FREQUENT_CRON]);
+  });
+
+  it('a failing key check is logged by name only and stops nothing else', async () => {
+    mocks.runCredentialsCheckIfDue.mockRejectedValue(new Error('token value echoed'));
+    const { settled } = await fire(FREQUENT_CRON);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    expect(mocks.runExtraction).toHaveBeenCalledTimes(1);
+    const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(logged).toContain(JSON.stringify({ event: 'scheduled_task_failed', task: 'credentials' }));
+    expect(logged.join('\n')).not.toContain('echoed');
   });
 
   const rowsWritten = (value: number) => [
@@ -78,7 +98,7 @@ describe('the scheduled export', () => {
   it('past 80% of a free-plan allowance, the scans, extraction and scoring wait; the log names only the metric', async () => {
     mocks.readFreePlan.mockResolvedValue(rowsWritten(85_000));
     const { settled } = await fire(FREQUENT_CRON);
-    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
     expect(mocks.refreshAccountUsage).toHaveBeenCalledWith(expect.anything(), '2026-12-10');
     expect(mocks.runDiscoveryTick).not.toHaveBeenCalled();
     expect(mocks.runExtraction).not.toHaveBeenCalled();
@@ -103,7 +123,7 @@ describe('the scheduled export', () => {
 
   it('on the frequent cron runs the discovery tick and extraction, with a small limit', async () => {
     const { settled } = await fire(FREQUENT_CRON);
-    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
     expect(mocks.runDiscoveryTick).toHaveBeenCalledWith(expect.anything(), FREQUENT_CRON, expect.any(Date));
     expect(mocks.runExtraction).toHaveBeenCalledTimes(1);
     expect(mocks.runExtraction).toHaveBeenCalledWith(expect.anything(), { limit: 2 });
@@ -129,14 +149,14 @@ describe('the scheduled export', () => {
     mocks.runDiscoveryTick.mockRejectedValue(new Error('boom'));
     const { settled } = await fire(FREQUENT_CRON);
     expect(mocks.runExtraction).toHaveBeenCalledTimes(1);
-    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
   });
 
   it('a failing extraction does not stop the discovery tick, and is logged by name only', async () => {
     mocks.runExtraction.mockRejectedValue(new Error('upstream echoed the prompt'));
     const { settled } = await fire(FREQUENT_CRON);
     expect(mocks.runDiscoveryTick).toHaveBeenCalledTimes(1);
-    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
     const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(logged[0]).toBe(JSON.stringify({ event: 'scheduled_task_failed', task: 'extraction' }));
     expect(logged.join('\n')).not.toContain('echoed');
@@ -181,7 +201,7 @@ describe('the scheduled export', () => {
   it('a failing scoring step is logged by name and the summary still goes out', async () => {
     mocks.runScoring.mockRejectedValue(new Error('d1 echoed a title'));
     const { settled } = await fire(FREQUENT_CRON);
-    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(settled.map((s) => s.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
     const logged = (console.log as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(logged[0]).toBe(JSON.stringify({ event: 'scheduled_task_failed', task: 'scoring' }));
     expect(JSON.parse(logged[1] ?? 'null')).toMatchObject({ event: 'extraction_tick', scoring: null });
