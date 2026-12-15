@@ -66,6 +66,8 @@ GitHub does not hold a PR for code-owner review when its author is the code owne
 
 Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`. There are no stacked PRs (ADR-040): a second step is a second branch off `main` once the first merges, or part of the same PR. The guard refuses any merge or auto-merge toggle from a session.
 
+GitHub's closing keywords ("Closes #n") leave the issue open when the App's auto-merge merges the PR, so **Close linked issues** (`close-linked.yml`) closes them on merge: every open issue in this repository that the PR body names after close, fix or resolve (`.github/scripts/close-linked.sh`). It holds no secret and never closes a pull request. If an issue stays open after a merge, check that run.
+
 ## Changing what needs the owner
 
 Edit `.github/CODEOWNERS` (protected, so the owner reviews it) and add a case to `.github/scripts/codeowners.test.sh` or `.claude/hooks/protected-paths.test.sh` if the behaviour is new. The hook and GitHub both follow the file; CI runs those tests.

@@ -1,0 +1,57 @@
+name: Close linked issues
+
+# GitHub's closing keywords ("Closes #n") leave the issue open when the agent App's
+# auto-merge merges the PR (every agent PR on 2026-12-15 needed a hand close). This closes
+# them on merge instead.
+#
+# When: a pull request from this repository is merged into main. The run uses the workflow
+# and script as merged on main (a closed PR's run is on its merge commit), the PR body is
+# read as data through an environment variable, and nothing from the PR is executed.
+# It closes only open issues in this repository, never a pull request, and holds no secret.
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  close:
+    name: Close the issues the PR closes
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read  # check out the script
+      issues: write   # close the linked issues
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Close each linked issue that is still open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          numbers="$(printf '%s\n' "${PR_BODY:-}" | bash .github/scripts/close-linked.sh numbers)"
+          if [ -z "$numbers" ]; then
+            echo "PR #$PR_NUMBER closes no issue."
+            exit 0
+          fi
+          for n in $numbers; do
+            kind="$(gh api "repos/$REPO/issues/$n" --jq 'if .pull_request then "pr" else .state end' 2>/dev/null || echo missing)"
+            case "$kind" in
+              open)
+                gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed --silent
+                echo "Closed #$n (from PR #$PR_NUMBER)." ;;
+              closed) echo "#$n is already closed." ;;
+              pr) echo "#$n is a pull request; left as it is." ;;
+              *) echo "::warning::#$n was not found; nothing closed." ;;
+            esac
+          done
