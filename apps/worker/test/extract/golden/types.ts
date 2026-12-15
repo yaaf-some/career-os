@@ -59,19 +59,10 @@ export interface GoldenPosting {
   guarded?: true;
 }
 
-/** One recorded model answer for one posting, as `tools/golden/run.ts` writes it. */
-export interface RecordedReply {
-  id: string;
-  /** The posting guard held it back: no call was made. */
-  guarded?: true;
-  /** The reply value as `runJsonTask` returned it (parsed JSON), or null when the call failed. */
-  value?: unknown;
-  /** Why the call gave no usable value: `call_failed`, `truncated` or `empty`. */
-  failure?: string;
-  inputTokens?: number;
-  outputTokens?: number;
-  neurons?: number | null;
-}
+/** One recorded model answer for one posting, as the Worker's golden runner returns it. */
+export type { RecordedReply } from '../../../src/extract/golden';
+
+import type { RecordedReply } from '../../../src/extract/golden';
 
 export interface RecordingFile {
   /** The model id, e.g. `@cf/openai/gpt-oss-120b`. */

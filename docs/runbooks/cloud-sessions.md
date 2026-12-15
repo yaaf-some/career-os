@@ -61,7 +61,7 @@ Sessions for this repository run in the owner's personal cloud environment named
 
 **Setup script** (runs as root on each fresh container, before Claude starts): `pnpm install --frozen-lockfile` at the repository root (one pnpm workspace, `apps/web` and `apps/worker`), `apt-get install gitleaks shellcheck`, and Playwright's WebKit at the preinstalled Playwright's version (Chromium comes preinstalled; WebKit does not). Each step warns instead of failing, so a broken step never blocks a session. The checks a session runs are `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm build` (which includes the `cf deploy --prebuilt --dry-run` bundle check, ADR-042). Playwright in the image is global, so an ES module check (`import … from 'playwright'`) needs `playwright@<same version>` installed in its scratch folder.
 
-**Network:** limited. Package registries (npm, apt) and connector hosts are open; the allowlist adds `github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `api.cloudflare.com` (Workers AI), `cdn.playwright.dev` and `playwright.download.prss.microsoft.com` (WebKit download), and the three job boards' APIs (`boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`) for debugging discovery. The app's own hostname is added by the owner with the operator secret below. A request the proxy refuses names the host; the owner widens the list in Settings.
+**Network:** limited. Package registries (npm, apt) and connector hosts are open; the allowlist adds `github.com`, `api.github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`, `cdn.playwright.dev` and `playwright.download.prss.microsoft.com` (WebKit download), and the three job boards' APIs (`boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`) for debugging discovery. The app's own hostname is added by the owner with the operator secret below. A request the proxy refuses names the host; the owner widens the list in Settings.
 
 ### What the environment holds
 Secrets go in **Network secrets**: the proxy adds the header to requests for that host, so the value never enters the container, a log or a transcript. Non-secret values go in **Environment variables**. Never paste either into chat.
@@ -69,14 +69,11 @@ Secrets go in **Network secrets**: the proxy adds the header to requests for tha
 | Name | Kind | For | Value from | Scope |
 |---|---|---|---|---|
 | `CAREER_OS_HOST` | variable | operator calls (`https://$CAREER_OS_HOST/api/...`) | the app's custom domain | not secret, but never committed (rule 1) |
-| `CLOUDFLARE_ACCOUNT_ID` | variable | the Workers AI REST path | Cloudflare dashboard, account home | identifier |
 | `CF-Access-Client-Id` on the app host | network secret | the operator lane (`docs/runbooks/operator.md`) | the `career-os-operator` service token | Access lets it read `/api/*`; the Worker lets it write only its lane |
 | `CF-Access-Client-Secret` on the app host | network secret | same | same; if the secret was not kept, refresh the token (Zero Trust → Access → Service credentials) and put the new one here | same |
-| `Authorization` on `api.cloudflare.com`, value `Bearer <token>` | network secret, optional | running `@cf/openai/gpt-oss-120b` from a session: the golden set (`docs/runbooks/golden-set.md`), reader comparisons | a new custom API token | **Account → Workers AI → Read** only, this account only, with an expiry |
-
-The Workers AI token draws on the same 10,000 free Neurons a day as the extraction Cron (capped at 8,000), so a golden-set run of about 20 postings belongs on a day the Cron has headroom, or the Cron's share is lowered first. With this secret set, every request a session makes to `api.cloudflare.com` carries that read-only token; that is intended.
 
 ### Deliberately absent
+- **A Workers AI token:** model tests run in the Worker, through its own AI binding, on the owner's route (`docs/runbooks/golden-set.md`, ADR-046). If an older environment still has an `Authorization` network secret on `api.cloudflare.com` or a `CLOUDFLARE_ACCOUNT_ID` variable, delete them and revoke that token.
 - **Write-scoped Cloudflare tokens** (deploy, infra, D1 edit). Deploys and infra go through CI (rules 4 and 5). D1 reads and audits use the Cloudflare connector, which is already linked. A D1 write the owner approves (import, restore) uses the connector, or a short-lived D1 Edit token the owner creates for that one job and revokes afterwards.
 - **GitHub tokens:** the session's GitHub access covers git and `gh api`.
 - **An Anthropic API key:** the session is the Claude reader; the operator lane needs only the service token.
@@ -84,11 +81,10 @@ The Workers AI token draws on the same 10,000 free Neurons a day as the extracti
 
 ### Check what a session has, without printing values
 ```sh
-for v in CAREER_OS_HOST CLOUDFLARE_ACCOUNT_ID; do [ -n "${!v:-}" ] && echo "$v set" || echo "$v missing"; done
+[ -n "${CAREER_OS_HOST:-}" ] && echo "CAREER_OS_HOST set" || echo "CAREER_OS_HOST missing"
 curl -s -o /dev/null -w '%{http_code}\n' -H 'X-CareerOS-Client: web' "https://$CAREER_OS_HOST/api/operator/queue?limit=1"   # 200: operator secret works
-curl -s "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/ai/models/search?per_page=1" | jq .success  # true: Workers AI token works
 ```
-A 403 or 302 from the app means the operator headers are missing or wrong; `false` from Cloudflare means the AI token is missing or lacks the permission.
+A 403 or 302 from the app means the operator headers are missing or wrong.
 
 ## Tools
 Installed by the setup script: `gitleaks`, `shellcheck`, WebKit. Preinstalled: Node 22, `gh`, `jq`, Chromium with Playwright. `cf` comes from `apps/web/node_modules` (ADR-042); sessions use it for builds, dry runs and read-only commands, and the guard refuses anything that deploys or writes the live account. Not installed: `actionlint`, `zizmor`, OpenTofu, and Hallmark's `sloplint` (it lived on the Mac; until its source is in a cloud session, CI and the WebKit checks are the bar). `CI Gate` stays the merge check.
