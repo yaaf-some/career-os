@@ -29,7 +29,11 @@ async function settle(page: Page) {
  * (`shouldToggleStyleSheetToSyncAnimations`), which the app's CSP (no inline style) refuses with a
  * console error. There the frame rate on the `?stats` line stands in for the pictures.
  */
-const shot = (page: Page) => page.locator('.wl-stage').screenshot({ animations: 'allow', caret: 'initial' });
+const shot = (page: Page) =>
+  // The `?stats` line sits over the stage and its clock ticks, so it is masked out of the picture.
+  page
+    .locator('.wl-stage')
+    .screenshot({ animations: 'allow', caret: 'initial', mask: [page.locator('.wl-stats')] });
 
 /** Frames drawn in the last second, from the `?stats` line (0 until the loop has run a second). */
 async function fps(page: Page) {
