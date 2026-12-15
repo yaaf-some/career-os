@@ -55,7 +55,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 
 | # | Ticket | Needs | Label | Notes |
 |---|---|---|---|---|
-| W1 | Art study 2: the Boat in layers, plus daytime | none | `ready-for-human` | AI Studio from a desktop session; test transparency and layer splitting; painted with extra width at the sides for the iPad; the Owner approves the frame on the phone |
+| W1 | Art study 2: the Boat in layers, plus daytime | none | `ready-for-human` | AI Studio from a desktop session; test transparency and layer splitting; painted with extra width at the sides for the iPad; the Owner approves the frame on the phone. Done 2026-12-15: study 2 in `art-style.md` |
 | W4f | Art study for Open water (#502) | W1 | `ready-for-human` | As W1, for the frame W4 waits on |
 | W5f | Art study for the Harbour (#503) | W1 | `ready-for-human` | As W1, for the frame W5 waits on |
 | W6f | Art study for Below and the Seabed (#504) | W1 | `ready-for-human` | As W1, for the frame W6 waits on |
