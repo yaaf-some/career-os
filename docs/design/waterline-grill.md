@@ -219,9 +219,165 @@ Tickets (GitHub issues, `agent-brief` and `waterline` labels; one PR each, each 
 6. [#410](https://github.com/yaaf-some/career-os/issues/410) Living cues and the end of the signboards.
    Needs open question 6 answered first.
 
+### Round 7: the reset (2026-12-14)
+
+The owner reopened the design: the build so far has the direction but not the look, feel or flow. Where
+this round differs from an earlier one, this round wins. Words are in `docs/glossary.md`.
+
+- **What it is: a hobby game in front, a serious engine behind.** Being memorable beats being quick.
+  Slowness is fine, routine actions included.
+- **Mainstays: the boat, the sea, fishing and the logbook.** Everything else is reopened, including the
+  places, how many there are, and the Port.
+- **Mood: cosy aboard, uneasy beyond.** Alto's Adventure, Dredge and Monument Valley, with a "Shadow
+  over Innsmouth" undertow: the boat and lantern are safe; deep water, far shores and night are strange.
+- **2.5D:** painted layers with real light, water and fog.
+- **Art is AI-generated with the best tools available,** held consistent by written style guides and
+  studies.
+- **iPhone first, iPad second.**
+- **One Owner, two sign-in addresses, one set of data.** Visitors get a public Demo with made-up data.
+  Other people with their own accounts are not planned.
+
+Later the same day:
+
+- **No Google sign-in button.** The second address is added to the Access allow list, as the first
+  ticket, ahead of the redesign.
+- **The Demo is a separate site:** made-up data held in the browser, with no database, AI or sign-in.
+- **The style is chosen by looking,** from three style frames of one scene, before any engine work. The
+  owner likes ink linework over soft colour, if it is neither gaudy nor AI slop.
+- **Living light stays:** the sky follows the real sun and the weather follows the search.
+- **Sound is core,** starting on the first touch, with a mute. This replaces "off by default".
+- **The Demo explains how the app is secured,** backed by a threat model, runbooks and AI guardrail
+  tests in the repo.
+- **A passkey is asked for again** before facts or templates change or a document is approved, never for
+  fishing or browsing.
+- **The Harbour has three landmarks:** the Lighthouse (finding jobs), the Boathouse (the Owner's
+  materials) and the Harbour office (replies and milestones). The chart and lamp colour move aboard.
+- **No place is wider than the screen.** Distance is shown with depth, not with scrolling.
+- **The renderer is three.js,** proven by one approved scene on the Owner's iPhone before the rest.
+- **Cloudflare products are added only for a job they do:** AI Gateway, R2 for art, static hosting for
+  the Demo.
+- **Switch over now:** the new world replaces the current one; they are not run side by side.
+- **Art is tried in Google AI Studio,** on the Owner's plan, with no API key or billing until a style is
+  approved.
+- **Four places, settled by wireframe:** the Boat is home; the Harbour, Open water and Below are one
+  swipe away; the Seabed is a second dive under Below.
+- **The style is flat shapes and haze** (frame C: the calm of Alto's and Monument Valley). Character
+  comes from within the flatness, not from adding detail.
+- **"Switch over now" means** the new world replaces the current one from the first change. Some job
+  features may be missing until they are rebuilt: the Boat, the catch and the logbook come first.
+
+Last answers (2026-12-15):
+
+- **Art tools:** Google AI Studio first; Workers AI FLUX for drafts while building; Recraft to be
+  examined. No API key for now (`art-style.md`).
+- **Sound:** public-domain recordings for water, rope and gulls; ambient music from Google's Lyria once
+  its usage rights are checked.
+- **Keep a collection of style references** (`art-references/`).
+- **Decision records:** ADR-043 (public Demo), ADR-044 (three.js), ADR-045 (one Owner, two addresses);
+  ADR-029's passkey re-check is accepted.
+- **The renderer test is the first change of the switch,** and it goes live: it is the only way it
+  reaches the phone.
+
+The plan and draft tickets, still to be confirmed, are in `redesign-plan.md`.
+
+### Round 8: what the plan had not settled (2026-12-15)
+
+- **Rebuild order:** the Boat, then Open water (follow-ups have deadlines), the Harbour, then Below. If
+  the iPhone test fails, the change is reverted and the old world comes back.
+- **Lighthouse:** job boards, scan, extraction, adding a job, the day's AI allowance, and the Sky's weekly
+  posting chart and unread count.
+- **Boathouse:** facts, the CV template and the cover note template. **Harbour office:** replies and
+  milestones.
+- **Lit windows:** the Lighthouse for unread postings, a board never scanned or a low allowance; the
+  Boathouse for a missing template; the Harbour office for an unopened reply.
+- **Open water** takes sent jobs, follow-ups and the 28-day "keep waiting or let go". **Below** has the
+  near misses on stones (fit 50–64) above and the skill weights (fit 1–49) below them.
+- **One job page:** the posting, stage, CV, letter, interview prep and remove all move into the job's
+  logbook page; there is no separate sheet.
+- **Carried over:** the hidden place list, the Reduce Motion crossfade, the one-time ghost finger, the
+  living cues and the contrast checks.
+- **Lamp colour:** three or four warm colours, amber by default, replace the twelve accents.
+- **Paper:** the logbook, the wet note and the Harbour pages keep the book serif on paper.
+- **Weather:** calm with nothing due; swell and low cloud with 3 or more follow-ups due, or one 7 or more
+  days late; the night after a send is clear and starry.
+- **Rare delights:** a whale's back, a shooting star or a heron, on about one visit day in five, at most
+  once a day, never during a catch.
+- **Art approval:** each Place needs a frame the Owner approves on the phone before code; the agent runs
+  AI Studio from a desktop session.
+- **iPad:** portrait and landscape, so scenes are painted with extra width at the sides from the next
+  study.
+- **Rights:** the AI art is published in the public repo; sound ships with public-domain recordings only,
+  and music comes later, if its rights are confirmed.
+- **Demo address:** a subdomain of the Owner's domain, never written into the repo.
+- **AI Gateway:** logs and rate limits only; Guardrails off.
+- **Job features** are not settled: the Owner wants them discussed and re-examined (round 9).
+
+### Round 9: the job side (2026-12-15)
+
+- **What the app is for:** the Owner applies to jobs through a separate, personalised Claude workflow.
+  This app follows a similar flow but is meant for others to use for themselves. What that means for
+  accounts and hosting is open (round 10).
+- **Goal:** a few fresh, good matches each day, and an application ready to send in under ten minutes.
+- **Fix the AI use:** postings are read technical titles first, newest first, and other titles when
+  allowance is left. Senior and excluded titles are marked as they arrive, from every source, and can
+  be brought back. These ship as their own tickets, ahead of the art and three.js work.
+- **Backlog:** cut the live list down to the decent matches.
+- **Also agreed:** the profile interview and a score retune, loading the CV templates, a profile editor
+  in the Boathouse behind the passkey, and editing any line of the letter.
+- **Images:** AI Studio only; Workers AI FLUX drafts are dropped, because job reading needs the allowance.
+- **Left out:** job-alert email intake, outbound email, calendar, contacts and job notes.
+
+### Round 10: copies, scoring and models (2026-12-15)
+
+- **For others** means each person runs their own copy, one owner per copy, as a direction rather than
+  work to schedule now.
+- **The owner's location** becomes a per-copy setting and leaves the current files (history keeps it).
+- **The backlog cut waits** for a decision on reworking search and scoring, since today's scores are
+  what would pick the survivors.
+- **Models** are re-tested, after finding what the free plan offers now.
+
+What checking the code showed (round 11 asks what to do):
+
+- Only the two title gates can fire: `scoring/adapter.ts` sends clearance, degree and commute as null
+  and never marks years as hard, and pay is never read. The stored senior-title list is incomplete.
+- There is no measure of whether the job is the right kind of work.
+- A requirement outside the tag vocabulary counts for nothing, so one known tag can give full stack
+  credit; unstated years give full level credit; the culture and logistics parts barely vary.
+- Free-plan readers worth testing: `gpt-oss-120b` (current), `gpt-oss-20b`, `gemma-4-26b-a4b-it` and
+  `glm-4.7-flash`. `glm-5.3`, `deepseek-v4.1-flash` and `inkling-2-small` need a paid billing method.
+  Sources: [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), read 2026-12-15.
+
+### Round 11: the scoring rework (2026-12-15)
+
+- **Rework the scoring.** Code still produces the score and the model only reads: it also pulls
+  clearance, degree, years and pay, each with a quote. The kind of work is checked first, senior roles
+  are filtered, missing information no longer earns full marks, and the culture part goes.
+- **Interview before the rework,** built from the Owner's CV and past applications, which stay outside
+  the repo.
+- **Proof:** the Owner marks a sample of real postings yes or no; the labels stay private.
+- **Model test** after the arrival filter ships, so job reading does not pause.
+
+### Round 12: the interview (2026-12-15)
+
+The Owner's facts and setting values stay outside the repo. What they decided about behavior:
+
+- **CV and cover letter:** the Owner supplies the base files privately.
+- **Clearance:** when the copy holds none, only a posting that requires one already held is dropped.
+- **Degree:** "or equivalent experience" counts as met; a strict requirement is a stretch, not a drop.
+- **Pay:** a posting that lists none is unknown, not a fail.
+- **Remote:** a remote posting limited to a region that excludes the Owner is dropped.
+- **Role families:** platform and customer-facing rank equally.
+- **Labels:** roles already applied to count as "yes"; the Owner marks about 20 more instead of 30,
+  mostly to find "no"s.
+
 ## Open questions
 
-For the next grill session:
+Settled by round 7: 1 and 7 are replaced by the four places; 2 (logbook) and 6 (first-time hints) are
+built; 3 (rewards for travelling) no longer applies; 8 (day palette) is settled by daytime frames in the
+new style. 4 and 5 are settled by round 8, and the job side by rounds 9 to 12. **Nothing is open:** the
+tickets are filed as #437 to #462 (`redesign-plan.md`).
+
+The list as it stood:
 
 1. **Each place's three things**: for all nine places, which (at most) three things ask for attention,
    and what is scenery. The Sky (tide almanac) and the Shallows (stones) have no interaction decided.

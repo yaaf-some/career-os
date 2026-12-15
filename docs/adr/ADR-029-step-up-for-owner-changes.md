@@ -1,6 +1,6 @@
 # ADR-029: A strict style CSP now, and a passkey step-up for owner changes (proposed)
 
-- **Status:** part 1 accepted with its PR; part 2 proposed, 2026-12-11, waiting on the owner's choice
+- **Status:** part 1 accepted with its PR; part 2 accepted by the owner 2026-12-15, option A (Access does it); not built. Sealing a letter approves documents, so it asks for the passkey too
 - **Builds on:** `docs/trust.md` (Access, then the Worker re-verifies), `infra/access.tf` (passkey as a second factor at login)
 
 ## Context
