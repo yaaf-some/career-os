@@ -17,10 +17,28 @@
  * Its reasoning tokens count as output, so the reply budget leaves room for them.
  */
 
+/**
+ * The binding's third argument: which AI Gateway the call goes through. Calls through the binding
+ * are pre-authenticated, so the gateway needs no key in the Worker (Cloudflare docs, "AI Gateway
+ * authentication": "Requests through Workers bindings remain pre-authenticated").
+ */
+export interface AiRunOptions {
+  gateway: { id: string; skipCache: boolean };
+}
+
 /** The subset of the Workers AI binding this module uses. */
 export interface AiBinding {
-  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+  run(model: string, input: Record<string, unknown>, options?: AiRunOptions): Promise<unknown>;
 }
+
+/**
+ * The AI Gateway every call goes through, for its logs and its rate limit (#460). The gateway
+ * itself is made in OpenTofu (`infra/ai_gateway.tf`, same id), so it exists before a Worker that
+ * names it is deployed: the release runs Deploy only after the Infra apply succeeds. Caching is
+ * off on the gateway and skipped here too, so every posting gets a fresh answer.
+ */
+export const AI_GATEWAY_ID = 'career-os';
+const GATEWAY: AiRunOptions = { gateway: { id: AI_GATEWAY_ID, skipCache: true } };
 
 export const EXTRACT_MODEL = '@cf/openai/gpt-oss-120b';
 /** How long the extraction model thinks before answering. Its thinking is billed as output. */
@@ -89,15 +107,19 @@ export async function runJsonTask(ai: AiBinding, task: JsonTaskInput): Promise<J
   const estimatedIn = estimateTokens(task.system) + estimateTokens(task.user);
   let raw: unknown;
   try {
-    raw = await ai.run(task.model, {
-      messages: [
-        { role: 'system', content: task.system },
-        { role: 'user', content: task.user },
-      ],
-      max_tokens: task.maxTokens,
-      response_format: { type: 'json_object' },
-      ...(task.reasoningEffort ? { reasoning_effort: task.reasoningEffort } : {}),
-    });
+    raw = await ai.run(
+      task.model,
+      {
+        messages: [
+          { role: 'system', content: task.system },
+          { role: 'user', content: task.user },
+        ],
+        max_tokens: task.maxTokens,
+        response_format: { type: 'json_object' },
+        ...(task.reasoningEffort ? { reasoning_effort: task.reasoningEffort } : {}),
+      },
+      GATEWAY,
+    );
   } catch (err) {
     // The message can echo the request, so only its code is kept. A refused call read nothing and
     // was not billed, so it counts no tokens (they used to be estimated, which filled the daily

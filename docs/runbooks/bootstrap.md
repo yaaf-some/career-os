@@ -10,8 +10,8 @@ Everything runs in GitHub Actions, so it works from any Claude cloud session, a 
 |---|---|---|
 | R2 bucket `career-os-tfstate` | private, no public access | OpenTofu state |
 | R2 API token (S3 credentials) | **Object Read & Write, this bucket only** | both infra jobs |
-| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone Settings Read, DNS Read, Zone WAF Read, D1 Read | `infra-plan` |
-| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Settings Edit, DNS Edit, Zone Read, D1 Edit | `infra-apply` |
+| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone Settings Read, DNS Read, Zone WAF Read, D1 Read, AI Gateway Read | `infra-plan` |
+| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Settings Edit, DNS Edit, Zone Read, D1 Edit, AI Gateway Edit | `infra-apply` |
 | API token `deploy` | Workers Scripts Edit, D1 Edit, Workers Routes Edit (zone), DNS Edit (zone), Access: Apps and Policies Read, Access: Organizations Read | `production` |
 
 Each token is limited to this account and this zone, and gets a short expiry you will rotate (see [secrets.md](secrets.md)).
