@@ -21,6 +21,7 @@ import {
   estimateTokens,
   runJsonTask,
 } from './ai';
+import { PREFILTER_PREFIX } from './prefilter';
 import { type IndexedText, indexText, verifyQuote } from './quotes';
 import {
   buildPrompt,
@@ -99,8 +100,7 @@ interface Candidate {
   overridden?: number;
 }
 
-/** Marks a run that the title pre-filter completed without a model call. */
-export const PREFILTER_PREFIX = 'prefilter:';
+export { PREFILTER_PREFIX };
 
 interface RunState {
   used: number;

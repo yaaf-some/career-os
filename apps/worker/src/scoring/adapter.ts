@@ -40,6 +40,51 @@ export const profileConfigSchema = z.object({
   excludedTitleTerms: words,
 });
 
+/**
+ * Words that put a posting above the owner's level (II and below are in; III and above are out).
+ * A copy's own `seniorTitleTerms` add to these; they never replace them. Whole words, so "Lead"
+ * fires on "Team Lead" and not on "Leadership". "Architect" is not here: a solutions architect is
+ * a role family the owner wants. Numbered levels other than "III" and "IV" (Engineer 3) are not
+ * matched, because a bare number also appears in titles that are not levels.
+ */
+export const DEFAULT_SENIOR_TITLE_TERMS: readonly string[] = [
+  'senior',
+  'sr',
+  'staff',
+  'principal',
+  'lead',
+  'manager',
+  'director',
+  'head of',
+  'vp',
+  'vice president',
+  'chief',
+  'iii',
+  'iv',
+];
+
+/** The config with the default senior-title words added to its own, each once. */
+export function withDefaultSeniorTerms(config: ProfileConfig): ProfileConfig {
+  const seen = new Set<string>();
+  const seniorTitleTerms: string[] = [];
+  for (const term of [...DEFAULT_SENIOR_TITLE_TERMS, ...config.seniorTitleTerms]) {
+    const key = term.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    seniorTitleTerms.push(term);
+  }
+  return { ...config, seniorTitleTerms };
+}
+
+/** A stored config body to the config the gates use, or null when it does not parse. */
+export function parseProfileConfig(body: string): ProfileConfig | null {
+  try {
+    return withDefaultSeniorTerms(profileConfigSchema.parse(JSON.parse(body)));
+  } catch {
+    return null;
+  }
+}
+
 export interface JobInput {
   title: string;
   roleFamily: string | null;

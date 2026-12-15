@@ -13,6 +13,7 @@
  */
 
 import type { Fetcher } from '../discovery/client';
+import { arrivalMark, loadTitleConfig } from '../extract/prefilter';
 import { auditStatement } from '../lib/audit';
 import { canonicalKey, hostLabel, parsePostingUrl } from '../lib/canonical';
 import { newId, nowIso } from '../lib/http';
@@ -164,6 +165,12 @@ export async function intakeJob(
         `INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`,
       )
       .bind(newId(), id),
+    // A discovered posting whose title the owner's gates drop is marked as it is saved
+    // (extract/prefilter.ts): the model never reads it, and "the filter was wrong" brings it back.
+    // The owner's own adds are never hidden, so they are not marked here.
+    ...(opts.sourceType === 'discovery'
+      ? arrivalMark(db, { id, title: saved.title }, await loadTitleConfig(db), now)
+      : []),
   ];
   for (const tag of [via ? `via:${via}` : null, find ? `board:${find.provider}` : null]) {
     if (tag)

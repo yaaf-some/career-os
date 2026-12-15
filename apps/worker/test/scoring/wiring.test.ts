@@ -314,9 +314,11 @@ describe('runScoring', () => {
       .prepare(
         "INSERT INTO config_versions (id, config_hash, body, created_at) VALUES ('c2', 'hash-2', ?, '2999-01-01T00:00:00.000Z')",
       )
-      .bind(JSON.stringify({ ...CONFIG, version: 'test-profile-2', seniorTitleTerms: [] }))
+      .bind(JSON.stringify({ ...CONFIG, version: 'test-profile-2', baseFloor: 0 }))
       .run();
-    expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 2, dropped: 0, stoppedFor: null });
+    // Both are scored again under the new config. "Staff" stays dropped: the default senior
+    // words apply even when the copy's own list says nothing about it.
+    expect(await runScoring({ DB: d1.asD1() })).toEqual({ scored: 2, dropped: 1, stoppedFor: null });
   });
 });
 

@@ -12,7 +12,7 @@ import { EXTRACT_ENGINE_VERSION } from '../extract/signals';
 import { newId } from '../lib/http';
 import {
   type ProfileConfig,
-  profileConfigSchema,
+  parseProfileConfig,
   type RequirementInput,
   type SignalInput,
   toPostingFacts,
@@ -82,12 +82,8 @@ export async function loadProfile(
   ]);
   const cfg = cfgRes?.results[0] as { hash: string; body: string } | undefined;
   if (!cfg) return { profile: null, stoppedFor: 'no_config' };
-  let config: ProfileConfig;
-  try {
-    config = profileConfigSchema.parse(JSON.parse(cfg.body));
-  } catch {
-    return { profile: null, stoppedFor: 'no_config' };
-  }
+  const config = parseProfileConfig(cfg.body);
+  if (!config) return { profile: null, stoppedFor: 'no_config' };
   const rows = (factRes?.results ?? []) as {
     id: string;
     version: number;

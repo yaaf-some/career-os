@@ -2,6 +2,9 @@ import { GATE_ORDER, type GateId, type PostingFacts, type ScoringConfig } from '
 
 type GateTest = (p: PostingFacts, c: ScoringConfig) => boolean;
 
+/** Customer-facing roles the owner wants (a role family), whose title holds the word "manager". */
+const NOT_SENIOR_PHRASES: readonly string[] = ['technical account manager'];
+
 /**
  * A term may be several words ("Head of", "Vice President"): match it as a run of whole
  * words, so "Lead" fires on "Team Lead" but not on "Leadership".
@@ -12,7 +15,9 @@ export function titleHasTerm(titleText: string, terms: readonly string[]): boole
       .toLowerCase()
       .split(/[^a-z0-9+#]+/)
       .filter(Boolean);
-  const title = ` ${words(titleText).join(' ')} `;
+  let title = ` ${words(titleText).join(' ')} `;
+  // A role that carries a seniority word without being senior or a people manager.
+  for (const phrase of NOT_SENIOR_PHRASES) title = title.replaceAll(` ${phrase} `, ' ');
   return terms.some((t) => {
     const term = words(t).join(' ');
     return term.length > 0 && title.includes(` ${term} `);

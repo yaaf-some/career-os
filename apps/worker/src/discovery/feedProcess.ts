@@ -9,12 +9,13 @@
  *   source holds, and a feed list is never complete, so nothing is marked gone from it.
  * - A feed that needs the owner's API keys fails as "not configured" without a fetch until they are set.
  */
+import { loadTitleConfig } from '../extract/prefilter';
 import { matchAmong } from '../intake/match';
 import { normCompany } from '../intake/normalize';
 import { canonicalKey } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
-import { type ProfileConfig, profileConfigSchema, titlePrefilter } from '../scoring/adapter';
+import { titlePrefilter } from '../scoring/adapter';
 import { type Fetcher, getBody } from './client';
 import {
   FEEDS,
@@ -39,19 +40,6 @@ import {
   zero,
 } from './process';
 import { type ClaimedTask, type Gate, MAX_ATTEMPTS } from './queue';
-
-/** The owner's latest scoring config, for the title gates. Null when none is loaded: nothing is dropped. */
-async function loadConfig(db: D1Database): Promise<ProfileConfig | null> {
-  const row = await db
-    .prepare('SELECT body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1')
-    .first<{ body: string }>();
-  if (!row) return null;
-  try {
-    return profileConfigSchema.parse(JSON.parse(row.body));
-  } catch {
-    return null;
-  }
-}
 
 /** Rows read for the company-and-title dedupe in one scan. */
 const SAME_COMPANY_ROWS = 2000;
@@ -155,7 +143,7 @@ export async function processFeedTask(
   }
 
   // Code first: the feed's terms, the owner's location rule and title gates, before any write.
-  const config = await loadConfig(db);
+  const config = await loadTitleConfig(db);
   let filtered = 0;
   const candidates: FeedPosting[] = [];
   for (const p of postings) {

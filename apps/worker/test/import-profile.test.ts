@@ -55,9 +55,13 @@ describe('import-profile', () => {
     expect(profile?.config).toMatchObject({
       ownerYears: 2,
       baseFloor: 70000,
-      seniorTitleTerms: ['Staff', 'Head of'],
       excludedTitleTerms: ['Firmware'],
     });
+    // The copy's own senior words join the defaults, each once (no second "Staff").
+    expect(profile?.config.seniorTitleTerms).toEqual(
+      expect.arrayContaining(['staff', 'head of', 'senior', 'principal']),
+    );
+    expect(profile?.config.seniorTitleTerms.filter((t) => t.toLowerCase() === 'staff')).toHaveLength(1);
     expect(profile?.bank.find((f) => f.tags.includes('kubernetes'))).toMatchObject({
       kind: 'production',
       status: 'verified',
