@@ -4,13 +4,15 @@ import { api, type FitRule, type JobFit, type StripItem, WRITE_KEYS } from '@/ap
 
 /** Why a posting was filtered out, in the owner's words. */
 export const RULE_WORDS: Record<FitRule, string> = {
-  clearance: 'it needs a security clearance',
-  location: 'it is outside your commute',
+  kind: 'its title is not the kind of work you look for',
+  clearance: 'it needs a security clearance you already hold',
+  location: 'it is not where you can work from',
   dealbreakers: 'its title is in a field you ruled out',
   level_title: 'its title is more senior than you target',
+  pay: 'it pays under your floor',
+  // Rules of earlier scoring versions: a result or an undo saved then can still name them.
   level_years: 'it asks for more years than you target',
   degree: 'it makes a degree a hard requirement',
-  pay: 'it pays under your floor',
 };
 
 const READ: Record<'covered' | 'stretch' | 'missing', string> = {

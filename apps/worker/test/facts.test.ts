@@ -11,15 +11,14 @@ import type { FakeD1 } from './d1';
 
 const CONFIG: ProfileConfig = {
   version: 'test-profile-1',
-  weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+  weights: { stack: 60, level: 25, logistics: 15 },
   maxRequiredYears: 3,
   ownerYears: 2,
   baseFloor: 70000,
   seniorTitleTerms: ['staff', 'principal'],
-  dropOnRequiredDegree: true,
-  dropOnClearance: false,
-  cultureUp: ['runbook'],
-  cultureDown: ['quota'],
+  workTitleTerms: ['platform', 'cloud', 'engineer'],
+  clearanceHeld: false,
+  degreeHeld: false,
   excludedTitleTerms: ['firmware'],
 };
 

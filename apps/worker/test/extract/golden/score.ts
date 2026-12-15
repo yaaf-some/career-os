@@ -27,7 +27,17 @@ import { indexText, verifyQuote } from '../../../src/extract/quotes';
 import { parseReply } from '../../../src/extract/requirements';
 import { type KeptRequirement, verifyItems } from '../../../src/extract/run';
 import { requirementTags } from '../../../src/scoring/adapter';
+import { OUTSIDE_VOCABULARY } from '../../../src/scoring/types';
 import { tagsFor } from '../../../src/scoring/vocab';
+
+/**
+ * The vocabulary tags only. A requirement no tag names keeps its own words as its key (engine 5),
+ * and those words follow the reader's label, so matching them exactly would grade wording, not
+ * reading. The item view already checks that such a requirement was found.
+ */
+const vocabularyTags = (reqs: Parameters<typeof requirementTags>[0]) =>
+  requirementTags(reqs).filter((t) => !t.key.startsWith(OUTSIDE_VOCABULARY));
+
 import type {
   ExpectedFacts,
   ExpectedRequirement,
@@ -263,11 +273,11 @@ export function matchItems(posting: GoldenPosting, kept: KeptRequirement[]) {
 
 function tagScores(posting: GoldenPosting, kept: KeptRequirement[]) {
   const required = posting.expected.filter((e) => !e.optional);
-  const expectedTags = new Map(requirementTags(required).map((t) => [t.key, t.weight]));
+  const expectedTags = new Map(vocabularyTags(required).map((t) => [t.key, t.weight]));
   const allowed = new Set<string>();
   for (const e of posting.expected)
     for (const name of [e.skill, ...(e.aliases ?? [])]) for (const t of tagsFor(name)) allowed.add(t);
-  const got = requirementTags(kept);
+  const got = vocabularyTags(kept);
   let found = 0;
   let weightAgree = 0;
   for (const [key, weight] of expectedTags) {

@@ -7,7 +7,7 @@ import { auditStatement } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
 import { type RequirementInput, stripFor } from '../scoring/adapter';
 import { loadProfile, MAX_SCORED_PER_RUN, runScoring } from '../scoring/run';
-import type { GateId, PartResult } from '../scoring/types';
+import type { PartResult, StoredRuleId } from '../scoring/types';
 
 const runSchema = z.object({ limit: z.number().int().min(1).max(MAX_SCORED_PER_RUN).optional() });
 
@@ -51,7 +51,7 @@ export const fit = new Hono<AppBindings>()
       | {
           verdict: 'drop' | 'score';
           score: number | null;
-          primaryRule: GateId | null;
+          primaryRule: StoredRuleId | null;
           matchedRules: string | null;
           parts: string | null;
           gaps: string | null;
@@ -66,7 +66,7 @@ export const fit = new Hono<AppBindings>()
     const override = await db
       .prepare('SELECT rule FROM fit_overrides WHERE job_id = ?')
       .bind(id)
-      .first<{ rule: GateId }>();
+      .first<{ rule: StoredRuleId }>();
     return c.json({
       profileLoaded: profile !== null,
       /** The gate the owner overruled for this job, or null. */
@@ -76,7 +76,7 @@ export const fit = new Hono<AppBindings>()
             verdict: row.verdict,
             score: row.score === null ? null : row.score / 100,
             primaryRule: row.primaryRule,
-            matchedRules: parse<GateId[]>(row.matchedRules, []),
+            matchedRules: parse<StoredRuleId[]>(row.matchedRules, []),
             parts: parse<PartResult[]>(row.parts, []),
             gaps: parse<string[]>(row.gaps, []),
             flags: parse<string[]>(row.flags, []),

@@ -20,15 +20,13 @@ import { FakeD1 } from './d1';
 
 const CONFIG = {
   version: 'arrival-test',
-  weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+  weights: { stack: 60, level: 25, logistics: 15 },
   maxRequiredYears: 3,
   ownerYears: 2,
   baseFloor: 0,
   seniorTitleTerms: [],
-  dropOnRequiredDegree: false,
-  dropOnClearance: false,
-  cultureUp: [],
-  cultureDown: [],
+  // The kind-of-work check is off here, so each test sees the one gate it is about.
+  workTitleTerms: [],
   excludedTitleTerms: ['firmware'],
 };
 

@@ -21,12 +21,12 @@ const dropped = (name: string) => {
 
 describe('gates come before scores', () => {
   it.each([
+    ['not-the-kind-of-work', 'kind'],
     ['senior-title', 'level_title'],
-    ['years-hard-over', 'level_years'],
     ['commission-only', 'pay'],
     ['base-under-floor', 'pay'],
-    ['degree-required', 'degree'],
-    ['out-of-radius-onsite', 'location'],
+    ['onsite-elsewhere', 'location'],
+    ['remote-limited-to-another-region', 'location'],
   ])('%s drops on %s and carries no score', (name, rule) => {
     const r = dropped(name);
     expect(r.primaryRule).toBe(rule);
@@ -39,18 +39,78 @@ describe('gates come before scores', () => {
     expect(r.matchedRules).toEqual(['clearance', 'dealbreakers', 'level_title', 'pay']);
   });
 
+  it('checks the kind of work first', () => {
+    const r = evaluate({ ...byName('several-gates'), title: 'Lead Account Executive' }, BANK, CONFIG);
+    if (r.verdict !== 'drop') throw new Error('expected a drop');
+    expect(r.primaryRule).toBe('kind');
+    expect(r.matchedRules[0]).toBe('kind');
+  });
+
+  it('matches a work term as whole words and turns the check off when the list is empty', () => {
+    const p = { ...byName('no-requirements'), title: 'SRE II' };
+    expect(evaluate(p, BANK, CONFIG).verdict).toBe('score');
+    const cloudless = { ...byName('no-requirements'), title: 'Cloudant Sales Specialist' };
+    expect(evaluate(cloudless, BANK, CONFIG).verdict).toBe('drop');
+    expect(evaluate(cloudless, BANK, { ...CONFIG, workTitleTerms: [] }).verdict).toBe('score');
+  });
+
   it('never drops on unknown fields', () => {
     const r = scored('unknown-never-drops');
     expect(r.flags).toEqual(['no_requirements', 'pay_unknown', 'remote_policy_unknown', 'years_unknown']);
   });
 
-  it('does not gate on preferred years or on a remote posting outside the radius', () => {
-    scored('years-preferred-over');
-    scored('out-of-radius-but-remote');
+  it('a clearance drops only when it must already be held and the owner holds none', () => {
+    const needs = { ...byName('no-requirements'), clearanceRequired: true };
+    expect(evaluate(needs, BANK, CONFIG)).toMatchObject({ verdict: 'drop', primaryRule: 'clearance' });
+    // "Able to obtain" reaches the engine as false (extract/facts.ts) and never drops.
+    expect(evaluate({ ...needs, clearanceRequired: false }, BANK, CONFIG).verdict).toBe('score');
+    expect(evaluate(needs, BANK, { ...CONFIG, clearanceHeld: true }).verdict).toBe('score');
+  });
+
+  it('location gates only on a known place outside the area', () => {
+    scored('hybrid-in-the-area');
+    expect(
+      evaluate({ ...byName('no-requirements'), remotePolicy: 'onsite', place: null }, BANK, CONFIG).verdict,
+    ).toBe('score');
+  });
+});
+
+describe('stretches are not drops', () => {
+  it('years over the maximum scores with a flag and loses level credit', () => {
+    const r = scored('years-hard-over');
+    expect(r.flags).toContain('years_stretch');
+    // 5 asked, 1 held: 4 years over at 25 each leaves nothing of the level part.
+    expect(r.parts[1]?.hundredths).toBe(0);
+    expect(scored('years-preferred-over').flags).toContain('years_stretch');
+  });
+
+  it('within the maximum, extra years cost a step each without a flag', () => {
+    const r = evaluate({ ...byName('no-requirements'), years: { min: 3, hard: true } }, BANK, CONFIG);
+    if (r.verdict !== 'score') throw new Error('expected a score');
+    // 3 asked, 1 held: 2 years over -> 50% of 25 = 1250.
+    expect(r.parts[1]?.hundredths).toBe(1250);
+    expect(r.flags).not.toContain('years_stretch');
+  });
+
+  it('a strict degree the owner lacks is a stretch; a held degree is met', () => {
+    const r = scored('degree-required');
+    expect(r.flags).toContain('degree_stretch');
+    // 1 year asked, 1 held = 100%, less 25 for the degree -> 75% of 25 = 1875.
+    expect(r.parts[1]?.hundredths).toBe(1875);
+    const held = evaluate(byName('degree-required'), BANK, { ...CONFIG, degreeHeld: true });
+    if (held.verdict !== 'score') throw new Error('expected a score');
+    expect(held.parts[1]?.hundredths).toBe(2500);
+    expect(held.flags).not.toContain('degree_stretch');
   });
 });
 
 describe('the rubric', () => {
+  it('weighs three parts summing to 100: no culture part', () => {
+    const r = scored('strong-fit');
+    expect(r.parts.map((p) => p.name)).toEqual(['stack', 'level', 'logistics']);
+    expect(r.parts.reduce((s, p) => s + p.weight, 0)).toBe(100);
+  });
+
   it('uses integer hundredths and caps at 10000', () => {
     for (const g of GOLDEN) {
       const r = evaluate(g.posting, BANK, CONFIG);
@@ -63,21 +123,37 @@ describe('the rubric', () => {
   });
 
   it('hand-checked: strong fit', () => {
-    // stack: linux 3*100 + terraform 2*80 = 460 of 500 -> 35*100*460/500 = 3220
+    // stack: linux 3*100 + terraform 2*80 = 460 of 500 -> 60*100*460/500 = 5520
     // level: 1 year asked, 1 held -> 100% of 25 = 2500
-    // culture: 1 positive kind -> 65% of 25 = 1625
     // logistics: remote 40 + pay 60 = 100% of 15 = 1500
     const r = scored('strong-fit');
-    expect(r.parts.map((p) => p.hundredths)).toEqual([3220, 2500, 1625, 1500]);
-    expect(r.score).toBe(8845);
+    expect(r.parts.map((p) => p.hundredths)).toEqual([5520, 2500, 1500]);
+    expect(r.score).toBe(9520);
     expect(r.gaps).toEqual([]);
   });
 
   it('hand-checked: partial fit lists its gaps by name', () => {
-    // linux 300 + kubernetes (lab 70) 2*70=140 + rust 0 = 440 of 600 -> 35*100*440/600 = 2566.67 -> 2567
+    // linux 300 + kubernetes (lab 70) 2*70=140 + rust 0 = 440 of 600 -> 60*100*440/600 = 4400
     const r = scored('partial-fit-with-gaps');
-    expect(r.parts[0]?.hundredths).toBe(2567);
+    expect(r.parts[0]?.hundredths).toBe(4400);
     expect(r.gaps).toEqual(['rust']);
+  });
+
+  it('hand-checked: missing information earns half, never full marks', () => {
+    // stack: no requirements, half of 60 = 3000; level: years unknown, half of 25 = 1250;
+    // logistics: unknown place 20 + unknown pay 30 = 50% of 15 = 750.
+    const r = scored('unknown-never-drops');
+    expect(r.parts.map((p) => p.hundredths)).toEqual([3000, 1250, 750]);
+    expect(r.score).toBe(5000);
+  });
+
+  it('a requirement outside the vocabulary counts at half credit, flagged and not a gap', () => {
+    // linux 3*100 + outside 3*50 = 450 of 600 -> 60*100*450/600 = 4500
+    const r = scored('outside-the-vocabulary');
+    expect(r.parts[0]?.hundredths).toBe(4500);
+    expect(r.gaps).toEqual([]);
+    expect(r.flags).toContain('requirements_outside_vocabulary');
+    expect(r.parts[0]?.reason).toContain('1 outside the vocabulary');
   });
 
   it('counts no fact whose status or allowed uses forbid it', () => {
@@ -99,6 +175,10 @@ describe('the rubric', () => {
     );
     if (lab.verdict !== 'score' || prod.verdict !== 'score') throw new Error('expected scores');
     expect(lab.score).toBeLessThan(prod.score);
+  });
+
+  it('platform and customer-facing work rank the same', () => {
+    expect(scored('customer-facing-with-travel').score).toBe(scored('platform-twin').score);
   });
 
   it('travel is information only: it changes no score and no verdict', () => {
@@ -134,13 +214,12 @@ describe('reproducibility', () => {
         const p: PostingFacts = {
           ...g.posting,
           requirements: shuffle(g.posting.requirements),
-          signals: shuffle(g.posting.signals),
           dealbreakerHits: shuffle(g.posting.dealbreakerHits),
         };
         const cfg = {
           ...CONFIG,
           seniorTitleTerms: shuffle(CONFIG.seniorTitleTerms),
-          cultureUp: shuffle(CONFIG.cultureUp),
+          workTitleTerms: shuffle(CONFIG.workTitleTerms),
         };
         expect(JSON.stringify(evaluate(p, shuffle(BANK), cfg))).toBe(want);
       }
@@ -156,8 +235,8 @@ describe('engine version pin', () => {
     const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
     // If this fails on purpose (a rule, formula or order changed): bump ENGINE_VERSION in
     // src/scoring/types.ts, then update PINNED and PINNED_VERSION together.
-    const PINNED_VERSION = 4; // 4: the default senior-title words (scoring/adapter.ts) join every copy's own
-    const PINNED = '379a6348b639b7e05831c1e46b19090390cadd7e82c942bf07d0e8ca14629e24';
+    const PINNED_VERSION = 5; // 5: the kind-of-work gate, stretches for years and degree, no culture part (#442)
+    const PINNED = '98173fd8377cb52f45d67ffaa6098d0e305946835117658364f3823216baa38d';
     expect(ENGINE_VERSION).toBe(PINNED_VERSION);
     expect(hex).toBe(PINNED);
   });

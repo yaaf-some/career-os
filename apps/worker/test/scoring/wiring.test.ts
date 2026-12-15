@@ -4,12 +4,15 @@
  * SYNTHETIC (AGENTS.md rule 1).
  */
 import { describe, expect, it } from 'vitest';
+import { TECHNICAL_TITLE_TERMS } from '../../src/extract/order';
 import { EXTRACT_ENGINE_VERSION } from '../../src/extract/signals';
 import {
   type ProfileConfig,
+  parseProfileConfig,
   phraseHits,
   requirementTags,
   stripFor,
+  titlePrefilter,
   toPostingFacts,
 } from '../../src/scoring/adapter';
 import { evaluate } from '../../src/scoring/engine';
@@ -19,18 +22,18 @@ import { ENGINE_VERSION, type Fact } from '../../src/scoring/types';
 import { TAGS, tagsFor } from '../../src/scoring/vocab';
 import { makeClient } from '../api-helpers';
 import { FakeD1 } from '../d1';
+import { HOME } from '../home';
 
 const CONFIG: ProfileConfig = {
   version: 'test-profile-1',
-  weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+  weights: { stack: 60, level: 25, logistics: 15 },
   maxRequiredYears: 3,
   ownerYears: 2,
   baseFloor: 70000,
   seniorTitleTerms: ['staff', 'principal', 'team lead', 'head of'],
-  dropOnRequiredDegree: true,
-  dropOnClearance: false,
-  cultureUp: ['runbook'],
-  cultureDown: ['quota'],
+  workTitleTerms: ['platform', 'devops', 'cloud', 'firmware', 'sap', 'engineer'],
+  clearanceHeld: false,
+  degreeHeld: false,
   excludedTitleTerms: ['firmware', 'sap'],
 };
 
@@ -49,6 +52,7 @@ const BANK: Fact[] = [
 const JOB = {
   title: 'Platform Engineer',
   roleFamily: 'platform',
+  location: null,
   workplaceType: null,
   salaryMin: null,
   salaryCurrency: null,
@@ -95,14 +99,65 @@ describe('adapter', () => {
     ).toEqual([
       { key: 'helm', weight: 1 },
       { key: 'kubernetes', weight: 3 },
+      // Named by no tag: it keeps its own words, so it still weighs in the stack part.
+      { key: 'other:teamwork', weight: 3 },
     ]);
+  });
+
+  it('reads a config written before engine 5: culture folds into stack, the drop switches go', () => {
+    const legacy = {
+      version: 'legacy-1',
+      weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+      maxRequiredYears: 3,
+      ownerYears: 2,
+      baseFloor: 70000,
+      seniorTitleTerms: [],
+      dropOnRequiredDegree: true,
+      dropOnClearance: true,
+      cultureUp: ['runbook'],
+      cultureDown: ['quota'],
+      excludedTitleTerms: [],
+    };
+    const c = parseProfileConfig(JSON.stringify(legacy));
+    expect(c).toMatchObject({
+      weights: { stack: 60, level: 25, logistics: 15 },
+      workTitleTerms: [...TECHNICAL_TITLE_TERMS],
+      clearanceHeld: false,
+      degreeHeld: false,
+    });
+    expect(c && 'cultureUp' in c).toBe(false);
+    expect(c && 'dropOnClearance' in c).toBe(false);
+    expect(c && 'culture' in c.weights).toBe(false);
+    expect(
+      parseProfileConfig(JSON.stringify({ ...legacy, weights: { ...legacy.weights, culture: 30 } })),
+    ).toBeNull();
+  });
+
+  it('checks the kind of work first in the title prefilter', () => {
+    expect(titlePrefilter('Senior Account Executive', CONFIG)).toBe('kind');
+    expect(titlePrefilter('Firmware Engineer', CONFIG)).toBe('dealbreakers');
+    expect(titlePrefilter('Staff Platform Engineer', CONFIG)).toBe('level_title');
+    expect(titlePrefilter('Platform Engineer', CONFIG)).toBeNull();
+    expect(titlePrefilter('Account Executive', { ...CONFIG, workTitleTerms: [] })).toBeNull();
+  });
+
+  it('places a posting with the same rule the lists use', () => {
+    const home = { ...CONFIG, location: HOME };
+    const at = (location: string | null) => toPostingFacts({ ...JOB, location }, [], [], home).place;
+    expect(at('Aurora, CO')).toBe('fits');
+    expect(at('Remote - US')).toBe('fits');
+    expect(at('Austin, TX')).toBe('elsewhere');
+    expect(at('Remote - Germany')).toBe('elsewhere');
+    expect(at(null)).toBeNull();
+    // No home set: never a reason to drop.
+    expect(toPostingFacts({ ...JOB, location: 'Austin, TX' }, [], [], CONFIG).place).toBeNull();
   });
 
   it('leaves what extraction cannot answer as unknown', () => {
     const p = toPostingFacts(JOB, [], [], CONFIG);
     expect(p).toMatchObject({
       remotePolicy: 'unknown',
-      commuteOk: null,
+      place: null,
       clearanceRequired: null,
       degreeRequired: null,
       years: { min: null, hard: false },

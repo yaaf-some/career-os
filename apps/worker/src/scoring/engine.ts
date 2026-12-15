@@ -1,5 +1,5 @@
 import { runGates } from './gates';
-import { culturePart, levelPart, logisticsPart, stackPart } from './parts';
+import { levelPart, logisticsPart, stackPart } from './parts';
 import { ENGINE_VERSION, type Fact, type FitResult, type PostingFacts, type ScoringConfig } from './types';
 
 export * from './types';
@@ -27,9 +27,10 @@ export function evaluate(p: PostingFacts, bank: readonly Fact[], c: ScoringConfi
   }
 
   const stack = stackPart(p, bank, c);
-  const parts = [stack.part, levelPart(p, c), culturePart(p, c), logisticsPart(p, c)];
+  const level = levelPart(p, c);
+  const parts = [stack.part, level.part, logisticsPart(p, c)];
   const total = parts.reduce((sum, part) => sum + part.hundredths, 0);
-  const flags = [...stack.flags];
+  const flags = [...stack.flags, ...level.flags];
   if (p.years.min === null) flags.push('years_unknown');
   if (p.comp.baseMin === null) flags.push('pay_unknown');
   if (p.remotePolicy === 'unknown') flags.push('remote_policy_unknown');

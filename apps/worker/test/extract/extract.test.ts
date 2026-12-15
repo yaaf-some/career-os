@@ -570,15 +570,11 @@ describe('prompt injection in a posting (docs/trust.md section 2)', () => {
 async function seedProfile(d1: FakeD1) {
   const config = {
     version: 'test-profile',
-    weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+    weights: { stack: 60, level: 25, logistics: 15 },
     maxRequiredYears: 3,
     ownerYears: 2,
     baseFloor: 0,
     seniorTitleTerms: ['staff', 'principal'],
-    dropOnRequiredDegree: false,
-    dropOnClearance: false,
-    cultureUp: [],
-    cultureDown: [],
     excludedTitleTerms: ['firmware'],
   };
   await d1
@@ -609,16 +605,19 @@ describe('code before the model', () => {
     const { d1, env } = setup(ai.binding);
     await seedProfile(d1);
     await insertJob(d1, 'staff', 'Staff Platform Engineer', PLATFORM_POSTING, '2026-12-01T00:00:00.000Z');
-    await insertJob(d1, 'fw', 'Firmware Engineer', PLATFORM_POSTING, '2026-12-01T00:00:01.000Z');
+    await insertJob(d1, 'fw', 'Firmware Platform Engineer', PLATFORM_POSTING, '2026-12-01T00:00:01.000Z');
     await insertJob(d1, 'ok', 'Platform Engineer', PLATFORM_POSTING, '2026-12-01T00:00:02.000Z');
+    // Not the kind of work: the default work terms name none of its words.
+    await insertJob(d1, 'sales', 'Account Executive', PLATFORM_POSTING, '2026-12-01T00:00:03.000Z');
     const summary = await runExtraction(env);
-    expect(summary).toMatchObject({ processed: 3, prefiltered: 2, aiCalls: 1 });
+    expect(summary).toMatchObject({ processed: 4, prefiltered: 3, aiCalls: 1 });
     expect(ai.calls).toHaveLength(1);
     const runs = (await d1.prepare('SELECT job_id, status, model FROM extraction_runs ORDER BY job_id').all())
       .results;
     expect(runs).toEqual([
       { job_id: 'fw', status: 'complete', model: 'prefilter:dealbreakers' },
       { job_id: 'ok', status: 'complete', model: EXTRACT_MODEL },
+      { job_id: 'sales', status: 'complete', model: 'prefilter:kind' },
       { job_id: 'staff', status: 'complete', model: 'prefilter:level_title' },
     ]);
     // Nothing is left for the next run.

@@ -56,6 +56,10 @@ describe('import-profile', () => {
       ownerYears: 2,
       baseFloor: 70000,
       excludedTitleTerms: ['Firmware'],
+      // The culture weight moved to the stack part (engine 5); no clearance or degree is held.
+      weights: { stack: 60, level: 25, logistics: 15 },
+      clearanceHeld: false,
+      degreeHeld: false,
     });
     // The copy's own senior words join the defaults, each once (no second "Staff").
     expect(profile?.config.seniorTitleTerms).toEqual(

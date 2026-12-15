@@ -22,15 +22,11 @@ export const HOME: HomeLocation = {
 /** A complete profile config that carries the made-up home. */
 export const CONFIG = {
   version: 'home-test',
-  weights: { stack: 35, level: 25, culture: 25, logistics: 15 },
+  weights: { stack: 60, level: 25, logistics: 15 },
   maxRequiredYears: 3,
   ownerYears: 2,
   baseFloor: 0,
   seniorTitleTerms: [],
-  dropOnRequiredDegree: false,
-  dropOnClearance: false,
-  cultureUp: [],
-  cultureDown: [],
   excludedTitleTerms: [],
   location: HOME,
 };
