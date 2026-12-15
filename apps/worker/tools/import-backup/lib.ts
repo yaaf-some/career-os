@@ -1,5 +1,5 @@
 /**
- * Turns the earlier Rust app's SQLite backup into SQL for D1 (docs/import-plan-icloud-career.md).
+ * Turns the earlier Rust app's SQLite backup into SQL for D1 (docs/runbooks/import.md).
  *
  * Imports: sources, jobs (with posting text), applications, job events.
  * Recomputes instead of importing: fit results and scores (the new engine reruns them).

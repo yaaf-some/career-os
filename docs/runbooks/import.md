@@ -1,12 +1,12 @@
 # Import the earlier app's data
 
-Loads the earlier Rust app's backup (sources, jobs with posting text, applications, job events) into D1. It is an owner step: the data is personal, so it never goes through git or CI. Plan and rationale: [import-plan-icloud-career.md](../import-plan-icloud-career.md).
+Loads the earlier Rust app's backup (sources, jobs with posting text, applications, job events) into D1. It is an owner step: the data is personal, so it never goes through git or CI. It was run once on 2026-12-09; the steps stay in case it has to be run again.
 
 **What it does not do.** Fit results and scores are not imported; the scoring engine recomputes them. Integration config, passkeys, push subscriptions, mail threads, calendar events, drafts and the Gmail and Linear ids are left behind on purpose. The profile (fact bank and scoring config) is a separate import, below. Claim rules, open questions and AI usage history are not imported yet.
 
 ## Steps (desktop or any machine logged in to Cloudflare)
 1. **Check the schema is deployed.** The ADR-024 migrations (0002 to 0005) must be live: a successful Deploy after they merged.
-2. **Make the SQL from a copy of the backup, outside the repo.** From `worker/`:
+2. **Make the SQL from a copy of the backup, outside the repo.** From `apps/worker/`:
    ```sh
    node tools/import-backup/cli.ts <backup>.db /path/outside/the/repo/import.sql
    ```
@@ -28,13 +28,13 @@ The 2026-12-09 backup was loaded with the `cf` route above: 56 sources, 201 jobs
 The import carried 127 job-board postings as `skipped` that were never passed in this app (unscored, created in the earlier app). Migration 0013 moved them back to `pending_triage`, kept their ids in `restored_imported_passes`, and left manually added jobs alone. Undo: the `UPDATE` in the migration's header comment, or the D1 bookmark Deploy records.
 
 ## After the import
-Rescan to refresh postings and let the engine score them; compare with the old board snapshot as the regression check (step 4 of the import plan).
+Rescan to refresh postings and let the engine score them; compare with the old board snapshot as the regression check.
 
 ## The profile (fact bank and scoring config)
 
 Loads `profile/skills.yml` (one fact per listed skill: strong production → `production`, hands-on → `project`, self-hosted infra → `lab`, active learning → `wip`; `not_my_lane` and "NOTE:" lines are skipped) and `profile/targeting.yml` (one `config_versions` row: weights, years, pay floor, senior title terms, title dealbreakers from `excluded_domains`). Personal data: owner step, never through git or CI.
 
-1. **Make the SQL outside the repo.** Node cannot load the app's extensionless TypeScript imports, so bundle the tool first. From `worker/`:
+1. **Make the SQL outside the repo.** Node cannot load the app's extensionless TypeScript imports, so bundle the tool first. From `apps/worker/`:
    ```sh
    npx esbuild tools/import-profile/cli.ts --bundle --platform=node --format=cjs --outfile=/path/outside/import-profile.cjs
    node /path/outside/import-profile.cjs <career-folder> /path/outside/profile.sql

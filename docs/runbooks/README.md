@@ -16,6 +16,6 @@
 | Put the Today briefing on the phone's home or lock screen (Scriptable) | [widget.md](widget.md) |
 | Add a job found on LinkedIn, Indeed or anywhere; share to the app; how duplicates are caught | [add-a-job.md](add-a-job.md) |
 
-How runbooks are written, reviewed and drilled: [STANDARD.md](STANDARD.md), grounded in [RESEARCH.md](RESEARCH.md). Each runbook's status is its drill record: a step is verified only when its run was captured; everything else says `UNVERIFIED`.
+Each runbook's status is its drill record: a step is verified only when its run was captured; everything else says `UNVERIFIED`.
 
 Format for every runbook: **When**, **Preconditions**, **Steps** (copy-pasteable), **Verify**, **Rollback**.

@@ -9,7 +9,7 @@ Level 3 deep technical documentation — read on demand only when routed from `A
 - **Design & UI:** `docs/ui-contract.md`, `docs/design/waterline-spec.md`, `docs/design/README.md`
 - **Decisions (ADRs):** `docs/adr/` (`ADR-017`–`046` active; `docs/adr/archive/` holds superseded `ADR-001`–`016`)
 - **Operations:** `docs/runbooks/README.md` (deploy, infra, secrets, cloud-sessions, change-control, tailoring, discovery, free-plan, golden-set, widget)
-- **Research & imports:** `docs/research/`, `docs/import-plan-icloud-career.md`
+- **Research:** `docs/research/` (the one-time import of the earlier app's data: `docs/runbooks/import.md`)
 
 ## Invariants
 - Zero PII, zero real hostnames/emails, zero live tokens or secrets (`AGENTS.md` rule 1).

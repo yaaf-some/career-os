@@ -49,7 +49,7 @@ Open the script in the app and tap play. You should see counts that match `GET /
 - Turn on airplane mode and refresh: the widget shows `Offline or cannot reach the server.`, not stale numbers. Turn it off again.
 
 ## What the widget shows
-Only what `GET /api/today` returns (`worker/src/routes/today.ts`):
+Only what `GET /api/today` returns (`apps/worker/src/routes/today.ts`):
 - The count of openings waiting for a decision (`openingsTotal`).
 - The count of follow-ups due within a day, and how many are overdue.
 - Medium size: up to two follow-ups and two openings, by company and title.

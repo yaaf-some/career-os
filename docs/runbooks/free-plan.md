@@ -1,7 +1,7 @@
 # Runbook: Stay inside Cloudflare's free plan
 
 - **Owner:** owner
-- **Service / Scope:** the free-plan meter (`worker/src/usage/freePlan.ts`), the extraction run's back-off (`worker/src/extract/run.ts`), the plan check in Conformance
+- **Service / Scope:** the free-plan meter (`apps/worker/src/usage/freePlan.ts`), the extraction run's back-off (`apps/worker/src/extract/run.ts`), the plan check in Conformance
 - **Automation Level:** Automated once the analytics token is set
 - **Last Drilled:** never
 - **Drill Status:** UNVERIFIED (the GraphQL query was read live on 2026-12-11 through the Cloudflare connector; the Worker has not run it yet)

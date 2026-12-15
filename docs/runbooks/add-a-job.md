@@ -1,6 +1,6 @@
 # Add a job you found
 
-A job found outside the scanners (LinkedIn, Indeed, a referral, a company's site) goes in through **Add a job**: the button under the briefing on Today ("Add a job you found"), or "Add a job" on Search. The code is `web/src/app/AddJob.tsx` (the sheet), `web/src/app/parsePosting.ts` (reading what was pasted), and `worker/src/intake/` with `worker/src/routes/intake.ts` (the checks and the save).
+A job found outside the scanners (LinkedIn, Indeed, a referral, a company's site) goes in through **Add a job**: open the chart in the corner of the sea and tap "Add a job you found". The code is `apps/web/src/app/AddJob.tsx` (the sheet), `apps/web/src/app/parsePosting.ts` (reading what was pasted), and `apps/worker/src/intake/` with `apps/worker/src/routes/intake.ts` (the checks and the save).
 
 ## What the owner does
 
@@ -15,7 +15,7 @@ LinkedIn does not allow its pages to be read by a program, and the app never fet
 
 ### Sharing straight to the app
 
-- **Android and desktop Chrome** (installed app): the app is a share target (`share_target` in `web/public/manifest.webmanifest`). Share a page or text to Career OS and Add a job opens with it.
+- **Android and desktop Chrome** (installed app): the app is a share target (`share_target` in `apps/web/public/manifest.webmanifest`). Share a page or text to Career OS and Add a job opens with it.
 - **iPhone:** Safari does not support share targets for installed web apps (WebKit bug 194593, open since 2019). Copy and Paste is the quick way. Optionally, a Shortcut can open the app's address with what was shared: in Shortcuts, make one that "Receives URLs and Text from the Share Sheet", URL-encodes the Shortcut Input, and opens `https://career.example.com/?add=1&text=<encoded input>` (the real host in place of the placeholder). It opens in Safari, which needs its own Access sign-in, so Paste in the installed app is usually faster.
 
 `/?add=1&url=…&text=…&title=…` on Today opens the sheet with those values and then takes them off the address.

@@ -41,7 +41,7 @@ Tiers, in the order to reach for them:
 - **Automation:** the Worker, Cron and Queues, running without a model.
 
 ### Where the data lives
-D1 (structured) and R2 (documents, drafts, exports) are the source of truth, behind Access. Personal data never enters git. The earlier iCloud folder is an import source (see `docs/import-plan-icloud-career.md`), then an archive.
+D1 (structured) and R2 (documents, drafts, exports) are the source of truth, behind Access. Personal data never enters git. The earlier iCloud folder is an import source (loaded on 2026-12-09, see `docs/runbooks/import.md`), then an archive.
 
 ### How the operator reaches private data
 Through the app's API, authenticated with an Access service token held as a cloud-environment network secret, so the token never appears in the session. **UNVERIFIED:** whether service tokens and path-level Access policies are available on the free plan. Confirm before building on this. If they are not, the operator works from an owner-run export and import instead.

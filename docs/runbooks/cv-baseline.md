@@ -1,6 +1,6 @@
 # The baseline CV: why it looks the way it does, and which facts go where
 
-The baseline is a starting frame for your default CV template (You → Tailored CV → Start from the baseline). It is built for two readers: the parser in an applicant tracking system (ATS), which turns your file into fields, and the recruiter who then looks at it for a few seconds. The template text is in `web/src/app/cvBaseline.ts`; it holds placeholders only. Your words go into D1 through the app, never into the repository.
+The baseline is a starting frame for your default CV template (the Sail loft in the Port → Start from the baseline). It is built for two readers: the parser in an applicant tracking system (ATS), which turns your file into fields, and the recruiter who then looks at it for a few seconds. The template text is in `apps/web/src/app/cvBaseline.ts`; it holds placeholders only. Your words go into D1 through the app, never into the repository.
 
 ## 1. What the research says (December 2026)
 
