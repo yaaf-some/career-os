@@ -21,6 +21,7 @@ import {
   estimateTokens,
   runJsonTask,
 } from './ai';
+import { paddedTitleSql, technicalRankSql } from './order';
 import { PREFILTER_PREFIX } from './prefilter';
 import { type IndexedText, indexText, verifyQuote } from './quotes';
 import {
@@ -50,6 +51,13 @@ export const STOP_FRACTION = 0.8;
 export const MAX_AI_CALLS_PER_RUN = 4;
 /** Postings per invocation (ADR-025 5c). */
 export const MAX_JOBS_PER_RUN = 20;
+/**
+ * The queue's order (grill round 9, issue #438): technical titles before others, newest before
+ * oldest within each, so the day's allowance goes to the postings most worth reading. Others are
+ * read only once no technical posting is waiting. Built once; `t` is the padded title in the query.
+ */
+export const QUEUE_ORDER_SQL = `${technicalRankSql('t')} DESC, created_at DESC, id DESC`;
+
 /** One retry on malformed or truncated output, then fail (docs/trust.md section 3). */
 export const MAX_ATTEMPTS = 2;
 
@@ -182,17 +190,23 @@ export async function runExtraction(
   if (kill?.kill_switch === 1) state.stopped = 'kill_switch';
   if (state.stopped === null) state.stopped = await backoffReason(db, Date.now());
 
+  // Technical titles first, newest first within each group (QUEUE_ORDER_SQL, issue #438).
   const { results } = await db
     .prepare(
-      `SELECT j.id, j.title, j.jd_text, (o.job_id IS NOT NULL) AS overridden FROM jobs j
-       LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
-       LEFT JOIN fit_overrides o ON o.job_id = j.id
-       WHERE j.jd_text IS NOT NULL AND trim(j.jd_text) <> '' AND j.removed_reason IS NULL
-         AND (r.job_id IS NULL OR r.status = 'signals'
-              -- A failure under a model since replaced gets one more chance with the current one.
-              OR (r.status = 'ai_failed' AND (r.model IS NULL OR r.model <> ?)))
-         ${onlyClause}
-       ORDER BY j.created_at, j.id
+      `WITH c AS (
+         SELECT j.id, j.title, j.jd_text, (o.job_id IS NOT NULL) AS overridden, j.created_at,
+                ${paddedTitleSql('j.title')} AS t
+         FROM jobs j
+         LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
+         LEFT JOIN fit_overrides o ON o.job_id = j.id
+         WHERE j.jd_text IS NOT NULL AND trim(j.jd_text) <> '' AND j.removed_reason IS NULL
+           AND (r.job_id IS NULL OR r.status = 'signals'
+                -- A failure under a model since replaced gets one more chance with the current one.
+                OR (r.status = 'ai_failed' AND (r.model IS NULL OR r.model <> ?)))
+           ${onlyClause}
+       )
+       SELECT id, title, jd_text, overridden FROM c
+       ORDER BY ${QUEUE_ORDER_SQL}
        LIMIT ?`,
     )
     .bind(version, EXTRACT_MODEL, ...only, limit)

@@ -77,7 +77,7 @@ const GOOD = [
 ];
 
 describe('operator queue', () => {
-  it('hands out unread postings newest first, never a guarded one, with the count left', async () => {
+  it('hands out unread postings oldest first (the Cron reads newest first), never a guarded one, with the count left', async () => {
     const { d1, call } = await operatorClient();
     await insertJob(d1, 'old', PLATFORM_POSTING, '2026-12-01T00:00:00.000Z');
     await insertJob(d1, 'new', CUSTOMER_POSTING, '2026-12-03T00:00:00.000Z');
@@ -85,9 +85,9 @@ describe('operator queue', () => {
     await insertJob(d1, 'empty', null);
     const res = await call('GET', '/api/operator/queue?limit=10');
     expect(res.status).toBe(200);
-    expect(res.json.jobs.map((j: { id: string }) => j.id)).toEqual(['new', 'old']);
+    expect(res.json.jobs.map((j: { id: string }) => j.id)).toEqual(['old', 'new']);
     expect(res.json).toMatchObject({ task: 'jd-extract@v2', remaining: 3, guardedSkipped: 1 });
-    expect(res.json.jobs[1].text).toContain('operating Kubernetes');
+    expect(res.json.jobs[0].text).toContain('operating Kubernetes');
     expect((await call('GET', '/api/operator/queue?limit=1')).json.jobs).toHaveLength(1);
   });
 });
