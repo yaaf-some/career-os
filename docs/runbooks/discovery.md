@@ -37,7 +37,7 @@ Feeds are job lists across many companies (`apps/worker/src/discovery/feeds.ts`,
 | `adzuna` | `feed-adzuna` | `api.adzuna.com/v1/api/jobs/us/search/1`, within 40 miles of the home's `base` when a home is set (otherwise US-wide), last 14 days | 25 | Needs `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`. The description is a snippet; Adzuna's predicted salaries are dropped. |
 | `usajobs` | `feed-usajobs` | `data.usajobs.gov/api/search`, IT (2210) and computer engineering (0854), within 50 miles of the home's `base` when a home is set (otherwise nationwide) | 50 | Needs `USAJOBS_API_KEY` and `USAJOBS_EMAIL` (USAJOBS asks for the email as the User-Agent). No title terms: the job series does the narrowing. |
 
-**Setting the keys (owner step).** Get an Adzuna app id and key at developer.adzuna.com and a USAJOBS key at developer.usajobs.gov (it is sent to your email). Add them as secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `USAJOBS_API_KEY` and `USAJOBS_EMAIL` in the GitHub environment `production` (main only; ADR-046); the next release's Deploy step hands them to the Worker as secrets. An unset one is left out.
+**Setting the keys (owner step).** Get an Adzuna app id and key at developer.adzuna.com and a USAJOBS key at developer.usajobs.gov (it is sent to your email). Set them as Worker secrets `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`, `USAJOBS_API_KEY` and `USAJOBS_EMAIL` in Cloudflare, once ([secrets.md](secrets.md), "The app's own keys"); GitHub never holds them (ADR-046), and every release keeps them. An unset one leaves its feed off.
 
 ## 1. Read the terms, then open a provider (owner step)
 Discovery reads only what a provider's terms allow. Before enabling a provider:
