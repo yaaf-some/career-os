@@ -1,6 +1,6 @@
 # Platform research digest, December 2026
 
-Findings from a read-only research pass (official docs where possible). Each fact says where it came from. **UNVERIFIED** means the source could not confirm it: measure or re-check before relying on it. Nothing here changes behaviour by itself; decisions live in [ADR-019](../adr/ADR-019-cloud-session-first-and-agentops.md) and the [roadmap](../roadmap.md).
+Findings from a read-only research pass (official docs where possible). Each fact says where it came from. **UNVERIFIED** means the source could not confirm it: measure or re-check before relying on it. Nothing here changes behaviour by itself; decisions live in [ADR-019](../adr/ADR-019-cloud-session-first-and-agentops.md) and [the status page](../status.md).
 
 ## 1. Testing OpenTofu
 

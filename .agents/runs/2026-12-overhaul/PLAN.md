@@ -25,7 +25,7 @@
 Synthesizes `RinDig/icm-architect` (Walk-Test `CONTEXT.md`, Factory vs Product separation), `ichigoSan` (numbered stage workflows replacing agent orchestration bloat), Rui Nunes (explicit date-stamped organization avoiding context rot), and Anthropic's *Effective Context Engineering for AI Agents* (3-level filesystem progressive disclosure):
 - **Level 1 (`AGENTS.md`):** ~60-line routing catalog and 10 non-negotiable rules.
 - **Level 2 (`*/CONTEXT.md`):** Domain contracts (`Job`, `Read Scope`, `Invariants`, `Write Scope`, `Verification Gate`) in `apps/web/`, `apps/web/src/app/world/`, `apps/worker/`, `infra/`, `widget/`, `.github/`, `docs/`, `.agents/`.
-- **Level 3 (`docs/`, `.agents/runs/`):** Deep specs, runbooks, active ADRs (`017`–`039`), and archived history (`docs/adr/archive/`, `docs/design/archive/`).
+- **Level 3 (`docs/`, `.agents/runs/`):** Deep specs, runbooks, active ADRs (`017`–`039`), and archived history (`docs/adr/archive/`).
 
 ### 2. Full-Stack Keep / Upgrade Decisions (`ADR-039`)
 - **Keep:** React 19.3, Vite 8.4 (Rolldown), TanStack Router/Query, plain `oklch` CSS tokens, Hono 5, Zod 4.6, `jose` 6.3, `postal-mime` 4.2, plain parameterized D1 SQL + `db.batch()` (Drizzle ORM rejected to protect the 10 ms Free-tier CPU cap).

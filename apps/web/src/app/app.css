@@ -1,6 +1,6 @@
 /* Hallmark · custom · direction A, flat at rest and alive on touch · 2026-12-09 */
 /*
- * Career OS, phone first (docs/design/rebuild-goal.md). Everything is scoped to
+ * Career OS, phone first (docs/design/waterline-spec.md). Everything is scoped to
  * `.app`, the shell's root. One loud accent on a calm ground, chosen by the owner
  * from twelve; flat at rest, alive on touch. Colour lives only in the `--c-*`
  * palette and the base tokens here, and `accents.test.ts` holds every accent to
