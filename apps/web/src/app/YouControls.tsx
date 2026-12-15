@@ -223,8 +223,32 @@ export function UsageToday() {
           </button>
         </>
       )}
+      {usage.isSuccess && <KeyLines check={usage.data.credentials} />}
       {usage.isSuccess && <UsageRows usage={usage.data} />}
     </section>
+  );
+}
+
+/** The daily key check's lines (the Worker's `credentials`), first because a lapsed key locks you out. */
+function KeyLines({ check }: { check: Usage['credentials'] }) {
+  if (check.checkedAt === null) return null;
+  return (
+    <>
+      <h4 className="yc-sub">Keys</h4>
+      {check.lines.length === 0 ? (
+        <p className="yc-note">Every key is fine (checked {check.checkedAt.slice(0, 10)}).</p>
+      ) : (
+        <ul className="yc-rows">
+          {check.lines.map((l) => (
+            <li key={l} className="yc-row">
+              <span className="yc-s" role="status">
+                {l}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

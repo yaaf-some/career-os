@@ -1,4 +1,5 @@
 import { createApp } from './app';
+import { runCredentialsCheckIfDue } from './credentials/run';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
 import { type ExtractionSummary, runExtraction } from './extract/run';
@@ -94,5 +95,11 @@ export default {
     if (event.cron === FREQUENT_CRON) {
       ctx.waitUntil(allowed.then((go) => (go ? extractAndScore(env) : null)));
     }
+    // The key check is not background work the meter may pause: three reads a day, and a security check.
+    ctx.waitUntil(
+      runCredentialsCheckIfDue(env, event.cron, new Date(event.scheduledTime)).catch(
+        logTickFailed('credentials'),
+      ),
+    );
   },
 } satisfies ExportedHandler<Env>;

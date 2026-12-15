@@ -87,6 +87,17 @@ function summary(d) {
   return { openings: d.openingsTotal, due, overdue };
 }
 
+// The daily key check (optional, so an older Worker still works): its lines, or none.
+function keyLines(d) {
+  const c = d.credentials;
+  if (!c || !Array.isArray(c.lines)) return [];
+  return c.lines.filter((l) => typeof l === "string");
+}
+
+function keysText(n) {
+  return n === 1 ? "1 key needs you" : `${n} keys need you`;
+}
+
 function dueText(s) {
   return s.overdue > 0 ? `${s.due} follow-ups due, ${s.overdue} overdue` : `${s.due} follow-ups due`;
 }
@@ -113,6 +124,7 @@ function build(family, result, host) {
 
   const s = summary(result.data);
   const first = result.data.followUpsDue[0];
+  const keys = keyLines(result.data);
 
   if (family === "accessoryInline") {
     line(w, `${s.openings} openings · ${s.due} follow-ups`, 12, false);
@@ -126,7 +138,7 @@ function build(family, result, host) {
   }
   if (family === "accessoryRectangular") {
     line(w, `${s.openings} openings waiting`, 13, true);
-    line(w, dueText(s), 12, false);
+    line(w, keys.length > 0 ? keysText(keys.length) : dueText(s), 12, false);
     return w;
   }
 
@@ -138,6 +150,7 @@ function build(family, result, host) {
     line(w, "openings waiting", 12, false);
     w.addSpacer(4);
     line(w, dueText(s), 12, false);
+    if (keys.length > 0) line(w, keysText(keys.length), 12, true).textColor = Color.orange();
     return w;
   }
 
@@ -147,13 +160,14 @@ function build(family, result, host) {
   line(w, `${s.openings} openings waiting`, 15, true);
   line(w, dueText(s), 12, false);
   w.addSpacer(4);
+  if (keys.length > 0) line(w, `Keys: ${keys[0]}`, 11, true).textColor = Color.orange();
   for (const r of result.data.followUpsDue.slice(0, 2)) {
     line(w, `Follow up: ${r.company} · ${r.title}`, 11, false);
   }
   for (const r of result.data.openings.slice(0, 2)) {
     line(w, `Decide: ${r.company} · ${r.title}`, 11, false);
   }
-  if (!first && result.data.openings.length === 0) {
+  if (!first && result.data.openings.length === 0 && keys.length === 0) {
     line(w, "Nothing needs you today.", 12, false);
   }
   w.addSpacer();

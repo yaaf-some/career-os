@@ -10,6 +10,7 @@ iOS home-screen and lock-screen Scriptable widget displaying the daily Today bri
 ## Invariants
 - Read-only against `GET /api/today` using the `career-os-widget` service token stored solely in iOS Scriptable Keychain (never hardcoded in script source).
 - Plain, concise copy matching `Today` briefing counts; zero PII or secrets in repository files.
+- `credentials` (the daily key check's lines) is optional in the response, so an older Worker still works; any line is shown before the follow-ups.
 
 ## Write Scope
 - `widget/today.js` (not a CODEOWNERS path: auto-merges on `CI Gate`).

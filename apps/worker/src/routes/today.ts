@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { readCredentialsCheck } from '../credentials/run';
 import type { AppBindings } from '../env';
 import { configFromRow, latestConfig } from '../extract/prefilter';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
@@ -25,8 +26,8 @@ interface OpeningRow {
 }
 
 /**
- * What needs the owner today: follow-ups due within a day, and the openings still waiting for a
- * decision (the best five, and the total). Mail and calendar are not part of this deployment, so nothing here comes from them.
+ * What needs the owner today: follow-ups due within a day, the openings still waiting for a
+ * decision (the best five, and the total), and the daily key check's lines. Mail and calendar are not part of this deployment, so nothing here comes from them.
  */
 export const today = new Hono<AppBindings>().get('/today', async (c) => {
   const db = c.env.DB;
@@ -70,5 +71,7 @@ export const today = new Hono<AppBindings>().get('/today', async (c) => {
     // The best five, and how many are waiting in all.
     openings,
     openingsTotal: open.length,
+    // The daily key check (src/credentials/run.ts): one line per key or change that needs you.
+    credentials: await readCredentialsCheck(db, now),
   });
 });

@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { readCredentialsCheck } from '../credentials/run';
 import type { AppBindings } from '../env';
 import { nowIso } from '../lib/http';
 import { extractionCost, FREE_NEURONS_PER_DAY, NEURON_MICRO_USD } from '../usage/costs';
@@ -61,5 +62,7 @@ export const usage = new Hono<AppBindings>().get('/usage', async (c) => {
       freeNeuronsPerDay: FREE_NEURONS_PER_DAY,
       extraction,
     },
+    // The daily key check's lines (src/credentials/run.ts): empty when every key is fine.
+    credentials: await readCredentialsCheck(db, new Date()),
   });
 });

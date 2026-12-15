@@ -1,15 +1,13 @@
 # Secrets and tokens
 
-> **Still changing (ADR-046):** every key gets an expiry of one year or less, and the weekly check below is replaced by a daily one on Today (#475).
-
 All CI secrets live in GitHub **environment** secrets, in environments that admit branch `main` only, so no other branch, pull request or agent session can read them (ADR-046); the rest live in Cloudflare. There are no repository secrets once the one-time move below is done. CI fails a job that reads a secret outside `infra-plan`, `infra-apply`, `production`, `agent-pr` or `rulesets-apply` (`.github/scripts/secret-envs.py`), and the weekly ruleset conformance run fails when one of those environments admits another branch. None are in the repo, `cloudflare.config.ts`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
 
 | Secret | Scope | Lives in | Rotate |
 |---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` (read-only) | Plan | env `infra-plan` | quarterly |
-| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 | env `infra-apply` (main only; owner-approved plans only) | quarterly |
-| `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read | env `production` | quarterly |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | envs `infra-plan`, `infra-apply` | quarterly |
+| `CLOUDFLARE_API_TOKEN` (read-only) | Plan (token `career-os-plan`) | env `infra-plan` | yearly; set an expiry |
+| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 (token `career-os-apply`) | env `infra-apply` (main only; owner-approved plans only) | yearly; set an expiry |
+| `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read (token `career-os-deploy`) | env `production` | yearly; set an expiry |
+| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | envs `infra-plan`, `infra-apply` | yearly; set an expiry |
 | `TOFU_STATE_PASSPHRASE` | decrypts state and plans | envs `infra-plan`, `infra-apply` (+ password manager) | only with a state re-key |
 | `AGENT_APP_PR_KEY` | the `career-os-agent` GitHub App: opens PRs in this repository (ADR-030) | env `agent-pr`, `main` only (+ password manager) | yearly; GitHub App keys do not expire, so the inventory's date is the rotation date |
 | `CF_ACCOUNT_ID`, `CF_ZONE_ID` | identifiers (masked) | envs `infra-plan`, `infra-apply`; `CF_ACCOUNT_ID` also `production` | never |
@@ -18,7 +16,7 @@ All CI secrets live in GitHub **environment** secrets, in environments that admi
 | `ACCESS_SERVICE_CLIENTS` | their client IDs and roles, `{"<client id>": "widget" \| "operator"}` | env `production`; becomes the Worker secret `SERVICE_CLIENTS` on deploy | with the tokens |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` (optional) | the Adzuna job feed | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when Adzuna asks |
 | `USAJOBS_API_KEY` / `USAJOBS_EMAIL` (optional) | the USAJOBS job feed; the email is personal data, so it lives only here | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when USAJOBS asks |
-| `CF_ANALYTICS_TOKEN` (optional) | Account Analytics Read only: the free-plan meter ([free-plan.md](free-plan.md)) | Worker secret only, set by you in Cloudflare (below); Deploy sets `CF_ACCOUNT_ID` beside it | yearly; set an expiry |
+| `CF_ANALYTICS_TOKEN` (optional) | the token `career-os-app-read`, read only: the free-plan meter ([free-plan.md](free-plan.md)) and the daily key check (below) | Worker secret only, set by you in Cloudflare (below); Deploy sets `CF_ACCOUNT_ID` beside it | yearly; set an expiry |
 
 The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the `production` environment's secrets. There is nothing to paste by hand.
 
@@ -59,18 +57,24 @@ They are made outside OpenTofu, so their client secrets never enter state, a pla
 
 **Rotate:** `cf zero-trust access service-tokens refresh <id>` issues a new secret under the same ID (no infra change); put it where it is used. **Revoke:** delete the token in Cloudflare; Access refuses it at once. A leaked widget token reads the Today briefing; a leaked operator token reads the job data, and writes nothing it is not given.
 
-The operator token is the one an agent holds, so keep it short: refresh it with a 60-day duration (`--duration 1440h`) rather than a year. The weekly check reports it while it lasts longer.
+The operator token is the one an agent holds, so keep it short: refresh it with a 60-day duration (`--duration 1440h`) rather than a year. The daily check reports it while it lasts longer.
 
 ## Rotating a Cloudflare token
-Create the new token with the same scopes **and an expiry date** (Cloudflare's "TTL" field; 90 days fits the quarterly rotation, so a missed rotation fails closed instead of leaving a live key) → update the secret in its environment → run the workflow that uses it → delete the old token → set the new date in `.github/credentials.json`.
+Create the new token with the same scopes **and an expiry date** (Cloudflare's "TTL" field; one year at most, so a missed rotation fails closed instead of leaving a live key) as an **account** token named exactly as the inventory's `match` (`career-os-plan`, `career-os-apply`, `career-os-deploy`, `career-os-app-read`) → update the secret where it lives → run the workflow that uses it → delete the old token → set the new date in `.github/credentials.json`.
 
-## The inventory
+## The inventory and the daily key check
 `.github/credentials.json` lists every credential: what it opens, where it lives, who uses it, when it expires and what a leak costs. Names and dates only; this repository is public.
 
-The **Credentials** workflow (`.github/workflows/credentials.yml`) runs every Monday with the read-only plan token. It reads the plan token's own expiry and every Access service token's expiry from Cloudflare, compares them with the inventory (`.github/scripts/credential-check.sh`), and opens or comments on one issue labelled `credentials` when something expires within 14 days, has no expiry, is missing, lasts longer than its limit, or disagrees with the inventory. The apply and deploy tokens can't be read with the plan token, so their dates are the ones you record.
+The Worker checks it every day on its daily Cron, and once more on the first scheduled run after each release (ADR-046 decisions 6 to 8; `apps/worker/src/credentials/`). With the read-only key `CF_ANALYTICS_TOKEN` it lists the account's API tokens and the Access service tokens, and reads the last day of the account's audit log. It writes one plain line for each thing that needs you:
 
-**Preconditions:** the plan token needs "Access: Service Tokens Read" besides its current read scopes; without it the workflow fails at its first step (fail closed, so you notice).**Verify:** run Credentials by hand from the Actions tab. Today it should report that the Cloudflare tokens have no expiry and that the operator token lasts longer than 60 days.
-**Rollback:** disable the workflow; it changes nothing in Cloudflare.
+- a key that expires within 14 days, has expired, has no expiry, lasts longer than its limit, is missing from Cloudflare, or whose date disagrees with the inventory;
+- an API token, account member, Access policy, application or service token created, changed or deleted in the last day by anyone other than the tokens `career-os-apply` and `career-os-deploy` (that includes you in the dashboard, so a line after your own change is expected).
+
+The lines show in the Port's Ice house (lit while there are any), in `GET /api/today` and on the widget. Keys that Cloudflare can't list (the R2 keys, the state passphrase, the GitHub App key) are checked against the date you record. Only the count of lines is logged; no ID, email or key value is kept or logged.
+
+**Preconditions:** the token `career-os-app-read` has, all read only: Account Analytics Read, Account API Tokens Read, Access: Service Tokens Read, and Audit Logs Read. A missing one shows as its own line ("The key check cannot read …"), so you notice.
+**Verify:** after a release, open the Ice house: it says when the check last ran, and lists any lines. A check that stopped running says so after two days.
+**Rollback:** delete `CF_ANALYTICS_TOKEN` from the Worker; the check then shows one line saying it cannot run, and the meter turns off. Nothing in Cloudflare changes.
 
 The R2 keys for the state bucket should be scoped to that one bucket (Object Read & Write on `career-os-tfstate` only). Check it in R2 → Manage API tokens when you next rotate them.
 

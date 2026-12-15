@@ -78,7 +78,13 @@ describe('tracker', () => {
       expect.objectContaining({ jobId: id, company: 'Acme', title: 'SRE', overdue: true }),
     ]);
     // Only what the app reads: no placeholders for mail or calendar.
-    expect(Object.keys(json).sort()).toEqual(['date', 'followUpsDue', 'openings', 'openingsTotal']);
+    expect(Object.keys(json).sort()).toEqual([
+      'credentials',
+      'date',
+      'followUpsDue',
+      'openings',
+      'openingsTotal',
+    ]);
     expect(json.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 

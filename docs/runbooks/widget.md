@@ -53,6 +53,7 @@ Only what `GET /api/today` returns (`apps/worker/src/routes/today.ts`):
 - The count of openings waiting for a decision (`openingsTotal`).
 - The count of follow-ups due within a day, and how many are overdue.
 - Medium size: up to two follow-ups and two openings, by company and title.
+- When the daily key check has lines (`credentials`, [secrets.md](secrets.md)): the medium size shows the first one, the small and rectangular sizes show how many keys need you. An older Worker without that field still works.
 
 Nothing else is invented. If the briefing is empty, the medium widget says so.
 

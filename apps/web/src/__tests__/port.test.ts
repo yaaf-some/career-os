@@ -29,8 +29,11 @@ const board = (over: Partial<SourceList['sources'][number]> = {}): SourceList =>
 });
 const allowed: Policy = { policies: [{ provider: 'greenhouse', enabled: true, terms_status: 'read' }] };
 const unread: Policy = { policies: [{ provider: 'greenhouse', enabled: false, terms_status: 'unclear' }] };
-const usage = (value: number, limit = 100): Usage =>
-  ({ freePlan: [{ key: 'ai.neurons', value, limit }] }) as unknown as Usage;
+const usage = (value: number, limit = 100, lines: string[] = []): Usage =>
+  ({
+    freePlan: [{ key: 'ai.neurons', value, limit }],
+    credentials: { checkedAt: '2026-12-15T06:00:00.000Z', lines },
+  }) as unknown as Usage;
 const base = { accentLabel: 'Cobalt', unread: 0 };
 
 describe('which Port windows are lit', () => {
@@ -76,6 +79,11 @@ describe('which Port windows are lit', () => {
     expect(litStations({ ...base, usage: usage(100 * (1 - ICE_LOW) - 1) }).usage).toBeUndefined();
     expect(litStations({ ...base, usage: usage(100 * (1 - ICE_LOW)) }).usage).toMatch(/20% of today's/);
     expect(litStations({ ...base, usage: usage(100) }).usage).toMatch(/0% of today's/);
+  });
+
+  it('lights the Ice house for the daily key check, ahead of the allowance', () => {
+    expect(litStations({ ...base, usage: usage(10, 100, ['a']) }).usage).toBe('1 key needs you');
+    expect(litStations({ ...base, usage: usage(100, 100, ['a', 'b']) }).usage).toBe('2 keys need you');
   });
 
   it('never lights the buildings that keep no alert: the Chart room, Lamp room and Tackle shed', () => {

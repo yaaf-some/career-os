@@ -166,6 +166,10 @@ The strip (`stripFor`) and the stack part both read coverage through `coverageOf
 
 **The tailored CV (ADR-027; `tailor/cv.ts`, `tailor/cvStore.ts`, `routes/cv.ts`, migration 0012).** The same three kinds of piece, under the same invariants, with sections instead of one bullets slot. The owner's sections say which facts may appear under which heading of their CV template, in their order, with a limit. `composeCv` places, for each covered requirement (must before nice, posting order), the strongest citable fact that sits in a shown section with room, then fills each section from its own facts in order; it cites only facts with the `cv` use, each at most once, and refuses a shown section left empty (`section_empty`). `checkCv` traces the text section by section. Tables: `tailor_cv_templates` (append-only, view `tailor_cv_templates_current`), `tailor_cv_settings` (one row, `sections_json`), `tailor_cv_drafts` (the life cycle of `tailor_drafts`, with the same frozen-row triggers). `recheckCv` shares the per-fact re-check with the cover note (`recheckCited`, with `cv` as the only use), and also refuses a changed template, a failed trace or a banned phrase. A section fact retired since it was saved is dropped from its section before composing. Tests: `apps/worker/test/tailor/cv.test.ts`, `apps/worker/test/cv-routes.test.ts`.
 
+## Daily key check (ADR-046)
+
+On the daily Cron, and on the first scheduled run after a release (the stored commit differs from `GIT_SHA`), `runCredentialsCheckIfDue` in `apps/worker/src/credentials/run.ts` reads the account's API tokens, the Access service tokens and the last day of the audit log with the read-only `CF_ANALYTICS_TOKEN`, compares them with the bundled inventory (`.github/credentials.json`) and stores the resulting plain lines in `settings` (`credentials_check`). `GET /api/today` and `GET /api/usage` return them as `credentials`. It runs whether or not the free-plan meter has paused scans; only the line count is logged.
+
 ## Free-tier budget
 
 | Limit | Effect on design |
