@@ -1,6 +1,6 @@
 # ADR-041: The rules of main are code, proven by a canary; one list of protected paths; no custom approval machinery
 
-- **Status:** accepted, 2026-12-13 (the owner approved the design: a separate admin GitHub App, and no `risk:*` labels).
+- **Status:** accepted, 2026-12-13 (the owner approved the design: a separate admin GitHub App, and no `risk:*` labels). Decision 2 amended by ADR-047 (2026-12-15): no workflow applies the files; the owner sets the rules in Settings, and conformance and the canary still check them.
 - **Amends:** ADR-040 (the informational Risk label and the Deploy approval re-check go away; rollout is no longer an owner procedure), ADR-032 and ADR-034 (superseded: custom approval provenance and patch-id carry-over are removed), ADR-031 (the ruleset is now applied and verified by workflows), ADR-030 and ADR-036 (Agent PR and the sweep arm auto-merge only while the live ruleset is ready). ADR-033 (infra plan approval) and ADR-035 stand.
 - **Scope:** a single-owner hobby repository. A larger project would add required reviewers, a merge queue and stricter environments; this ADR records that they cost more than they protect here.
 

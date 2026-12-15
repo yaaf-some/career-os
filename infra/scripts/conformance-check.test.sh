@@ -53,6 +53,10 @@ expect "missing Access app fails"         1 "$(mutate '.access.app = null')"
 expect "two policies with no service-token policy fail" 1 "$(mutate '.access.app.policies = [{},{}]')"
 svc='.access.app.policies = [{},{}] | .access.service_policy = {"decision":"non_identity","include":[{"kind":"service_token"},{"kind":"service_token"}],"exclude":[]}'
 expect "owner plus named service tokens passes" 0 "$(mutate "$svc")"
+tag='{"kind":"service_token_tag","tag":{"key":"app","value":"career-os"}}'
+expect "the project's token tag passes"   0 "$(mutate "$svc | .access.service_policy.include = [$tag, {\"kind\":\"service_token\"}]")"
+expect "another tag fails"                1 "$(mutate "$svc | .access.service_policy.include = [{\"kind\":\"service_token_tag\",\"tag\":{\"key\":\"app\",\"value\":\"other\"}}]")"
+expect "a tag rule with no tag fails"     1 "$(mutate "$svc | .access.service_policy.include = [{\"kind\":\"service_token_tag\"}]")"
 expect "three policies fail"              1 "$(mutate "$svc | .access.app.policies = [{},{},{}]")"
 expect "a bypass service policy fails"    1 "$(mutate "$svc | .access.service_policy.decision = \"bypass\"")"
 expect "an allow service policy fails"    1 "$(mutate "$svc | .access.service_policy.decision = \"allow\"")"

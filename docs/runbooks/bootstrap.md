@@ -9,23 +9,22 @@ Everything runs in GitHub Actions, so it works from any Claude cloud session, a 
 | What | Scope | Used by |
 |---|---|---|
 | R2 bucket `career-os-tfstate` | private, no public access | OpenTofu state |
-| R2 API token (S3 credentials) | **Object Read & Write, this bucket only** | both infra jobs |
-| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone Settings Read, DNS Read, Zone WAF Read, D1 Read, AI Gateway Read | `infra-plan` |
-| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Settings Edit, DNS Edit, Zone Read, D1 Edit, AI Gateway Edit | `infra-apply` |
-| API token `deploy` | Workers Scripts Edit, D1 Edit, Workers Routes Edit (zone), DNS Edit (zone), Access: Apps and Policies Read, Access: Organizations Read | `production` |
+| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone Settings Read, DNS Read, Zone WAF Read, D1 Read, AI Gateway Read; plus **Workers R2 Storage Edit** (state lock and saved plan) | `infra-plan` |
+| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Settings Edit, DNS Edit, Zone Read, D1 Edit, AI Gateway Edit, **Workers R2 Storage Edit** | `infra-apply` |
+| API token `deploy` | Workers Scripts Edit, D1 Edit, Workers Routes Edit (zone), DNS Edit (zone), Access: Apps and Policies Read, Access: Organizations Read, Access: Service Tokens Read | `production` |
 
-Each token is limited to this account and this zone, and gets a short expiry you will rotate (see [secrets.md](secrets.md)).
+Each token is limited to this account and this zone, and gets a short expiry you will rotate (see [secrets.md](secrets.md)). There is no separate R2 key pair: the infra jobs derive S3 keys from the plan or apply token (ADR-047), and `career-os-tfstate` is the account's only bucket, so account-wide R2 permission reaches only it. Keep it the only bucket, or this stops being true.
 
 ## 2. GitHub: secrets and environments
 
-No repository secrets: every secret is an environment secret, and every environment that holds one admits branch `main` only, so no other branch can read it (ADR-046). `TOFU_STATE_PASSPHRASE` is a long random string; losing it makes the state unreadable, so keep a copy in your password manager.
+No repository secrets: every secret is an environment secret, and every environment that holds one admits branch `main` only, so no other branch can read it (ADR-046). Account and zone IDs are not secret and are repository variables (ADR-047). Until the second ADR-047 PR removes state encryption, the infra environments also hold `TOFU_STATE_PASSPHRASE`.
 
 Environments, each with its own `CLOUDFLARE_API_TOKEN` secret and the others listed in [secrets.md](secrets.md):
 
 | Environment | Token | Protection |
 |---|---|---|
 | `infra-plan` | `plan` | Restrict to branch `main` |
-| `infra-apply` | `apply` | Restrict to branch `main`. No required reviewer: a plan that changes something waits for you in `production-approval` first (ADR-046). |
+| `infra-apply` | `apply` | Restrict to branch `main`. **Required reviewer: you.** A plan that changes something waits for your approval here, and GitHub holds the apply token back until you give it; the job refuses to run without a reviewer (ADR-047). |
 | `production` | `deploy` | Restrict to branch `main` |
 
 Also: protect `main` (require `CI Gate`, no force-push).
@@ -40,18 +39,18 @@ export REPO=OWNER/REPO   # or, inside a clone: REPO=$(gh repo view --json nameWi
 # Environments
 gh api -X PUT "repos/$REPO/environments/infra-plan"
 gh api -X PUT "repos/$REPO/environments/production"
-gh api -X PUT "repos/$REPO/environments/infra-apply"  # no reviewer: production-approval holds a plan that changes something (ADR-046)
+gh api -X PUT "repos/$REPO/environments/infra-apply"  # then add yourself as its required reviewer in Settings (ADR-047)
 
-# Shared secrets, into each environment that uses them (each prompts for its value)
-for s in CF_ACCOUNT_ID CF_ZONE_ID ALLOWED_EMAIL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
-  for e in infra-plan infra-apply; do
-    echo ">>> $s for $e"
-    gh secret set "$s" --repo "$REPO" --env "$e"
-  done
+# Not secret: account and zone IDs (each prompts for its value)
+for v in CF_ACCOUNT_ID CF_ZONE_ID; do
+  echo ">>> variable $v"
+  gh variable set "$v" --repo "$REPO"
 done
-for s in CF_ACCOUNT_ID ALLOWED_EMAIL; do
-  echo ">>> $s for production"
-  gh secret set "$s" --repo "$REPO" --env production
+
+# The owner email, for the Access policy (Deploy reads it back from that policy)
+for e in infra-plan infra-apply; do
+  echo ">>> ALLOWED_EMAIL for $e"
+  gh secret set ALLOWED_EMAIL --repo "$REPO" --env "$e"
 done
 
 # Per-environment Cloudflare tokens (each prompts for its value)

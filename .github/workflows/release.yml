@@ -2,9 +2,9 @@ name: Release
 
 # One workflow joins Infra and Deploy, so Deploy never races the apply.
 #  - A push to main whose change touches infra/ runs Infra first (plan, then the
-#    apply: after the owner approves the plan in production-approval when it changes
-#    something, straight away when it changes nothing; ADR-046), and Deploy runs only
-#    after the apply succeeded.
+#    apply: when the plan changes something, after the owner approves it as the required
+#    reviewer of infra-apply; skipped when it changes nothing; ADR-046, ADR-047), and
+#    Deploy runs only after Infra succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
 #  - A push that touches neither runtime code (apps/, packages/, dependency files) nor
 #    infra/ (docs, .agents/, .claude/, .github/, widget/) skips Deploy and Conformance

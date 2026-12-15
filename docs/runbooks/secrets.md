@@ -1,24 +1,21 @@
 # Secrets and tokens
 
-All CI secrets live in GitHub **environment** secrets, in environments that admit branch `main` only, so no other branch, pull request or agent session can read them (ADR-046); the rest live in Cloudflare. There are no repository secrets once the one-time move below is done. CI fails a job that reads a secret outside `infra-plan`, `infra-apply`, `production`, `agent-pr` or `rulesets-apply` (`.github/scripts/secret-envs.py`), and the weekly ruleset conformance run fails when one of those environments admits another branch. None are in the repo, `cloudflare.config.ts`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
+All CI secrets live in GitHub **environment** secrets, in environments that admit branch `main` only, so no other branch, pull request or agent session can read them (ADR-046); the rest live in Cloudflare. There are no repository secrets once the one-time move below is done. ADR-047 cut the number of stored values: the R2 state keys come from the job's own token, state is stored unencrypted, account and zone IDs are repository variables, and Deploy reads the service clients and the owner email from Cloudflare. CI fails a job that reads a secret outside `infra-plan`, `infra-apply`, `production` or `agent-pr` (`.github/scripts/secret-envs.py`), and the weekly ruleset conformance run fails when one of those environments admits another branch. None are in the repo, `cloudflare.config.ts`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
 
 | Secret | Scope | Lives in | Rotate |
 |---|---|---|---|
-| `CLOUDFLARE_API_TOKEN` (read-only) | Plan (token `career-os-plan`) | env `infra-plan` | yearly; set an expiry |
-| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1, AI Gateway (token `career-os-apply`) | env `infra-apply` (main only; owner-approved plans only) | yearly; set an expiry |
-| `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read (token `career-os-deploy`) | env `production` | yearly; set an expiry |
-| `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | envs `infra-plan`, `infra-apply` | yearly; set an expiry |
-| `TOFU_STATE_PASSPHRASE` | decrypts state and plans | envs `infra-plan`, `infra-apply` (+ password manager) | only with a state re-key |
+| `CLOUDFLARE_API_TOKEN` (plan) | read-only config, plus R2 Storage edit for the state lock and the saved plan (token `career-os-plan`) | env `infra-plan` | yearly; set an expiry |
+| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1, AI Gateway, R2 Storage edit (token `career-os-apply`) | env `infra-apply` (main only; held until the owner approves the apply as its required reviewer) | yearly; set an expiry |
+| `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access apps, policies and service tokens read (token `career-os-deploy`) | env `production` | yearly; set an expiry |
 | `AGENT_APP_PR_KEY` | the `career-os-agent` GitHub App: opens PRs in this repository (ADR-030) | env `agent-pr`, `main` only (+ password manager) | yearly; GitHub App keys do not expire, so the inventory's date is the rotation date |
-| `CF_ACCOUNT_ID`, `CF_ZONE_ID` | identifiers (masked) | envs `infra-plan`, `infra-apply`; `CF_ACCOUNT_ID` also `production` | never |
-| `ALLOWED_EMAIL` | the owner identity | envs `infra-plan`, `infra-apply`, `production`; becomes a Worker secret on deploy | on identity change |
-| `ACCESS_SERVICE_TOKEN_IDS` | IDs of the Access service tokens the app lets in, as a JSON list | envs `infra-plan`, `infra-apply`; becomes `TF_VAR_service_token_ids` | with the tokens |
-| `ACCESS_SERVICE_CLIENTS` | their client IDs and roles, `{"<client id>": "widget" \| "operator"}` | env `production`; becomes the Worker secret `SERVICE_CLIENTS` on deploy | with the tokens |
+| `ALLOWED_EMAIL` | the owner identity, written into the Access policy | envs `infra-plan`, `infra-apply`; Deploy reads it back from the policy for the Worker | on identity change |
+| `CF_ACCOUNT_ID`, `CF_ZONE_ID` | identifiers, not secret | **repository variables** | never |
+| *Going away (ADR-047, second PR):* `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`, `TOFU_STATE_PASSPHRASE`, the secret copies of `CF_ACCOUNT_ID` / `CF_ZONE_ID`, `ACCESS_SERVICE_TOKEN_IDS`, `ACCESS_SERVICE_CLIENTS`, `ALLOWED_EMAIL` in `production` | read only as fallbacks until the first release apply has rewritten state without encryption | as before | delete after the second PR merges |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` (optional) | the Adzuna job feed | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when Adzuna asks |
 | `USAJOBS_API_KEY` / `USAJOBS_EMAIL` (optional) | the USAJOBS job feed; the email is personal data, so it lives only here | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when USAJOBS asks |
 | `CF_ANALYTICS_TOKEN` (optional) | the token `career-os-app-read`, read only: the free-plan meter ([free-plan.md](free-plan.md)) and the daily key check (below) | Worker secret only, set by you in Cloudflare (below); Deploy sets `CF_ACCOUNT_ID` beside it | yearly; set an expiry |
 
-The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the `production` environment's secrets. There is nothing to paste by hand.
+The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API: the email from the policy `career-os: owner only`, and the service clients from the Access service tokens named `career-os-widget` and `career-os-operator` (`.github/scripts/service-clients.sh`). There is nothing to paste by hand.
 
 ## The app's own keys: set on the Worker, never in GitHub
 
@@ -37,7 +34,7 @@ To turn a feed or the meter off, delete the secret the same way. When moving fro
 
 The workflows already read every secret from the job's environment, and an environment secret wins over a repository secret of the same name, so nothing breaks while both exist. In your own terminal (`gh secret set` prompts for each value):
 
-1. Limit `infra-plan` and `rulesets-apply` to branch `main` like the others (Settings → Environments → the environment → Deployment branches and tags → Selected branches → `main`).
+1. Limit `infra-plan` to branch `main` like the others (Settings → Environments → the environment → Deployment branches and tags → Selected branches → `main`).
 2. Copy each secret into the environments the table names, for example `gh secret set R2_ACCESS_KEY_ID --env infra-plan` and again with `--env infra-apply`.
 3. Run a release (or Drift by hand) and Deploy once to see them work.
 4. Delete the repository secrets: `gh secret list` shows them; `gh secret delete <name>` each.
@@ -53,8 +50,8 @@ The check runs from a GitHub runner, and Cloudflare's Bot Fight Mode (Free plan)
 They are made outside OpenTofu, so their client secrets never enter state, a plan, a log or an agent's session:
 
 1. Create the token, writing the answer to a private file: `umask 077; cf zero-trust access service-tokens create --name career-os-widget --duration 8760h > ~/.career-os-tokens/widget.json`. Do not print the file.
-2. Update the two environment secrets from the files' non-secret fields (`id` and `client_id`): `ACCESS_SERVICE_TOKEN_IDS` in `infra-plan` and `infra-apply`, `ACCESS_SERVICE_CLIENTS` in `production`, for example `jq -c '[.id]' …` piped to `gh secret set ACCESS_SERVICE_TOKEN_IDS --env infra-plan`.
-3. Run a release (the owner approves the infra plan in `production-approval`): the policy `career-os: named service tokens` (decision `non_identity`) lets exactly these tokens through. Then that release (or a Deploy) gives the Worker the new client IDs.
+2. Tag it `app` = `career-os` (dashboard: the token → Edit → Tags). The policy `career-os: named service tokens` (decision `non_identity`) lets in every token with that tag, so no GitHub secret or infra change is needed (ADR-047). Keep the name exactly `career-os-widget` or `career-os-operator`: Deploy maps names to roles.
+3. Run Deploy (or wait for the next release): it reads the client IDs from Cloudflare and gives them to the Worker.
 4. Copy the client ID and secret from the file into where they are used: the widget script, or the cloud environment's network secret for the operator. Then delete the file.
 
 **Rotate:** `cf zero-trust access service-tokens refresh <id>` issues a new secret under the same ID (no infra change); put it where it is used. **Revoke:** delete the token in Cloudflare; Access refuses it at once. A leaked widget token reads the Today briefing; a leaked operator token reads the job data, and writes nothing it is not given.

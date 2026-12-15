@@ -51,7 +51,7 @@ gh api --allow-escape-sequences repos/$REPO/actions/jobs/$JOB/logs | sed 's/\x1b
 `gh api` refuses a log containing terminal escapes unless `--allow-escape-sequences` is given; the `sed` strips them. Logs can contain resource names: do not paste them into issues or PR text unread (the repository is public). Read a plan's summary the same way; the Infra plan job's log holds the plan.
 
 ## Release and approvals
-Merging to `main` starts **Release** (`release.yml`). Infra runs first only when plan-affecting files under `infra/` changed. It makes the plan on `main` (ADR-046); a plan that changes something stops at `production-approval` for the owner, and a Deploy queued behind it waits. Do not approve it from a session: approval is the owner's (AGENTS.md rule 5). Say so and move on to work that does not depend on it.
+Merging to `main` starts **Release** (`release.yml`). Infra runs first only when plan-affecting files under `infra/` changed. It makes the plan on `main` (ADR-046); a plan that changes something stops at `infra-apply` for the owner's approval, and a Deploy queued behind it waits. Do not approve it from a session: approval is the owner's (AGENTS.md rule 5). Say so and move on to work that does not depend on it.
 ```sh
 gh api "repos/$REPO/actions/runs?event=push&per_page=5" --jq '.workflow_runs[] | "\(.name) \(.status) \(.conclusion) \(.head_sha[0:7])"'
 ```
@@ -77,7 +77,7 @@ Secrets go in **Network secrets**: the proxy adds the header to requests for tha
 - **Write-scoped Cloudflare tokens** (deploy, infra, D1 edit). Deploys and infra go through CI (rules 4 and 5). D1 reads and audits use the Cloudflare connector, which is already linked. A D1 write the owner approves (import, restore) uses the connector, or a short-lived D1 Edit token the owner creates for that one job and revokes afterwards.
 - **GitHub tokens:** the session's GitHub access covers git and `gh api`.
 - **An Anthropic API key:** the session is the Claude reader; the operator lane needs only the service token.
-- **R2 keys and `TOFU_STATE_PASSPHRASE`:** CI only.
+- **State bucket keys:** CI only, derived from the plan or apply token inside the job (ADR-047).
 
 ### Check what a session has, without printing values
 ```sh

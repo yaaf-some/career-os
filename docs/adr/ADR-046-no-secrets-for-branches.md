@@ -1,6 +1,6 @@
 # ADR-046: No secret within a branch's reach, and a daily credentials check in the app
 
-- **Status:** accepted 2026-12-15 (the owner's design grill, seven answers); decisions 1 to 4 and 6 to 8 built (#472 to #475; "Today" is `GET /api/today`, the widget and the Port's Ice house, since the web app has no Today screen), 5 waits for the owner to give each key an expiry (#476)
+- **Status:** accepted 2026-12-15 (the owner's design grill, seven answers); decisions 1 to 4 and 6 to 8 built (#472 to #475; "Today" is `GET /api/today`, the widget and the Port's Ice house, since the web app has no Today screen), 5 waits for the owner to give each key an expiry (#476). Decisions 2 and 3 amended by ADR-047 (2026-12-15): the apply waits for the owner in `infra-apply`, and fewer values are stored.
 - **Supersedes:** ADR-037 (Secrets Store and the OIDC token service, never built) and ADR-033 (the PR
   approval covers the infra plan)
 - **Builds on:** ADR-018 (infra only through CI), ADR-030 (agent identity), ADR-041 (ruleset as code)

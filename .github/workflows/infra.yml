@@ -6,13 +6,18 @@ name: Infra
 # `tofu validate` with no secrets in CI Gate (ci.yml).
 #  - After merge to main, release.yml calls this workflow when infra/ changed, so Deploy
 #    waits for the apply. The plan job (READ-ONLY token, environment infra-plan) plans and
-#    shows the plan in the run summary. A plan that changes something waits for the owner
-#    in production-approval; one that changes nothing applies without waiting. The apply
-#    applies the exact plan file that was shown. The write token exists only in
-#    infra-apply, which runs only from main.
+#    shows the plan in the run summary. A plan that changes nothing ends there. A plan that
+#    changes something runs the apply job in infra-apply, whose required reviewer is the
+#    owner: GitHub holds the job, and its write token, until the owner approves (ADR-047).
+#    The apply applies the exact plan file that was shown.
 #  - A plan that destroys or replaces anything shows a warning at the top of the run
 #    summary (infra/scripts/plan-check.sh), so the owner reads it before approving.
-# State is remote (R2) and encrypted client-side; plan files are encrypted too.
+# State is remote (R2). Each job computes its R2 keys from its own Cloudflare token
+# (infra/scripts/r2-creds.sh), so no R2 key pair is stored. The plan file is kept in the
+# same private bucket, never as a workflow artifact, which anyone can download from a
+# public repository (ADR-047).
+# Migration (ADR-047): state and plans are written unencrypted; the old passphrase stays
+# as a read fallback until the first apply has rewritten the state. The next PR removes it.
 
 on:
   workflow_dispatch:
@@ -32,6 +37,12 @@ env:
   TOFU_VERSION: "1.10.6"
   # sha256 of tofu_1.10.6_linux_amd64.tar.gz, from the release's SHA256SUMS
   TOFU_SHA256: b6b46b4fd8dd0b96e624f2a2d5fbc4efae2fc0174529b37292775c847c2e7d2c
+  # The one plan waiting for the apply. Only one release runs at a time (release-main),
+  # and the apply checks the file's hash against the plan shown, so a fixed key is enough.
+  PLAN_KEY: plans/pending.bin
+  # The aws CLI's default checksums are not needed by R2 for these calls.
+  AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+  AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
 
 jobs:
   plan:
@@ -49,13 +60,17 @@ jobs:
       plan_sha256: ${{ steps.keep.outputs.plan_sha256 }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_ENDPOINT_URL_S3: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
-      TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
+      # Identifiers, not secrets (ADR-047): repository variables. The secret is a fallback
+      # for the migration only.
+      CF_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      TF_VAR_account_id: ${{ vars.CF_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      TF_VAR_zone_id: ${{ vars.CF_ZONE_ID || secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
+      # Migration only: the service-token policy admits tokens tagged app=career-os, and
+      # these IDs too until the next PR removes them.
       TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
+      # Migration only (OpenTofu docs, "Rolling back encryption"): write unencrypted, read
+      # the old encrypted state and plans with the original method, kept exactly as it was.
       TF_ENCRYPTION: |
         key_provider "pbkdf2" "main" {
           passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
@@ -63,13 +78,18 @@ jobs:
         method "aes_gcm" "main" {
           keys = key_provider.pbkdf2.main
         }
+        method "unencrypted" "migrate" {}
         state {
-          method   = method.aes_gcm.main
-          enforced = true
+          method = method.unencrypted.migrate
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
         plan {
-          method   = method.aes_gcm.main
-          enforced = true
+          method = method.unencrypted.migrate
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -80,7 +100,12 @@ jobs:
           version: ${{ env.TOFU_VERSION }}
           sha256: ${{ env.TOFU_SHA256 }}
           cache: "false"
-      - name: Init (remote encrypted state)
+      - name: R2 keys from this job's token
+        env:
+          R2_FALLBACK_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_FALLBACK_SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: bash infra/scripts/r2-creds.sh
+      - name: Init (remote state)
         working-directory: infra
         run: tofu init -input=false
       - name: Look up what the plan needs by name (Deploy's token, the workers.dev subdomain)
@@ -106,9 +131,9 @@ jobs:
         run: |
           {
             if [ "$CHANGES" = true ]; then
-              echo 'This plan changes something, so the apply waits for the owner (production-approval).'
+              echo 'This plan changes something, so the apply waits for the owner (environment infra-apply).'
             elif [ "$CHANGES" = false ]; then
-              echo 'The plan changes nothing, so it applies without waiting.'
+              echo 'The plan changes nothing, so nothing is applied.'
             fi
             echo '### OpenTofu plan'
             echo '```'
@@ -119,60 +144,31 @@ jobs:
         id: keep
         working-directory: infra
         run: echo "plan_sha256=$(sha256sum plan.bin | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - name: Keep the (encrypted) plan for the apply job
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: plan
-          path: infra/plan.bin
-          retention-days: 1
-          if-no-files-found: error
-
-  owner-approval:
-    name: Owner approval (the plan changes something)
-    needs: plan
-    # Read the plan in the plan job's summary before approving.
-    if: vars.CF_BOOTSTRAPPED == 'true' && needs.plan.outputs.changes == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: production-approval  # its required reviewer is the owner; it holds no secrets
-    permissions:
-      contents: read
-    steps:
-      - name: Fail closed unless the environment really has a required reviewer
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+      - name: Keep the plan for the apply job (private state bucket, not a public artifact)
+        if: steps.check.outputs.changes == 'true'
+        working-directory: infra
         run: |
           set -euo pipefail
-          # Same check as Deploy's: an environment named in a workflow is created on first
-          # use with no protection, so a missing reviewer would let this run without waiting.
-          n="$(gh api "repos/$REPO/environments/production-approval" \
-            --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')"
-          if [ "${n:-0}" -lt 1 ]; then
-            echo "::error::production-approval has no required reviewer. Nothing applied."
-            exit 1
-          fi
-          echo "The owner approved this plan in production-approval." >> "$GITHUB_STEP_SUMMARY"
+          aws s3api put-object --bucket "$STATE_BUCKET" --key "$PLAN_KEY" --body plan.bin \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" > /dev/null
+          echo "Plan kept for the apply job."
 
   apply:
-    name: Apply (the plan shown)
-    needs: [plan, owner-approval]
-    if: >-
-      !cancelled() && vars.CF_BOOTSTRAPPED == 'true'
-      && needs.plan.result == 'success'
-      && (needs.owner-approval.result == 'success' || (needs.owner-approval.result == 'skipped' && needs.plan.outputs.changes == 'false'))
+    name: Apply (the plan shown, after the owner approves)
+    needs: plan
+    # Only a plan that changes something. GitHub holds this job until the owner approves it
+    # in infra-apply (required reviewer); the write token is not given to the job before then.
+    if: vars.CF_BOOTSTRAPPED == 'true' && needs.plan.outputs.changes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The write token lives only here; this environment runs only from main. A plan that
-    # changes something reaches this job only after the owner-approval job above.
     environment: infra-apply
+    permissions:
+      contents: read
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_ENDPOINT_URL_S3: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
-      TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
+      CF_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      TF_VAR_account_id: ${{ vars.CF_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      TF_VAR_zone_id: ${{ vars.CF_ZONE_ID || secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
       TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
       TF_ENCRYPTION: |
@@ -182,15 +178,35 @@ jobs:
         method "aes_gcm" "main" {
           keys = key_provider.pbkdf2.main
         }
+        method "unencrypted" "migrate" {}
         state {
-          method   = method.aes_gcm.main
-          enforced = true
+          method = method.unencrypted.migrate
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
         plan {
-          method   = method.aes_gcm.main
-          enforced = true
+          method = method.unencrypted.migrate
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
     steps:
+      - name: Fail closed unless infra-apply really has a required reviewer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # An environment named in a workflow is created on first use with no protection, so
+          # a missing reviewer would let this job run without waiting for the owner.
+          n="$(gh api "repos/$REPO/environments/infra-apply" \
+            --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length')"
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "::error::infra-apply has no required reviewer (docs/runbooks/infra.md). Nothing applied."
+            exit 1
+          fi
+          echo "The owner approved this plan in infra-apply." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -199,10 +215,17 @@ jobs:
           version: ${{ env.TOFU_VERSION }}
           sha256: ${{ env.TOFU_SHA256 }}
           cache: "false"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
-        with:
-          name: plan
-          path: infra
+      - name: R2 keys from this job's token
+        env:
+          R2_FALLBACK_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_FALLBACK_SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: bash infra/scripts/r2-creds.sh
+      - name: Fetch the plan that was shown
+        working-directory: infra
+        run: |
+          set -euo pipefail
+          aws s3api get-object --bucket "$STATE_BUCKET" --key "$PLAN_KEY" plan.bin \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" > /dev/null
       - name: Init
         working-directory: infra
         run: tofu init -input=false
@@ -219,3 +242,9 @@ jobs:
       - name: Apply the plan shown (and only that plan)
         working-directory: infra
         run: tofu apply -input=false -lock-timeout=120s plan.bin
+      - name: Remove the used plan from the bucket
+        if: always()
+        continue-on-error: true
+        run: |
+          aws s3api delete-object --bucket "$STATE_BUCKET" --key "$PLAN_KEY" \
+            --endpoint-url "$AWS_ENDPOINT_URL_S3" > /dev/null || true

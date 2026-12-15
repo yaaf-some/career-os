@@ -146,7 +146,7 @@ jobs:
             fi
             echo
             echo "Until this is green, Agent PR and the Auto-merge sweep do not arm auto-merge."
-            echo "The Rulesets workflow reapplies .github/rulesets/main.json when the next change to it lands on main."
+            echo "Fix the live rules in Settings (Rules, Environments) to match .github/rulesets/main.json and .github/repo-settings.json, or change those files by PR if the live rules are the intended ones (docs/runbooks/change-control.md)."
             echo "Run: $RUN_URL"
           } > body.md
           if [ -n "$existing" ]; then

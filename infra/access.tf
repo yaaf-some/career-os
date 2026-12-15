@@ -35,18 +35,34 @@ locals {
 # Named service tokens (the home-screen widget, the Claude operator, Deploy's health check) pass
 # without a login. "non_identity", not "bypass": Access still signs an
 # assertion, so the Worker re-verifies it and maps the token's client ID to
-# what it may do (worker/src/access.ts). Only the listed tokens match, never
-# "any valid service token". No list, no policy.
+# what it may do (worker/src/access.ts). Never "any valid service token".
+# The widget and operator tokens are admitted by their tag app=career-os (ADR-047), set on
+# each token in Zero Trust, so no token ID is stored anywhere: Access matches the tag
+# exactly, case-sensitive, and a token made later with the tag passes too. The Worker still
+# lets in only the client IDs Deploy found by name. Deploy's health token stays listed by ID
+# (looked up by name in the plan). The stored IDs in var.service_token_ids are kept for the
+# migration only; the next PR removes them.
+locals {
+  service_token_tag = { key = "app", value = "career-os" }
+}
+
 resource "cloudflare_zero_trust_access_policy" "service_tokens" {
-  # How many tokens is not secret; which ones is (the plan is public on PRs).
-  count      = nonsensitive(length(local.service_token_ids)) > 0 ? 1 : 0
   account_id = var.account_id
   name       = "career-os: named service tokens"
   decision   = "non_identity"
 
-  include = [for id in local.service_token_ids : {
-    service_token = { token_id = id }
-  }]
+  include = concat(
+    [{ service_token_tag = local.service_token_tag }],
+    [for id in local.service_token_ids : {
+      service_token = { token_id = id }
+    }],
+  )
+}
+
+# The policy always exists now (the tag rule is always there), so it is no longer counted.
+moved {
+  from = cloudflare_zero_trust_access_policy.service_tokens[0]
+  to   = cloudflare_zero_trust_access_policy.service_tokens
 }
 
 # The App Launcher at the team domain is where Access enrolls a passkey or
@@ -107,8 +123,8 @@ resource "cloudflare_zero_trust_access_application" "career_os" {
       id         = cloudflare_zero_trust_access_policy.owner_only.id
       precedence = 1
     }],
-    [for p in cloudflare_zero_trust_access_policy.service_tokens[*] : {
-      id         = p.id
+    [{
+      id         = cloudflare_zero_trust_access_policy.service_tokens.id
       precedence = 2
     }],
   )

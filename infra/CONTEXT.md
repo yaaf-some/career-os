@@ -8,9 +8,9 @@ OpenTofu configuration managing Cloudflare Access (owner passkey + service token
 - `docs/runbooks/secrets.md` & `docs/adr/ADR-046-no-secrets-for-branches.md`
 
 ## Invariants
-- **CI-only state & apply:** Never run `tofu apply` locally. State lives encrypted in R2 (`backend.tf` + client-side AES-GCM).
+- **CI-only state & apply:** Never run `tofu apply` locally. State lives in a private R2 bucket (`backend.tf`), unencrypted and holding no secrets; the S3 keys are derived from the job's token (`ADR-047`).
 - **No secrets in `.tf` or git:** Sensitive values enter only via CI `TF_VAR_*` / environment variables. `scripts/plan-check.sh` puts a warning at the top of the run summary when a plan destroys or replaces anything.
-- **Owner approval required:** Every file under `infra/` is a CODEOWNERS path. `infra.yml` plans on `main` only, and a plan that changes anything applies only after the owner approves it in `production-approval` (`ADR-046`).
+- **Owner approval required:** Every file under `infra/` is a CODEOWNERS path. `infra.yml` plans on `main` only, and a plan that changes anything applies only after the owner approves it as the required reviewer of `infra-apply` (`ADR-046`, `ADR-047`).
 
 ## Write Scope
 - `.tf` modules, `scripts/*.sh`, and test suites `scripts/*.test.sh`.

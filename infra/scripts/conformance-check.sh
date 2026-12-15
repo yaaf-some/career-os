@@ -44,8 +44,9 @@ check "Access app has the owner policy, plus at most the service-token one" \
 # "any valid service token", or a bypass that drops the assertion the Worker checks.
 if [ "$(jq -r '.access.service_policy != null' <<< "$bundle" 2> /dev/null || echo false)" = "true" ]; then
   check "Service-token policy is non_identity"  '.access.service_policy.decision == "non_identity"'
+  # Named tokens, or the one tag the project sets on its own tokens (ADR-047).
   check "Service-token policy names tokens only" \
-    '((.access.service_policy.include | length) >= 1) and all(.access.service_policy.include[]; .kind == "service_token")'
+    '((.access.service_policy.include | length) >= 1) and all(.access.service_policy.include[]; .kind == "service_token" or (.kind == "service_token_tag" and .tag == {"key": "app", "value": "career-os"}))'
   check "Service-token policy has no exclude rules" '((.access.service_policy.exclude // []) | length) == 0'
 fi
 check "Access policy is allow"                '.access.policy.decision == "allow"'

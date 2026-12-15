@@ -24,7 +24,7 @@ import sys
 
 import yaml
 
-SECRET_ENVIRONMENTS = ("infra-plan", "infra-apply", "production", "agent-pr", "rulesets-apply")
+SECRET_ENVIRONMENTS = ("infra-plan", "infra-apply", "production", "agent-pr")
 
 # secrets.NAME or secrets['NAME'] / secrets["NAME"] inside any expression.
 SECRET_REF = re.compile(r"""secrets\s*(?:\.\s*([A-Za-z_][A-Za-z0-9_-]*)|\[\s*['"]([^'"]+)['"]\s*\])""")

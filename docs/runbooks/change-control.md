@@ -25,14 +25,14 @@ Everything else auto-merges on `CI Gate`: `apps/web/`, Worker routes and domain 
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
-### The ruleset is code
+### The ruleset is written down
 
-| File | Holds | Applied by |
+| File | Holds | Set by |
 |---|---|---|
-| `.github/rulesets/main.json` | the rules of `main`: `CI Gate` required, code-owner review required, zero required approvals, squash only, no bypass actors | `rulesets.yml` |
-| `.github/repo-settings.json` | auto-merge on, squash only, delete branch on merge | `rulesets.yml` |
+| `.github/rulesets/main.json` | the rules of `main`: `CI Gate` required, code-owner review required, zero required approvals, squash only, no bypass actors | the owner, in Settings → Rules |
+| `.github/repo-settings.json` | auto-merge on, squash only, delete branch on merge | the owner, in Settings → General |
 
-`rulesets.yml` runs when either file changes on `main`. It applies them as a separate admin GitHub App held in the `rulesets-apply` environment and limits that environment to `main` on every run. If that App is not configured it only warns; nothing is lost, because the next two mechanisms keep `main` safe either way.
+No workflow applies them (ADR-047): changing the rules is the owner's decision either way, and an admin App only typed it in. The two mechanisms below keep `main` safe whether the live rules match or not.
 
 ### Nothing merges while the rules are wrong
 
@@ -45,7 +45,7 @@ A merge to `main` runs Release (`release.yml`):
 
 - Deploy and Conformance run only when the merge carries runtime code (`apps/`, `packages/`, dependency files) or an infra apply. Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip them.
 - Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker, smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
-- `infra/` plans run on `main` only: a plan that changes something waits for the owner in `production-approval`, and one that changes nothing applies straight away (ADR-046).
+- `infra/` plans run on `main` only: a plan that changes something waits for the owner as the required reviewer of `infra-apply`, and one that changes nothing skips the apply (ADR-046, ADR-047).
 - A manual Release run came through no PR review, so it waits in `production-approval`.
 
 If Deploy refuses a release ("did not come from a merged pull request"), nothing shipped. Start Release by hand from Actions; it then waits in `production-approval`.
@@ -74,4 +74,4 @@ Edit `.github/CODEOWNERS` (protected, so the owner reviews it) and add a case to
 
 ## Changing the rules of main
 
-Edit `.github/rulesets/main.json` or `.github/repo-settings.json` in a PR. The owner reviews it (both are under `.github/`); after it merges, `rulesets.yml` applies it and Ruleset conformance checks the result. To roll back, revert the PR.
+Edit `.github/rulesets/main.json` or `.github/repo-settings.json` in a PR. The owner reviews it (both are under `.github/`); after it merges, the owner makes the same change in Settings and runs Ruleset conformance by hand to check the result. To roll back, revert the PR and the setting.

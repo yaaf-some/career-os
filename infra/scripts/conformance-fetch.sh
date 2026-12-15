@@ -31,8 +31,10 @@ if [ "$app" != "null" ]; then
   sid="$(jq -r '[.policies[]? | select(.precedence == 2)][0].id // empty' <<< "$app")"
   if [ -n "$sid" ]; then
     # Keep the shape only: the decision, each include's kind, and whether there is any exclude.
+    # A tag rule keeps its key and value too (they are in infra/access.tf, not secret); a
+    # token rule never keeps its ID.
     service_policy="$(get "accounts/${CF_ACCOUNT_ID}/access/policies/${sid}" \
-      | jq -c '.result | {decision, include: [.include[]? | {kind: (keys[0])}], exclude: [.exclude[]? | {}]}')"
+      | jq -c '.result | {decision, include: [.include[]? | {kind: (keys[0])} + (if .service_token_tag then {tag: (.service_token_tag | {key, value})} else {} end)], exclude: [.exclude[]? | {}]}')"
   fi
   # Keep only the count of policies, not their ids or contents, in the bundle's app entry.
   app="$(jq -c '{policies: [.policies[]? | {}]}' <<< "$app")"

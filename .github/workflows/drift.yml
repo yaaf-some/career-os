@@ -35,13 +35,14 @@ jobs:
       issues: write
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_ENDPOINT_URL_S3: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
-      TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
+      # Identifiers, not secrets (ADR-047); the secrets are a migration fallback.
+      CF_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      TF_VAR_account_id: ${{ vars.CF_ACCOUNT_ID || secrets.CF_ACCOUNT_ID }}
+      TF_VAR_zone_id: ${{ vars.CF_ZONE_ID || secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
       TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
+      # Migration only, as in infra.yml: reads the old encrypted state until the first apply
+      # rewrites it unencrypted (ADR-047). Drift never writes state (-lock=false, no apply).
       TF_ENCRYPTION: |
         key_provider "pbkdf2" "main" {
           passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
@@ -49,13 +50,18 @@ jobs:
         method "aes_gcm" "main" {
           keys = key_provider.pbkdf2.main
         }
+        method "unencrypted" "migrate" {}
         state {
-          method   = method.aes_gcm.main
-          enforced = true
+          method = method.unencrypted.migrate
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
         plan {
-          method   = method.aes_gcm.main
-          enforced = true
+          method = method.unencrypted.migrate
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -66,7 +72,12 @@ jobs:
           version: ${{ env.TOFU_VERSION }}
           sha256: ${{ env.TOFU_SHA256 }}
           cache: "false"
-      - name: Init (remote encrypted state)
+      - name: R2 keys from this job's token (as in infra.yml)
+        env:
+          R2_FALLBACK_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_FALLBACK_SECRET: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: bash infra/scripts/r2-creds.sh
+      - name: Init (remote state)
         working-directory: infra
         run: tofu init -input=false
       - name: Look up what the plan needs by name (as the Infra plan does)

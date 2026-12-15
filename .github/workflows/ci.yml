@@ -188,6 +188,8 @@ jobs:
         run: bash scripts/plan-check.test.sh
       - name: Conformance check tests (fake bundles, no secrets)
         run: bash scripts/conformance-check.test.sh
+      - name: R2 keys tests (fake token and bucket, no secrets)
+        run: bash scripts/r2-creds.test.sh
       - name: Shellcheck the infra scripts
         run: shellcheck scripts/*.sh
 
