@@ -1,7 +1,8 @@
 # Redesign plan (2026-12-15)
 
 The outcome of grill rounds 7 to 12 (`waterline-grill.md`). **Filed as GitHub issues on 2026-12-15:**
-E1 to E9 are #437 to #445, W1 to W12 are #446 to #457, and P1 to P5 are #458 to #462. The issues carry
+E1 to E9 are #437 to #445, W1 to W12 are #446 to #457, and P1 to P5 are #458 to #462; the frames for
+W4 to W6 are #502 to #504 (filed later the same day). The issues carry
 the Agent brief text and the blocking links; this table is the overview.
 
 ## The design in brief
@@ -54,12 +55,15 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 
 | # | Ticket | Needs | Label | Notes |
 |---|---|---|---|---|
-| W1 | Art study 2: the Boat in layers, plus daytime | none | `ready-for-human` | AI Studio from a desktop session; test transparency and layer splitting; the Owner approves the frame on the phone |
+| W1 | Art study 2: the Boat in layers, plus daytime | none | `ready-for-human` | AI Studio from a desktop session; test transparency and layer splitting; painted with extra width at the sides for the iPad; the Owner approves the frame on the phone |
+| W4f | Art study for Open water (#502) | W1 | `ready-for-human` | As W1, for the frame W4 waits on |
+| W5f | Art study for the Harbour (#503) | W1 | `ready-for-human` | As W1, for the frame W5 waits on |
+| W6f | Art study for Below and the Seabed (#504) | W1 | `ready-for-human` | As W1, for the frame W6 waits on |
 | W2 | three.js test: the moving boat scene, live | W1 | `ready-for-agent` | First change of the switch. Poster while loading; first-load JS ≤ 160 KB gzip and renderer chunk ≤ 420 KB, or say why; WebGL 2 fallback on the phone; no reload over a few minutes |
-| W3 | Boat: fishing, catch, logbook, one job page | W2 | `ready-for-agent` | The posting, stage, CV, letter, interview prep and remove move into the job's logbook page; 3–4 warm lamp colours, amber default; book serif on paper |
-| W4 | Open water | W3, its approved frame | `needs-info` | Sent jobs, follow-ups, the 28-day "keep waiting or let go" |
-| W5 | Harbour: Lighthouse, Boathouse, Harbour office | W4, its approved frame | `needs-info` | Lit windows: unread postings, a board never scanned, low allowance; missing template; unopened reply |
-| W6 | Below and Seabed | W5, its approved frame | `needs-info` | Near misses (fit 50–64) on stones, skill weights (fit 1–49) below |
+| W3 | Boat: fishing, catch, logbook, one job page | W2 | `ready-for-agent` | The posting, stage, CV, letter, interview prep and remove move into the job's logbook page; 3–4 warm lamp colours, amber default; book serif on paper; the chart stays aboard; builds the Reduce Motion crossfade (never built) |
+| W4 | Open water | W3, W4f | `needs-info` | Sent jobs, follow-ups, the 28-day "keep waiting or let go" |
+| W5 | Harbour: Lighthouse, Boathouse, Harbour office | W4, W5f | `needs-info` | Lit windows: unread postings, a board never scanned, low allowance; missing template; unopened reply. The daily key check (ADR-046) moves from the Ice house to the Lighthouse, ahead of the allowance |
+| W6 | Below and Seabed | W5, W6f | `needs-info` | Near misses (fit 50–64) on stones, skill weights (fit 1–49) below |
 | W7 | Living light and search weather | W3 | `ready-for-agent` | Calm with nothing due; swell and low cloud with 3+ follow-ups due or one 7+ days late; clear and starry the night after a send |
 | W8 | Rare delights | W7 | `ready-for-agent` | Whale's back, shooting star or heron; about one visit day in five, once a day at most, never during a catch |
 | W9 | Sound | W3 | `ready-for-agent` | Starts on first touch, mute; public-domain recordings only; music later if its rights are confirmed |
@@ -68,8 +72,15 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 | W12 | Profile editor in the Boathouse, and edit any letter line | W5, P2 | `ready-for-agent` | Editor sits behind the passkey |
 
 Every switch ticket (W2–W6) says which e2e tests it replaces and needs an Owner-approved frame before
-code. It keeps the hidden place list, the Reduce Motion crossfade, the one-time ghost finger, the
-living cues and the contrast checks. A failed iPhone test reverts the change and the old world returns.
+code. It keeps the hidden place list, the one-time ghost finger, the living cues and the contrast
+checks; W3 builds the Reduce Motion crossfade, which the old world never had. A failed iPhone test
+reverts the change and the old world returns.
+
+**Build order (Owner-approved 2026-12-15):** W2, W3, W4, W5, W6, W12, W7, W9, W8, W10, W11. W7 and W9
+need only W3, so they can be built while a place's frame waits for approval. From W2 the old Port is
+gone, so until W5 its boards, templates and key check have no screen: the widget keeps the key check
+and the templates have the API fallback (`docs/runbooks/tailoring.md`). P4 waits on W11, so it comes
+last of the security tickets.
 
 ### Security and platform
 
