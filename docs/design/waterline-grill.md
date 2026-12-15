@@ -369,6 +369,9 @@ The Owner's facts and setting values stay outside the repo. What they decided ab
 - **Role families:** platform and customer-facing rank equally.
 - **Labels:** roles already applied to count as "yes"; the Owner marks about 20 more instead of 30,
   mostly to find "no"s.
+- **Feeds keep skipping gated titles before saving** (E1), so round 9's "marked, can be brought back"
+  covers what is saved (job boards, discovered intake) and not feeds. This keeps the 2026-11-30 choice
+  of less volume and no extra D1 writes. A wrongly skipped posting can be added by its link.
 
 ## Open questions
 
