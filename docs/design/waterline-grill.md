@@ -374,8 +374,8 @@ The Owner's facts and setting values stay outside the repo. What they decided ab
 
 Settled by round 7: 1 and 7 are replaced by the four places; 2 (logbook) and 6 (first-time hints) are
 built; 3 (rewards for travelling) no longer applies; 8 (day palette) is settled by daytime frames in the
-new style. 4 and 5 are settled by round 8, and the job side by rounds 9 to 12. **Open: confirming the
-tickets** (`redesign-plan.md`).
+new style. 4 and 5 are settled by round 8, and the job side by rounds 9 to 12. **Nothing is open:** the
+tickets are filed as #437 to #462 (`redesign-plan.md`).
 
 The list as it stood:
 

@@ -1,7 +1,8 @@
-# Redesign plan (2026-12-15): draft, not yet confirmed
+# Redesign plan (2026-12-15)
 
-The outcome of grill rounds 7 to 12 (`waterline-grill.md`), written so a session can confirm it with
-the owner and file the tickets. **No ticket exists yet.**
+The outcome of grill rounds 7 to 12 (`waterline-grill.md`). **Filed as GitHub issues on 2026-12-15:**
+E1 to E9 are #437 to #445, W1 to W12 are #446 to #457, and P1 to P5 are #458 to #462. The issues carry
+the Agent brief text and the blocking links; this table is the overview.
 
 ## The design in brief
 
@@ -15,7 +16,7 @@ with made-up data (ADR-043). The new world replaces the old one; they do not run
 The engine's goal: a few fresh, good matches each day, and an application ready to send in under ten
 minutes. Each person runs their own copy (a direction, not work to schedule now).
 
-## Draft tickets
+## Tickets
 
 One PR each, off `main`. "Needs" lists what must merge or happen first. Labels are those in
 `docs/agents/triage-labels.md`; world tickets also get `waterline`. Issue bodies follow the Agent brief
