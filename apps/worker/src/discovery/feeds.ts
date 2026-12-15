@@ -22,7 +22,6 @@
  */
 
 import { parsePostingUrl } from '../lib/canonical';
-import { HOME } from '../lib/visibility';
 import {
   cleanText,
   DESCRIPTION_MAX,
@@ -56,6 +55,11 @@ export interface FeedOptions {
   terms: string[];
   /** The feed's own search text, where it has one (Adzuna, USAJOBS). */
   query: string | null;
+  /**
+   * Where to search near, for the feeds that search by place (Adzuna, USAJOBS): the owner's
+   * `location.base` setting. Null searches the whole country.
+   */
+  place: string | null;
 }
 
 export interface FeedRequest {
@@ -134,7 +138,11 @@ export function titleMatches(title: string, terms: readonly string[]): boolean {
 }
 
 /** Reads `options_json`. Anything malformed falls back to the defaults; it is never an error. */
-export function feedOptions(json: string | null, adapter: FeedAdapter): FeedOptions {
+export function feedOptions(
+  json: string | null,
+  adapter: FeedAdapter,
+  place: string | null = null,
+): FeedOptions {
   let raw: unknown = null;
   try {
     raw = json ? JSON.parse(json) : null;
@@ -148,7 +156,7 @@ export function feedOptions(json: string | null, adapter: FeedAdapter): FeedOpti
         .filter((t): t is string => t !== null)
         .slice(0, 100)
     : null;
-  return { terms: terms ?? [...adapter.defaultTerms], query: cleanText(o.query, 200) };
+  return { terms: terms ?? [...adapter.defaultTerms], query: cleanText(o.query, 200), place };
 }
 
 const httpUrl = (v: unknown): URL | null => (typeof v === 'string' ? parsePostingUrl(v) : null);
@@ -431,11 +439,13 @@ const adzuna: FeedAdapter = {
       app_id: secrets.ADZUNA_APP_ID ?? '',
       app_key: secrets.ADZUNA_APP_KEY ?? '',
       results_per_page: '50',
-      where: HOME.base,
-      distance: '40',
       max_days_old: '14',
       sort_by: 'date',
     });
+    if (opts.place) {
+      params.set('where', opts.place);
+      params.set('distance', '40');
+    }
     if (opts.query) params.set('what', opts.query);
     else params.set('what_or', anyWords(opts.terms));
     return { url: `https://api.adzuna.com/v1/api/jobs/us/search/1?${params.toString()}`, format: 'json' };
@@ -483,11 +493,13 @@ const usajobs: FeedAdapter = {
   firstRequest: (_board, opts, secrets) => {
     const params = new URLSearchParams({
       JobCategoryCode: USAJOBS_SERIES,
-      LocationName: 'Los Angeles, California',
-      Radius: '50',
       ResultsPerPage: '100',
       DatePosted: '14',
     });
+    if (opts.place) {
+      params.set('LocationName', opts.place);
+      params.set('Radius', '50');
+    }
     if (opts.query) params.set('Keyword', opts.query);
     return {
       url: `https://data.usajobs.gov/api/search?${params.toString()}`,

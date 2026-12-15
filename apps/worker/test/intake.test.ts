@@ -11,6 +11,7 @@ import {
 } from '../src/intake/normalize';
 import { setBoardFetcher } from '../src/routes/intake';
 import { makeClient } from './api-helpers';
+import { seedConfig } from './home';
 
 const OPERATOR = 'operator-client.access';
 
@@ -279,7 +280,7 @@ describe('the operator lane: a feed hands over jobs', () => {
     url: 'https://www.indeed.com/viewjob?jk=abcdef1234567890',
     title: 'Solutions Engineer',
     company: 'Acme',
-    location: 'Los Angeles, CA',
+    location: 'Denver, CO',
     via: 'indeed',
   };
 
@@ -299,13 +300,14 @@ describe('the operator lane: a feed hands over jobs', () => {
     const check = await c.asService(OPERATOR, 'POST', '/api/operator/match', {
       title: 'Solutions Engineer',
       company: 'Acme Inc',
-      location: 'Los Angeles',
+      location: 'Denver',
     });
     expect(check.json.match).toMatchObject({ how: 'title', job: { id: first.json.jobId } });
   });
 
-  it('does not save a job clearly outside the owner’s area, nor a close one', async () => {
+  it('with a home set, does not save a job clearly outside the owner’s area, nor a close one', async () => {
     const c = await makeClient({ serviceClients: JSON.stringify({ [OPERATOR]: 'operator' }) });
+    seedConfig(c.db.sqlite);
     const far = await c.asService(OPERATOR, 'POST', '/api/operator/jobs', {
       ...feed,
       location: 'Boston, MA',

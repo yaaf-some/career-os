@@ -11,6 +11,7 @@ import {
   titleMatches,
 } from '../src/discovery/feeds';
 import { FakeD1 } from './d1';
+import { seedConfig } from './home';
 
 // Every company, id and URL here is fictional (Example Cloud, Example Robotics, ...).
 const raw = (name: string): string =>
@@ -33,7 +34,9 @@ describe('feed title terms', () => {
     expect(feedOptions('{"terms":["data engineer", 4, ""],"query":"data"}', FEEDS.adzuna)).toEqual({
       terms: ['data engineer', '4'],
       query: 'data',
+      place: null,
     });
+    expect(feedOptions(null, FEEDS.adzuna, 'Denver, Colorado').place).toBe('Denver, Colorado');
     expect(feedOptions(null, FEEDS.usajobs).terms).toEqual([]);
   });
 });
@@ -151,17 +154,20 @@ describe('feed adapters (fictional recorded fixtures, no network)', () => {
     });
   });
 
-  it('adzuna: needs both secrets, and puts the search near home', () => {
+  it('adzuna: needs both secrets, and searches near home only when a home is set', () => {
     expect(missingSecrets(FEEDS.adzuna, {})).toEqual(['ADZUNA_APP_ID', 'ADZUNA_APP_KEY']);
     expect(missingSecrets(FEEDS.adzuna, { ADZUNA_APP_ID: 'id', ADZUNA_APP_KEY: 'key' })).toEqual([]);
-    const req = FEEDS.adzuna.firstRequest(null, feedOptions(null, FEEDS.adzuna), {
-      ADZUNA_APP_ID: 'id',
-      ADZUNA_APP_KEY: 'key',
-    });
-    const url = new URL(req.url);
-    expect(url.searchParams.get('where')).toBe('Northridge, Los Angeles, CA');
-    expect(url.searchParams.get('what_or')).toContain('devops');
-    expect(url.searchParams.get('what_or')?.split(' ')).not.toContain('engineer');
+    const keys = { ADZUNA_APP_ID: 'id', ADZUNA_APP_KEY: 'key' };
+    const near = new URL(
+      FEEDS.adzuna.firstRequest(null, feedOptions(null, FEEDS.adzuna, 'Denver, Colorado'), keys).url,
+    );
+    expect(near.searchParams.get('where')).toBe('Denver, Colorado');
+    expect(near.searchParams.get('distance')).toBe('40');
+    expect(near.searchParams.get('what_or')).toContain('devops');
+    expect(near.searchParams.get('what_or')?.split(' ')).not.toContain('engineer');
+    const anywhere = new URL(FEEDS.adzuna.firstRequest(null, feedOptions(null, FEEDS.adzuna), keys).url);
+    expect(anywhere.searchParams.has('where')).toBe(false);
+    expect(anywhere.searchParams.has('distance')).toBe(false);
   });
 
   it('usajobs: sends the key and email as headers, and reads yearly pay', () => {
@@ -176,6 +182,12 @@ describe('feed adapters (fictional recorded fixtures, no network)', () => {
       host: 'data.usajobs.gov',
     });
     expect(new URL(req.url).searchParams.get('JobCategoryCode')).toBe('2210;0854');
+    expect(new URL(req.url).searchParams.has('LocationName')).toBe(false);
+    const near = FEEDS.usajobs.firstRequest(null, feedOptions(null, FEEDS.usajobs, 'Denver, Colorado'), {
+      USAJOBS_API_KEY: 'k',
+      USAJOBS_EMAIL: 'you@example.com',
+    });
+    expect(new URL(near.url).searchParams.get('LocationName')).toBe('Denver, Colorado');
     const postings = FEEDS.usajobs.parse(fixture('usajobs.json'));
     expect(postings[0]).toMatchObject({
       externalId: 'EX-26-0001',
@@ -248,8 +260,9 @@ describe('feed scans through the discovery queue (mocked fetch)', () => {
     ).toMatchObject({ inserted: 0, changed: 0 });
   });
 
-  it('remotive: a posting limited to another region is never saved', async () => {
-    const { db, env, jobs } = setup('remotive');
+  it('remotive: with a home set, a posting limited to another region is never saved', async () => {
+    const { d1, db, env, jobs } = setup('remotive');
+    seedConfig(d1.sqlite);
     await requestScan(db, { sourceId: 'feed-remotive-devops', now: NOW });
     const fetcher = mockFetch((url) => {
       expect(url).toBe('https://remotive.com/api/remote-jobs?category=devops');

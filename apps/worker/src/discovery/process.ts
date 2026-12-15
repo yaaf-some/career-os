@@ -297,6 +297,10 @@ export async function processBoardTask(
     return { ...zero('failed'), fetches };
   }
 
+  // The owner's config: the home for the location rule and the title gates for new postings.
+  const config = await loadTitleConfig(db);
+  const home = config?.location ?? null;
+
   // Dedupe against the whole list in one statement: keys passed as a JSON array.
   const keys = [...new Set(postings.map((p) => canonicalKey(p.url)))];
   const { results: existingRows } = await db
@@ -314,7 +318,7 @@ export async function processBoardTask(
   let remaining = false;
   for (const posting of postings) {
     // Never saved: a location the owner excluded (lib/visibility.ts).
-    if (isExcludedLocation(posting.location)) {
+    if (isExcludedLocation(posting.location, home)) {
       filtered++;
       continue;
     }
@@ -376,7 +380,7 @@ export async function processBoardTask(
   let inserted = 0;
   let changed = 0;
   // A new posting whose title the owner's gates drop is marked as it is saved (extract/prefilter.ts).
-  const titleConfig = work.some((w) => w.kind === 'new') ? await loadTitleConfig(db) : null;
+  const titleConfig = config;
   for (let i = 0; i < work.length; i++) {
     const item = work[i];
     if (!item) continue;
