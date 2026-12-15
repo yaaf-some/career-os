@@ -4,6 +4,7 @@
  * call. A board with more work is re-queued, not stretched: the next tick lists it again,
  * and the postings already written now match by hash and are skipped.
  */
+import { arrivalMark, loadTitleConfig } from '../extract/prefilter';
 import { canonicalKey, hostLabel } from '../lib/canonical';
 import { newId } from '../lib/http';
 import { isExcludedLocation } from '../lib/visibility';
@@ -374,6 +375,8 @@ export async function processBoardTask(
   const statements: D1PreparedStatement[] = [];
   let inserted = 0;
   let changed = 0;
+  // A new posting whose title the owner's gates drop is marked as it is saved (extract/prefilter.ts).
+  const titleConfig = work.some((w) => w.kind === 'new') ? await loadTitleConfig(db) : null;
   for (let i = 0; i < work.length; i++) {
     const item = work[i];
     if (!item) continue;
@@ -414,6 +417,7 @@ export async function processBoardTask(
             `INSERT INTO job_events (id, job_id, kind, from_value, to_value) VALUES (?, ?, 'created', NULL, 'pending_triage')`,
           )
           .bind(newId(), id),
+        ...arrivalMark(db, { id, title: p.title }, titleConfig, now),
       );
     } else {
       changed++;
