@@ -12,6 +12,11 @@ export interface Env {
    * (secret; optional, ADR-035). It admits Deploy's health token only.
    */
   ACCESS_AUD_RELEASE?: string;
+  /**
+   * Audience tag of the passkey step-up Access app (secret; optional, ADR-029 part 2). Its assertion
+   * admits the owner only and marks the request as stepped up (`stepUp`).
+   */
+  ACCESS_AUD_STEPUP?: string;
   /** Owner email allowed in, as one address or a JSON array of up to two (secret, ADR-045). */
   ALLOWED_EMAIL: string;
   /** The commit this Worker was built from, set by the Deploy workflow (a binding in cloudflare.config.ts, read at `cf build`). */
@@ -39,4 +44,8 @@ export interface Env {
   USAJOBS_EMAIL?: string;
 }
 
-export type AppBindings = { Bindings: Env; Variables: { user: string } };
+export type AppBindings = {
+  Bindings: Env;
+  /** `stepUp`: the request came through the passkey step-up Access app (ADR-029 part 2). */
+  Variables: { user: string; stepUp: boolean };
+};

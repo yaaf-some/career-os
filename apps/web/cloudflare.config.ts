@@ -63,7 +63,7 @@ export default defineConfig({
       // from a secrets file, and `pnpm dev` reads them from apps/web/.dev.vars (git-ignored).
       // Plugin v2 passes a local value only to a secret declared here, so without these the
       // Worker answers 503 "access not configured" in dev. The optional ones (ACCESS_AUD_RELEASE,
-      // SERVICE_CLIENTS) stay undeclared and are still uploaded by Deploy.
+      // ACCESS_AUD_STEPUP, SERVICE_CLIENTS) stay undeclared and are still uploaded by Deploy.
       ACCESS_TEAM_DOMAIN: bindings.secret(),
       ACCESS_AUD: bindings.secret(),
       ALLOWED_EMAIL: bindings.secret(),

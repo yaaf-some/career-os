@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import {
   api,
   type ProviderPolicy,
@@ -21,6 +21,7 @@ import {
   scanContext,
   scanWords,
 } from './controls';
+import { clearStepUp, type StepUpResult, startStepUpCheck, stepUpLanded } from './stepUp';
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -224,8 +225,38 @@ export function UsageToday() {
         </>
       )}
       {usage.isSuccess && <KeyLines check={usage.data.credentials} />}
+      <PasskeyCheck />
       {usage.isSuccess && <UsageRows usage={usage.data} />}
     </section>
+  );
+}
+
+const STEP_UP_WORDS: Record<StepUpResult, string> = {
+  passed: 'Passkey check passed: the app asked for your passkey and let you through.',
+  'not-asked': 'The app did not ask for your passkey this time, so the check is not working yet.',
+};
+
+/**
+ * The passkey re-check's test (#459): leaves for `/api/step-up/check` and shows what it came back
+ * with. Owner changes will ask the same way once this passes on the phone.
+ */
+function PasskeyCheck() {
+  const [landed] = useState(stepUpLanded);
+  useEffect(() => {
+    if (landed !== null) clearStepUp();
+  }, [landed]);
+  return (
+    <>
+      <h4 className="yc-sub">Passkey</h4>
+      {landed !== null && (
+        <p className="yc-s" role="status">
+          {STEP_UP_WORDS[landed]}
+        </p>
+      )}
+      <button type="button" className="btn sm" onClick={startStepUpCheck}>
+        Test the passkey check
+      </button>
+    </>
   );
 }
 
