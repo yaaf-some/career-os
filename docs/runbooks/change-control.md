@@ -23,7 +23,7 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR ready (not draft) as th
 
 Everything else auto-merges on `CI Gate`: `apps/web/`, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/runs/` and `skills/`, `.claude/skills/`, tests, `biome.json`, `pnpm-workspace.yaml`, and `package.json` / `pnpm-lock.yaml`.
 
-The edit hook (`.claude/hooks/protected-paths.sh`) and the reviewer agent read the same file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
+The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
 ### The ruleset is code
 
@@ -56,7 +56,7 @@ Work starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/a
 
 ## Approving a protected-path PR
 
-Open the PR in GitHub (the reviewer agent's comment, if it is on, lists what to look at: [reviewer-agent.md](reviewer-agent.md); it never counts as approval) and approve. Auto-merge does the rest. A new push dismisses the approval (`dismiss_stale_reviews_on_push`), so approve the final commit.
+Open the PR in GitHub and approve. Auto-merge does the rest. A new push dismisses the approval (`dismiss_stale_reviews_on_push`), so approve the final commit.
 
 ### Owner-authored PRs on a protected path
 
@@ -68,7 +68,7 @@ Agents open PRs only through Agent PR (ADR-030), always from a branch off `main`
 
 ## Changing what needs the owner
 
-Edit `.github/CODEOWNERS` (protected, so the owner reviews it) and add a case to `.github/scripts/codeowners.test.sh` or `.claude/hooks/protected-paths.test.sh` if the behaviour is new. The hook, the reviewer agent and GitHub all follow the file; CI runs those tests.
+Edit `.github/CODEOWNERS` (protected, so the owner reviews it) and add a case to `.github/scripts/codeowners.test.sh` or `.claude/hooks/protected-paths.test.sh` if the behaviour is new. The hook and GitHub both follow the file; CI runs those tests.
 
 ## Changing the rules of main
 
