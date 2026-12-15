@@ -5,6 +5,7 @@ import { cv } from './cv';
 import { extract } from './extract';
 import { facts } from './facts';
 import { fit } from './fit';
+import { golden } from './golden';
 import { intake } from './intake';
 import { jobs } from './jobs';
 import { operator } from './operator';
@@ -44,6 +45,7 @@ export const apiRoutes = new Hono<AppBindings>()
   .route('/', place)
   .route('/', fit)
   .route('/', facts)
+  .route('/', golden)
   .route('/', tailor)
   .route('/', cv)
   .route('/', operator)

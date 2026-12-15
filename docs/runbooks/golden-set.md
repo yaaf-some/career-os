@@ -18,7 +18,8 @@ Twenty hand-checked postings, and a test that scores a model's answers to them, 
 | The scorer (pure) | `apps/worker/test/extract/golden/score.ts` |
 | Recorded model runs, one file per model and prompt version | `apps/worker/test/extract/golden/recordings/*.json` |
 | The test: the set's own checks, the scorer's, every recording against the floors | `apps/worker/test/extract/golden.test.ts` (`GOLDEN_FLOORS`) |
-| The recorder (calls Workers AI over REST) | `apps/worker/tools/golden/run.ts`, `pnpm golden:record` |
+| The runner (the Worker's AI binding, owner only) | `apps/worker/src/extract/golden.ts`, `POST /api/golden/run` |
+| Builds the requests, saves the answers | `apps/worker/tools/golden/run.ts`, `pnpm golden:record requests` / `save` |
 
 The postings are **fictional** (AGENTS.md rule 1, and the repository is public), written to the shapes of real postings on the owner's boards: required and preferred headings, years ranges, a clearance or ITAR line, prose with requirements buried in it, inline "is a plus", years per skill, a posting that states nothing, a posting the guard holds back, and a planted line the guard lets through.
 
@@ -42,18 +43,19 @@ Each recorded reply goes through the Worker's own code (`parseReply`, then `veri
 
 ## Preconditions & Access
 
-- A cloud session in the `career-os` environment (`docs/runbooks/cloud-sessions.md`), working directory `apps/worker/`, `pnpm install` done.
-- `CLOUDFLARE_ACCOUNT_ID` set to the 32-character account ID. The recorder refuses anything else; an Access client ID (it ends in `.access`) is the usual mix-up.
-- The `Authorization: Bearer <token>` network secret on `api.cloudflare.com`, a **Workers AI Read** token (cloud-sessions.md). Or `CLOUDFLARE_API_TOKEN` in the shell for a one-off run.
-- Free Neurons left today: a full run is 19 calls (one posting is guarded), about 100 Neurons each, out of the 10,000 a day the extraction Cron shares (it stops at 8,000 of its own). Check `SELECT * FROM usage_daily WHERE day = date('now')` through the Cloudflare connector, and run early in the UTC day. The recorder stops at `--max-neurons` (default 2,500) and at the first refusal.
+- The model calls run in the Worker, through its own `AI` binding, on the owner's route `POST /api/golden/run` (`apps/worker/src/routes/golden.ts`). No Cloudflare token is involved, in a session or anywhere else (ADR-046). The route takes up to five postings and one of the models in `GOLDEN_MODELS` (`src/extract/golden.ts`), and refuses the operator's service token: it is called from the owner's signed-in browser.
+- A checkout with `pnpm install` done, working directory `apps/worker/`, to build the requests and save the answers.
+- Free Neurons left today: a full run is 19 calls (one posting is guarded), about 40 to 110 Neurons each depending on the model, out of the 10,000 a day the extraction Cron shares. Golden calls count toward the Cron's 8,000 (`ai_neurons`) and stop on their own at 2,500 a day (`golden_neurons`, `GOLDEN_DAILY_NEURONS`). Check `SELECT * FROM usage_daily WHERE day = date('now')` through the Cloudflare connector.
 
 ## Procedure
 
-1. Dry run, no calls: `pnpm golden:record -- --dry-run`. Expect 19 "would call" lines and `g08-guarded-injection: guarded, no call`.
-2. Record: `pnpm golden:record`. Expect one line per posting with its item count and Neurons, then `19/20 postings recorded … written to test/extract/golden/recordings/<model>.<task>.json`. Another model: `--model @cf/…`; another effort: `--effort medium`; some postings only: `--only g01-…,g05-…` (merged into the existing file). `[UNVERIFIED]`
-3. Score: `npx vitest run test/extract/golden.test.ts`. The report (totals, one row per posting, missed items, wrong levels, extras) prints above the result. `[UNVERIFIED]` for a live recording.
-4. Read the extras and the misses. An extra that is right, or a miss that is wrong, is a fix to the set (`postings.ts`), in its own commit with the reason.
-5. Commit the recording with the change it measures. If a floor in `GOLDEN_FLOORS` fails, the change does not ship as it is; a floor moves only with the reason in the PR.
+1. Build the requests: `pnpm golden:record requests` (add `--model @cf/…`, `--effort medium` or `--only g01-…,g05-…`). It writes `dist/golden/request-1.json` to `-4.json`, five postings each.
+2. Probe a new model first on one posting: `--only g01-sre-defense-clearance`, then step 3 for that one request, and read its answer before spending more.
+3. Send each request from the browser that is signed in to the app (a session does this in the owner's Chrome): on any page of the app, open the console and run `await (await fetch('/api/golden/run', { method: 'POST', headers: { 'content-type': 'application/json', 'X-CareerOS-Client': 'web' }, body: JSON.stringify(<the request file's JSON>) })).json()`. Save each answer as a file. A request takes up to a minute or two. `stopped: "budget"` or `"allowance_used_up"` means the rest waits for another day.
+4. Save the answers into the recording: `pnpm golden:record save answer-1.json answer-2.json …`. It writes `test/extract/golden/recordings/<model>.<task>[.<effort>].json`, keeping the postings a partial run did not cover.
+5. Score: `npx vitest run test/extract/golden.test.ts`. The report (totals, one row per posting, missed items, wrong levels, extras) prints above the result.
+6. Read the extras and the misses. An extra that is right, or a miss that is wrong, is a fix to the set (`postings.ts`), in its own commit with the reason.
+7. Commit the recording with the change it measures. If a floor in `GOLDEN_FLOORS` fails, the change does not ship as it is; a floor moves only with the reason in the PR.
 
 ## Verification
 
@@ -62,7 +64,7 @@ Each recorded reply goes through the Worker's own code (`parseReply`, then `veri
 
 ## Rollback / Abort Path
 
-- A run that stops early (`HTTP 401`, `403`, `429` or code `4006`) writes what it has; finish it later with `--only`. A refusal on every call means no token, a token without Workers AI Read, or no Neurons left today.
+- A request that stops early answers with what it has and `stopped`; save it, and finish later with `--only`. `errorCodes` lists refused calls by code: `4006` is no Neurons left today.
 - A bad recording: `git checkout -- test/extract/golden/recordings/` before committing.
 
 ## Escalation

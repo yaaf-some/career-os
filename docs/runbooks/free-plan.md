@@ -52,7 +52,7 @@ Career-OS is built to cost nothing. On the free plan, a day past an allowance is
 
 - Nothing to do for a day past 80% of requests or rows: the work resumes at 00:00 UTC. Find what used it: Cloudflare dashboard → Analytics, or `GET /api/usage`.
 - For AI Neurons: check the account's AI analytics for calls outside the Worker (a laptop session, a model test). The run retries hourly and recovers by itself.
-- Model tests belong in `pnpm --filter @career-os/worker golden:record`, which stops at `--max-neurons` (default 2,500) and at the first refusal.
+- Model tests run in the Worker on `POST /api/golden/run` ([golden-set.md](golden-set.md)), which counts toward the Cron's 8,000 and stops at 2,500 Neurons of its own a day (`golden_neurons`).
 
 ## Rollback
 
