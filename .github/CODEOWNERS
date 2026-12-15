@@ -1,7 +1,7 @@
 # The one list of paths that need the owner's review (ADR-041). Everything else
 # auto-merges once CI Gate passes. GitHub enforces it (the main ruleset requires a code
-# owner's review); .github/scripts/codeowners.sh reads it for the agent hook and the
-# reviewer agent, so there is no second list to keep in step.
+# owner's review); .github/scripts/codeowners.sh reads it for the agent hook, so there
+# is no second list to keep in step.
 # "#! name" starts a section. The "rails" section is what the agent hook asks about before
 # an edit; other entries only get a note.
 

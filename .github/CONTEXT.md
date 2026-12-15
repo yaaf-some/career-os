@@ -11,7 +11,7 @@ Automated verification (`CI Gate`), review by CODEOWNERS only, enforced by the `
 - **Strict fail-closed gates:** Every workflow change touches `.github/`, so it is owner-reviewed (`CODEOWNERS`); everything not listed there auto-merges on `CI Gate`. Pipe steps must use `set -euo pipefail`; actions are SHA-pinned; `zizmor` and `gitleaks` must pass.
 - **No secret leakage on PRs:** Untrusted PR branches never receive write tokens or state-decrypting secrets (`ADR-037`, `HCSEC-2026-64` mitigation). Composite `.github/actions/setup-tofu` keeps caching disabled on credentialed `infra.yml`/`drift.yml` runs.
 - **Caller permissions match:** Any `workflow_call` permission change must satisfy `.github/scripts/called-permissions.test.sh`.
-- **`.github/CODEOWNERS` is the one list of protected paths** (`#! rails` marks the agent-rail paths); the edit hook and the reviewer agent read it through `.github/scripts/codeowners.sh`. Never add a second list.
+- **`.github/CODEOWNERS` is the one list of protected paths** (`#! rails` marks the agent-rail paths); the edit hook reads it through `.github/scripts/codeowners.sh`. Never add a second list.
 - **The ruleset is code:** `.github/rulesets/main.json` and `.github/repo-settings.json` are applied by `rulesets.yml` and checked by `ruleset-conformance.yml` (drift plus two canary PRs). Agent PR and the Auto-merge sweep arm auto-merge only while `ruleset.sh ready` passes.
 
 ## Write Scope
