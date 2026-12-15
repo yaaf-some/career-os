@@ -5,9 +5,8 @@
 # "#! name" starts a section. The "rails" section is what the agent hook asks about before
 # an edit; other entries only get a note.
 
-# How code and infra reach production
+# How code reaches production
 /.github/ @yaaf-some
-/infra/ @yaaf-some
 
 # Worker trust boundaries, schema, and bindings
 /apps/worker/src/access.ts @yaaf-some
@@ -18,7 +17,6 @@
 /apps/worker/src/guard/ @yaaf-some
 /apps/worker/migrations/ @yaaf-some
 /apps/web/cloudflare.config.ts @yaaf-some
-/apps/sts/ @yaaf-some
 /docs/trust.md @yaaf-some
 
 # Agent safety rails (instructions & lifecycle hooks — skills, runs, and CONTEXT.md are auto-mergeable)

@@ -52,7 +52,7 @@ deny_rules = [
     (r"\bwrangler\b" + SEG + r"\bd1\s+(execute|migrations\s+apply|import|time-travel\s+restore)\b" + SEG + r"--remote\b",
      "Writing to the live D1 database from a session is not allowed. Use a migration in a PR."),
     (r"\bwrangler\b" + SEG + r"\bd1\s+(delete|create)\b",
-     "Creating or deleting D1 databases is the owner's call, through infra/."),
+     "Creating or deleting D1 databases is the owner's call."),
     # The same three, for the `cf` CLI (ADR-042). `cf` talks to the live account unless
     # --local is given, so the D1 rules ask for --local rather than --remote.
     (CF + r"(?!" + SEG + r"--dry-run)" + SEG + r"\b(deploy|rollback|versions\s+(create|delete)|deployments\s+(create|delete))\b",
@@ -60,7 +60,7 @@ deny_rules = [
     (CF + r"(?!" + SEG + r"--local\b)" + SEG + r"\bd1\s+(query|raw|execute|import|migrations\s+apply|time-travel\s+restore)\b",
      "Writing to the live D1 database from a session is not allowed. Use a migration in a PR (add --local to work on a scratch copy)."),
     (CF + SEG + r"\bd1\s+(delete|create)\b",
-     "Creating or deleting D1 databases is the owner's call, through infra/."),
+     "Creating or deleting D1 databases is the owner's call."),
     # Secrets
     (r"\bwrangler\b" + SEG + r"\bsecret\s+(put|delete|bulk)\b",
      "Worker secrets are set by Deploy from GitHub secrets, never from a session."),
@@ -68,10 +68,9 @@ deny_rules = [
      "Worker secrets are set by Deploy from GitHub secrets, never from a session."),
     (r"\bgh\s+(secret|variable)\s+(set|delete|remove)\b",
      "Changing repository secrets or variables is the owner's job."),
-    # Infrastructure: only CI applies, and a plan that changes something only after the
-    # owner approves it in the release run (ADR-046).
+    # Infrastructure: only the owner changes live Cloudflare infra.
     (r"\b(tofu|terraform)\b" + SEG + r"\b(apply|destroy|import|taint|untaint|force-unlock)\b",
-     "Infra changes go through infra.yml and the owner's approval. No local apply."),
+     "Infra changes are the owner's call. No local apply."),
     (r"\b(tofu|terraform)\b" + SEG + r"\bstate\s+(rm|mv|push|replace-provider)\b",
      "Editing infra state is the owner's job."),
     # The repository's own controls (docs/runbooks/change-control.md)

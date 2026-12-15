@@ -1,6 +1,6 @@
 # ADR-047: Single-Broker OIDC CI/CD, encrypted state, and rules set by hand
 
-- **Status:** accepted 2026-12-15 (supersedes Design A / PR #515).
+- **Status:** superseded 2026-12-15 (OpenTofu `infra/` and `apps/sts` retired; Deploy uses `career-os-deploy` in `main`-only `production` environment).
 - **Amends:** ADR-046 decisions 2, 3, 5, and 7 (GitHub holds no Cloudflare, R2, email, or OpenTofu secrets; `infra-apply`'s required reviewer gates the apply job; audit-log watcher recognizes ephemeral STS tokens). ADR-041 decision 2 (the ruleset and repository settings are no longer applied by a workflow).
 - **Revisits:** ADR-037 (reconsidering the OIDC broker Worker without Secrets Store beta).
 

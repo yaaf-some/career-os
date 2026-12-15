@@ -15,11 +15,6 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  TOFU_VERSION: "1.10.6"
-  # sha256 of tofu_1.10.6_linux_amd64.tar.gz, from the release's SHA256SUMS
-  TOFU_SHA256: b6b46b4fd8dd0b96e624f2a2d5fbc4efae2fc0174529b37292775c847c2e7d2c
-
 jobs:
   changes:
     name: Detect changed domains
@@ -29,9 +24,7 @@ jobs:
       lint: ${{ steps.filter.outputs.lint }}
       web: ${{ steps.filter.outputs.web }}
       worker: ${{ steps.filter.outputs.worker }}
-      sts: ${{ steps.filter.outputs.sts }}
       e2e: ${{ steps.filter.outputs.e2e }}
-      infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -45,7 +38,7 @@ jobs:
           set -euo pipefail
           emit_all() {
             local val="$1"
-            for k in lint web worker sts e2e infra; do
+            for k in lint web worker e2e; do
               echo "${k}=${val}" >> "$GITHUB_OUTPUT"
             done
           }
@@ -63,9 +56,7 @@ jobs:
           lint=false
           web=false
           worker=false
-          sts=false
           e2e=false
-          infra=false
           if has_match '^(apps/|packages/|biome\.json$|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             lint=true
           fi
@@ -81,19 +72,11 @@ jobs:
           if has_match '^(apps/worker/|apps/web/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             worker=true
           fi
-          if has_match '^(apps/sts/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
-            sts=true
-          fi
-          if has_match '^(infra/|\.github/workflows/ci\.yml$|\.github/actions/setup-tofu/)'; then
-            infra=true
-          fi
           echo "lint=$lint" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "worker=$worker" >> "$GITHUB_OUTPUT"
-          echo "sts=$sts" >> "$GITHUB_OUTPUT"
           echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
-          echo "infra=$infra" >> "$GITHUB_OUTPUT"
-          echo "Changed-path filter: lint=$lint web=$web worker=$worker sts=$sts e2e=$e2e infra=$infra" >> "$GITHUB_STEP_SUMMARY"
+          echo "Changed-path filter: lint=$lint web=$web worker=$worker e2e=$e2e" >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: Lint (Biome)
@@ -143,23 +126,6 @@ jobs:
       - name: Build, then bundle dry run (cf, no credentials)
         run: pnpm --filter @career-os/web build && pnpm --filter @career-os/web build:check
 
-  sts:
-    name: STS Broker (typecheck, test, bundle)
-    needs: changes
-    if: needs.changes.outputs.sts == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-workspace
-      - run: pnpm audit --prod --audit-level=high
-      - run: pnpm --filter @career-os/sts typecheck
-      - run: pnpm --filter @career-os/sts test
-      - name: Build, then bundle dry run (cf, no credentials)
-        run: pnpm --filter @career-os/sts build && pnpm --filter @career-os/sts build:check
-
   e2e:
     name: Web (WebKit on iPhone sizes)
     needs: changes
@@ -185,34 +151,6 @@ jobs:
         run: pnpm --filter @career-os/web exec playwright install --with-deps webkit chromium
       - name: Run the WebKit and Chromium suite against the demo build
         run: pnpm --filter @career-os/web e2e -- --trace off
-
-  infra:
-    name: Infra (OpenTofu fmt, validate)
-    needs: changes
-    if: needs.changes.outputs.infra == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: infra
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-tofu
-        with:
-          version: ${{ env.TOFU_VERSION }}
-          sha256: ${{ env.TOFU_SHA256 }}
-          cache: "true"
-      - run: tofu fmt -check -recursive
-      - run: tofu init -backend=false -input=false
-      - run: tofu validate
-      - name: Plan check tests (fake plans, no secrets)
-        run: bash scripts/plan-check.test.sh
-      - name: Conformance check tests (fake bundles, no secrets)
-        run: bash scripts/conformance-check.test.sh
-      - name: Shellcheck the infra scripts
-        run: shellcheck scripts/*.sh
 
   security:
     name: Security (secrets, workflow audit)
@@ -251,7 +189,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, lint, worker, sts, web, e2e, infra, security]
+    needs: [changes, lint, worker, web, e2e, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

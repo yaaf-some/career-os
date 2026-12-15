@@ -13,13 +13,8 @@ import { type AuditEntry, auditLines, credentialLines, type ListedKey, parseInve
 
 export const INVENTORY = parseInventory(inventoryJson);
 
-/** The tokens whose changes are expected: ephemeral STS apply and deploy tokens (ADR-047). */
-export const ALLOWED_CHANGERS = [
-  'career-os-sts-infra-apply-*',
-  'career-os-sts-deploy-*',
-  'career-os-apply',
-  'career-os-deploy',
-] as const;
+/** The token whose changes are expected: the deploy token. */
+export const ALLOWED_CHANGERS = ['career-os-deploy'] as const;
 
 const API = 'https://api.cloudflare.com/client/v4';
 const KEY = 'credentials_check';

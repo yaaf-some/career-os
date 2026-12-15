@@ -19,7 +19,6 @@ expect() {
 }
 
 expect "workflow is protected"        ".github/workflows/ci.yml"        ".github/workflows/ci.yml"
-expect "infra is protected"           "infra/dns.tf"                    "infra/dns.tf"
 expect "access.ts is protected"       "apps/worker/src/access.ts"       "apps/worker/src/access.ts"
 expect "a migration is protected"     "apps/worker/migrations/0001.sql" "apps/worker/migrations/0001.sql"
 expect "trust doc is protected"       "docs/trust.md"                   "docs/trust.md"
@@ -36,7 +35,6 @@ expect "rails: a hook"                ".claude/hooks/guard.sh"          ".claude
 expect "rails: settings"              ".claude/settings.json"           ".claude/settings.json" rails
 expect "rails: AGENTS.md"             "AGENTS.md"                       "AGENTS.md" rails
 expect "rails: not a workflow"        ""                                ".github/workflows/ci.yml" rails
-expect "rails: not infra"             ""                                "infra/dns.tf" rails
 
 tmp="$(mktemp)"
 printf '# c\n/a/ @o\n*.sql @o\n#! rails\n/b.md @o\n' > "$tmp"

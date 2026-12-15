@@ -1,23 +1,11 @@
 name: Release
 
-# One workflow joins Infra and Deploy, so Deploy never races the apply.
-#  - A push to main whose change touches infra/ runs Infra first (plan, then the
-#    apply: when the plan changes something, after the owner approves it as the required
-#    reviewer of infra-apply; skipped when it changes nothing; ADR-046, ADR-047), and
-#    Deploy runs only after Infra succeeded.
-#  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
-#  - A push that touches neither runtime code (apps/, packages/, dependency files) nor
-#    infra/ (docs, .agents/, .claude/, .github/, widget/) skips Deploy and Conformance
-#    too (ADR-040).
-#  - workflow_dispatch does the full release (Infra, then Deploy).
-#  - A push release needs no second approval: the ruleset already held the PR for the owner
-#    review on a protected path (ADR-041). Deploy only checks that every commit is the merge
-#    of a pull request. A manual release skipped that review, so it waits for the owner in
-#    production-approval (docs/runbooks/change-control.md).
-# Called workflows are used instead of workflow_run: a workflow_run trigger would
-# have to check the other workflow's conclusion and must not check out untrusted code.
-# If the owner rejects the apply, Infra fails and Deploy is skipped; run the Deploy
-# workflow by hand once the reason is resolved (docs/runbooks/deploy.md).
+# Release runs Deploy whenever a merge to main carries runtime code (apps/, packages/,
+# dependency files). Docs, .agents/, .claude/, .github/, and widget/ merges skip Deploy
+# (ADR-040). workflow_dispatch runs a full Deploy (with production-approval).
+#
+# A push release needs no second approval: the ruleset already held the PR for the owner
+# review on a protected path (ADR-041). Deploy checks that every commit came from a merged PR.
 
 on:
   push:
@@ -26,7 +14,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: release-main
@@ -34,16 +21,14 @@ concurrency:
 
 jobs:
   changes:
-    name: Did infra/ change?
+    name: Did runtime code change?
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read  # the last release that succeeded
     outputs:
-      infra: ${{ steps.diff.outputs.infra }}
       runtime: ${{ steps.diff.outputs.runtime }}
-      sts: ${{ steps.diff.outputs.sts }}
       since: ${{ steps.range.outputs.since }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -56,11 +41,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # What this release ships: every commit since the last release that succeeded.
-          # A stack lands as several squash commits in one push, and a release that was
-          # cancelled, or replaced while it waited in the queue, shipped nothing, so neither
-          # the push's own range nor HEAD^ is enough. Empty when that cannot be read (a manual
-          # run, or no earlier release on this history): the release is then treated as full.
           set -euo pipefail
           since=""
           if [ "$EVENT" = push ]; then
@@ -77,65 +57,24 @@ jobs:
         env:
           SINCE: ${{ steps.range.outputs.since }}
         run: |
-          # A manual run is a full release; so is a push whose range cannot be read.
           if [ -z "$SINCE" ]; then
-            echo "infra=true" >> "$GITHUB_OUTPUT"
             echo "runtime=true" >> "$GITHUB_OUTPUT"
-            echo "sts=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Only files that change the plan count: not the test scripts or docs under infra/.
-          if git diff --quiet "$SINCE" HEAD -- infra/ ':(exclude)infra/scripts' ':(exclude)infra/*.md' ':(exclude)infra/*.example'; then
-            echo "infra=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "infra=true" >> "$GITHUB_OUTPUT"
-          fi
-          # What the Worker or the web build ships: apps/, packages/ and the dependency
-          # files (a lockfile-only merge must still deploy). Docs, tests-only dirs, .agents/,
-          # .claude/ and .github/ skip Deploy and Conformance (ADR-040).
           if git diff --quiet "$SINCE" HEAD -- apps/ packages/ package.json pnpm-lock.yaml pnpm-workspace.yaml ':(exclude)*.md'; then
             echo "runtime=false" >> "$GITHUB_OUTPUT"
           else
             echo "runtime=true" >> "$GITHUB_OUTPUT"
           fi
-          if git diff --quiet "$SINCE" HEAD -- apps/sts/ package.json pnpm-lock.yaml pnpm-workspace.yaml ':(exclude)*.md'; then
-            echo "sts=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "sts=true" >> "$GITHUB_OUTPUT"
-          fi
-
-  infra:
-    name: Infra
-    needs: changes
-    if: needs.changes.outputs.infra == 'true'
-    uses: ./.github/workflows/infra.yml
-    permissions:
-      contents: read
-      id-token: write
 
   deploy:
     name: Deploy
-    needs: [changes, infra]
-    # Run when Infra succeeded or was skipped, never when it failed or was cancelled, and only
-    # when the release carries runtime code (apps/, packages/, dependencies) or an infra apply.
-    if: ${{ !cancelled() && (needs.infra.result == 'success' || needs.infra.result == 'skipped') && (needs.changes.outputs.runtime == 'true' || needs.changes.outputs.infra == 'true') }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.runtime == 'true' }}
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read
-      id-token: write
       pull-requests: read  # Deploy's provenance job reads the merged PRs and their reviews
-      issues: read         # and their review-dismissal events (ADR-034). A called job may not
-                           # ask for more than this grants, or the run fails before it starts.
+      issues: read         # and their review-dismissal events (ADR-034).
     with:
       since: ${{ needs.changes.outputs.since }}
-      deploy_sts: ${{ needs.changes.outputs.sts == 'true' }}
-
-  conformance:
-    name: Conformance
-    needs: deploy
-    # After every release that deployed: the live state must match what is promised.
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
-    uses: ./.github/workflows/conformance.yml
-    permissions:
-      contents: read
-      id-token: write
