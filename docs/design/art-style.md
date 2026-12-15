@@ -22,8 +22,9 @@ Character comes from shape, light and composition within the flatness, not from 
 ## Tools, in order
 
 1. **Google AI Studio** (Nano Banana 3, on the Owner's plan, no API key) for style work and scene art.
-2. **Recraft** to be examined, especially for vector output in this style. Free-plan images are public
-   and stay Recraft's.
+2. **Recraft**, examined on 2026-12-15 (`recraft.md`): free-plan images are public, stay Recraft's and
+   are not for commercial use, so use it only to try the style; owned SVG layers need a paid plan, the
+   owner's call.
 
 Workers AI FLUX is not used (2026-12-15): job reading needs the day's Neurons.
 
