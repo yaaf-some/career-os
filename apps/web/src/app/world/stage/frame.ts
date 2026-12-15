@@ -43,7 +43,7 @@ export const SPOTS = {
   pivot: { x: 790, y: 1050 },
   lantern: { x: 778, y: 958 },
   /** The boat's cabin/stern where the logbook lives. */
-  cabin: { x: 760, y: 1018 },
+  cabin: { x: 778, y: 970 },
   /** The tip of the fishing rod over the bow, where a cast sets off from. */
   rodTip: { x: 945, y: 952 },
   /** The lantern's reflection, lost when the frame was split into layers, is drawn live here. */

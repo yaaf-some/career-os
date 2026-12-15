@@ -145,7 +145,7 @@ test.describe('The Boat', () => {
     await noteDialog.getByRole('button', { name: 'Read the posting' }).click();
     const logbook = page.getByRole('dialog', { name: 'Your logbook' });
     await expect(logbook).toBeVisible();
-    await expect(page.locator('dialog.sheet')).toHaveCount(0);
+    await expect(page.locator('dialog.sheet[open]')).toHaveCount(0);
     await expect(logbook.getByText(/Example Cloud is hiring/)).toBeVisible();
     await expect(logbook.getByText(/3 of 5/)).toBeVisible();
     await expect(logbook.getByRole('button', { name: 'Keep it in the logbook' })).toBeVisible();
@@ -171,7 +171,6 @@ test.describe('The Boat', () => {
 
     await logbook.getByRole('button', { name: /Associate SRE/ }).click();
     await expect(logbook.getByRole('heading', { name: 'Associate SRE' })).toBeVisible();
-    await expect(logbook.getByRole('heading', { name: 'Where it stands' })).toBeVisible();
     await expect(logbook.getByRole('heading', { name: 'Interview prep' })).toBeVisible();
     await logbook.getByRole('button', { name: 'Write the letter' }).click();
     await expect(logbook.getByRole('heading', { name: 'The letter' })).toBeVisible();

@@ -111,7 +111,7 @@
   padding: 0;
   border-radius: 12px;
   background: transparent;
-  z-index: 2;
+  z-index: 3;
 }
 .app .wl-cabin-warm {
   position: absolute;
@@ -145,15 +145,15 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
   display: grid;
-  gap: 8px;
+  gap: 6px;
   pointer-events: none;
 }
 .app .wl-floats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
+  gap: 8px 10px;
   align-items: start;
 }
 .app .wl .w-float {
@@ -174,7 +174,7 @@
   display: grid;
   gap: 1px;
   text-align: left;
-  padding: 10px 12px 8px;
+  padding: 7px 10px 6px;
   border: 0;
   border-radius: 3px;
   background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 24%, transparent), transparent 72%), var(--w-paper);
@@ -515,7 +515,7 @@
 @media (prefers-reduced-motion: reduce) {
   .app .wl .wl-xfade { transition: opacity 0.48s ease-in-out; }
   .app .wl[data-xfade="out"] .wl-xfade { opacity: 0; }
-  .app .wl-poster { transition: opacity 0.96s ease-in-out; }
+  .app .wl-poster { transition: none; }
   .app .wl :is(.w-float, .w-float-card, .w-fish svg, .w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure) {
     animation: none;
   }
