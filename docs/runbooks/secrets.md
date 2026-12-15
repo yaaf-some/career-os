@@ -1,5 +1,7 @@
 # Secrets and tokens
 
+> **Changing (ADR-046, not built yet):** CI secrets move into GitHub environments limited to `main`, the feed and analytics keys become Worker secrets set once in Cloudflare, every key gets an expiry of one year or less, and the weekly check below is replaced by a daily one on Today. This page describes today's setup until those tickets land.
+
 All secrets live in GitHub (repository or environment secrets) or in Cloudflare. None are in the repo, `cloudflare.config.ts`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
 
 | Secret | Scope | Lives in | Rotate |

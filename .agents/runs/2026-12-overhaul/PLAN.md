@@ -3,7 +3,7 @@
 **Status:** Owner-approved on 2026-12-11 · **Target Cost:** $0/mo (Cloudflare Free Tier + GitHub Actions Public Repo)
 
 ## Owner-Approved Architectural Decisions
-1. **Workspace Layout:** Clean ICM monorepo directories (`apps/web/`, `apps/worker/`, `apps/sts/`, optional `packages/contracts/`).
+1. **Workspace Layout:** Clean ICM monorepo directories (`apps/web/`, `apps/worker/`, optional `packages/contracts/`).
 2. **WaterLine Animation Engine:** `motion` (`motion/react` `LazyMotion` + `MotionValue` + `useTransform`) inside the lazy `/` `world` chunk (0 KB added to first-load JS budget).
 3. **Execution Order:** **Wave 1 -> Wave 2 -> Wave 3 -> Wave 4 -> Wave 5**.
 
@@ -15,7 +15,7 @@
 | **Wave 2** | `pnpm` workspaces + `catalog:`, `Biome v2`, `@cloudflare/vite-plugin`, path-filtered & cached CI + composite actions | `merged` | PR #372; the Cloudflare tooling then moved to the `cf` CLI and plugin v2 (PR #385, `ADR-042`) |
 | **Wave 3** | WaterLine full-bleed iPhone viewport, `motion/react` 60/120Hz physics, 0-blur GPU rendering, continuous living-world horizon, real-motion WebKit E2E | `merged` | PR #373 |
 | **Wave 4** | Hono RPC (`hc<AppType>`) + `@hono/zod-validator` (Worker PR Previews dropped, `ADR-038`) | `merged` | PRs #392, #393, #423, #424: every web call goes through `rpc.ts`; Previews not planned (2026-12-14) |
-| **Wave 5** | `apps/sts` Ephemeral OIDC STS Worker + Cloudflare Secrets Store runtime migration + `HCSEC-2026-64` PR plan hardening + deleting static GitHub secrets | `pending` | Requires owner Secrets Store & master STS bootstrap |
+| **Wave 5** | `apps/sts` Ephemeral OIDC STS Worker + Cloudflare Secrets Store runtime migration + `HCSEC-2026-64` PR plan hardening + deleting static GitHub secrets | `dropped` (2026-12-15) | Replaced by `ADR-046`: no secrets for branches, plan on `main` only, daily credentials check in the app |
 
 ---
 
@@ -31,7 +31,7 @@ Synthesizes `RinDig/icm-architect` (Walk-Test `CONTEXT.md`, Factory vs Product s
 - **Keep:** React 19.3, Vite 8.4 (Rolldown), TanStack Router/Query, plain `oklch` CSS tokens, Hono 5, Zod 4.6, `jose` 6.3, `postal-mime` 4.2, plain parameterized D1 SQL + `db.batch()` (Drizzle ORM rejected to protect the 10 ms Free-tier CPU cap).
 - **Upgrade:** `pnpm` workspaces + `catalog:` (single lockfile), `Biome v2` (TS/TSX/CSS/JSON linting/formatting), `@cloudflare/vite-plugin` (unified Vite 8 + `workerd` dev/build), Hono RPC `hc<AppType>` + `@hono/zod-validator` (eliminating duplicated `api.ts` types), `motion/react` `LazyMotion` inside lazy `/`, and DRY GitHub composite actions.
 
-### 3. Secretless Cloudflare Architecture (`ADR-037`)
+### 3. Secretless Cloudflare Architecture (`ADR-037`, superseded by `ADR-046` on 2026-12-15; kept as the record of the dropped plan)
 Closes the December 5, 2026 `HCSEC-2026-64` CI secret-scraping blast radius within $0 Free Tier:
 - **Worker Runtime Secrets -> Cloudflare Secrets Store (Write-Only):** Move `ALLOWED_EMAIL`, `ACCESS_*`, `ADZUNA_*`, `USAJOBS_*`, `CF_ANALYTICS_TOKEN` out of GitHub Secrets into `secrets_store_secrets` bindings.
 - **CI/CD Auth -> `apps/sts` Ephemeral OIDC STS Worker:** Verifies GitHub Actions OIDC JWTs (`id-token: write`) via `jose` against strict `repo`/`ref`/`environment`/`job_workflow_ref` claims; mints 10–15 min Account API tokens (`expires_on`) and R2 temp credentials (`object-read-only` for PR `tofu plan -lock=false`, `object-read-write` on `main` apply only), and revokes them immediately on job completion.

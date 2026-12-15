@@ -6,7 +6,6 @@
 
 - [ ] Worker (`apps/worker/`)
 - [ ] Web (`apps/web/`)
-- [ ] STS (`apps/sts/`)
 - [ ] Agent Factory (`.agents/`)
 - [ ] Infra (`infra/`) — paste the `tofu plan` summary below
 - [ ] CI / deploy (`.github/`)

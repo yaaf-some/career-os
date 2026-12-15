@@ -1,6 +1,6 @@
 # ADR-033: The owner's PR approval covers the infra plan shown on the PR
 
-- **Status:** accepted, 2026-12-11 (the owner asked for infra to work like every other change: one approval on the PR, nothing to approve after it).
+- **Status:** superseded 2026-12-15 by ADR-046: PRs no longer get a real plan, so the owner approves each plan in the release instead. Accepted 2026-12-11 (the owner asked for infra to work like every other change: one approval on the PR, nothing to approve after it).
 - **Supersedes:** ADR-032 point 6 (infra kept a second approval in `infra-apply`).
 
 ## Context

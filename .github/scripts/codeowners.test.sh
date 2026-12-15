@@ -20,7 +20,6 @@ expect() {
 
 expect "workflow is protected"        ".github/workflows/ci.yml"        ".github/workflows/ci.yml"
 expect "infra is protected"           "infra/dns.tf"                    "infra/dns.tf"
-expect "sts is protected"             "apps/sts/src/index.ts"           "apps/sts/src/index.ts"
 expect "access.ts is protected"       "apps/worker/src/access.ts"       "apps/worker/src/access.ts"
 expect "a migration is protected"     "apps/worker/migrations/0001.sql" "apps/worker/migrations/0001.sql"
 expect "trust doc is protected"       "docs/trust.md"                   "docs/trust.md"
