@@ -14,13 +14,13 @@ One Worker, one database, one hostname. `run_worker_first` routes every request,
 
 | Component | Where | Notes |
 |---|---|---|
-| Worker API | `worker/src` | Hono; `createApp()` is dependency-injected so tests run under plain Node |
-| Access verification | `worker/src/access.ts` | `jose`; cached JWKS; fail closed |
-| Security headers | `worker/src/security.ts`, the policy in `worker/src/csp.ts` | CSP (no inline script or style), HSTS, etc. on every response |
-| Discovery | `worker/src/discovery` | Cron-driven board scans of public job-board APIs (ADR-025); queue in `fetch_tasks`; see "Discovery" below |
+| Worker API | `apps/worker/src` | Hono; `createApp()` is dependency-injected so tests run under plain Node |
+| Access verification | `apps/worker/src/access.ts` | `jose`; cached JWKS; fail closed |
+| Security headers | `apps/worker/src/security.ts`, the policy in `apps/worker/src/csp.ts` | CSP (no inline script or style), HSTS, etc. on every response |
+| Discovery | `apps/worker/src/discovery` | Cron-driven board scans of public job-board APIs (ADR-025); queue in `fetch_tasks`; see "Discovery" below |
 | Scoring engine | `apps/worker/src/scoring` | Pure: gates, then a three-part integer rubric (stack, level, logistics), `ENGINE_VERSION` pinned by a golden-set test (`apps/worker/test/scoring`, synthetic data only). Runs after each extraction and on `POST /api/score/run` |
-| Schema | `worker/migrations` | Numbered, forward-only SQL: 0001 baseline, then 0002-0005 for the ADR-024 model (signals, fit results, fact bank, documents, collection and operations). Tests include a drill that migrates a database already holding data |
-| Web app | `web/` | React 19, TanStack Router/Query; built to `web/dist` |
+| Schema | `apps/worker/migrations` | Numbered, forward-only SQL: 0001 baseline, 0002-0005 for the ADR-024 model (signals, fit results, fact bank, documents, collection and operations), then one file per change. Tests include a drill that migrates a database already holding data |
+| Web app | `apps/web/` | React 19 PWA, TanStack Router/Query; the WaterLine world is the only screen |
 | Infra | `infra/` | OpenTofu: Access app + policy, WAF rate limit, zone hardening (TLS 1.2 floor, 0-RTT off, HTTPS redirect, HSTS, DNSSEC, null SPF, reject DMARC) |
 | Delivery | `.github/workflows` | `ci.yml` (gate), `infra.yml` (PR plan; reusable), `deploy.yml` (reusable) `release.yml` (main: Infra when `infra/` changed, then Deploy, then Conformance), `conformance.yml` and `drift.yml` (read-only, scheduled) |
 
@@ -39,7 +39,7 @@ All routes sit behind the Access check. Writes also need the `X-CareerOS-Client:
 | Route | Purpose |
 |---|---|
 | `GET /api/jobs`, `POST /api/jobs` | List ranked by score, up to 500 a page, each job with its application's `stage` and no posting text (`{jobs, total}`); quick-add with canonical-URL dedupe (`{job, duplicate, descriptionResult}`) |
-| `POST /api/jobs` (Add a job), `POST /api/jobs/match` | Add a job found anywhere (`worker/src/routes/intake.ts`, `worker/src/intake/`, `docs/runbooks/add-a-job.md`). Body `{url?, title?, company?, location?, description?, via?, addAnyway?}`: a link, the posting text, or role and company. LinkedIn and Indeed links are reduced to the posting. The Worker checks the search first (same link, same Greenhouse/Lever/Ashby posting, same company, title and place); a certain match answers 200 `duplicate: true` with `match`; a close one (`match.how = 'similar'`) answers 200 with `job: null`, and `addAnyway: true` saves it as a new job. Then it looks on the company's scanned board (gated like a scan, counted in `usage_daily`, at most 2 boards); a find is saved with the board's link and text (`foundOn`), the link it came by kept as a note. Saved as `manual` (never hidden), tagged `via:<site>`; with text, it is read and scored at once (`reading`). `/match` is the read-only check (`{match}`) |
+| `POST /api/jobs` (Add a job), `POST /api/jobs/match` | Add a job found anywhere (`apps/worker/src/routes/intake.ts`, `apps/worker/src/intake/`, `docs/runbooks/add-a-job.md`). Body `{url?, title?, company?, location?, description?, via?, addAnyway?}`: a link, the posting text, or role and company. LinkedIn and Indeed links are reduced to the posting. The Worker checks the search first (same link, same Greenhouse/Lever/Ashby posting, same company, title and place); a certain match answers 200 `duplicate: true` with `match`; a close one (`match.how = 'similar'`) answers 200 with `job: null`, and `addAnyway: true` saves it as a new job. Then it looks on the company's scanned board (gated like a scan, counted in `usage_daily`, at most 2 boards); a find is saved with the board's link and text (`foundOn`), the link it came by kept as a note. Saved as `manual` (never hidden), tagged `via:<site>`; with text, it is read and scored at once (`reading`). `/match` is the read-only check (`{match}`) |
 | `POST /api/operator/jobs`, `POST /api/operator/match` | The operator lane's feed (for example a daily Indeed search, `docs/runbooks/operator.md`): the same intake with `via` required, saved as `discovery`. Answers `{status: 'added' \| 'duplicate' \| 'possible_duplicate' \| 'filtered', jobId?, how?, foundOn?}`: a close match is not added, a place clearly outside the owner's area is not saved. Added jobs wait for the Cron to read them |
 | `GET /api/jobs/:id`, `PUT /api/jobs/:id/description` | One job with its posting text and application (`{job, application}`); set the posting text |
 | `POST /api/jobs/:id/remove`, `POST /api/jobs/:id/unremove` | take a job off the lists without deleting it (`removed_reason` owner or gone), and put it back; refused (409) for a job with an application (`docs/runbooks/discovery.md` §4c) |
@@ -79,7 +79,7 @@ Marking a job `applied` (`PATCH /api/tracker`) re-checks an approved cover note 
 
 ## Discovery (ADR-025)
 
-Two Cron Triggers (`apps/web/cloudflare.config.ts`, `triggers.scheduled`) call one function, `runDiscoveryTick` in `worker/src/discovery/index.ts`, from the Worker's `scheduled` export:
+Two Cron Triggers (`apps/web/cloudflare.config.ts`, `triggers.scheduled`) call one function, `runDiscoveryTick` in `apps/worker/src/discovery/index.ts`, from the Worker's `scheduled` export:
 
 1. **Daily, `0 6 * * *` UTC:** enqueue one `board_scan` task per due source (not scanned in the last 23 hours). One `INSERT ... SELECT`, so it costs a fixed number of queries whatever the source count.
 2. **Every 15 minutes, `*/15 * * * *`:** claim one task (lowest lease first, highest priority first) and process it.
@@ -100,13 +100,13 @@ The queue is the `fetch_tasks` table (lease in `lease_expires_at`, `attempts`, `
 
 Runbook: [`runbooks/discovery.md`](runbooks/discovery.md).
 
-### Extraction flow (`worker/src/extract/`)
+### Extraction flow (`apps/worker/src/extract/`)
 
 Run by `runExtraction(env, {limit})`, from two places: the frequent Cron (`*/15 * * * *`, in the `scheduled` export, 2 postings a tick, after the discovery tick in the same invocation) and `POST /api/extract/run` (owner-triggered, up to 20). The daily Cron does not run it.
 
 1. **Pick.** Jobs with posting text and no `extraction_runs` row at the current `EXTRACT_ENGINE_VERSION`, or still at `signals` (their model step was skipped for budget). Up to the run's limit (at most 20), technical titles first (the title names one of the role-family terms the feeds search with, `FEED_DEFAULT_TERMS`), newest first within each group (`QUEUE_ORDER_SQL`, `extract/order.ts`). Other titles are read only once no technical posting is waiting, so the day's allowance goes to the postings most worth reading.
 2. **Signals and role family (code, no model).** `signals.ts` matches patterns over the raw posting (demo, proof of concept, discovery calls, presentations, travel percentage, quota, on-call, runbooks, agent wording, years of experience, degree wording, work authorisation, clearance, workplace, pay range), at most 3 matches per kind. Each row stores the verbatim phrase and its offset into `jobs.jd_text`. Role family is `customer_facing` when the title names a sub-family, else `platform`. Signals run whatever the guard finds.
-3. **Posting guard (`worker/src/guard/screen.ts`, `docs/trust.md` §2).** A pure function, `screenPosting(text)`, returns the cleaned text and flags. It removes zero-width and bidi characters first, then screens the text with its tags intact and again after stripping tags and decoding entities. Then it strips markup, decodes the named and numeric entities, normalises whitespace and caps the text at 12,000 characters. Flags record the kind and the matched span; only the kinds are stored.
+3. **Posting guard (`apps/worker/src/guard/screen.ts`, `docs/trust.md` §2).** A pure function, `screenPosting(text)`, returns the cleaned text and flags. It removes zero-width and bidi characters first, then screens the text with its tags intact and again after stripping tags and decoding entities. Then it strips markup, decodes the named and numeric entities, normalises whitespace and caps the text at 12,000 characters. Flags record the kind and the matched span; only the kinds are stored.
 
    | Kind | Severity | Meaning |
    |---|---|---|
@@ -129,7 +129,7 @@ Run by `runExtraction(env, {limit})`, from two places: the frequent Cron (`*/15 
 
 Tables: `job_signals` (migration 0002, plus `engine_version`), `extraction_runs` (the processed marker, status `signals`, `guarded`, `complete` or `ai_failed`, the counts, and `guard_flags`, a JSON array of flag kinds; migrations 0007 and 0009) and `job_requirements` (migration 0007).
 
-### Scoring flow (`worker/src/scoring/`)
+### Scoring flow (`apps/worker/src/scoring/`)
 
 The engine (`engine.ts`, `gates.ts`, `parts.ts`) is pure: gates first, then three weighted parts in integer hundredths (ADR-015; reworked in engine 5, issue #442). `run.ts` feeds it.
 
@@ -151,7 +151,7 @@ The strip (`stripFor`) and the stack part both read coverage through `coverageOf
 
 ## Tailoring (ADR-026)
 
-`worker/src/tailor/` holds the pure composer and its checker: no D1, no model call, no Neurons. Slice 2 adds the storage and the routes: `tailor/store.ts` (the D1 loaders and the approval re-check) and `routes/tailor.ts`, over migration `0011_tailoring.sql`. Tests: `worker/test/tailor-routes.test.ts`. A draft is made only from three kinds of piece: owner template text, one fact's statement copied byte for byte, and a slot value. Its invariants, each proven by a test in `worker/test/tailor/`:
+`apps/worker/src/tailor/` holds the pure composer and its checker: no D1, no model call, no Neurons. Slice 2 adds the storage and the routes: `tailor/store.ts` (the D1 loaders and the approval re-check) and `routes/tailor.ts`, over migration `0011_tailoring.sql`. Tests: `apps/worker/test/tailor-routes.test.ts`. A draft is made only from three kinds of piece: owner template text, one fact's statement copied byte for byte, and a slot value. Its invariants, each proven by a test in `apps/worker/test/tailor/`:
 
 - **Citable facts only.** A fact is citable when it is the current version, `verified`, not retired, and its allowed uses intersect the document's citable uses (`citableReason`). The bank is the scoring bank, and coverage comes from `coverageOf`, the same matcher the strip reads. It now also returns the usable facts that reach the coverage, strongest first.
 - **Coverage decides the bullets.** A covered requirement gets a bullet from its best citable fact not yet cited (strength, then tags shared, then id). A stretch is a near item, and a missing or unknown requirement is a gap. A covered requirement with no citable fact is a gap too, with the reasons. An owner baseline fills only the bullets the job did not fill, and its bullets record no requirement.
@@ -164,7 +164,7 @@ The strip (`stripFor`) and the stack part both read coverage through `coverageOf
 
 **Approval and sent re-checks (`tailor/store.ts`, `recheckDraft`).** Both read D1, not the stored record alone. Each cited `fact_versions` row must still exist for its fact, be the fact's current version (else `fact_superseded`), not retired (`fact_retired`), `verified` (`fact_not_verified`), usable for `cover` or `cv` (`fact_use_not_allowed`), and have a statement equal byte for byte to the stored one (`fact_statement_changed`). The template must still exist unchanged, every owner slot the template uses must be filled (`owner_input_empty`), and `checkDraft` must still trace the stored text to the stored record. The baseline is filtered to current, unretired facts before composing, so a retired baseline fact skips rather than blocks.
 
-**The tailored CV (ADR-027; `tailor/cv.ts`, `tailor/cvStore.ts`, `routes/cv.ts`, migration 0012).** The same three kinds of piece, under the same invariants, with sections instead of one bullets slot. The owner's sections say which facts may appear under which heading of their CV template, in their order, with a limit. `composeCv` places, for each covered requirement (must before nice, posting order), the strongest citable fact that sits in a shown section with room, then fills each section from its own facts in order; it cites only facts with the `cv` use, each at most once, and refuses a shown section left empty (`section_empty`). `checkCv` traces the text section by section. Tables: `tailor_cv_templates` (append-only, view `tailor_cv_templates_current`), `tailor_cv_settings` (one row, `sections_json`), `tailor_cv_drafts` (the life cycle of `tailor_drafts`, with the same frozen-row triggers). `recheckCv` shares the per-fact re-check with the cover note (`recheckCited`, with `cv` as the only use), and also refuses a changed template, a failed trace or a banned phrase. A section fact retired since it was saved is dropped from its section before composing. Tests: `worker/test/tailor/cv.test.ts`, `worker/test/cv-routes.test.ts`.
+**The tailored CV (ADR-027; `tailor/cv.ts`, `tailor/cvStore.ts`, `routes/cv.ts`, migration 0012).** The same three kinds of piece, under the same invariants, with sections instead of one bullets slot. The owner's sections say which facts may appear under which heading of their CV template, in their order, with a limit. `composeCv` places, for each covered requirement (must before nice, posting order), the strongest citable fact that sits in a shown section with room, then fills each section from its own facts in order; it cites only facts with the `cv` use, each at most once, and refuses a shown section left empty (`section_empty`). `checkCv` traces the text section by section. Tables: `tailor_cv_templates` (append-only, view `tailor_cv_templates_current`), `tailor_cv_settings` (one row, `sections_json`), `tailor_cv_drafts` (the life cycle of `tailor_drafts`, with the same frozen-row triggers). `recheckCv` shares the per-fact re-check with the cover note (`recheckCited`, with `cv` as the only use), and also refuses a changed template, a failed trace or a banned phrase. A section fact retired since it was saved is dropped from its section before composing. Tests: `apps/worker/test/tailor/cv.test.ts`, `apps/worker/test/cv-routes.test.ts`.
 
 ## Free-tier budget
 

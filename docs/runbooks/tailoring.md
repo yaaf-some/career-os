@@ -88,7 +88,7 @@ A job marked sent with **no** draft, or with a draft that was **never approved**
 
 ## 5. Checks you can make
 
-- `GET /api/tailor/settings` and `GET /api/tailor/templates` show what is saved. The app's Cover note page shows the same, with the refusal lines in plain words (`web/src/app/refusals.ts`).
+- `GET /api/tailor/settings` and `GET /api/tailor/templates` show what is saved. The Writing desk in the Port shows the same, with the refusal lines in plain words (`apps/web/src/app/refusals.ts`).
 - `GET /api/jobs/:id/draft` shows the current draft, its `status` (`draft`, `approved`, `frozen`), its bullets with the fact ids they cite, and the near matches, gaps and unused requirements.
 - The audit log holds `tailor.template`, `tailor.settings`, `tailor.compose`, `tailor.approve` and `tailor.freeze`, with ids and counts only.
 

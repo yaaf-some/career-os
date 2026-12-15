@@ -1,6 +1,6 @@
 # Research: customer-facing roles and public job sources, December 2026
 
-Two read-only research passes. **UNVERIFIED** means a primary page could not confirm it. Salary and role-detail sources are mostly vendor blogs, job boards and small samples: use them for direction, not for decisions. Decisions are in [ADR-021](../adr/ADR-021-customer-facing-role-family.md); this feeds the scanner and the adapter list in the [import plan](../import-plan-icloud-career.md).
+Two read-only research passes. **UNVERIFIED** means a primary page could not confirm it. Salary and role-detail sources are mostly vendor blogs, job boards and small samples: use them for direction, not for decisions. Decisions are in [ADR-021](../adr/ADR-021-customer-facing-role-family.md); this fed the scanner and the adapter list.
 
 ## 1. Customer-facing technical roles (early career, US)
 
