@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// WebKit for iPhone (every browser there is WebKit, docs/design/rebuild-goal.md), plus Chromium
+// WebKit for iPhone (every browser there is WebKit), plus Chromium
 // for Android and desktop Chrome. The suite runs against a demo build
 // (VITE_DEMO_MODE=true), which answers from fixed data, so it needs no Worker,
 // no Access session and never touches real data.

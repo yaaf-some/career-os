@@ -1,6 +1,6 @@
 # Design Brief
 
-What the app feels like and who it serves. Enforceable rules live in [`../ui-contract.md`](../ui-contract.md) and the full product spec is in [`waterline-spec.md`](waterline-spec.md). How WaterLine should feel and be used (motion, atmosphere, interaction) is decided in the owner grill log [`waterline-grill.md`](waterline-grill.md), backed by [`waterline-stack-research.md`](waterline-stack-research.md); where the two disagree, the grill log is newer. Historical prototype notes and earlier design logs are kept in [`archive/`](archive/).
+What the app feels like and who it serves. Enforceable rules live in [`../ui-contract.md`](../ui-contract.md) and the full product spec is in [`waterline-spec.md`](waterline-spec.md). How WaterLine should feel and be used (motion, atmosphere, interaction) is decided in the owner grill log [`waterline-grill.md`](waterline-grill.md), backed by [`waterline-stack-research.md`](waterline-stack-research.md); where the two disagree, the grill log is newer. The redesign that replaces today's nine-place world (four places, three.js, flat shapes and haze) is planned in [`redesign-plan.md`](redesign-plan.md) and styled by [`art-style.md`](art-style.md); until its tickets land, `waterline-spec.md` describes the world as built. Earlier prototype notes and design logs are in git history.
 
 ## Audience & Voice
 

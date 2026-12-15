@@ -1,6 +1,6 @@
 # WaterLine Specification
 
-Single source of truth for the Career OS interface (`apps/web/`). Replaces the earlier prototype notes and multi-era logs preserved in `docs/design/archive/`. Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
+Single source of truth for the Career OS interface (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
 
 ## 1. The Sea (`/` — `apps/web/src/app/world/`)
 

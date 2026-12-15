@@ -1,58 +1,9 @@
-import type { Job, Stage } from '@/api/api';
-
-/** The board's three groups (docs/design/rebuild-goal.md): what needs the owner, what waits on others, what is done. */
-export type GroupKey = 'needs' | 'waiting' | 'closed';
-
-export interface BoardRow {
-  job: Job;
-  /** What this row is waiting for, in a word or two. */
-  status: string;
-}
-
-export interface Board {
-  needs: BoardRow[];
-  waiting: BoardRow[];
-  closed: BoardRow[];
-}
-
-const WAITING_WORDS: Record<Exclude<Stage, 'shortlisted' | 'closed'>, string> = {
-  applied: 'Applied',
-  recruiter: 'Recruiter',
-  interviewing: 'Interviewing',
-  offer: 'Offer',
-};
-
-/** Where one job goes on the board, and the word shown with it. */
-export function place(job: Job): { group: GroupKey; status: string } {
-  if (job.archivedAt) return { group: 'closed', status: 'Archived' };
-  switch (job.stage) {
-    case 'applied':
-    case 'recruiter':
-    case 'interviewing':
-    case 'offer':
-      return { group: 'waiting', status: WAITING_WORDS[job.stage] };
-    case 'closed':
-      return { group: 'closed', status: 'Closed' };
-    case 'shortlisted':
-      return { group: 'needs', status: 'To send' };
-    default:
-      break;
-  }
-  switch (job.triageStatus) {
-    case 'shortlisted':
-      return { group: 'needs', status: 'To send' };
-    case 'skipped':
-      return { group: 'closed', status: 'Passed' };
-    case 'blacklisted':
-      return { group: 'closed', status: 'Blocked' };
-    default:
-      return { group: 'needs', status: 'To decide' };
-  }
-}
+/** Helpers for a job's row: its match mark, what it shows, and its posting link. */
+import type { Job } from '@/api/api';
 
 /**
  * What a row shows where its match goes. `matchScore` is 0 to 100 once scored; the Worker stores a
- * filtered posting as exactly 0 (SCORE_ORDER in worker/src/scoring/run.ts), and null until it is scored.
+ * filtered posting as exactly 0 (SCORE_ORDER in apps/worker/src/scoring/run.ts), and null until it is scored.
  */
 export type MatchMark = { kind: 'score'; n: number } | { kind: 'filtered' } | { kind: 'unread' };
 
@@ -62,45 +13,13 @@ export function matchMark(job: Job): MatchMark {
   return { kind: 'score', n: Math.round(job.matchScore) };
 }
 
-/** Scored first, then not read yet, then filtered: the same order the API uses. */
-const MARK_ORDER: Record<MatchMark['kind'], number> = { score: 0, unread: 1, filtered: 2 };
-
-/** Best match first within a bucket; a tie keeps the API's order. */
-function byMatch(a: Job, b: Job): number {
-  const ma = matchMark(a);
-  const mb = matchMark(b);
-  if (MARK_ORDER[ma.kind] !== MARK_ORDER[mb.kind]) return MARK_ORDER[ma.kind] - MARK_ORDER[mb.kind];
-  return ma.kind === 'score' && mb.kind === 'score' ? mb.n - ma.n : 0;
-}
-
-/** To send before to decide (it is further along); within a status, the best match first, then the API's order. */
-const NEEDS_ORDER: Record<string, number> = { 'To send': 0, 'To decide': 1 };
-const WAITING_ORDER: Record<string, number> = { Offer: 0, Interviewing: 1, Recruiter: 2, Applied: 3 };
-
-export function buildBoard(jobs: Job[]): Board {
-  const board: Board = { needs: [], waiting: [], closed: [] };
-  for (const job of jobs) {
-    const { group, status } = place(job);
-    board[group].push({ job, status });
-  }
-  // Array.prototype.sort is stable, so ties keep the API's order.
-  board.needs.sort(
-    (a, b) => (NEEDS_ORDER[a.status] ?? 9) - (NEEDS_ORDER[b.status] ?? 9) || byMatch(a.job, b.job),
-  );
-  board.waiting.sort(
-    (a, b) => (WAITING_ORDER[a.status] ?? 9) - (WAITING_ORDER[b.status] ?? 9) || byMatch(a.job, b.job),
-  );
-  board.closed.sort((a, b) => byMatch(a.job, b.job));
-  return board;
-}
-
 /**
  * Whether a job's row sheet shows its cover note (ADR-026): the one for a job being pursued (shortlisted,
  * not sent yet), and the sent one for an applied job. A job still waiting to be decided has none.
  */
 export function showsCoverNote(job: Job): boolean {
   if (job.archivedAt) return false;
-  return isSent(job) || place(job).status === 'To send';
+  return isSent(job) || job.stage === 'shortlisted' || job.triageStatus === 'shortlisted';
 }
 
 /** Interview prep (ADR-028): for a live application past the first reply, where an interview is near. */

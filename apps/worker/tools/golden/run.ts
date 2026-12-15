@@ -2,14 +2,14 @@
  * Records a model run over the extraction golden set (docs/runbooks/golden-set.md).
  *
  * Usage (from worker/):
- *   npm run golden:record -- [--dry-run] [--only g01-…,g02-…] [--model @cf/…] [--effort low]
+ *   pnpm --filter @career-os/worker golden:record --[--dry-run] [--only g01-…,g02-…] [--model @cf/…] [--effort low]
  *                            [--max-neurons 2500] [--out test/extract/golden/recordings/<name>.json]
  *
  * Each posting goes the way the Cron sends it: the posting guard first (a high flag means no
  * call), then `buildPrompt` on the guard's cleaned text, then `runJsonTask` with the
  * extraction model's settings, retried once on a malformed or truncated reply. The call goes to
  * the Workers AI REST API instead of the binding. Only the parsed reply and the usage counts are
- * written; `npm test` scores them (test/extract/golden.test.ts).
+ * written; `pnpm test` scores them (test/extract/golden.test.ts).
  *
  * Credentials: `CLOUDFLARE_ACCOUNT_ID` names the account. The `Authorization` header comes from
  * the cloud environment's network secret on api.cloudflare.com (a Workers AI Read token), which

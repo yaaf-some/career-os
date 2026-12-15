@@ -1,4 +1,4 @@
-// The JavaScript budget (docs/roadmap.md, Track 6), run after `vite build`.
+// The JavaScript budget, run after `vite build`.
 //
 // What a phone downloads before the app can draw is what index.html loads:
 // its module scripts, the chunks they preload, and its stylesheets. That set
