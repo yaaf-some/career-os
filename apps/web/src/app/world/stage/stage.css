@@ -518,13 +518,15 @@
   .app .wl-poster { transition: none; }
   .app .wl :is(.w-float, .w-float-card, .w-fish svg, .w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure),
   .app .wl .w-fish svg:first-child,
-  .app .wl .w-fish svg:last-child {
+  .app .wl .w-fish svg:last-child,
+  .app .wl .w-ghost[data-gesture="note"] {
     animation: none;
   }
   .app .wl .w-cue { animation: none; opacity: 0.7; }
-  .app .wl .w-cue .w-wing,
+  .app .wl .w-cue[data-kind="gull"] .w-wing,
   .app .wl .w-cue[data-kind="lantern"] svg { animation: none; }
-  .app .wl :is(.w-note, .w-page, .w-corner, .w-float) { transition: opacity 0.48s ease-in-out; }
+  .app .wl :is(.w-note, .w-page, .w-corner, .w-float),
+  .app .wl .w-note:not([data-drag]) { transition: opacity 0.48s ease-in-out; }
   .app .wl .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
   .app .wl .w-drip,
   .app .wl .w-cast { display: none; }
