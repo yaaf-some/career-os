@@ -27,7 +27,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 | # | Ticket | Needs | Label | Notes |
 |---|---|---|---|---|
 | E1 | Mark senior and excluded titles as they arrive | none | `ready-for-agent` | Every path that saves a posting marks gated titles; feeds skip them before saving (decided 2026-12-15, to keep D1 writes low); can be brought back; complete the senior-title list |
-| E2 | Read technical titles first, newest first | E1 | `ready-for-agent` | Other titles when allowance is left (`extract/run.ts` reads oldest first today) |
+| E2 | Read technical titles first, newest first | E1 | `ready-for-agent` | Other titles when allowance is left (built: `QUEUE_ORDER_SQL` in `extract/run.ts`) |
 | E3 | The owner's location becomes a per-copy setting | none | `ready-for-agent` | Leaves the current files (`lib/visibility.ts`, the `usajobs` feed, `docs/runbooks/discovery.md`); history keeps it |
 | E4 | Model test for job reading | E1 | `ready-for-agent` | `gpt-oss-20b`, `gemma-4-26b-a4b-it`, `glm-4.7-flash` against `gpt-oss-120b`; probe on a tiny input first; the golden-set recordings are not there yet |
 | E5 | Reader pulls clearance, degree, years and pay | E2 | `ready-for-agent` | Each with a verbatim quote; the model only reads |

@@ -38,8 +38,9 @@ const submitSchema = z.object({
 
 /**
  * Postings that still need their requirements: never read, waiting at `signals`, or failed by
- * the small model. A guarded posting is never handed out. Newest first, so the operator and the
- * Cron (oldest first) rarely meet. The text is the guard's cleaned text, as the model step reads it.
+ * the small model. A guarded posting is never handed out. Oldest first, the other end of the queue
+ * from the Cron (technical titles, newest first, `extract/run.ts`), so the two rarely meet. The text
+ * is the guard's cleaned text, as the model step reads it.
  */
 export const operator = new Hono<AppBindings>()
   .get('/operator/queue', async (c) => {
@@ -54,7 +55,7 @@ export const operator = new Hono<AppBindings>()
           `SELECT j.id, j.title, j.company, j.jd_text FROM jobs j
          LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?1
          WHERE ${where}
-         ORDER BY j.created_at DESC, j.id
+         ORDER BY j.created_at, j.id
          LIMIT ?2`,
         )
         .bind(EXTRACT_ENGINE_VERSION, SCAN_ROWS),
