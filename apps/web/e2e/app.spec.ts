@@ -24,11 +24,18 @@ async function settle(page: Page) {
 }
 
 /**
- * A picture of the stage, for telling a moving scene from a still one. `caret: 'initial'` because
- * Playwright otherwise injects a stylesheet to hide the caret, which the app's CSP (no inline style)
- * refuses in WebKit, and the refusal is a console error.
+ * A picture of the stage, for telling a moving scene from a still one. Chromium only: in WebKit
+ * every Playwright screenshot first adds a `<style>` to sync animations
+ * (`shouldToggleStyleSheetToSyncAnimations`), which the app's CSP (no inline style) refuses with a
+ * console error. There the frame rate on the `?stats` line stands in for the pictures.
  */
 const shot = (page: Page) => page.locator('.wl-stage').screenshot({ animations: 'allow', caret: 'initial' });
+
+/** Frames drawn in the last second, from the `?stats` line (0 until the loop has run a second). */
+async function fps(page: Page) {
+  const text = (await page.locator('.wl-stats').textContent()) ?? '';
+  return Number(/(\d+) fps/.exec(text)?.[1] ?? Number.NaN);
+}
 
 test.describe('The Boat', () => {
   test('opens on the Boat, fills the screen and passes axe', async ({ page }) => {
@@ -107,10 +114,14 @@ test.describe('The Boat', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Boat');
   });
 
-  test('with Reduce Motion the scene draws one still frame', async ({ page }) => {
-    await page.goto('/');
+  test('with Reduce Motion the scene draws one still frame', async ({ page, browserName }) => {
+    await page.goto('/?stats');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still');
     if (!(await settle(page))) return;
+    // No loop runs, so no frame rate is ever reported.
+    await page.waitForTimeout(1500);
+    expect(await fps(page)).toBe(0);
+    if (browserName === 'webkit') return;
     const a = await shot(page);
     await page.waitForTimeout(1200);
     const b = await shot(page);
@@ -143,7 +154,7 @@ test.describe('The Boat', () => {
 test.describe('The Boat with motion allowed', () => {
   test.use({ reducedMotion: 'no-preference' });
 
-  test('the scene moves and keeps running without errors or a reload', async ({ page }) => {
+  test('the scene moves and keeps running without errors or a reload', async ({ page, browserName }) => {
     await page.goto('/?stats');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving');
     if (!(await settle(page))) return;
@@ -151,10 +162,14 @@ test.describe('The Boat with motion allowed', () => {
       (window as unknown as { __boat: number }).__boat = performance.timeOrigin;
       return performance.timeOrigin;
     });
-    const a = await shot(page);
-    await page.waitForTimeout(1500);
-    const b = await shot(page);
-    expect(a.equals(b)).toBe(false);
+    // The loop is drawing frames.
+    await expect.poll(() => fps(page), { timeout: 10_000 }).toBeGreaterThan(0);
+    if (browserName !== 'webkit') {
+      const a = await shot(page);
+      await page.waitForTimeout(1500);
+      const b = await shot(page);
+      expect(a.equals(b)).toBe(false);
+    }
     // A few more seconds of running: still the same page (no reload) and the scene still live.
     await page.waitForTimeout(5000);
     expect(await page.evaluate(() => (window as unknown as { __boat?: number }).__boat)).toBe(marker);
