@@ -211,6 +211,9 @@ jobs:
           echo "RELEASE_APP=$([ -n "$release_aud" ] && echo yes || echo no)" >> "$GITHUB_ENV"
           release_domain="$(jq -r '.domain // empty' <<<"$release_app")"
           echo "RELEASE_APP_DOMAIN=$release_domain" >> "$GITHUB_ENV"
+          # The passkey step-up Access app (ADR-029 part 2). When absent, nothing is stepped up.
+          stepup_aud="$(curl -fsS -H "$auth" "$api/access/apps" | jq -r '[.result[] | select(.name == "career-os-step-up")] | first | .aud // empty' || true)"
+          [ -n "$stepup_aud" ] && echo "::add-mask::$stepup_aud"
           # Version URLs on, workers.dev off. cloudflare.config.ts says the same; this makes
           # sure it holds before the first version is uploaded.
           curl -fsS -X POST -H "$auth" -H 'Content-Type: application/json' \
@@ -228,9 +231,10 @@ jobs:
           # --secrets-file is kept from the previous version, so they survive every upload
           # (Cloudflare docs, Workers → Secrets, "Upload secrets alongside code", read 2026-12-15).
           jq -n --arg team "$team" --arg aud "$aud" --arg release_aud "$release_aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
-            --arg account "$CLOUDFLARE_ACCOUNT_ID" \
+            --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg stepup_aud "$stepup_aud" \
             '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients, CF_ACCOUNT_ID: $account}
-             + (if $release_aud != "" then {ACCESS_AUD_RELEASE: $release_aud} else {} end)' > "$secrets_file"
+             + (if $release_aud != "" then {ACCESS_AUD_RELEASE: $release_aud} else {} end)
+             + (if $stepup_aud != "" then {ACCESS_AUD_STEPUP: $stepup_aud} else {} end)' > "$secrets_file"
           # Secret names (never values) of a version, to prove the upload kept the ones set
           # in Cloudflare.
           secret_names() { jq -r '[(.result // .) | (.resources.bindings // .bindings // [])[] | select(.type == "secret_text") | .name] | sort | .[]'; }

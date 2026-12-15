@@ -1,6 +1,6 @@
 # ADR-029: A strict style CSP now, and a passkey step-up for owner changes (proposed)
 
-- **Status:** part 1 accepted with its PR; part 2 accepted by the owner 2026-12-15, option A (Access does it); not built. Sealing a letter approves documents, so it asks for the passkey too
+- **Status:** part 1 accepted with its PR; part 2 accepted by the owner 2026-12-15, option A (Access does it). Sealing a letter approves documents, so it asks for the passkey too. Part 2 stage 1, the test path, built in #459's first PR; stage 2, the owner-change routes, waits for the test to pass in the installed iPhone app
 - **Builds on:** `docs/trust.md` (Access, then the Worker re-verifies), `infra/access.tf` (passkey as a second factor at login)
 
 ## Context
@@ -32,6 +32,13 @@ Two ways to build it:
   - To check first, on one test path: how path-scoped applications match `/api/...` routes on this hostname, and that the passkey prompt and the return work inside the installed iPhone app (standalone mode), not only in Safari.
 - **B. The Worker does it.** The Worker sends a WebAuthn challenge, the browser answers with `navigator.credentials.get`, and the Worker checks the signature against a public key it stores, then sets a 5-minute step-up cookie tied to the Access session.
   - Costs: a WebAuthn verification library (a new dependency; parsing CBOR and COSE keys by hand is not acceptable), a D1 table for credentials, a way to register the passkey and a way to recover when it is lost. More code that guards the owner's data lives in this repo.
+
+Stage 1, the test path (#459):
+- Cloudflare Access adds the `career-os-step-up` app on `<hostname>/api/step-up` with the owner's passkey policy and a 5-minute session. Access gives a more specific path app precedence and it inherits nothing from the broader app, so it carries its own policy; `path_cookie_attribute` scopes its cookie to that path.
+- The release reads the app's audience by name and gives it to the Worker as `ACCESS_AUD_STEPUP` (`deploy.yml`). Like the release app's audience it is not secret; it is masked only to keep it out of logs.
+- `access.ts` accepts that audience for the owner alone (never a service token) and marks the request `stepUp`. `/api/step-up` is owner-only. A request without the step-up audience is never marked, so a missing or mis-scoped app reads as "not asked", never as a pass.
+- `GET /api/step-up/check` changes nothing and redirects to `/?step-up=passed` or `/?step-up=not-asked`. Usage has a "Test the passkey check" button that opens it as a top-level navigation and shows the result.
+- Stage 2 adds the routes in the table to the step-up app and has the Worker refuse them without `stepUp`, and only after the owner sees "passed" in the installed iPhone app.
 
 Shorter sessions, also proposed, as an Access change: the App Launcher only enrolls devices, so its session can be 1 hour instead of 12. The app's own session can stay at 12 hours once step-up guards the changes above.
 

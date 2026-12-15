@@ -13,6 +13,7 @@ import { place } from './place';
 import { runs } from './runs';
 import { settings } from './settings';
 import { sources } from './sources';
+import { stepUp } from './stepUp';
 import { tailor } from './tailor';
 import { today } from './today';
 import { tracker } from './tracker';
@@ -49,6 +50,7 @@ export const apiRoutes = new Hono<AppBindings>()
   .route('/', tailor)
   .route('/', cv)
   .route('/', operator)
+  .route('/', stepUp)
   .all('*', (c) => c.json({ error: 'not found', code: 'NOT_FOUND' }, 404));
 
 export type AppType = typeof apiRoutes;

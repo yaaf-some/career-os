@@ -31,6 +31,7 @@ export function createApp(options: AppOptions = {}) {
         teamDomain: c.env.ACCESS_TEAM_DOMAIN,
         audience: c.env.ACCESS_AUD,
         releaseAudience: c.env.ACCESS_AUD_RELEASE,
+        stepUpAudience: c.env.ACCESS_AUD_STEPUP,
         allowedEmail: c.env.ALLOWED_EMAIL,
         serviceClients: c.env.SERVICE_CLIENTS,
       },
@@ -52,6 +53,7 @@ export function createApp(options: AppOptions = {}) {
       return c.json({ error: 'not allowed for this token', code: 'FORBIDDEN' }, 403);
     }
     c.set('user', result.user);
+    c.set('stepUp', result.stepUp === true);
     await next();
   });
 

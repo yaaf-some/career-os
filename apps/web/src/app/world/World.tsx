@@ -28,6 +28,7 @@ import { AddJobSheet } from '../AddJob';
 import { ACCENTS } from '../accents';
 import { useShell } from '../context';
 import { RowSheet } from '../RowSheet';
+import { stepUpLanded } from '../stepUp';
 import { Defs, svgBox, useSvgIds } from './art';
 import { Boat } from './Boat';
 import { Chart } from './Chart';
@@ -666,7 +667,8 @@ export default function World() {
   }, [cam, learned]);
 
   // Sheets.
-  const [station, setStation] = useState<Station['id'] | null>(null);
+  // Back from the passkey check (#459): open Usage, where its result shows.
+  const [station, setStation] = useState<Station['id'] | null>(() => (stepUpLanded() ? 'usage' : null));
   const [sweep, setSweep] = useState(0);
   const onStation = useCallback(
     (id: Station['id']) => {
