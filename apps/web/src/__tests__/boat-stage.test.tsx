@@ -1,0 +1,210 @@
+/**
+ * W3 Boat tests: fishing floats, wet note catch -> one logbook job page (no RowSheet),
+ * chart with four warm lamp colours, living cues & hidden place list, and Reduce Motion crossfade.
+ */
+import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api, type JobFit, type Prep } from '@/api/api';
+import { usePlaceCrossfade, XFADE_MS } from '@/app/world/crossfade';
+import { Logbook } from '@/app/world/Logbook';
+import Stage from '@/app/world/Stage';
+import { application, detail, job, mount, openApp } from './harness';
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal('matchMedia', (q: string) => ({
+    matches: q.includes('reduce'),
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
+});
+
+describe('Reduce Motion crossfade', () => {
+  it('switches cleanly over XFADE_MS when Reduce Motion is set, and immediately otherwise', () => {
+    vi.useFakeTimers();
+    const onSwitch = vi.fn();
+    const { result } = renderHook(() => usePlaceCrossfade(true));
+    expect(result.current.phase).toBe('idle');
+
+    act(() => result.current.transition(onSwitch));
+    expect(result.current.phase).toBe('out');
+    expect(onSwitch).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(Math.round(XFADE_MS / 2)));
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    expect(result.current.phase).toBe('in');
+
+    act(() => vi.advanceTimersByTime(Math.round(XFADE_MS / 2)));
+    expect(result.current.phase).toBe('idle');
+
+    const immediate = renderHook(() => usePlaceCrossfade(false));
+    const nowSwitch = vi.fn();
+    act(() => immediate.result.current.transition(nowSwitch));
+    expect(nowSwitch).toHaveBeenCalledTimes(1);
+    expect(immediate.result.current.phase).toBe('idle');
+    vi.useRealTimers();
+  });
+});
+
+describe('W3 Boat on /', () => {
+  it('shows floats without score numbers, casts into WetNote, and turns into Logbook (no RowSheet)', async () => {
+    const j1 = job({ id: 'j-1', title: 'Platform Engineer', company: 'Example Cloud', matchScore: 91 });
+    const j2 = job({ id: 'j-2', title: 'Systems Engineer', company: 'Fixture Labs', matchScore: 76 });
+    const shallow = job({ id: 'j-3', title: 'Near Miss', company: 'Demo Co', matchScore: 58 });
+    const sent = application({
+      applicationId: 'a-1',
+      jobId: 'j-s',
+      stage: 'applied',
+      nextFollowUpAt: '2026-12-01T00:00:00Z',
+    });
+    vi.spyOn(api, 'hintsShown').mockResolvedValue(['note']);
+    const remove = vi.spyOn(api, 'removeJob').mockResolvedValue({ removed: true });
+
+    await openApp('/', {
+      jobs: { jobs: [j1, j2, shallow], total: 3 },
+      tracker: { entries: [sent] },
+      detail: (id) => detail({ id, title: 'Platform Engineer', company: 'Example Cloud' }),
+      fit: () =>
+        ({
+          profileLoaded: true,
+          overriddenRule: null,
+          fit: {
+            verdict: 'score',
+            score: 91,
+            primaryRule: null,
+            matchedRules: [],
+            parts: [],
+            gaps: [],
+            flags: [],
+            engineVersion: 1,
+            createdAt: '',
+          },
+          strip: [
+            {
+              skill: 'Kubernetes',
+              level: 'must',
+              quote: 'run k8s',
+              tags: ['kubernetes'],
+              coverage: 'covered',
+            },
+          ],
+        }) as JobFit,
+    });
+
+    // Floats appear without score numbers; living cues and hidden place list agree.
+    const floatBtn = await screen.findByRole('button', { name: /Platform Engineer/ });
+    expect(floatBtn.textContent).not.toMatch(/91/);
+    const nav = screen.getByRole('navigation', { name: 'Places' });
+    expect(nav.textContent).toContain('Boat, you are here');
+    expect(nav.textContent).toContain('Open water');
+    expect(nav.textContent).toContain('Below');
+
+    // Tap float -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
+    fireEvent.click(floatBtn);
+    expect(await screen.findByRole('heading', { name: 'Platform Engineer' })).toBeTruthy();
+    expect(screen.getByText('a strong match')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the posting' }));
+
+    expect(await screen.findByText('First paragraph of the posting.')).toBeTruthy();
+    expect(screen.getByText(/1 of 1/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Keep it in the logbook' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Let it go' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith('j-1'));
+    expect(await screen.findByText(/Removed from your list/)).toBeTruthy();
+  });
+
+  it('opens the Chart with four warm lamp colours (amber default) and switches .app[data-accent]', async () => {
+    vi.spyOn(api, 'hintsShown').mockResolvedValue(['note']);
+    mount(
+      <div className="app" data-accent="amber">
+        <Stage />
+      </div>,
+      { jobs: { jobs: [], total: 0 }, tracker: { entries: [] } },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+    expect(await screen.findByRole('heading', { name: 'Your chart' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Amber' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Tallow' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hearth' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copper' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a job you found' })).toBeTruthy();
+  });
+});
+
+describe('Logbook unified job page', () => {
+  it('includes stage outcomes, interview prep, copy and export inside the logbook', async () => {
+    const keptOrInterview = job({
+      id: 'j-iv',
+      title: 'Site Reliability Engineer',
+      company: 'Mock Networks',
+      triageStatus: 'shortlisted',
+      stage: 'interviewing',
+    });
+    const app = application({
+      applicationId: 'a-iv',
+      jobId: 'j-iv',
+      title: 'Site Reliability Engineer',
+      company: 'Mock Networks',
+      stage: 'interviewing',
+    });
+    vi.spyOn(api, 'templates').mockResolvedValue({ templates: [] });
+    vi.spyOn(api, 'cvTemplates').mockResolvedValue({ templates: [] });
+    vi.spyOn(api, 'draft').mockResolvedValue(null);
+    vi.spyOn(api, 'cv').mockResolvedValue(null);
+    vi.spyOn(api, 'job').mockResolvedValue(
+      detail({ id: 'j-iv', title: 'Site Reliability Engineer', company: 'Mock Networks' }),
+    );
+    vi.spyOn(api, 'fit').mockResolvedValue({
+      profileLoaded: true,
+      overriddenRule: null,
+      fit: null,
+      strip: [],
+    });
+    vi.spyOn(api, 'prep').mockResolvedValue({
+      company: 'Mock Networks',
+      title: 'Site Reliability Engineer',
+      items: [
+        {
+          skill: 'Linux',
+          level: 'must',
+          quote: 'Linux kernels',
+          state: 'talk',
+          why: null,
+          facts: [{ factId: 'f1', versionId: 'v1', statement: 'Ran Linux fleets.' }],
+        },
+      ],
+      counts: { talk: 1, near: 0, prepare: 0 },
+    } as Prep);
+    const update = vi.spyOn(api, 'updateApplication').mockResolvedValue({ entries: [] });
+
+    mount(
+      <Logbook
+        open
+        at="j-iv"
+        entries={[app]}
+        jobs={[keptOrInterview]}
+        onClose={() => {}}
+        onSealed={() => {}}
+      />,
+    );
+
+    expect(await screen.findByText('Interview prep')).toBeTruthy();
+    expect(screen.getByText('Ran Linux fleets.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ jobId: 'j-iv', stage: 'offer' })),
+    );
+    expect(await screen.findByText(/An offer/)).toBeTruthy();
+  });
+});

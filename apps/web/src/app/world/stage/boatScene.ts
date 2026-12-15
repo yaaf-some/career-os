@@ -64,6 +64,8 @@ export type SceneOptions = {
   still: boolean;
   /** Skip WebGPU and use the WebGL 2 fallback. */
   forceWebGL: boolean;
+  /** Initial lamp RGB colour (0..1), defaults to amber. */
+  lamp?: readonly [number, number, number];
   /** The first frame is on the screen: the poster can go. */
   onShown: () => void;
   /** The GPU dropped the scene (a lost device or context): show the poster again. */
@@ -75,6 +77,8 @@ export type SceneOptions = {
 export type BoatScene = {
   backend: Backend;
   resize: (width: number, height: number) => void;
+  setLamp: (rgb: readonly [number, number, number]) => void;
+  flare: () => void;
   dispose: () => void;
 };
 
@@ -130,6 +134,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const camera = new OrthographicCamera(0, 1, 0, -1, -10, 10);
   const t = uniform(0);
   const flicker = uniform(1);
+  const initialLamp = opts.lamp ?? [1, 0.62, 0.24];
+  const lampColor = uniform(vec3(initialLamp[0], initialLamp[1], initialLamp[2]));
+  const flareMul = uniform(1);
 
   const rect = (name: LayerName) => (LAYERS.find((l) => l.name === name) as (typeof LAYERS)[number]).rect;
   const swayGroups: { group: Group; depth: number }[] = [];
@@ -249,8 +256,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
     const glow = flat(new MeshBasicNodeMaterial(), AdditiveBlending);
     const d = uv().sub(0.5).mul(2);
-    glow.colorNode = vec3(1, 0.6, 0.24);
-    glow.opacityNode = exp(d.dot(d).mul(-4.2)).mul(flicker).mul(0.32);
+    glow.colorNode = lampColor;
+    glow.opacityNode = exp(d.dot(d).mul(-4.2)).mul(flicker).mul(flareMul).mul(0.32);
     const lantern = plane({ x: SPOTS.lantern.x - 120, y: SPOTS.lantern.y - 120, w: 240, h: 240 }, glow, 8);
     lantern.position.x -= pivot.x;
     lantern.position.y -= pivot.y;
@@ -272,8 +279,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     );
     const streak = smoothstep(0.35, 0.95, rows);
     const fade = exp(p.x.mul(p.x).mul(-6).sub(p.y.mul(p.y).mul(2.2)));
-    mat.colorNode = vec3(1, 0.62, 0.26);
-    mat.opacityNode = streak.mul(fade).mul(flicker).mul(0.55);
+    mat.colorNode = lampColor;
+    mat.opacityNode = streak.mul(fade).mul(flicker).mul(flareMul).mul(0.55);
     reflection.add(plane({ x: SPOTS.reflection.x - w / 2, y: SPOTS.reflection.y - h / 2, w, h }, mat, 6));
   }
 
@@ -299,6 +306,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     if (opts.still) draw(0);
   };
 
+  let flareStart = -1;
   const pose = (s: number) => {
     t.value = s;
     const k = sway(s);
@@ -309,11 +317,22 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     reflection.position.y = -b.y * 0.6;
     flicker.value =
       0.86 + 0.08 * Math.sin(s * 7.3) * Math.sin(s * 2.9 + 1.1) + 0.06 * Math.sin(s * 17.1 + Math.sin(s * 3));
+    if (flareStart >= 0) {
+      const dt = s - flareStart;
+      if (dt >= 0 && dt < 1.8) {
+        flareMul.value = 1 + 1.2 * Math.sin((dt / 1.8) * Math.PI);
+      } else {
+        flareStart = -1;
+        flareMul.value = 1;
+      }
+    }
   };
 
   let shown = false;
+  let lastSeconds = 0;
   const draw = (s: number) => {
     if (lost) return;
+    lastSeconds = s;
     pose(s);
     renderer.render(scene, camera);
     if (!shown) {
@@ -344,6 +363,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   return {
     backend,
     resize,
+    setLamp: (rgb) => {
+      lampColor.value.set(rgb[0], rgb[1], rgb[2]);
+      if (opts.still) draw(0);
+    },
+    flare: () => {
+      if (opts.still) return;
+      flareStart = lastSeconds;
+    },
     dispose: () => {
       renderer.setAnimationLoop(null);
       scene.traverse((o) => {

@@ -1,10 +1,8 @@
 /* Hallmark · custom · direction A, flat at rest and alive on touch · 2026-12-09 */
-/*
- * Career OS, phone first (docs/design/waterline-spec.md). Everything is scoped to
- * `.app`, the shell's root. One loud accent on a calm ground, chosen by the owner
- * from twelve; flat at rest, alive on touch. Colour lives only in the `--c-*`
- * palette and the base tokens here, and `accents.test.ts` holds every accent to
- * 4.5:1 for its button text and its text on the ground.
+/* Career OS, phone first (docs/design/waterline-spec.md). Everything is scoped to
+ * `.app`, the shell's root. Four warm lamp colours, amber by default; flat at rest,
+ * alive on touch. Colour lives only in the `--c-*` palette and the base tokens here,
+ * and `accents.test.ts` holds every lamp colour to 4.5:1 on the ground and on paper.
  */
 
 /* Reset: the browser's default margins, list markers, borders and form styling off. */
@@ -48,31 +46,23 @@ dialog { padding: 0; }
   --edge-line: oklch(0.82 0.01 250);
   --scrim: oklch(0.18 0.02 260 / 0.4);
 
-  /* The palette: fill, the ink that sits on it, a text tone that reads on the
-     ground, and a tint. */
-  --c-cobalt: oklch(0.5 0.21 262); --c-cobalt-on: var(--white); --c-cobalt-text: oklch(0.5 0.21 262); --c-cobalt-tint: oklch(0.9 0.05 262);
-  --c-violet: oklch(0.5 0.24 295); --c-violet-on: var(--white); --c-violet-text: oklch(0.5 0.24 295); --c-violet-tint: oklch(0.9 0.06 295);
-  --c-emerald: oklch(0.52 0.14 160); --c-emerald-on: var(--white); --c-emerald-text: oklch(0.5 0.14 160); --c-emerald-tint: oklch(0.9 0.05 160);
-  --c-tangerine: oklch(0.72 0.18 55); --c-tangerine-on: var(--ink); --c-tangerine-text: oklch(0.55 0.17 48); --c-tangerine-tint: oklch(0.92 0.06 60);
-  --c-chartreuse: oklch(0.88 0.2 120); --c-chartreuse-on: var(--ink); --c-chartreuse-text: oklch(0.5 0.14 128); --c-chartreuse-tint: oklch(0.94 0.08 120);
-  --c-sky: oklch(0.74 0.13 228); --c-sky-on: var(--ink); --c-sky-text: oklch(0.5 0.15 240); --c-sky-tint: oklch(0.92 0.05 228);
-  --c-red: oklch(0.55 0.22 27); --c-red-on: var(--white); --c-red-text: oklch(0.53 0.21 27); --c-red-tint: oklch(0.92 0.05 25);
-  --c-rose: oklch(0.56 0.22 355); --c-rose-on: var(--white); --c-rose-text: oklch(0.54 0.21 355); --c-rose-tint: oklch(0.92 0.05 355);
-  --c-teal: oklch(0.5 0.1 195); --c-teal-on: var(--white); --c-teal-text: oklch(0.48 0.1 195); --c-teal-tint: oklch(0.91 0.04 195);
-  --c-gold: oklch(0.82 0.16 85); --c-gold-on: var(--ink); --c-gold-text: oklch(0.52 0.12 75); --c-gold-tint: oklch(0.93 0.07 85);
-  --c-plum: oklch(0.42 0.14 330); --c-plum-on: var(--white); --c-plum-text: oklch(0.42 0.14 330); --c-plum-tint: oklch(0.9 0.04 330);
-  --c-graphite: oklch(0.3 0.02 260); --c-graphite-on: var(--white); --c-graphite-text: oklch(0.3 0.02 260); --c-graphite-tint: oklch(0.9 0.01 260);
+  /* The four warm lamp colours: fill, the ink that sits on it, a text tone that reads on
+     the ground and on paper, and a tint. */
+  --c-amber: oklch(0.76 0.16 74); --c-amber-on: var(--ink); --c-amber-text: oklch(0.43 0.13 60); --c-amber-tint: oklch(0.93 0.06 75);
+  --c-tallow: oklch(0.84 0.13 92); --c-tallow-on: var(--ink); --c-tallow-text: oklch(0.43 0.10 82); --c-tallow-tint: oklch(0.94 0.05 92);
+  --c-hearth: oklch(0.49 0.18 34); --c-hearth-on: var(--white); --c-hearth-text: oklch(0.44 0.17 34); --c-hearth-tint: oklch(0.92 0.05 38);
+  --c-copper: oklch(0.49 0.12 52); --c-copper-on: var(--white); --c-copper-text: oklch(0.44 0.12 50); --c-copper-tint: oklch(0.91 0.04 55);
 
   /* The deep sea behind the world while its own chunk and stylesheet (world.css) load. */
   --w-wait: #123c44;
 }
 
 .app {
-  /* Cobalt is the default accent; data-accent on .app picks another. */
-  --accent: var(--c-cobalt);
-  --on-accent: var(--c-cobalt-on);
-  --accent-text: var(--c-cobalt-text);
-  --accent-tint: var(--c-cobalt-tint);
+  /* Amber is the default lamp colour; data-accent on .app picks another. */
+  --accent: var(--c-amber);
+  --on-accent: var(--c-amber-on);
+  --accent-text: var(--c-amber-text);
+  --accent-tint: var(--c-amber-tint);
   --accent-deep: color-mix(in oklch, var(--accent) 72%, var(--ink));
 
   --font-display: "IM Fell English", "Iowan Old Style", Palatino, ui-serif, Georgia, serif;
@@ -135,7 +125,7 @@ dialog { padding: 0; }
   .out { display: inline-flex; align-items: center; align-self: start; }
   .acts { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 0.6rem; }
   .acts.two { grid-template-columns: 1fr 1.4fr; }
-  .err { color: var(--c-red-text); font-size: 0.9375rem; font-weight: 700; padding-bottom: 0.5rem; }
+  .err { color: var(--c-hearth-text); font-size: 0.9375rem; font-weight: 700; padding-bottom: 0.5rem; }
   .copy-msg { font-size: 0.9375rem; color: var(--soft); }
   .copy-msg:empty { display: none; }
   .export { margin-top: 0.6rem; display: grid; gap: 0.4rem; }
@@ -152,7 +142,7 @@ dialog { padding: 0; }
   }
   .field textarea { resize: vertical; line-height: 1.4; }
   .field input:focus-visible, .field textarea:focus-visible { border-color: var(--accent); outline: 3px solid var(--accent-tint); outline-offset: 0; }
-  .field input[aria-invalid="true"] { border-color: var(--c-red-text); }
+  .field input[aria-invalid="true"] { border-color: var(--c-hearth-text); }
   .form .ok { color: var(--accent-text); font-weight: 700; }
   .form .ok:empty, .form .err:empty { display: none; }
 
@@ -188,17 +178,9 @@ dialog { padding: 0; }
   .app { --spring: linear(0, 0.35 12%, 0.82 26%, 1.06 40%, 1.04 52%, 0.99 70%, 1); }
 }
 
-.app[data-accent="violet"] { --accent: var(--c-violet); --on-accent: var(--c-violet-on); --accent-text: var(--c-violet-text); --accent-tint: var(--c-violet-tint); }
-.app[data-accent="emerald"] { --accent: var(--c-emerald); --on-accent: var(--c-emerald-on); --accent-text: var(--c-emerald-text); --accent-tint: var(--c-emerald-tint); }
-.app[data-accent="tangerine"] { --accent: var(--c-tangerine); --on-accent: var(--c-tangerine-on); --accent-text: var(--c-tangerine-text); --accent-tint: var(--c-tangerine-tint); }
-.app[data-accent="chartreuse"] { --accent: var(--c-chartreuse); --on-accent: var(--c-chartreuse-on); --accent-text: var(--c-chartreuse-text); --accent-tint: var(--c-chartreuse-tint); }
-.app[data-accent="sky"] { --accent: var(--c-sky); --on-accent: var(--c-sky-on); --accent-text: var(--c-sky-text); --accent-tint: var(--c-sky-tint); }
-.app[data-accent="red"] { --accent: var(--c-red); --on-accent: var(--c-red-on); --accent-text: var(--c-red-text); --accent-tint: var(--c-red-tint); }
-.app[data-accent="rose"] { --accent: var(--c-rose); --on-accent: var(--c-rose-on); --accent-text: var(--c-rose-text); --accent-tint: var(--c-rose-tint); }
-.app[data-accent="teal"] { --accent: var(--c-teal); --on-accent: var(--c-teal-on); --accent-text: var(--c-teal-text); --accent-tint: var(--c-teal-tint); }
-.app[data-accent="gold"] { --accent: var(--c-gold); --on-accent: var(--c-gold-on); --accent-text: var(--c-gold-text); --accent-tint: var(--c-gold-tint); }
-.app[data-accent="plum"] { --accent: var(--c-plum); --on-accent: var(--c-plum-on); --accent-text: var(--c-plum-text); --accent-tint: var(--c-plum-tint); }
-.app[data-accent="graphite"] { --accent: var(--c-graphite); --on-accent: var(--c-graphite-on); --accent-text: var(--c-graphite-text); --accent-tint: var(--c-graphite-tint); }
+.app[data-accent="tallow"] { --accent: var(--c-tallow); --on-accent: var(--c-tallow-on); --accent-text: var(--c-tallow-text); --accent-tint: var(--c-tallow-tint); }
+.app[data-accent="hearth"] { --accent: var(--c-hearth); --on-accent: var(--c-hearth-on); --accent-text: var(--c-hearth-text); --accent-tint: var(--c-hearth-tint); }
+.app[data-accent="copper"] { --accent: var(--c-copper); --on-accent: var(--c-copper-on); --accent-text: var(--c-copper-text); --accent-tint: var(--c-copper-tint); }
 
 
 /* Reduced motion: everything becomes an instant state change. */

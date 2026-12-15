@@ -262,7 +262,7 @@ export async function openApp(href: string, data: Data = {}) {
 /** One piece of the world on its own (a sheet, a page), with the API answered from test data. */
 export function mount(ui: ReactNode, data: Data = {}) {
   const spies = mockApi(data);
-  const shell = { accent: 'cobalt' as const, setAccent: () => {} };
+  const shell = { accent: 'amber' as const, setAccent: () => {} };
   render(
     <QueryClientProvider client={newClient()}>
       <Context.Provider value={shell}>{ui}</Context.Provider>
