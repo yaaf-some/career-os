@@ -1,7 +1,7 @@
 # Infrastructure (`infra/`)
 
 ## Job
-OpenTofu configuration managing Cloudflare Access (owner passkey + service tokens), WAF rate limit, zone hardening/DNSSEC, and D1 database.
+OpenTofu configuration managing Cloudflare Access (owner passkey + service tokens), WAF rate limit, zone hardening/DNSSEC, D1 database, and the AI Gateway in front of Workers AI.
 
 ## Read Scope
 - `docs/runbooks/infra.md` (plan/apply flow, plan check, drift recovery)

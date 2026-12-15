@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Env } from '../../src/env';
-import { type AiBinding, EXTRACT_MODEL, errorCodeOf } from '../../src/extract/ai';
+import {
+  AI_GATEWAY_ID,
+  type AiBinding,
+  type AiRunOptions,
+  EXTRACT_MODEL,
+  errorCodeOf,
+} from '../../src/extract/ai';
 import { REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import {
   ALLOWANCE_RETRY_MINUTES,
@@ -18,10 +24,14 @@ type Reply = unknown;
 
 /** A scripted model. Replies are consumed in order; an empty list answers with no requirements. */
 function fakeAi(replies: Reply[] = []) {
-  const calls: { model: string; input: { messages: { role: string; content: string }[] } }[] = [];
+  const calls: {
+    model: string;
+    input: { messages: { role: string; content: string }[] };
+    options?: AiRunOptions;
+  }[] = [];
   const binding: AiBinding = {
-    run: async (model, input) => {
-      calls.push({ model, input: input as (typeof calls)[number]['input'] });
+    run: async (model, input, options) => {
+      calls.push({ model, input: input as (typeof calls)[number]['input'], options });
       const next = replies.shift();
       if (next instanceof Error) throw next;
       return next ?? { response: { requirements: [] } };
@@ -680,6 +690,16 @@ describe('reading with a reasoning model', () => {
     });
     // The call's own row keeps its Neurons too, for the cost per posting (src/usage/costs.ts).
     expect(await one(d1, 'SELECT neurons FROM ai_audit')).toEqual({ neurons: 112 });
+  });
+
+  it('sends every call through the AI Gateway, with its cache skipped (#460)', async () => {
+    const ai = fakeAi([ok([])]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    await runExtraction(env);
+    expect(ai.calls).toHaveLength(1);
+    expect(ai.calls[0]?.options).toEqual({ gateway: { id: AI_GATEWAY_ID, skipCache: true } });
+    expect(AI_GATEWAY_ID).toBe('career-os');
   });
 
   it('stops at the daily Neuron cap', async () => {

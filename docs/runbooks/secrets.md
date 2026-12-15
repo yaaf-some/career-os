@@ -5,7 +5,7 @@ All CI secrets live in GitHub **environment** secrets, in environments that admi
 | Secret | Scope | Lives in | Rotate |
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` (read-only) | Plan (token `career-os-plan`) | env `infra-plan` | yearly; set an expiry |
-| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1 (token `career-os-apply`) | env `infra-apply` (main only; owner-approved plans only) | yearly; set an expiry |
+| `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1, AI Gateway (token `career-os-apply`) | env `infra-apply` (main only; owner-approved plans only) | yearly; set an expiry |
 | `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read (token `career-os-deploy`) | env `production` | yearly; set an expiry |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | envs `infra-plan`, `infra-apply` | yearly; set an expiry |
 | `TOFU_STATE_PASSPHRASE` | decrypts state and plans | envs `infra-plan`, `infra-apply` (+ password manager) | only with a state re-key |
