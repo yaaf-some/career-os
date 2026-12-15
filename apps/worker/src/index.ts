@@ -1,9 +1,9 @@
 import { createApp } from './app';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
-import { runExtraction } from './extract/run';
+import { type ExtractionSummary, runExtraction } from './extract/run';
 import { MAIL_CRON, receiveMail, runMailTick } from './mail/inbound';
-import { runScoring } from './scoring/run';
+import { runScoring, type ScoringSummary } from './scoring/run';
 import { pausedFor, readFreePlan, refreshAccountUsage } from './usage/freePlan';
 
 /** Postings scored per tick: four queries whatever the number, so it can catch up after a profile change. */
@@ -20,6 +20,48 @@ const SCHEDULED_EXTRACT_LIMIT = 2;
 /** A failed tick is logged by name only. Errors can echo request text, so they are not logged. */
 const logTickFailed = (task: string) => () =>
   console.log(JSON.stringify({ event: 'scheduled_task_failed', task }));
+
+/**
+ * One line per frequent tick: what extraction and scoring did and why they stopped, so Workers
+ * Logs show a stalled queue (no model calls, an allowance refusal, a back-off) without a D1 read.
+ * Counts and stop reasons only, never a title or a posting's text (docs/trust.md section 3).
+ * `null` means that step threw, which `scheduled_task_failed` already names.
+ */
+function logTickSummary(extraction: ExtractionSummary | null, scoring: ScoringSummary | null) {
+  console.log(
+    JSON.stringify({
+      event: 'extraction_tick',
+      extraction: extraction && {
+        processed: extraction.processed,
+        aiCalls: extraction.aiCalls,
+        requirementsKept: extraction.requirementsKept,
+        failed: extraction.failed,
+        guarded: extraction.guarded,
+        prefiltered: extraction.prefiltered,
+        stoppedFor: extraction.stoppedFor,
+      },
+      scoring: scoring && {
+        scored: scoring.scored,
+        dropped: scoring.dropped,
+        stoppedFor: scoring.stoppedFor,
+      },
+    }),
+  );
+}
+
+/** Extraction, then scoring (it reads what extraction wrote), then the one summary line. */
+async function extractAndScore(env: Env) {
+  const extraction = await runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT }).catch(() => {
+    logTickFailed('extraction')();
+    return null;
+  });
+  // A failed extraction still lets scoring run.
+  const scoring = await runScoring(env, { limit: SCHEDULED_SCORE_LIMIT }).catch(() => {
+    logTickFailed('scoring')();
+    return null;
+  });
+  logTickSummary(extraction, scoring);
+}
 
 /**
  * The free-plan meter (src/usage/freePlan.ts): read the account's totals (when its secrets are
@@ -61,17 +103,7 @@ export default {
         .catch(logTickFailed('discovery')),
     );
     if (event.cron === FREQUENT_CRON) {
-      // Scoring follows extraction (it reads what extraction wrote); a failed extraction still lets it run.
-      ctx.waitUntil(
-        allowed.then((go) =>
-          go
-            ? runExtraction(env, { limit: SCHEDULED_EXTRACT_LIMIT })
-                .catch(logTickFailed('extraction'))
-                .then(() => runScoring(env, { limit: SCHEDULED_SCORE_LIMIT }))
-                .catch(logTickFailed('scoring'))
-            : null,
-        ),
-      );
+      ctx.waitUntil(allowed.then((go) => (go ? extractAndScore(env) : null)));
     }
   },
 } satisfies ExportedHandler<Env>;
