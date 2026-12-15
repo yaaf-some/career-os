@@ -4,72 +4,37 @@ Everything runs in GitHub Actions, so it works from any Claude cloud session, a 
 
 **Prerequisites:** the Cloudflare zone is active; **R2 is enabled** on the account (dashboard → R2 → enable; the free allowance is enough, but Cloudflare may ask for a payment method).
 
-## 1. Create the state bucket and credentials (Cloudflare dashboard)
+## 1. Create the state bucket and OIDC broker credentials (Cloudflare dashboard)
 
 | What | Scope | Used by |
 |---|---|---|
 | R2 bucket `career-os-tfstate` | private, no public access | OpenTofu state |
-| R2 API token (S3 credentials) | **Object Read & Write, this bucket only** | both infra jobs |
-| API token `plan` | Read-only: Access: Apps and Policies Read, Zone Read, Zone Settings Read, DNS Read, Zone WAF Read, D1 Read, AI Gateway Read | `infra-plan` |
-| API token `apply` | Access: Apps and Policies Edit, Zone WAF Edit, Zone Settings Edit, DNS Edit, Zone Read, D1 Edit, AI Gateway Edit | `infra-apply` |
-| API token `deploy` | Workers Scripts Edit, D1 Edit, Workers Routes Edit (zone), DNS Edit (zone), Access: Apps and Policies Read, Access: Organizations Read | `production` |
+| R2 parent API token | **Object Read & Write, `career-os-tfstate` only** | `career-os-sts` (vends 15-min R2 temp creds) |
+| API token `career-os-sts-master` | `Account API Tokens: Edit`, `Workers R2 Storage: Edit`, plus single-zone permissions (`Zone: Read`, `Zone Settings: Edit`, `DNS: Edit`, `Zone WAF: Edit`, `Workers Routes: Edit`) | `career-os-sts` (mints 15-min plan/apply/deploy tokens) |
 
-Each token is limited to this account and this zone, and gets a short expiry you will rotate (see [secrets.md](secrets.md)).
+Deploy `apps/sts` once and set its Worker secrets (`CF_MASTER_TOKEN`, `CF_ACCOUNT_ID`, `CF_ZONE_ID`, `R2_PARENT_ACCESS_KEY_ID`, `TOFU_STATE_PASSPHRASE`, `ALLOWED_EMAIL`, `HEALTH_CHECK_CLIENT_ID`, `HEALTH_CHECK_CLIENT_SECRET`); see [secrets.md](secrets.md). `TOFU_STATE_PASSPHRASE` is a long random string; losing it makes the state unreadable, so keep a copy in your password manager.
 
-## 2. GitHub: secrets and environments
+## 2. GitHub: environments and variables (zero Cloudflare secrets)
 
-No repository secrets: every secret is an environment secret, and every environment that holds one admits branch `main` only, so no other branch can read it (ADR-046). `TOFU_STATE_PASSPHRASE` is a long random string; losing it makes the state unreadable, so keep a copy in your password manager.
+GitHub holds **no** Cloudflare, R2, email, or OpenTofu secrets (`ADR-047`). Only `agent-pr` holds `AGENT_APP_PR_KEY`. Every environment admits branch `main` only:
 
-Environments, each with its own `CLOUDFLARE_API_TOKEN` secret and the others listed in [secrets.md](secrets.md):
+| Environment | Protection |
+|---|---|
+| `infra-plan` | Restrict to branch `main` |
+| `infra-apply` | Restrict to branch `main` + **required reviewer** (the owner) |
+| `production` | Restrict to branch `main` |
+| `production-approval` | **Required reviewer** (manual Deploy/Release runs only) |
+| `agent-pr` | Restrict to branch `main` (holds `AGENT_APP_PR_KEY`) |
 
-| Environment | Token | Protection |
-|---|---|---|
-| `infra-plan` | `plan` | Restrict to branch `main` |
-| `infra-apply` | `apply` | Restrict to branch `main`. No required reviewer: a plan that changes something waits for you in `production-approval` first (ADR-046). |
-| `production` | `deploy` | Restrict to branch `main` |
-
-Also: protect `main` (require `CI Gate`, no force-push).
-
-### Commands (run in your own terminal, logged in with `gh auth login`)
-
-Agent sessions cannot reach these API paths, so you run them. `gh secret set` with no `--body` prompts for the value, which keeps secrets out of shell history and out of this repository. Replace `OWNER/REPO` once with the real repository.
+Also: protect `main` (require `CI Gate`, require code-owner review, no force-push), set repository variable `STS_URL` to your `career-os-sts` URL, and once ready set repository variable `CF_BOOTSTRAPPED` to `true`:
 
 ```sh
-export REPO=OWNER/REPO   # or, inside a clone: REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-
-# Environments
-gh api -X PUT "repos/$REPO/environments/infra-plan"
-gh api -X PUT "repos/$REPO/environments/production"
-gh api -X PUT "repos/$REPO/environments/infra-apply"  # no reviewer: production-approval holds a plan that changes something (ADR-046)
-
-# Shared secrets, into each environment that uses them (each prompts for its value)
-for s in CF_ACCOUNT_ID CF_ZONE_ID ALLOWED_EMAIL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
-  for e in infra-plan infra-apply; do
-    echo ">>> $s for $e"
-    gh secret set "$s" --repo "$REPO" --env "$e"
-  done
-done
-for s in CF_ACCOUNT_ID ALLOWED_EMAIL; do
-  echo ">>> $s for production"
-  gh secret set "$s" --repo "$REPO" --env production
-done
-
-# Per-environment Cloudflare tokens (each prompts for its value)
-echo ">>> CLOUDFLARE_API_TOKEN for infra-plan (the plan token)"
-gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-plan
-echo ">>> CLOUDFLARE_API_TOKEN for infra-apply (the apply token)"
-gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env infra-apply
-echo ">>> CLOUDFLARE_API_TOKEN for production (the deploy token)"
-gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env production
-```
-
-Then restrict `infra-plan`, `infra-apply` and `production` to the `main` branch (Settings → Environments → Deployment branches and tags → Selected branches), protect `main` (Settings → Branches), and last of all:
-
-```sh
+export REPO=OWNER/REPO
+gh variable set STS_URL --repo "$REPO" --body "https://career-os-sts.<subdomain>.workers.dev"
 gh variable set CF_BOOTSTRAPPED --repo "$REPO" --body true
 ```
 
-Finally, set the repository **variable** `CF_BOOTSTRAPPED` to `true`. Until then the Infra and Deploy workflows stay skipped, so merges don't produce failing runs.
+Until `CF_BOOTSTRAPPED` is `true`, Infra and Deploy workflows stay skipped so merges don't produce failing runs.
 
 ## 2b. Allow MFA methods in Access (one dashboard click-through)
 

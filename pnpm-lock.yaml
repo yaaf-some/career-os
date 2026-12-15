@@ -207,6 +207,40 @@ importers:
         specifier: 2.6.10
         version: 2.6.10
 
+  apps/sts:
+    dependencies:
+      hono:
+        specifier: 'catalog:'
+        version: 5.0.1
+      jose:
+        specifier: ^6.3.1
+        version: 6.3.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@cloudflare/vite-plugin':
+        specifier: ^2.0.3
+        version: 2.0.3(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))(workerd@1.20261208.1)
+      '@cloudflare/workers-types':
+        specifier: ^5.20261207.1
+        version: 5.20261209.1
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      cf:
+        specifier: 1.1.0
+        version: 1.1.0(@types/node@26.6.12)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.4.2(@types/node@26.6.12)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.1.0(@noble/hashes@2.5.0))(vite@8.4.2(@types/node@26.6.12)(yaml@2.9.1))
+
   apps/web:
     dependencies:
       '@tanstack/react-query':

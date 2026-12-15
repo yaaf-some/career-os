@@ -2,9 +2,9 @@ name: Release
 
 # One workflow joins Infra and Deploy, so Deploy never races the apply.
 #  - A push to main whose change touches infra/ runs Infra first (plan, then the
-#    apply: after the owner approves the plan in production-approval when it changes
-#    something, straight away when it changes nothing; ADR-046), and Deploy runs only
-#    after the apply succeeded.
+#    apply: when the plan changes something, after the owner approves it as the required
+#    reviewer of infra-apply; skipped when it changes nothing; ADR-046, ADR-047), and
+#    Deploy runs only after Infra succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
 #  - A push that touches neither runtime code (apps/, packages/, dependency files) nor
 #    infra/ (docs, .agents/, .claude/, .github/, widget/) skips Deploy and Conformance
@@ -26,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: release-main
@@ -42,6 +43,7 @@ jobs:
     outputs:
       infra: ${{ steps.diff.outputs.infra }}
       runtime: ${{ steps.diff.outputs.runtime }}
+      sts: ${{ steps.diff.outputs.sts }}
       since: ${{ steps.range.outputs.since }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -79,6 +81,7 @@ jobs:
           if [ -z "$SINCE" ]; then
             echo "infra=true" >> "$GITHUB_OUTPUT"
             echo "runtime=true" >> "$GITHUB_OUTPUT"
+            echo "sts=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # Only files that change the plan count: not the test scripts or docs under infra/.
@@ -95,6 +98,11 @@ jobs:
           else
             echo "runtime=true" >> "$GITHUB_OUTPUT"
           fi
+          if git diff --quiet "$SINCE" HEAD -- apps/sts/ package.json pnpm-lock.yaml pnpm-workspace.yaml ':(exclude)*.md'; then
+            echo "sts=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "sts=true" >> "$GITHUB_OUTPUT"
+          fi
 
   infra:
     name: Infra
@@ -103,7 +111,7 @@ jobs:
     uses: ./.github/workflows/infra.yml
     permissions:
       contents: read
-    secrets: inherit  # environment secrets (all of them, ADR-046) only reach the called job this way
+      id-token: write
 
   deploy:
     name: Deploy
@@ -114,12 +122,13 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     permissions:
       contents: read
+      id-token: write
       pull-requests: read  # Deploy's provenance job reads the merged PRs and their reviews
       issues: read         # and their review-dismissal events (ADR-034). A called job may not
                            # ask for more than this grants, or the run fails before it starts.
     with:
       since: ${{ needs.changes.outputs.since }}
-    secrets: inherit  # environment secrets (all of them, ADR-046) only reach the called job this way
+      deploy_sts: ${{ needs.changes.outputs.sts == 'true' }}
 
   conformance:
     name: Conformance
@@ -127,4 +136,6 @@ jobs:
     # After every release that deployed: the live state must match what is promised.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     uses: ./.github/workflows/conformance.yml
-    secrets: inherit  # environment secrets (all of them, ADR-046) only reach the called job this way
+    permissions:
+      contents: read
+      id-token: write

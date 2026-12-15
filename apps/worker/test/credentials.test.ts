@@ -115,9 +115,45 @@ describe('the bundled inventory', () => {
     expect(() => parseInventory({ credentials: [] })).toThrow();
   });
 
-  it('allows changes by exactly the apply and deploy tokens it lists', () => {
+  it('lists the STS master token and ignores expected ephemeral STS audit events', () => {
     const matches = INVENTORY.credentials.map((c) => c.match);
-    for (const name of ALLOWED_CHANGERS) expect(matches).toContain(name);
+    expect(matches).toContain('career-os-sts-master');
+    expect(matches).toContain('career-os-app-read');
+    expect(
+      auditLines(
+        [
+          {
+            action: { type: 'create' },
+            actor: { token_name: 'career-os-sts-master' },
+            raw: { uri: '/accounts/a/tokens' },
+          },
+          {
+            action: { type: 'delete' },
+            actor: { token_name: 'career-os-sts-master' },
+            raw: { uri: '/accounts/a/tokens/x' },
+          },
+          {
+            action: { type: 'update' },
+            actor: { token_name: 'career-os-sts-infra-apply-change-me' },
+            raw: { uri: '/accounts/a/access/apps/x' },
+          },
+        ],
+        ALLOWED_CHANGERS,
+      ),
+    ).toEqual([]);
+    // If career-os-sts-master ever touched an Access policy directly, it still alerts.
+    expect(
+      auditLines(
+        [
+          {
+            action: { type: 'update' },
+            actor: { token_name: 'career-os-sts-master' },
+            raw: { uri: '/accounts/a/access/apps/x/policies/y' },
+          },
+        ],
+        ALLOWED_CHANGERS,
+      ),
+    ).toEqual(['Audit log, last day: an Access policy changed by the token career-os-sts-master.']);
   });
 });
 
@@ -213,7 +249,9 @@ describe('checkCredentials (reading Cloudflare)', () => {
       'The key check cannot read the audit log: give career-os-app-read Audit Logs Read (secrets runbook).',
     ]);
     // Declared keys are still checked by their recorded date.
-    expect(lines.some((l) => l.startsWith('R2 keys for the state bucket: no expiry is set'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('R2 parent token for the state bucket: no expiry is set'))).toBe(
+      true,
+    );
   });
 
   it('reads the last day of changes only, with no views', async () => {
@@ -227,12 +265,13 @@ describe('checkCredentials (reading Cloudflare)', () => {
 
   it('finds a listed token by name and keeps no ID', async () => {
     const { fetcher } = fakeCloudflare({
-      tokens: [200, [{ id: 'id-placeholder', name: 'career-os-plan', expires_on: '2026-12-20T00:00:00Z' }]],
+      tokens: [
+        200,
+        [{ id: 'id-placeholder', name: 'career-os-sts-master', expires_on: '2026-12-20T00:00:00Z' }],
+      ],
     });
     const lines = await checkCredentials(secrets, NOW, fetcher);
-    expect(lines).toContain(
-      'Cloudflare API token: plan (read-only): expires on 2026-12-20, in 5 days. Rotate it.',
-    );
+    expect(lines).toContain('Cloudflare API token: STS master: expires on 2026-12-20, in 5 days. Rotate it.');
     expect(lines.join('\n')).not.toContain('id-placeholder');
   });
 });
