@@ -8,7 +8,7 @@ A single-user job-search operating system running entirely on Cloudflare's Free 
                                                         ▼
                                   Worker (Hono 5, TS)  ─┴─ re-verifies JWT (fail closed)
                                     │        │         │
-                               React PWA   D1 (SQLite) Workers AI + Discovery/Mail Crons
+                               React PWA   D1 (SQLite) Workers AI + Discovery Crons
 ```
 
 | Concern | Choice |
@@ -18,7 +18,7 @@ A single-user job-search operating system running entirely on Cloudflare's Free 
 | Data | Cloudflare D1 (plain parameterized SQLite, forward-only migrations `0001`–`0019`) |
 | Identity | Cloudflare Access (passkey + named service tokens) + in-Worker RS256 JWT verification |
 | Edge security | WAF rate limiting, strict no-inline CSP, HSTS, DNSSEC, `workers.dev` disabled |
-| IaC | OpenTofu (`infra/`): encrypted R2 remote state, Access, WAF, zone hardening, Email Routing |
+| IaC | OpenTofu (`infra/`): encrypted R2 remote state, Access, WAF, zone hardening |
 | CI/CD | GitHub Actions: Biome lint, path-filtered cached `CI Gate` (`pnpm`, Playwright, OpenTofu), `gitleaks`, `zizmor`, a ruleset-conformance canary, staged `Release -> Infra -> Deploy -> Conformance` |
 | Agent Routing | ICM + 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
 

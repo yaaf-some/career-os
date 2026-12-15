@@ -40,6 +40,6 @@ if echo "$PR_LABELS" | jq -e 'index("allow-destroy")' > /dev/null 2>&1; then
   exit 0
 fi
 
-echo "::error::The plan destroys or replaces resources (listed in the job summary). Add the allow-destroy label if this is intended, then re-run the plan."
+echo "::error::The plan destroys or replaces resources (listed in the job summary). Add the allow-destroy label if this is intended; adding it runs the plan again."
 echo "$destroys"
 exit 1

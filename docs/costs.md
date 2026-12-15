@@ -13,7 +13,6 @@ Prices were read from Cloudflare's own pricing pages on 2026-12-11. They change:
 | D1 | The database | Workers Free | 5 million rows read and 100,000 rows written a day, 5 GB stored | 25 billion rows read and 50 million written a month included, then $0.001 per million read and $1.00 per million written; storage past 5 GB at $0.75 per GB-month | Workers Paid | The meter pauses background work at 80% of rows read or written |
 | R2 | OpenTofu state (`career-os-tfstate`) | Free tier | 10 GB-month stored, 1 million Class A and 10 million Class B operations a month | $0.015 per GB-month, $4.50 per million Class A, $0.36 per million Class B | Not plausible at this size: the state is a few files | None needed |
 | Access (Zero Trust) | The login in front of the app | Free | One user | Per seat on a paid Zero Trust plan | Adding users past the free plan's seats | The Access policy allows exactly one identity (Conformance) |
-| Email Routing | The `jobs@` alert address | Included with the zone | No usage charge | n/a | n/a | n/a |
 | Registrar | The domain | Cloudflare Registrar | n/a | The yearly renewal at cost | The renewal, once a year | Renewal date is in the Cloudflare dashboard |
 | GitHub Actions | CI, deploys, the scheduled checks | Public repository | Standard runners are free for public repositories | n/a | Making the repository private, or larger runners | None |
 

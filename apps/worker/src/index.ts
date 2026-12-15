@@ -2,7 +2,6 @@ import { createApp } from './app';
 import { FREQUENT_CRON, runDiscoveryTick } from './discovery';
 import type { Env } from './env';
 import { type ExtractionSummary, runExtraction } from './extract/run';
-import { MAIL_CRON, receiveMail, runMailTick } from './mail/inbound';
 import { runScoring, type ScoringSummary } from './scoring/run';
 import { pausedFor, readFreePlan, refreshAccountUsage } from './usage/freePlan';
 
@@ -66,8 +65,7 @@ async function extractAndScore(env: Env) {
 /**
  * The free-plan meter (src/usage/freePlan.ts): read the account's totals (when its secrets are
  * set), then say whether the background work may run. Past 80% of the day's Worker requests or D1
- * rows, the scans, extraction and scoring wait for the next UTC day; pages and inbound mail keep
- * working. A meter that cannot be read lets the work run: it is a brake, not a gate.
+ * rows, the scans, extraction and scoring wait for the next UTC day; pages keep working. A meter that cannot be read lets the work run: it is a brake, not a gate.
  */
 async function backgroundAllowed(env: Env, at: Date): Promise<boolean> {
   const day = at.toISOString().slice(0, 10);
@@ -85,16 +83,7 @@ async function backgroundAllowed(env: Env, at: Date): Promise<boolean> {
 
 export default {
   fetch: (request, env, ctx) => app.fetch(request, env, ctx),
-  // Job-alert emails (mail/inbound.ts): stored here, read on MAIL_CRON.
-  email: (message, env, ctx) => {
-    ctx.waitUntil(receiveMail(message, env).catch(logTickFailed('mail_receive')));
-  },
   scheduled: (event, env, ctx) => {
-    // The mail tick has its own Cron, so its D1 queries never share the discovery tick's budget.
-    if (event.cron === MAIL_CRON) {
-      ctx.waitUntil(runMailTick(env, new Date(event.scheduledTime)).catch(logTickFailed('mail')));
-      return;
-    }
     const allowed = backgroundAllowed(env, new Date(event.scheduledTime));
     // Each tick is its own waitUntil with its own catch, so one failure does not stop the other.
     ctx.waitUntil(

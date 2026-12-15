@@ -40,13 +40,10 @@ export default defineConfig({
     },
 
     // Discovery (ADR-025): a daily enqueue, then one claimed board scan every 15 minutes.
-    // The cron strings must match DAILY_CRON and FREQUENT_CRON in worker/src/discovery/index.ts.
-    // The third reads job-alert emails (MAIL_CRON in worker/src/mail/inbound.ts), in its own
-    // invocation so it never shares the discovery tick's D1 query budget.
+    // The cron strings must match DAILY_CRON and FREQUENT_CRON in apps/worker/src/discovery/index.ts.
     triggers: [
       triggers.scheduled({ schedule: '0 6 * * *' }),
       triggers.scheduled({ schedule: '*/15 * * * *' }),
-      triggers.scheduled({ schedule: '7,22,37,52 * * * *' }),
     ],
 
     observability: { enabled: true, headSamplingRate: 1 },

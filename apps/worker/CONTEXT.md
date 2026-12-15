@@ -1,7 +1,7 @@
 # Worker API & Crons (`apps/worker/`)
 
 ## Job
-Cloudflare Worker (Hono 5 + D1 + Workers AI + Email Routing) serving the authenticated API, static SPA assets, discovery/extraction/mail Crons, deterministic scoring, and verbatim tailoring.
+Cloudflare Worker (Hono 5 + D1 + Workers AI) serving the authenticated API, static SPA assets, discovery/extraction Crons, deterministic scoring, and verbatim tailoring.
 
 ## Read Scope
 - `docs/architecture.md` (routes, request lifecycle, budgets)
