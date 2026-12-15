@@ -23,7 +23,7 @@ The real plan runs on `main` only (ADR-046), so no branch's HCL ever runs with a
 
 ## Security properties
 - **Least privilege per stage:** the plan job's token is read-only; the write token exists only in `infra-apply`, which runs only from `main` and, for a plan that changes something, only after you approve it in `production-approval`.
-- **State is encrypted client-side** (AES-GCM, key derived from `TOFU_STATE_PASSPHRASE`) before it reaches R2, and the saved plan is encrypted too. `enforced = true` means an unencrypted state or plan is refused.
+- **State is encrypted client-side** (AES-GCM, key derived from `TOFU_STATE_PASSPHRASE`; during a re-key from `TOFU_STATE_PASSPHRASE_NEW`, see below) before it reaches R2, and the saved plan is encrypted too. `enforced = true` means an unencrypted state or plan is refused.
 - **State locking** (`use_lockfile`) plus `concurrency` stop overlapping runs.
 - **D1 is protected** with `prevent_destroy`.
 - Secrets are masked in logs; the allowed email is a `sensitive` variable, so plans redact it.
@@ -33,6 +33,17 @@ Update the `ALLOWED_EMAIL` secret in the environments `infra-plan`, `infra-apply
 
 ## Lost or corrupt state
 Restore from the R2 bucket's object versions if enabled, or recreate the bucket and `tofu import` the Access app, policy, ruleset and D1 database. The passphrase is required to read state; keep it in your password manager.
+
+## Re-keying the state
+OpenTofu changes the state key by making a new method primary and keeping the old one as a `fallback`: reads try both, saves always use the new one ([OpenTofu state encryption](https://opentofu.org/docs/language/state/encryption)). A pbkdf2 passphrase needs 16 or more characters. The state records which key provider encrypted it (`key_provider.pbkdf2.<name>`), so a key provider is never renamed; only the secret behind it may change.
+
+Nobody needs to know the old passphrase: the workflows still read it from its secret.
+
+1. You add the new passphrase (16+ characters, also in your password manager) as `TOFU_STATE_PASSPHRASE_NEW` in `infra-plan` and `infra-apply`. No environment may hold a secret named `TOFU_STATE_PASSPHRASE` with another value, because an environment secret hides the repository secret of the same name.
+2. A PR adds key provider `v2` (from `TOFU_STATE_PASSPHRASE_NEW`) to `TF_ENCRYPTION` in `infra.yml` and `drift.yml`, makes method `v2` primary for `state` and `plan`, and keeps `main` (from `TOFU_STATE_PASSPHRASE`) as the `fallback`. Runs fail with "no passphrase provided" until step 1 is done.
+3. After it merges, run **Infra** on `main`. A plan with no changes applies by itself, and the apply saves the state under `v2`. **Drift** then passes.
+4. A second PR removes provider `main`, method `main` and the fallbacks, and points provider `v2` at `TOFU_STATE_PASSPHRASE`. You copy the new passphrase into `TOFU_STATE_PASSPHRASE` in `infra-plan` and `infra-apply` before it merges, and delete `TOFU_STATE_PASSPHRASE_NEW` after. A green Drift with no fallback proves the state is on the new key.
+5. Only then delete the old `TOFU_STATE_PASSPHRASE` repository secret. Deleting it earlier leaves the state unreadable.
 
 ## Hardening backlog
 IdP with MFA and a `require` rule (`auth_method`/`login_method`), Access service token for synthetic monitoring, R2 bucket lifecycle/versioning for state, GitHub OIDC-to-Cloudflare federation if/when supported.

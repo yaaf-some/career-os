@@ -56,20 +56,34 @@ jobs:
       TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
       TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
+      # State re-key (docs/runbooks/infra.md): saves use v2, reads fall back to the
+      # original passphrase until the state has been re-saved. Never rename a key provider.
       TF_ENCRYPTION: |
         key_provider "pbkdf2" "main" {
           passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
         }
+        key_provider "pbkdf2" "v2" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE_NEW }}"
+        }
         method "aes_gcm" "main" {
           keys = key_provider.pbkdf2.main
         }
+        method "aes_gcm" "v2" {
+          keys = key_provider.pbkdf2.v2
+        }
         state {
-          method   = method.aes_gcm.main
+          method   = method.aes_gcm.v2
           enforced = true
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
         plan {
-          method   = method.aes_gcm.main
+          method   = method.aes_gcm.v2
           enforced = true
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -175,20 +189,34 @@ jobs:
       TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
       TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
       TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
+      # State re-key (docs/runbooks/infra.md): saves use v2, reads fall back to the
+      # original passphrase until the state has been re-saved. Never rename a key provider.
       TF_ENCRYPTION: |
         key_provider "pbkdf2" "main" {
           passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
         }
+        key_provider "pbkdf2" "v2" {
+          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE_NEW }}"
+        }
         method "aes_gcm" "main" {
           keys = key_provider.pbkdf2.main
         }
+        method "aes_gcm" "v2" {
+          keys = key_provider.pbkdf2.v2
+        }
         state {
-          method   = method.aes_gcm.main
+          method   = method.aes_gcm.v2
           enforced = true
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
         plan {
-          method   = method.aes_gcm.main
+          method   = method.aes_gcm.v2
           enforced = true
+          fallback {
+            method = method.aes_gcm.main
+          }
         }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

@@ -8,7 +8,8 @@ All CI secrets live in GitHub **environment** secrets, in environments that admi
 | `CLOUDFLARE_API_TOKEN` (write) | Access, WAF, D1, AI Gateway (token `career-os-apply`) | env `infra-apply` (main only; owner-approved plans only) | yearly; set an expiry |
 | `CLOUDFLARE_API_TOKEN` (deploy) | Workers, D1, routes, DNS, Access read (token `career-os-deploy`) | env `production` | yearly; set an expiry |
 | `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` | one bucket, object read/write | envs `infra-plan`, `infra-apply` | yearly; set an expiry |
-| `TOFU_STATE_PASSPHRASE` | decrypts state and plans | envs `infra-plan`, `infra-apply` (+ password manager) | only with a state re-key |
+| `TOFU_STATE_PASSPHRASE` | decrypts state and plans | envs `infra-plan`, `infra-apply` (+ password manager); during the re-key the original is the repository secret, read only as the fallback | only with a state re-key ([infra.md](infra.md#re-keying-the-state)) |
+| `TOFU_STATE_PASSPHRASE_NEW` | the new state passphrase while a re-key runs, 16+ characters; saves use it | envs `infra-plan`, `infra-apply` (+ password manager) | moves to `TOFU_STATE_PASSPHRASE` when the re-key ends |
 | `AGENT_APP_PR_KEY` | the `career-os-agent` GitHub App: opens PRs in this repository (ADR-030) | env `agent-pr`, `main` only (+ password manager) | yearly; GitHub App keys do not expire, so the inventory's date is the rotation date |
 | `CF_ACCOUNT_ID`, `CF_ZONE_ID` | identifiers (masked) | envs `infra-plan`, `infra-apply`; `CF_ACCOUNT_ID` also `production` | never |
 | `ALLOWED_EMAIL` | the owner identity | envs `infra-plan`, `infra-apply`, `production`; becomes a Worker secret on deploy | on identity change |
