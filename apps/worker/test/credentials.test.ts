@@ -134,7 +134,7 @@ describe('the bundled inventory', () => {
           },
           {
             action: { type: 'update' },
-            actor: { token_name: 'career-os-sts-infra-apply-999-abcd' },
+            actor: { token_name: 'career-os-sts-infra-apply-change-me' },
             raw: { uri: '/accounts/a/access/apps/x' },
           },
         ],

@@ -373,14 +373,14 @@ describe('career-os-sts OIDC broker', () => {
       job_workflow_ref: `${REPO}/.github/workflows/deploy.yml@refs/heads/main`,
     });
 
-    const goodCf = fakeCloudflare({ tokenName: 'career-os-sts-deploy-123-abcd' });
+    const goodCf = fakeCloudflare({ tokenName: 'career-os-sts-deploy-change-me' });
     const app1 = createStsApp({ fetcher: goodCf.fetcher, getKey, now: () => NOW });
     const res1 = await app1.request(
       '/revoke',
       {
         method: 'POST',
         headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ token_id: 'tok-ephemeral-123' }),
+        body: JSON.stringify({ token_id: 'token-change-me' }),
       },
       BASE_ENV,
     );
@@ -394,7 +394,7 @@ describe('career-os-sts OIDC broker', () => {
       {
         method: 'POST',
         headers: { authorization: `Bearer ${jwt}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ token_id: 'tok-app-read-123' }),
+        body: JSON.stringify({ token_id: 'token-change-me-2' }),
       },
       BASE_ENV,
     );
