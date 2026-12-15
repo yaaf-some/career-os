@@ -91,10 +91,36 @@ export function accessJwks(teamDomain: string): JWTVerifyGetKey {
 }
 
 /**
+ * Parses `ALLOWED_EMAIL`: either one email string or a JSON array of 1 to 2 non-empty email
+ * addresses (ADR-045). Returns an empty set when missing or malformed so callers fail closed (503).
+ */
+export function parseAllowedEmails(raw: string | undefined): Set<string> {
+  if (!raw) return new Set();
+  const trimmed = raw.trim();
+  if (!trimmed) return new Set();
+
+  const isEmail = (s: unknown): s is string =>
+    typeof s === 'string' && s.trim().length > 0 && !/\s/.test(s.trim()) && s.includes('@');
+
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (!Array.isArray(parsed) || parsed.length === 0 || parsed.length > 2) return new Set();
+      if (!parsed.every(isEmail)) return new Set();
+      return new Set(parsed.map((s) => s.trim().toLowerCase()));
+    } catch {
+      return new Set();
+    }
+  }
+
+  return isEmail(trimmed) ? new Set([trimmed.toLowerCase()]) : new Set();
+}
+
+/**
  * Defense in depth behind Cloudflare Access: re-verify the signed assertion
- * (signature, issuer, audience, expiry) and require the single allowed email,
- * or the client ID of a named service token (the widget, the operator).
- * Fails closed: missing configuration is a 503, never an open door.
+ * (signature, issuer, audience, expiry) and require one of the owner's allowed
+ * addresses (at most two, ADR-045), or the client ID of a named service token.
+ * Fails closed: missing or malformed configuration is a 503, never an open door.
  */
 export async function verifyAccess(
   token: string | null | undefined,
@@ -102,7 +128,8 @@ export async function verifyAccess(
   getKey?: JWTVerifyGetKey,
 ): Promise<AccessResult> {
   const { teamDomain, audience, allowedEmail } = config;
-  if (!teamDomain || !audience || !allowedEmail) {
+  const allowedEmails = parseAllowedEmails(allowedEmail);
+  if (!teamDomain || !audience || allowedEmails.size === 0) {
     return { ok: false, status: 503, reason: 'access not configured' };
   }
   if (!token) return { ok: false, status: 401, reason: 'missing access assertion' };
@@ -120,8 +147,7 @@ export async function verifyAccess(
     const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
     const releaseOnly = !auds.includes(audience);
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : '';
-    if (email && email === allowedEmail.toLowerCase() && !releaseOnly)
-      return { ok: true, user: email, role: 'owner' };
+    if (email && allowedEmails.has(email) && !releaseOnly) return { ok: true, user: email, role: 'owner' };
     // A service-token assertion carries no email; its common_name is the token's client ID.
     const clientId = !email && typeof payload.common_name === 'string' ? payload.common_name : '';
     const role = serviceRole(config.serviceClients, clientId);

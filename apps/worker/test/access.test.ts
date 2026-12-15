@@ -11,6 +11,40 @@ describe('verifyAccess', () => {
     expect(res).toEqual({ ok: true, user: 'you@example.com', role: 'owner' });
   });
 
+  it('accepts either of two owner addresses in a JSON array (ADR-045)', async () => {
+    const { getKey, sign } = await makeIssuer();
+    const cfg = { ...config, allowedEmail: JSON.stringify(['you@example.com', 'Second@Example.com']) };
+    expect(await verifyAccess(await sign({ email: 'You@Example.com' }), cfg, getKey)).toEqual({
+      ok: true,
+      user: 'you@example.com',
+      role: 'owner',
+    });
+    expect(await verifyAccess(await sign({ email: 'second@example.com' }), cfg, getKey)).toEqual({
+      ok: true,
+      user: 'second@example.com',
+      role: 'owner',
+    });
+    expect(await verifyAccess(await sign({ email: 'third@example.com' }), cfg, getKey)).toMatchObject({
+      ok: false,
+      status: 403,
+    });
+  });
+
+  it.each([
+    ['empty array', '[]'],
+    ['more than two addresses', JSON.stringify(['a@example.com', 'b@example.com', 'c@example.com'])],
+    ['malformed JSON', '["you@example.com"'],
+    ['non-string item', '[123]'],
+    ['blank item', '["you@example.com", " "]'],
+    ['string without @', 'not-an-email'],
+  ])('fails closed with 503 when allowedEmail is %s', async (_name, allowedEmail) => {
+    const { getKey, sign } = await makeIssuer();
+    expect(await verifyAccess(await sign(), { ...config, allowedEmail }, getKey)).toMatchObject({
+      ok: false,
+      status: 503,
+    });
+  });
+
   describe('service tokens', () => {
     const clients = JSON.stringify({ 'widget-id.access': 'widget', 'operator-id.access': 'operator' });
     const service = (commonName: string) => ({ email: undefined, common_name: commonName });

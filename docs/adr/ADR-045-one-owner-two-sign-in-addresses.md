@@ -1,6 +1,6 @@
 # ADR-045: One Owner may sign in with two addresses
 
-- **Status:** accepted 2026-12-15; not built
+- **Status:** accepted 2026-12-15; built in Worker & docs (live Cloudflare Access policy + `ALLOWED_EMAIL` secret updated by owner)
 - **Builds on:** `docs/charter.md`, `docs/trust.md`
 
 ## Context

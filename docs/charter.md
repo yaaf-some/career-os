@@ -8,7 +8,7 @@ Give one candidate ownership of the job-search pipeline: discovery, evaluation, 
 
 ## Principles
 
-1. **Single user, zero trust.** Cloudflare Access admits exactly one identity; the Worker independently verifies the signed assertion and fails closed. No path to the app skips both.
+1. **Single owner, zero trust.** Cloudflare Access admits the single Owner (up to two sign-in addresses, ADR-045); the Worker independently verifies the signed assertion and fails closed. No path to the app skips both.
 2. **Serverless and free-tier by design.** Workers, D1, static assets, Cron Triggers, Workers AI. Design within the free limits (10 ms CPU, daily request and D1 row caps) instead of paying around them.
 3. **Everything practical as code.** Delivery in GitHub Actions, Worker/bindings config in `cloudflare.config.ts`, decisions in ADRs, operations in runbooks.
 4. **Portable by habit.** Standard Web APIs, plain SQL, thin adapters over Cloudflare-only services.
