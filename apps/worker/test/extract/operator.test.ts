@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
 import type { Env } from '../../src/env';
+import { REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import { FakeD1 } from '../d1';
 import { AUD, EMAIL, makeIssuer, TEAM } from '../helpers';
 import { CUSTOMER_POSTING, INJECTED_POSTING, PLATFORM_POSTING } from './fixtures';
@@ -86,7 +87,7 @@ describe('operator queue', () => {
     const res = await call('GET', '/api/operator/queue?limit=10');
     expect(res.status).toBe(200);
     expect(res.json.jobs.map((j: { id: string }) => j.id)).toEqual(['old', 'new']);
-    expect(res.json).toMatchObject({ task: 'jd-extract@v2', remaining: 3, guardedSkipped: 1 });
+    expect(res.json).toMatchObject({ task: REQUIREMENTS_TASK, remaining: 3, guardedSkipped: 1 });
     expect(res.json.jobs[0].text).toContain('operating Kubernetes');
     expect((await call('GET', '/api/operator/queue?limit=1')).json.jobs).toHaveLength(1);
   });

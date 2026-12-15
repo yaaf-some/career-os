@@ -146,6 +146,45 @@ describe('deterministic signals and role family in a run', () => {
 });
 
 describe('requirements and the evidence check (ADR-022)', () => {
+  it('stores the stated facts with verbatim quotes, beside the code-found signals', async () => {
+    const ai = fakeAi([
+      {
+        response: {
+          requirements: [],
+          facts: {
+            degree: {
+              level: 'must',
+              quote: "Bachelor's degree in computer science or equivalent experience",
+            },
+            years: { level: 'must', quote: '4+ years of experience operating Kubernetes' },
+            pay: { level: 'must', quote: '$120,000 - $150,000' },
+            clearance: { level: 'must', quote: 'active Top Secret clearance' },
+          },
+        },
+      },
+    ]);
+    const { d1, env } = setup(ai.binding);
+    await insertJob(d1, 'p1', 'Platform Engineer', PLATFORM_POSTING);
+    const summary = await runExtraction(env);
+    // The clearance quote is not in the posting: dropped and counted.
+    expect(summary).toMatchObject({ requirementsKept: 0, droppedUnsupported: 1, failed: 0 });
+    const rows = (
+      await d1
+        .prepare(
+          "SELECT kind, phrase, char_offset FROM job_signals WHERE kind LIKE 'stated%' ORDER BY char_offset",
+        )
+        .all()
+    ).results as { kind: string; phrase: string; char_offset: number }[];
+    expect(rows.map((r) => r.kind)).toEqual(['stated_years', 'stated_degree', 'stated_pay']);
+    for (const r of rows)
+      expect(PLATFORM_POSTING.slice(r.char_offset, r.char_offset + r.phrase.length)).toBe(r.phrase);
+    const codeFound = await one<{ n: number }>(
+      d1,
+      "SELECT count(*) AS n FROM job_signals WHERE job_id = 'p1' AND kind NOT LIKE 'stated%'",
+    );
+    expect(codeFound?.n).toBeGreaterThan(0);
+  });
+
   it('keeps verbatim quotes with their offsets, drops fabricated ones, and counts them', async () => {
     const quoteA = '4+ years of experience operating Kubernetes in production';
     const quoteB = 'Terraform or OpenTofu';

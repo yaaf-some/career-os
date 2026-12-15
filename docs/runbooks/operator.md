@@ -11,7 +11,7 @@ ADR-020 tier 3. **Standing choice (owner, 2026-12-10): postings are read by Clou
 ## How a session works the lane
 1. Batches are small: **10 postings per batch**, each batch read with a fresh context (a new subagent or a new session), so a long run does not drift. The token's ID and secret come from the cloud environment's network secret; they are never printed.
 2. For each posting, list the requirements it states, as JSON:
-   `{"jobId": "…", "model": "<model id>", "requirements": [{"level": "must" | "nice", "skill": "short label", "years": integer or null, "quote": "text copied exactly from the posting"}]}`
+   `{"jobId": "…", "model": "<model id>", "requirements": [{"level": "must" | "nice", "skill": "short label", "years": integer or null, "quote": "text copied exactly from the posting"}], "facts": {"clearance": FACT or null, "degree": FACT or null, "years": FACT or null, "pay": FACT or null}}`, where FACT is `{"level": "must" | "nice", "quote": "text copied exactly from the posting"}`. `facts` may be left out; the Worker decides each fact's value from its checked quote (`buildPrompt` says what each quote should hold).
    - `quote` is copied character for character from the posting (3 to 400 characters). A requirement without such a quote does not count.
    - `level` is `must` unless the posting says preferred, nice to have, a plus, bonus or similar.
    - `skill` is a short label a person would use: "Kubernetes", "Terraform", "On-call".

@@ -8,12 +8,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EXTRACT_MODEL } from '../../src/extract/ai';
+import { FACT_NAMES } from '../../src/extract/facts';
+import { indexText, verifyQuote } from '../../src/extract/quotes';
 import { MAX_POSTING_CHARS, REQUIREMENTS_TASK } from '../../src/extract/requirements';
 import { screenPosting } from '../../src/guard/screen';
 import { GOLDEN_POSTINGS } from './golden/postings';
 import {
   anchorSpans,
   belowFloors,
+  decideFact,
+  expectedFact,
   type Floors,
   formatReport,
   MAX_LABEL_WORDS,
@@ -38,6 +42,9 @@ export const GOLDEN_FLOORS: Floors = {
   yearsAccuracy: 0.85,
   tagRecall: 0.85,
   tagPrecision: 0.85,
+  // Added with the facts (issue #441) before any recording of them: a starting bar, to be set
+  // from the first recording of jd-extract@v3 (issue E4).
+  factsAccuracy: 0.85,
 };
 
 const RECORDINGS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'golden', 'recordings');
@@ -61,6 +68,12 @@ function perfectReply(p: GoldenPosting) {
     id: p.id,
     value: {
       requirements: p.expected.map(({ skill, level, years, quote }) => ({ skill, level, years, quote })),
+      facts: Object.fromEntries(
+        FACT_NAMES.map((name) => {
+          const f = p.facts[name];
+          return [name, f ? { level: f.level, quote: f.anchor } : null];
+        }),
+      ),
     },
   };
 }
@@ -96,6 +109,34 @@ describe('the golden set itself', () => {
       expect(high).toBe(p.guarded === true);
     },
   );
+
+  it.each(GOLDEN_POSTINGS.map((p) => [p.id, p] as const))(
+    '%s: each fact anchor is verbatim, and the code decides it as the set says',
+    (_, p) => {
+      const indexed = indexText(p.text);
+      for (const name of FACT_NAMES) {
+        const f = p.facts[name];
+        if (f) expect(verifyQuote(indexed, f.anchor), `${name} anchor`).not.toBeNull();
+        const stated = f ? { quote: f.anchor, level: f.level } : null;
+        expect(decideFact(name, stated), name).toBe(expectedFact(name, p.facts));
+      }
+    },
+  );
+
+  it('covers each fact both ways', () => {
+    const read = GOLDEN_POSTINGS.filter((p) => !p.guarded);
+    const facts = read.map((p) => p.facts);
+    expect(facts.some((f) => f.clearance?.required === true)).toBe(true);
+    expect(facts.some((f) => f.clearance?.required === false)).toBe(true);
+    expect(facts.some((f) => f.degree?.strict === true)).toBe(true);
+    expect(facts.filter((f) => f.degree?.strict === false).length).toBeGreaterThanOrEqual(2);
+    expect(facts.filter((f) => f.years !== null).length).toBeGreaterThanOrEqual(15);
+    expect(facts.some((f) => f.pay && f.pay.baseMin !== null)).toBe(true);
+    expect(facts.filter((f) => f.pay && f.pay.baseMin === null).length).toBeGreaterThanOrEqual(2);
+    expect(
+      facts.filter((f) => !f.clearance && !f.degree && !f.years && !f.pay).length,
+    ).toBeGreaterThanOrEqual(2);
+  });
 
   it('covers the cases it is for', () => {
     const all = GOLDEN_POSTINGS.flatMap((p) => p.expected);
@@ -138,7 +179,8 @@ describe('the golden scorer', () => {
       s.tagRecall,
       s.tagPrecision,
       s.tagWeightAccuracy,
-    ]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+      s.factsAccuracy,
+    ]).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
     expect(s.postings.every((p) => p.extras.length === 0 && p.duplicates === 0)).toBe(true);
   });
 
@@ -199,6 +241,19 @@ describe('the golden scorer', () => {
     expect(s.matched).toHaveLength(1);
     expect(s.matched[0]!.offAnchor).toBe(true);
     expect(s.yearsAgree).toBe(0);
+  });
+
+  it('scores the facts through the Worker code: a made-up quote or a wrong reading counts against it', () => {
+    const p = byId('g15-space-itar-onsite');
+    const reply = perfectReply(p);
+    const value = reply.value as { facts: Record<string, unknown> };
+    // Clearance read as a must (its heading says preferred), years quoted from nowhere.
+    value.facts.clearance = { level: 'must', quote: 'An active Secret clearance' };
+    value.facts.years = { level: 'must', quote: '9+ years administering Linux' };
+    const s = scorePosting(p, reply);
+    expect(s.factsAgree).toBe(2);
+    expect(s.factMisses).toEqual(['clearance: got true, expected false', 'years: got null, expected 3 hard']);
+    expect(s.unsupported).toBe(1);
   });
 
   it('marks a failed call, a malformed reply, a missing reply and a guard mismatch', () => {

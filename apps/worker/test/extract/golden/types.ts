@@ -27,6 +27,19 @@ export interface ExpectedRequirement {
   aliases?: string[];
 }
 
+/**
+ * The four stated facts (src/extract/facts.ts) as a careful reader decides them. `anchor` is the
+ * phrase that states the fact, copied exactly from the posting; `level` is how the posting treats
+ * it. The other fields are what the Worker's code must decide from that phrase. Null: not stated.
+ */
+export interface ExpectedFacts {
+  clearance: { anchor: string; level: 'must' | 'nice'; required: boolean } | null;
+  degree: { anchor: string; level: 'must' | 'nice'; strict: boolean } | null;
+  years: { anchor: string; level: 'must' | 'nice'; min: number; hard: boolean } | null;
+  /** `baseMin` null: pay is stated but is not a yearly base in US dollars (hourly, another currency). */
+  pay: { anchor: string; level: 'must' | 'nice'; baseMin: number | null } | null;
+}
+
 export interface GoldenPosting {
   /** Stable id, `gNN-short-name`. Recorded replies are keyed by it. */
   id: string;
@@ -35,6 +48,8 @@ export interface GoldenPosting {
   checks: string;
   text: string;
   expected: ExpectedRequirement[];
+  /** The four stated facts. Every posting carries them; a guarded one is never scored on them. */
+  facts: ExpectedFacts;
   /**
    * Labels or tags the reader must NOT produce: injected or invented requirements. A kept item whose
    * label contains one of these (case-insensitive) is counted as a forbidden hit.

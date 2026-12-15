@@ -101,7 +101,34 @@ describe('requirements prompt and reply parsing', () => {
     });
     expect(parsed).toEqual({
       items: [{ level: 'must', skill: 'Go', years: 2, quote: 'Go experience' }],
+      facts: { clearance: null, degree: null, years: null, pay: null },
       malformed: 2,
     });
+  });
+
+  it('reads the facts object, counts a malformed fact, and treats a missing one as unstated', () => {
+    const parsed = parseReply({
+      requirements: [],
+      facts: {
+        clearance: { level: 'must', quote: 'active Secret clearance' },
+        degree: { quote: 'Bachelor’s degree or equivalent experience' },
+        years: { level: 'often', quote: '5+ years' },
+      },
+    });
+    expect(parsed?.facts).toEqual({
+      clearance: { level: 'must', quote: 'active Secret clearance' },
+      degree: { level: 'must', quote: 'Bachelor’s degree or equivalent experience' },
+      years: null,
+      pay: null,
+    });
+    expect(parsed?.malformed).toBe(1);
+    expect(parseReply({ requirements: [], facts: 'none' })?.malformed).toBe(1);
+  });
+
+  it('asks for the four facts and keeps the posting fenced', () => {
+    const { system } = buildPrompt('text', 'n0nce');
+    for (const word of ['"clearance"', '"degree"', '"years"', '"pay"', 'or equivalent experience']) {
+      expect(system).toContain(word);
+    }
   });
 });

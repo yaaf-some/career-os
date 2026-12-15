@@ -34,6 +34,8 @@ const submitSchema = z.object({
     .max(60)
     .regex(/^[a-z0-9][a-z0-9.-]*$/i),
   requirements: z.array(z.unknown()).max(40),
+  /** The four stated facts, in the reply's shape (extract/facts.ts). Optional: left out, none is stated. */
+  facts: z.unknown().optional(),
 });
 
 /**
@@ -95,7 +97,7 @@ export const operator = new Hono<AppBindings>()
     const db = c.env.DB;
     const dryRun = c.req.query('dryRun') === '1';
     const body = await parseBody(c, submitSchema);
-    const parsed = parseReply({ requirements: body.requirements });
+    const parsed = parseReply({ requirements: body.requirements, facts: body.facts });
     if (!parsed) throw new HttpError(400, 'requirements must be a list', 'BAD_REQUEST');
     const job = await db
       .prepare('SELECT id, title, jd_text FROM jobs WHERE id = ?')
@@ -110,10 +112,11 @@ export const operator = new Hono<AppBindings>()
       if (screenPosting(posting.jd_text).flags.some((f) => f.severity === 'high')) {
         throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
       }
-      const { kept, unsupported } = verifyItems(posting.jd_text, parsed.items);
+      const { kept, facts, unsupported } = verifyItems(posting.jd_text, parsed.items, parsed.facts);
       return c.json({
         dryRun: true,
         kept,
+        facts,
         droppedMalformed: parsed.malformed,
         droppedUnsupported: unsupported,
       });
@@ -121,10 +124,10 @@ export const operator = new Hono<AppBindings>()
 
     const { guarded } = await writeSignals(db, posting);
     if (guarded) throw new HttpError(409, 'the posting guard holds this posting back', 'GUARDED');
-    const { kept, unsupported } = verifyItems(posting.jd_text, parsed.items);
+    const { kept, facts, unsupported } = verifyItems(posting.jd_text, parsed.items, parsed.facts);
     const model = `operator:${body.model}`;
     await db.batch([
-      ...completeStatements(db, job.id, model, kept, parsed.malformed, unsupported),
+      ...completeStatements(db, job.id, model, kept, parsed.malformed, unsupported, facts),
       // Counts only, as for every AI call: never the posting, never the reply (docs/trust.md section 3).
       db
         .prepare(

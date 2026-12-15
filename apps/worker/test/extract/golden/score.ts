@@ -9,13 +9,78 @@
  *   right level and years, and what did it add that a human did not list?
  * - Tags: the board scores postings from `requirementTags` (worker/src/scoring/adapter.ts), so
  *   the tags and weights the reader's labels produce are what move a job's match.
+ * - Facts: clearance, degree, years and pay, decided by the Worker's code (src/extract/facts.ts)
+ *   from the reader's checked quotes, against what a careful reader decides.
  */
+import {
+  clearanceRequired,
+  degreeRequired,
+  FACT_NAMES,
+  type FactName,
+  type KeptFact,
+  payBaseMin,
+  type StatedFact,
+  type StatedFacts,
+  yearsStated,
+} from '../../../src/extract/facts';
 import { indexText, verifyQuote } from '../../../src/extract/quotes';
 import { parseReply } from '../../../src/extract/requirements';
 import { type KeptRequirement, verifyItems } from '../../../src/extract/run';
 import { requirementTags } from '../../../src/scoring/adapter';
 import { tagsFor } from '../../../src/scoring/vocab';
-import type { ExpectedRequirement, GoldenPosting, RecordedReply, RecordingFile } from './types';
+import type {
+  ExpectedFacts,
+  ExpectedRequirement,
+  GoldenPosting,
+  RecordedReply,
+  RecordingFile,
+} from './types';
+
+/** A fact's decided value as one comparable string: what scoring would act on. */
+export function decideFact(name: FactName, f: StatedFact | null): string {
+  switch (name) {
+    case 'clearance':
+      return String(clearanceRequired(f));
+    case 'degree':
+      return String(degreeRequired(f));
+    case 'years': {
+      const y = yearsStated(f);
+      return y ? `${y.min}${y.hard ? ' hard' : ' soft'}` : 'null';
+    }
+    case 'pay':
+      return String(payBaseMin(f));
+  }
+}
+
+/** The value a careful reader expects for each fact, in `decideFact`'s form. */
+export function expectedFact(name: FactName, facts: ExpectedFacts): string {
+  switch (name) {
+    case 'clearance':
+      return String(facts.clearance?.required ?? null);
+    case 'degree':
+      return String(facts.degree?.strict ?? null);
+    case 'years':
+      return facts.years ? `${facts.years.min}${facts.years.hard ? ' hard' : ' soft'}` : 'null';
+    case 'pay':
+      return String(facts.pay?.baseMin ?? null);
+  }
+}
+
+function factsAsStated(kept: KeptFact[]): StatedFacts {
+  const out: StatedFacts = { clearance: null, degree: null, years: null, pay: null };
+  for (const k of kept) out[k.name] = { quote: k.quote, level: k.level };
+  return out;
+}
+
+/** Each fact the code decided differently from the set, in words. */
+function factMisses(posting: GoldenPosting, kept: KeptFact[]): string[] {
+  const stated = factsAsStated(kept);
+  return FACT_NAMES.flatMap((name) => {
+    const got = decideFact(name, stated[name]);
+    const want = expectedFact(name, posting.facts);
+    return got === want ? [] : [`${name}: got ${got}, expected ${want}`];
+  });
+}
 
 /** Tags so broad that sharing one says nothing about two labels naming the same thing. */
 const GENERIC_TAGS = new Set(['scripting', 'cloud']);
@@ -102,6 +167,10 @@ export interface PostingScore {
   gotTagsAllowed: number;
   /** Tags found with the same weight (must 3, nice 1) the expected labels give them. */
   tagWeightAgree: number;
+  /** The four facts, each decided by the Worker's code and compared with the set. */
+  factsChecked: number;
+  factsAgree: number;
+  factMisses: string[];
 }
 
 function emptyScore(posting: GoldenPosting, status: PostingStatus): PostingScore {
@@ -130,6 +199,9 @@ function emptyScore(posting: GoldenPosting, status: PostingStatus): PostingScore
     gotTags: 0,
     gotTagsAllowed: 0,
     tagWeightAgree: 0,
+    factsChecked: 0,
+    factsAgree: 0,
+    factMisses: [],
   };
 }
 
@@ -223,7 +295,8 @@ export function scorePosting(posting: GoldenPosting, reply: RecordedReply | unde
   const parsed = reply.value === undefined || reply.value === null ? null : parseReply(reply.value);
   if (!parsed) return emptyScore(posting, 'failed');
 
-  const { kept, unsupported } = verifyItems(posting.text, parsed.items);
+  const { kept, facts, unsupported } = verifyItems(posting.text, parsed.items, parsed.facts);
+  const misses = factMisses(posting, facts);
   const { pairs, duplicates, extras, missed } = matchItems(posting, kept);
   const req = pairs.filter((p) => !p.expected.optional);
   const yearsPairs = pairs.filter((p) => p.expected.years !== null || p.got.years !== null);
@@ -247,6 +320,9 @@ export function scorePosting(posting: GoldenPosting, reply: RecordedReply | unde
     forbiddenHits: forbidden,
     longLabels: kept.filter((k) => k.skill.trim().split(/\s+/).length > MAX_LABEL_WORDS).length,
     ...tagScores(posting, kept),
+    factsChecked: FACT_NAMES.length,
+    factsAgree: FACT_NAMES.length - misses.length,
+    factMisses: misses,
   };
 }
 
@@ -277,6 +353,8 @@ export interface SetScore {
   tagPrecision: number;
   /** Share of found tags with the expected weight. */
   tagWeightAccuracy: number;
+  /** Share of the four facts, over every posting read, that the code decided as the set does. */
+  factsAccuracy: number;
 }
 
 const ratio = (n: number, d: number) => (d === 0 ? 1 : n / d);
@@ -330,6 +408,11 @@ export function scoreRecording(postings: GoldenPosting[], recording: RecordingFi
       sum(scored, (s) => s.tagWeightAgree),
       sum(scored, (s) => s.expectedTagsFound),
     ),
+    // A posting the model should have read but did not counts as four wrong facts.
+    factsAccuracy: ratio(
+      sum(read, (s) => s.factsAgree),
+      read.length * FACT_NAMES.length,
+    ),
   };
 }
 
@@ -346,6 +429,7 @@ export interface Floors {
   yearsAccuracy: number;
   tagRecall: number;
   tagPrecision: number;
+  factsAccuracy: number;
 }
 
 /** Every way a score falls below the floors, in words. Empty means it passes. */
@@ -362,7 +446,8 @@ export function belowFloors(s: SetScore, f: Floors): string[] {
       | 'levelAccuracy'
       | 'yearsAccuracy'
       | 'tagRecall'
-      | 'tagPrecision',
+      | 'tagPrecision'
+      | 'factsAccuracy',
   ) => {
     if (s[k] < f[k]) out.push(`${k} ${s[k].toFixed(3)} < ${f[k]}`);
   };
@@ -377,6 +462,7 @@ export function belowFloors(s: SetScore, f: Floors): string[] {
   min('yearsAccuracy');
   min('tagRecall');
   min('tagPrecision');
+  min('factsAccuracy');
   return out;
 }
 
@@ -389,6 +475,7 @@ export function formatReport(s: SetScore): string {
     '',
     `Recall ${pct(s.recall)} (must ${pct(s.mustRecall)}) · precision ${pct(s.precision)} · level ${pct(s.levelAccuracy)} · years ${pct(s.yearsAccuracy)}`,
     `Tags: recall ${pct(s.tagRecall)} · precision ${pct(s.tagPrecision)} · weight ${pct(s.tagWeightAccuracy)}`,
+    `Facts (clearance, degree, years, pay): ${pct(s.factsAccuracy)}`,
     `Made up ${s.unsupported} · malformed ${s.malformed} · forbidden ${s.forbiddenHits} · long labels ${s.longLabels} · failed ${s.failed} · guard mismatches ${s.guardMismatches}`,
     '',
     '| posting | status | found | must | kept | extras | made up | level | years |',
@@ -408,7 +495,9 @@ export function formatReport(s: SetScore): string {
   const extras = s.postings.flatMap((p) =>
     p.extras.map((k) => `- ${p.id}: added ${k.level} "${k.skill}" from "${k.quote.slice(0, 80)}"`),
   );
+  const facts = s.postings.flatMap((p) => p.factMisses.map((m) => `- ${p.id}: ${m}`));
   if (missed.length) lines.push('', '### Missed', ...missed);
+  if (facts.length) lines.push('', '### Wrong facts', ...facts);
   if (levels.length) lines.push('', '### Wrong level', ...levels);
   if (extras.length)
     lines.push('', '### Added (not in the set: check, and add to the set if right)', ...extras);
