@@ -34,7 +34,7 @@ They are made outside OpenTofu, so their client secrets never enter state, a pla
 
 1. Create the token, writing the answer to a private file: `umask 077; cf zero-trust access service-tokens create --name career-os-widget --duration 8760h > ~/.career-os-tokens/widget.json`. Do not print the file.
 2. Update the two repo secrets from the files' non-secret fields (`id` and `client_id`), for example `jq -c '[.id]' …` piped to `gh secret set ACCESS_SERVICE_TOKEN_IDS`.
-3. Run Infra (the owner approves `infra-apply`): the policy `career-os: named service tokens` (decision `non_identity`) lets exactly these tokens through. Then a release (or Deploy) gives the Worker the new client IDs.
+3. Run a release (the owner approves the infra plan in `production-approval`): the policy `career-os: named service tokens` (decision `non_identity`) lets exactly these tokens through. Then that release (or a Deploy) gives the Worker the new client IDs.
 4. Copy the client ID and secret from the file into where they are used: the widget script, or the cloud environment's network secret for the operator. Then delete the file.
 
 **Rotate:** `cf zero-trust access service-tokens refresh <id>` issues a new secret under the same ID (no infra change); put it where it is used. **Revoke:** delete the token in Cloudflare; Access refuses it at once. A leaked widget token reads the Today briefing; a leaked operator token reads the job data, and writes nothing it is not given.
