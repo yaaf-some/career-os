@@ -6,7 +6,7 @@ PR-only and linear. GitHub is the whole workflow: checks, review, merge, deploy.
 2. **`CI Gate` is the only required check.** It runs on every PR and in the merge queue.
 3. **Squash-merge** through GitHub: `gh pr merge <N> --squash --auto`.
 4. **Merging to `main` deploys** (`.github/workflows/deploy.yml`): D1 migrations, then the Worker.
-5. **Infra is applied only by `infra.yml`**, and applies only the plan the owner approved: the PR shows a real plan (read-only token) in the job summary, and approving the PR approves that plan (ADR-033). Any other plan waits for the owner in `production-approval`. No local state, no laptop.
+5. **Infra is applied only by `infra.yml`**, on `main` only (ADR-046). A PR touching `infra/` gets `tofu fmt` and `tofu validate` with no secrets; after merge the release makes the real plan (read-only token), shows it in the run summary, and a plan that changes something waits for the owner in `production-approval` before the apply. No local state, no laptop.
 
 ## What CI runs
 

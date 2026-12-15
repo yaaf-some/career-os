@@ -1,33 +1,22 @@
 name: Infra
 
 # Infrastructure is changed only here. No laptop, no local state.
-#  - On a PR touching infra/: plan with a READ-ONLY token (environment infra-plan),
-#    show the plan in the job summary and record its fingerprint on the PR's commit
-#    (status infra-plan/approved-plan). Nothing is changed.
-#  - After merge to main, release.yml calls this workflow when infra/ changed, so
-#    Deploy waits for the apply. The plan is made again. If it is exactly the plan the
-#    owner approved on a PR in this release (same fingerprint, recorded on the commit
-#    the owner's latest review approved, before that review), it is applied without
-#    asking again (ADR-033). Any other plan, and every manual run, waits for the owner
-#    in production-approval first. The write token exists only in infra-apply, which
-#    runs only from main.
+# The real plan runs on main only (ADR-046): no pull request runs this workflow, so no
+# branch's HCL ever runs with a secret in reach. PRs touching infra/ get `tofu fmt` and
+# `tofu validate` with no secrets in CI Gate (ci.yml).
+#  - After merge to main, release.yml calls this workflow when infra/ changed, so Deploy
+#    waits for the apply. The plan job (READ-ONLY token, environment infra-plan) plans and
+#    shows the plan in the run summary. A plan that changes something waits for the owner
+#    in production-approval; one that changes nothing applies without waiting. The apply
+#    applies the exact plan file that was shown. The write token exists only in
+#    infra-apply, which runs only from main.
+#  - A plan that destroys or replaces anything shows a warning at the top of the run
+#    summary (infra/scripts/plan-check.sh), so the owner reads it before approving.
 # State is remote (R2) and encrypted client-side; plan files are encrypted too.
-# Plan gate: a PR whose plan destroys or replaces anything fails unless it
-# carries the allow-destroy label. Adding a label runs the plan again by itself
-# (a "Re-run" of the old run keeps the old labels, so it can't see the new one).
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths: ["infra/**", "!infra/scripts/**", "!infra/*.md", "!infra/*.example", ".github/workflows/infra.yml"]
   workflow_dispatch:
   workflow_call:
-    inputs:
-      since:
-        description: The last released commit; the PRs merged after it are this release.
-        type: string
-        required: false
-        default: ""
     secrets:
       # CLOUDFLARE_API_TOKEN is deliberately NOT declared: it is an environment secret
       # (infra-plan, infra-apply). Declaring it makes the caller's empty value shadow it.
@@ -59,19 +48,17 @@ env:
 jobs:
   plan:
     name: Plan (read-only)
-    # Skipped until bootstrap is done (repository variable CF_BOOTSTRAPPED=true).
-    # Fork PRs get no secrets; same-repo PRs, main and manual runs do.
-    if: vars.CF_BOOTSTRAPPED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # Skipped until bootstrap is done (repository variable CF_BOOTSTRAPPED=true), and on
+    # any ref but main: a manual run on a branch would plan that branch's HCL.
+    if: vars.CF_BOOTSTRAPPED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: infra-plan
     permissions:
       contents: read
-      pull-requests: read  # the release reads the merged PRs and the owner's reviews
-      statuses: write      # a PR records its plan's fingerprint; the release reads them
     outputs:
-      approved: ${{ steps.approval.outputs.approved }}
-      fingerprint: ${{ steps.fingerprint.outputs.fingerprint }}
+      changes: ${{ steps.check.outputs.changes }}
+      plan_sha256: ${{ steps.keep.outputs.plan_sha256 }}
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -99,7 +86,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 0  # the release walks the commits it ships
           persist-credentials: false
       - uses: ./.github/actions/setup-tofu
         with:
@@ -116,92 +102,36 @@ jobs:
         working-directory: infra
         shell: bash  # explicit bash enables pipefail, so a failed plan fails the job instead of hiding behind tee
         run: tofu plan -input=false -lock-timeout=120s -out=plan.bin -no-color | tee plan.txt
+      - name: Does the plan change anything? (warn at the top on a destroy or replace)
+        id: check
+        working-directory: infra
+        shell: bash
+        run: |
+          # The logic and its tests are in infra/scripts (plan-check.sh, plan-check.test.sh).
+          # pipefail is on, so a failing `tofu show` fails the step too.
+          tofu show -json plan.bin | bash scripts/plan-check.sh >> "$GITHUB_OUTPUT"
       - name: Show plan in the job summary
         if: ${{ !cancelled() }}  # also show the errors when the plan failed
         working-directory: infra
+        env:
+          CHANGES: ${{ steps.check.outputs.changes }}
         run: |
           {
+            if [ "$CHANGES" = true ]; then
+              echo 'This plan changes something, so the apply waits for the owner (production-approval).'
+            elif [ "$CHANGES" = false ]; then
+              echo 'The plan changes nothing, so it applies without waiting.'
+            fi
             echo '### OpenTofu plan'
             echo '```'
             sed -n '1,400p' plan.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Plan gate (fail a PR that destroys or replaces, unless labelled)
+      - name: Note the plan file's hash, so the apply uses exactly this plan
+        id: keep
         working-directory: infra
-        shell: bash
-        env:
-          EVENT: ${{ github.event_name }}
-          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
-        run: |
-          # The logic and its tests are in infra/scripts (plan-gate.sh, plan-gate.test.sh).
-          # pipefail is on, so a failing `tofu show` fails the step too.
-          tofu show -json plan.bin | bash scripts/plan-gate.sh
-      - name: Fingerprint the plan
-        id: fingerprint
-        working-directory: infra
-        shell: bash
-        run: |
-          fp="$(tofu show -json plan.bin | bash scripts/plan-approval.sh fingerprint)"
-          echo "fingerprint=$fp" >> "$GITHUB_OUTPUT"
-          echo "Plan fingerprint: \`$fp\`" >> "$GITHUB_STEP_SUMMARY"
-      - name: Record the plan the owner will approve
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          FP: ${{ steps.fingerprint.outputs.fingerprint }}
-        run: |
-          # Approving this commit approves this plan. A plan that changes nothing needs none.
-          if [ "$FP" != empty ]; then
-            gh api "repos/$REPO/statuses/$HEAD_SHA" -f state=success \
-              -f context="$(bash infra/scripts/plan-approval.sh context)" \
-              -f description="$(bash infra/scripts/plan-approval.sh record "$FP")" > /dev/null
-          fi
-      - name: Was this exact plan approved on a PR in this release?
-        id: approval
-        if: github.event_name != 'pull_request'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          SINCE: ${{ inputs.since }}
-          FP: ${{ steps.fingerprint.outputs.fingerprint }}
-          OWNER_LOGIN: ${{ vars.RISK_APPROVER || github.repository_owner }}
-        run: |
-          set -euo pipefail
-          approved=false
-          # infra-apply has no reviewer (ADR-033), so its write token must be limited to
-          # main; otherwise a job on any branch could use it. Never skip the owner then.
-          branches="$(gh api "repos/$REPO/environments/infra-apply" --jq '.deployment_branch_policy != null' || echo false)"
-          if [ "$branches" != true ]; then
-            echo "::error::infra-apply is not limited to main (Settings, Environments, infra-apply, Deployment branches). The apply waits for the owner until it is."
-          elif [ "$FP" = empty ]; then
-            approved=true
-            echo "The plan changes nothing." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$EVENT" = push ] && [ -n "$SINCE" ]; then
-            # Release only: a manual run has no PR approval behind it.
-            for sha in $(git rev-list "$SINCE..HEAD"); do
-              for pr in $(gh api "repos/$REPO/commits/$sha/pulls" --jq '.[] | select(.merged_at != null and .base.ref == "main") | .number'); do
-                review="$(gh api "repos/$REPO/pulls/$pr/reviews?per_page=100" \
-                  | jq -c --arg o "$OWNER_LOGIN" '[.[] | select(.user.login == $o and (.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED"))] | last // empty | select(.state == "APPROVED") | {commit_id, submitted_at}')"
-                [ -n "$review" ] || continue
-                gh api "repos/$REPO/commits/$(jq -r .commit_id <<<"$review")/statuses?per_page=100" > "$RUNNER_TEMP/statuses.json"
-                if bash infra/scripts/plan-approval.sh match "$FP" 'github-actions[bot]' "$(jq -r .submitted_at <<<"$review")" < "$RUNNER_TEMP/statuses.json"; then
-                  approved=true
-                  echo "This is the plan the owner approved on #$pr. Applying without asking again." >> "$GITHUB_STEP_SUMMARY"
-                  break 2
-                fi
-              done
-            done
-          fi
-          if [ "$approved" != true ]; then
-            echo "This plan was not approved on a PR in this release, so the apply waits for the owner (production-approval)." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          echo "approved=$approved" >> "$GITHUB_OUTPUT"
+        run: echo "plan_sha256=$(sha256sum plan.bin | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Keep the (encrypted) plan for the apply job
-        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: plan
@@ -210,11 +140,10 @@ jobs:
           if-no-files-found: error
 
   owner-approval:
-    name: Owner approval (plan not approved on a PR)
+    name: Owner approval (the plan changes something)
     needs: plan
-    # Only a plan nobody approved: a manual run, several infra PRs landing together, or
-    # Cloudflare changed since the PR's plan. Read the plan in the plan job's summary.
-    if: vars.CF_BOOTSTRAPPED == 'true' && github.event_name != 'pull_request' && needs.plan.outputs.approved != 'true'
+    # Read the plan in the plan job's summary before approving.
+    if: vars.CF_BOOTSTRAPPED == 'true' && needs.plan.outputs.changes == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production-approval  # its required reviewer is the owner; it holds no secrets
@@ -238,16 +167,16 @@ jobs:
           echo "The owner approved this plan in production-approval." >> "$GITHUB_STEP_SUMMARY"
 
   apply:
-    name: Apply (the approved plan)
+    name: Apply (the plan shown)
     needs: [plan, owner-approval]
     if: >-
-      !cancelled() && vars.CF_BOOTSTRAPPED == 'true' && github.event_name != 'pull_request'
+      !cancelled() && vars.CF_BOOTSTRAPPED == 'true'
       && needs.plan.result == 'success'
-      && (needs.owner-approval.result == 'success' || (needs.owner-approval.result == 'skipped' && needs.plan.outputs.approved == 'true'))
+      && (needs.owner-approval.result == 'success' || (needs.owner-approval.result == 'skipped' && needs.plan.outputs.changes == 'false'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # The write token lives only here; this environment runs only from main. The approval
-    # is the owner's PR review of this exact plan, or the owner-approval job above.
+    # The write token lives only here; this environment runs only from main. A plan that
+    # changes something reaches this job only after the owner-approval job above.
     environment: infra-apply
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -289,17 +218,16 @@ jobs:
       - name: Init
         working-directory: infra
         run: tofu init -input=false
-      - name: Check the plan file is the one that was approved
+      - name: Check the plan file is the one that was shown
         working-directory: infra
-        shell: bash
         env:
-          FP: ${{ needs.plan.outputs.fingerprint }}
+          WANT: ${{ needs.plan.outputs.plan_sha256 }}
         run: |
-          got="$(tofu show -json plan.bin | bash scripts/plan-approval.sh fingerprint)"
-          if [ "$got" != "$FP" ]; then
-            echo "::error::The plan file is not the plan that was checked ($got, expected $FP). Nothing applied."
+          got="$(sha256sum plan.bin | cut -d' ' -f1)"
+          if [ -z "$WANT" ] || [ "$got" != "$WANT" ]; then
+            echo "::error::The plan file is not the plan that was shown ($got, expected $WANT). Nothing applied."
             exit 1
           fi
-      - name: Apply the approved plan (and only that plan)
+      - name: Apply the plan shown (and only that plan)
         working-directory: infra
         run: tofu apply -input=false -lock-timeout=120s plan.bin

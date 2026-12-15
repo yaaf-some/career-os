@@ -45,7 +45,7 @@ A merge to `main` runs Release (`release.yml`):
 
 - Deploy and Conformance run only when the merge carries runtime code (`apps/`, `packages/`, dependency files) or an infra apply. Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip them.
 - Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker, smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
-- `infra/` plans apply straight away when the plan is the one the owner approved on its PR, and wait in `infra-apply` otherwise (ADR-033).
+- `infra/` plans run on `main` only: a plan that changes something waits for the owner in `production-approval`, and one that changes nothing applies straight away (ADR-046).
 - A manual Release run came through no PR review, so it waits in `production-approval`.
 
 If Deploy refuses a release ("did not come from a merged pull request"), nothing shipped. Start Release by hand from Actions; it then waits in `production-approval`.

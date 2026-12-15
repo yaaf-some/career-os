@@ -25,7 +25,7 @@ Environments, each with its own `CLOUDFLARE_API_TOKEN` secret:
 | Environment | Token | Protection |
 |---|---|---|
 | `infra-plan` | `plan` | none (read-only) |
-| `infra-apply` | `apply` | Restrict to branch `main`. No required reviewer: the approval is your PR review of the plan, or `production-approval` (ADR-033). |
+| `infra-apply` | `apply` | Restrict to branch `main`. No required reviewer: a plan that changes something waits for you in `production-approval` first (ADR-046). |
 | `production` | `deploy` | Restrict to branch `main` |
 
 Also: protect `main` (require `CI Gate`, no force-push).
@@ -46,7 +46,7 @@ done
 # Environments
 gh api -X PUT "repos/$REPO/environments/infra-plan"
 gh api -X PUT "repos/$REPO/environments/production"
-gh api -X PUT "repos/$REPO/environments/infra-apply"  # no reviewer: the approval is your PR review of the plan (ADR-033)
+gh api -X PUT "repos/$REPO/environments/infra-apply"  # no reviewer: production-approval holds a plan that changes something (ADR-046)
 
 # Per-environment Cloudflare tokens (each prompts for its value)
 echo ">>> CLOUDFLARE_API_TOKEN for infra-plan (the plan token)"

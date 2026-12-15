@@ -2,9 +2,9 @@ name: Release
 
 # One workflow joins Infra and Deploy, so Deploy never races the apply.
 #  - A push to main whose change touches infra/ runs Infra first (plan, then the
-#    apply: straight away when the plan is the one the owner approved on its PR, after
-#    the owner's approval otherwise; ADR-033), and Deploy runs only after the apply
-#    succeeded.
+#    apply: after the owner approves the plan in production-approval when it changes
+#    something, straight away when it changes nothing; ADR-046), and Deploy runs only
+#    after the apply succeeded.
 #  - A push that does not touch infra/ skips Infra and goes straight to Deploy.
 #  - A push that touches neither runtime code (apps/, packages/, dependency files) nor
 #    infra/ (docs, .agents/, .claude/, .github/, widget/) skips Deploy and Conformance
@@ -103,10 +103,6 @@ jobs:
     uses: ./.github/workflows/infra.yml
     permissions:
       contents: read
-      pull-requests: read  # the merged PRs and the owner's reviews
-      statuses: write      # infra.yml's plan job declares it (PRs record their plan); a release only reads
-    with:
-      since: ${{ needs.changes.outputs.since }}
     secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
 
   deploy:

@@ -4,13 +4,13 @@
 OpenTofu configuration managing Cloudflare Access (owner passkey + service tokens), WAF rate limit, zone hardening/DNSSEC, and D1 database.
 
 ## Read Scope
-- `docs/runbooks/infra.md` (plan/apply flow, plan gate, drift recovery)
-- `docs/runbooks/secrets.md` & `docs/adr/ADR-033-pr-approval-covers-the-plan.md`
+- `docs/runbooks/infra.md` (plan/apply flow, plan check, drift recovery)
+- `docs/runbooks/secrets.md` & `docs/adr/ADR-046-no-secrets-for-branches.md`
 
 ## Invariants
 - **CI-only state & apply:** Never run `tofu apply` locally. State lives encrypted in R2 (`backend.tf` + client-side AES-GCM).
-- **No secrets in `.tf` or git:** Sensitive values enter only via CI `TF_VAR_*` / environment variables; plans must pass `scripts/plan-gate.sh` (destroys/replaces fail without `allow-destroy` label).
-- **Owner approval required:** Every file under `infra/` is a CODEOWNERS path; production applies run only after PR plan-fingerprint match or `production-approval` (`ADR-033`).
+- **No secrets in `.tf` or git:** Sensitive values enter only via CI `TF_VAR_*` / environment variables. `scripts/plan-check.sh` puts a warning at the top of the run summary when a plan destroys or replaces anything.
+- **Owner approval required:** Every file under `infra/` is a CODEOWNERS path. `infra.yml` plans on `main` only, and a plan that changes anything applies only after the owner approves it in `production-approval` (`ADR-046`).
 
 ## Write Scope
 - `.tf` modules, `scripts/*.sh`, and test suites `scripts/*.test.sh`.
