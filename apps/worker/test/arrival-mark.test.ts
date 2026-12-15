@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FREQUENT_CRON, requestScan, runDiscoveryTick } from '../src/discovery';
 import type { Provider } from '../src/discovery/adapters';
-import { runExtraction } from '../src/extract/run';
+import { runExtraction, sweepGatedTitles } from '../src/extract/run';
 import { intakeJob } from '../src/intake/intake';
 import {
   DEFAULT_SENIOR_TITLE_TERMS,
@@ -207,6 +207,74 @@ describe('discovered intake and the owner’s own adds', () => {
       { title: 'Principal Site Reliability Engineer', status: 'complete', model: 'prefilter:level_title' },
     ]);
     expect((d1.sqlite.prepare('SELECT count(*) AS n FROM jobs').get() as { n: number }).n).toBe(2);
+  });
+});
+
+describe('postings saved before titles were gated on arrival', () => {
+  // No `workTitleTerms`: the kind-of-work gate uses the technical title terms, as a copy does by default.
+  const DEFAULT_KIND = { ...CONFIG, workTitleTerms: undefined };
+
+  function save(
+    d1: FakeD1,
+    id: string,
+    title: string,
+    sourceType = 'ats_board',
+    createdAt = '2026-12-11T10:00:00.000Z',
+  ) {
+    d1.sqlite
+      .prepare(
+        `INSERT INTO jobs (id, canonical_key, url, company, title, source_type, triage_status, jd_text, created_at, updated_at)
+         VALUES (?, ?, ?, 'Example Co', ?, ?, 'pending_triage', 'Run Kubernetes for Example Cloud.', ?, ?)`,
+      )
+      .run(
+        id,
+        `careers.example.com/jobs/${id}`,
+        `https://careers.example.com/jobs/${id}`,
+        title,
+        sourceType,
+        createdAt,
+        createdAt,
+      );
+  }
+
+  async function seeded() {
+    const d1 = new FakeD1();
+    await seedConfig(d1, DEFAULT_KIND);
+    await seedFact(d1);
+    save(d1, 'ae', 'Account Executive, Enterprise');
+    save(d1, 'fw', 'Firmware Platform Engineer');
+    save(d1, 'sr', 'Senior Platform Engineer');
+    save(d1, 'pe', 'Platform Engineer');
+    save(d1, 'own', 'Account Executive, Strategic', 'manual');
+    save(d1, 'back', 'Business Analyst');
+    d1.sqlite.prepare("INSERT INTO fit_overrides (job_id, rule) VALUES ('back', 'kind')").run();
+    return d1;
+  }
+
+  it('are marked by the sweep, with no model step, and the owner’s adds and overrides are left alone', async () => {
+    const d1 = await seeded();
+    const config = parseProfileConfig(JSON.stringify(DEFAULT_KIND));
+    if (!config) throw new Error('the test config must parse');
+    expect(await sweepGatedTitles(d1.asD1(), config)).toBe(3);
+    expect(marks(d1)).toEqual([
+      { title: 'Account Executive, Enterprise', status: 'complete', model: 'prefilter:kind' },
+      { title: 'Firmware Platform Engineer', status: 'complete', model: 'prefilter:dealbreakers' },
+      { title: 'Senior Platform Engineer', status: 'complete', model: 'prefilter:level_title' },
+    ]);
+    // A second sweep finds nothing new: the passing title waits for the model as before.
+    expect(await sweepGatedTitles(d1.asD1(), config)).toBe(0);
+  });
+
+  it('are swept by the extraction run before it picks its batch', async () => {
+    const d1 = await seeded();
+    const ai = { run: vi.fn() };
+    const summary = await runExtraction({ DB: d1.asD1(), AI: ai } as never, { limit: 2 });
+    // Three by the sweep; the owner's own add is gated by the run's own batch, as before.
+    expect(summary.prefiltered).toBe(4);
+    const byTitle = Object.fromEntries(marks(d1).map((m) => [m.title, m.model]));
+    expect(byTitle['Account Executive, Enterprise']).toBe('prefilter:kind');
+    expect(byTitle['Senior Platform Engineer']).toBe('prefilter:level_title');
+    expect(byTitle['Firmware Platform Engineer']).toBe('prefilter:dealbreakers');
   });
 });
 

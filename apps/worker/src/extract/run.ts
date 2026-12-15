@@ -10,7 +10,7 @@
 import type { Env } from '../env';
 import { screenPosting } from '../guard/screen';
 import { newId, nowIso } from '../lib/http';
-import { titlePrefilter } from '../scoring/adapter';
+import { type ProfileConfig, titlePrefilter } from '../scoring/adapter';
 import { loadProfile } from '../scoring/run';
 import { accountMetric } from '../usage/freePlan';
 import {
@@ -30,7 +30,7 @@ import {
   verifyFacts,
 } from './facts';
 import { paddedTitleSql, technicalRankSql } from './order';
-import { PREFILTER_PREFIX } from './prefilter';
+import { arrivalMark, PREFILTER_PREFIX } from './prefilter';
 import { type IndexedText, indexText, verifyQuote } from './quotes';
 import {
   buildPrompt,
@@ -65,6 +65,12 @@ export const MAX_JOBS_PER_RUN = 20;
  * read only once no technical posting is waiting. Built once; `t` is the padded title in the query.
  */
 export const QUEUE_ORDER_SQL = `${technicalRankSql('t')} DESC, created_at DESC, id DESC`;
+
+/**
+ * Unread postings the title sweep checks in one run (`sweepGatedTitles`). Code only: one read and
+ * one batch of marks, no model call and no budget.
+ */
+export const GATE_SWEEP_PER_RUN = 50;
 
 /** One retry on malformed or truncated output, then fail (docs/trust.md section 3). */
 export const MAX_ATTEMPTS = 2;
@@ -103,7 +109,10 @@ export interface ExtractionSummary {
   failed: number;
   /** Postings with a high-severity guard flag: signals only, no model step (docs/trust.md section 2). */
   guarded: number;
-  /** Postings whose title already fails a gate (seniority, excluded fields): no model step. */
+  /**
+   * Postings whose title already fails a gate (seniority, excluded fields): no model step. Counts
+   * both the run's own batch and the title sweep (`sweepGatedTitles`).
+   */
   prefiltered: number;
   stoppedFor: StopReason | null;
 }
@@ -198,6 +207,9 @@ export async function runExtraction(
   if (kill?.kill_switch === 1) state.stopped = 'kill_switch';
   if (state.stopped === null) state.stopped = await backoffReason(db, Date.now());
 
+  // Before the batch is picked, so a posting the sweep marks is not picked as well.
+  const swept = profile && only.length === 0 ? await sweepGatedTitles(db, profile.config) : 0;
+
   // Technical titles first, newest first within each group (QUEUE_ORDER_SQL, issue #438).
   const { results } = await db
     .prepare(
@@ -229,7 +241,7 @@ export async function runExtraction(
     droppedUnsupported: 0,
     failed: 0,
     guarded: 0,
-    prefiltered: 0,
+    prefiltered: swept,
     stoppedFor: null,
   };
 
@@ -265,6 +277,44 @@ export async function runExtraction(
   summary.aiCalls = state.aiCalls;
   summary.stoppedFor = state.stopped;
   return summary;
+}
+
+/**
+ * Marks unread postings whose title the owner's gates drop, as `arrivalMark` does when a posting
+ * is saved, and returns how many it marked. Postings saved before titles were gated on arrival
+ * (2026-12-15) have no mark, and the run's own batch (two a tick, technical titles first) reaches
+ * the other titles last: on 2026-12-15, 908 of the 1,033 unread postings were titles the gates
+ * drop, waiting days behind the technical ones while counting as unread on Today and the board.
+ * The sweep reads the other end of the queue (other titles first, oldest first) and writes no
+ * signals and no requirements, like the arrival mark. It skips the owner's own adds (never hidden
+ * on arrival) and any job where the owner said the filter was wrong. A title that passes stays
+ * unread for the model; once every unread title passes, each run reads them again and marks none.
+ */
+export async function sweepGatedTitles(
+  db: D1Database,
+  config: ProfileConfig,
+  limit = GATE_SWEEP_PER_RUN,
+): Promise<number> {
+  const { results } = await db
+    .prepare(
+      `WITH c AS (
+         SELECT j.id, j.title, j.created_at, ${paddedTitleSql('j.title')} AS t
+         FROM jobs j
+         LEFT JOIN extraction_runs r ON r.job_id = j.id AND r.engine_version = ?
+         LEFT JOIN fit_overrides o ON o.job_id = j.id
+         WHERE r.job_id IS NULL AND o.job_id IS NULL AND j.source_type <> 'manual'
+           AND j.jd_text IS NOT NULL AND trim(j.jd_text) <> '' AND j.removed_reason IS NULL
+       )
+       SELECT id, title FROM c
+       ORDER BY ${technicalRankSql('t')}, created_at, id
+       LIMIT ?`,
+    )
+    .bind(EXTRACT_ENGINE_VERSION, limit)
+    .all<{ id: string; title: string }>();
+  const now = nowIso();
+  const marks = results.flatMap((job) => arrivalMark(db, job, config, now));
+  if (marks.length > 0) await db.batch(marks);
+  return marks.length;
 }
 
 /**
