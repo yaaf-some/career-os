@@ -23,8 +23,12 @@ async function settle(page: Page) {
   return false;
 }
 
-/** A picture of the stage, for telling a moving scene from a still one. */
-const shot = (page: Page) => page.locator('.wl-stage').screenshot({ animations: 'allow' });
+/**
+ * A picture of the stage, for telling a moving scene from a still one. `caret: 'initial'` because
+ * Playwright otherwise injects a stylesheet to hide the caret, which the app's CSP (no inline style)
+ * refuses in WebKit, and the refusal is a console error.
+ */
+const shot = (page: Page) => page.locator('.wl-stage').screenshot({ animations: 'allow', caret: 'initial' });
 
 test.describe('The Boat', () => {
   test('opens on the Boat, fills the screen and passes axe', async ({ page }) => {
