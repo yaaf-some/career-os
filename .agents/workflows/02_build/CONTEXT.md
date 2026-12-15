@@ -4,7 +4,7 @@
 Implement scoped, clean changes on a dedicated feature/platform branch with matching tests and docs.
 
 ## Read Scope
-- Domain `CONTEXT.md` for every touched directory (`apps/web/`, `apps/worker/`, `apps/sts/`, `infra/`, `.github/`)
+- Domain `CONTEXT.md` for every touched directory (`apps/web/`, `apps/worker/`, `infra/`, `.github/`)
 - `.github/pull_request_template.md`
 
 ## Process

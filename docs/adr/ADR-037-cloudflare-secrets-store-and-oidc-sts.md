@@ -1,6 +1,6 @@
 # ADR-037: Secretless Cloudflare Runtime (Secrets Store) & Ephemeral OIDC STS CI Auth
 
-- **Status:** accepted, 2026-12-11 (Wave 1 specification; implemented in Wave 5).
+- **Status:** superseded 2026-12-15 by ADR-046 (never built). Accepted 2026-12-11 as the Wave 5 specification.
 - **Amends:** `docs/runbooks/secrets.md`, `apps/worker/src/env.ts`, `.github/workflows/{infra,deploy,drift,conformance,credentials}.yml`.
 
 ## Context

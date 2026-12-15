@@ -8,7 +8,6 @@
 # How code and infra reach production
 /.github/ @yaaf-some
 /infra/ @yaaf-some
-/apps/sts/ @yaaf-some
 
 # Worker trust boundaries, schema, and bindings
 /apps/worker/src/access.ts @yaaf-some
