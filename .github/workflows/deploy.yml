@@ -18,13 +18,15 @@ on:
         type: string
         required: false
         default: ""
-    # No secret is declared: every one is an environment secret (production; ADR-046), and a
-    # declared secret takes the caller's value, empty once the repository secret is gone,
-    # which shadows the environment's own. The job-feed keys and CF_ANALYTICS_TOKEN are not
-    # GitHub's at all: they are Worker secrets set once in Cloudflare (ADR-046).
+      deploy_sts:
+        type: boolean
+        required: false
+        default: false
+    # No secret is declared: Deploy authenticates via GitHub OIDC to career-os-sts (ADR-047).
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: deploy-production
@@ -116,18 +118,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cf-sts
+        with:
+          sts-url: ${{ vars.STS_URL }}
+          role: deploy
+          r2-mode: none
       - uses: ./.github/actions/setup-workspace
       - name: Test before shipping
         run: |
           pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test
           pnpm --filter @career-os/worker typecheck && pnpm --filter @career-os/worker test
+          pnpm --filter @career-os/sts typecheck && pnpm --filter @career-os/sts test
       - name: Resolve D1 id (created by the infra workflow, found by name)
         run: |
           set -euo pipefail
@@ -193,12 +201,6 @@ jobs:
         working-directory: apps/web
         shell: bash
         env:
-          ALLOWED_EMAIL: ${{ secrets.ALLOWED_EMAIL }}
-          # {"<client id>": "widget" | "operator", ...}; empty means no service token is let in.
-          SERVICE_CLIENTS: ${{ secrets.ACCESS_SERVICE_CLIENTS || '{}' }}
-          # The health check's token (environment production). Its client id joins the map
-          # as "health", which reads /healthz only; unset adds nothing.
-          HEALTH_ID: ${{ secrets.HEALTH_CHECK_CLIENT_ID }}
           CF_SEND_TELEMETRY: "false"
           GIT_SHA: ${{ github.sha }}
         run: |
@@ -209,6 +211,9 @@ jobs:
           [ -n "$team" ] && [ "$team" != "null" ] || { echo "Access team domain not found"; exit 1; }
           [ -n "$aud" ] && [ "$aud" != "null" ] || { echo "Access app career-os not found: run the Infra workflow first"; exit 1; }
           echo "::add-mask::$aud"
+          SERVICE_CLIENTS="$(curl -fsS -H "$auth" "$api/access/service_tokens?per_page=1000" | bash ../../.github/scripts/service-clients.sh)"
+          for id in $(jq -r 'keys[]' <<<"$SERVICE_CLIENTS"); do echo "::add-mask::$id"; done
+          HEALTH_ID="${HEALTH_CHECK_CLIENT_ID:-}"
           # The release check's Access app (ADR-035), in front of the "release" alias. Absent
           # until the Infra workflow has made it; the check before promotion then warns.
           release_app="$(curl -fsS -H "$auth" "$api/access/apps" | jq -c '[.result[] | select(.name == "career-os-release")] | first // {}' || echo '{}')"
@@ -224,7 +229,7 @@ jobs:
           umask 077
           secrets_file="${RUNNER_TEMP}/worker-secrets.json"
           echo "$SERVICE_CLIENTS" | jq -e 'type == "object" and all(.[]; . == "widget" or . == "operator")' >/dev/null \
-            || { echo "ACCESS_SERVICE_CLIENTS must map client ids to widget or operator"; exit 1; }
+            || { echo "SERVICE_CLIENTS must map client ids to widget or operator"; exit 1; }
           if [ -n "$HEALTH_ID" ]; then
             SERVICE_CLIENTS="$(jq -c --arg id "$HEALTH_ID" '. + {($id): "health"}' <<<"$SERVICE_CLIENTS")"
           fi
@@ -303,13 +308,10 @@ jobs:
         # Deploy's health token through there, and the Worker lets that token read /healthz
         # only. It must answer 200 with this commit, or nothing is promoted. A refusal before
         # the Worker (Access, a Cloudflare check) says nothing about the new code: warn, go on.
-        env:
-          HEALTH_ID: ${{ secrets.HEALTH_CHECK_CLIENT_ID }}
-          HEALTH_SECRET: ${{ secrets.HEALTH_CHECK_CLIENT_SECRET }}
         run: |
           # Pasted values often carry a stray space or newline, which Access cannot match.
-          HEALTH_ID="$(printf '%s' "$HEALTH_ID" | tr -d '[:space:]')"
-          HEALTH_SECRET="$(printf '%s' "$HEALTH_SECRET" | tr -d '[:space:]')"
+          HEALTH_ID="$(printf '%s' "${HEALTH_CHECK_CLIENT_ID:-}" | tr -d '[:space:]')"
+          HEALTH_SECRET="$(printf '%s' "${HEALTH_CHECK_CLIENT_SECRET:-}" | tr -d '[:space:]')"
           skip() {
             echo "::warning::$1 The new version was not checked before promotion (docs/runbooks/deploy.md)."
             echo "Release check skipped: $1" >> "$GITHUB_STEP_SUMMARY"
@@ -318,7 +320,7 @@ jobs:
           [ "${FORCED_LIVE:-no}" = no ] || skip "The Worker was last changed in the dashboard, so this release went live with \`cf deploy --force\` and has no release address."
           [ "$RELEASE_APP" = yes ] || skip "The release check's Access app is not there yet (the Infra workflow makes it)."
           [ -n "$RELEASE_URL" ] || skip "${RELEASE_NOTE:-No release address.}"
-          [ -n "$HEALTH_ID" ] && [ -n "$HEALTH_SECRET" ] || skip "HEALTH_CHECK_CLIENT_ID/SECRET are not set in environment production."
+          [ -n "$HEALTH_ID" ] && [ -n "$HEALTH_SECRET" ] || skip "HEALTH_CHECK_CLIENT_ID/SECRET are not configured on career-os-sts."
           url="${RELEASE_URL}/healthz"
           # A plain name for the client, as Cloudflare asks of automation (Browser Integrity Check).
           ua="career-os-deploy (GitHub Actions; ${GITHUB_REPOSITORY})"
@@ -415,6 +417,33 @@ jobs:
         env:
           CF_SEND_TELEMETRY: "false"
         run: pnpm exec cf workers triggers deploy --prebuilt
+      - name: Deploy the OIDC broker Worker (career-os-sts) when apps/sts changed
+        if: inputs.deploy_sts == true || github.event_name == 'workflow_dispatch'
+        working-directory: apps/sts
+        env:
+          CF_SEND_TELEMETRY: "false"
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}"
+          auth="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+          secret_names() { jq -r '[(.result // .) | (.resources.bindings // .bindings // [])[] | select(.type == "secret_text") | .name] | sort | .[]'; }
+          before="$(pnpm exec cf workers versions get latest --worker career-os-sts 2>/dev/null | secret_names || true)"
+          pnpm build
+          last_from="$(curl -fsS -H "$auth" "$api/workers/services/career-os-sts" | jq -r '.result.default_environment.script.last_deployed_from // empty' || true)"
+          if [ "$last_from" = dash ] || [ "$last_from" = api ]; then
+            pnpm exec cf deploy --prebuilt --force --tag "${GITHUB_SHA:0:12}" --message "sts ${GITHUB_SHA:0:12}"
+          else
+            pnpm exec cf deploy --prebuilt --tag "${GITHUB_SHA:0:12}" --message "sts ${GITHUB_SHA:0:12}"
+          fi
+          latest="$(pnpm exec cf workers versions get latest --worker career-os-sts)"
+          after="$(secret_names <<<"$latest")"
+          lost="$(comm -23 <(printf '%s\n' "$before" | sed '/^$/d') <(printf '%s\n' "$after" | sed '/^$/d'))"
+          if [ -n "$lost" ]; then
+            echo "::error::career-os-sts lost Worker secrets: $(echo "$lost" | paste -sd, -)."
+            exit 1
+          fi
+          pnpm exec cf workers triggers deploy --prebuilt
+          echo "Deployed career-os-sts (${GITHUB_SHA:0:12})." >> "$GITHUB_STEP_SUMMARY"
       - name: Roll back the Worker if the smoke test failed
         # Only after the new version was promoted and its smoke test failed; a failure
         # before promotion changed nothing, and rolling back then would go one version too far.
@@ -442,3 +471,9 @@ jobs:
             fi
           fi
           echo "The D1 restore point from before this deploy is in the Restore point section of the job summary. Migrations are NOT undone by a Worker rollback."
+      - name: Revoke ephemeral Cloudflare token
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/cf-sts-revoke
+        with:
+          sts-url: ${{ vars.STS_URL }}

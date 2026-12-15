@@ -3,9 +3,9 @@ name: Conformance
 # Read-only check of the LIVE state against what the project promises: TLS 1.2
 # floor, HSTS, DNSSEC active, one allow policy with one identity and a second
 # factor, the rate-limit rule, and an unauthenticated request refused.
-# Runs after every release, daily, and on demand. Uses the read-only token
-# (environment infra-plan). A failure here means the live system is not what the
-# code says; see docs/runbooks/infra.md.
+# Runs after every release, daily, and on demand. Uses an ephemeral read-only
+# token from career-os-sts (environment infra-plan). A failure here means the
+# live system is not what the code says; see docs/runbooks/infra.md.
 
 on:
   workflow_call:
@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: conformance
@@ -27,14 +28,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: infra-plan
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-      CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cf-sts # zizmor: ignore[self-repository] -- actionlint and called-permissions.test.sh require ./
+        with:
+          sts-url: ${{ vars.STS_URL }}
+          role: infra-plan
+          r2-mode: none
       - name: Read live state
         shell: bash
         run: bash infra/scripts/conformance-fetch.sh > "$RUNNER_TEMP/live.json"
@@ -55,3 +60,9 @@ jobs:
             cat "$RUNNER_TEMP/result.txt" 2> /dev/null || echo "no result: the live state could not be read"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Revoke ephemeral Cloudflare token
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/cf-sts-revoke # zizmor: ignore[self-repository] -- actionlint and called-permissions.test.sh require ./
+        with:
+          sts-url: ${{ vars.STS_URL }}
