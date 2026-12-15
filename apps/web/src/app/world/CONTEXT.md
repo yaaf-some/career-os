@@ -1,13 +1,24 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
 ## Job
-Lazy-loaded `/` living-sea interface connecting nine navigable places (Sky, Port, Shore, Surface, Out at sea, Horizon, Shallows, Deep, Seabed) directly to live API state.
+Lazy-loaded `/`. Since W2 (`docs/design/redesign-plan.md`, ADR-044) it is one place, the Boat, painted art drawn live with three.js (`Stage.tsx`, `stage/`). The old SVG world of nine places below is no longer routed; W3 to W6 replace it place by place and delete what they replace.
 
 ## Read Scope
-- `docs/design/waterline-spec.md` (place behaviors, coordinates, clock palettes, voice)
-- `docs/ui-contract.md` (full-bleed phone viewport, GPU motion, touch & a11y rules)
+- `docs/design/redesign-plan.md`, `docs/design/art-style.md`, `docs/adr/ADR-044-three-js-renderer.md` (the Boat and what comes next)
+- `docs/design/waterline-spec.md` (old place behaviors, voice), `docs/ui-contract.md` (full-bleed phone viewport, touch & a11y rules)
 
-## Invariants
+## The Boat (W2)
+- **Two chunks, poster first:** `router.tsx` lazy-loads `Stage.tsx` (small); `Stage.tsx` shows the approved night frame (`art/boat-night-poster.webp`) at once and then `import()`s `stage/boatScene.ts`, the only file that imports `three` (`stage.test.ts` holds it to that). The scene chunk's budget is `scripts/budget.mjs`'s 420 KB gzip per lazy chunk. three.js is pinned exactly in `package.json` (ADR-044); upgrade it in a PR of its own.
+- **One crop for poster and scene:** `stage/frame.ts` is pure maths: `view` picks the part of the 1920×1440 frame the screen shows (full height on a phone, full width on a wide screen, pulled in by `ZOOM` and kept `SWAY` inside the art), `posterBox` places the poster so it lines up with the first live frame. Change the frame there, never in the scene alone.
+- **Layers, not a new picture:** the five W1 night layers are cropped to what they hold (`art/boat-night-*.webp`) and drawn sky, sea, far, below, boat (the sea goes under the far layer so the rocks stand in the water). What moves is drawn live in TSL: sway, the boat's bob and roll, sea shimmer, the drifting mist band, the lighthouse lamp, the lantern and its reflection, the rolling surface and light shafts below. No bloom, gloss or blur (`docs/design/art-style.md`).
+- **Renderer:** `WebGPURenderer` with three's own WebGL 2 fallback; `?renderer=webgl` forces WebGL 2 and `?stats` shows renderer, frame rate and how long the page has run, for the on-phone test. `main.wl` carries `data-shown` (`poster`/`live`), `data-backend` and `data-motion`. A lost GPU shows the poster and starts again once; a scene that cannot start leaves the poster and only warns.
+- **Reduce Motion draws one still frame** (t = 0), redrawn on resize. The crossfade between places comes with W3.
+- **Kept from the old world:** the hidden `<nav aria-label="Places">` (one button for now, `aria-current="location"`), a hidden `h1`, the theme colour (the sky's `#253851`), and the share target: a job shared to the app still opens `AddJobSheet` over the Boat.
+
+## Old SVG world (unrouted since W2)
+The files below stay in the tree, with their unit tests, so a failed iPhone test can revert W2 cleanly and W3 to W6 can reuse what they need; each of those tickets deletes what it replaces. Their e2e tests were replaced by `e2e/app.spec.ts`'s Boat tests in W2.
+
+## Invariants (old world)
 - **Full-bleed mobile viewport:** `computeViewport` maps `.w-stage` to 100% of screen width/height edge-to-edge (no letterboxing), scales SVGs cleanly with expanded `svgBox` bleed, lays out HTML cards in a crisp 1:1 `<= 440px` column within safe-area insets, and syncs `<meta name="theme-color">`.
 - **60/120fps WebKit GPU path:** Zero `<feGaussianBlur>` filters, zero CSS `filter: blur()`, and zero oversized `1950px` layers (`world-perf.test.ts`); `visiblePlaces` marks offscreen panels `data-idle` to pause animations; diver lamp updates use GPU `transform` only.
 - **Nothing re-renders mid-glide:** `World.tsx` owns `data-idle` through the DOM (`paintIdle`), never a React prop: a glide wakes every panel it can pass before its first frame, and far panels rest again only once it lands. `here` (place name, `inert`, theme colour) commits only when the camera has landed (no target, no finger down); the minute clock and other deferred work wait for that too (`whenStill`). The e2e "glides with no panel or place-name change until it lands" guards this for a key and a swipe.

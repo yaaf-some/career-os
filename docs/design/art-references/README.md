@@ -15,5 +15,9 @@ Nano Banana 3 and carry its invisible SynthID mark.
 | `study-2-d-day-faint-shape.jpg` | Study 2: day frame asking for a fainter shape | Not chosen; creature still too obvious |
 | `study-2-e-layer-test.jpg` | Study 2: the night frame split into 5 layers, on a checkerboard, and stacked back (bottom right) | Test result, see `../art-style.md` |
 
+The game assets live with the code: W2 cropped the five study 2 night layers (sources in the owner's
+Drive) and the night frame as a poster into `apps/web/src/app/world/art/boat-night-*.webp`. They are
+drawn sky, sea, far, below, boat; the lantern's reflection, lost in the split, is drawn live.
+
 Add each new study here with its prompt (in `../art-style.md`) and the verdict on it, rejects included:
 knowing what was turned down, and why, is part of the guide.

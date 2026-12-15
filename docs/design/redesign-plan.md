@@ -59,7 +59,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 | W4f | Art study for Open water (#502) | W1 | `ready-for-human` | As W1, for the frame W4 waits on |
 | W5f | Art study for the Harbour (#503) | W1 | `ready-for-human` | As W1, for the frame W5 waits on |
 | W6f | Art study for Below and the Seabed (#504) | W1 | `ready-for-human` | As W1, for the frame W6 waits on |
-| W2 | three.js test: the moving boat scene, live | W1 | `ready-for-agent` | First change of the switch. Poster while loading; first-load JS ≤ 160 KB gzip and renderer chunk ≤ 420 KB, or say why; WebGL 2 fallback on the phone; no reload over a few minutes |
+| W2 | three.js test: the moving boat scene, live | W1 | built 2026-12-15, iPhone test pending | First change of the switch. Poster while loading; first-load JS ≤ 160 KB gzip and renderer chunk ≤ 420 KB, or say why; WebGL 2 fallback on the phone; no reload over a few minutes |
 | W3 | Boat: fishing, catch, logbook, one job page | W2 | `ready-for-agent` | The posting, stage, CV, letter, interview prep and remove move into the job's logbook page; 3–4 warm lamp colours, amber default; book serif on paper; the chart stays aboard; builds the Reduce Motion crossfade (never built) |
 | W4 | Open water | W3, W4f | `needs-info` | Sent jobs, follow-ups, the 28-day "keep waiting or let go" |
 | W5 | Harbour: Lighthouse, Boathouse, Harbour office | W4, W5f | `needs-info` | Lit windows: unread postings, a board never scanned, low allowance; missing template; unopened reply. The daily key check (ADR-046) moves from the Ice house to the Lighthouse, ahead of the allowance |
