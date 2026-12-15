@@ -5,4 +5,5 @@ rules:
   self-repository:
     ignore:
       - ci.yml
+      - deploy.yml
       - release.yml
