@@ -7,7 +7,7 @@ What the system believes, what it treats as untrusted, and what a compromise of 
 | Layer | Control | Failure mode |
 |---|---|---|
 | Edge | WAF rate limit on the app hostname | Bursts blocked for 10 s |
-| Identity | Cloudflare Access, one allow policy, one email | Everyone else is denied before the Worker runs |
+| Identity | Cloudflare Access, one allow policy (Owner's addresses, up to two, ADR-045) | Everyone else is denied before the Worker runs |
 | Worker | Re-verifies the `Cf-Access-Jwt-Assertion` JWT: RS256 signature against the team JWKS, issuer, audience (AUD), expiry, and the allowed email (`worker/src/access.ts`) | 401 invalid/missing, 403 wrong identity |
 | Config | Missing team domain, AUD or email → **503** | Fails closed, never open |
 | Surface | Custom domain only: `workers.dev` is off. Version URLs are on so Deploy can check a new version before release (ADR-035); the `release` alias sits behind an Access app that admits Deploy's health token only, and the Worker refuses any request without a valid Access assertion on every hostname | No unprotected second hostname |

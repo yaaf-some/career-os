@@ -12,7 +12,7 @@ export interface Env {
    * (secret; optional, ADR-035). It admits Deploy's health token only.
    */
   ACCESS_AUD_RELEASE?: string;
-  /** The one email address allowed in (secret). */
+  /** Owner email allowed in, as one address or a JSON array of up to two (secret, ADR-045). */
   ALLOWED_EMAIL: string;
   /** The commit this Worker was built from, set by the Deploy workflow (a binding in cloudflare.config.ts, read at `cf build`). */
   GIT_SHA?: string;

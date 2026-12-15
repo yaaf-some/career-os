@@ -6,7 +6,7 @@ Every GitHub secret lives in a `main`-only environment (`production` for deploy,
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` (`career-os-deploy`) | Deploys `career-os`, migrates D1, reads Access apps/service tokens | GitHub env `production`, `main` only | yearly; set an expiry |
 | `CF_ACCOUNT_ID` | Cloudflare account identifier | GitHub env `production`, `main` only | never |
-| `ALLOWED_EMAIL` | The owner identity (uploaded by Deploy to `career-os`) | GitHub env `production`, `main` only | on identity change |
+| `ALLOWED_EMAIL` | The owner's sign-in address(es): either one email or a JSON array of up to two (`["a@example.com","b@example.com"]`, ADR-045), uploaded by Deploy to `career-os` | GitHub env `production`, `main` only | on identity change |
 | `HEALTH_CHECK_CLIENT_ID` / `HEALTH_CHECK_CLIENT_SECRET` | `career-os-deploy-token` for Deploy's pre-promotion `/healthz` check | GitHub env `production`, `main` only | yearly |
 | `AGENT_APP_PR_KEY` | `career-os-agent` GitHub App: opens PRs in this repository (ADR-030) | GitHub env `agent-pr`, `main` only (+ password manager) | yearly; recorded in `.github/credentials.json` |
 | `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` (optional) | Adzuna job feed | Worker secret on `career-os` only (set by you in Cloudflare) | when Adzuna asks |
