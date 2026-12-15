@@ -41,4 +41,4 @@ The five default labels, alongside `agent-brief` and `waterline`. See `docs/agen
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` (created when needed) and `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: `docs/glossary.md` and `docs/adr/`. See `docs/agents/domain.md`.
