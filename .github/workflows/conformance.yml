@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/cf-sts
+      - uses: ./.github/actions/cf-sts # zizmor: ignore[self-repository] -- actionlint and called-permissions.test.sh require ./
         with:
           sts-url: ${{ vars.STS_URL }}
           role: infra-plan
@@ -63,6 +63,6 @@ jobs:
       - name: Revoke ephemeral Cloudflare token
         if: always()
         continue-on-error: true
-        uses: ./.github/actions/cf-sts-revoke
+        uses: ./.github/actions/cf-sts-revoke # zizmor: ignore[self-repository] -- actionlint and called-permissions.test.sh require ./
         with:
           sts-url: ${{ vars.STS_URL }}
