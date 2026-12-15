@@ -9,8 +9,8 @@
 
 Every same-repository pull request runs its own copy of the workflows, and GitHub gives that run the
 repository's secrets. Today those are the state bucket keys (`R2_ACCESS_KEY_ID`,
-`R2_SECRET_ACCESS_KEY`), `TOFU_STATE_PASSPHRASE`, `ALLOWED_EMAIL`, the feed keys, the analytics token
-and `REVIEWER_ANTHROPIC_API_KEY`. The environment `infra-plan` (the read-only Cloudflare token) is not
+`R2_SECRET_ACCESS_KEY`), `TOFU_STATE_PASSPHRASE`, `ALLOWED_EMAIL`, the feed keys and the analytics
+token. The environment `infra-plan` (the read-only Cloudflare token) is not
 limited to `main` either. So a branch that edits any workflow, `ci.yml` as much as `infra.yml`, can
 read them, and a PR's `tofu plan` runs the PR's own HCL with them in reach. Cloud agent sessions and
 the agent App can push branches, so this is the path a hijacked session or a poisoned dependency would
@@ -37,9 +37,8 @@ purchase. Audit Logs v2 keep 18 months of account changes, readable by API, with
    a warning at the top of the plan summary, since a human approval now precedes every apply.
 3. **CI secrets live in GitHub environments limited to `main`.** The R2 state keys and the passphrase
    move from repository secrets into `infra-plan` and `infra-apply`; `ALLOWED_EMAIL`, `CF_ACCOUNT_ID`,
-   `CF_ZONE_ID` and `ACCESS_SERVICE_*` move into the environments that use them; the reviewer's model
-   key moves into a `reviewer` environment. `infra-plan` and every other environment that holds a
-   secret admits `main` only. Drift, Conformance and the reviewer already run from `main`. No token
+   `CF_ZONE_ID` and `ACCESS_SERVICE_*` move into the environments that use them. `infra-plan` and every other environment that holds a
+   secret admits `main` only. Drift and Conformance already run from `main`. No token
    service is built and `apps/sts` is dropped from CODEOWNERS. A CI check fails any job that reads a
    secret (other than `GITHUB_TOKEN`) without one of these environments, and the weekly ruleset
    conformance check fails when an environment holding secrets admits a branch other than `main`.
@@ -55,8 +54,8 @@ purchase. Audit Logs v2 keep 18 months of account changes, readable by API, with
 6. **The credentials check runs in Career-OS, daily.** The Worker's daily Cron (06:00 UTC) and the first
    scheduled run after each release read every key's expiry from Cloudflare (account API tokens and
    Access service tokens) and compare it with `.github/credentials.json`, bundled into the Worker at
-   build (names and dates only). Keys Cloudflare cannot report (the R2 keys, GitHub App keys, the
-   reviewer's model key) are checked by their recorded date. Anything expiring within 14 days, past
+   build (names and dates only). Keys Cloudflare cannot report (the R2 keys and the GitHub App
+   keys) are checked by their recorded date. Anything expiring within 14 days, past
    its limit, without an expiry, missing or disagreeing with the inventory shows as one line on Today
    and on the widget until fixed. The weekly `credentials.yml` workflow and its issue are removed.
 7. **The same run watches the audit log.** It reads the last day of Cloudflare's account audit log and
@@ -75,7 +74,7 @@ purchase. Audit Logs v2 keep 18 months of account changes, readable by API, with
 - (−) The owner sees an infra plan after merge, not on the PR, and approves it in the release run. A
   bad plan is fixed by a revert PR. Approvals stay at one per infra change.
 - (−) The CI keys are still long-lived secrets, now one year at most and reachable only from `main`.
-- (−) Owner steps, once: lock `infra-plan` (and `reviewer`, `rulesets-apply`) to `main`; move the
+- (−) Owner steps, once: lock `infra-plan` (and `rulesets-apply`) to `main`; move the
   repository secrets into environments; set the feed and analytics keys on the Worker; give the app's
   read token its new permissions; recreate the apply and deploy tokens and the R2 keys with a one-year
   expiry as account-owned tokens; delete the old repository secrets.
