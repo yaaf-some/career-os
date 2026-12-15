@@ -1,9 +1,9 @@
 name: Drift
 
-# Daily `tofu plan -detailed-exitcode` with the READ-ONLY token. Exit 0: the live
-# system matches the code. Exit 2: it does not, so open (or update) one issue that
-# lists resource addresses and actions only (this repository is public; values are
-# never written). Exit 1: the plan itself failed, which fails this run.
+# Daily `tofu plan -detailed-exitcode` with an ephemeral READ-ONLY token from career-os-sts.
+# Exit 0: the live system matches the code. Exit 2: it does not, so open (or update) one
+# issue that lists resource addresses and actions only (this repository is public; values
+# are never written). Exit 1: the plan itself failed, which fails this run.
 # Nothing is applied here. Fix drift through a PR and the Infra workflow.
 
 on:
@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 concurrency:
   group: drift
@@ -33,34 +34,16 @@ jobs:
     permissions:
       contents: read
       issues: write
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-      AWS_ENDPOINT_URL_S3: https://${{ secrets.CF_ACCOUNT_ID }}.r2.cloudflarestorage.com
-      TF_VAR_account_id: ${{ secrets.CF_ACCOUNT_ID }}
-      TF_VAR_zone_id: ${{ secrets.CF_ZONE_ID }}
-      TF_VAR_allowed_email: ${{ secrets.ALLOWED_EMAIL }}
-      TF_VAR_service_token_ids: ${{ secrets.ACCESS_SERVICE_TOKEN_IDS || '[]' }}
-      TF_ENCRYPTION: |
-        key_provider "pbkdf2" "main" {
-          passphrase = "${{ secrets.TOFU_STATE_PASSPHRASE }}"
-        }
-        method "aes_gcm" "main" {
-          keys = key_provider.pbkdf2.main
-        }
-        state {
-          method   = method.aes_gcm.main
-          enforced = true
-        }
-        plan {
-          method   = method.aes_gcm.main
-          enforced = true
-        }
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/cf-sts
+        with:
+          sts-url: ${{ vars.STS_URL }}
+          role: infra-plan
+          r2-mode: read-only
       - uses: ./.github/actions/setup-tofu
         with:
           version: ${{ env.TOFU_VERSION }}
@@ -122,3 +105,9 @@ jobs:
             gh api -X POST "repos/$REPO/issues" -f title="Infrastructure drift detected" -f 'labels[]=drift' -F body=@body.md --jq '.number' | sed 's/^/Opened drift issue #/'
           fi
           echo "::warning::Drift detected. See the issue."
+      - name: Revoke ephemeral Cloudflare token
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/cf-sts-revoke
+        with:
+          sts-url: ${{ vars.STS_URL }}

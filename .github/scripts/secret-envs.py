@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""No secret within a branch's reach (ADR-046).
+"""No Cloudflare secret in GitHub; every secret-holding or privileged environment is main-only (ADR-046, ADR-047).
 
-Every secret but GITHUB_TOKEN lives in a GitHub environment that admits `main` only, so a
-workflow run from any other branch can read none of them.
+With the OIDC broker (apps/sts), GitHub holds only AGENT_APP_PR_KEY in `agent-pr`.
+Every Cloudflare token, R2 credential, passphrase, and ALLOWED_EMAIL lives in Cloudflare.
 
   secret-envs.py list
-      Print the environments that may hold secrets, one per line.
+      Print the main-only environments checked by Ruleset conformance, one per line.
   secret-envs.py check [workflow.yml ...]
       Exit 1, naming each one, if a job reads a secret other than GITHUB_TOKEN without
-      running in one of those environments, or a workflow-level `env` reads a secret.
+      running in SECRET_ENVIRONMENTS, or a workflow-level `env` reads a secret.
       With no files, checks .github/workflows/*.yml.
   secret-envs.py main-only <name>
       Reads {"environment": <GET environments/{name}>, "branch_policies":
@@ -24,16 +24,24 @@ import sys
 
 import yaml
 
-SECRET_ENVIRONMENTS = ("infra-plan", "infra-apply", "production", "agent-pr", "rulesets-apply")
+# Environments checked by Ruleset conformance to admit branch `main` only.
+MAIN_ONLY_ENVIRONMENTS = ("infra-plan", "infra-apply", "production", "agent-pr")
 
-# secrets.NAME or secrets['NAME'] / secrets["NAME"] inside any expression.
-SECRET_REF = re.compile(r"""secrets\s*(?:\.\s*([A-Za-z_][A-Za-z0-9_-]*)|\[\s*['"]([^'"]+)['"]\s*\])""")
+# Only `agent-pr` may read a GitHub secret (AGENT_APP_PR_KEY). All Cloudflare/R2/ToFu secrets live in apps/sts.
+SECRET_ENVIRONMENTS = ("agent-pr",)
+
+# GitHub Actions expression block, and secrets.NAME / secrets['NAME'] inside it.
+EXPR_BLOCK = re.compile(r"""\$\{\{([\s\S]*?)\}\}""")
+SECRET_REF = re.compile(r"""\bsecrets\s*(?:\.\s*([A-Za-z_][A-Za-z0-9_-]*)|\[\s*['"]([^'"]+)['"]\s*\])""")
 
 
 def secrets_read(node):
     """Names of the secrets an expression anywhere in node reads, GITHUB_TOKEN left out."""
     text = json.dumps(node)
-    names = {a or b for a, b in SECRET_REF.findall(text)}
+    names = set()
+    for expr in EXPR_BLOCK.findall(text):
+        for a, b in SECRET_REF.findall(expr):
+            names.add(a or b)
     names.discard("GITHUB_TOKEN")
     return sorted(names)
 
@@ -63,8 +71,8 @@ def check(files):
             env = environment_name(job)
             if env not in SECRET_ENVIRONMENTS:
                 where = f"environment {env!r}" if env else "no environment"
-                problems.append(f"{path}: job {name} reads {', '.join(read)} with {where}; it must run in "
-                                f"one of {', '.join(SECRET_ENVIRONMENTS)} (ADR-046)")
+                problems.append(f"{path}: job {name} reads {', '.join(read)} with {where}; only "
+                                f"{', '.join(SECRET_ENVIRONMENTS)} may hold a GitHub secret (ADR-047)")
     for p in problems:
         print(f"FAIL {p}")
     return 1 if problems else 0
@@ -90,7 +98,7 @@ def main_only(name, data):
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else ""
     if cmd == "list":
-        print("\n".join(SECRET_ENVIRONMENTS))
+        print("\n".join(MAIN_ONLY_ENVIRONMENTS))
         return 0
     if cmd == "check":
         files = argv[2:] or sorted(glob.glob(".github/workflows/*.yml"))

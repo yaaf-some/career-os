@@ -35,11 +35,13 @@ job() { printf 'on: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n%s    steps:\
 expect_check "no secret, no environment"                0 "$(job '' 'plain')"
 expect_check "GITHUB_TOKEN needs no environment"        0 "$(job '' '${{ secrets.GITHUB_TOKEN }}')"
 expect_check "a secret with no environment fails"       1 "$(job '' '${{ secrets.R2_ACCESS_KEY_ID }}')"
-expect_check "a secret in infra-plan passes"            0 "$(job '    environment: infra-plan
-' '${{ secrets.R2_ACCESS_KEY_ID }}')"
-expect_check "a secret in production passes"            0 "$(job '    environment: production
+expect_check "a secret in infra-plan fails (STS only)"  1 "$(job '    environment: infra-plan
+' '${{ secrets.CLOUDFLARE_API_TOKEN }}')"
+expect_check "a secret in production fails (STS only)"  1 "$(job '    environment: production
 ' '${{ secrets.ALLOWED_EMAIL }}')"
-expect_check "environment as a map passes"              0 "$(job '    environment:
+expect_check "a secret in agent-pr passes"              0 "$(job '    environment: agent-pr
+' '${{ secrets.AGENT_APP_PR_KEY }}')"
+expect_check "environment as a map passes for agent-pr" 0 "$(job '    environment:
       name: agent-pr
 ' '${{ secrets.AGENT_APP_PR_KEY }}')"
 expect_check "a secret in an unknown environment fails" 1 "$(job '    environment: staging
@@ -57,7 +59,7 @@ env:
 jobs:
   j:
     runs-on: ubuntu-latest
-    environment: infra-plan
+    environment: agent-pr
     steps:
       - run: true"
 expect_check "secrets: inherit to a called workflow"    0 "on: push
@@ -80,10 +82,10 @@ expect_env "main and another branch fails"              1 '{"environment":{"depl
 expect_env "a tag policy fails"                         1 '{"environment":{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}},"branch_policies":{"branch_policies":[{"name":"main","type":"branch"},{"name":"v*","type":"tag"}]}}'
 expect_env "an empty list fails"                        1 '{"environment":{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}},"branch_policies":{"branch_policies":[]}}'
 
-if python3 "$script" list | grep -qx infra-plan && python3 "$script" list | grep -qx production; then
-  ok "list names the secret environments"
+if python3 "$script" list | grep -qx infra-plan && python3 "$script" list | grep -qx production && python3 "$script" list | grep -qx agent-pr; then
+  ok "list names all main-only environments"
 else
-  bad "list names the secret environments"
+  bad "list names all main-only environments"
 fi
 
 if (cd "$here/../.." && python3 "$script" check > /dev/null); then

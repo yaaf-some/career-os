@@ -9,13 +9,13 @@ variable "zone_id" {
 }
 
 variable "allowed_email" {
-  description = "The single identity allowed through Access. Supplied as TF_VAR_allowed_email from a GitHub secret; never committed."
+  description = "The single identity allowed through Access. Supplied as TF_VAR_allowed_email from apps/sts; never committed."
   type        = string
   sensitive   = true
 }
 
 variable "service_token_ids" {
-  description = "IDs of the Access service tokens let through without a login (the widget and the Claude operator). Supplied as TF_VAR_service_token_ids from a GitHub secret. The tokens are made by the owner outside OpenTofu, so their secrets never enter state (docs/runbooks/secrets.md)."
+  description = "IDs of the Access service tokens let through without a login (the widget and the Claude operator), found by name in infra/scripts/lookups.sh. The tokens are made by the owner outside OpenTofu, so their secrets never enter state (docs/runbooks/secrets.md)."
   type        = list(string)
   sensitive   = true
   default     = []

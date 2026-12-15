@@ -29,10 +29,10 @@ The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.git
 
 | File | Holds | Applied by |
 |---|---|---|
-| `.github/rulesets/main.json` | the rules of `main`: `CI Gate` required, code-owner review required, zero required approvals, squash only, no bypass actors | `rulesets.yml` |
-| `.github/repo-settings.json` | auto-merge on, squash only, delete branch on merge | `rulesets.yml` |
+| `.github/rulesets/main.json` | the rules of `main`: `CI Gate` required, code-owner review required, zero required approvals, squash only, no bypass actors | Owner in GitHub Settings |
+| `.github/repo-settings.json` | auto-merge on, squash only, delete branch on merge | Owner in GitHub Settings |
 
-`rulesets.yml` runs when either file changes on `main`. It applies them as a separate admin GitHub App held in the `rulesets-apply` environment and limits that environment to `main` on every run. If that App is not configured it only warns; nothing is lost, because the next two mechanisms keep `main` safe either way.
+Ruleset conformance (`ruleset-conformance.yml`) diffs the live ruleset and repository settings against these files weekly and opens an issue labelled `ruleset` if they drift.
 
 ### Nothing merges while the rules are wrong
 
@@ -44,8 +44,8 @@ The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.git
 A merge to `main` runs Release (`release.yml`):
 
 - Deploy and Conformance run only when the merge carries runtime code (`apps/`, `packages/`, dependency files) or an infra apply. Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip them.
-- Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker, smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
-- `infra/` plans run on `main` only: a plan that changes something waits for the owner in `production-approval`, and one that changes nothing applies straight away (ADR-046).
+- Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker (and `apps/sts` when changed), smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
+- `infra/` plans run on `main` only: a plan that changes something waits for the owner as required reviewer of `infra-apply`, and one that changes nothing ends without calling `apply` (ADR-047).
 - A manual Release run came through no PR review, so it waits in `production-approval`.
 
 If Deploy refuses a release ("did not come from a merged pull request"), nothing shipped. Start Release by hand from Actions; it then waits in `production-approval`.
@@ -74,4 +74,4 @@ Edit `.github/CODEOWNERS` (protected, so the owner reviews it) and add a case to
 
 ## Changing the rules of main
 
-Edit `.github/rulesets/main.json` or `.github/repo-settings.json` in a PR. The owner reviews it (both are under `.github/`); after it merges, `rulesets.yml` applies it and Ruleset conformance checks the result. To roll back, revert the PR.
+Edit `.github/rulesets/main.json` or `.github/repo-settings.json` in a PR, update the setting in GitHub Settings → Rules → Rulesets (or Settings → General), and run Ruleset conformance to confirm they match. To roll back, revert the PR and the setting.
