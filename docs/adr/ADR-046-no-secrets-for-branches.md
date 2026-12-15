@@ -1,6 +1,6 @@
 # ADR-046: No secret within a branch's reach, and a daily credentials check in the app
 
-- **Status:** accepted 2026-12-15 (the owner's design grill, seven answers); decisions 1 to 3 built (#472, #473), 4 to 8 not yet
+- **Status:** accepted 2026-12-15 (the owner's design grill, seven answers); decisions 1 to 4 built (#472, #473, #474), 5 to 8 not yet
 - **Supersedes:** ADR-037 (Secrets Store and the OIDC token service, never built) and ADR-033 (the PR
   approval covers the infra plan)
 - **Builds on:** ADR-018 (infra only through CI), ADR-030 (agent identity), ADR-041 (ruleset as code)

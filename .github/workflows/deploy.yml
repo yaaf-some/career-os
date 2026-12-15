@@ -20,8 +20,8 @@ on:
         default: ""
     # No secret is declared: every one is an environment secret (production; ADR-046), and a
     # declared secret takes the caller's value, empty once the repository secret is gone,
-    # which shadows the environment's own. The job-feed keys and CF_ANALYTICS_TOKEN are
-    # optional (unset leaves that feed or the free-plan meter off).
+    # which shadows the environment's own. The job-feed keys and CF_ANALYTICS_TOKEN are not
+    # GitHub's at all: they are Worker secrets set once in Cloudflare (ADR-046).
 
 permissions:
   contents: read
@@ -199,11 +199,6 @@ jobs:
           # The health check's token (environment production). Its client id joins the map
           # as "health", which reads /healthz only; unset adds nothing.
           HEALTH_ID: ${{ secrets.HEALTH_CHECK_CLIENT_ID }}
-          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
-          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
-          USAJOBS_API_KEY: ${{ secrets.USAJOBS_API_KEY }}
-          USAJOBS_EMAIL: ${{ secrets.USAJOBS_EMAIL }}
-          CF_ANALYTICS_TOKEN: ${{ secrets.CF_ANALYTICS_TOKEN }}
           CF_SEND_TELEMETRY: "false"
           GIT_SHA: ${{ github.sha }}
         run: |
@@ -233,15 +228,19 @@ jobs:
           if [ -n "$HEALTH_ID" ]; then
             SERVICE_CLIENTS="$(jq -c --arg id "$HEALTH_ID" '. + {($id): "health"}' <<<"$SERVICE_CLIENTS")"
           fi
+          # Only the auth config (and the account id, an identifier the free-plan meter needs).
+          # The app's own keys (ADZUNA_*, USAJOBS_*, CF_ANALYTICS_TOKEN) are set once on the
+          # Worker in Cloudflare and never pass through GitHub (ADR-046). A secret left out of
+          # --secrets-file is kept from the previous version, so they survive every upload
+          # (Cloudflare docs, Workers → Secrets, "Upload secrets alongside code", read 2026-12-15).
           jq -n --arg team "$team" --arg aud "$aud" --arg release_aud "$release_aud" --arg email "$ALLOWED_EMAIL" --arg clients "$SERVICE_CLIENTS" \
-            --arg adzuna_id "$ADZUNA_APP_ID" --arg adzuna_key "$ADZUNA_APP_KEY" \
-            --arg usajobs_key "$USAJOBS_API_KEY" --arg usajobs_email "$USAJOBS_EMAIL" \
-            --arg account "$CLOUDFLARE_ACCOUNT_ID" --arg analytics "$CF_ANALYTICS_TOKEN" \
-            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients}
-             + (if $release_aud != "" then {ACCESS_AUD_RELEASE: $release_aud} else {} end)
-             + ({ADZUNA_APP_ID: $adzuna_id, ADZUNA_APP_KEY: $adzuna_key, USAJOBS_API_KEY: $usajobs_key, USAJOBS_EMAIL: $usajobs_email}
-                | with_entries(select(.value != "")))
-             + (if $analytics != "" then {CF_ACCOUNT_ID: $account, CF_ANALYTICS_TOKEN: $analytics} else {} end)' > "$secrets_file"
+            --arg account "$CLOUDFLARE_ACCOUNT_ID" \
+            '{ACCESS_TEAM_DOMAIN: $team, ACCESS_AUD: $aud, ALLOWED_EMAIL: $email, SERVICE_CLIENTS: $clients, CF_ACCOUNT_ID: $account}
+             + (if $release_aud != "" then {ACCESS_AUD_RELEASE: $release_aud} else {} end)' > "$secrets_file"
+          # Secret names (never values) of a version, to prove the upload kept the ones set
+          # in Cloudflare.
+          secret_names() { jq -r '[(.result // .) | (.resources.bindings // .bindings // [])[] | select(.type == "secret_text") | .name] | sort | .[]'; }
+          before="$(pnpm exec cf workers versions get latest --worker career-os | secret_names || true)"
           # Upload what `cf build` recorded (the commit, hostname and D1 id are already in it).
           # `versions create` never deploys: the version serves nobody until it is promoted.
           pnpm exec cf workers versions create --prebuilt --secrets-file "$secrets_file" --tag "${GIT_SHA:0:12}" --message "release ${GIT_SHA:0:12}" --preview-alias release
@@ -253,6 +252,17 @@ jobs:
           version_tag="$(jq -r '(.result // .) | .annotations["workers/tag"] // empty' <<<"$latest")"
           [ -n "$version_id" ] || { echo "Could not read the uploaded version id"; exit 1; }
           [ "$version_tag" = "${GIT_SHA:0:12}" ] || { echo "The newest version is tagged '$version_tag', not ${GIT_SHA:0:12}: refusing to promote it."; exit 1; }
+          after="$(secret_names <<<"$latest")"
+          lost="$(comm -23 <(printf '%s\n' "$before" | sed '/^$/d') <(printf '%s\n' "$after" | sed '/^$/d'))"
+          if [ -n "$lost" ]; then
+            echo "::error::The new version lost Worker secrets the previous one had: $(echo "$lost" | paste -sd, -). Refusing to promote it."
+            exit 1
+          fi
+          if [ -z "$after" ]; then
+            echo "::warning::Could not read the new version's secret names, so the check that Cloudflare kept the app's keys did not run."
+          else
+            echo "Worker secrets kept across the upload: $(echo "$after" | paste -sd, -)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "NEW_VERSION=$version_id" >> "$GITHUB_ENV"
           # `cf` prints no alias address, so build it: <alias>-<worker>.<subdomain>.workers.dev
           # (ADR-035). It is only checked when the release Access app covers that same host;

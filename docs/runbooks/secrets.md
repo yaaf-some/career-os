@@ -1,6 +1,6 @@
 # Secrets and tokens
 
-> **Still changing (ADR-046):** the feed and analytics keys become Worker secrets set once in Cloudflare (#474), every key gets an expiry of one year or less, and the weekly check below is replaced by a daily one on Today (#475). Until then they live as described here.
+> **Still changing (ADR-046):** every key gets an expiry of one year or less, and the weekly check below is replaced by a daily one on Today (#475).
 
 All CI secrets live in GitHub **environment** secrets, in environments that admit branch `main` only, so no other branch, pull request or agent session can read them (ADR-046); the rest live in Cloudflare. There are no repository secrets once the one-time move below is done. CI fails a job that reads a secret outside `infra-plan`, `infra-apply`, `production`, `agent-pr` or `rulesets-apply` (`.github/scripts/secret-envs.py`), and the weekly ruleset conformance run fails when one of those environments admits another branch. None are in the repo, `cloudflare.config.ts`, tfvars or logs. gitleaks runs on every PR; if it fires, treat the value as leaked and rotate it first.
 
@@ -16,11 +16,22 @@ All CI secrets live in GitHub **environment** secrets, in environments that admi
 | `ALLOWED_EMAIL` | the owner identity | envs `infra-plan`, `infra-apply`, `production`; becomes a Worker secret on deploy | on identity change |
 | `ACCESS_SERVICE_TOKEN_IDS` | IDs of the Access service tokens the app lets in, as a JSON list | envs `infra-plan`, `infra-apply`; becomes `TF_VAR_service_token_ids` | with the tokens |
 | `ACCESS_SERVICE_CLIENTS` | their client IDs and roles, `{"<client id>": "widget" \| "operator"}` | env `production`; becomes the Worker secret `SERVICE_CLIENTS` on deploy | with the tokens |
-| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` (optional) | the Adzuna job feed | env `production`; become Worker secrets on deploy (left out when unset) | when Adzuna asks |
-| `USAJOBS_API_KEY` / `USAJOBS_EMAIL` (optional) | the USAJOBS job feed; the email is personal data, so it lives only here | env `production`; become Worker secrets on deploy (left out when unset) | when USAJOBS asks |
-| `CF_ANALYTICS_TOKEN` (optional) | Account Analytics Read only: the free-plan meter ([free-plan.md](free-plan.md)) | env `production`; becomes a Worker secret on deploy with `CF_ACCOUNT_ID` (left out when unset) | yearly; set an expiry |
+| `ADZUNA_APP_ID` / `ADZUNA_APP_KEY` (optional) | the Adzuna job feed | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when Adzuna asks |
+| `USAJOBS_API_KEY` / `USAJOBS_EMAIL` (optional) | the USAJOBS job feed; the email is personal data, so it lives only here | Worker secret only, set by you in Cloudflare (below); unset leaves the feed off | when USAJOBS asks |
+| `CF_ANALYTICS_TOKEN` (optional) | Account Analytics Read only: the free-plan meter ([free-plan.md](free-plan.md)) | Worker secret only, set by you in Cloudflare (below); Deploy sets `CF_ACCOUNT_ID` beside it | yearly; set an expiry |
 
 The Worker's own auth config (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ALLOWED_EMAIL`, `SERVICE_CLIENTS`) is **set by the Deploy workflow** from Cloudflare's API and the `production` environment's secrets. There is nothing to paste by hand.
+
+## The app's own keys: set on the Worker, never in GitHub
+
+The feed keys and `CF_ANALYTICS_TOKEN` are Worker secrets that only Cloudflare holds (ADR-046 decision 4); GitHub does not hold them and Deploy never sends them. Deploy uploads each new version with only its auth config, and Cloudflare keeps every secret left out of that upload from the previous version. Deploy also proves it each release: it compares the secret names of the version before and after the upload and refuses to promote one that lost any.
+
+To set or replace a key, either:
+
+- **Dashboard:** Workers & Pages → `career-os` → Settings → Variables and Secrets → Add (type Secret), or edit the existing one.
+- **`cf`, from your own terminal:** `read -rs v && pnpm exec cf workers secrets update ADZUNA_APP_KEY --worker career-os --type secret_text --text "$v"; unset v` (run in `apps/web`; `read -rs` keeps the value off the screen and out of your shell history).
+
+To turn a feed or the meter off, delete the secret the same way. When moving from the old setup, delete these keys from GitHub too (`gh secret delete <name>`, and with `--env production` if they were copied there).
 
 ## Moving the repository secrets into environments (owner, once)
 
