@@ -29,7 +29,7 @@ The real plan runs on `main` only (ADR-046), so no branch's HCL ever runs with a
 - Secrets are masked in logs; the allowed email is a `sensitive` variable, so plans redact it.
 
 ## Changing the allowed identity
-Update the `ALLOWED_EMAIL` repository secret, then run **Infra** (Access policy) and **Deploy** (Worker config). Both must match or the Worker returns 403.
+Update the `ALLOWED_EMAIL` secret in the environments `infra-plan`, `infra-apply` and `production`, then run a release (Infra for the Access policy, Deploy for the Worker config). Both must match or the Worker returns 403.
 
 ## Lost or corrupt state
 Restore from the R2 bucket's object versions if enabled, or recreate the bucket and `tofu import` the Access app, policy, ruleset and D1 database. The passphrase is required to read state; keep it in your password manager.

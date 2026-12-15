@@ -103,7 +103,7 @@ jobs:
     uses: ./.github/workflows/infra.yml
     permissions:
       contents: read
-    secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
+    secrets: inherit  # environment secrets (all of them, ADR-046) only reach the called job this way
 
   deploy:
     name: Deploy
@@ -119,7 +119,7 @@ jobs:
                            # ask for more than this grants, or the run fails before it starts.
     with:
       since: ${{ needs.changes.outputs.since }}
-    secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
+    secrets: inherit  # environment secrets (all of them, ADR-046) only reach the called job this way
 
   conformance:
     name: Conformance
@@ -127,4 +127,4 @@ jobs:
     # After every release that deployed: the live state must match what is promised.
     if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     uses: ./.github/workflows/conformance.yml
-    secrets: inherit  # environment secrets (CLOUDFLARE_API_TOKEN) only reach the called job this way
+    secrets: inherit  # environment secrets (all of them, ADR-046) only reach the called job this way

@@ -38,7 +38,7 @@ Career-OS is built to cost nothing. On the free plan, a day past an allowance is
 ## Steps
 
 1. Create the token. Cloudflare dashboard → My Profile → API Tokens → Create Token → Custom token. Name `career-os analytics (read)`. Permission: Account → Account Analytics → Read. Account resources: this account only. Set an expiry (a year at most). Nothing else.
-2. Store it: repository secret `CF_ANALYTICS_TOKEN`. The deploy step sends it and the account id to the Worker as secrets; leave it unset to keep the meter off.
+2. Store it: secret `CF_ANALYTICS_TOKEN` in the GitHub environment `production` (main only; ADR-046). The deploy step sends it and the account id to the Worker as secrets; leave it unset to keep the meter off.
 3. Ship any change (or re-run Release) so the deploy carries the new secret.
 4. Optional, for the plan check: add Account → Billing → Read to the Conformance token (environment `infra-plan`). Without it, Conformance warns instead of checking.
 

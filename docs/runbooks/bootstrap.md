@@ -18,13 +18,13 @@ Each token is limited to this account and this zone, and gets a short expiry you
 
 ## 2. GitHub: secrets and environments
 
-Repository secrets: `CF_ACCOUNT_ID`, `CF_ZONE_ID`, `ALLOWED_EMAIL`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `TOFU_STATE_PASSPHRASE` (a long random string; losing it makes the state unreadable, so keep a copy in your password manager).
+No repository secrets: every secret is an environment secret, and every environment that holds one admits branch `main` only, so no other branch can read it (ADR-046). `TOFU_STATE_PASSPHRASE` is a long random string; losing it makes the state unreadable, so keep a copy in your password manager.
 
-Environments, each with its own `CLOUDFLARE_API_TOKEN` secret:
+Environments, each with its own `CLOUDFLARE_API_TOKEN` secret and the others listed in [secrets.md](secrets.md):
 
 | Environment | Token | Protection |
 |---|---|---|
-| `infra-plan` | `plan` | none (read-only) |
+| `infra-plan` | `plan` | Restrict to branch `main` |
 | `infra-apply` | `apply` | Restrict to branch `main`. No required reviewer: a plan that changes something waits for you in `production-approval` first (ADR-046). |
 | `production` | `deploy` | Restrict to branch `main` |
 
@@ -37,16 +37,22 @@ Agent sessions cannot reach these API paths, so you run them. `gh secret set` wi
 ```sh
 export REPO=OWNER/REPO   # or, inside a clone: REPO=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 
-# Repository secrets (each prompts for its value)
-for s in CF_ACCOUNT_ID CF_ZONE_ID ALLOWED_EMAIL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
-  echo ">>> $s"
-  gh secret set "$s" --repo "$REPO"
-done
-
 # Environments
 gh api -X PUT "repos/$REPO/environments/infra-plan"
 gh api -X PUT "repos/$REPO/environments/production"
 gh api -X PUT "repos/$REPO/environments/infra-apply"  # no reviewer: production-approval holds a plan that changes something (ADR-046)
+
+# Shared secrets, into each environment that uses them (each prompts for its value)
+for s in CF_ACCOUNT_ID CF_ZONE_ID ALLOWED_EMAIL R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
+  for e in infra-plan infra-apply; do
+    echo ">>> $s for $e"
+    gh secret set "$s" --repo "$REPO" --env "$e"
+  done
+done
+for s in CF_ACCOUNT_ID ALLOWED_EMAIL; do
+  echo ">>> $s for production"
+  gh secret set "$s" --repo "$REPO" --env production
+done
 
 # Per-environment Cloudflare tokens (each prompts for its value)
 echo ">>> CLOUDFLARE_API_TOKEN for infra-plan (the plan token)"
@@ -57,7 +63,7 @@ echo ">>> CLOUDFLARE_API_TOKEN for production (the deploy token)"
 gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env production
 ```
 
-Then restrict `infra-apply` and `production` to the `main` branch (Settings → Environments → Deployment branches and tags → Selected branches), protect `main` (Settings → Branches), and last of all:
+Then restrict `infra-plan`, `infra-apply` and `production` to the `main` branch (Settings → Environments → Deployment branches and tags → Selected branches), protect `main` (Settings → Branches), and last of all:
 
 ```sh
 gh variable set CF_BOOTSTRAPPED --repo "$REPO" --body true

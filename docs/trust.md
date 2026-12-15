@@ -45,6 +45,7 @@ Job postings, fetched pages, ATS payloads and any inbound email are untrusted in
 - Actions are pinned by commit SHA; workflows are audited with zizmor; secrets are scanned with gitleaks.
 - The deploy token is scoped to Workers + D1 edit for this account, stored as a GitHub environment secret (`production`), and used only by `deploy.yml` on `main`.
 - Infra runs through `infra.yml`, on `main` only (ADR-046): a pull request touching `infra/` gets `tofu fmt` and `tofu validate` with no secrets; the release plans with a read-only token (environment `infra-plan`), and a plan that changes something is applied only after the owner's approval in `production-approval`; environment `infra-apply`, limited to `main`, alone holds the write token.
+- No secret is within a branch's reach (ADR-046): every CI secret is an environment secret in an environment limited to `main`. CI fails a job that reads a secret outside those environments (`.github/scripts/secret-envs.py`), and Ruleset conformance fails when one of them admits another branch.
 - Review follows the paths a pull request touches (`.github/CODEOWNERS`, `docs/runbooks/change-control.md`). The `main` ruleset holds a PR that touches a listed path until the owner approves it; everything else merges on a green `CI Gate`. The ruleset is kept in the repository and checked against the live repository, with throwaway canary PRs, by Ruleset conformance (ADR-041). Deploy ships only commits that came from merged PRs; a manual release waits for the owner in environment `production-approval`.
 
 ## 6. Agents
