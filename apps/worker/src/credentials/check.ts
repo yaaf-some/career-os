@@ -149,32 +149,17 @@ function whoOf(e: AuditEntry): string {
 
 const PAST: Record<string, string> = { create: 'created', update: 'changed', delete: 'deleted' };
 
-/** True when `tokenName` is an expected CI actor for `kind` and `verb`. */
-function isExpectedActor(
-  tokenName: string | undefined,
-  allowedTokens: readonly string[],
-  kind: string,
-  verb: string,
-): boolean {
+/** True when `tokenName` is an expected CI actor. */
+function isExpectedActor(tokenName: string | undefined, allowedTokens: readonly string[]): boolean {
   if (!tokenName) return false;
-  if (allowedTokens.some((a) => (a.endsWith('*') ? tokenName.startsWith(a.slice(0, -1)) : tokenName === a))) {
-    return true;
-  }
-  // The STS master token only mints and revokes short-lived CI API tokens; any other change still alerts.
-  if (
-    tokenName === 'career-os-sts-master' &&
-    kind === 'an API token' &&
-    (verb === 'created' || verb === 'deleted')
-  ) {
-    return true;
-  }
-  return false;
+  return allowedTokens.some((a) =>
+    a.endsWith('*') ? tokenName.startsWith(a.slice(0, -1)) : tokenName === a,
+  );
 }
 
 /**
  * One line per kind of change and who made it: an API token, an Access application, policy or service
- * token, or an account member created, changed or deleted by anyone but the tokens allowed to (the apply
- * and deploy tokens, plus the STS master token creating/deleting ephemeral CI tokens).
+ * token, or an account member created, changed or deleted by anyone but the tokens allowed to.
  */
 export function auditLines(entries: AuditEntry[], allowedTokens: readonly string[]): string[] {
   const counts = new Map<string, number>();
@@ -182,7 +167,7 @@ export function auditLines(entries: AuditEntry[], allowedTokens: readonly string
     const verb = PAST[e.action?.type ?? ''];
     const kind = watchedKind(e);
     if (!verb || !kind) continue;
-    if (isExpectedActor(e.actor?.token_name, allowedTokens, kind, verb)) continue;
+    if (isExpectedActor(e.actor?.token_name, allowedTokens)) continue;
     const key = `${kind} ${verb} by ${whoOf(e)}`;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }

@@ -23,11 +23,11 @@ export default defineConfig({
     compatibilityDate: '2026-12-01',
     compatibilityFlags: ['nodejs_compat'],
 
-    // The only public entry is the custom domain, and Cloudflare Access sits in front of it
-    // (infra/access.tf). workers.dev stays off. Version URLs are on for one reason: Deploy
-    // checks each new version at its "release" alias before promoting it (ADR-035). Access
-    // guards that alias for Deploy's token only, and the Worker refuses any request without a
-    // valid Access assertion, on every hostname.
+    // The only public entry is the custom domain, and Cloudflare Access sits in front of it.
+    // workers.dev stays off. Version URLs are on for one reason: Deploy checks each new version
+    // at its "release" alias before promoting it (ADR-035). Access guards that alias for
+    // Deploy's token only, and the Worker refuses any request without a valid Access assertion,
+    // on every hostname.
     workersDev: false,
     previewUrls: true,
     domains: [hostname],

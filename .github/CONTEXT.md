@@ -1,18 +1,18 @@
 # CI/CD & Change Control (`.github/`)
 
 ## Job
-Automated verification (`CI Gate`), review by CODEOWNERS only, enforced by the `main` ruleset (kept true by code and proven by a canary, `ADR-041`), Agent App PR + instant auto-merge, runtime-scoped release, and production Infra -> Deploy -> Conformance release orchestration.
+Automated verification (`CI Gate`), review by CODEOWNERS only, enforced by the `main` ruleset (`ADR-041`), Agent App PR + instant auto-merge, runtime-scoped release, and production Deploy.
 
 ## Read Scope
 - `docs/runbooks/change-control.md` & `docs/runbooks/cloud-sessions.md`
-- `docs/adr/ADR-030`–`038` (App identity, gates, approval carry-over, Secrets Store & hybrid CI)
+- `docs/adr/ADR-030`–`046` (App identity, gates, `main`-only secrets)
 
 ## Invariants
 - **Strict fail-closed gates:** Every workflow change touches `.github/`, so it is owner-reviewed (`CODEOWNERS`); everything not listed there auto-merges on `CI Gate`. Pipe steps must use `set -euo pipefail`; actions are SHA-pinned; `zizmor` and `gitleaks` must pass.
-- **No secret leakage on PRs:** Branches never receive write tokens. PR runs never plan infra (`infra.yml` runs on `main` only), and CI holds no Cloudflare, R2, or OpenTofu secrets: jobs on `main` exchange a GitHub OIDC JWT with `apps/sts` (`career-os-sts`) for 15-minute scoped credentials (`ADR-047`). Only `agent-pr` reads a GitHub secret (`AGENT_APP_PR_KEY`); `.github/scripts/secret-envs.py check` fails CI otherwise, and Ruleset conformance fails when any `main`-only environment admits another branch. Composite `.github/actions/setup-tofu` keeps caching disabled on credentialed `infra.yml`/`drift.yml` runs.
+- **No secret leakage on PRs:** Branches never receive write tokens. Only `production` (`CLOUDFLARE_API_TOKEN`, `CF_ACCOUNT_ID`, `ALLOWED_EMAIL`, `HEALTH_CHECK_CLIENT_*`) and `agent-pr` (`AGENT_APP_PR_KEY`) hold secrets, and both admit branch `main` only (`ADR-046`). `.github/scripts/secret-envs.py check` fails CI otherwise.
 - **Caller permissions match:** Any `workflow_call` permission change must satisfy `.github/scripts/called-permissions.test.sh`.
 - **`.github/CODEOWNERS` is the one list of protected paths** (`#! rails` marks the agent-rail paths); the edit hook reads it through `.github/scripts/codeowners.sh`. Never add a second list.
-- **The ruleset is code:** `.github/rulesets/main.json` and `.github/repo-settings.json` record the intended rules (applied in GitHub Settings and checked by `ruleset-conformance.yml`: drift plus two canary PRs). Agent PR and the Auto-merge sweep arm auto-merge only while `ruleset.sh ready` passes.
+- **Fail-safe ruleset check:** Agent PR and the Auto-merge sweep arm auto-merge only while `.github/scripts/ruleset.sh ready` passes against the live `main` ruleset.
 
 ## Write Scope
 - `.github/workflows/*.yml`, `.github/actions/*/action.yml`, `.github/scripts/*.{sh,test.sh}`, `.github/credentials.json` (names/dates only — never token values).

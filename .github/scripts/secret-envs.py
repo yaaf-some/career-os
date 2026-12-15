@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""No Cloudflare secret in GitHub; every secret-holding or privileged environment is main-only (ADR-046, ADR-047).
+"""Every secret-holding environment must admit branch `main` only (ADR-046).
 
-With the OIDC broker (apps/sts), GitHub holds only AGENT_APP_PR_KEY in `agent-pr`.
-Every Cloudflare token, R2 credential, passphrase, and ALLOWED_EMAIL lives in Cloudflare.
+GitHub holds deploy secrets in `production` and AGENT_APP_PR_KEY in `agent-pr`.
+Both environments admit branch `main` only.
 
   secret-envs.py list
-      Print the main-only environments checked by Ruleset conformance, one per line.
+      Print the main-only environments, one per line.
   secret-envs.py check [workflow.yml ...]
       Exit 1, naming each one, if a job reads a secret other than GITHUB_TOKEN without
       running in SECRET_ENVIRONMENTS, or a workflow-level `env` reads a secret.
@@ -24,11 +24,11 @@ import sys
 
 import yaml
 
-# Environments checked by Ruleset conformance to admit branch `main` only.
-MAIN_ONLY_ENVIRONMENTS = ("infra-plan", "infra-apply", "production", "agent-pr")
+# Environments that must admit branch `main` only.
+MAIN_ONLY_ENVIRONMENTS = ("production", "agent-pr")
 
-# Only `agent-pr` may read a GitHub secret (AGENT_APP_PR_KEY). All Cloudflare/R2/ToFu secrets live in apps/sts.
-SECRET_ENVIRONMENTS = ("agent-pr",)
+# Only these main-only environments may hold GitHub secrets.
+SECRET_ENVIRONMENTS = ("production", "agent-pr")
 
 # GitHub Actions expression block, and secrets.NAME / secrets['NAME'] inside it.
 EXPR_BLOCK = re.compile(r"""\$\{\{([\s\S]*?)\}\}""")

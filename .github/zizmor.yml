@@ -5,12 +5,4 @@ rules:
   self-repository:
     ignore:
       - ci.yml
-      - deploy.yml
-      - drift.yml
-      - infra.yml
-      - release.yml
-  # The called workflows are in this repository and need the environment secret
-  # CLOUDFLARE_API_TOKEN, which reaches them only with inherit.
-  secrets-inherit:
-    ignore:
       - release.yml

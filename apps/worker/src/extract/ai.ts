@@ -32,9 +32,7 @@ export interface AiBinding {
 }
 
 /**
- * The AI Gateway every call goes through, for its logs and its rate limit (#460). The gateway
- * itself is made in OpenTofu (`infra/ai_gateway.tf`, same id), so it exists before a Worker that
- * names it is deployed: the release runs Deploy only after the Infra apply succeeds. Caching is
+ * The AI Gateway every call goes through, for its logs and its rate limit (#460). Caching is
  * off on the gateway and skipped here too, so every posting gets a fresh answer.
  */
 export const AI_GATEWAY_ID = 'career-os';

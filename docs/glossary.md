@@ -10,7 +10,6 @@
 - **Fail closed:** If authentication configuration is missing or invalid, deny (HTTP 503/401/403) rather than allow.
 - **Fit:** A job's 0–100 match score (Role, Level, Company, Logistics).
 - **Fact ID:** A stable ID for one claim in the owner's own source material. Tailored documents may cite only these.
-- **OpenTofu:** Open-source Terraform fork; manages Access and WAF in `infra/`.
 - **Posting guard:** Screening applied to fetched posting text before it is stored or shown to a model.
 - **Stage:** Where a saved job is in the pipeline: shortlisted, applied, recruiter, interviewing, offer, closed.
 - **Worker:** The Hono TypeScript service in `apps/worker/`, serving the API and the static web app.

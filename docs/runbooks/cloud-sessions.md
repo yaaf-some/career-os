@@ -36,7 +36,7 @@ A session never merges and never turns auto-merge on or off; the guard refuses `
 ```sh
 gh api repos/$REPO/pulls/$N --jq '{state: .mergeable_state, auto: (.auto_merge != null)}'
 ```
-`blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes, unless the Ruleset conformance issue is open, which means the live rules do not match the repository and auto-merge stays off until they do.
+`blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes unless `ruleset.sh ready` fails.
 
 A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`; or re-dispatch Agent PR without `inputs[draft]`.
 
@@ -48,10 +48,10 @@ gh api repos/$REPO/actions/runs/$RUN/jobs --jq '.jobs[] | "\(.id) \(.name): \(.c
 # the log, with colour codes removed, narrowed to the problem
 gh api --allow-escape-sequences repos/$REPO/actions/jobs/$JOB/logs | sed 's/\x1b\[[0-9;]*m//g' | grep -nE 'Error|error|FAIL|denied' -A3 | head -60
 ```
-`gh api` refuses a log containing terminal escapes unless `--allow-escape-sequences` is given; the `sed` strips them. Logs can contain resource names: do not paste them into issues or PR text unread (the repository is public). Read a plan's summary the same way; the Infra plan job's log holds the plan.
+`gh api` refuses a log containing terminal escapes unless `--allow-escape-sequences` is given; the `sed` strips them. Logs can contain resource names: do not paste them into issues or PR text unread (the repository is public).
 
 ## Release and approvals
-Merging to `main` starts **Release** (`release.yml`). Infra runs first only when plan-affecting files under `infra/` changed. It makes the plan on `main` (ADR-046); a plan that changes something waits for the owner as required reviewer of `infra-apply` (ADR-047), and a Deploy queued behind it waits. Do not approve it from a session: approval is the owner's (AGENTS.md rule 5). Say so and move on to work that does not depend on it.
+Merging to `main` starts **Release** (`release.yml`), which runs Deploy whenever runtime code changed. A manual Release run waits for the owner in `production-approval`. Do not approve it from a session: approval is the owner's (AGENTS.md rule 5).
 ```sh
 gh api "repos/$REPO/actions/runs?event=push&per_page=5" --jq '.workflow_runs[] | "\(.name) \(.status) \(.conclusion) \(.head_sha[0:7])"'
 ```
@@ -74,10 +74,9 @@ Secrets go in **Network secrets**: the proxy adds the header to requests for tha
 
 ### Deliberately absent
 - **A Workers AI token:** model tests run in the Worker, through its own AI binding, on the owner's route (`docs/runbooks/golden-set.md`, ADR-046). If an older environment still has an `Authorization` network secret on `api.cloudflare.com` or a `CLOUDFLARE_ACCOUNT_ID` variable, delete them and revoke that token.
-- **Write-scoped Cloudflare tokens** (deploy, infra, D1 edit). Deploys and infra go through CI (rules 4 and 5). D1 reads and audits use the Cloudflare connector, which is already linked. A D1 write the owner approves (import, restore) uses the connector, or a short-lived D1 Edit token the owner creates for that one job and revokes afterwards.
+- **Write-scoped Cloudflare tokens** (deploy, D1 edit). Deploys go through CI (rule 4). D1 reads and audits use the Cloudflare connector, which is already linked. A D1 write the owner approves (import, restore) uses the connector, or a short-lived D1 Edit token the owner creates for that one job and revokes afterwards.
 - **GitHub tokens:** the session's GitHub access covers git and `gh api`.
 - **An Anthropic API key:** the session is the Claude reader; the operator lane needs only the service token.
-- **R2 keys and `TOFU_STATE_PASSPHRASE`:** `career-os-sts` / CI only.
 
 ### Check what a session has, without printing values
 ```sh
@@ -87,4 +86,4 @@ curl -s -o /dev/null -w '%{http_code}\n' -H 'X-CareerOS-Client: web' "https://$C
 A 403 or 302 from the app means the operator headers are missing or wrong.
 
 ## Tools
-Installed by the setup script: `gitleaks`, `shellcheck`, WebKit. Preinstalled: Node 22, `gh`, `jq`, Chromium with Playwright. `cf` comes from `apps/web/node_modules` (ADR-042); sessions use it for builds, dry runs and read-only commands, and the guard refuses anything that deploys or writes the live account. Not installed: `actionlint`, `zizmor`, OpenTofu, and Hallmark's `sloplint` (it lived on the Mac; until its source is in a cloud session, CI and the WebKit checks are the bar). `CI Gate` stays the merge check.
+Installed by the setup script: `gitleaks`, `shellcheck`, WebKit. Preinstalled: Node 22, `gh`, `jq`, Chromium with Playwright. `cf` comes from `apps/web/node_modules` (ADR-042); sessions use it for builds, dry runs and read-only commands, and the guard refuses anything that deploys or writes the live account. Not installed: `actionlint`, `zizmor`, and Hallmark's `sloplint`. `CI Gate` stays the merge check.

@@ -1,10 +1,8 @@
 # Change control: CODEOWNERS, CI Gate and the main ruleset
 
-Status: VERIFIED 2026-12-13 for the gate itself: PR #380 (authored by the agent App, on `.github/` paths) stayed `blocked` and unmerged with `CI Gate` green and auto-merge armed, so code-owner review holds with zero required approvals. Ruleset conformance repeats that proof every week; its first scheduled run on `main` is still pending (rewritten 2026-12-13 for ADR-041).
+Status: VERIFIED 2026-12-13 for the gate itself: PR #380 (authored by the agent App, on `.github/` paths) stayed `blocked` and unmerged with `CI Gate` green and auto-merge armed, so code-owner review holds with zero required approvals.
 
 **When:** approving a protected-path PR, changing what needs the owner, or reading why a PR or release did not move.
-
-Nothing on this page is a procedure the owner runs by hand to keep the system correct. The rules are files in the repository, GitHub applies them, and a workflow proves they hold.
 
 ## How it works
 
@@ -17,7 +15,7 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR ready (not draft) as th
 
 ### What needs the owner (`.github/CODEOWNERS`, the one list)
 
-- How code and infra reach production: `.github/`, `infra/`.
+- How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
 - Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`, `.agents/hooks.json`, `.agents/hooks/`.
 
@@ -25,34 +23,23 @@ Everything else auto-merges on `CI Gate`: `apps/web/`, Worker routes and domain 
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
-### The ruleset is code
-
-| File | Holds | Applied by |
-|---|---|---|
-| `.github/rulesets/main.json` | the rules of `main`: `CI Gate` required, code-owner review required, zero required approvals, squash only, no bypass actors | Owner in GitHub Settings |
-| `.github/repo-settings.json` | auto-merge on, squash only, delete branch on merge | Owner in GitHub Settings |
-
-Ruleset conformance (`ruleset-conformance.yml`) diffs the live ruleset and repository settings against these files weekly and opens an issue labelled `ruleset` if they drift.
-
 ### Nothing merges while the rules are wrong
 
 - **Fail-safe.** Agent PR and the Auto-merge sweep arm auto-merge only while `.github/scripts/ruleset.sh ready` passes against the live rules (`CI Gate` required and code-owner review required). Otherwise the PR stays open, unarmed, with a warning.
-- **Conformance** (`ruleset-conformance.yml`, weekly and after any change to those files). It checks the live ruleset and settings against the committed files, then opens two throwaway PRs as the agent App and never arms them: one on a CODEOWNERS path must be `blocked` once `CI Gate` is green (this is the proof that code-owner review holds with zero approvals), and one off those paths must be `clean`. Both are closed. A failure opens one issue labelled `ruleset`, and a green run closes it.
 
 ### Releases
 
 A merge to `main` runs Release (`release.yml`):
 
-- Deploy and Conformance run only when the merge carries runtime code (`apps/`, `packages/`, dependency files) or an infra apply. Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip them.
-- Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker (and `apps/sts` when changed), smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
-- `infra/` plans run on `main` only: a plan that changes something waits for the owner as required reviewer of `infra-apply`, and one that changes nothing ends without calling `apply` (ADR-047).
+- Deploy runs only when the merge carries runtime code (`apps/`, `packages/`, dependency files). Docs, `.agents/`, `.claude/`, `.github/` and `widget/` merges skip it.
+- Deploy checks that every commit it ships came from exactly one merged PR (the ruleset already decided that PR could merge), then migrates D1, ships the Worker, smoke-tests and rolls back on failure ([deploy.md](deploy.md)).
 - A manual Release run came through no PR review, so it waits in `production-approval`.
 
 If Deploy refuses a release ("did not come from a merged pull request"), nothing shipped. Start Release by hand from Actions; it then waits in `production-approval`.
 
 ### Agent briefs
 
-Work starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/agent-brief.yml`): goal, what done means, what is out of bounds. Add `agent-ready` when an agent may pick it up. The PR links it (`Brief: #n`) and fills the template's checklist.
+Work starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/agent-brief.yml`): goal, what done means, what is out of bounds. Add `ready-for-agent` when an agent may pick it up. The PR links it (`Brief: #n`) and fills the template's checklist.
 
 ## Approving a protected-path PR
 
@@ -60,7 +47,7 @@ Open the PR in GitHub and approve. Auto-merge does the rest. A new push dismisse
 
 ### Owner-authored PRs on a protected path
 
-GitHub does not hold a PR for code-owner review when its author is the code owner (nobody else is left to ask): a PR the owner opens under their own account merges once `CI Gate` is green, even on a protected path (observed 2026-12-13 with a canary). That is the owner's own change, so it is fine. Agent work is different, and it always goes through **Agent PR** (the dispatch in [cloud-sessions.md](cloud-sessions.md)), so the App is the author and the owner's review is required. The canary therefore runs as the App; it refuses a verdict if its author is a code owner.
+GitHub does not hold a PR for code-owner review when its author is the code owner (nobody else is left to ask): a PR the owner opens under their own account merges once `CI Gate` is green, even on a protected path (observed 2026-12-13). Agent work is different, and it always goes through **Agent PR** (the dispatch in [cloud-sessions.md](cloud-sessions.md)), so the App is the author and the owner's review is required.
 
 ### Agent PRs
 
@@ -74,4 +61,4 @@ Edit `.github/CODEOWNERS` (protected, so the owner reviews it) and add a case to
 
 ## Changing the rules of main
 
-Edit `.github/rulesets/main.json` or `.github/repo-settings.json` in a PR, update the setting in GitHub Settings → Rules → Rulesets (or Settings → General), and run Ruleset conformance to confirm they match. To roll back, revert the PR and the setting.
+Edit `.github/rulesets/main.json` or `.github/repo-settings.json` in a PR and update the setting in GitHub Settings → Rules → Rulesets (or Settings → General). To roll back, revert the PR and the setting.
