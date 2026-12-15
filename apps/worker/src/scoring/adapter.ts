@@ -7,6 +7,14 @@
  * are not guessed: extraction does not find them yet.
  */
 import { z } from 'zod';
+import {
+  clearanceRequired,
+  degreeRequired,
+  factsFromSignals,
+  isFactSignal,
+  payBaseMin,
+  yearsStated,
+} from '../extract/facts';
 import type { HomeLocation } from '../lib/visibility';
 import { titleHasTerm } from './gates';
 import { type Coverage, coverageOf } from './parts';
@@ -199,22 +207,28 @@ export function toPostingFacts(
   config: ProfileConfig,
 ): PostingFacts {
   const family: RoleFamily = job.roleFamily === 'customer_facing' ? 'customer_facing' : 'platform';
+  // The four facts the reader quoted (extract/facts.ts); code decides each value from its quote.
+  const stated = factsFromSignals(signals);
+  const found = signals.filter((s) => !isFactSignal(s.kind));
   const usd = job.salaryCurrency === null || job.salaryCurrency.toUpperCase() === 'USD';
   // Below 1,000 is an hourly or monthly figure, not an annual base: unknown, not low.
-  const baseMin = usd && job.salaryMin !== null && job.salaryMin >= 1000 ? job.salaryMin : null;
+  const listed = usd && job.salaryMin !== null && job.salaryMin >= 1000 ? job.salaryMin : null;
+  // The pay a feed or board listed comes first; the posting's own words fill the gap.
+  const baseMin = listed ?? payBaseMin(stated.pay);
+  const years = yearsStated(stated.years);
   return {
     title: job.title,
     family,
-    remotePolicy: remotePolicy(job, signals),
+    remotePolicy: remotePolicy(job, found),
     commuteOk: null,
-    clearanceRequired: null,
-    years: { min: yearsAsked(signals, reqs), hard: false },
-    degreeRequired: null,
+    clearanceRequired: clearanceRequired(stated.clearance),
+    years: years ?? { min: yearsAsked(found, reqs), hard: false },
+    degreeRequired: degreeRequired(stated.degree),
     comp: { baseMin, commissionOnly: false },
     dealbreakerHits: phraseHits(job.title, config.excludedTitleTerms),
     requirements: requirementTags(reqs),
-    signals: signals.map((s) => ({ kind: s.kind, phrase: s.phrase })),
-    travelPercent: travelPercent(signals),
+    signals: found.map((s) => ({ kind: s.kind, phrase: s.phrase })),
+    travelPercent: travelPercent(found),
   };
 }
 

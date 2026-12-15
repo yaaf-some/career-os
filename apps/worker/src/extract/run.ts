@@ -21,6 +21,14 @@ import {
   estimateTokens,
   runJsonTask,
 } from './ai';
+import {
+  FACT_SIGNAL_PREFIX,
+  factSignalKind,
+  type KeptFact,
+  NO_FACTS,
+  type StatedFacts,
+  verifyFacts,
+} from './facts';
 import { paddedTitleSql, technicalRankSql } from './order';
 import { PREFILTER_PREFIX } from './prefilter';
 import { type IndexedText, indexText, verifyQuote } from './quotes';
@@ -303,14 +311,19 @@ export interface KeptRequirement {
   charOffset: number;
 }
 
-/** ADR-022: keep only the items whose quote occurs verbatim in the ORIGINAL posting. */
+/**
+ * ADR-022: keep only the items and stated facts whose quote occurs verbatim in the ORIGINAL
+ * posting. `unsupported` counts both.
+ */
 export function verifyItems(
   jdText: string,
   items: RequirementItem[],
-): { kept: KeptRequirement[]; unsupported: number } {
+  statedFacts: StatedFacts = NO_FACTS,
+): { kept: KeptRequirement[]; facts: KeptFact[]; unsupported: number } {
   const indexed: IndexedText = indexText(jdText);
   const kept: KeptRequirement[] = [];
-  let unsupported = 0;
+  const checkedFacts = verifyFacts(indexed, statedFacts);
+  let unsupported = checkedFacts.unsupported;
   for (const item of items) {
     const verified = verifyQuote(indexed, item.quote);
     if (!verified) {
@@ -325,10 +338,14 @@ export function verifyItems(
       charOffset: verified.charOffset,
     });
   }
-  return { kept, unsupported };
+  return { kept, facts: checkedFacts.kept, unsupported };
 }
 
-/** Replace a posting's requirements and mark its run complete, recording who read it. */
+/**
+ * Replace a posting's requirements and stated facts, and mark its run complete, recording who
+ * read it. The facts are `job_signals` rows of their own kinds (./facts.ts); the code-found
+ * signals around them stay as they are.
+ */
 export function completeStatements(
   db: D1Database,
   jobId: string,
@@ -336,12 +353,25 @@ export function completeStatements(
   kept: KeptRequirement[],
   malformed: number,
   unsupported: number,
+  facts: KeptFact[] = [],
 ): D1PreparedStatement[] {
   const now = nowIso();
   return [
     db
       .prepare('DELETE FROM job_requirements WHERE job_id = ? AND engine_version = ?')
       .bind(jobId, EXTRACT_ENGINE_VERSION),
+    db
+      .prepare(
+        `DELETE FROM job_signals WHERE job_id = ? AND engine_version = ? AND substr(kind, 1, ${FACT_SIGNAL_PREFIX.length}) = ?`,
+      )
+      .bind(jobId, EXTRACT_ENGINE_VERSION, FACT_SIGNAL_PREFIX),
+    ...facts.map((f) =>
+      db
+        .prepare(
+          'INSERT INTO job_signals (job_id, kind, phrase, char_offset, engine_version) VALUES (?, ?, ?, ?, ?)',
+        )
+        .bind(jobId, factSignalKind(f.name, f.level), f.quote, f.charOffset, EXTRACT_ENGINE_VERSION),
+    ),
     ...kept.map((k) =>
       db
         .prepare(
@@ -458,7 +488,7 @@ async function requirementsForJob(
     return { kind: 'failed' };
   }
 
-  const { kept, unsupported } = verifyItems(job.jd_text, parsed.items);
-  await db.batch(completeStatements(db, job.id, EXTRACT_MODEL, kept, parsed.malformed, unsupported));
+  const { kept, facts, unsupported } = verifyItems(job.jd_text, parsed.items, parsed.facts);
+  await db.batch(completeStatements(db, job.id, EXTRACT_MODEL, kept, parsed.malformed, unsupported, facts));
   return { kind: 'complete', kept: kept.length, malformed: parsed.malformed, unsupported };
 }

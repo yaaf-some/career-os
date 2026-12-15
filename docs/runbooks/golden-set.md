@@ -31,6 +31,7 @@ Each recorded reply goes through the Worker's own code (`parseReply`, then `veri
 - **Level / years accuracy:** on the matched items.
 - **Made up:** items dropped because the quote is not in the posting (ADR-022).
 - **Forbidden:** a planted requirement the reader took as real.
+- **Facts:** clearance, degree, years and pay. Each posting carries what a careful reader decides (`facts` in `postings.ts`, with the phrase that states each one); the reply's quotes go through the Worker's own deciders (`src/extract/facts.ts`), and the share decided the same way is `factsAccuracy`. A posting the reader failed counts as four wrong facts. The set's own test checks that the deciders give the expected value from each expected phrase.
 - **Tag recall / precision / weight:** the board's view. `requirementTags` turns labels into weighted tags (must 3, nice 1) and those move a job's match, so a label the vocabulary cannot read costs here even when the item was found.
 
 ## Trigger
