@@ -221,6 +221,8 @@ jobs:
             echo "== $t"
             bash "$t"
           done
+      - name: Every job that reads a secret runs in a main-only environment (ADR-046)
+        run: python3 .github/scripts/secret-envs.py check
       - name: Shellcheck the change-control scripts and agent hooks
         run: shellcheck .github/scripts/*.sh .claude/hooks/*.sh
 

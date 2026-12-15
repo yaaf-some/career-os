@@ -16,22 +16,10 @@ name: Infra
 
 on:
   workflow_dispatch:
+  # No secret is declared here: every one is an environment secret (infra-plan, infra-apply;
+  # ADR-046), and a declared secret takes the caller's value, empty once the repository
+  # secret is gone, which shadows the environment's own.
   workflow_call:
-    secrets:
-      # CLOUDFLARE_API_TOKEN is deliberately NOT declared: it is an environment secret
-      # (infra-plan, infra-apply). Declaring it makes the caller's empty value shadow it.
-      CF_ACCOUNT_ID:
-        required: false
-      CF_ZONE_ID:
-        required: false
-      ALLOWED_EMAIL:
-        required: false
-      R2_ACCESS_KEY_ID:
-        required: false
-      R2_SECRET_ACCESS_KEY:
-        required: false
-      TOFU_STATE_PASSPHRASE:
-        required: false
 
 permissions:
   contents: read
