@@ -126,8 +126,11 @@ export async function intakeJob(
     }
   }
 
+  // A discovered posting is checked against the owner's config (home and title gates); the
+  // owner's own adds are never filtered or marked, so they skip the read.
+  const config = opts.sourceType === 'discovery' ? await loadTitleConfig(db) : null;
   const location = find?.posting.location ?? cand.location;
-  if (opts.sourceType === 'discovery' && isExcludedLocation(location))
+  if (opts.sourceType === 'discovery' && isExcludedLocation(location, config?.location))
     return { status: 'filtered', reason: 'location' };
 
   const via = input.via && VIA.test(input.via) ? input.via : viaFromUrl(url);
@@ -168,9 +171,7 @@ export async function intakeJob(
     // A discovered posting whose title the owner's gates drop is marked as it is saved
     // (extract/prefilter.ts): the model never reads it, and "the filter was wrong" brings it back.
     // The owner's own adds are never hidden, so they are not marked here.
-    ...(opts.sourceType === 'discovery'
-      ? arrivalMark(db, { id, title: saved.title }, await loadTitleConfig(db), now)
-      : []),
+    ...(opts.sourceType === 'discovery' ? arrivalMark(db, { id, title: saved.title }, config, now) : []),
   ];
   for (const tag of [via ? `via:${via}` : null, find ? `board:${find.provider}` : null]) {
     if (tag)

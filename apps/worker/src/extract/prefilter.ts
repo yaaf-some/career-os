@@ -16,9 +16,16 @@ export const PREFILTER_PREFIX = 'prefilter:';
 
 /** The owner's latest scoring config, for the title gates. Null when none is loaded: nothing is marked. */
 export async function loadTitleConfig(db: D1Database): Promise<ProfileConfig | null> {
-  const row = await db
-    .prepare('SELECT body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1')
-    .first<{ body: string }>();
+  return configFromRow(await latestConfig(db).first<{ body: string }>());
+}
+
+/** The newest config's body, as a statement that can join a batch. */
+export function latestConfig(db: D1Database): D1PreparedStatement {
+  return db.prepare('SELECT body FROM config_versions ORDER BY created_at DESC, id DESC LIMIT 1');
+}
+
+/** A `latestConfig` row to the config, or null when there is none or it does not parse. */
+export function configFromRow(row: { body: string } | null | undefined): ProfileConfig | null {
   return row ? parseProfileConfig(row.body) : null;
 }
 

@@ -87,7 +87,10 @@ export async function processFeedTask(
     return zero('failed');
   }
 
-  const opts = feedOptions(gate.optionsJson, adapter);
+  // The owner's config: title gates and home (lib/visibility.ts), read once before the fetch.
+  const config = await loadTitleConfig(db);
+  const home = config?.location ?? null;
+  const opts = feedOptions(gate.optionsJson, adapter, home?.base ?? null);
   const runId = newId();
   await db
     .prepare(
@@ -143,13 +146,12 @@ export async function processFeedTask(
   }
 
   // Code first: the feed's terms, the owner's location rule and title gates, before any write.
-  const config = await loadTitleConfig(db);
   let filtered = 0;
   const candidates: FeedPosting[] = [];
   for (const p of postings) {
     if (
       !titleMatches(p.title, opts.terms) ||
-      isExcludedLocation(p.location) ||
+      isExcludedLocation(p.location, home) ||
       (config && titlePrefilter(p.title, config))
     ) {
       filtered++;

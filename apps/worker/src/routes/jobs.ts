@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppBindings } from '../env';
+import { configFromRow, latestConfig } from '../extract/prefilter';
 import { auditStatement } from '../lib/audit';
 import { HttpError, intParam, jsonBody, newId, nowIso, parseBody, validate } from '../lib/http';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
@@ -101,17 +102,21 @@ export const jobs = new Hono<AppBindings>()
     // list. The score rule is SQL; the location rule is code (lib/visibility.ts), so the page is
     // cut after it.
     const hidden = hiddenScoreSql(true);
-    const { results } = await db
-      .prepare(
-        `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
+    const [listRes, configRes] = await db.batch([
+      db
+        .prepare(
+          `SELECT ${JOB_FIELDS}, a.stage, a.next_followup_at AS nextFollowUpAt
        FROM jobs j LEFT JOIN applications a ON a.job_id = j.id
        WHERE j.removed_reason IS NULL AND NOT ${hidden.sql}
        ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC, j.id
        LIMIT ${VISIBLE_SCAN_MAX}`,
-      )
-      .bind(...hidden.binds)
-      .all<JobListRow>();
-    const visible = results.filter((r) => !hiddenByLocation(r));
+        )
+        .bind(...hidden.binds),
+      latestConfig(db),
+    ]);
+    const results = (listRes?.results ?? []) as JobListRow[];
+    const home = configFromRow(configRes?.results[0] as { body: string } | undefined)?.location;
+    const visible = results.filter((r) => !hiddenByLocation(r, home));
     const total = visible.length;
     const page = { results: visible.slice(offset, offset + limit) };
     return c.json({ jobs: page?.results ?? [], total });

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { AppBindings } from '../env';
+import { configFromRow, latestConfig } from '../extract/prefilter';
 import { hiddenByLocation, hiddenScoreSql } from '../lib/visibility';
 import { SCORE_ORDER } from '../scoring/run';
 
@@ -34,7 +35,7 @@ export const today = new Hono<AppBindings>().get('/today', async (c) => {
 
   const hidden = hiddenScoreSql(false);
   const waiting = `j.triage_status IN ('pending_scoring', 'pending_triage') AND j.archived_at IS NULL AND NOT ${hidden.sql}`;
-  const [followUps, waitingRows] = await db.batch([
+  const [followUps, waitingRows, configRows] = await db.batch([
     db
       .prepare(
         `SELECT a.job_id AS jobId, j.company, j.title, a.next_followup_at AS dueAt, a.stage
@@ -52,10 +53,12 @@ export const today = new Hono<AppBindings>().get('/today', async (c) => {
          ORDER BY ${SCORE_ORDER}, j.fit_score DESC, j.created_at DESC LIMIT 2000`,
       )
       .bind(...hidden.binds),
+    latestConfig(db),
   ]);
 
   // Clearly-elsewhere locations are off the briefing (lib/visibility.ts), so the best five and the count follow it.
-  const open = ((waitingRows?.results ?? []) as OpeningRow[]).filter((r) => !hiddenByLocation(r));
+  const home = configFromRow(configRows?.results[0] as { body: string } | undefined)?.location;
+  const open = ((waitingRows?.results ?? []) as OpeningRow[]).filter((r) => !hiddenByLocation(r, home));
   const openings = open.slice(0, 5).map(({ source: _s, triageStatus: _t, ...rest }) => rest);
 
   return c.json({

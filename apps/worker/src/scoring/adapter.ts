@@ -7,6 +7,7 @@
  * are not guessed: extraction does not find them yet.
  */
 import { z } from 'zod';
+import type { HomeLocation } from '../lib/visibility';
 import { titleHasTerm } from './gates';
 import { type Coverage, coverageOf } from './parts';
 import type { Fact, PostingFacts, RemotePolicy, Requirement, RoleFamily, ScoringConfig } from './types';
@@ -16,9 +17,22 @@ import { tagsFor } from './vocab';
 export interface ProfileConfig extends ScoringConfig {
   /** Title words or phrases that mark a domain the owner does not work in (a dealbreaker). */
   excludedTitleTerms: string[];
+  /** Where the owner lives (lib/visibility.ts). Unset: location is unknown, never a reason to drop. */
+  location?: HomeLocation;
 }
 
 const words = z.array(z.string().min(1).max(80)).max(200);
+const homeLocationSchema = z.object({
+  base: z.string().min(1).max(120),
+  area: words,
+  remoteOk: words,
+  state: z
+    .object({
+      code: z.string().regex(/^[A-Za-z]{2}$/),
+      names: z.array(z.string().min(1).max(40)).max(5),
+    })
+    .optional(),
+});
 export const profileConfigSchema = z.object({
   version: z.string().min(1).max(80),
   weights: z
@@ -38,6 +52,7 @@ export const profileConfigSchema = z.object({
   cultureUp: words,
   cultureDown: words,
   excludedTitleTerms: words,
+  location: homeLocationSchema.optional(),
 });
 
 /**
