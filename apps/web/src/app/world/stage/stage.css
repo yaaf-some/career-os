@@ -1,12 +1,12 @@
 /*
- * The Boat (W2/W3). Loaded with the stage's own chunk. The live scene fills the screen edge to
- * edge over the poster, which fades once the first frame is drawn and shows again if the GPU drops
- * it. Floats, wet note, logbook, chart and cues carry the same paper, book serif and night sea
- * tokens here.
+ * Living 3D Boat & Bay (W3b, #526). The WebGPU/WebGL 2 scene fills the screen edge-to-edge behind
+ * projected diegetic buoys, Harbour dock landmark, boat cabin, split-screen floating joystick,
+ * Dredge catch ring, WetNote, Logbook, Chart, and living edge cues.
  */
 .app .wl {
   --w-serif: "IM Fell English", "Iowan Old Style", Palatino, ui-serif, Georgia, serif;
   --w-hand: "IM Fell English", "Iowan Old Style", Palatino, Georgia, serif;
+  --w-sky: #0b2026;
   --w-skylow: #17353b;
   --w-sea: #0e3840;
   --w-deep: #03131a;
@@ -32,7 +32,7 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #253851;
+  background: var(--w-sky);
   font-family: var(--font-body);
   touch-action: manipulation;
   user-select: none;
@@ -42,48 +42,84 @@
 
 .app .wl-xfade { position: absolute; inset: 0; }
 .app .wl-stage { position: absolute; inset: 0; overflow: hidden; }
-.app .wl-poster { position: absolute; max-width: none; pointer-events: none; transition: opacity 0.6s ease; }
+.app .wl-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
 .app .wl-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .app .wl[data-shown="live"] .wl-poster { opacity: 0; }
+
+/* Split-screen gesture layer: bottom 1/3 floating joystick, upper 2/3 camera orbit. */
+.app .wl-bay-touch {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+}
+.app .wl-joy {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 1.5px dashed color-mix(in oklch, var(--w-hud) 45%, transparent);
+  background: color-mix(in oklch, var(--w-skylow) 28%, transparent);
+  pointer-events: none;
+}
+.app .wl-joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--w-lamp) 82%, white);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--w-ink) 35%, transparent);
+}
 
 .app .wl-stats {
   position: absolute;
   left: max(0.75rem, env(safe-area-inset-left));
-  top: max(0.75rem, env(safe-area-inset-top));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
   padding: 0.25rem 0.5rem;
   border-radius: 0.375rem;
-  background: oklch(0.2 0.03 250 / 0.75);
+  background: oklch(0.2 0.03 250 / 0.78);
   color: oklch(0.95 0.01 200);
   font: 600 0.8125rem/1.3 ui-monospace, Menlo, monospace;
   pointer-events: none;
-  z-index: 3;
+  z-index: 4;
 }
 
-/* HUD: crisp native pixels in the centered <= 440px column. */
+/* HUD: crisp native pixels full-screen over the 3D bay. */
 .app .wl-hud {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  inset: 0;
   pointer-events: none;
   color: var(--w-hud);
   z-index: 2;
 }
-.app .wl-hud > * { pointer-events: auto; }
+.app .wl-hud button { pointer-events: auto; }
 .app .wl .w-head {
   position: absolute;
-  left: 16px;
+  left: max(16px, env(safe-area-inset-left, 0px));
   top: calc(env(safe-area-inset-top, 0px) + 14px);
-  right: 88px;
+  right: 112px;
   pointer-events: none;
 }
 .app .wl .w-place { font: italic 600 16px/1.2 var(--w-serif); color: var(--w-hudsoft); }
-.app .wl .w-title { font: 700 27px/1.08 var(--w-serif); margin-top: 2px; letter-spacing: -0.012em; text-wrap: balance; }
+.app .wl .w-title { font: 700 26px/1.08 var(--w-serif); margin-top: 2px; letter-spacing: -0.012em; text-wrap: balance; color: var(--w-hud); }
 .app .wl .w-sub { font-size: 14px; line-height: 1.35; margin-top: 2px; color: var(--w-hudsoft); }
 
 .app .wl .w-corner {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
-  right: 14px;
+  right: max(14px, env(safe-area-inset-right, 0px));
   width: 60px;
   height: 60px;
   padding: 0;
@@ -101,17 +137,33 @@
 .app .wl .s-accent { stroke: var(--accent); }
 .app .wl .f-accent { fill: var(--accent); }
 
-/* Cabin touch target over the painted boat: opens the logbook. */
+.app .wl-below-btn {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  top: calc(env(safe-area-inset-top, 0px) + 80px);
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 35%, transparent);
+  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
+  color: var(--w-text);
+  font: 700 13px/1 var(--w-serif);
+  cursor: pointer;
+}
+
+/* Projected diegetic targets in 3D space (top-left positioned via JS translate3d). */
 .app .wl-cabin {
   position: absolute;
-  width: 64px;
+  left: 0;
+  top: 0;
+  width: 58px;
   height: 52px;
-  translate: -50% -50%;
   border: 0;
   padding: 0;
   border-radius: 12px;
   background: transparent;
-  z-index: 3;
+  cursor: pointer;
+  z-index: 4;
 }
 .app .wl-cabin-warm {
   position: absolute;
@@ -122,96 +174,124 @@
   translate: -50% -50%;
   border-radius: 2px;
   background: var(--w-lamp);
-  opacity: 0.45;
+  opacity: 0.72;
   pointer-events: none;
 }
 
-/* Cast line SVG overlay when reeling in a float. */
-.app .wl-cast-svg {
+.app .wl-harbour-tag {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  left: 0;
+  top: 0;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 32%, transparent);
+  border-radius: 8px 14px 8px 10px;
+  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
+  color: var(--w-text);
+  font: 700 13px/1.1 var(--w-serif);
+  cursor: pointer;
   z-index: 2;
 }
-.app .wl-cast-svg .s-ink { stroke: var(--w-line); }
-.app .wl-cast-svg .f-accent { fill: var(--w-lamp); }
-.app .wl .w-cast { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wl-cast 0.36s ease-out forwards; }
-.app .wl .w-lure { opacity: 0; animation: wl-lure 0.12s 0.3s ease-out forwards; }
 
-/* Fishing floats in the calm water below the boat. */
-.app .wl-water {
+.app .wl-buoy-tag {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  display: grid;
-  gap: 6px;
-  pointer-events: none;
-}
-.app .wl-floats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 10px;
-  align-items: start;
-}
-.app .wl .w-float {
-  position: relative;
-  min-width: 0;
-  pointer-events: auto;
-  transition: transform 0.45s var(--w-ease), opacity 0.4s ease-out;
-  animation: wl-enter 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
-  animation-delay: calc(0.06s + var(--order, 0) * 0.08s);
-}
-.app .wl .w-float[data-fate="deck"] { transform: translateY(-28px) scale(0.86) rotate(-4deg); opacity: 0.7; transition-delay: 0.34s; }
-.app .wl .w-float[data-fate="hold"] { transform: translateY(-48px) scale(0.35); opacity: 0; }
-.app .wl .w-float[data-fate="back"] { transform: translateY(36px) scale(0.6); opacity: 0; }
-.app .wl .w-float-card {
-  position: relative;
-  width: 100%;
+  left: 0;
+  top: 0;
+  width: 142px;
   min-height: 48px;
   display: grid;
   gap: 1px;
   text-align: left;
   padding: 7px 10px 6px;
-  border: 0;
-  border-radius: 3px;
-  background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 24%, transparent), transparent 72%), var(--w-paper);
+  border: 1px solid color-mix(in oklch, var(--w-ink) 28%, transparent);
+  border-radius: 4px 14px 5px 8px;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 20%, transparent), transparent 72%), var(--w-paper);
   color: var(--w-text);
-  box-shadow: inset 0 -3px 0 color-mix(in oklch, var(--w-ink) 20%, transparent);
-  animation: wl-hang 4.2s ease-in-out infinite alternate;
-  animation-delay: calc(var(--order, 0) * -1.1s);
+  box-shadow: inset 0 -3px 0 color-mix(in oklch, var(--w-ink) 18%, transparent);
+  cursor: pointer;
+  z-index: 3;
 }
-.app .wl .w-float[data-side="L"] .w-float-card { padding-right: 24px; border-top-right-radius: 16px; transform-origin: calc(100% - 13px) 11px; }
-.app .wl .w-float[data-side="R"] .w-float-card { padding-left: 24px; border-top-left-radius: 16px; transform-origin: 13px 11px; }
-.app .wl .w-float-card:disabled { cursor: default; }
-.app .wl .w-eye {
+.app .wl-buoy-fish {
   position: absolute;
+  right: 8px;
   top: 6px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: color-mix(in oklch, var(--w-sea) 80%, black);
-  box-shadow: 0 0 0 1.5px color-mix(in oklch, var(--w-ink) 55%, transparent);
+  fill: var(--w-textsoft);
+  pointer-events: none;
 }
-.app .wl .w-float[data-side="L"] .w-eye { right: 9px; }
-.app .wl .w-float[data-side="R"] .w-eye { left: 9px; }
 .app .wl .w-float-role {
-  font: 700 14px/1.14 var(--w-serif);
+  font: 700 13px/1.15 var(--w-serif);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+  padding-right: 16px;
 }
-.app .wl .w-float-org { font: 700 12px/1.25 var(--w-serif); color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app .wl .w-float-meta { font: 400 11px/1.25 var(--w-serif); color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app .wl .w-fish { position: absolute; top: -6px; left: 50%; width: 0; height: 0; pointer-events: none; }
-.app .wl .w-fish svg { position: absolute; fill: var(--w-hudlight); opacity: 0.55; translate: -50% -50%; }
-.app .wl .w-fish svg:first-child { animation: wl-orbit 9s linear infinite; }
-.app .wl .w-fish svg:last-child { animation: wl-orbit 13s linear infinite reverse; animation-delay: -4s; }
-.app .wl .w-below { text-align: center; font-size: 12px; color: var(--w-hudlight); opacity: 0.82; margin: 0; }
+.app .wl .w-float-org { font: 700 12px/1.2 var(--w-serif); color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app .wl .w-float-meta { font: 400 12px/1.2 var(--w-serif); color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.app .wl-more-below {
+  position: absolute;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  translate: -50% 0;
+  margin: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--w-sky) 88%, transparent);
+  color: var(--w-hud);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* Dredge Catch Timing Ring dialog */
+.app .wl-ring-veil {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklch, var(--w-skylow) 54%, transparent);
+  z-index: 5;
+}
+.app .wl-ring-box {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: color-mix(in oklch, var(--w-sky) 94%, transparent);
+  color: var(--w-hud);
+  border: 1.5px solid color-mix(in oklch, var(--w-hud) 28%, transparent);
+}
+.app .wl-ring-svg { display: block; }
+.app .wl-ring-track { fill: none; stroke: color-mix(in oklch, var(--w-hud) 28%, transparent); stroke-width: 7; }
+.app .wl-ring-arc { fill: none; stroke: var(--w-lamp); stroke-width: 8; stroke-linecap: round; }
+.app .wl-ring-arc[data-state="hit"] { stroke: oklch(0.78 0.16 155); }
+.app .wl-ring-arc[data-state="miss"] { stroke: oklch(0.68 0.18 25); }
+.app .wl-ring-needle { fill: #ffffff; stroke: var(--w-ink); stroke-width: 1.5; }
+.app .wl-ring-tap {
+  min-width: 148px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--w-paper);
+  color: var(--w-text);
+  font: 700 15px/1.2 var(--w-serif);
+  cursor: pointer;
+}
+.app .wl-ring-cancel {
+  min-width: 96px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--w-hud);
+  font: 600 14px/1 var(--w-hand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 
 /* Living cues at the edges. */
 .app .wl .w-cue { position: absolute; pointer-events: none; color: var(--w-hudsoft); opacity: 0; animation: wl-cue 7s ease-in-out infinite; }
@@ -249,6 +329,7 @@
   touch-action: none;
   background: color-mix(in oklch, var(--w-skylow) 88%, transparent);
   color: var(--w-text);
+  z-index: 6;
   animation: wl-veil 0.35s ease-out backwards;
 }
 .app .wl .w-note-veil::backdrop { background: transparent; }
@@ -494,16 +575,9 @@
 }
 .app .wl .w-log-links { display: grid; gap: 8px; margin-top: 12px; }
 
-@keyframes wl-cast { to { stroke-dashoffset: 0; } }
-@keyframes wl-lure { to { opacity: 1; } }
-@keyframes wl-enter { from { translate: 0 140px; opacity: 0; } }
-@keyframes wl-hang { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
-@keyframes wl-orbit {
-  from { transform: rotate(0deg) translateX(42px) rotate(0deg); }
-  to { transform: rotate(360deg) translateX(42px) rotate(-360deg); }
-}
 @keyframes wl-cue { 0%, 100% { opacity: 0; translate: 0 0; } 18% { opacity: 0.7; } 82% { opacity: 0.7; } 100% { opacity: 0; translate: var(--cx, 0px) var(--cy, 0px); } }
 @keyframes wl-wingbeat { from { scale: 1 1; } to { scale: 1 0.55; } }
+@keyframes wl-hang { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
 @keyframes wl-ghost-note {
   0% { opacity: 0; translate: 0 0; } 10% { opacity: 0.85; translate: 0 0; } 34% { opacity: 0.85; translate: 0 -62px; } 54% { opacity: 0.85; translate: 0 0; } 80% { opacity: 0.85; translate: 0 62px; } 100% { opacity: 0; translate: 0 62px; }
 }
@@ -516,18 +590,14 @@
   .app .wl .wl-xfade { transition: opacity 0.48s ease-in-out; }
   .app .wl[data-xfade="out"] .wl-xfade { opacity: 0; }
   .app .wl-poster { transition: none; }
-  .app .wl :is(.w-float, .w-float-card, .w-fish svg, .w-note-veil, .w-note, .w-page, .w-drip, .w-cast, .w-lure),
-  .app .wl .w-fish svg:first-child,
-  .app .wl .w-fish svg:last-child,
+  .app .wl :is(.w-note-veil, .w-note, .w-page, .w-drip),
   .app .wl .w-ghost[data-gesture="note"] {
     animation: none;
   }
   .app .wl .w-cue { animation: none; opacity: 0.7; }
   .app .wl .w-cue[data-kind="gull"] .w-wing,
   .app .wl .w-cue[data-kind="lantern"] svg { animation: none; }
-  .app .wl :is(.w-note, .w-page, .w-corner, .w-float),
+  .app .wl :is(.w-note, .w-page, .w-corner),
   .app .wl .w-note:not([data-drag]) { transition: opacity 0.48s ease-in-out; }
-  .app .wl .w-float:is([data-fate="hold"], [data-fate="back"]) { display: none; }
-  .app .wl .w-drip,
-  .app .wl .w-cast { display: none; }
+  .app .wl .w-drip { display: none; }
 }

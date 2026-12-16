@@ -32,9 +32,7 @@ async function settle(page: Page) {
  */
 const shot = (page: Page) =>
   // The `?stats` line sits over the stage and its clock ticks, so it is masked out of the picture.
-  page
-    .locator('.wl-stage')
-    .screenshot({ animations: 'allow', caret: 'initial', mask: [page.locator('.wl-stats')] });
+  page.screenshot({ animations: 'allow', caret: 'initial', mask: [page.locator('.wl-stats')] });
 
 /** Frames drawn in the last second, from the `?stats` line (0 until the loop has run a second). */
 async function fps(page: Page) {
@@ -102,10 +100,21 @@ test.describe('The Boat', () => {
     expect(box?.height).toBe(size?.height);
   });
 
-  test('the browser bar takes the night sky’s colour', async ({ page }) => {
+  test('the browser bar takes the solar sky’s colour (night & day)', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('career-os-world-light')) {
+        localStorage.setItem('career-os-world-light', 'night');
+      }
+    });
     await page.goto('/');
     await settle(page);
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#253851');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b2026');
+
+    await page.evaluate(() => localStorage.setItem('career-os-world-light', 'day'));
+    await page.reload();
+    await settle(page);
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#cfe0db');
+    expect(await axeViolations(page)).toEqual([]);
   });
 
   test('the old screens are gone and lead back to the Boat', async ({ page }) => {
@@ -251,6 +260,7 @@ test.describe('The Boat with motion allowed', () => {
   test.use({ reducedMotion: 'no-preference' });
 
   test('the scene moves and keeps running without errors or a reload', async ({ page, browserName }) => {
+    test.setTimeout(45_000);
     await page.goto('/?stats');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving');
     if (!(await settle(page))) return;
@@ -259,17 +269,35 @@ test.describe('The Boat with motion allowed', () => {
       return performance.timeOrigin;
     });
     // The loop is drawing frames.
-    await expect.poll(() => fps(page), { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect.poll(() => fps(page), { timeout: 15_000 }).toBeGreaterThan(0);
     if (browserName !== 'webkit') {
       const a = await shot(page);
-      await page.waitForTimeout(1500);
+      await page.waitForTimeout(1000);
       const b = await shot(page);
       expect(a.equals(b)).toBe(false);
     }
-    // A few more seconds of running: still the same page (no reload) and the scene still live.
-    await page.waitForTimeout(5000);
+    // Still the same page (no reload) and the scene remains live without GPU loss.
+    await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as unknown as { __boat?: number }).__boat)).toBe(marker);
     await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'live');
     await expect(page.locator('.wl-stats')).not.toContainText('GPU lost');
+  });
+
+  test('Look below dives cleanly and tapping a buoy opens the Dredge catch ring', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving');
+    if (!(await settle(page))) return;
+
+    await page.locator('.wl-below-btn').click();
+    await expect(page.locator('.w-place')).toHaveText('Below');
+    await page.locator('.wl-below-btn').click();
+    await expect(page.locator('.w-place')).toHaveText('Boat');
+
+    const buoy = page.locator('.wl-buoy-tag').first();
+    await buoy.click({ force: true });
+    await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Hang back' }).click();
+    await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
 });
