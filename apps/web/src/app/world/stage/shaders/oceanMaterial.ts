@@ -36,7 +36,14 @@ import {
   type Texture,
   Vector2,
 } from 'three/webgpu';
-import { BAY_ISLANDS, COVE_WALL_RADIUS, SDF_SMOOTH_K } from '../engine/sdf';
+import {
+  BAY_ISLANDS,
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
+  SDF_SMOOTH_K,
+  SETTINGS_TOWN,
+  WATER_BANDS,
+} from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
 
 /**
@@ -224,14 +231,18 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
 
   // Sharp Shallow -> Deep -> Abyss bathymetry ramp + subtle wave-crest subsurface teal
-  const shallowToDeep = smoothstep(float(0.6), float(4.8), fragSdf);
-  const deepToAbyss = smoothstep(float(5.5), float(15.0), fragSdf);
+  const range = min(
+    length(fragXZ.sub(vec2(SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ))),
+    length(fragXZ.sub(vec2(CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ))),
+  );
+  const shallowToDeep = smoothstep(float(WATER_BANDS.shelf), float(WATER_BANDS.deep), range);
+  const deepToAbyss = smoothstep(float(WATER_BANDS.drop), float(WATER_BANDS.abyss), range);
   const crestSubsurface = smoothstep(float(0.02), float(0.14), positionWorld.y).mul(
     mix(float(0.18), float(0.06), deepToAbyss),
   );
   const shallowCaustic = smoothstep(float(0.08), float(0.015), vor.edge)
-    .mul(smoothstep(float(4.2), float(0.4), fragSdf))
-    .mul(0.12);
+    .mul(float(1).sub(shallowToDeep))
+    .mul(0.04);
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
   const baseWater = mix(deepMix, u.uWaterAbyss, deepToAbyss).add(
     u.uWaterShallow.mul(crestSubsurface.add(shallowCaustic)),
@@ -251,9 +262,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   );
 
   // Tight lacy hull waterline foam collar + stepped V-wake ribbon (zero circular halo)
-  const hullRing = smoothstep(float(0.76), float(0.5), dBoat).mul(
-    smoothstep(float(0.45), float(0.62), foamLace),
-  );
+  const hullRing = smoothstep(float(0.68), float(0.35), dBoat).mul(wakeRaw);
   const wakeStepped = smoothstep(float(0.16), float(0.25), wakeRaw.mul(float(0.85).add(foamLace.mul(0.45))));
 
   // Delicate lacy storm whitecaps strictly on highest outer Gerstner crests
@@ -280,7 +289,15 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const ndoth = clamp(dot(nW, halfVec), float(0), float(1));
   const specCore = pow(ndoth, float(120)).mul(mix(float(0.5), float(0.85), u.uDay));
   const specSheen = pow(ndoth, float(24)).mul(mix(float(0.07), float(0.14), u.uDay));
-  const specLight = u.uSunColor.mul(specCore.add(specSheen));
+  // A broken vertical path of warm light along the solar bearing.
+  const alignment = abs(viewDir.x.mul(lightDir.z).sub(viewDir.z.mul(lightDir.x)));
+  const streak = smoothstep(float(0.085), float(0.0), alignment.add(ripX.mul(2)))
+    .mul(smoothstep(float(-0.018), float(0.035), nW.z))
+    .mul(smoothstep(float(0.35), float(0.8), viewDir.z))
+    .mul(sin(u.uDay.mul(Math.PI)));
+  const specLight = u.uSunColor
+    .mul(specCore.add(specSheen).add(streak.mul(0.8)))
+    .mul(mix(float(1), float(0.16), deepToAbyss));
 
   // Warm swinging boat lantern light pool caught smoothly across Gerstner wave slopes
   const lVec = vec3(u.uBoatPos.x, float(0.74), u.uBoatPos.y).sub(positionWorld);
@@ -305,7 +322,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   material.colorNode = mix(waterLit, foamColor, foamAmt);
   // Shallow shores stay translucent emerald/teal while deep & abyssal zones turn rich opaque ink navy
-  const depthOpacity = mix(float(0.74), float(0.97), smoothstep(float(0.3), float(5.8), fragSdf));
+  const depthOpacity = mix(float(0.76), float(0.98), shallowToDeep);
   material.opacityNode = clamp(
     depthOpacity.add(foamAmt.mul(0.22)).add(sonarWave.mul(0.15)),
     float(0.4),
@@ -319,9 +336,13 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = 2;
 
+  // Keep the opposite shore covered even when looking across the full diameter.
+  const margin = Math.floor((OCEAN_SIZE / 2 - COVE_WALL_RADIUS - 1) / OCEAN_GRID_STEP);
+  const snap = (x: number) =>
+    Math.max(-margin, Math.min(margin, Math.round(x / OCEAN_GRID_STEP))) * OCEAN_GRID_STEP;
   const snapToBoat = (boatX: number, boatZ: number) => {
-    const sx = Math.round(boatX / OCEAN_GRID_STEP) * OCEAN_GRID_STEP;
-    const sz = Math.round(boatZ / OCEAN_GRID_STEP) * OCEAN_GRID_STEP;
+    const sx = snap(boatX);
+    const sz = snap(boatZ);
     mesh.position.set(sx, 0, sz);
     uOceanOrigin.value.set(sx, sz);
   };

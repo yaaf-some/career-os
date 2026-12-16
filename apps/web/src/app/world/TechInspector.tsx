@@ -1,4 +1,5 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { captureFrameIntervals, type FrameCaptureReport } from './frameCapture';
 import {
   DEFAULT_WORLD_TUNING,
   LOOKDEV_PRESETS,
@@ -56,6 +57,9 @@ export default function TechInspector({
   const [copied, setCopied] = useState(false);
   const [hour, setHour] = useState(22);
   const [swellPct, setSwellPct] = useState(25);
+  const [capturingFrames, setCapturingFrames] = useState(false);
+  const [frameReport, setFrameReport] = useState<FrameCaptureReport | null>(null);
+  const cancelFrameCapture = useRef<(() => void) | null>(null);
   const hourId = useId();
   const swellId = useId();
   const speedId = useId();
@@ -63,6 +67,8 @@ export default function TechInspector({
   const dragId = useId();
   const turnId = useId();
   const fogId = useId();
+
+  useEffect(() => () => cancelFrameCapture.current?.(), []);
 
   const toggleRenderer = () => {
     const url = new URL(window.location.href);
@@ -130,6 +136,56 @@ export default function TechInspector({
           </dd>
         </div>
       </dl>
+
+      <button
+        type="button"
+        className="wl-tech-switch"
+        disabled={!capturingFrames && telemetry.backend === 'none'}
+        onClick={(event) => {
+          if (cancelFrameCapture.current) {
+            cancelFrameCapture.current();
+            cancelFrameCapture.current = null;
+            setCapturingFrames(false);
+            return;
+          }
+
+          const stage = event.currentTarget.closest('main.wl');
+          setFrameReport(null);
+          setCapturingFrames(true);
+          cancelFrameCapture.current = captureFrameIntervals(
+            () => stage?.getAttribute('data-backend') ?? 'unknown',
+            (report) => {
+              cancelFrameCapture.current = null;
+              setFrameReport(report);
+              setCapturingFrames(false);
+            },
+          );
+        }}
+      >
+        {capturingFrames ? 'Cancel 10-minute frame capture' : 'Start 10-minute frame capture'}
+      </button>
+      {frameReport && (
+        <div className="wl-tech-row">
+          <strong>Animation frame intervals · {frameReport.backends.join(' → ')}</strong>
+          {(['first', 'last'] as const).map((period) => {
+            const stats = frameReport[period];
+            return (
+              <span key={period}>
+                {period === 'first' ? 'First minute' : 'Last minute'}{' '}
+                {stats.p50 === null || stats.p95 === null
+                  ? '· No intervals'
+                  : `· p50 ${stats.p50.toFixed(1)} ms · p95 ${stats.p95.toFixed(1)} ms · ${stats.missed} estimated misses at 30 fps (${stats.samples} samples)`}
+              </span>
+            );
+          })}
+          <span>
+            Visibility resumes · {frameReport.resumes}
+            {frameReport.slowestResumeMs === null
+              ? ''
+              : ` · ${frameReport.slowestResumeMs.toFixed(1)} ms longest to first callback`}
+          </span>
+        </div>
+      )}
 
       {onApplyPreset && (
         <div className="wl-tech-presets" role="group" aria-label="Look-dev camera presets">
