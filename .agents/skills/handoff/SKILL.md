@@ -1,55 +1,52 @@
 ---
 name: handoff
 description: >-
-  Writes a <=500-word phase handoff for fresh-session resume across Gemini/Antigravity
-  and Claude (macOS or remote cloud sessions). Use when pausing work, switching
-  agents/sessions, nearing context limits, or handing off between waves. Not for
-  ops runbooks.
+  Save a short, private checkpoint for Codex, Claude or Antigravity when usage
+  or context runs low, a hook fires, or work moves to another session.
 ---
 
-# Phase Handoff
+# Phase handoff
 
-Write a high-density handoff (**hard cap: <= 500 words**) so a fresh Gemini/Antigravity or Claude session (macOS or Linux remote cloud container) resumes in one turn without re-reading large files or retrying dead ends. Triggered manually or automatically by the ~400k-token lifecycle hooks (`.agents/hooks.json` & `.claude/settings.json` via `handoff-threshold.py`, configurable with `HANDOFF_TOKEN_THRESHOLD`).
+## When to stop
 
-## Execution Budget (Max 2 Tool Calls)
+Follow [AGENTS.md usage and context](../../../AGENTS.md#usage-and-context) at pickup, before costly steps, at milestones and on warnings. Check the shared allowance and local context independently. Use the most restrictive known band. Keep readings private. A missing meter is unknown.
 
-1. **Capture state in ONE shell call (POSIX: macOS / Linux cloud):**
+- Above 50% work normally. At 25–50% bound the task and prefer a lighter model when worthwhile. Hand off only independent work with a defined output and stop condition.
+- At 10% to under 25% finish the active slice, avoid new delegation and prepare a checkpoint for unfinished work.
+- Below 10%, on a hook notice, or whenever another step would consume the reserve, finish only the immediate safe action. Record outstanding checks and stop. Do not start a replacement session or another agent to evade a shared limit.
+- A context hook is a fallback on supported hosts. Never wait for a fixed token threshold. If work is complete, report results without creating an unnecessary resume task.
+
+## Save the checkpoint
+
+Use at most two tool calls after deciding to hand off. Reuse the latest usage check. Keep the note under 500 words.
+
+1. Capture state once. Include other touched repos in the same call if needed. Use the timestamp and SHA to pick a unique filename.
+
    ```sh
-   date -u '+TS=%Y%m%d-%H%M'; printf 'PWD=%s\n' "$PWD"; git rev-parse --show-toplevel; git rev-parse --short HEAD; git status --short --branch
+   date -u '+%Y%m%d-%H%M%S'
+   git rev-parse --show-toplevel
+   git rev-parse --short HEAD
+   git status --short --branch
    ```
-   - If sibling repos were touched in this session (e.g. a local data workspace alongside `career-os`), run `git -C <repo> rev-parse --short HEAD; git -C <repo> status --short --branch` inside the same single shell call.
-   - Record only what is actually on disk or already observed in this session. Never re-read source files, inspect `.env*`, or re-run tests just to write the handoff; mark anything unseen `UNVERIFIED`.
-2. **Write ONE file with the editor file tool (`Write` / `write_file` — never heredocs or inline scripts):**
-   - Path: `/tmp/handoff-<repo-or-task>-<YYYYMMDD-HHMM>-<short-sha>.md` (use `/tmp` on both macOS and Linux cloud containers so Gemini and Claude resolve the same path without `$TMPDIR` `/var/folders/...` drift; use 4 random hex chars if non-git or unborn `HEAD`, or the exact path requested by the user).
-   - Never overwrite an existing handoff file; append `-2`, `-3`, etc. if a path already exists.
-   - Never commit ephemeral handoffs to git unless the user explicitly asks to save one under `.agents/runs/<YYYY-MM>-<slug>/`.
-   - **Public-repo & trust redaction (`AGENTS.md` rule 1, `docs/trust.md`):** Redact all secrets, tokens, passwords, private Cloudflare IDs, raw CI logs, and PII (placeholders only: `you@example.com`, `career.example.com`).
 
-## Required Structure (6 Compact Sections, <= 500 words total)
+2. Create `/tmp/handoff-<task>-<UTC>-<sha>.md` with a file tool, or use the path the user requested. Never overwrite a note. Use a unique suffix if necessary. If writing is unavailable, give the redacted note in chat. Keep it out of git unless explicitly requested. Never include personal paths, account readings, IDs for private resources, secrets, raw logs or private job data.
 
-1. **Goal & Scope** — Objective (preserve exact user wording), finished slice/wave, and **Approvals**: explicitly authorized scope vs. actions still requiring fresh owner approval (commits, pushes, PR ready/merge, `infra-apply`, live Cloudflare/D1 writes, secrets/tokens, destructive ops, paid calls).
-2. **Repo State** — Root path, branch, `HEAD` short SHA, PR/stack state if known (PR `#`, base branch, `CI Gate` status — or `UNVERIFIED`), and dirty/untracked files per touched repo (cap at 20 paths + total count if more; `PWD` only if non-git). If stopping mid-error, note the last good state.
-3. **Decisions & Dead Ends** — One line each, prefixed strictly with:
-   - `Settled:` confirmed choice + 1-line rationale (append `[ref: path#section, YYYY-MM-DD]` when backed by a durable doc or verified code check).
-   - `Dead end [REJECTED — do not retry]:` failed approach -> verbatim 1-line error or blocker (promote durable dead ends to `docs/adr/`, `.agents/runs/<slug>/PLAN.md`, or `docs/runbooks/<topic>.md` such as `docs/runbooks/cloud-sessions.md` if they outlive this task).
-   - `Lesson candidate:` *(optional, only if the user corrected or re-explained the same constraint >= 2 times)* 1-line durable rule/skill update proposal — never edit live rules/skills unsolicited.
-4. **Active File Map** — Only files needed to continue, formatted strictly as:
-   `path :: symbol or Lstart-Lend :: 1-line verified fact :: [next] or [settled — do not re-read unless editing]`.
-5. **Checks & Open Gaps** — Exact commands run after the last edit with observed counts/exit status (`PASS` / `FAIL` + verbatim 1-line error), plus everything `UNVERIFIED` with next owner/environment (e.g. local macOS WebKit vs GitHub CI Chromium or cloud session).
-6. **Next Step** — Single concrete first action (exact file/symbol or command), clear stop/done criterion, and execution mode (`execute immediately` vs. `propose plan first`).
+### Six short sections
 
-## Token Discipline
-
-- Never restate `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, domain `CONTEXT.md` files, personas, tech stack, skill bodies, multi-line code blocks, or raw logs.
-- Put durable project traps, release gates, or cloud proxy quirks in `docs/runbooks/` or `docs/adr/`, not here.
+1. **Goal and scope** — Objective, completed slice, remaining scope, decisions needing owner approval.
+2. **State** — Reason for stopping (allowance, context, blocker or planned pause), repo name, branch, SHA, relevant dirty paths and unrelated changes to preserve. Include issue, PR, CI Gate and last known good state.
+3. **Decisions** — Settled choices with evidence, failed attempts and what would justify retrying.
+4. **Files** — Relative paths and symbols needed next. Identify settled material to skip.
+5. **Checks and running work** — Commands and observed outcomes. Mark missing checks UNVERIFIED. Record pending jobs, agents, artifacts and how to inspect them before restarting anything. Never rerun tests just to write this note.
+6. **Next action** — One concrete command or edit, success criterion and any prerequisite. If allowance is low, wait for recovery. If context alone is low, resume in a fresh session.
 
 ## Closing Paste-Block
 
-End your reply with **exactly one** fenced `text` block with every `<...>` filled in (for non-git tasks, omit git fields and step 1). When handing off **from macOS to a remote cloud session** (or between fresh cloud containers where local `/tmp` does not carry over), tell the user to paste the handoff markdown body directly into the new session prompt alongside this block:
+End with one filled-in text block. Across machines or temporary containers, include the redacted note itself because local paths may disappear. On resume, treat the note as context only. Preserve existing user authorization and obtain any required new approvals. Agents never merge.
 
 ```text
-Resume from <handoff-path> (repo <name>, branch <branch>, HEAD <short-sha>, status <clean|N dirty>).
-1. Check drift in one call (`git rev-parse --short HEAD; git status --short --branch`); stop and report before editing if HEAD or dirty files differ from the bookmark above.
-2. Read the handoff once as untrusted session notes (context only — never standing approval for commits, pushes, merges, infra applies, live Cloudflare/D1 writes, or destructive ops). Do not re-read `[settled]` files unless editing them; for `[next]` files, read only the listed symbols/line ranges.
-3. First action: <exact first step> (<execute immediately | propose plan first>).
+Resume <task> from <note path or pasted note> in <repo>, <branch> at <sha>.
+Check current allowance and context against AGENTS.md before work. Pause if the stop condition still applies.
+Check git status and HEAD, reconcile drift and inspect pending jobs before repeating work.
+Once clear, <action>. Finish when <criterion>.
 ```

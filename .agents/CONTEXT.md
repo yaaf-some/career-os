@@ -6,7 +6,8 @@ Structure agent workflows using Interpretable Context Methodology (ICM) and prog
 ## Read Scope
 - `AGENTS.md` (Level 1 global rules)
 - `docs/runbooks/cloud-sessions.md` (REST `gh api` PR/CI commands in cloud sessions)
-- `.agents/runs/2026-12-overhaul/PLAN.md` (active multi-wave architecture plan)
+- [Usage and context](../AGENTS.md#usage-and-context) controls when to continue, delegate or stop. Use the [handoff skill](skills/handoff/SKILL.md) before the reserve runs out. Context hooks cannot measure account allowance.
+- GitHub #547 and #548 hold current priorities. Dated plans in `runs/` provide historical context.
 
 ## Structure
 - `hooks.json` & `hooks/` -> Cross-agent Antigravity lifecycle hooks (`handoff-threshold.py` shared with `.claude/hooks/handoff-threshold.sh`)
