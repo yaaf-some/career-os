@@ -1,5 +1,7 @@
 # WaterLine grill: feel, motion, atmosphere, pieces
 
+**WaterLine · [Bay at Dusk](art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](art-references/bay-at-dusk.png) before game work. Earlier plans for underwater travel are retired. Depth changes as the boat sails across the surface.
+
 A running log of the owner grill sessions on how WaterLine should feel. Each answer is a decision the
 build follows; open questions stay at the bottom until answered. `waterline-spec.md` says what each
 place does; this file says how it should feel.

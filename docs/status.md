@@ -1,5 +1,7 @@
 # Career OS — Current Operational Status
 
+**WaterLine · [Bay at Dusk](design/art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](design/art-references/bay-at-dusk.png) before game work.
+
 Active architectural overhaul roadmap: [Master Overhaul Plan](../.agents/runs/2026-12-overhaul/PLAN.md) (`ADR-037`, `ADR-038`, `ADR-039`).
 
 - **Built and live (since 2026-12-09):** Phase 1 (Access JWT verification failing closed and accepting up to two owner sign-in addresses per `ADR-045`, D1 baseline schema, Access/WAF/D1/DNSSEC/AI Gateway provisioned in Cloudflare, CI/Deploy pipelines) and Phase 2 (core API for jobs, triage, tracker, sources, settings, Today, sync runs, atomic D1 batches + audit log). Bootstrap is done (`CF_BOOTSTRAPPED=true`), passkey enrollment via the Access App Launcher is complete, and the owner's job data and profile (50 facts, 1 config) are loaded (`docs/runbooks/import.md`).

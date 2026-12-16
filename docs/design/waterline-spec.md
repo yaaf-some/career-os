@@ -1,6 +1,8 @@
 # WaterLine Specification
 
-Single source of truth for the Career OS interface (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
+**WaterLine · [Bay at Dusk](art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](art-references/bay-at-dusk.png) before game work. Earlier plans for underwater travel are retired. Depth changes as the boat sails across the surface.
+
+Historical nine-place interface specification (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
 
 ## 1. The Sea (`/` — `apps/web/src/app/world/`)
 

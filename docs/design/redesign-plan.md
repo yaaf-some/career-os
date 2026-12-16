@@ -1,5 +1,7 @@
 # Redesign plan (2026-12-15)
 
+**WaterLine · [Bay at Dusk](art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](art-references/bay-at-dusk.png) before game work. Earlier plans for underwater travel are retired. Depth changes as the boat sails across the surface.
+
 The outcome of grill rounds 7 to 12 (`waterline-grill.md`). **Filed as GitHub issues on 2026-12-15:**
 E1 to E9 are #437 to #445, W1 to W12 are #446 to #457, and P1 to P5 are #458 to #462; the frames for
 W4 to W6 are #502 to #504 (filed later the same day). The issues carry

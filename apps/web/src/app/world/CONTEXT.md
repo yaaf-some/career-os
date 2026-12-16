@@ -1,10 +1,12 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
+**Before any game work**, open [Bay at Dusk](../../../../../docs/design/art-references/bay-at-dusk.png) and the [art guide](../../../../../docs/design/art-style.md). Compare changes to the relevant panels. Earlier visual studies are historical.
+
 ## Job
 Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU` with WebGL 2 fallback). The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D enclosed cliff cove (`Settings Town`, `Content Town`, `Boat`, `Open water`).
 
 ## Read Scope
-- `docs/design/redesign-plan.md`, `docs/design/art-style.md`, `docs/design/waterline-grill.md`, `docs/adr/ADR-044-three-js-renderer.md`, `docs/adr/ADR-050-waterline-v2-enclosed-cove.md`
+- `docs/design/redesign-plan.md`, `docs/design/waterline-grill.md`, `docs/adr/ADR-044-three-js-renderer.md`, `docs/adr/ADR-050-waterline-v2-cove-and-assets.md`
 - `docs/ui-contract.md` (full-bleed phone viewport, touch & a11y rules)
 
 ## The Boat & Living 3D Bay (`W3b` #526, `W3c` #529, `W3d`, `ADR-048`, `ADR-049`, v2 `#535`)

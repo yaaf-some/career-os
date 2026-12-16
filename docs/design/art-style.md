@@ -1,22 +1,45 @@
-# Art style: sculpted stylized 3D & haze (`ADR-048`)
+# WaterLine visual benchmark — Bay at Dusk
 
-The colour/mood foundation was chosen on 2026-12-14 (`waterline-grill.md`, round 7) from two
-studies, and **upgraded on 2026-12-16 (`ADR-048`, rounds 13–14)** from sliced 2D AI cutouts to a
-pure procedural sculpted 3D world in `three/webgpu` + TSL drawing cues from *Dredge*,
-*Sid Meier's Pirates!*, and *Creatures of the Deep*.
+**Owner approved 2026-12-16 · [WaterLine #547](https://github.com/yaaf-some/career-os/issues/547).**
+Open the [full-size PNG](art-references/bay-at-dusk.png) before designing, building or reviewing the game.
+This board governs art direction wherever earlier studies, briefs or prompts disagree.
+It is concept art for a living 3D scene. Keep it out of the runtime bundle.
 
-## What it is
+![Portrait sailing view on the left. On the right, the hillside bell lighthouse, working shipyard and red trawler at sunset.](art-references/bay-at-dusk.png)
+
+## What to preserve
+
+- **Left panel · sailing.** A heavy boat low in the portrait frame, a curved wake, clear water ahead and two distinct destinations. Tall, moss-capped basalt cliffs enclose one large bay. Match collision to visible rock. Waterfalls and mist separate the planes.
+- **Water.** Sail farther from shelter to move from translucent green shallows through deep blue to an ink-dark abyss. Stay on the surface throughout. A reflection fading or a single ripple is enough to suggest unease. No dive, reel-depth control or overt monster reveal.
+- **Upper right · Settings Town.** A tall timber beacon with an exposed bronze bell, narrow hillside stairs, pitched roofs and a lit landing. Its vertical silhouette should guide the player home.
+- **Middle right · Content Town.** A low waterfront of oxblood sheds, exposed boat ribs, a crane and a red waterwheel. Keep the working pier readable from offshore.
+- **Lower right · trawler.** A stout red hull with a charcoal belly, ochre rail, ivory wheelhouse, curved copper-green roof, striped stack, stern winch and amber lamp. Preserve its weight and recognisable silhouette even when small.
+- **Light and form.** Moderately faceted planes and restrained detail. At dusk, coral light reflects across cool water and violet cliffs. At other hours and in rain, preserve the contrast between welcoming lamps and uncertain water. Keep the solar cycle.
+
+## Review a change
+
+For stage changes follow AGENTS.md and [ADR-050](../adr/ADR-050-waterline-v2-cove-and-assets.md).
+Compare `cove-dusk` with the left panel, `harbour` with the two towns and `boat-closeup` with the trawler.
+Inspect day, night and storm too. At phone size, can you pick out the bow, the way home and the transition to deep water?
+Include relevant before/after frames and explain deviations in the PR. A clean console alone cannot establish visual quality.
+Keep touch, reduced motion and rendering budgets intact. Ask the owner before replacing this benchmark.
+
+## Historical studies
+
+The remaining notes record earlier decisions and prompts. Use the board above for new work.
+
+### Earlier direction
 
 The calm of *Alto's Odyssey* and *Monument Valley* meets the tactile seafaring atmosphere of *Dredge*:
 cosy aboard, uneasy beyond. Character comes from sculpted low/mid-poly silhouette, real moving water,
 warm point-light pools, and distance haze — never baked cutouts or messy texture clutter.
 
-## Living 3D Rules (`ADR-048`)
+### Original 3D rules (ADR-048, amended by ADR-050)
 
 - **Camera & framing:** Elevated **~28° zoomed-out 3/4 view** sized for narrow iPhone screens:
   sky/stars/sun/moon and distant Harbour silhouette sit across the upper band, while the sculpted
   wooden trawler, V-wake foam, spaced bobbing buoys, and translucent underwater life read cleanly
-  below. Diving **Below** smoothly moves the camera underwater beneath the waves.
+  below. The camera stays above water.
 - **Sculpted geometry (no bare boxes, no sliced PNGs):** Build props procedurally in `three.js`
   (`LatheGeometry`, `ExtrudeGeometry`, lofted hulls, beveled cliffs/docks, boathouse, tapered lighthouse
   with rotating volumetric beam, buoys, glass bottles, kelp, reef stones, schooling fish, and a
@@ -32,10 +55,9 @@ warm point-light pools, and distance haze — never baked cutouts or messy textu
   boat damage, stamina/fuel/currency, or catch penalties. Subtle cozy boat/Harbour visual milestones
   unlock purely from applications sent.
 
-## Palette & Mood Studies (Foundation Reference)
+### Palette and mood studies
 
-Studies 1–2 below remain the authoritative palette and tonal reference (no longer sliced into game
-layers; AI Studio is reference-only and needs no API key or billing).
+Studies 1–2 document earlier palette experiments.
 
 - Clean geometric silhouettes, no outlines, smooth gradients.
 - Depth from layered haze: far things are paler and smaller.
@@ -45,10 +67,10 @@ layers; AI Studio is reference-only and needs no API key or billing).
   wood on the boat and Harbour docks.
 - Never: gloss, bloom, lens flare, neon, photorealism, fine clutter, or lettering baked into the art.
 
-## Tools
+### Earlier tools
 
 1. **Procedural `three/webgpu` + `three/tsl` geometry & shaders** (`apps/web/src/app/world/stage/`) —
-   the sole runtime art pipeline (`ADR-048`).
+   with budgeted hero meshes under ADR-050.
 2. **Google AI Studio** (`art-references/`): Historical Studies 1–2 kept strictly for colour/mood
    inspiration; no further 4:3 cutout frames (`W4f`–`W6f`) required.
 
@@ -60,7 +82,7 @@ removing the attachment before the next run.
 ## Study 1: the Boat at night
 
 Nano Banana 3 in Google AI Studio, aspect 9:16, 2K, grounding off. The approved result is
-`art-references/study-1-c-flat-haze.jpg`; give it to the model as the reference for later scenes.
+`art-references/study-1-c-flat-haze.jpg` from the earlier flat-art phase.
 
 ```text
 Concept frame for a calm, moody indie game, portrait phone screen. Scene: night at sea. In the lower
