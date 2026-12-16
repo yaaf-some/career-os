@@ -321,3 +321,50 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
 });
+
+test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('.w-place')).toHaveText('Boat');
+
+  await page.getByRole('button', { name: 'Open your chart' }).click();
+  const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
+  await expect(chartDialog).toBeVisible();
+  await chartDialog.getByRole('button', { name: /Open water/ }).click();
+
+  await expect(page.locator('.w-place')).toHaveText('Open water');
+  const dueBottle = page.locator('.wl-bottle-tag[data-due="true"]').first();
+  const edgeBottle = page.locator('.wl-bottle-tag[data-edge="true"]').first();
+  await expect(dueBottle).toBeVisible();
+  await expect(edgeBottle).toBeVisible();
+
+  const tags = await page.locator('.wl-bottle-tag:visible').allInnerTexts();
+  expect(tags.length).toBeGreaterThanOrEqual(2);
+  for (const label of tags) {
+    expect(label).not.toMatch(/\d/);
+  }
+
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await dueBottle.click({ force: true });
+  const logbook = page.getByRole('dialog', { name: 'Your logbook' });
+  await expect(logbook).toBeVisible();
+  await expect(logbook.getByRole('heading', { name: 'Site Reliability Engineer' })).toBeVisible();
+  await expect(logbook.getByRole('button', { name: 'Copy the nudge' })).toBeVisible();
+  await logbook.getByRole('button', { name: 'Close the logbook' }).click();
+  await expect(logbook).toBeHidden();
+
+  await edgeBottle.click({ force: true });
+  await expect(logbook).toBeVisible();
+  await expect(logbook.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
+  await expect(logbook.getByText(/Keep waiting two more weeks, or let it go\?/)).toBeVisible();
+  await logbook.getByRole('button', { name: /Keep waiting until/ }).click();
+  await expect(logbook.getByText(/Waiting until/)).toBeVisible();
+  await logbook.getByRole('button', { name: 'Undo' }).click();
+  await expect(logbook.getByRole('button', { name: 'Let it go' })).toBeVisible();
+  await logbook.getByRole('button', { name: 'Let it go' }).click();
+  await expect(logbook.getByText(/Let go\. Quiet, not erased\./)).toBeVisible();
+});

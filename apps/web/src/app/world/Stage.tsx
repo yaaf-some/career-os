@@ -37,6 +37,7 @@ import {
 } from './scene';
 import { useShared } from './shared';
 import {
+  type BayBottle,
   type BayBuoy,
   type BoatState,
   CAST_RANGE,
@@ -49,6 +50,8 @@ import {
   HARBOUR,
   isCatchSweetSpot,
   OPEN_WATER_ANCHOR,
+  OPEN_WATER_THRESHOLD_X,
+  placeBottles,
   placeBuoys,
   projectWorldPoint,
   type ScreenPill,
@@ -203,12 +206,14 @@ export default function Stage() {
     [bottle, sea.due, line.floats.length, edge.total, shallow.total],
   );
   const [below, setBelow] = useState(false);
-  const cues = useMemo(() => cuesFrom(below ? 'shallows' : 'surface', waiting), [below, waiting]);
-  const head = headFor(below ? 'shallows' : 'surface', {
+  const [openWater, setOpenWater] = useState(false);
+  const herePlace: Place = below ? 'shallows' : openWater ? 'sea' : 'surface';
+  const cues = useMemo(() => cuesFrom(herePlace, waiting), [herePlace, waiting]);
+  const head = headFor(herePlace, {
     lineTotal: line.total,
     hold,
     nearTotal: shallow.total,
-    sent: 0,
+    sent: sea.total,
     replied: 0,
     bottle: null,
     bottleRead: false,
@@ -231,6 +236,7 @@ export default function Stage() {
     [line.floats, fates],
   );
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
+  const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
   const [caught, setCaught] = useState<Job | null>(null);
   const [ring, setRing] = useState<CatchRing | null>(null);
   const ringRef = useRef<CatchRing | null>(null);
@@ -239,9 +245,11 @@ export default function Stage() {
 
   const boatPosRef = useRef<BoatState>(createBoatState());
   const pendingCastRef = useRef<BayBuoy | null>(null);
+  const pendingBottleRef = useRef<BayBottle | null>(null);
   const cabinBtnRef = useRef<HTMLButtonElement>(null);
   const harbourBtnRef = useRef<HTMLButtonElement>(null);
   const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
   const sealedRef = useRef(false);
@@ -261,19 +269,26 @@ export default function Stage() {
 
   // Deterministic initial screen projection before WebGL/WebGPU renders (keeps jsdom/poster layout exact).
   const fallbackSpots = useMemo(() => {
+    const sampleBoat = shown === 'poster' && openWater ? OPEN_WATER_ANCHOR : boatPosRef.current;
     const cam = computeCameraPose(
-      boatPosRef.current.x,
-      boatPosRef.current.z,
+      sampleBoat.x,
+      sampleBoat.z,
       DEFAULT_ORBIT.yaw,
       DEFAULT_ORBIT.pitch,
       below ? 1 : 0,
       size.w / Math.max(1, size.h),
     );
-    const cabinP = projectWorldPoint(boatPosRef.current.x, 0.5, boatPosRef.current.z, cam, size.w, size.h);
+    const cabinP = projectWorldPoint(sampleBoat.x, 0.5, sampleBoat.z, cam, size.w, size.h);
     const harbourP = projectWorldPoint(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2, cam, size.w, size.h);
-    const rawBuoys = buoys.map((b) => {
+    const rawBuoyList = buoys.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.35, b.z, cam, size.w, size.h);
-      return { id: b.id, x: p.x, y: p.y };
+      const visible = p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+      return { id: `buoy:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
+    });
+    const rawBottleList = bayBottles.map((b) => {
+      const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.28, b.z, cam, size.w, size.h);
+      const visible = p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+      return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const cabinAnchor = {
       id: 'cabin',
@@ -285,13 +300,28 @@ export default function Stage() {
       x: Math.max(54, Math.min(size.w - 54, harbourP.x)),
       y: Math.max(106, Math.min(size.h - 60, harbourP.y)),
     };
-    const resolved = deconflictPills(rawBuoys, size.w, size.h, 144, 54, [cabinAnchor, harbourAnchor]);
+    const visiblePills = [...rawBuoyList, ...rawBottleList]
+      .filter((p) => p.visible)
+      .map(({ id, x, y }) => ({ id, x, y }));
+    const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, [cabinAnchor, harbourAnchor]);
+    const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
       cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
       harbour: { x: harbourAnchor.x, y: harbourAnchor.y },
-      buoys: Object.fromEntries(resolved.map((p) => [p.id, { x: p.x, y: p.y }])),
+      buoys: Object.fromEntries(
+        rawBuoyList.map((b) => {
+          const placed = resolvedMap.get(b.id);
+          return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
+        }),
+      ),
+      bottles: Object.fromEntries(
+        rawBottleList.map((b) => {
+          const placed = resolvedMap.get(b.id);
+          return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
+        }),
+      ),
     };
-  }, [buoys, size.w, size.h, below, swell]);
+  }, [buoys, bayBottles, size.w, size.h, below, openWater, shown, swell]);
 
   const applyHudSpots = useCallback(
     (spots: HudScreenSpots) => {
@@ -312,13 +342,30 @@ export default function Stage() {
         harEl.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'harbour', x: hx, y: hy });
       }
-      const rawPills = Object.entries(spots.buoys)
-        .filter(([, p]) => p.visible)
-        .map(([id, p]) => ({ id, x: p.x, y: p.y }));
+      const rawPills: ScreenPill[] = [];
+      for (const [id, p] of Object.entries(spots.buoys)) {
+        const btn = buoyBtnRefs.current[id];
+        if (p.visible) {
+          rawPills.push({ id: `buoy:${id}`, x: p.x, y: p.y });
+        } else if (btn) {
+          btn.hidden = true;
+        }
+      }
+      for (const [id, p] of Object.entries(spots.bottles)) {
+        const btn = bottleBtnRefs.current[id];
+        if (p.visible) {
+          rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
+        } else if (btn) {
+          btn.hidden = true;
+        }
+      }
       const placed = deconflictPills(rawPills, w, h, 144, 54, anchors);
       for (const p of placed) {
-        const btn = buoyBtnRefs.current[p.id];
+        const isBottle = p.id.startsWith('bottle:');
+        const rawId = isBottle ? p.id.slice(7) : p.id.slice(5);
+        const btn = isBottle ? bottleBtnRefs.current[rawId] : buoyBtnRefs.current[rawId];
         if (btn) {
+          btn.hidden = false;
           btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
         }
       }
@@ -344,9 +391,9 @@ export default function Stage() {
   // Sync browser chrome theme-color with active solar sky / depth.
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    meta?.setAttribute('content', themeColorFor(activeTime, below ? 'shallows' : 'surface'));
+    meta?.setAttribute('content', themeColorFor(activeTime, herePlace));
     return () => meta?.setAttribute('content', '#040d14');
-  }, [activeTime, below]);
+  }, [activeTime, herePlace]);
 
   // Screen Wake Lock on first interaction + automatic re-acquire on visibility return.
   useEffect(() => {
@@ -404,6 +451,9 @@ export default function Stage() {
     sceneRef.current?.setBuoys(buoys);
   }, [buoys]);
   useEffect(() => {
+    sceneRef.current?.setBottles(bayBottles);
+  }, [bayBottles]);
+  useEffect(() => {
     sceneRef.current?.setBelow(below);
   }, [below]);
 
@@ -414,8 +464,9 @@ export default function Stage() {
     hold,
     sentCount,
     buoys,
+    bottles: bayBottles,
   });
-  initRef.current = { lamp: lamp.glow, dayMix, swell, hold, sentCount, buoys };
+  initRef.current = { lamp: lamp.glow, dayMix, swell, hold, sentCount, buoys, bottles: bayBottles };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
     setFates((f) => ({ ...f, [b.id]: 'deck' }));
@@ -447,17 +498,29 @@ export default function Stage() {
           holdCount: snap.hold,
           sentCount: snap.sentCount,
           buoys: snap.buoys,
+          bottles: snap.bottles,
           onShown: () => setShown('live'),
           onFps: setFps,
           onTelemetry: setTelemetry,
           onHudUpdate: (spots) => applyHudRef.current(spots),
           onBoatUpdate: (bState) => {
             boatPosRef.current = bState;
+            const inSea = bState.x >= OPEN_WATER_THRESHOLD_X;
+            setOpenWater((prev) => (prev === inSea ? prev : inSea));
             const pending = pendingCastRef.current;
             if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
               pendingCastRef.current = null;
               scene.setAutoTarget(null);
               startCatchRingFor(pending);
+            }
+            const pendingBottle = pendingBottleRef.current;
+            if (
+              pendingBottle &&
+              Math.hypot(bState.x - pendingBottle.x, bState.z - pendingBottle.z) <= CAST_RANGE + 0.8
+            ) {
+              pendingBottleRef.current = null;
+              scene.setAutoTarget(null);
+              setLogbook({ open: true, at: pendingBottle.drift.app.jobId });
             }
           },
           onLost: () => {
@@ -530,6 +593,7 @@ export default function Stage() {
 
   const onBuoyClick = useCallback(
     (b: BayBuoy) => {
+      pendingBottleRef.current = null;
       if (still) {
         // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
         setFates((f) => ({ ...f, [b.id]: 'deck' }));
@@ -545,6 +609,26 @@ export default function Stage() {
       }
     },
     [still, startCatchRingFor],
+  );
+
+  const onBottleClick = useCallback(
+    (b: BayBottle) => {
+      pendingCastRef.current = null;
+      if (still) {
+        sceneRef.current?.setAutoTarget({ x: b.x, z: b.z });
+        setLogbook({ open: true, at: b.drift.app.jobId });
+        return;
+      }
+      const dist = Math.hypot(boatPosRef.current.x - b.x, boatPosRef.current.z - b.z);
+      if (dist <= CAST_RANGE + 0.8 || !sceneRef.current) {
+        setLogbook({ open: true, at: b.drift.app.jobId });
+      } else {
+        pendingBottleRef.current = b;
+        sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
+        sceneRef.current.triggerPulse(true);
+      }
+    },
+    [still],
   );
 
   const strikeRing = useCallback(() => {
@@ -598,6 +682,8 @@ export default function Stage() {
     const yRel = e.clientY - rect.top;
     e.currentTarget.setPointerCapture(e.pointerId);
     if (yRel >= rect.height * 0.66) {
+      pendingCastRef.current = null;
+      pendingBottleRef.current = null;
       gestureRef.current = { kind: 'joy', id: e.pointerId, ox: e.clientX, oy: e.clientY };
       setJoyVisual({ x: e.clientX - rect.left, y: yRel, dx: 0, dy: 0 });
     } else {
@@ -642,7 +728,40 @@ export default function Stage() {
     xfade(() => setBelow((b) => !b));
   };
 
+  const goOpenWater = useCallback(() => {
+    pendingCastRef.current = null;
+    pendingBottleRef.current = null;
+    xfade(() => {
+      setBelow(false);
+      setOpenWater(true);
+    });
+    if (sceneRef.current) {
+      sceneRef.current.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
+      sceneRef.current.triggerPulse(true);
+    } else {
+      boatPosRef.current = { ...boatPosRef.current, x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z };
+    }
+  }, [xfade]);
+
+  const goSurfaceSpot = useCallback(
+    (target: { x: number; z: number }, seaZone: boolean) => {
+      pendingCastRef.current = null;
+      pendingBottleRef.current = null;
+      xfade(() => {
+        setBelow(false);
+        setOpenWater(seaZone);
+      });
+      if (sceneRef.current) {
+        sceneRef.current.setAutoTarget(target);
+      } else {
+        boatPosRef.current = { ...boatPosRef.current, x: target.x, z: target.z };
+      }
+    },
+    [xfade],
+  );
+
   const uptime = useUptime(stats);
+  const seaCueNote = waiting.sea ?? waiting.horizon ?? null;
 
   // Sync light.ts palette tokens directly on main.wl for guaranteed contrast across every solar hour.
   const mainStyle = {
@@ -668,6 +787,7 @@ export default function Stage() {
       data-xfade={xfadePhase}
       data-time={activeTime}
       data-below={below ? 'true' : 'false'}
+      data-sea={openWater ? 'true' : 'false'}
       data-lamp={shell.accent}
       style={mainStyle}
     >
@@ -677,29 +797,41 @@ export default function Stage() {
           <li>
             <button
               type="button"
-              aria-current={!below ? 'location' : undefined}
-              onClick={() => xfade(() => setBelow(false))}
+              aria-current={!below && !openWater ? 'location' : undefined}
+              onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
             >
-              Boat{!below ? ', you are here' : ''}
+              Boat{!below && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
             </button>
           </li>
-          {cues.map((c) => {
-            const isBelowCue = c.to === 'shallows' || c.to === 'deep' || c.to === 'seabed';
-            return (
-              <li key={c.to}>
-                <button
-                  type="button"
-                  disabled={!isBelowCue}
-                  aria-current={below && isBelowCue ? 'location' : undefined}
-                  onClick={() => isBelowCue && toggleBelow()}
-                >
-                  {W3_PLACE_NAMES[c.to] ?? PLACE_NAMES[c.to]}
-                  {waiting[c.to] ? `, ${waiting[c.to]}` : ''}
-                </button>
-              </li>
-            );
-          })}
+          <li>
+            <button
+              type="button"
+              aria-current={!below && openWater ? 'location' : undefined}
+              onClick={goOpenWater}
+            >
+              Open water{!below && openWater ? ', you are here' : ''}
+              {seaCueNote ? `, ${seaCueNote}` : ''}
+            </button>
+          </li>
+          {cues
+            .filter((c) => c.to !== 'sea' && c.to !== 'horizon')
+            .map((c) => {
+              const isBelowCue = c.to === 'shallows' || c.to === 'deep' || c.to === 'seabed';
+              return (
+                <li key={c.to}>
+                  <button
+                    type="button"
+                    disabled={!isBelowCue}
+                    aria-current={below && isBelowCue ? 'location' : undefined}
+                    onClick={() => isBelowCue && toggleBelow()}
+                  >
+                    {W3_PLACE_NAMES[c.to] ?? PLACE_NAMES[c.to]}
+                    {waiting[c.to] ? `, ${waiting[c.to]}` : ''}
+                  </button>
+                </li>
+              );
+            })}
         </ul>
       </nav>
 
@@ -729,7 +861,7 @@ export default function Stage() {
 
         <div className="wl-hud">
           <header className="w-head" aria-live="polite">
-            <p className="w-place">{below ? 'Below' : 'Boat'}</p>
+            <p className="w-place">{below ? 'Below' : openWater ? 'Open water' : 'Boat'}</p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
@@ -813,7 +945,11 @@ export default function Stage() {
           {/* Projected diegetic 3D Buoy tags in the bay (no bottom overlay shelf!) */}
           {!below &&
             buoys.map((b) => {
-              const fb = fallbackSpots.buoys[b.id] ?? { x: size.w / 2, y: size.h * 0.62 };
+              const fb = fallbackSpots.buoys[b.id] ?? {
+                x: size.w / 2,
+                y: size.h * 0.62,
+                visible: true,
+              };
               return (
                 <button
                   key={b.id}
@@ -823,6 +959,7 @@ export default function Stage() {
                   type="button"
                   className="wl-buoy-tag"
                   data-hot={b.highFit ? 'true' : undefined}
+                  hidden={!fb.visible}
                   style={{
                     transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                   }}
@@ -844,7 +981,42 @@ export default function Stage() {
               );
             })}
 
-          {!below && line.below > 0 && (
+          {/* Projected diegetic 3D drifting bottle tags in Open water (visual urgency without numbers) */}
+          {!below &&
+            bayBottles.map((b) => {
+              const fb = fallbackSpots.bottles[b.id] ?? {
+                x: size.w * 0.72,
+                y: size.h * 0.56,
+                visible: false,
+              };
+              const isEdge = b.kind === 'edge';
+              const urgency = isEdge ? 'Keep or let go?' : b.due ? 'Nudge ready' : 'Waiting';
+              return (
+                <button
+                  key={b.id}
+                  ref={(el) => {
+                    bottleBtnRefs.current[b.id] = el;
+                  }}
+                  type="button"
+                  className="wl-bottle-tag"
+                  data-due={b.due ? 'true' : undefined}
+                  data-edge={isEdge ? 'true' : undefined}
+                  hidden={!fb.visible}
+                  style={{
+                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                  }}
+                  onClick={() => onBottleClick(b)}
+                >
+                  <span className="wl-bottle-dot" aria-hidden="true" />
+                  <span className="w-tag-body">
+                    <span className="w-tag-co">{b.drift.app.company}</span>
+                    <span className="w-tag-role">{urgency}</span>
+                  </span>
+                </button>
+              );
+            })}
+
+          {!below && !openWater && line.below > 0 && (
             <p className="wl-more-below">{line.below} more drifting below your line</p>
           )}
         </div>
@@ -925,7 +1097,7 @@ export default function Stage() {
       <Chart
         open={chart}
         onClose={() => setChart(false)}
-        here={below ? 'shallows' : 'surface'}
+        here={herePlace}
         places="four"
         accent={shell.accent}
         onAccent={shell.setAccent}
@@ -933,15 +1105,12 @@ export default function Stage() {
           setChart(false);
           if (to === 'shallows' || to === 'deep' || to === 'seabed') {
             xfade(() => setBelow(true));
+          } else if (to === 'shore' || to === 'port') {
+            goSurfaceSpot({ x: HARBOUR.dockX, z: HARBOUR.dockZ }, false);
+          } else if (to === 'sea' || to === 'horizon') {
+            goOpenWater();
           } else {
-            xfade(() => setBelow(false));
-            if (to === 'shore' || to === 'port') {
-              sceneRef.current?.setAutoTarget({ x: HARBOUR.dockX, z: HARBOUR.dockZ });
-            } else if (to === 'sea' || to === 'horizon') {
-              sceneRef.current?.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
-            } else {
-              sceneRef.current?.setAutoTarget({ x: 0.3, z: 1.5 });
-            }
+            goSurfaceSpot({ x: 0.3, z: 1.5 }, false);
           }
         }}
         onAdd={() => {

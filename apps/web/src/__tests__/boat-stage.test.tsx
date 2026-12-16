@@ -208,3 +208,72 @@ describe('Logbook unified job page', () => {
     expect(await screen.findByText(/An offer/)).toBeTruthy();
   });
 });
+
+describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () => {
+  it('sails to Open water via Chart, surfaces overdue and 28-day edge bottles without numbers, and runs Keep waiting / Let it go + Undo', async () => {
+    const { render, screen, within, fireEvent } = await import('@testing-library/react');
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const { Context } = await import('../app/context');
+    const { default: Stage } = await import('../app/world/Stage');
+    const { api } = await import('../api/api');
+    const demo = await import('../api/demo');
+    const { vi } = await import('vitest');
+
+    const spies = [
+      vi.spyOn(api, 'jobs').mockResolvedValue(demo.DEMO_JOBS),
+      vi.spyOn(api, 'tracker').mockResolvedValue(demo.DEMO_TRACKER),
+      vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(demo.demoJob(id))),
+      vi.spyOn(api, 'fit').mockImplementation((id) => Promise.resolve(demo.demoFit(id))),
+      vi.spyOn(api, 'prep').mockImplementation((id) => Promise.resolve(demo.demoPrep(id))),
+      vi.spyOn(api, 'updateApplication').mockResolvedValue(demo.DEMO_TRACKER),
+    ];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    try {
+      render(
+        <QueryClientProvider client={qc}>
+          <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
+            <Stage />
+          </Context.Provider>
+        </QueryClientProvider>,
+      );
+
+      const chartBtn = await screen.findByRole('button', { name: 'Open your chart' });
+      fireEvent.click(chartBtn);
+
+      const chartDialog = await screen.findByRole('dialog', { name: 'Your chart' });
+      const openWaterBtn = within(chartDialog).getByRole('button', { name: /Open water/i });
+      fireEvent.click(openWaterBtn);
+
+      expect(await screen.findByText('Open water', { selector: '.w-place' })).toBeTruthy();
+
+      const dueBottle = await screen.findByRole('button', { name: /Mock Networks/i });
+      expect(dueBottle.textContent).toContain('Nudge ready');
+      expect(dueBottle.textContent).not.toMatch(/\d/);
+
+      const edgeBottle = await screen.findByRole('button', { name: /Placeholder Labs/i });
+      expect(edgeBottle.textContent).toContain('Keep or let go?');
+      expect(edgeBottle.textContent).not.toMatch(/\d/);
+
+      fireEvent.click(edgeBottle);
+      const logbook = await screen.findByRole('dialog', { name: 'Your logbook' });
+      expect(within(logbook).getByText('Platform Engineer')).toBeTruthy();
+      expect(within(logbook).getByText(/Keep waiting two more weeks, or let it go\?/i)).toBeTruthy();
+
+      const keepWaitingBtn = within(logbook).getByRole('button', { name: /Keep waiting until/i });
+      fireEvent.click(keepWaitingBtn);
+      await within(logbook).findByText(/Waiting until/i);
+      expect(spies[5]).toHaveBeenCalledWith(
+        expect.objectContaining({ jobId: 'd-9', nextFollowUpAt: expect.any(String) }),
+      );
+
+      fireEvent.click(within(logbook).getByRole('button', { name: 'Undo' }));
+      const letItGoBtn = await within(logbook).findByRole('button', { name: 'Let it go' });
+      fireEvent.click(letItGoBtn);
+      await within(logbook).findByText(/Let go\. Quiet, not erased\./i);
+      expect(spies[5]).toHaveBeenCalledWith({ jobId: 'd-9', stage: 'closed', nextFollowUpAt: null });
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+  });
+});

@@ -27,6 +27,7 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PointLight,
+  RingGeometry,
   Scene,
   SphereGeometry,
   TubeGeometry,
@@ -34,6 +35,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import {
+  type BayBottle,
   type BayBuoy,
   BELOW_ANCHOR,
   type BoatState,
@@ -76,6 +78,7 @@ export type HudScreenSpots = {
   below: { x: number; y: number; visible: boolean };
   openWater: { x: number; y: number; visible: boolean };
   buoys: Record<string, { x: number; y: number; visible: boolean }>;
+  bottles: Record<string, { x: number; y: number; visible: boolean }>;
 };
 
 export type SceneOptions = {
@@ -87,6 +90,7 @@ export type SceneOptions = {
   sentCount?: number;
   holdCount?: number;
   buoys?: readonly BayBuoy[];
+  bottles?: readonly BayBottle[];
   onShown: () => void;
   onLost: () => void;
   onFps?: (fps: number) => void;
@@ -103,6 +107,7 @@ export type BoatScene = {
   setSolarOverride: (dayMix: number | null, swell: number | null) => void;
   setMilestones: (holdCount: number, sentCount: number) => void;
   setBuoys: (buoys: readonly BayBuoy[]) => void;
+  setBottles: (bottles: readonly BayBottle[]) => void;
   setJoystick: (joy: JoystickInput) => void;
   setAutoTarget: (target: { x: number; z: number } | null) => void;
   setOrbit: (yawDelta: number, pitchDelta: number) => void;
@@ -176,6 +181,20 @@ function buildBuoyGeometry(): BufferGeometry {
     new Vector2(0.01, 0.28),
   ];
   return new LatheGeometry(pts, 12);
+}
+
+/** Sculpted glass bottle profile (`LatheGeometry`) for seaward Open water applications. */
+function buildBottleGeometry(): BufferGeometry {
+  const pts = [
+    new Vector2(0.005, -0.17),
+    new Vector2(0.088, -0.17),
+    new Vector2(0.095, -0.02),
+    new Vector2(0.045, 0.08),
+    new Vector2(0.036, 0.17),
+    new Vector2(0.048, 0.19),
+    new Vector2(0.032, 0.2),
+  ];
+  return new LatheGeometry(pts, 14);
 }
 
 /** Starts the living 3D bay in `host`. Throws if neither WebGPU nor WebGL 2 can run cleanly. */
@@ -486,6 +505,88 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   }
   applyBuoys(opts.buoys ?? []);
 
+  // Reusable Seaward Drifting Glass Bottle Pool (max 5: 4 sea bottles + 1 edge bottle)
+  const uUrgentPulse = uniform(0.75);
+  const bottleGeo = trackGeo(buildBottleGeometry());
+  const noteRollGeo = trackGeo(new CylinderGeometry(0.034, 0.034, 0.14, 8));
+  const bottleCorkGeo = trackGeo(new CylinderGeometry(0.032, 0.026, 0.065, 8));
+  const bottleRingGeo = trackGeo(new RingGeometry(0.22, 0.34, 18));
+  bottleRingGeo.rotateX(-Math.PI / 2);
+
+  const glassCalmMat = trackMat(
+    new MeshStandardNodeMaterial({
+      color: 0x5ca89a,
+      roughness: 0.16,
+      metalness: 0.14,
+      transparent: true,
+      opacity: 0.72,
+    }),
+  );
+  const glassUrgentMat = trackMat(
+    new MeshStandardNodeMaterial({
+      color: 0x8ad0bc,
+      roughness: 0.14,
+      metalness: 0.16,
+      transparent: true,
+      opacity: 0.82,
+    }),
+  );
+  glassUrgentMat.emissiveNode = uLampColor.mul(uUrgentPulse.mul(0.85));
+
+  const paperRollMat = trackMat(new MeshStandardNodeMaterial({ color: 0xead8ae, roughness: 0.85 }));
+  const bottleHaloMat = trackMat(
+    new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }),
+  );
+  bottleHaloMat.colorNode = uLampColor;
+  bottleHaloMat.opacityNode = uUrgentPulse.mul(0.55);
+  bottleHaloMat.mrtNode = mrt({ emissive: uLampColor.mul(uUrgentPulse.mul(0.9)) });
+
+  type BottleVisual = {
+    group: Group;
+    tiltGroup: Group;
+    glass: Mesh;
+    halo: Mesh;
+    data: BayBottle | null;
+  };
+  const bottlePool: BottleVisual[] = [];
+  for (let i = 0; i < 5; i++) {
+    const group = new Group();
+    const tiltGroup = new Group();
+    tiltGroup.rotation.z = 0.72;
+    const glass = new Mesh(bottleGeo, glassCalmMat);
+    glass.castShadow = true;
+    const noteRoll = new Mesh(noteRollGeo, paperRollMat);
+    noteRoll.position.y = -0.05;
+    const cork = new Mesh(bottleCorkGeo, corkMat);
+    cork.position.y = 0.21;
+    tiltGroup.add(noteRoll, glass, cork);
+
+    const halo = new Mesh(bottleRingGeo, bottleHaloMat);
+    halo.position.y = 0.03;
+    halo.visible = false;
+
+    group.add(tiltGroup, halo);
+    group.visible = false;
+    group.renderOrder = 3;
+    scene.add(group);
+    bottlePool.push({ group, tiltGroup, glass, halo, data: null });
+  }
+
+  function applyBottles(list: readonly BayBottle[]) {
+    for (let i = 0; i < bottlePool.length; i++) {
+      const slot = bottlePool[i];
+      const item = list[i] ?? null;
+      slot.data = item;
+      slot.group.visible = item !== null;
+      if (item) {
+        const urgent = item.due || item.kind === 'edge';
+        slot.glass.material = urgent ? glassUrgentMat : glassCalmMat;
+        slot.halo.visible = urgent;
+      }
+    }
+  }
+  applyBottles(opts.bottles ?? []);
+
   // 3D Arcing Cast Line during buoy catch
   const castLineGeo = trackGeo(new BufferGeometry());
   const castPts = new Float32Array(12 * 3);
@@ -683,6 +784,21 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       if (slot.data.id === castBuoyId) activeCastBuoy = slot;
     }
 
+    // Drifting seaward Open water glass bottles catching moonlight/bloom
+    uUrgentPulse.value = 0.58 + 0.42 * Math.sin(s * 3.1);
+    for (const slot of bottlePool) {
+      if (!slot.data) continue;
+      const b = slot.data;
+      const by = waveHeight(b.x, b.z, s, swell);
+      slot.group.position.set(b.x, by, b.z);
+      slot.group.rotation.y = b.slotIndex * 1.1 + s * 0.14;
+      slot.tiltGroup.rotation.z = 0.72 + Math.sin(s * 1.45 + b.slotIndex) * 0.14;
+      if (slot.halo.visible) {
+        const hs = 1 + 0.16 * Math.sin(s * 2.8 + b.slotIndex);
+        slot.halo.scale.set(hs, 1, hs);
+      }
+    }
+
     // Arcing 3D fishing line to active catch buoy
     if (activeCastBuoy?.data) {
       castLine.visible = true;
@@ -748,12 +864,24 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         const by = waveHeight(slot.data.x, slot.data.z, s, swell);
         buoysOut[slot.data.id] = projectSpot(slot.data.x, by + 0.35, slot.data.z);
       }
+      const bottlesOut: Record<string, { x: number; y: number; visible: boolean }> = {};
+      for (const slot of bottlePool) {
+        if (!slot.data) continue;
+        const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+        projVec.set(slot.data.x, by + 0.28, slot.data.z).project(camera);
+        const bx = (projVec.x * 0.5 + 0.5) * width;
+        const byPx = (0.5 - projVec.y * 0.5) * height;
+        const onScreen =
+          projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.05 && Math.abs(projVec.y) <= 1.05;
+        bottlesOut[slot.data.id] = { x: bx, y: byPx, visible: onScreen };
+      }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         harbour: projectSpot(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2),
         below: projectSpot(BELOW_ANCHOR.x, BELOW_ANCHOR.y, BELOW_ANCHOR.z),
-        openWater: projectSpot(7.2, 0.25, -3.2),
+        openWater: projectSpot(6.8, 0.25, -2.2),
         buoys: buoysOut,
+        bottles: bottlesOut,
       });
     }
 
@@ -854,6 +982,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       applyBuoys(buoys);
       if (opts.still) draw(0, 0);
     },
+    setBottles: (bottles) => {
+      applyBottles(bottles);
+      if (opts.still) draw(0, 0);
+    },
     setJoystick: (next) => {
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (!cur) return;
@@ -867,6 +999,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (!cur) return;
       bayWorld.boatEntity.set(InputTrait, { ...cur, autoTarget: t });
+      if (opts.still && t) {
+        const boatCur = bayWorld.boatEntity.get(BoatTrait);
+        if (boatCur) {
+          const snapped = { ...boatCur, x: t.x, z: t.z, vx: 0, vz: 0, speed: 0 };
+          bayWorld.boatEntity.set(BoatTrait, snapped);
+          opts.onBoatUpdate?.(snapped);
+        }
+        draw(0, 0);
+      }
     },
     setOrbit: (yd, pd) => {
       orbitYaw = Math.max(-0.85, Math.min(0.65, orbitYaw + yd));

@@ -1,5 +1,5 @@
 import type { Job } from '@/api/api';
-import { HIGH_FIT } from '../scene';
+import { type Drift, HIGH_FIT } from '../scene';
 import {
   BAY_RADIUS,
   BOAT_START,
@@ -24,8 +24,8 @@ import { WAVE_COMPONENTS, waveHeight, waveSlope } from './engine/swells';
 
 /**
  * Continuous 3D Bay pure simulation re-exports (`sdf.ts`, `swells.ts`, `boatController.ts`),
- * zoomed-out ~28° camera framing, buoy slot layout, Dredge timing-ring catch state, and articulated
- * abyssal leviathan spline (`ADR-048`, `ADR-049`).
+ * zoomed-out ~28° camera framing, buoy & bottle slot layouts, Dredge timing-ring catch state, and
+ * articulated abyssal leviathan spline (`ADR-048`, `ADR-049`, `W4`).
  *
  * Pure math — zero `three` imports so tests run without WebGL/WebGPU.
  */
@@ -52,11 +52,14 @@ export {
   waveSlope,
 };
 
-export const OPEN_WATER_ANCHOR = { x: 7.4, z: -3.4 } as const;
+export const OPEN_WATER_ANCHOR = { x: 6.8, z: -2.2 } as const;
 export const BELOW_ANCHOR = { x: 0.4, z: 2.2, y: -1.3 } as const;
 
 export const CAST_RANGE = 3.0;
 export const RING_PERIOD_SEC = 1.55;
+
+/** Seaward threshold (`x >= 3.8`) where the boat enters Open water. */
+export const OPEN_WATER_THRESHOLD_X = 3.8;
 
 /** Well-spaced mid-bay fishing anchors (`>= 2.8` world units apart, clear of Harbour & sea stacks). */
 const BUOY_SLOTS: readonly { x: number; z: number }[] = [
@@ -68,12 +71,31 @@ const BUOY_SLOTS: readonly { x: number; z: number }[] = [
   { x: 0.4, z: 4.3 },
 ];
 
+/** Seaward Open water bottle anchors (4 drifting bottles + 1 furthest 28-day edge bottle). */
+const BOTTLE_SLOTS: readonly { x: number; z: number }[] = [
+  { x: 5.2, z: -1.4 },
+  { x: 6.4, z: -3.6 },
+  { x: 7.2, z: 0.2 },
+  { x: 4.9, z: 1.6 },
+];
+const EDGE_BOTTLE_SLOT = { x: 8.6, z: -2.6 } as const;
+
 export type BayBuoy = {
   id: string;
   job: Job;
   x: number;
   z: number;
   highFit: boolean;
+  slotIndex: number;
+};
+
+export type BayBottle = {
+  id: string;
+  kind: 'drift' | 'edge';
+  drift: Drift;
+  x: number;
+  z: number;
+  due: boolean;
   slotIndex: number;
 };
 
@@ -90,6 +112,34 @@ export function placeBuoys(floats: readonly Job[]): BayBuoy[] {
       slotIndex: idx,
     };
   });
+}
+
+/** Maps active sent bottles and the oldest 28-day edge bottle into seaward Open water anchors. */
+export function placeBottles(bottles: readonly Drift[], edge: Drift | null): BayBottle[] {
+  const out: BayBottle[] = bottles.slice(0, BOTTLE_SLOTS.length).map((drift, idx) => {
+    const slot = BOTTLE_SLOTS[idx];
+    return {
+      id: drift.app.applicationId,
+      kind: 'drift',
+      drift,
+      x: slot.x,
+      z: slot.z,
+      due: drift.due,
+      slotIndex: idx,
+    };
+  });
+  if (edge) {
+    out.push({
+      id: edge.app.applicationId,
+      kind: 'edge',
+      drift: edge,
+      x: EDGE_BOTTLE_SLOT.x,
+      z: EDGE_BOTTLE_SLOT.z,
+      due: true,
+      slotIndex: BOTTLE_SLOTS.length,
+    });
+  }
+  return out;
 }
 
 export const DEFAULT_ORBIT = { yaw: -0.22, pitch: 0.49 } as const; // ~28° elevated 3/4 view
@@ -110,7 +160,7 @@ export type CameraPose = {
 /**
  * Computes the zoomed-out ~28° 3/4 portrait/desktop camera pose, pulling slightly back on narrow
  * phones so the boat, surrounding buoys, Harbour headland, and open water all fit comfortably,
- * and smoothly diving beneath the water surface as `belowMix` -> 1.
+ * smoothly following the boat seaward into Open water, and diving beneath the surface as `belowMix` -> 1.
  */
 export function computeCameraPose(
   boatX: number,
@@ -127,9 +177,13 @@ export function computeCameraPose(
   const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
   const pitch = Math.max(0.28, Math.min(0.75, orbitPitch)) * (1 - bMix) + -0.06 * bMix;
 
-  const targetX = boatX * 0.55 - 0.55 * (1 - bMix);
+  const travelMix = Math.max(0, Math.min(1, Math.abs(boatX - BOAT_START.x) / 4.2));
+  const followX = 0.55 + 0.37 * travelMix;
+  const followZ = 0.55 + 0.27 * travelMix;
+
+  const targetX = boatX * followX - 0.55 * (1 - bMix);
   const targetY = -0.25 * (1 - bMix) + -1.45 * bMix;
-  const targetZ = boatZ * 0.55 - 0.45 * (1 - bMix);
+  const targetZ = boatZ * followZ - 0.45 * (1 - bMix);
 
   const aboveDist = 13.4 + portraitPull;
   const belowDist = 8.4 + portraitPull * 0.45;
