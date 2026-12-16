@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "build": "pnpm --filter @career-os/web build && pnpm --filter @career-os/web build:check",
-    "e2e": "pnpm --filter @career-os/web e2e"
+    "e2e": "pnpm --filter @career-os/web e2e",
+    "lookdev:snap": "pnpm --filter @career-os/web lookdev:snap"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10"

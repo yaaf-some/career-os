@@ -79,6 +79,7 @@ import {
   createBoatState,
   createCatchRing,
   DEFAULT_ORBIT,
+  DEFAULT_WORLD_TUNING,
   deconflictPills,
   HARBOUR,
   HARBOUR_ANCHOR,
@@ -87,6 +88,7 @@ import {
   isInHarbourZone,
   OPEN_WATER_ANCHOR,
   OPEN_WATER_THRESHOLD_X,
+  parseLookdevParams,
   placeBottles,
   placeBuoys,
   placeReefStones,
@@ -95,6 +97,7 @@ import {
   projectWorldPoint,
   type ScreenPill,
   stepCatchRing,
+  type WorldTuning,
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
@@ -206,6 +209,7 @@ export default function Stage() {
   const forceWebGL = params.get('renderer') === 'webgl';
   const stats = params.has('stats');
   const debug = params.has('debug');
+  const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
   const [still] = useState(reduceMotion);
   const { phase: xfadePhase, transition: xfade } = usePlaceCrossfade(still);
   const shell = useShell();
@@ -220,6 +224,7 @@ export default function Stage() {
   });
   const [dayOverride, setDayOverride] = useState<number | null>(null);
   const [swellOverride, setSwellOverride] = useState<number | null>(null);
+  const [tuning, setTuning] = useState<WorldTuning>(() => DEFAULT_WORLD_TUNING);
   const [a2hsOpen, setA2hsOpen] = useState(() => shouldShowA2hs(stats, debug));
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const wakeWantedRef = useRef(false);
@@ -756,6 +761,9 @@ export default function Stage() {
     sceneRef.current?.setSolarOverride(dayOverride, swellOverride);
   }, [dayOverride, swellOverride]);
   useEffect(() => {
+    sceneRef.current?.setTuning(tuning);
+  }, [tuning]);
+  useEffect(() => {
     sceneRef.current?.setMilestones(hold, sentCount, repliedCount);
   }, [hold, sentCount, repliedCount]);
   useEffect(() => {
@@ -794,6 +802,7 @@ export default function Stage() {
     nearStones,
     weights: bayWeights,
     seabedItems: baySeabed,
+    tuning,
   });
   initRef.current = {
     lamp: lamp.glow,
@@ -809,6 +818,7 @@ export default function Stage() {
     nearStones,
     weights: bayWeights,
     seabedItems: baySeabed,
+    tuning,
   };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
@@ -833,8 +843,10 @@ export default function Stage() {
         if (gone) return;
         const snap = initRef.current;
         const scene = await startBoatScene(el, {
-          still,
+          still: lookdev ? false : still,
           forceWebGL,
+          lookdev,
+          tuning: snap.tuning,
           lamp: snap.lamp,
           dayMix: snap.dayMix,
           swell: snap.swell,
@@ -912,7 +924,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, startCatchRingFor]);
+  }, [forceWebGL, still, lookdev, startCatchRingFor]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
@@ -1220,6 +1232,8 @@ export default function Stage() {
       data-sea={openWater ? 'true' : 'false'}
       data-harbour={harbourZone ? 'true' : 'false'}
       data-lamp={shell.accent}
+      data-lookdev={lookdev ? lookdev.preset.id : undefined}
+      data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
       style={mainStyle}
     >
       {/* Hidden place list for keyboard and VoiceOver: first on screen, synced with living cues. */}
@@ -1697,8 +1711,11 @@ export default function Stage() {
             dayOverride={dayOverride}
             swellOverride={swellOverride}
             forceWebGL={forceWebGL}
+            tuning={tuning}
             onDayOverride={setDayOverride}
             onSwellOverride={setSwellOverride}
+            onTuningChange={setTuning}
+            onApplyPreset={(presetId) => sceneRef.current?.applyLookdevPreset(presetId)}
             onPulse={() => sceneRef.current?.triggerPulse(false)}
           />
         </Suspense>

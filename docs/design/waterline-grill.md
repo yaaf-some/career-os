@@ -420,7 +420,31 @@ felt like cutouts behind a bobbing boat rather than an organic game world. Decis
 - **Tactile sailing & ocean craft:** Adopt `koota` ECS inside lazy `stage/engine/`, 3-point visual wave slope tracking, invisible `dryHullMask` deck pre-pass, boat-following `128×128` TSL ocean with cove sheltering and Beer-Lambert depth murk, Thermal DRS (`1.5 -> 1.25 -> 1.0`), `document.hidden` loop pause, `navigator.gpu` adapter probe, Screen Wake Lock, `#040d14` launch surface, and dismissible iOS A2HS hint.
 - **Next waves locked:** `W3d` adds `128×128` compute wake/sonar grid, `256–512` compute bioluminescent boids, single-pass MRT half-res selective HDR bloom + ACES + vignette + OLED dithering + `1024×1024` `PCFShadowMap`, and a quiet bottom-right diegetic bay pulse button + automatic pulses; `W9` (`#454`) is amended to pure procedural Web Audio synthesis in its own focused PR.
 
-## Open questions (historical archive; superseded by rounds 7–15)
+### Round 16: WaterLine v2 world direction & local/cloud look-dev workflow (2026-12-16)
+
+Owner review of the W7 build shifted the creative direction toward a slower, heavier, surface-only
+exploratory world and established a deterministic visual look-dev loop across local and cloud
+sessions. Where this round differs from rounds 13–15, this round wins:
+
+- **Larger enclosed cliff cove, slower & heavier feel:** Expand the playable water into a larger
+  enclosed cove ringed by cliffs, with slower, heavier boat handling and ambient pacing — exploring
+  by sailing and doing rather than reading HUD copy.
+- **Two visitable towns:** Replace the single Harbour headland with **two distinct towns** around
+  the cove — one dedicated to **Settings** (boards, AI allowance, keys, app preferences) and one
+  dedicated to **Content** (facts, CV/cover-letter templates, logbook/profile materials).
+- **Surface-only depth progression (drop Below/Seabed):** Model water depth across the surface
+  (**Shallow → Deep → Abyss**) instead of diving underwater; retire the underwater `Below` and
+  `Seabed` scenes completely.
+- **Real ocean intensity:** Ocean chop, swell height, and mood vary dynamically with both **weather
+  patterns** and **distance from shore** (calm sheltered cove water near cliffs/towns building into
+  heavier ocean swells further out).
+- **Zero default cards — fishing-only retrieval:** Keep the viewport clear of floating job cards/tags
+  by default; jobs are surfaced solely through simple, tactile fishing minigames on the water.
+- **Local + cloud look-dev contract:** Share a single pure-TS config (`stage/engine/worldConfig.ts`)
+  and deterministic `?lookdev=<preset>&t=<sec>` camera/clock freeze across local iPhone live tuning
+  (`?debug` sliders + Copy Preset JSON) and headless cloud snapshots (`pnpm lookdev:snap`).
+
+## Open questions (historical archive; superseded by rounds 7–16)
 
 All 2D frame questions from round 7–8 are settled or retired (`ADR-048`). Current tickets are
 tracked under `W3b` (`#526`) and `W4`–`W12` in `redesign-plan.md`.

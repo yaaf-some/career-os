@@ -14,13 +14,17 @@ import {
   createBoatState,
   createCatchRing,
   DEFAULT_ORBIT,
+  DEFAULT_WORLD_TUNING,
   deconflictPills,
   HARBOUR,
   HULL_RADIUS,
   isCatchSweetSpot,
   islandGradient,
   islandSdf,
+  LOOKDEV_PRESETS,
   leviathanPose,
+  mergeWorldTuning,
+  parseLookdevParams,
   placeBuoys,
   placeReefStones,
   placeSeabedItems,
@@ -611,5 +615,89 @@ describe('Living light & search weather thresholds (#452 W7)', () => {
     const swellPose = leviathanPose(2.5, 1);
     expect(swellPose[0].y).toBeGreaterThan(calmPose[0].y);
     expect(swellPose[0].y).toBeLessThan(-1.2);
+  });
+});
+
+describe('Look-dev presets and live world tuning contract', () => {
+  it('parses ?lookdev= query parameters deterministically with fallback to cove-night', () => {
+    expect(parseLookdevParams('')).toBeNull();
+    expect(parseLookdevParams('?debug=1')).toBeNull();
+
+    const bare = parseLookdevParams('?lookdev=1');
+    expect(bare?.preset.id).toBe('cove-night');
+    expect(bare?.hideHud).toBe(true);
+    expect(bare?.timeSec).toBe(bare?.preset.defaultTimeSec);
+
+    const explicit = parseLookdevParams('?lookdev=harbour&t=12.5&hud=1');
+    expect(explicit?.preset.id).toBe('harbour');
+    expect(explicit?.timeSec).toBe(12.5);
+    expect(explicit?.hideHud).toBe(false);
+    expect(LOOKDEV_PRESETS.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('clamps tuning overrides cleanly and produces slower, heavier gliding with low accel/drag', () => {
+    const clamped = mergeWorldTuning(DEFAULT_WORLD_TUNING, {
+      boat: { topSpeed: 99, accel: -5, drag: 0.01 },
+      ocean: { fogScale: 10 },
+    });
+    expect(clamped.boat.topSpeed).toBeLessThanOrEqual(8);
+    expect(clamped.boat.accel).toBeGreaterThanOrEqual(0.5);
+    expect(clamped.boat.drag).toBeGreaterThanOrEqual(0.2);
+    expect(clamped.ocean.fogScale).toBeLessThanOrEqual(2.5);
+    expect(DEFAULT_WORLD_TUNING.boat.topSpeed).toBe(4.35);
+
+    const heavy = mergeWorldTuning(DEFAULT_WORLD_TUNING, {
+      boat: { topSpeed: 2.2, accel: 1.6, drag: 0.65, turnRate: 2.0 },
+    });
+    let fastBoat = createBoatState();
+    let heavyBoat = createBoatState();
+    for (let i = 0; i < 20; i++) {
+      fastBoat = stepBoat(
+        fastBoat,
+        { active: true, dx: 0, dy: -1 },
+        null,
+        DEFAULT_ORBIT.yaw,
+        0.05,
+        i * 0.05,
+        0,
+      );
+      heavyBoat = stepBoat(
+        heavyBoat,
+        { active: true, dx: 0, dy: -1 },
+        null,
+        DEFAULT_ORBIT.yaw,
+        0.05,
+        i * 0.05,
+        0,
+        heavy.boat,
+      );
+    }
+    expect(heavyBoat.speed).toBeLessThan(fastBoat.speed);
+
+    // Release joystick: lower drag retains a larger fraction of momentum over 1s of coasting.
+    const fastStart = fastBoat.speed;
+    const heavyStart = heavyBoat.speed;
+    for (let i = 0; i < 20; i++) {
+      fastBoat = stepBoat(
+        fastBoat,
+        { active: false, dx: 0, dy: 0 },
+        null,
+        DEFAULT_ORBIT.yaw,
+        0.05,
+        1 + i * 0.05,
+        0,
+      );
+      heavyBoat = stepBoat(
+        heavyBoat,
+        { active: false, dx: 0, dy: 0 },
+        null,
+        DEFAULT_ORBIT.yaw,
+        0.05,
+        1 + i * 0.05,
+        0,
+        heavy.boat,
+      );
+    }
+    expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
   });
 });

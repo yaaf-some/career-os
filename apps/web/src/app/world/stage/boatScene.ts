@@ -45,12 +45,17 @@ import {
   boatWaterHeight,
   computeCameraPose,
   DEFAULT_ORBIT,
+  DEFAULT_WORLD_TUNING,
+  getLookdevPreset,
   HARBOUR,
   HARBOUR_BUILDINGS,
   type HarbourBuildingAnchor,
   type JoystickInput,
+  type LookdevConfig,
+  type LookdevPresetId,
   leviathanPose,
   SEABED_ANCHOR,
+  type WorldTuning,
   waveHeight,
 } from './bay';
 import { bootRenderer } from './engine/boot';
@@ -67,6 +72,7 @@ import {
   stepBayWorld,
   syncBuoyEntities,
   TelemetryTrait,
+  TuningTrait,
 } from './engine/world';
 import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
@@ -103,6 +109,8 @@ export type HudScreenSpots = {
 export type SceneOptions = {
   still: boolean;
   forceWebGL: boolean;
+  lookdev?: LookdevConfig | null;
+  tuning?: WorldTuning;
   lamp?: readonly [number, number, number];
   dayMix?: number;
   swell?: number;
@@ -130,6 +138,8 @@ export type BoatScene = {
   setLamp: (rgb: readonly [number, number, number]) => void;
   setSolar: (dayMix: number, swell: number, starry?: boolean) => void;
   setSolarOverride: (dayMix: number | null, swell: number | null) => void;
+  setTuning: (tuning: WorldTuning) => void;
+  applyLookdevPreset: (presetId: LookdevPresetId, timeSec?: number) => void;
   setMilestones: (holdCount: number, sentCount: number, repliedCount?: number) => void;
   setHarbourState: (lit: HarbourLitState) => void;
   setBuoys: (buoys: readonly BayBuoy[]) => void;
@@ -261,12 +271,18 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
 
   // --- Shared Reactive State & Uniforms ---
+  const lookdev = opts.lookdev ?? null;
+  const frozen = opts.still || lookdev !== null;
+  const frozenTime = lookdev?.timeSec ?? 0;
+  let activeTuning: WorldTuning = opts.tuning ?? DEFAULT_WORLD_TUNING;
+  bayWorld.boatEntity.set(TuningTrait, activeTuning);
+
   const initLamp = opts.lamp ?? [0.95, 0.65, 0.24];
-  let baseDayMix = clamp01(opts.dayMix ?? 0);
-  let baseSwell = clamp01(opts.swell ?? 0);
-  let baseStarry = opts.starry ?? false;
-  let overrideDayMix: number | null = null;
-  let overrideSwell: number | null = null;
+  let baseDayMix = clamp01(lookdev ? lookdev.preset.dayMix : (opts.dayMix ?? 0));
+  let baseSwell = clamp01(lookdev ? lookdev.preset.swell : (opts.swell ?? 0));
+  let baseStarry = lookdev ? lookdev.preset.starry : (opts.starry ?? false);
+  let overrideDayMix: number | null = lookdev ? lookdev.preset.dayMix : null;
+  let overrideSwell: number | null = lookdev ? lookdev.preset.swell : null;
 
   let dayMix = baseDayMix;
   let swell = baseSwell;
@@ -279,8 +295,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     office: false,
     urgent: false,
   };
-  let belowTarget = 0;
-  let belowMix = 0;
+  let belowTarget = lookdev ? lookdev.preset.belowMix : 0;
+  let belowMix = belowTarget;
 
   const uTime = uniform(0);
   const uSwell = uniform(swell);
@@ -633,15 +649,33 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend);
 
   // Emit subtle arrival pulse if motion is allowed
-  if (!opts.still) {
+  if (!frozen) {
     pulseBaySonar(bayWorld, true);
   }
 
   // --- Dynamic Simulation State ---
   let width = 1;
   let height = 1;
-  let orbitYaw: number = DEFAULT_ORBIT.yaw;
-  let orbitPitch: number = DEFAULT_ORBIT.pitch;
+  let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : DEFAULT_ORBIT.yaw;
+  let orbitPitch: number = lookdev ? lookdev.preset.orbitPitch : DEFAULT_ORBIT.pitch;
+  if (lookdev) {
+    const curBoat = bayWorld.boatEntity.get(BoatTrait);
+    if (curBoat) {
+      bayWorld.boatEntity.set(BoatTrait, {
+        ...curBoat,
+        x: lookdev.preset.boatX,
+        z: lookdev.preset.boatZ,
+        yaw: lookdev.preset.boatYaw,
+        vx: 0,
+        vz: 0,
+        speed: 0,
+      });
+    }
+    const curInput = bayWorld.boatEntity.get(InputTrait);
+    if (curInput) {
+      bayWorld.boatEntity.set(InputTrait, { ...curInput, camYaw: orbitYaw, autoTarget: null });
+    }
+  }
   let castBuoyId: string | null = null;
   let flareLeft = 0;
   let shown = false;
@@ -659,7 +693,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     renderer.setSize(w, h, true);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    if (opts.still) draw(0, 0);
+    if (frozen) draw(frozenTime, 0);
   };
 
   const applySolarColors = (d: number, sw: number, bMix: number, seaMix: number, st: boolean): number => {
@@ -699,7 +733,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
     // Clear starry post-send nights thin coastal mist; overdue swell thickens horizon fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
-    const baseFog = clearStarryNight ? 0.0085 : lerp(0.017, 0.011, d) + sw * 0.022;
+    const baseFog =
+      (clearStarryNight ? 0.0085 : lerp(0.017, 0.011, d) + sw * 0.022) * activeTuning.ocean.fogScale;
     fog.density = lerp(lerp(baseFog, 0.068, bMix), 0.082, seaMix);
 
     uWaterShallow.value.setRGB(lerp(0.09, 0.28, d), lerp(0.32, 0.56, d), lerp(0.36, 0.55, d));
@@ -747,12 +782,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     uTime.value = s;
-    uSwell.value = swell;
+    uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
     uDay.value = dayMix;
     uBelow.value = opticalBelow;
     uSeaMix.value = seaMix;
     const twilightMix = applySolarColors(dayMix, swell, opticalBelow, seaMix, baseStarry);
-    skyRig.update(s, opts.still ? 0 : dt, dayMix, twilightMix, swell, opticalBelow);
+    skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell, opticalBelow);
     renderPipe.setDread(swell, opticalBelow);
 
     if (flareLeft > 0) {
@@ -764,7 +799,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     let boat = bayWorld.boatEntity.get(BoatTrait)!;
-    if (!opts.still && dt > 0) {
+    if (!frozen && dt > 0) {
       accum += dt;
       let steps = 0;
       while (accum >= FIXED_DT && steps < 3) {
@@ -788,7 +823,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     oceanRig.snapToBoat(boat.x, boat.z);
     abyssFloor.position.set(boat.x, -3.8, boat.z);
 
-    if (!opts.still) {
+    if (!frozen) {
       wakeSonar.update(renderer, boat, sonar, dt);
       boids.update(renderer, boat.x, boat.z, sonar, s, dt, opticalBelow);
     }
@@ -1006,8 +1041,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     );
   });
 
-  if (opts.still) {
-    draw(0, 0);
+  if (frozen) {
+    draw(frozenTime, 0);
   } else {
     booted.startLoop((nowMs: number) => {
       timer.update(nowMs);
@@ -1044,26 +1079,63 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     resize,
     setLamp: (rgb) => {
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
-      if (opts.still) draw(0, 0);
+      if (frozen) draw(frozenTime, 0);
     },
     setSolar: (d, sw, st = false) => {
       baseDayMix = clamp01(d);
       baseSwell = clamp01(sw);
       baseStarry = st;
-      if (opts.still) {
+      if (frozen) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
-        draw(0, 0);
+        draw(frozenTime, 0);
       }
     },
     setSolarOverride: (d, sw) => {
       overrideDayMix = d === null ? null : clamp01(d);
       overrideSwell = sw === null ? null : clamp01(sw);
-      if (opts.still) {
+      if (frozen) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
-        draw(0, 0);
+        draw(frozenTime, 0);
       }
+    },
+    setTuning: (nextTuning) => {
+      activeTuning = nextTuning;
+      bayWorld.boatEntity.set(TuningTrait, nextTuning);
+      if (frozen) draw(frozenTime, 0);
+    },
+    applyLookdevPreset: (presetId, timeSec) => {
+      const preset = getLookdevPreset(presetId);
+      if (!preset) return;
+      overrideDayMix = preset.dayMix;
+      overrideSwell = preset.swell;
+      dayMix = preset.dayMix;
+      swell = preset.swell;
+      baseStarry = preset.starry;
+      belowTarget = preset.belowMix;
+      belowMix = preset.belowMix;
+      orbitYaw = preset.orbitYaw;
+      orbitPitch = preset.orbitPitch;
+      const curBoat = bayWorld.boatEntity.get(BoatTrait);
+      if (curBoat) {
+        const snapped = {
+          ...curBoat,
+          x: preset.boatX,
+          z: preset.boatZ,
+          yaw: preset.boatYaw,
+          vx: 0,
+          vz: 0,
+          speed: 0,
+        };
+        bayWorld.boatEntity.set(BoatTrait, snapped);
+        opts.onBoatUpdate?.(snapped);
+      }
+      const curInput = bayWorld.boatEntity.get(InputTrait);
+      if (curInput) {
+        bayWorld.boatEntity.set(InputTrait, { ...curInput, camYaw: orbitYaw, autoTarget: null });
+      }
+      draw(timeSec ?? preset.defaultTimeSec, 0);
     },
     setMilestones: (hold, sent, replied = repliedCount) => {
       holdCount = hold;
