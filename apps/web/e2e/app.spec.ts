@@ -131,16 +131,22 @@ test.describe('The Boat', () => {
     await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
   });
 
-  test('fishing floats carry no scores and cast into the wet note, which turns straight into the logbook job page', async ({
+  test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
     page,
   }) => {
     await page.goto('/');
     await settle(page);
 
-    const floatBtn = page.getByRole('button', { name: /Platform Engineer/ });
-    await expect(floatBtn).toBeVisible();
-    await expect(floatBtn).not.toContainText(/\b91\b/);
-    await floatBtn.click();
+    await expect(page.locator('.wl-buoy-tag')).toHaveCount(0);
+    await expect(page.locator('.wl-more-below')).toHaveCount(0);
+    await expect(page.locator('.wl-bottle-tag:visible')).toHaveCount(0);
+    await expect(page.locator('main.wl')).not.toContainText(/Platform Engineer|Example Cloud|\b91\b/);
+
+    const spotBtn = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
+    await expect(spotBtn).toBeVisible();
+    await expect(spotBtn).toHaveClass(/wl-fish-spot/);
+    await expect(spotBtn).not.toContainText(/\b91\b/);
+    await spotBtn.click();
 
     const noteDialog = page.getByRole('dialog');
     await expect(noteDialog.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
@@ -302,14 +308,14 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-stats')).not.toContainText('GPU lost');
   });
 
-  test('tapping a buoy opens the Dredge catch ring', async ({ page }) => {
+  test('tapping a fishing spot opens the Dredge catch ring', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
     if (!(await settle(page))) return;
 
-    const buoy = page.locator('.wl-buoy-tag').first();
-    await buoy.click({ force: true });
+    const spot = page.locator('.wl-fish-spot').first();
+    await spot.click({ force: true });
     await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();

@@ -201,55 +201,23 @@
   z-index: 2;
 }
 
-.app .wl-buoy-tag {
+.app .wl-fish-spot {
   position: absolute;
   left: 0;
   top: 0;
-  width: 142px;
-  min-height: 48px;
-  display: grid;
-  gap: 1px;
-  text-align: left;
-  padding: 7px 10px 6px;
-  border: 1px solid color-mix(in oklch, var(--w-ink) 28%, transparent);
-  border-radius: 4px 14px 5px 8px;
-  background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 20%, transparent), transparent 72%), var(--w-paper);
-  color: var(--w-text);
-  box-shadow: inset 0 -3px 0 color-mix(in oklch, var(--w-ink) 18%, transparent);
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in oklch, var(--w-hud) 34%, transparent);
+  background: radial-gradient(circle, color-mix(in oklch, var(--w-hud) 10%, transparent) 0%, transparent 72%);
   cursor: pointer;
   z-index: 3;
+  touch-action: manipulation;
 }
-.app .wl-buoy-fish {
-  position: absolute;
-  right: 8px;
-  top: 6px;
-  fill: var(--w-textsoft);
-  pointer-events: none;
-}
-.app .wl .w-float-role {
-  font: 700 13px/1.15 var(--w-serif);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  padding-right: 16px;
-}
-.app .wl .w-float-org { font: 700 12px/1.2 var(--w-serif); color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app .wl .w-float-meta { font: 400 12px/1.2 var(--w-serif); color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.app .wl-more-below {
-  position: absolute;
-  left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  translate: -50% 0;
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--w-sky) 88%, transparent);
-  color: var(--w-hud);
-  font-size: 12px;
-  pointer-events: none;
+.app .wl-fish-spot[data-hot="true"] {
+  border-color: color-mix(in oklch, var(--w-lamp) 65%, transparent);
+  background: radial-gradient(circle, color-mix(in oklch, var(--w-lamp) 14%, transparent) 0%, transparent 72%);
 }
 
 /* Dredge Catch Timing Ring dialog */
