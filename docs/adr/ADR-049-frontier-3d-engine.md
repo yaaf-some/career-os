@@ -1,0 +1,23 @@
+# ADR-049: Frontier Mobile-First 3D Engine Upgrade & Restraint Amendments
+
+- **Status:** accepted 2026-12-16; amends `ADR-048` and `W9` (`#454`) (`docs/design/waterline-grill.md`, round 15)
+- **Builds on:** `ADR-044`, `ADR-048`, `docs/design/redesign-plan.md`, `apps/worker/src/csp.ts`
+
+## Context
+`W3b` (`#526`, `ADR-048`) established the continuous sculpted 3D bay on `three@0.187.0` (`three/webgpu` + `three/tsl`). As we prepare `W4` (Open water), `W5` (Harbour), `W6` (Below/Seabed), `W7` (Living light/weather), and `W9` (Sound), a single 1,047-line `boatScene.ts` file and a static `48×48` ocean grid without island sheltering, dry-hull masking, thermal scaling, or modular ECS state would throttle iPhone Safari performance and complicate upcoming features.
+
+At the same time, Career OS maintains strict production invariants: `worker-src 'none'` and `style-src 'self'` in `apps/worker/src/csp.ts`, Cloudflare Access protection on all routes, zero `.glb`/Wasm asset overhead, and `ADR-048`'s cozy restraint (no hull damage, fuel, currency, extra cargo inventory sheets, or local game-save divergence from D1).
+
+## Decision
+1. **Modular lazy engine (`koota` + `stage/engine/` + `stage/shaders/`):** Keep `three/webgpu`, `three/tsl`, and `koota` strictly isolated inside lazy `apps/web/src/app/world/stage/` (`0 KB` added to first-load JS, staying within the `420 KB` gzip lazy chunk budget). Enforce single-source imports (`three/webgpu` and `three/tsl` only; never bare `three`, `ShaderMaterial`, `onBeforeCompile`, `renderAsync`, `computeAsync`, `PCFSoftShadowMap`, or `Clock`).
+2. **Analytical 2D Island SDF & decoupled 2D sailing (`worker-src 'none'` safe):** Model the Harbour headland and 4 peripheral basalt sea stacks via a smooth-min analytical 2D SDF (`sdf.ts`, mirrored 1:1 in TSL) instead of a background Web Worker. Drive boat navigation with 60 Hz 2D planar kinematics, exact SDF gradient sliding collision (zero hull damage), cove wave sheltering (`0.12..1.0`), and 3-point visual wave slope tracking + an invisible dry-hull depth pre-pass (`dryHullMask.ts`).
+3. **Boat-following `128×128` TSL ocean & pure procedural `InstancedMesh` geometry:** Snap a `128×128` ocean grid to vertex spacing around the boat (`oceanMaterial.ts`) with 4 directional swells, dual-scrolling micro-ripples, Schlick Fresnel reflections against the analytic sky gradient, Beer-Lambert depth murk, and SDF shoreline foam. Keep all geometry purely procedural with `InstancedMesh` batching (`archipelago.ts`, `< 50` draw calls, zero `.glb`/KTX2/Wasm transcoders).
+4. **Runtime resilience & iOS PWA craft:** Probe `navigator.gpu?.requestAdapter()` before WebGPU init (auto-falling back via `forceWebGL: true` on software/unsupported adapters), disable hardware 4× MSAA (`antialias: false`), set an explicit opaque `scene.background`, pause `renderer.setAnimationLoop(null)` on `document.hidden`, use `THREE.Timer`, and run a 30-frame rolling Thermal DRS controller (`1.5 → 1.25 → 1.0`). Skip `vite-plugin-pwa` Service Workers to preserve `worker-src 'none'` and clean Cloudflare Access auth; apply dark `#040d14` manifest/meta launch colors, `overscroll-behavior: none`, Screen Wake Lock, a dismissible iOS A2HS hint, and a CSP-safe lazy `TechInspector` (`?debug`, zero `tweakpane` inline styles).
+5. **Two-PR Frontier rollout (`W3c` → `W3d` → `W4`):**
+   - `W3c` (this PR): Modular `koota` ECS + engine/shaders split, 2D SDF archipelago, 3-point boat + dry-hull mask, `128×128` boat-following TSL ocean, GPU probe, visibility pause, Thermal DRS, iOS PWA polish, and `TechInspector`.
+   - `W3d` (next): `128×128` 30 Hz WebGPU compute wake/sonar grid + `256–512` `instancedArray` GPU compute bioluminescent fish boids (with WebGL2 fallbacks), single-pass MRT `RenderPipeline` with half-res selective emissive bloom (`resolutionScale = 0.5`, amending `ADR-048`'s no-bloom rule) + ACES Filmic + dread vignette + OLED dithering + `1024×1024` `PCFShadowMap`, and a quiet bottom-right diegetic bay pulse button + automatic arrival/cast/seal pulses.
+6. **Amended `W9` (`#454`):** Replace external public-domain audio file fetching with pure zero-asset procedural Web Audio synthesis (ocean lap, trawler hum, sonar chime, soft bump, seal bell; unlocked on first `pointerdown` with mute control) in its own follow-up PR.
+
+## Consequences
+- `W4` (`#449` Open water) builds directly on the upgraded `W3c` + `W3d` continuous 3D bay, giving drifting bottles moonlight/bloom sheen, compute wake interaction, and bay pulse illumination.
+- `stage.test.ts` guards `three/*` and `koota` isolation plus Three.js r187 API lockouts statically across `apps/web/src/`.

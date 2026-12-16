@@ -1,6 +1,8 @@
 import {
   type CSSProperties,
+  lazy,
   type PointerEvent as ReactPointerEvent,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -53,9 +55,26 @@ import {
   stepCatchRing,
   waveHeight,
 } from './stage/bay';
-import type { Backend, BoatScene, HudScreenSpots } from './stage/boatScene';
+import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
 import { TagText } from './TagText';
 import './stage/stage.css';
+
+const TechInspector = lazy(() => import('./TechInspector'));
+const A2HS_KEY = 'career-os-a2hs-dismissed';
+
+function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
+  if (stats || debug || typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ios = /(iPhone|iPad|iPod)/i.test(navigator.userAgent);
+  if (!ios) return false;
+  const navStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const mediaStandalone = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
+  if (navStandalone || mediaStandalone) return false;
+  try {
+    return localStorage.getItem(A2HS_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
 
 /** Place names in the WaterLine 3D bay, paired with Cues' directions for assistive tech. */
 const W3_PLACE_NAMES: Partial<Record<Place, string>> = {
@@ -117,10 +136,24 @@ export default function Stage() {
   const params = new URLSearchParams(window.location.search);
   const forceWebGL = params.get('renderer') === 'webgl';
   const stats = params.has('stats');
+  const debug = params.has('debug');
   const [still] = useState(reduceMotion);
   const { phase: xfadePhase, transition: xfade } = usePlaceCrossfade(still);
   const shell = useShell();
   const lamp = lampOf(shell.accent);
+  const [telemetry, setTelemetry] = useState<SceneTelemetry>({
+    backend: 'none',
+    fps: 0,
+    frameMs: 16.6,
+    dpr: 1,
+    drawCalls: 0,
+    paused: false,
+  });
+  const [dayOverride, setDayOverride] = useState<number | null>(null);
+  const [swellOverride, setSwellOverride] = useState<number | null>(null);
+  const [a2hsOpen, setA2hsOpen] = useState(() => shouldShowA2hs(stats, debug));
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+  const wakeWantedRef = useRef(false);
 
   const jobs = useJobs();
   const tracker = useTracker();
@@ -312,8 +345,47 @@ export default function Stage() {
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     meta?.setAttribute('content', themeColorFor(activeTime, below ? 'shallows' : 'surface'));
-    return () => meta?.setAttribute('content', '#ffffff');
+    return () => meta?.setAttribute('content', '#040d14');
   }, [activeTime, below]);
+
+  // Screen Wake Lock on first interaction + automatic re-acquire on visibility return.
+  useEffect(() => {
+    type WakeNavigator = Navigator & {
+      wakeLock?: { request?: (kind: 'screen') => Promise<{ release: () => Promise<void> }> };
+    };
+    const wl = (navigator as WakeNavigator).wakeLock;
+    if (!wl?.request) return;
+
+    const requestLock = async () => {
+      if (document.hidden || wakeLockRef.current) return;
+      try {
+        wakeLockRef.current = await wl.request('screen');
+      } catch {
+        // Ignored when battery saver or browser policy declines wake lock.
+      }
+    };
+
+    const onFirstTouch = () => {
+      wakeWantedRef.current = true;
+      void requestLock();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        wakeLockRef.current = null;
+      } else if (wakeWantedRef.current) {
+        void requestLock();
+      }
+    };
+
+    window.addEventListener('pointerdown', onFirstTouch, { once: true, passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pointerdown', onFirstTouch);
+      document.removeEventListener('visibilitychange', onVisibility);
+      void wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+    };
+  }, []);
 
   // Sync reactive uniforms into live Three.js scene without restarting WebGPU/WebGL context.
   useEffect(() => {
@@ -322,6 +394,9 @@ export default function Stage() {
   useEffect(() => {
     sceneRef.current?.setSolar(dayMix, swell);
   }, [dayMix, swell]);
+  useEffect(() => {
+    sceneRef.current?.setSolarOverride(dayOverride, swellOverride);
+  }, [dayOverride, swellOverride]);
   useEffect(() => {
     sceneRef.current?.setMilestones(hold, sentCount);
   }, [hold, sentCount]);
@@ -373,6 +448,7 @@ export default function Stage() {
           buoys: snap.buoys,
           onShown: () => setShown('live'),
           onFps: setFps,
+          onTelemetry: setTelemetry,
           onHudUpdate: (spots) => applyHudRef.current(spots),
           onBoatUpdate: (bState) => {
             boatPosRef.current = bState;
@@ -792,9 +868,43 @@ export default function Stage() {
       {stats && (
         <p className="wl-stats" aria-live="off">
           {backend === 'none' ? 'still picture' : backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · {fps} fps ·{' '}
-          {uptime}
+          {uptime} · DPR {telemetry.dpr.toFixed(2)}
           {losses > 0 ? ` · GPU lost ${losses}×` : ''}
         </p>
+      )}
+
+      {a2hsOpen && (
+        <aside className="wl-a2hs" aria-label="Install app">
+          <p>Tap Share then Add to Home Screen for full-screen sailing.</p>
+          <button
+            type="button"
+            className="wl-a2hs-close"
+            aria-label="Dismiss install hint"
+            onClick={() => {
+              setA2hsOpen(false);
+              try {
+                localStorage.setItem(A2HS_KEY, '1');
+              } catch {
+                // Storage disabled.
+              }
+            }}
+          >
+            Dismiss
+          </button>
+        </aside>
+      )}
+
+      {debug && (
+        <Suspense fallback={null}>
+          <TechInspector
+            telemetry={telemetry}
+            dayOverride={dayOverride}
+            swellOverride={swellOverride}
+            forceWebGL={forceWebGL}
+            onDayOverride={setDayOverride}
+            onSwellOverride={setSwellOverride}
+          />
+        </Suspense>
       )}
 
       <Chart
