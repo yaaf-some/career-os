@@ -1,13 +1,13 @@
 import {
   type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { type Job, useJobs, useTracker } from '@/api/api';
+import { type Job, useJobs, usePlace, useTracker } from '@/api/api';
 import { AddJobSheet } from '../AddJob';
 import { lampOf } from '../accents';
 import { useShell } from '../context';
@@ -16,36 +16,48 @@ import { Chart } from './Chart';
 import { Cues } from './Cues';
 import { usePlaceCrossfade } from './crossfade';
 import { Logbook } from './Logbook';
+import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
 import {
   bottleOf,
-  computeViewport,
   cuesFrom,
-  HIGH_FIT,
   headFor,
   holdCount,
   horizonOf,
   lineJobs,
   PLACE_NAMES,
   type Place,
+  readLight,
   seaBottles,
   shallowJobs,
+  themeColorFor,
   waitingPlaces,
 } from './scene';
 import { useShared } from './shared';
-import type { Backend, BoatScene } from './stage/boatScene';
-import { frameToScreen, posterBox, SPOTS } from './stage/frame';
+import {
+  type BayBuoy,
+  type BoatState,
+  CAST_RANGE,
+  type CatchRing,
+  computeCameraPose,
+  createBoatState,
+  createCatchRing,
+  DEFAULT_ORBIT,
+  deconflictPills,
+  HARBOUR,
+  isCatchSweetSpot,
+  OPEN_WATER_ANCHOR,
+  placeBuoys,
+  projectWorldPoint,
+  type ScreenPill,
+  stepCatchRing,
+  waveHeight,
+} from './stage/bay';
+import type { Backend, BoatScene, HudScreenSpots } from './stage/boatScene';
 import { TagText } from './TagText';
 import './stage/stage.css';
 
-/** The browser chrome takes the night sky's colour at the frame's top edge. */
-const THEME = '#253851';
-
-const CAST_MS = 480;
-
-const FISH = 'M0 0 C8 -7 26 -7 34 0 C26 7 8 7 0 0 Z M33 0 L44 -7 L41 0 L44 7 Z';
-
-/** Place names in the new WaterLine world, paired with Cues' directions for assistive tech. */
+/** Place names in the WaterLine 3D bay, paired with Cues' directions for assistive tech. */
 const W3_PLACE_NAMES: Partial<Record<Place, string>> = {
   shore: 'Harbour',
   surface: 'Boat',
@@ -59,7 +71,7 @@ const W3_PLACE_NAMES: Partial<Record<Place, string>> = {
 type Shown = 'poster' | 'live';
 type Fate = 'deck' | 'hold' | 'back';
 
-/** True when the browser offers WebGPU or WebGL 2; without either the poster is the scene. */
+/** True when the browser offers WebGPU or WebGL 2; without either the poster stays. */
 function canDraw(): boolean {
   if (typeof navigator !== 'undefined' && 'gpu' in navigator) return true;
   try {
@@ -70,15 +82,28 @@ function canDraw(): boolean {
 }
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+const FISH_ICON = 'M0 0 C5 -4 14 -4 19 0 C14 4 5 4 0 0 Z M18 0 L24 -4 L22 0 L24 4 Z';
+
+/** Describe a circle SVG arc from angle `start` spanning `span` radians on radius `r` centered at `(cx, cy)`. */
+function arcPath(cx: number, cy: number, r: number, start: number, span: number): string {
+  const x1 = cx + Math.cos(start) * r;
+  const y1 = cy + Math.sin(start) * r;
+  const end = start + span;
+  const x2 = cx + Math.cos(end) * r;
+  const y2 = cy + Math.sin(end) * r;
+  const large = span > Math.PI ? 1 : 0;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+}
 
 /**
- * The Boat (W2/W3): the home place, drawn live with three.js behind a poster, with fishing floats,
- * the wet note catch, the logbook (one job page for posting, stage, CV, letter, prep, and remove),
- * the chart with four warm lamp colours, living cues, and a pure-opacity Reduce Motion crossfade.
+ * The Boat (`W3b`, #526): zoomed-out ~28° 3/4 sculpted 3D continuous bay (`three/webgpu` + TSL
+ * Gerstner ocean, Harbour headland & rotating lighthouse, abyssal leviathan, split-screen floating
+ * joystick & upper camera orbit, diegetic buoys with Dredge timing-ring catch -> WetNote -> Logbook).
  */
 export default function Stage() {
-  const host = useRef<HTMLDivElement>(null);
-  const poster = useRef<HTMLImageElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoatScene | null>(null);
   const [shown, setShown] = useState<Shown>('poster');
   const [backend, setBackend] = useState<Backend | 'none'>('none');
@@ -99,15 +124,39 @@ export default function Stage() {
 
   const jobs = useJobs();
   const tracker = useTracker();
+  const place = usePlace();
   const all = jobs.data?.jobs ?? [];
   const entries = tracker.data?.entries ?? [];
   const line = useMemo(() => lineJobs(all), [all]);
   const shallow = useMemo(() => shallowJobs(all), [all]);
   const hold = useMemo(() => holdCount(entries), [entries]);
+  const sentCount = useMemo(
+    () => entries.filter((e) => e.stage !== 'shortlisted' && e.stage !== 'closed').length,
+    [entries],
+  );
   const bottle = useMemo(() => bottleOf(entries), [entries]);
   const [now] = useState(() => new Date());
   const sea = useMemo(() => seaBottles(entries, now), [entries, now]);
   const edge = useMemo(() => horizonOf(entries, now), [entries, now]);
+  const swell = sea.due >= 3 ? 1 : 0;
+
+  // Solar light progression (usePlace -> clock -> optional Chart light pin).
+  const lightChoice = readLight();
+  const sun = useMemo(
+    () => (place.data?.place ? sunAt(now, place.data.place) : sunFromClock(now)),
+    [place.data, now],
+  );
+  const activeTime = lightChoice === 'auto' ? timeOf(sun) : lightChoice;
+  const dayMix = useMemo(() => {
+    if (lightChoice !== 'auto') {
+      return lightChoice === 'day' ? 1 : lightChoice === 'dawn' ? 0.45 : lightChoice === 'dusk' ? 0.32 : 0;
+    }
+    return clamp01((sun.alt + 10) / 30);
+  }, [lightChoice, sun.alt]);
+  const worldTokens = useMemo(
+    () => (lightChoice === 'auto' ? paletteAt(sun) : paletteOf(lightChoice)),
+    [lightChoice, sun],
+  );
 
   const waiting = useMemo(
     () =>
@@ -120,8 +169,9 @@ export default function Stage() {
       }),
     [bottle, sea.due, line.floats.length, edge.total, shallow.total],
   );
-  const cues = useMemo(() => cuesFrom('surface', waiting), [waiting]);
-  const head = headFor('surface', {
+  const [below, setBelow] = useState(false);
+  const cues = useMemo(() => cuesFrom(below ? 'shallows' : 'surface', waiting), [below, waiting]);
+  const head = headFor(below ? 'shallows' : 'surface', {
     lineTotal: line.total,
     hold,
     nearTotal: shallow.total,
@@ -143,11 +193,22 @@ export default function Stage() {
   });
 
   const [fates, setFates] = useState<Record<string, Fate>>({});
+  const visibleFloats = useMemo(
+    () => line.floats.filter((j) => fates[j.id] === undefined),
+    [line.floats, fates],
+  );
+  const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const [caught, setCaught] = useState<Job | null>(null);
-  const [castTarget, setCastTarget] = useState<{ x: number; y: number } | null>(null);
-  const castTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const floatButtons = useRef<Record<string, HTMLButtonElement | null>>({});
-  useEffect(() => () => clearTimeout(castTimer.current), []);
+  const [ring, setRing] = useState<CatchRing | null>(null);
+  const ringRef = useRef<CatchRing | null>(null);
+  ringRef.current = ring;
+  const ringNeedleRef = useRef<SVGCircleElement>(null);
+
+  const boatPosRef = useRef<BoatState>(createBoatState());
+  const pendingCastRef = useRef<BayBuoy | null>(null);
+  const cabinBtnRef = useRef<HTMLButtonElement>(null);
+  const harbourBtnRef = useRef<HTMLButtonElement>(null);
+  const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
   const sealedRef = useRef(false);
@@ -157,40 +218,139 @@ export default function Stage() {
   const shared = useShared();
   const [adding, setAdding] = useState(shared !== null);
 
-  // Sync the painted frame's poster crop and overlay anchor coordinates with viewport size.
-  useLayoutEffect(() => {
-    const el = host.current;
-    const img = poster.current;
-    if (!el || !img) return;
-    const place = () => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      setSize((cur) => (cur.w === w && cur.h === h ? cur : { w, h }));
-      const b = posterBox(w, h);
-      img.style.setProperty('left', `${b.x}px`);
-      img.style.setProperty('top', `${b.y}px`);
-      img.style.setProperty('width', `${b.w}px`);
-      img.style.setProperty('height', `${b.h}px`);
+  // Split-screen joystick & upper camera orbit gesture tracking.
+  const [joyVisual, setJoyVisual] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const gestureRef = useRef<
+    | { kind: 'joy'; id: number; ox: number; oy: number }
+    | { kind: 'orbit'; id: number; lx: number; ly: number }
+    | null
+  >(null);
+
+  // Deterministic initial screen projection before WebGL/WebGPU renders (keeps jsdom/poster layout exact).
+  const fallbackSpots = useMemo(() => {
+    const cam = computeCameraPose(
+      boatPosRef.current.x,
+      boatPosRef.current.z,
+      DEFAULT_ORBIT.yaw,
+      DEFAULT_ORBIT.pitch,
+      below ? 1 : 0,
+      size.w / Math.max(1, size.h),
+    );
+    const cabinP = projectWorldPoint(boatPosRef.current.x, 0.5, boatPosRef.current.z, cam, size.w, size.h);
+    const harbourP = projectWorldPoint(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2, cam, size.w, size.h);
+    const rawBuoys = buoys.map((b) => {
+      const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.35, b.z, cam, size.w, size.h);
+      return { id: b.id, x: p.x, y: p.y };
+    });
+    const cabinAnchor = {
+      id: 'cabin',
+      x: Math.max(40, Math.min(size.w - 40, cabinP.x)),
+      y: Math.max(110, Math.min(size.h - 48, cabinP.y)),
     };
-    place();
-    return watchSize(el, place);
+    const harbourAnchor = {
+      id: 'harbour',
+      x: Math.max(54, Math.min(size.w - 54, harbourP.x)),
+      y: Math.max(106, Math.min(size.h - 60, harbourP.y)),
+    };
+    const resolved = deconflictPills(rawBuoys, size.w, size.h, 144, 54, [cabinAnchor, harbourAnchor]);
+    return {
+      cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
+      harbour: { x: harbourAnchor.x, y: harbourAnchor.y },
+      buoys: Object.fromEntries(resolved.map((p) => [p.id, { x: p.x, y: p.y }])),
+    };
+  }, [buoys, size.w, size.h, below, swell]);
+
+  const applyHudSpots = useCallback(
+    (spots: HudScreenSpots) => {
+      const w = size.w;
+      const h = size.h;
+      const anchors: ScreenPill[] = [];
+      const cabinEl = cabinBtnRef.current;
+      if (cabinEl && spots.cabin.visible) {
+        const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
+        const cy = Math.max(104, Math.min(h - 40, spots.cabin.y));
+        cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        anchors.push({ id: 'cabin', x: cx, y: cy });
+      }
+      const harEl = harbourBtnRef.current;
+      if (harEl && spots.harbour.visible) {
+        const hx = Math.max(48, Math.min(w - 48, spots.harbour.x));
+        const hy = Math.max(100, Math.min(h - 48, spots.harbour.y));
+        harEl.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        anchors.push({ id: 'harbour', x: hx, y: hy });
+      }
+      const rawPills = Object.entries(spots.buoys)
+        .filter(([, p]) => p.visible)
+        .map(([id, p]) => ({ id, x: p.x, y: p.y }));
+      const placed = deconflictPills(rawPills, w, h, 144, 54, anchors);
+      for (const p of placed) {
+        const btn = buoyBtnRefs.current[p.id];
+        if (btn) {
+          btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
+      }
+    },
+    [size.w, size.h],
+  );
+  const applyHudRef = useRef(applyHudSpots);
+  applyHudRef.current = applyHudSpots;
+
+  // Track viewport resize cleanly.
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const sync = () => {
+      const w = el.clientWidth || window.innerWidth;
+      const h = el.clientHeight || window.innerHeight;
+      setSize((cur) => (cur.w === w && cur.h === h ? cur : { w, h }));
+    };
+    sync();
+    return watchSize(el, sync);
   }, []);
 
+  // Sync browser chrome theme-color with active solar sky / depth.
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    meta?.setAttribute('content', THEME);
+    meta?.setAttribute('content', themeColorFor(activeTime, below ? 'shallows' : 'surface'));
     return () => meta?.setAttribute('content', '#ffffff');
-  }, []);
+  }, [activeTime, below]);
 
+  // Sync reactive uniforms into live Three.js scene without restarting WebGPU/WebGL context.
   useEffect(() => {
     sceneRef.current?.setLamp(lamp.glow);
   }, [lamp]);
-
-  const initialLampRef = useRef(lamp.glow);
-  initialLampRef.current = lamp.glow;
-
   useEffect(() => {
-    const el = host.current;
+    sceneRef.current?.setSolar(dayMix, swell);
+  }, [dayMix, swell]);
+  useEffect(() => {
+    sceneRef.current?.setMilestones(hold, sentCount);
+  }, [hold, sentCount]);
+  useEffect(() => {
+    sceneRef.current?.setBuoys(buoys);
+  }, [buoys]);
+  useEffect(() => {
+    sceneRef.current?.setBelow(below);
+  }, [below]);
+
+  const initRef = useRef({
+    lamp: lamp.glow,
+    dayMix,
+    swell,
+    hold,
+    sentCount,
+    buoys,
+  });
+  initRef.current = { lamp: lamp.glow, dayMix, swell, hold, sentCount, buoys };
+
+  const startCatchRingFor = useCallback((b: BayBuoy) => {
+    setFates((f) => ({ ...f, [b.id]: 'deck' }));
+    sceneRef.current?.setCastLine(b.id);
+    setRing(createCatchRing(b.job, b.highFit));
+  }, []);
+
+  // Boot lazy `three/webgpu` scene.
+  useEffect(() => {
+    const el = stageRef.current;
     if (!el || !canDraw()) return;
     let live: BoatScene | null = null;
     let unwatch: (() => void) | null = null;
@@ -201,19 +361,34 @@ export default function Stage() {
       try {
         const { startBoatScene } = await import('./stage/boatScene');
         if (gone) return;
+        const snap = initRef.current;
         const scene = await startBoatScene(el, {
           still,
           forceWebGL,
-          lamp: initialLampRef.current,
+          lamp: snap.lamp,
+          dayMix: snap.dayMix,
+          swell: snap.swell,
+          holdCount: snap.hold,
+          sentCount: snap.sentCount,
+          buoys: snap.buoys,
           onShown: () => setShown('live'),
           onFps: setFps,
+          onHudUpdate: (spots) => applyHudRef.current(spots),
+          onBoatUpdate: (bState) => {
+            boatPosRef.current = bState;
+            const pending = pendingCastRef.current;
+            if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
+              pendingCastRef.current = null;
+              scene.setAutoTarget(null);
+              startCatchRingFor(pending);
+            }
+          },
           onLost: () => {
             setShown('poster');
             setLosses((n) => n + 1);
             live?.dispose();
             live = null;
             sceneRef.current = null;
-            // One fresh start after a lost GPU; a second loss leaves the poster.
             if (!retried && !gone) {
               retried = true;
               window.setTimeout(begin, 1500);
@@ -226,12 +401,10 @@ export default function Stage() {
         }
         live = scene;
         sceneRef.current = scene;
-        scene.setLamp(initialLampRef.current);
         setBackend(scene.backend);
         unwatch?.();
         unwatch = watchSize(el, () => live?.resize(el.clientWidth, el.clientHeight));
       } catch (e) {
-        // Neither WebGPU nor WebGL 2 would start: the poster is the scene.
         console.warn('The Boat stays a still picture:', e);
       }
     };
@@ -242,29 +415,86 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still]);
+  }, [forceWebGL, still, startCatchRingFor]);
 
-  const onFloat = useCallback(
-    (job: Job) => {
-      setFates((f) => ({ ...f, [job.id]: 'deck' }));
-      const btn = floatButtons.current[job.id];
-      const stageEl = host.current;
-      if (btn && stageEl) {
-        const br = btn.getBoundingClientRect();
-        const sr = stageEl.getBoundingClientRect();
-        setCastTarget({ x: br.left - sr.left + br.width / 2, y: br.top - sr.top + 10 });
+  // Animate active Dredge catch timing ring smoothly via RAF.
+  const ringJobId = ring?.job.id ?? null;
+  const ringState = ring?.state ?? null;
+  useEffect(() => {
+    if (!ringJobId || !ringState || still) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (nowT: number) => {
+      const dt = (nowT - last) / 1000;
+      last = nowT;
+      const cur = ringRef.current;
+      if (!cur) return;
+      const next = stepCatchRing(cur, dt);
+      ringRef.current = next;
+      const needle = ringNeedleRef.current;
+      if (needle) {
+        needle.setAttribute('cx', String(55 + Math.cos(next.angle) * 40));
+        needle.setAttribute('cy', String(55 + Math.sin(next.angle) * 40));
       }
-      clearTimeout(castTimer.current);
-      castTimer.current = setTimeout(
-        () => {
-          setCastTarget(null);
-          setCaught(job);
-        },
-        still ? 0 : CAST_MS,
-      );
+      if (next.state !== cur.state || (cur.state === 'hit' && next.flashLeft === 0)) {
+        if (cur.state === 'hit' && next.flashLeft === 0) {
+          sceneRef.current?.setCastLine(null);
+          setRing(null);
+          setCaught(cur.job);
+          return;
+        }
+        setRing(next);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ringJobId, ringState, still]);
+
+  const onBuoyClick = useCallback(
+    (b: BayBuoy) => {
+      if (still) {
+        // Reduce Motion / assistive quick path: skip timed sweep and open WetNote directly.
+        setFates((f) => ({ ...f, [b.id]: 'deck' }));
+        setCaught(b.job);
+        return;
+      }
+      const dist = Math.hypot(boatPosRef.current.x - b.x, boatPosRef.current.z - b.z);
+      if (dist <= CAST_RANGE || !sceneRef.current) {
+        startCatchRingFor(b);
+      } else {
+        pendingCastRef.current = b;
+        sceneRef.current.setAutoTarget({ x: b.x, z: b.z });
+      }
     },
-    [still],
+    [still, startCatchRingFor],
   );
+
+  const strikeRing = useCallback(() => {
+    const cur = ringRef.current;
+    if (!cur || cur.state !== 'active') return;
+    if (isCatchSweetSpot(cur)) {
+      const hit: CatchRing = { ...cur, state: 'hit', flashLeft: 0.24 };
+      ringRef.current = hit;
+      setRing(hit);
+    } else {
+      const miss: CatchRing = { ...cur, state: 'miss', flashLeft: 0.34 };
+      ringRef.current = miss;
+      setRing(miss);
+    }
+  }, []);
+
+  const cancelRing = useCallback(() => {
+    const cur = ringRef.current;
+    if (cur) {
+      setFates((f) => {
+        const { [cur.job.id]: _gone, ...rest } = f;
+        return rest;
+      });
+    }
+    sceneRef.current?.setCastLine(null);
+    setRing(null);
+  }, []);
 
   const releaseCatch = useCallback(() => {
     if (caught) {
@@ -275,18 +505,82 @@ export default function Stage() {
         return rest;
       });
     }
+    sceneRef.current?.setCastLine(null);
     setCaught(null);
   }, [caught]);
 
   const onDecided = useCallback((job: Job, fate: 'hold' | 'back') => {
     setFates((f) => ({ ...f, [job.id]: fate }));
+    sceneRef.current?.setCastLine(null);
     setCaught(null);
   }, []);
 
-  const fit = useMemo(() => computeViewport(size.w, size.h), [size]);
-  const cabinPos = useMemo(() => frameToScreen(SPOTS.cabin.x, SPOTS.cabin.y, size.w, size.h), [size]);
-  const rodPos = useMemo(() => frameToScreen(SPOTS.rodTip.x, SPOTS.rodTip.y, size.w, size.h), [size]);
+  // Split-screen touch surface: bottom 1/3 floating joystick, upper 2/3 bounded 3D camera orbit.
+  const onTouchDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const yRel = e.clientY - rect.top;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (yRel >= rect.height * 0.66) {
+      gestureRef.current = { kind: 'joy', id: e.pointerId, ox: e.clientX, oy: e.clientY };
+      setJoyVisual({ x: e.clientX - rect.left, y: yRel, dx: 0, dy: 0 });
+    } else {
+      gestureRef.current = { kind: 'orbit', id: e.pointerId, lx: e.clientX, ly: e.clientY };
+    }
+  };
+
+  const onTouchMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const g = gestureRef.current;
+    if (!g || g.id !== e.pointerId) return;
+    if (g.kind === 'joy') {
+      const maxR = 46;
+      const rawX = e.clientX - g.ox;
+      const rawY = e.clientY - g.oy;
+      const len = Math.hypot(rawX, rawY);
+      const scale = len > maxR ? maxR / len : 1;
+      const dx = (rawX * scale) / maxR;
+      const dy = (rawY * scale) / maxR;
+      sceneRef.current?.setJoystick({ active: true, dx, dy });
+      const rect = e.currentTarget.getBoundingClientRect();
+      setJoyVisual({ x: g.ox - rect.left, y: g.oy - rect.top, dx: rawX * scale, dy: rawY * scale });
+    } else {
+      const dx = e.clientX - g.lx;
+      const dy = e.clientY - g.ly;
+      g.lx = e.clientX;
+      g.ly = e.clientY;
+      sceneRef.current?.setOrbit(-dx * 0.0055, dy * 0.0045);
+    }
+  };
+
+  const onTouchEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const g = gestureRef.current;
+    if (!g || g.id !== e.pointerId) return;
+    if (g.kind === 'joy') {
+      sceneRef.current?.setJoystick({ active: false, dx: 0, dy: 0 });
+      setJoyVisual(null);
+    }
+    gestureRef.current = null;
+  };
+
+  const toggleBelow = () => {
+    xfade(() => setBelow((b) => !b));
+  };
+
   const uptime = useUptime(stats);
+
+  // Sync light.ts palette tokens directly on main.wl for guaranteed contrast across every solar hour.
+  const mainStyle = {
+    '--w-lamp': lamp.lamp,
+    '--w-sky': String(worldTokens.sky),
+    '--w-skylow': String(worldTokens.skylow),
+    '--w-sea': String(worldTokens.sea),
+    '--w-deep': String(worldTokens.deep),
+    '--w-paper': String(worldTokens.paper),
+    '--w-text': String(worldTokens.text),
+    '--w-textsoft': String(worldTokens.textsoft),
+    '--w-hud': String(worldTokens.hud),
+    '--w-hudsoft': String(worldTokens.hudsoft),
+    '--w-line': String(worldTokens.line),
+  } as CSSProperties;
 
   return (
     <main
@@ -295,59 +589,70 @@ export default function Stage() {
       data-backend={backend}
       data-motion={still ? 'still' : 'moving'}
       data-xfade={xfadePhase}
+      data-time={activeTime}
+      data-below={below ? 'true' : 'false'}
       data-lamp={shell.accent}
-      style={{ '--w-lamp': lamp.lamp } as CSSProperties}
+      style={mainStyle}
     >
       {/* Hidden place list for keyboard and VoiceOver: first on screen, synced with living cues. */}
       <nav aria-label="Places" className="vh">
         <ul>
           <li>
-            <button type="button" aria-current="location" onClick={() => xfade(() => {})}>
-              Boat, you are here{waiting.surface ? `, ${waiting.surface}` : ''}
+            <button
+              type="button"
+              aria-current={!below ? 'location' : undefined}
+              onClick={() => xfade(() => setBelow(false))}
+            >
+              Boat{!below ? ', you are here' : ''}
+              {waiting.surface ? `, ${waiting.surface}` : ''}
             </button>
           </li>
-          {cues.map((c) => (
-            <li key={c.to}>
-              <button type="button" disabled>
-                {W3_PLACE_NAMES[c.to] ?? PLACE_NAMES[c.to]}
-                {waiting[c.to] ? `, ${waiting[c.to]}` : ''}
-              </button>
-            </li>
-          ))}
+          {cues.map((c) => {
+            const isBelowCue = c.to === 'shallows' || c.to === 'deep' || c.to === 'seabed';
+            return (
+              <li key={c.to}>
+                <button
+                  type="button"
+                  disabled={!isBelowCue}
+                  aria-current={below && isBelowCue ? 'location' : undefined}
+                  onClick={() => isBelowCue && toggleBelow()}
+                >
+                  {W3_PLACE_NAMES[c.to] ?? PLACE_NAMES[c.to]}
+                  {waiting[c.to] ? `, ${waiting[c.to]}` : ''}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </nav>
 
       <div className="wl-xfade">
-        <div className="wl-stage" ref={host} aria-hidden="true">
-          <img className="wl-poster" ref={poster} src={posterUrl} alt="" decoding="async" />
+        <div className="wl-stage" ref={stageRef} aria-hidden="true">
+          <img className="wl-poster" src={posterUrl} alt="" decoding="async" />
         </div>
 
-        {castTarget && (
-          <svg className="wl-cast-svg" viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden="true">
-            <path
-              d={`M${rodPos.x} ${rodPos.y} Q${(rodPos.x + castTarget.x) / 2} ${Math.min(rodPos.y, castTarget.y) - 64} ${castTarget.x} ${castTarget.y}`}
-              className="s-ink w-cast"
-              strokeWidth={1.4}
-              fill="none"
-              pathLength={1}
-            />
-            <circle cx={castTarget.x} cy={castTarget.y} r={3.5} className="f-accent w-lure" />
-          </svg>
-        )}
-
-        <button
-          type="button"
-          className="wl-cabin"
-          style={{ left: `${cabinPos.x}px`, top: `${cabinPos.y}px` }}
-          aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
-          onClick={() => setLogbook({ open: true, at: null })}
+        {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit). */}
+        <div
+          className="wl-bay-touch"
+          aria-hidden="true"
+          onPointerDown={onTouchDown}
+          onPointerMove={onTouchMove}
+          onPointerUp={onTouchEnd}
+          onPointerCancel={onTouchEnd}
         >
-          {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
-        </button>
+          {joyVisual && (
+            <div className="wl-joy" style={{ left: joyVisual.x, top: joyVisual.y }}>
+              <span
+                className="wl-joy-knob"
+                style={{ transform: `translate3d(${joyVisual.dx}px, ${joyVisual.dy}px, 0)` }}
+              />
+            </div>
+          )}
+        </div>
 
-        <div className="wl-hud" style={{ left: fit.colOx, width: fit.colW }}>
+        <div className="wl-hud">
           <header className="w-head" aria-live="polite">
-            <p className="w-place">Boat</p>
+            <p className="w-place">{below ? 'Below' : 'Boat'}</p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
@@ -375,53 +680,114 @@ export default function Stage() {
             </svg>
           </button>
 
+          <button type="button" className="wl-below-btn" onClick={toggleBelow}>
+            {below ? 'Back to boat' : 'Look below'}
+          </button>
+
           <Cues cues={cues} />
 
-          {line.floats.length > 0 && (
-            <div className="wl-water">
-              <div className="wl-floats">
-                {line.floats.map((j, i) => {
-                  const side = i % 2 === 0 ? 'L' : 'R';
-                  const fate = fates[j.id];
-                  return (
-                    <div
-                      key={j.id}
-                      className="w-float"
-                      data-side={side}
-                      data-fate={fate}
-                      style={{ '--order': i } as CSSProperties}
+          {/* Projected diegetic Harbour dock landmark */}
+          {!below && (
+            <button
+              ref={harbourBtnRef}
+              type="button"
+              className="wl-harbour-tag"
+              style={{
+                transform: `translate3d(${fallbackSpots.harbour.x.toFixed(1)}px, ${fallbackSpots.harbour.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+              }}
+              onClick={() => {
+                sceneRef.current?.setAutoTarget({ x: HARBOUR.dockX, z: HARBOUR.dockZ });
+                setChart(true);
+              }}
+            >
+              Harbour
+            </button>
+          )}
+
+          {/* Projected diegetic Boat Cabin target -> Logbook */}
+          {!below && (
+            <button
+              ref={cabinBtnRef}
+              type="button"
+              className="wl-cabin"
+              style={{
+                transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+              }}
+              aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
+              onClick={() => setLogbook({ open: true, at: null })}
+            >
+              {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
+            </button>
+          )}
+
+          {/* Projected diegetic 3D Buoy tags in the bay (no bottom overlay shelf!) */}
+          {!below &&
+            buoys.map((b) => {
+              const fb = fallbackSpots.buoys[b.id] ?? { x: size.w / 2, y: size.h * 0.62 };
+              return (
+                <button
+                  key={b.id}
+                  ref={(el) => {
+                    buoyBtnRefs.current[b.id] = el;
+                  }}
+                  type="button"
+                  className="wl-buoy-tag"
+                  data-hot={b.highFit ? 'true' : undefined}
+                  style={{
+                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                  }}
+                  onClick={() => onBuoyClick(b)}
+                >
+                  {b.highFit && (
+                    <svg
+                      className="wl-buoy-fish"
+                      viewBox="-2 -6 28 12"
+                      width="18"
+                      height="8"
+                      aria-hidden="true"
                     >
-                      <button
-                        ref={(el) => {
-                          floatButtons.current[j.id] = el;
-                        }}
-                        type="button"
-                        className="w-float-card"
-                        disabled={fate !== undefined}
-                        onClick={() => onFloat(j)}
-                      >
-                        <span className="w-eye" aria-hidden="true" />
-                        <TagText job={j} />
-                      </button>
-                      {(j.matchScore ?? 0) >= HIGH_FIT && (
-                        <span className="w-fish" aria-hidden="true">
-                          <svg viewBox="-2 -9 48 18" width="22" height="9" aria-hidden="true">
-                            <path d={FISH} />
-                          </svg>
-                          <svg viewBox="-2 -9 48 18" width="16" height="7" aria-hidden="true">
-                            <path d={FISH} />
-                          </svg>
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {line.below > 0 && <p className="w-below">{line.below} more drifting below your line</p>}
-            </div>
+                      <path d={FISH_ICON} />
+                    </svg>
+                  )}
+                  <TagText job={b.job} />
+                </button>
+              );
+            })}
+
+          {!below && line.below > 0 && (
+            <p className="wl-more-below">{line.below} more drifting below your line</p>
           )}
         </div>
       </div>
+
+      {/* Non-punishing ~1.5s Dredge catch timing ring */}
+      {ring && (
+        <div className="wl-ring-veil" role="dialog" aria-label={`Catching ${ring.job.title}`}>
+          <div className="wl-ring-box">
+            <svg className="wl-ring-svg" viewBox="0 0 110 110" width="132" height="132" aria-hidden="true">
+              <circle cx={55} cy={55} r={40} className="wl-ring-track" />
+              <path
+                d={arcPath(55, 55, 40, ring.targetStart, ring.targetSpan)}
+                className="wl-ring-arc"
+                data-state={ring.state}
+              />
+              <circle
+                ref={ringNeedleRef}
+                cx={55 + Math.cos(ring.angle) * 40}
+                cy={55 + Math.sin(ring.angle) * 40}
+                r={5.5}
+                className="wl-ring-needle"
+              />
+            </svg>
+            <button type="button" className="wl-ring-tap" onClick={strikeRing}>
+              {ring.state === 'hit' ? 'Caught!' : ring.state === 'miss' ? 'Try again' : 'Tap to catch'}
+            </button>
+            <button type="button" className="wl-ring-cancel" onClick={cancelRing}>
+              Hang back
+            </button>
+          </div>
+        </div>
+      )}
 
       {stats && (
         <p className="wl-stats" aria-live="off">
@@ -434,11 +800,25 @@ export default function Stage() {
       <Chart
         open={chart}
         onClose={() => setChart(false)}
-        here="surface"
+        here={below ? 'shallows' : 'surface'}
         places="four"
         accent={shell.accent}
         onAccent={shell.setAccent}
-        onGo={() => setChart(false)}
+        onGo={(to) => {
+          setChart(false);
+          if (to === 'shallows' || to === 'deep' || to === 'seabed') {
+            xfade(() => setBelow(true));
+          } else {
+            xfade(() => setBelow(false));
+            if (to === 'shore' || to === 'port') {
+              sceneRef.current?.setAutoTarget({ x: HARBOUR.dockX, z: HARBOUR.dockZ });
+            } else if (to === 'sea' || to === 'horizon') {
+              sceneRef.current?.setAutoTarget({ x: OPEN_WATER_ANCHOR.x, z: OPEN_WATER_ANCHOR.z });
+            } else {
+              sceneRef.current?.setAutoTarget({ x: 0.3, z: 1.5 });
+            }
+          }
+        }}
         onAdd={() => {
           setChart(false);
           setAdding(true);
@@ -477,7 +857,6 @@ export default function Stage() {
   );
 }
 
-/** Calls `on` whenever `el` changes size; falls back to window resizes where ResizeObserver is missing. */
 function watchSize(el: HTMLElement, on: () => void): () => void {
   if (typeof ResizeObserver === 'undefined') {
     window.addEventListener('resize', on);
@@ -488,7 +867,6 @@ function watchSize(el: HTMLElement, on: () => void): () => void {
   return () => ro.disconnect();
 }
 
-/** How long this page has run, as m:ss, ticking once a second while `on`. */
 function useUptime(on: boolean): string {
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
