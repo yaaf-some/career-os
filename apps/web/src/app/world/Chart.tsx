@@ -18,13 +18,13 @@ const NINE_CELLS: Cell[] = [
   { name: 'Seabed', col: 2, row: 4, place: 'seabed' },
 ];
 
-/** The four places (with the Seabed deeper under Below) in the WaterLine world. */
+/** The five places (including Below & Seabed under the Boat) in the WaterLine world. */
 const FOUR_CELLS: Cell[] = [
   { name: 'Harbour', col: 1, row: 1, place: 'port' },
   { name: 'Boat', col: 2, row: 1, place: 'surface' },
   { name: 'Open water', col: 3, row: 1, place: 'sea' },
-  { name: 'Below', col: 2, row: 2 },
-  { name: 'Seabed', col: 2, row: 3 },
+  { name: 'Below', col: 2, row: 2, place: 'shallows' },
+  { name: 'Seabed', col: 2, row: 3, place: 'seabed' },
 ];
 
 const LIGHTS: { id: Light; label: string }[] = [
@@ -112,7 +112,9 @@ function ChartDialog({
               className="w-map-place"
               style={{ '--col': c.col + 1, '--row': c.row + 1 } as CSSProperties}
               disabled={!c.place}
-              aria-current={c.place === here ? 'location' : undefined}
+              aria-current={
+                c.place === here || (c.place === 'shallows' && here === 'deep') ? 'location' : undefined
+              }
               onClick={() => c.place && onGo(c.place)}
             >
               {c.name}

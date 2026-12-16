@@ -6,6 +6,7 @@ import { DEMO_JOBS } from '@/api/demo';
 import {
   BAY_ISLANDS,
   BAY_RADIUS,
+  BELOW_ANCHOR,
   boatWaterHeight,
   type CatchRing,
   computeCameraPose,
@@ -21,6 +22,9 @@ import {
   islandSdf,
   leviathanPose,
   placeBuoys,
+  placeReefStones,
+  placeSeabedItems,
+  placeWeights,
   projectWorldPoint,
   smin,
   stepBoat,
@@ -486,5 +490,69 @@ describe('Harbour buildings, urgency glow, and dock camera framing (#450 W5)', (
       replyUnread: false,
     });
     expect(calm).toEqual({ lighthouse: null, boathouse: null, office: null });
+  });
+});
+
+describe('Below and Seabed placements & 3-tier camera framing (#451 W6)', () => {
+  it('places Reef Stones, Skill Weights, and Seabed items visible inside 393x852 viewport without breaking camera depth', async () => {
+    const scene = await import('../app/world/scene');
+    const demo = await import('../api/demo');
+
+    const shallow = scene.shallowJobs(demo.DEMO_JOBS.jobs);
+    const deep = scene.deepJobs(demo.DEMO_JOBS.jobs);
+    const seabed = scene.seabedOf(demo.DEMO_JOBS.jobs, demo.DEMO_TRACKER.entries);
+
+    const stones = placeReefStones(shallow.near);
+    const weights = placeWeights(
+      scene.weightsOf(deep.read.map((job) => ({ job, fit: demo.demoFit(job.id) }))),
+    );
+    const sunkItems = placeSeabedItems(seabed.shown);
+
+    expect(stones).toHaveLength(1);
+    expect(weights.length).toBeGreaterThanOrEqual(1);
+    expect(sunkItems.length).toBeGreaterThanOrEqual(2);
+
+    const belowCam = computeCameraPose(
+      BELOW_ANCHOR.x,
+      BELOW_ANCHOR.z,
+      DEFAULT_ORBIT.yaw,
+      DEFAULT_ORBIT.pitch,
+      1,
+      393 / 852,
+    );
+    const seabedCam = computeCameraPose(
+      BELOW_ANCHOR.x,
+      BELOW_ANCHOR.z,
+      DEFAULT_ORBIT.yaw,
+      DEFAULT_ORBIT.pitch,
+      2,
+      393 / 852,
+    );
+
+    expect(belowCam.eyeY).toBeLessThan(-0.5);
+    expect(seabedCam.eyeY).toBeLessThan(-0.5);
+    expect(seabedCam.targetY).toBeLessThan(belowCam.targetY);
+
+    const pStone = projectWorldPoint(stones[0].x, stones[0].y + 0.2, stones[0].z, belowCam, 393, 852);
+    expect(pStone.visible).toBe(true);
+    expect(pStone.x).toBeGreaterThan(20);
+    expect(pStone.x).toBeLessThan(373);
+
+    const pWeight = projectWorldPoint(weights[0].x, weights[0].y + 0.25, weights[0].z, belowCam, 393, 852);
+    expect(pWeight.visible).toBe(true);
+    expect(pWeight.x).toBeGreaterThan(20);
+    expect(pWeight.x).toBeLessThan(373);
+
+    const pSeabed = projectWorldPoint(
+      sunkItems[0].x,
+      sunkItems[0].y + 0.14,
+      sunkItems[0].z,
+      seabedCam,
+      393,
+      852,
+    );
+    expect(pSeabed.visible).toBe(true);
+    expect(pSeabed.x).toBeGreaterThan(20);
+    expect(pSeabed.x).toBeLessThan(373);
   });
 });
