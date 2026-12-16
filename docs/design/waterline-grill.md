@@ -373,14 +373,52 @@ The Owner's facts and setting values stay outside the repo. What they decided ab
   covers what is saved (job boards, discovered intake) and not feeds. This keeps the 2026-11-30 choice
   of less volume and no extra D1 writes. A wrongly skipped posting can be added by its link.
 
-## Open questions
+### Round 13: from cutouts to a living 3D bay (2026-12-16, `ADR-048`)
 
-Settled by round 7: 1 and 7 are replaced by the four places; 2 (logbook) and 6 (first-time hints) are
-built; 3 (rewards for travelling) no longer applies; 8 (day palette) is settled by daytime frames in the
-new style. 4 and 5 are settled by round 8, and the job side by rounds 9 to 12. **Nothing is open:** the
-tickets are filed as #437 to #462 (`redesign-plan.md`).
+Live interactive prototypes compared a 2.5D parallax scene against a stylized 3D diorama, plus a v2
+sculpted 3D study inspired by *Dredge*, *Sid Meier's Pirates!*, and *Creatures of the Deep*. Why W2's
+five sliced PNG planes fell short: baked clouds, static water, and an unmoving creature in `below.webp`
+felt like cutouts behind a bobbing boat rather than an organic game world. Decisions locked:
 
-The list as it stood:
+- **Visual craft (*Dredge* style, pure procedural `three/webgpu` + TSL):** Replace static PNG cutouts
+  (`boat-night-*.webp`) and future 2D frame blockers (`W4f`–`W6f`) with sculpted procedural geometry
+  (lofted flared wooden trawler, beveled Harbour cliffs/docks/boathouse/lighthouse, rotating volumetric
+  beam, articulated creatures) and a dense `>= 48×48` TSL Gerstner ocean with depth transparency,
+  contact foam rings, lantern pools, exponential fog, and subtle paper grain.
+- **Camera framing:** Elevated zoomed-out **~28° tilted 3/4 view** so sky/horizon/lighthouse read at
+  top and the whole boat, wake, buoys, and underwater shadows fit comfortably on a narrow iPhone screen;
+  camera smoothly dives underwater for Below/Seabed.
+- **Traversal & physics:** One continuous 3D bay linking Harbour, Boat fishing grounds, Open water, and
+  Below, with wave pitch/roll, turn banking, and expanding V-wake foam (Chart/`Places` keep 1-tap snaps).
+- **Fishing & diegetic UI:** Replace the bottom `.wl-water` card grid with spaced 3D bobbing buoys +
+  projected paper micro-tags (`role · company`), circling fish schools, clickable warm-window Harbour
+  buildings, and Open-water bottles. Tapping a buoy casts an arcing 3D line into a non-punishing
+  **~1.5s *Dredge* timing-ring pulse** before opening `WetNote` → `Logbook`.
+- **Day ↔ night & weather:** Full solar progression (`usePlace`) from sunny sea-glass day into misty
+  lantern-lit night.
+
+### Round 14: deep grill on scope, leviathan, pacing, controls & stack (2026-12-16)
+
+- **Restraint + light cozy flavor:** Zero boat damage, fuel, stamina, currency, tackle gates, or catch
+  failures; keep subtle cozy boat/Harbour milestones (e.g. mast pennants, deck/dock details) unlocked
+  purely from applications sent.
+- **The Leviathan:** Deep abyssal patrol — a large articulated 3D creature glides slowly deep in the
+  trench (faint shadow by day, curving softly past reefs at night/Below and rising slightly when
+  overdue follow-up swell builds; never threatening).
+- **Pacing:** Brisk-but-buoyant *Dredge* cruising (~0.8–1.8s bay crossings, immediate cast when near a
+  buoy, calm ~8–12s swells so text stays easy to read).
+- **Split-screen phone controls:** Bottom 1/3 is a smart invisible floating joystick (subtle compass
+  halo on drag) steering the boat organically; upper 2/3 handles bounded 3D camera orbit/tilt; spaced
+  buoys & landmarks stay real `>= 44×44` DOM targets projected cleanly over 3D floats.
+- **Tech stack:** Keep `three/webgpu` (`WebGPURenderer` + `WebGL 2` fallback) + `three/tsl`
+  within the existing `420 KB` lazy chunk budget (no external `.glb` loaders needed).
+
+## Open questions (historical archive; superseded by rounds 7–14)
+
+All 2D frame questions from round 7–8 are settled or retired (`ADR-048`). Current tickets are
+tracked under `W3b` (`#526`) and `W4`–`W12` in `redesign-plan.md`.
+
+The original round-6 list as it stood:
 
 1. **Each place's three things**: for all nine places, which (at most) three things ask for attention,
    and what is scenery. The Sky (tide almanac) and the Shallows (stones) have no interaction decided.

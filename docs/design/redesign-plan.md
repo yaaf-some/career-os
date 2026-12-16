@@ -7,12 +7,18 @@ the Agent brief text and the blocking links; this table is the overview.
 
 ## The design in brief
 
-A hobby game in front, a serious engine behind: slow, memorable, cosy aboard and uneasy beyond. The
-boat, sea, fishing and logbook stay. Four places: the Boat (home), the Harbour (Lighthouse, Boathouse,
-Harbour office), Open water, and Below with the Seabed under it; no place wider than the screen.
-Flat shapes and haze in 2.5D (`art-style.md`), drawn with three.js (ADR-044). Sun and search weather
-stay; sound is core. iPhone first, iPad second. One Owner with two addresses (ADR-045); a public Demo
-with made-up data (ADR-043). The new world replaces the old one; they do not run side by side.
+A living indie fishing world in front, a serious engine behind: slow, memorable, cosy aboard and
+uneasy beyond (*Dredge*, *Sid Meier's Pirates!*, and *Creatures of the Deep* in mood and feel). One
+continuous sculpted 3D sea bay links the four places: the Boat (mid-bay fishing grounds), the Harbour
+(headland + docks with Lighthouse, Boathouse, Harbour office), Open water (drifting bottles), and Below
+with the Seabed under it.
+Pure procedural sculpted 3D geometry + `three/webgpu` TSL ocean, depth transparency, contact foam,
+warm lantern light pools, and horizon fog (`art-style.md`, `ADR-044`, `ADR-048`) — zoomed out at an
+elevated ~28° 3/4 view for portrait iPhone readability, with a bottom-third invisible floating joystick,
+upper-two-thirds camera orbit, diegetic bobbing buoys, and a non-punishing *Dredge* timing-ring catch.
+Light cozy boat/Harbour touches unlock from applications sent; zero damage, fuel, stamina, or currency.
+Solar progression, search weather, and sound stay. iPhone first, iPad second. One Owner with two
+addresses (`ADR-045`); a public Demo with made-up data (`ADR-043`).
 
 The engine's goal: a few fresh, good matches each day, and an application ready to send in under ten
 minutes. Each person runs their own copy (a direction, not work to schedule now).
@@ -55,32 +61,26 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 
 | # | Ticket | Needs | Label | Notes |
 |---|---|---|---|---|
-| W1 | Art study 2: the Boat in layers, plus daytime | none | `ready-for-human` | AI Studio from a desktop session; test transparency and layer splitting; painted with extra width at the sides for the iPad; the Owner approves the frame on the phone. Done 2026-12-15: study 2 in `art-style.md` |
-| W4f | Art study for Open water (#502) | W1 | `ready-for-human` | As W1, for the frame W4 waits on |
-| W5f | Art study for the Harbour (#503) | W1 | `ready-for-human` | As W1, for the frame W5 waits on |
-| W6f | Art study for Below and the Seabed (#504) | W1 | `ready-for-human` | As W1, for the frame W6 waits on |
-| W2 | three.js test: the moving boat scene, live | W1 | built 2026-12-15, iPhone test pending | First change of the switch. Poster while loading; first-load JS ≤ 160 KB gzip and renderer chunk ≤ 420 KB, or say why; WebGL 2 fallback on the phone; no reload over a few minutes |
-| W3 | Boat: fishing, catch, logbook, one job page | W2 | built 2026-12-15 (#448) | The posting, stage, CV, letter, interview prep and remove move into the job's logbook page; 4 warm lamp colours, amber default; book serif on paper; the chart stays aboard; builds the Reduce Motion crossfade |
-| W4 | Open water | W3, W4f | `needs-info` | Sent jobs, follow-ups, the 28-day "keep waiting or let go" |
-| W5 | Harbour: Lighthouse, Boathouse, Harbour office | W4, W5f | `needs-info` | Lit windows: unread postings, a board never scanned, low allowance; missing template; unopened reply. The daily key check (ADR-046) moves from the Ice house to the Lighthouse, ahead of the allowance |
-| W6 | Below and Seabed | W5, W6f | `needs-info` | Near misses (fit 50–64) on stones, skill weights (fit 1–49) below |
-| W7 | Living light and search weather | W3 | `ready-for-agent` | Calm with nothing due; swell and low cloud with 3+ follow-ups due or one 7+ days late; clear and starry the night after a send |
-| W8 | Rare delights | W7 | `ready-for-agent` | Whale's back, shooting star or heron; about one visit day in five, once a day at most, never during a catch |
-| W9 | Sound | W3 | `ready-for-agent` | Starts on first touch, mute; public-domain recordings only; music later if its rights are confirmed |
-| W10 | iPad layout | W6 | `ready-for-agent` | Portrait and landscape; scenes painted with extra width from W1 |
-| W11 | Demo site | W6 | `ready-for-agent` | ADR-043; a subdomain never written into the repo; owner approval (infra) |
-| W12 | Profile editor in the Boathouse, and edit any letter line | W5, P2 | `ready-for-agent` | Editor sits behind the passkey |
+| W1 | Art study 2: the Boat in layers, plus daytime | none | closed | Study 2 in `art-style.md` (kept as colour/mood reference after `ADR-048`) |
+| W4f | Art study for Open water (#502) | W1 | closed (`superseded`) | Retired by `ADR-048` (pure procedural 3D bay) |
+| W5f | Art study for the Harbour (#503) | W1 | closed (`superseded`) | Retired by `ADR-048` (pure procedural 3D bay) |
+| W6f | Art study for Below and the Seabed (#504) | W1 | closed (`superseded`) | Retired by `ADR-048` (pure procedural 3D bay) |
+| W2 | three.js test: the moving boat scene, live | W1 | closed (#447) | Built initial `WebGPURenderer` + `WebGL 2` budget-safe shell |
+| W3 | Boat: fishing, catch, logbook, one job page | W2 | closed (#448) | Unified `Logbook`, `WetNote`, 4 lamp colours, `Chart`, Reduce Motion crossfade |
+| W3b | Living 3D Boat & continuous bay (#526) | W3 | `ready-for-agent` | Replaces sliced 2D PNG cutouts with ~28° zoomed-out sculpted 3D bay (`three/webgpu` + TSL Gerstner ocean, bottom-third floating joystick + upper camera orbit, V-wake, Harbour headland/lighthouse, deep abyssal leviathan, diegetic buoys, *Dredge* timing-ring catch, solar day/night base & cozy touches) |
+| W4 | Open water (#449) | W3b | `ready-for-agent` | Drifting glass bottles seaward in the 3D bay, follow-ups, 28-day "keep waiting or let go" |
+| W5 | Harbour: Lighthouse, Boathouse, Harbour office (#450) | W4 | `ready-for-agent` | Clickable 3D Harbour buildings with warm lit windows & cozy dock milestones; daily key check (`ADR-046`) moves into Lighthouse |
+| W6 | Below and Seabed (#451) | W5 | `ready-for-agent` | Smooth 3D Dive Below camera to near misses (fit 50–64) on sunken reef stones & skill weights (1–49) below |
+| W7 | Living light and search weather (#452) | W3b | `ready-for-agent` | Continuous solar light (`usePlace`), calm vs swell/fog from follow-up pressure, leviathan depth response, starry post-send night |
+| W8 | Rare delights (#453) | W7 | `ready-for-agent` | 3D breaching whale's back, shooting star, or Harbour heron (~1 visit in 5, never during a catch) |
+| W9 | Sound (#454) | W3b | `ready-for-agent` | Starts on first touch, mute; public-domain recordings only; music later if rights confirmed |
+| W10 | iPad layout (#455) | W6 | `ready-for-agent` | Wide portrait/landscape 3D framing, joystick/orbit layout, and readable projected tags |
+| W11 | Demo site (#456) | W6 | `ready-for-agent` | ADR-043; a subdomain never written into the repo; owner approval (infra) |
+| W12 | Profile editor in the Boathouse, and edit any letter line (#457) | W5, P2 | `ready-for-agent` | Editor sits behind the passkey |
 
-Every switch ticket (W2–W6) says which e2e tests it replaces and needs an Owner-approved frame before
-code. It keeps the hidden place list, the one-time ghost finger, the living cues and the contrast
-checks; W3 builds the Reduce Motion crossfade, which the old world never had. A failed iPhone test
-reverts the change and the old world returns.
+Every world switch ticket keeps the hidden place list (`<nav aria-label="Places">`), one-time ghost finger, living cues, Reduce Motion pure-opacity crossfade + accessible 1-tap controls, contrast checks, and lists the E2E tests it replaces/updates.
 
-**Build order (Owner-approved 2026-12-15):** W2, W3, W4, W5, W6, W12, W7, W9, W8, W10, W11. W7 and W9
-need only W3, so they can be built while a place's frame waits for approval. From W2 the old Port is
-gone, so until W5 its boards, templates and key check have no screen: the widget keeps the key check
-and the templates have the API fallback (`docs/runbooks/tailoring.md`). P4 waits on W11, so it comes
-last of the security tickets.
+**Build order (updated 2026-12-16, `ADR-048`):** `W3b` (#526), `W4`, `W5`, `W6`, `W12`, `W7`, `W9`, `W8`, `W10`, `W11`. Once `W3b` merges, `W7` and `W9` can advance alongside `W4`–`W6`. P4 waits on `W11`.
 
 ### Security and platform
 

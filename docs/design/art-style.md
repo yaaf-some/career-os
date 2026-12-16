@@ -1,42 +1,56 @@
-# Art style: flat shapes and haze
+# Art style: sculpted stylized 3D & haze (`ADR-048`)
 
-The style chosen on 2026-12-14 from three frames of one night scene (`waterline-grill.md`, round 7).
-The tools and their limits are in `stack-survey.md`.
+The colour/mood foundation was chosen on 2026-12-14 (`waterline-grill.md`, round 7) from two
+studies, and **upgraded on 2026-12-16 (`ADR-048`, rounds 13–14)** from sliced 2D AI cutouts to a
+pure procedural sculpted 3D world in `three/webgpu` + TSL drawing cues from *Dredge*,
+*Sid Meier's Pirates!*, and *Creatures of the Deep*.
 
 ## What it is
 
-The calm of Alto's Adventure and Monument Valley, with an uneasy undertow: cosy aboard, uneasy beyond.
-Character comes from shape, light and composition within the flatness, not from added detail.
+The calm of *Alto's Odyssey* and *Monument Valley* meets the tactile seafaring atmosphere of *Dredge*:
+cosy aboard, uneasy beyond. Character comes from sculpted low/mid-poly silhouette, real moving water,
+warm point-light pools, and distance haze — never baked cutouts or messy texture clutter.
 
-## Rules
+## Living 3D Rules (`ADR-048`)
 
-- Clean geometric silhouettes, no outlines, smooth two-tone gradients.
+- **Camera & framing:** Elevated **~28° zoomed-out 3/4 view** sized for narrow iPhone screens:
+  sky/stars/sun/moon and distant Harbour silhouette sit across the upper band, while the sculpted
+  wooden trawler, V-wake foam, spaced bobbing buoys, and translucent underwater life read cleanly
+  below. Diving **Below** smoothly moves the camera underwater beneath the waves.
+- **Sculpted geometry (no bare boxes, no sliced PNGs):** Build props procedurally in `three.js`
+  (`LatheGeometry`, `ExtrudeGeometry`, lofted hulls, beveled cliffs/docks, boathouse, tapered lighthouse
+  with rotating volumetric beam, buoys, glass bottles, kelp, reef stones, schooling fish, and a
+  multi-segment spline-animated leviathan). Retires `boat-night-*.webp` cutouts and `W4f`–`W6f`.
+- **TSL Gerstner ocean & light:** Subdivided wave mesh (`>= 48×48`) with analytical normals,
+  Beer-Lambert depth absorption (`shallow sea-glass teal` → `deep abyss`), hull & shore contact foam
+  rings, specular glints, warm boat lantern pools (`amber` default, `tallow`, `hearth`, `copper`),
+  exponential horizon haze/fog, and a subtle fine paper grain.
+- **Full solar progression & leviathan mood:** Sunny sea-glass daytime (clear reefs, gulls, darting
+  fish shoals; faint deep shadow only) shifting continuously through dusk into misty lantern-lit night
+  where the abyssal leviathan patrols calmly past reefs below and rises slightly with overdue swell.
+- **Keep clean restraint:** Never bloom, glossy photoreal materials, harsh UI boxes over the water,
+  boat damage, stamina/fuel/currency, or catch penalties. Subtle cozy boat/Harbour visual milestones
+  unlock purely from applications sent.
+
+## Palette & Mood Studies (Foundation Reference)
+
+Studies 1–2 below remain the authoritative palette and tonal reference (no longer sliced into game
+layers; AI Studio is reference-only and needs no API key or billing).
+
+- Clean geometric silhouettes, no outlines, smooth gradients.
 - Depth from layered haze: far things are paler and smaller.
-- A very fine paper grain.
-- Few colours per light. At night: deep teal, dusk violet-blue, pale mist, and one warm amber kept for
-  the lantern and lit windows. By day: soft sea-glass teal water, pale blue-grey sky fading to warm pale
-  mist at the horizon, muted slate land, and a small touch of warm ochre on the boat (study 2).
-- Each scene has a night and a day frame with the same layout, so the game can crossfade them.
-- The thing under the water is barely there at night and left out by day: in daylight the model paints
-  it plainly however faint it is asked to be (study 2).
-- Paint scenes 4:3 with quiet extra width at the sides and the story in the central third: the phone
-  (9:19.5) shows the centre 35% of the width, the iPad in portrait (3:4) the centre 56%, and the iPad in
-  landscape the whole frame.
-- Every scene reads clearly as silhouette at phone size, with calm water and sky left for the interface.
-- Never: gloss, bloom, lens flare, neon, photorealism, a glossy 3D look, fine clutter, or lettering
-  baked into the art.
+- Few colours per light. At night: deep teal, dusk violet-blue, pale mist, and warm lamp accents
+  (`amber`, `tallow`, `hearth`, `copper`) for lantern and lit windows. By day: soft sea-glass teal
+  water, pale blue-grey sky fading to warm pale mist at the horizon, muted slate land, and warm ochre
+  wood on the boat and Harbour docks.
+- Never: gloss, bloom, lens flare, neon, photorealism, fine clutter, or lettering baked into the art.
 
-## Tools, in order
+## Tools
 
-1. **Google AI Studio** (Nano Banana 3, on the Owner's plan, no API key) for style work and scene art.
-2. **Recraft**, examined on 2026-12-15 (`recraft.md`): free-plan images are public, stay Recraft's and
-   are not for commercial use, so use it only to try the style; owned SVG layers need a paid plan, the
-   owner's call.
-
-Workers AI FLUX is not used (2026-12-15): job reading needs the day's Neurons.
-
-No Gemini API key or billing for now; look again only if AI Studio's transparency and layer splitting
-fall short. Tested on 2026-12-15 (study 2): both work in AI Studio with no API key.
+1. **Procedural `three/webgpu` + `three/tsl` geometry & shaders** (`apps/web/src/app/world/stage/`) —
+   the sole runtime art pipeline (`ADR-048`).
+2. **Google AI Studio** (`art-references/`): Historical Studies 1–2 kept strictly for colour/mood
+   inspiration; no further 4:3 cutout frames (`W4f`–`W6f`) required.
 
 Getting the files out: AI Studio saves each chat to the Owner's Google Drive, and an image attached to
 a prompt is saved there as its own file, byte for byte. So a frame is exported by attaching it to the
