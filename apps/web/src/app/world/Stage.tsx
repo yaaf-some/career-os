@@ -420,6 +420,7 @@ export default function Stage() {
   const startCatchRingFor = useCallback((b: BayBuoy) => {
     setFates((f) => ({ ...f, [b.id]: 'deck' }));
     sceneRef.current?.setCastLine(b.id);
+    sceneRef.current?.triggerPulse(true);
     setRing(createCatchRing(b.job, b.highFit));
   }, []);
 
@@ -760,6 +761,19 @@ export default function Stage() {
             {below ? 'Back to boat' : 'Look below'}
           </button>
 
+          <button
+            type="button"
+            className="wl-pulse-btn"
+            aria-label="Pulse the bay"
+            onClick={() => sceneRef.current?.triggerPulse(false)}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx={12} cy={12} r={2.2} />
+              <circle cx={12} cy={12} r={5.8} opacity={0.75} />
+              <circle cx={12} cy={12} r={9.4} opacity={0.45} />
+            </svg>
+          </button>
+
           <Cues cues={cues} />
 
           {/* Projected diegetic Harbour dock landmark */}
@@ -903,6 +917,7 @@ export default function Stage() {
             forceWebGL={forceWebGL}
             onDayOverride={setDayOverride}
             onSwellOverride={setSwellOverride}
+            onPulse={() => sceneRef.current?.triggerPulse(false)}
           />
         </Suspense>
       )}

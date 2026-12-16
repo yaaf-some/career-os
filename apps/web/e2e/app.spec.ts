@@ -271,6 +271,8 @@ test.describe('The Boat', () => {
     await expect(inspector).toBeHidden();
     await page.getByRole('button', { name: 'Debug' }).click();
     await expect(inspector).toBeVisible();
+    await inspector.getByRole('button', { name: 'Pulse Bay' }).click();
+    await page.getByRole('button', { name: 'Pulse the bay' }).click();
   });
 });
 

@@ -13,6 +13,7 @@ export type TechInspectorProps = {
   forceWebGL: boolean;
   onDayOverride: (dayMix: number | null) => void;
   onSwellOverride: (swell: number | null) => void;
+  onPulse?: () => void;
 };
 
 /** Maps hour `[0..24]` to a smooth `dayMix` `[0..1]`. */
@@ -35,6 +36,7 @@ export default function TechInspector({
   forceWebGL,
   onDayOverride,
   onSwellOverride,
+  onPulse,
 }: TechInspectorProps) {
   const [open, setOpen] = useState(true);
   const [hour, setHour] = useState(22);
@@ -145,6 +147,12 @@ export default function TechInspector({
           }}
         />
       </div>
+
+      {onPulse && (
+        <button type="button" className="wl-tech-switch" onClick={onPulse}>
+          Pulse Bay
+        </button>
+      )}
 
       <button type="button" className="wl-tech-switch" onClick={toggleRenderer}>
         {forceWebGL ? 'Switch to WebGPU' : 'Switch to WebGL 2'}
