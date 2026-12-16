@@ -363,7 +363,7 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   await expect(logbook.getByText(/Let go\. Quiet, not erased\./)).toBeVisible();
 });
 
-test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible paper sheets', async ({
+test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, and Harbour office with accessible sheets', async ({
   page,
 }) => {
   await page.goto('/');
@@ -371,15 +371,13 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
-  await chartDialog.getByRole('button', { name: /^Harbour$/ }).click();
+  await chartDialog.getByRole('button', { name: /^Settings Town$/ }).click();
 
-  await expect(page.locator('.w-place')).toHaveText('Harbour');
+  await expect(page.locator('.w-place')).toHaveText('Settings Town');
   const lighthouse = page.locator('.wl-bld-tag[data-building="lighthouse"]');
-  const boathouse = page.locator('.wl-bld-tag[data-building="boathouse"]');
-  const office = page.locator('.wl-bld-tag[data-building="office"]');
+  const signal = page.locator('.wl-bld-tag[data-building="signal"]');
   await expect(lighthouse).toBeVisible();
-  await expect(boathouse).toBeVisible();
-  await expect(office).toBeVisible();
+  await expect(signal).toBeVisible();
 
   expect(await smallTargets(page)).toEqual([]);
   expect(await overflowX(page)).toBe(0);
@@ -393,8 +391,31 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
   await expect(lhSheet.getByRole('heading', { name: 'Weekly postings' })).toBeVisible();
   await expect(lhSheet.getByRole('heading', { name: 'Usage today' })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await lhSheet.getByRole('button', { name: 'Back to Harbour' }).click();
+  await lhSheet.getByRole('button', { name: 'Back to Settings Town' }).click();
   await expect(lhSheet).toBeHidden();
+
+  await signal.click({ force: true });
+  const sigSheet = page.getByRole('dialog', { name: 'Signal shed' });
+  await expect(sigSheet).toBeVisible();
+  await expect(sigSheet.getByRole('group', { name: 'Lamp colour' })).toBeVisible();
+  await expect(sigSheet.getByRole('group', { name: 'Light' })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  await sigSheet.getByRole('button', { name: 'Back to Settings Town' }).click();
+  await expect(sigSheet).toBeHidden();
+
+  await page.getByRole('button', { name: 'Open your chart' }).click();
+  const chart2 = page.getByRole('dialog', { name: 'Your chart' });
+  await chart2.getByRole('button', { name: /^Content Town$/ }).click();
+
+  await expect(page.locator('.w-place')).toHaveText('Content Town');
+  const boathouse = page.locator('.wl-bld-tag[data-building="boathouse"]');
+  const office = page.locator('.wl-bld-tag[data-building="office"]');
+  await expect(boathouse).toBeVisible();
+  await expect(office).toBeVisible();
+
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
 
   await boathouse.click({ force: true });
   const bhSheet = page.getByRole('dialog', { name: 'Boathouse' });
@@ -403,16 +424,17 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
   await expect(bhSheet.getByRole('button', { name: /CV template/ })).toBeVisible();
   await expect(bhSheet.getByRole('button', { name: /Cover note template/ })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await bhSheet.getByRole('button', { name: 'Back to Harbour' }).click();
+  await bhSheet.getByRole('button', { name: 'Back to Content Town' }).click();
   await expect(bhSheet).toBeHidden();
 
   await office.click({ force: true });
   const offSheet = page.getByRole('dialog', { name: 'Harbour office' });
   await expect(offSheet).toBeVisible();
   await expect(offSheet.getByRole('heading', { name: 'Replies' })).toBeVisible();
+  await expect(offSheet.getByRole('button', { name: 'Open your logbook' })).toBeVisible();
   await expect(offSheet.getByRole('heading', { name: 'Milestones' })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await offSheet.getByRole('button', { name: 'Back to Harbour' }).click();
+  await offSheet.getByRole('button', { name: 'Back to Content Town' }).click();
   await expect(offSheet).toBeHidden();
 });
 

@@ -10,7 +10,7 @@ import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
  */
 
 export const HULL_RADIUS = 0.72;
-export const BAY_RADIUS = 15.5;
+export const BAY_RADIUS = 50;
 
 export const BOAT_START = {
   x: 0.3,

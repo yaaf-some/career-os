@@ -537,7 +537,7 @@
   border-radius: 6px;
   background: var(--w-chart);
 }
-.app .wl .w-map.four { grid-template-columns: repeat(3, 1fr); }
+.app .wl .w-map.four { grid-template-columns: repeat(2, 1fr); }
 .app .wl .w-map-place {
   grid-column: var(--col);
   grid-row: var(--row);
@@ -552,7 +552,7 @@
   place-content: center;
   gap: 2px;
 }
-.app .wl .w-map.four .w-map-place { grid-column: calc(var(--col) - 1); }
+.app .wl .w-map.four .w-map-place { grid-column: var(--col); }
 .app .wl .w-map-place:disabled { border-style: dashed; background: transparent; color: var(--w-pencil); cursor: default; }
 .app .wl .w-map-place[aria-current="location"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .app .wl .w-map-fog { font-weight: 400; font-size: 10px; }

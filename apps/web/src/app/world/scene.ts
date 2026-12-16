@@ -504,6 +504,7 @@ export const ICE_LOW = 0.2;
  * allowance nearly used or a line from the daily key check (Ice house). Nothing is lit while its data is
  * still loading.
  */
+export type TownBuildingId = 'lighthouse' | 'signal' | 'boathouse' | 'office';
 export type HarbourBuildingId = 'lighthouse' | 'boathouse' | 'office';
 
 /**

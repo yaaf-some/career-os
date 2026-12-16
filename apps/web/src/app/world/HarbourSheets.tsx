@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { type Application, type Job, useCvTemplates, useFacts, useTemplates, useUsage } from '@/api/api';
+import { ACCENTS, type AccentId } from '../accents';
 import { CoverNotePage } from '../CoverNoteSettings';
 import { CvSettingsPage } from '../CvSettings';
 import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
@@ -7,32 +8,62 @@ import { FactsPage } from '../YouFacts';
 import { InkedPage } from './InkedPage';
 import {
   furthest,
-  type HarbourBuildingId,
+  type Light,
   logbookOf,
   STAGES,
   shoreCounts,
   stationStatus,
+  type TownBuildingId,
   tideOf,
 } from './scene';
 
-const META: Record<HarbourBuildingId, { title: string; kicker: string }> = {
-  lighthouse: { title: 'Lighthouse', kicker: 'Boards, scan, keys & allowance' },
-  boathouse: { title: 'Boathouse', kicker: 'Facts & letter templates' },
-  office: { title: 'Harbour office', kicker: 'Replies & search milestones' },
+const META: Record<TownBuildingId, { title: string; kicker: string; backLabel: string }> = {
+  lighthouse: {
+    title: 'Lighthouse',
+    kicker: 'Boards, scan, keys & allowance',
+    backLabel: 'Back to Settings Town',
+  },
+  signal: {
+    title: 'Signal shed',
+    kicker: 'App preferences · lamp & solar light',
+    backLabel: 'Back to Settings Town',
+  },
+  boathouse: {
+    title: 'Boathouse',
+    kicker: 'Facts & letter templates',
+    backLabel: 'Back to Content Town',
+  },
+  office: {
+    title: 'Harbour office',
+    kicker: 'Replies, logbook & milestones',
+    backLabel: 'Back to Content Town',
+  },
 };
 
+const LIGHTS: { id: Light; label: string }[] = [
+  { id: 'auto', label: 'Your clock' },
+  { id: 'dawn', label: 'Dawn' },
+  { id: 'day', label: 'Day' },
+  { id: 'dusk', label: 'Dusk' },
+  { id: 'night', label: 'Night' },
+];
+
 /**
- * Interactive Harbour paper sheets (`W5 #450`):
- * - Lighthouse: daily key check (`ADR-046`) shown first, today's AI allowance, unread extraction,
- *   add-a-job, scan & job boards, and the 8-week posting chart.
- * - Boathouse: kept facts, CV template, and cover note template.
- * - Harbour office: unopened/recent replies + 4 search stakes (`Sent`, `Replied`, `Call`, `Offer`).
+ * Interactive Two-Town paper sheets (`W5 #450`, `V2-3 #537`):
+ * - **Settings Town**: Lighthouse (daily key check, AI allowance, extraction, scan, boards, tide)
+ *   + Signal shed (app preferences: lamp colour, solar light, add a job).
+ * - **Content Town**: Boathouse (facts, CV & cover-note templates) + Harbour office (replies, logbook, stakes).
  */
 export function HarbourSheet({
   building,
   onClose,
   onAdd,
   onOpenJob,
+  onOpenLogbook,
+  accent,
+  onAccent,
+  light,
+  onLight,
   unread,
   entries,
   jobs,
@@ -42,10 +73,15 @@ export function HarbourSheet({
   bottleRead,
   onBottleSeen,
 }: {
-  building: HarbourBuildingId | null;
+  building: TownBuildingId | null;
   onClose: () => void;
   onAdd: () => void;
   onOpenJob: (jobId: string) => void;
+  onOpenLogbook?: () => void;
+  accent?: AccentId;
+  onAccent?: (id: AccentId) => void;
+  light?: Light;
+  onLight?: (l: Light) => void;
   unread: number;
   entries: readonly Application[];
   jobs: readonly Job[];
@@ -60,7 +96,7 @@ export function HarbourSheet({
   return (
     <InkedPage key={building} title={meta.title} kicker={meta.kicker} onClose={onClose}>
       <button type="button" className="w-page-back" onClick={onClose}>
-        Back to Harbour
+        {meta.backLabel}
       </button>
       {building === 'lighthouse' && (
         <LighthouseBody
@@ -74,6 +110,18 @@ export function HarbourSheet({
           }}
         />
       )}
+      {building === 'signal' && (
+        <SignalBody
+          accent={accent ?? 'amber'}
+          onAccent={onAccent}
+          light={light ?? 'auto'}
+          onLight={onLight}
+          onAdd={() => {
+            onClose();
+            onAdd();
+          }}
+        />
+      )}
       {building === 'boathouse' && <BoathouseBody />}
       {building === 'office' && (
         <OfficeBody
@@ -81,6 +129,10 @@ export function HarbourSheet({
           bottle={bottle}
           bottleRead={bottleRead}
           onBottleSeen={onBottleSeen}
+          onOpenLogbook={() => {
+            onClose();
+            onOpenLogbook?.();
+          }}
           onOpenJob={(jobId) => {
             onClose();
             onOpenJob(jobId);
@@ -88,6 +140,63 @@ export function HarbourSheet({
         />
       )}
     </InkedPage>
+  );
+}
+
+function SignalBody({
+  accent,
+  onAccent,
+  light,
+  onLight,
+  onAdd,
+}: {
+  accent: AccentId;
+  onAccent?: (id: AccentId) => void;
+  light: Light;
+  onLight?: (l: Light) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <div className="w-harbour-body">
+      <p className="w-page-sub">Tune your boat lantern and solar light preferences.</p>
+
+      <h3 className="w-page-h">Lamp colour</h3>
+      <div className="w-chips" role="group" aria-label="Lamp colour">
+        {ACCENTS.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            className="w-chip"
+            aria-pressed={accent === a.id}
+            onClick={() => onAccent?.(a.id)}
+          >
+            <span className="w-lamp-dot" style={{ '--dot': a.lamp } as CSSProperties} aria-hidden="true" />
+            {a.label}
+          </button>
+        ))}
+      </div>
+
+      <h3 className="w-page-h">Light</h3>
+      <div className="w-chips" role="group" aria-label="Light">
+        {LIGHTS.map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            className="w-chip"
+            aria-pressed={light === l.id}
+            onClick={() => onLight?.(l.id)}
+          >
+            {l.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="w-log-links">
+        <button type="button" className="w-page-act" onClick={onAdd}>
+          Add a job you found
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -241,12 +350,14 @@ function OfficeBody({
   bottle,
   bottleRead,
   onBottleSeen,
+  onOpenLogbook,
   onOpenJob,
 }: {
   entries: readonly Application[];
   bottle: Application | null;
   bottleRead: boolean;
   onBottleSeen: () => void;
+  onOpenLogbook: () => void;
   onOpenJob: (jobId: string) => void;
 }) {
   useEffect(() => {
@@ -282,6 +393,12 @@ function OfficeBody({
           </ul>
         )}
       </section>
+
+      <div className="w-log-links">
+        <button type="button" className="w-page-act" onClick={onOpenLogbook}>
+          Open your logbook
+        </button>
+      </div>
 
       <section className="w-page-sec" aria-labelledby="wl-off-stakes">
         <h3 id="wl-off-stakes" className="w-page-h">

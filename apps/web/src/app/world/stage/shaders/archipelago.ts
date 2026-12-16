@@ -1,4 +1,4 @@
-import { clamp, float, mix, mrt, uniform, vec3 } from 'three/tsl';
+import { clamp, float, mix, mrt, normalWorld, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 import {
   type BufferGeometry,
   ConeGeometry,
@@ -18,37 +18,37 @@ import {
   Vector2,
   Vector3,
 } from 'three/webgpu';
-import { BAY_ISLANDS, HARBOUR } from '../engine/sdf';
+import { BAY_ISLANDS, CONTENT_TOWN, COVE_WALL_RADIUS, SETTINGS_TOWN } from '../engine/sdf';
 
 /**
- * Procedural 3D Archipelago (`ADR-049`):
- * - Harbour headland (beveled rocky masses, timber dock, Boathouse, tapered lighthouse, dock crates)
- * - 4 peripheral basalt sea stacks positioned 1:1 with `BAY_ISLANDS` (`sdf.ts`)
- * - Aggressive `InstancedMesh` batching for rocks, pines, and pilings (< 50 total scene draw calls)
- * - `PCFShadowMap` shadow casters/receivers + selective MRT emissive windows & lantern room
+ * Procedural Enclosed Cliff Cove & Two Towns (`ADR-049`, `ADR-050`, `#537`):
+ * - Height/slope-shaded basalt cliffs ringing the ~52u cove + dramatic mid-cove sea stacks (1 `InstancedMesh` draw call)
+ * - **Settings Town** (west cove): timber dock, Lighthouse (`lighthouse` + rotating beam), Signal shed (`signal`)
+ * - **Content Town** (east cove): timber dock, Boathouse (`boathouse`), Harbour office (`office`), dock milestones
+ * - Instanced coastal pines (`InstancedMesh`) + `PCFShadowMap` shadow casters + MRT emissive windows
  */
 
 function buildLighthouseGeometry(): BufferGeometry {
   const pts = [
-    new Vector2(0.42, 0),
-    new Vector2(0.36, 0.4),
-    new Vector2(0.28, 1.4),
-    new Vector2(0.23, 2.0),
-    new Vector2(0.31, 2.08),
-    new Vector2(0.24, 2.16),
+    new Vector2(0.46, 0),
+    new Vector2(0.39, 0.45),
+    new Vector2(0.3, 1.55),
+    new Vector2(0.24, 2.2),
+    new Vector2(0.33, 2.28),
+    new Vector2(0.26, 2.38),
   ];
   return new LatheGeometry(pts, 12);
 }
 
 function buildDockGeometry(): BufferGeometry {
   const shape = new Shape();
-  shape.moveTo(-0.35, -0.95);
-  shape.lineTo(0.35, -0.95);
-  shape.lineTo(0.35, 0.95);
-  shape.lineTo(-0.35, 0.95);
+  shape.moveTo(-0.42, -1.15);
+  shape.lineTo(0.42, -1.15);
+  shape.lineTo(0.42, 1.15);
+  shape.lineTo(-0.42, 1.15);
   shape.closePath();
   const geo = new ExtrudeGeometry(shape, {
-    depth: 0.12,
+    depth: 0.14,
     bevelEnabled: true,
     bevelThickness: 0.03,
     bevelSize: 0.03,
@@ -59,13 +59,15 @@ function buildDockGeometry(): BufferGeometry {
 }
 
 export type ArchipelagoRig = {
-  harbourGroup: Group;
+  settingsGroup: Group;
+  contentGroup: Group;
   dockMilestone: Group;
   dockPennant: Group;
   lighthouseBeamPivot: Group;
   winMat: MeshBasicNodeMaterial;
   setBuildingGlow: (opts: {
     lighthouse: number;
+    signal: number;
     boathouse: number;
     office: number;
     sentCount: number;
@@ -93,11 +95,20 @@ export function createArchipelago(
     return m;
   };
 
-  // --- Instanced Basalt Sea Stacks & Headland Rock Masses (1 draw call!) ---
-  const cliffGeo = trackGeo(new CylinderGeometry(0.68, 1.0, 1.0, 7));
-  const cliffMat = trackMat(
-    new MeshStandardNodeMaterial({ color: 0x263f4c, roughness: 0.92, metalness: 0.04 }),
-  );
+  // --- Height & Slope-Shaded Basalt Cliff Ring, Town Headlands & Sea Stacks (1 draw call!) ---
+  const cliffGeo = trackGeo(new CylinderGeometry(0.68, 0.94, 1.0, 7));
+  const cliffMat = trackMat(new MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0.05 }));
+  const wy = positionWorld.y;
+  const slopeUp = clamp(normalWorld.y, float(0), float(1));
+  const wetBand = smoothstep(float(0.55), float(-0.12), wy);
+  const strata = smoothstep(float(1.6), float(5.5), wy);
+  const mossMask = smoothstep(float(0.54), float(0.84), slopeUp).mul(smoothstep(float(0.75), float(1.6), wy));
+  const cliffFace = mix(vec3(0.14, 0.23, 0.28), vec3(0.22, 0.31, 0.35), strata);
+  const rockWet = mix(cliffFace, vec3(0.04, 0.09, 0.12), wetBand);
+  const rockMoss = mix(rockWet, vec3(0.16, 0.28, 0.21), mossMask);
+  const submerged = smoothstep(float(-0.05), float(-0.85), wy);
+  cliffMat.colorNode = mix(rockMoss, vec3(0.012, 0.048, 0.068), submerged);
+  cliffMat.roughnessNode = mix(float(0.88), float(0.34), wetBand);
 
   const rockTransforms: {
     x: number;
@@ -109,32 +120,49 @@ export function createArchipelago(
     ry: number;
   }[] = [];
 
-  rockTransforms.push(
-    { x: HARBOUR.x, y: 0.28, z: HARBOUR.z, sx: 2.85, sy: 1.65, sz: 2.85, ry: 0.2 },
-    { x: -7.9, y: 0.08, z: -4.5, sx: 1.85, sy: 1.25, sz: 1.85, ry: 0.8 },
-    { x: HARBOUR.x + 1.15, y: 0.0, z: HARBOUR.z - 0.65, sx: 1.65, sy: 1.1, sz: 1.65, ry: 1.4 },
-    { x: HARBOUR.x + 0.5, y: -0.18, z: HARBOUR.z + 1.35, sx: 1.38, sy: 0.72, sz: 1.38, ry: 0.5 },
-  );
-
+  // Headland & sea stack foundations (deep skirts below -2.5 so no underwater rim shows through shallow water)
   for (const isl of BAY_ISLANDS) {
-    if (isl.kind !== 'stack') continue;
+    const sy = isl.height + 2.6;
     rockTransforms.push({
       x: isl.x,
-      y: isl.height * 0.5 - 0.52,
+      y: sy * 0.5 - 2.6,
       z: isl.z,
-      sx: isl.radius,
-      sy: isl.height,
-      sz: isl.radius,
-      ry: (isl.x + isl.z) * 0.37,
+      sx: isl.radius * 1.02,
+      sy,
+      sz: isl.radius * 1.02,
+      ry: (isl.x + isl.z) * 0.31,
     });
+    if (isl.kind === 'stack') {
+      const spurH = isl.height * 0.68 + 2.4;
+      rockTransforms.push({
+        x: isl.x + Math.cos(isl.x) * isl.radius * 0.52,
+        y: spurH * 0.5 - 2.4,
+        z: isl.z + Math.sin(isl.z) * isl.radius * 0.52,
+        sx: isl.radius * 0.56,
+        sy: spurH,
+        sz: isl.radius * 0.56,
+        ry: isl.x * 0.9,
+      });
+    }
+  }
+
+  // Encircling cliff amphitheater around COVE_WALL_RADIUS (52u)
+  const cliffCount = 34;
+  for (let i = 0; i < cliffCount; i++) {
+    const theta = (i / cliffCount) * Math.PI * 2;
+    const radialJitter = ((i % 3) - 1) * 1.1;
+    const r = COVE_WALL_RADIUS + 2.8 + radialJitter;
+    const h = 7.4 + ((i * 5) % 6) * 1.45;
+    const w = 6.4 + (i % 3) * 1.15;
+    const sy = h + 2.6;
     rockTransforms.push({
-      x: isl.x + Math.cos(isl.x) * isl.radius * 0.48,
-      y: isl.height * 0.32 - 0.52,
-      z: isl.z + Math.sin(isl.z) * isl.radius * 0.48,
-      sx: isl.radius * 0.58,
-      sy: isl.height * 0.66,
-      sz: isl.radius * 0.58,
-      ry: isl.x * 0.9,
+      x: Math.cos(theta) * r,
+      y: sy * 0.5 - 2.6,
+      z: Math.sin(theta) * r,
+      sx: w,
+      sy,
+      sz: w * (0.85 + (i % 2) * 0.25),
+      ry: theta + i * 0.45,
     });
   }
 
@@ -157,16 +185,21 @@ export function createArchipelago(
   rockInstances.receiveShadow = true;
   scene.add(rockInstances);
 
-  // --- Instanced Pine Silhouettes across Harbour & outer stacks (1 draw call!) ---
-  const pineGeo = trackGeo(new ConeGeometry(0.28, 0.8, 6));
+  // --- Instanced Coastal Pines across both towns, stacks, and cliff ledges (1 draw call!) ---
+  const pineGeo = trackGeo(new ConeGeometry(0.32, 0.96, 6));
   const pineMat = trackMat(new MeshStandardNodeMaterial({ color: 0x162c30, roughness: 0.9 }));
   const pineSpots: [number, number, number, number][] = [
-    [HARBOUR.x - 1.2, 1.12, HARBOUR.z + 0.3, 1.05],
-    [HARBOUR.x - 0.7, 1.02, HARBOUR.z + 0.9, 0.88],
-    [HARBOUR.x + 0.9, 1.06, HARBOUR.z - 1.0, 0.96],
-    [-11.2, 1.56, 3.2, 1.1],
-    [1.8, 1.82, -10.4, 1.18],
-    [9.6, 1.38, 7.8, 0.95],
+    [SETTINGS_TOWN.x - 1.5, 1.9, SETTINGS_TOWN.z + 0.6, 1.12],
+    [SETTINGS_TOWN.x - 0.8, 1.8, SETTINGS_TOWN.z + 1.4, 0.94],
+    [SETTINGS_TOWN.x + 1.0, 1.85, SETTINGS_TOWN.z - 1.2, 1.05],
+    [CONTENT_TOWN.x + 1.5, 1.9, CONTENT_TOWN.z + 0.6, 1.12],
+    [CONTENT_TOWN.x + 0.8, 1.8, CONTENT_TOWN.z + 1.4, 0.94],
+    [CONTENT_TOWN.x - 1.0, 1.85, CONTENT_TOWN.z - 1.2, 1.05],
+    [-26.0, 3.7, 6.0, 1.3],
+    [-18.0, 3.1, 26.0, 1.15],
+    [0.0, 4.4, -28.0, 1.4],
+    [28.0, 3.5, 8.0, 1.25],
+    [19.0, 2.9, 25.0, 1.1],
   ];
   const pineInstances = new InstancedMesh(pineGeo, pineMat, pineSpots.length);
   pineSpots.forEach(([px, py, pz, s], i) => {
@@ -180,43 +213,14 @@ export function createArchipelago(
   pineInstances.castShadow = true;
   scene.add(pineInstances);
 
-  // --- Harbour Group: Dock, Pilings, Boathouse, Harbour office, Milestone Crates & Lighthouse ---
-  const harbourGroup = new Group();
-  harbourGroup.position.set(HARBOUR.x, 0, HARBOUR.z);
-  scene.add(harbourGroup);
-
+  // --- Shared Building Materials & Independent MRT Window Glows ---
   const dockMat = trackMat(new MeshStandardNodeMaterial({ color: 0x4b3c2c, roughness: 0.88 }));
-  const dockDeck = new Mesh(trackGeo(buildDockGeometry()), dockMat);
-  dockDeck.position.set(HARBOUR.dockX - HARBOUR.x - 0.25, 0.16, HARBOUR.dockZ - HARBOUR.z - 0.25);
-  dockDeck.rotation.y = -0.68;
-  dockDeck.castShadow = true;
-  dockDeck.receiveShadow = true;
-  harbourGroup.add(dockDeck);
-
-  const postGeo = trackGeo(new CylinderGeometry(0.06, 0.07, 0.65, 6));
-  const postOffsets: [number, number][] = [
-    [-0.35, -0.55],
-    [0.35, 0.45],
-    [-0.1, 0.6],
-  ];
-  const postInstances = new InstancedMesh(postGeo, dockMat, postOffsets.length);
-  postOffsets.forEach(([ox, oz], i) => {
-    pos.set(HARBOUR.dockX - HARBOUR.x + ox, 0.22, HARBOUR.dockZ - HARBOUR.z + oz);
-    quat.identity();
-    scl.set(1, 1, 1);
-    mat4.compose(pos, quat, scl);
-    postInstances.setMatrixAt(i, mat4);
-  });
-  postInstances.instanceMatrix.needsUpdate = true;
-  postInstances.castShadow = true;
-  harbourGroup.add(postInstances);
-
-  // Independent warm window materials for Lighthouse, Boathouse, and Harbour office
   const woodHouseMat = trackMat(new MeshStandardNodeMaterial({ color: 0x3b4d58, roughness: 0.85 }));
   const officeWallMat = trackMat(new MeshStandardNodeMaterial({ color: 0x4b5c63, roughness: 0.82 }));
   const roofMat = trackMat(new MeshStandardNodeMaterial({ color: 0x22323c, roughness: 0.9 }));
 
   const uLighthouseLit = uniform(0.7);
+  const uSignalLit = uniform(0.5);
   const uBoathouseLit = uniform(0.45);
   const uOfficeLit = uniform(0.45);
 
@@ -235,115 +239,201 @@ export function createArchipelago(
   };
 
   const winMat = makeWindowMat(uLighthouseLit);
+  const sigWinMat = makeWindowMat(uSignalLit);
   const bhWinMat = makeWindowMat(uBoathouseLit);
   const offWinMat = makeWindowMat(uOfficeLit);
 
-  // Boathouse cabin + warm glowing window
-  const boathouse = new Mesh(trackGeo(new CylinderGeometry(0.48, 0.52, 0.56, 4)), woodHouseMat);
-  boathouse.rotation.y = Math.PI / 4 + 0.35;
-  boathouse.position.set(1.2, 0.52, 0.9);
+  const postGeo = trackGeo(new CylinderGeometry(0.065, 0.075, 0.72, 6));
+  const dockGeo = trackGeo(buildDockGeometry());
+
+  // --- Town 1: Settings Town (West Cove: Lighthouse + Signal Shed + Timber Dock) ---
+  const settingsGroup = new Group();
+  settingsGroup.position.set(SETTINGS_TOWN.x, 0, SETTINGS_TOWN.z);
+  scene.add(settingsGroup);
+
+  const sDockOffX = SETTINGS_TOWN.dockX - SETTINGS_TOWN.x;
+  const sDockOffZ = SETTINGS_TOWN.dockZ - SETTINGS_TOWN.z;
+  const sDock = new Mesh(dockGeo, dockMat);
+  sDock.position.set(sDockOffX - 0.35, 0.18, sDockOffZ - 0.3);
+  sDock.rotation.y = -0.68;
+  sDock.castShadow = true;
+  sDock.receiveShadow = true;
+  settingsGroup.add(sDock);
+
+  const sPosts = new InstancedMesh(postGeo, dockMat, 3);
+  [
+    [-0.4, -0.6],
+    [0.4, 0.5],
+    [-0.1, 0.65],
+  ].forEach(([ox, oz], i) => {
+    pos.set(sDockOffX + ox, 0.24, sDockOffZ + oz);
+    quat.identity();
+    scl.set(1, 1, 1);
+    mat4.compose(pos, quat, scl);
+    sPosts.setMatrixAt(i, mat4);
+  });
+  sPosts.instanceMatrix.needsUpdate = true;
+  sPosts.castShadow = true;
+  settingsGroup.add(sPosts);
+
+  const towerMat = trackMat(new MeshStandardNodeMaterial({ color: 0xc8c0ae, roughness: 0.84 }));
+  const lhShaft = new Mesh(trackGeo(buildLighthouseGeometry()), towerMat);
+  lhShaft.position.set(-0.5, 1.35, -0.5);
+  lhShaft.castShadow = true;
+  lhShaft.receiveShadow = true;
+  settingsGroup.add(lhShaft);
+
+  const lhSlit = new Mesh(trackGeo(new PlaneGeometry(0.14, 0.26)), winMat);
+  lhSlit.position.set(-0.2, 2.6, -0.2);
+  lhSlit.rotation.y = 0.78;
+  settingsGroup.add(lhSlit);
+
+  const lhLantern = new Mesh(trackGeo(new CylinderGeometry(0.25, 0.25, 0.32, 10)), winMat);
+  lhLantern.position.set(-0.5, 3.88, -0.5);
+  settingsGroup.add(lhLantern);
+
+  const lhCap = new Mesh(trackGeo(new ConeGeometry(0.32, 0.28, 10)), roofMat);
+  lhCap.position.set(-0.5, 4.18, -0.5);
+  lhCap.castShadow = true;
+  settingsGroup.add(lhCap);
+
+  const lighthouseBeamPivot = new Group();
+  lighthouseBeamPivot.position.set(-0.5, 3.88, -0.5);
+  settingsGroup.add(lighthouseBeamPivot);
+
+  // Signal shed (app preferences: lamp colour & solar light)
+  const signalShed = new Mesh(trackGeo(new CylinderGeometry(0.46, 0.5, 0.54, 4)), woodHouseMat);
+  signalShed.rotation.y = Math.PI / 4 + 0.32;
+  signalShed.position.set(2.45, 0.46, 2.05);
+  signalShed.castShadow = true;
+  signalShed.receiveShadow = true;
+  settingsGroup.add(signalShed);
+
+  const signalRoof = new Mesh(trackGeo(new ConeGeometry(0.55, 0.35, 4)), roofMat);
+  signalRoof.rotation.y = Math.PI / 4 + 0.32;
+  signalRoof.position.set(2.45, 0.9, 2.05);
+  signalRoof.castShadow = true;
+  settingsGroup.add(signalRoof);
+
+  const signalWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), sigWinMat);
+  signalWin.position.set(2.74, 0.5, 2.32);
+  signalWin.rotation.y = 0.72;
+  settingsGroup.add(signalWin);
+
+  const signalLamp = new Mesh(trackGeo(new OctahedronGeometry(0.1, 0)), sigWinMat);
+  signalLamp.position.set(2.45, 1.16, 2.05);
+  settingsGroup.add(signalLamp);
+
+  // --- Town 2: Content Town (East Cove: Boathouse + Harbour Office + Timber Dock + Milestones) ---
+  const contentGroup = new Group();
+  contentGroup.position.set(CONTENT_TOWN.x, 0, CONTENT_TOWN.z);
+  scene.add(contentGroup);
+
+  const cDockOffX = CONTENT_TOWN.dockX - CONTENT_TOWN.x;
+  const cDockOffZ = CONTENT_TOWN.dockZ - CONTENT_TOWN.z;
+  const cDock = new Mesh(dockGeo, dockMat);
+  cDock.position.set(cDockOffX + 0.35, 0.18, cDockOffZ - 0.3);
+  cDock.rotation.y = 0.68;
+  cDock.castShadow = true;
+  cDock.receiveShadow = true;
+  contentGroup.add(cDock);
+
+  const cPosts = new InstancedMesh(postGeo, dockMat, 3);
+  [
+    [0.4, -0.6],
+    [-0.4, 0.5],
+    [0.1, 0.65],
+  ].forEach(([ox, oz], i) => {
+    pos.set(cDockOffX + ox, 0.24, cDockOffZ + oz);
+    quat.identity();
+    scl.set(1, 1, 1);
+    mat4.compose(pos, quat, scl);
+    cPosts.setMatrixAt(i, mat4);
+  });
+  cPosts.instanceMatrix.needsUpdate = true;
+  cPosts.castShadow = true;
+  contentGroup.add(cPosts);
+
+  const boathouse = new Mesh(trackGeo(new CylinderGeometry(0.52, 0.56, 0.6, 4)), woodHouseMat);
+  boathouse.rotation.y = Math.PI / 4 - 0.35;
+  boathouse.position.set(-1.5, 0.62, 1.2);
   boathouse.castShadow = true;
   boathouse.receiveShadow = true;
-  harbourGroup.add(boathouse);
+  contentGroup.add(boathouse);
 
-  const bhRoof = new Mesh(trackGeo(new ConeGeometry(0.56, 0.36, 4)), roofMat);
-  bhRoof.rotation.y = Math.PI / 4 + 0.35;
-  bhRoof.position.set(1.2, 0.98, 0.9);
+  const bhRoof = new Mesh(trackGeo(new ConeGeometry(0.62, 0.4, 4)), roofMat);
+  bhRoof.rotation.y = Math.PI / 4 - 0.35;
+  bhRoof.position.set(-1.5, 1.12, 1.2);
   bhRoof.castShadow = true;
-  harbourGroup.add(bhRoof);
+  contentGroup.add(bhRoof);
 
-  const bhWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), bhWinMat);
-  bhWin.position.set(1.5, 0.56, 1.18);
-  bhWin.rotation.y = 0.72;
-  harbourGroup.add(bhWin);
+  const bhWin = new Mesh(trackGeo(new PlaneGeometry(0.25, 0.18)), bhWinMat);
+  bhWin.position.set(-1.82, 0.66, 1.48);
+  bhWin.rotation.y = -0.72;
+  contentGroup.add(bhWin);
 
-  // Harbour office beside the timber dock (stilt plinth, cabin, slate roof, chimney & window)
-  const officeBase = new Mesh(trackGeo(new CylinderGeometry(0.54, 0.58, 0.36, 4)), dockMat);
-  officeBase.rotation.y = Math.PI / 4 + 0.55;
-  officeBase.position.set(2.05, 0.08, 2.0);
+  const officeBase = new Mesh(trackGeo(new CylinderGeometry(0.58, 0.62, 0.4, 4)), dockMat);
+  officeBase.rotation.y = Math.PI / 4 - 0.52;
+  officeBase.position.set(-2.35, 0.12, 2.35);
   officeBase.receiveShadow = true;
-  harbourGroup.add(officeBase);
+  contentGroup.add(officeBase);
 
-  const officeBody = new Mesh(trackGeo(new CylinderGeometry(0.42, 0.45, 0.48, 4)), officeWallMat);
-  officeBody.rotation.y = Math.PI / 4 + 0.55;
-  officeBody.position.set(2.05, 0.48, 2.0);
+  const officeBody = new Mesh(trackGeo(new CylinderGeometry(0.46, 0.5, 0.52, 4)), officeWallMat);
+  officeBody.rotation.y = Math.PI / 4 - 0.52;
+  officeBody.position.set(-2.35, 0.56, 2.35);
   officeBody.castShadow = true;
   officeBody.receiveShadow = true;
-  harbourGroup.add(officeBody);
+  contentGroup.add(officeBody);
 
-  const officeRoof = new Mesh(trackGeo(new ConeGeometry(0.5, 0.32, 4)), roofMat);
-  officeRoof.rotation.y = Math.PI / 4 + 0.55;
-  officeRoof.position.set(2.05, 0.88, 2.0);
+  const officeRoof = new Mesh(trackGeo(new ConeGeometry(0.54, 0.36, 4)), roofMat);
+  officeRoof.rotation.y = Math.PI / 4 - 0.52;
+  officeRoof.position.set(-2.35, 1.0, 2.35);
   officeRoof.castShadow = true;
-  harbourGroup.add(officeRoof);
+  contentGroup.add(officeRoof);
 
-  const officeWin = new Mesh(trackGeo(new PlaneGeometry(0.22, 0.16)), offWinMat);
-  officeWin.position.set(2.3, 0.52, 2.24);
-  officeWin.rotation.y = 0.78;
-  harbourGroup.add(officeWin);
+  const officeWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), offWinMat);
+  officeWin.position.set(-2.62, 0.6, 2.6);
+  officeWin.rotation.y = -0.78;
+  contentGroup.add(officeWin);
 
-  const officeLantern = new Mesh(trackGeo(new OctahedronGeometry(0.08, 0)), offWinMat);
-  officeLantern.position.set(2.42, 0.62, 1.88);
-  harbourGroup.add(officeLantern);
+  const officeLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), offWinMat);
+  officeLantern.position.set(-2.74, 0.7, 2.2);
+  contentGroup.add(officeLantern);
 
   // Cozy dock crate milestone group (unlocked purely when sentCount >= 1)
   const dockMilestone = new Group();
-  dockMilestone.position.set(HARBOUR.dockX - HARBOUR.x - 0.1, 0.28, HARBOUR.dockZ - HARBOUR.z + 0.1);
-  const crateMesh = new Mesh(trackGeo(new CylinderGeometry(0.14, 0.16, 0.2, 4)), dockMat);
+  dockMilestone.position.set(cDockOffX + 0.1, 0.3, cDockOffZ + 0.1);
+  const crateMesh = new Mesh(trackGeo(new CylinderGeometry(0.15, 0.17, 0.22, 4)), dockMat);
   crateMesh.castShadow = true;
   const crateLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), offWinMat);
-  crateLantern.position.set(0.2, 0.14, 0);
+  crateLantern.position.set(-0.22, 0.15, 0);
   dockMilestone.add(crateMesh, crateLantern);
   dockMilestone.visible = sentCount >= 1;
-  harbourGroup.add(dockMilestone);
+  contentGroup.add(dockMilestone);
 
   // Cozy signal pennant & quay bollard milestone (unlocked at sentCount >= 3 or repliedCount >= 1)
   const dockPennant = new Group();
-  dockPennant.position.set(HARBOUR.dockX - HARBOUR.x + 0.36, 0.24, HARBOUR.dockZ - HARBOUR.z - 0.36);
-  const mast = new Mesh(trackGeo(new CylinderGeometry(0.025, 0.03, 0.78, 6)), dockMat);
-  mast.position.y = 0.38;
+  dockPennant.position.set(cDockOffX - 0.38, 0.26, cDockOffZ - 0.38);
+  const mast = new Mesh(trackGeo(new CylinderGeometry(0.028, 0.034, 0.84, 6)), dockMat);
+  mast.position.y = 0.42;
   const pennantMat = trackMat(new MeshStandardNodeMaterial({ color: 0xd98a36, roughness: 0.7 }));
-  const pennant = new Mesh(trackGeo(new ConeGeometry(0.11, 0.28, 3)), pennantMat);
+  const pennant = new Mesh(trackGeo(new ConeGeometry(0.12, 0.3, 3)), pennantMat);
   pennant.rotation.z = -Math.PI / 2;
-  pennant.position.set(0.13, 0.68, 0);
+  pennant.position.set(0.14, 0.74, 0);
   dockPennant.add(mast, pennant);
   dockPennant.visible = sentCount >= 3 || repliedCount >= 1;
-  harbourGroup.add(dockPennant);
-
-  // Tapered Lighthouse + Lantern room + Beam pivot
-  const towerMat = trackMat(new MeshStandardNodeMaterial({ color: 0xc8c0ae, roughness: 0.84 }));
-  const lhShaft = new Mesh(trackGeo(buildLighthouseGeometry()), towerMat);
-  lhShaft.position.set(-0.35, 0.92, -0.35);
-  lhShaft.castShadow = true;
-  lhShaft.receiveShadow = true;
-  harbourGroup.add(lhShaft);
-
-  const lhSlit = new Mesh(trackGeo(new PlaneGeometry(0.12, 0.22)), winMat);
-  lhSlit.position.set(-0.08, 2.1, -0.08);
-  lhSlit.rotation.y = 0.78;
-  harbourGroup.add(lhSlit);
-
-  const lhLantern = new Mesh(trackGeo(new CylinderGeometry(0.22, 0.22, 0.28, 10)), winMat);
-  lhLantern.position.set(-0.35, 3.22, -0.35);
-  harbourGroup.add(lhLantern);
-
-  const lhCap = new Mesh(trackGeo(new ConeGeometry(0.28, 0.24, 10)), roofMat);
-  lhCap.position.set(-0.35, 3.48, -0.35);
-  lhCap.castShadow = true;
-  harbourGroup.add(lhCap);
-
-  const lighthouseBeamPivot = new Group();
-  lighthouseBeamPivot.position.set(-0.35, 3.22, -0.35);
-  harbourGroup.add(lighthouseBeamPivot);
+  contentGroup.add(dockPennant);
 
   return {
-    harbourGroup,
+    settingsGroup,
+    contentGroup,
     dockMilestone,
     dockPennant,
     lighthouseBeamPivot,
     winMat,
     setBuildingGlow: (o) => {
       uLighthouseLit.value = o.lighthouse;
+      uSignalLit.value = o.signal;
       uBoathouseLit.value = o.boathouse;
       uOfficeLit.value = o.office;
       dockMilestone.visible = o.sentCount >= 1;

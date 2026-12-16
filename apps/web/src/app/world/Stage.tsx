@@ -36,7 +36,6 @@ import { WetNote } from './Note';
 import {
   bottleOf,
   cuesFrom,
-  type HarbourBuildingId,
   harbourLit,
   headFor,
   holdCount,
@@ -48,6 +47,7 @@ import {
   saveLight,
   seaBottles,
   shoreCounts,
+  type TownBuildingId,
   themeColorFor,
   tideOf,
   waitingPlaces,
@@ -60,17 +60,17 @@ import {
   type BoatState,
   CAST_RANGE,
   type CatchRing,
+  CONTENT_ANCHOR,
+  CONTENT_TOWN,
   computeCameraPose,
   createBoatState,
   createCatchRing,
   DEFAULT_ORBIT,
   DEFAULT_WORLD_TUNING,
   deconflictPills,
-  HARBOUR,
-  HARBOUR_ANCHOR,
-  HARBOUR_BUILDINGS,
   isCatchSweetSpot,
-  isInHarbourZone,
+  isInContentTown,
+  isInSettingsTown,
   OPEN_WATER_ANCHOR,
   OPEN_WATER_THRESHOLD_X,
   parseLookdevParams,
@@ -78,7 +78,10 @@ import {
   placeBuoys,
   projectWorldPoint,
   type ScreenPill,
+  SETTINGS_ANCHOR,
+  SETTINGS_TOWN,
   stepCatchRing,
+  TOWN_BUILDINGS,
   type WorldTuning,
   waveHeight,
 } from './stage/bay';
@@ -241,6 +244,7 @@ export default function Stage() {
   const harbourLitFlags = useMemo(
     () => ({
       lighthouse: litBuildings.lighthouse !== null,
+      signal: false,
       boathouse: litBuildings.boathouse !== null,
       office: litBuildings.office !== null,
       urgent: (usage.data?.credentials.lines.length ?? 0) > 0,
@@ -277,19 +281,22 @@ export default function Stage() {
     [replyUnread, sea.due, line.floats.length, edge.total],
   );
   const [openWater, setOpenWater] = useState(false);
-  const [harbourZone, setHarbourZone] = useState(() => stepUpLanded() !== null);
-  const harbourZoneRef = useRef(harbourZone);
-  harbourZoneRef.current = harbourZone;
-  const [activeBuilding, setActiveBuilding] = useState<HarbourBuildingId | null>(() =>
+  const [townZone, setTownZone] = useState<'settings' | 'content' | null>(() =>
+    stepUpLanded() !== null ? 'settings' : null,
+  );
+  const townZoneRef = useRef(townZone);
+  townZoneRef.current = townZone;
+  const [activeBuilding, setActiveBuilding] = useState<TownBuildingId | null>(() =>
     stepUpLanded() ? 'lighthouse' : null,
   );
 
-  const herePlace: Place = harbourZone ? 'port' : openWater ? 'sea' : 'surface';
+  const herePlace: Place =
+    townZone === 'settings' ? 'port' : townZone === 'content' ? 'shore' : openWater ? 'sea' : 'surface';
   const cues = useMemo(() => cuesFrom(herePlace, waiting), [herePlace, waiting]);
   const head = headFor(herePlace, {
     lineTotal: line.total,
     hold,
-    sent: harbourZone ? counts[0] : sea.total,
+    sent: townZone !== null ? counts[0] : sea.total,
     replied: repliedCount,
     bottle,
     bottleRead: !replyUnread,
@@ -316,9 +323,10 @@ export default function Stage() {
   const boatPosRef = useRef<BoatState>(createBoatState());
   const pendingCastRef = useRef<BayBuoy | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
-  const pendingBuildingRef = useRef<HarbourBuildingId | null>(null);
+  const pendingBuildingRef = useRef<TownBuildingId | null>(null);
   const cabinBtnRef = useRef<HTMLButtonElement>(null);
-  const harbourBtnRef = useRef<HTMLButtonElement>(null);
+  const settingsBtnRef = useRef<HTMLButtonElement>(null);
+  const contentBtnRef = useRef<HTMLButtonElement>(null);
   const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const buildingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -343,11 +351,13 @@ export default function Stage() {
   const fallbackSpots = useMemo(() => {
     const sampleBoat =
       shown === 'poster'
-        ? harbourZone
-          ? HARBOUR_ANCHOR
-          : openWater
-            ? OPEN_WATER_ANCHOR
-            : boatPosRef.current
+        ? townZone === 'settings'
+          ? SETTINGS_ANCHOR
+          : townZone === 'content'
+            ? CONTENT_ANCHOR
+            : openWater
+              ? OPEN_WATER_ANCHOR
+              : boatPosRef.current
         : boatPosRef.current;
     const cam = computeCameraPose(
       sampleBoat.x,
@@ -357,23 +367,36 @@ export default function Stage() {
       size.w / Math.max(1, size.h),
     );
     const cabinP = projectWorldPoint(sampleBoat.x, 0.5, sampleBoat.z, cam, size.w, size.h);
-    const harbourP = projectWorldPoint(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2, cam, size.w, size.h);
+    const settingsP = projectWorldPoint(
+      SETTINGS_TOWN.x + 1.8,
+      1.5,
+      SETTINGS_TOWN.z + 1.5,
+      cam,
+      size.w,
+      size.h,
+    );
+    const contentP = projectWorldPoint(CONTENT_TOWN.x - 1.8, 1.5, CONTENT_TOWN.z + 1.5, cam, size.w, size.h);
     const rawBuoyList = buoys.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.35, b.z, cam, size.w, size.h);
       const visible =
-        !harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+        townZone === null && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `buoy:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const rawBottleList = bayBottles.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.28, b.z, cam, size.w, size.h);
       const visible =
-        !harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+        townZone === null && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
-    const rawBuildingList = HARBOUR_BUILDINGS.map((b) => {
+    const rawBuildingList = TOWN_BUILDINGS.map((b) => {
       const p = projectWorldPoint(b.x, b.y, b.z, cam, size.w, size.h);
       const visible =
-        harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+        townZone === b.town &&
+        p.visible &&
+        p.x >= -12 &&
+        p.x <= size.w + 12 &&
+        p.y >= 40 &&
+        p.y <= size.h + 12;
       return { id: `bld:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const cabinAnchor = {
@@ -381,12 +404,17 @@ export default function Stage() {
       x: Math.max(40, Math.min(size.w - 40, cabinP.x)),
       y: Math.max(110, Math.min(size.h - 48, cabinP.y)),
     };
-    const harbourAnchor = {
-      id: 'harbour',
-      x: Math.max(54, Math.min(size.w - 54, harbourP.x)),
-      y: Math.max(106, Math.min(size.h - 60, harbourP.y)),
+    const settingsAnchor = {
+      id: 'settingsTown',
+      x: Math.max(64, Math.min(size.w - 64, settingsP.x)),
+      y: Math.max(106, Math.min(size.h - 60, settingsP.y)),
     };
-    const anchors = harbourZone ? [cabinAnchor] : [cabinAnchor, harbourAnchor];
+    const contentAnchor = {
+      id: 'contentTown',
+      x: Math.max(64, Math.min(size.w - 64, contentP.x)),
+      y: Math.max(106, Math.min(size.h - 60, contentP.y)),
+    };
+    const anchors = townZone !== null ? [cabinAnchor] : [cabinAnchor, settingsAnchor, contentAnchor];
     const visiblePills = [...rawBuoyList, ...rawBottleList, ...rawBuildingList]
       .filter((p) => p.visible)
       .map(({ id, x, y }) => ({ id, x, y }));
@@ -394,7 +422,8 @@ export default function Stage() {
     const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
       cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
-      harbour: { x: harbourAnchor.x, y: harbourAnchor.y },
+      settingsTown: { x: settingsAnchor.x, y: settingsAnchor.y },
+      contentTown: { x: contentAnchor.x, y: contentAnchor.y },
       buoys: Object.fromEntries(
         rawBuoyList.map((b) => {
           const placed = resolvedMap.get(b.id);
@@ -414,13 +443,13 @@ export default function Stage() {
         }),
       ),
     };
-  }, [buoys, bayBottles, size.w, size.h, openWater, harbourZone, shown, swell]);
+  }, [buoys, bayBottles, size.w, size.h, openWater, townZone, shown, swell]);
 
   const applyHudSpots = useCallback(
     (spots: HudScreenSpots) => {
       const w = size.w;
       const h = size.h;
-      const inHarbour = harbourZoneRef.current;
+      const inTown = townZoneRef.current;
       const anchors: ScreenPill[] = [];
       const cabinEl = cabinBtnRef.current;
       if (cabinEl && spots.cabin.visible) {
@@ -429,17 +458,34 @@ export default function Stage() {
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'cabin', x: cx, y: cy });
       }
-      const harEl = harbourBtnRef.current;
-      if (harEl && spots.harbour.visible) {
-        const hx = Math.max(48, Math.min(w - 48, spots.harbour.x));
-        const hy = Math.max(100, Math.min(h - 48, spots.harbour.y));
-        harEl.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        anchors.push({ id: 'harbour', x: hx, y: hy });
+      const settingsEl = settingsBtnRef.current;
+      if (settingsEl) {
+        if (inTown === null && spots.settingsTown.visible) {
+          settingsEl.hidden = false;
+          const sx = Math.max(64, Math.min(w - 64, spots.settingsTown.x));
+          const sy = Math.max(104, Math.min(h - 48, spots.settingsTown.y));
+          settingsEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          anchors.push({ id: 'settingsTown', x: sx, y: sy });
+        } else {
+          settingsEl.hidden = true;
+        }
+      }
+      const contentEl = contentBtnRef.current;
+      if (contentEl) {
+        if (inTown === null && spots.contentTown.visible) {
+          contentEl.hidden = false;
+          const tx = Math.max(64, Math.min(w - 64, spots.contentTown.x));
+          const ty = Math.max(104, Math.min(h - 48, spots.contentTown.y));
+          contentEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          anchors.push({ id: 'contentTown', x: tx, y: ty });
+        } else {
+          contentEl.hidden = true;
+        }
       }
       const rawPills: ScreenPill[] = [];
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
-        if (!inHarbour && p.visible) {
+        if (inTown === null && p.visible) {
           rawPills.push({ id: `buoy:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
@@ -447,16 +493,17 @@ export default function Stage() {
       }
       for (const [id, p] of Object.entries(spots.bottles)) {
         const btn = bottleBtnRefs.current[id];
-        if (!inHarbour && p.visible) {
+        if (inTown === null && p.visible) {
           rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
         }
       }
-      for (const [id, p] of Object.entries(spots.buildings)) {
-        const btn = buildingBtnRefs.current[id];
-        if (inHarbour && p.visible) {
-          rawPills.push({ id: `bld:${id}`, x: p.x, y: p.y });
+      for (const bld of TOWN_BUILDINGS) {
+        const p = spots.buildings[bld.id];
+        const btn = buildingBtnRefs.current[bld.id];
+        if (inTown === bld.town && p?.visible) {
+          rawPills.push({ id: `bld:${bld.id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
         }
@@ -633,10 +680,14 @@ export default function Stage() {
           onHudUpdate: (spots) => applyHudRef.current(spots),
           onBoatUpdate: (bState) => {
             boatPosRef.current = bState;
-            const inSea = bState.x >= OPEN_WATER_THRESHOLD_X;
-            const inHarbour = isInHarbourZone(bState.x, bState.z);
+            const inSea = bState.x >= OPEN_WATER_THRESHOLD_X && bState.z >= 3.0;
+            const nextTown: 'settings' | 'content' | null = isInSettingsTown(bState.x, bState.z)
+              ? 'settings'
+              : isInContentTown(bState.x, bState.z)
+                ? 'content'
+                : null;
             setOpenWater((prev) => (prev === inSea ? prev : inSea));
-            setHarbourZone((prev) => (prev === inHarbour ? prev : inHarbour));
+            setTownZone((prev) => (prev === nextTown ? prev : nextTown));
             const pending = pendingCastRef.current;
             if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
               pendingCastRef.current = null;
@@ -653,10 +704,13 @@ export default function Stage() {
               setLogbook({ open: true, at: pendingBottle.drift.app.jobId });
             }
             const pendingBld = pendingBuildingRef.current;
-            if (pendingBld && isInHarbourZone(bState.x, bState.z)) {
-              pendingBuildingRef.current = null;
-              scene.setAutoTarget(null);
-              setActiveBuilding(pendingBld);
+            if (pendingBld) {
+              const bldTown = TOWN_BUILDINGS.find((b) => b.id === pendingBld)?.town;
+              if (nextTown === bldTown) {
+                pendingBuildingRef.current = null;
+                scene.setAutoTarget(null);
+                setActiveBuilding(pendingBld);
+              }
             }
           },
           onLost: () => {
@@ -861,28 +915,32 @@ export default function Stage() {
     gestureRef.current = null;
   };
 
-  const goHarbour = useCallback(() => {
-    pendingCastRef.current = null;
-    pendingBottleRef.current = null;
-    pendingBuildingRef.current = null;
-    xfade(() => {
-      setOpenWater(false);
-      setHarbourZone(true);
-    });
-    if (sceneRef.current) {
-      sceneRef.current.setAutoTarget({ x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z });
-      sceneRef.current.triggerPulse(true);
-    } else {
-      boatPosRef.current = { ...boatPosRef.current, x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z };
-    }
-  }, [xfade]);
+  const goTown = useCallback(
+    (town: 'settings' | 'content') => {
+      pendingCastRef.current = null;
+      pendingBottleRef.current = null;
+      pendingBuildingRef.current = null;
+      const anchor = town === 'settings' ? SETTINGS_ANCHOR : CONTENT_ANCHOR;
+      xfade(() => {
+        setOpenWater(false);
+        setTownZone(town);
+      });
+      if (sceneRef.current) {
+        sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
+        sceneRef.current.triggerPulse(true);
+      } else {
+        boatPosRef.current = { ...boatPosRef.current, x: anchor.x, z: anchor.z };
+      }
+    },
+    [xfade],
+  );
 
   const goOpenWater = useCallback(() => {
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
     xfade(() => {
-      setHarbourZone(false);
+      setTownZone(null);
       setOpenWater(true);
     });
     if (sceneRef.current) {
@@ -899,7 +957,7 @@ export default function Stage() {
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
       xfade(() => {
-        setHarbourZone(false);
+        setTownZone(null);
         setOpenWater(seaZone);
       });
       if (sceneRef.current) {
@@ -912,16 +970,22 @@ export default function Stage() {
   );
 
   const onBuildingClick = useCallback(
-    (id: HarbourBuildingId) => {
+    (id: TownBuildingId) => {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
-      if (still || isInHarbourZone(boatPosRef.current.x, boatPosRef.current.z) || !sceneRef.current) {
-        sceneRef.current?.setAutoTarget({ x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z });
-        setHarbourZone(true);
+      const bldTown = TOWN_BUILDINGS.find((b) => b.id === id)?.town ?? 'settings';
+      const anchor = bldTown === 'settings' ? SETTINGS_ANCHOR : CONTENT_ANCHOR;
+      const dockedHere =
+        bldTown === 'settings'
+          ? isInSettingsTown(boatPosRef.current.x, boatPosRef.current.z)
+          : isInContentTown(boatPosRef.current.x, boatPosRef.current.z);
+      if (still || dockedHere || !sceneRef.current) {
+        sceneRef.current?.setAutoTarget({ x: anchor.x, z: anchor.z });
+        setTownZone(bldTown);
         setActiveBuilding(id);
       } else {
         pendingBuildingRef.current = id;
-        sceneRef.current.setAutoTarget({ x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z });
+        sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
       }
     },
@@ -930,8 +994,9 @@ export default function Stage() {
 
   const uptime = useUptime(stats);
   const seaCueNote = waiting.sea ?? waiting.horizon ?? null;
-  const buildingSub: Record<HarbourBuildingId, string> = {
+  const buildingSub: Record<TownBuildingId, string> = {
     lighthouse: litBuildings.lighthouse ?? 'Boards & AI',
+    signal: 'Lamp & solar light',
     boathouse: litBuildings.boathouse ?? 'Facts & templates',
     office: litBuildings.office ?? 'Replies & stakes',
   };
@@ -961,7 +1026,8 @@ export default function Stage() {
       data-time={activeTime}
       data-weather={weather.kind}
       data-sea={openWater ? 'true' : 'false'}
-      data-harbour={harbourZone ? 'true' : 'false'}
+      data-harbour={townZone !== null ? 'true' : 'false'}
+      data-town={townZone ?? undefined}
       data-lamp={shell.accent}
       data-lookdev={lookdev ? lookdev.preset.id : undefined}
       data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
@@ -971,28 +1037,41 @@ export default function Stage() {
       <nav aria-label="Places" className="vh">
         <ul>
           <li>
-            <button type="button" aria-current={harbourZone ? 'location' : undefined} onClick={goHarbour}>
-              Harbour{harbourZone ? ', you are here' : ''}
+            <button
+              type="button"
+              aria-current={townZone === 'settings' ? 'location' : undefined}
+              onClick={() => goTown('settings')}
+            >
+              Settings Town{townZone === 'settings' ? ', you are here' : ''}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-current={townZone === 'content' ? 'location' : undefined}
+              onClick={() => goTown('content')}
+            >
+              Content Town{townZone === 'content' ? ', you are here' : ''}
               {waiting.shore ? `, ${waiting.shore}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={!harbourZone && !openWater ? 'location' : undefined}
+              aria-current={townZone === null && !openWater ? 'location' : undefined}
               onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
             >
-              Boat{!harbourZone && !openWater ? ', you are here' : ''}
+              Boat{townZone === null && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={!harbourZone && openWater ? 'location' : undefined}
+              aria-current={townZone === null && openWater ? 'location' : undefined}
               onClick={goOpenWater}
             >
-              Open water{!harbourZone && openWater ? ', you are here' : ''}
+              Open water{townZone === null && openWater ? ', you are here' : ''}
               {seaCueNote ? `, ${seaCueNote}` : ''}
             </button>
           </li>
@@ -1025,7 +1104,15 @@ export default function Stage() {
 
         <div className="wl-hud">
           <header className="w-head" aria-live="polite">
-            <p className="w-place">{harbourZone ? 'Harbour' : openWater ? 'Open water' : 'Boat'}</p>
+            <p className="w-place">
+              {townZone === 'settings'
+                ? 'Settings Town'
+                : townZone === 'content'
+                  ? 'Content Town'
+                  : openWater
+                    ? 'Open water'
+                    : 'Boat'}
+            </p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
@@ -1068,30 +1155,43 @@ export default function Stage() {
 
           <Cues cues={cues} />
 
-          {/* Projected diegetic Harbour dock landmark (shown outside Harbour cove to sail dockside). */}
-          {!harbourZone && (
-            <button
-              ref={harbourBtnRef}
-              type="button"
-              className="wl-harbour-tag"
-              style={{
-                transform: `translate3d(${fallbackSpots.harbour.x.toFixed(1)}px, ${fallbackSpots.harbour.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-              }}
-              onClick={goHarbour}
-            >
-              Harbour
-            </button>
+          {/* Projected diegetic Cove Town landmarks (shown outside towns to sail dockside). */}
+          {townZone === null && (
+            <>
+              <button
+                ref={settingsBtnRef}
+                type="button"
+                className="wl-harbour-tag"
+                style={{
+                  transform: `translate3d(${fallbackSpots.settingsTown.x.toFixed(1)}px, ${fallbackSpots.settingsTown.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                }}
+                onClick={() => goTown('settings')}
+              >
+                Settings Town
+              </button>
+              <button
+                ref={contentBtnRef}
+                type="button"
+                className="wl-harbour-tag"
+                style={{
+                  transform: `translate3d(${fallbackSpots.contentTown.x.toFixed(1)}px, ${fallbackSpots.contentTown.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                }}
+                onClick={() => goTown('content')}
+              >
+                Content Town
+              </button>
+            </>
           )}
 
-          {/* Projected interactive 3D Harbour buildings (Lighthouse, Boathouse, Harbour office). */}
-          {harbourZone &&
-            HARBOUR_BUILDINGS.map((bld) => {
+          {/* Projected interactive 3D Town buildings (Settings Town & Content Town). */}
+          {townZone !== null &&
+            TOWN_BUILDINGS.filter((bld) => bld.town === townZone).map((bld) => {
               const fb = fallbackSpots.buildings[bld.id] ?? {
                 x: size.w / 2,
                 y: size.h * 0.45,
                 visible: true,
               };
-              const isLit = litBuildings[bld.id] !== null;
+              const isLit = bld.id !== 'signal' && litBuildings[bld.id] !== null;
               return (
                 <button
                   key={bld.id}
@@ -1297,8 +1397,10 @@ export default function Stage() {
         }}
         onGo={(to) => {
           setChart(false);
-          if (to === 'shore' || to === 'port') {
-            goHarbour();
+          if (to === 'port') {
+            goTown('settings');
+          } else if (to === 'shore') {
+            goTown('content');
           } else if (to === 'sea' || to === 'horizon') {
             goOpenWater();
           } else {
@@ -1321,6 +1423,17 @@ export default function Stage() {
         onOpenJob={(jobId) => {
           setActiveBuilding(null);
           setLogbook({ open: true, at: jobId });
+        }}
+        onOpenLogbook={() => {
+          setActiveBuilding(null);
+          setLogbook({ open: true, at: null });
+        }}
+        accent={shell.accent}
+        onAccent={shell.setAccent}
+        light={lightChoice}
+        onLight={(next) => {
+          saveLight(next);
+          setLightChoice(next);
         }}
         unread={tide.mist}
         entries={entries}
