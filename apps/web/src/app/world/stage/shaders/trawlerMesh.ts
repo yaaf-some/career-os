@@ -160,29 +160,29 @@ function buildHullParts(): {
     const d0s: Vec3Tuple = [s0.x, s0.deckY, s0.halfW * 0.88];
     const d1s: Vec3Tuple = [s1.x, s1.deckY, s1.halfW * 0.88];
 
-    // Lower hull + bottom keel plate
-    pushQuad(lowerTris, k0p, k1p, c1p, c0p);
-    pushQuad(lowerTris, k0s, c0s, c1s, k1s);
-    pushQuad(lowerTris, k0p, k0s, k1s, k1p);
+    // Side strips run stern to bow. Wind their faces outwards, with the deck facing up.
+    pushQuad(lowerTris, k0p, c0p, c1p, k1p);
+    pushQuad(lowerTris, k0s, k1s, c1s, c0s);
+    pushQuad(lowerTris, k0p, k1p, k1s, k0s);
 
     // Cream waterline stripe
-    pushQuad(stripeTris, c0p, c1p, st1p, st0p);
-    pushQuad(stripeTris, c0s, st0s, st1s, c1s);
+    pushQuad(stripeTris, c0p, st0p, st1p, c1p);
+    pushQuad(stripeTris, c0s, c1s, st1s, st0s);
 
     // Painted upper hull + inner bulwark wall
-    pushQuad(upperTris, st0p, st1p, r1p, r0p);
-    pushQuad(upperTris, st0s, r0s, r1s, st1s);
-    pushQuad(upperTris, i0p, i1p, d1p, d0p);
-    pushQuad(upperTris, i0s, d0s, d1s, i1s);
+    pushQuad(upperTris, st0p, r0p, r1p, st1p);
+    pushQuad(upperTris, st0s, st1s, r1s, r0s);
+    pushQuad(upperTris, i0p, d0p, d1p, i1p);
+    pushQuad(upperTris, i0s, i1s, d1s, d0s);
 
     // Timber gunwale rail (outer bevel + top cap)
-    pushQuad(gunwaleTris, r0p, r1p, g1p, g0p);
-    pushQuad(gunwaleTris, g0p, g1p, i1p, i0p);
-    pushQuad(gunwaleTris, r0s, g0s, g1s, r1s);
-    pushQuad(gunwaleTris, g0s, i0s, i1s, g1s);
+    pushQuad(gunwaleTris, r0p, g0p, g1p, r1p);
+    pushQuad(gunwaleTris, g0p, i0p, i1p, g1p);
+    pushQuad(gunwaleTris, r0s, r1s, g1s, g0s);
+    pushQuad(gunwaleTris, g0s, g1s, i1s, i0s);
 
     // Recessed planked deck
-    pushQuad(deckTris, d0p, d1p, d1s, d0s);
+    pushQuad(deckTris, d0p, d0s, d1s, d1p);
   }
 
   // Transom stern closure (outward normals face -X aft)

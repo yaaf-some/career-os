@@ -84,8 +84,8 @@ export {
   waveSlope,
 };
 
-export const SETTINGS_ANCHOR = { x: -8.6, z: -6.4 } as const;
-export const CONTENT_ANCHOR = { x: 8.6, z: -6.4 } as const;
+export const SETTINGS_ANCHOR = { x: SETTINGS_TOWN.dockX, z: SETTINGS_TOWN.dockZ + 2 } as const;
+export const CONTENT_ANCHOR = { x: CONTENT_TOWN.dockX, z: CONTENT_TOWN.dockZ + 2 } as const;
 export const HARBOUR_ANCHOR = SETTINGS_ANCHOR;
 export const OPEN_WATER_ANCHOR = { x: 14.5, z: 10.5 } as const;
 
@@ -129,23 +129,23 @@ export const TOWN_BUILDINGS: readonly TownBuildingAnchor[] = [
     town: 'settings',
     name: 'Lighthouse',
     x: SETTINGS_TOWN.x - 0.5,
-    y: 3.1,
+    y: 4,
     z: SETTINGS_TOWN.z - 0.5,
   },
   {
     id: 'signal',
     town: 'settings',
     name: 'Signal shed',
-    x: SETTINGS_TOWN.x + 2.45,
+    x: SETTINGS_TOWN.x + 2.7,
     y: 1.0,
-    z: SETTINGS_TOWN.z + 2.05,
+    z: SETTINGS_TOWN.z + 2.29,
   },
   {
     id: 'boathouse',
     town: 'content',
     name: 'Boathouse',
-    x: CONTENT_TOWN.x - 1.5,
-    y: 1.15,
+    x: CONTENT_TOWN.x - 0.8,
+    y: 2,
     z: CONTENT_TOWN.z + 1.2,
   },
   {
@@ -242,7 +242,7 @@ export function placeBottles(bottles: readonly Drift[], edge: Drift | null): Bay
   return out;
 }
 
-export const DEFAULT_ORBIT = { yaw: -0.22, pitch: 0.49 } as const; // ~28° elevated 3/4 view
+export const DEFAULT_ORBIT = { yaw: 0, pitch: 0.22 } as const;
 
 export type CameraPose = {
   targetX: number;
@@ -267,7 +267,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Computes the zoomed-out ~28° 3/4 portrait/desktop camera pose, pulling slightly back on narrow
+ * Computes the elevated sailing camera pose, pulling slightly back on narrow
  * phones so the boat, surrounding buoys, Harbour headland, and open water all fit comfortably,
  * smoothly following seaward into Open water and framing Harbour buildings when docked.
  */
@@ -280,44 +280,40 @@ export function computeCameraPose(
   camDistScale = 1,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
-  const portraitPull = safeAspect < 0.85 ? (0.85 - safeAspect) * 9.5 : 0;
-
+  const portrait = smoothstep(1, 0.45, safeAspect);
   const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
-  const pitch = Math.max(0.28, Math.min(0.75, orbitPitch));
-
-  const travelMix = smoothstep(4.0, 14.0, Math.hypot(boatX - BOAT_START.x, boatZ - BOAT_START.z));
-  const settingsMix = smoothstep(
-    6.2,
-    2.2,
-    Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ),
-  );
-  const contentMix = smoothstep(6.2, 2.2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
-  const townMix = Math.min(1, settingsMix + contentMix);
-  const followX = 0.68 + 0.28 * travelMix;
-  const followZ = 0.68 + 0.24 * travelMix;
-
-  let targetX = boatX * followX;
-  let targetZ = boatZ * followZ - 0.5;
-  targetX = targetX + (SETTINGS_TOWN.x * 0.56 + boatX * 0.44 - targetX) * settingsMix;
-  targetZ = targetZ + (SETTINGS_TOWN.z * 0.56 + boatZ * 0.44 - targetZ) * settingsMix;
-  targetX = targetX + (CONTENT_TOWN.x * 0.56 + boatX * 0.44 - targetX) * contentMix;
-  targetZ = targetZ + (CONTENT_TOWN.z * 0.56 + boatZ * 0.44 - targetZ) * contentMix;
-
-  let targetY = -0.2 + 0.55 * townMix;
-  let distance = 15.2 + portraitPull + 0.4 * townMix;
-  if (camDistScale !== 1) {
-    const zoomFocus = clamp01((1 - camDistScale) * 1.4);
-    targetX = targetX + (boatX - targetX) * zoomFocus;
-    targetZ = targetZ + (boatZ - targetZ) * zoomFocus;
-    targetY = targetY + (0.32 - targetY) * zoomFocus;
-    distance = distance * Math.max(0.2, camDistScale);
+  const settings = smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
+  const content = smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
+  const town = Math.max(settings, content);
+  const zoom = clamp01((1 - camDistScale) / 0.68);
+  const distance = (11.8 + 1.6 * portrait + town * 1.5) * Math.max(0.2, camDistScale);
+  const fov = 51 + portrait * 18 - zoom * 4;
+  const targetX = boatX + (content - settings) * 1.65;
+  const targetZ = boatZ - town * 2.2;
+  const targetY = (1 - zoom) * (2.45 - town * 1.65) + zoom * 0.38;
+  // Rise to a chart-like view when the chase camera would cross the cliff.
+  const sx = Math.sin(yaw);
+  const sz = Math.cos(yaw);
+  const along = targetX * sx + targetZ * sz;
+  const across = targetX * sz - targetZ * sx;
+  const clearance = Math.sqrt(Math.max(0, (COVE_WALL_RADIUS - 0.35) ** 2 - across ** 2)) - along;
+  let pitch = Math.max(0.16, Math.min(0.75, orbitPitch), Math.acos(clamp01(clearance / distance)));
+  // Lift over a sea stack when it falls between the hull and the camera.
+  for (const island of BAY_ISLANDS) {
+    const dx = island.x - boatX;
+    const dz = island.z - boatZ;
+    const behind = dx * sx + dz * sz;
+    const lateral = Math.abs(dx * sz - dz * sx);
+    const radius = island.radius + 0.6;
+    if (behind <= 0 || behind > distance + radius || lateral >= radius) continue;
+    const lift = smoothstep(radius, radius * 0.55, lateral) * smoothstep(distance + radius, distance, behind);
+    const slope = Math.atan2(island.height + 1.6, Math.max(0.3, behind - island.radius));
+    pitch = Math.max(pitch, lift * slope);
   }
-  const fov = safeAspect < 0.75 ? 46 : 42;
-
   const horiz = Math.cos(pitch) * distance;
-  const eyeX = targetX + Math.sin(yaw) * horiz;
+  const eyeX = targetX + sx * horiz;
   const eyeY = targetY + Math.sin(pitch) * distance;
-  const eyeZ = targetZ + Math.cos(yaw) * horiz;
+  const eyeZ = targetZ + sz * horiz;
 
   return { targetX, targetY, targetZ, yaw, pitch, distance, fov, eyeX, eyeY, eyeZ };
 }

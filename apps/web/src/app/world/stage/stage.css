@@ -201,6 +201,7 @@
   z-index: 2;
 }
 
+.app .wl-buoy-tag[hidden] { display: none; }
 .app .wl-buoy-tag {
   position: absolute;
   left: 0;
@@ -716,7 +717,7 @@
   pointer-events: auto;
 }
 .app .wl-tech {
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 84px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
