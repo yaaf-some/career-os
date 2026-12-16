@@ -9,20 +9,35 @@ import {
   useRef,
   useState,
 } from 'react';
-import { type Job, useJobs, usePlace, useTracker } from '@/api/api';
+import {
+  type Job,
+  useCvTemplates,
+  useFacts,
+  useJobs,
+  usePlace,
+  usePolicy,
+  useSources,
+  useTemplates,
+  useTracker,
+  useUsage,
+} from '@/api/api';
 import { AddJobSheet } from '../AddJob';
 import { lampOf } from '../accents';
 import { useShell } from '../context';
+import { stepUpLanded } from '../stepUp';
 import posterUrl from './art/boat-night-poster.webp';
 import { Chart } from './Chart';
 import { Cues } from './Cues';
 import { usePlaceCrossfade } from './crossfade';
+import { HarbourSheet } from './HarbourSheets';
 import { Logbook } from './Logbook';
 import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
 import {
   bottleOf,
   cuesFrom,
+  type HarbourBuildingId,
+  harbourLit,
   headFor,
   holdCount,
   horizonOf,
@@ -32,7 +47,9 @@ import {
   readLight,
   seaBottles,
   shallowJobs,
+  shoreCounts,
   themeColorFor,
+  tideOf,
   waitingPlaces,
 } from './scene';
 import { useShared } from './shared';
@@ -48,7 +65,10 @@ import {
   DEFAULT_ORBIT,
   deconflictPills,
   HARBOUR,
+  HARBOUR_ANCHOR,
+  HARBOUR_BUILDINGS,
   isCatchSweetSpot,
+  isInHarbourZone,
   OPEN_WATER_ANCHOR,
   OPEN_WATER_THRESHOLD_X,
   placeBottles,
@@ -161,6 +181,12 @@ export default function Stage() {
   const jobs = useJobs();
   const tracker = useTracker();
   const place = usePlace();
+  const sources = useSources();
+  const policy = usePolicy();
+  const cvTemplates = useCvTemplates();
+  const templates = useTemplates();
+  const usage = useUsage();
+  const facts = useFacts();
   const all = jobs.data?.jobs ?? [];
   const entries = tracker.data?.entries ?? [];
   const line = useMemo(() => lineJobs(all), [all]);
@@ -170,11 +196,58 @@ export default function Stage() {
     () => entries.filter((e) => e.stage !== 'shortlisted' && e.stage !== 'closed').length,
     [entries],
   );
+  const counts = useMemo(() => shoreCounts(entries), [entries]);
+  const repliedCount = counts[1] ?? 0;
   const bottle = useMemo(() => bottleOf(entries), [entries]);
+  const bottleId = bottle?.applicationId ?? null;
+  const [bottleSeenId, setBottleSeenId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('career-os-world-bottle');
+    } catch {
+      return null;
+    }
+  });
+  const replyUnread = bottleId !== null && bottleSeenId !== bottleId;
   const [now] = useState(() => new Date());
+  const tide = useMemo(() => tideOf(all, jobs.data?.total ?? all.length, now), [all, jobs.data?.total, now]);
   const sea = useMemo(() => seaBottles(entries, now), [entries, now]);
   const edge = useMemo(() => horizonOf(entries, now), [entries, now]);
   const swell = sea.due >= 3 ? 1 : 0;
+
+  const litBuildings = useMemo(
+    () =>
+      harbourLit({
+        sources: sources.data,
+        facts: facts.data,
+        templates: templates.data,
+        cvTemplates: cvTemplates.data,
+        usage: usage.data,
+        accentLabel: shell.accent,
+        policy: policy.data,
+        unread: tide.mist,
+        replyUnread,
+      }),
+    [
+      sources.data,
+      facts.data,
+      templates.data,
+      cvTemplates.data,
+      usage.data,
+      shell.accent,
+      policy.data,
+      tide.mist,
+      replyUnread,
+    ],
+  );
+  const harbourLitFlags = useMemo(
+    () => ({
+      lighthouse: litBuildings.lighthouse !== null,
+      boathouse: litBuildings.boathouse !== null,
+      office: litBuildings.office !== null,
+      urgent: (usage.data?.credentials.lines.length ?? 0) > 0,
+    }),
+    [litBuildings, usage.data?.credentials.lines.length],
+  );
 
   // Solar light progression (usePlace -> clock -> optional Chart light pin).
   const lightChoice = readLight();
@@ -197,32 +270,38 @@ export default function Stage() {
   const waiting = useMemo(
     () =>
       waitingPlaces({
-        reply: bottle !== null,
+        reply: replyUnread,
         due: sea.due,
         fresh: line.floats.length,
         edge: edge.total,
         under: shallow.total,
       }),
-    [bottle, sea.due, line.floats.length, edge.total, shallow.total],
+    [replyUnread, sea.due, line.floats.length, edge.total, shallow.total],
   );
   const [below, setBelow] = useState(false);
   const [openWater, setOpenWater] = useState(false);
-  const herePlace: Place = below ? 'shallows' : openWater ? 'sea' : 'surface';
+  const [harbourZone, setHarbourZone] = useState(() => stepUpLanded() !== null);
+  const harbourZoneRef = useRef(harbourZone);
+  harbourZoneRef.current = harbourZone;
+  const [activeBuilding, setActiveBuilding] = useState<HarbourBuildingId | null>(() =>
+    stepUpLanded() ? 'lighthouse' : null,
+  );
+  const herePlace: Place = below ? 'shallows' : harbourZone ? 'port' : openWater ? 'sea' : 'surface';
   const cues = useMemo(() => cuesFrom(herePlace, waiting), [herePlace, waiting]);
   const head = headFor(herePlace, {
     lineTotal: line.total,
     hold,
     nearTotal: shallow.total,
-    sent: sea.total,
-    replied: 0,
-    bottle: null,
-    bottleRead: false,
+    sent: harbourZone ? counts[0] : sea.total,
+    replied: repliedCount,
+    bottle,
+    bottleRead: !replyUnread,
     drifting: sea.total,
     nudges: sea.due,
     edge: edge.total,
     edgeDays: edge.edge?.days ?? 0,
-    tideWeek: 0,
-    tideUsual: 0,
+    tideWeek: tide.weeks[tide.weeks.length - 1],
+    tideUsual: tide.usual,
     deepTotal: 0,
     deepReading: false,
     passed: 0,
@@ -246,10 +325,12 @@ export default function Stage() {
   const boatPosRef = useRef<BoatState>(createBoatState());
   const pendingCastRef = useRef<BayBuoy | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
+  const pendingBuildingRef = useRef<HarbourBuildingId | null>(null);
   const cabinBtnRef = useRef<HTMLButtonElement>(null);
   const harbourBtnRef = useRef<HTMLButtonElement>(null);
   const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const buildingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
   const sealedRef = useRef(false);
@@ -269,7 +350,14 @@ export default function Stage() {
 
   // Deterministic initial screen projection before WebGL/WebGPU renders (keeps jsdom/poster layout exact).
   const fallbackSpots = useMemo(() => {
-    const sampleBoat = shown === 'poster' && openWater ? OPEN_WATER_ANCHOR : boatPosRef.current;
+    const sampleBoat =
+      shown === 'poster'
+        ? harbourZone
+          ? HARBOUR_ANCHOR
+          : openWater
+            ? OPEN_WATER_ANCHOR
+            : boatPosRef.current
+        : boatPosRef.current;
     const cam = computeCameraPose(
       sampleBoat.x,
       sampleBoat.z,
@@ -282,13 +370,21 @@ export default function Stage() {
     const harbourP = projectWorldPoint(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2, cam, size.w, size.h);
     const rawBuoyList = buoys.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.35, b.z, cam, size.w, size.h);
-      const visible = p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+      const visible =
+        !harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `buoy:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const rawBottleList = bayBottles.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.28, b.z, cam, size.w, size.h);
-      const visible = p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+      const visible =
+        !harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
+    });
+    const rawBuildingList = HARBOUR_BUILDINGS.map((b) => {
+      const p = projectWorldPoint(b.x, b.y, b.z, cam, size.w, size.h);
+      const visible =
+        harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+      return { id: `bld:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const cabinAnchor = {
       id: 'cabin',
@@ -300,10 +396,11 @@ export default function Stage() {
       x: Math.max(54, Math.min(size.w - 54, harbourP.x)),
       y: Math.max(106, Math.min(size.h - 60, harbourP.y)),
     };
-    const visiblePills = [...rawBuoyList, ...rawBottleList]
+    const anchors = harbourZone ? [cabinAnchor] : [cabinAnchor, harbourAnchor];
+    const visiblePills = [...rawBuoyList, ...rawBottleList, ...rawBuildingList]
       .filter((p) => p.visible)
       .map(({ id, x, y }) => ({ id, x, y }));
-    const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, [cabinAnchor, harbourAnchor]);
+    const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, anchors);
     const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
       cabin: { x: cabinAnchor.x, y: cabinAnchor.y },
@@ -320,8 +417,14 @@ export default function Stage() {
           return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
         }),
       ),
+      buildings: Object.fromEntries(
+        rawBuildingList.map((b) => {
+          const placed = resolvedMap.get(b.id);
+          return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
+        }),
+      ),
     };
-  }, [buoys, bayBottles, size.w, size.h, below, openWater, shown, swell]);
+  }, [buoys, bayBottles, size.w, size.h, below, openWater, harbourZone, shown, swell]);
 
   const applyHudSpots = useCallback(
     (spots: HudScreenSpots) => {
@@ -342,10 +445,11 @@ export default function Stage() {
         harEl.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'harbour', x: hx, y: hy });
       }
+      const inHarbour = harbourZoneRef.current;
       const rawPills: ScreenPill[] = [];
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
-        if (p.visible) {
+        if (!inHarbour && p.visible) {
           rawPills.push({ id: `buoy:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
@@ -353,17 +457,27 @@ export default function Stage() {
       }
       for (const [id, p] of Object.entries(spots.bottles)) {
         const btn = bottleBtnRefs.current[id];
-        if (p.visible) {
+        if (!inHarbour && p.visible) {
           rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
+        } else if (btn) {
+          btn.hidden = true;
+        }
+      }
+      for (const [id, p] of Object.entries(spots.buildings)) {
+        const btn = buildingBtnRefs.current[id];
+        if (inHarbour && p.visible) {
+          rawPills.push({ id: `bld:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
         }
       }
       const placed = deconflictPills(rawPills, w, h, 144, 54, anchors);
       for (const p of placed) {
-        const isBottle = p.id.startsWith('bottle:');
-        const rawId = isBottle ? p.id.slice(7) : p.id.slice(5);
-        const btn = isBottle ? bottleBtnRefs.current[rawId] : buoyBtnRefs.current[rawId];
+        const btn = p.id.startsWith('bottle:')
+          ? bottleBtnRefs.current[p.id.slice(7)]
+          : p.id.startsWith('bld:')
+            ? buildingBtnRefs.current[p.id.slice(4)]
+            : buoyBtnRefs.current[p.id.slice(5)];
         if (btn) {
           btn.hidden = false;
           btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
@@ -445,8 +559,11 @@ export default function Stage() {
     sceneRef.current?.setSolarOverride(dayOverride, swellOverride);
   }, [dayOverride, swellOverride]);
   useEffect(() => {
-    sceneRef.current?.setMilestones(hold, sentCount);
-  }, [hold, sentCount]);
+    sceneRef.current?.setMilestones(hold, sentCount, repliedCount);
+  }, [hold, sentCount, repliedCount]);
+  useEffect(() => {
+    sceneRef.current?.setHarbourState(harbourLitFlags);
+  }, [harbourLitFlags]);
   useEffect(() => {
     sceneRef.current?.setBuoys(buoys);
   }, [buoys]);
@@ -463,10 +580,22 @@ export default function Stage() {
     swell,
     hold,
     sentCount,
+    repliedCount,
+    harbourLit: harbourLitFlags,
     buoys,
     bottles: bayBottles,
   });
-  initRef.current = { lamp: lamp.glow, dayMix, swell, hold, sentCount, buoys, bottles: bayBottles };
+  initRef.current = {
+    lamp: lamp.glow,
+    dayMix,
+    swell,
+    hold,
+    sentCount,
+    repliedCount,
+    harbourLit: harbourLitFlags,
+    buoys,
+    bottles: bayBottles,
+  };
 
   const startCatchRingFor = useCallback((b: BayBuoy) => {
     setFates((f) => ({ ...f, [b.id]: 'deck' }));
@@ -497,6 +626,8 @@ export default function Stage() {
           swell: snap.swell,
           holdCount: snap.hold,
           sentCount: snap.sentCount,
+          repliedCount: snap.repliedCount,
+          harbourLit: snap.harbourLit,
           buoys: snap.buoys,
           bottles: snap.bottles,
           onShown: () => setShown('live'),
@@ -506,7 +637,9 @@ export default function Stage() {
           onBoatUpdate: (bState) => {
             boatPosRef.current = bState;
             const inSea = bState.x >= OPEN_WATER_THRESHOLD_X;
+            const inHarbour = isInHarbourZone(bState.x, bState.z);
             setOpenWater((prev) => (prev === inSea ? prev : inSea));
+            setHarbourZone((prev) => (prev === inHarbour ? prev : inHarbour));
             const pending = pendingCastRef.current;
             if (pending && Math.hypot(bState.x - pending.x, bState.z - pending.z) <= CAST_RANGE) {
               pendingCastRef.current = null;
@@ -521,6 +654,12 @@ export default function Stage() {
               pendingBottleRef.current = null;
               scene.setAutoTarget(null);
               setLogbook({ open: true, at: pendingBottle.drift.app.jobId });
+            }
+            const pendingBld = pendingBuildingRef.current;
+            if (pendingBld && isInHarbourZone(bState.x, bState.z)) {
+              pendingBuildingRef.current = null;
+              scene.setAutoTarget(null);
+              setActiveBuilding(pendingBld);
             }
           },
           onLost: () => {
@@ -684,6 +823,7 @@ export default function Stage() {
     if (yRel >= rect.height * 0.66) {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
+      pendingBuildingRef.current = null;
       gestureRef.current = { kind: 'joy', id: e.pointerId, ox: e.clientX, oy: e.clientY };
       setJoyVisual({ x: e.clientX - rect.left, y: yRel, dx: 0, dy: 0 });
     } else {
@@ -728,11 +868,30 @@ export default function Stage() {
     xfade(() => setBelow((b) => !b));
   };
 
+  const goHarbour = useCallback(() => {
+    pendingCastRef.current = null;
+    pendingBottleRef.current = null;
+    pendingBuildingRef.current = null;
+    xfade(() => {
+      setBelow(false);
+      setOpenWater(false);
+      setHarbourZone(true);
+    });
+    if (sceneRef.current) {
+      sceneRef.current.setAutoTarget({ x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z });
+      sceneRef.current.triggerPulse(true);
+    } else {
+      boatPosRef.current = { ...boatPosRef.current, x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z };
+    }
+  }, [xfade]);
+
   const goOpenWater = useCallback(() => {
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
+    pendingBuildingRef.current = null;
     xfade(() => {
       setBelow(false);
+      setHarbourZone(false);
       setOpenWater(true);
     });
     if (sceneRef.current) {
@@ -747,8 +906,10 @@ export default function Stage() {
     (target: { x: number; z: number }, seaZone: boolean) => {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
+      pendingBuildingRef.current = null;
       xfade(() => {
         setBelow(false);
+        setHarbourZone(false);
         setOpenWater(seaZone);
       });
       if (sceneRef.current) {
@@ -760,8 +921,30 @@ export default function Stage() {
     [xfade],
   );
 
+  const onBuildingClick = useCallback(
+    (id: HarbourBuildingId) => {
+      pendingCastRef.current = null;
+      pendingBottleRef.current = null;
+      if (still || isInHarbourZone(boatPosRef.current.x, boatPosRef.current.z) || !sceneRef.current) {
+        sceneRef.current?.setAutoTarget({ x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z });
+        setHarbourZone(true);
+        setActiveBuilding(id);
+      } else {
+        pendingBuildingRef.current = id;
+        sceneRef.current.setAutoTarget({ x: HARBOUR_ANCHOR.x, z: HARBOUR_ANCHOR.z });
+        sceneRef.current.triggerPulse(true);
+      }
+    },
+    [still],
+  );
+
   const uptime = useUptime(stats);
   const seaCueNote = waiting.sea ?? waiting.horizon ?? null;
+  const buildingSub: Record<HarbourBuildingId, string> = {
+    lighthouse: litBuildings.lighthouse ?? 'Boards & AI',
+    boathouse: litBuildings.boathouse ?? 'Facts & templates',
+    office: litBuildings.office ?? 'Replies & stakes',
+  };
 
   // Sync light.ts palette tokens directly on main.wl for guaranteed contrast across every solar hour.
   const mainStyle = {
@@ -788,6 +971,7 @@ export default function Stage() {
       data-time={activeTime}
       data-below={below ? 'true' : 'false'}
       data-sea={openWater ? 'true' : 'false'}
+      data-harbour={harbourZone ? 'true' : 'false'}
       data-lamp={shell.accent}
       style={mainStyle}
     >
@@ -797,25 +981,42 @@ export default function Stage() {
           <li>
             <button
               type="button"
-              aria-current={!below && !openWater ? 'location' : undefined}
+              aria-current={!below && harbourZone ? 'location' : undefined}
+              onClick={goHarbour}
+            >
+              Harbour{!below && harbourZone ? ', you are here' : ''}
+              {waiting.shore ? `, ${waiting.shore}` : ''}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              aria-current={!below && !harbourZone && !openWater ? 'location' : undefined}
               onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
             >
-              Boat{!below && !openWater ? ', you are here' : ''}
+              Boat{!below && !harbourZone && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={!below && openWater ? 'location' : undefined}
+              aria-current={!below && !harbourZone && openWater ? 'location' : undefined}
               onClick={goOpenWater}
             >
-              Open water{!below && openWater ? ', you are here' : ''}
+              Open water{!below && !harbourZone && openWater ? ', you are here' : ''}
               {seaCueNote ? `, ${seaCueNote}` : ''}
             </button>
           </li>
           {cues
-            .filter((c) => c.to !== 'sea' && c.to !== 'horizon')
+            .filter(
+              (c) =>
+                c.to !== 'sea' &&
+                c.to !== 'horizon' &&
+                c.to !== 'shore' &&
+                c.to !== 'port' &&
+                c.to !== 'surface',
+            )
             .map((c) => {
               const isBelowCue = c.to === 'shallows' || c.to === 'deep' || c.to === 'seabed';
               return (
@@ -861,7 +1062,9 @@ export default function Stage() {
 
         <div className="wl-hud">
           <header className="w-head" aria-live="polite">
-            <p className="w-place">{below ? 'Below' : openWater ? 'Open water' : 'Boat'}</p>
+            <p className="w-place">
+              {below ? 'Below' : harbourZone ? 'Harbour' : openWater ? 'Open water' : 'Boat'}
+            </p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
@@ -908,8 +1111,8 @@ export default function Stage() {
 
           <Cues cues={cues} />
 
-          {/* Projected diegetic Harbour dock landmark */}
-          {!below && (
+          {/* Projected diegetic Harbour dock landmark (shown outside Harbour cove to sail dockside). */}
+          {!below && !harbourZone && (
             <button
               ref={harbourBtnRef}
               type="button"
@@ -917,14 +1120,46 @@ export default function Stage() {
               style={{
                 transform: `translate3d(${fallbackSpots.harbour.x.toFixed(1)}px, ${fallbackSpots.harbour.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
               }}
-              onClick={() => {
-                sceneRef.current?.setAutoTarget({ x: HARBOUR.dockX, z: HARBOUR.dockZ });
-                setChart(true);
-              }}
+              onClick={goHarbour}
             >
               Harbour
             </button>
           )}
+
+          {/* Projected interactive 3D Harbour buildings (Lighthouse, Boathouse, Harbour office). */}
+          {!below &&
+            harbourZone &&
+            HARBOUR_BUILDINGS.map((bld) => {
+              const fb = fallbackSpots.buildings[bld.id] ?? {
+                x: size.w / 2,
+                y: size.h * 0.45,
+                visible: true,
+              };
+              const isLit = litBuildings[bld.id] !== null;
+              return (
+                <button
+                  key={bld.id}
+                  ref={(el) => {
+                    buildingBtnRefs.current[bld.id] = el;
+                  }}
+                  type="button"
+                  className="wl-bld-tag"
+                  data-building={bld.id}
+                  data-lit={isLit ? 'true' : undefined}
+                  hidden={!fb.visible}
+                  style={{
+                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                  }}
+                  onClick={() => onBuildingClick(bld.id)}
+                >
+                  <span className="wl-bottle-dot" aria-hidden="true" />
+                  <span className="w-tag-body">
+                    <span className="w-tag-co">{bld.name}</span>
+                    <span className="w-tag-role">{buildingSub[bld.id]}</span>
+                  </span>
+                </button>
+              );
+            })}
 
           {/* Projected diegetic Boat Cabin target -> Logbook */}
           {!below && (
@@ -1106,7 +1341,7 @@ export default function Stage() {
           if (to === 'shallows' || to === 'deep' || to === 'seabed') {
             xfade(() => setBelow(true));
           } else if (to === 'shore' || to === 'port') {
-            goSurfaceSpot({ x: HARBOUR.dockX, z: HARBOUR.dockZ }, false);
+            goHarbour();
           } else if (to === 'sea' || to === 'horizon') {
             goOpenWater();
           } else {
@@ -1116,6 +1351,35 @@ export default function Stage() {
         onAdd={() => {
           setChart(false);
           setAdding(true);
+        }}
+      />
+
+      <HarbourSheet
+        building={activeBuilding}
+        onClose={() => setActiveBuilding(null)}
+        onAdd={() => {
+          setActiveBuilding(null);
+          setAdding(true);
+        }}
+        onOpenJob={(jobId) => {
+          setActiveBuilding(null);
+          setLogbook({ open: true, at: jobId });
+        }}
+        unread={tide.mist}
+        entries={entries}
+        jobs={all}
+        jobsTotal={jobs.data?.total ?? all.length}
+        now={now}
+        bottle={bottle}
+        bottleRead={!replyUnread}
+        onBottleSeen={() => {
+          if (!bottleId) return;
+          setBottleSeenId(bottleId);
+          try {
+            localStorage.setItem('career-os-world-bottle', bottleId);
+          } catch {
+            // Private mode: keep read state in memory for this visit.
+          }
         }}
       />
 

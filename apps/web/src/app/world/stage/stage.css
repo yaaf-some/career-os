@@ -794,3 +794,108 @@
   border-radius: 8px 14px 9px 12px;
   background: color-mix(in oklch, var(--w-paper) 75%, var(--w-lamp) 8%);
 }
+
+/* W5 Harbour buildings & paper station modal styles (#450). */
+.app .wl-bld-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  min-height: 44px;
+  max-width: 178px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 34%, transparent);
+  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
+  color: var(--w-text);
+  box-shadow: 0 6px 18px rgba(4, 13, 20, 0.34);
+  cursor: pointer;
+  z-index: 2;
+  touch-action: manipulation;
+}
+.app .wl-bld-tag[hidden] { display: none; }
+.app .wl-bld-tag .wl-bottle-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--w-ink) 40%, transparent);
+}
+.app .wl-bld-tag[data-lit="true"] {
+  border-color: var(--w-lamp);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--w-lamp) 32%, transparent), 0 8px 20px rgba(4, 13, 20, 0.38);
+}
+.app .wl-bld-tag[data-lit="true"] .wl-bottle-dot {
+  background: var(--w-lamp);
+  box-shadow: 0 0 8px var(--w-lamp);
+  animation: wl-bottle-pulse 1.9s ease-in-out infinite;
+}
+.app .wl[data-motion="still"] .wl-bld-tag .wl-bottle-dot { animation: none; }
+.app .wl .w-station {
+  max-height: 82vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: pan-y;
+}
+.app .wl .w-station-head { touch-action: none; margin: -6px -6px 8px; padding: 6px; cursor: grab; }
+.app .wl .w-station-kicker { margin: 0; font: 600 14px/1.2 var(--w-hand); color: var(--w-textsoft); }
+.app .wl .w-station .w-page-title { margin: 2px 0 10px; }
+.app .wl .w-harbour-body { display: grid; gap: 14px; }
+.app .wl .w-log-jobs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.app .wl .w-log-job {
+  width: 100%;
+  min-height: 48px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 28%, transparent);
+  background: color-mix(in oklch, var(--w-paper) 92%, transparent);
+  color: var(--w-text);
+  font: 600 15px/1.25 var(--w-serif);
+  cursor: pointer;
+}
+.app .wl .w-log-job-org { font: 500 13.5px/1.3 var(--w-hand); color: var(--w-textsoft); }
+.app .wl .w-shore-stakes {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.app .wl .w-shore-stake {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 8px;
+  border: 1.5px dashed color-mix(in oklch, var(--w-ink) 26%, transparent);
+}
+.app .wl .w-shore-stake[data-reached="true"] {
+  border-style: solid;
+  border-color: var(--w-lamp);
+  background: color-mix(in oklch, var(--w-lamp) 12%, var(--w-paper));
+}
+.app .wl .w-shore-stake-name { font: 600 12px/1.2 var(--w-hand); color: var(--w-textsoft); }
+.app .wl .w-shore-stake-num { font: 700 18px/1.1 var(--w-serif); color: var(--w-text); }
+.app .wl .w-tide-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklch, var(--w-ink) 22%, transparent);
+  background: color-mix(in oklch, var(--w-paper) 88%, var(--w-sky) 8%);
+}
+.app .wl .w-tide-kicker { display: block; font: 700 11px/1.3 var(--font-body); letter-spacing: 0.04em; color: var(--w-textsoft); }
+.app .wl .w-tide-card svg { display: block; width: 100%; height: auto; margin-top: 6px; }
+.app .wl .w-tide-bar { fill: var(--w-textsoft); opacity: 0.45; }
+.app .wl .w-tide-bar.now { fill: var(--w-lamp); opacity: 1; }
+.app .wl .w-tide-usual { stroke: var(--w-text); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.65; }
+.app .wl .w-tide-label { font: 11px var(--font-body); fill: var(--w-textsoft); }
+.app .wl .w-tide-label.now { font-weight: 700; fill: var(--w-text); }

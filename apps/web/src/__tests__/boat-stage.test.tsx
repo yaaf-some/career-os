@@ -277,3 +277,105 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
     }
   });
 });
+
+describe('Harbour buildings, daily key priority, and modal sheets (#450 W5)', () => {
+  it('sails to Harbour via Chart, surfaces Lighthouse/Boathouse/Office with key check first, templates/facts, and replies + stakes', async () => {
+    const { render, screen, within, fireEvent } = await import('@testing-library/react');
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const { Context } = await import('../app/context');
+    const { default: Stage } = await import('../app/world/Stage');
+    const { api } = await import('../api/api');
+    const demo = await import('../api/demo');
+    const { vi } = await import('vitest');
+
+    localStorage.removeItem('career-os-world-bottle');
+
+    const spies = [
+      vi.spyOn(api, 'jobs').mockResolvedValue(demo.DEMO_JOBS),
+      vi.spyOn(api, 'tracker').mockResolvedValue({
+        entries: [
+          ...demo.DEMO_TRACKER.entries,
+          {
+            ...demo.DEMO_TRACKER.entries[0],
+            applicationId: 'app-reply',
+            jobId: 'd-reply',
+            company: 'Reply Co',
+            title: 'Staff Engineer',
+            stage: 'recruiter',
+          },
+        ],
+      }),
+      vi.spyOn(api, 'sources').mockResolvedValue(demo.DEMO_SOURCES),
+      vi.spyOn(api, 'policy').mockResolvedValue(demo.DEMO_POLICY),
+      vi.spyOn(api, 'facts').mockResolvedValue(demo.DEMO_FACTS),
+      vi.spyOn(api, 'cvTemplates').mockResolvedValue({ templates: [] }),
+      vi.spyOn(api, 'templates').mockResolvedValue({ templates: [] }),
+      vi.spyOn(api, 'usage').mockResolvedValue({
+        ...demo.DEMO_USAGE,
+        credentials: {
+          checkedAt: '2026-12-16T06:00:00Z',
+          lines: ['Deploy token expires in 6 days'],
+        },
+      }),
+    ];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    try {
+      render(
+        <QueryClientProvider client={qc}>
+          <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
+            <Stage />
+          </Context.Provider>
+        </QueryClientProvider>,
+      );
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
+      const chart = await screen.findByRole('dialog', { name: 'Your chart' });
+      fireEvent.click(within(chart).getByRole('button', { name: /^Harbour$/i }));
+
+      expect(await screen.findByText('Harbour', { selector: '.w-place' })).toBeTruthy();
+
+      const lhBtn = await screen.findByRole('button', { name: /Lighthouse/i });
+      expect(lhBtn.getAttribute('data-lit')).toBe('true');
+      expect(lhBtn.textContent).toContain('1 key needs you');
+
+      fireEvent.click(lhBtn);
+      const lhDialog = await screen.findByRole('dialog', { name: 'Lighthouse' });
+      expect(await within(lhDialog).findByText('Keys need attention')).toBeTruthy();
+      expect(within(lhDialog).getAllByText('Deploy token expires in 6 days').length).toBeGreaterThanOrEqual(
+        1,
+      );
+      expect(within(lhDialog).getByRole('button', { name: 'Scan now' })).toBeTruthy();
+      expect(within(lhDialog).getByRole('button', { name: 'Run extraction' })).toBeTruthy();
+      expect(within(lhDialog).getByText('Weekly postings')).toBeTruthy();
+
+      fireEvent.click(within(lhDialog).getByRole('button', { name: 'Back to Harbour' }));
+
+      const bhBtn = await screen.findByRole('button', { name: /Boathouse/i });
+      expect(bhBtn.getAttribute('data-lit')).toBe('true');
+      fireEvent.click(bhBtn);
+      const bhDialog = await screen.findByRole('dialog', { name: 'Boathouse' });
+      expect(within(bhDialog).getByRole('button', { name: /Your facts/i })).toBeTruthy();
+      expect(within(bhDialog).getByRole('button', { name: /CV template/i })).toBeTruthy();
+      expect(within(bhDialog).getByRole('button', { name: /Cover note template/i })).toBeTruthy();
+      fireEvent.click(within(bhDialog).getByRole('button', { name: 'Back to Harbour' }));
+
+      const officeBtn = await screen.findByRole('button', { name: /Harbour office/i });
+      expect(officeBtn.getAttribute('data-lit')).toBe('true');
+      expect(officeBtn.textContent).toContain('A reply is waiting');
+      fireEvent.click(officeBtn);
+      const officeDialog = await screen.findByRole('dialog', { name: 'Harbour office' });
+      expect(within(officeDialog).getByText('Replies')).toBeTruthy();
+      expect(within(officeDialog).getByText(/Reply Co/)).toBeTruthy();
+      expect(within(officeDialog).getByText('Milestones')).toBeTruthy();
+      expect(within(officeDialog).getByText('Offer')).toBeTruthy();
+      fireEvent.click(within(officeDialog).getByRole('button', { name: 'Back to Harbour' }));
+      expect(
+        (await screen.findByRole('button', { name: /Harbour office/i })).getAttribute('data-lit'),
+      ).toBeNull();
+    } finally {
+      for (const s of spies) s.mockRestore();
+      localStorage.removeItem('career-os-world-bottle');
+    }
+  });
+});
