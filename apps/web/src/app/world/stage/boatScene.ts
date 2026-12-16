@@ -4,7 +4,7 @@
  * and single-pass MRT half-res selective HDR bloom + `PCFShadowMap`.
  */
 
-import { mrt, uniform } from 'three/tsl';
+import { clamp, float, max, mix, mrt, uniform, vec3 } from 'three/tsl';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -106,6 +106,7 @@ export type SceneOptions = {
   lamp?: readonly [number, number, number];
   dayMix?: number;
   swell?: number;
+  starry?: boolean;
   sentCount?: number;
   repliedCount?: number;
   holdCount?: number;
@@ -127,7 +128,7 @@ export type BoatScene = {
   backend: Backend;
   resize: (width: number, height: number) => void;
   setLamp: (rgb: readonly [number, number, number]) => void;
-  setSolar: (dayMix: number, swell: number) => void;
+  setSolar: (dayMix: number, swell: number, starry?: boolean) => void;
   setSolarOverride: (dayMix: number | null, swell: number | null) => void;
   setMilestones: (holdCount: number, sentCount: number, repliedCount?: number) => void;
   setHarbourState: (lit: HarbourLitState) => void;
@@ -263,6 +264,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const initLamp = opts.lamp ?? [0.95, 0.65, 0.24];
   let baseDayMix = clamp01(opts.dayMix ?? 0);
   let baseSwell = clamp01(opts.swell ?? 0);
+  let baseStarry = opts.starry ?? false;
   let overrideDayMix: number | null = null;
   let overrideSwell: number | null = null;
 
@@ -326,6 +328,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uStarAlpha,
     uLampColor,
     uDay,
+    uBelow,
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
@@ -387,9 +390,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   cabinMesh.receiveShadow = true;
   boatGroup.add(cabinMesh);
 
+  const dayLampFade = clamp(
+    float(1).sub(clamp(uDay.sub(0.38).div(0.42), float(0), float(1))),
+    float(0),
+    float(1),
+  );
   const cabinWindowMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
-  const cabinWinGlow = uLampColor.mul(uLampPower);
-  cabinWindowMat.colorNode = cabinWinGlow;
+  const cabinWinGlow = uLampColor.mul(uLampPower).mul(dayLampFade);
+  cabinWindowMat.colorNode = mix(vec3(0.14, 0.23, 0.27), cabinWinGlow, dayLampFade);
   cabinWindowMat.mrtNode = mrt({ emissive: cabinWinGlow });
   const cabinWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.14)), cabinWindowMat);
   cabinWin.position.set(-0.18, 0.44, 0.22);
@@ -410,8 +418,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   lanternPivot.position.set(-0.5, 1.1, 0);
   boatGroup.add(lanternPivot);
   const lanternBulbMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
-  const bulbGlow = uLampColor.mul(uLampPower).mul(1.35);
-  lanternBulbMat.colorNode = bulbGlow;
+  const bulbGlow = uLampColor.mul(uLampPower).mul(1.35).mul(dayLampFade);
+  lanternBulbMat.colorNode = mix(vec3(0.22, 0.28, 0.3), bulbGlow, dayLampFade);
   lanternBulbMat.mrtNode = mrt({ emissive: bulbGlow });
   const lanternBulb = new Mesh(trackGeo(new OctahedronGeometry(0.08, 0)), lanternBulbMat);
   lanternBulb.position.y = -0.14;
@@ -455,8 +463,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const uLeviathanGlow = uniform(new Color(0x000000));
   const leviathanSegCount = 10;
   const leviathanSegs: Mesh[] = [];
-  const leviathanMat = trackMat(new MeshStandardNodeMaterial({ color: 0x072129, roughness: 0.75 }));
+  const leviathanMat = trackMat(
+    new MeshStandardNodeMaterial({ color: 0x072129, roughness: 0.75, transparent: true }),
+  );
   leviathanMat.emissiveNode = uLeviathanGlow;
+  leviathanMat.opacityNode = mix(float(0.42), float(0.95), max(uBelow, float(1).sub(uDay)));
   const segGeo = trackGeo(new OctahedronGeometry(1, 1));
   for (let i = 0; i < leviathanSegCount; i++) {
     const m = new Mesh(segGeo, leviathanMat);
@@ -651,37 +662,55 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     if (opts.still) draw(0, 0);
   };
 
-  const applySolarColors = (d: number, sw: number, bMix: number, seaMix: number) => {
-    const nightTop = [0.08, 0.14, 0.24];
+  const applySolarColors = (d: number, sw: number, bMix: number, seaMix: number, st: boolean): number => {
+    const nightTop = [0.06, 0.12, 0.22];
     const dayTop = [0.68, 0.81, 0.83];
-    const nightHor = [0.14, 0.26, 0.34];
+    const nightHor = [0.12, 0.23, 0.31];
     const dayHor = [0.88, 0.93, 0.91];
+    const duskTop = [0.34, 0.36, 0.48];
+    const duskHor = [0.81, 0.56, 0.45];
     const abyssHor = [0.02, 0.11, 0.15];
     const seabedHor = [0.015, 0.085, 0.12];
+
+    const twilight = Math.sin(clamp01(d) * Math.PI) ** 1.45;
+    const baseTopR = lerp(nightTop[0], dayTop[0], d) * (1 - twilight * 0.52) + duskTop[0] * (twilight * 0.52);
+    const baseTopG = lerp(nightTop[1], dayTop[1], d) * (1 - twilight * 0.52) + duskTop[1] * (twilight * 0.52);
+    const baseTopB = lerp(nightTop[2], dayTop[2], d) * (1 - twilight * 0.52) + duskTop[2] * (twilight * 0.52);
+
+    const baseHorR = lerp(nightHor[0], dayHor[0], d) * (1 - twilight * 0.58) + duskHor[0] * (twilight * 0.58);
+    const baseHorG = lerp(nightHor[1], dayHor[1], d) * (1 - twilight * 0.58) + duskHor[1] * (twilight * 0.58);
+    const baseHorB = lerp(nightHor[2], dayHor[2], d) * (1 - twilight * 0.58) + duskHor[2] * (twilight * 0.58);
 
     const depthHorR = lerp(abyssHor[0], seabedHor[0], seaMix);
     const depthHorG = lerp(abyssHor[1], seabedHor[1], seaMix);
     const depthHorB = lerp(abyssHor[2], seabedHor[2], seaMix);
 
-    const topR = lerp(nightTop[0], dayTop[0], d) * (1 - bMix) + depthHorR * bMix;
-    const topG = lerp(nightTop[1], dayTop[1], d) * (1 - bMix) + depthHorG * bMix;
-    const topB = lerp(nightTop[2], dayTop[2], d) * (1 - bMix) + depthHorB * bMix;
+    const topR = baseTopR * (1 - bMix) + depthHorR * bMix;
+    const topG = baseTopG * (1 - bMix) + depthHorG * bMix;
+    const topB = baseTopB * (1 - bMix) + depthHorB * bMix;
     uSkyTop.value.setRGB(topR, topG, topB);
 
-    const horR = lerp(nightHor[0], dayHor[0], d) * (1 - bMix) + depthHorR * bMix;
-    const horG = lerp(nightHor[1], dayHor[1], d) * (1 - bMix) + depthHorG * bMix;
-    const horB = lerp(nightHor[2], dayHor[2], d) * (1 - bMix) + depthHorB * bMix;
+    const horR = baseHorR * (1 - bMix) + depthHorR * bMix;
+    const horG = baseHorG * (1 - bMix) + depthHorG * bMix;
+    const horB = baseHorB * (1 - bMix) + depthHorB * bMix;
     uSkyHor.value.setRGB(horR, horG, horB);
     skyRig.bgColor.setRGB(horR, horG, horB);
     fog.color.setRGB(horR, horG, horB);
-    fog.density = lerp(lerp(lerp(0.017, 0.011, d) + sw * 0.012, 0.068, bMix), 0.082, seaMix);
+
+    // Clear starry post-send nights thin coastal mist; overdue swell thickens horizon fog
+    const clearStarryNight = st && sw < 0.25 && d < 0.55;
+    const baseFog = clearStarryNight ? 0.0085 : lerp(0.017, 0.011, d) + sw * 0.022;
+    fog.density = lerp(lerp(baseFog, 0.068, bMix), 0.082, seaMix);
 
     uWaterShallow.value.setRGB(lerp(0.09, 0.28, d), lerp(0.32, 0.56, d), lerp(0.36, 0.55, d));
     uWaterDeep.value.setRGB(lerp(0.02, 0.08, d), lerp(0.11, 0.26, d), lerp(0.15, 0.3, d));
-    uStarAlpha.value = clamp01((1 - d * 1.4) * (1 - bMix * 1.3));
-    skyRig.moonMesh.visible = d < 0.7 && bMix < 0.5;
-    sunLight.intensity = lerp(0.68, 1.35, d);
+    const starBoost = clearStarryNight ? 1.0 : 0.78;
+    uStarAlpha.value = clamp01((1 - d * 1.35) * (1 - bMix * 1.3) * starBoost);
+
+    sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
+    sunLight.intensity = lerp(0.68, 1.38, d);
     hemi.intensity = lerp(0.62, 1.15, d);
+    return twilight * (1 - bMix);
   };
 
   const projVec = new Vector3();
@@ -722,7 +751,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uDay.value = dayMix;
     uBelow.value = opticalBelow;
     uSeaMix.value = seaMix;
-    applySolarColors(dayMix, swell, opticalBelow, seaMix);
+    const twilightMix = applySolarColors(dayMix, swell, opticalBelow, seaMix, baseStarry);
+    skyRig.update(s, opts.still ? 0 : dt, dayMix, twilightMix, swell, opticalBelow);
     renderPipe.setDread(swell, opticalBelow);
 
     if (flareLeft > 0) {
@@ -766,7 +796,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     lanternPivot.rotation.z = Math.sin(s * 2.4) * 0.08 + boat.bank * 0.4;
     lanternLight.position.set(boat.x, boatY + 0.9, boat.z);
     lanternLight.color.copy(uLampColor.value);
-    lanternLight.intensity = (2.4 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * (1 - dayMix * 0.82);
+    lanternLight.intensity = (2.4 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * (1 - dayMix * 0.88);
 
     // Lighthouse sweep rotation & independent Harbour building window glow (#450 W5)
     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
@@ -794,7 +824,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       mesh.position.set(seg.x, seg.y, seg.z);
       mesh.rotation.y = seg.yaw;
       mesh.scale.set(seg.radius * 1.55, seg.radius * 0.72, seg.radius);
-      mesh.visible = !opts.still || belowMix > 0.2 || dayMix < 0.6;
+      mesh.visible = true;
     }
 
     // Bobbing buoys + circling underwater fish shoals
@@ -1016,9 +1046,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
       if (opts.still) draw(0, 0);
     },
-    setSolar: (d, sw) => {
+    setSolar: (d, sw, st = false) => {
       baseDayMix = clamp01(d);
       baseSwell = clamp01(sw);
+      baseStarry = st;
       if (opts.still) {
         dayMix = overrideDayMix ?? baseDayMix;
         swell = overrideSwell ?? baseSwell;
