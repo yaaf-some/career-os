@@ -4,7 +4,7 @@
  * and single-pass MRT half-res selective HDR bloom + `PCFShadowMap`.
  */
 
-import { clamp, float, max, mix, mrt, uniform, vec3 } from 'three/tsl';
+import { clamp, float, mix, mrt, uniform, vec3 } from 'three/tsl';
 import {
   BufferAttribute,
   BufferGeometry,
@@ -37,10 +37,6 @@ import {
 import {
   type BayBottle,
   type BayBuoy,
-  type BayReefStone,
-  type BaySeabedItem,
-  type BayWeight,
-  BELOW_ANCHOR,
   type BoatState,
   boatWaterHeight,
   computeCameraPose,
@@ -54,7 +50,6 @@ import {
   type LookdevConfig,
   type LookdevPresetId,
   leviathanPose,
-  SEABED_ANCHOR,
   type WorldTuning,
   waveHeight,
 } from './bay';
@@ -80,7 +75,6 @@ import { buildDryHullMask } from './shaders/dryHullMask';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
-import { createUnderwaterRig } from './shaders/underwater';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
 
 export type { Backend, SceneTelemetry };
@@ -95,14 +89,9 @@ export type HarbourLitState = {
 export type HudScreenSpots = {
   cabin: { x: number; y: number; visible: boolean };
   harbour: { x: number; y: number; visible: boolean };
-  below: { x: number; y: number; visible: boolean };
-  seabedAnchor: { x: number; y: number; visible: boolean };
   openWater: { x: number; y: number; visible: boolean };
   buoys: Record<string, { x: number; y: number; visible: boolean }>;
   bottles: Record<string, { x: number; y: number; visible: boolean }>;
-  stones: Record<string, { x: number; y: number; visible: boolean }>;
-  weights: Record<string, { x: number; y: number; visible: boolean }>;
-  seabed: Record<string, { x: number; y: number; visible: boolean }>;
   buildings: Record<HarbourBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
 };
 
@@ -121,9 +110,6 @@ export type SceneOptions = {
   harbourLit?: HarbourLitState;
   buoys?: readonly BayBuoy[];
   bottles?: readonly BayBottle[];
-  nearStones?: readonly BayReefStone[];
-  weights?: readonly BayWeight[];
-  seabedItems?: readonly BaySeabedItem[];
   onShown: () => void;
   onLost: () => void;
   onFps?: (fps: number) => void;
@@ -144,13 +130,9 @@ export type BoatScene = {
   setHarbourState: (lit: HarbourLitState) => void;
   setBuoys: (buoys: readonly BayBuoy[]) => void;
   setBottles: (bottles: readonly BayBottle[]) => void;
-  setNearStones: (stones: readonly BayReefStone[]) => void;
-  setWeights: (weights: readonly BayWeight[]) => void;
-  setSeabedItems: (items: readonly BaySeabedItem[]) => void;
   setJoystick: (joy: JoystickInput) => void;
   setAutoTarget: (target: { x: number; z: number } | null) => void;
   setOrbit: (yawDelta: number, pitchDelta: number) => void;
-  setBelow: (below: boolean | 'surface' | 'below' | 'seabed') => void;
   setCastLine: (buoyId: string | null) => void;
   triggerPulse: (force?: boolean) => void;
   flare: () => void;
@@ -295,14 +277,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     office: false,
     urgent: false,
   };
-  let belowTarget = lookdev ? lookdev.preset.belowMix : 0;
-  let belowMix = belowTarget;
 
   const uTime = uniform(0);
   const uSwell = uniform(swell);
   const uDay = uniform(dayMix);
-  const uBelow = uniform(0);
-  const uSeaMix = uniform(0);
   const uLampColor = uniform(new Color(initLamp[0], initLamp[1], initLamp[2]));
   const uLampPower = uniform(1);
   const uBoatPos = uniform(new Vector2(0.3, 1.5));
@@ -344,7 +322,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uStarAlpha,
     uLampColor,
     uDay,
-    uBelow,
   );
   geos.push(...skyRig.geos);
   mats.push(...skyRig.mats);
@@ -357,7 +334,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uTime,
     uSwell,
     uDay,
-    uBelow,
     uBoatPos,
     uLampColor,
     uLampPower,
@@ -467,14 +443,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const rodMesh = new Mesh(trackGeo(new TubeGeometry(rodCurve, 8, 0.012, 5, false)), darkWoodMat);
   boatGroup.add(rodMesh);
 
-  // --- 5. Underwater Reef Stones, Skill Weights, Seabed Resting Plaques, Kelp & Articulated Leviathan ---
-  const underwaterRig = createUnderwaterRig(scene, uLampColor, uDay, uBelow, uSeaMix);
-  geos.push(...underwaterRig.geos);
-  mats.push(...underwaterRig.mats);
-  underwaterRig.applyStones(opts.nearStones ?? []);
-  underwaterRig.applyWeights(opts.weights ?? []);
-  underwaterRig.applySeabedItems(opts.seabedItems ?? []);
-
+  // --- 5. Articulated Deep Abyssal Leviathan Patrol ---
   // Articulated 10-segment deep abyssal Leviathan (`leviathanPose`) with sonar silhouette shimmer
   const uLeviathanGlow = uniform(new Color(0x000000));
   const leviathanSegCount = 10;
@@ -483,7 +452,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     new MeshStandardNodeMaterial({ color: 0x072129, roughness: 0.75, transparent: true }),
   );
   leviathanMat.emissiveNode = uLeviathanGlow;
-  leviathanMat.opacityNode = mix(float(0.42), float(0.95), max(uBelow, float(1).sub(uDay)));
+  leviathanMat.opacityNode = mix(float(0.42), float(0.95), float(1).sub(uDay));
   const segGeo = trackGeo(new OctahedronGeometry(1, 1));
   for (let i = 0; i < leviathanSegCount; i++) {
     const m = new Mesh(segGeo, leviathanMat);
@@ -696,56 +665,42 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     if (frozen) draw(frozenTime, 0);
   };
 
-  const applySolarColors = (d: number, sw: number, bMix: number, seaMix: number, st: boolean): number => {
+  const applySolarColors = (d: number, sw: number, st: boolean): number => {
     const nightTop = [0.06, 0.12, 0.22];
     const dayTop = [0.68, 0.81, 0.83];
     const nightHor = [0.12, 0.23, 0.31];
     const dayHor = [0.88, 0.93, 0.91];
     const duskTop = [0.34, 0.36, 0.48];
     const duskHor = [0.81, 0.56, 0.45];
-    const abyssHor = [0.02, 0.11, 0.15];
-    const seabedHor = [0.015, 0.085, 0.12];
 
     const twilight = Math.sin(clamp01(d) * Math.PI) ** 1.45;
-    const baseTopR = lerp(nightTop[0], dayTop[0], d) * (1 - twilight * 0.52) + duskTop[0] * (twilight * 0.52);
-    const baseTopG = lerp(nightTop[1], dayTop[1], d) * (1 - twilight * 0.52) + duskTop[1] * (twilight * 0.52);
-    const baseTopB = lerp(nightTop[2], dayTop[2], d) * (1 - twilight * 0.52) + duskTop[2] * (twilight * 0.52);
+    const topR = lerp(nightTop[0], dayTop[0], d) * (1 - twilight * 0.52) + duskTop[0] * (twilight * 0.52);
+    const topG = lerp(nightTop[1], dayTop[1], d) * (1 - twilight * 0.52) + duskTop[1] * (twilight * 0.52);
+    const topB = lerp(nightTop[2], dayTop[2], d) * (1 - twilight * 0.52) + duskTop[2] * (twilight * 0.52);
 
-    const baseHorR = lerp(nightHor[0], dayHor[0], d) * (1 - twilight * 0.58) + duskHor[0] * (twilight * 0.58);
-    const baseHorG = lerp(nightHor[1], dayHor[1], d) * (1 - twilight * 0.58) + duskHor[1] * (twilight * 0.58);
-    const baseHorB = lerp(nightHor[2], dayHor[2], d) * (1 - twilight * 0.58) + duskHor[2] * (twilight * 0.58);
+    const horR = lerp(nightHor[0], dayHor[0], d) * (1 - twilight * 0.58) + duskHor[0] * (twilight * 0.58);
+    const horG = lerp(nightHor[1], dayHor[1], d) * (1 - twilight * 0.58) + duskHor[1] * (twilight * 0.58);
+    const horB = lerp(nightHor[2], dayHor[2], d) * (1 - twilight * 0.58) + duskHor[2] * (twilight * 0.58);
 
-    const depthHorR = lerp(abyssHor[0], seabedHor[0], seaMix);
-    const depthHorG = lerp(abyssHor[1], seabedHor[1], seaMix);
-    const depthHorB = lerp(abyssHor[2], seabedHor[2], seaMix);
-
-    const topR = baseTopR * (1 - bMix) + depthHorR * bMix;
-    const topG = baseTopG * (1 - bMix) + depthHorG * bMix;
-    const topB = baseTopB * (1 - bMix) + depthHorB * bMix;
     uSkyTop.value.setRGB(topR, topG, topB);
-
-    const horR = baseHorR * (1 - bMix) + depthHorR * bMix;
-    const horG = baseHorG * (1 - bMix) + depthHorG * bMix;
-    const horB = baseHorB * (1 - bMix) + depthHorB * bMix;
     uSkyHor.value.setRGB(horR, horG, horB);
     skyRig.bgColor.setRGB(horR, horG, horB);
     fog.color.setRGB(horR, horG, horB);
 
     // Clear starry post-send nights thin coastal mist; overdue swell thickens horizon fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
-    const baseFog =
+    fog.density =
       (clearStarryNight ? 0.0085 : lerp(0.017, 0.011, d) + sw * 0.022) * activeTuning.ocean.fogScale;
-    fog.density = lerp(lerp(baseFog, 0.068, bMix), 0.082, seaMix);
 
     uWaterShallow.value.setRGB(lerp(0.09, 0.28, d), lerp(0.32, 0.56, d), lerp(0.36, 0.55, d));
     uWaterDeep.value.setRGB(lerp(0.02, 0.08, d), lerp(0.11, 0.26, d), lerp(0.15, 0.3, d));
     const starBoost = clearStarryNight ? 1.0 : 0.78;
-    uStarAlpha.value = clamp01((1 - d * 1.35) * (1 - bMix * 1.3) * starBoost);
+    uStarAlpha.value = clamp01((1 - d * 1.35) * starBoost);
 
     sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
     sunLight.intensity = lerp(0.68, 1.38, d);
     hemi.intensity = lerp(0.62, 1.15, d);
-    return twilight * (1 - bMix);
+    return twilight;
   };
 
   const projVec = new Vector3();
@@ -764,10 +719,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const targetSwell = overrideSwell ?? baseSwell;
     dayMix += (targetDayMix - dayMix) * (dt > 0 ? Math.min(1, dt * 3) : 1);
     swell += (targetSwell - swell) * (dt > 0 ? Math.min(1, dt * 2.5) : 1);
-    belowMix += (belowTarget - belowMix) * (dt > 0 ? Math.min(1, dt * 3.2) : 1);
-
-    const opticalBelow = clamp01(belowMix);
-    const seaMix = clamp01(belowMix - 1);
 
     const curEnv = bayWorld.boatEntity.get(EnvironmentTrait);
     if (curEnv) {
@@ -775,7 +726,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         ...curEnv,
         dayMix,
         swell,
-        belowMix: opticalBelow,
         holdCount,
         sentCount,
       });
@@ -784,11 +734,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uTime.value = s;
     uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
     uDay.value = dayMix;
-    uBelow.value = opticalBelow;
-    uSeaMix.value = seaMix;
-    const twilightMix = applySolarColors(dayMix, swell, opticalBelow, seaMix, baseStarry);
-    skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell, opticalBelow);
-    renderPipe.setDread(swell, opticalBelow);
+    const twilightMix = applySolarColors(dayMix, swell, baseStarry);
+    skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
+    renderPipe.setDread(swell);
 
     if (flareLeft > 0) {
       flareLeft = Math.max(0, flareLeft - dt);
@@ -825,7 +773,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
     if (!frozen) {
       wakeSonar.update(renderer, boat, sonar, dt);
-      boids.update(renderer, boat.x, boat.z, sonar, s, dt, opticalBelow);
+      boids.update(renderer, boat.x, boat.z, sonar, s, dt);
     }
 
     lanternPivot.rotation.z = Math.sin(s * 2.4) * 0.08 + boat.bank * 0.4;
@@ -843,9 +791,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       sentCount,
       repliedCount,
     });
-
-    // Underwater kelp, light shafts, reef stones, skill weights & seabed plaques (#451 W6)
-    underwaterRig.update(s, opticalBelow, seaMix);
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
@@ -916,14 +861,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     // Camera rig + Sky dome tracking
-    const pose = computeCameraPose(
-      boat.x,
-      boat.z,
-      orbitYaw,
-      orbitPitch,
-      belowMix,
-      width / Math.max(1, height),
-    );
+    const pose = computeCameraPose(boat.x, boat.z, orbitYaw, orbitPitch, width / Math.max(1, height));
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
@@ -983,32 +921,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.08 && Math.abs(projVec.y) <= 1.08;
         buildingsOut[bld.id] = { x: bx, y: byPx, visible: onScreen };
       }
-      const stonesOut: Record<string, { x: number; y: number; visible: boolean }> = {};
-      for (const slot of underwaterRig.stonePool) {
-        if (!slot.data) continue;
-        stonesOut[slot.data.id] = projectSpot(slot.data.x, slot.data.y + 0.2, slot.data.z);
-      }
-      const weightsOut: Record<string, { x: number; y: number; visible: boolean }> = {};
-      for (const slot of underwaterRig.weightPool) {
-        if (!slot.data) continue;
-        weightsOut[slot.data.id] = projectSpot(slot.data.x, slot.data.y + 0.25, slot.data.z);
-      }
-      const seabedOut: Record<string, { x: number; y: number; visible: boolean }> = {};
-      for (const slot of underwaterRig.seabedPool) {
-        if (!slot.data) continue;
-        seabedOut[slot.data.id] = projectSpot(slot.data.x, slot.data.y + 0.14, slot.data.z);
-      }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         harbour: projectSpot(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2),
-        below: projectSpot(BELOW_ANCHOR.x, BELOW_ANCHOR.y, BELOW_ANCHOR.z),
-        seabedAnchor: projectSpot(SEABED_ANCHOR.x, SEABED_ANCHOR.y, SEABED_ANCHOR.z),
         openWater: projectSpot(6.8, 0.25, -2.2),
         buoys: buoysOut,
         bottles: bottlesOut,
-        stones: stonesOut,
-        weights: weightsOut,
-        seabed: seabedOut,
         buildings: buildingsOut,
       });
     }
@@ -1113,8 +1031,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       dayMix = preset.dayMix;
       swell = preset.swell;
       baseStarry = preset.starry;
-      belowTarget = preset.belowMix;
-      belowMix = preset.belowMix;
       orbitYaw = preset.orbitYaw;
       orbitPitch = preset.orbitPitch;
       const curBoat = bayWorld.boatEntity.get(BoatTrait);
@@ -1158,18 +1074,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       applyBottles(bottles);
       if (opts.still) draw(0, 0);
     },
-    setNearStones: (stones) => {
-      underwaterRig.applyStones(stones);
-      if (opts.still) draw(0, 0);
-    },
-    setWeights: (weights) => {
-      underwaterRig.applyWeights(weights);
-      if (opts.still) draw(0, 0);
-    },
-    setSeabedItems: (items) => {
-      underwaterRig.applySeabedItems(items);
-      if (opts.still) draw(0, 0);
-    },
     setJoystick: (next) => {
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (!cur) return;
@@ -1199,13 +1103,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
       if (opts.still) draw(0, 0);
-    },
-    setBelow: (b) => {
-      belowTarget = b === 'seabed' ? 2 : b === true || b === 'below' ? 1 : 0;
-      if (opts.still) {
-        belowMix = belowTarget;
-        draw(0, 0);
-      }
     },
     setCastLine: (id) => {
       castBuoyId = id;

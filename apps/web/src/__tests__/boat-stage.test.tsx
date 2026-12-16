@@ -105,7 +105,7 @@ describe('W3 Boat on /', () => {
     const nav = screen.getByRole('navigation', { name: 'Places' });
     expect(nav.textContent).toContain('Boat, you are here');
     expect(nav.textContent).toContain('Open water');
-    expect(nav.textContent).toContain('Below');
+    expect(nav.textContent).toContain('Harbour');
 
     // Tap float -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
     fireEvent.click(floatBtn);
@@ -376,79 +376,6 @@ describe('Harbour buildings, daily key priority, and modal sheets (#450 W5)', ()
     } finally {
       for (const s of spies) s.mockRestore();
       localStorage.removeItem('career-os-world-bottle');
-    }
-  });
-});
-
-describe('Below and Seabed navigation, reef stones, skill weights & SunkLog (#451 W6)', () => {
-  it('lazily loads deep fits only underwater, opens Reef Stone -> WetNote, inline weight lift -> WetNote, and Seabed -> SunkLog', async () => {
-    const { render, screen, within, fireEvent } = await import('@testing-library/react');
-    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-    const { Context } = await import('../app/context');
-    const { default: Stage } = await import('../app/world/Stage');
-    const { api } = await import('../api/api');
-    const demo = await import('../api/demo');
-    const { vi } = await import('vitest');
-
-    const fitSpy = vi.spyOn(api, 'fit').mockImplementation((id) => Promise.resolve(demo.demoFit(id)));
-    const triageSpy = vi.spyOn(api, 'triage').mockResolvedValue({ status: 'pending_triage' });
-    const spies = [
-      vi.spyOn(api, 'jobs').mockResolvedValue(demo.DEMO_JOBS),
-      vi.spyOn(api, 'tracker').mockResolvedValue(demo.DEMO_TRACKER),
-      vi.spyOn(api, 'job').mockImplementation((id) => Promise.resolve(demo.demoJob(id))),
-      fitSpy,
-      vi.spyOn(api, 'prep').mockImplementation((id) => Promise.resolve(demo.demoPrep(id))),
-      triageSpy,
-    ];
-    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-    try {
-      const { container } = render(
-        <QueryClientProvider client={qc}>
-          <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
-            <Stage />
-          </Context.Provider>
-        </QueryClientProvider>,
-      );
-
-      expect(await screen.findByText('Boat', { selector: '.w-place' })).toBeTruthy();
-      expect(fitSpy).not.toHaveBeenCalledWith('d-11');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Look below' }));
-      expect(await screen.findByText('Below', { selector: '.w-place' })).toBeTruthy();
-      expect(container.querySelector('main.wl')?.getAttribute('data-below')).toBe('true');
-      expect(container.querySelector('main.wl')?.getAttribute('data-seabed')).toBe('false');
-
-      const stoneBtn = await screen.findByRole('button', {
-        name: /Systems Administrator.*Terraform holds it under/i,
-      });
-      expect(stoneBtn).toBeTruthy();
-
-      const weightBtn = await screen.findByRole('button', { name: /Terraform.*Holds 3 jobs under/i });
-      fireEvent.click(weightBtn);
-      expect(weightBtn.getAttribute('aria-expanded')).toBe('true');
-
-      const liftRegion = await screen.findByRole('region', { name: 'Jobs held by Terraform' });
-      const heldJob = within(liftRegion).getByRole('button', { name: /Network Engineer/i });
-      fireEvent.click(heldJob);
-
-      const note = await screen.findByRole('dialog', { name: /Network Engineer/i });
-      expect(note).toBeTruthy();
-      fireEvent.click(within(note).getByRole('button', { name: /Hang it back/i }));
-
-      fireEvent.click(screen.getByRole('button', { name: 'Dive to Seabed' }));
-      expect(await screen.findByText('Seabed', { selector: '.w-place' })).toBeTruthy();
-      expect(container.querySelector('main.wl')?.getAttribute('data-seabed')).toBe('true');
-
-      const sunkBtn = await screen.findByRole('button', { name: /Solutions Engineer/i });
-      fireEvent.click(sunkBtn);
-
-      const sunkDialog = await screen.findByRole('dialog', { name: /Solutions Engineer/i });
-      fireEvent.click(within(sunkDialog).getByRole('button', { name: 'Bring it back' }));
-      expect(triageSpy).toHaveBeenCalledWith('d-9', 'restore');
-      expect(await within(sunkDialog).findByRole('button', { name: 'Undo' })).toBeTruthy();
-    } finally {
-      for (const s of spies) s.mockRestore();
     }
   });
 });

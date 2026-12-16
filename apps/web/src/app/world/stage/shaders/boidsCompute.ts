@@ -62,7 +62,6 @@ export type BoidsSystem = {
     sonar: SonarState,
     elapsedSec: number,
     dt: number,
-    belowMix: number,
   ) => void;
   dispose: () => void;
 };
@@ -98,7 +97,6 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
   const uSonarOrigin = uniform(new Vector2(0, 0));
   const uSonarRadius = uniform(-99);
   const uSonarIntensity = uniform(0);
-  const uBelow = uniform(0);
 
   // GPU Compute Kernel (WebGPU only; WebGL2 uses CPU update below)
   const computeBoids =
@@ -165,7 +163,7 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
   // Bioluminescent glow + dramatic sonar ping flare (bloomed via MRT emissive target)
   const dSonar = length(vec2(bPos.x, bPos.z).sub(uSonarOrigin));
   const sonarHit = smoothstep(float(1.45), float(0.1), abs(dSonar.sub(uSonarRadius))).mul(uSonarIntensity);
-  const baseBio = vec3(0.08, 0.36, 0.38).mul(float(0.28).add(uBelow.mul(0.65)));
+  const baseBio = vec3(0.08, 0.36, 0.38).mul(float(0.28));
   const flareColor = vec3(0.32, 0.96, 0.88).mul(sonarHit.mul(2.4));
   material.emissiveNode = baseBio.add(flareColor);
 
@@ -217,14 +215,13 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
     mesh,
     geometry,
     material,
-    update: (renderer, boatX, boatZ, sonar, elapsedSec, dt, belowMix) => {
+    update: (renderer, boatX, boatZ, sonar, elapsedSec, dt) => {
       uTime.value = elapsedSec;
       uDt.value = Math.min(0.05, Math.max(0.001, dt));
       uBoat.value.set(boatX, boatZ);
       uSonarOrigin.value.set(sonar.originX, sonar.originZ);
       uSonarRadius.value = sonar.active ? sonar.radius : -99;
       uSonarIntensity.value = sonar.active ? sonar.intensity : 0;
-      uBelow.value = belowMix;
 
       if (computeBoids) {
         renderer.compute(computeBoids);

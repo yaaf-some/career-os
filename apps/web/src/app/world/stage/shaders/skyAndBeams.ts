@@ -46,14 +46,7 @@ export type SkyRig = {
   cloudGroup: Group;
   beamMesh: Mesh;
   bgColor: Color;
-  update: (
-    s: number,
-    dt: number,
-    dayMix: number,
-    twilightMix: number,
-    swell: number,
-    belowMix: number,
-  ) => void;
+  update: (s: number, dt: number, dayMix: number, twilightMix: number, swell: number) => void;
   geos: BufferGeometry[];
   mats: { dispose: () => void }[];
 };
@@ -66,7 +59,6 @@ export function createSkyAndBeam(
   uStarAlpha: ReturnType<typeof uniform<'float'>>,
   uLampColor: ReturnType<typeof uniform<'color'>>,
   uDay: ReturnType<typeof uniform<'float'>>,
-  uBelow: ReturnType<typeof uniform<'float'>>,
 ): SkyRig {
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -135,7 +127,7 @@ export function createSkyAndBeam(
   const uCloudColor = uniform(new Color(0xd6e6e4));
   const cloudMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }));
   cloudMat.colorNode = uCloudColor;
-  cloudMat.opacityNode = clamp(float(1).sub(uBelow.mul(1.8)), float(0), float(0.68));
+  cloudMat.opacityNode = float(0.68);
   const cloudGeo = trackGeo(new SphereGeometry(1, 8, 6));
   const cloudGroup = new Group();
   for (let i = 0; i < 8; i++) {
@@ -183,12 +175,12 @@ export function createSkyAndBeam(
     cloudGroup,
     beamMesh,
     bgColor,
-    update: (_s, dt, d, tw, sw, bMix) => {
+    update: (_s, dt, d, tw, sw) => {
       if (dt > 0) {
         cloudPhase += dt * (0.014 + sw * 0.056);
       }
       cloudGroup.rotation.y = cloudPhase;
-      cloudGroup.visible = bMix < 0.75;
+      cloudGroup.visible = true;
 
       // Tint clouds: night slate -> warm dusk/dawn amber-rose -> crisp day ivory
       const cR = (0.19 + (0.94 - 0.19) * d) * (1 - tw * 0.55) + 0.96 * (tw * 0.55);
@@ -196,9 +188,9 @@ export function createSkyAndBeam(
       const cB = (0.36 + (0.95 - 0.36) * d) * (1 - tw * 0.55) + 0.54 * (tw * 0.55);
       uCloudColor.value.setRGB(cR, cG, cB);
 
-      sunMesh.visible = d > 0.14 && bMix < 0.5;
+      sunMesh.visible = d > 0.14;
       sunMesh.position.set(-14 + d * 28, 3.5 + Math.sin(d * Math.PI) * 14, -38);
-      moonMesh.visible = d < 0.72 && bMix < 0.5;
+      moonMesh.visible = d < 0.72;
     },
     geos,
     mats,

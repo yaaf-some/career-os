@@ -5,26 +5,11 @@ import type { Light, Place } from './scene';
 
 type Cell = { name: string; col: number; row: number; place?: Place };
 
-/** The old nine-place layout used by World.tsx. */
-const NINE_CELLS: Cell[] = [
-  { name: 'Sky', col: 2, row: 0, place: 'sky' },
-  { name: 'Port', col: 0, row: 1, place: 'port' },
-  { name: 'Shore', col: 1, row: 1, place: 'shore' },
-  { name: 'Surface', col: 2, row: 1, place: 'surface' },
-  { name: 'Out at sea', col: 3, row: 1, place: 'sea' },
-  { name: 'Horizon', col: 4, row: 1, place: 'horizon' },
-  { name: 'Shallows', col: 2, row: 2, place: 'shallows' },
-  { name: 'Deep', col: 2, row: 3, place: 'deep' },
-  { name: 'Seabed', col: 2, row: 4, place: 'seabed' },
-];
-
-/** The five places (including Below & Seabed under the Boat) in the WaterLine world. */
-const FOUR_CELLS: Cell[] = [
+/** The surface places in the WaterLine world. */
+const SURFACE_CELLS: Cell[] = [
   { name: 'Harbour', col: 1, row: 1, place: 'port' },
   { name: 'Boat', col: 2, row: 1, place: 'surface' },
   { name: 'Open water', col: 3, row: 1, place: 'sea' },
-  { name: 'Below', col: 2, row: 2, place: 'shallows' },
-  { name: 'Seabed', col: 2, row: 3, place: 'seabed' },
 ];
 
 const LIGHTS: { id: Light; label: string }[] = [
@@ -44,7 +29,6 @@ interface ChartProps {
   onAccent?: (id: AccentId) => void;
   light?: Light;
   onLight?: (l: Light) => void;
-  places?: 'four' | 'nine';
   onAdd: () => void;
 }
 
@@ -56,23 +40,13 @@ export function Chart(props: ChartProps) {
   return props.open ? <ChartDialog {...props} /> : null;
 }
 
-function ChartDialog({
-  onClose,
-  here,
-  onGo,
-  accent,
-  onAccent,
-  light,
-  onLight,
-  places = 'nine',
-  onAdd,
-}: ChartProps) {
+function ChartDialog({ onClose, here, onGo, accent, onAccent, light, onLight, onAdd }: ChartProps) {
   const shell = useShell();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const activeAccent = accent ?? shell.accent;
   const pickAccent = onAccent ?? shell.setAccent;
-  const cells = places === 'four' ? FOUR_CELLS : NINE_CELLS;
+  const cells = SURFACE_CELLS;
 
   useEffect(() => {
     const el = dialog.current;
@@ -104,7 +78,7 @@ function ChartDialog({
           Your chart
         </h2>
 
-        <div className={places === 'four' ? 'w-map four' : 'w-map'} role="group" aria-label="Places">
+        <div className="w-map four" role="group" aria-label="Places">
           {cells.map((c) => (
             <button
               key={c.name}
@@ -112,9 +86,7 @@ function ChartDialog({
               className="w-map-place"
               style={{ '--col': c.col + 1, '--row': c.row + 1 } as CSSProperties}
               disabled={!c.place}
-              aria-current={
-                c.place === here || (c.place === 'shallows' && here === 'deep') ? 'location' : undefined
-              }
+              aria-current={c.place === here ? 'location' : undefined}
               onClick={() => c.place && onGo(c.place)}
             >
               {c.name}

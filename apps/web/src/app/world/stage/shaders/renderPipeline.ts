@@ -40,7 +40,7 @@ import type { Backend } from '../engine/bridge';
 export type BayRenderPipeline = {
   pipeline: RenderPipeline | null;
   render: () => void;
-  setDread: (swell: number, belowMix: number) => void;
+  setDread: (swell: number) => void;
   dispose: () => void;
 };
 
@@ -95,8 +95,8 @@ export function createBayRenderPipeline(
       render: () => {
         pipeline.render();
       },
-      setDread: (swell, belowMix) => {
-        uDread.value = Math.max(0, Math.min(1, swell * 0.65 + belowMix * 0.7));
+      setDread: (swell) => {
+        uDread.value = Math.max(0, Math.min(1, swell * 0.65));
       },
       dispose: () => {
         pipeline.dispose();
@@ -109,8 +109,8 @@ export function createBayRenderPipeline(
       render: () => {
         renderer.render(scene, camera);
       },
-      setDread: (swell, belowMix) => {
-        uDread.value = Math.max(0, Math.min(1, swell * 0.65 + belowMix * 0.7));
+      setDread: (swell) => {
+        uDread.value = Math.max(0, Math.min(1, swell * 0.65));
       },
       dispose: () => {},
     };

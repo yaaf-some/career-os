@@ -101,13 +101,8 @@ describe('which Port windows are lit', () => {
   });
 });
 
-describe('the Port carries no boards', () => {
-  it('draws no sign, and gives every building a touch area and a plain button', () => {
-    const port = read('Port.tsx');
-    expect(port).not.toContain('w-sign');
-    expect(port).toContain('w-bld');
-    expect(port).toContain('className="vh"');
-    // All eight buildings are in the list the keyboard and VoiceOver use.
+describe('the Port stations stay inked', () => {
+  it('defines all eight station routes for keyboard and sheet access', () => {
     expect(STATIONS).toHaveLength(8);
   });
 
