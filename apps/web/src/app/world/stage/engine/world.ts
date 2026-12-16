@@ -1,10 +1,11 @@
 import { createWorld, type Entity, trait, type World } from 'koota';
 import type { BayBuoy } from '../bay';
 import { type BoatState, createBoatState, type JoystickInput, stepBoat } from './boatController';
+import { createSonarState, type SonarState, stepSonar, triggerSonar } from './sonar';
 
 /**
  * Koota ECS world (`ADR-049`) isolating 60 Hz 3D simulation state (`BoatTrait`, `InputTrait`,
- * `EnvironmentTrait`, `TelemetryTrait`, `BuoyEntityTrait`) from the React UI layer.
+ * `EnvironmentTrait`, `TelemetryTrait`, `SonarTrait`, `BuoyEntityTrait`) from the React UI layer.
  *
  * Pure TypeScript + `koota` — zero `three` imports.
  */
@@ -34,6 +35,8 @@ export const TelemetryTrait = trait(() => ({
   paused: false,
 }));
 
+export const SonarTrait = trait<() => SonarState>(() => createSonarState());
+
 export const BuoyEntityTrait = trait(() => ({
   id: '',
   x: 0,
@@ -50,7 +53,7 @@ export type BayWorld = {
 
 export function createBayWorld(): BayWorld {
   const world = createWorld();
-  const boatEntity = world.spawn(BoatTrait, InputTrait, EnvironmentTrait, TelemetryTrait);
+  const boatEntity = world.spawn(BoatTrait, InputTrait, EnvironmentTrait, TelemetryTrait, SonarTrait);
   return {
     world,
     boatEntity,
@@ -91,6 +94,14 @@ export function syncBuoyEntities(bay: BayWorld, buoys: readonly BayBuoy[]): void
   }
 }
 
+export function pulseBaySonar(bay: BayWorld, force = false): SonarState {
+  const boat = bay.boatEntity.get(BoatTrait) ?? createBoatState();
+  const cur = bay.boatEntity.get(SonarTrait) ?? createSonarState();
+  const next = triggerSonar(cur, boat.x, boat.z, force);
+  bay.boatEntity.set(SonarTrait, next);
+  return next;
+}
+
 export function stepBayWorld(bay: BayWorld, dt: number, elapsedSec: number): BoatState {
   const curBoat = bay.boatEntity.get(BoatTrait);
   const input = bay.boatEntity.get(InputTrait);
@@ -100,6 +111,11 @@ export function stepBayWorld(bay: BayWorld, dt: number, elapsedSec: number): Boa
   const nextBoat = stepBoat(curBoat, input.joy, input.autoTarget, input.camYaw, dt, elapsedSec, env.swell);
   bay.boatEntity.set(BoatTrait, nextBoat);
   bay.boatEntity.set(EnvironmentTrait, { ...env, timeSec: elapsedSec });
+
+  const curSonar = bay.boatEntity.get(SonarTrait);
+  if (curSonar) {
+    bay.boatEntity.set(SonarTrait, stepSonar(curSonar, dt));
+  }
   return nextBoat;
 }
 

@@ -1,4 +1,4 @@
-import { float, mix, type uniform } from 'three/tsl';
+import { float, mix, mrt, type uniform } from 'three/tsl';
 import {
   type BufferGeometry,
   ConeGeometry,
@@ -25,6 +25,7 @@ import { BAY_ISLANDS, HARBOUR } from '../engine/sdf';
  * - Harbour headland (beveled rocky masses, timber dock, Boathouse, tapered lighthouse, dock crates)
  * - 4 peripheral basalt sea stacks positioned 1:1 with `BAY_ISLANDS` (`sdf.ts`)
  * - Aggressive `InstancedMesh` batching for rocks, pines, and pilings (< 50 total scene draw calls)
+ * - `PCFShadowMap` shadow casters/receivers + selective MRT emissive windows & lantern room
  */
 
 function buildLighthouseGeometry(): BufferGeometry {
@@ -99,7 +100,6 @@ export function createArchipelago(
     ry: number;
   }[] = [];
 
-  // Harbour headland base cluster aligned with BAY_ISLANDS[0..1]
   rockTransforms.push(
     { x: HARBOUR.x, y: 0.28, z: HARBOUR.z, sx: 2.85, sy: 1.65, sz: 2.85, ry: 0.2 },
     { x: -7.9, y: 0.08, z: -4.5, sx: 1.85, sy: 1.25, sz: 1.85, ry: 0.8 },
@@ -107,7 +107,6 @@ export function createArchipelago(
     { x: HARBOUR.x + 0.5, y: -0.18, z: HARBOUR.z + 1.35, sx: 1.38, sy: 0.72, sz: 1.38, ry: 0.5 },
   );
 
-  // 4 outer basalt sea stacks matching BAY_ISLANDS (`stack-*`) 1:1
   for (const isl of BAY_ISLANDS) {
     if (isl.kind !== 'stack') continue;
     rockTransforms.push({
@@ -119,7 +118,6 @@ export function createArchipelago(
       sz: isl.radius,
       ry: (isl.x + isl.z) * 0.37,
     });
-    // Secondary shoulder column on each sea stack for Dredge-style stepped basalt silhouette
     rockTransforms.push({
       x: isl.x + Math.cos(isl.x) * isl.radius * 0.48,
       y: isl.height * 0.32 - 0.52,
@@ -146,6 +144,8 @@ export function createArchipelago(
     rockInstances.setMatrixAt(i, mat4);
   });
   rockInstances.instanceMatrix.needsUpdate = true;
+  rockInstances.castShadow = true;
+  rockInstances.receiveShadow = true;
   scene.add(rockInstances);
 
   // --- Instanced Pine Silhouettes across Harbour & outer stacks (1 draw call!) ---
@@ -168,6 +168,7 @@ export function createArchipelago(
     pineInstances.setMatrixAt(i, mat4);
   });
   pineInstances.instanceMatrix.needsUpdate = true;
+  pineInstances.castShadow = true;
   scene.add(pineInstances);
 
   // --- Harbour Group: Dock, Pilings, Boathouse, Milestone Crates & Lighthouse ---
@@ -179,9 +180,10 @@ export function createArchipelago(
   const dockDeck = new Mesh(trackGeo(buildDockGeometry()), dockMat);
   dockDeck.position.set(HARBOUR.dockX - HARBOUR.x - 0.25, 0.16, HARBOUR.dockZ - HARBOUR.z - 0.25);
   dockDeck.rotation.y = -0.68;
+  dockDeck.castShadow = true;
+  dockDeck.receiveShadow = true;
   harbourGroup.add(dockDeck);
 
-  // Instanced mooring pilings (1 draw call)
   const postGeo = trackGeo(new CylinderGeometry(0.06, 0.07, 0.65, 6));
   const postOffsets: [number, number][] = [
     [-0.35, -0.55],
@@ -197,22 +199,28 @@ export function createArchipelago(
     postInstances.setMatrixAt(i, mat4);
   });
   postInstances.instanceMatrix.needsUpdate = true;
+  postInstances.castShadow = true;
   harbourGroup.add(postInstances);
 
   // Boathouse cabin + warm glowing window
   const woodHouseMat = trackMat(new MeshStandardNodeMaterial({ color: 0x3b4d58, roughness: 0.85 }));
   const roofMat = trackMat(new MeshStandardNodeMaterial({ color: 0x22323c, roughness: 0.9 }));
   const winMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
-  winMat.colorNode = uLampColor.mul(mix(float(1.1), float(0.25), uDay));
+  const winGlow = uLampColor.mul(mix(float(1.28), float(0.28), uDay));
+  winMat.colorNode = winGlow;
+  winMat.mrtNode = mrt({ emissive: winGlow });
 
   const boathouse = new Mesh(trackGeo(new CylinderGeometry(0.48, 0.52, 0.56, 4)), woodHouseMat);
   boathouse.rotation.y = Math.PI / 4 + 0.35;
   boathouse.position.set(1.2, 0.52, 0.9);
+  boathouse.castShadow = true;
+  boathouse.receiveShadow = true;
   harbourGroup.add(boathouse);
 
   const bhRoof = new Mesh(trackGeo(new ConeGeometry(0.56, 0.36, 4)), roofMat);
   bhRoof.rotation.y = Math.PI / 4 + 0.35;
   bhRoof.position.set(1.2, 0.98, 0.9);
+  bhRoof.castShadow = true;
   harbourGroup.add(bhRoof);
 
   const bhWin = new Mesh(trackGeo(new PlaneGeometry(0.22, 0.16)), winMat);
@@ -224,6 +232,7 @@ export function createArchipelago(
   const dockMilestone = new Group();
   dockMilestone.position.set(HARBOUR.dockX - HARBOUR.x - 0.1, 0.28, HARBOUR.dockZ - HARBOUR.z + 0.1);
   const crateMesh = new Mesh(trackGeo(new CylinderGeometry(0.14, 0.16, 0.2, 4)), dockMat);
+  crateMesh.castShadow = true;
   const crateLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), winMat);
   crateLantern.position.set(0.2, 0.14, 0);
   dockMilestone.add(crateMesh, crateLantern);
@@ -234,6 +243,8 @@ export function createArchipelago(
   const towerMat = trackMat(new MeshStandardNodeMaterial({ color: 0xc8c0ae, roughness: 0.84 }));
   const lhShaft = new Mesh(trackGeo(buildLighthouseGeometry()), towerMat);
   lhShaft.position.set(-0.35, 0.92, -0.35);
+  lhShaft.castShadow = true;
+  lhShaft.receiveShadow = true;
   harbourGroup.add(lhShaft);
 
   const lhLantern = new Mesh(trackGeo(new CylinderGeometry(0.22, 0.22, 0.28, 10)), winMat);
@@ -242,6 +253,7 @@ export function createArchipelago(
 
   const lhCap = new Mesh(trackGeo(new ConeGeometry(0.28, 0.24, 10)), roofMat);
   lhCap.position.set(-0.35, 3.48, -0.35);
+  lhCap.castShadow = true;
   harbourGroup.add(lhCap);
 
   const lighthouseBeamPivot = new Group();

@@ -10,26 +10,37 @@ import {
   max,
   min,
   mix,
+  mrt,
   normalize,
   positionLocal,
   positionWorld,
   pow,
   sin,
   smoothstep,
+  texture,
   uniform,
   vec2,
   vec3,
 } from 'three/tsl';
-import { DoubleSide, Mesh, MeshBasicNodeMaterial, type Node, PlaneGeometry, Vector2 } from 'three/webgpu';
+import {
+  DoubleSide,
+  Mesh,
+  MeshBasicNodeMaterial,
+  type Node,
+  PlaneGeometry,
+  type Texture,
+  Vector2,
+} from 'three/webgpu';
 import { BAY_ISLANDS, SDF_SMOOTH_K } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
 
 /**
- * Stylized TSL Ocean (`ADR-049`):
+ * Stylized TSL Ocean (`ADR-049`, `W3d`):
  * - Quantized boat-following `128x128` grid snapped to vertex spacing (zero vertex swimming)
  * - 4-wave coastal directional swells sheltered by the analytical 2D Island SDF (`0.12..1.0`)
+ * - Samples the `128x128` 30 Hz wake & sonar field (`R` = V-wake/prop wash, `G` = sonar ring)
  * - Dual-scrolling micro-ripple normals + Schlick Fresnel sky reflections
- * - Beer-Lambert thalassophobia depth-murk + SDF shoreline foam + hull foam + lantern pool
+ * - Beer-Lambert thalassophobia depth-murk + SDF shoreline foam + lantern pool + selective sonar MRT
  */
 
 export const OCEAN_SIZE = 88;
@@ -69,6 +80,9 @@ export type OceanUniforms = {
   uSkyHor: ReturnType<typeof uniform<'color'>>;
   uWaterShallow: ReturnType<typeof uniform<'color'>>;
   uWaterDeep: ReturnType<typeof uniform<'color'>>;
+  wakeSonarTex: Texture;
+  uWakeOrigin: ReturnType<typeof uniform<'vec2'>>;
+  uWakeSize: ReturnType<typeof uniform<'float'>>;
 };
 
 export type OceanRig = {
@@ -116,10 +130,20 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const macroNormal = normalize(vec3(dhdx.negate(), float(1), dhdz.negate()));
   material.normalNode = macroNormal;
 
-  // Fragment ocean shading: dual-scrolling micro-ripples, Beer-Lambert depth murk, SDF foam, Fresnel & lantern pool.
+  // Fragment ocean shading: dual-scrolling micro-ripples, Beer-Lambert depth murk, SDF foam, Fresnel & wake/sonar.
   const fragXZ = positionWorld.xz;
   const fragSdf = tslIslandSdf(fragXZ);
   const dBoat = length(fragXZ.sub(u.uBoatPos));
+
+  // Sample 128x128 boat-centered wake & sonar grid (Channel R = wake, Channel G = sonar pulse)
+  const wakeUVRaw = fragXZ.sub(u.uWakeOrigin).div(u.uWakeSize).add(0.5);
+  const wakeEdge = smoothstep(float(0), float(0.06), wakeUVRaw.x)
+    .mul(smoothstep(float(1), float(0.94), wakeUVRaw.x))
+    .mul(smoothstep(float(0), float(0.06), wakeUVRaw.y))
+    .mul(smoothstep(float(1), float(0.94), wakeUVRaw.y));
+  const wakeSample = texture(u.wakeSonarTex, clamp(wakeUVRaw, 0, 1));
+  const wakeFoam = wakeSample.x.mul(wakeEdge);
+  const sonarWave = wakeSample.y.mul(wakeEdge);
 
   // Dual-scrolling analytical micro-ripple perturbation in fragment space
   const r1 = fragXZ.x.mul(3.1).add(fragXZ.y.mul(2.4)).add(u.uTime.mul(1.65));
@@ -128,22 +152,22 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const ripZ = sin(r1).mul(0.032).sub(sin(r2).mul(0.03));
   const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
 
-  // Beer-Lambert thalassophobia depth murk: shallow coastal reefs tint jade, deeper > 5m plunges abyssal
+  // Beer-Lambert thalassophobia depth murk
   const approxDepth = clamp(fragSdf.mul(1.45), float(0), float(10));
   const beerFactor = float(1).sub(exp(approxDepth.mul(-0.48)));
   const baseWater = mix(u.uWaterShallow, u.uWaterDeep, beerFactor);
 
-  // Crisp animated SDF shoreline foam rings + hull contact foam
+  // Crisp animated SDF shoreline foam + hull contact foam + compute V-wake foam
   const shoreBand = smoothstep(float(0.65), float(0.0), abs(fragSdf.sub(0.18))).mul(
     smoothstep(float(-0.02), float(0.06), positionWorld.y.add(0.03)),
   );
   const shoreLace = float(0.65).add(sin(fragSdf.mul(8.5).sub(u.uTime.mul(2.4))).mul(0.35));
   const shoreFoam = shoreBand.mul(shoreLace);
   const hullFoam = smoothstep(float(1.32), float(0.68), dBoat).mul(0.55);
-  const foamAmt = clamp(shoreFoam.mul(0.68).add(hullFoam), float(0), float(0.76));
+  const foamAmt = clamp(shoreFoam.mul(0.68).add(hullFoam).add(wakeFoam.mul(0.75)), float(0), float(0.84));
   const foamColor = vec3(0.84, 0.92, 0.9);
 
-  // Schlick Fresnel reflection against analytic sky gradient (zero cubemap rebuilds)
+  // Schlick Fresnel reflection against analytic sky gradient
   const viewDir = normalize(cameraPosition.sub(positionWorld));
   const ndotv = clamp(abs(dot(nW, viewDir)), float(0), float(1));
   const fresnel = float(0.04).add(float(0.54).mul(pow(float(1).sub(ndotv), float(4.2))));
@@ -163,6 +187,9 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(float(1).sub(u.uDay.mul(0.82)));
   const lWrap = clamp(dot(nW, normalize(lVec)).mul(0.65).add(0.35), float(0), float(1));
 
+  // Bioluminescent sonar glow painted over water & shoreline cliffs
+  const sonarColor = vec3(0.26, 0.92, 0.84).mul(sonarWave.mul(1.35));
+
   // Fine paper stipple modulation
   const grain = sin(fragXZ.x.mul(11.3))
     .mul(cos(fragXZ.y.mul(13.7)))
@@ -171,14 +198,19 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const waterLit = mix(baseWater, skyRefl, fresnel)
     .add(vec3(0.86, 0.93, 0.91).mul(spec))
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.75)))
+    .add(sonarColor)
     .add(vec3(grain, grain, grain));
 
   material.colorNode = mix(waterLit, foamColor, foamAmt);
   material.opacityNode = clamp(
-    mix(float(0.82), float(0.38), u.uBelow).add(foamAmt.mul(0.22)),
+    mix(float(0.82), float(0.38), u.uBelow).add(foamAmt.mul(0.22)).add(sonarWave.mul(0.15)),
     float(0.28),
-    float(0.95),
+    float(0.96),
   );
+  // Selective MRT emissive: ONLY the bioluminescent sonar ring on the water blooms, keeping dark water crisp
+  material.mrtNode = mrt({
+    emissive: sonarColor.mul(0.95),
+  });
 
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = 2;

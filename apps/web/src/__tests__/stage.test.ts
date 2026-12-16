@@ -31,11 +31,15 @@ import {
 } from '@/app/world/stage/bay';
 import { createTelemetryBridge } from '@/app/world/stage/engine/bridge';
 import { ThermalDrsController } from '@/app/world/stage/engine/drs';
+import { createSonarState, SONAR_MAX_RADIUS, stepSonar, triggerSonar } from '@/app/world/stage/engine/sonar';
+import { CpuWakeField } from '@/app/world/stage/engine/wakeField';
 import {
   BoatTrait,
   createBayWorld,
   disposeBayWorld,
   InputTrait,
+  pulseBaySonar,
+  SonarTrait,
   stepBayWorld,
   syncBuoyEntities,
 } from '@/app/world/stage/engine/world';
@@ -259,6 +263,47 @@ describe('Dredge catch timing ring and leviathan spline', () => {
   });
 });
 
+describe('sonar pulse & wake fallback field', () => {
+  it('expands sonar pulse radius and decays cleanly to inactive after SONAR_MAX_RADIUS', () => {
+    let s = createSonarState();
+    expect(s.active).toBe(false);
+
+    s = triggerSonar(s, 1.2, -0.4);
+    expect(s.active).toBe(true);
+    expect(s.intensity).toBe(1);
+
+    // Cooldown ignores unforced duplicate pulses
+    const blocked = triggerSonar(s, 9, 9, false);
+    expect(blocked.originX).toBe(1.2);
+
+    for (let i = 0; i < 60; i++) s = stepSonar(s, 0.05);
+    expect(s.active).toBe(false);
+    expect(s.intensity).toBe(0);
+    expect(SONAR_MAX_RADIUS).toBeGreaterThan(10);
+  });
+
+  it('stamps V-wake in R and sonar pulse in G in CpuWakeField and triggers pulseBaySonar via ECS', () => {
+    const bay = createBayWorld();
+    const s0 = pulseBaySonar(bay, true);
+    expect(s0.active).toBe(true);
+    expect(bay.boatEntity.get(SonarTrait)?.active).toBe(true);
+
+    const field = new CpuWakeField(0, 0);
+    const boat = { ...createBoatState(), x: 0, z: 0, speed: 3.6 };
+    field.step(boat, s0, 1 / 30);
+
+    let maxR = 0;
+    let maxG = 0;
+    for (let i = 0; i < field.data.length; i += 4) {
+      if (field.data[i] > maxR) maxR = field.data[i];
+      if (field.data[i + 1] > maxG) maxG = field.data[i + 1];
+    }
+    expect(maxR).toBeGreaterThan(50);
+    expect(maxG).toBeGreaterThan(50);
+    disposeBayWorld(bay);
+  });
+});
+
 describe('three.js r187 and koota isolation + API lockouts', () => {
   it('isolates three/webgpu, three/tsl, and koota imports strictly inside stage/', () => {
     const files = listTsFiles(SRC);
@@ -283,6 +328,7 @@ describe('three.js r187 and koota isolation + API lockouts', () => {
       ['renderAsync', /\brenderAsync\b/],
       ['computeAsync', /\bcomputeAsync\b/],
       ['PCFSoftShadowMap', /\bPCFSoftShadowMap\b/],
+      ['PostProcessing', /\bPostProcessing\b/],
       ['new Clock', /\bnew\s+Clock\b/],
     ];
     for (const p of files) {
