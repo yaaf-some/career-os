@@ -71,7 +71,6 @@ export type OceanUniforms = {
   uTime: ReturnType<typeof uniform<'float'>>;
   uSwell: ReturnType<typeof uniform<'float'>>;
   uDay: ReturnType<typeof uniform<'float'>>;
-  uBelow: ReturnType<typeof uniform<'float'>>;
   uBoatPos: ReturnType<typeof uniform<'vec2'>>;
   uOceanOrigin: ReturnType<typeof uniform<'vec2'>>;
   uLampColor: ReturnType<typeof uniform<'color'>>;
@@ -203,7 +202,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   material.colorNode = mix(waterLit, foamColor, foamAmt);
   material.opacityNode = clamp(
-    mix(float(0.82), float(0.38), u.uBelow).add(foamAmt.mul(0.22)).add(sonarWave.mul(0.15)),
+    float(0.82).add(foamAmt.mul(0.22)).add(sonarWave.mul(0.15)),
     float(0.28),
     float(0.96),
   );

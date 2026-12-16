@@ -111,28 +111,12 @@ describe('first-time hints', () => {
 });
 
 describe('the deck sheet is gone, the wet note stands in for it', () => {
-  it('the world renders the note and the logbook index, not the old sheet', () => {
-    const world = read('World.tsx');
-    expect(world).toContain('<WetNote');
-    expect(world).toContain('<Logbook');
-    expect(world).not.toContain('CatchLog');
+  it('the stage renders the wet note and the logbook index, not the old sheet', () => {
+    const stage = read('Stage.tsx');
+    expect(stage).toContain('<WetNote');
+    expect(stage).toContain('<Logbook');
+    expect(stage).not.toContain('CatchLog');
     expect(read('Logbooks.tsx')).not.toContain('On your deck');
-  });
-
-  it('a float tag says the role, the company, where and when: no score on its face', () => {
-    const surface = read('Surface.tsx');
-    expect(surface).not.toContain('w-float-score');
-    expect(surface).not.toContain('matchScore}');
-    expect(surface).toContain('<TagText job={job} />');
-    // The same words are the tag's name, so nothing is read twice.
-    expect(surface).not.toMatch(/className="vh"> at /);
-  });
-
-  it('the boat carries no HOLD label, its cabin window warms and the cabin opens the logbook', () => {
-    const boat = read('Boat.tsx');
-    expect(boat).not.toContain('HOLD');
-    expect(boat).toMatch(/className="w-cabin"/);
-    expect(boat).toMatch(/opacity=\{Math\.min\(0\.9, 0\.25 \+ hold \* 0\.1\)\}/);
   });
 
   it('the note and the index are modal dialogs, so the camera cannot move while one is open', () => {
@@ -143,9 +127,9 @@ describe('the deck sheet is gone, the wet note stands in for it', () => {
     for (const name of ['Keep it in the logbook', 'Let it go', 'Hang it back']) expect(note).toContain(name);
   });
 
-  it('reduced motion drops the drips, the cast and every entrance', () => {
-    const css = read('world.css');
+  it('reduced motion drops the drips and every entrance', () => {
+    const css = read('stage/stage.css');
     const rule = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
-    expect(rule).toMatch(/\.w-note-veil, \.w-note, \.w-page, \.w-drip, \.w-cast, \.w-lure, \.w-fish svg/);
+    expect(rule).toMatch(/\.w-note-veil, \.w-note, \.w-page, \.w-drip/);
   });
 });

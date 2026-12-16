@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { type Application, api, type Job, WRITE_KEYS } from '@/api/api';
 import { CoverNotePage } from '../CoverNoteSettings';
 import { CvSettingsPage } from '../CvSettings';
@@ -8,7 +8,7 @@ import { Sheet } from '../Sheet';
 import { Boards, Extraction, ScanNow, UsageToday } from '../YouControls';
 import { FactsPage } from '../YouFacts';
 import { InkedPage } from './InkedPage';
-import { type Drift, driftLabel, STATIONS, type Station, type Sunk, sunkName, sunkWhen } from './scene';
+import { type Drift, driftLabel, STATIONS, type Station } from './scene';
 
 const messageOf = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback;
@@ -28,112 +28,6 @@ export function StationLog({ id, onClose }: { id: Station['id'] | null; onClose:
       {id === 'scan' && <ScanNow />}
       {id === 'read' && <Extraction />}
     </InkedPage>
-  );
-}
-
-/**
- * A job on the Seabed. One you passed on can be brought back to wait on you again (with undo);
- * a sent one that closed only rests here.
- */
-export function SunkLog({
-  sunk,
-  onRead,
-  onClose,
-}: {
-  sunk: Sunk | null;
-  onRead: (job: Job) => void;
-  onClose: () => void;
-}) {
-  const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [back, setBack] = useState(false);
-  useEffect(() => {
-    void sunk;
-    setBack(false);
-    setError(null);
-  }, [sunk]);
-
-  async function run(write: () => Promise<unknown>, next: boolean, fail: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      await write();
-      setBack(next);
-      await Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
-    } catch (e) {
-      setError(messageOf(e, fail));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const name = sunk ? sunkName(sunk) : null;
-  const job = sunk?.job ?? null;
-  return (
-    <Sheet
-      open={sunk !== null}
-      onClose={onClose}
-      title={name?.title ?? ''}
-      kicker="Resting on the Seabed"
-      variant="logbook"
-    >
-      {sunk && name && (
-        <>
-          <p className="w-log-sub">
-            {name.company} · {sunkWhen(sunk)}
-          </p>
-          {sunk.kind === 'closed' ? (
-            <p className="w-log-sub">This one closed. Nothing is asked of you here.</p>
-          ) : back ? (
-            <p className="w-log-sub" role="status">
-              Brought back. It waits on you again with the other new jobs.
-            </p>
-          ) : (
-            <p className="w-log-sub">
-              You passed on this one. Bringing it back puts it with the jobs waiting on you.
-            </p>
-          )}
-          {error && (
-            <p className="err" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="sheet-acts">
-            {sunk.kind === 'passed' &&
-              (back ? (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={() => void run(() => api.triage(sunk.job.id, 'skip'), false, 'Could not undo.')}
-                >
-                  Undo
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn go act"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(() => api.triage(sunk.job.id, 'restore'), true, 'That did not save. Try again.')
-                  }
-                >
-                  Bring it back
-                </button>
-              ))}
-            {job && (
-              <button type="button" className="btn" onClick={() => onRead(job)}>
-                Read the posting
-              </button>
-            )}
-            <button type="button" className="btn" onClick={onClose}>
-              Leave it
-            </button>
-          </div>
-        </>
-      )}
-    </Sheet>
   );
 }
 

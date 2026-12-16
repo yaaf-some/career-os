@@ -65,7 +65,6 @@ export type LookdevPreset = {
   dayMix: number;
   swell: number;
   starry: boolean;
-  belowMix: number;
   defaultTimeSec: number;
 };
 
@@ -81,7 +80,6 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     dayMix: 0,
     swell: 0.15,
     starry: true,
-    belowMix: 0,
     defaultTimeSec: 12,
   },
   {
@@ -95,7 +93,6 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     dayMix: 1,
     swell: 0.1,
     starry: false,
-    belowMix: 0,
     defaultTimeSec: 12,
   },
   {
@@ -109,7 +106,6 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     dayMix: 0.34,
     swell: 0.28,
     starry: false,
-    belowMix: 0,
     defaultTimeSec: 18,
   },
   {
@@ -123,7 +119,6 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     dayMix: 0.08,
     swell: 0.1,
     starry: true,
-    belowMix: 0,
     defaultTimeSec: 12,
   },
   {
@@ -137,7 +132,6 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     dayMix: 0.22,
     swell: 1,
     starry: false,
-    belowMix: 0,
     defaultTimeSec: 24,
   },
 ] as const;

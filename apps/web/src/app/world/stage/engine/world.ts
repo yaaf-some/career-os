@@ -23,7 +23,6 @@ export const EnvironmentTrait = trait(() => ({
   timeSec: 0,
   dayMix: 0,
   swell: 0,
-  belowMix: 0,
   holdCount: 0,
   sentCount: 0,
 }));

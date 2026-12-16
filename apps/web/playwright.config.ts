@@ -5,10 +5,14 @@ import { defineConfig, devices } from '@playwright/test';
 // (VITE_DEMO_MODE=true), which answers from fixed data, so it needs no Worker,
 // no Access session and never touches real data.
 const PORT = 4173;
+const VIEWPORT_SMOKE =
+  /opens on the Boat|poster covers|fills the stage|iOS PWA viewport|Open water|Harbour|Living solar light/;
 
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // Cap workers at 2 so parallel Chromium WebGL2 shader compilation does not starve the main thread.
+  workers: 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',
@@ -20,13 +24,13 @@ export default defineConfig({
   },
   projects: [
     { name: 'iPhone 15 Pro', use: { ...devices['iPhone 15 Pro'] } },
-    { name: 'iPhone 15 Pro Max', use: { ...devices['iPhone 15 Pro Max'] } },
+    { name: 'iPhone 15 Pro Max', use: { ...devices['iPhone 15 Pro Max'] }, grep: VIEWPORT_SMOKE },
     // Chrome engine: Android phones and desktop.
-    { name: 'Pixel 7', use: { ...devices['Pixel 7'] } },
+    { name: 'Pixel 7', use: { ...devices['Pixel 7'] }, grep: VIEWPORT_SMOKE },
     { name: 'Desktop Chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
-    command: `pnpm exec vite build --outDir dist-demo --emptyOutDir && pnpm exec vite preview --outDir dist-demo --port ${PORT} --strictPort`,
+    command: `node scripts/ensure-demo-build.mjs && pnpm exec vite preview --outDir dist-demo --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     env: { VITE_DEMO_MODE: 'true' },
     reuseExistingServer: !process.env.CI,

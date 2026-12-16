@@ -1,5 +1,5 @@
 import type { Job } from '@/api/api';
-import { type Drift, HIGH_FIT, type Sunk, type Weight } from '../scene';
+import { type Drift, HIGH_FIT } from '../scene';
 import {
   BAY_RADIUS,
   BOAT_START,
@@ -38,8 +38,8 @@ import {
 
 /**
  * Continuous 3D Bay pure simulation re-exports (`sdf.ts`, `swells.ts`, `boatController.ts`,
- * `worldConfig.ts`), zoomed-out ~28° camera framing, buoy/bottle/underwater slot layouts, Dredge
- * timing-ring catch state, and articulated abyssal leviathan spline (`ADR-048`, `ADR-049`, `W4`, `W6`).
+ * `worldConfig.ts`), zoomed-out ~28° camera framing, buoy/bottle slot layouts, Dredge
+ * timing-ring catch state, and articulated abyssal leviathan spline (`ADR-048`, `ADR-049`, `ADR-050`, `W4`).
  *
  * Pure math — zero `three` imports so tests run without WebGL/WebGPU.
  */
@@ -80,8 +80,6 @@ export {
 
 export const HARBOUR_ANCHOR = { x: -3.5, z: -2.4 } as const;
 export const OPEN_WATER_ANCHOR = { x: 6.8, z: -2.2 } as const;
-export const BELOW_ANCHOR = { x: 0.4, z: 2.2, y: -1.3 } as const;
-export const SEABED_ANCHOR = { x: 0.4, z: 2.2, y: -2.85 } as const;
 
 export const CAST_RANGE = 3.0;
 export const RING_PERIOD_SEC = 1.55;
@@ -128,30 +126,6 @@ const BOTTLE_SLOTS: readonly { x: number; z: number }[] = [
 ];
 const EDGE_BOTTLE_SLOT = { x: 8.6, z: -2.6 } as const;
 
-/** Upper underwater reef stone shelves where near-miss jobs (`fit 50..64`) rest (`W6 #451`). */
-export const REEF_STONE_SLOTS: readonly { x: number; y: number; z: number }[] = [
-  { x: -1.35, y: -0.9, z: 1.4 },
-  { x: 1.65, y: -0.96, z: 1.2 },
-  { x: -0.55, y: -1.06, z: 2.8 },
-  { x: 0.95, y: -0.88, z: 2.7 },
-];
-
-/** Lower seabed ledge slots where skill weights (`fit 1..49`) pull jobs down (`W6 #451`). */
-export const SKILL_WEIGHT_SLOTS: readonly { x: number; y: number; z: number }[] = [
-  { x: -1.45, y: -2.08, z: 1.8 },
-  { x: 1.55, y: -2.14, z: 1.6 },
-  { x: -0.35, y: -2.26, z: 0.6 },
-  { x: 0.75, y: -2.2, z: 3.1 },
-];
-
-/** Seabed resting slots near the sunken wreck where passed/closed jobs settle (`W6 #451`). */
-export const SEABED_REST_SLOTS: readonly { x: number; y: number; z: number }[] = [
-  { x: -1.35, y: -2.95, z: 1.6 },
-  { x: 1.55, y: -3.02, z: 1.3 },
-  { x: -0.45, y: -3.12, z: 2.8 },
-  { x: 0.95, y: -3.16, z: 2.6 },
-];
-
 export type BayBuoy = {
   id: string;
   job: Job;
@@ -168,33 +142,6 @@ export type BayBottle = {
   x: number;
   z: number;
   due: boolean;
-  slotIndex: number;
-};
-
-export type BayReefStone = {
-  id: string;
-  job: Job;
-  x: number;
-  y: number;
-  z: number;
-  slotIndex: number;
-};
-
-export type BayWeight = {
-  id: string;
-  weight: Weight;
-  x: number;
-  y: number;
-  z: number;
-  slotIndex: number;
-};
-
-export type BaySeabedItem = {
-  id: string;
-  sunk: Sunk;
-  x: number;
-  y: number;
-  z: number;
   slotIndex: number;
 };
 
@@ -241,51 +188,6 @@ export function placeBottles(bottles: readonly Drift[], edge: Drift | null): Bay
   return out;
 }
 
-/** Maps up to 4 near-miss jobs (`fit 50..64`) onto upper underwater reef stones. */
-export function placeReefStones(near: readonly Job[]): BayReefStone[] {
-  return near.slice(0, REEF_STONE_SLOTS.length).map((job, idx) => {
-    const slot = REEF_STONE_SLOTS[idx];
-    return {
-      id: job.id,
-      job,
-      x: slot.x,
-      y: slot.y,
-      z: slot.z,
-      slotIndex: idx,
-    };
-  });
-}
-
-/** Maps up to 4 skill weights (`fit 1..49`) onto deeper seabed anchor weights. */
-export function placeWeights(weights: readonly Weight[]): BayWeight[] {
-  return weights.slice(0, SKILL_WEIGHT_SLOTS.length).map((weight, idx) => {
-    const slot = SKILL_WEIGHT_SLOTS[idx];
-    return {
-      id: weight.skill,
-      weight,
-      x: slot.x,
-      y: slot.y,
-      z: slot.z,
-      slotIndex: idx,
-    };
-  });
-}
-
-/** Maps up to 4 passed/closed jobs onto quiet Seabed resting plaques. */
-export function placeSeabedItems(shown: readonly Sunk[]): BaySeabedItem[] {
-  return shown.slice(0, SEABED_REST_SLOTS.length).map((sunk, idx) => {
-    const slot = SEABED_REST_SLOTS[idx];
-    return {
-      id: sunk.kind === 'closed' ? sunk.app.applicationId : sunk.job.id,
-      sunk,
-      x: slot.x,
-      y: slot.y,
-      z: slot.z,
-      slotIndex: idx,
-    };
-  });
-}
-
 export const DEFAULT_ORBIT = { yaw: -0.22, pitch: 0.49 } as const; // ~28° elevated 3/4 view
 
 export type CameraPose = {
@@ -313,44 +215,33 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 /**
  * Computes the zoomed-out ~28° 3/4 portrait/desktop camera pose, pulling slightly back on narrow
  * phones so the boat, surrounding buoys, Harbour headland, and open water all fit comfortably,
- * smoothly following seaward into Open water, framing Harbour buildings when docked, and diving
- * smoothly beneath the surface (`belowMix` 0 = surface, 1 = Below, 2 = Seabed).
+ * smoothly following seaward into Open water and framing Harbour buildings when docked.
  */
 export function computeCameraPose(
   boatX: number,
   boatZ: number,
   orbitYaw: number,
   orbitPitch: number,
-  belowMix: number,
   aspect: number,
 ): CameraPose {
-  const bMix = clamp01(belowMix);
-  const seaMix = clamp01(belowMix - 1);
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portraitPull = safeAspect < 0.85 ? (0.85 - safeAspect) * 9.5 : 0;
 
   const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
-  const belowPitch = -0.06 * (1 - seaMix) + 0.16 * seaMix;
-  const pitch = Math.max(0.28, Math.min(0.75, orbitPitch)) * (1 - bMix) + belowPitch * bMix;
+  const pitch = Math.max(0.28, Math.min(0.75, orbitPitch));
 
   const travelMix = smoothstep(0.6, 4.4, boatX - BOAT_START.x);
   const harbourMix = smoothstep(-0.8, -3.1, boatX) * smoothstep(0.2, -1.8, boatZ);
   const followX = 0.55 + 0.37 * travelMix;
   const followZ = 0.55 + 0.27 * travelMix;
 
-  let baseTargetX = boatX * followX - 0.55 * (1 - bMix);
-  let baseTargetZ = boatZ * followZ - 0.45 * (1 - bMix);
-  baseTargetX = baseTargetX + (HARBOUR.x * 0.62 + boatX * 0.24 - baseTargetX) * harbourMix;
-  baseTargetZ = baseTargetZ + (HARBOUR.z * 0.62 + boatZ * 0.24 - baseTargetZ) * harbourMix;
+  let targetX = boatX * followX - 0.55;
+  let targetZ = boatZ * followZ - 0.45;
+  targetX = targetX + (HARBOUR.x * 0.62 + boatX * 0.24 - targetX) * harbourMix;
+  targetZ = targetZ + (HARBOUR.z * 0.62 + boatZ * 0.24 - targetZ) * harbourMix;
 
-  const targetX = boatX * followX * bMix + baseTargetX * (1 - bMix);
-  const belowTargetY = -1.45 * (1 - seaMix) + -2.85 * seaMix;
-  const targetY = (-0.25 + 0.48 * harbourMix) * (1 - bMix) + belowTargetY * bMix;
-  const targetZ = boatZ * followZ * bMix + baseTargetZ * (1 - bMix);
-
-  const aboveDist = 13.4 + portraitPull - 1.1 * harbourMix;
-  const belowDist = 9.0 + portraitPull * 0.6 + 0.5 * seaMix;
-  const distance = aboveDist * (1 - bMix) + belowDist * bMix;
+  const targetY = -0.25 + 0.48 * harbourMix;
+  const distance = 13.4 + portraitPull - 1.1 * harbourMix;
   const fov = safeAspect < 0.75 ? 46 : 42;
 
   const horiz = Math.cos(pitch) * distance;

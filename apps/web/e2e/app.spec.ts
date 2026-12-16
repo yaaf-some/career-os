@@ -13,7 +13,7 @@ const canDraw = (page: Page) => page.evaluate(() => !!document.createElement('ca
 /** Waits until the scene has started (`live`) or, where the browser has no GPU, keeps the poster. */
 async function settle(page: Page) {
   const stage = page.locator('main.wl');
-  await expect(stage).toBeVisible();
+  await expect(stage).toBeVisible({ timeout: 20_000 });
   if (await canDraw(page)) {
     await expect(stage).toHaveAttribute('data-shown', 'live', { timeout: 20_000 });
     await expect(stage).not.toHaveAttribute('data-backend', 'none');
@@ -52,9 +52,7 @@ test.describe('The Boat', () => {
       'location',
     );
     await expect(places.getByRole('button', { name: /Open water, .*follow-up/ })).toBeVisible();
-    await expect(places.getByRole('button', { name: /Below, .*just under your line/ })).toBeVisible();
     await expect(page.locator('.w-cue[data-dir="right"]')).toHaveAttribute('data-kind', 'gull');
-    await expect(page.locator('.w-cue[data-dir="down"]')).toHaveAttribute('data-kind', 'lantern');
 
     const size = page.viewportSize();
     const box = await page.locator('.wl-stage').boundingBox();
@@ -72,7 +70,7 @@ test.describe('The Boat', () => {
   }) => {
     await page.goto('/');
     const poster = page.locator('.wl-poster');
-    await expect(poster).toBeAttached();
+    await expect(poster).toBeAttached({ timeout: 20_000 });
     await expect(poster).toHaveAttribute('alt', '');
     await expect(page.locator('.wl-stage')).toHaveAttribute('aria-hidden', 'true');
     const fit = await page.evaluate(() => {
@@ -122,7 +120,7 @@ test.describe('The Boat', () => {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not here.');
       await page.getByRole('link', { name: 'Back to the sea' }).click();
-      await expect(page.locator('.w-place')).toHaveText('Boat');
+      await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
     }
     await expect(page.locator('a[href="/today"], a[href="/search"], a[href="/session"]')).toHaveCount(0);
   });
@@ -130,7 +128,7 @@ test.describe('The Boat', () => {
   test('the old preview address opens the Boat', async ({ page }) => {
     await page.goto('/next');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('.w-place')).toHaveText('Boat');
+    await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
   });
 
   test('fishing floats carry no scores and cast into the wet note, which turns straight into the logbook job page', async ({
@@ -221,7 +219,7 @@ test.describe('The Boat', () => {
     browserName,
   }) => {
     await page.goto('/?stats');
-    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'still', { timeout: 20_000 });
     await expect(page.locator('main.wl')).toHaveAttribute('data-xfade', 'idle');
     if (!(await settle(page))) return;
     // No loop runs, so no frame rate is ever reported.
@@ -283,7 +281,7 @@ test.describe('The Boat with motion allowed', () => {
   test('the scene moves and keeps running without errors or a reload', async ({ page, browserName }) => {
     test.setTimeout(45_000);
     await page.goto('/?stats');
-    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
     if (!(await settle(page))) return;
     const marker = await page.evaluate(() => {
       (window as unknown as { __boat: number }).__boat = performance.timeOrigin;
@@ -304,16 +302,11 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-stats')).not.toContainText('GPU lost');
   });
 
-  test('Look below dives cleanly and tapping a buoy opens the Dredge catch ring', async ({ page }) => {
+  test('tapping a buoy opens the Dredge catch ring', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/');
-    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
     if (!(await settle(page))) return;
-
-    await page.locator('.wl-below-btn').click();
-    await expect(page.locator('.w-place')).toHaveText('Below');
-    await page.locator('.wl-below-btn').click();
-    await expect(page.locator('.w-place')).toHaveText('Boat');
 
     const buoy = page.locator('.wl-buoy-tag').first();
     await buoy.click({ force: true });
@@ -327,7 +320,7 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('.w-place')).toHaveText('Boat');
+  await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
@@ -374,7 +367,7 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('.w-place')).toHaveText('Boat');
+  await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
@@ -421,61 +414,6 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
   expect(await axeViolations(page)).toEqual([]);
   await offSheet.getByRole('button', { name: 'Back to Harbour' }).click();
   await expect(offSheet).toBeHidden();
-});
-
-test('Below and Seabed surface reef stones, skill weights, and seabed cards at 393x852 and pass axe', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.setViewportSize({ width: 393, height: 852 });
-  await page.goto('/');
-  await expect(page.locator('.w-place')).toHaveText('Boat');
-
-  await page.getByRole('button', { name: 'Open your chart' }).click();
-  const chart = page.getByRole('dialog', { name: 'Your chart' });
-  await chart.getByRole('button', { name: /^Below$/ }).click();
-
-  await expect(page.locator('.w-place')).toHaveText('Below');
-  await expect(page.locator('main.wl')).toHaveAttribute('data-below', 'true');
-  await expect(page.locator('.wl-stone-tag', { hasText: 'Systems Administrator' })).toBeVisible();
-  const weight = page.locator('.wl-weight-tag', { hasText: 'Terraform' });
-  await expect(weight).toBeVisible();
-
-  expect(await smallTargets(page)).toEqual([]);
-  expect(await overflowX(page)).toBe(0);
-  expect(await axeViolations(page)).toEqual([]);
-
-  await weight.click({ force: true });
-  await expect(weight).toHaveAttribute('aria-expanded', 'true');
-  const liftPanel = page.getByRole('region', { name: 'Jobs held by Terraform' });
-  await expect(liftPanel).toBeVisible();
-  await expect(liftPanel.getByRole('button', { name: /Network Engineer/ })).toBeVisible();
-  expect(await smallTargets(page)).toEqual([]);
-  expect(await overflowX(page)).toBe(0);
-  expect(await axeViolations(page)).toEqual([]);
-  await liftPanel.getByRole('button', { name: 'Put down' }).click();
-  await expect(liftPanel).toBeHidden();
-
-  await page.getByRole('button', { name: 'Dive to Seabed' }).click();
-  await expect(page.locator('.w-place')).toHaveText('Seabed');
-  await expect(page.locator('main.wl')).toHaveAttribute('data-seabed', 'true');
-  const sunk = page.locator('.wl-sunk-tag', { hasText: 'Solutions Engineer' });
-  await expect(sunk).toBeVisible();
-
-  expect(await smallTargets(page)).toEqual([]);
-  expect(await overflowX(page)).toBe(0);
-  expect(await axeViolations(page)).toEqual([]);
-
-  await sunk.click({ force: true });
-  const sunkDialog = page.getByRole('dialog', { name: 'Solutions Engineer' });
-  await expect(sunkDialog).toBeVisible();
-  await expect(sunkDialog.getByRole('button', { name: 'Bring it back' })).toBeVisible();
-  expect(await axeViolations(page)).toEqual([]);
-  await page.keyboard.press('Escape');
-  await expect(sunkDialog).toBeHidden();
-
-  await page.getByRole('button', { name: 'Back to boat' }).click();
-  await expect(page.locator('.w-place')).toHaveText('Boat');
 });
 
 test('Living solar light keeps contrast, touch targets, and overflow clean across Dawn, Day, Dusk, and Night', async ({

@@ -1,4 +1,3 @@
-import { useQueries } from '@tanstack/react-query';
 import {
   type CSSProperties,
   lazy,
@@ -11,11 +10,9 @@ import {
   useState,
 } from 'react';
 import {
-  api,
   type Job,
   useCvTemplates,
   useFacts,
-  useFit,
   useJobs,
   usePlace,
   usePolicy,
@@ -34,13 +31,11 @@ import { Cues } from './Cues';
 import { usePlaceCrossfade } from './crossfade';
 import { HarbourSheet } from './HarbourSheets';
 import { Logbook } from './Logbook';
-import { SunkLog } from './Logbooks';
 import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
 import {
   bottleOf,
   cuesFrom,
-  deepJobs,
   type HarbourBuildingId,
   harbourLit,
   headFor,
@@ -50,28 +45,18 @@ import {
   lineJobs,
   type Place,
   readLight,
-  type Sunk,
   saveLight,
   seaBottles,
-  seabedOf,
-  shallowJobs,
   shoreCounts,
-  stoneOf,
-  sunkName,
-  sunkWhen,
   themeColorFor,
   tideOf,
   waitingPlaces,
   weatherOf,
-  weightNote,
-  weightsOf,
 } from './scene';
 import { useShared } from './shared';
 import {
   type BayBottle,
   type BayBuoy,
-  type BayReefStone,
-  BELOW_ANCHOR,
   type BoatState,
   CAST_RANGE,
   type CatchRing,
@@ -91,9 +76,6 @@ import {
   parseLookdevParams,
   placeBottles,
   placeBuoys,
-  placeReefStones,
-  placeSeabedItems,
-  placeWeights,
   projectWorldPoint,
   type ScreenPill,
   stepCatchRing,
@@ -123,7 +105,6 @@ function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
 
 type Shown = 'poster' | 'live';
 type Fate = 'deck' | 'hold' | 'back';
-type Depth = 'surface' | 'below' | 'seabed';
 
 /** True when the browser offers WebGPU or WebGL 2; without either the poster stays. */
 function canDraw(): boolean {
@@ -149,43 +130,6 @@ function arcPath(cx: number, cy: number, r: number, start: number, span: number)
   const y2 = cy + Math.sin(end) * r;
   const large = span > Math.PI ? 1 : 0;
   return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
-}
-
-/** Near-miss job hovering on an underwater reef stone with its missing skill stone. */
-function StoneButton({
-  stone,
-  fb,
-  btnRef,
-  onOpen,
-}: {
-  stone: BayReefStone;
-  fb: { x: number; y: number; visible: boolean };
-  btnRef: (el: HTMLButtonElement | null) => void;
-  onOpen: (job: Job) => void;
-}) {
-  const fit = useFit(stone.job.id);
-  const s = stoneOf(fit.data);
-  const label = fit.isPending
-    ? 'Reading what holds it'
-    : s
-      ? `${s.skill} holds it under`
-      : 'Nothing found holding it';
-  return (
-    <button
-      ref={btnRef}
-      type="button"
-      className="wl-stone-tag"
-      hidden={!fb.visible}
-      style={{
-        transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-      }}
-      onClick={() => onOpen(stone.job)}
-    >
-      <TagText job={stone.job} />
-      {s && <span className="wl-stone-ink">{s.skill}</span>}
-      <span className="vh"> · {label}.</span>
-    </button>
-  );
 }
 
 /**
@@ -241,7 +185,6 @@ export default function Stage() {
   const all = jobs.data?.jobs ?? [];
   const entries = tracker.data?.entries ?? [];
   const line = useMemo(() => lineJobs(all), [all]);
-  const shallow = useMemo(() => shallowJobs(all), [all]);
   const hold = useMemo(() => holdCount(entries), [entries]);
   const sentCount = useMemo(
     () => entries.filter((e) => e.stage !== 'shortlisted' && e.stage !== 'closed').length,
@@ -330,16 +273,9 @@ export default function Stage() {
         due: sea.due,
         fresh: line.floats.length,
         edge: edge.total,
-        under: shallow.total,
       }),
-    [replyUnread, sea.due, line.floats.length, edge.total, shallow.total],
+    [replyUnread, sea.due, line.floats.length, edge.total],
   );
-  const deep = useMemo(() => deepJobs(all), [all]);
-  const seabed = useMemo(() => seabedOf(all, entries), [all, entries]);
-  const [depth, setDepth] = useState<Depth>('surface');
-  const depthRef = useRef<Depth>(depth);
-  depthRef.current = depth;
-  const below = depth !== 'surface';
   const [openWater, setOpenWater] = useState(false);
   const [harbourZone, setHarbourZone] = useState(() => stepUpLanded() !== null);
   const harbourZoneRef = useRef(harbourZone);
@@ -347,36 +283,12 @@ export default function Stage() {
   const [activeBuilding, setActiveBuilding] = useState<HarbourBuildingId | null>(() =>
     stepUpLanded() ? 'lighthouse' : null,
   );
-  const deepFits = useQueries({
-    queries: deep.read.map((j) => ({
-      queryKey: ['fit', j.id] as const,
-      queryFn: () => api.fit(j.id),
-      enabled: below,
-    })),
-  });
-  const weights = useMemo(
-    () => weightsOf(deep.read.map((job, i) => ({ job, fit: deepFits[i]?.data }))),
-    [deep.read, deepFits],
-  );
-  const nearStones = useMemo(() => placeReefStones(shallow.near), [shallow.near]);
-  const bayWeights = useMemo(() => placeWeights(weights), [weights]);
-  const baySeabed = useMemo(() => placeSeabedItems(seabed.shown), [seabed.shown]);
 
-  const herePlace: Place =
-    depth === 'seabed'
-      ? 'seabed'
-      : depth === 'below'
-        ? 'shallows'
-        : harbourZone
-          ? 'port'
-          : openWater
-            ? 'sea'
-            : 'surface';
+  const herePlace: Place = harbourZone ? 'port' : openWater ? 'sea' : 'surface';
   const cues = useMemo(() => cuesFrom(herePlace, waiting), [herePlace, waiting]);
   const head = headFor(herePlace, {
     lineTotal: line.total,
     hold,
-    nearTotal: shallow.total,
     sent: harbourZone ? counts[0] : sea.total,
     replied: repliedCount,
     bottle,
@@ -385,12 +297,6 @@ export default function Stage() {
     nudges: sea.due,
     edge: edge.total,
     edgeDays: edge.edge?.days ?? 0,
-    tideWeek: tide.weeks[tide.weeks.length - 1],
-    tideUsual: tide.usual,
-    deepTotal: deep.total,
-    deepReading: below && deepFits.some((q) => q.isPending),
-    passed: seabed.passed,
-    closed: seabed.closed,
     loading: jobs.isPending || tracker.isPending,
   });
 
@@ -402,12 +308,6 @@ export default function Stage() {
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
   const [caught, setCaught] = useState<Job | null>(null);
-  const [liftedSkill, setLiftedSkill] = useState<string | null>(null);
-  const liftedWeight = useMemo(
-    () => (liftedSkill ? (weights.find((w) => w.skill === liftedSkill) ?? null) : null),
-    [liftedSkill, weights],
-  );
-  const [activeSunk, setActiveSunk] = useState<Sunk | null>(null);
   const [ring, setRing] = useState<CatchRing | null>(null);
   const ringRef = useRef<CatchRing | null>(null);
   ringRef.current = ring;
@@ -422,9 +322,6 @@ export default function Stage() {
   const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const buildingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const stoneBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const weightBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const seabedBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
   const sealedRef = useRef(false);
@@ -446,20 +343,17 @@ export default function Stage() {
   const fallbackSpots = useMemo(() => {
     const sampleBoat =
       shown === 'poster'
-        ? below
-          ? BELOW_ANCHOR
-          : harbourZone
-            ? HARBOUR_ANCHOR
-            : openWater
-              ? OPEN_WATER_ANCHOR
-              : boatPosRef.current
+        ? harbourZone
+          ? HARBOUR_ANCHOR
+          : openWater
+            ? OPEN_WATER_ANCHOR
+            : boatPosRef.current
         : boatPosRef.current;
     const cam = computeCameraPose(
       sampleBoat.x,
       sampleBoat.z,
       DEFAULT_ORBIT.yaw,
       DEFAULT_ORBIT.pitch,
-      depth === 'seabed' ? 2 : depth === 'below' ? 1 : 0,
       size.w / Math.max(1, size.h),
     );
     const cabinP = projectWorldPoint(sampleBoat.x, 0.5, sampleBoat.z, cam, size.w, size.h);
@@ -467,53 +361,20 @@ export default function Stage() {
     const rawBuoyList = buoys.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.35, b.z, cam, size.w, size.h);
       const visible =
-        !below &&
-        !harbourZone &&
-        p.visible &&
-        p.x >= -12 &&
-        p.x <= size.w + 12 &&
-        p.y >= 40 &&
-        p.y <= size.h + 12;
+        !harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `buoy:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const rawBottleList = bayBottles.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.28, b.z, cam, size.w, size.h);
       const visible =
-        !below &&
-        !harbourZone &&
-        p.visible &&
-        p.x >= -12 &&
-        p.x <= size.w + 12 &&
-        p.y >= 40 &&
-        p.y <= size.h + 12;
+        !harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const rawBuildingList = HARBOUR_BUILDINGS.map((b) => {
       const p = projectWorldPoint(b.x, b.y, b.z, cam, size.w, size.h);
       const visible =
-        !below &&
-        harbourZone &&
-        p.visible &&
-        p.x >= -12 &&
-        p.x <= size.w + 12 &&
-        p.y >= 40 &&
-        p.y <= size.h + 12;
+        harbourZone && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
       return { id: `bld:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
-    });
-    const rawStoneList = nearStones.map((s) => {
-      const p = projectWorldPoint(s.x, s.y + 0.2, s.z, cam, size.w, size.h);
-      const visible = depth === 'below' && p.visible;
-      return { id: `stone:${s.id}`, rawId: s.id, x: p.x, y: Math.max(196, p.y), visible };
-    });
-    const rawWeightList = bayWeights.map((wt) => {
-      const p = projectWorldPoint(wt.x, wt.y + 0.25, wt.z, cam, size.w, size.h);
-      const visible = depth === 'below' && p.visible;
-      return { id: `weight:${wt.id}`, rawId: wt.id, x: p.x, y: Math.max(240, p.y), visible };
-    });
-    const rawSeabedList = baySeabed.map((sb) => {
-      const p = projectWorldPoint(sb.x, sb.y + 0.14, sb.z, cam, size.w, size.h);
-      const visible = depth === 'seabed' && p.visible;
-      return { id: `seabed:${sb.id}`, rawId: sb.id, x: p.x, y: Math.max(210, p.y), visible };
     });
     const cabinAnchor = {
       id: 'cabin',
@@ -525,15 +386,8 @@ export default function Stage() {
       x: Math.max(54, Math.min(size.w - 54, harbourP.x)),
       y: Math.max(106, Math.min(size.h - 60, harbourP.y)),
     };
-    const anchors = below ? [] : harbourZone ? [cabinAnchor] : [cabinAnchor, harbourAnchor];
-    const visiblePills = [
-      ...rawBuoyList,
-      ...rawBottleList,
-      ...rawBuildingList,
-      ...rawStoneList,
-      ...rawWeightList,
-      ...rawSeabedList,
-    ]
+    const anchors = harbourZone ? [cabinAnchor] : [cabinAnchor, harbourAnchor];
+    const visiblePills = [...rawBuoyList, ...rawBottleList, ...rawBuildingList]
       .filter((p) => p.visible)
       .map(({ id, x, y }) => ({ id, x, y }));
     const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, anchors);
@@ -559,69 +413,33 @@ export default function Stage() {
           return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
         }),
       ),
-      stones: Object.fromEntries(
-        rawStoneList.map((s) => {
-          const placed = resolvedMap.get(s.id);
-          return [s.rawId, { x: placed?.x ?? s.x, y: placed?.y ?? s.y, visible: s.visible }];
-        }),
-      ),
-      weights: Object.fromEntries(
-        rawWeightList.map((wt) => {
-          const placed = resolvedMap.get(wt.id);
-          return [wt.rawId, { x: placed?.x ?? wt.x, y: placed?.y ?? wt.y, visible: wt.visible }];
-        }),
-      ),
-      seabed: Object.fromEntries(
-        rawSeabedList.map((sb) => {
-          const placed = resolvedMap.get(sb.id);
-          return [sb.rawId, { x: placed?.x ?? sb.x, y: placed?.y ?? sb.y, visible: sb.visible }];
-        }),
-      ),
     };
-  }, [
-    buoys,
-    bayBottles,
-    nearStones,
-    bayWeights,
-    baySeabed,
-    size.w,
-    size.h,
-    depth,
-    below,
-    openWater,
-    harbourZone,
-    shown,
-    swell,
-  ]);
+  }, [buoys, bayBottles, size.w, size.h, openWater, harbourZone, shown, swell]);
 
   const applyHudSpots = useCallback(
     (spots: HudScreenSpots) => {
       const w = size.w;
       const h = size.h;
-      const d = depthRef.current;
-      const inBelow = d !== 'surface';
       const inHarbour = harbourZoneRef.current;
       const anchors: ScreenPill[] = [];
-      if (!inBelow) {
-        const cabinEl = cabinBtnRef.current;
-        if (cabinEl && spots.cabin.visible) {
-          const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
-          const cy = Math.max(104, Math.min(h - 40, spots.cabin.y));
-          cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-          anchors.push({ id: 'cabin', x: cx, y: cy });
-        }
-        const harEl = harbourBtnRef.current;
-        if (harEl && spots.harbour.visible) {
-          const hx = Math.max(48, Math.min(w - 48, spots.harbour.x));
-          const hy = Math.max(100, Math.min(h - 48, spots.harbour.y));
-          harEl.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-          anchors.push({ id: 'harbour', x: hx, y: hy });
-        }
+      const cabinEl = cabinBtnRef.current;
+      if (cabinEl && spots.cabin.visible) {
+        const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
+        const cy = Math.max(104, Math.min(h - 40, spots.cabin.y));
+        cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        anchors.push({ id: 'cabin', x: cx, y: cy });
+      }
+      const harEl = harbourBtnRef.current;
+      if (harEl && spots.harbour.visible) {
+        const hx = Math.max(48, Math.min(w - 48, spots.harbour.x));
+        const hy = Math.max(100, Math.min(h - 48, spots.harbour.y));
+        harEl.style.transform = `translate3d(${hx.toFixed(1)}px, ${hy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        anchors.push({ id: 'harbour', x: hx, y: hy });
       }
       const rawPills: ScreenPill[] = [];
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
-        if (!inBelow && !inHarbour && p.visible) {
+        if (!inHarbour && p.visible) {
           rawPills.push({ id: `buoy:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
@@ -629,7 +447,7 @@ export default function Stage() {
       }
       for (const [id, p] of Object.entries(spots.bottles)) {
         const btn = bottleBtnRefs.current[id];
-        if (!inBelow && !inHarbour && p.visible) {
+        if (!inHarbour && p.visible) {
           rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
@@ -637,32 +455,8 @@ export default function Stage() {
       }
       for (const [id, p] of Object.entries(spots.buildings)) {
         const btn = buildingBtnRefs.current[id];
-        if (!inBelow && inHarbour && p.visible) {
+        if (inHarbour && p.visible) {
           rawPills.push({ id: `bld:${id}`, x: p.x, y: p.y });
-        } else if (btn) {
-          btn.hidden = true;
-        }
-      }
-      for (const [id, p] of Object.entries(spots.stones)) {
-        const btn = stoneBtnRefs.current[id];
-        if (d === 'below' && p.visible) {
-          rawPills.push({ id: `stone:${id}`, x: p.x, y: Math.max(196, p.y) });
-        } else if (btn) {
-          btn.hidden = true;
-        }
-      }
-      for (const [id, p] of Object.entries(spots.weights)) {
-        const btn = weightBtnRefs.current[id];
-        if (d === 'below' && p.visible) {
-          rawPills.push({ id: `weight:${id}`, x: p.x, y: Math.max(240, p.y) });
-        } else if (btn) {
-          btn.hidden = true;
-        }
-      }
-      for (const [id, p] of Object.entries(spots.seabed)) {
-        const btn = seabedBtnRefs.current[id];
-        if (d === 'seabed' && p.visible) {
-          rawPills.push({ id: `seabed:${id}`, x: p.x, y: Math.max(210, p.y) });
         } else if (btn) {
           btn.hidden = true;
         }
@@ -673,13 +467,7 @@ export default function Stage() {
           ? bottleBtnRefs.current[p.id.slice(7)]
           : p.id.startsWith('bld:')
             ? buildingBtnRefs.current[p.id.slice(4)]
-            : p.id.startsWith('stone:')
-              ? stoneBtnRefs.current[p.id.slice(6)]
-              : p.id.startsWith('weight:')
-                ? weightBtnRefs.current[p.id.slice(7)]
-                : p.id.startsWith('seabed:')
-                  ? seabedBtnRefs.current[p.id.slice(7)]
-                  : buoyBtnRefs.current[p.id.slice(5)];
+            : buoyBtnRefs.current[p.id.slice(5)];
         if (btn) {
           btn.hidden = false;
           btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
@@ -704,12 +492,12 @@ export default function Stage() {
     return watchSize(el, sync);
   }, []);
 
-  // Sync browser chrome theme-color with active solar sky / depth.
+  // Sync browser chrome theme-color with active solar sky.
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    meta?.setAttribute('content', themeColorFor(activeTime, herePlace));
+    meta?.setAttribute('content', themeColorFor(activeTime));
     return () => meta?.setAttribute('content', '#040d14');
-  }, [activeTime, herePlace]);
+  }, [activeTime]);
 
   // Screen Wake Lock on first interaction + automatic re-acquire on visibility return.
   useEffect(() => {
@@ -775,18 +563,6 @@ export default function Stage() {
   useEffect(() => {
     sceneRef.current?.setBottles(bayBottles);
   }, [bayBottles]);
-  useEffect(() => {
-    sceneRef.current?.setNearStones(nearStones);
-  }, [nearStones]);
-  useEffect(() => {
-    sceneRef.current?.setWeights(bayWeights);
-  }, [bayWeights]);
-  useEffect(() => {
-    sceneRef.current?.setSeabedItems(baySeabed);
-  }, [baySeabed]);
-  useEffect(() => {
-    sceneRef.current?.setBelow(depth);
-  }, [depth]);
 
   const initRef = useRef({
     lamp: lamp.glow,
@@ -799,9 +575,6 @@ export default function Stage() {
     harbourLit: harbourLitFlags,
     buoys,
     bottles: bayBottles,
-    nearStones,
-    weights: bayWeights,
-    seabedItems: baySeabed,
     tuning,
   });
   initRef.current = {
@@ -815,9 +588,6 @@ export default function Stage() {
     harbourLit: harbourLitFlags,
     buoys,
     bottles: bayBottles,
-    nearStones,
-    weights: bayWeights,
-    seabedItems: baySeabed,
     tuning,
   };
 
@@ -857,9 +627,6 @@ export default function Stage() {
           harbourLit: snap.harbourLit,
           buoys: snap.buoys,
           bottles: snap.bottles,
-          nearStones: snap.nearStones,
-          weights: snap.weights,
-          seabedItems: snap.seabedItems,
           onShown: () => setShown('live'),
           onFps: setFps,
           onTelemetry: setTelemetry,
@@ -1094,43 +861,11 @@ export default function Stage() {
     gestureRef.current = null;
   };
 
-  const goDepth = useCallback(
-    (next: Depth) => {
-      pendingCastRef.current = null;
-      pendingBottleRef.current = null;
-      pendingBuildingRef.current = null;
-      setLiftedSkill(null);
-      const fromAway =
-        harbourZoneRef.current ||
-        boatPosRef.current.x >= OPEN_WATER_THRESHOLD_X ||
-        boatPosRef.current.x <= -2.2;
-      xfade(() => {
-        setDepth(next);
-        if (next !== 'surface') {
-          setHarbourZone(false);
-          setOpenWater(false);
-        }
-      });
-      if (next !== 'surface') {
-        if (sceneRef.current) {
-          if (fromAway) sceneRef.current.setAutoTarget({ x: BELOW_ANCHOR.x, z: BELOW_ANCHOR.z });
-          sceneRef.current.triggerPulse(true);
-        } else {
-          boatPosRef.current = { ...boatPosRef.current, x: BELOW_ANCHOR.x, z: BELOW_ANCHOR.z };
-        }
-      } else {
-        sceneRef.current?.setAutoTarget(null);
-      }
-    },
-    [xfade],
-  );
-
   const goHarbour = useCallback(() => {
     pendingCastRef.current = null;
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
     xfade(() => {
-      setDepth('surface');
       setOpenWater(false);
       setHarbourZone(true);
     });
@@ -1147,7 +882,6 @@ export default function Stage() {
     pendingBottleRef.current = null;
     pendingBuildingRef.current = null;
     xfade(() => {
-      setDepth('surface');
       setHarbourZone(false);
       setOpenWater(true);
     });
@@ -1165,7 +899,6 @@ export default function Stage() {
       pendingBottleRef.current = null;
       pendingBuildingRef.current = null;
       xfade(() => {
-        setDepth('surface');
         setHarbourZone(false);
         setOpenWater(seaZone);
       });
@@ -1227,8 +960,6 @@ export default function Stage() {
       data-xfade={xfadePhase}
       data-time={activeTime}
       data-weather={weather.kind}
-      data-below={below ? 'true' : 'false'}
-      data-seabed={depth === 'seabed' ? 'true' : 'false'}
       data-sea={openWater ? 'true' : 'false'}
       data-harbour={harbourZone ? 'true' : 'false'}
       data-lamp={shell.accent}
@@ -1240,52 +971,29 @@ export default function Stage() {
       <nav aria-label="Places" className="vh">
         <ul>
           <li>
-            <button
-              type="button"
-              aria-current={!below && harbourZone ? 'location' : undefined}
-              onClick={goHarbour}
-            >
-              Harbour{!below && harbourZone ? ', you are here' : ''}
+            <button type="button" aria-current={harbourZone ? 'location' : undefined} onClick={goHarbour}>
+              Harbour{harbourZone ? ', you are here' : ''}
               {waiting.shore ? `, ${waiting.shore}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={!below && !harbourZone && !openWater ? 'location' : undefined}
+              aria-current={!harbourZone && !openWater ? 'location' : undefined}
               onClick={() => goSurfaceSpot({ x: 0.3, z: 1.5 }, false)}
             >
-              Boat{!below && !harbourZone && !openWater ? ', you are here' : ''}
+              Boat{!harbourZone && !openWater ? ', you are here' : ''}
               {waiting.surface ? `, ${waiting.surface}` : ''}
             </button>
           </li>
           <li>
             <button
               type="button"
-              aria-current={!below && !harbourZone && openWater ? 'location' : undefined}
+              aria-current={!harbourZone && openWater ? 'location' : undefined}
               onClick={goOpenWater}
             >
-              Open water{!below && !harbourZone && openWater ? ', you are here' : ''}
+              Open water{!harbourZone && openWater ? ', you are here' : ''}
               {seaCueNote ? `, ${seaCueNote}` : ''}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              aria-current={depth === 'below' ? 'location' : undefined}
-              onClick={() => goDepth('below')}
-            >
-              Below{depth === 'below' ? ', you are here' : ''}
-              {waiting.shallows ? `, ${waiting.shallows}` : ''}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              aria-current={depth === 'seabed' ? 'location' : undefined}
-              onClick={() => goDepth('seabed')}
-            >
-              Seabed{depth === 'seabed' ? ', you are here' : ''}
             </button>
           </li>
         </ul>
@@ -1317,17 +1025,7 @@ export default function Stage() {
 
         <div className="wl-hud">
           <header className="w-head" aria-live="polite">
-            <p className="w-place">
-              {depth === 'seabed'
-                ? 'Seabed'
-                : depth === 'below'
-                  ? 'Below'
-                  : harbourZone
-                    ? 'Harbour'
-                    : openWater
-                      ? 'Open water'
-                      : 'Boat'}
-            </p>
+            <p className="w-place">{harbourZone ? 'Harbour' : openWater ? 'Open water' : 'Boat'}</p>
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
@@ -1355,20 +1053,6 @@ export default function Stage() {
             </svg>
           </button>
 
-          <button type="button" className="wl-below-btn" onClick={() => goDepth(below ? 'surface' : 'below')}>
-            {below ? 'Back to boat' : 'Look below'}
-          </button>
-
-          {below && (
-            <button
-              type="button"
-              className="wl-seabed-btn"
-              onClick={() => goDepth(depth === 'seabed' ? 'below' : 'seabed')}
-            >
-              {depth === 'seabed' ? 'Up to Below' : 'Dive to Seabed'}
-            </button>
-          )}
-
           <button
             type="button"
             className="wl-pulse-btn"
@@ -1385,7 +1069,7 @@ export default function Stage() {
           <Cues cues={cues} />
 
           {/* Projected diegetic Harbour dock landmark (shown outside Harbour cove to sail dockside). */}
-          {!below && !harbourZone && (
+          {!harbourZone && (
             <button
               ref={harbourBtnRef}
               type="button"
@@ -1400,8 +1084,7 @@ export default function Stage() {
           )}
 
           {/* Projected interactive 3D Harbour buildings (Lighthouse, Boathouse, Harbour office). */}
-          {!below &&
-            harbourZone &&
+          {harbourZone &&
             HARBOUR_BUILDINGS.map((bld) => {
               const fb = fallbackSpots.buildings[bld.id] ?? {
                 x: size.w / 2,
@@ -1435,214 +1118,94 @@ export default function Stage() {
             })}
 
           {/* Projected diegetic Boat Cabin target -> Logbook */}
-          {!below && (
-            <button
-              ref={cabinBtnRef}
-              type="button"
-              className="wl-cabin"
-              style={{
-                transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-              }}
-              aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
-              onClick={() => setLogbook({ open: true, at: null })}
-            >
-              {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
-            </button>
-          )}
+          <button
+            ref={cabinBtnRef}
+            type="button"
+            className="wl-cabin"
+            style={{
+              transform: `translate3d(${fallbackSpots.cabin.x.toFixed(1)}px, ${fallbackSpots.cabin.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+            }}
+            aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
+            onClick={() => setLogbook({ open: true, at: null })}
+          >
+            {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
+          </button>
 
           {/* Projected diegetic 3D Buoy tags in the bay (no bottom overlay shelf!) */}
-          {!below &&
-            buoys.map((b) => {
-              const fb = fallbackSpots.buoys[b.id] ?? {
-                x: size.w / 2,
-                y: size.h * 0.62,
-                visible: true,
-              };
-              return (
-                <button
-                  key={b.id}
-                  ref={(el) => {
-                    buoyBtnRefs.current[b.id] = el;
-                  }}
-                  type="button"
-                  className="wl-buoy-tag"
-                  data-hot={b.highFit ? 'true' : undefined}
-                  hidden={!fb.visible}
-                  style={{
-                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                  }}
-                  onClick={() => onBuoyClick(b)}
-                >
-                  {b.highFit && (
-                    <svg
-                      className="wl-buoy-fish"
-                      viewBox="-2 -6 28 12"
-                      width="18"
-                      height="8"
-                      aria-hidden="true"
-                    >
-                      <path d={FISH_ICON} />
-                    </svg>
-                  )}
-                  <TagText job={b.job} />
-                </button>
-              );
-            })}
+          {buoys.map((b) => {
+            const fb = fallbackSpots.buoys[b.id] ?? {
+              x: size.w / 2,
+              y: size.h * 0.62,
+              visible: true,
+            };
+            return (
+              <button
+                key={b.id}
+                ref={(el) => {
+                  buoyBtnRefs.current[b.id] = el;
+                }}
+                type="button"
+                className="wl-buoy-tag"
+                data-hot={b.highFit ? 'true' : undefined}
+                hidden={!fb.visible}
+                style={{
+                  transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                }}
+                onClick={() => onBuoyClick(b)}
+              >
+                {b.highFit && (
+                  <svg
+                    className="wl-buoy-fish"
+                    viewBox="-2 -6 28 12"
+                    width="18"
+                    height="8"
+                    aria-hidden="true"
+                  >
+                    <path d={FISH_ICON} />
+                  </svg>
+                )}
+                <TagText job={b.job} />
+              </button>
+            );
+          })}
 
           {/* Projected diegetic 3D drifting bottle tags in Open water (visual urgency without numbers) */}
-          {!below &&
-            bayBottles.map((b) => {
-              const fb = fallbackSpots.bottles[b.id] ?? {
-                x: size.w * 0.72,
-                y: size.h * 0.56,
-                visible: false,
-              };
-              const isEdge = b.kind === 'edge';
-              const urgency = isEdge ? 'Keep or let go?' : b.due ? 'Nudge ready' : 'Waiting';
-              return (
-                <button
-                  key={b.id}
-                  ref={(el) => {
-                    bottleBtnRefs.current[b.id] = el;
-                  }}
-                  type="button"
-                  className="wl-bottle-tag"
-                  data-due={b.due ? 'true' : undefined}
-                  data-edge={isEdge ? 'true' : undefined}
-                  hidden={!fb.visible}
-                  style={{
-                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                  }}
-                  onClick={() => onBottleClick(b)}
-                >
-                  <span className="wl-bottle-dot" aria-hidden="true" />
-                  <span className="w-tag-body">
-                    <span className="w-tag-co">{b.drift.app.company}</span>
-                    <span className="w-tag-role">{urgency}</span>
-                  </span>
-                </button>
-              );
-            })}
+          {bayBottles.map((b) => {
+            const fb = fallbackSpots.bottles[b.id] ?? {
+              x: size.w * 0.72,
+              y: size.h * 0.56,
+              visible: false,
+            };
+            const isEdge = b.kind === 'edge';
+            const urgency = isEdge ? 'Keep or let go?' : b.due ? 'Nudge ready' : 'Waiting';
+            return (
+              <button
+                key={b.id}
+                ref={(el) => {
+                  bottleBtnRefs.current[b.id] = el;
+                }}
+                type="button"
+                className="wl-bottle-tag"
+                data-due={b.due ? 'true' : undefined}
+                data-edge={isEdge ? 'true' : undefined}
+                hidden={!fb.visible}
+                style={{
+                  transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                }}
+                onClick={() => onBottleClick(b)}
+              >
+                <span className="wl-bottle-dot" aria-hidden="true" />
+                <span className="w-tag-body">
+                  <span className="w-tag-co">{b.drift.app.company}</span>
+                  <span className="w-tag-role">{urgency}</span>
+                </span>
+              </button>
+            );
+          })}
 
-          {!below && !openWater && line.below > 0 && (
+          {!openWater && line.below > 0 && (
             <p className="wl-more-below">{line.below} more drifting below your line</p>
           )}
-
-          {/* Projected Near-Miss Reef Stones in Below (`fit 50..64`) */}
-          {depth === 'below' &&
-            nearStones.map((stone) => {
-              const fb = fallbackSpots.stones[stone.id] ?? {
-                x: size.w / 2,
-                y: size.h * 0.4,
-                visible: true,
-              };
-              return (
-                <StoneButton
-                  key={stone.id}
-                  stone={stone}
-                  fb={fb}
-                  btnRef={(el) => {
-                    stoneBtnRefs.current[stone.id] = el;
-                  }}
-                  onOpen={(job) => setCaught(job)}
-                />
-              );
-            })}
-
-          {/* Projected Skill Weights in Below (`fit 1..49`) */}
-          {depth === 'below' &&
-            bayWeights.map((wt) => {
-              const fb = fallbackSpots.weights[wt.id] ?? {
-                x: size.w / 2,
-                y: size.h * 0.62,
-                visible: true,
-              };
-              const open = liftedSkill === wt.weight.skill;
-              const holds = `Holds ${wt.weight.jobs.length} ${wt.weight.jobs.length === 1 ? 'job' : 'jobs'} under`;
-              return (
-                <button
-                  key={wt.id}
-                  ref={(el) => {
-                    weightBtnRefs.current[wt.id] = el;
-                  }}
-                  type="button"
-                  className="wl-weight-tag"
-                  aria-expanded={open}
-                  hidden={!fb.visible}
-                  style={{
-                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                  }}
-                  onClick={() => setLiftedSkill(open ? null : wt.weight.skill)}
-                >
-                  <span className="wl-weight-ink">{wt.weight.skill}</span>
-                  <span className="wl-weight-holds">{holds}</span>
-                  <span className="vh">. {weightNote(wt.weight)}.</span>
-                </button>
-              );
-            })}
-
-          {depth === 'below' && liftedWeight && (
-            <section className="wl-lift-panel" aria-label={`Jobs held by ${liftedWeight.skill}`}>
-              <div className="wl-lift-head">
-                <p>
-                  {liftedWeight.skill} · {weightNote(liftedWeight)}
-                </p>
-                <button type="button" className="wl-lift-close" onClick={() => setLiftedSkill(null)}>
-                  Put down
-                </button>
-              </div>
-              <ul className="wl-lift-list">
-                {liftedWeight.jobs.map((job) => (
-                  <li key={job.id}>
-                    <button
-                      type="button"
-                      className="wl-lift-tag"
-                      onClick={() => {
-                        setLiftedSkill(null);
-                        setCaught(job);
-                      }}
-                    >
-                      <TagText job={job} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {/* Projected Seabed resting plaques (`passed` & `closed`) */}
-          {depth === 'seabed' &&
-            baySeabed.map((sb) => {
-              const fb = fallbackSpots.seabed[sb.id] ?? {
-                x: size.w / 2,
-                y: size.h * 0.56,
-                visible: true,
-              };
-              const name = sunkName(sb.sunk);
-              return (
-                <button
-                  key={sb.id}
-                  ref={(el) => {
-                    seabedBtnRefs.current[sb.id] = el;
-                  }}
-                  type="button"
-                  className="wl-sunk-tag"
-                  data-kind={sb.sunk.kind}
-                  hidden={!fb.visible}
-                  style={{
-                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                  }}
-                  onClick={() => setActiveSunk(sb.sunk)}
-                >
-                  <span className="w-tag-body">
-                    <span className="w-tag-co">{name.title}</span>
-                    <span className="w-tag-role">
-                      {name.company} · {sunkWhen(sb.sunk)}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
         </div>
       </div>
 
@@ -1725,7 +1288,6 @@ export default function Stage() {
         open={chart}
         onClose={() => setChart(false)}
         here={herePlace}
-        places="four"
         accent={shell.accent}
         onAccent={shell.setAccent}
         light={lightChoice}
@@ -1735,11 +1297,7 @@ export default function Stage() {
         }}
         onGo={(to) => {
           setChart(false);
-          if (to === 'seabed') {
-            goDepth('seabed');
-          } else if (to === 'shallows' || to === 'deep') {
-            goDepth('below');
-          } else if (to === 'shore' || to === 'port') {
+          if (to === 'shore' || to === 'port') {
             goHarbour();
           } else if (to === 'sea' || to === 'horizon') {
             goOpenWater();
@@ -1779,15 +1337,6 @@ export default function Stage() {
           } catch {
             // Private mode: keep read state in memory for this visit.
           }
-        }}
-      />
-
-      <SunkLog
-        sunk={activeSunk}
-        onClose={() => setActiveSunk(null)}
-        onRead={(job) => {
-          setActiveSunk(null);
-          setLogbook({ open: true, at: job.id });
         }}
       />
 
