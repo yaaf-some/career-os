@@ -7,3 +7,8 @@ rules:
       - ci.yml
       - deploy.yml
       - release.yml
+  # The called workflow is in this repository (deploy.yml) and needs the production
+  # environment secrets, which reach it only with inherit.
+  secrets-inherit:
+    ignore:
+      - release.yml

@@ -78,3 +78,4 @@ jobs:
       issues: read         # and their review-dismissal events (ADR-034).
     with:
       since: ${{ needs.changes.outputs.since }}
+    secrets: inherit  # environment secrets (production; ADR-046) only reach the called job this way
