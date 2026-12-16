@@ -1,12 +1,13 @@
 /**
- * Thermal-aware Dynamic Resolution Scaling (`DRS`, `ADR-049`): starts at `min(devicePixelRatio, 1.5)`,
- * steps down `1.5 -> 1.25 -> 1.0` when the 30-frame rolling frame time exceeds `17.5 ms`, and recovers
- * conservatively after 180 consecutive fast frames (`< 12 ms`).
+ * Thermal-aware Dynamic Resolution Scaling (`DRS`, `ADR-049`, `ADR-050`): starts at
+ * `min(devicePixelRatio, 2.0)` for native Retina crispness, steps down `2.0 -> 1.5 -> 1.25 -> 1.0`
+ * when the 30-frame rolling frame time exceeds `17.5 ms`, and recovers conservatively after
+ * 180 consecutive fast frames (`< 12 ms`).
  *
  * Pure TypeScript — zero `three` imports.
  */
 
-const DRS_LADDER = [1.5, 1.25, 1.0] as const;
+const DRS_LADDER = [2.0, 1.5, 1.25, 1.0] as const;
 
 export class ThermalDrsController {
   private readonly tiers: number[];
@@ -16,7 +17,7 @@ export class ThermalDrsController {
   private rollingSum = 0;
 
   constructor(devicePixelRatio: number) {
-    const maxDpr = Math.min(Math.max(1, Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1), 1.5);
+    const maxDpr = Math.min(Math.max(1, Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1), 2.0);
     const filtered = DRS_LADDER.filter((v) => v <= maxDpr + 1e-4);
     this.tiers = filtered.length > 0 ? filtered : [1.0];
   }

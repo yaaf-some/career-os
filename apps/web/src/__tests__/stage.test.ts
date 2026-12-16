@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Job } from '@/api/api';
@@ -158,23 +158,30 @@ describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
 });
 
 describe('Thermal DRS, koota ECS world, and telemetry bridge', () => {
-  it('steps DPR down from 1.5 -> 1.25 -> 1.0 when rolling average exceeds 17.5ms', () => {
+  it('steps DPR down from 2.0 -> 1.5 -> 1.25 -> 1.0 when rolling average exceeds 17.5ms', () => {
     const drs = new ThermalDrsController(2.0);
-    expect(drs.currentDpr).toBe(1.5);
+    expect(drs.currentDpr).toBe(2.0);
 
     let step1: number | null = null;
     for (let i = 0; i < 30; i++) {
       const next = drs.recordFrame(19.0);
       if (next !== null) step1 = next;
     }
-    expect(step1).toBe(1.25);
+    expect(step1).toBe(1.5);
 
     let step2: number | null = null;
     for (let i = 0; i < 30; i++) {
-      const next = drs.recordFrame(21.0);
+      const next = drs.recordFrame(20.0);
       if (next !== null) step2 = next;
     }
-    expect(step2).toBe(1.0);
+    expect(step2).toBe(1.25);
+
+    let step3: number | null = null;
+    for (let i = 0; i < 30; i++) {
+      const next = drs.recordFrame(21.0);
+      if (next !== null) step3 = next;
+    }
+    expect(step3).toBe(1.0);
   });
 
   it('updates boat & buoy entities in koota ECS world and throttles telemetry emission', () => {
@@ -590,7 +597,14 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(explicit?.preset.id).toBe('harbour');
     expect(explicit?.timeSec).toBe(12.5);
     expect(explicit?.hideHud).toBe(false);
-    expect(LOOKDEV_PRESETS.length).toBeGreaterThanOrEqual(5);
+    expect(LOOKDEV_PRESETS.length).toBeGreaterThanOrEqual(6);
+
+    const closeup = parseLookdevParams('?lookdev=boat-closeup');
+    expect(closeup?.preset.id).toBe('boat-closeup');
+    expect(closeup?.preset.camDistScale).toBeLessThan(0.5);
+    const farPose = computeCameraPose(0.3, 1.5, -0.35, 0.3, 0.46, 1);
+    const closePose = computeCameraPose(0.3, 1.5, -0.35, 0.3, 0.46, closeup?.preset.camDistScale);
+    expect(closePose.distance).toBeLessThan(farPose.distance * 0.45);
   });
 
   it('clamps tuning overrides cleanly and produces slower, heavier gliding with low accel/drag', () => {
@@ -658,5 +672,33 @@ describe('Look-dev presets and live world tuning contract', () => {
       );
     }
     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
+  });
+
+  it('uses Voronoi ocean (no FBM mush or cos+cos grid), non-stacking MSAA/FXAA + ink contour, sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
+    const oceanSrc = readFileSync(join(STAGE, 'shaders/oceanMaterial.ts'), 'utf8');
+    expect(oceanSrc).toContain('tslVoronoi');
+    expect(oceanSrc).not.toContain('tslWaterFbm');
+    expect(oceanSrc).not.toContain('const r1 =');
+    expect(oceanSrc).not.toContain('const hullFoam =');
+
+    const pipelineSrc = readFileSync(join(STAGE, 'shaders/renderPipeline.ts'), 'utf8');
+    expect(pipelineSrc).toContain('desiredSamples');
+    expect(pipelineSrc).toContain('renderOutput(');
+    expect(pipelineSrc).toContain('samples === 0 ? (fxaa(');
+    expect(pipelineSrc).toContain('inkWeight');
+    expect(pipelineSrc).toContain('outputColorTransform = false');
+
+    const archSrc = readFileSync(join(STAGE, 'shaders/archipelago.ts'), 'utf8');
+    expect(archSrc).toContain('buildSculptedIslandGeometry');
+    expect(archSrc).toContain('buildCoveCliffRingGeometry');
+    expect(archSrc).toContain("'aAo'");
+    expect(archSrc).not.toContain('const cliffGeo =');
+
+    const skySrc = readFileSync(join(STAGE, 'shaders/skyAndBeams.ts'), 'utf8');
+    expect(skySrc).toContain('normalWorld');
+    expect(skySrc).not.toContain('normalLocal');
+
+    expect(existsSync(join(STAGE, 'shaders/stylizedMaterial.ts'))).toBe(true);
+    expect(existsSync(join(STAGE, 'shaders/trawlerMesh.ts'))).toBe(true);
   });
 });

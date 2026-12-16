@@ -52,7 +52,7 @@ export const DEFAULT_WORLD_TUNING: WorldTuning = {
   },
 };
 
-export type LookdevPresetId = 'cove-night' | 'cove-day' | 'cove-dusk' | 'harbour' | 'storm';
+export type LookdevPresetId = 'cove-night' | 'cove-day' | 'cove-dusk' | 'harbour' | 'storm' | 'boat-closeup';
 
 export type LookdevPreset = {
   id: LookdevPresetId;
@@ -66,6 +66,7 @@ export type LookdevPreset = {
   swell: number;
   starry: boolean;
   defaultTimeSec: number;
+  camDistScale?: number;
 };
 
 export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
@@ -133,6 +134,20 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     swell: 1,
     starry: false,
     defaultTimeSec: 24,
+  },
+  {
+    id: 'boat-closeup',
+    label: 'Boat Close-up',
+    boatX: 0.3,
+    boatZ: 1.5,
+    boatYaw: -0.42,
+    orbitYaw: -0.35,
+    orbitPitch: 0.3,
+    dayMix: 0.58,
+    swell: 0.16,
+    starry: false,
+    defaultTimeSec: 12,
+    camDistScale: 0.32,
   },
 ] as const;
 

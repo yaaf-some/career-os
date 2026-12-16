@@ -277,6 +277,7 @@ export function computeCameraPose(
   orbitYaw: number,
   orbitPitch: number,
   aspect: number,
+  camDistScale = 1,
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portraitPull = safeAspect < 0.85 ? (0.85 - safeAspect) * 9.5 : 0;
@@ -302,8 +303,15 @@ export function computeCameraPose(
   targetX = targetX + (CONTENT_TOWN.x * 0.56 + boatX * 0.44 - targetX) * contentMix;
   targetZ = targetZ + (CONTENT_TOWN.z * 0.56 + boatZ * 0.44 - targetZ) * contentMix;
 
-  const targetY = -0.2 + 0.55 * townMix;
-  const distance = 15.2 + portraitPull + 0.4 * townMix;
+  let targetY = -0.2 + 0.55 * townMix;
+  let distance = 15.2 + portraitPull + 0.4 * townMix;
+  if (camDistScale !== 1) {
+    const zoomFocus = clamp01((1 - camDistScale) * 1.4);
+    targetX = targetX + (boatX - targetX) * zoomFocus;
+    targetZ = targetZ + (boatZ - targetZ) * zoomFocus;
+    targetY = targetY + (0.32 - targetY) * zoomFocus;
+    distance = distance * Math.max(0.2, camDistScale);
+  }
   const fov = safeAspect < 0.75 ? 46 : 42;
 
   const horiz = Math.cos(pitch) * distance;

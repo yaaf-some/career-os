@@ -70,10 +70,12 @@ function sampleThreeHullPoints(x: number, z: number, yaw: number, t: number, swe
   return { hBow, hSternPort, hSternStbd };
 }
 
-/** Direct 3-point average water elevation under the hull (zero vertical spring lag). */
+export const BOAT_WATERLINE_OFFSET = 0.06;
+
+/** Direct 3-point average water elevation under the hull + freeboard offset (zero vertical spring lag). */
 export function boatWaterHeight(boat: Pick<BoatState, 'x' | 'z' | 'yaw'>, t: number, swell: number): number {
   const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(boat.x, boat.z, boat.yaw, t, swell);
-  return (hBow + hSternPort + hSternStbd) / 3;
+  return (hBow + hSternPort + hSternStbd) / 3 + BOAT_WATERLINE_OFFSET;
 }
 
 /** Advances planar boat velocity, SDF shoreline sliding, and damped 3-point visual pitch/roll. */
