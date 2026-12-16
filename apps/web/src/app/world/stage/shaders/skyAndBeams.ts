@@ -10,7 +10,7 @@ import {
   mix,
   mrt,
   normalize,
-  normalLocal,
+  normalWorld,
   positionLocal,
   positionWorld,
   pow,
@@ -177,11 +177,11 @@ export function createSkyAndBeam(
   sunMesh.visible = false;
   scene.add(sunMesh);
 
-  // Fresnel-faded additive volumetric lighthouse beam (zero raymarching cost; unlit in daytime)
-  const beamGeo = trackGeo(new ConeGeometry(1.5, 10.2, 18, 1, true));
-  beamGeo.translate(0, -5.1, 0);
+  // Narrow Fresnel-faded additive volumetric lighthouse beam (apex at lantern, fading smoothly along cone; unlit in daytime)
+  const beamGeo = trackGeo(new ConeGeometry(0.82, 13.5, 24, 1, true));
+  beamGeo.translate(0, -6.75, 0);
   beamGeo.rotateZ(Math.PI / 2);
-  beamGeo.rotateX(0.12);
+  beamGeo.rotateZ(-0.11);
 
   const beamMat = trackMat(new MeshBasicNodeMaterial());
   beamMat.transparent = true;
@@ -191,13 +191,15 @@ export function createSkyAndBeam(
   beamMat.fog = false;
 
   const viewDir = normalize(cameraPosition.sub(positionWorld));
-  const edgeFade = pow(clamp(abs(dot(normalize(normalLocal), viewDir)), float(0), float(1)), float(1.4));
-  const lengthFade = pow(clamp(float(1).sub(uv().y), float(0), float(1)), float(1.65));
+  const edgeFade = pow(clamp(abs(dot(normalize(normalWorld), viewDir)), float(0), float(1)), float(2.2));
+  const lengthFade = pow(clamp(uv().y, float(0), float(1)), float(1.7)).mul(
+    smoothstep(float(1.0), float(0.95), uv().y),
+  );
 
   beamMat.colorNode = uLampColor;
   beamMat.opacityNode = lengthFade
     .mul(edgeFade)
-    .mul(mix(float(0.32), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
+    .mul(mix(float(0.42), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
   const beamMesh = new Mesh(beamGeo, beamMat);
   beamParent.add(beamMesh);
 

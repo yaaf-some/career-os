@@ -22,7 +22,7 @@ import { ensureDemoBuild } from './ensure-demo-build.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = resolve(__dirname, '..');
-const DEFAULT_PRESETS = ['cove-night', 'cove-day', 'cove-dusk', 'harbour', 'storm'];
+const DEFAULT_PRESETS = ['cove-night', 'cove-day', 'cove-dusk', 'harbour', 'storm', 'boat-closeup'];
 const DEFAULT_PORT = 4174;
 const VIEWPORT = { width: 393, height: 852 };
 

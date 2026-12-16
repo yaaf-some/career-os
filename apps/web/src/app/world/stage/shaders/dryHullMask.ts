@@ -12,11 +12,12 @@ export function buildDryHullMask(): {
   material: MeshBasicNodeMaterial;
 } {
   const stations = [
-    { x: -0.7, halfW: 0.21, y: 0.22 },
-    { x: -0.35, halfW: 0.33, y: 0.22 },
-    { x: 0.12, halfW: 0.35, y: 0.24 },
-    { x: 0.52, halfW: 0.22, y: 0.3 },
-    { x: 0.82, halfW: 0.015, y: 0.37 },
+    { x: -0.78, halfW: 0.25, y: 0.21 },
+    { x: -0.42, halfW: 0.36, y: 0.21 },
+    { x: 0.08, halfW: 0.38, y: 0.22 },
+    { x: 0.54, halfW: 0.25, y: 0.26 },
+    { x: 0.86, halfW: 0.08, y: 0.3 },
+    { x: 1.0, halfW: 0.012, y: 0.33 },
   ];
   const positions: number[] = [];
   const pushTri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]) => {

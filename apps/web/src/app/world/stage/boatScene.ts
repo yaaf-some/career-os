@@ -23,9 +23,7 @@ import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
-  CatmullRomCurve3,
   Color,
-  ConeGeometry,
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
@@ -46,7 +44,6 @@ import {
   RingGeometry,
   Scene,
   SphereGeometry,
-  TubeGeometry,
   Vector2,
   Vector3,
 } from 'three/webgpu';
@@ -93,6 +90,8 @@ import { buildDryHullMask } from './shaders/dryHullMask';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
+import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
+import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
 
 export type { Backend, SceneTelemetry };
@@ -162,54 +161,6 @@ export type BoatScene = {
 const FIXED_DT = 1 / 60;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-
-/** Sculpted flared wooden trawler hull mesh (`BufferGeometry` multi-station loft). */
-function buildHullGeometry(): BufferGeometry {
-  const stations = [
-    { x: -0.72, halfW: 0.24, keelY: -0.1, railY: 0.24 },
-    { x: -0.35, halfW: 0.36, keelY: -0.14, railY: 0.24 },
-    { x: 0.12, halfW: 0.38, keelY: -0.14, railY: 0.26 },
-    { x: 0.52, halfW: 0.25, keelY: -0.1, railY: 0.32 },
-    { x: 0.86, halfW: 0.02, keelY: 0.04, railY: 0.4 },
-  ];
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const pushTri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]) => {
-    positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
-    uvs.push(0, 0, 1, 0, 0.5, 1);
-  };
-  for (let i = 0; i < stations.length - 1; i++) {
-    const s0 = stations[i];
-    const s1 = stations[i + 1];
-    const k0p: [number, number, number] = [s0.x, s0.keelY, -s0.halfW * 0.45];
-    const k1p: [number, number, number] = [s1.x, s1.keelY, -s1.halfW * 0.45];
-    const r0p: [number, number, number] = [s0.x, s0.railY, -s0.halfW];
-    const r1p: [number, number, number] = [s1.x, s1.railY, -s1.halfW];
-    pushTri(k0p, k1p, r1p);
-    pushTri(k0p, r1p, r0p);
-
-    const k0s: [number, number, number] = [s0.x, s0.keelY, s0.halfW * 0.45];
-    const k1s: [number, number, number] = [s1.x, s1.keelY, s1.halfW * 0.45];
-    const r0s: [number, number, number] = [s0.x, s0.railY, s0.halfW];
-    const r1s: [number, number, number] = [s1.x, s1.railY, s1.halfW];
-    pushTri(k0s, r1s, k1s);
-    pushTri(k0s, r0s, r1s);
-
-    pushTri(r0p, r1p, r1s);
-    pushTri(r0p, r1s, r0s);
-    pushTri(k0p, k0s, k1s);
-    pushTri(k0p, k1s, k1p);
-  }
-  const st = stations[0];
-  pushTri([st.x, st.keelY, -st.halfW * 0.45], [st.x, st.railY, -st.halfW], [st.x, st.railY, st.halfW]);
-  pushTri([st.x, st.keelY, -st.halfW * 0.45], [st.x, st.railY, st.halfW], [st.x, st.keelY, st.halfW * 0.45]);
-
-  const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
-  geo.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2));
-  geo.computeVertexNormals();
-  return geo;
-}
 
 /** Smooth buoy bobber profile (`LatheGeometry`). */
 function buildBuoyGeometry(): BufferGeometry {
@@ -361,8 +312,20 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const lanternLight = new PointLight(0xf3a73c, 2.8, 7.5, 1.4);
   scene.add(lanternLight);
 
-  // --- 2. Archipelago, Sky & Selective Bloom ---
-  const arch = createArchipelago(scene, uLampColor, uDay, sentCount, repliedCount);
+  // --- 2. Painterly Brushstroke Texture, Archipelago, Sky & Selective Bloom ---
+  const brushTex = createBrushstrokeTexture();
+  const arch = createArchipelago(
+    scene,
+    uLampColor,
+    uDay,
+    uSunDir,
+    uSkyHor,
+    uTime,
+    uSwell,
+    brushTex,
+    sentCount,
+    repliedCount,
+  );
   geos.push(...arch.geos);
   mats.push(...arch.mats);
 
@@ -412,91 +375,17 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   abyssFloor.renderOrder = 0;
   scene.add(abyssFloor);
 
-  // --- 4. Sculpted Fishing Trawler (`boatGroup`) + Watertight Dry-Hull Mask ---
-  const boatGroup = new Group();
+  // --- 4. Multi-part Dredge-style Fishing Trawler (`trawlerMesh.ts`) + Watertight Dry-Hull Mask ---
+  const trawler = createTrawlerRig(uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex, sentCount);
+  const { boatGroup, lanternPivot, pennant, rodTipLocal } = trawler;
+  geos.push(...trawler.geos);
+  mats.push(...trawler.mats);
   scene.add(boatGroup);
 
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
   trackMat(dryMask.material);
   boatGroup.add(dryMask.mesh);
-
-  const hullMat = trackMat(new MeshStandardNodeMaterial({ color: 0x3b4852, roughness: 0.85 }));
-  const cabMat = trackMat(new MeshStandardNodeMaterial({ color: 0x615548, roughness: 0.82 }));
-  const darkWoodMat = trackMat(new MeshStandardNodeMaterial({ color: 0x1d282e, roughness: 0.9 }));
-
-  const hullMesh = new Mesh(trackGeo(buildHullGeometry()), hullMat);
-  hullMesh.castShadow = true;
-  hullMesh.receiveShadow = true;
-  boatGroup.add(hullMesh);
-
-  const cabinMesh = new Mesh(trackGeo(new CylinderGeometry(0.26, 0.29, 0.34, 4)), cabMat);
-  cabinMesh.rotation.y = Math.PI / 4;
-  cabinMesh.position.set(-0.18, 0.4, 0);
-  cabinMesh.castShadow = true;
-  cabinMesh.receiveShadow = true;
-  boatGroup.add(cabinMesh);
-
-  const dayLampFade = clamp(
-    float(1).sub(clamp(uDay.sub(0.38).div(0.42), float(0), float(1))),
-    float(0),
-    float(1),
-  );
-  const cabinWindowMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
-  const cabinWinGlow = uLampColor.mul(uLampPower).mul(dayLampFade);
-  cabinWindowMat.colorNode = mix(vec3(0.14, 0.23, 0.27), cabinWinGlow, dayLampFade);
-  cabinWindowMat.mrtNode = mrt({ emissive: cabinWinGlow });
-  const cabinWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.14)), cabinWindowMat);
-  cabinWin.position.set(-0.18, 0.44, 0.22);
-  boatGroup.add(cabinWin);
-
-  const mast = new Mesh(trackGeo(new CylinderGeometry(0.025, 0.036, 0.95, 6)), darkWoodMat);
-  mast.position.set(-0.18, 0.85, 0);
-  mast.castShadow = true;
-  boatGroup.add(mast);
-
-  const boom = new Mesh(trackGeo(new CylinderGeometry(0.015, 0.015, 0.42, 6)), darkWoodMat);
-  boom.rotation.z = Math.PI / 2 - 0.18;
-  boom.position.set(-0.34, 1.15, 0);
-  boom.castShadow = true;
-  boatGroup.add(boom);
-
-  const lanternPivot = new Group();
-  lanternPivot.position.set(-0.5, 1.1, 0);
-  boatGroup.add(lanternPivot);
-  const lanternBulbMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
-  const bulbGlow = uLampColor.mul(uLampPower).mul(1.35).mul(dayLampFade);
-  lanternBulbMat.colorNode = mix(vec3(0.22, 0.28, 0.3), bulbGlow, dayLampFade);
-  lanternBulbMat.mrtNode = mrt({ emissive: bulbGlow });
-  const lanternBulb = new Mesh(trackGeo(new OctahedronGeometry(0.08, 0)), lanternBulbMat);
-  lanternBulb.position.y = -0.14;
-  lanternPivot.add(lanternBulb);
-
-  const pennantMat = trackMat(
-    new MeshStandardNodeMaterial({ color: 0xd98a3c, roughness: 0.7, side: DoubleSide }),
-  );
-  const pennant = new Mesh(trackGeo(new ConeGeometry(0.07, 0.28, 3)), pennantMat);
-  pennant.rotation.z = Math.PI / 2;
-  pennant.position.set(-0.3, 1.28, 0);
-  pennant.visible = sentCount >= 1;
-  boatGroup.add(pennant);
-
-  const fisherBody = new Mesh(trackGeo(new CylinderGeometry(0.06, 0.09, 0.28, 7)), darkWoodMat);
-  fisherBody.position.set(0.32, 0.36, 0.04);
-  fisherBody.castShadow = true;
-  boatGroup.add(fisherBody);
-  const fisherHead = new Mesh(trackGeo(new SphereGeometry(0.07, 8, 8)), darkWoodMat);
-  fisherHead.position.set(0.32, 0.54, 0.04);
-  fisherHead.castShadow = true;
-  boatGroup.add(fisherHead);
-
-  const rodCurve = new CatmullRomCurve3([
-    new Vector3(0.35, 0.38, 0.04),
-    new Vector3(0.68, 0.62, 0.02),
-    new Vector3(1.06, 0.78, 0),
-  ]);
-  const rodMesh = new Mesh(trackGeo(new TubeGeometry(rodCurve, 8, 0.012, 5, false)), darkWoodMat);
-  boatGroup.add(rodMesh);
 
   // --- 5. Articulated Deep Abyssal Leviathan Patrol ---
   // Articulated 10-segment deep abyssal Leviathan (`leviathanPose`) with sonar silhouette shimmer
@@ -682,6 +571,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let height = 1;
   let orbitYaw: number = lookdev ? lookdev.preset.orbitYaw : DEFAULT_ORBIT.yaw;
   let orbitPitch: number = lookdev ? lookdev.preset.orbitPitch : DEFAULT_ORBIT.pitch;
+  let activeCamDistScale: number = lookdev?.preset.camDistScale ?? 1;
   if (lookdev) {
     const curBoat = bayWorld.boatEntity.get(BoatTrait);
     if (curBoat) {
@@ -749,9 +639,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uFogDensity.value = baseFogDensity;
     uHeightFogDensity.value = baseFogDensity / 4.8;
 
-    uWaterShallow.value.setRGB(lerp(0.07, 0.06, d), lerp(0.28, 0.34, d), lerp(0.32, 0.38, d));
-    uWaterDeep.value.setRGB(lerp(0.018, 0.02, d), lerp(0.1, 0.13, d), lerp(0.14, 0.2, d));
-    uWaterAbyss.value.setRGB(lerp(0.006, 0.006, d), lerp(0.032, 0.04, d), lerp(0.052, 0.08, d));
+    uWaterShallow.value.setRGB(lerp(0.05, 0.04, d), lerp(0.26, 0.36, d), lerp(0.28, 0.33, d));
+    uWaterDeep.value.setRGB(lerp(0.015, 0.018, d), lerp(0.085, 0.125, d), lerp(0.15, 0.23, d));
+    uWaterAbyss.value.setRGB(lerp(0.005, 0.006, d), lerp(0.024, 0.038, d), lerp(0.055, 0.095, d));
     const starBoost = clearStarryNight ? 1.0 : 0.78;
     uStarAlpha.value = clamp01((1 - d * 1.35) * starBoost);
 
@@ -930,7 +820,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Arcing 3D fishing line to active catch buoy
     if (activeCastBuoy?.data) {
       castLine.visible = true;
-      const tipWorld = new Vector3(1.06, 0.78, 0).applyMatrix4(boatGroup.matrixWorld);
+      const tipWorld = rodTipLocal.clone().applyMatrix4(boatGroup.matrixWorld);
       const endX = activeCastBuoy.data.x;
       const endZ = activeCastBuoy.data.z;
       const endY = waveHeight(endX, endZ, s, swell) + 0.14;
@@ -948,7 +838,14 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     // Camera rig + Sky dome tracking
-    const pose = computeCameraPose(boat.x, boat.z, orbitYaw, orbitPitch, width / Math.max(1, height));
+    const pose = computeCameraPose(
+      boat.x,
+      boat.z,
+      orbitYaw,
+      orbitPitch,
+      width / Math.max(1, height),
+      activeCamDistScale,
+    );
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
@@ -1118,6 +1015,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       baseStarry = preset.starry;
       orbitYaw = preset.orbitYaw;
       orbitPitch = preset.orbitPitch;
+      activeCamDistScale = preset.camDistScale ?? 1;
       const curBoat = bayWorld.boatEntity.get(BoatTrait);
       if (curBoat) {
         const snapped = {
@@ -1210,6 +1108,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       boids.dispose();
       disposeBayWorld(bayWorld);
       envTarget.dispose();
+      brushTex.dispose();
       booted.dispose();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
