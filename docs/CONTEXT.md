@@ -7,7 +7,7 @@ Level 3 deep technical documentation — read on demand only when routed from `A
 - **Live state:** `docs/status.md`
 - **System & security:** `docs/charter.md`, `docs/architecture.md`, `docs/trust.md`, `docs/costs.md`, `docs/glossary.md`
 - **Design & UI:** `docs/ui-contract.md`, `docs/design/waterline-spec.md`, `docs/design/README.md`
-- **Decisions (ADRs):** `docs/adr/` (`ADR-017`–`046` active; `ADR-047` superseded; `docs/adr/archive/` holds `ADR-001`–`016`)
+- **Decisions (ADRs):** `docs/adr/` (`ADR-017`–`046`, `ADR-048` active; `ADR-047` superseded; `docs/adr/archive/` holds `ADR-001`–`016`)
 - **Operations:** `docs/runbooks/README.md` (deploy, secrets, cloud-sessions, change-control, tailoring, discovery, free-plan, golden-set, widget)
 - **Research:** `docs/research/` (the one-time import of the earlier app's data: `docs/runbooks/import.md`)
 
