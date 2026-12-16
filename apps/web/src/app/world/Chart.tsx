@@ -5,11 +5,12 @@ import type { Light, Place } from './scene';
 
 type Cell = { name: string; col: number; row: number; place?: Place };
 
-/** The surface places in the WaterLine world. */
+/** The surface places in the WaterLine v2 enclosed cove (`#537`). */
 const SURFACE_CELLS: Cell[] = [
-  { name: 'Harbour', col: 1, row: 1, place: 'port' },
-  { name: 'Boat', col: 2, row: 1, place: 'surface' },
-  { name: 'Open water', col: 3, row: 1, place: 'sea' },
+  { name: 'Settings Town', col: 1, row: 1, place: 'port' },
+  { name: 'Content Town', col: 2, row: 1, place: 'shore' },
+  { name: 'Boat', col: 1, row: 2, place: 'surface' },
+  { name: 'Open water', col: 2, row: 2, place: 'sea' },
 ];
 
 const LIGHTS: { id: Light; label: string }[] = [
@@ -84,7 +85,7 @@ function ChartDialog({ onClose, here, onGo, accent, onAccent, light, onLight, on
               key={c.name}
               type="button"
               className="w-map-place"
-              style={{ '--col': c.col + 1, '--row': c.row + 1 } as CSSProperties}
+              style={{ '--col': c.col, '--row': c.row } as CSSProperties}
               disabled={!c.place}
               aria-current={c.place === here ? 'location' : undefined}
               onClick={() => c.place && onGo(c.place)}

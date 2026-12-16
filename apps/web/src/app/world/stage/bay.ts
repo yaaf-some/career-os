@@ -12,12 +12,15 @@ import {
 } from './engine/boatController';
 import {
   BAY_ISLANDS,
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
   coveShelter,
   HARBOUR,
   type IslandDisk,
   islandGradient,
   islandSdf,
   SDF_SMOOTH_K,
+  SETTINGS_TOWN,
   smin,
 } from './engine/sdf';
 import { WAVE_COMPONENTS, waveHeight, waveSlope } from './engine/swells';
@@ -51,6 +54,8 @@ export {
   type BoatState,
   type BoatTuning,
   boatWaterHeight,
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
   coveShelter,
   createBoatState,
   DEFAULT_WORLD_TUNING,
@@ -69,6 +74,7 @@ export {
   type OceanTuning,
   parseLookdevParams,
   SDF_SMOOTH_K,
+  SETTINGS_TOWN,
   smin,
   stepBoat,
   WAVE_COMPONENTS,
@@ -78,53 +84,101 @@ export {
   waveSlope,
 };
 
-export const HARBOUR_ANCHOR = { x: -3.5, z: -2.4 } as const;
-export const OPEN_WATER_ANCHOR = { x: 6.8, z: -2.2 } as const;
+export const SETTINGS_ANCHOR = { x: -8.6, z: -6.4 } as const;
+export const CONTENT_ANCHOR = { x: 8.6, z: -6.4 } as const;
+export const HARBOUR_ANCHOR = SETTINGS_ANCHOR;
+export const OPEN_WATER_ANCHOR = { x: 14.5, z: 10.5 } as const;
 
-export const CAST_RANGE = 3.0;
+export const CAST_RANGE = 3.2;
 export const RING_PERIOD_SEC = 1.55;
 
-/** Seaward threshold (`x >= 3.8`) where the boat enters Open water. */
-export const OPEN_WATER_THRESHOLD_X = 3.8;
+/** Seaward threshold (`x >= 9.5 && z >= 4.0`) where the boat enters deep Open water. */
+export const OPEN_WATER_THRESHOLD_X = 9.5;
 
-/** Returns true when the boat is moored in the Harbour cove (`x <= -2.2 && z <= -1.2`). */
-export function isInHarbourZone(x: number, z: number): boolean {
-  return x <= -2.2 && z <= -1.2;
+/** Returns true when the boat is moored at Settings Town's dock. */
+export function isInSettingsTown(x: number, z: number): boolean {
+  return Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ) <= 4.2;
 }
 
-export type HarbourBuildingAnchor = {
-  id: 'lighthouse' | 'boathouse' | 'office';
+/** Returns true when the boat is moored at Content Town's dock. */
+export function isInContentTown(x: number, z: number): boolean {
+  return Math.hypot(x - CONTENT_TOWN.dockX, z - CONTENT_TOWN.dockZ) <= 4.2;
+}
+
+/** @deprecated Alias kept for transitional compatibility. */
+export function isInHarbourZone(x: number, z: number): boolean {
+  return isInSettingsTown(x, z);
+}
+
+export type TownBuildingAnchor = {
+  id: 'lighthouse' | 'signal' | 'boathouse' | 'office';
+  town: 'settings' | 'content';
   name: string;
   x: number;
   y: number;
   z: number;
 };
 
-/** 3D world-space label anchors on the Harbour headland and wooden dock (`W5 #450`). */
-export const HARBOUR_BUILDINGS: readonly HarbourBuildingAnchor[] = [
-  { id: 'lighthouse', name: 'Lighthouse', x: HARBOUR.x - 0.35, y: 2.8, z: HARBOUR.z - 0.35 },
-  { id: 'boathouse', name: 'Boathouse', x: HARBOUR.x + 1.2, y: 1.05, z: HARBOUR.z + 0.9 },
-  { id: 'office', name: 'Harbour office', x: HARBOUR.x + 2.05, y: 0.95, z: HARBOUR.z + 2.0 },
+/** @deprecated Alias kept for transitional compatibility. */
+export type HarbourBuildingAnchor = TownBuildingAnchor;
+
+/** 3D world-space label anchors across Settings Town (west cove) and Content Town (east cove). */
+export const TOWN_BUILDINGS: readonly TownBuildingAnchor[] = [
+  {
+    id: 'lighthouse',
+    town: 'settings',
+    name: 'Lighthouse',
+    x: SETTINGS_TOWN.x - 0.5,
+    y: 3.1,
+    z: SETTINGS_TOWN.z - 0.5,
+  },
+  {
+    id: 'signal',
+    town: 'settings',
+    name: 'Signal shed',
+    x: SETTINGS_TOWN.x + 2.45,
+    y: 1.0,
+    z: SETTINGS_TOWN.z + 2.05,
+  },
+  {
+    id: 'boathouse',
+    town: 'content',
+    name: 'Boathouse',
+    x: CONTENT_TOWN.x - 1.5,
+    y: 1.15,
+    z: CONTENT_TOWN.z + 1.2,
+  },
+  {
+    id: 'office',
+    town: 'content',
+    name: 'Harbour office',
+    x: CONTENT_TOWN.x - 2.35,
+    y: 1.05,
+    z: CONTENT_TOWN.z + 2.35,
+  },
 ];
 
-/** Well-spaced mid-bay fishing anchors (`>= 2.8` world units apart, clear of Harbour & sea stacks). */
+/** @deprecated Alias kept for transitional compatibility. */
+export const HARBOUR_BUILDINGS = TOWN_BUILDINGS;
+
+/** Well-spaced mid-cove fishing anchors (`>= 3.2` world units apart, clear of both towns & sea stacks). */
 const BUOY_SLOTS: readonly { x: number; z: number }[] = [
-  { x: -1.8, z: 3.1 },
-  { x: 2.9, z: 2.3 },
-  { x: 3.8, z: -1.4 },
-  { x: -1.2, z: -2.4 },
-  { x: 1.0, z: -3.2 },
-  { x: 0.4, z: 4.3 },
+  { x: -2.1, z: 3.0 },
+  { x: 4.8, z: 3.8 },
+  { x: -0.8, z: -4.6 },
+  { x: 5.6, z: -1.8 },
+  { x: -6.2, z: 1.2 },
+  { x: 0.6, z: 6.8 },
 ];
 
-/** Seaward Open water bottle anchors (4 drifting bottles + 1 furthest 28-day edge bottle). */
+/** Deep open-cove bottle anchors (4 drifting bottles + 1 furthest 28-day edge bottle). */
 const BOTTLE_SLOTS: readonly { x: number; z: number }[] = [
-  { x: 5.2, z: -1.4 },
-  { x: 6.4, z: -3.6 },
-  { x: 7.2, z: 0.2 },
-  { x: 4.9, z: 1.6 },
+  { x: 13.6, z: 9.2 },
+  { x: 15.2, z: 7.4 },
+  { x: 16.1, z: 10.2 },
+  { x: 13.2, z: 11.6 },
 ];
-const EDGE_BOTTLE_SLOT = { x: 8.6, z: -2.6 } as const;
+const EDGE_BOTTLE_SLOT = { x: 17.2, z: 8.6 } as const;
 
 export type BayBuoy = {
   id: string;
@@ -230,18 +284,26 @@ export function computeCameraPose(
   const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
   const pitch = Math.max(0.28, Math.min(0.75, orbitPitch));
 
-  const travelMix = smoothstep(0.6, 4.4, boatX - BOAT_START.x);
-  const harbourMix = smoothstep(-0.8, -3.1, boatX) * smoothstep(0.2, -1.8, boatZ);
-  const followX = 0.55 + 0.37 * travelMix;
-  const followZ = 0.55 + 0.27 * travelMix;
+  const travelMix = smoothstep(4.0, 14.0, Math.hypot(boatX - BOAT_START.x, boatZ - BOAT_START.z));
+  const settingsMix = smoothstep(
+    6.2,
+    2.2,
+    Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ),
+  );
+  const contentMix = smoothstep(6.2, 2.2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
+  const townMix = Math.min(1, settingsMix + contentMix);
+  const followX = 0.68 + 0.28 * travelMix;
+  const followZ = 0.68 + 0.24 * travelMix;
 
-  let targetX = boatX * followX - 0.55;
-  let targetZ = boatZ * followZ - 0.45;
-  targetX = targetX + (HARBOUR.x * 0.62 + boatX * 0.24 - targetX) * harbourMix;
-  targetZ = targetZ + (HARBOUR.z * 0.62 + boatZ * 0.24 - targetZ) * harbourMix;
+  let targetX = boatX * followX;
+  let targetZ = boatZ * followZ - 0.5;
+  targetX = targetX + (SETTINGS_TOWN.x * 0.56 + boatX * 0.44 - targetX) * settingsMix;
+  targetZ = targetZ + (SETTINGS_TOWN.z * 0.56 + boatZ * 0.44 - targetZ) * settingsMix;
+  targetX = targetX + (CONTENT_TOWN.x * 0.56 + boatX * 0.44 - targetX) * contentMix;
+  targetZ = targetZ + (CONTENT_TOWN.z * 0.56 + boatZ * 0.44 - targetZ) * contentMix;
 
-  const targetY = -0.25 + 0.48 * harbourMix;
-  const distance = 13.4 + portraitPull - 1.1 * harbourMix;
+  const targetY = -0.2 + 0.55 * townMix;
+  const distance = 15.2 + portraitPull + 0.4 * townMix;
   const fov = safeAspect < 0.75 ? 46 : 42;
 
   const horiz = Math.cos(pitch) * distance;
@@ -424,8 +486,8 @@ export function leviathanPose(t: number, swell: number, count = 10): LeviathanSe
   const segs: LeviathanSegment[] = [];
   for (let i = 0; i < count; i++) {
     const u = t * speed - i * 0.145;
-    const x = Math.cos(u) * 6.2 + Math.sin(u * 2) * 0.6;
-    const z = Math.sin(u) * 4.4 + 0.6;
+    const x = Math.cos(u) * 10.5 + Math.sin(u * 2) * 0.9;
+    const z = Math.sin(u) * 7.8 + 1.5;
     const waveOffset = Math.sin(t * 1.4 - i * 0.55) * 0.16;
     const tx = -Math.sin(u) + Math.cos(u * 2) * 1.2 * 0.2;
     const tz = Math.cos(u);

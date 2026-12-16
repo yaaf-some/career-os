@@ -111,7 +111,7 @@ export function createSkyAndBeam(
   const uCloudSwell = uniform(0);
 
   // Analytic gradient sky dome + procedural 4-octave FBM cloud layer in 1 draw call
-  const skyDomeGeo = trackGeo(new SphereGeometry(68, 32, 20));
+  const skyDomeGeo = trackGeo(new SphereGeometry(108, 32, 20));
   const skyDomeMat = trackMat(new MeshBasicNodeMaterial());
   skyDomeMat.side = BackSide;
   skyDomeMat.depthWrite = false;
@@ -146,9 +146,9 @@ export function createSkyAndBeam(
   for (let i = 0; i < starCount; i++) {
     const theta = ((i * 137.5) % 360) * (Math.PI / 180);
     const phi = 0.1 + ((i * 29) % 52) / 100;
-    const r = 52;
+    const r = 92;
     starPos[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
-    starPos[i * 3 + 1] = Math.sin(phi) * r + 4;
+    starPos[i * 3 + 1] = Math.sin(phi) * r + 6;
     starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
   }
   const starGeo = trackGeo(new BufferGeometry());
@@ -166,14 +166,14 @@ export function createSkyAndBeam(
     trackGeo(new SphereGeometry(1.4, 14, 12)),
     trackMat(new MeshBasicNodeMaterial({ color: 0xeef3df, fog: false })),
   );
-  moonMesh.position.set(-14, 14, -36);
+  moonMesh.position.set(-22, 22, -64);
   scene.add(moonMesh);
 
   // Sun disc arcing softly with dayMix & twilight
   const sunMat = trackMat(new MeshBasicNodeMaterial({ color: 0xfbe5af, fog: false }));
   sunMat.mrtNode = mrt({ emissive: vec3(0.72, 0.54, 0.28) });
-  const sunMesh = new Mesh(trackGeo(new SphereGeometry(1.55, 14, 12)), sunMat);
-  sunMesh.position.set(10, 12, -38);
+  const sunMesh = new Mesh(trackGeo(new SphereGeometry(2.4, 14, 12)), sunMat);
+  sunMesh.position.set(16, 20, -68);
   sunMesh.visible = false;
   scene.add(sunMesh);
 
@@ -226,7 +226,7 @@ export function createSkyAndBeam(
       uCloudColor.value.setRGB(cR, cG, cB);
 
       sunMesh.visible = d > 0.14;
-      sunMesh.position.set(-14 + d * 28, 3.5 + Math.sin(d * Math.PI) * 14, -38);
+      sunMesh.position.set(-24 + d * 48, 6.5 + Math.sin(d * Math.PI) * 24, -68);
       moonMesh.visible = d < 0.72;
     },
     geos,

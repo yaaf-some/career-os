@@ -55,17 +55,19 @@ import {
   type BayBuoy,
   type BoatState,
   boatWaterHeight,
+  CONTENT_TOWN,
   computeCameraPose,
   DEFAULT_ORBIT,
   DEFAULT_WORLD_TUNING,
   getLookdevPreset,
-  HARBOUR,
-  HARBOUR_BUILDINGS,
-  type HarbourBuildingAnchor,
   type JoystickInput,
   type LookdevConfig,
   type LookdevPresetId,
   leviathanPose,
+  OPEN_WATER_ANCHOR,
+  SETTINGS_TOWN,
+  TOWN_BUILDINGS,
+  type TownBuildingAnchor,
   type WorldTuning,
   waveHeight,
 } from './bay';
@@ -97,6 +99,7 @@ export type { Backend, SceneTelemetry };
 
 export type HarbourLitState = {
   lighthouse: boolean;
+  signal?: boolean;
   boathouse: boolean;
   office: boolean;
   urgent?: boolean;
@@ -104,11 +107,12 @@ export type HarbourLitState = {
 
 export type HudScreenSpots = {
   cabin: { x: number; y: number; visible: boolean };
-  harbour: { x: number; y: number; visible: boolean };
+  settingsTown: { x: number; y: number; visible: boolean };
+  contentTown: { x: number; y: number; visible: boolean };
   openWater: { x: number; y: number; visible: boolean };
   buoys: Record<string, { x: number; y: number; visible: boolean }>;
   bottles: Record<string, { x: number; y: number; visible: boolean }>;
-  buildings: Record<HarbourBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
+  buildings: Record<TownBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
 };
 
 export type SceneOptions = {
@@ -282,7 +286,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   iblGeo.dispose();
   iblMat.dispose();
 
-  const camera = new PerspectiveCamera(44, 1, 0.25, 130);
+  const camera = new PerspectiveCamera(44, 1, 0.25, 175);
 
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -316,6 +320,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let repliedCount = opts.repliedCount ?? 0;
   let harbourLitState: HarbourLitState = opts.harbourLit ?? {
     lighthouse: false,
+    signal: false,
     boathouse: false,
     office: false,
     urgent: false,
@@ -351,6 +356,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   sunLight.shadow.camera.bottom = -16;
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
+  scene.add(sunLight.target);
 
   const lanternLight = new PointLight(0xf3a73c, 2.8, 7.5, 1.4);
   scene.add(lanternLight);
@@ -398,7 +404,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   trackMat(oceanRig.material);
   scene.add(oceanRig.mesh);
 
-  const abyssGeo = trackGeo(new PlaneGeometry(92, 92, 1, 1));
+  const abyssGeo = trackGeo(new PlaneGeometry(140, 140, 1, 1));
   abyssGeo.rotateX(-Math.PI / 2);
   const abyssMat = trackMat(new MeshBasicNodeMaterial({ color: 0x020f15 }));
   const abyssFloor = new Mesh(abyssGeo, abyssMat);
@@ -758,9 +764,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         lerp(-36, -38, celBlend),
       )
       .normalize();
-    const specR = lerp(0.42, 0.62, d) * (1 - twilight * 0.45) + 0.72 * (twilight * 0.45);
-    const specG = lerp(0.48, 0.6, d) * (1 - twilight * 0.45) + 0.46 * (twilight * 0.45);
-    const specB = lerp(0.52, 0.54, d) * (1 - twilight * 0.45) + 0.28 * (twilight * 0.45);
+    const specR = lerp(0.36, 0.46, d) * (1 - twilight * 0.45) + 0.58 * (twilight * 0.45);
+    const specG = lerp(0.42, 0.46, d) * (1 - twilight * 0.45) + 0.38 * (twilight * 0.45);
+    const specB = lerp(0.46, 0.42, d) * (1 - twilight * 0.45) + 0.24 * (twilight * 0.45);
     uSunColor.value.setRGB(specR, specG, specB);
 
     sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
@@ -853,11 +859,20 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     lanternLight.color.copy(uLampColor.value);
     lanternLight.intensity = (2.4 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * (1 - dayMix * 0.88);
 
-    // Lighthouse sweep rotation & independent Harbour building window glow (#450 W5)
+    // Keep directional shadow frustum centered near the boat so shadows stay crisp across the 52u cove
+    sunLight.target.position.set(boat.x, 0, boat.z);
+    sunLight.position.set(
+      boat.x - 10 + dayMix * 20,
+      6 + Math.sin(clamp01(dayMix) * Math.PI) * 12,
+      boat.z + 10 - dayMix * 3,
+    );
+
+    // Lighthouse sweep rotation & independent Two-Town building window glows (#450 W5, #537)
     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
     arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
     arch.setBuildingGlow({
       lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,
+      signal: harbourLitState.signal ? 1.35 : 0.55,
       boathouse: harbourLitState.boathouse ? 1.45 : 0.38,
       office: harbourLitState.office ? 1.48 : 0.36,
       sentCount,
@@ -981,11 +996,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.05 && Math.abs(projVec.y) <= 1.05;
         bottlesOut[slot.data.id] = { x: bx, y: byPx, visible: onScreen };
       }
-      const buildingsOut = {} as Record<
-        HarbourBuildingAnchor['id'],
-        { x: number; y: number; visible: boolean }
-      >;
-      for (const bld of HARBOUR_BUILDINGS) {
+      const buildingsOut = {} as Record<TownBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
+      for (const bld of TOWN_BUILDINGS) {
         projVec.set(bld.x, bld.y, bld.z).project(camera);
         const bx = (projVec.x * 0.5 + 0.5) * width;
         const byPx = (0.5 - projVec.y * 0.5) * height;
@@ -995,8 +1007,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
-        harbour: projectSpot(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2),
-        openWater: projectSpot(6.8, 0.25, -2.2),
+        settingsTown: projectSpot(SETTINGS_TOWN.x + 1.8, 1.5, SETTINGS_TOWN.z + 1.5),
+        contentTown: projectSpot(CONTENT_TOWN.x - 1.8, 1.5, CONTENT_TOWN.z + 1.5),
+        openWater: projectSpot(OPEN_WATER_ANCHOR.x, 0.25, OPEN_WATER_ANCHOR.z),
         buoys: buoysOut,
         bottles: bottlesOut,
         buildings: buildingsOut,

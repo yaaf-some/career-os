@@ -38,12 +38,12 @@ export type WorldTuning = {
 
 export const DEFAULT_WORLD_TUNING: WorldTuning = {
   boat: {
-    topSpeed: 4.35,
-    accel: 5.6,
-    drag: 3.8,
-    turnRate: 5.2,
-    bankAmount: 0.42,
-    tiltDamp: 8.5,
+    topSpeed: 3.6,
+    accel: 2.3,
+    drag: 1.05,
+    turnRate: 2.75,
+    bankAmount: 0.34,
+    tiltDamp: 5.8,
   },
   ocean: {
     waveScale: 1.0,
@@ -110,10 +110,10 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
   },
   {
     id: 'harbour',
-    label: 'Harbour',
-    boatX: -3.5,
-    boatZ: -2.4,
-    boatYaw: 0.65,
+    label: 'Settings Town',
+    boatX: -8.6,
+    boatZ: -6.4,
+    boatYaw: 0.72,
     orbitYaw: -0.28,
     orbitPitch: 0.44,
     dayMix: 0.08,
@@ -124,8 +124,8 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
   {
     id: 'storm',
     label: 'Storm',
-    boatX: 6.2,
-    boatZ: -1.8,
+    boatX: 14.5,
+    boatZ: 10.5,
     boatYaw: -0.2,
     orbitYaw: -0.14,
     orbitPitch: 0.52,

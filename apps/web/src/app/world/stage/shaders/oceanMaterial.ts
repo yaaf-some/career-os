@@ -33,7 +33,7 @@ import {
   type Texture,
   Vector2,
 } from 'three/webgpu';
-import { BAY_ISLANDS, SDF_SMOOTH_K } from '../engine/sdf';
+import { BAY_ISLANDS, COVE_WALL_RADIUS, SDF_SMOOTH_K } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
 
 /**
@@ -46,7 +46,7 @@ import { WAVE_COMPONENTS } from '../engine/swells';
  * - Live sun/moon-linked specular highlights + Schlick Fresnel sky reflections + screen-space dither
  */
 
-export const OCEAN_SIZE = 88;
+export const OCEAN_SIZE = 124;
 export const OCEAN_SEGMENTS = 128;
 export const OCEAN_GRID_STEP = OCEAN_SIZE / OCEAN_SEGMENTS;
 
@@ -60,14 +60,14 @@ function tslSmin(a: FloatNode, b: FloatNode, k: number): FloatNode {
   return min(a, b).sub(h.mul(h).mul(kf).mul(0.25));
 }
 
-/** Analytical 2D Island SDF in TSL matching `islandSdf(x, z)` 1:1. */
+/** Analytical 2D Enclosed Cliff Cove SDF in TSL matching `islandSdf(x, z)` 1:1. */
 export function tslIslandSdf(wxz: Vec2Node): FloatNode {
-  let d: FloatNode | null = null;
+  let d: FloatNode = float(COVE_WALL_RADIUS).sub(length(wxz));
   for (const isl of BAY_ISLANDS) {
     const dist = length(wxz.sub(vec2(isl.x, isl.z))).sub(float(isl.radius));
-    d = d === null ? dist : tslSmin(d, dist, SDF_SMOOTH_K);
+    d = tslSmin(d, dist, SDF_SMOOTH_K);
   }
-  return d ?? float(10);
+  return d;
 }
 
 export type OceanUniforms = {
@@ -113,7 +113,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
   const worldXZ = vec2(positionLocal.x.add(uOceanOrigin.x), positionLocal.z.add(uOceanOrigin.y));
   const vertDist = tslIslandSdf(worldXZ);
-  const vertShelter = float(0.12).add(smoothstep(float(0), float(6.2), vertDist).mul(0.88));
+  const vertShelter = float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
   const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter);
 
   let dispX: FloatNode = float(0);
@@ -164,7 +164,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const sonarWave = wakeSample.y.mul(wakeEdge);
 
   // Dual-scrolling analytical micro-ripple perturbation in fragment space (calmer inside sheltered coves)
-  const fragShelter = float(0.28).add(smoothstep(float(0), float(5.5), fragSdf).mul(0.72));
+  const fragShelter = float(0.28).add(smoothstep(float(0), float(8.5), fragSdf).mul(0.72));
   const r1 = fragXZ.x.mul(3.1).add(fragXZ.y.mul(2.4)).add(u.uTime.mul(1.65));
   const r2 = fragXZ.x.mul(-2.7).add(fragXZ.y.mul(3.6)).sub(u.uTime.mul(1.35));
   const ripX = cos(r1).mul(0.036).add(cos(r2).mul(0.028)).mul(fragShelter);
@@ -175,7 +175,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const shallowDepth = clamp(fragSdf.mul(1.15), float(0), float(10));
   const beerShallow = float(1).sub(exp(shallowDepth.mul(-0.55)));
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, beerShallow);
-  const abyssMix = smoothstep(float(4.2), float(12.5), fragSdf);
+  const abyssMix = smoothstep(float(5.5), float(16.0), fragSdf);
   const baseWater = mix(deepMix, u.uWaterAbyss, abyssMix);
 
   // Crisp animated SDF shoreline foam + hull contact foam + compute V-wake foam
