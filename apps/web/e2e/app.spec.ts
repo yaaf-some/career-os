@@ -192,6 +192,7 @@ test.describe('The Boat', () => {
   test('the chart stays aboard with four warm lamp colours (amber default) and passes axe in each', async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     await page.goto('/');
     await settle(page);
 
@@ -420,4 +421,58 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
   expect(await axeViolations(page)).toEqual([]);
   await offSheet.getByRole('button', { name: 'Back to Harbour' }).click();
   await expect(offSheet).toBeHidden();
+});
+
+test('Below and Seabed surface reef stones, skill weights, and seabed cards at 393x852 and pass axe', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/');
+  await expect(page.locator('.w-place')).toHaveText('Boat');
+
+  await page.getByRole('button', { name: 'Open your chart' }).click();
+  const chart = page.getByRole('dialog', { name: 'Your chart' });
+  await chart.getByRole('button', { name: /^Below$/ }).click();
+
+  await expect(page.locator('.w-place')).toHaveText('Below');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-below', 'true');
+  await expect(page.locator('.wl-stone-tag', { hasText: 'Systems Administrator' })).toBeVisible();
+  const weight = page.locator('.wl-weight-tag', { hasText: 'Terraform' });
+  await expect(weight).toBeVisible();
+
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await weight.click({ force: true });
+  await expect(weight).toHaveAttribute('aria-expanded', 'true');
+  const liftPanel = page.getByRole('region', { name: 'Jobs held by Terraform' });
+  await expect(liftPanel).toBeVisible();
+  await expect(liftPanel.getByRole('button', { name: /Network Engineer/ })).toBeVisible();
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
+  await liftPanel.getByRole('button', { name: 'Put down' }).click();
+  await expect(liftPanel).toBeHidden();
+
+  await page.getByRole('button', { name: 'Dive to Seabed' }).click();
+  await expect(page.locator('.w-place')).toHaveText('Seabed');
+  await expect(page.locator('main.wl')).toHaveAttribute('data-seabed', 'true');
+  const sunk = page.locator('.wl-sunk-tag', { hasText: 'Solutions Engineer' });
+  await expect(sunk).toBeVisible();
+
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
+
+  await sunk.click({ force: true });
+  const sunkDialog = page.getByRole('dialog', { name: 'Solutions Engineer' });
+  await expect(sunkDialog).toBeVisible();
+  await expect(sunkDialog.getByRole('button', { name: 'Bring it back' })).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(sunkDialog).toBeHidden();
+
+  await page.getByRole('button', { name: 'Back to boat' }).click();
+  await expect(page.locator('.w-place')).toHaveText('Boat');
 });

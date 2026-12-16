@@ -899,3 +899,135 @@
 .app .wl .w-tide-usual { stroke: var(--w-text); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0.65; }
 .app .wl .w-tide-label { font: 11px var(--font-body); fill: var(--w-textsoft); }
 .app .wl .w-tide-label.now { font-weight: 700; fill: var(--w-text); }
+
+/* W6 (#451): Underwater Below & Seabed controls + projected Reef Stone, Skill Weight, and Seabed tags. */
+.app .wl[data-below="true"] {
+  --w-hud: oklch(0.95 0.015 190);
+  --w-hudsoft: oklch(0.84 0.02 190);
+}
+.app .wl-seabed-btn {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  top: calc(env(safe-area-inset-top, 0px) + 132px);
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 35%, transparent);
+  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
+  color: var(--w-text);
+  font: 700 13px/1 var(--w-serif);
+  cursor: pointer;
+}
+.app .wl-stone-tag,
+.app .wl-weight-tag,
+.app .wl-sunk-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 146px;
+  min-height: 48px;
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 7px 11px 6px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 32%, transparent);
+  border-radius: 10px 14px 6px 12px;
+  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
+  color: var(--w-text);
+  box-shadow: 0 6px 18px rgba(4, 13, 20, 0.42);
+  cursor: pointer;
+  z-index: 3;
+  touch-action: manipulation;
+}
+.app .wl-stone-tag[hidden],
+.app .wl-weight-tag[hidden],
+.app .wl-sunk-tag[hidden] {
+  display: none;
+}
+.app .wl-stone-tag {
+  background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 18%, transparent), transparent 72%), var(--w-paper);
+}
+.app .wl-stone-ink {
+  font: 600 11.5px/1.15 var(--w-hand);
+  color: var(--w-textsoft);
+}
+.app .wl-weight-tag {
+  width: 144px;
+  min-height: 50px;
+  border-color: color-mix(in oklch, var(--w-lamp) 65%, var(--w-ink));
+  border-left-width: 5px;
+  border-radius: 6px 14px 10px 8px;
+}
+.app .wl-weight-ink {
+  font: 700 13.5px/1.15 var(--w-serif);
+  color: var(--w-text);
+}
+.app .wl-weight-holds {
+  font: 500 12px/1.2 var(--w-hand);
+  color: var(--w-textsoft);
+}
+.app .wl-sunk-tag {
+  background: color-mix(in oklch, var(--w-paper) 90%, transparent);
+}
+.app .wl-sunk-tag[data-kind="closed"] {
+  border-style: dashed;
+}
+.app .wl-lift-panel {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  right: 70px;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in oklch, var(--w-lamp) 55%, var(--w-ink));
+  background: color-mix(in oklch, var(--w-deep) 92%, #020b0e);
+  box-shadow: 0 10px 26px rgba(4, 13, 20, 0.56);
+  z-index: 4;
+}
+.app .wl-lift-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--w-hud);
+  font: 600 13px/1.25 var(--w-hand);
+}
+.app .wl-lift-head p {
+  margin: 0;
+}
+.app .wl-lift-close {
+  flex: none;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklch, var(--w-hud) 45%, transparent);
+  background: transparent;
+  color: var(--w-hud);
+  font: 600 12.5px/1 var(--w-hand);
+  cursor: pointer;
+}
+.app .wl-lift-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.app .wl-lift-tag {
+  min-width: 142px;
+  min-height: 46px;
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  padding: 6px 10px;
+  border-radius: 6px 12px 6px 8px;
+  border: 1px solid color-mix(in oklch, var(--w-ink) 30%, transparent);
+  background: var(--w-paper);
+  color: var(--w-text);
+  cursor: pointer;
+}
+
