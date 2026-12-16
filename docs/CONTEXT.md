@@ -1,5 +1,7 @@
 # Documentation Index (`docs/`)
 
+**WaterLine · [Bay at Dusk](design/art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](design/art-references/bay-at-dusk.png) before game work.
+
 ## Job
 Level 3 deep technical documentation — read on demand only when routed from `AGENTS.md` or a domain `CONTEXT.md`.
 
