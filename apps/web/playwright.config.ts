@@ -23,10 +23,10 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'iPhone 15 Pro', use: { ...devices['iPhone 15 Pro'] } },
-    { name: 'iPhone 15 Pro Max', use: { ...devices['iPhone 15 Pro Max'] }, grep: VIEWPORT_SMOKE },
+    { name: 'iPhone 17 Pro', use: { ...devices['iPhone 17 Pro'] } },
+    { name: 'iPhone 17 Pro Max', use: { ...devices['iPhone 17 Pro Max'] }, grep: VIEWPORT_SMOKE },
     // Chrome engine: Android phones and desktop.
-    { name: 'Pixel 7', use: { ...devices['Pixel 7'] }, grep: VIEWPORT_SMOKE },
+    { name: 'Pixel 10', use: { ...devices['Pixel 10'] }, grep: VIEWPORT_SMOKE },
     { name: 'Desktop Chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {

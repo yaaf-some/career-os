@@ -190,7 +190,7 @@
   left: 0;
   top: 0;
   min-width: 72px;
-  min-height: 44px;
+  min-height: 46px;
   padding: 6px 12px;
   border: 1.5px solid color-mix(in oklch, var(--w-ink) 32%, transparent);
   border-radius: 8px 14px 8px 10px;
