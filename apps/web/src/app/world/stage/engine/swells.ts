@@ -1,18 +1,27 @@
 import { coveShelter } from './sdf';
 
 /**
- * Shared 4-wave coastal directional spectrum (`ADR-049`), modulated by analytical 2D Island SDF
- * cove sheltering so sheltered waters near Harbour & sea stacks stay calm while open water swells.
+ * Shared 5-wave directional Gerstner spectrum (`ADR-050`), modulated by analytical 2D Island SDF
+ * cove sheltering so sheltered waters near towns & cliffs stay calm while outer water swells.
  *
  * Pure TypeScript — zero `three` imports.
  */
 
-export const WAVE_COMPONENTS = [
-  { kx: 0.52, kz: 0.22, amp: 0.064, speed: 1.12 },
-  { kx: -0.24, kz: 0.64, amp: 0.046, speed: 0.86 },
-  { kx: 0.44, kz: -0.58, amp: 0.028, speed: 1.48 },
-  { kx: -0.68, kz: -0.31, amp: 0.018, speed: 1.82 },
-] as const;
+export type GerstnerWave = {
+  readonly kx: number;
+  readonly kz: number;
+  readonly amp: number;
+  readonly speed: number;
+  readonly steepness: number;
+};
+
+export const WAVE_COMPONENTS: readonly GerstnerWave[] = [
+  { kx: 0.48, kz: 0.21, amp: 0.088, speed: 1.06, steepness: 0.42 },
+  { kx: -0.22, kz: 0.58, amp: 0.062, speed: 0.84, steepness: 0.36 },
+  { kx: 0.42, kz: -0.52, amp: 0.036, speed: 1.42, steepness: 0.32 },
+  { kx: -0.66, kz: -0.28, amp: 0.022, speed: 1.76, steepness: 0.28 },
+  { kx: 0.84, kz: 0.44, amp: 0.014, speed: 2.18, steepness: 0.24 },
+];
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 

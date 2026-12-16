@@ -4,8 +4,23 @@
  * and single-pass MRT half-res selective HDR bloom + `PCFShadowMap`.
  */
 
-import { clamp, float, mix, mrt, uniform, vec3 } from 'three/tsl';
 import {
+  clamp,
+  densityFogFactor,
+  exponentialHeightFogFactor,
+  float,
+  fog,
+  max,
+  mix,
+  mrt,
+  normalize,
+  positionLocal,
+  smoothstep,
+  uniform,
+  vec3,
+} from 'three/tsl';
+import {
+  BackSide,
   BufferAttribute,
   BufferGeometry,
   CatmullRomCurve3,
@@ -14,7 +29,6 @@ import {
   CylinderGeometry,
   DirectionalLight,
   DoubleSide,
-  FogExp2,
   Group,
   HemisphereLight,
   LatheGeometry,
@@ -23,9 +37,11 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
+  type Node,
   OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
+  PMREMGenerator,
   PointLight,
   RingGeometry,
   Scene,
@@ -236,8 +252,35 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   });
 
   const scene = new Scene();
-  const fog = new FogExp2(0x1b3644, 0.019);
-  scene.fog = fog;
+  const uFogColor = uniform(new Color(0x1b3644));
+  const uFogDensity = uniform(0.019);
+  const uHeightFogDensity = uniform(0.019 / 4.8);
+  const mistFactor = max(
+    exponentialHeightFogFactor(uHeightFogDensity, float(4.8)) as unknown as Node<'float'>,
+    densityFogFactor(uFogDensity.mul(0.45)),
+  );
+  (scene as Scene & { fogNode?: ReturnType<typeof fog> | null }).fogNode = fog(uFogColor, mistFactor);
+
+  // One-time procedural sky PMREM IBL (`ADR-050`, zero external HDRI)
+  const iblScene = new Scene();
+  const iblGeo = new SphereGeometry(12, 16, 12);
+  const iblMat = new MeshBasicNodeMaterial({ side: BackSide, fog: false });
+  const iblUp = clamp(normalize(positionLocal).y, float(-1), float(1));
+  const iblUpper = smoothstep(float(0), float(0.75), iblUp);
+  const iblLower = smoothstep(float(-0.4), float(0.05), iblUp);
+  iblMat.colorNode = mix(
+    vec3(0.08, 0.16, 0.22),
+    mix(vec3(0.56, 0.68, 0.72), vec3(0.32, 0.48, 0.64), iblUpper),
+    iblLower,
+  );
+  iblScene.add(new Mesh(iblGeo, iblMat));
+  const pmrem = new PMREMGenerator(renderer);
+  const envTarget = pmrem.fromScene(iblScene, 0.04);
+  scene.environment = envTarget.texture;
+  scene.environmentIntensity = 0.55;
+  pmrem.dispose();
+  iblGeo.dispose();
+  iblMat.dispose();
 
   const camera = new PerspectiveCamera(44, 1, 0.25, 130);
 
@@ -288,6 +331,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const uSkyHor = uniform(new Color(0x28475a));
   const uWaterShallow = uniform(new Color(0x18555c));
   const uWaterDeep = uniform(new Color(0x062028));
+  const uWaterAbyss = uniform(new Color(0x020c12));
+  const uSunDir = uniform(new Vector3(-14, 14, -36).normalize());
+  const uSunColor = uniform(new Color(0xcbdcd8));
   const uStarAlpha = uniform(1 - dayMix);
 
   // --- 1. Lights + 1024x1024 PCFShadowMap Directional Sun/Moon ---
@@ -341,6 +387,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     uSkyHor,
     uWaterShallow,
     uWaterDeep,
+    uWaterAbyss,
+    uSunDir,
+    uSunColor,
     wakeSonarTex: wakeSonar.texture,
     uWakeOrigin: wakeSonar.uOrigin,
     uWakeSize: wakeSonar.uWorldSize,
@@ -666,40 +715,63 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
 
   const applySolarColors = (d: number, sw: number, st: boolean): number => {
-    const nightTop = [0.06, 0.12, 0.22];
-    const dayTop = [0.68, 0.81, 0.83];
-    const nightHor = [0.12, 0.23, 0.31];
-    const dayHor = [0.88, 0.93, 0.91];
-    const duskTop = [0.34, 0.36, 0.48];
-    const duskHor = [0.81, 0.56, 0.45];
+    const nightTop = [0.04, 0.09, 0.18];
+    const dayTop = [0.18, 0.42, 0.62];
+    const nightHor = [0.09, 0.19, 0.27];
+    const dayHor = [0.46, 0.66, 0.72];
+    const duskTop = [0.16, 0.14, 0.28];
+    const duskHor = [0.72, 0.36, 0.22];
 
     const twilight = Math.sin(clamp01(d) * Math.PI) ** 1.45;
-    const topR = lerp(nightTop[0], dayTop[0], d) * (1 - twilight * 0.52) + duskTop[0] * (twilight * 0.52);
-    const topG = lerp(nightTop[1], dayTop[1], d) * (1 - twilight * 0.52) + duskTop[1] * (twilight * 0.52);
-    const topB = lerp(nightTop[2], dayTop[2], d) * (1 - twilight * 0.52) + duskTop[2] * (twilight * 0.52);
+    const topR = lerp(nightTop[0], dayTop[0], d) * (1 - twilight * 0.56) + duskTop[0] * (twilight * 0.56);
+    const topG = lerp(nightTop[1], dayTop[1], d) * (1 - twilight * 0.56) + duskTop[1] * (twilight * 0.56);
+    const topB = lerp(nightTop[2], dayTop[2], d) * (1 - twilight * 0.56) + duskTop[2] * (twilight * 0.56);
 
-    const horR = lerp(nightHor[0], dayHor[0], d) * (1 - twilight * 0.58) + duskHor[0] * (twilight * 0.58);
-    const horG = lerp(nightHor[1], dayHor[1], d) * (1 - twilight * 0.58) + duskHor[1] * (twilight * 0.58);
-    const horB = lerp(nightHor[2], dayHor[2], d) * (1 - twilight * 0.58) + duskHor[2] * (twilight * 0.58);
+    const horR = lerp(nightHor[0], dayHor[0], d) * (1 - twilight * 0.62) + duskHor[0] * (twilight * 0.62);
+    const horG = lerp(nightHor[1], dayHor[1], d) * (1 - twilight * 0.62) + duskHor[1] * (twilight * 0.62);
+    const horB = lerp(nightHor[2], dayHor[2], d) * (1 - twilight * 0.62) + duskHor[2] * (twilight * 0.62);
 
     uSkyTop.value.setRGB(topR, topG, topB);
     uSkyHor.value.setRGB(horR, horG, horB);
     skyRig.bgColor.setRGB(horR, horG, horB);
-    fog.color.setRGB(horR, horG, horB);
+    uFogColor.value.setRGB(horR, horG, horB);
 
-    // Clear starry post-send nights thin coastal mist; overdue swell thickens horizon fog
+    // Clear starry post-send nights thin coastal mist; overdue swell thickens low sea fog
     const clearStarryNight = st && sw < 0.25 && d < 0.55;
-    fog.density =
-      (clearStarryNight ? 0.0085 : lerp(0.017, 0.011, d) + sw * 0.022) * activeTuning.ocean.fogScale;
+    const baseFogDensity =
+      (clearStarryNight ? 0.007 : lerp(0.013, 0.0075, d) + sw * 0.013) * activeTuning.ocean.fogScale;
+    uFogDensity.value = baseFogDensity;
+    uHeightFogDensity.value = baseFogDensity / 4.8;
 
-    uWaterShallow.value.setRGB(lerp(0.09, 0.28, d), lerp(0.32, 0.56, d), lerp(0.36, 0.55, d));
-    uWaterDeep.value.setRGB(lerp(0.02, 0.08, d), lerp(0.11, 0.26, d), lerp(0.15, 0.3, d));
+    uWaterShallow.value.setRGB(lerp(0.07, 0.06, d), lerp(0.28, 0.34, d), lerp(0.32, 0.38, d));
+    uWaterDeep.value.setRGB(lerp(0.018, 0.02, d), lerp(0.1, 0.13, d), lerp(0.14, 0.2, d));
+    uWaterAbyss.value.setRGB(lerp(0.006, 0.006, d), lerp(0.032, 0.04, d), lerp(0.052, 0.08, d));
     const starBoost = clearStarryNight ? 1.0 : 0.78;
     uStarAlpha.value = clamp01((1 - d * 1.35) * starBoost);
 
+    const celT = clamp01((d - 0.18) / 0.37);
+    const celBlend = celT * celT * (3 - 2 * celT);
+    uSunDir.value
+      .set(
+        lerp(-14, -14 + d * 28, celBlend),
+        lerp(16, 12 + Math.sin(clamp01(d) * Math.PI) * 14, celBlend),
+        lerp(-36, -38, celBlend),
+      )
+      .normalize();
+    const specR = lerp(0.42, 0.62, d) * (1 - twilight * 0.45) + 0.72 * (twilight * 0.45);
+    const specG = lerp(0.48, 0.6, d) * (1 - twilight * 0.45) + 0.46 * (twilight * 0.45);
+    const specB = lerp(0.52, 0.54, d) * (1 - twilight * 0.45) + 0.28 * (twilight * 0.45);
+    uSunColor.value.setRGB(specR, specG, specB);
+
     sunLight.position.set(-10 + d * 20, 6 + Math.sin(clamp01(d) * Math.PI) * 12, 10 - d * 3);
-    sunLight.intensity = lerp(0.68, 1.38, d);
-    hemi.intensity = lerp(0.62, 1.15, d);
+    sunLight.color.setRGB(
+      lerp(0.75, 1.0, d) * (1 - twilight * 0.35) + 1.0 * (twilight * 0.35),
+      lerp(0.84, 0.96, d) * (1 - twilight * 0.35) + 0.72 * (twilight * 0.35),
+      lerp(0.88, 0.88, d) * (1 - twilight * 0.35) + 0.52 * (twilight * 0.35),
+    );
+    sunLight.intensity = lerp(0.68, 1.32, d);
+    hemi.intensity = lerp(0.58, 1.05, d);
+    scene.environmentIntensity = lerp(0.3, 0.68, d);
     return twilight;
   };
 
@@ -1124,6 +1196,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       wakeSonar.dispose();
       boids.dispose();
       disposeBayWorld(bayWorld);
+      envTarget.dispose();
       booted.dispose();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();

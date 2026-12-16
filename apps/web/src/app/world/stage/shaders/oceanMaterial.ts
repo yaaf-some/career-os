@@ -6,6 +6,7 @@ import {
   dot,
   exp,
   float,
+  fract,
   length,
   max,
   min,
@@ -15,6 +16,7 @@ import {
   positionLocal,
   positionWorld,
   pow,
+  screenUV,
   sin,
   smoothstep,
   texture,
@@ -35,12 +37,13 @@ import { BAY_ISLANDS, SDF_SMOOTH_K } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
 
 /**
- * Stylized TSL Ocean (`ADR-049`, `W3d`):
+ * Stylized Gerstner TSL Ocean (`ADR-049`, `ADR-050`):
  * - Quantized boat-following `128x128` grid snapped to vertex spacing (zero vertex swimming)
- * - 4-wave coastal directional swells sheltered by the analytical 2D Island SDF (`0.12..1.0`)
+ * - 5-wave directional Gerstner displacement (XZ crest pinching + analytical normals) scaled by
+ *   `weather × shore-distance` bathymetry
+ * - Continuous `Shallow -> Deep -> Abyss` surface depth ramp + SDF shoreline foam
  * - Samples the `128x128` 30 Hz wake & sonar field (`R` = V-wake/prop wash, `G` = sonar ring)
- * - Dual-scrolling micro-ripple normals + Schlick Fresnel sky reflections
- * - Beer-Lambert thalassophobia depth-murk + SDF shoreline foam + lantern pool + selective sonar MRT
+ * - Live sun/moon-linked specular highlights + Schlick Fresnel sky reflections + screen-space dither
  */
 
 export const OCEAN_SIZE = 88;
@@ -79,6 +82,9 @@ export type OceanUniforms = {
   uSkyHor: ReturnType<typeof uniform<'color'>>;
   uWaterShallow: ReturnType<typeof uniform<'color'>>;
   uWaterDeep: ReturnType<typeof uniform<'color'>>;
+  uWaterAbyss: ReturnType<typeof uniform<'color'>>;
+  uSunDir: ReturnType<typeof uniform<'vec3'>>;
+  uSunColor: ReturnType<typeof uniform<'color'>>;
   wakeSonarTex: Texture;
   uWakeOrigin: ReturnType<typeof uniform<'vec2'>>;
   uWakeSize: ReturnType<typeof uniform<'float'>>;
@@ -107,29 +113,42 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
   const worldXZ = vec2(positionLocal.x.add(uOceanOrigin.x), positionLocal.z.add(uOceanOrigin.y));
   const vertDist = tslIslandSdf(worldXZ);
-  const vertShelter = float(0.12).add(smoothstep(float(0), float(5.5), vertDist).mul(0.88));
+  const vertShelter = float(0.12).add(smoothstep(float(0), float(6.2), vertDist).mul(0.88));
   const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter);
 
+  let dispX: FloatNode = float(0);
+  let dispZ: FloatNode = float(0);
   let wySum: FloatNode = float(0);
-  let dhdxSum: FloatNode = float(0);
-  let dhdzSum: FloatNode = float(0);
+  let nxSum: FloatNode = float(0);
+  let nzSum: FloatNode = float(0);
+  let nyDrop: FloatNode = float(0);
+
   for (const w of WAVE_COMPONENTS) {
+    const k = Math.hypot(w.kx, w.kz);
+    const dirX = w.kx / k;
+    const dirZ = w.kz / k;
+    const amp = float(w.amp).mul(waveScale);
     const phase = worldXZ.x.mul(w.kx).add(worldXZ.y.mul(w.kz)).add(u.uTime.mul(w.speed));
-    wySum = wySum.add(sin(phase).mul(w.amp));
-    const dcos = cos(phase).mul(w.amp);
-    dhdxSum = dhdxSum.add(dcos.mul(w.kx));
-    dhdzSum = dhdzSum.add(dcos.mul(w.kz));
+    const s = sin(phase);
+    const c = cos(phase);
+
+    // Gerstner horizontal crest pinching + vertical elevation
+    const horiz = amp.mul(w.steepness).mul(c);
+    dispX = dispX.sub(horiz.mul(dirX));
+    dispZ = dispZ.sub(horiz.mul(dirZ));
+    wySum = wySum.add(amp.mul(s));
+
+    // Analytical Gerstner surface normal contributions
+    nxSum = nxSum.add(amp.mul(w.kx).mul(c));
+    nzSum = nzSum.add(amp.mul(w.kz).mul(c));
+    nyDrop = nyDrop.add(amp.mul(w.steepness * k).mul(s));
   }
 
-  const wy = wySum.mul(waveScale);
-  const dhdx = dhdxSum.mul(waveScale);
-  const dhdz = dhdzSum.mul(waveScale);
-
-  material.positionNode = vec3(positionLocal.x, wy, positionLocal.z);
-  const macroNormal = normalize(vec3(dhdx.negate(), float(1), dhdz.negate()));
+  material.positionNode = vec3(positionLocal.x.add(dispX), wySum, positionLocal.z.add(dispZ));
+  const macroNormal = normalize(vec3(nxSum.negate(), max(float(0.28), float(1).sub(nyDrop)), nzSum.negate()));
   material.normalNode = macroNormal;
 
-  // Fragment ocean shading: dual-scrolling micro-ripples, Beer-Lambert depth murk, SDF foam, Fresnel & wake/sonar.
+  // Fragment ocean shading: dual-scrolling micro-ripples, Shallow->Deep->Abyss bathymetry, SDF foam, Fresnel & wake/sonar.
   const fragXZ = positionWorld.xz;
   const fragSdf = tslIslandSdf(fragXZ);
   const dBoat = length(fragXZ.sub(u.uBoatPos));
@@ -144,17 +163,20 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const wakeFoam = wakeSample.x.mul(wakeEdge);
   const sonarWave = wakeSample.y.mul(wakeEdge);
 
-  // Dual-scrolling analytical micro-ripple perturbation in fragment space
+  // Dual-scrolling analytical micro-ripple perturbation in fragment space (calmer inside sheltered coves)
+  const fragShelter = float(0.28).add(smoothstep(float(0), float(5.5), fragSdf).mul(0.72));
   const r1 = fragXZ.x.mul(3.1).add(fragXZ.y.mul(2.4)).add(u.uTime.mul(1.65));
   const r2 = fragXZ.x.mul(-2.7).add(fragXZ.y.mul(3.6)).sub(u.uTime.mul(1.35));
-  const ripX = cos(r1).mul(0.036).add(cos(r2).mul(0.028));
-  const ripZ = sin(r1).mul(0.032).sub(sin(r2).mul(0.03));
+  const ripX = cos(r1).mul(0.036).add(cos(r2).mul(0.028)).mul(fragShelter);
+  const ripZ = sin(r1).mul(0.032).sub(sin(r2).mul(0.03)).mul(fragShelter);
   const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
 
-  // Beer-Lambert thalassophobia depth murk
-  const approxDepth = clamp(fragSdf.mul(1.45), float(0), float(10));
-  const beerFactor = float(1).sub(exp(approxDepth.mul(-0.48)));
-  const baseWater = mix(u.uWaterShallow, u.uWaterDeep, beerFactor);
+  // Continuous Shallow -> Deep -> Abyss surface bathymetry from SDF distance to shore
+  const shallowDepth = clamp(fragSdf.mul(1.15), float(0), float(10));
+  const beerShallow = float(1).sub(exp(shallowDepth.mul(-0.55)));
+  const deepMix = mix(u.uWaterShallow, u.uWaterDeep, beerShallow);
+  const abyssMix = smoothstep(float(4.2), float(12.5), fragSdf);
+  const baseWater = mix(deepMix, u.uWaterAbyss, abyssMix);
 
   // Crisp animated SDF shoreline foam + hull contact foam + compute V-wake foam
   const shoreBand = smoothstep(float(0.65), float(0.0), abs(fragSdf.sub(0.18))).mul(
@@ -172,12 +194,16 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const fresnel = float(0.04).add(float(0.54).mul(pow(float(1).sub(ndotv), float(4.2))));
   const skyRefl = mix(u.uSkyHor, u.uSkyTop, clamp(viewDir.y.mul(0.65), float(0), float(0.55)));
 
-  // Sun/moon specular glint
-  const specDir = normalize(vec3(-0.32, 0.86, 0.38));
-  const halfVec = normalize(specDir.add(viewDir));
-  const spec = pow(clamp(dot(nW, halfVec), float(0), float(1)), float(32)).mul(
-    mix(float(0.34), float(0.7), u.uDay),
+  // Live sun/moon-linked specular glint + broad horizon sheen
+  const lightDir = normalize(u.uSunDir);
+  const halfVec = normalize(lightDir.add(viewDir));
+  const specCore = pow(clamp(dot(nW, halfVec), float(0), float(1)), float(64)).mul(
+    mix(float(0.45), float(0.95), u.uDay),
   );
+  const specSheen = pow(clamp(dot(nW, halfVec), float(0), float(1)), float(14)).mul(
+    mix(float(0.1), float(0.22), u.uDay),
+  );
+  const specLight = u.uSunColor.mul(specCore.add(specSheen));
 
   // Warm swinging boat lantern light pool
   const lVec = vec3(u.uBoatPos.x, float(0.62), u.uBoatPos.y).sub(positionWorld);
@@ -189,22 +215,24 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // Bioluminescent sonar glow painted over water & shoreline cliffs
   const sonarColor = vec3(0.26, 0.92, 0.84).mul(sonarWave.mul(1.35));
 
-  // Fine paper stipple modulation
-  const grain = sin(fragXZ.x.mul(11.3))
-    .mul(cos(fragXZ.y.mul(13.7)))
-    .mul(0.014);
+  // Screen-space dithering (eliminates world-space checkerboard grid artifacts)
+  const grain = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453))
+    .sub(0.5)
+    .mul(0.012);
 
   const waterLit = mix(baseWater, skyRefl, fresnel)
-    .add(vec3(0.86, 0.93, 0.91).mul(spec))
+    .add(specLight)
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.75)))
     .add(sonarColor)
     .add(vec3(grain, grain, grain));
 
   material.colorNode = mix(waterLit, foamColor, foamAmt);
+  // Shallow shores stay translucent while deep & abyssal zones darken toward opaque
+  const depthOpacity = mix(float(0.68), float(0.94), smoothstep(float(0.2), float(6.5), fragSdf));
   material.opacityNode = clamp(
-    float(0.82).add(foamAmt.mul(0.22)).add(sonarWave.mul(0.15)),
-    float(0.28),
-    float(0.96),
+    depthOpacity.add(foamAmt.mul(0.24)).add(sonarWave.mul(0.15)),
+    float(0.32),
+    float(0.97),
   );
   // Selective MRT emissive: ONLY the bioluminescent sonar ring on the water blooms, keeping dark water crisp
   material.mrtNode = mrt({

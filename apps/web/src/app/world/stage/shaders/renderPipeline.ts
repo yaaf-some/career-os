@@ -1,4 +1,5 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import {
   clamp,
   dot,
@@ -9,11 +10,13 @@ import {
   output,
   pass,
   pow,
+  screenUV,
   sin,
   smoothstep,
   emissive as tslEmissive,
   uniform,
   uv,
+  vec2,
   vec3,
   vec4,
 } from 'three/tsl';
@@ -21,6 +24,7 @@ import {
   ACESFilmicToneMapping,
   type Camera,
   HalfFloatType,
+  type Node,
   PCFShadowMap,
   RenderPipeline,
   type Scene,
@@ -30,10 +34,10 @@ import {
 import type { Backend } from '../engine/bridge';
 
 /**
- * Single-Pass MRT RenderPipeline (`ADR-049`, `W3d`):
+ * Single-Pass MRT RenderPipeline (`ADR-049`, `ADR-050`):
  * - `mrt({ output, emissive })` renders scene color & isolated emissive glow buffer in 1 pass
  * - Half-res 4-mip selective HDR bloom (`resolutionScale = 0.5`) on the `emissive` target only
- * - Peripheral dread vignette + fine OLED dithering + ACES Filmic tone mapping
+ * - Peripheral dread vignette + TSL `fxaa()` antialiasing + screen-space OLED dithering + ACES Filmic
  * - `PCFShadowMap` (`1024x1024`) with hardware MSAA disabled (`samples: 0`) for mobile bandwidth.
  */
 
@@ -75,20 +79,30 @@ export function createBayRenderPipeline(
     // Half-resolution selective bloom (75% less fragment work than full-res bloom)
     const bloomPass = bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5);
 
-    // Subtle peripheral dread vignette + fine 1/255 OLED dithering
+    // Peripheral dread vignette before FXAA so silhouette edges stay crisp
     const centered = uv().sub(0.5);
     const rad = length(centered);
     const vigAmount = smoothstep(float(0.38), float(0.88), rad).mul(float(0.22).add(uDread.mul(0.22)));
-    const ditherHash = fract(sin(dot(uv(), vec3(12.9898, 78.233, 37.719).xy)).mul(43758.5453));
+    const preAa = vec4(
+      clamp(
+        sceneColor.rgb.add(bloomPass.rgb).mul(float(1).sub(pow(vigAmount, float(1.15)))),
+        vec3(0),
+        vec3(4),
+      ),
+      sceneColor.a,
+    );
+
+    const antialiased = fxaa(preAa) as unknown as Node<'vec4'>;
+
+    // Fine 1/255 screen-space OLED dithering applied post-FXAA
+    const ditherHash = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));
     const dither = ditherHash.sub(0.5).mul(1 / 255);
 
-    const combined = sceneColor.rgb
-      .add(bloomPass.rgb)
-      .mul(float(1).sub(pow(vigAmount, float(1.15))))
-      .add(dither);
-
     const pipeline = new RenderPipeline(renderer);
-    pipeline.outputNode = vec4(clamp(combined, vec3(0), vec3(4)), sceneColor.a);
+    pipeline.outputNode = vec4(
+      clamp(antialiased.rgb.add(vec3(dither, dither, dither)), vec3(0), vec3(4)),
+      antialiased.a,
+    );
 
     return {
       pipeline,
@@ -103,7 +117,7 @@ export function createBayRenderPipeline(
       },
     };
   } catch {
-    // Graceful direct-render fallback if MRT RenderPipeline is unsupported by a driver
+    // Graceful direct-render fallback if MRT/FXAA RenderPipeline is unsupported by a driver
     return {
       pipeline: null,
       render: () => {

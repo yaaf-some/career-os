@@ -74,8 +74,12 @@ function listTsFiles(dir: string): string[] {
 }
 
 describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
-  it('evaluates 4-wave spectrum with analytical cove sheltering', () => {
-    expect(WAVE_COMPONENTS).toHaveLength(4);
+  it('evaluates 5-wave Gerstner spectrum with analytical cove sheltering', () => {
+    expect(WAVE_COMPONENTS).toHaveLength(5);
+    for (const w of WAVE_COMPONENTS) {
+      expect(w.steepness).toBeGreaterThan(0);
+      expect(w.steepness).toBeLessThanOrEqual(1);
+    }
     const calmH = waveHeight(1.2, -0.8, 2.5, 0);
     const swellH = waveHeight(1.2, -0.8, 2.5, 1);
     const slope = waveSlope(1.2, -0.8, 2.5, 0.5);
