@@ -12,7 +12,8 @@ export const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self' data:",
+  // `blob:` is required for `GLTFLoader` embedded `.glb` texture decoding (ADR-050).
+  "img-src 'self' data: blob:",
   "connect-src 'self'",
   "worker-src 'none'",
   "manifest-src 'self'",

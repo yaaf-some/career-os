@@ -2,10 +2,11 @@ import { createWorld, type Entity, trait, type World } from 'koota';
 import type { BayBuoy } from '../bay';
 import { type BoatState, createBoatState, type JoystickInput, stepBoat } from './boatController';
 import { createSonarState, type SonarState, stepSonar, triggerSonar } from './sonar';
+import { DEFAULT_WORLD_TUNING, type WorldTuning } from './worldConfig';
 
 /**
  * Koota ECS world (`ADR-049`) isolating 60 Hz 3D simulation state (`BoatTrait`, `InputTrait`,
- * `EnvironmentTrait`, `TelemetryTrait`, `SonarTrait`, `BuoyEntityTrait`) from the React UI layer.
+ * `EnvironmentTrait`, `TelemetryTrait`, `SonarTrait`, `TuningTrait`, `BuoyEntityTrait`) from React.
  *
  * Pure TypeScript + `koota` — zero `three` imports.
  */
@@ -25,6 +26,11 @@ export const EnvironmentTrait = trait(() => ({
   belowMix: 0,
   holdCount: 0,
   sentCount: 0,
+}));
+
+export const TuningTrait = trait<() => WorldTuning>(() => ({
+  boat: { ...DEFAULT_WORLD_TUNING.boat },
+  ocean: { ...DEFAULT_WORLD_TUNING.ocean },
 }));
 
 export const TelemetryTrait = trait(() => ({
@@ -53,7 +59,14 @@ export type BayWorld = {
 
 export function createBayWorld(): BayWorld {
   const world = createWorld();
-  const boatEntity = world.spawn(BoatTrait, InputTrait, EnvironmentTrait, TelemetryTrait, SonarTrait);
+  const boatEntity = world.spawn(
+    BoatTrait,
+    InputTrait,
+    EnvironmentTrait,
+    TuningTrait,
+    TelemetryTrait,
+    SonarTrait,
+  );
   return {
     world,
     boatEntity,
@@ -106,9 +119,19 @@ export function stepBayWorld(bay: BayWorld, dt: number, elapsedSec: number): Boa
   const curBoat = bay.boatEntity.get(BoatTrait);
   const input = bay.boatEntity.get(InputTrait);
   const env = bay.boatEntity.get(EnvironmentTrait);
+  const tuning = bay.boatEntity.get(TuningTrait) ?? DEFAULT_WORLD_TUNING;
   if (!curBoat || !input || !env) return createBoatState();
 
-  const nextBoat = stepBoat(curBoat, input.joy, input.autoTarget, input.camYaw, dt, elapsedSec, env.swell);
+  const nextBoat = stepBoat(
+    curBoat,
+    input.joy,
+    input.autoTarget,
+    input.camYaw,
+    dt,
+    elapsedSec,
+    env.swell,
+    tuning.boat,
+  );
   bay.boatEntity.set(BoatTrait, nextBoat);
   bay.boatEntity.set(EnvironmentTrait, { ...env, timeSec: elapsedSec });
 

@@ -21,11 +21,25 @@ import {
   smin,
 } from './engine/sdf';
 import { WAVE_COMPONENTS, waveHeight, waveSlope } from './engine/swells';
+import {
+  type BoatTuning,
+  DEFAULT_WORLD_TUNING,
+  getLookdevPreset,
+  LOOKDEV_PRESETS,
+  type LookdevConfig,
+  type LookdevPreset,
+  type LookdevPresetId,
+  mergeWorldTuning,
+  type OceanTuning,
+  parseLookdevParams,
+  type WorldTuning,
+  type WorldTuningPatch,
+} from './engine/worldConfig';
 
 /**
- * Continuous 3D Bay pure simulation re-exports (`sdf.ts`, `swells.ts`, `boatController.ts`),
- * zoomed-out ~28° camera framing, buoy/bottle/underwater slot layouts, Dredge timing-ring catch
- * state, and articulated abyssal leviathan spline (`ADR-048`, `ADR-049`, `W4`, `W6`).
+ * Continuous 3D Bay pure simulation re-exports (`sdf.ts`, `swells.ts`, `boatController.ts`,
+ * `worldConfig.ts`), zoomed-out ~28° camera framing, buoy/bottle/underwater slot layouts, Dredge
+ * timing-ring catch state, and articulated abyssal leviathan spline (`ADR-048`, `ADR-049`, `W4`, `W6`).
  *
  * Pure math — zero `three` imports so tests run without WebGL/WebGPU.
  */
@@ -35,19 +49,31 @@ export {
   BAY_RADIUS,
   BOAT_START,
   type BoatState,
+  type BoatTuning,
   boatWaterHeight,
   coveShelter,
   createBoatState,
+  DEFAULT_WORLD_TUNING,
+  getLookdevPreset,
   HARBOUR,
   HULL_RADIUS,
   type IslandDisk,
   islandGradient,
   islandSdf,
   type JoystickInput,
+  LOOKDEV_PRESETS,
+  type LookdevConfig,
+  type LookdevPreset,
+  type LookdevPresetId,
+  mergeWorldTuning,
+  type OceanTuning,
+  parseLookdevParams,
   SDF_SMOOTH_K,
   smin,
   stepBoat,
   WAVE_COMPONENTS,
+  type WorldTuning,
+  type WorldTuningPatch,
   waveHeight,
   waveSlope,
 };

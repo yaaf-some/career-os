@@ -14,7 +14,7 @@ Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at 
 - Target browser is **iOS Safari / WebKit** (both Safari-with-toolbars and installed PWA).
 - Every API call goes through `clientFetch` in `src/api/request.ts` (`X-CareerOS-Client: web`, `ApiError` on any failure). Every call uses `rpc` from `src/api/rpc.ts` (`hc<AppType>`, ADR-039): input and response types come from the Worker's routes, so write a new type as an `InferResponseType` or `InferRequestType`, never by hand, and give the Worker route a `validate()` or `jsonBody()` so the input is typed too. `AppType` is a type-only import from the Worker's emitted declarations (`pnpm typecheck` runs `pnpm --filter @career-os/worker types` first); never import Worker source. Never show `demo.ts` data in live builds or invent facts the Worker did not return.
 - `cloudflare.config.ts` here is the Worker's one Cloudflare config (ADR-042; owner-gated, CODEOWNERS). `pnpm build` runs `cf build` into `.cloudflare/output/` (git-ignored); `pnpm build:check` is the credential-free `cf deploy --prebuilt --dry-run`. The e2e demo build (`VITE_DEMO_MODE=true`) skips the Worker plugin and writes `dist-demo`.
-- JS/CSS budgets enforced by `scripts/budget.mjs`: first-load JS <= 160 KB gzip, first-load CSS <= 10 KB gzip, lazy chunk <= 420 KB gzip (three.js sits alone in the `boatScene` chunk).
+- JS/CSS & 3D asset budgets enforced by `scripts/budget.mjs`: first-load JS <= 160 KB gzip, first-load CSS <= 10 KB gzip, lazy chunk <= 420 KB gzip (three.js sits alone in the `boatScene` chunk), and `models/` 3D binary assets <= 350 KB each / <= 2000 KB total raw (`ADR-050`).
 
 ## Write Scope
 - Components in `src/app/`, API calls/hooks in `src/api/`, unit tests in `src/__tests__/`, Playwright WebKit specs in `e2e/`.
@@ -24,3 +24,4 @@ Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at 
 ```sh
 pnpm lint && pnpm --filter @career-os/web typecheck && pnpm --filter @career-os/web test && pnpm --filter @career-os/web build && pnpm --filter @career-os/web e2e
 ```
+For any PR modifying `src/app/world/stage/`, also run `pnpm lookdev:snap` and visually inspect the captured presets (`ADR-050`).

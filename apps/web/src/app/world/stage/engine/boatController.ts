@@ -1,5 +1,6 @@
 import { islandGradient, islandSdf } from './sdf';
 import { waveHeight } from './swells';
+import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
 
 /**
  * Decoupled 2D planar boat kinematics + 2D Island SDF shoreline sliding + 3-point visual slope
@@ -84,6 +85,7 @@ export function stepBoat(
   dt: number,
   t: number,
   swell: number,
+  tuning: BoatTuning = DEFAULT_WORLD_TUNING.boat,
 ): BoatState {
   const clampDt = Math.min(0.05, Math.max(0, dt));
   let wantVx = 0;
@@ -100,7 +102,7 @@ export function stepBoat(
       const sy = Math.sin(camYaw);
       const wx = sx * cy + sz * sy;
       const wz = -sx * sy + sz * cy;
-      const topSpeed = 4.35 * mag;
+      const topSpeed = tuning.topSpeed * mag;
       wantVx = wx * topSpeed;
       wantVz = wz * topSpeed;
     }
@@ -110,7 +112,7 @@ export function stepBoat(
     const dist = Math.hypot(dx, dz);
     if (dist > 0.16) {
       wantMove = true;
-      const topSpeed = Math.min(4.2, Math.max(1.4, dist * 1.85));
+      const topSpeed = Math.min(tuning.topSpeed, Math.max(1.2, dist * 1.85));
       wantVx = (dx / dist) * topSpeed;
       wantVz = (dz / dist) * topSpeed;
     }
@@ -121,16 +123,16 @@ export function stepBoat(
   if (wantMove) {
     const wantYaw = Math.atan2(-wantVz, wantVx);
     const diff = angleDiff(wantYaw, yaw);
-    const speedFactor = 0.55 + 0.45 * Math.min(1, Math.hypot(vx, vz) / 4.35);
-    const turn = diff * Math.min(1, clampDt * 5.2 * speedFactor);
+    const speedFactor = 0.55 + 0.45 * Math.min(1, Math.hypot(vx, vz) / Math.max(0.5, tuning.topSpeed));
+    const turn = diff * Math.min(1, clampDt * tuning.turnRate * speedFactor);
     yaw += turn;
-    const targetBank = Math.max(-0.24, Math.min(0.24, diff * 0.42));
+    const targetBank = Math.max(-0.24, Math.min(0.24, diff * tuning.bankAmount));
     bank += (targetBank - bank) * Math.min(1, clampDt * 6);
-    const accel = Math.min(1, clampDt * 5.6);
+    const accel = Math.min(1, clampDt * tuning.accel);
     vx += (wantVx - vx) * accel;
     vz += (wantVz - vz) * accel;
   } else {
-    const drag = Math.exp(-clampDt * 3.8);
+    const drag = Math.exp(-clampDt * tuning.drag);
     vx *= drag;
     vz *= drag;
     bank *= Math.exp(-clampDt * 5.5);
@@ -173,7 +175,7 @@ export function stepBoat(
   const targetPitch = Math.atan2(hBow - sternMid, 1.26);
   const targetRoll = Math.atan2(hSternPort - hSternStbd, 0.64) + bank;
 
-  const tiltMix = clampDt > 0 ? 1 - Math.exp(-8.5 * clampDt) : 1;
+  const tiltMix = clampDt > 0 ? 1 - Math.exp(-tuning.tiltDamp * clampDt) : 1;
   pitch += (targetPitch - pitch) * tiltMix;
   roll += (targetRoll - roll) * tiltMix;
 

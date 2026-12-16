@@ -8,16 +8,18 @@
 //
 // Usage: node scripts/budget.mjs [distDir]   (default: the client assets in `cf build`'s output)
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-// Gzipped kilobytes (1 KB = 1,000 bytes, as Vite reports them). Raise a number
-// only in a PR that says why the extra weight is worth it.
+// Gzipped kilobytes for JS/CSS and raw kilobytes for pre-compressed 3D binary assets
+// (1 KB = 1,000 bytes, as Vite reports them). Raise a number only in a PR that says why.
 const BUDGET_KB = {
   firstLoadJs: 160,
   firstLoadCss: 10,
   lazyChunkJs: 420,
+  modelAssetRaw: 350,
+  modelsTotalRaw: 2000,
 };
 
 const dist = process.argv[2] ?? '.cloudflare/output/v1/workers/default/assets';
@@ -63,6 +65,27 @@ const line = (label, kb, cap) => {
 line('first-load JavaScript', firstJsKb, BUDGET_KB.firstLoadJs);
 line('first-load CSS', firstCssKb, BUDGET_KB.firstLoadCss);
 for (const { file, kb } of lazy) line(`lazy chunk ${file}`, kb, BUDGET_KB.lazyChunkJs);
+
+// Separate binary budget for lazy 3D `.glb` / texture assets under `models/` (ADR-050).
+const modelsDir = join(dist, 'models');
+if (existsSync(modelsDir)) {
+  const walk = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((ent) => {
+      const full = join(dir, ent.name);
+      return ent.isDirectory() ? walk(full) : [full];
+    });
+  const modelFiles = walk(modelsDir).filter((f) => /\.(glb|gltf|ktx2|webp|png|bin)$/i.test(f));
+  let totalModelKb = 0;
+  for (const full of modelFiles) {
+    const kb = statSync(full).size / 1000;
+    totalModelKb += kb;
+    const rel = full.slice(dist.length + 1);
+    line(`3D asset ${rel} (raw)`, kb, BUDGET_KB.modelAssetRaw);
+  }
+  if (modelFiles.length > 0) {
+    line('3D assets total (raw)', totalModelKb, BUDGET_KB.modelsTotalRaw);
+  }
+}
 
 if (failures.length > 0) {
   console.error(

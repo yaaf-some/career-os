@@ -1,24 +1,34 @@
 import { useId, useState } from 'react';
+import {
+  DEFAULT_WORLD_TUNING,
+  LOOKDEV_PRESETS,
+  type LookdevPresetId,
+  mergeWorldTuning,
+  type WorldTuning,
+} from './stage/bay';
 import type { SceneTelemetry } from './stage/engine/bridge';
 
 /**
  * CSP-safe lazy developer inspector (`?debug`), replacing `tweakpane` (`style-src 'self'`).
- * Pure React + CSS with >= 44x44 controls and WCAG AA contrast.
+ * Pure React + CSS with >= 44x44 controls, live feel/ocean tuning, camera presets, and
+ * one-tap JSON export for committing tuned values to `worldConfig.ts`.
  */
 
 export type TechInspectorProps = {
   telemetry: SceneTelemetry;
   dayOverride: number | null;
   swellOverride: number | null;
+  tuning: WorldTuning;
   forceWebGL: boolean;
   onDayOverride: (dayMix: number | null) => void;
   onSwellOverride: (swell: number | null) => void;
+  onTuningChange: (next: WorldTuning) => void;
+  onApplyPreset?: (presetId: LookdevPresetId) => void;
   onPulse?: () => void;
 };
 
 /** Maps hour `[0..24]` to a smooth `dayMix` `[0..1]`. */
 function hourToDayMix(hour: number): number {
-  // Dawn around 5:30 -> noon 12:30 -> dusk around 19:30
   if (hour <= 5 || hour >= 20) return 0;
   return Math.max(0, Math.min(1, Math.sin(((hour - 5) / 15) * Math.PI)));
 }
@@ -33,16 +43,26 @@ export default function TechInspector({
   telemetry,
   dayOverride,
   swellOverride,
+  tuning,
   forceWebGL,
   onDayOverride,
   onSwellOverride,
+  onTuningChange,
+  onApplyPreset,
   onPulse,
 }: TechInspectorProps) {
   const [open, setOpen] = useState(true);
+  const [showTuning, setShowTuning] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [hour, setHour] = useState(22);
   const [swellPct, setSwellPct] = useState(25);
   const hourId = useId();
   const swellId = useId();
+  const speedId = useId();
+  const accelId = useId();
+  const dragId = useId();
+  const turnId = useId();
+  const fogId = useId();
 
   const toggleRenderer = () => {
     const url = new URL(window.location.href);
@@ -52,6 +72,17 @@ export default function TechInspector({
       url.searchParams.set('renderer', 'webgl');
     }
     window.location.assign(url.toString());
+  };
+
+  const copyPresetJson = async () => {
+    const payload = JSON.stringify(tuning, null, 2);
+    try {
+      await navigator.clipboard?.writeText(payload);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+    }
   };
 
   if (!open) {
@@ -100,6 +131,25 @@ export default function TechInspector({
         </div>
       </dl>
 
+      {onApplyPreset && (
+        <div className="wl-tech-presets" role="group" aria-label="Look-dev camera presets">
+          {LOOKDEV_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className="wl-tech-chip"
+              onClick={() => {
+                onDayOverride(preset.dayMix);
+                onSwellOverride(preset.swell);
+                onApplyPreset(preset.id);
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="wl-tech-row">
         <div className="wl-tech-label-row">
           <label htmlFor={hourId}>Time {dayOverride === null ? '(Auto)' : formatHour(hour)}</label>
@@ -147,6 +197,122 @@ export default function TechInspector({
           }}
         />
       </div>
+
+      <button
+        type="button"
+        className="wl-tech-switch"
+        aria-expanded={showTuning}
+        onClick={() => setShowTuning((v) => !v)}
+      >
+        {showTuning ? 'Hide Feel & Ocean Tuning' : 'Feel & Ocean Tuning'}
+      </button>
+
+      {showTuning && (
+        <div className="wl-tech-tuning">
+          <div className="wl-tech-row">
+            <div className="wl-tech-label-row">
+              <label htmlFor={speedId}>Top speed</label>
+              <span>{tuning.boat.topSpeed.toFixed(2)}</span>
+            </div>
+            <input
+              id={speedId}
+              type="range"
+              min={1.2}
+              max={6.5}
+              step={0.15}
+              value={tuning.boat.topSpeed}
+              onChange={(e) =>
+                onTuningChange(mergeWorldTuning(tuning, { boat: { topSpeed: Number(e.target.value) } }))
+              }
+            />
+          </div>
+
+          <div className="wl-tech-row">
+            <div className="wl-tech-label-row">
+              <label htmlFor={accelId}>Accel (heft)</label>
+              <span>{tuning.boat.accel.toFixed(1)}</span>
+            </div>
+            <input
+              id={accelId}
+              type="range"
+              min={0.8}
+              max={8.0}
+              step={0.2}
+              value={tuning.boat.accel}
+              onChange={(e) =>
+                onTuningChange(mergeWorldTuning(tuning, { boat: { accel: Number(e.target.value) } }))
+              }
+            />
+          </div>
+
+          <div className="wl-tech-row">
+            <div className="wl-tech-label-row">
+              <label htmlFor={dragId}>Water drag (glide)</label>
+              <span>{tuning.boat.drag.toFixed(1)}</span>
+            </div>
+            <input
+              id={dragId}
+              type="range"
+              min={0.6}
+              max={6.0}
+              step={0.2}
+              value={tuning.boat.drag}
+              onChange={(e) =>
+                onTuningChange(mergeWorldTuning(tuning, { boat: { drag: Number(e.target.value) } }))
+              }
+            />
+          </div>
+
+          <div className="wl-tech-row">
+            <div className="wl-tech-label-row">
+              <label htmlFor={turnId}>Turn rate</label>
+              <span>{tuning.boat.turnRate.toFixed(1)}</span>
+            </div>
+            <input
+              id={turnId}
+              type="range"
+              min={1.0}
+              max={8.0}
+              step={0.2}
+              value={tuning.boat.turnRate}
+              onChange={(e) =>
+                onTuningChange(mergeWorldTuning(tuning, { boat: { turnRate: Number(e.target.value) } }))
+              }
+            />
+          </div>
+
+          <div className="wl-tech-row">
+            <div className="wl-tech-label-row">
+              <label htmlFor={fogId}>Fog scale</label>
+              <span>{tuning.ocean.fogScale.toFixed(2)}×</span>
+            </div>
+            <input
+              id={fogId}
+              type="range"
+              min={0.3}
+              max={2.0}
+              step={0.05}
+              value={tuning.ocean.fogScale}
+              onChange={(e) =>
+                onTuningChange(mergeWorldTuning(tuning, { ocean: { fogScale: Number(e.target.value) } }))
+              }
+            />
+          </div>
+
+          <div className="wl-tech-actions">
+            <button type="button" className="wl-tech-btn" onClick={() => void copyPresetJson()}>
+              {copied ? 'Copied JSON' : 'Copy Preset JSON'}
+            </button>
+            <button
+              type="button"
+              className="wl-tech-btn"
+              onClick={() => onTuningChange(DEFAULT_WORLD_TUNING)}
+            >
+              Reset
+            </button>
+          </div>
+        </div>
+      )}
 
       {onPulse && (
         <button type="button" className="wl-tech-switch" onClick={onPulse}>

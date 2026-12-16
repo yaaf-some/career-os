@@ -733,6 +733,44 @@
   z-index: 6;
   pointer-events: auto;
 }
+.app .wl-tech {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.app .wl-tech-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.app .wl-tech-chip {
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #42697f;
+  background: #132838;
+  color: #e8f3f1;
+  font: 600 12px/1 var(--font-body);
+  cursor: pointer;
+}
+.app .wl-tech-tuning {
+  display: grid;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid #2b4a5c;
+}
+.app .wl-tech-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+
+/* Deterministic look-dev capture mode (?lookdev=<preset>): hide HUD chrome for clean visual grading. */
+.app .wl[data-lookdev-clean="true"] .wl-hud,
+.app .wl[data-lookdev-clean="true"] .wl-a2hs,
+.app .wl[data-lookdev-clean="true"] .wl-bay-touch {
+  display: none;
+}
 
 
 /* Projected 3D bottle tags in Open water (#449 W4) — visual urgency without numbers. */

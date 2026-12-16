@@ -1,0 +1,198 @@
+/**
+ * Single source of truth for WaterLine feel/physics tuning and deterministic `?lookdev=` presets.
+ *
+ * Tuned live on real iOS Safari via `?debug` (with "Copy Preset JSON"), then committed here so
+ * both local and cloud sessions share identical movement feel, ocean energy, and camera shots.
+ *
+ * Pure TypeScript — zero `three` imports.
+ */
+
+export type BoatTuning = {
+  /** Maximum cruising speed in world units/sec. */
+  topSpeed: number;
+  /** Throttle acceleration responsiveness (lower = heavier inertia). */
+  accel: number;
+  /** Exponential water drag when coasting (lower = longer, heavier glide). */
+  drag: number;
+  /** Yaw turn rate multiplier (lower = wider, heavier turning arc). */
+  turnRate: number;
+  /** Roll bank multiplier when turning. */
+  bankAmount: number;
+  /** Wave pitch/roll damping rate. */
+  tiltDamp: number;
+};
+
+export type OceanTuning = {
+  /** Multiplier on wave elevation amplitude. */
+  waveScale: number;
+  /** Additional swell amplification from storm/weather (0..3). */
+  swellBoost: number;
+  /** Multiplier on atmospheric horizon fog density. */
+  fogScale: number;
+};
+
+export type WorldTuning = {
+  boat: BoatTuning;
+  ocean: OceanTuning;
+};
+
+export const DEFAULT_WORLD_TUNING: WorldTuning = {
+  boat: {
+    topSpeed: 4.35,
+    accel: 5.6,
+    drag: 3.8,
+    turnRate: 5.2,
+    bankAmount: 0.42,
+    tiltDamp: 8.5,
+  },
+  ocean: {
+    waveScale: 1.0,
+    swellBoost: 1.45,
+    fogScale: 1.0,
+  },
+};
+
+export type LookdevPresetId = 'cove-night' | 'cove-day' | 'cove-dusk' | 'harbour' | 'storm';
+
+export type LookdevPreset = {
+  id: LookdevPresetId;
+  label: string;
+  boatX: number;
+  boatZ: number;
+  boatYaw: number;
+  orbitYaw: number;
+  orbitPitch: number;
+  dayMix: number;
+  swell: number;
+  starry: boolean;
+  belowMix: number;
+  defaultTimeSec: number;
+};
+
+export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
+  {
+    id: 'cove-night',
+    label: 'Cove Night',
+    boatX: 0.3,
+    boatZ: 1.5,
+    boatYaw: -0.35,
+    orbitYaw: -0.22,
+    orbitPitch: 0.49,
+    dayMix: 0,
+    swell: 0.15,
+    starry: true,
+    belowMix: 0,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'cove-day',
+    label: 'Cove Day',
+    boatX: 0.3,
+    boatZ: 1.5,
+    boatYaw: -0.35,
+    orbitYaw: -0.22,
+    orbitPitch: 0.49,
+    dayMix: 1,
+    swell: 0.1,
+    starry: false,
+    belowMix: 0,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'cove-dusk',
+    label: 'Cove Dusk',
+    boatX: 0.6,
+    boatZ: 2.1,
+    boatYaw: -0.45,
+    orbitYaw: -0.18,
+    orbitPitch: 0.46,
+    dayMix: 0.34,
+    swell: 0.28,
+    starry: false,
+    belowMix: 0,
+    defaultTimeSec: 18,
+  },
+  {
+    id: 'harbour',
+    label: 'Harbour',
+    boatX: -3.5,
+    boatZ: -2.4,
+    boatYaw: 0.65,
+    orbitYaw: -0.28,
+    orbitPitch: 0.44,
+    dayMix: 0.08,
+    swell: 0.1,
+    starry: true,
+    belowMix: 0,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'storm',
+    label: 'Storm',
+    boatX: 6.2,
+    boatZ: -1.8,
+    boatYaw: -0.2,
+    orbitYaw: -0.14,
+    orbitPitch: 0.52,
+    dayMix: 0.22,
+    swell: 1,
+    starry: false,
+    belowMix: 0,
+    defaultTimeSec: 24,
+  },
+] as const;
+
+export type LookdevConfig = {
+  preset: LookdevPreset;
+  timeSec: number;
+  hideHud: boolean;
+};
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export function getLookdevPreset(id: string | null | undefined): LookdevPreset | null {
+  if (!id) return null;
+  const key = id.trim().toLowerCase();
+  return LOOKDEV_PRESETS.find((p) => p.id === key) ?? null;
+}
+
+/**
+ * Parses `?lookdev=<preset>&t=<seconds>&hud=1` for deterministic local/cloud visual captures.
+ * Returns `null` when `?lookdev` is absent.
+ */
+export function parseLookdevParams(search: string): LookdevConfig | null {
+  const params = new URLSearchParams(search);
+  if (!params.has('lookdev')) return null;
+  const rawId = params.get('lookdev');
+  const preset = getLookdevPreset(rawId) ?? LOOKDEV_PRESETS[0];
+  const rawT = params.get('t');
+  const parsedT = rawT !== null && rawT !== '' ? Number(rawT) : Number.NaN;
+  const timeSec = Number.isFinite(parsedT) && parsedT >= 0 ? parsedT : preset.defaultTimeSec;
+  const hideHud = params.get('hud') !== '1';
+  return { preset, timeSec, hideHud };
+}
+
+export type WorldTuningPatch = {
+  boat?: Partial<BoatTuning>;
+  ocean?: Partial<OceanTuning>;
+};
+
+export function mergeWorldTuning(base: WorldTuning, patch: WorldTuningPatch): WorldTuning {
+  const b = patch.boat ?? {};
+  const o = patch.ocean ?? {};
+  return {
+    boat: {
+      topSpeed: clamp(b.topSpeed ?? base.boat.topSpeed, 1.0, 8.0),
+      accel: clamp(b.accel ?? base.boat.accel, 0.5, 10.0),
+      drag: clamp(b.drag ?? base.boat.drag, 0.3, 8.0),
+      turnRate: clamp(b.turnRate ?? base.boat.turnRate, 0.8, 10.0),
+      bankAmount: clamp(b.bankAmount ?? base.boat.bankAmount, 0, 0.8),
+      tiltDamp: clamp(b.tiltDamp ?? base.boat.tiltDamp, 1.5, 16.0),
+    },
+    ocean: {
+      waveScale: clamp(o.waveScale ?? base.ocean.waveScale, 0.2, 2.5),
+      swellBoost: clamp(o.swellBoost ?? base.ocean.swellBoost, 0, 3.0),
+      fogScale: clamp(o.fogScale ?? base.ocean.fogScale, 0.2, 2.5),
+    },
+  };
+}
