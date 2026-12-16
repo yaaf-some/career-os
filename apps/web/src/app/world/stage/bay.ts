@@ -1,210 +1,64 @@
 import type { Job } from '@/api/api';
 import { HIGH_FIT } from '../scene';
+import {
+  BAY_RADIUS,
+  BOAT_START,
+  type BoatState,
+  boatWaterHeight,
+  createBoatState,
+  HULL_RADIUS,
+  type JoystickInput,
+  stepBoat,
+} from './engine/boatController';
+import {
+  BAY_ISLANDS,
+  coveShelter,
+  HARBOUR,
+  type IslandDisk,
+  islandGradient,
+  islandSdf,
+  SDF_SMOOTH_K,
+  smin,
+} from './engine/sdf';
+import { WAVE_COMPONENTS, waveHeight, waveSlope } from './engine/swells';
 
 /**
- * Continuous 3D Bay simulation, shared CPU/GPU Gerstner wave parameters, joystick steering physics,
+ * Continuous 3D Bay pure simulation re-exports (`sdf.ts`, `swells.ts`, `boatController.ts`),
  * zoomed-out ~28° camera framing, buoy slot layout, Dredge timing-ring catch state, and articulated
- * abyssal leviathan spline (`ADR-048`, #526). Pure math — zero `three` imports so tests run
- * without WebGL and `three.js` stays isolated in `boatScene.ts`.
+ * abyssal leviathan spline (`ADR-048`, `ADR-049`).
+ *
+ * Pure math — zero `three` imports so tests run without WebGL/WebGPU.
  */
 
-export const HARBOUR = {
-  x: -6.8,
-  z: -5.2,
-  dockX: -4.2,
-  dockZ: -3.2,
-  radius: 3.1,
-} as const;
+export {
+  BAY_ISLANDS,
+  BAY_RADIUS,
+  BOAT_START,
+  type BoatState,
+  boatWaterHeight,
+  coveShelter,
+  createBoatState,
+  HARBOUR,
+  HULL_RADIUS,
+  type IslandDisk,
+  islandGradient,
+  islandSdf,
+  type JoystickInput,
+  SDF_SMOOTH_K,
+  smin,
+  stepBoat,
+  WAVE_COMPONENTS,
+  waveHeight,
+  waveSlope,
+};
 
 export const OPEN_WATER_ANCHOR = { x: 7.4, z: -3.4 } as const;
 export const BELOW_ANCHOR = { x: 0.4, z: 2.2, y: -1.3 } as const;
 
-export const BOAT_START = {
-  x: 0.3,
-  z: 1.5,
-  yaw: -0.35,
-} as const;
-
-export const BAY_RADIUS = 15.5;
 export const CAST_RANGE = 3.0;
 export const RING_PERIOD_SEC = 1.55;
 
-/** Exact Gerstner/sine wave terms shared 1:1 between CPU hull/buoy physics and the TSL ocean vertex shader. */
-export const WAVE_COMPONENTS = [
-  { kx: 0.52, kz: 0.22, amp: 0.068, speed: 1.15 },
-  { kx: -0.24, kz: 0.64, amp: 0.048, speed: 0.88 },
-  { kx: 0.44, kz: -0.58, amp: 0.028, speed: 1.52 },
-] as const;
-
-/** Wave elevation (world units) at `(x, z)` at time `t` (seconds) and weather `swell` (0..1). */
-export function waveHeight(x: number, z: number, t: number, swell: number): number {
-  const scale = 1 + Math.max(0, Math.min(1, swell)) * 1.45;
-  let y = 0;
-  for (const w of WAVE_COMPONENTS) {
-    y += Math.sin(x * w.kx + z * w.kz + t * w.speed) * w.amp;
-  }
-  return y * scale;
-}
-
-/** Wave partial derivatives `(dhdx, dhdz)` at `(x, z)` for analytical hull tilt and shading. */
-export function waveSlope(x: number, z: number, t: number, swell: number): { dx: number; dz: number } {
-  const scale = 1 + Math.max(0, Math.min(1, swell)) * 1.45;
-  let dx = 0;
-  let dz = 0;
-  for (const w of WAVE_COMPONENTS) {
-    const c = Math.cos(x * w.kx + z * w.kz + t * w.speed) * w.amp;
-    dx += c * w.kx;
-    dz += c * w.kz;
-  }
-  return { dx: dx * scale, dz: dz * scale };
-}
-
-export type BoatState = {
-  x: number;
-  z: number;
-  vx: number;
-  vz: number;
-  yaw: number;
-  pitch: number;
-  roll: number;
-  bank: number;
-  speed: number;
-};
-
-export type JoystickInput = {
-  active: boolean;
-  /** Screen-horizontal axis `-1..1` (right positive). */
-  dx: number;
-  /** Screen-vertical axis `-1..1` (down positive on screen -> forward away from camera is negative). */
-  dy: number;
-};
-
-export function createBoatState(): BoatState {
-  return {
-    x: BOAT_START.x,
-    z: BOAT_START.z,
-    vx: 0,
-    vz: 0,
-    yaw: BOAT_START.yaw,
-    pitch: 0,
-    roll: 0,
-    bank: 0,
-    speed: 0,
-  };
-}
-
-/** Shortest signed angle difference in `[-PI, PI]`. */
-function angleDiff(target: number, current: number): number {
-  let d = (target - current) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  if (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
-
-/** Advances boat position, turn banking, Harbour cliff collision avoidance, and wave pitch/roll. */
-export function stepBoat(
-  state: BoatState,
-  joy: JoystickInput,
-  autoTarget: { x: number; z: number } | null,
-  camYaw: number,
-  dt: number,
-  t: number,
-  swell: number,
-): BoatState {
-  const clampDt = Math.min(0.05, Math.max(0, dt));
-  let wantVx = 0;
-  let wantVz = 0;
-  let wantMove = false;
-
-  if (joy.active) {
-    const mag = Math.min(1, Math.hypot(joy.dx, joy.dy));
-    if (mag > 0.08) {
-      wantMove = true;
-      // Map screen-space thumb stick vector into camera-aligned XZ sea plane.
-      const sx = joy.dx / mag;
-      const sz = joy.dy / mag;
-      const cy = Math.cos(camYaw);
-      const sy = Math.sin(camYaw);
-      const wx = sx * cy + sz * sy;
-      const wz = -sx * sy + sz * cy;
-      const topSpeed = 4.3 * mag;
-      wantVx = wx * topSpeed;
-      wantVz = wz * topSpeed;
-    }
-  } else if (autoTarget) {
-    const dx = autoTarget.x - state.x;
-    const dz = autoTarget.z - state.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > 0.16) {
-      wantMove = true;
-      const topSpeed = Math.min(4.2, Math.max(1.4, dist * 1.85));
-      wantVx = (dx / dist) * topSpeed;
-      wantVz = (dz / dist) * topSpeed;
-    }
-  }
-
-  let { x, z, vx, vz, yaw, bank } = state;
-
-  if (wantMove) {
-    const wantYaw = Math.atan2(-wantVz, wantVx);
-    const diff = angleDiff(wantYaw, yaw);
-    const turn = diff * Math.min(1, clampDt * 4.4);
-    yaw += turn;
-    const targetBank = Math.max(-0.24, Math.min(0.24, diff * 0.42));
-    bank += (targetBank - bank) * Math.min(1, clampDt * 6);
-    const accel = Math.min(1, clampDt * 5.2);
-    vx += (wantVx - vx) * accel;
-    vz += (wantVz - vz) * accel;
-  } else {
-    const drag = Math.exp(-clampDt * 3.8);
-    vx *= drag;
-    vz *= drag;
-    bank *= Math.exp(-clampDt * 5.5);
-  }
-
-  x += vx * clampDt;
-  z += vz * clampDt;
-
-  // Slide cleanly outside Harbour headland & keep within the outer bay radius.
-  const hx = x - HARBOUR.x;
-  const hz = z - HARBOUR.z;
-  const hd = Math.hypot(hx, hz) || 0.001;
-  if (hd < HARBOUR.radius) {
-    x = HARBOUR.x + (hx / hd) * HARBOUR.radius;
-    z = HARBOUR.z + (hz / hd) * HARBOUR.radius;
-  }
-
-  const bd = Math.hypot(x, z);
-  if (bd > BAY_RADIUS) {
-    x = (x / bd) * BAY_RADIUS;
-    z = (z / bd) * BAY_RADIUS;
-  }
-
-  // Sample bow/stern and port/starboard wave heights for authentic buoyant pitch and roll.
-  const cosY = Math.cos(yaw);
-  const sinY = Math.sin(yaw);
-  const hBow = waveHeight(x + cosY * 0.65, z - sinY * 0.65, t, swell);
-  const hStern = waveHeight(x - cosY * 0.65, z + sinY * 0.65, t, swell);
-  const hPort = waveHeight(x - sinY * 0.34, z - cosY * 0.34, t, swell);
-  const hStbd = waveHeight(x + sinY * 0.34, z + cosY * 0.34, t, swell);
-
-  const pitch = Math.atan2(hBow - hStern, 1.3);
-  const roll = Math.atan2(hPort - hStbd, 0.68) + bank;
-
-  return {
-    x,
-    z,
-    vx,
-    vz,
-    yaw,
-    pitch,
-    roll,
-    bank,
-    speed: Math.hypot(vx, vz),
-  };
-}
-
-/** Well-spaced mid-bay fishing anchors (`>= 2.8` world units apart, clear of Harbour rocks). */
+/** Well-spaced mid-bay fishing anchors (`>= 2.8` world units apart, clear of Harbour & sea stacks). */
 const BUOY_SLOTS: readonly { x: number; z: number }[] = [
   { x: -1.8, z: 3.1 },
   { x: 2.9, z: 2.3 },
@@ -273,7 +127,6 @@ export function computeCameraPose(
   const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
   const pitch = Math.max(0.28, Math.min(0.75, orbitPitch)) * (1 - bMix) + -0.06 * bMix;
 
-  // Frame slightly ahead of boat & toward Harbour-to-bay balance at rest.
   const targetX = boatX * 0.55 - 0.55 * (1 - bMix);
   const targetY = -0.25 * (1 - bMix) + -1.45 * bMix;
   const targetZ = boatZ * 0.55 - 0.45 * (1 - bMix);
@@ -302,7 +155,6 @@ export function projectWorldPoint(
 ): { x: number; y: number; visible: boolean; depth: number } {
   if (width <= 0 || height <= 0) return { x: 0, y: 0, visible: false, depth: 0 };
 
-  // Camera forward, right, up basis vectors (Three.js right-handed lookAt).
   let fx = cam.targetX - cam.eyeX;
   let fy = cam.targetY - cam.eyeY;
   let fz = cam.targetZ - cam.eyeZ;
@@ -311,7 +163,6 @@ export function projectWorldPoint(
   fy /= fl;
   fz /= fl;
 
-  // right = normalize(cross(f, worldUp(0,1,0))) = normalize((-fz, 0, fx))? Wait: f x (0,1,0) = (-fz, 0, fx).
   let rx = -fz;
   const ry = 0;
   let rz = fx;
@@ -319,7 +170,6 @@ export function projectWorldPoint(
   rx /= rl;
   rz /= rl;
 
-  // up = cross(right, f)
   const ux = ry * fz - rz * fy;
   const uy = rz * fx - rx * fz;
   const uz = rx * fy - ry * fx;
@@ -391,7 +241,6 @@ export function deconflictPills<T extends ScreenPill>(
         const ox = pillW - Math.abs(dx);
         const oy = pillH - Math.abs(dy);
         if (ox > 0 && oy > 0) {
-          // Separate along vertical axis cleanly to preserve horizontal world reading.
           const push = (oy + 8) / 2;
           if (dy >= 0) {
             a.y = Math.max(topFloor, a.y - push);
@@ -422,7 +271,7 @@ export function createCatchRing(job: Job, highFit: boolean): CatchRing {
     job,
     angle: 0,
     targetStart: Math.PI * 1.12,
-    targetSpan: highFit ? 1.48 : 1.08, // ~85° vs ~62° arc
+    targetSpan: highFit ? 1.48 : 1.08,
     state: 'active',
     flashLeft: 0,
   };
@@ -475,7 +324,6 @@ export function leviathanPose(t: number, swell: number, count = 10): LeviathanSe
     const nx = -tz / tl;
     const nz = tx / tl;
     const p = i / (count - 1);
-    // Tapered sleek silhouette: thicker forward torso tapering to slender tail fluke.
     const radius = Math.max(0.08, Math.sin(p ** 0.72 * Math.PI) * 0.46 + (i === count - 1 ? 0.14 : 0));
     segs.push({
       x: x + nx * waveOffset,

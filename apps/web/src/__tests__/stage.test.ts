@@ -1,26 +1,44 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Job } from '@/api/api';
 import { DEMO_JOBS } from '@/api/demo';
 import {
+  BAY_ISLANDS,
   BAY_RADIUS,
+  boatWaterHeight,
   type CatchRing,
   computeCameraPose,
+  coveShelter,
   createBoatState,
   createCatchRing,
   DEFAULT_ORBIT,
   deconflictPills,
   HARBOUR,
+  HULL_RADIUS,
   isCatchSweetSpot,
+  islandGradient,
+  islandSdf,
   leviathanPose,
   placeBuoys,
   projectWorldPoint,
+  smin,
   stepBoat,
   stepCatchRing,
+  WAVE_COMPONENTS,
   waveHeight,
   waveSlope,
 } from '@/app/world/stage/bay';
+import { createTelemetryBridge } from '@/app/world/stage/engine/bridge';
+import { ThermalDrsController } from '@/app/world/stage/engine/drs';
+import {
+  BoatTrait,
+  createBayWorld,
+  disposeBayWorld,
+  InputTrait,
+  stepBayWorld,
+  syncBuoyEntities,
+} from '@/app/world/stage/engine/world';
 
 const SRC = resolve(__dirname, '..');
 const STAGE = join(SRC, 'app/world/stage');
@@ -34,21 +52,50 @@ function makeJob(id: string, matchScore = 70): Job {
   };
 }
 
-describe('ocean wave math and boat physics (bay.ts)', () => {
-  it('waveHeight and waveSlope scale smoothly with swell and produce finite numbers', () => {
+function listTsFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) {
+      out.push(...listTsFiles(p));
+    } else if (/\.(ts|tsx)$/.test(name)) {
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
+  it('evaluates 4-wave spectrum with analytical cove sheltering', () => {
+    expect(WAVE_COMPONENTS).toHaveLength(4);
     const calmH = waveHeight(1.2, -0.8, 2.5, 0);
     const swellH = waveHeight(1.2, -0.8, 2.5, 1);
     const slope = waveSlope(1.2, -0.8, 2.5, 0.5);
     expect(Number.isFinite(calmH)).toBe(true);
     expect(Math.abs(swellH)).toBeGreaterThan(Math.abs(calmH));
     expect(Number.isFinite(slope.dx) && Number.isFinite(slope.dz)).toBe(true);
+
+    // Harbour cove is sheltered relative to open sea
+    expect(coveShelter(HARBOUR.dockX, HARBOUR.dockZ)).toBeLessThan(0.5);
+    expect(coveShelter(7.4, -3.4)).toBeGreaterThan(0.9);
   });
 
-  it('steers the boat via joystick with turn banking and crosses 5 units inside 1.8s', () => {
+  it('computes smooth-min 2D Island SDF and outward normals', () => {
+    expect(BAY_ISLANDS.length).toBeGreaterThanOrEqual(5);
+    expect(smin(1, 1, 0.85)).toBeLessThan(1);
+    expect(islandSdf(HARBOUR.x, HARBOUR.z)).toBeLessThan(-2.0);
+    expect(islandSdf(HARBOUR.dockX, HARBOUR.dockZ)).toBeGreaterThan(0.35);
+
+    const g = islandGradient(HARBOUR.dockX, HARBOUR.dockZ);
+    expect(Math.hypot(g.nx, g.nz)).toBeCloseTo(1, 3);
+    expect(g.nx).toBeGreaterThan(0);
+    expect(g.nz).toBeGreaterThan(0);
+  });
+
+  it('steers the boat via joystick with 3-point slope tracking and crosses 5 units inside 1.8s', () => {
     let boat = createBoatState();
     const startX = boat.x;
     const startZ = boat.z;
-    // 1.5s at 50ms steps steering straight ahead (dy = -1)
     for (let i = 0; i < 30; i++) {
       boat = stepBoat(
         boat,
@@ -65,9 +112,10 @@ describe('ocean wave math and boat physics (bay.ts)', () => {
     expect(boat.speed).toBeGreaterThan(3.5);
     expect(Math.abs(boat.pitch)).toBeLessThan(0.4);
     expect(Math.abs(boat.roll)).toBeLessThan(0.6);
+    expect(Number.isFinite(boatWaterHeight(boat, 1.5, 0.4))).toBe(true);
   });
 
-  it('keeps the boat clear of the Harbour rocky headland and inside BAY_RADIUS', () => {
+  it('slides cleanly along the 2D Island SDF and stays inside BAY_RADIUS', () => {
     let boat = createBoatState();
     for (let i = 0; i < 120; i++) {
       boat = stepBoat(
@@ -80,9 +128,60 @@ describe('ocean wave math and boat physics (bay.ts)', () => {
         0,
       );
     }
-    const harbourDist = Math.hypot(boat.x - HARBOUR.x, boat.z - HARBOUR.z);
-    expect(harbourDist).toBeGreaterThanOrEqual(HARBOUR.radius - 1e-4);
+    expect(islandSdf(boat.x, boat.z)).toBeGreaterThanOrEqual(HULL_RADIUS - 1e-3);
     expect(Math.hypot(boat.x, boat.z)).toBeLessThanOrEqual(BAY_RADIUS + 1e-4);
+  });
+});
+
+describe('Thermal DRS, koota ECS world, and telemetry bridge', () => {
+  it('steps DPR down from 1.5 -> 1.25 -> 1.0 when rolling average exceeds 17.5ms', () => {
+    const drs = new ThermalDrsController(2.0);
+    expect(drs.currentDpr).toBe(1.5);
+
+    let step1: number | null = null;
+    for (let i = 0; i < 30; i++) {
+      const next = drs.recordFrame(19.0);
+      if (next !== null) step1 = next;
+    }
+    expect(step1).toBe(1.25);
+
+    let step2: number | null = null;
+    for (let i = 0; i < 30; i++) {
+      const next = drs.recordFrame(21.0);
+      if (next !== null) step2 = next;
+    }
+    expect(step2).toBe(1.0);
+  });
+
+  it('updates boat & buoy entities in koota ECS world and throttles telemetry emission', () => {
+    const bay = createBayWorld();
+    syncBuoyEntities(bay, placeBuoys([makeJob('a', 90), makeJob('b', 72)]));
+    expect(bay.buoyEntities.size).toBe(2);
+
+    const curInput = bay.boatEntity.get(InputTrait)!;
+    bay.boatEntity.set(InputTrait, { ...curInput, joy: { active: true, dx: 0, dy: -1 } });
+    const nextBoat = stepBayWorld(bay, 1 / 60, 1 / 60);
+    expect(bay.boatEntity.get(BoatTrait)?.speed).toBeCloseTo(nextBoat.speed, 6);
+    expect(nextBoat.speed).toBeGreaterThan(0);
+
+    syncBuoyEntities(bay, []);
+    expect(bay.buoyEntities.size).toBe(0);
+    disposeBayWorld(bay);
+
+    const emitted: number[] = [];
+    const bridge = createTelemetryBridge((snap) => emitted.push(snap.fps), 66);
+    const base = {
+      backend: 'webgl2' as const,
+      fps: 60,
+      frameMs: 16.6,
+      dpr: 1.5,
+      drawCalls: 12,
+      paused: false,
+    };
+    bridge.maybeEmit(100, base);
+    bridge.maybeEmit(120, { ...base, fps: 59 });
+    bridge.maybeEmit(170, { ...base, fps: 58 });
+    expect(emitted).toEqual([60, 58]);
   });
 });
 
@@ -160,24 +259,39 @@ describe('Dredge catch timing ring and leviathan spline', () => {
   });
 });
 
-describe('three.js isolation', () => {
-  it('is imported by stage/boatScene.ts and nowhere else in src/', () => {
-    const importers: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const p = join(dir, name);
-        if (statSync(p).isDirectory()) {
-          walk(p);
-          continue;
-        }
-        if (!/\.(ts|tsx)$/.test(name)) continue;
-        const text = readFileSync(p, 'utf8');
-        if (/from\s+['"]three(\/|['"])|import\s*\(\s*['"]three/.test(text)) {
-          importers.push(p);
-        }
+describe('three.js r187 and koota isolation + API lockouts', () => {
+  it('isolates three/webgpu, three/tsl, and koota imports strictly inside stage/', () => {
+    const files = listTsFiles(SRC);
+    const violations: string[] = [];
+    for (const p of files) {
+      if (p.startsWith(STAGE)) continue;
+      const text = readFileSync(p, 'utf8');
+      if (/from\s+['"](three(\/|['"])|koota)|import\s*\(\s*['"](three|koota)/.test(text)) {
+        violations.push(relative(SRC, p));
       }
-    };
-    walk(SRC);
-    expect(importers).toEqual([join(STAGE, 'boatScene.ts')]);
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('forbids bare "three" imports and deprecated/blocked r187 APIs across src/', () => {
+    const files = listTsFiles(SRC);
+    const hits: string[] = [];
+    const forbidden: [string, RegExp][] = [
+      ['bare three import', /from\s+['"]three['"]/],
+      ['ShaderMaterial', /\bShaderMaterial\b/],
+      ['onBeforeCompile', /\bonBeforeCompile\b/],
+      ['renderAsync', /\brenderAsync\b/],
+      ['computeAsync', /\bcomputeAsync\b/],
+      ['PCFSoftShadowMap', /\bPCFSoftShadowMap\b/],
+      ['new Clock', /\bnew\s+Clock\b/],
+    ];
+    for (const p of files) {
+      if (p === __filename) continue;
+      const text = readFileSync(p, 'utf8');
+      for (const [label, re] of forbidden) {
+        if (re.test(text)) hits.push(`${relative(SRC, p)}: ${label}`);
+      }
+    }
+    expect(hits).toEqual([]);
   });
 });

@@ -1,0 +1,259 @@
+import { float, mix, type uniform } from 'three/tsl';
+import {
+  type BufferGeometry,
+  ConeGeometry,
+  CylinderGeometry,
+  ExtrudeGeometry,
+  Group,
+  InstancedMesh,
+  LatheGeometry,
+  Matrix4,
+  Mesh,
+  MeshBasicNodeMaterial,
+  MeshStandardNodeMaterial,
+  OctahedronGeometry,
+  PlaneGeometry,
+  Quaternion,
+  Shape,
+  Vector2,
+  Vector3,
+} from 'three/webgpu';
+import { BAY_ISLANDS, HARBOUR } from '../engine/sdf';
+
+/**
+ * Procedural 3D Archipelago (`ADR-049`):
+ * - Harbour headland (beveled rocky masses, timber dock, Boathouse, tapered lighthouse, dock crates)
+ * - 4 peripheral basalt sea stacks positioned 1:1 with `BAY_ISLANDS` (`sdf.ts`)
+ * - Aggressive `InstancedMesh` batching for rocks, pines, and pilings (< 50 total scene draw calls)
+ */
+
+function buildLighthouseGeometry(): BufferGeometry {
+  const pts = [
+    new Vector2(0.42, 0),
+    new Vector2(0.36, 0.4),
+    new Vector2(0.28, 1.4),
+    new Vector2(0.23, 2.0),
+    new Vector2(0.31, 2.08),
+    new Vector2(0.24, 2.16),
+  ];
+  return new LatheGeometry(pts, 12);
+}
+
+function buildDockGeometry(): BufferGeometry {
+  const shape = new Shape();
+  shape.moveTo(-0.35, -0.95);
+  shape.lineTo(0.35, -0.95);
+  shape.lineTo(0.35, 0.95);
+  shape.lineTo(-0.35, 0.95);
+  shape.closePath();
+  const geo = new ExtrudeGeometry(shape, {
+    depth: 0.12,
+    bevelEnabled: true,
+    bevelThickness: 0.03,
+    bevelSize: 0.03,
+    bevelSegments: 1,
+  });
+  geo.rotateX(Math.PI / 2);
+  return geo;
+}
+
+export type ArchipelagoRig = {
+  harbourGroup: Group;
+  dockMilestone: Group;
+  lighthouseBeamPivot: Group;
+  winMat: MeshBasicNodeMaterial;
+  geos: BufferGeometry[];
+  mats: { dispose: () => void }[];
+};
+
+export function createArchipelago(
+  scene: { add: (obj: Group | InstancedMesh) => void },
+  uLampColor: ReturnType<typeof uniform<'color'>>,
+  uDay: ReturnType<typeof uniform<'float'>>,
+  sentCount: number,
+): ArchipelagoRig {
+  const geos: BufferGeometry[] = [];
+  const mats: { dispose: () => void }[] = [];
+  const trackGeo = <T extends BufferGeometry>(g: T): T => {
+    geos.push(g);
+    return g;
+  };
+  const trackMat = <T extends { dispose: () => void }>(m: T): T => {
+    mats.push(m);
+    return m;
+  };
+
+  // --- Instanced Basalt Sea Stacks & Headland Rock Masses (1 draw call!) ---
+  const cliffGeo = trackGeo(new CylinderGeometry(0.68, 1.0, 1.0, 7));
+  const cliffMat = trackMat(
+    new MeshStandardNodeMaterial({ color: 0x263f4c, roughness: 0.92, metalness: 0.04 }),
+  );
+
+  const rockTransforms: {
+    x: number;
+    y: number;
+    z: number;
+    sx: number;
+    sy: number;
+    sz: number;
+    ry: number;
+  }[] = [];
+
+  // Harbour headland base cluster aligned with BAY_ISLANDS[0..1]
+  rockTransforms.push(
+    { x: HARBOUR.x, y: 0.28, z: HARBOUR.z, sx: 2.85, sy: 1.65, sz: 2.85, ry: 0.2 },
+    { x: -7.9, y: 0.08, z: -4.5, sx: 1.85, sy: 1.25, sz: 1.85, ry: 0.8 },
+    { x: HARBOUR.x + 1.15, y: 0.0, z: HARBOUR.z - 0.65, sx: 1.65, sy: 1.1, sz: 1.65, ry: 1.4 },
+    { x: HARBOUR.x + 0.5, y: -0.18, z: HARBOUR.z + 1.35, sx: 1.38, sy: 0.72, sz: 1.38, ry: 0.5 },
+  );
+
+  // 4 outer basalt sea stacks matching BAY_ISLANDS (`stack-*`) 1:1
+  for (const isl of BAY_ISLANDS) {
+    if (isl.kind !== 'stack') continue;
+    rockTransforms.push({
+      x: isl.x,
+      y: isl.height * 0.5 - 0.52,
+      z: isl.z,
+      sx: isl.radius,
+      sy: isl.height,
+      sz: isl.radius,
+      ry: (isl.x + isl.z) * 0.37,
+    });
+    // Secondary shoulder column on each sea stack for Dredge-style stepped basalt silhouette
+    rockTransforms.push({
+      x: isl.x + Math.cos(isl.x) * isl.radius * 0.48,
+      y: isl.height * 0.32 - 0.52,
+      z: isl.z + Math.sin(isl.z) * isl.radius * 0.48,
+      sx: isl.radius * 0.58,
+      sy: isl.height * 0.66,
+      sz: isl.radius * 0.58,
+      ry: isl.x * 0.9,
+    });
+  }
+
+  const rockInstances = new InstancedMesh(cliffGeo, cliffMat, rockTransforms.length);
+  const mat4 = new Matrix4();
+  const pos = new Vector3();
+  const quat = new Quaternion();
+  const scl = new Vector3();
+  const yAxis = new Vector3(0, 1, 0);
+
+  rockTransforms.forEach((rk, i) => {
+    pos.set(rk.x, rk.y, rk.z);
+    quat.setFromAxisAngle(yAxis, rk.ry);
+    scl.set(rk.sx, rk.sy, rk.sz);
+    mat4.compose(pos, quat, scl);
+    rockInstances.setMatrixAt(i, mat4);
+  });
+  rockInstances.instanceMatrix.needsUpdate = true;
+  scene.add(rockInstances);
+
+  // --- Instanced Pine Silhouettes across Harbour & outer stacks (1 draw call!) ---
+  const pineGeo = trackGeo(new ConeGeometry(0.28, 0.8, 6));
+  const pineMat = trackMat(new MeshStandardNodeMaterial({ color: 0x162c30, roughness: 0.9 }));
+  const pineSpots: [number, number, number, number][] = [
+    [HARBOUR.x - 1.2, 1.12, HARBOUR.z + 0.3, 1.05],
+    [HARBOUR.x - 0.7, 1.02, HARBOUR.z + 0.9, 0.88],
+    [HARBOUR.x + 0.9, 1.06, HARBOUR.z - 1.0, 0.96],
+    [-11.2, 1.56, 3.2, 1.1],
+    [1.8, 1.82, -10.4, 1.18],
+    [9.6, 1.38, 7.8, 0.95],
+  ];
+  const pineInstances = new InstancedMesh(pineGeo, pineMat, pineSpots.length);
+  pineSpots.forEach(([px, py, pz, s], i) => {
+    pos.set(px, py, pz);
+    quat.setFromAxisAngle(yAxis, i * 0.7);
+    scl.set(s, s, s);
+    mat4.compose(pos, quat, scl);
+    pineInstances.setMatrixAt(i, mat4);
+  });
+  pineInstances.instanceMatrix.needsUpdate = true;
+  scene.add(pineInstances);
+
+  // --- Harbour Group: Dock, Pilings, Boathouse, Milestone Crates & Lighthouse ---
+  const harbourGroup = new Group();
+  harbourGroup.position.set(HARBOUR.x, 0, HARBOUR.z);
+  scene.add(harbourGroup);
+
+  const dockMat = trackMat(new MeshStandardNodeMaterial({ color: 0x4b3c2c, roughness: 0.88 }));
+  const dockDeck = new Mesh(trackGeo(buildDockGeometry()), dockMat);
+  dockDeck.position.set(HARBOUR.dockX - HARBOUR.x - 0.25, 0.16, HARBOUR.dockZ - HARBOUR.z - 0.25);
+  dockDeck.rotation.y = -0.68;
+  harbourGroup.add(dockDeck);
+
+  // Instanced mooring pilings (1 draw call)
+  const postGeo = trackGeo(new CylinderGeometry(0.06, 0.07, 0.65, 6));
+  const postOffsets: [number, number][] = [
+    [-0.35, -0.55],
+    [0.35, 0.45],
+    [-0.1, 0.6],
+  ];
+  const postInstances = new InstancedMesh(postGeo, dockMat, postOffsets.length);
+  postOffsets.forEach(([ox, oz], i) => {
+    pos.set(HARBOUR.dockX - HARBOUR.x + ox, 0.22, HARBOUR.dockZ - HARBOUR.z + oz);
+    quat.identity();
+    scl.set(1, 1, 1);
+    mat4.compose(pos, quat, scl);
+    postInstances.setMatrixAt(i, mat4);
+  });
+  postInstances.instanceMatrix.needsUpdate = true;
+  harbourGroup.add(postInstances);
+
+  // Boathouse cabin + warm glowing window
+  const woodHouseMat = trackMat(new MeshStandardNodeMaterial({ color: 0x3b4d58, roughness: 0.85 }));
+  const roofMat = trackMat(new MeshStandardNodeMaterial({ color: 0x22323c, roughness: 0.9 }));
+  const winMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
+  winMat.colorNode = uLampColor.mul(mix(float(1.1), float(0.25), uDay));
+
+  const boathouse = new Mesh(trackGeo(new CylinderGeometry(0.48, 0.52, 0.56, 4)), woodHouseMat);
+  boathouse.rotation.y = Math.PI / 4 + 0.35;
+  boathouse.position.set(1.2, 0.52, 0.9);
+  harbourGroup.add(boathouse);
+
+  const bhRoof = new Mesh(trackGeo(new ConeGeometry(0.56, 0.36, 4)), roofMat);
+  bhRoof.rotation.y = Math.PI / 4 + 0.35;
+  bhRoof.position.set(1.2, 0.98, 0.9);
+  harbourGroup.add(bhRoof);
+
+  const bhWin = new Mesh(trackGeo(new PlaneGeometry(0.22, 0.16)), winMat);
+  bhWin.position.set(1.48, 0.56, 1.15);
+  bhWin.rotation.y = 0.72;
+  harbourGroup.add(bhWin);
+
+  // Cozy dock crate milestone group (unlocked purely when sentCount >= 1)
+  const dockMilestone = new Group();
+  dockMilestone.position.set(HARBOUR.dockX - HARBOUR.x - 0.1, 0.28, HARBOUR.dockZ - HARBOUR.z + 0.1);
+  const crateMesh = new Mesh(trackGeo(new CylinderGeometry(0.14, 0.16, 0.2, 4)), dockMat);
+  const crateLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), winMat);
+  crateLantern.position.set(0.2, 0.14, 0);
+  dockMilestone.add(crateMesh, crateLantern);
+  dockMilestone.visible = sentCount >= 1;
+  harbourGroup.add(dockMilestone);
+
+  // Tapered Lighthouse + Lantern room + Beam pivot
+  const towerMat = trackMat(new MeshStandardNodeMaterial({ color: 0xc8c0ae, roughness: 0.84 }));
+  const lhShaft = new Mesh(trackGeo(buildLighthouseGeometry()), towerMat);
+  lhShaft.position.set(-0.35, 0.92, -0.35);
+  harbourGroup.add(lhShaft);
+
+  const lhLantern = new Mesh(trackGeo(new CylinderGeometry(0.22, 0.22, 0.28, 10)), winMat);
+  lhLantern.position.set(-0.35, 3.22, -0.35);
+  harbourGroup.add(lhLantern);
+
+  const lhCap = new Mesh(trackGeo(new ConeGeometry(0.28, 0.24, 10)), roofMat);
+  lhCap.position.set(-0.35, 3.48, -0.35);
+  harbourGroup.add(lhCap);
+
+  const lighthouseBeamPivot = new Group();
+  lighthouseBeamPivot.position.set(-0.35, 3.22, -0.35);
+  harbourGroup.add(lighthouseBeamPivot);
+
+  return {
+    harbourGroup,
+    dockMilestone,
+    lighthouseBeamPivot,
+    winMat,
+    geos,
+    mats,
+  };
+}

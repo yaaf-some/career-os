@@ -1,6 +1,6 @@
 # ADR-048: Living Stylized 3D Bay Replaces Sliced 2D Frame Cutouts
 
-- **Status:** accepted 2026-12-16; amends `ADR-044` and `docs/design/art-style.md` (`docs/design/waterline-grill.md`, rounds 13–14)
+- **Status:** accepted 2026-12-16; amends `ADR-044` and `docs/design/art-style.md` (`docs/design/waterline-grill.md`, rounds 13–14); **amended 2026-12-16 by `ADR-049`**
 - **Builds on:** `ADR-044`, `docs/design/art-style.md`, `docs/design/redesign-plan.md`
 
 ## Context

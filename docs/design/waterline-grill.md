@@ -413,7 +413,14 @@ felt like cutouts behind a bobbing boat rather than an organic game world. Decis
 - **Tech stack:** Keep `three/webgpu` (`WebGPURenderer` + `WebGL 2` fallback) + `three/tsl`
   within the existing `420 KB` lazy chunk budget (no external `.glb` loaders needed).
 
-## Open questions (historical archive; superseded by rounds 7–14)
+### Round 15: frontier mobile-first 3D engine upgrade (`ADR-049`, 2026-12-16)
+
+- **Upgrade engine ahead of `W4` Open water:** Split the Frontier 3D engine overhaul into two sequential PRs (`W3c` Core -> `W3d` GPU Frontier) ahead of `W4` (`#449`), keeping `ADR-048` cozy restraint intact (no hull damage, Tetris cargo grid, or local game-save divergence from D1).
+- **CSP-native architecture:** Replace Web Worker SDF generation with an analytical smooth-min 2D Island SDF shared 1:1 between `sdf.ts` and `oceanMaterial.ts`, skip `vite-plugin-pwa` Service Workers (`worker-src 'none'` & Cloudflare Access compatibility), replace `tweakpane` with a CSP-safe lazy `TechInspector` (`?debug`), and stay pure procedural (`InstancedMesh`) with zero `.glb`/Wasm transcoders.
+- **Tactile sailing & ocean craft:** Adopt `koota` ECS inside lazy `stage/engine/`, 3-point visual wave slope tracking, invisible `dryHullMask` deck pre-pass, boat-following `128×128` TSL ocean with cove sheltering and Beer-Lambert depth murk, Thermal DRS (`1.5 -> 1.25 -> 1.0`), `document.hidden` loop pause, `navigator.gpu` adapter probe, Screen Wake Lock, `#040d14` launch surface, and dismissible iOS A2HS hint.
+- **Next waves locked:** `W3d` adds `128×128` compute wake/sonar grid, `256–512` compute bioluminescent boids, single-pass MRT half-res selective HDR bloom + ACES + vignette + OLED dithering + `1024×1024` `PCFShadowMap`, and a quiet bottom-right diegetic bay pulse button + automatic pulses; `W9` (`#454`) is amended to pure procedural Web Audio synthesis in its own focused PR.
+
+## Open questions (historical archive; superseded by rounds 7–15)
 
 All 2D frame questions from round 7–8 are settled or retired (`ADR-048`). Current tickets are
 tracked under `W3b` (`#526`) and `W4`–`W12` in `redesign-plan.md`.

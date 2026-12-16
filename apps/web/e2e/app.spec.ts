@@ -254,6 +254,24 @@ test.describe('The Boat', () => {
     expect(await smallTargets(page)).toEqual([]);
     expect(await axeViolations(page)).toEqual([]);
   });
+
+  test('the ?debug Bay Inspector opens lazily without CSP errors and passes axe and target size', async ({
+    page,
+  }) => {
+    await page.goto('/?debug');
+    await settle(page);
+    const inspector = page.getByRole('complementary', { name: 'Scene diagnostics' });
+    await expect(inspector).toBeVisible();
+    await expect(inspector.getByRole('heading', { name: 'Bay Inspector' })).toBeVisible();
+    await expect(inspector.getByText('DRS DPR')).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
+
+    await inspector.getByRole('button', { name: 'Hide diagnostics' }).click();
+    await expect(inspector).toBeHidden();
+    await page.getByRole('button', { name: 'Debug' }).click();
+    await expect(inspector).toBeVisible();
+  });
 });
 
 test.describe('The Boat with motion allowed', () => {
