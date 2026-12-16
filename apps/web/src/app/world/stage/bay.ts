@@ -52,6 +52,7 @@ export {
   waveSlope,
 };
 
+export const HARBOUR_ANCHOR = { x: -3.5, z: -2.4 } as const;
 export const OPEN_WATER_ANCHOR = { x: 6.8, z: -2.2 } as const;
 export const BELOW_ANCHOR = { x: 0.4, z: 2.2, y: -1.3 } as const;
 
@@ -60,6 +61,26 @@ export const RING_PERIOD_SEC = 1.55;
 
 /** Seaward threshold (`x >= 3.8`) where the boat enters Open water. */
 export const OPEN_WATER_THRESHOLD_X = 3.8;
+
+/** Returns true when the boat is moored in the Harbour cove (`x <= -2.2 && z <= -1.2`). */
+export function isInHarbourZone(x: number, z: number): boolean {
+  return x <= -2.2 && z <= -1.2;
+}
+
+export type HarbourBuildingAnchor = {
+  id: 'lighthouse' | 'boathouse' | 'office';
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+};
+
+/** 3D world-space label anchors on the Harbour headland and wooden dock (`W5 #450`). */
+export const HARBOUR_BUILDINGS: readonly HarbourBuildingAnchor[] = [
+  { id: 'lighthouse', name: 'Lighthouse', x: HARBOUR.x - 0.35, y: 2.8, z: HARBOUR.z - 0.35 },
+  { id: 'boathouse', name: 'Boathouse', x: HARBOUR.x + 1.2, y: 1.05, z: HARBOUR.z + 0.9 },
+  { id: 'office', name: 'Harbour office', x: HARBOUR.x + 2.05, y: 0.95, z: HARBOUR.z + 2.0 },
+];
 
 /** Well-spaced mid-bay fishing anchors (`>= 2.8` world units apart, clear of Harbour & sea stacks). */
 const BUOY_SLOTS: readonly { x: number; z: number }[] = [
@@ -157,10 +178,20 @@ export type CameraPose = {
   eyeZ: number;
 };
 
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
 /**
  * Computes the zoomed-out ~28° 3/4 portrait/desktop camera pose, pulling slightly back on narrow
  * phones so the boat, surrounding buoys, Harbour headland, and open water all fit comfortably,
- * smoothly following the boat seaward into Open water, and diving beneath the surface as `belowMix` -> 1.
+ * smoothly following seaward into Open water, framing Harbour buildings when docked, and diving
+ * beneath the surface as `belowMix` -> 1.
  */
 export function computeCameraPose(
   boatX: number,
@@ -170,22 +201,28 @@ export function computeCameraPose(
   belowMix: number,
   aspect: number,
 ): CameraPose {
-  const bMix = Math.max(0, Math.min(1, belowMix));
+  const bMix = clamp01(belowMix);
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portraitPull = safeAspect < 0.85 ? (0.85 - safeAspect) * 9.5 : 0;
 
   const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
   const pitch = Math.max(0.28, Math.min(0.75, orbitPitch)) * (1 - bMix) + -0.06 * bMix;
 
-  const travelMix = Math.max(0, Math.min(1, Math.abs(boatX - BOAT_START.x) / 4.2));
+  const travelMix = smoothstep(0.6, 4.4, boatX - BOAT_START.x);
+  const harbourMix = smoothstep(-0.8, -3.1, boatX) * smoothstep(0.2, -1.8, boatZ);
   const followX = 0.55 + 0.37 * travelMix;
   const followZ = 0.55 + 0.27 * travelMix;
 
-  const targetX = boatX * followX - 0.55 * (1 - bMix);
-  const targetY = -0.25 * (1 - bMix) + -1.45 * bMix;
-  const targetZ = boatZ * followZ - 0.45 * (1 - bMix);
+  let baseTargetX = boatX * followX - 0.55 * (1 - bMix);
+  let baseTargetZ = boatZ * followZ - 0.45 * (1 - bMix);
+  baseTargetX = baseTargetX + (HARBOUR.x * 0.62 + boatX * 0.24 - baseTargetX) * harbourMix;
+  baseTargetZ = baseTargetZ + (HARBOUR.z * 0.62 + boatZ * 0.24 - baseTargetZ) * harbourMix;
 
-  const aboveDist = 13.4 + portraitPull;
+  const targetX = boatX * followX * bMix + baseTargetX * (1 - bMix);
+  const targetY = (-0.25 + 0.48 * harbourMix) * (1 - bMix) + -1.45 * bMix;
+  const targetZ = boatZ * followZ * bMix + baseTargetZ * (1 - bMix);
+
+  const aboveDist = 13.4 + portraitPull - 1.1 * harbourMix;
   const belowDist = 8.4 + portraitPull * 0.45;
   const distance = aboveDist * (1 - bMix) + belowDist * bMix;
   const fov = safeAspect < 0.75 ? 46 : 42;

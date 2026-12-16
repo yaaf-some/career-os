@@ -50,3 +50,8 @@ pnpm --filter @career-os/web e2e
 - Seaward bottles (`placeBottles`, `BOTTLE_SLOTS`, `EDGE_BOTTLE_SLOT` in `stage/bay.ts`; 3D glass lathe bottles & MRT selective emissive halos in `stage/boatScene.ts`) place up to 4 active drifting applications plus the oldest 28-day quiet edge bottle beyond `OPEN_WATER_THRESHOLD_X`.
 - `Stage.tsx` projects `.wl-bottle-tag` micro-tags when visible in the viewport with visual urgency (`data-due`, `data-edge`, pulsing `.wl-bottle-dot`) and zero numbers (`"Waiting"`, `"Nudge ready"`, `"Keep or let go?"`).
 - Selecting `Open water` in `Chart` or `<nav aria-label="Places">` sails to `OPEN_WATER_ANCHOR`; tapping a bottle sails within reach and opens the unified `Logbook` (`Logbook.tsx`) on that application (`EdgeCheck` offers 14-day `Keep waiting until ...` or `Let it go` with `Undo`, above `Nudge`).
+
+## W5: Harbour — Lighthouse, Boathouse, Harbour office (`#450`)
+- `archipelago.ts` sculpts the Harbour office beside the timber dock alongside Boathouse and tapered Lighthouse, with three independent MRT emissive window uniforms (`lighthouse`, `boathouse`, `office`) driven by `harbourLit()` in `scene.ts` plus cozy dock milestones (`dockMilestone` at `sent >= 1`, `dockPennant` at `sent >= 3` or `replied >= 1`).
+- Daily key check (`ADR-046`) outranks low AI allowance, unscanned boards, and unread postings in `harbourLit().lighthouse`, and renders at the top of Lighthouse's paper modal (`HarbourSheets.tsx`) ahead of `UsageToday`, `ScanNow`, `Extraction`, `Boards`, and the 8-week `Tide almanac`.
+- `Boathouse` hosts facts, CV templates, and cover-note templates inside `HarbourSheets.tsx`; `Harbour office` shows replies (clearing the unopened reply badge on open) and the 4 search stakes (`Sent`, `Replied`, `Call`, `Offer`).

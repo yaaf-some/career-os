@@ -387,3 +387,104 @@ describe('Open water drifting & edge bottles (#449 W4)', () => {
     }
   });
 });
+
+describe('Harbour buildings, urgency glow, and dock camera framing (#450 W5)', () => {
+  it('floats safely off the Harbour dock and frames Lighthouse, Boathouse, and Harbour office inside 393x852', async () => {
+    const bay = await import('../app/world/stage/bay');
+    const sdf = await import('../app/world/stage/engine/sdf');
+
+    expect(bay.isInHarbourZone(bay.HARBOUR_ANCHOR.x, bay.HARBOUR_ANCHOR.z)).toBe(true);
+    expect(sdf.islandSdf(bay.HARBOUR_ANCHOR.x, bay.HARBOUR_ANCHOR.z)).toBeGreaterThan(0.8);
+
+    const cam = bay.computeCameraPose(
+      bay.HARBOUR_ANCHOR.x,
+      bay.HARBOUR_ANCHOR.z,
+      bay.DEFAULT_ORBIT.yaw,
+      bay.DEFAULT_ORBIT.pitch,
+      0,
+      393 / 852,
+    );
+    expect(bay.HARBOUR_BUILDINGS).toHaveLength(3);
+    for (const bld of bay.HARBOUR_BUILDINGS) {
+      const p = bay.projectWorldPoint(bld.x, bld.y, bld.z, cam, 393, 852);
+      expect(p.visible).toBe(true);
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(393);
+      expect(p.y).toBeGreaterThan(60);
+      expect(p.y).toBeLessThan(852);
+    }
+  });
+
+  it('lights Lighthouse with daily key check ahead of low allowance, Boathouse on missing templates, and Harbour office on unread reply', async () => {
+    const scene = await import('../app/world/scene');
+    const demo = await import('../api/demo');
+
+    const withKeys = scene.harbourLit({
+      sources: demo.DEMO_SOURCES,
+      policy: demo.DEMO_POLICY,
+      facts: demo.DEMO_FACTS,
+      cvTemplates: { templates: [] },
+      templates: { templates: [] },
+      usage: {
+        ...demo.DEMO_USAGE,
+        freePlan: [
+          {
+            key: 'workers_ai_neurons',
+            label: 'Workers AI neurons',
+            value: 9500,
+            limit: 10000,
+            source: 'worker',
+            percent: 95,
+          },
+        ],
+        credentials: { checkedAt: '2026-12-16T06:00:00Z', lines: ['CF_API_TOKEN expires in 5 days'] },
+      },
+      accentLabel: 'Amber',
+      unread: 3,
+      replyUnread: true,
+    });
+
+    expect(withKeys.lighthouse).toBe('1 key needs you');
+    expect(withKeys.boathouse).toBe('No CV template yet');
+    expect(withKeys.office).toBe('A reply is waiting');
+
+    const calm = scene.harbourLit({
+      sources: {
+        ...demo.DEMO_SOURCES,
+        sources: demo.DEMO_SOURCES.sources.map((s) => ({
+          ...s,
+          last_scanned_at: '2026-12-16T05:00:00Z',
+        })),
+      },
+      policy: demo.DEMO_POLICY,
+      facts: demo.DEMO_FACTS,
+      cvTemplates: {
+        templates: [
+          {
+            id: 'cv-1',
+            family: 'default',
+            version: 1,
+            text: 'CV',
+            createdAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+      },
+      templates: {
+        templates: [
+          {
+            id: 't-1',
+            family: 'default',
+            version: 1,
+            text: 'Note',
+            createdAt: '2026-12-01T00:00:00Z',
+          },
+        ],
+      },
+      usage: demo.DEMO_USAGE,
+      accentLabel: 'Amber',
+      unread: 0,
+      replyUnread: false,
+    });
+    expect(calm).toEqual({ lighthouse: null, boathouse: null, office: null });
+  });
+});

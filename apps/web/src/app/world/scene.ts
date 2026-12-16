@@ -757,6 +757,50 @@ export const ICE_LOW = 0.2;
  * allowance nearly used or a line from the daily key check (Ice house). Nothing is lit while its data is
  * still loading.
  */
+export type HarbourBuildingId = 'lighthouse' | 'boathouse' | 'office';
+
+/**
+ * Which 3D Harbour building windows light up (#450 W5):
+ * - Lighthouse: daily key check (`ADR-046`) ahead of low allowance, unscanned boards, or unread postings.
+ * - Boathouse: missing CV or cover-note template.
+ * - Harbour office: unopened reply waiting.
+ */
+export function harbourLit(
+  d: PortData & { unread: number; replyUnread: boolean },
+): Record<HarbourBuildingId, string | null> {
+  let lighthouse: string | null = null;
+  const left = iceLeft(d.usage);
+  if (left !== null && left <= ICE_LOW) {
+    lighthouse = `Only ${Math.round(left * 100)}% of today's allowance is left`;
+  }
+  if (d.unread > 0) {
+    lighthouse = `${plural(d.unread, 'posting is', 'postings are')} not read yet`;
+  }
+  const policies = d.policy?.policies;
+  if (
+    policies &&
+    d.sources?.sources.some(
+      (s) =>
+        s.enabled &&
+        s.last_scanned_at === null &&
+        scanAllowed(policies.find((p) => p.provider === s.provider)),
+    )
+  ) {
+    lighthouse = 'A board has not been scanned yet';
+  }
+  const keys = d.usage?.credentials.lines.length ?? 0;
+  if (keys > 0) {
+    lighthouse = `${plural(keys, 'key needs', 'keys need')} you`;
+  }
+
+  let boathouse: string | null = null;
+  if (d.cvTemplates && d.cvTemplates.templates.length === 0) boathouse = 'No CV template yet';
+  else if (d.templates && d.templates.templates.length === 0) boathouse = 'No cover-note template yet';
+
+  const office = d.replyUnread ? 'A reply is waiting' : null;
+  return { lighthouse, boathouse, office };
+}
+
 export function litStations(d: PortData & { unread: number }): Partial<Record<Station['id'], string>> {
   const lit: Partial<Record<Station['id'], string>> = {};
   if (d.cvTemplates && d.cvTemplates.templates.length === 0) lit.cv = 'No CV template yet';

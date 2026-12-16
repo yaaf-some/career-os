@@ -20,7 +20,7 @@ const NINE_CELLS: Cell[] = [
 
 /** The four places (with the Seabed deeper under Below) in the WaterLine world. */
 const FOUR_CELLS: Cell[] = [
-  { name: 'Harbour', col: 1, row: 1 },
+  { name: 'Harbour', col: 1, row: 1, place: 'port' },
   { name: 'Boat', col: 2, row: 1, place: 'surface' },
   { name: 'Open water', col: 3, row: 1, place: 'sea' },
   { name: 'Below', col: 2, row: 2 },

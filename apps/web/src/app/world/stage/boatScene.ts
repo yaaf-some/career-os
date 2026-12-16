@@ -43,6 +43,8 @@ import {
   computeCameraPose,
   DEFAULT_ORBIT,
   HARBOUR,
+  HARBOUR_BUILDINGS,
+  type HarbourBuildingAnchor,
   type JoystickInput,
   leviathanPose,
   waveHeight,
@@ -72,6 +74,13 @@ import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
 
 export type { Backend, SceneTelemetry };
 
+export type HarbourLitState = {
+  lighthouse: boolean;
+  boathouse: boolean;
+  office: boolean;
+  urgent?: boolean;
+};
+
 export type HudScreenSpots = {
   cabin: { x: number; y: number; visible: boolean };
   harbour: { x: number; y: number; visible: boolean };
@@ -79,6 +88,7 @@ export type HudScreenSpots = {
   openWater: { x: number; y: number; visible: boolean };
   buoys: Record<string, { x: number; y: number; visible: boolean }>;
   bottles: Record<string, { x: number; y: number; visible: boolean }>;
+  buildings: Record<HarbourBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
 };
 
 export type SceneOptions = {
@@ -88,7 +98,9 @@ export type SceneOptions = {
   dayMix?: number;
   swell?: number;
   sentCount?: number;
+  repliedCount?: number;
   holdCount?: number;
+  harbourLit?: HarbourLitState;
   buoys?: readonly BayBuoy[];
   bottles?: readonly BayBottle[];
   onShown: () => void;
@@ -105,7 +117,8 @@ export type BoatScene = {
   setLamp: (rgb: readonly [number, number, number]) => void;
   setSolar: (dayMix: number, swell: number) => void;
   setSolarOverride: (dayMix: number | null, swell: number | null) => void;
-  setMilestones: (holdCount: number, sentCount: number) => void;
+  setMilestones: (holdCount: number, sentCount: number, repliedCount?: number) => void;
+  setHarbourState: (lit: HarbourLitState) => void;
   setBuoys: (buoys: readonly BayBuoy[]) => void;
   setBottles: (bottles: readonly BayBottle[]) => void;
   setJoystick: (joy: JoystickInput) => void;
@@ -242,6 +255,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let swell = baseSwell;
   let holdCount = opts.holdCount ?? 0;
   let sentCount = opts.sentCount ?? 0;
+  let repliedCount = opts.repliedCount ?? 0;
+  let harbourLitState: HarbourLitState = opts.harbourLit ?? {
+    lighthouse: false,
+    boathouse: false,
+    office: false,
+    urgent: false,
+  };
   let belowTarget = 0;
   let belowMix = 0;
 
@@ -278,7 +298,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   scene.add(lanternLight);
 
   // --- 2. Archipelago, Sky & Selective Bloom ---
-  const arch = createArchipelago(scene, uLampColor, uDay, sentCount);
+  const arch = createArchipelago(scene, uLampColor, uDay, sentCount, repliedCount);
   geos.push(...arch.geos);
   mats.push(...arch.mats);
 
@@ -743,8 +763,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     lanternLight.color.copy(uLampColor.value);
     lanternLight.intensity = (2.4 + Math.min(1.2, sentCount * 0.15)) * uLampPower.value * (1 - dayMix * 0.82);
 
-    // Lighthouse sweep rotation
-    arch.lighthouseBeamPivot.rotation.y = s * 0.65;
+    // Lighthouse sweep rotation & independent Harbour building window glow (#450 W5)
+    const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
+    arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
+    arch.setBuildingGlow({
+      lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,
+      boathouse: harbourLitState.boathouse ? 1.45 : 0.38,
+      office: harbourLitState.office ? 1.48 : 0.36,
+      sentCount,
+      repliedCount,
+    });
 
     // Kelp gentle sway
     for (const k of kelpBlades) {
@@ -875,6 +903,18 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.05 && Math.abs(projVec.y) <= 1.05;
         bottlesOut[slot.data.id] = { x: bx, y: byPx, visible: onScreen };
       }
+      const buildingsOut = {} as Record<
+        HarbourBuildingAnchor['id'],
+        { x: number; y: number; visible: boolean }
+      >;
+      for (const bld of HARBOUR_BUILDINGS) {
+        projVec.set(bld.x, bld.y, bld.z).project(camera);
+        const bx = (projVec.x * 0.5 + 0.5) * width;
+        const byPx = (0.5 - projVec.y * 0.5) * height;
+        const onScreen =
+          projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.08 && Math.abs(projVec.y) <= 1.08;
+        buildingsOut[bld.id] = { x: bx, y: byPx, visible: onScreen };
+      }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         harbour: projectSpot(HARBOUR.x + 1.4, 1.35, HARBOUR.z + 1.2),
@@ -882,6 +922,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         openWater: projectSpot(6.8, 0.25, -2.2),
         buoys: buoysOut,
         bottles: bottlesOut,
+        buildings: buildingsOut,
       });
     }
 
@@ -971,11 +1012,17 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         draw(0, 0);
       }
     },
-    setMilestones: (hold, sent) => {
+    setMilestones: (hold, sent, replied = repliedCount) => {
       holdCount = hold;
       sentCount = sent;
+      repliedCount = replied;
       arch.dockMilestone.visible = sent >= 1;
+      arch.dockPennant.visible = sent >= 3 || replied >= 1;
       pennant.visible = sent >= 1;
+      if (opts.still) draw(0, 0);
+    },
+    setHarbourState: (lit) => {
+      harbourLitState = lit;
       if (opts.still) draw(0, 0);
     },
     setBuoys: (buoys) => {
