@@ -556,3 +556,60 @@ describe('Below and Seabed placements & 3-tier camera framing (#451 W6)', () => 
     expect(pSeabed.x).toBeLessThan(373);
   });
 });
+
+describe('Living light & search weather thresholds (#452 W7)', () => {
+  it('computes calm, overdue swell (>= 3 due or >= 7d late), starry post-send night, and leviathan depth', async () => {
+    const scene = await import('../app/world/scene');
+    const now = new Date('2026-12-16T21:00:00Z');
+    const isoDays = (d: number) => new Date(now.getTime() + d * 86_400_000).toISOString();
+    const mkApp = (id: string, stage: 'shortlisted' | 'applied', moved: number, due: number | null) => ({
+      applicationId: `app-${id}`,
+      jobId: id,
+      company: 'Co',
+      title: 'Eng',
+      stage,
+      matchScore: 80,
+      lastActivityAt: isoDays(moved),
+      nextFollowUpAt: due === null ? null : isoDays(due),
+      notes: '',
+    });
+
+    // Calm when nothing due and no recent send
+    expect(scene.weatherOf([mkApp('a', 'applied', -5, 2)], now)).toMatchObject({
+      kind: 'calm',
+      swell: 0,
+      fog: 0,
+      starry: false,
+    });
+
+    // Starry night when sent within 48h and nothing storm-due
+    expect(scene.weatherOf([mkApp('b', 'applied', -0.5, 6)], now)).toMatchObject({
+      kind: 'starry',
+      swell: 0,
+      fog: 0,
+      starry: true,
+    });
+
+    // Overdue swell with 3+ due follow-ups even if sent recently
+    expect(
+      scene.weatherOf(
+        [mkApp('1', 'applied', -0.2, -1), mkApp('2', 'applied', -4, -1), mkApp('3', 'applied', -5, -2)],
+        now,
+      ),
+    ).toMatchObject({ kind: 'swell', swell: 1, fog: 1, starry: false });
+
+    // Overdue swell with single follow-up >= 7 days late
+    expect(scene.weatherOf([mkApp('late', 'applied', -14, -7)], now)).toMatchObject({
+      kind: 'swell',
+      swell: 1,
+      fog: 1,
+      overdueDays: 7,
+    });
+
+    // Leviathan rises gently from calm (-2.45) to swell (-1.65), staying underwater
+    const calmPose = leviathanPose(2.5, 0);
+    const swellPose = leviathanPose(2.5, 1);
+    expect(swellPose[0].y).toBeGreaterThan(calmPose[0].y);
+    expect(swellPose[0].y).toBeLessThan(-1.2);
+  });
+});

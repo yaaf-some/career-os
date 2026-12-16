@@ -497,11 +497,12 @@ export type LeviathanSegment = {
 
 /**
  * Computes the articulated deep abyssal leviathan spine segments at time `t` and search `swell`
- * (`y = -2.35` calm deep trench rising gently toward `-1.75` under overdue follow-up swell).
+ * (`y = -2.45` calm deep trench rising gently along misty reef loops toward `-1.65` under overdue
+ * follow-up swell, never jumping or attacking).
  */
 export function leviathanPose(t: number, swell: number, count = 10): LeviathanSegment[] {
   const s = Math.max(0, Math.min(1, swell));
-  const baseDepth = -2.35 + s * 0.55;
+  const baseDepth = -2.45 + s * 0.8;
   const speed = 0.16 + s * 0.04;
   const segs: LeviathanSegment[] = [];
   for (let i = 0; i < count; i++) {

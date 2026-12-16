@@ -1,4 +1,4 @@
-import { float, mix, mrt, uniform } from 'three/tsl';
+import { clamp, float, mix, mrt, uniform, vec3 } from 'three/tsl';
 import {
   type BufferGeometry,
   ConeGeometry,
@@ -222,9 +222,15 @@ export function createArchipelago(
 
   const makeWindowMat = (uStrength: ReturnType<typeof uniform<'float'>>) => {
     const m = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
-    const glowNode = uLampColor.mul(mix(float(1.22), float(0.32), uDay)).mul(uStrength);
-    m.colorNode = glowNode;
-    m.mrtNode = mrt({ emissive: glowNode });
+    const dayFade = clamp(
+      float(1).sub(clamp(uDay.sub(0.35).div(0.45), float(0), float(1))),
+      float(0),
+      float(1),
+    );
+    const warmGlow = uLampColor.mul(uStrength).mul(dayFade.mul(1.22));
+    const glassDay = vec3(0.15, 0.25, 0.29);
+    m.colorNode = mix(glassDay, warmGlow, dayFade);
+    m.mrtNode = mrt({ emissive: warmGlow });
     return m;
   };
 

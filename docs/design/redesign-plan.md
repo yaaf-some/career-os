@@ -73,7 +73,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 | W4 | Open water (#449) | W3d | closed (#449) | Drifting glass bottles seaward in the 3D bay, non-numeric urgency beacons, Chart/Places routing, Logbook nudges & 28-day keep/let-go |
 | W5 | Harbour: Lighthouse, Boathouse, Harbour office (#450) | W4 | closed (#450) | Interactive 3D Lighthouse, Boathouse & Harbour office on headland/docks, independent MRT window urgency (ADR-046 keys first), dock milestones, paper station modals |
 | W6 | Below and Seabed (#451) | W5 | closed (#451) | Smooth 3D Dive Below & Seabed camera (`0 -> 1 -> 2`), Reef Stones (`fit 50–64`), heavy iron Skill Weights (`1–49`) lifting inline tags into `WetNote`, sunken wreck & Seabed plaques with `SunkLog`, and Fresnel sunlight shafts |
-| W7 | Living light and search weather (#452) | W3b | `ready-for-agent` | Continuous solar light (`usePlace`), calm vs swell/fog from follow-up pressure, leviathan depth response, starry post-send night |
+| W7 | Living light and search weather (#452) | W3b | closed (#452) | Continuous solar light (`usePlace` + Chart light pin), calm vs overdue swell (`>= 3` due or `>= 7d` late) fog/cloud drift vs starry post-send nights, unlit daytime cabin/lighthouse, and leviathan depth response |
 | W8 | Rare delights (#453) | W7 | `ready-for-agent` | 3D breaching whale's back, shooting star, or Harbour heron (~1 visit in 5, never during a catch) |
 | W9 | Sound (#454) | W3d | `ready-for-agent` | Amended by `ADR-049`: pure procedural Web Audio synthesis (ocean lap, trawler hum, sonar chime, bump, seal bell); starts on first touch, mute control |
 | W10 | iPad layout (#455) | W6 | `ready-for-agent` | Wide portrait/landscape 3D framing, joystick/orbit layout, and readable projected tags |
@@ -82,7 +82,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 
 Every world switch ticket keeps the hidden place list (`<nav aria-label="Places">`), one-time ghost finger, living cues, Reduce Motion pure-opacity crossfade + accessible 1-tap controls, contrast checks, and lists the E2E tests it replaces/updates.
 
-**Build order (updated 2026-12-16, `ADR-049`):** `W3b` (#526, closed), `W3c` (#529, closed), `W3d` (#530, closed), `W4` (#449, closed), `W5` (#450, closed), `W6` (#451, closed), `W12`, `W7`, `W9`, `W8`, `W10`, `W11`. Now that `W3c`–`W6` are built, `W7`–`W10` advance on top of the upgraded engine. P4 waits on `W11`.
+**Build order (updated 2026-12-16, `ADR-049`):** `W3b` (#526, closed), `W3c` (#529, closed), `W3d` (#530, closed), `W4` (#449, closed), `W5` (#450, closed), `W6` (#451, closed), `W7` (#452, closed), `W12`, `W9`, `W8`, `W10`, `W11`. Now that `W3c`–`W7` are built, `W8`–`W10` advance on top of the upgraded engine. P4 waits on `W11`.
 
 ### Security and platform
 

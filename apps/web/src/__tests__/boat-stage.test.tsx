@@ -452,3 +452,85 @@ describe('Below and Seabed navigation, reef stones, skill weights & SunkLog (#45
     }
   });
 });
+
+describe('Living light & search weather (#452 W7)', () => {
+  it('switches Chart solar hours (Dawn/Day/Dusk/Night), reflects 7-day late swell and recent-send starry weather on main.wl', async () => {
+    const { render, screen, within, fireEvent } = await import('@testing-library/react');
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const { Context } = await import('../app/context');
+    const { default: Stage } = await import('../app/world/Stage');
+    const { api } = await import('../api/api');
+    const demo = await import('../api/demo');
+    const { vi } = await import('vitest');
+
+    localStorage.removeItem('career-os-world-light');
+    const now = Date.now();
+    const isoOffset = (days: number) => new Date(now + days * 86_400_000).toISOString();
+
+    const trackerSpy = vi.spyOn(api, 'tracker').mockResolvedValue({
+      entries: [
+        {
+          ...demo.DEMO_TRACKER.entries[2],
+          lastActivityAt: isoOffset(-0.4),
+          nextFollowUpAt: isoOffset(6),
+        },
+      ],
+    });
+    const spies = [
+      vi.spyOn(api, 'jobs').mockResolvedValue(demo.DEMO_JOBS),
+      trackerSpy,
+      vi.spyOn(api, 'place').mockResolvedValue({ place: { lat: 32.08, lon: 34.78 } }),
+    ];
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    try {
+      const { container, unmount } = render(
+        <QueryClientProvider client={qc}>
+          <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
+            <Stage />
+          </Context.Provider>
+        </QueryClientProvider>,
+      );
+
+      await screen.findByText('3 on your line');
+      expect(container.querySelector('main.wl')?.getAttribute('data-weather')).toBe('starry');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Open your chart' }));
+      const chart = await screen.findByRole('dialog', { name: 'Your chart' });
+      for (const [label, expected] of [
+        ['Dawn', 'dawn'],
+        ['Day', 'day'],
+        ['Dusk', 'dusk'],
+        ['Night', 'night'],
+      ] as const) {
+        fireEvent.click(within(chart).getByRole('button', { name: label }));
+        expect(container.querySelector('main.wl')?.getAttribute('data-time')).toBe(expected);
+      }
+      fireEvent.click(within(chart).getByRole('button', { name: 'Your clock' }));
+      unmount();
+
+      trackerSpy.mockResolvedValue({
+        entries: [
+          {
+            ...demo.DEMO_TRACKER.entries[2],
+            lastActivityAt: isoOffset(-15),
+            nextFollowUpAt: isoOffset(-8),
+          },
+        ],
+      });
+      const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const view2 = render(
+        <QueryClientProvider client={qc2}>
+          <Context.Provider value={{ accent: 'amber', setAccent: () => {} }}>
+            <Stage />
+          </Context.Provider>
+        </QueryClientProvider>,
+      );
+      await within(view2.container).findByText('3 on your line');
+      expect(view2.container.querySelector('main.wl')?.getAttribute('data-weather')).toBe('swell');
+    } finally {
+      for (const s of spies) s.mockRestore();
+      localStorage.removeItem('career-os-world-light');
+    }
+  });
+});

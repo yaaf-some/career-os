@@ -651,6 +651,58 @@ export function waitUntil(now: Date): string {
   return new Date(now.getTime() + WAIT_DAYS * DAY).toISOString();
 }
 
+/** Three or more due follow-ups, or one seven or more days late, build search weather swell (#452 W7). */
+export const SWELL_DUE_COUNT = 3;
+export const SWELL_LATE_DAYS = 7;
+/** A send within this window makes the night clear and starry when nothing presses. */
+export const STARRY_SEND_HOURS = 48;
+
+export interface SearchWeather {
+  kind: 'calm' | 'swell' | 'starry';
+  swell: number;
+  fog: number;
+  starry: boolean;
+  overdueDays: number;
+}
+
+/**
+ * Search weather from tracker follow-up pressure & recent sends (#452 W7):
+ * - `swell` (`1`): `>= 3` follow-ups due or any follow-up `>= 7` days late (choppy waves, thicker fog, faster clouds).
+ * - `starry`: not storm-due and an application was sent within the last 48 hours (clear, starry night).
+ * - `calm`: gentle swell and clear horizon.
+ */
+export function weatherOf(entries: readonly Application[], now: Date): SearchWeather {
+  const t = now.getTime();
+  let dueCount = 0;
+  let overdueDays = 0;
+  let recentSend = false;
+
+  for (const e of entries) {
+    if (e.stage === 'applied' && e.nextFollowUpAt !== null) {
+      const dueAt = Date.parse(e.nextFollowUpAt);
+      if (Number.isFinite(dueAt) && dueAt <= t) {
+        dueCount++;
+        const late = Math.max(0, Math.floor((t - dueAt) / DAY));
+        if (late > overdueDays) overdueDays = late;
+      }
+    }
+    if (e.stage !== 'shortlisted' && e.stage !== 'closed') {
+      const movedAt = Date.parse(e.lastActivityAt);
+      if (Number.isFinite(movedAt) && t - movedAt <= STARRY_SEND_HOURS * 60 * 60 * 1000) {
+        recentSend = true;
+      }
+    }
+  }
+
+  if (dueCount >= SWELL_DUE_COUNT || overdueDays >= SWELL_LATE_DAYS) {
+    return { kind: 'swell', swell: 1, fog: 1, starry: false, overdueDays };
+  }
+  if (recentSend) {
+    return { kind: 'starry', swell: 0, fog: 0, starry: true, overdueDays };
+  }
+  return { kind: 'calm', swell: 0, fog: 0, starry: false, overdueDays };
+}
+
 /** The Sky's almanac: this many weeks of new postings, oldest first. */
 export const TIDE_WEEKS = 8;
 

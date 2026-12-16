@@ -46,10 +46,12 @@ import {
   headFor,
   holdCount,
   horizonOf,
+  type Light,
   lineJobs,
   type Place,
   readLight,
   type Sunk,
+  saveLight,
   seaBottles,
   seabedOf,
   shallowJobs,
@@ -60,6 +62,7 @@ import {
   themeColorFor,
   tideOf,
   waitingPlaces,
+  weatherOf,
   weightNote,
   weightsOf,
 } from './scene';
@@ -251,11 +254,16 @@ export default function Stage() {
     }
   });
   const replyUnread = bottleId !== null && bottleSeenId !== bottleId;
-  const [now] = useState(() => new Date());
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
   const tide = useMemo(() => tideOf(all, jobs.data?.total ?? all.length, now), [all, jobs.data?.total, now]);
   const sea = useMemo(() => seaBottles(entries, now), [entries, now]);
   const edge = useMemo(() => horizonOf(entries, now), [entries, now]);
-  const swell = sea.due >= 3 ? 1 : 0;
+  const weather = useMemo(() => weatherOf(entries, now), [entries, now]);
+  const swell = weather.swell;
 
   const litBuildings = useMemo(
     () =>
@@ -293,7 +301,7 @@ export default function Stage() {
   );
 
   // Solar light progression (usePlace -> clock -> optional Chart light pin).
-  const lightChoice = readLight();
+  const [lightChoice, setLightChoice] = useState<Light>(() => readLight());
   const sun = useMemo(
     () => (place.data?.place ? sunAt(now, place.data.place) : sunFromClock(now)),
     [place.data, now],
@@ -742,8 +750,8 @@ export default function Stage() {
     sceneRef.current?.setLamp(lamp.glow);
   }, [lamp]);
   useEffect(() => {
-    sceneRef.current?.setSolar(dayMix, swell);
-  }, [dayMix, swell]);
+    sceneRef.current?.setSolar(dayMix, swell, weather.starry);
+  }, [dayMix, swell, weather.starry]);
   useEffect(() => {
     sceneRef.current?.setSolarOverride(dayOverride, swellOverride);
   }, [dayOverride, swellOverride]);
@@ -776,6 +784,7 @@ export default function Stage() {
     lamp: lamp.glow,
     dayMix,
     swell,
+    starry: weather.starry,
     hold,
     sentCount,
     repliedCount,
@@ -790,6 +799,7 @@ export default function Stage() {
     lamp: lamp.glow,
     dayMix,
     swell,
+    starry: weather.starry,
     hold,
     sentCount,
     repliedCount,
@@ -828,6 +838,7 @@ export default function Stage() {
           lamp: snap.lamp,
           dayMix: snap.dayMix,
           swell: snap.swell,
+          starry: snap.starry,
           holdCount: snap.hold,
           sentCount: snap.sentCount,
           repliedCount: snap.repliedCount,
@@ -1203,6 +1214,7 @@ export default function Stage() {
       data-motion={still ? 'still' : 'moving'}
       data-xfade={xfadePhase}
       data-time={activeTime}
+      data-weather={weather.kind}
       data-below={below ? 'true' : 'false'}
       data-seabed={depth === 'seabed' ? 'true' : 'false'}
       data-sea={openWater ? 'true' : 'false'}
@@ -1699,6 +1711,11 @@ export default function Stage() {
         places="four"
         accent={shell.accent}
         onAccent={shell.setAccent}
+        light={lightChoice}
+        onLight={(next) => {
+          saveLight(next);
+          setLightChoice(next);
+        }}
         onGo={(to) => {
           setChart(false);
           if (to === 'seabed') {

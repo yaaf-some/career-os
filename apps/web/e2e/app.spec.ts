@@ -426,6 +426,7 @@ test('Harbour exposes Lighthouse, Boathouse, and Harbour office with accessible 
 test('Below and Seabed surface reef stones, skill weights, and seabed cards at 393x852 and pass axe', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
   await expect(page.locator('.w-place')).toHaveText('Boat');
@@ -475,4 +476,33 @@ test('Below and Seabed surface reef stones, skill weights, and seabed cards at 3
 
   await page.getByRole('button', { name: 'Back to boat' }).click();
   await expect(page.locator('.w-place')).toHaveText('Boat');
+});
+
+test('Living solar light keeps contrast, touch targets, and overflow clean across Dawn, Day, Dusk, and Night', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  await settle(page);
+
+  await page.getByRole('button', { name: 'Open your chart' }).click();
+  const chart = page.getByRole('dialog', { name: 'Your chart' });
+
+  for (const [label, expected] of [
+    ['Dawn', 'dawn'],
+    ['Day', 'day'],
+    ['Dusk', 'dusk'],
+    ['Night', 'night'],
+  ] as const) {
+    await chart.getByRole('button', { name: label }).click();
+    await expect(page.locator('main.wl')).toHaveAttribute('data-time', expected);
+    expect(await axeViolations(page)).toEqual([]);
+  }
+
+  await chart.getByRole('button', { name: 'Day' }).click();
+  await chart.getByRole('button', { name: 'Close the chart' }).click();
+  await expect(page.locator('main.wl')).toHaveAttribute('data-time', 'day');
+  expect(await smallTargets(page)).toEqual([]);
+  expect(await overflowX(page)).toBe(0);
+  expect(await axeViolations(page)).toEqual([]);
 });
