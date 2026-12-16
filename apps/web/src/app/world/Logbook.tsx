@@ -23,7 +23,17 @@ import { CV_TEMPLATE_LINE, cvRefusalLine, refusalLine, TEMPLATE_LINE } from '../
 import { FitBlock } from '../Strip';
 import { loadWords, type OwnWords, paragraphs, saveWords } from './letter';
 import { NOTE_DECIDE } from './Note';
-import { fitWords, LINE, logbookOf, MARK_WORD, type Mark, markOf, noteFacts } from './scene';
+import {
+  fitWords,
+  LINE,
+  logbookOf,
+  MARK_WORD,
+  type Mark,
+  markOf,
+  noteFacts,
+  QUIET_DAYS,
+  waitUntil,
+} from './scene';
 
 /** Which page of the logbook is open: the index, a job's page, or a job's letter. */
 export type LogbookPage = { at: 'index' } | { at: 'job' | 'letter'; jobId: string };
@@ -92,6 +102,29 @@ export function Logbook({
   ) : null;
 }
 
+function jobFromApp(app: Application): Job {
+  return {
+    id: app.jobId,
+    url: `https://jobs.example.com/${encodeURIComponent(app.jobId)}`,
+    company: app.company,
+    title: app.title,
+    location: null,
+    workplaceType: null,
+    salaryMin: null,
+    salaryMax: null,
+    salaryCurrency: null,
+    source: 'tracker',
+    triageStatus: 'shortlisted',
+    matchScore: app.matchScore,
+    createdAt: app.lastActivityAt,
+    postedAt: null,
+    archivedAt: null,
+    removedReason: null,
+    stage: app.stage,
+    nextFollowUpAt: app.nextFollowUpAt,
+  };
+}
+
 function LogbookDialog({
   at,
   entries,
@@ -143,8 +176,16 @@ function LogbookDialog({
     else page.current?.style.removeProperty('transform');
   };
 
-  const job = view.at === 'index' ? null : (byJob.get(view.jobId) ?? null);
+  const rawJob = view.at === 'index' ? null : (byJob.get(view.jobId) ?? null);
   const app = view.at === 'index' ? null : appOf(view.jobId);
+  const job =
+    view.at === 'index'
+      ? null
+      : app &&
+          (!rawJob ||
+            (app.stage !== 'shortlisted' && (rawJob.company !== app.company || rawJob.title !== app.title)))
+        ? jobFromApp(app)
+        : rawJob;
 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes it (onCancel); this click only catches a tap on the water around the page.
@@ -240,7 +281,7 @@ function IndexPage({
             );
             return (
               <li key={app.applicationId}>
-                {byJob.has(app.jobId) ? (
+                {byJob.has(app.jobId) || app.stage !== 'shortlisted' ? (
                   <button type="button" className="w-page-line" onClick={() => onOpen(app.jobId)}>
                     {inner}
                   </button>
@@ -489,6 +530,8 @@ function JobPage({
             </div>
           )}
 
+          {app && <EdgeCheck app={app} />}
+
           {sent && mark === 'sent' && app && <Nudge app={app} />}
 
           {outcomes.length > 0 && (
@@ -648,6 +691,141 @@ function Nudge({ app }: { app: Application }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** A sent job quiet past 28 days: choose to keep waiting two more weeks or let it go, each undoable. */
+function EdgeCheck({ app }: { app: Application }) {
+  const client = useQueryClient();
+  const [state, setState] = useState<{
+    done: 'waited' | 'closed' | null;
+    until: string | null;
+    beforeStage: Application['stage'];
+    beforeFollowUp: string | null;
+    busy: boolean;
+    error: string | null;
+  }>({
+    done: null,
+    until: null,
+    beforeStage: app.stage,
+    beforeFollowUp: app.nextFollowUpAt,
+    busy: false,
+    error: null,
+  });
+
+  const quietDays = Math.max(0, Math.floor((Date.now() - Date.parse(app.lastActivityAt)) / 86_400_000));
+  const isEdge =
+    app.stage === 'applied' && quietDays >= QUIET_DAYS && (app.nextFollowUpAt === null || isDue(app));
+
+  if (!isEdge && !state.done) return null;
+
+  const refresh = () =>
+    Promise.all(WRITE_KEYS.map((key) => client.invalidateQueries({ queryKey: [...key] })));
+
+  const until = waitUntil(new Date());
+
+  async function keepWaiting() {
+    const prevStage = app.stage;
+    const prevFollowUp = app.nextFollowUpAt;
+    setState((s) => ({ ...s, busy: true, error: null }));
+    try {
+      await api.updateApplication({ jobId: app.jobId, nextFollowUpAt: until });
+      setState({
+        done: 'waited',
+        until,
+        beforeStage: prevStage,
+        beforeFollowUp: prevFollowUp,
+        busy: false,
+        error: null,
+      });
+      await refresh();
+    } catch (e) {
+      setState((s) => ({ ...s, busy: false, error: refusalLine(e) }));
+    }
+  }
+
+  async function letItGo() {
+    const prevStage = app.stage;
+    const prevFollowUp = app.nextFollowUpAt;
+    setState((s) => ({ ...s, busy: true, error: null }));
+    try {
+      await api.updateApplication({ jobId: app.jobId, stage: 'closed', nextFollowUpAt: null });
+      setState({
+        done: 'closed',
+        until: null,
+        beforeStage: prevStage,
+        beforeFollowUp: prevFollowUp,
+        busy: false,
+        error: null,
+      });
+      await refresh();
+    } catch (e) {
+      setState((s) => ({ ...s, busy: false, error: refusalLine(e) }));
+    }
+  }
+
+  async function undo() {
+    setState((s) => ({ ...s, busy: true, error: null }));
+    try {
+      await api.updateApplication({
+        jobId: app.jobId,
+        stage: state.beforeStage,
+        nextFollowUpAt: state.beforeFollowUp,
+      });
+      setState({
+        done: null,
+        until: null,
+        beforeStage: state.beforeStage,
+        beforeFollowUp: state.beforeFollowUp,
+        busy: false,
+        error: null,
+      });
+      await refresh();
+    } catch {
+      setState((s) => ({ ...s, busy: false, error: 'Could not undo.' }));
+    }
+  }
+
+  return (
+    <section className="w-page-edge" aria-labelledby="w-page-edge-h">
+      {state.done ? (
+        <p className="w-page-done" role="status">
+          <span>
+            {state.done === 'waited' && state.until
+              ? `Waiting until ${dayMonth(state.until)}.`
+              : 'Let go. Quiet, not erased.'}
+          </span>
+          <button type="button" className="w-page-undo" disabled={state.busy} onClick={() => void undo()}>
+            Undo
+          </button>
+        </p>
+      ) : (
+        <>
+          <h3 id="w-page-edge-h" className="w-page-h">
+            Quiet since {dayMonth(app.lastActivityAt)}
+          </h3>
+          <p className="w-page-sub">Keep waiting two more weeks, or let it go?</p>
+          <div className="w-page-acts">
+            <button
+              type="button"
+              className="w-page-act"
+              disabled={state.busy}
+              onClick={() => void keepWaiting()}
+            >
+              Keep waiting until {dayMonth(until)}
+            </button>
+            <button type="button" className="w-page-act" disabled={state.busy} onClick={() => void letItGo()}>
+              Let it go
+            </button>
+          </div>
+        </>
+      )}
+      {state.error && (
+        <p className="w-note-err" role="alert">
+          {state.error}
+        </p>
+      )}
+    </section>
   );
 }
 

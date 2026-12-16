@@ -45,3 +45,8 @@ pnpm --filter @career-os/web test
 pnpm --filter @career-os/web build
 pnpm --filter @career-os/web e2e
 ```
+
+## W4: Open water (`#449`)
+- Seaward bottles (`placeBottles`, `BOTTLE_SLOTS`, `EDGE_BOTTLE_SLOT` in `stage/bay.ts`; 3D glass lathe bottles & MRT selective emissive halos in `stage/boatScene.ts`) place up to 4 active drifting applications plus the oldest 28-day quiet edge bottle beyond `OPEN_WATER_THRESHOLD_X`.
+- `Stage.tsx` projects `.wl-bottle-tag` micro-tags when visible in the viewport with visual urgency (`data-due`, `data-edge`, pulsing `.wl-bottle-dot`) and zero numbers (`"Waiting"`, `"Nudge ready"`, `"Keep or let go?"`).
+- Selecting `Open water` in `Chart` or `<nav aria-label="Places">` sails to `OPEN_WATER_ANCHOR`; tapping a bottle sails within reach and opens the unified `Logbook` (`Logbook.tsx`) on that application (`EdgeCheck` offers 14-day `Keep waiting until ...` or `Let it go` with `Undo`, above `Nudge`).

@@ -341,3 +341,49 @@ describe('three.js r187 and koota isolation + API lockouts', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('Open water drifting & edge bottles (#449 W4)', () => {
+  it('places up to 4 drift bottles + 1 edge bottle seaward clear of all islands and visible at OPEN_WATER_ANCHOR', async () => {
+    const bay = await import('../app/world/stage/bay');
+    const scene = await import('../app/world/scene');
+    const demo = await import('../api/demo');
+    const sdf = await import('../app/world/stage/engine/sdf');
+
+    const now = new Date();
+    const sea = scene.seaBottles(demo.DEMO_TRACKER.entries, now);
+    const edge = scene.horizonOf(demo.DEMO_TRACKER.entries, now);
+    const bottles = bay.placeBottles(sea.bottles, edge.edge);
+
+    expect(bottles.length).toBeGreaterThanOrEqual(2);
+    const edgeBottle = bottles.find((b) => b.kind === 'edge');
+    expect(edgeBottle).toBeDefined();
+    expect(edgeBottle?.due).toBe(true);
+    expect(edgeBottle?.drift.app.company).toBe('Placeholder Labs');
+
+    const dueBottle = bottles.find((b) => b.kind === 'drift' && b.due);
+    expect(dueBottle).toBeDefined();
+    expect(dueBottle?.drift.app.company).toBe('Mock Networks');
+
+    for (const b of bottles) {
+      expect(b.x).toBeGreaterThan(bay.OPEN_WATER_THRESHOLD_X);
+      expect(sdf.islandSdf(b.x, b.z)).toBeGreaterThan(0.8);
+    }
+
+    const cam = bay.computeCameraPose(
+      bay.OPEN_WATER_ANCHOR.x,
+      bay.OPEN_WATER_ANCHOR.z,
+      bay.DEFAULT_ORBIT.yaw,
+      bay.DEFAULT_ORBIT.pitch,
+      0,
+      393 / 852,
+    );
+    for (const b of bottles) {
+      const p = bay.projectWorldPoint(b.x, 0.28, b.z, cam, 393, 852);
+      expect(p.visible).toBe(true);
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(393);
+      expect(p.y).toBeGreaterThan(80);
+      expect(p.y).toBeLessThan(852);
+    }
+  });
+});

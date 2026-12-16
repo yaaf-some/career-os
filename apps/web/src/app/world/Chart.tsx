@@ -22,7 +22,7 @@ const NINE_CELLS: Cell[] = [
 const FOUR_CELLS: Cell[] = [
   { name: 'Harbour', col: 1, row: 1 },
   { name: 'Boat', col: 2, row: 1, place: 'surface' },
-  { name: 'Open water', col: 3, row: 1 },
+  { name: 'Open water', col: 3, row: 1, place: 'sea' },
   { name: 'Below', col: 2, row: 2 },
   { name: 'Seabed', col: 2, row: 3 },
 ];

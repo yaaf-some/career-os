@@ -734,3 +734,63 @@
   pointer-events: auto;
 }
 
+
+/* Projected 3D bottle tags in Open water (#449 W4) — visual urgency without numbers. */
+.app .wl-bottle-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 88px;
+  min-height: 44px;
+  max-width: 174px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 32%, transparent);
+  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
+  color: var(--w-text);
+  box-shadow: 0 6px 18px rgba(4, 13, 20, 0.34);
+  cursor: pointer;
+  z-index: 2;
+  touch-action: manipulation;
+}
+.app .wl-bottle-tag[hidden] { display: none; }
+.app .wl-bottle-tag .wl-bottle-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--w-ink) 45%, transparent);
+}
+.app .wl-bottle-tag[data-due="true"] {
+  border-color: var(--w-lamp);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--w-lamp) 30%, transparent), 0 8px 20px rgba(4, 13, 20, 0.38);
+}
+.app .wl-bottle-tag[data-due="true"] .wl-bottle-dot {
+  background: var(--w-lamp);
+  box-shadow: 0 0 8px var(--w-lamp);
+  animation: wl-bottle-pulse 2s ease-in-out infinite;
+}
+.app .wl-bottle-tag[data-edge="true"] {
+  border-color: oklch(0.66 0.16 42);
+  box-shadow: 0 0 0 2px color-mix(in oklch, oklch(0.66 0.16 42) 34%, transparent), 0 8px 22px rgba(4, 13, 20, 0.42);
+}
+.app .wl-bottle-tag[data-edge="true"] .wl-bottle-dot {
+  background: oklch(0.64 0.17 38);
+  box-shadow: 0 0 10px oklch(0.7 0.16 42);
+  animation: wl-bottle-pulse 1.5s ease-in-out infinite;
+}
+@keyframes wl-bottle-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.32); opacity: 1; }
+}
+.app .wl[data-motion="still"] .wl-bottle-tag .wl-bottle-dot { animation: none; }
+.app .wl .w-page-edge {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1.5px solid color-mix(in oklch, var(--w-ink) 28%, transparent);
+  border-radius: 8px 14px 9px 12px;
+  background: color-mix(in oklch, var(--w-paper) 75%, var(--w-lamp) 8%);
+}

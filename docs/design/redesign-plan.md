@@ -70,7 +70,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 | W3b | Living 3D Boat & continuous bay (#526) | W3 | closed (#526) | Replaces sliced 2D PNG cutouts with ~28° zoomed-out sculpted 3D bay (`three/webgpu` + TSL Gerstner ocean, bottom-third floating joystick + upper camera orbit, V-wake, Harbour headland/lighthouse, deep abyssal leviathan, diegetic buoys, *Dredge* timing-ring catch, solar day/night base & cozy touches) |
 | W3c | Frontier Core: `koota` ECS, 2D SDF islands, `128×128` TSL ocean, dry-hull mask & Thermal DRS | W3b | closed (#529) | `ADR-049`: modular `stage/engine/` + `stage/shaders/`, analytical 2D SDF archipelago & cove sheltering, 3-point wave slope tracking, `128×128` boat-following ocean, GPU probe, visibility pause, iOS PWA polish, CSP-safe `?debug` `TechInspector` |
 | W3d | Frontier GPU: compute wake/sonar, compute boids, MRT half-res bloom & bay pulse | W3c | closed | `ADR-049`: `128×128` 30 Hz compute wake/sonar grid (with `64×64` WebGL 2 fallback), `320` `instancedArray` boids (1 draw call), single-pass MRT half-res selective HDR bloom, ACES + dithering + `PCFShadowMap`, quiet bottom-right bay pulse + auto pulses |
-| W4 | Open water (#449) | W3d | `ready-for-agent` | Drifting glass bottles seaward in the 3D bay, follow-ups, 28-day "keep waiting or let go" |
+| W4 | Open water (#449) | W3d | closed (#449) | Drifting glass bottles seaward in the 3D bay, non-numeric urgency beacons, Chart/Places routing, Logbook nudges & 28-day keep/let-go |
 | W5 | Harbour: Lighthouse, Boathouse, Harbour office (#450) | W4 | `ready-for-agent` | Clickable 3D Harbour buildings with warm lit windows & cozy dock milestones; daily key check (`ADR-046`) moves into Lighthouse |
 | W6 | Below and Seabed (#451) | W5 | `ready-for-agent` | Smooth 3D Dive Below camera to near misses (fit 50–64) on sunken reef stones & skill weights (1–49) below |
 | W7 | Living light and search weather (#452) | W3b | `ready-for-agent` | Continuous solar light (`usePlace`), calm vs swell/fog from follow-up pressure, leviathan depth response, starry post-send night |
@@ -82,7 +82,7 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
 
 Every world switch ticket keeps the hidden place list (`<nav aria-label="Places">`), one-time ghost finger, living cues, Reduce Motion pure-opacity crossfade + accessible 1-tap controls, contrast checks, and lists the E2E tests it replaces/updates.
 
-**Build order (updated 2026-12-16, `ADR-049`):** `W3b` (#526, closed), `W3c` (#529, closed), `W3d` (closed), `W4`, `W5`, `W6`, `W12`, `W7`, `W9`, `W8`, `W10`, `W11`. Now that `W3c` and `W3d` are built, `W4`–`W6`, `W7`, and `W9` advance on top of the upgraded engine. P4 waits on `W11`.
+**Build order (updated 2026-12-16, `ADR-049`):** `W3b` (#526, closed), `W3c` (#529, closed), `W3d` (#530, closed), `W4` (#449, closed), `W5`, `W6`, `W12`, `W7`, `W9`, `W8`, `W10`, `W11`. Now that `W3c`, `W3d`, and `W4` are built, `W5`–`W6`, `W7`, and `W9` advance on top of the upgraded engine. P4 waits on `W11`.
 
 ### Security and platform
 
