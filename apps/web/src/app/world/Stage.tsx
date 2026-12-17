@@ -1073,17 +1073,8 @@ export default function Stage() {
 
   // Sync light.ts palette tokens directly on main.wl for guaranteed contrast across every solar hour.
   const mainStyle = {
+    ...worldTokens,
     '--w-lamp': lamp.lamp,
-    '--w-sky': String(worldTokens.sky),
-    '--w-skylow': String(worldTokens.skylow),
-    '--w-sea': String(worldTokens.sea),
-    '--w-deep': String(worldTokens.deep),
-    '--w-paper': String(worldTokens.paper),
-    '--w-text': String(worldTokens.text),
-    '--w-textsoft': String(worldTokens.textsoft),
-    '--w-hud': String(worldTokens.hud),
-    '--w-hudsoft': String(worldTokens.hudsoft),
-    '--w-line': String(worldTokens.line),
   } as CSSProperties;
 
   return (

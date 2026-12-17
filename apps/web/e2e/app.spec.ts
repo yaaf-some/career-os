@@ -134,7 +134,9 @@ test.describe('The Boat', () => {
   test('Jobs opens the Logbook by keyboard without a cast', async ({ page }) => {
     await page.goto('/');
     const jobs = page.getByRole('button', { name: 'Jobs', exact: true });
-    await jobs.press('Enter', { timeout: 20_000 });
+    await expect(jobs).toBeVisible({ timeout: 20_000 });
+    await expect(jobs).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await jobs.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Jobs' });
     await dialog.locator('.w-page-line').first().press('Enter');
     await dialog.getByRole('button', { name: 'Back to Jobs' }).click();
