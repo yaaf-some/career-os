@@ -1,5 +1,7 @@
 # WaterLine grill: feel, motion, atmosphere, pieces
 
+Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs. Depth changes with distance sailed on the surface.
+
 A running log of the owner grill sessions on how WaterLine should feel. Each answer is a decision the
 build follows; open questions stay at the bottom until answered. `waterline-spec.md` says what each
 place does; this file says how it should feel.
@@ -444,7 +446,17 @@ sessions. Where this round differs from rounds 13–15, this round wins:
   and deterministic `?lookdev=<preset>&t=<sec>` camera/clock freeze across local iPhone live tuning
   (`?debug` sliders + Copy Preset JSON) and headless cloud snapshots (`pnpm lookdev:snap`).
 
-## Open questions (historical archive; superseded by rounds 7–16)
+### Round 17: Featherweight Silhouettes + Frontier TSL Shading (2026-12-16)
+
+Visual review of look-dev PNGs identified four craft gaps against `ADR-050` — blurry FBM water + stacked FXAA smear, flat-topped 7-sided cylinder rocks, circular lighthouse beam artifact, and untextured flat primitives. Locked into two sequential PRs (`PR A` 0 KB TSL/procedural overhaul, `PR B` `<= 200 KB` untextured `.glb` hero silhouettes) ahead of `#538`:
+
+- **PR A — Crispness & Native Retina DPR (`drs.ts`, `renderPipeline.ts`):** Cap `ThermalDrsController` at `2.0×` (`2.0 -> 1.5 -> 1.25 -> 1.0`), never stack `fxaa()` when MSAA (`samples: 2`/`4`) is active, and add a subtle distance-faded edge-contour ink pass.
+- **PR A — Crisp Stylized Dredge/Wind-Waker Ocean (`oceanMaterial.ts`, `swells.ts`):** Replace blurry FBM with a sharp `Shallow` (emerald/teal) → `Deep` (Prussian blue) → `Abyss` (ink navy) bathymetry ramp, stepped Voronoi cellular foam bands (`smoothstep` tight cutoff), faceted sun/moon specular glints, and synced Gerstner XZ buoyancy.
+- **PR A — Procedural Terraced Cliffs + Baked `aAo` + 3-Tier Pines (`archipelago.ts`):** Delete all `CylinderGeometry` rock stacks; build subdivided ridged-multifractal terraced basalt cliffs & sea stacks with baked `aAo` vertex occlusion, glistening animated wet waterlines, striated slate/ochre walls, mossy caps, and 3-tier conifers.
+- **PR A — Unified Painterly TSL Material & Narrow Lighthouse Cone (`stylizedMaterial.ts`, `skyAndBeams.ts`):** Create `createStylizedMaterial(...)` with a boot-generated `256×256` brushstroke texture (`0 KB` network), warm-key/cool-shadow split, Fresnel rim, and `aAo`; fix the lighthouse beam into a narrow `normalWorld` Fresnel-faded cone.
+- **PR B — Featherweight Untextured Hero `.glb` Silhouettes (`<= 200 KB` total, 0 image textures):** Source/decimate untextured CC0 `.glb` silhouettes for the trawler, lighthouse, and town buildings, loaded via `GLTFLoader` and shaded through `createStylizedMaterial(...)`.
+
+## Open questions (historical archive; superseded by rounds 7–17)
 
 All 2D frame questions from round 7–8 are settled or retired (`ADR-048`). Current tickets are
 tracked under `W3b` (`#526`) and `W4`–`W12` in `redesign-plan.md`.

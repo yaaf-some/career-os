@@ -11,6 +11,8 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": ".tsc.tsbuildinfo",
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "types": ["vite/client", "node"],

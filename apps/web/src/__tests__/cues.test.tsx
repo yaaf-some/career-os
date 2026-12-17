@@ -7,7 +7,7 @@ import { api, parseHints } from '@/api/api';
 import { useHints } from '../app/world/hints';
 import { cuesFrom, type Place, routeLength, stepToward, waitingPlaces } from '../app/world/scene';
 
-const none = { reply: false, due: 0, fresh: 0, edge: 0, under: 0 };
+const none = { reply: false, due: 0, fresh: 0, edge: 0 };
 
 describe('what waits where', () => {
   it('names each place that has something waiting, in words, from counts the world already has', () => {
@@ -17,26 +17,22 @@ describe('what waits where', () => {
     expect(waitingPlaces({ ...none, fresh: 3 }).surface).toBe('3 postings wait on your line');
     expect(waitingPlaces({ ...none, due: 2 }).sea).toBe('2 follow-ups are due');
     expect(waitingPlaces({ ...none, edge: 1 }).horizon).toBe('1 bottle has gone quiet');
-    expect(waitingPlaces({ ...none, under: 1 }).shallows).toBe('1 posting waits just under your line');
   });
 });
 
 describe('the way to a place', () => {
-  it('steps along the row or the column, and back to the Surface when it has to change line', () => {
+  it('steps along the surface row toward the destination', () => {
     expect(stepToward('shore', 'horizon')).toBe('surface');
     expect(stepToward('port', 'shore')).toBe('shore');
-    expect(stepToward('deep', 'sky')).toBe('shallows');
-    expect(stepToward('sky', 'shore')).toBe('surface');
-    expect(stepToward('seabed', 'sea')).toBe('deep');
+    expect(stepToward('horizon', 'port')).toBe('sea');
     expect(stepToward('surface', 'surface')).toBe('surface');
   });
 
-  it('counts the places between, through the Surface when it changes line', () => {
+  it('counts the places between along the surface row', () => {
     expect(routeLength('surface', 'surface')).toBe(0);
     expect(routeLength('surface', 'sea')).toBe(1);
     expect(routeLength('port', 'horizon')).toBe(4);
-    expect(routeLength('sky', 'shore')).toBe(2);
-    expect(routeLength('seabed', 'horizon')).toBe(5);
+    expect(routeLength('shore', 'horizon')).toBe(3);
   });
 });
 
@@ -52,41 +48,30 @@ describe('the cues', () => {
       { kind: 'gull', to: 'shore', dir: 'left' },
       { kind: 'gull', to: 'sea', dir: 'right' },
     ]);
-    expect(cuesFrom('sky', waitingPlaces({ ...none, fresh: 1 }))).toEqual([
-      { kind: 'gull', to: 'surface', dir: 'down' },
+    expect(cuesFrom('port', waitingPlaces({ ...none, fresh: 1 }))).toEqual([
+      { kind: 'gull', to: 'surface', dir: 'right' },
     ]);
   });
 
-  it('lets flotsam drift toward the Horizon, and hangs the lantern line down to the Shallows', () => {
+  it('lets flotsam drift toward the Horizon', () => {
     expect(cuesFrom('sea', waitingPlaces({ ...none, edge: 1 }))).toEqual([
       { kind: 'flotsam', to: 'horizon', dir: 'right' },
-    ]);
-    expect(cuesFrom('surface', waitingPlaces({ ...none, under: 2 }))).toEqual([
-      { kind: 'lantern', to: 'shallows', dir: 'down' },
     ]);
   });
 
   it('shows one cue for each way, the nearest first, so no direction is marked twice', () => {
-    // From the Shore, both the Surface and the Shallows lie to the right: the nearer one leads.
-    const w = waitingPlaces({ ...none, fresh: 1, under: 1 });
+    // From the Shore, both the Surface and Out at sea lie to the right: the nearer one leads.
+    const w = waitingPlaces({ ...none, fresh: 1, due: 1 });
     expect(cuesFrom('shore', w)).toEqual([{ kind: 'gull', to: 'surface', dir: 'right' }]);
-    // From the Deep, the Shallows and the Surface both lie up.
-    expect(cuesFrom('deep', w)).toEqual([{ kind: 'lantern', to: 'shallows', dir: 'up' }]);
+    // From the Horizon, Out at sea and the Shore both lie left: the nearer one leads.
+    expect(cuesFrom('horizon', waitingPlaces({ ...none, reply: true, due: 1 }))).toEqual([
+      { kind: 'gull', to: 'sea', dir: 'left' },
+    ]);
   });
 
   it('points every way to a waiting place from every place, and never at the place you are in', () => {
-    const everything = waitingPlaces({ reply: true, due: 1, fresh: 1, edge: 1, under: 1 });
-    const places: Place[] = [
-      'sky',
-      'port',
-      'shore',
-      'surface',
-      'sea',
-      'horizon',
-      'shallows',
-      'deep',
-      'seabed',
-    ];
+    const everything = waitingPlaces({ reply: true, due: 1, fresh: 1, edge: 1 });
+    const places: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon'];
     for (const here of places) {
       const cues = cuesFrom(here, everything);
       expect(cues.some((c) => c.to === here)).toBe(false);

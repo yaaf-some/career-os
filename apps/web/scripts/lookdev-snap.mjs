@@ -18,10 +18,11 @@ import { platform } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { ensureDemoBuild } from './ensure-demo-build.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = resolve(__dirname, '..');
-const DEFAULT_PRESETS = ['cove-night', 'cove-day', 'cove-dusk', 'harbour', 'storm'];
+const DEFAULT_PRESETS = ['cove-night', 'cove-day', 'cove-dusk', 'harbour', 'storm', 'boat-closeup'];
 const DEFAULT_PORT = 4174;
 const VIEWPORT = { width: 393, height: 852 };
 
@@ -56,17 +57,6 @@ function parseArgs(argv) {
   return opts;
 }
 
-function runCommand(cmd, args, cwd, env) {
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(cmd, args, { cwd, env, stdio: 'inherit' });
-    child.on('error', reject);
-    child.on('exit', (code) => {
-      if (code === 0) resolvePromise();
-      else reject(new Error(`${cmd} ${args.join(' ')} exited with code ${code}`));
-    });
-  });
-}
-
 async function waitForServer(url, timeoutMs = 30_000) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -92,13 +82,7 @@ async function main() {
   try {
     if (!opts.noServer) {
       if (!opts.noBuild) {
-        console.log('Building demo bundle (dist-demo)...');
-        await runCommand(
-          'pnpm',
-          ['exec', 'vite', 'build', '--outDir', 'dist-demo', '--emptyOutDir'],
-          WEB_DIR,
-          { ...process.env, VITE_DEMO_MODE: 'true' },
-        );
+        await ensureDemoBuild();
       }
       previewProc = spawn(
         'pnpm',

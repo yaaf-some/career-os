@@ -1,4 +1,4 @@
-import { islandGradient, islandSdf } from './sdf';
+import { COVE_WALL_RADIUS, islandGradient, islandSdf } from './sdf';
 import { waveHeight } from './swells';
 import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
 
@@ -10,7 +10,8 @@ import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
  */
 
 export const HULL_RADIUS = 0.72;
-export const BAY_RADIUS = 15.5;
+/** Maximum radial position of the hull center on the enclosing shoreline. */
+export const BAY_RADIUS = COVE_WALL_RADIUS - HULL_RADIUS;
 
 export const BOAT_START = {
   x: 0.3,
@@ -70,10 +71,12 @@ function sampleThreeHullPoints(x: number, z: number, yaw: number, t: number, swe
   return { hBow, hSternPort, hSternStbd };
 }
 
-/** Direct 3-point average water elevation under the hull (zero vertical spring lag). */
+export const BOAT_WATERLINE_OFFSET = -0.025;
+
+/** Direct 3-point average water elevation under the hull + freeboard offset (zero vertical spring lag). */
 export function boatWaterHeight(boat: Pick<BoatState, 'x' | 'z' | 'yaw'>, t: number, swell: number): number {
   const { hBow, hSternPort, hSternStbd } = sampleThreeHullPoints(boat.x, boat.z, boat.yaw, t, swell);
-  return (hBow + hSternPort + hSternStbd) / 3;
+  return (hBow + hSternPort + hSternStbd) / 3 + BOAT_WATERLINE_OFFSET;
 }
 
 /** Advances planar boat velocity, SDF shoreline sliding, and damped 3-point visual pitch/roll. */
@@ -150,20 +153,6 @@ export function stepBoat(
     z += nz * push;
     const vn = vx * nx + vz * nz;
     if (vn < 0) {
-      vx -= vn * nx;
-      vz -= vn * nz;
-    }
-  }
-
-  // Keep inside outer bay boundary with smooth tangential sliding.
-  const bd = Math.hypot(x, z);
-  if (bd > BAY_RADIUS) {
-    const nx = x / bd;
-    const nz = z / bd;
-    x = nx * BAY_RADIUS;
-    z = nz * BAY_RADIUS;
-    const vn = vx * nx + vz * nz;
-    if (vn > 0) {
       vx -= vn * nx;
       vz -= vn * nz;
     }

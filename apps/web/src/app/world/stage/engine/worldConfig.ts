@@ -7,6 +7,8 @@
  * Pure TypeScript — zero `three` imports.
  */
 
+import { SETTINGS_TOWN } from './sdf';
+
 export type BoatTuning = {
   /** Maximum cruising speed in world units/sec. */
   topSpeed: number;
@@ -38,12 +40,12 @@ export type WorldTuning = {
 
 export const DEFAULT_WORLD_TUNING: WorldTuning = {
   boat: {
-    topSpeed: 4.35,
-    accel: 5.6,
-    drag: 3.8,
-    turnRate: 5.2,
-    bankAmount: 0.42,
-    tiltDamp: 8.5,
+    topSpeed: 3.6,
+    accel: 2.3,
+    drag: 1.05,
+    turnRate: 2.75,
+    bankAmount: 0.34,
+    tiltDamp: 5.8,
   },
   ocean: {
     waveScale: 1.0,
@@ -52,7 +54,7 @@ export const DEFAULT_WORLD_TUNING: WorldTuning = {
   },
 };
 
-export type LookdevPresetId = 'cove-night' | 'cove-day' | 'cove-dusk' | 'harbour' | 'storm';
+export type LookdevPresetId = 'cove-night' | 'cove-day' | 'cove-dusk' | 'harbour' | 'storm' | 'boat-closeup';
 
 export type LookdevPreset = {
   id: LookdevPresetId;
@@ -65,8 +67,8 @@ export type LookdevPreset = {
   dayMix: number;
   swell: number;
   starry: boolean;
-  belowMix: number;
   defaultTimeSec: number;
+  camDistScale?: number;
 };
 
 export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
@@ -76,12 +78,11 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 0.3,
     boatZ: 1.5,
     boatYaw: -0.35,
-    orbitYaw: -0.22,
-    orbitPitch: 0.49,
+    orbitYaw: 0,
+    orbitPitch: 0.22,
     dayMix: 0,
     swell: 0.15,
     starry: true,
-    belowMix: 0,
     defaultTimeSec: 12,
   },
   {
@@ -90,12 +91,11 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 0.3,
     boatZ: 1.5,
     boatYaw: -0.35,
-    orbitYaw: -0.22,
-    orbitPitch: 0.49,
+    orbitYaw: 0,
+    orbitPitch: 0.22,
     dayMix: 1,
     swell: 0.1,
     starry: false,
-    belowMix: 0,
     defaultTimeSec: 12,
   },
   {
@@ -104,41 +104,52 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 0.6,
     boatZ: 2.1,
     boatYaw: -0.45,
-    orbitYaw: -0.18,
-    orbitPitch: 0.46,
+    orbitYaw: 0,
+    orbitPitch: 0.22,
     dayMix: 0.34,
     swell: 0.28,
     starry: false,
-    belowMix: 0,
     defaultTimeSec: 18,
   },
   {
     id: 'harbour',
-    label: 'Harbour',
-    boatX: -3.5,
-    boatZ: -2.4,
-    boatYaw: 0.65,
+    label: 'Settings Town',
+    boatX: SETTINGS_TOWN.dockX,
+    boatZ: SETTINGS_TOWN.dockZ + 2,
+    boatYaw: 0.72,
     orbitYaw: -0.28,
     orbitPitch: 0.44,
     dayMix: 0.08,
     swell: 0.1,
     starry: true,
-    belowMix: 0,
     defaultTimeSec: 12,
   },
   {
     id: 'storm',
     label: 'Storm',
-    boatX: 6.2,
-    boatZ: -1.8,
+    boatX: 14.5,
+    boatZ: 10.5,
     boatYaw: -0.2,
     orbitYaw: -0.14,
     orbitPitch: 0.52,
     dayMix: 0.22,
     swell: 1,
     starry: false,
-    belowMix: 0,
     defaultTimeSec: 24,
+  },
+  {
+    id: 'boat-closeup',
+    label: 'Boat Close-up',
+    boatX: 0.3,
+    boatZ: 1.5,
+    boatYaw: -0.42,
+    orbitYaw: -0.35,
+    orbitPitch: 0.3,
+    dayMix: 0.58,
+    swell: 0.16,
+    starry: false,
+    defaultTimeSec: 12,
+    camDistScale: 0.32,
   },
 ] as const;
 

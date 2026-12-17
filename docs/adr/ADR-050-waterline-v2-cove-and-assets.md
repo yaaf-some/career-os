@@ -1,5 +1,7 @@
 # ADR-050: WaterLine v2 Enclosed Cove, Modern 3D Craft & Look-Dev Workflow
 
+Before WaterLine work, read the [owner-approved A/B/C hybrid](../design/art-style.md), inspect the [relevant boards](../design/art-references/README.md) and check the [roadmap](../design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
+
 - **Status:** accepted 2026-12-16; amends `ADR-048` and supersedes `ADR-049` (zero-`.glb` constraint) (`docs/design/waterline-grill.md`, round 16)
 - **Builds on:** `ADR-044`, `ADR-048`, `ADR-049`, `apps/worker/src/csp.ts`, `apps/web/scripts/budget.mjs`
 
@@ -23,14 +25,16 @@ Owner review of the W7 build (`1d94e7e`) identified two gaps:
 - **Zero default cards — fishing-only retrieval:** Render no floating job cards or pills on the water by default; jobs are surfaced exclusively through simple, tactile fishing minigames at water spots.
 - **Heavier, slower feel:** Tune boat kinematics in `stage/engine/worldConfig.ts` (`topSpeed`, `accel`, `drag`, `turnRate`) for deliberate momentum and longer coasting glide.
 
-### 2. Modern Browser 3D Rendering Standards
+### 2. Modern Browser 3D Rendering Standards (Featherweight Silhouettes + Frontier TSL)
+- **Native Retina Crispness & Non-Stacking AA (`drs.ts`, `renderPipeline.ts`):** Start `ThermalDrsController` at native DPR capped at `2.0` (`2.0 → 1.5 → 1.25 → 1.0` only under sustained thermal load). Use hardware MSAA (`samples: 2` mobile / `4` desktop) **without** stacking `fxaa()` on top; run `fxaa()` strictly on the `samples: 0` fallback path so Retina detail never smears.
 - **Image-Based Lighting (IBL):** Generate a 1-time procedural sky environment map via `PMREMGenerator` and assign `scene.environment` so wood, wet rock, and painted hulls catch realistic sky bounce and specular highlights at every solar hour (zero external HDRI download).
-- **Antialiasing:** Enable TSL `fxaa()` in `renderPipeline.ts` (or `samples: 2` on WebGPU) so masts, roofs, and cliff silhouettes stay crisp under Thermal DRS.
-- **True Gerstner Ocean (`weather × shore-distance`):** Upgrade `swells.ts` and `oceanMaterial.ts` to 4–6 directional Gerstner waves (XZ crest displacement + analytical normals) whose amplitude and chop scale with both **weather patterns** and **distance from shore**. Link specular reflections to the live sun/moon vector and replace world-space `sin*cos` grain with screen-space dithering.
-- **Procedural Sky & Height Fog:** Replace `SphereGeometry` carousel clouds with a procedural FBM cloud layer in the sky dome shader (1 draw call) and use height-aware TSL fog (low mist hugging the water/horizon while upper sky stays clear).
+- **Crisp Stylized *Dredge* Ocean (`swells.ts`, `oceanMaterial.ts`):** Drive 5–6 directional Gerstner waves (XZ crest displacement + analytical normals) scaled by **weather × shore-distance** bathymetry (`Shallow` translucent emerald/teal → `Deep` Prussian blue → `Abyss` ink navy). Avoid smooth value-noise FBM mush; use sharp stepped cellular/Voronoi foam bands along the cliff SDF waterline, hull contact, and wake ribbon, with sun/moon-linked faceted specular and screen-space dithering only.
+- **Procedural Sculpted Cliff Cove + Baked Vertex AO (`archipelago.ts`, `sdf.ts`):** Replace all `CylinderGeometry` cliff stacks with a displaced ridged-multifractal + terraced-strata cove cliff mesh carrying a load-time baked `aAo` vertex attribute (concavity + waterline proximity). Shade by height + slope + `aAo` (glistening dark wet basalt waterline → striated slate mid-cliff → mossy caps).
+- **Unified Painterly TSL Material & Subtle Ink Contours (`stylizedMaterial.ts`, `renderPipeline.ts`):** Shade cliffs, docks, foliage, and hero `.glb` meshes through one stylized TSL material (warm-key / cool-shadow split, wrapped diffuse, crisp rim light, `aAo` crevice darkening, plus one `256×256` procedural brushstroke `CanvasTexture` generated at boot with `0 KB` network cost) paired with a subtle distance-faded depth/normal contour pass and a narrow Fresnel-faded conical lighthouse beam (`skyAndBeams.ts`).
+- **Procedural Sky & Height Fog:** Use a procedural FBM cloud layer in the sky dome shader (1 draw call, zero sphere clouds) and height-aware TSL fog (low mist hugging the water/horizon while upper sky stays clear).
 
-### 3. CSP-Safe `.glb` Asset Pipeline & Separate Binary Budget (Supersedes `ADR-049` Zero-`.glb`)
-- **Low-poly `.glb` hero & architecture assets:** Allow compressed low-poly `.glb` assets (trawler hull, town buildings, modular cliff kit) served from same-origin `public/models/` (or R2) and loaded lazily via `GLTFLoader`. Keep ocean, sky, fog, wake/sonar, and instanced foliage procedural in TSL.
+### 3. Featherweight `.glb` Hero Pipeline & Separate Binary Budget (Supersedes `ADR-049` Zero-`.glb`)
+- **Texture-free low-poly `.glb` hero silhouettes (`<= 40 KB` each, `<= 200 KB` target total):** Use human-sculpted CC0/Meshopt `.glb` meshes strictly for focal hero silhouettes (`trawler.glb`, `lighthouse.glb`, and 2–3 modular coastal buildings for Settings Town & Content Town) under `public/models/` loaded lazily via `GLTFLoader`. Strip heavy PBR image textures (geometry + material slots/vertex colors only) and override materials at load time with the unified stylized TSL material so `.glb` heroes blend seamlessly with procedural cliffs and water.
 - **Strict CSP preserved (`apps/worker/src/csp.ts`):** Widen `img-src` from `'self' data:` to `'self' data: blob:` so `GLTFLoader` can decode embedded PNG/WebP textures via object URLs. Keep `script-src 'self'` and `worker-src 'none'` unchanged by using uncompressed/quantized `.glb` or pure-JS `MeshoptDecoder` (zero WASM, zero Web Workers).
 - **Separate 3D binary budget (`apps/web/scripts/budget.mjs`):** Keep JS budgets unchanged (`<= 160 KB` first-load JS, `<= 10 KB` first-load CSS, `<= 420 KB` gzip per lazy JS chunk) and enforce a separate binary cap for `models/` assets (`<= 350 KB` per asset, `<= 2000 KB` total).
 

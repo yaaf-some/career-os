@@ -1,23 +1,51 @@
 /**
- * Analytical 2D Island Signed Distance Field (`ADR-049`), shared 1:1 between CPU boat sliding
- * collision, wave sheltering, and the TSL ocean vertex/fragment shaders.
+ * Analytical 2D Enclosed Cliff Cove Signed Distance Field (`ADR-049`, `ADR-050`), shared 1:1
+ * between CPU boat sliding collision, wave sheltering, bathymetry, and TSL ocean shaders.
  *
  * Pure TypeScript — zero `three` imports.
  */
 
-export const HARBOUR = {
-  x: -6.8,
-  z: -5.2,
-  dockX: -4.2,
-  dockZ: -3.2,
-  radius: 3.1,
+export const COVE_WALL_RADIUS = 52;
+
+export const SETTINGS_TOWN = {
+  x: -8.6,
+  z: -26,
+  dockX: -4.9,
+  dockZ: -22.9,
+  radius: 3.6,
 } as const;
+
+export const CONTENT_TOWN = {
+  x: 8.6,
+  z: -26,
+  dockX: 4.9,
+  dockZ: -22.9,
+  radius: 3.6,
+} as const;
+
+/** @deprecated Alias kept for transitional compatibility; points to Settings Town headland. */
+export const HARBOUR = SETTINGS_TOWN;
+
+// Sailing range controls the colour bands. The independent shore SDF still
+// shelters waves and supplies contact foam, even against the far abyss wall.
+export const WATER_BANDS = { shelf: 6, deep: 24, drop: 32, abyss: 46 } as const;
+
+export function waterDepth(x: number, z: number) {
+  const range = Math.min(
+    Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ),
+    Math.hypot(x - CONTENT_TOWN.dockX, z - CONTENT_TOWN.dockZ),
+  );
+  return {
+    deep: smoothstep(WATER_BANDS.shelf, WATER_BANDS.deep, range),
+    abyss: smoothstep(WATER_BANDS.drop, WATER_BANDS.abyss, range),
+  };
+}
 
 export const SDF_SMOOTH_K = 0.85;
 
 export type IslandDisk = {
   id: string;
-  kind: 'harbour' | 'stack';
+  kind: 'settings' | 'content' | 'stack';
   x: number;
   z: number;
   radius: number;
@@ -25,48 +53,63 @@ export type IslandDisk = {
 };
 
 /**
- * Harbour headland + 4 peripheral basalt sea stacks framing the bay cove while keeping
- * fishing grounds, dock approach, and seaward Open water unobstructed.
+ * Two distinct cove towns (Settings Town & Content Town) plus dramatic basalt sea stacks inside
+ * the ~52u enclosed cliff cove while keeping mid-bay fishing grounds and deep open water clear.
  */
 export const BAY_ISLANDS: readonly IslandDisk[] = [
-  { id: 'harbour-main', kind: 'harbour', x: HARBOUR.x, z: HARBOUR.z, radius: 2.75, height: 1.65 },
-  { id: 'harbour-spur', kind: 'harbour', x: -7.9, z: -4.5, radius: 1.75, height: 1.25 },
-  { id: 'stack-nw', kind: 'stack', x: -11.2, z: 3.2, radius: 1.85, height: 2.3 },
-  { id: 'stack-sw', kind: 'stack', x: -7.6, z: 9.8, radius: 1.65, height: 1.8 },
-  { id: 'stack-ne', kind: 'stack', x: 1.8, z: -10.4, radius: 2.0, height: 2.6 },
-  { id: 'stack-se', kind: 'stack', x: 9.6, z: 7.8, radius: 1.75, height: 2.1 },
+  { id: 'settings-main', kind: 'settings', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 3.1, height: 2.2 },
+  {
+    id: 'settings-spur',
+    kind: 'settings',
+    x: SETTINGS_TOWN.x - 1.9,
+    z: SETTINGS_TOWN.z + 1.5,
+    radius: 2.1,
+    height: 1.5,
+  },
+  { id: 'content-main', kind: 'content', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 3.1, height: 1.1 },
+  {
+    id: 'content-spur',
+    kind: 'content',
+    x: CONTENT_TOWN.x + 1.9,
+    z: CONTENT_TOWN.z + 1.5,
+    radius: 2.1,
+    height: 1.1,
+  },
+  { id: 'stack-nw', kind: 'stack', x: -26.0, z: 6.0, radius: 2.8, height: 3.8 },
+  { id: 'stack-sw', kind: 'stack', x: -18.0, z: 26.0, radius: 2.6, height: 3.2 },
+  { id: 'stack-n', kind: 'stack', x: -17, z: -34, radius: 3.2, height: 6.5 },
+  { id: 'stack-e', kind: 'stack', x: 28.0, z: 8.0, radius: 2.9, height: 3.6 },
+  { id: 'stack-se', kind: 'stack', x: 19.0, z: 25.0, radius: 2.5, height: 3.0 },
 ] as const;
 
-/** Polynomial smooth minimum (`k > 0`) for organic cove fillets between island discs. */
+/** Polynomial smooth minimum (`k > 0`) for organic cove fillets between landmasses & cliff walls. */
 export function smin(a: number, b: number, k = SDF_SMOOTH_K): number {
   const h = Math.max(k - Math.abs(a - b), 0) / k;
   return Math.min(a, b) - h * h * k * 0.25;
 }
 
 /**
- * Signed distance in world units to the nearest landmass (`< 0` inside rock, `0` shoreline,
- * `> 0` open water).
+ * Signed distance in world units to the nearest landmass or encircling cliff ring
+ * (`< 0` inside rock/cliff, `0` shoreline, `> 0` navigable water).
  */
 export function islandSdf(x: number, z: number): number {
-  let d = Number.POSITIVE_INFINITY;
+  let d = COVE_WALL_RADIUS - Math.hypot(x, z);
   for (const isl of BAY_ISLANDS) {
     const dist = Math.hypot(x - isl.x, z - isl.z) - isl.radius;
-    d = d === Number.POSITIVE_INFINITY ? dist : smin(d, dist, SDF_SMOOTH_K);
+    d = smin(d, dist, SDF_SMOOTH_K);
   }
   return d;
 }
 
-/** Unit outward normal `(nx, nz)` pointing from land into open water. */
+/** Unit outward normal `(nx, nz)` pointing from land/cliff into open water. */
 export function islandGradient(x: number, z: number): { nx: number; nz: number } {
   const eps = 0.02;
   const dx = islandSdf(x + eps, z) - islandSdf(x - eps, z);
   const dz = islandSdf(x, z + eps) - islandSdf(x, z - eps);
   const len = Math.hypot(dx, dz);
   if (len < 1e-6) {
-    const hx = x - HARBOUR.x;
-    const hz = z - HARBOUR.z;
-    const hl = Math.hypot(hx, hz) || 1;
-    return { nx: hx / hl, nz: hz / hl };
+    const lenOrigin = Math.hypot(x, z) || 1;
+    return { nx: -x / lenOrigin, nz: -z / lenOrigin };
   }
   return { nx: dx / len, nz: dz / len };
 }
@@ -77,9 +120,9 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Wave amplitude sheltering factor (`0.12` calm inside protected shoreline coves -> `1.0` in open bay).
+ * Wave amplitude sheltering factor (`0.12` calm inside protected town coves/cliff margins -> `1.0` in deep cove).
  */
 export function coveShelter(x: number, z: number): number {
   const d = islandSdf(x, z);
-  return 0.12 + 0.88 * smoothstep(0, 5.5, d);
+  return 0.12 + 0.88 * smoothstep(0, 8.5, d);
 }

@@ -4,15 +4,21 @@ import {
   clamp,
   dot,
   float,
+  floor,
+  fract,
+  max,
   mix,
   mrt,
   normalize,
-  normalLocal,
+  normalWorld,
   positionLocal,
   positionWorld,
   pow,
+  sin,
+  smoothstep,
   uniform,
   uv,
+  vec2,
   vec3,
 } from 'three/tsl';
 import {
@@ -23,9 +29,9 @@ import {
   Color,
   ConeGeometry,
   DoubleSide,
-  Group,
   Mesh,
   MeshBasicNodeMaterial,
+  type Node,
   Points,
   PointsNodeMaterial,
   type Scene,
@@ -33,27 +39,45 @@ import {
 } from 'three/webgpu';
 
 /**
- * Analytic gradient sky dome, explicit opaque `scene.background`, twinkling/post-send starfield,
- * moon & sun discs, weather-responsive drifting horizon clouds, and Fresnel-faded additive
- * lighthouse beam (`ADR-049`, `W7 #452`).
+ * Analytic gradient sky dome with procedural 4-octave FBM clouds (1 draw call, `ADR-050`),
+ * explicit opaque `scene.background`, twinkling/post-send starfield, moon & sun discs, and
+ * Fresnel-faded additive lighthouse beam (`ADR-049`, `W7 #452`).
  */
+
+type FloatNode = Node<'float'>;
+type Vec2Node = Node<'vec2'>;
+
+function hash21(p: Vec2Node): FloatNode {
+  return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453123));
+}
+
+function valueNoise2D(p: Vec2Node): FloatNode {
+  const i = floor(p);
+  const f = fract(p);
+  const u = f.mul(f).mul(vec2(3, 3).sub(f.mul(2)));
+  const a = hash21(i);
+  const b = hash21(i.add(vec2(1, 0)));
+  const c = hash21(i.add(vec2(0, 1)));
+  const d = hash21(i.add(vec2(1, 1)));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+function fbmClouds(p: Vec2Node): FloatNode {
+  const n1 = valueNoise2D(p).mul(0.5);
+  const n2 = valueNoise2D(p.mul(2.03).add(vec2(17.1, 31.7))).mul(0.25);
+  const n3 = valueNoise2D(p.mul(4.11).add(vec2(43.2, 11.4))).mul(0.15);
+  const n4 = valueNoise2D(p.mul(8.17).add(vec2(7.8, 59.3))).mul(0.1);
+  return n1.add(n2).add(n3).add(n4);
+}
 
 export type SkyRig = {
   skyDome: Mesh;
   stars: Points;
   moonMesh: Mesh;
   sunMesh: Mesh;
-  cloudGroup: Group;
   beamMesh: Mesh;
   bgColor: Color;
-  update: (
-    s: number,
-    dt: number,
-    dayMix: number,
-    twilightMix: number,
-    swell: number,
-    belowMix: number,
-  ) => void;
+  update: (s: number, dt: number, dayMix: number, twilightMix: number, swell: number) => void;
   geos: BufferGeometry[];
   mats: { dispose: () => void }[];
 };
@@ -66,7 +90,6 @@ export function createSkyAndBeam(
   uStarAlpha: ReturnType<typeof uniform<'float'>>,
   uLampColor: ReturnType<typeof uniform<'color'>>,
   uDay: ReturnType<typeof uniform<'float'>>,
-  uBelow: ReturnType<typeof uniform<'float'>>,
 ): SkyRig {
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -83,14 +106,37 @@ export function createSkyAndBeam(
   const bgColor = new Color(0x0b2026);
   scene.background = bgColor;
 
-  // Analytic gradient sky dome
-  const skyDomeGeo = trackGeo(new SphereGeometry(68, 24, 14));
+  const uCloudColor = uniform(new Color(0xd6e6e4));
+  const uCloudPhase = uniform(0);
+  const uCloudSwell = uniform(0);
+
+  // Analytic gradient sky dome + procedural 4-octave FBM cloud layer in 1 draw call
+  const skyDomeGeo = trackGeo(new SphereGeometry(108, 32, 20));
   const skyDomeMat = trackMat(new MeshBasicNodeMaterial());
   skyDomeMat.side = BackSide;
   skyDomeMat.depthWrite = false;
   skyDomeMat.fog = false;
-  const skyH = clamp(normalize(positionLocal).y.mul(1.85).add(0.15), 0, 1);
-  skyDomeMat.colorNode = mix(uSkyHor, uSkyTop, pow(skyH, float(0.75)));
+
+  const skyDir = normalize(positionLocal);
+  const skyH = clamp(skyDir.y.mul(1.85).add(0.15), 0, 1);
+  const skyGrad = mix(uSkyHor, uSkyTop, pow(skyH, float(0.75)));
+
+  // Project upper-hemisphere ray onto a soft dome plane; fade smoothly at low elevation to avoid stretching.
+  const cloudPlane = skyDir.xz
+    .div(max(skyDir.y, float(0.16)))
+    .mul(1.18)
+    .add(vec2(uCloudPhase, uCloudPhase.mul(0.37)));
+  const cloudDensity = fbmClouds(cloudPlane);
+  const horizonFade = smoothstep(float(0.03), float(0.24), skyDir.y);
+  const zenithFade = smoothstep(float(0.95), float(0.32), skyDir.y);
+  const coverLow = float(0.46).sub(uCloudSwell.mul(0.09));
+  const cloudMask = smoothstep(coverLow, float(0.78), cloudDensity)
+    .mul(horizonFade)
+    .mul(zenithFade.mul(0.55).add(0.45))
+    .mul(mix(float(0.36), float(0.72), clamp(uDay.add(uCloudSwell.mul(0.45)), 0, 1)));
+  const cloudShade = mix(uSkyHor, uCloudColor, smoothstep(float(0.42), float(0.84), cloudDensity));
+  skyDomeMat.colorNode = mix(skyGrad, cloudShade, cloudMask);
+
   const skyDome = new Mesh(skyDomeGeo, skyDomeMat);
   scene.add(skyDome);
 
@@ -100,9 +146,9 @@ export function createSkyAndBeam(
   for (let i = 0; i < starCount; i++) {
     const theta = ((i * 137.5) % 360) * (Math.PI / 180);
     const phi = 0.1 + ((i * 29) % 52) / 100;
-    const r = 52;
+    const r = 92;
     starPos[i * 3] = Math.cos(theta) * Math.cos(phi) * r;
-    starPos[i * 3 + 1] = Math.sin(phi) * r + 4;
+    starPos[i * 3 + 1] = Math.sin(phi) * r + 6;
     starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r;
   }
   const starGeo = trackGeo(new BufferGeometry());
@@ -120,40 +166,22 @@ export function createSkyAndBeam(
     trackGeo(new SphereGeometry(1.4, 14, 12)),
     trackMat(new MeshBasicNodeMaterial({ color: 0xeef3df, fog: false })),
   );
-  moonMesh.position.set(-14, 14, -36);
+  moonMesh.position.set(-22, 22, -64);
   scene.add(moonMesh);
 
   // Sun disc arcing softly with dayMix & twilight
   const sunMat = trackMat(new MeshBasicNodeMaterial({ color: 0xfbe5af, fog: false }));
   sunMat.mrtNode = mrt({ emissive: vec3(0.72, 0.54, 0.28) });
-  const sunMesh = new Mesh(trackGeo(new SphereGeometry(1.55, 14, 12)), sunMat);
-  sunMesh.position.set(10, 12, -38);
+  const sunMesh = new Mesh(trackGeo(new SphereGeometry(2.4, 14, 12)), sunMat);
+  sunMesh.position.set(16, 20, -68);
   sunMesh.visible = false;
   scene.add(sunMesh);
 
-  // Stylized low-poly cloud ring whose drift speeds up under overdue follow-up swell (#452 W7)
-  const uCloudColor = uniform(new Color(0xd6e6e4));
-  const cloudMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }));
-  cloudMat.colorNode = uCloudColor;
-  cloudMat.opacityNode = clamp(float(1).sub(uBelow.mul(1.8)), float(0), float(0.68));
-  const cloudGeo = trackGeo(new SphereGeometry(1, 8, 6));
-  const cloudGroup = new Group();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + 0.35;
-    const rad = 36 + (i % 3) * 4;
-    const cm = new Mesh(cloudGeo, cloudMat);
-    cm.position.set(Math.cos(a) * rad, 7.2 + (i % 2) * 2.2, Math.sin(a) * rad);
-    cm.scale.set(2.6 + (i % 3) * 0.9, 0.52, 1.5);
-    cm.rotation.y = -a + Math.PI / 2;
-    cloudGroup.add(cm);
-  }
-  scene.add(cloudGroup);
-
-  // Fresnel-faded additive volumetric lighthouse beam (zero raymarching cost; unlit in daytime)
-  const beamGeo = trackGeo(new ConeGeometry(1.5, 10.2, 18, 1, true));
-  beamGeo.translate(0, -5.1, 0);
+  // Narrow Fresnel-faded additive volumetric lighthouse beam (apex at lantern, fading smoothly along cone; unlit in daytime)
+  const beamGeo = trackGeo(new ConeGeometry(0.82, 13.5, 24, 1, true));
+  beamGeo.translate(0, -6.75, 0);
   beamGeo.rotateZ(Math.PI / 2);
-  beamGeo.rotateX(0.12);
+  beamGeo.rotateZ(-0.11);
 
   const beamMat = trackMat(new MeshBasicNodeMaterial());
   beamMat.transparent = true;
@@ -163,13 +191,15 @@ export function createSkyAndBeam(
   beamMat.fog = false;
 
   const viewDir = normalize(cameraPosition.sub(positionWorld));
-  const edgeFade = pow(clamp(abs(dot(normalize(normalLocal), viewDir)), float(0), float(1)), float(1.4));
-  const lengthFade = pow(clamp(float(1).sub(uv().y), float(0), float(1)), float(1.65));
+  const edgeFade = pow(clamp(abs(dot(normalize(normalWorld), viewDir)), float(0), float(1)), float(2.2));
+  const lengthFade = pow(clamp(uv().y, float(0), float(1)), float(1.7)).mul(
+    smoothstep(float(1.0), float(0.95), uv().y),
+  );
 
   beamMat.colorNode = uLampColor;
   beamMat.opacityNode = lengthFade
     .mul(edgeFade)
-    .mul(mix(float(0.32), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
+    .mul(mix(float(0.42), float(0.0), clamp(uDay.mul(1.25), 0, 1)));
   const beamMesh = new Mesh(beamGeo, beamMat);
   beamParent.add(beamMesh);
 
@@ -180,15 +210,16 @@ export function createSkyAndBeam(
     stars,
     moonMesh,
     sunMesh,
-    cloudGroup,
     beamMesh,
     bgColor,
-    update: (_s, dt, d, tw, sw, bMix) => {
+    update: (s, dt, d, tw, sw) => {
       if (dt > 0) {
-        cloudPhase += dt * (0.014 + sw * 0.056);
+        cloudPhase += dt * (0.018 + sw * 0.068);
+      } else {
+        cloudPhase = s * (0.018 + sw * 0.068);
       }
-      cloudGroup.rotation.y = cloudPhase;
-      cloudGroup.visible = bMix < 0.75;
+      uCloudPhase.value = cloudPhase;
+      uCloudSwell.value = sw;
 
       // Tint clouds: night slate -> warm dusk/dawn amber-rose -> crisp day ivory
       const cR = (0.19 + (0.94 - 0.19) * d) * (1 - tw * 0.55) + 0.96 * (tw * 0.55);
@@ -196,9 +227,10 @@ export function createSkyAndBeam(
       const cB = (0.36 + (0.95 - 0.36) * d) * (1 - tw * 0.55) + 0.54 * (tw * 0.55);
       uCloudColor.value.setRGB(cR, cG, cB);
 
-      sunMesh.visible = d > 0.14 && bMix < 0.5;
-      sunMesh.position.set(-14 + d * 28, 3.5 + Math.sin(d * Math.PI) * 14, -38);
-      moonMesh.visible = d < 0.72 && bMix < 0.5;
+      sunMesh.visible = d > 0.14;
+      sunMesh.position.set(-10 + d * 32, 14 + d * 22, -68);
+      sunMat.color.setRGB(1.6, 0.95 - tw * 0.55, 0.72 - tw * 0.62);
+      moonMesh.visible = d < 0.72;
     },
     geos,
     mats,

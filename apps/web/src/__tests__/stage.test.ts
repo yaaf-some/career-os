@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Job } from '@/api/api';
@@ -6,9 +6,11 @@ import { DEMO_JOBS } from '@/api/demo';
 import {
   BAY_ISLANDS,
   BAY_RADIUS,
-  BELOW_ANCHOR,
   boatWaterHeight,
   type CatchRing,
+  CONTENT_ANCHOR,
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
   computeCameraPose,
   coveShelter,
   createBoatState,
@@ -16,9 +18,10 @@ import {
   DEFAULT_ORBIT,
   DEFAULT_WORLD_TUNING,
   deconflictPills,
-  HARBOUR,
   HULL_RADIUS,
   isCatchSweetSpot,
+  isInContentTown,
+  isInSettingsTown,
   islandGradient,
   islandSdf,
   LOOKDEV_PRESETS,
@@ -26,13 +29,13 @@ import {
   mergeWorldTuning,
   parseLookdevParams,
   placeBuoys,
-  placeReefStones,
-  placeSeabedItems,
-  placeWeights,
   projectWorldPoint,
+  SETTINGS_ANCHOR,
+  SETTINGS_TOWN,
   smin,
   stepBoat,
   stepCatchRing,
+  TOWN_BUILDINGS,
   WAVE_COMPONENTS,
   waveHeight,
   waveSlope,
@@ -78,8 +81,12 @@ function listTsFiles(dir: string): string[] {
 }
 
 describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
-  it('evaluates 4-wave spectrum with analytical cove sheltering', () => {
-    expect(WAVE_COMPONENTS).toHaveLength(4);
+  it('evaluates 5-wave Gerstner spectrum with analytical cove sheltering', () => {
+    expect(WAVE_COMPONENTS).toHaveLength(5);
+    for (const w of WAVE_COMPONENTS) {
+      expect(w.steepness).toBeGreaterThan(0);
+      expect(w.steepness).toBeLessThanOrEqual(1);
+    }
     const calmH = waveHeight(1.2, -0.8, 2.5, 0);
     const swellH = waveHeight(1.2, -0.8, 2.5, 1);
     const slope = waveSlope(1.2, -0.8, 2.5, 0.5);
@@ -87,28 +94,33 @@ describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
     expect(Math.abs(swellH)).toBeGreaterThan(Math.abs(calmH));
     expect(Number.isFinite(slope.dx) && Number.isFinite(slope.dz)).toBe(true);
 
-    // Harbour cove is sheltered relative to open sea
-    expect(coveShelter(HARBOUR.dockX, HARBOUR.dockZ)).toBeLessThan(0.5);
-    expect(coveShelter(7.4, -3.4)).toBeGreaterThan(0.9);
+    // Town coves & perimeter cliff margins are sheltered relative to deep open cove water
+    expect(coveShelter(SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ)).toBeLessThan(0.5);
+    expect(coveShelter(CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ)).toBeLessThan(0.5);
+    expect(coveShelter(14.5, 11.0)).toBeGreaterThan(0.85);
   });
 
-  it('computes smooth-min 2D Island SDF and outward normals', () => {
-    expect(BAY_ISLANDS.length).toBeGreaterThanOrEqual(5);
+  it('computes smooth-min 2D Enclosed Cove SDF (~52u cliff ring) and outward normals', () => {
+    expect(COVE_WALL_RADIUS).toBeGreaterThanOrEqual(50);
+    expect(BAY_ISLANDS.length).toBeGreaterThanOrEqual(7);
     expect(smin(1, 1, 0.85)).toBeLessThan(1);
-    expect(islandSdf(HARBOUR.x, HARBOUR.z)).toBeLessThan(-2.0);
-    expect(islandSdf(HARBOUR.dockX, HARBOUR.dockZ)).toBeGreaterThan(0.35);
+    expect(islandSdf(SETTINGS_TOWN.x, SETTINGS_TOWN.z)).toBeLessThan(-2.0);
+    expect(islandSdf(SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ)).toBeGreaterThan(0.8);
+    expect(islandSdf(CONTENT_TOWN.x, CONTENT_TOWN.z)).toBeLessThan(-2.0);
+    expect(islandSdf(CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ)).toBeGreaterThan(0.8);
+    expect(islandSdf(COVE_WALL_RADIUS + 2, 0)).toBeLessThan(0);
 
-    const g = islandGradient(HARBOUR.dockX, HARBOUR.dockZ);
+    const g = islandGradient(SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ);
     expect(Math.hypot(g.nx, g.nz)).toBeCloseTo(1, 3);
     expect(g.nx).toBeGreaterThan(0);
     expect(g.nz).toBeGreaterThan(0);
   });
 
-  it('steers the boat via joystick with 3-point slope tracking and crosses 5 units inside 1.8s', () => {
+  it('steers the heavier trawler via joystick with 3-point slope tracking and deliberate inertia', () => {
     let boat = createBoatState();
     const startX = boat.x;
     const startZ = boat.z;
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 40; i++) {
       boat = stepBoat(
         boat,
         { active: true, dx: 0.4, dy: -0.92 },
@@ -121,19 +133,19 @@ describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
     }
     const moved = Math.hypot(boat.x - startX, boat.z - startZ);
     expect(moved).toBeGreaterThan(4.5);
-    expect(boat.speed).toBeGreaterThan(3.5);
+    expect(boat.speed).toBeGreaterThan(2.8);
     expect(Math.abs(boat.pitch)).toBeLessThan(0.4);
     expect(Math.abs(boat.roll)).toBeLessThan(0.6);
     expect(Number.isFinite(boatWaterHeight(boat, 1.5, 0.4))).toBe(true);
   });
 
-  it('slides cleanly along the 2D Island SDF and stays inside BAY_RADIUS', () => {
+  it('slides cleanly along the 2D Cove SDF and stays inside BAY_RADIUS', () => {
     let boat = createBoatState();
     for (let i = 0; i < 120; i++) {
       boat = stepBoat(
         boat,
         { active: false, dx: 0, dy: 0 },
-        { x: HARBOUR.x, z: HARBOUR.z },
+        { x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z },
         DEFAULT_ORBIT.yaw,
         0.05,
         i * 0.05,
@@ -146,23 +158,30 @@ describe('ocean wave math, 2D SDF archipelago, and boat physics', () => {
 });
 
 describe('Thermal DRS, koota ECS world, and telemetry bridge', () => {
-  it('steps DPR down from 1.5 -> 1.25 -> 1.0 when rolling average exceeds 17.5ms', () => {
+  it('steps DPR down from 2.0 -> 1.5 -> 1.25 -> 1.0 when rolling average exceeds 17.5ms', () => {
     const drs = new ThermalDrsController(2.0);
-    expect(drs.currentDpr).toBe(1.5);
+    expect(drs.currentDpr).toBe(2.0);
 
     let step1: number | null = null;
     for (let i = 0; i < 30; i++) {
       const next = drs.recordFrame(19.0);
       if (next !== null) step1 = next;
     }
-    expect(step1).toBe(1.25);
+    expect(step1).toBe(1.5);
 
     let step2: number | null = null;
     for (let i = 0; i < 30; i++) {
-      const next = drs.recordFrame(21.0);
+      const next = drs.recordFrame(20.0);
       if (next !== null) step2 = next;
     }
-    expect(step2).toBe(1.0);
+    expect(step2).toBe(1.25);
+
+    let step3: number | null = null;
+    for (let i = 0; i < 30; i++) {
+      const next = drs.recordFrame(21.0);
+      if (next !== null) step3 = next;
+    }
+    expect(step3).toBe(1.0);
   });
 
   it('updates boat & buoy entities in koota ECS world and throttles telemetry emission', () => {
@@ -212,8 +231,8 @@ describe('spaced buoys, camera framing & HUD projection', () => {
   });
 
   it('frames portrait screens zoomed out comfortably and projects the boat inside the viewport', () => {
-    const portrait = computeCameraPose(0.3, 1.5, DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch, 0, 393 / 852);
-    const desktop = computeCameraPose(0.3, 1.5, DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch, 0, 1280 / 720);
+    const portrait = computeCameraPose(0.3, 1.5, DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch, 393 / 852);
+    const desktop = computeCameraPose(0.3, 1.5, DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch, 1280 / 720);
     expect(portrait.distance).toBeGreaterThan(desktop.distance);
     expect(portrait.pitch).toBeCloseTo(DEFAULT_ORBIT.pitch, 2);
 
@@ -223,9 +242,6 @@ describe('spaced buoys, camera framing & HUD projection', () => {
     expect(p.x).toBeLessThan(353);
     expect(p.y).toBeGreaterThan(100);
     expect(p.y).toBeLessThan(800);
-
-    const below = computeCameraPose(0.3, 1.5, DEFAULT_ORBIT.yaw, DEFAULT_ORBIT.pitch, 1, 393 / 852);
-    expect(below.eyeY).toBeLessThan(0.5);
   });
 
   it('deconflicts overlapping pills and respects fixed HUD anchors inside bounds', () => {
@@ -382,7 +398,6 @@ describe('Open water drifting & edge bottles (#449 W4)', () => {
       bay.OPEN_WATER_ANCHOR.z,
       bay.DEFAULT_ORBIT.yaw,
       bay.DEFAULT_ORBIT.pitch,
-      0,
       393 / 852,
     );
     for (const b of bottles) {
@@ -396,25 +411,39 @@ describe('Open water drifting & edge bottles (#449 W4)', () => {
   });
 });
 
-describe('Harbour buildings, urgency glow, and dock camera framing (#450 W5)', () => {
-  it('floats safely off the Harbour dock and frames Lighthouse, Boathouse, and Harbour office inside 393x852', async () => {
-    const bay = await import('../app/world/stage/bay');
-    const sdf = await import('../app/world/stage/engine/sdf');
+describe('Settings Town & Content Town buildings, urgency glow, and dock camera framing (#450 W5, #537)', () => {
+  it('floats safely off both town docks and frames Settings Town & Content Town buildings inside 393x852', async () => {
+    expect(isInSettingsTown(SETTINGS_ANCHOR.x, SETTINGS_ANCHOR.z)).toBe(true);
+    expect(isInContentTown(CONTENT_ANCHOR.x, CONTENT_ANCHOR.z)).toBe(true);
+    expect(islandSdf(SETTINGS_ANCHOR.x, SETTINGS_ANCHOR.z)).toBeGreaterThan(0.8);
+    expect(islandSdf(CONTENT_ANCHOR.x, CONTENT_ANCHOR.z)).toBeGreaterThan(0.8);
+    expect(TOWN_BUILDINGS).toHaveLength(4);
 
-    expect(bay.isInHarbourZone(bay.HARBOUR_ANCHOR.x, bay.HARBOUR_ANCHOR.z)).toBe(true);
-    expect(sdf.islandSdf(bay.HARBOUR_ANCHOR.x, bay.HARBOUR_ANCHOR.z)).toBeGreaterThan(0.8);
-
-    const cam = bay.computeCameraPose(
-      bay.HARBOUR_ANCHOR.x,
-      bay.HARBOUR_ANCHOR.z,
-      bay.DEFAULT_ORBIT.yaw,
-      bay.DEFAULT_ORBIT.pitch,
-      0,
+    const settingsCam = computeCameraPose(
+      SETTINGS_ANCHOR.x,
+      SETTINGS_ANCHOR.z,
+      DEFAULT_ORBIT.yaw,
+      DEFAULT_ORBIT.pitch,
       393 / 852,
     );
-    expect(bay.HARBOUR_BUILDINGS).toHaveLength(3);
-    for (const bld of bay.HARBOUR_BUILDINGS) {
-      const p = bay.projectWorldPoint(bld.x, bld.y, bld.z, cam, 393, 852);
+    for (const bld of TOWN_BUILDINGS.filter((b) => b.town === 'settings')) {
+      const p = projectWorldPoint(bld.x, bld.y, bld.z, settingsCam, 393, 852);
+      expect(p.visible).toBe(true);
+      expect(p.x).toBeGreaterThan(0);
+      expect(p.x).toBeLessThan(393);
+      expect(p.y).toBeGreaterThan(60);
+      expect(p.y).toBeLessThan(852);
+    }
+
+    const contentCam = computeCameraPose(
+      CONTENT_ANCHOR.x,
+      CONTENT_ANCHOR.z,
+      DEFAULT_ORBIT.yaw,
+      DEFAULT_ORBIT.pitch,
+      393 / 852,
+    );
+    for (const bld of TOWN_BUILDINGS.filter((b) => b.town === 'content')) {
+      const p = projectWorldPoint(bld.x, bld.y, bld.z, contentCam, 393, 852);
       expect(p.visible).toBe(true);
       expect(p.x).toBeGreaterThan(0);
       expect(p.x).toBeLessThan(393);
@@ -497,70 +526,6 @@ describe('Harbour buildings, urgency glow, and dock camera framing (#450 W5)', (
   });
 });
 
-describe('Below and Seabed placements & 3-tier camera framing (#451 W6)', () => {
-  it('places Reef Stones, Skill Weights, and Seabed items visible inside 393x852 viewport without breaking camera depth', async () => {
-    const scene = await import('../app/world/scene');
-    const demo = await import('../api/demo');
-
-    const shallow = scene.shallowJobs(demo.DEMO_JOBS.jobs);
-    const deep = scene.deepJobs(demo.DEMO_JOBS.jobs);
-    const seabed = scene.seabedOf(demo.DEMO_JOBS.jobs, demo.DEMO_TRACKER.entries);
-
-    const stones = placeReefStones(shallow.near);
-    const weights = placeWeights(
-      scene.weightsOf(deep.read.map((job) => ({ job, fit: demo.demoFit(job.id) }))),
-    );
-    const sunkItems = placeSeabedItems(seabed.shown);
-
-    expect(stones).toHaveLength(1);
-    expect(weights.length).toBeGreaterThanOrEqual(1);
-    expect(sunkItems.length).toBeGreaterThanOrEqual(2);
-
-    const belowCam = computeCameraPose(
-      BELOW_ANCHOR.x,
-      BELOW_ANCHOR.z,
-      DEFAULT_ORBIT.yaw,
-      DEFAULT_ORBIT.pitch,
-      1,
-      393 / 852,
-    );
-    const seabedCam = computeCameraPose(
-      BELOW_ANCHOR.x,
-      BELOW_ANCHOR.z,
-      DEFAULT_ORBIT.yaw,
-      DEFAULT_ORBIT.pitch,
-      2,
-      393 / 852,
-    );
-
-    expect(belowCam.eyeY).toBeLessThan(-0.5);
-    expect(seabedCam.eyeY).toBeLessThan(-0.5);
-    expect(seabedCam.targetY).toBeLessThan(belowCam.targetY);
-
-    const pStone = projectWorldPoint(stones[0].x, stones[0].y + 0.2, stones[0].z, belowCam, 393, 852);
-    expect(pStone.visible).toBe(true);
-    expect(pStone.x).toBeGreaterThan(20);
-    expect(pStone.x).toBeLessThan(373);
-
-    const pWeight = projectWorldPoint(weights[0].x, weights[0].y + 0.25, weights[0].z, belowCam, 393, 852);
-    expect(pWeight.visible).toBe(true);
-    expect(pWeight.x).toBeGreaterThan(20);
-    expect(pWeight.x).toBeLessThan(373);
-
-    const pSeabed = projectWorldPoint(
-      sunkItems[0].x,
-      sunkItems[0].y + 0.14,
-      sunkItems[0].z,
-      seabedCam,
-      393,
-      852,
-    );
-    expect(pSeabed.visible).toBe(true);
-    expect(pSeabed.x).toBeGreaterThan(20);
-    expect(pSeabed.x).toBeLessThan(373);
-  });
-});
-
 describe('Living light & search weather thresholds (#452 W7)', () => {
   it('computes calm, overdue swell (>= 3 due or >= 7d late), starry post-send night, and leviathan depth', async () => {
     const scene = await import('../app/world/scene');
@@ -632,7 +597,14 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(explicit?.preset.id).toBe('harbour');
     expect(explicit?.timeSec).toBe(12.5);
     expect(explicit?.hideHud).toBe(false);
-    expect(LOOKDEV_PRESETS.length).toBeGreaterThanOrEqual(5);
+    expect(LOOKDEV_PRESETS.length).toBeGreaterThanOrEqual(6);
+
+    const closeup = parseLookdevParams('?lookdev=boat-closeup');
+    expect(closeup?.preset.id).toBe('boat-closeup');
+    expect(closeup?.preset.camDistScale).toBeLessThan(0.5);
+    const farPose = computeCameraPose(0.3, 1.5, -0.35, 0.3, 0.46, 1);
+    const closePose = computeCameraPose(0.3, 1.5, -0.35, 0.3, 0.46, closeup?.preset.camDistScale);
+    expect(closePose.distance).toBeLessThan(farPose.distance * 0.45);
   });
 
   it('clamps tuning overrides cleanly and produces slower, heavier gliding with low accel/drag', () => {
@@ -644,7 +616,8 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(clamped.boat.accel).toBeGreaterThanOrEqual(0.5);
     expect(clamped.boat.drag).toBeGreaterThanOrEqual(0.2);
     expect(clamped.ocean.fogScale).toBeLessThanOrEqual(2.5);
-    expect(DEFAULT_WORLD_TUNING.boat.topSpeed).toBe(4.35);
+    expect(DEFAULT_WORLD_TUNING.boat.topSpeed).toBe(3.6);
+    expect(DEFAULT_WORLD_TUNING.boat.drag).toBe(1.05);
 
     const heavy = mergeWorldTuning(DEFAULT_WORLD_TUNING, {
       boat: { topSpeed: 2.2, accel: 1.6, drag: 0.65, turnRate: 2.0 },
@@ -699,5 +672,33 @@ describe('Look-dev presets and live world tuning contract', () => {
       );
     }
     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
+  });
+
+  it('uses Voronoi ocean (no FBM mush or cos+cos grid), non-stacking MSAA/FXAA + ink contour, sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
+    const oceanSrc = readFileSync(join(STAGE, 'shaders/oceanMaterial.ts'), 'utf8');
+    expect(oceanSrc).toContain('tslVoronoi');
+    expect(oceanSrc).not.toContain('tslWaterFbm');
+    expect(oceanSrc).not.toContain('const r1 =');
+    expect(oceanSrc).not.toContain('const hullFoam =');
+
+    const pipelineSrc = readFileSync(join(STAGE, 'shaders/renderPipeline.ts'), 'utf8');
+    expect(pipelineSrc).toContain('desiredSamples');
+    expect(pipelineSrc).toContain('renderOutput(');
+    expect(pipelineSrc).toContain('samples === 0 ? (fxaa(');
+    expect(pipelineSrc).toContain('inkWeight');
+    expect(pipelineSrc).toContain('outputColorTransform = false');
+
+    const archSrc = readFileSync(join(STAGE, 'shaders/archipelago.ts'), 'utf8');
+    expect(archSrc).toContain('buildSculptedIslandGeometry');
+    expect(archSrc).toContain('buildCoveCliffRingGeometry');
+    expect(archSrc).toContain("'aAo'");
+    expect(archSrc).not.toContain('const cliffGeo =');
+
+    const skySrc = readFileSync(join(STAGE, 'shaders/skyAndBeams.ts'), 'utf8');
+    expect(skySrc).toContain('normalWorld');
+    expect(skySrc).not.toContain('normalLocal');
+
+    expect(existsSync(join(STAGE, 'shaders/stylizedMaterial.ts'))).toBe(true);
+    expect(existsSync(join(STAGE, 'shaders/trawlerMesh.ts'))).toBe(true);
   });
 });

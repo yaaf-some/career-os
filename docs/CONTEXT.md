@@ -1,5 +1,7 @@
 # Documentation Index (`docs/`)
 
+Before WaterLine work, read the [owner-approved A/B/C hybrid](design/art-style.md), inspect the [relevant boards](design/art-references/README.md) and check the [roadmap](design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
+
 ## Job
 Level 3 deep technical documentation — read on demand only when routed from `AGENTS.md` or a domain `CONTEXT.md`.
 

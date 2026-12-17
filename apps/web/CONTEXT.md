@@ -4,6 +4,7 @@
 Phone-first React 19 + Vite 8 + TanStack Router/Query PWA serving one screen at `/`: since W2–W3b the Boat sits in a sculpted 3D continuous bay (`three/webgpu` + TSL Gerstner ocean behind a poster, `src/app/world/Stage.tsx`, ADR-044, ADR-048, #448, #526), with a split-screen floating joystick and bounded camera orbit, Harbour headland + lighthouse, 10-segment deep abyssal leviathan, diegetic buoy tags & *Dredge* catch timing ring into the wet-note catch and unified logbook job page (zero `RowSheet`), `Chart` (`places="four"`, four warm lamp colours, solar `light.ts` day↔night tones), living cues, and Reduce Motion opacity crossfade. There are no list screens, no bottom bar and no You sheet (`/today`, `/search`, `/session` show "Not here."; `/next` redirects to `/`).
 
 ## Read Scope
+- Before WaterLine work, read the [owner-approved A/B/C hybrid](../../docs/design/art-style.md), inspect the [relevant boards](../../docs/design/art-references/README.md) and check the [roadmap](../../docs/design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
 - `docs/ui-contract.md` (tokens, type, depth, touch targets, a11y)
 - `docs/design/redesign-plan.md` and `docs/design/art-style.md` (the painted world being built, W2 onward)
 - `docs/design/waterline-spec.md` (the old 9-place specification & Safari target)
