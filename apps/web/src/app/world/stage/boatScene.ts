@@ -362,6 +362,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     wakeSonarTex: wakeSonar.texture,
     uWakeOrigin: wakeSonar.uOrigin,
     uWakeSize: wakeSonar.uWorldSize,
+    onBindWakeNode: wakeSonar.bindTextureNode,
   });
   trackGeo(oceanRig.geometry);
   trackMat(oceanRig.material);
@@ -1112,6 +1113,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       unsubVis();
       telemetryBridge.reset();
       renderPipe.dispose();
+      oceanRig.dispose();
       wakeSonar.dispose();
       boids.dispose();
       disposeBayWorld(bayWorld);

@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, float, mix, mrt, type uniform, vec3 } from 'three/tsl';
 import {
   BoxGeometry,
@@ -14,6 +15,7 @@ import {
   OctahedronGeometry,
   PlaneGeometry,
   type Texture,
+  TorusGeometry,
   TubeGeometry,
   Vector3,
 } from 'three/webgpu';
@@ -389,14 +391,14 @@ export function createTrawlerRig(
   wheelhouse.add(mullion);
 
   // Exhaust smokestack behind the wheelhouse
-  const funnel = new Mesh(trackGeo(new CylinderGeometry(0.042, 0.052, 0.36, 8)), darkIronMat);
-  funnel.position.set(-0.24, 0.36, -0.1);
+  const funnel = new Mesh(trackGeo(new CylinderGeometry(0.068, 0.08, 0.55, 8)), darkIronMat);
+  funnel.position.set(-0.31, 0.43, -0.1);
   funnel.rotation.z = 0.08;
   funnel.castShadow = true;
   wheelhouse.add(funnel);
 
-  const funnelRim = new Mesh(trackGeo(new CylinderGeometry(0.05, 0.046, 0.045, 8)), upperHullMat);
-  funnelRim.position.set(-0.255, 0.53, -0.1);
+  const funnelRim = new Mesh(trackGeo(new CylinderGeometry(0.078, 0.075, 0.06, 8)), upperHullMat);
+  funnelRim.position.set(-0.33, 0.65, -0.1);
   funnelRim.rotation.z = 0.08;
   wheelhouse.add(funnelRim);
 
@@ -494,6 +496,61 @@ export function createTrawlerRig(
   const rodMesh = new Mesh(trackGeo(new TubeGeometry(rodCurve, 10, 0.012, 6, false)), darkIronMat);
   rodMesh.castShadow = true;
   boatGroup.add(rodMesh);
+
+  // Paired tyre fenders tied over the rubbing strake, and a raised bow rail.
+  for (const side of [-1, 1]) {
+    for (const [x, width, rail] of [
+      [-0.45, 0.42, 0.33],
+      [0.08, 0.44, 0.35],
+      [0.5, 0.32, 0.41],
+    ]) {
+      const tyre = new Mesh(trackGeo(new TorusGeometry(0.074, 0.028, 6, 12)), darkIronMat);
+      tyre.position.set(x, rail - 0.09, side * (width + 0.014));
+      tyre.rotation.y = side * (x > 0.3 ? 0.38 : -0.1);
+      boatGroup.add(tyre);
+      const tie = new Mesh(trackGeo(new BoxGeometry(0.022, 0.085, 0.055)), deckMat);
+      tie.position.set(x, rail, side * width);
+      boatGroup.add(tie);
+    }
+    const posts = HULL_STATIONS.slice(2, 5).map(({ x, railY, halfW }) => {
+      const post = new Mesh(trackGeo(new CylinderGeometry(0.01, 0.012, 0.14, 5)), cabinTrimMat);
+      post.position.set(x, railY + 0.064, side * (halfW - 0.025));
+      boatGroup.add(post);
+      return new Vector3(x, railY + 0.13, post.position.z);
+    });
+    posts.push(new Vector3(1.04, 0.59, 0));
+    boatGroup.add(new Mesh(trackGeo(new TubeGeometry(new CatmullRomCurve3(posts), 10, 0.014, 5)), stripeMat));
+  }
+
+  // Bake fixed, indexed fittings into boat space once. Keep flat hull panels, the
+  // swinging lamp and the independently toggled pennant on their original paths.
+  boatGroup.updateMatrixWorld(true);
+  const batches = new Map<Mesh['material'], Mesh[]>();
+  for (const part of [...boatGroup.children, ...wheelhouse.children]) {
+    if (!(part instanceof Mesh) || part === pennant || !part.geometry.index) continue;
+    const batch = batches.get(part.material) ?? [];
+    batch.push(part);
+    batches.set(part.material, batch);
+  }
+  for (const [material, parts] of batches) {
+    if (parts.length < 2) continue;
+    const pieces = parts.map((part) => part.geometry.clone().applyMatrix4(part.matrixWorld));
+    const merged = mergeGeometries(pieces);
+    for (const piece of pieces) piece.dispose();
+    if (!merged) continue;
+    const batch = new Mesh(trackGeo(merged), material);
+    batch.castShadow = parts.some((part) => part.castShadow);
+    batch.receiveShadow = parts.some((part) => part.receiveShadow);
+    for (const part of parts) {
+      part.removeFromParent();
+      const index = geos.indexOf(part.geometry);
+      if (index !== -1) {
+        geos.splice(index, 1);
+        part.geometry.dispose();
+      }
+    }
+    boatGroup.add(batch);
+  }
 
   return {
     boatGroup,

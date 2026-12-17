@@ -6,29 +6,23 @@ import {
   dot,
   exp,
   float,
-  floor,
-  fract,
   length,
   max,
-  min,
   mix,
   mrt,
   normalize,
   positionLocal,
   positionWorld,
   pow,
-  screenUV,
-  select,
   sin,
   smoothstep,
-  sqrt,
   texture,
   uniform,
   vec2,
   vec3,
 } from 'three/tsl';
 import {
-  DoubleSide,
+  FrontSide,
   Mesh,
   MeshBasicNodeMaterial,
   type Node,
@@ -36,24 +30,29 @@ import {
   type Texture,
   Vector2,
 } from 'three/webgpu';
-import {
-  BAY_ISLANDS,
-  CONTENT_TOWN,
-  COVE_WALL_RADIUS,
-  SDF_SMOOTH_K,
-  SETTINGS_TOWN,
-  WATER_BANDS,
-} from '../engine/sdf';
+import { COVE_WALL_RADIUS, WATER_BANDS } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
+import {
+  BATHY_RANGE_MAX,
+  createCoveSdfLut,
+  createVoronoiLut,
+  SDF_LUT_HALF_EXTENT,
+  SDF_LUT_MIN,
+  SDF_LUT_RANGE,
+  SDF_LUT_SPAN_WORLD,
+  VORONOI_CELLS,
+} from './oceanLuts';
 
 /**
- * Crisp Stylized *Dredge* / *Wind Waker* Gerstner TSL Ocean (`ADR-049`, `ADR-050` Round 17):
- * - Quantized boat-following `128x128` grid snapped to vertex spacing (zero vertex swimming)
+ * Crisp Stylized *Dredge* / *Wind Waker* Gerstner TSL Ocean (`ADR-049`, `ADR-050`, `exp/ocean-lut-gpu-opt`):
+ * - Quantized boat-following `128x128` grid snapped to vertex spacing (zero vertex swimming, `FrontSide`)
  * - 5-wave directional Gerstner displacement (XZ crest pinching + analytical normals) scaled by
  *   `weather × shore-distance` bathymetry
+ * - Boot-baked `512x512` Cove SDF + dock-bathymetry LUT (1 bilinear fetch replaces per-fragment island loop)
+ * - Boot-baked seamless `256x256` cellular Voronoi LUT sampled in 2 scrolling layers (0 `sin()` loops/pixel)
  * - Sharp `Shallow` (emerald/teal) -> `Deep` (Prussian blue) -> `Abyss` (ink navy) ramp
  * - Stepped cellular Voronoi foam along cliff SDF waterlines, hull collar, V-wake & storm crests
- * - Crisp live sun/moon specular glints + Schlick Fresnel sky reflections + screen-space dithering
+ * - Crisp live sun/moon specular glints + Schlick Fresnel sky reflections (dithering handled once in post)
  */
 
 export const OCEAN_SIZE = 124;
@@ -61,67 +60,6 @@ export const OCEAN_SEGMENTS = 128;
 export const OCEAN_GRID_STEP = OCEAN_SIZE / OCEAN_SEGMENTS;
 
 type FloatNode = Node<'float'>;
-type Vec2Node = Node<'vec2'>;
-
-/** Smooth minimum matching `sdf.ts` (`smin`) 1:1 in TSL. */
-function tslSmin(a: FloatNode, b: FloatNode, k: number): FloatNode {
-  const kf = float(k);
-  const h = max(kf.sub(abs(a.sub(b))), float(0)).div(kf);
-  return min(a, b).sub(h.mul(h).mul(kf).mul(0.25));
-}
-
-/** Analytical 2D Enclosed Cliff Cove SDF in TSL matching `islandSdf(x, z)` 1:1. */
-export function tslIslandSdf(wxz: Vec2Node): FloatNode {
-  let d: FloatNode = float(COVE_WALL_RADIUS).sub(length(wxz));
-  for (const isl of BAY_ISLANDS) {
-    const dist = length(wxz.sub(vec2(isl.x, isl.z))).sub(float(isl.radius));
-    d = tslSmin(d, dist, SDF_SMOOTH_K);
-  }
-  return d;
-}
-
-function tslHash22(p: Vec2Node): Vec2Node {
-  const px = dot(p, vec2(127.1, 311.7));
-  const py = dot(p, vec2(269.5, 183.3));
-  return fract(sin(vec2(px, py)).mul(43758.5453));
-}
-
-/**
- * 2D Cellular / Voronoi field returning nearest distance `f1`, cell wall distance `edge` (`f2 - f1`),
- * and the closest cell-center offset `cellVec` for crisp faceted ripple normals and stepped foam.
- */
-function tslVoronoi(
-  p: Vec2Node,
-  phaseTime: FloatNode,
-): {
-  f1: FloatNode;
-  edge: FloatNode;
-  cellVec: Vec2Node;
-} {
-  const n = floor(p);
-  const f = fract(p);
-  let f1: FloatNode = float(8.0);
-  let f2: FloatNode = float(8.0);
-  let cellVec: Vec2Node = vec2(0, 0);
-
-  for (let oy = -1; oy <= 1; oy++) {
-    for (let ox = -1; ox <= 1; ox++) {
-      const g = vec2(ox, oy);
-      const h = tslHash22(n.add(g));
-      const o = vec2(0.5, 0.5).add(sin(phaseTime.add(h.mul(6.2831))).mul(0.36));
-      const r = g.add(o).sub(f);
-      const d = dot(r, r);
-      const isCloser = d.lessThan(f1);
-      cellVec = select(isCloser, r, cellVec) as unknown as Vec2Node;
-      f2 = min(f2, max(f1, d));
-      f1 = min(f1, d);
-    }
-  }
-
-  const d1 = sqrt(f1);
-  const d2 = sqrt(f2);
-  return { f1: d1, edge: d2.sub(d1), cellVec };
-}
 
 export type OceanUniforms = {
   uTime: ReturnType<typeof uniform<'float'>>;
@@ -141,6 +79,7 @@ export type OceanUniforms = {
   wakeSonarTex: Texture;
   uWakeOrigin: ReturnType<typeof uniform<'vec2'>>;
   uWakeSize: ReturnType<typeof uniform<'float'>>;
+  onBindWakeNode?: (node: { value: Texture }) => void;
 };
 
 export type OceanRig = {
@@ -149,6 +88,7 @@ export type OceanRig = {
   material: MeshBasicNodeMaterial;
   uOceanOrigin: ReturnType<typeof uniform<'vec2'>>;
   snapToBoat: (boatX: number, boatZ: number) => void;
+  dispose: () => void;
 };
 
 export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRig {
@@ -157,15 +97,22 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   const uOceanOrigin = uniform(new Vector2(0, 0));
 
+  // Boot-time procedural LUTs (0 KB network; replaces live per-fragment SDF & 3x3 Voronoi loops)
+  const sdfLut = createCoveSdfLut();
+  const voronoiLut = createVoronoiLut();
+  const invSdfSpan = 1 / SDF_LUT_SPAN_WORLD;
+  const invVorCells = 1 / VORONOI_CELLS;
+
   const material = new MeshBasicNodeMaterial();
   material.transparent = true;
   material.depthTest = true;
   material.depthWrite = false;
-  material.side = DoubleSide;
+  material.side = FrontSide;
 
   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
   const worldXZ = vec2(positionLocal.x.add(uOceanOrigin.x), positionLocal.z.add(uOceanOrigin.y));
-  const vertDist = tslIslandSdf(worldXZ);
+  const vertSdfUv = clamp(worldXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
+  const vertDist = texture(sdfLut, vertSdfUv).x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
   const vertShelter = float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
   const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter);
 
@@ -201,9 +148,12 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const macroNormal = normalize(vec3(nxSum.negate(), max(float(0.28), float(1).sub(nyDrop)), nzSum.negate()));
   material.normalNode = macroNormal;
 
-  // Fragment ocean shading: crisp Voronoi cellular ripples, sharp bathymetry ramp, stepped foam & wake/sonar.
+  // Fragment ocean shading: 1 SDF/bathymetry LUT fetch + 2 scrolling Voronoi LUT fetches + wake/sonar.
   const fragXZ = positionWorld.xz;
-  const fragSdf = tslIslandSdf(fragXZ);
+  const fragSdfUv = clamp(fragXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
+  const sdfSample = texture(sdfLut, fragSdfUv);
+  const fragSdf = sdfSample.x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
+  const range = sdfSample.y.mul(BATHY_RANGE_MAX);
   const dBoat = length(fragXZ.sub(u.uBoatPos));
 
   // Sample 128x128 boat-centered wake & sonar grid (Channel R = wake, Channel G = sonar pulse)
@@ -213,34 +163,48 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(smoothstep(float(0), float(0.06), wakeUVRaw.y))
     .mul(smoothstep(float(1), float(0.94), wakeUVRaw.y));
   const wakeSample = texture(u.wakeSonarTex, clamp(wakeUVRaw, 0, 1));
+  u.onBindWakeNode?.(wakeSample as unknown as { value: Texture });
   const wakeRaw = wakeSample.x.mul(wakeEdge);
   const sonarWave = wakeSample.y.mul(wakeEdge);
 
-  // Single tilted 3x3 cellular Voronoi layer (cuts shader loop count 3x for fast ANGLE compile)
+  // Dual-layer scrolling tileable Voronoi LUT (replaces live 3x3 sin() Voronoi loop).
+  // Scale cells wider than the old 1x lattice and use layer B to break up layer A into organic foam
+  // rather than taking min() of both edge nets (which reads like dense chicken-wire on storm crests).
   const fragShelter = float(0.32).add(smoothstep(float(0), float(8.5), fragSdf).mul(0.68));
-  const vorCoord = vec2(
-    fragXZ.x.mul(2.1).sub(fragXZ.y.mul(1.8)),
-    fragXZ.x.mul(1.8).add(fragXZ.y.mul(2.1)),
-  ).add(vec2(u.uTime.mul(0.18), u.uTime.mul(0.22)));
-  const vor = tslVoronoi(vorCoord, u.uTime.mul(1.0));
+  const vorScaleA = 0.95 * invVorCells;
+  const vorScaleB = 1.12 * invVorCells;
+  const vorUvA = vec2(
+    fragXZ.x.mul(vorScaleA).sub(fragXZ.y.mul(vorScaleA * 0.85)),
+    fragXZ.x.mul(vorScaleA * 0.85).add(fragXZ.y.mul(vorScaleA)),
+  ).add(vec2(u.uTime.mul(0.018), u.uTime.mul(0.022)));
+  const vorUvB = vec2(
+    fragXZ.x.mul(-vorScaleB).add(fragXZ.y.mul(vorScaleB * 0.4)),
+    fragXZ.x.mul(vorScaleB * 0.25).add(fragXZ.y.mul(vorScaleB * 3.7)),
+  ).add(vec2(u.uTime.mul(-0.014), u.uTime.mul(0.012)));
 
-  // Subtle fine-scale facet normal perturbation for live sun/moon glints
-  const facetStrength = float(0.026).mul(fragShelter);
-  const ripX = vor.cellVec.x.mul(facetStrength);
-  const ripZ = vor.cellVec.y.mul(facetStrength);
+  const vorA = texture(voronoiLut, vorUvA);
+  const vorB = texture(voronoiLut, vorUvB);
+  // Wind stretches the second layer across the sun path. Reuse it for broken
+  // whitecaps instead of outlining every cell in the foam.
+  const wind = smoothstep(float(0.24), float(0.62), vorB.x);
+  const vorEdge = vorA.y.add(smoothstep(float(0.25), float(0.85), vorB.x).mul(0.16));
+  const cellVecA = vorA.zw.sub(0.5).mul(2);
+  const cellVecB = vorB.zw.sub(0.5).mul(2);
+  const vorCellVec = mix(cellVecA, cellVecB, float(0.5)).mul(0.55);
+
+  // Subtle fine-scale facet normal perturbation for live sun/moon glints (no sharp shard mosaic)
+  const facetStrength = float(0.014).mul(fragShelter);
+  const ripX = vorCellVec.x.mul(facetStrength);
+  const ripZ = vorCellVec.y.mul(facetStrength);
   const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
 
   // Sharp Shallow -> Deep -> Abyss bathymetry ramp + subtle wave-crest subsurface teal
-  const range = min(
-    length(fragXZ.sub(vec2(SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ))),
-    length(fragXZ.sub(vec2(CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ))),
-  );
   const shallowToDeep = smoothstep(float(WATER_BANDS.shelf), float(WATER_BANDS.deep), range);
   const deepToAbyss = smoothstep(float(WATER_BANDS.drop), float(WATER_BANDS.abyss), range);
   const crestSubsurface = smoothstep(float(0.02), float(0.14), positionWorld.y).mul(
     mix(float(0.18), float(0.06), deepToAbyss),
   );
-  const shallowCaustic = smoothstep(float(0.08), float(0.015), vor.edge)
+  const shallowCaustic = smoothstep(float(0.08), float(0.015), vorEdge)
     .mul(float(1).sub(shallowToDeep))
     .mul(0.04);
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
@@ -249,7 +213,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   );
 
   // Crisp stepped lacy cellular Voronoi foam bands along cliff SDF, hull & wake
-  const foamLace = smoothstep(float(0.22), float(0.04), vor.edge).mul(1.05);
+  const foamLace = smoothstep(float(0.22), float(0.04), vorEdge).mul(1.05);
   const shoreMask = smoothstep(float(1.1), float(0.0), fragSdf).mul(
     smoothstep(float(-0.2), float(0.08), fragSdf),
   );
@@ -263,12 +227,15 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
 
   // Tight lacy hull waterline foam collar + stepped V-wake ribbon (zero circular halo)
   const hullRing = smoothstep(float(0.68), float(0.35), dBoat).mul(wakeRaw);
-  const wakeStepped = smoothstep(float(0.16), float(0.25), wakeRaw.mul(float(0.85).add(foamLace.mul(0.45))));
+  const wakeStepped = smoothstep(float(0.1), float(0.52), wakeRaw).mul(
+    float(0.32).add(wind.mul(0.34)).add(foamLace.mul(0.28)),
+  );
 
   // Delicate lacy storm whitecaps strictly on highest outer Gerstner crests
   const stormCrest = smoothstep(float(0.42), float(0.95), u.uSwell)
     .mul(smoothstep(float(0.18), float(0.28), positionWorld.y))
-    .mul(smoothstep(float(0.56), float(0.68), foamLace.mul(vor.f1.add(0.4))));
+    .mul(smoothstep(float(0.26), float(0.72), wind.mul(vorA.x.add(0.24))))
+    .mul(float(0.48).add(foamLace.mul(0.52)));
 
   const foamAmt = clamp(
     shoreFoam.mul(0.82).add(hullRing.mul(0.36)).add(wakeStepped.mul(0.88)).add(stormCrest.mul(0.55)),
@@ -291,7 +258,8 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const specSheen = pow(ndoth, float(24)).mul(mix(float(0.07), float(0.14), u.uDay));
   // A broken vertical path of warm light along the solar bearing.
   const alignment = abs(viewDir.x.mul(lightDir.z).sub(viewDir.z.mul(lightDir.x)));
-  const streak = smoothstep(float(0.085), float(0.0), alignment.add(ripX.mul(2)))
+  const streak = smoothstep(float(0.1), float(0.0), alignment.add(vorA.x.sub(0.42).mul(0.05)))
+    .mul(float(0.25).add(wind.mul(1.15)))
     .mul(smoothstep(float(-0.018), float(0.035), nW.z))
     .mul(smoothstep(float(0.35), float(0.8), viewDir.z))
     .mul(sin(u.uDay.mul(Math.PI)));
@@ -307,18 +275,13 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const lWrap = clamp(dot(nW, normalize(lVec)).mul(0.85).add(0.15), float(0), float(1));
 
   // Bioluminescent sonar glow painted over water & shoreline cliffs
-  const sonarColor = vec3(0.26, 0.92, 0.84).mul(sonarWave.mul(1.35));
-
-  // Fine screen-space dithering (eliminates banding without world-space checkerboard grid)
-  const grain = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453))
-    .sub(0.5)
-    .mul(0.01);
+  // Let the wavefront glow while the trailing field fades back to visible water.
+  const sonarColor = vec3(0.16, 0.78, 0.7).mul(sonarWave.mul(sonarWave).mul(0.54));
 
   const waterLit = mix(baseWater, skyRefl, fresnel)
     .add(specLight)
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.36)))
-    .add(sonarColor)
-    .add(vec3(grain, grain, grain));
+    .add(sonarColor);
 
   material.colorNode = mix(waterLit, foamColor, foamAmt);
   // Shallow shores stay translucent emerald/teal while deep & abyssal zones turn rich opaque ink navy
@@ -330,7 +293,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   );
   // Selective MRT emissive: ONLY the bioluminescent sonar ring on the water blooms, keeping dark water crisp
   material.mrtNode = mrt({
-    emissive: sonarColor.mul(0.95),
+    emissive: sonarColor.mul(0.26),
   });
 
   const mesh = new Mesh(geometry, material);
@@ -347,5 +310,15 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     uOceanOrigin.value.set(sx, sz);
   };
 
-  return { mesh, geometry, material, uOceanOrigin, snapToBoat };
+  return {
+    mesh,
+    geometry,
+    material,
+    uOceanOrigin,
+    snapToBoat,
+    dispose: () => {
+      sdfLut.dispose();
+      voronoiLut.dispose();
+    },
+  };
 }

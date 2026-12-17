@@ -674,18 +674,26 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
   });
 
-  it('uses Voronoi ocean (no FBM mush or cos+cos grid), non-stacking MSAA/FXAA + ink contour, sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
+  it('uses boot-baked Voronoi/SDF LUT ocean, zero-copy 2D wake compute, TBDR-friendly MSAA/FXAA pipeline (no RGB ink pass), sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
     const oceanSrc = readFileSync(join(STAGE, 'shaders/oceanMaterial.ts'), 'utf8');
-    expect(oceanSrc).toContain('tslVoronoi');
+    expect(oceanSrc).toContain('createCoveSdfLut');
+    expect(oceanSrc).toContain('createVoronoiLut');
+    expect(oceanSrc).toContain('FrontSide');
     expect(oceanSrc).not.toContain('tslWaterFbm');
+    expect(oceanSrc).not.toContain('tslVoronoi(');
     expect(oceanSrc).not.toContain('const r1 =');
     expect(oceanSrc).not.toContain('const hullFoam =');
+
+    const wakeSrc = readFileSync(join(STAGE, 'shaders/wakeSonarCompute.ts'), 'utf8');
+    expect(wakeSrc).toContain('computeKernel');
+    expect(wakeSrc).toContain('globalId');
+    expect(wakeSrc).not.toContain('computeCopy');
 
     const pipelineSrc = readFileSync(join(STAGE, 'shaders/renderPipeline.ts'), 'utf8');
     expect(pipelineSrc).toContain('desiredSamples');
     expect(pipelineSrc).toContain('renderOutput(');
-    expect(pipelineSrc).toContain('samples === 0 ? (fxaa(');
-    expect(pipelineSrc).toContain('inkWeight');
+    expect(pipelineSrc).toContain('fxaa(');
+    expect(pipelineSrc).not.toContain('inkWeight');
     expect(pipelineSrc).toContain('outputColorTransform = false');
 
     const archSrc = readFileSync(join(STAGE, 'shaders/archipelago.ts'), 'utf8');
@@ -698,6 +706,7 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(skySrc).toContain('normalWorld');
     expect(skySrc).not.toContain('normalLocal');
 
+    expect(existsSync(join(STAGE, 'shaders/oceanLuts.ts'))).toBe(true);
     expect(existsSync(join(STAGE, 'shaders/stylizedMaterial.ts'))).toBe(true);
     expect(existsSync(join(STAGE, 'shaders/trawlerMesh.ts'))).toBe(true);
   });
