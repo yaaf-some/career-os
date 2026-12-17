@@ -7,6 +7,8 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU`
 
 ## Bay projection and sailing (#549, #558)
 
+The HUD keeps Jobs and the chart directly available. Projected harbour lights and broken ripples mark tappable destinations and fishing spots. Pulse the bay to reveal both town names. Keyboard focus and touch also reveal names. With reduced motion the lights and water marks remain still.
+
 Both berths look out across one 52-unit-radius bay. The collision field and visible cliff foot share the same boundary. The camera lifts near the perimeter and behind stacks. `bay.ts` defines dock approaches and screen projections. Keep live and fallback label separation in sync in `Stage.tsx`.
 
 `engine/sdf.ts` defines the range bands mirrored in `shaders/oceanMaterial.ts`. Distance from the nearer dock controls colour, from the shallow shelf at 6 units through deep at 24 to the abyss transition at 32–46. Distance to rock controls foam and shelter independently. A distant cliff never resets the depth. See `voyage.test.ts` and `coveCliff.test.ts`.

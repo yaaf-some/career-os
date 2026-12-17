@@ -65,6 +65,24 @@ test.describe('The Boat', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('Pulse reveals town names and activity without gating fishing or Jobs', async ({ page }) => {
+    await page.goto('/');
+    await settle(page);
+    const pulse = page.getByRole('button', { name: 'Pulse the bay' });
+    const label = page.locator('.wl-harbour-tag span').first();
+    await expect(label).toHaveCSS('opacity', '0');
+    await expect(page.locator('.wl-jobs')).toBeVisible();
+    await expect(page.locator('.wl-fish-spot .wl-fin').first()).toBeVisible();
+    await expect(page.locator('.wl-fish-spot svg').first()).toHaveCSS('animation-name', 'none');
+    await pulse.click();
+    await expect(pulse).toHaveAttribute('aria-pressed', 'true');
+    await expect(label).toHaveCSS('opacity', '1');
+    await expect(page.locator('.w-head .w-title')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await pulse.click();
+    await expect(label).toHaveCSS('opacity', '0');
+  });
+
   test('the poster covers the screen with the scene’s part of the frame and the art stays hidden from assistive tech', async ({
     page,
   }) => {
@@ -354,6 +372,8 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   await chartDialog.getByRole('button', { name: /Open water/ }).click();
 
   await expect(page.locator('.w-place')).toHaveText('Open water');
+  await expect(page.locator('.wl-xfade')).toHaveCSS('transition-duration', '0s');
+  await expect(page.locator('.wl-stage')).toHaveCSS('transition-property', 'opacity');
   const dueBottle = page.locator('.wl-bottle-tag[data-due="true"]').first();
   const edgeBottle = page.locator('.wl-bottle-tag[data-edge="true"]').first();
   await expect(dueBottle).toBeVisible();

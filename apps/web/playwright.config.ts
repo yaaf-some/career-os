@@ -5,6 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 // (VITE_DEMO_MODE=true), which answers from fixed data, so it needs no Worker,
 // no Access session and never touches real data.
 const PORT = 4173;
+// Match look-dev on macOS so concurrent Chromium scenes use Metal for WebGL.
+const chromiumLaunch = process.platform === 'darwin' ? { args: ['--use-gl=angle', '--use-angle=metal'] } : {};
 const VIEWPORT_SMOKE =
   /opens on the Boat|poster covers|fills the stage|iOS PWA viewport|Open water|Harbour|Living solar light/;
 
@@ -26,8 +28,19 @@ export default defineConfig({
     { name: 'iPhone 17 Pro', use: { ...devices['iPhone 17 Pro'] } },
     { name: 'iPhone 17 Pro Max', use: { ...devices['iPhone 17 Pro Max'] }, grep: VIEWPORT_SMOKE },
     // Chrome engine: Android phones and desktop.
-    { name: 'Pixel 10', use: { ...devices['Pixel 10'] }, grep: VIEWPORT_SMOKE },
-    { name: 'Desktop Chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'Pixel 10',
+      use: { ...devices['Pixel 10'], launchOptions: chromiumLaunch },
+      grep: VIEWPORT_SMOKE,
+    },
+    {
+      name: 'Desktop Chrome',
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: chromiumLaunch,
+        viewport: { width: 1280, height: 800 },
+      },
+    },
   ],
   webServer: {
     command: `node scripts/ensure-demo-build.mjs && pnpm exec vite preview --outDir dist-demo --port ${PORT} --strictPort`,

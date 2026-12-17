@@ -101,6 +101,13 @@ function townLabelPositions(settings: number, content: number, width: number) {
   return { west: mid - offset, east: mid + offset };
 }
 
+// The lamp follows the shore. Only the expanded labels need room for two names.
+function placeHarbour(button: HTMLButtonElement, shore: { x: number; y: number }, x: number, y: number) {
+  button.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  button.style.setProperty('--shore-x', `${(shore.x - x).toFixed(1)}px`);
+  button.style.setProperty('--shore-y', `${(shore.y - y).toFixed(1)}px`);
+}
+
 function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
   if (stats || debug || typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const ios = /(iPhone|iPad|iPod)/i.test(navigator.userAgent);
@@ -288,6 +295,7 @@ export default function Stage() {
     [replyUnread, sea.due, line.floats.length, edge.total],
   );
   const [openWater, setOpenWater] = useState(false);
+  const [showBearings, setShowBearings] = useState(false);
   const openWaterRef = useRef(openWater);
   openWaterRef.current = openWater;
   const [townZone, setTownZone] = useState<'settings' | 'content' | null>(() =>
@@ -494,7 +502,7 @@ export default function Stage() {
           settingsEl.hidden = false;
           const sx = townX.west;
           const sy = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.settingsTown.y));
-          settingsEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          placeHarbour(settingsEl, spots.settingsTown, sx, sy);
           anchors.push({ id: 'settingsTown', x: sx, y: sy });
         } else {
           settingsEl.hidden = true;
@@ -506,7 +514,7 @@ export default function Stage() {
           contentEl.hidden = false;
           const tx = townX.east;
           const ty = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.contentTown.y));
-          contentEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          placeHarbour(contentEl, spots.contentTown, tx, ty);
           anchors.push({ id: 'contentTown', x: tx, y: ty });
         } else {
           contentEl.hidden = true;
@@ -516,7 +524,7 @@ export default function Stage() {
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
         if (!btn) continue;
-        if (inTown === null && p.visible) {
+        if (inTown === null && p.visible && p.x >= 0 && p.x <= w && p.y >= 72 && p.y <= h) {
           btn.hidden = false;
           const bx = Math.max(28, Math.min(w - 28, p.x));
           const by = Math.max(96, Math.min(h - 32, p.y));
@@ -1163,13 +1171,13 @@ export default function Stage() {
           )}
         </div>
 
-        <div className="wl-hud">
+        <div className="wl-hud" data-bearings={showBearings}>
           {!ring && (
             <button type="button" className="wl-jobs" onClick={openJobs}>
               Jobs
             </button>
           )}
-          <header className="w-head" aria-live="polite">
+          <header className={showBearings ? 'w-head' : 'vh'} aria-live="polite">
             <p className="w-place">
               {townZone === 'settings'
                 ? 'Settings Town'
@@ -1210,7 +1218,12 @@ export default function Stage() {
             type="button"
             className="wl-pulse-btn"
             aria-label="Pulse the bay"
-            onClick={() => sceneRef.current?.triggerPulse(false)}
+            aria-pressed={showBearings}
+            aria-description="Show or hide place names and activity"
+            onClick={() => {
+              setShowBearings((shown) => !shown);
+              sceneRef.current?.triggerPulse(false);
+            }}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx={12} cy={12} r={2.2} />
@@ -1233,7 +1246,7 @@ export default function Stage() {
                 }}
                 onClick={() => goTown('settings')}
               >
-                Settings Town
+                <span>Settings Town</span>
               </button>
               <button
                 ref={contentBtnRef}
@@ -1244,7 +1257,7 @@ export default function Stage() {
                 }}
                 onClick={() => goTown('content')}
               >
-                Content Town
+                <span>Content Town</span>
               </button>
             </>
           )}
@@ -1298,7 +1311,7 @@ export default function Stage() {
           </button>
 
           {/* Card-free tactile 3D fishing spots on the water (zero job cards at rest, ADR-050 #538). */}
-          {buoys.map((b) => {
+          {buoys.map((b, index) => {
             const fb = fallbackSpots.buoys[b.id] ?? {
               x: size.w / 2,
               y: size.h * 0.62,
@@ -1316,10 +1329,17 @@ export default function Stage() {
                 aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
                 hidden={!fb.visible}
                 style={{
+                  animationDelay: `${-index * 1.7}s`,
                   transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
                 onClick={() => onBuoyClick(b)}
-              />
+              >
+                <svg viewBox="0 0 46 46" aria-hidden="true">
+                  <path d="M6 22c3-4 12-5 19-5m6 1q8 1 9 4M5 25q5 5 22 4m5-1 6-2" />
+                  <path d="M13 23q3 3 12 2m4-1 3-1" />
+                  {b.highFit && <path className="wl-fin" d="M17 22q5-1 8-7l2 7Z" />}
+                </svg>
+              </button>
             );
           })}
 
