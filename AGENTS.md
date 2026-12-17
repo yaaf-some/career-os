@@ -31,7 +31,9 @@ Check at pickup or resume, before expensive work (large reads, generation, deleg
 
 **Stop earlier** if the next step would crowd out verification and a handoff, or a handoff hook fires. Follow [the handoff skill](.agents/skills/handoff/SKILL.md). An incomplete gate stays pending. A new chat restores context only. Recheck shared allowance before resuming.
 
-Where delegation is supported, reserve Astra for planning and conflicting evidence. Prefer Luna for bounded research or fixtures, Sol for scoped code and Terra for visual review, or available equivalents. Delegate only independent tasks with a narrow brief, evidence to return and a stop condition. Avoid duplicate work and full-history forks. After two failed corrections, return the blocker for a decision.
+Default to one agent. For independent work, use the [task and model guide](.agents/CONTEXT.md#choose-the-workflow). After two failed corrections, revisit the failing evidence and change approach. Escalate when a decision is needed.
+
+From the repo root, run `bash .agents/workflows/03_verify/check.sh core` for the four standard gates. Use `web` for web changes or `world` for stage changes. Each mode includes the earlier gates. Inspect the PNGs for world changes.
 
 ## Hard Rules
 

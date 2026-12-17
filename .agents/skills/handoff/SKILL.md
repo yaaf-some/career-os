@@ -25,11 +25,12 @@ Use at most two tool calls after deciding to hand off. Reuse the latest usage ch
    ```sh
    date -u '+%Y%m%d-%H%M%S'
    git rev-parse --show-toplevel
+   git rev-parse --path-format=absolute --git-common-dir
    git rev-parse --short HEAD
    git status --short --branch
    ```
 
-2. Create `/tmp/handoff-<task>-<UTC>-<sha>.md` with a file tool, or use the path the user requested. Never overwrite a note. Use a unique suffix if necessary. If writing is unavailable, give the redacted note in chat. Keep it out of git unless explicitly requested. Never include personal paths, account readings, IDs for private resources, secrets, raw logs or private job data.
+2. Use the user-requested location when supplied. Otherwise on a persistent local clone create `handoffs/<task>-<UTC>-<sha>.md` under the common Git directory printed above. This private folder is shared by linked worktrees and survives temporary directory cleanup. Use a file tool and a unique suffix on collision. In a disposable checkout or when writing is unavailable, include the redacted note in chat. Never put personal paths, account readings, private resource IDs, secrets, raw logs or private job data in the note.
 
 ### Six short sections
 
