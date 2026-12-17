@@ -1,6 +1,6 @@
 # WaterLine Specification
 
-**WaterLine · [Bay at Dusk](art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](art-references/bay-at-dusk.png) before game work. Earlier plans for underwater travel are retired. Depth changes as the boat sails across the surface.
+Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs. Depth changes with distance sailed on the surface.
 
 Historical nine-place interface specification (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
 
