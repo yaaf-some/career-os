@@ -1,5 +1,5 @@
 /**
- * Analytical 2D Enclosed Cliff Cove Signed Distance Field (`ADR-049`, `ADR-050`), shared 1:1
+ * Analytical 2D Open Bay Signed Distance Field (`ADR-049`, `ADR-050`), shared 1:1
  * between CPU boat sliding collision, wave sheltering, bathymetry, and TSL ocean shaders.
  *
  * Pure TypeScript — zero `three` imports.
@@ -7,23 +7,29 @@
 
 export const COVE_WALL_RADIUS = 52;
 
+// The southern gap spans 48 degrees. The same headland tips bound the
+// sailing corridor and the last two visible sectors of the cliff mesh.
+export const MOUTH_HALF_ANGLE = (24 * Math.PI) / 180;
+export const MOUTH_WIDTH = COVE_WALL_RADIUS * Math.sin(MOUTH_HALF_ANGLE);
+export const BREAKER_Z = 55;
+
 export const SETTINGS_TOWN = {
-  x: -8.6,
-  z: -26,
-  dockX: -4.9,
-  dockZ: -22.9,
+  x: -9,
+  z: -27,
+  dockX: -5.3,
+  dockZ: -23.9,
   radius: 3.6,
 } as const;
 
 export const CONTENT_TOWN = {
-  x: 8.6,
-  z: -26,
-  dockX: 4.9,
-  dockZ: -22.9,
+  x: 9,
+  z: -27,
+  dockX: 5.3,
+  dockZ: -23.9,
   radius: 3.6,
 } as const;
 
-/** @deprecated Alias kept for transitional compatibility; points to Settings Town headland. */
+/** @deprecated Alias kept for transitional compatibility; points to Bellwatch headland. */
 export const HARBOUR = SETTINGS_TOWN;
 
 // Sailing range controls the colour bands. The independent shore SDF still
@@ -53,8 +59,8 @@ export type IslandDisk = {
 };
 
 /**
- * Two distinct cove towns (Settings Town & Content Town) plus dramatic basalt sea stacks inside
- * the ~52u enclosed cliff cove while keeping mid-bay fishing grounds and deep open water clear.
+ * Two distinct cove towns (Bellwatch & Millhaven) plus dramatic basalt sea stacks inside
+ * the 52-unit bay while keeping mid-bay fishing grounds and deep open water clear.
  */
 export const BAY_ISLANDS: readonly IslandDisk[] = [
   { id: 'settings-main', kind: 'settings', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 3.1, height: 2.2 },
@@ -77,7 +83,12 @@ export const BAY_ISLANDS: readonly IslandDisk[] = [
   },
   { id: 'stack-nw', kind: 'stack', x: -26.0, z: 6.0, radius: 2.8, height: 3.8 },
   { id: 'stack-sw', kind: 'stack', x: -18.0, z: 26.0, radius: 2.6, height: 3.2 },
-  { id: 'stack-n', kind: 'stack', x: -17, z: -34, radius: 3.2, height: 6.5 },
+  { id: 'bell-rise', kind: 'settings', x: -12.8, z: -29, radius: 3.6, height: 3.2 },
+  { id: 'stack-n', kind: 'stack', x: -17, z: -32, radius: 5, height: 6.5 },
+  { id: 'west-ridge', kind: 'stack', x: -24, z: -35, radius: 6.8, height: 9 },
+  { id: 'west-bluff', kind: 'stack', x: -32, z: -38, radius: 7, height: 12 },
+  { id: 'mill-grove', kind: 'content', x: 11.7, z: -29.2, radius: 3.8, height: 1.65 },
+  { id: 'mill-point', kind: 'stack', x: 14.7, z: -28, radius: 2, height: 2.65 },
   { id: 'stack-e', kind: 'stack', x: 28.0, z: 8.0, radius: 2.9, height: 3.6 },
   { id: 'stack-se', kind: 'stack', x: 19.0, z: 25.0, radius: 2.5, height: 3.0 },
 ] as const;
@@ -89,11 +100,12 @@ export function smin(a: number, b: number, k = SDF_SMOOTH_K): number {
 }
 
 /**
- * Signed distance in world units to the nearest landmass or encircling cliff ring
+ * Signed distance in world units to the nearest landmass or headland
  * (`< 0` inside rock/cliff, `0` shoreline, `> 0` navigable water).
  */
 export function islandSdf(x: number, z: number): number {
   let d = COVE_WALL_RADIUS - Math.hypot(x, z);
+  if (z > 0) d = Math.max(d, MOUTH_WIDTH - Math.abs(x));
   for (const isl of BAY_ISLANDS) {
     const dist = Math.hypot(x - isl.x, z - isl.z) - isl.radius;
     d = smin(d, dist, SDF_SMOOTH_K);

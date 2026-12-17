@@ -21,22 +21,22 @@ const META: Record<TownBuildingId, { title: string; kicker: string; backLabel: s
   lighthouse: {
     title: 'Lighthouse',
     kicker: 'Boards, scan, keys & allowance',
-    backLabel: 'Back to Settings Town',
+    backLabel: 'Back to Bellwatch',
   },
   signal: {
     title: 'Signal shed',
     kicker: 'App preferences · lamp & solar light',
-    backLabel: 'Back to Settings Town',
+    backLabel: 'Back to Bellwatch',
   },
   boathouse: {
     title: 'Boathouse',
     kicker: 'Facts & letter templates',
-    backLabel: 'Back to Content Town',
+    backLabel: 'Back to Millhaven',
   },
   office: {
     title: 'Harbour office',
     kicker: 'Replies, logbook & milestones',
-    backLabel: 'Back to Content Town',
+    backLabel: 'Back to Millhaven',
   },
 };
 
@@ -50,9 +50,9 @@ const LIGHTS: { id: Light; label: string }[] = [
 
 /**
  * Interactive Two-Town paper sheets (`W5 #450`, `V2-3 #537`):
- * - **Settings Town**: Lighthouse (daily key check, AI allowance, extraction, scan, boards, tide)
+ * - **Bellwatch**: Lighthouse (daily key check, AI allowance, extraction, scan, boards, tide)
  *   + Signal shed (app preferences: lamp colour, solar light, add a job).
- * - **Content Town**: Boathouse (facts, CV & cover-note templates) + Harbour office (replies, logbook, stakes).
+ * - **Millhaven**: Boathouse (facts, CV & cover-note templates) + Harbour office (replies, logbook, stakes).
  */
 export function HarbourSheet({
   building,

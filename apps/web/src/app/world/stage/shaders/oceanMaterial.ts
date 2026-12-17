@@ -30,7 +30,7 @@ import {
   type Texture,
   Vector2,
 } from 'three/webgpu';
-import { COVE_WALL_RADIUS, WATER_BANDS } from '../engine/sdf';
+import { BREAKER_Z, CONTENT_TOWN, COVE_WALL_RADIUS, MOUTH_WIDTH, WATER_BANDS } from '../engine/sdf';
 import { WAVE_COMPONENTS } from '../engine/swells';
 import {
   BATHY_RANGE_MAX,
@@ -106,7 +106,8 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const material = new MeshBasicNodeMaterial();
   material.transparent = true;
   material.depthTest = true;
-  material.depthWrite = false;
+  // A raised crest must occlude the far rows of this same transparent mesh.
+  material.depthWrite = true;
   material.side = FrontSide;
 
   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
@@ -144,7 +145,28 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     nyDrop = nyDrop.add(amp.mul(w.steepness * k).mul(s));
   }
 
-  material.positionNode = vec3(positionLocal.x.add(dispX), wySum, positionLocal.z.add(dispZ));
+  // The standing wave rolls shoreward in staggered sections. Stretch only
+  // the outer rows beyond its back to carry the ocean to the fog horizon.
+  const crossSea = sin(worldXZ.x.mul(0.47).add(u.uTime.mul(0.81)));
+  const front = worldXZ.y
+    .sub(BREAKER_Z)
+    .add(crossSea.mul(0.85))
+    .add(sin(u.uTime.mul(1.2)).mul(0.7));
+  const channel = smoothstep(MOUTH_WIDTH + 3, MOUTH_WIDTH - 2, abs(worldXZ.x));
+  const lip = smoothstep(-4, 0, front)
+    .mul(smoothstep(5, 0, front))
+    .mul(channel);
+  const chop = sin(worldXZ.x.mul(1.34).sub(u.uTime.mul(1.72)))
+    .mul(0.38)
+    .add(sin(worldXZ.x.mul(0.18).add(u.uTime.mul(0.5))).mul(0.85));
+  const swell = lip.mul(crossSea.mul(0.54).add(chop).add(2.65).add(u.uSwell.mul(0.72)));
+  nzSum = nzSum.sub(front.mul(swell).mul(0.32));
+  const horizon = max(positionLocal.z.sub(57), float(0)).mul(22);
+  material.positionNode = vec3(
+    positionLocal.x.add(dispX),
+    wySum.add(swell),
+    positionLocal.z.add(dispZ).add(horizon).sub(lip.mul(0.72)),
+  );
   const macroNormal = normalize(vec3(nxSum.negate(), max(float(0.28), float(1).sub(nyDrop)), nzSum.negate()));
   material.normalNode = macroNormal;
 
@@ -204,11 +226,12 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   const crestSubsurface = smoothstep(float(0.02), float(0.14), positionWorld.y).mul(
     mix(float(0.18), float(0.06), deepToAbyss),
   );
-  const shallowCaustic = smoothstep(float(0.08), float(0.015), vorEdge)
-    .mul(float(1).sub(shallowToDeep))
-    .mul(0.04);
+  const shelf = float(1).sub(shallowToDeep);
+  const stones = smoothstep(0.12, 0.76, sdfSample.z.add(vorCellVec.x.mul(0.13))).mul(shelf);
+  const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.24).add(0.04));
   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
-  const baseWater = mix(deepMix, u.uWaterAbyss, deepToAbyss).add(
+  const rockTint = mix(deepMix, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
+  const baseWater = mix(rockTint, u.uWaterAbyss, deepToAbyss).add(
     u.uWaterShallow.mul(crestSubsurface.add(shallowCaustic)),
   );
 
@@ -237,8 +260,25 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     .mul(smoothstep(float(0.26), float(0.72), wind.mul(vorA.x.add(0.24))))
     .mul(float(0.48).add(foamLace.mul(0.52)));
 
+  const breaking = smoothstep(1.75, 3.25, positionWorld.y.add(vorCellVec.y.mul(1.7))).mul(
+    foamLace.mul(0.5).add(0.64),
+  );
+  const wash = smoothstep(44, 52, fragXZ.y)
+    .mul(smoothstep(58, 54, fragXZ.y))
+    .mul(smoothstep(MOUTH_WIDTH + 2, MOUTH_WIDTH, abs(fragXZ.x)))
+    .mul(smoothstep(0.13, 0.02, vorEdge))
+    .mul(
+      sin(fragXZ.y.mul(3).add(u.uTime.mul(3)))
+        .mul(0.14)
+        .add(0.21),
+    );
   const foamAmt = clamp(
-    shoreFoam.mul(0.82).add(hullRing.mul(0.36)).add(wakeStepped.mul(0.88)).add(stormCrest.mul(0.55)),
+    breaking
+      .add(wash)
+      .add(shoreFoam.mul(0.82))
+      .add(hullRing.mul(0.36))
+      .add(wakeStepped.mul(0.88))
+      .add(stormCrest.mul(0.55)),
     float(0),
     float(0.92),
   );
@@ -278,12 +318,25 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
   // Let the wavefront glow while the trailing field fades back to visible water.
   const sonarColor = vec3(0.16, 0.78, 0.7).mul(sonarWave.mul(sonarWave).mul(0.54));
 
+  // Broken amber reflections from the two landing lights. Project onto
+  // the viewing bearing so the paths turn with the camera.
+  const toDock = fragXZ.y.sub(CONTENT_TOWN.dockZ);
+  const reflectedX = fragXZ.x.mul(viewDir.z).sub(toDock.mul(viewDir.x));
+  const offset = abs(reflectedX).sub(abs(viewDir.z).mul(CONTENT_TOWN.dockX)).add(vorCellVec.y.mul(1.8));
+  const lampPath = smoothstep(0.53, 0.03, abs(offset))
+    .mul(smoothstep(-0.1, 0.65, toDock))
+    .mul(smoothstep(8, 0, range))
+    .mul(smoothstep(0, 0.55, viewDir.z))
+    .mul(float(1).sub(u.uDay))
+    .mul(wind);
   const waterLit = mix(baseWater, skyRefl, fresnel)
+    .add(u.uLampColor.mul(lampPath.mul(0.72)))
     .add(specLight)
     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.36)))
     .add(sonarColor);
 
-  material.colorNode = mix(waterLit, foamColor, foamAmt);
+  const wallLight = smoothstep(0.45, 2.6, positionWorld.y);
+  material.colorNode = mix(waterLit.add(vec3(0.018, 0.18, 0.19).mul(wallLight)), foamColor, foamAmt);
   // Shallow shores stay translucent emerald/teal while deep & abyssal zones turn rich opaque ink navy
   const depthOpacity = mix(float(0.76), float(0.98), shallowToDeep);
   material.opacityNode = clamp(
@@ -305,7 +358,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
     Math.max(-margin, Math.min(margin, Math.round(x / OCEAN_GRID_STEP))) * OCEAN_GRID_STEP;
   const snapToBoat = (boatX: number, boatZ: number) => {
     const sx = snap(boatX);
-    const sz = snap(boatZ);
+    const sz = Math.max(-1, snap(boatZ));
     mesh.position.set(sx, 0, sz);
     uOceanOrigin.value.set(sx, sz);
   };

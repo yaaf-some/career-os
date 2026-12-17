@@ -411,8 +411,8 @@ describe('Open water drifting & edge bottles (#449 W4)', () => {
   });
 });
 
-describe('Settings Town & Content Town buildings, urgency glow, and dock camera framing (#450 W5, #537)', () => {
-  it('floats safely off both town docks and frames Settings Town & Content Town buildings inside 393x852', async () => {
+describe('Bellwatch & Millhaven buildings, urgency glow, and dock camera framing (#450 W5, #537)', () => {
+  it('floats safely off both town docks and frames Bellwatch & Millhaven buildings inside 393x852', async () => {
     expect(isInSettingsTown(SETTINGS_ANCHOR.x, SETTINGS_ANCHOR.z)).toBe(true);
     expect(isInContentTown(CONTENT_ANCHOR.x, CONTENT_ANCHOR.z)).toBe(true);
     expect(islandSdf(SETTINGS_ANCHOR.x, SETTINGS_ANCHOR.z)).toBeGreaterThan(0.8);
