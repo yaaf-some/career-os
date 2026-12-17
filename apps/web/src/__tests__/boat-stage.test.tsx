@@ -1,6 +1,6 @@
 /**
  * W3 Boat tests: fishing floats, wet note catch -> one logbook job page (no RowSheet),
- * chart with four warm lamp colours, living cues & hidden place list, and Reduce Motion crossfade.
+ * chart with four warm lamp colours, hidden place list, and Reduce Motion crossfade.
  */
 import { act, cleanup, fireEvent, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ import { Logbook } from '@/app/world/Logbook';
 import Stage from '@/app/world/Stage';
 import { application, detail, job, mount, openApp } from './harness';
 
-it.each([0, 1, 7])('opens all %i eligible jobs from the poster without casting', async (count) => {
+it.each([0, 1, 7])('opens all %i eligible jobs from the fallback without casting', async (count) => {
   const openings = Array.from({ length: count }, (_, i) =>
     job({ id: 'role-' + i, title: 'Role ' + i, matchScore: 70 + i }),
   );
@@ -118,7 +118,7 @@ describe('W3 Boat on /', () => {
     });
 
     // Card-free fishing spots appear without job titles, companies, or score numbers;
-    // bottle tags stay hidden outside Open water; living cues and hidden place list agree.
+    // bottle tags stay hidden outside Open water.
     expect(
       screen.queryByText(/Platform Engineer|Example Cloud|Systems Engineer|Fixture Labs|\b91\b|\b76\b/),
     ).toBeNull();
@@ -132,8 +132,8 @@ describe('W3 Boat on /', () => {
     const nav = screen.getByRole('navigation', { name: 'Places' });
     expect(nav.textContent).toContain('Boat, you are here');
     expect(nav.textContent).toContain('Open water');
-    expect(nav.textContent).toContain('Settings Town');
-    expect(nav.textContent).toContain('Content Town');
+    expect(nav.textContent).toContain('Bellwatch');
+    expect(nav.textContent).toContain('Millhaven');
 
     // Tap fishing spot -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
     fireEvent.click(spotBtn);
@@ -306,8 +306,8 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
   });
 });
 
-describe('Settings Town & Content Town buildings, daily key priority, and modal sheets (#450 W5, #537)', () => {
-  it('sails to Settings Town & Content Town via Chart, surfacing Lighthouse/Signal shed and Boathouse/Harbour office', async () => {
+describe('Bellwatch & Millhaven buildings, daily key priority, and modal sheets (#450 W5, #537)', () => {
+  it('sails to Bellwatch & Millhaven via Chart, surfacing Lighthouse/Signal shed and Boathouse/Harbour office', async () => {
     const { render, screen, within, fireEvent } = await import('@testing-library/react');
     const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
     const { Context } = await import('../app/context');
@@ -359,9 +359,9 @@ describe('Settings Town & Content Town buildings, daily key priority, and modal 
 
       fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
       const chart = await screen.findByRole('dialog', { name: 'Your chart' });
-      fireEvent.click(within(chart).getByRole('button', { name: /^Settings Town$/i }));
+      fireEvent.click(within(chart).getByRole('button', { name: /^Bellwatch$/i }));
 
-      expect(await screen.findByText('Settings Town', { selector: '.w-place' })).toBeTruthy();
+      expect(await screen.findByText('Bellwatch', { selector: '.w-place' })).toBeTruthy();
 
       const lhBtn = await screen.findByRole('button', { name: /Lighthouse/i });
       expect(lhBtn.getAttribute('data-lit')).toBe('true');
@@ -377,20 +377,20 @@ describe('Settings Town & Content Town buildings, daily key priority, and modal 
       expect(within(lhDialog).getByRole('button', { name: 'Run extraction' })).toBeTruthy();
       expect(within(lhDialog).getByText('Weekly postings')).toBeTruthy();
 
-      fireEvent.click(within(lhDialog).getByRole('button', { name: 'Back to Settings Town' }));
+      fireEvent.click(within(lhDialog).getByRole('button', { name: 'Back to Bellwatch' }));
 
       const sigBtn = await screen.findByRole('button', { name: /Signal shed/i });
       fireEvent.click(sigBtn);
       const sigDialog = await screen.findByRole('dialog', { name: 'Signal shed' });
       expect(within(sigDialog).getByRole('group', { name: 'Lamp colour' })).toBeTruthy();
       expect(within(sigDialog).getByRole('group', { name: 'Light' })).toBeTruthy();
-      fireEvent.click(within(sigDialog).getByRole('button', { name: 'Back to Settings Town' }));
+      fireEvent.click(within(sigDialog).getByRole('button', { name: 'Back to Bellwatch' }));
 
       fireEvent.click(await screen.findByRole('button', { name: 'Open your chart' }));
       const chart2 = await screen.findByRole('dialog', { name: 'Your chart' });
-      fireEvent.click(within(chart2).getByRole('button', { name: /^Content Town$/i }));
+      fireEvent.click(within(chart2).getByRole('button', { name: /^Millhaven$/i }));
 
-      expect(await screen.findByText('Content Town', { selector: '.w-place' })).toBeTruthy();
+      expect(await screen.findByText('Millhaven', { selector: '.w-place' })).toBeTruthy();
 
       const bhBtn = await screen.findByRole('button', { name: /Boathouse/i });
       expect(bhBtn.getAttribute('data-lit')).toBe('true');
@@ -399,7 +399,7 @@ describe('Settings Town & Content Town buildings, daily key priority, and modal 
       expect(within(bhDialog).getByRole('button', { name: /Your facts/i })).toBeTruthy();
       expect(within(bhDialog).getByRole('button', { name: /CV template/i })).toBeTruthy();
       expect(within(bhDialog).getByRole('button', { name: /Cover note template/i })).toBeTruthy();
-      fireEvent.click(within(bhDialog).getByRole('button', { name: 'Back to Content Town' }));
+      fireEvent.click(within(bhDialog).getByRole('button', { name: 'Back to Millhaven' }));
 
       const officeBtn = await screen.findByRole('button', { name: /Harbour office/i });
       expect(officeBtn.getAttribute('data-lit')).toBe('true');
@@ -411,7 +411,7 @@ describe('Settings Town & Content Town buildings, daily key priority, and modal 
       expect(within(officeDialog).getByRole('button', { name: 'Open your logbook' })).toBeTruthy();
       expect(within(officeDialog).getByText('Milestones')).toBeTruthy();
       expect(within(officeDialog).getByText('Offer')).toBeTruthy();
-      fireEvent.click(within(officeDialog).getByRole('button', { name: 'Back to Content Town' }));
+      fireEvent.click(within(officeDialog).getByRole('button', { name: 'Back to Millhaven' }));
       expect(
         (await screen.findByRole('button', { name: /Harbour office/i })).getAttribute('data-lit'),
       ).toBeNull();

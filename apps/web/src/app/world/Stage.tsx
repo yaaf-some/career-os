@@ -25,9 +25,7 @@ import { AddJobSheet } from '../AddJob';
 import { lampOf } from '../accents';
 import { useShell } from '../context';
 import { stepUpLanded } from '../stepUp';
-import posterUrl from './art/boat-night-poster.webp';
 import { Chart } from './Chart';
-import { Cues } from './Cues';
 import { usePlaceCrossfade } from './crossfade';
 import { HarbourSheet } from './HarbourSheets';
 import { Logbook } from './Logbook';
@@ -35,7 +33,6 @@ import { paletteAt, paletteOf, sunAt, sunFromClock, timeOf } from './light';
 import { WetNote } from './Note';
 import {
   bottleOf,
-  cuesFrom,
   harbourLit,
   headFor,
   holdCount,
@@ -73,6 +70,7 @@ import {
   isInSettingsTown,
   OPEN_WATER_ANCHOR,
   OPEN_WATER_THRESHOLD_X,
+  PASSAGE,
   parseLookdevParams,
   placeBottles,
   placeBuoys,
@@ -80,8 +78,11 @@ import {
   type ScreenPill,
   SETTINGS_ANCHOR,
   SETTINGS_TOWN,
+  SHOAL,
+  type Sighting,
   stepCatchRing,
   TOWN_BUILDINGS,
+  TRENCH,
   type WorldTuning,
   waveHeight,
 } from './stage/bay';
@@ -89,7 +90,6 @@ import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage
 import './stage/stage.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
-const A2HS_KEY = 'career-os-a2hs-dismissed';
 
 function townLabelPositions(settings: number, content: number, width: number) {
   const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
@@ -108,24 +108,10 @@ function placeHarbour(button: HTMLButtonElement, shore: { x: number; y: number }
   button.style.setProperty('--shore-y', `${(shore.y - y).toFixed(1)}px`);
 }
 
-function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
-  if (stats || debug || typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  const ios = /(iPhone|iPad|iPod)/i.test(navigator.userAgent);
-  if (!ios) return false;
-  const navStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  const mediaStandalone = window.matchMedia?.('(display-mode: standalone)').matches ?? false;
-  if (navStandalone || mediaStandalone) return false;
-  try {
-    return localStorage.getItem(A2HS_KEY) !== '1';
-  } catch {
-    return true;
-  }
-}
-
-type Shown = 'poster' | 'live';
+type Shown = 'fallback' | 'live';
 type Fate = 'deck' | 'hold' | 'back';
 
-/** True when the browser offers WebGPU or WebGL 2; without either the poster stays. */
+/** True when the browser offers WebGPU or WebGL 2; without either the fallback stays. */
 function canDraw(): boolean {
   if (typeof navigator !== 'undefined' && 'gpu' in navigator) return true;
   try {
@@ -157,7 +143,7 @@ function arcPath(cx: number, cy: number, r: number, start: number, span: number)
 export default function Stage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoatScene | null>(null);
-  const [shown, setShown] = useState<Shown>('poster');
+  const [shown, setShown] = useState<Shown>('fallback');
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -186,7 +172,6 @@ export default function Stage() {
   const [dayOverride, setDayOverride] = useState<number | null>(null);
   const [swellOverride, setSwellOverride] = useState<number | null>(null);
   const [tuning, setTuning] = useState<WorldTuning>(() => DEFAULT_WORLD_TUNING);
-  const [a2hsOpen, setA2hsOpen] = useState(() => shouldShowA2hs(stats, debug));
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const wakeWantedRef = useRef(false);
 
@@ -295,6 +280,7 @@ export default function Stage() {
     [replyUnread, sea.due, line.floats.length, edge.total],
   );
   const [openWater, setOpenWater] = useState(false);
+  const [sightings, setSightings] = useState<Sighting[]>([]);
   const [showBearings, setShowBearings] = useState(false);
   const openWaterRef = useRef(openWater);
   openWaterRef.current = openWater;
@@ -309,7 +295,6 @@ export default function Stage() {
 
   const herePlace: Place =
     townZone === 'settings' ? 'port' : townZone === 'content' ? 'shore' : openWater ? 'sea' : 'surface';
-  const cues = useMemo(() => cuesFrom(herePlace, waiting), [herePlace, waiting]);
   const head = headFor(herePlace, {
     lineTotal: line.total,
     hold,
@@ -351,7 +336,6 @@ export default function Stage() {
   const contentBtnRef = useRef<HTMLButtonElement>(null);
   const buoyBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const buildingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [logbook, setLogbook] = useState<{ open: boolean; at: string | null; jobs?: boolean }>({
     open: false,
@@ -375,10 +359,10 @@ export default function Stage() {
     | null
   >(null);
 
-  // Deterministic initial screen projection before WebGL/WebGPU renders (keeps jsdom/poster layout exact).
+  // Deterministic initial screen projection before WebGL/WebGPU renders (keeps jsdom/fallback layout exact).
   const fallbackSpots = useMemo(() => {
     const sampleBoat =
-      shown === 'poster'
+      shown === 'fallback'
         ? townZone === 'settings'
           ? SETTINGS_ANCHOR
           : townZone === 'content'
@@ -422,17 +406,6 @@ export default function Stage() {
         p.y <= size.h + 12;
       return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
-    const rawBuildingList = TOWN_BUILDINGS.map((b) => {
-      const p = projectWorldPoint(b.x, b.y, b.z, cam, size.w, size.h);
-      const visible =
-        townZone === b.town &&
-        p.visible &&
-        p.x >= -12 &&
-        p.x <= size.w + 12 &&
-        p.y >= 40 &&
-        p.y <= size.h + 12;
-      return { id: `bld:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
-    });
     const cabinAnchor = {
       id: 'cabin',
       x: Math.max(40, Math.min(size.w - 40, cabinP.x)),
@@ -451,7 +424,7 @@ export default function Stage() {
       y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, contentP.y)),
     };
     const anchors = townZone !== null ? [cabinAnchor] : [cabinAnchor, settingsAnchor, contentAnchor];
-    const visiblePills = [...rawBuoyList, ...rawBottleList, ...rawBuildingList]
+    const visiblePills = [...rawBuoyList, ...rawBottleList]
       .filter((p) => p.visible)
       .map(({ id, x, y }) => ({ id, x, y }));
     const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, anchors);
@@ -468,12 +441,6 @@ export default function Stage() {
       ),
       bottles: Object.fromEntries(
         rawBottleList.map((b) => {
-          const placed = resolvedMap.get(b.id);
-          return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
-        }),
-      ),
-      buildings: Object.fromEntries(
-        rawBuildingList.map((b) => {
           const placed = resolvedMap.get(b.id);
           return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
         }),
@@ -541,22 +508,9 @@ export default function Stage() {
           btn.hidden = true;
         }
       }
-      for (const bld of TOWN_BUILDINGS) {
-        const p = spots.buildings[bld.id];
-        const btn = buildingBtnRefs.current[bld.id];
-        if (inTown === bld.town && p?.visible) {
-          rawPills.push({ id: `bld:${bld.id}`, x: p.x, y: p.y });
-        } else if (btn) {
-          btn.hidden = true;
-        }
-      }
       const placed = deconflictPills(rawPills, w, h, 144, 54, anchors);
       for (const p of placed) {
-        const btn = p.id.startsWith('bottle:')
-          ? bottleBtnRefs.current[p.id.slice(7)]
-          : p.id.startsWith('bld:')
-            ? buildingBtnRefs.current[p.id.slice(4)]
-            : buoyBtnRefs.current[p.id.slice(5)];
+        const btn = bottleBtnRefs.current[p.id.slice(7)];
         if (btn) {
           btn.hidden = false;
           btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
@@ -716,6 +670,7 @@ export default function Stage() {
           harbourLit: snap.harbourLit,
           buoys: snap.buoys,
           bottles: snap.bottles,
+          onSighting: (kind) => setSightings((old) => (old.includes(kind) ? old : [...old, kind])),
           onShown: () => setShown('live'),
           onFps: setFps,
           onTelemetry: setTelemetry,
@@ -781,7 +736,7 @@ export default function Stage() {
             }
           },
           onLost: () => {
-            setShown('poster');
+            setShown('fallback');
             setLosses((n) => n + 1);
             live?.dispose();
             live = null;
@@ -944,7 +899,7 @@ export default function Stage() {
     setCaught(null);
   }, []);
 
-  // Split-screen touch surface: bottom 1/3 floating joystick, upper 2/3 bounded 3D camera orbit.
+  // Split-screen touch surface: bottom 1/3 floating joystick, upper 2/3 full 3D camera orbit.
   const onTouchDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const yRel = e.clientY - rect.top;
@@ -1004,6 +959,7 @@ export default function Stage() {
         setTownZone(town);
       });
       if (sceneRef.current) {
+        sceneRef.current.faceDirection(false);
         sceneRef.current.setAutoTarget({ x: anchor.x, z: anchor.z });
         sceneRef.current.triggerPulse(true);
       } else {
@@ -1102,7 +1058,7 @@ export default function Stage() {
       data-lookdev-clean={lookdev?.hideHud ? 'true' : undefined}
       style={mainStyle}
     >
-      {/* Hidden place list for keyboard and VoiceOver: first on screen, synced with living cues. */}
+      {/* Hidden place list for keyboard and VoiceOver: first on screen. */}
       <nav aria-label="Places" className="vh">
         <ul>
           <li>
@@ -1111,7 +1067,7 @@ export default function Stage() {
               aria-current={townZone === 'settings' ? 'location' : undefined}
               onClick={() => goTown('settings')}
             >
-              Settings Town{townZone === 'settings' ? ', you are here' : ''}
+              Bellwatch{townZone === 'settings' ? ', you are here' : ''}
             </button>
           </li>
           <li>
@@ -1120,7 +1076,7 @@ export default function Stage() {
               aria-current={townZone === 'content' ? 'location' : undefined}
               onClick={() => goTown('content')}
             >
-              Content Town{townZone === 'content' ? ', you are here' : ''}
+              Millhaven{townZone === 'content' ? ', you are here' : ''}
               {waiting.shore ? `, ${waiting.shore}` : ''}
             </button>
           </li>
@@ -1148,9 +1104,7 @@ export default function Stage() {
       </nav>
 
       <div className="wl-xfade">
-        <div className="wl-stage" ref={stageRef} aria-hidden="true">
-          <img className="wl-poster" src={posterUrl} alt="" decoding="async" />
-        </div>
+        <div className="wl-stage" ref={stageRef} aria-hidden="true" />
 
         {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit). */}
         <div
@@ -1172,17 +1126,34 @@ export default function Stage() {
         </div>
 
         <div className="wl-hud" data-bearings={showBearings}>
-          {!ring && (
-            <button type="button" className="wl-jobs" onClick={openJobs}>
-              Jobs
+          <div className="wl-tools">
+            {!ring && (
+              <button type="button" className="wl-jobs" aria-label="Jobs" title="Jobs" onClick={openJobs}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M6 9h2m-2 4h2m8-4h2m-2 4h2" />
+                </svg>
+              </button>
+            )}
+            <button
+              type="button"
+              className="w-corner"
+              onClick={() => setChart(true)}
+              aria-label="Open your chart"
+              title="Chart and sightings"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <path d="M17 6.5 14 14l-7 3.5L10 10Z" fill="currentColor" />
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2" />
+              </svg>
             </button>
-          )}
-          <header className={showBearings ? 'w-head' : 'vh'} aria-live="polite">
+          </div>
+          <header className="vh" aria-live="polite">
             <p className="w-place">
               {townZone === 'settings'
-                ? 'Settings Town'
+                ? 'Bellwatch'
                 : townZone === 'content'
-                  ? 'Content Town'
+                  ? 'Millhaven'
                   : openWater
                     ? 'Open water'
                     : 'Boat'}
@@ -1190,49 +1161,6 @@ export default function Stage() {
             <h1 className="w-title">{head.title}</h1>
             <p className="w-sub">{head.sub}</p>
           </header>
-
-          <button
-            type="button"
-            className="w-corner"
-            onClick={() => setChart(true)}
-            aria-label="Open your chart"
-          >
-            <svg viewBox="0 0 60 60" aria-hidden="true">
-              <rect width={60} height={60} rx={3} className="f-chart" />
-              <g className="s-pencil" strokeWidth={1} strokeDasharray="2 2.5">
-                <line x1={6} y1={19} x2={54} y2={19} />
-                <line x1={30} y1={8} x2={30} y2={54} />
-              </g>
-              {[8, 19, 30, 41, 52].map((x) => (
-                <circle key={x} cx={x} cy={19} r={1.4} className="f-pencil" />
-              ))}
-              <g transform="translate(30 19)">
-                <circle r={4.6} className="s-accent" strokeWidth={1.4} fill="none" />
-                <circle r={1.6} className="f-accent" />
-              </g>
-              <path d="M48 60 L60 48 L60 60 Z" className="f-chart-corner" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            className="wl-pulse-btn"
-            aria-label="Pulse the bay"
-            aria-pressed={showBearings}
-            aria-description="Show or hide place names and activity"
-            onClick={() => {
-              setShowBearings((shown) => !shown);
-              sceneRef.current?.triggerPulse(false);
-            }}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx={12} cy={12} r={2.2} />
-              <circle cx={12} cy={12} r={5.8} opacity={0.75} />
-              <circle cx={12} cy={12} r={9.4} opacity={0.45} />
-            </svg>
-          </button>
-
-          <Cues cues={cues} />
 
           {/* Projected diegetic Cove Town landmarks (shown outside towns to sail dockside). */}
           {townZone === null && (
@@ -1246,7 +1174,7 @@ export default function Stage() {
                 }}
                 onClick={() => goTown('settings')}
               >
-                <span>Settings Town</span>
+                <span>Bellwatch</span>
               </button>
               <button
                 ref={contentBtnRef}
@@ -1257,44 +1185,29 @@ export default function Stage() {
                 }}
                 onClick={() => goTown('content')}
               >
-                <span>Content Town</span>
+                <span>Millhaven</span>
               </button>
             </>
           )}
 
-          {/* Projected interactive 3D Town buildings (Settings Town & Content Town). */}
-          {townZone !== null &&
-            TOWN_BUILDINGS.filter((bld) => bld.town === townZone).map((bld) => {
-              const fb = fallbackSpots.buildings[bld.id] ?? {
-                x: size.w / 2,
-                y: size.h * 0.45,
-                visible: true,
-              };
-              const isLit = bld.id !== 'signal' && litBuildings[bld.id] !== null;
-              return (
+          {townZone && (
+            <nav className="wl-landing" aria-label={townZone === 'settings' ? 'Bellwatch' : 'Millhaven'}>
+              {TOWN_BUILDINGS.filter((bld) => bld.town === townZone).map((bld) => (
                 <button
-                  key={bld.id}
-                  ref={(el) => {
-                    buildingBtnRefs.current[bld.id] = el;
-                  }}
                   type="button"
+                  key={bld.id}
                   className="wl-bld-tag"
                   data-building={bld.id}
-                  data-lit={isLit ? 'true' : undefined}
-                  hidden={!fb.visible}
-                  style={{
-                    transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
-                  }}
+                  data-lit={bld.id !== 'signal' && litBuildings[bld.id] !== null ? 'true' : undefined}
                   onClick={() => onBuildingClick(bld.id)}
                 >
                   <span className="wl-bottle-dot" aria-hidden="true" />
-                  <span className="w-tag-body">
-                    <span className="w-tag-co">{bld.name}</span>
-                    <span className="w-tag-role">{buildingSub[bld.id]}</span>
-                  </span>
+                  {bld.name}
+                  <span className="vh"> {buildingSub[bld.id]}</span>
                 </button>
-              );
-            })}
+              ))}
+            </nav>
+          )}
 
           {/* Projected diegetic Boat Cabin target -> Logbook */}
           <button
@@ -1419,27 +1332,6 @@ export default function Stage() {
         </p>
       )}
 
-      {a2hsOpen && (
-        <aside className="wl-a2hs" aria-label="Install app">
-          <p>Tap Share then Add to Home Screen for full-screen sailing.</p>
-          <button
-            type="button"
-            className="wl-a2hs-close"
-            aria-label="Dismiss install hint"
-            onClick={() => {
-              setA2hsOpen(false);
-              try {
-                localStorage.setItem(A2HS_KEY, '1');
-              } catch {
-                // Storage disabled.
-              }
-            }}
-          >
-            Dismiss
-          </button>
-        </aside>
-      )}
-
       {debug && (
         <Suspense fallback={null}>
           <TechInspector
@@ -1459,6 +1351,19 @@ export default function Stage() {
 
       <Chart
         open={chart}
+        bearings={showBearings}
+        sightings={sightings}
+        onPulse={() => {
+          setChart(false);
+          setShowBearings((shown) => !shown);
+          sceneRef.current?.triggerPulse(true);
+        }}
+        onExplore={(destination) => {
+          setChart(false);
+          const target = { shoal: SHOAL, trench: TRENCH, passage: PASSAGE }[destination];
+          sceneRef.current?.faceDirection(destination !== 'shoal');
+          goSurfaceSpot(target, false);
+        }}
         autoCast={autoCast}
         onAutoCast={still ? undefined : setAutoCast}
         onClose={() => setChart(false)}

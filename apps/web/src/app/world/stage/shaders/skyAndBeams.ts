@@ -125,7 +125,7 @@ export function createSkyAndBeam(
   const cloudPlane = skyDir.xz
     .div(max(skyDir.y, float(0.16)))
     .mul(1.18)
-    .add(vec2(uCloudPhase, uCloudPhase.mul(0.37)));
+    .sub(vec2(uCloudPhase, uCloudPhase.mul(0.37)).mul(skyH.mul(0.55).add(0.75)));
   const cloudDensity = fbmClouds(cloudPlane);
   const horizonFade = smoothstep(float(0.03), float(0.24), skyDir.y);
   const zenithFade = smoothstep(float(0.95), float(0.32), skyDir.y);

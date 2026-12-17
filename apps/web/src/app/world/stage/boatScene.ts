@@ -29,9 +29,11 @@ import {
   DoubleSide,
   Group,
   HemisphereLight,
+  InstancedMesh,
   LatheGeometry,
   Line,
   LineBasicNodeMaterial,
+  Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   MeshStandardNodeMaterial,
@@ -63,8 +65,8 @@ import {
   leviathanPose,
   OPEN_WATER_ANCHOR,
   SETTINGS_TOWN,
-  TOWN_BUILDINGS,
-  type TownBuildingAnchor,
+  SHOAL,
+  type Sighting,
   type WorldTuning,
   waveHeight,
 } from './bay';
@@ -111,7 +113,6 @@ export type HudScreenSpots = {
   openWater: { x: number; y: number; visible: boolean };
   buoys: Record<string, { x: number; y: number; visible: boolean }>;
   bottles: Record<string, { x: number; y: number; visible: boolean }>;
-  buildings: Record<TownBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
 };
 
 export type SceneOptions = {
@@ -134,6 +135,7 @@ export type SceneOptions = {
   onFps?: (fps: number) => void;
   onTelemetry?: (telemetry: SceneTelemetry) => void;
   onHudUpdate?: (spots: HudScreenSpots) => void;
+  onSighting?: (kind: Sighting) => void;
   onBoatUpdate?: (boat: BoatState) => void;
 };
 
@@ -151,6 +153,7 @@ export type BoatScene = {
   setBottles: (bottles: readonly BayBottle[]) => void;
   setJoystick: (joy: JoystickInput) => void;
   setAutoTarget: (target: { x: number; z: number } | null) => void;
+  faceDirection: (south: boolean) => void;
   setOrbit: (yawDelta: number, pitchDelta: number) => void;
   setCastLine: (buoyId: string | null) => void;
   triggerPulse: (force?: boolean) => void;
@@ -316,6 +319,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const brushTex = createBrushstrokeTexture();
   const arch = createArchipelago(
     scene,
+    uBoatPos,
     uLampColor,
     uDay,
     uSunDir,
@@ -414,6 +418,22 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const buoyGeo = trackGeo(buildBuoyGeometry());
   const fishGeo = trackGeo(new OctahedronGeometry(0.09, 0));
   fishGeo.scale(1.65, 0.55, 0.45);
+  // A free-swimming school is independent of the job-backed buoy pool.
+  const silver = trackMat(new MeshBasicNodeMaterial({ color: 0xa0f6e2 }));
+  const school = new InstancedMesh(fishGeo, silver, 16);
+  school.position.set(SHOAL.x, 0, SHOAL.z);
+  school.frustumCulled = false;
+  scene.add(school);
+  const gilded = new Mesh(fishGeo, trackMat(new MeshBasicNodeMaterial({ color: 0xffb239 })));
+  gilded.scale.set(2.6, 3, 2);
+  scene.add(gilded);
+  const fishMatrix = new Matrix4();
+  const seen = new Set<Sighting>();
+  function sight(kind: Sighting) {
+    if (seen.has(kind) || lookdev) return;
+    seen.add(kind);
+    opts.onSighting?.(kind);
+  }
   const corkMat = trackMat(new MeshStandardNodeMaterial({ color: 0xd8c8a2, roughness: 0.75 }));
   const fishMat = trackMat(new MeshStandardNodeMaterial({ color: 0x6baeb0, roughness: 0.6 }));
   const buoyHotMat = trackMat(new MeshBasicNodeMaterial({ color: 0xf3a73c }));
@@ -561,11 +581,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
   // --- 6. Single-Pass MRT RenderPipeline + Half-Res Selective Bloom ---
   const renderPipe = createBayRenderPipeline(renderer, scene, camera, backend);
-
-  // Emit subtle arrival pulse if motion is allowed
-  if (!frozen) {
-    pulseBaySonar(bayWorld, true);
-  }
 
   // --- Dynamic Simulation State ---
   let width = 1;
@@ -769,6 +784,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Lighthouse sweep rotation & independent Two-Town building window glows (#450 W5, #537)
     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
     arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
+    arch.wheel.rotation.z = -s * 0.19;
     arch.setBuildingGlow({
       lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,
       signal: harbourLitState.signal ? 1.35 : 0.55,
@@ -780,16 +796,50 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
 
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
+    const proximity = Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
+    const breach = Math.max(0, Math.min(1, (12 - proximity) / 5));
+    if (proximity < 7) sight('leviathan');
+    if (boat.z >= 37 && Math.abs(boat.x) < 16) sight('breakers');
+    // A single gilded fish joins the school only during twilight.
+    gilded.visible = twilightMix > 0.72;
+    const arc = s * 1.15;
+    gilded.position.set(
+      SHOAL.x + Math.cos(arc) * 2.6,
+      0.12 + 0.65 * Math.max(0, Math.sin(arc * 3)),
+      SHOAL.z - 1.5 + Math.sin(arc) * 1.25,
+    );
+    gilded.rotation.y = Math.atan2(-1.25 * Math.cos(arc), -2.6 * Math.sin(arc));
+    if (Math.hypot(boat.x - SHOAL.x, boat.z - SHOAL.z) < 4) {
+      sight('silver');
+      if (gilded.visible) sight('gold');
+    }
+    for (let i = 0; i < school.count; i++) {
+      const phase = s * 0.95 + i * 0.41;
+      const radius = 1.5 + (i % 4) * 0.32;
+      const leap = Math.max(0, Math.sin(phase * 3 + i * 1.4));
+      fishMatrix.makeRotationY(-phase - Math.PI / 2);
+      fishMatrix.setPosition(Math.cos(phase) * radius, leap * 0.58 - 0.13, Math.sin(phase) * radius);
+      school.setMatrixAt(i, fishMatrix);
+    }
+    school.instanceMatrix.needsUpdate = true;
     const lDist = sonar.active ? Math.hypot(lSegs[0].x - sonar.originX, lSegs[0].z - sonar.originZ) : 99;
     const lPulse = sonar.active ? Math.max(0, 1 - Math.abs(lDist - sonar.radius) / 2.2) * sonar.intensity : 0;
-    uLeviathanGlow.value.setRGB(lPulse * 0.14, lPulse * 0.56, lPulse * 0.52);
+    uLeviathanGlow.value.setRGB(
+      lPulse * 0.14,
+      lPulse * 0.56 + breach * 0.024,
+      lPulse * 0.52 + breach * 0.034,
+    );
 
     for (let i = 0; i < lSegs.length; i++) {
       const seg = lSegs[i];
       const mesh = leviathanSegs[i];
-      mesh.position.set(seg.x, seg.y, seg.z);
+      mesh.position.set(
+        seg.x,
+        seg.y * (1 - breach) + breach * (0.08 + Math.sin(s * 1.3 - i * 0.65) * 0.23),
+        seg.z,
+      );
       mesh.rotation.y = seg.yaw;
-      mesh.scale.set(seg.radius * 1.55, seg.radius * 0.72, seg.radius);
+      mesh.scale.set(seg.radius * 3.25, seg.radius * 1.2, seg.radius * 1.55);
       mesh.visible = true;
     }
 
@@ -858,6 +908,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    arch.updatePlumes(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -902,15 +953,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.05 && Math.abs(projVec.y) <= 1.05;
         bottlesOut[slot.data.id] = { x: bx, y: byPx, visible: onScreen };
       }
-      const buildingsOut = {} as Record<TownBuildingAnchor['id'], { x: number; y: number; visible: boolean }>;
-      for (const bld of TOWN_BUILDINGS) {
-        projVec.set(bld.x, bld.y, bld.z).project(camera);
-        const bx = (projVec.x * 0.5 + 0.5) * width;
-        const byPx = (0.5 - projVec.y * 0.5) * height;
-        const onScreen =
-          projVec.z >= -1 && projVec.z <= 1 && Math.abs(projVec.x) <= 1.08 && Math.abs(projVec.y) <= 1.08;
-        buildingsOut[bld.id] = { x: bx, y: byPx, visible: onScreen };
-      }
       opts.onHudUpdate({
         cabin: projectSpot(boat.x, boatY + 0.5, boat.z),
         settingsTown: projectSpot(SETTINGS_TOWN.x + 1.8, 1.5, SETTINGS_TOWN.z + 1.5),
@@ -918,7 +960,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         openWater: projectSpot(OPEN_WATER_ANCHOR.x, 0.25, OPEN_WATER_ANCHOR.z),
         buoys: buoysOut,
         bottles: bottlesOut,
-        buildings: buildingsOut,
       });
     }
 
@@ -1089,8 +1130,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         draw(0, 0);
       }
     },
+    faceDirection: (south) => {
+      orbitYaw = south ? Math.PI : 0;
+      orbitPitch = 0.18;
+      const cur = bayWorld.boatEntity.get(InputTrait);
+      if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
+      if (opts.still) draw(0, 0);
+    },
     setOrbit: (yd, pd) => {
-      orbitYaw = Math.max(-0.85, Math.min(0.65, orbitYaw + yd));
+      orbitYaw = (orbitYaw + yd) % (2 * Math.PI);
       orbitPitch = Math.max(0.16, Math.min(0.75, orbitPitch + pd));
       const cur = bayWorld.boatEntity.get(InputTrait);
       if (cur) bayWorld.boatEntity.set(InputTrait, { ...cur, camYaw: orbitYaw });
@@ -1112,6 +1160,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     dispose: () => {
       unsubVis();
       telemetryBridge.reset();
+      school.dispose();
       renderPipe.dispose();
       oceanRig.dispose();
       wakeSonar.dispose();

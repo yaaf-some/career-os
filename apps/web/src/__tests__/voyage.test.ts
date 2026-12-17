@@ -14,13 +14,13 @@ import {
   stepBoat,
   TOWN_BUILDINGS,
 } from '../app/world/stage/bay';
-import { COVE_WALL_RADIUS, waterDepth } from '../app/world/stage/engine/sdf';
+import { BAY_ISLANDS, waterDepth } from '../app/world/stage/engine/sdf';
 
 describe('Bay at Dusk', () => {
   it.each([SETTINGS_ANCHOR, CONTENT_ANCHOR])('sails out and back from $x without a false shelf', (dock) => {
     let boat: BoatState = { ...createBoatState(), ...dock };
     let previous = 0;
-    const far = { x: dock.x, z: 50 };
+    const far = { x: dock.x, z: 42 };
     for (const target of [far, dock]) {
       let steps = 0;
       while (Math.hypot(boat.x - target.x, boat.z - target.z) > 0.2 && steps < 1500) {
@@ -56,9 +56,31 @@ describe('Bay at Dusk', () => {
     expect(projectWorldPoint(BOAT_START.x, 0.3, BOAT_START.z, pose, w, h).y).toBeGreaterThan(h * 0.55);
   });
 
-  it('keeps the orbit inside the rock around the full perimeter', () => {
+  it.each([-15, 0, 15])('turns sustained full throttle back at the visible southern breaker at x=%i', (x) => {
+    let boat = { ...createBoatState(), x, z: 42 };
+    let peak = boat.z;
+    expect(islandSdf(x, 55)).toBeGreaterThan(HULL_RADIUS);
+    for (let i = 0; i < 480; i++) {
+      boat = stepBoat(boat, { active: true, dx: 0, dy: 1 }, null, 0, 1 / 60, i / 60, 0);
+      peak = Math.max(peak, boat.z);
+      if (peak > 50 && boat.z < 44) break;
+    }
+    expect(peak).toBeGreaterThan(50);
+    expect(peak).toBeLessThan(53);
+    expect(boat.z).toBeLessThan(44);
+  });
+
+  it('preserves the requested pitch when an island is between the camera and hull', () => {
+    for (const island of BAY_ISLANDS) {
+      const z = island.z - island.radius - HULL_RADIUS;
+      const pose = computeCameraPose(island.x, z, 0, 0.22, 0.46);
+      expect(pose.pitch).toBeCloseTo(0.22);
+    }
+  });
+
+  it('keeps the boat in frame through full turns at the perimeter', () => {
     for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
-      for (const yaw of [-0.85, 0, 0.65]) {
+      for (const yaw of [-Math.PI, -Math.PI / 2, 0, Math.PI / 2, Math.PI, 2 * Math.PI]) {
         const pose = computeCameraPose(
           BAY_RADIUS * Math.cos(angle),
           BAY_RADIUS * Math.sin(angle),
@@ -66,7 +88,9 @@ describe('Bay at Dusk', () => {
           0.16,
           0.46,
         );
-        expect(Math.hypot(pose.eyeX, pose.eyeZ)).toBeLessThan(COVE_WALL_RADIUS);
+        expect(pose.yaw).toBe(yaw);
+        expect(pose.pitch).toBeCloseTo(0.16);
+        expect(projectWorldPoint(pose.targetX, 0.3, pose.targetZ, pose, 393, 852).visible).toBe(true);
       }
     }
   });

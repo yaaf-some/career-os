@@ -20,7 +20,6 @@ import { scanAllowed } from '../controls';
 export const LINE = 65;
 
 export type Place = 'port' | 'shore' | 'surface' | 'sea' | 'horizon';
-export const ROW_NAMES: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon'];
 
 /** What the world already knows is waiting, counted from the data it loaded. */
 export interface WaitingData {
@@ -44,55 +43,6 @@ export function waitingPlaces(d: WaitingData): Partial<Record<Place, string>> {
   if (d.due > 0) waiting.sea = many(d.due, 'follow-up is due', 'follow-ups are due');
   if (d.edge > 0) waiting.horizon = many(d.edge, 'bottle has gone quiet', 'bottles have gone quiet');
   return waiting;
-}
-
-/** The next place on the way from one place to another along the surface row. */
-export function stepToward(from: Place, to: Place): Place {
-  if (from === to) return from;
-  const i = ROW_NAMES.indexOf(from);
-  const j = ROW_NAMES.indexOf(to);
-  return ROW_NAMES[i + Math.sign(j - i)];
-}
-
-/** How many places away one place is, going the way the boat goes. */
-export function routeLength(from: Place, to: Place): number {
-  return Math.abs(ROW_NAMES.indexOf(to) - ROW_NAMES.indexOf(from));
-}
-
-export type CueDir = 'left' | 'right';
-export type CueKind = 'gull' | 'flotsam';
-/** A living cue: a creature or thing in the water that points the way to where something waits. */
-export interface Cue {
-  kind: CueKind;
-  to: Place;
-  dir: CueDir;
-}
-
-/** What points the way to each place: a gull to the Shore, the Surface and Out at sea, flotsam on the current to the Horizon. */
-const CUE_KIND: Partial<Record<Place, CueKind>> = {
-  shore: 'gull',
-  surface: 'gull',
-  sea: 'gull',
-  horizon: 'flotsam',
-};
-
-/**
- * The cues to show in a place: one for each way you could go to reach something that waits, the
- * nearest first. Two things waiting the same way are one cue, so no direction shows twice.
- */
-export function cuesFrom(here: Place, waiting: Partial<Record<Place, string>>): Cue[] {
-  const targets = (Object.keys(waiting) as Place[])
-    .filter((p) => p !== here && CUE_KIND[p])
-    .sort((a, b) => routeLength(here, a) - routeLength(here, b));
-  const cues: Cue[] = [];
-  const hereIdx = ROW_NAMES.indexOf(here);
-  for (const to of targets) {
-    const nextIdx = ROW_NAMES.indexOf(stepToward(here, to));
-    const dir: CueDir = nextIdx > hereIdx ? 'right' : 'left';
-    const kind = CUE_KIND[to];
-    if (kind && !cues.some((c) => c.dir === dir)) cues.push({ kind, to, dir });
-  }
-  return cues;
 }
 
 export type Time = 'dawn' | 'day' | 'dusk' | 'night';

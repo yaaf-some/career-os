@@ -2,15 +2,15 @@ import type { Page } from '@playwright/test';
 import { axeViolations, expect, overflowX, smallTargets, test } from './fixtures';
 
 /**
- * Since W2/W3 the world starts at the Boat, drawn live with three.js behind a poster (ADR-044,
+ * Since W2/W3 the world starts at the Boat, drawn live with three.js (ADR-044,
  * #448), with fishing floats, the wet note catch, the unified logbook job page (no separate sheet),
- * the chart with four warm lamp colours, living cues, and a pure-opacity Reduce Motion crossfade.
+ * the chart with four warm lamp colours, and a pure-opacity Reduce Motion crossfade.
  */
 
 /** Whether this browser can give the scene a GPU context at all (headless runs may not). */
 const canDraw = (page: Page) => page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
 
-/** Waits until the scene has started (`live`) or, where the browser has no GPU, keeps the poster. */
+/** Waits until the scene has started (`live`) or, where the browser has no GPU, keeps the fallback. */
 async function settle(page: Page) {
   const stage = page.locator('main.wl');
   await expect(stage).toBeVisible({ timeout: 20_000 });
@@ -19,8 +19,8 @@ async function settle(page: Page) {
     await expect(stage).not.toHaveAttribute('data-backend', 'none');
     return true;
   }
-  await expect(page.locator('.wl-poster')).toBeVisible();
-  test.info().annotations.push({ type: 'gpu', description: 'no WebGL 2 here; checked the poster only' });
+  await expect(page.locator('.wl-stage')).toBeVisible();
+  test.info().annotations.push({ type: 'gpu', description: 'no WebGL 2 here; checked the fallback only' });
   return false;
 }
 
@@ -41,7 +41,7 @@ async function fps(page: Page) {
 }
 
 test.describe('The Boat', () => {
-  test('opens on the Boat with floats, living cues, hidden place list and passes axe', async ({ page }) => {
+  test('opens on the Boat with floats, hidden place list and passes axe', async ({ page }) => {
     await page.goto('/');
     await settle(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -52,7 +52,7 @@ test.describe('The Boat', () => {
       'location',
     );
     await expect(places.getByRole('button', { name: /Open water, .*follow-up/ })).toBeVisible();
-    await expect(page.locator('.w-cue[data-dir="right"]')).toHaveAttribute('data-kind', 'gull');
+    await expect(page.locator('.w-cue, .wl-poster')).toHaveCount(0);
 
     const size = page.viewportSize();
     const box = await page.locator('.wl-stage').boundingBox();
@@ -65,7 +65,28 @@ test.describe('The Boat', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
-  test('Pulse reveals town names and activity without gating fishing or Jobs', async ({ page }) => {
+  test('records sightings on a quiet voyage and leaves Jobs one tap away', async ({ page }) => {
+    await page.goto('/');
+    if (!(await settle(page))) return;
+    const chart = page.getByRole('button', { name: 'Open your chart' });
+    await chart.click();
+    await page.getByRole('button', { name: 'Dusk', exact: true }).click();
+    await page.getByRole('button', { name: 'Sail to the shoal' }).click();
+    await chart.click();
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Silver shoal');
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Gilded fish');
+    await page.getByRole('button', { name: 'Watch the trench' }).click();
+    await chart.click();
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Leviathan');
+    await page.getByRole('button', { name: 'Sail south' }).click();
+    await chart.click();
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · South breakers');
+    await page.getByRole('button', { name: 'Close the chart' }).click();
+    await page.getByRole('button', { name: 'Jobs', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Jobs' })).toBeVisible();
+  });
+
+  test('Pulse reveals town names without gating fishing or Jobs', async ({ page }) => {
     await page.goto('/');
     await settle(page);
     const pulse = page.getByRole('button', { name: 'Pulse the bay' });
@@ -74,25 +95,24 @@ test.describe('The Boat', () => {
     await expect(page.locator('.wl-jobs')).toBeVisible();
     await expect(page.locator('.wl-fish-spot .wl-fin').first()).toBeVisible();
     await expect(page.locator('.wl-fish-spot svg').first()).toHaveCSS('animation-name', 'none');
+    await page.getByRole('button', { name: 'Open your chart' }).click();
     await pulse.click();
-    await expect(pulse).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.wl-hud')).toHaveAttribute('data-bearings', 'true');
     await expect(label).toHaveCSS('opacity', '1');
-    await expect(page.locator('.w-head .w-title')).toBeVisible();
+    await expect(page.locator('.w-head, .wl-a2hs, .wl-pulse-btn')).toHaveCount(0);
     expect(await axeViolations(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Open your chart' }).click();
     await pulse.click();
     await expect(label).toHaveCSS('opacity', '0');
   });
 
-  test('the poster covers the screen with the scene’s part of the frame and the art stays hidden from assistive tech', async ({
+  test('the stage covers the screen with no legacy art and stays hidden from assistive tech', async ({
     page,
   }) => {
     await page.goto('/');
-    const poster = page.locator('.wl-poster');
-    await expect(poster).toBeAttached({ timeout: 20_000 });
-    await expect(poster).toHaveAttribute('alt', '');
     await expect(page.locator('.wl-stage')).toHaveAttribute('aria-hidden', 'true');
     const fit = await page.evaluate(() => {
-      const r = document.querySelector('.wl-poster')?.getBoundingClientRect();
+      const r = document.querySelector('.wl-stage')?.getBoundingClientRect();
       return r
         ? { l: r.left, t: r.top, r: r.right - window.innerWidth, b: r.bottom - window.innerHeight }
         : null;
@@ -308,12 +328,23 @@ test.describe('The Boat', () => {
     await page.getByRole('button', { name: 'Debug' }).click();
     await expect(inspector).toBeVisible();
     await inspector.getByRole('button', { name: 'Pulse Bay' }).click();
+    await inspector.getByRole('button', { name: 'Hide diagnostics' }).click();
+    await page.getByRole('button', { name: 'Open your chart' }).click();
     await page.getByRole('button', { name: 'Pulse the bay' }).click();
   });
 });
 
 test.describe('The Boat with motion allowed', () => {
   test.use({ reducedMotion: 'no-preference' });
+
+  // Linux CI renders both live scenes concurrently in software. Keep the
+  // desktop aspect ratio at half resolution for motion and input checks.
+  // The layout suite above still exercises the full desktop viewport.
+  test.beforeEach(async ({ page, browserName }) => {
+    if (browserName === 'chromium') {
+      await page.setViewportSize({ width: 640, height: 400 });
+    }
+  });
 
   test('the scene moves and keeps running without errors or a reload', async ({ page, browserName }) => {
     test.setTimeout(45_000);
@@ -409,7 +440,7 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   await expect(logbook.getByText(/Let go\. Quiet, not erased\./)).toBeVisible();
 });
 
-test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, and Harbour office with accessible sheets', async ({
+test('Bellwatch & Millhaven expose Lighthouse, Signal shed, Boathouse, and Harbour office with accessible sheets', async ({
   page,
 }) => {
   await page.goto('/');
@@ -417,9 +448,9 @@ test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, an
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chartDialog = page.getByRole('dialog', { name: 'Your chart' });
-  await chartDialog.getByRole('button', { name: /^Settings Town$/ }).click();
+  await chartDialog.getByRole('button', { name: /^Bellwatch$/ }).click();
 
-  await expect(page.locator('.w-place')).toHaveText('Settings Town');
+  await expect(page.locator('.w-place')).toHaveText('Bellwatch');
   const lighthouse = page.locator('.wl-bld-tag[data-building="lighthouse"]');
   const signal = page.locator('.wl-bld-tag[data-building="signal"]');
   await expect(lighthouse).toBeVisible();
@@ -437,7 +468,7 @@ test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, an
   await expect(lhSheet.getByRole('heading', { name: 'Weekly postings' })).toBeVisible();
   await expect(lhSheet.getByRole('heading', { name: 'Usage today' })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await lhSheet.getByRole('button', { name: 'Back to Settings Town' }).click();
+  await lhSheet.getByRole('button', { name: 'Back to Bellwatch' }).click();
   await expect(lhSheet).toBeHidden();
 
   await signal.click({ force: true });
@@ -446,14 +477,14 @@ test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, an
   await expect(sigSheet.getByRole('group', { name: 'Lamp colour' })).toBeVisible();
   await expect(sigSheet.getByRole('group', { name: 'Light' })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await sigSheet.getByRole('button', { name: 'Back to Settings Town' }).click();
+  await sigSheet.getByRole('button', { name: 'Back to Bellwatch' }).click();
   await expect(sigSheet).toBeHidden();
 
   await page.getByRole('button', { name: 'Open your chart' }).click();
   const chart2 = page.getByRole('dialog', { name: 'Your chart' });
-  await chart2.getByRole('button', { name: /^Content Town$/ }).click();
+  await chart2.getByRole('button', { name: /^Millhaven$/ }).click();
 
-  await expect(page.locator('.w-place')).toHaveText('Content Town');
+  await expect(page.locator('.w-place')).toHaveText('Millhaven');
   const boathouse = page.locator('.wl-bld-tag[data-building="boathouse"]');
   const office = page.locator('.wl-bld-tag[data-building="office"]');
   await expect(boathouse).toBeVisible();
@@ -470,7 +501,7 @@ test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, an
   await expect(bhSheet.getByRole('button', { name: /CV template/ })).toBeVisible();
   await expect(bhSheet.getByRole('button', { name: /Cover note template/ })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await bhSheet.getByRole('button', { name: 'Back to Content Town' }).click();
+  await bhSheet.getByRole('button', { name: 'Back to Millhaven' }).click();
   await expect(bhSheet).toBeHidden();
 
   await office.click({ force: true });
@@ -480,7 +511,7 @@ test('Settings Town & Content Town expose Lighthouse, Signal shed, Boathouse, an
   await expect(offSheet.getByRole('button', { name: 'Open your logbook' })).toBeVisible();
   await expect(offSheet.getByRole('heading', { name: 'Milestones' })).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
-  await offSheet.getByRole('button', { name: 'Back to Content Town' }).click();
+  await offSheet.getByRole('button', { name: 'Back to Millhaven' }).click();
   await expect(offSheet).toBeHidden();
 });
 

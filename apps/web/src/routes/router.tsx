@@ -5,7 +5,7 @@ import { Shell } from '@/app/Shell';
 /**
  * The world is its own chunk, with its own stylesheet, so the shell loads fast and the first-load
  * budget holds. The deep colour shows while it loads. Since W2 the world is the Boat drawn live
- * with three.js (`Stage.tsx`), which loads three.js as a further chunk behind a poster.
+ * with three.js (`Stage.tsx`), which loads three.js as a further chunk asynchronously.
  */
 const World = lazy(() => import('@/app/world/Stage'));
 

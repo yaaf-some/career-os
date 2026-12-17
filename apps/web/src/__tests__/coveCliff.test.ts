@@ -14,6 +14,11 @@ describe('enclosing cove cliffs', () => {
         if (positions.getY(i) !== 0) continue;
         const x = positions.getX(i);
         const z = positions.getZ(i);
+        // The western ridge overlaps the rim to make Bellwatch part of the coast.
+        if (x < -22 && z < -29) {
+          expect(islandSdf(x, z)).toBeLessThan(0.0001);
+          continue;
+        }
         expect(islandSdf(x, z)).toBeCloseTo(0, 4);
         expect(normals.getX(i) * x + normals.getZ(i) * z).toBeLessThan(0);
         shoreVertices++;

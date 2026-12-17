@@ -1,4 +1,4 @@
-import { COVE_WALL_RADIUS, islandGradient, islandSdf } from './sdf';
+import { BREAKER_Z, COVE_WALL_RADIUS, islandGradient, islandSdf, MOUTH_WIDTH } from './sdf';
 import { waveHeight } from './swells';
 import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
 
@@ -29,6 +29,7 @@ export type BoatState = {
   roll: number;
   bank: number;
   speed: number;
+  returning?: boolean;
 };
 
 export type JoystickInput = {
@@ -123,6 +124,14 @@ export function stepBoat(
 
   let { x, z, vx, vz, yaw, pitch, roll, bank } = state;
 
+  // A shoreward surge takes the helm as the crest arrives. Preserve lateral
+  // steering and let a returning vessel ride the current back into the bay.
+  const returning = Math.abs(x) < MOUTH_WIDTH + 1 && z >= BREAKER_Z - (state.returning ? 12 : 5);
+  if (returning) {
+    wantVz = -Math.max(3.6, tuning.topSpeed);
+    wantMove = true;
+  }
+
   if (wantMove) {
     const wantYaw = Math.atan2(-wantVz, wantVx);
     const diff = angleDiff(wantYaw, yaw);
@@ -131,7 +140,7 @@ export function stepBoat(
     yaw += turn;
     const targetBank = Math.max(-0.24, Math.min(0.24, diff * tuning.bankAmount));
     bank += (targetBank - bank) * Math.min(1, clampDt * 6);
-    const accel = Math.min(1, clampDt * tuning.accel);
+    const accel = Math.min(1, clampDt * (returning ? 4 : tuning.accel));
     vx += (wantVx - vx) * accel;
     vz += (wantVz - vz) * accel;
   } else {
@@ -178,5 +187,6 @@ export function stepBoat(
     roll,
     bank,
     speed: Math.hypot(vx, vz),
+    returning,
   };
 }

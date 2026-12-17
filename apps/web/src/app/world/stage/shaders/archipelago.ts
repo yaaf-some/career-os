@@ -1,14 +1,20 @@
 import {
   abs,
+  attribute,
+  cameraPosition,
   clamp,
   float,
+  length,
   mix,
   mrt,
   normalWorld,
   positionWorld,
   sin,
   smoothstep,
+  texture,
   uniform,
+  uv,
+  vec2,
   vec3,
 } from 'three/tsl';
 import {
@@ -19,7 +25,6 @@ import {
   ExtrudeGeometry,
   Group,
   InstancedMesh,
-  LatheGeometry,
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
@@ -28,11 +33,18 @@ import {
   Quaternion,
   Shape,
   type Texture,
-  Vector2,
   Vector3,
 } from 'three/webgpu';
-import { BAY_ISLANDS, CONTENT_TOWN, COVE_WALL_RADIUS, type IslandDisk, SETTINGS_TOWN } from '../engine/sdf';
+import {
+  BAY_ISLANDS,
+  CONTENT_TOWN,
+  COVE_WALL_RADIUS,
+  type IslandDisk,
+  MOUTH_HALF_ANGLE,
+  SETTINGS_TOWN,
+} from '../engine/sdf';
 import { createStylizedMaterial } from './stylizedMaterial';
+import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
 
 /**
  * Procedural Sculpted Terraced Cliff Cove, 3-Tier Pines & Two Towns (`ADR-049`, `ADR-050`, `#544`):
@@ -40,7 +52,7 @@ import { createStylizedMaterial } from './stylizedMaterial';
  * - Baked `aAo` vertex attribute (concavity + overhang + tide proximity) at 0 runtime cost
  * - TSL cliff shader: animated glistening wet basalt waterline -> striated slate/ochre ledges -> mossy caps
  * - 3-tier faceted conifers + trunk in 1 `InstancedMesh` draw call
- * - **Settings Town** (west cove) & **Content Town** (east cove) shaded via `createStylizedMaterial`
+ * - **Bellwatch** (west cove) & **Millhaven** (east cove) shaded via `createStylizedMaterial`
  */
 
 // --- Deterministic Pure-TS Ridged Multifractal Noise for Sculpted Faceted Basalt ---
@@ -85,11 +97,12 @@ function ridgedMultifractal2(x: number, z: number, octaves = 3): number {
   return sum;
 }
 
-type TriVert = { x: number; y: number; z: number; ao: number };
+type TriVert = { x: number; y: number; z: number; ao: number; moss?: number };
 
 function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, TriVert])[]): BufferGeometry {
   const positions = new Float32Array(tris.length * 9);
   const aos = new Float32Array(tris.length * 3);
+  const moss = new Float32Array(tris.length * 3);
   for (let i = 0; i < tris.length; i++) {
     const [a, b, c] = tris[i];
     const po = i * 9;
@@ -106,10 +119,14 @@ function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, T
     aos[ao] = a.ao;
     aos[ao + 1] = b.ao;
     aos[ao + 2] = c.ao;
+    moss[ao] = a.moss ?? 0;
+    moss[ao + 1] = b.moss ?? 0;
+    moss[ao + 2] = c.moss ?? 0;
   }
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(positions, 3));
   geo.setAttribute('aAo', new BufferAttribute(aos, 1));
+  geo.setAttribute('aMoss', new BufferAttribute(moss, 1));
   geo.computeVertexNormals();
   return geo;
 }
@@ -122,7 +139,7 @@ function pushRockQuad(tris: [TriVert, TriVert, TriVert][], a: TriVert, b: TriVer
  * Sculpted multi-ring faceted basalt headland or craggy sea stack with terraced strata ledges,
  * non-flat crown peaks on stacks, and baked `aAo` vertex occlusion.
  */
-function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
+export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
   const radialSegs = 24;
   const heightSegs = 10;
   const isTown = isl.kind === 'settings' || isl.kind === 'content';
@@ -163,7 +180,11 @@ function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
       const overhangAo = stepFrac < 0.22 && v > 0 ? 0.78 : 1.0;
       const ao = Math.max(0.24, Math.min(1.0, waterAo * gullyAo * overhangAo));
 
-      ring.push({ x: isl.x + rx, y: worldY, z: isl.z + rz, ao });
+      // Cut a flat quay behind the wheel. Keep both overlapping headlands
+      // clear of the axle hub and both rims through the full tidal range.
+      const front = CONTENT_TOWN.z + WHEEL[2] - 0.4;
+      const z = isl.kind === 'content' ? Math.min(isl.z + rz, front) : isl.z + rz;
+      ring.push({ x: isl.x + rx, y: worldY, z, ao });
     }
     ringGrid.push(ring);
   }
@@ -199,53 +220,143 @@ function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
   return createFacetedRockGeometry(tris);
 }
 
-/**
- * Continuous subdivided encircling cliff amphitheater around `COVE_WALL_RADIUS = 52`,
- * with ridged basalt buttresses, horizontal strata ledges, craggy skyline ridges, and baked `aAo`.
- */
 type PineSpot = [number, number, number, number];
 
+// Broken hexagonal prisms lean out of the continuous wall. Their narrow feet
+// disappear into the slope. Every tier stays on the land side of the wet ring.
+function addButtress(
+  tris: [TriVert, TriVert, TriVert][],
+  angle: number,
+  seed: number,
+  height: number,
+  width: number,
+  pines?: PineSpot[],
+  overhang = 0,
+) {
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  const lean = hash2(seed, 72) * 3.2 - 1.6 + overhang;
+  const toe = COVE_WALL_RADIUS + 0.3 + width + hash2(seed, 53) * 1.6;
+  const joint = overhang > 0 ? 0.6 + hash2(seed, 55) * 0.2 : 0.28 + hash2(seed, 55) * 0.47;
+  const turf = Math.max(hash2(seed, 22), overhang * 0.24);
+  const cap = { x: ca * toe - sa * lean, z: sa * toe + ca * lean, y: height, ao: 1, moss: turf };
+  const rings = [
+    { h: 0.001, depth: 0, scale: 1.08, light: 0.28 },
+    { h: joint, depth: 0.6 + overhang, scale: 0.84, light: 0.34 },
+    { h: joint + 0.07, depth: 0.12, scale: 0.96, light: 0.65 },
+    { h: 1, depth: 0, scale: 1, light: 0.88 },
+  ].map(({ h, depth, scale, light }) =>
+    Array.from({ length: 6 }, (_, i) => {
+      const a = (i * Math.PI) / 3 + hash2(seed, 88) * 0.7;
+      const r = toe + depth + Math.cos(a) * width * scale;
+      const lip = h > joint ? overhang * 0.36 : 0;
+      const side = Math.sin(a) * (width + lip) * scale + lean * h;
+      const grain = hash2(seed, i);
+      return {
+        x: ca * r - sa * side,
+        z: sa * r + ca * side,
+        y: h * (height - grain * (0.85 + overhang * 0.44)),
+        ao: light * (0.55 + grain * 0.45),
+        moss: h === 1 ? turf * (0.7 + grain) : 0,
+      };
+    }),
+  );
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6;
+    for (let row = 1; row < rings.length; row++) {
+      const lo = rings[row - 1];
+      const hi = rings[row];
+      pushRockQuad(tris, lo[j], lo[i], hi[i], hi[j]);
+    }
+    tris.push([rings[3][j], rings[3][i], cap]);
+    // The toe is buried inside the continuous bank. Hang split mats of moss
+    // from the sea-facing cap edges, in the same opaque mesh as the stone.
+    if (turf > 0.48 && Math.cos((i * Math.PI) / 3 + 0.8) < 0) {
+      const a = rings[3][i];
+      const b = rings[3][j];
+      const drop = Math.min(height * 0.33, 0.4 + hash2(seed, i + 10) * 2.1);
+      const tip = {
+        x: (a.x + b.x) / 2 - ca * 0.16,
+        z: (a.z + b.z) / 2 - sa * 0.16,
+        y: Math.max(0.2, Math.min(a.y, b.y) - drop),
+        ao: 0.7,
+        moss: 0.85,
+      };
+      tris.push([tip, { ...a, moss: 1 }, { ...b, moss: 1 }]);
+    }
+  }
+  if (turf > 0.46 || (sa < 0 && height > 14)) {
+    pines?.push([cap.x, cap.y - 0.2, cap.z, 0.6 + hash2(seed, 9) * 1.85]);
+    if (turf > 0.68 && width > 1) {
+      for (const i of [1, 4]) {
+        const edge = rings[3][i];
+        pines?.push([edge.x, edge.y - 0.16, edge.z, 0.48 + hash2(seed, i)]);
+      }
+    }
+  }
+}
+
+/** Continuous basalt wall. Only the submerged strip and the shore share a fixed radius. */
 export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometry {
   const radialSegs = 240;
-  const grid: TriVert[][] = [];
-  // Low-angle ledges between steep faces create a terraced profile above the SDF shore.
-  const profile = [
-    { height: 0, run: 0 },
-    { height: 0.24, run: 0.15 },
-    { height: 0.27, run: 0.32 },
-    { height: 0.55, run: 0.42 },
-    { height: 0.59, run: 0.64 },
-    { height: 0.79, run: 0.72 },
-    { height: 0.82, run: 0.85 },
-    { height: 1, run: 1 },
-  ];
+  const cut = Math.round((MOUTH_HALF_ANGLE * radialSegs) / (2 * Math.PI));
+  const west = radialSegs / 4 + cut;
+  const east = radialSegs / 4 - cut;
+  const inPassage = (u: number) => u >= east && u < west;
+  const grid = Array.from({ length: 8 }, (): TriVert[] => []);
+  const ridges = Array.from({ length: radialSegs / 4 }, (_, column) => {
+    const axis = ((column * 4 + 1) / radialSegs) * Math.PI * 2;
+    return ridgedMultifractal2(Math.cos(axis) * 3.2 + 4.1, Math.sin(axis) * 3.2 - 2.3, 3);
+  });
 
-  for (const { height, run } of profile) {
-    const ring: TriVert[] = [];
-    for (let u = 0; u < radialSegs; u++) {
-      const theta = (u / radialSegs) * Math.PI * 2;
-      const ca = Math.cos(theta);
-      const sa = Math.sin(theta);
-
-      const macroRidge = ridgedMultifractal2(ca * 3.2 + 4.1, sa * 3.2 - 2.3, 3);
-      const detailRidge = ridgedMultifractal2(ca * 8.4 - 1.7, sa * 8.4 + 5.9, 2);
-
-      const skyline = 0.5 + 0.5 * Math.cos(theta * 3 + 0.8);
-      const flute = Math.sin(theta * 67 + 2 * Math.sin(theta * 13));
-      const rOut =
-        COVE_WALL_RADIUS +
-        run * (4.5 + macroRidge * 6 + detailRidge * 2.8) +
-        Math.min(1, height * 5) * (1 + flute) * (1.15 + 0.6 * Math.sin(height * 8 + theta * 19));
-      const peakHeight = 10 + skyline * 8 + macroRidge * 9 + detailRidge * 4 + flute * 0.85;
-      const worldY = height * peakHeight;
-      if (height === 1 && (u * 17) % 11 < 6) {
-        rimPines?.push([ca * rOut, worldY - 0.32, sa * rOut, 0.75 + detailRidge * 1.45]);
+  for (let u = 0; u < radialSegs; u++) {
+    const theta = (u / radialSegs) * Math.PI * 2;
+    const ca = Math.cos(theta);
+    const sa = Math.sin(theta);
+    // Broad crowns share a height sample. The fourth vertex cuts a recessed cleft.
+    const column = Math.floor(u / 4);
+    const seam = u % 4 === 3;
+    const ridge = ridges[column];
+    const fracture = hash2(column, 23);
+    const recess = seam ? 1 + 4 * fracture : 0;
+    const shoulder = valueNoise2(ca * 5, sa * 5);
+    const valley = Math.max(0, -sa) ** 24;
+    // Cut notches along the two north-wall cascades. The crest sits about
+    // ten units behind the wet foot, where the shader projects the streams.
+    const crestX = ca * (COVE_WALL_RADIUS + 10);
+    const streamDistance = Math.min(Math.abs(crestX + 6.7), Math.abs(crestX - 10.8));
+    const channel = sa < 0 ? Math.max(0, 1 - streamDistance / 4) : 0;
+    const peak = Math.max(
+      5,
+      13 + ridge * 8 + shoulder * 10 + fracture * 3 - recess * 0.24 - valley * 10 - channel * 4,
+    );
+    const face = 2 + ridge * 5 + 2 * fracture + recess + channel * 2 + valley ** 4 * 8;
+    const shade = seam ? 0.34 : 0.59 + hash2(u, 6) * 0.29;
+    const add = (row: number, height: number, setback: number, ao: number) => {
+      const r = COVE_WALL_RADIUS + setback;
+      grid[row].push({ x: ca * r, y: height * peak, z: sa * r, ao });
+    };
+    add(0, 0, 0, 0.7);
+    // Stagger ledges and let some disappear into vertical faces. Projecting lips
+    // stay landward of the collision boundary, even at the shallowest recess.
+    for (let tier = 0; tier < 3; tier++) {
+      const shelf = valueNoise2(ca * 9 + tier * 17, sa * 9);
+      const h = 0.12 + tier * 0.27 + shelf * 0.17;
+      const width = Math.max(0, shelf - 0.46) * 7 * hash2(column, tier);
+      const lip = face + tier * 1.55 - width * 0.45;
+      add(1 + tier * 2, h, lip, shade);
+      add(2 + tier * 2, h + 0.024, lip + width, shade + 0.08);
+      if (!inPassage(u) && width > 0.65 && !seam && channel === 0) {
+        const ledge = grid[1 + tier * 2][u];
+        rimPines?.push([ledge.x, ledge.y - 0.16, ledge.z, 0.55 + hash2(u, tier) * 0.65]);
       }
-      const ao = height === 0 ? 0.7 : 0.64 - flute * 0.25 + detailRidge * 0.16;
-
-      ring.push({ x: ca * rOut, y: worldY, z: sa * rOut, ao });
     }
-    grid.push(ring);
+    add(7, 1, face + 5.2, shade);
+    // Seed 3 frames the north valley with groves on both shoulders.
+    if (!inPassage(u) && !seam && channel < 0.35 && (valley > 0.6 || hash2(column, 3) < 0.51)) {
+      const crown = grid[7][u];
+      rimPines?.push([crown.x, crown.y - 0.32, crown.z, 0.65 + hash2(u, 4) * 1.4]);
+    }
   }
   // Extend the same shoreline vertically under the waves.
   grid.unshift(grid[0].map((v) => ({ ...v, y: -2.6, ao: 0.48 })));
@@ -268,14 +379,62 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
   for (let v = 0; v < heightSegs; v++) {
     for (let u = 0; u < radialSegs; u++) {
       const uNext = (u + 1) % radialSegs;
+      if (inPassage(u)) continue;
       // Inward-facing cove wall (normals point toward bay origin)
       pushRockQuad(tris, grid[v][u], grid[v][uNext], grid[v + 1][uNext], grid[v + 1][u]);
     }
   }
   for (let u = 0; u < radialSegs; u++) {
     const uNext = (u + 1) % radialSegs;
+    if (inPassage(u)) continue;
     // Upward-facing ridge cap
     pushRockQuad(tris, grid[heightSegs][u], grid[heightSegs][uNext], backRing[uNext], backRing[u]);
+  }
+
+  // Turn the exposed ends seaward so the rock has a solid face from the channel.
+  for (const edge of [east, west]) {
+    const foot = grid[0][edge];
+    const heel = { ...backRing[edge], x: foot.x, y: foot.y, z: foot.z + 23 };
+    for (let row = 0; row < heightSegs; row++) {
+      const a = grid[row][edge];
+      const b = grid[row + 1][edge];
+      tris.push(edge === west ? [a, b, heel] : [b, a, heel]);
+    }
+    const crown = grid[heightSegs][edge];
+    tris.push(edge === west ? [crown, backRing[edge], heel] : [backRing[edge], crown, heel]);
+  }
+
+  // The saddle beyond the falls is visible between the nearer promontories.
+  const divide = backRing.map((_, u) => {
+    const theta = (u / radialSegs) * Math.PI * 2;
+    const x = Math.cos(theta);
+    const z = Math.sin(theta);
+    const r = 86 + valueNoise2(x * 7, z * 7) * 9;
+    const y = 10 + valueNoise2(x * 12, z * 12) * 10 + hash2(u, 63) * 2;
+    return { x: x * r, z: z * r, y, ao: 0.82 };
+  });
+  for (let u = 0; u < radialSegs; u++) {
+    const next = (u + 1) % radialSegs;
+    if (inPassage(u)) continue;
+    pushRockQuad(tris, backRing[u], backRing[next], divide[next], divide[u]);
+    const theta = ((u + hash2(u, 71) * 0.6) / radialSegs) * Math.PI * 2;
+    const x = Math.cos(theta);
+    const z = Math.sin(theta);
+    const mass = valueNoise2(x * 8, z * 8);
+    // Short, wider outcrops carry groves down to the spray line. Leave
+    // the two north channels clear so the falling water meets the shore.
+    const stream = z < 0 && (Math.abs(x * 54 + 6.7) < 4.2 || Math.abs(x * 54 - 10.8) < 2.6);
+    if (!stream && (u % 3 === 0 || (z < 0 && x > 0 && x < 0.32))) {
+      const height = 1.25 + valueNoise2(x * 16, z * 16) * 1.8 + hash2(u, 68) ** 2 * 4;
+      addButtress(tris, theta, u + radialSegs, height, 1.3 + hash2(u, 7), rimPines);
+    }
+    if (mass < 0.22 || (z < 0 && x > -0.18 && x < 0.25)) continue;
+    // West of the broad fall, undercut a high shelf. Across the channel
+    // the east shore steps down into a fan of much shorter broken teeth.
+    const spur = z < 0 ? Math.max(0, 1 - Math.abs(x + 0.26) * 6) : 0;
+    const east = z < 0 ? Math.max(0, 1 - Math.abs(x - 0.29) * 5) : 0;
+    const height = Math.max(2, 2 + mass * 10 + hash2(u, 44) * 7 + spur * 15 - east * 4);
+    addButtress(tris, theta, u, height, 0.65 + hash2(u, 5) * 1.12, rimPines, spur * 3.7);
   }
 
   return createFacetedRockGeometry(tris);
@@ -293,20 +452,30 @@ function buildPineGeometry(): BufferGeometry {
     twist: number,
     aoBase: number,
   ) => {
-    const apex: TriVert = { x: 0, y: yTop, z: 0, ao: Math.min(1, aoBase + 0.25) };
+    const apex: TriVert = { x: 0.15 * yTop ** 2, y: yTop, z: 0, ao: Math.min(1, aoBase + 0.25) };
     const centerBot: TriVert = { x: 0, y: yBot, z: 0, ao: aoBase * 0.75 };
+    // A ragged skirt and a bent leader give the same instanced tree different
+    // silhouettes as it rotates. Share the corners with the underside.
+    const skirt = Array.from({ length: segs }, (_, i) => {
+      const a = twist + (i / segs) * Math.PI * 2;
+      const reach = rad * (0.72 + hash2(i, segs) * 0.52);
+      return {
+        x: Math.cos(a) * reach + 0.1 * yBot ** 2,
+        y: yBot - hash2(i, twist) * rad * 0.4,
+        z: Math.sin(a) * reach,
+        ao: aoBase * (0.54 + hash2(i, 57) * 0.46),
+      };
+    });
     for (let i = 0; i < segs; i++) {
-      const a0 = twist + (i / segs) * Math.PI * 2;
-      const a1 = twist + ((i + 1) / segs) * Math.PI * 2;
-      const v0: TriVert = { x: Math.cos(a0) * rad, y: yBot, z: Math.sin(a0) * rad, ao: aoBase };
-      const v1: TriVert = { x: Math.cos(a1) * rad, y: yBot, z: Math.sin(a1) * rad, ao: aoBase };
+      const v0 = skirt[i];
+      const v1 = skirt[(i + 1) % segs];
       tris.push([v1, v0, apex]);
       tris.push([v0, v1, centerBot]);
     }
   };
 
   // Tapered trunk base
-  const trunkSegs = 5;
+  const trunkSegs = 4;
   for (let i = 0; i < trunkSegs; i++) {
     const a0 = (i / trunkSegs) * Math.PI * 2;
     const a1 = ((i + 1) / trunkSegs) * Math.PI * 2;
@@ -321,23 +490,11 @@ function buildPineGeometry(): BufferGeometry {
     );
   }
 
-  addConeTier(0.22, 0.64, 0.34, 7, 0.0, 0.68);
-  addConeTier(0.48, 0.9, 0.27, 7, 0.35, 0.82);
-  addConeTier(0.74, 1.18, 0.19, 6, 0.7, 0.96);
+  addConeTier(0.24, 0.66, 0.36, 6, 0.0, 0.68);
+  addConeTier(0.51, 0.94, 0.29, 6, 0.58, 0.82);
+  addConeTier(0.78, 1.22, 0.2, 5, 0.86, 0.96);
 
   return createFacetedRockGeometry(tris);
-}
-
-function buildLighthouseGeometry(): BufferGeometry {
-  const pts = [
-    new Vector2(0.46, 0),
-    new Vector2(0.39, 0.45),
-    new Vector2(0.3, 1.55),
-    new Vector2(0.24, 2.2),
-    new Vector2(0.33, 2.28),
-    new Vector2(0.26, 2.38),
-  ];
-  return new LatheGeometry(pts, 12);
 }
 
 function buildDockGeometry(): BufferGeometry {
@@ -359,6 +516,8 @@ function buildDockGeometry(): BufferGeometry {
 }
 
 export type ArchipelagoRig = {
+  wheel: Mesh;
+  updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
   settingsGroup: Group;
   contentGroup: Group;
   dockMilestone: Group;
@@ -379,6 +538,7 @@ export type ArchipelagoRig = {
 
 export function createArchipelago(
   scene: { add: (obj: Group | InstancedMesh | Mesh) => void },
+  uBoatPos: ReturnType<typeof uniform<'vec2'>>,
   uLampColor: ReturnType<typeof uniform<'color'>>,
   uDay: ReturnType<typeof uniform<'float'>>,
   uSunDir: ReturnType<typeof uniform<'vec3'>>,
@@ -400,6 +560,11 @@ export function createArchipelago(
     return m;
   };
 
+  // At hull contact the last few metres of the orbit can be inside a rock.
+  // Only clip scenery closer to the eye than the hull, never the sea.
+  const nearHull = length(cameraPosition.xz.sub(uBoatPos)).sub(0.55).min(2.1);
+  const visible = length(positionWorld.xz.sub(cameraPosition.xz)).greaterThan(nearHull);
+
   // --- Sculpted Terraced Basalt Cliffs, Headlands & Sea Stacks (baked aAo + wet waterline) ---
   const wy = positionWorld.y;
   const slopeUp = clamp(normalWorld.y, float(0), float(1));
@@ -407,37 +572,52 @@ export function createArchipelago(
     .add(sin(positionWorld.x.mul(0.45).add(positionWorld.z.mul(0.38)).add(uTime.mul(1.35))).mul(0.08))
     .add(uSwell.mul(0.22));
   const wetBand = smoothstep(wetLine, wetLine.sub(0.5), wy);
-  const strataOsc = sin(wy.mul(4.4).add(positionWorld.x.mul(0.14)).add(positionWorld.z.mul(0.11)))
-    .mul(0.5)
-    .add(0.5);
-  const strataElev = smoothstep(float(1.2), float(6.2), wy);
-  const mossPatch = sin(positionWorld.x.mul(0.63).add(positionWorld.z.mul(0.39)).add(wy.mul(0.7)));
-  const mossMask = smoothstep(float(0.54), float(0.84), slopeUp)
-    .mul(smoothstep(float(0.85), float(1.75), wy))
-    .mul(smoothstep(float(-0.45), float(0.85), mossPatch));
-  const cliffBase = mix(vec3(0.06, 0.09, 0.15), vec3(0.14, 0.12, 0.21), strataElev);
-  const cliffStrata = mix(cliffBase, vec3(0.25, 0.2, 0.24), strataOsc.mul(0.14));
-  const rockWet = mix(cliffStrata, vec3(0.035, 0.068, 0.09), wetBand);
-  const rockMoss = mix(rockWet, vec3(0.13, 0.24, 0.16), mossMask);
-  const submerged = smoothstep(float(-0.05), float(-0.85), wy);
-  // Two narrow cascades follow the north wall's actual facets. Break the
-  // ribbons into strands, fading to spray above the waterline.
-  const wallX = positionWorld.x.add(sin(wy.mul(0.36)).mul(0.18));
-  const spray = smoothstep(float(0.2), float(3), wy);
-  const cascade = smoothstep(float(0.98), float(0.15), abs(wallX.add(6.7)))
-    .add(smoothstep(float(0.48), float(0.05), abs(wallX.sub(10.8))))
-    .mul(smoothstep(float(-47), float(-51), positionWorld.z))
-    .mul(spray)
-    .mul(
-      sin(wallX.mul(17).add(wy.mul(0.85)).add(uTime.mul(3)))
-        .mul(0.16)
-        .add(0.52),
-    );
-  const cliffColorNode = mix(
-    mix(rockMoss, vec3(0.014, 0.046, 0.068), submerged),
-    vec3(0.6, 0.72, 0.84),
-    cascade,
+  // Mineral streaks follow the vertical fractures. Interpolate the baked turf
+  // coverage down individual faces so moss hangs over the lip in broken tufts.
+  const x = positionWorld.x;
+  const z = positionWorld.z;
+  const radius = length(positionWorld.xz);
+  const rockUv = positionWorld.xz.mul(0.126).add(vec2(wy.mul(0.013), wy.mul(-0.026)));
+  const grain = texture(brushTex, rockUv).x.sub(0.5);
+  const stone = attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
+  const basalt = mix(vec3(0.014, 0.024, 0.044), vec3(0.19, 0.22, 0.25), smoothstep(0.2, 0.88, stone));
+  const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
+  const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
+  const lichen = mix(vec3(0.09, 0.17, 0.035), vec3(0.29, 0.36, 0.09), slopeUp.add(grain));
+  const rock = mix(mix(basalt, lichen, moss), vec3(0.016, 0.043, 0.065), wetBand);
+
+  // Wind carries fine spray east. Both plumes and their broken ribbons live
+  // in the opaque rock pass, bounded to the near side of the north ridge.
+  const north = smoothstep(-47, -51, z)
+    .mul(smoothstep(76, 66, radius))
+    .mul(smoothstep(16, 12, wy));
+  const drift = sin(uTime.mul(0.74).add(wy.mul(1.3))).mul(0.16);
+  const wallX = x.add(sin(wy.mul(0.36)).mul(0.18)).add(grain.mul(0.9));
+  const fan = smoothstep(4.5, 0.2, wy);
+  const width = fan.mul(0.85).add(1.45);
+  const streams = smoothstep(width, 0.08, abs(wallX.add(6.7))).add(
+    smoothstep(width.mul(0.48), 0.04, abs(wallX.sub(10.8))),
   );
+  const streak = sin(wallX.mul(17).add(wy.mul(0.85)).add(uTime.mul(3)));
+  const flow = streams.mul(streak.mul(0.22).add(0.75)).mul(smoothstep(0, 1.1, wy));
+  const sprayX = x.sub(fan.mul(0.55)).add(drift);
+  const billows = grain.mul(3).add(drift).add(0.72);
+  const spray = smoothstep(4.6, 0, abs(sprayX.add(6.7)))
+    .add(smoothstep(2.7, 0, abs(sprayX.sub(10.8))))
+    .mul(fan)
+    .mul(billows);
+  const cascade = clamp(flow.add(spray), 0, 1).mul(north);
+  const falls = mix(rock, vec3(0.72, 0.84, 0.92), cascade);
+
+  // Paint low banks of spray on opaque rock, avoiding transparent fog planes.
+  const range = length(cameraPosition.sub(positionWorld));
+  const bank = wy.sub(sin(x.mul(0.34).add(z.mul(0.28))).mul(1.3));
+  const veil = smoothstep(6.5, 0.4, bank)
+    .mul(0.56)
+    .add(smoothstep(2.1, 0, abs(bank.sub(6.5))).mul(0.19))
+    .add(smoothstep(58, 88, radius).mul(0.73));
+  const mist = clamp(veil.mul(smoothstep(4, 36, range)), 0, 0.9);
+  const cliffColorNode = mix(falls, uSkyHor.rgb.mul(vec3(0.64, 0.77, 0.93)), mist);
   const cliffRoughnessNode = mix(float(0.88), float(0.2), wetBand);
 
   const cliffMat = trackMat(
@@ -494,7 +674,12 @@ export function createArchipelago(
     [CONTENT_TOWN.x - 1.05, 1.12, CONTENT_TOWN.z - 1.15, 1.02],
     [-26.1, 3.65, 5.9, 1.28],
     [-18.0, 3.1, 26.0, 1.12],
-    [-17, 6.4, -34, 1.36],
+    [-17, 6.4, -32, 1.36],
+    [-12.6, 3.18, -29, 1.3],
+    [-13.6, 3.17, -29.3, 1.1],
+    [11.6, 1.64, -29.5, 1.4],
+    [12.8, 1.64, -29, 1.15],
+    [10.6, 1.64, -30.3, 0.92],
     [28.0, 3.45, 8.0, 1.22],
     [19.0, 2.9, 25.0, 1.06],
   ];
@@ -508,7 +693,8 @@ export function createArchipelago(
   pineSpots.forEach(([px, py, pz, s], i) => {
     pos.set(px, py, pz);
     quat.setFromAxisAngle(yAxis, i * 0.7);
-    scl.set(s, s, s);
+    const spread = 0.6 + 0.52 * hash2(i, 8);
+    scl.set(s * spread, s * (0.9 + hash2(i, 33) * 0.45), s * spread);
     mat4.compose(pos, quat, scl);
     pineInstances.setMatrixAt(i, mat4);
   });
@@ -527,15 +713,13 @@ export function createArchipelago(
     rimStrength: 0.22,
   };
   const dockMat = trackMat(createStylizedMaterial({ baseColor: 0x5c4734, roughness: 0.88, ...stylizedOpts }));
-  const woodHouseMat = trackMat(
-    createStylizedMaterial({ baseColor: 0x415561, roughness: 0.85, ...stylizedOpts }),
-  );
-  const officeWallMat = trackMat(
-    createStylizedMaterial({ baseColor: 0x53666d, roughness: 0.82, ...stylizedOpts }),
-  );
-  const roofMat = trackMat(createStylizedMaterial({ baseColor: 0x24343e, roughness: 0.88, ...stylizedOpts }));
-  const towerMat = trackMat(
-    createStylizedMaterial({ baseColor: 0xd1c7b2, roughness: 0.82, ...stylizedOpts }),
+  const waterfrontMat = trackMat(
+    createStylizedMaterial({
+      ...stylizedOpts,
+      baseColor: attribute('aPaint', 'vec3'),
+      brushStrength: 0.56,
+      roughness: 0.78,
+    }),
   );
 
   const uLighthouseLit = uniform(0.7);
@@ -565,7 +749,7 @@ export function createArchipelago(
   const postGeo = trackGeo(new CylinderGeometry(0.065, 0.075, 0.72, 6));
   const dockGeo = trackGeo(buildDockGeometry());
 
-  // --- Town 1: Settings Town (West Cove: Lighthouse + Signal Shed + Timber Dock) ---
+  // --- Town 1: Bellwatch (West Cove: Lighthouse + Signal Shed + Timber Dock) ---
   const settingsGroup = new Group();
   settingsGroup.position.set(SETTINGS_TOWN.x, 0, SETTINGS_TOWN.z);
   scene.add(settingsGroup);
@@ -595,63 +779,28 @@ export function createArchipelago(
   sPosts.castShadow = true;
   settingsGroup.add(sPosts);
 
-  const lhShaft = new Mesh(trackGeo(buildLighthouseGeometry()), towerMat);
-  lhShaft.position.set(-0.5, 1.35, -0.5);
-  lhShaft.castShadow = true;
-  lhShaft.receiveShadow = true;
-  settingsGroup.add(lhShaft);
-
-  const lhSlit = new Mesh(trackGeo(new PlaneGeometry(0.14, 0.26)), winMat);
-  lhSlit.position.set(-0.2, 2.6, -0.2);
-  lhSlit.rotation.y = 0.78;
-  settingsGroup.add(lhSlit);
-
-  const lhLantern = new Mesh(trackGeo(new CylinderGeometry(0.25, 0.25, 0.32, 10)), winMat);
-  lhLantern.position.set(-0.5, 3.88, -0.5);
-  settingsGroup.add(lhLantern);
-
-  const lhCap = new Mesh(trackGeo(new ConeGeometry(0.32, 0.28, 10)), roofMat);
-  lhCap.position.set(-0.5, 4.18, -0.5);
-  lhCap.castShadow = true;
-  settingsGroup.add(lhCap);
-
+  function addStreet(
+    group: Group,
+    west: boolean,
+    windows: MeshBasicNodeMaterial,
+    landing: MeshBasicNodeMaterial,
+  ) {
+    const street = buildWaterfront(west);
+    const buildings = new Mesh(trackGeo(street.buildings), waterfrontMat);
+    buildings.castShadow = true;
+    buildings.receiveShadow = true;
+    group.add(
+      buildings,
+      new Mesh(trackGeo(street.windows), windows),
+      new Mesh(trackGeo(street.landing), landing),
+    );
+  }
+  addStreet(settingsGroup, true, winMat, sigWinMat);
   const lighthouseBeamPivot = new Group();
-  lighthouseBeamPivot.position.set(-0.5, 3.88, -0.5);
+  lighthouseBeamPivot.position.set(...BEACON);
   settingsGroup.add(lighthouseBeamPivot);
 
-  // Signal shed (app preferences: lamp colour & solar light)
-  const signalShed = new Mesh(trackGeo(new CylinderGeometry(0.46, 0.5, 0.54, 4)), woodHouseMat);
-  signalShed.rotation.y = Math.PI / 4 + 0.32;
-  signalShed.position.set(2.45, 0.46, 2.05);
-  signalShed.castShadow = true;
-  signalShed.receiveShadow = true;
-  settingsGroup.add(signalShed);
-
-  const signalRoof = new Mesh(trackGeo(new ConeGeometry(0.55, 0.35, 4)), roofMat);
-  signalRoof.rotation.y = Math.PI / 4 + 0.32;
-  signalRoof.position.set(2.45, 0.9, 2.05);
-  signalRoof.castShadow = true;
-  settingsGroup.add(signalRoof);
-
-  const signalWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), sigWinMat);
-  signalWin.position.set(2.74, 0.5, 2.32);
-  signalWin.rotation.y = 0.72;
-  settingsGroup.add(signalWin);
-
-  const signalLamp = new Mesh(trackGeo(new OctahedronGeometry(0.1, 0)), sigWinMat);
-  signalLamp.position.set(2.45, 1.16, 2.05);
-  settingsGroup.add(signalLamp);
-
-  // Raise the beacon above the trees and keep its light and sweep on the same axis.
-  for (const part of [lhShaft, lhSlit, lhLantern, lhCap, lighthouseBeamPivot]) {
-    part.position.y += 0.86;
-  }
-  for (const part of [signalShed, signalRoof, signalWin, signalLamp]) {
-    part.position.x += 0.25;
-    part.position.z += 0.24;
-  }
-
-  // --- Town 2: Content Town (East Cove: Boathouse + Harbour Office + Timber Dock + Milestones) ---
+  // --- Town 2: Millhaven (East Cove: Boathouse + Harbour Office + Timber Dock + Milestones) ---
   const contentGroup = new Group();
   contentGroup.position.set(CONTENT_TOWN.x, 0, CONTENT_TOWN.z);
   scene.add(contentGroup);
@@ -681,61 +830,48 @@ export function createArchipelago(
   cPosts.castShadow = true;
   contentGroup.add(cPosts);
 
-  const boathouse = new Mesh(trackGeo(new CylinderGeometry(0.52, 0.56, 0.6, 4)), woodHouseMat);
-  boathouse.rotation.y = Math.PI / 4 - 0.35;
-  boathouse.position.set(-1.5, 0.62, 1.2);
-  boathouse.castShadow = true;
-  boathouse.receiveShadow = true;
-  contentGroup.add(boathouse);
+  addStreet(contentGroup, false, bhWinMat, offWinMat);
+  const wheel = new Mesh(trackGeo(buildWaterwheel()), waterfrontMat);
+  wheel.position.set(...WHEEL);
+  contentGroup.add(wheel);
 
-  const bhRoof = new Mesh(trackGeo(new ConeGeometry(0.62, 0.4, 4)), roofMat);
-  bhRoof.rotation.y = Math.PI / 4 - 0.35;
-  bhRoof.position.set(-1.5, 1.12, 1.2);
-  bhRoof.castShadow = true;
-  contentGroup.add(bhRoof);
-
-  const bhWin = new Mesh(trackGeo(new PlaneGeometry(0.25, 0.18)), bhWinMat);
-  bhWin.position.set(-1.82, 0.66, 1.48);
-  bhWin.rotation.y = -0.72;
-  contentGroup.add(bhWin);
-
-  const officeBase = new Mesh(trackGeo(new CylinderGeometry(0.58, 0.62, 0.4, 4)), dockMat);
-  officeBase.rotation.y = Math.PI / 4 - 0.52;
-  officeBase.position.set(-2.35, 0.12, 2.35);
-  officeBase.receiveShadow = true;
-  contentGroup.add(officeBase);
-
-  const officeBody = new Mesh(trackGeo(new CylinderGeometry(0.46, 0.5, 0.52, 4)), officeWallMat);
-  officeBody.rotation.y = Math.PI / 4 - 0.52;
-  officeBody.position.set(-2.35, 0.56, 2.35);
-  officeBody.castShadow = true;
-  officeBody.receiveShadow = true;
-  contentGroup.add(officeBody);
-
-  const officeRoof = new Mesh(trackGeo(new ConeGeometry(0.54, 0.36, 4)), roofMat);
-  officeRoof.rotation.y = Math.PI / 4 - 0.52;
-  officeRoof.position.set(-2.35, 1.0, 2.35);
-  officeRoof.castShadow = true;
-  contentGroup.add(officeRoof);
-
-  const officeWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), offWinMat);
-  officeWin.position.set(-2.62, 0.6, 2.6);
-  officeWin.rotation.y = -0.78;
-  contentGroup.add(officeWin);
-
-  const officeLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), offWinMat);
-  officeLantern.position.set(-2.74, 0.7, 2.2);
-  contentGroup.add(officeLantern);
-
-  // The low eastern terrace carries the boathouse above the tide line.
-  for (const part of [boathouse, bhRoof, bhWin]) {
-    part.position.y += 0.86;
-    part.position.x += 0.7;
-    part.scale.x *= 1.45;
-    part.scale.z *= 1.45;
-  }
-  bhWin.position.x -= 0.16;
-  bhWin.position.z += 0.14;
+  // Two hearths and two impact plumes share a single transparent draw.
+  // Absolute scene time keeps still mode and look-dev captures deterministic.
+  const sources = [
+    [SETTINGS_TOWN.x + CHIMNEYS[0][0], CHIMNEYS[0][1], SETTINGS_TOWN.z + CHIMNEYS[0][2]],
+    [CONTENT_TOWN.x + CHIMNEYS[1][0], CHIMNEYS[1][1], CONTENT_TOWN.z + CHIMNEYS[1][2]],
+    [-6.7, 0.16, -51],
+    [10.8, 0.16, -50],
+  ] as const;
+  const puffMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
+  const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
+  puffMat.opacityNode = softEdge.mul(softEdge).mul(0.28);
+  puffMat.colorNode = mix(uSkyHor.rgb, vec3(0.72, 0.8, 0.82), uDay.mul(0.45).add(0.25));
+  const count = 10;
+  const puffs = new InstancedMesh(trackGeo(new PlaneGeometry(1, 1)), puffMat, count * sources.length);
+  puffs.frustumCulled = false;
+  mats.push(puffs);
+  scene.add(puffs);
+  const updatePlumes = (seconds: number, wind: number, facing: Quaternion) => {
+    for (let i = 0; i < sources.length; i++) {
+      const [x, y, z] = sources[i];
+      const spray = i >= 2;
+      for (let j = 0; j < count; j++) {
+        const age = (seconds * (spray ? 0.56 : 0.24) + j / count + i * 0.37) % 1;
+        const sway = Math.sin(j * 17 + seconds * 0.8);
+        const size = Math.sin(age * Math.PI) * (spray ? 2.8 : 0.48 + age * 1.55);
+        const drift = age * (0.65 + wind * 1.9);
+        pos.set(
+          x + drift + sway * (spray ? 1.2 : age * 0.27),
+          y + (spray ? Math.sin(age * Math.PI) * (1 + sway * 0.6) : age * 2.9),
+          z + age * (spray ? 1.25 : 0.4),
+        );
+        scl.set(size * (spray ? 1.4 : 1), size, 1);
+        puffs.setMatrixAt(i * count + j, mat4.compose(pos, facing, scl));
+      }
+    }
+    puffs.instanceMatrix.needsUpdate = true;
+  };
   // Cozy dock crate milestone group (unlocked purely when sentCount >= 1)
   const dockMilestone = new Group();
   dockMilestone.position.set(cDockOffX + 0.1, 0.3, cDockOffZ + 0.1);
@@ -755,6 +891,20 @@ export function createArchipelago(
   const pennantMat = trackMat(
     createStylizedMaterial({ baseColor: 0xd98a36, roughness: 0.72, ...stylizedOpts }),
   );
+  for (const material of [
+    cliffMat,
+    pineMat,
+    dockMat,
+    waterfrontMat,
+    winMat,
+    sigWinMat,
+    bhWinMat,
+    offWinMat,
+    pennantMat,
+    puffMat,
+  ]) {
+    material.maskNode = visible;
+  }
   const pennant = new Mesh(trackGeo(new ConeGeometry(0.12, 0.3, 3)), pennantMat);
   pennant.rotation.z = -Math.PI / 2;
   pennant.position.set(0.14, 0.74, 0);
@@ -763,6 +913,8 @@ export function createArchipelago(
   contentGroup.add(dockPennant);
 
   return {
+    wheel,
+    updatePlumes,
     settingsGroup,
     contentGroup,
     dockMilestone,

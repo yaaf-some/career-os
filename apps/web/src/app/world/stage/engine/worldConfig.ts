@@ -113,7 +113,7 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
   },
   {
     id: 'harbour',
-    label: 'Settings Town',
+    label: 'Bellwatch',
     boatX: SETTINGS_TOWN.dockX,
     boatZ: SETTINGS_TOWN.dockZ + 2,
     boatYaw: 0.72,

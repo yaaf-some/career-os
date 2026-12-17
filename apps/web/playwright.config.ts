@@ -8,7 +8,7 @@ const PORT = 4173;
 // Match look-dev on macOS so concurrent Chromium scenes use Metal for WebGL.
 const chromiumLaunch = process.platform === 'darwin' ? { args: ['--use-gl=angle', '--use-angle=metal'] } : {};
 const VIEWPORT_SMOKE =
-  /opens on the Boat|poster covers|fills the stage|iOS PWA viewport|Open water|Harbour|Living solar light/;
+  /opens on the Boat|stage covers|fills the stage|iOS PWA viewport|Open water|Harbour|Living solar light/;
 
 export default defineConfig({
   testDir: './e2e',

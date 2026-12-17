@@ -11,7 +11,7 @@ import { CONTENT_TOWN, COVE_WALL_RADIUS, islandSdf, SETTINGS_TOWN, WATER_BANDS }
 
 /**
  * Boot-Time Procedural LUT Generators for `oceanMaterial.ts` (`exp/ocean-lut-gpu-opt`):
- * - `createCoveSdfLut`: bakes static 2D `islandSdf(x, z)` (R) + dock bathymetry range (G) into a
+ * - `createCoveSdfLut`: bakes static `islandSdf(x, z)` (R), dock range (G) and submerged rock (B) into a
  *   `512x512` `RGBA8` `DataTexture` (`0.234u` texel spacing, `0.047u` quantization steps across the
  *   `[-1.5, 10.5]` shoreline/shelter window). Replaces the per-fragment `BAY_ISLANDS` SDF loop with
  *   1 hardware bilinear fetch.
@@ -63,6 +63,40 @@ export function buildCoveSdfLutData(size = SDF_LUT_SIZE): Uint8Array {
       data[idx + 1] = Math.round(rangeNorm * 255);
       data[idx + 2] = 0;
       data[idx + 3] = 255;
+    }
+  }
+  // Stamp irregular, tilted slabs in small clusters on the two shallow shelves.
+  // The blue channel travels with the existing distance fetch at no extra bandwidth.
+  let seed = 3719;
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const scale = size / SDF_LUT_SPAN_WORLD;
+  for (const town of [SETTINGS_TOWN, CONTENT_TOWN]) {
+    for (let cluster = 0; cluster < 40; cluster++) {
+      const x = town.dockX + random() * 23 - 11.5;
+      const z = town.dockZ + random() * 19 - 6;
+      const angle = random() * Math.PI;
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      for (let rock = 0; rock < 7; rock++) {
+        const cx = (x + random() * 3 - 1.5) * scale + size / 2;
+        const cz = (z + random() * 3 - 1.5) * scale + size / 2;
+        const r = (0.35 + random() * 0.95) * scale;
+        const light = 0.42 + random() * 0.58;
+        for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(size, cz + r); j++) {
+          for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(size, cx + r); i++) {
+            const dx = (i + 0.5 - cx) / r;
+            const dz = (j + 0.5 - cz) / r;
+            const a = c * dx + s * dz;
+            const b = c * dz - s * dx;
+            if (Math.abs(a) + Math.abs(b) * 0.65 > 1 || Math.abs(b) > 0.57) continue;
+            const idx = (j * size + i) * 4 + 2;
+            data[idx] = Math.max(data[idx], Math.round(255 * light * (0.73 + 0.26 * a)));
+          }
+        }
+      }
     }
   }
   return data;

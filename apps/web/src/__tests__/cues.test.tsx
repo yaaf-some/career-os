@@ -1,11 +1,11 @@
-/** Living cues lead you toward what waits, and a one-time hint is shown once for the owner on every device. */
+/** A one-time hint is shown once for the owner on every device. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, parseHints } from '@/api/api';
 import { useHints } from '../app/world/hints';
-import { cuesFrom, type Place, routeLength, stepToward, waitingPlaces } from '../app/world/scene';
+import { waitingPlaces } from '../app/world/scene';
 
 const none = { reply: false, due: 0, fresh: 0, edge: 0 };
 
@@ -17,67 +17,6 @@ describe('what waits where', () => {
     expect(waitingPlaces({ ...none, fresh: 3 }).surface).toBe('3 postings wait on your line');
     expect(waitingPlaces({ ...none, due: 2 }).sea).toBe('2 follow-ups are due');
     expect(waitingPlaces({ ...none, edge: 1 }).horizon).toBe('1 bottle has gone quiet');
-  });
-});
-
-describe('the way to a place', () => {
-  it('steps along the surface row toward the destination', () => {
-    expect(stepToward('shore', 'horizon')).toBe('surface');
-    expect(stepToward('port', 'shore')).toBe('shore');
-    expect(stepToward('horizon', 'port')).toBe('sea');
-    expect(stepToward('surface', 'surface')).toBe('surface');
-  });
-
-  it('counts the places between along the surface row', () => {
-    expect(routeLength('surface', 'surface')).toBe(0);
-    expect(routeLength('surface', 'sea')).toBe(1);
-    expect(routeLength('port', 'horizon')).toBe(4);
-    expect(routeLength('shore', 'horizon')).toBe(3);
-  });
-});
-
-describe('the cues', () => {
-  it('shows none when nothing waits, and none for the place you are in', () => {
-    expect(cuesFrom('surface', {})).toEqual([]);
-    expect(cuesFrom('surface', waitingPlaces({ ...none, fresh: 4 }))).toEqual([]);
-  });
-
-  it('sends a gull to the Shore, the Surface and Out at sea', () => {
-    const w = waitingPlaces({ ...none, reply: true, due: 1 });
-    expect(cuesFrom('surface', w)).toEqual([
-      { kind: 'gull', to: 'shore', dir: 'left' },
-      { kind: 'gull', to: 'sea', dir: 'right' },
-    ]);
-    expect(cuesFrom('port', waitingPlaces({ ...none, fresh: 1 }))).toEqual([
-      { kind: 'gull', to: 'surface', dir: 'right' },
-    ]);
-  });
-
-  it('lets flotsam drift toward the Horizon', () => {
-    expect(cuesFrom('sea', waitingPlaces({ ...none, edge: 1 }))).toEqual([
-      { kind: 'flotsam', to: 'horizon', dir: 'right' },
-    ]);
-  });
-
-  it('shows one cue for each way, the nearest first, so no direction is marked twice', () => {
-    // From the Shore, both the Surface and Out at sea lie to the right: the nearer one leads.
-    const w = waitingPlaces({ ...none, fresh: 1, due: 1 });
-    expect(cuesFrom('shore', w)).toEqual([{ kind: 'gull', to: 'surface', dir: 'right' }]);
-    // From the Horizon, Out at sea and the Shore both lie left: the nearer one leads.
-    expect(cuesFrom('horizon', waitingPlaces({ ...none, reply: true, due: 1 }))).toEqual([
-      { kind: 'gull', to: 'sea', dir: 'left' },
-    ]);
-  });
-
-  it('points every way to a waiting place from every place, and never at the place you are in', () => {
-    const everything = waitingPlaces({ reply: true, due: 1, fresh: 1, edge: 1 });
-    const places: Place[] = ['port', 'shore', 'surface', 'sea', 'horizon'];
-    for (const here of places) {
-      const cues = cuesFrom(here, everything);
-      expect(cues.some((c) => c.to === here)).toBe(false);
-      expect(new Set(cues.map((c) => c.dir)).size).toBe(cues.length);
-      expect(cues.length).toBeGreaterThan(0);
-    }
   });
 });
 

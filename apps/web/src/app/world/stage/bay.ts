@@ -19,6 +19,7 @@ import {
   type IslandDisk,
   islandGradient,
   islandSdf,
+  MOUTH_WIDTH,
   SDF_SMOOTH_K,
   SETTINGS_TOWN,
   smin,
@@ -89,18 +90,29 @@ export const CONTENT_ANCHOR = { x: CONTENT_TOWN.dockX, z: CONTENT_TOWN.dockZ + 2
 export const HARBOUR_ANCHOR = SETTINGS_ANCHOR;
 export const OPEN_WATER_ANCHOR = { x: 14.5, z: 10.5 } as const;
 
+export const SHOAL = { x: -4, z: -14 } as const;
+export const PASSAGE = { x: 0, z: 38 } as const;
+export const TRENCH = { x: 10, z: 22 } as const;
+export const SIGHTINGS = {
+  silver: 'Silver shoal',
+  gold: 'Gilded fish',
+  leviathan: 'Leviathan',
+  breakers: 'South breakers',
+} as const;
+export type Sighting = keyof typeof SIGHTINGS;
+
 export const CAST_RANGE = 3.2;
 export const RING_PERIOD_SEC = 1.55;
 
 /** Seaward threshold (`x >= 9.5 && z >= 4.0`) where the boat enters deep Open water. */
 export const OPEN_WATER_THRESHOLD_X = 9.5;
 
-/** Returns true when the boat is moored at Settings Town's dock. */
+/** Returns true when the boat is moored at Bellwatch's dock. */
 export function isInSettingsTown(x: number, z: number): boolean {
   return Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ) <= 4.2;
 }
 
-/** Returns true when the boat is moored at Content Town's dock. */
+/** Returns true when the boat is moored at Millhaven's dock. */
 export function isInContentTown(x: number, z: number): boolean {
   return Math.hypot(x - CONTENT_TOWN.dockX, z - CONTENT_TOWN.dockZ) <= 4.2;
 }
@@ -122,7 +134,7 @@ export type TownBuildingAnchor = {
 /** @deprecated Alias kept for transitional compatibility. */
 export type HarbourBuildingAnchor = TownBuildingAnchor;
 
-/** 3D world-space label anchors across Settings Town (west cove) and Content Town (east cove). */
+/** 3D world-space label anchors across Bellwatch (west cove) and Millhaven (east cove). */
 export const TOWN_BUILDINGS: readonly TownBuildingAnchor[] = [
   {
     id: 'lighthouse',
@@ -281,35 +293,41 @@ export function computeCameraPose(
 ): CameraPose {
   const safeAspect = Number.isFinite(aspect) && aspect > 0.1 ? aspect : 0.46;
   const portrait = smoothstep(1, 0.45, safeAspect);
-  const yaw = Math.max(-0.85, Math.min(0.65, orbitYaw));
+  const yaw = orbitYaw;
   const settings = smoothstep(8, 2, Math.hypot(boatX - SETTINGS_TOWN.dockX, boatZ - SETTINGS_TOWN.dockZ));
   const content = smoothstep(8, 2, Math.hypot(boatX - CONTENT_TOWN.dockX, boatZ - CONTENT_TOWN.dockZ));
   const town = Math.max(settings, content);
   const zoom = clamp01((1 - camDistScale) / 0.68);
-  const distance = (11.8 + 1.6 * portrait + town * 1.5) * Math.max(0.2, camDistScale);
-  const fov = 51 + portrait * 18 - zoom * 4;
-  const targetX = boatX + (content - settings) * 1.65;
-  const targetZ = boatZ - town * 2.2;
-  const targetY = (1 - zoom) * (2.45 - town * 1.65) + zoom * 0.38;
-  // Rise to a chart-like view when the chase camera would cross the cliff.
+  const boom = (11.8 + 1.6 * portrait + town * 1.5) * Math.max(0.2, camDistScale);
   const sx = Math.sin(yaw);
   const sz = Math.cos(yaw);
-  const along = targetX * sx + targetZ * sz;
-  const across = targetX * sz - targetZ * sx;
-  const clearance = Math.sqrt(Math.max(0, (COVE_WALL_RADIUS - 0.35) ** 2 - across ** 2)) - along;
-  let pitch = Math.max(0.16, Math.min(0.75, orbitPitch), Math.acos(clamp01(clearance / distance)));
-  // Lift over a sea stack when it falls between the hull and the camera.
+  const pitch = Math.max(0.16, Math.min(0.75, orbitPitch));
+
+  // Retract along the orbit instead of tilting over foreground rock. Fade the
+  // correction across grazing angles so passing a tangent never snaps the view.
+  const along = boatX * sx + boatZ * sz;
+  const across = boatX * sz - boatZ * sx;
+  let reach = Math.sqrt(Math.max(0, COVE_WALL_RADIUS ** 2 - across ** 2)) - along - 0.5;
+  if (boatZ + sz * reach > 0 && Math.abs(boatX + sx * reach) < MOUTH_WIDTH) reach = boom;
   for (const island of BAY_ISLANDS) {
     const dx = island.x - boatX;
     const dz = island.z - boatZ;
-    const behind = dx * sx + dz * sz;
-    const lateral = Math.abs(dx * sz - dz * sx);
-    const radius = island.radius + 0.6;
-    if (behind <= 0 || behind > distance + radius || lateral >= radius) continue;
-    const lift = smoothstep(radius, radius * 0.55, lateral) * smoothstep(distance + radius, distance, behind);
-    const slope = Math.atan2(island.height + 1.6, Math.max(0.3, behind - island.radius));
-    pitch = Math.max(pitch, lift * slope);
+    const forward = dx * sx + dz * sz;
+    if (forward <= 0) continue;
+    const side = Math.abs(dx * sz - dz * sx);
+    const radius = island.radius + (island.kind === 'stack' ? 0.4 : 0.95);
+    const weight = smoothstep(radius + 2, radius, side) * smoothstep(0, 2, forward);
+    const entry = forward - Math.sqrt(Math.max(0, radius ** 2 - side ** 2));
+    reach = Math.min(reach, boom + weight * (entry - boom));
   }
+  const distance = Math.min(boom, Math.max(2.65, reach / Math.cos(pitch)));
+  const close = 1 - smoothstep(2.65, Math.max(2.66, boom), distance);
+  const fov = 51 + portrait * 18 - zoom * 4 + close * 14;
+  const framing = (1 - close) * smoothstep(-0.2, 0.9, sz);
+  const targetX = boatX + (content - settings) * 1.65 * framing;
+  const targetZ = boatZ - town * 2.2 * framing;
+  const height = (1 - zoom) * (2.45 - town * 1.65) + zoom * 0.38;
+  const targetY = height + (0.55 - height) * close;
   const horiz = Math.cos(pitch) * distance;
   const eyeX = targetX + sx * horiz;
   const eyeY = targetY + Math.sin(pitch) * distance;
@@ -489,17 +507,20 @@ export function leviathanPose(t: number, swell: number, count = 10): LeviathanSe
   const speed = 0.16 + s * 0.04;
   const segs: LeviathanSegment[] = [];
   for (let i = 0; i < count; i++) {
-    const u = t * speed - i * 0.145;
+    const u = t * speed - i * 0.12;
     const x = Math.cos(u) * 10.5 + Math.sin(u * 2) * 0.9;
-    const z = Math.sin(u) * 7.8 + 1.5;
+    const z = Math.sin(u) * 7.8 + 26;
     const waveOffset = Math.sin(t * 1.4 - i * 0.55) * 0.16;
-    const tx = -Math.sin(u) + Math.cos(u * 2) * 1.2 * 0.2;
-    const tz = Math.cos(u);
+    const tx = -Math.sin(u) * 10.5 + Math.cos(u * 2) * 1.8;
+    const tz = Math.cos(u) * 7.8;
     const tl = Math.hypot(tx, tz) || 1;
     const nx = -tz / tl;
     const nz = tx / tl;
     const p = i / (count - 1);
-    const radius = Math.max(0.08, Math.sin(p ** 0.72 * Math.PI) * 0.46 + (i === count - 1 ? 0.14 : 0));
+    const radius = Math.max(
+      0.08,
+      Math.sin(p ** 0.63 * Math.PI) * 0.46 + 0.2 * (1 - p) + (i === count - 1 ? 0.14 : 0),
+    );
     segs.push({
       x: x + nx * waveOffset,
       y: baseDepth + Math.sin(t * 0.7 + i * 0.3) * 0.08,

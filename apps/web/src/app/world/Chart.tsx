@@ -3,12 +3,14 @@ import { ACCENTS, type AccentId } from '../accents';
 import { useShell } from '../context';
 import type { Light, Place } from './scene';
 
+import { SIGHTINGS, type Sighting } from './stage/bay';
+
 type Cell = { name: string; col: number; row: number; place?: Place };
 
 /** The surface places in the WaterLine v2 enclosed cove (`#537`). */
 const SURFACE_CELLS: Cell[] = [
-  { name: 'Settings Town', col: 1, row: 1, place: 'port' },
-  { name: 'Content Town', col: 2, row: 1, place: 'shore' },
+  { name: 'Bellwatch', col: 1, row: 1, place: 'port' },
+  { name: 'Millhaven', col: 2, row: 1, place: 'shore' },
   { name: 'Boat', col: 1, row: 2, place: 'surface' },
   { name: 'Open water', col: 2, row: 2, place: 'sea' },
 ];
@@ -24,6 +26,10 @@ const LIGHTS: { id: Light; label: string }[] = [
 interface ChartProps {
   open: boolean;
   onClose: () => void;
+  bearings: boolean;
+  sightings: Sighting[];
+  onPulse: () => void;
+  onExplore: (destination: 'shoal' | 'trench' | 'passage') => void;
   here: Place;
   onGo: (p: Place) => void;
   accent?: AccentId;
@@ -45,6 +51,10 @@ export function Chart(props: ChartProps) {
 
 function ChartDialog({
   onClose,
+  bearings,
+  sightings,
+  onPulse,
+  onExplore,
   here,
   onGo,
   accent,
@@ -109,6 +119,40 @@ function ChartDialog({
           ))}
         </div>
 
+        <p className="wl-guide">
+          Bellwatch · signals and settings
+          <br />
+          Millhaven · documents and replies
+        </p>
+        <div className="w-chips">
+          <button type="button" className="w-chip" aria-pressed={bearings} onClick={onPulse}>
+            Pulse the bay
+          </button>
+        </div>
+        <h3 className="w-page-h">
+          Sightings this voyage · {sightings.length}/{Object.keys(SIGHTINGS).length}
+        </h3>
+        <p className="wl-guide">
+          A gilded fish joins the shoal at twilight. Watch the deep trench for the leviathan.
+        </p>
+        <ul className="wl-sightings">
+          {(Object.keys(SIGHTINGS) as Sighting[]).map((id) => (
+            <li key={id}>
+              {sightings.includes(id) ? '✓ Seen' : '○ Unseen'} · {SIGHTINGS[id]}
+            </li>
+          ))}
+        </ul>
+        <div className="w-chips">
+          <button type="button" className="w-chip" onClick={() => onExplore('shoal')}>
+            Sail to the shoal
+          </button>
+          <button type="button" className="w-chip" onClick={() => onExplore('trench')}>
+            Watch the trench
+          </button>
+          <button type="button" className="w-chip" onClick={() => onExplore('passage')}>
+            Sail south
+          </button>
+        </div>
         <h3 className="w-page-h">Lamp colour</h3>
         <div className="w-chips" role="group" aria-label="Lamp colour">
           {ACCENTS.map((a) => (
