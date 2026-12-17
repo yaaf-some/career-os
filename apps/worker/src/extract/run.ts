@@ -92,12 +92,7 @@ export const BACKOFF_MINUTES = 30;
  * `backoff`: the latest calls got no answer, so this run did not ask (BACKOFF_MINUTES).
  */
 export type StopReason =
-  | 'budget'
-  | 'kill_switch'
-  | 'no_ai_binding'
-  | 'model_unavailable'
-  | 'allowance_used_up'
-  | 'backoff';
+  'budget' | 'kill_switch' | 'no_ai_binding' | 'model_unavailable' | 'allowance_used_up' | 'backoff';
 
 export interface ExtractionSummary {
   processed: number;

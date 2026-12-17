@@ -18,6 +18,6 @@
     "lookdev:snap": "pnpm --filter @career-os/web lookdev:snap"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10"
+    "@biomejs/biome": "2.6.11"
   }
 }
