@@ -702,3 +702,26 @@ describe('Look-dev presets and live world tuning contract', () => {
     expect(existsSync(join(STAGE, 'shaders/trawlerMesh.ts'))).toBe(true);
   });
 });
+
+describe('WaterLine v2 Phase 4 zero default cards & fishing-only (#538)', () => {
+  it('retires TagText and .wl-buoy-tag/.wl-more-below in favor of card-free .wl-fish-spot targets', () => {
+    const worldDir = join(SRC, 'app/world');
+    expect(existsSync(join(worldDir, 'TagText.tsx'))).toBe(false);
+
+    const stageTsx = readFileSync(join(worldDir, 'Stage.tsx'), 'utf8');
+    const stageCss = readFileSync(join(STAGE, 'stage.css'), 'utf8');
+    expect(stageTsx).not.toContain('wl-buoy-tag');
+    expect(stageTsx).not.toContain('wl-more-below');
+    expect(stageTsx).not.toContain('TagText');
+    expect(stageTsx).toContain('wl-fish-spot');
+    expect(stageTsx).toContain('openWater');
+    expect(stageCss).not.toContain('wl-buoy-tag');
+    expect(stageCss).not.toContain('wl-more-below');
+    expect(stageCss).toContain('.wl-fish-spot');
+
+    for (const p of listTsFiles(SRC)) {
+      if (p === __filename) continue;
+      expect(readFileSync(p, 'utf8')).not.toMatch(/TagText/);
+    }
+  });
+});

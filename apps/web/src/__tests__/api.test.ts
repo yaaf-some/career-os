@@ -4,6 +4,18 @@ import { api } from '@/api/api';
 import { DEMO_TRACKER } from '@/api/demo';
 import { ApiError, clientFetch } from '@/api/request';
 
+it('loads jobs past the first page and keeps each ID once if the list shifts', async () => {
+  vi.stubEnv('VITE_DEMO_MODE', 'false');
+  const fetch = vi.fn(async (url: string) => {
+    const offset = new URL(url, 'https://career.example.com').searchParams.get('offset');
+    const jobs = offset === '0' ? [{ id: 'one' }, { id: 'two' }] : [{ id: 'two' }, { id: 'three' }];
+    return Response.json({ jobs, total: 4 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  expect((await api.jobs()).jobs.map((job) => job.id)).toEqual(['one', 'two', 'three']);
+  expect(fetch.mock.calls[1][0]).toContain('offset=2');
+});
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();

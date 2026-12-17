@@ -10,6 +10,24 @@ import { Logbook } from '@/app/world/Logbook';
 import Stage from '@/app/world/Stage';
 import { application, detail, job, mount, openApp } from './harness';
 
+it.each([0, 1, 7])('opens all %i eligible jobs from the poster without casting', async (count) => {
+  const openings = Array.from({ length: count }, (_, i) =>
+    job({ id: 'role-' + i, title: 'Role ' + i, matchScore: 70 + i }),
+  );
+  const jobs = [...openings, job({ id: 'hidden', title: 'Excluded', matchScore: 58 })];
+  await openApp('/', { jobs: { jobs, total: jobs.length } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Jobs' }));
+  if (!count) await screen.findByText('No openings right now.');
+  else await screen.findByText('Role 0');
+  expect(screen.queryByText('Excluded')).toBeNull();
+  const rows = screen.queryAllByRole('button', { name: /^Role / });
+  expect(rows.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(
+    openings.reverse().map((opening) => opening.title),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Close Jobs' }));
+  expect(screen.queryByRole('dialog', { name: 'Jobs' })).toBeNull();
+});
+
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal('matchMedia', (q: string) => ({
@@ -55,7 +73,7 @@ describe('Reduce Motion crossfade', () => {
 });
 
 describe('W3 Boat on /', () => {
-  it('shows floats without score numbers, casts into WetNote, and turns into Logbook (no RowSheet)', async () => {
+  it('shows card-free fishing spots without titles or scores, casts into WetNote, and turns into Logbook (no RowSheet)', async () => {
     const j1 = job({ id: 'j-1', title: 'Platform Engineer', company: 'Example Cloud', matchScore: 91 });
     const j2 = job({ id: 'j-2', title: 'Systems Engineer', company: 'Fixture Labs', matchScore: 76 });
     const shallow = job({ id: 'j-3', title: 'Near Miss', company: 'Demo Co', matchScore: 58 });
@@ -99,17 +117,26 @@ describe('W3 Boat on /', () => {
         }) as JobFit,
     });
 
-    // Floats appear without score numbers; living cues and hidden place list agree.
-    const floatBtn = await screen.findByRole('button', { name: /Platform Engineer/ });
-    expect(floatBtn.textContent).not.toMatch(/91/);
+    // Card-free fishing spots appear without job titles, companies, or score numbers;
+    // bottle tags stay hidden outside Open water; living cues and hidden place list agree.
+    expect(
+      screen.queryByText(/Platform Engineer|Example Cloud|Systems Engineer|Fixture Labs|\b91\b|\b76\b/),
+    ).toBeNull();
+    expect(document.querySelectorAll('.wl-buoy-tag')).toHaveLength(0);
+    expect(document.querySelectorAll('.wl-more-below')).toHaveLength(0);
+    expect(document.querySelectorAll('.wl-bottle-tag:not([hidden])')).toHaveLength(0);
+
+    const spotBtn = await screen.findByRole('button', { name: 'Cast at ripples with fish' });
+    expect(spotBtn.className).toContain('wl-fish-spot');
+    expect(spotBtn.textContent).toBe('');
     const nav = screen.getByRole('navigation', { name: 'Places' });
     expect(nav.textContent).toContain('Boat, you are here');
     expect(nav.textContent).toContain('Open water');
     expect(nav.textContent).toContain('Settings Town');
     expect(nav.textContent).toContain('Content Town');
 
-    // Tap float -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
-    fireEvent.click(floatBtn);
+    // Tap fishing spot -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
+    fireEvent.click(spotBtn);
     expect(await screen.findByRole('heading', { name: 'Platform Engineer' })).toBeTruthy();
     expect(screen.getByText('a strong match')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Read the posting' }));

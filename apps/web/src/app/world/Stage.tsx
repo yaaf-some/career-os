@@ -86,7 +86,6 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
-import { TagText } from './TagText';
 import './stage/stage.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
@@ -100,6 +99,13 @@ function townLabelPositions(settings: number, content: number, width: number) {
   const mid = Math.max(128, Math.min(width - 128, (east + west) / 2));
   const offset = settings <= content ? 64 : -64;
   return { west: mid - offset, east: mid + offset };
+}
+
+// The lamp follows the shore. Only the expanded labels need room for two names.
+function placeHarbour(button: HTMLButtonElement, shore: { x: number; y: number }, x: number, y: number) {
+  button.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  button.style.setProperty('--shore-x', `${(shore.x - x).toFixed(1)}px`);
+  button.style.setProperty('--shore-y', `${(shore.y - y).toFixed(1)}px`);
 }
 
 function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
@@ -131,8 +137,6 @@ function canDraw(): boolean {
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-
-const FISH_ICON = 'M0 0 C5 -4 14 -4 19 0 C14 4 5 4 0 0 Z M18 0 L24 -4 L22 0 L24 4 Z';
 
 /** Describe a circle SVG arc from angle `start` spanning `span` radians on radius `r` centered at `(cx, cy)`. */
 function arcPath(cx: number, cy: number, r: number, start: number, span: number): string {
@@ -291,6 +295,9 @@ export default function Stage() {
     [replyUnread, sea.due, line.floats.length, edge.total],
   );
   const [openWater, setOpenWater] = useState(false);
+  const [showBearings, setShowBearings] = useState(false);
+  const openWaterRef = useRef(openWater);
+  openWaterRef.current = openWater;
   const [townZone, setTownZone] = useState<'settings' | 'content' | null>(() =>
     stepUpLanded() !== null ? 'settings' : null,
   );
@@ -323,8 +330,12 @@ export default function Stage() {
     [line.floats, fates],
   );
   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
+  const buoysRef = useRef(buoys);
+  buoysRef.current = buoys;
   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
   const [caught, setCaught] = useState<Job | null>(null);
+  const caughtRef = useRef<Job | null>(null);
+  caughtRef.current = caught;
   const [ring, setRing] = useState<CatchRing | null>(null);
   const ringRef = useRef<CatchRing | null>(null);
   ringRef.current = ring;
@@ -332,6 +343,7 @@ export default function Stage() {
 
   const boatPosRef = useRef<BoatState>(createBoatState());
   const pendingCastRef = useRef<BayBuoy | null>(null);
+  const lastCancelledBuoyRef = useRef<string | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
   const pendingBuildingRef = useRef<TownBuildingId | null>(null);
   const cabinBtnRef = useRef<HTMLButtonElement>(null);
@@ -341,13 +353,19 @@ export default function Stage() {
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const buildingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
+  const [logbook, setLogbook] = useState<{ open: boolean; at: string | null; jobs?: boolean }>({
+    open: false,
+    at: null,
+  });
+  const [autoCast, setAutoCast] = useState(false);
+  const assistRef = useRef(false);
   const sealedRef = useRef(false);
   const [chart, setChart] = useState(false);
 
   // A job shared to the app (share sheet or iPhone Shortcut, docs/runbooks/add-a-job.md) opens AddJobSheet.
   const shared = useShared();
   const [adding, setAdding] = useState(shared !== null);
+  assistRef.current = autoCast && !still && !logbook.open && !chart && !adding && !activeBuilding;
 
   // Split-screen joystick & upper camera orbit gesture tracking.
   const [joyVisual, setJoyVisual] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -395,7 +413,13 @@ export default function Stage() {
     const rawBottleList = bayBottles.map((b) => {
       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.28, b.z, cam, size.w, size.h);
       const visible =
-        townZone === null && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
+        townZone === null &&
+        openWater &&
+        p.visible &&
+        p.x >= -12 &&
+        p.x <= size.w + 12 &&
+        p.y >= 40 &&
+        p.y <= size.h + 12;
       return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
     });
     const rawBuildingList = TOWN_BUILDINGS.map((b) => {
@@ -462,6 +486,7 @@ export default function Stage() {
       const w = size.w;
       const h = size.h;
       const inTown = townZoneRef.current;
+      const inSea = openWaterRef.current;
       const anchors: ScreenPill[] = [];
       const cabinEl = cabinBtnRef.current;
       if (cabinEl && spots.cabin.visible) {
@@ -477,7 +502,7 @@ export default function Stage() {
           settingsEl.hidden = false;
           const sx = townX.west;
           const sy = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.settingsTown.y));
-          settingsEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          placeHarbour(settingsEl, spots.settingsTown, sx, sy);
           anchors.push({ id: 'settingsTown', x: sx, y: sy });
         } else {
           settingsEl.hidden = true;
@@ -489,7 +514,7 @@ export default function Stage() {
           contentEl.hidden = false;
           const tx = townX.east;
           const ty = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.contentTown.y));
-          contentEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          placeHarbour(contentEl, spots.contentTown, tx, ty);
           anchors.push({ id: 'contentTown', x: tx, y: ty });
         } else {
           contentEl.hidden = true;
@@ -498,15 +523,19 @@ export default function Stage() {
       const rawPills: ScreenPill[] = [];
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
-        if (inTown === null && p.visible) {
-          rawPills.push({ id: `buoy:${id}`, x: p.x, y: p.y });
-        } else if (btn) {
+        if (!btn) continue;
+        if (inTown === null && p.visible && p.x >= 0 && p.x <= w && p.y >= 72 && p.y <= h) {
+          btn.hidden = false;
+          const bx = Math.max(28, Math.min(w - 28, p.x));
+          const by = Math.max(96, Math.min(h - 32, p.y));
+          btn.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        } else {
           btn.hidden = true;
         }
       }
       for (const [id, p] of Object.entries(spots.bottles)) {
         const btn = bottleBtnRefs.current[id];
-        if (inTown === null && p.visible) {
+        if (inTown === null && inSea && p.visible) {
           rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
         } else if (btn) {
           btn.hidden = true;
@@ -706,6 +735,31 @@ export default function Stage() {
               pendingCastRef.current = null;
               scene.setAutoTarget(null);
               startCatchRingFor(pending);
+            } else if (
+              assistRef.current &&
+              nextTown === null &&
+              !ringRef.current &&
+              !caughtRef.current &&
+              !pending &&
+              !pendingBottleRef.current &&
+              !pendingBuildingRef.current &&
+              !document.hidden
+            ) {
+              const lastCancelled = lastCancelledBuoyRef.current;
+              if (lastCancelled) {
+                const prevBuoy = buoysRef.current.find((b) => b.id === lastCancelled);
+                if (!prevBuoy || Math.hypot(bState.x - prevBuoy.x, bState.z - prevBuoy.z) > 2.2) {
+                  lastCancelledBuoyRef.current = null;
+                }
+              }
+              const nearSpot = buoysRef.current.find(
+                (b) =>
+                  b.id !== lastCancelledBuoyRef.current && Math.hypot(bState.x - b.x, bState.z - b.z) <= 1.45,
+              );
+              if (nearSpot) {
+                scene.setAutoTarget(null);
+                startCatchRingFor(nearSpot);
+              }
             }
             const pendingBottle = pendingBottleRef.current;
             if (
@@ -851,6 +905,7 @@ export default function Stage() {
   const cancelRing = useCallback(() => {
     const cur = ringRef.current;
     if (cur) {
+      lastCancelledBuoyRef.current = cur.job.id;
       setFates((f) => {
         const { [cur.job.id]: _gone, ...rest } = f;
         return rest;
@@ -860,9 +915,19 @@ export default function Stage() {
     setRing(null);
   }, []);
 
+  function openJobs() {
+    pendingCastRef.current = null;
+    pendingBottleRef.current = null;
+    pendingBuildingRef.current = null;
+    sceneRef.current?.setAutoTarget(null);
+    if (ringRef.current) cancelRing();
+    setLogbook({ open: true, at: null, jobs: true });
+  }
+
   const releaseCatch = useCallback(() => {
     if (caught) {
       const id = caught.id;
+      lastCancelledBuoyRef.current = id;
       setFates((f) => {
         if (f[id] !== 'deck') return f;
         const { [id]: _gone, ...rest } = f;
@@ -1016,17 +1081,8 @@ export default function Stage() {
 
   // Sync light.ts palette tokens directly on main.wl for guaranteed contrast across every solar hour.
   const mainStyle = {
+    ...worldTokens,
     '--w-lamp': lamp.lamp,
-    '--w-sky': String(worldTokens.sky),
-    '--w-skylow': String(worldTokens.skylow),
-    '--w-sea': String(worldTokens.sea),
-    '--w-deep': String(worldTokens.deep),
-    '--w-paper': String(worldTokens.paper),
-    '--w-text': String(worldTokens.text),
-    '--w-textsoft': String(worldTokens.textsoft),
-    '--w-hud': String(worldTokens.hud),
-    '--w-hudsoft': String(worldTokens.hudsoft),
-    '--w-line': String(worldTokens.line),
   } as CSSProperties;
 
   return (
@@ -1115,8 +1171,13 @@ export default function Stage() {
           )}
         </div>
 
-        <div className="wl-hud">
-          <header className="w-head" aria-live="polite">
+        <div className="wl-hud" data-bearings={showBearings}>
+          {!ring && (
+            <button type="button" className="wl-jobs" onClick={openJobs}>
+              Jobs
+            </button>
+          )}
+          <header className={showBearings ? 'w-head' : 'vh'} aria-live="polite">
             <p className="w-place">
               {townZone === 'settings'
                 ? 'Settings Town'
@@ -1157,7 +1218,12 @@ export default function Stage() {
             type="button"
             className="wl-pulse-btn"
             aria-label="Pulse the bay"
-            onClick={() => sceneRef.current?.triggerPulse(false)}
+            aria-pressed={showBearings}
+            aria-description="Show or hide place names and activity"
+            onClick={() => {
+              setShowBearings((shown) => !shown);
+              sceneRef.current?.triggerPulse(false);
+            }}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx={12} cy={12} r={2.2} />
@@ -1180,7 +1246,7 @@ export default function Stage() {
                 }}
                 onClick={() => goTown('settings')}
               >
-                Settings Town
+                <span>Settings Town</span>
               </button>
               <button
                 ref={contentBtnRef}
@@ -1191,7 +1257,7 @@ export default function Stage() {
                 }}
                 onClick={() => goTown('content')}
               >
-                Content Town
+                <span>Content Town</span>
               </button>
             </>
           )}
@@ -1244,8 +1310,8 @@ export default function Stage() {
             {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
           </button>
 
-          {/* Projected diegetic 3D Buoy tags in the bay (no bottom overlay shelf!) */}
-          {buoys.map((b) => {
+          {/* Card-free tactile 3D fishing spots on the water (zero job cards at rest, ADR-050 #538). */}
+          {buoys.map((b, index) => {
             const fb = fallbackSpots.buoys[b.id] ?? {
               x: size.w / 2,
               y: size.h * 0.62,
@@ -1258,26 +1324,21 @@ export default function Stage() {
                   buoyBtnRefs.current[b.id] = el;
                 }}
                 type="button"
-                className="wl-buoy-tag"
+                className="wl-fish-spot"
                 data-hot={b.highFit ? 'true' : undefined}
+                aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
                 hidden={!fb.visible}
                 style={{
+                  animationDelay: `${-index * 1.7}s`,
                   transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
                 onClick={() => onBuoyClick(b)}
               >
-                {b.highFit && (
-                  <svg
-                    className="wl-buoy-fish"
-                    viewBox="-2 -6 28 12"
-                    width="18"
-                    height="8"
-                    aria-hidden="true"
-                  >
-                    <path d={FISH_ICON} />
-                  </svg>
-                )}
-                <TagText job={b.job} />
+                <svg viewBox="0 0 46 46" aria-hidden="true">
+                  <path d="M6 22c3-4 12-5 19-5m6 1q8 1 9 4M5 25q5 5 22 4m5-1 6-2" />
+                  <path d="M13 23q3 3 12 2m4-1 3-1" />
+                  {b.highFit && <path className="wl-fin" d="M17 22q5-1 8-7l2 7Z" />}
+                </svg>
               </button>
             );
           })}
@@ -1315,16 +1376,12 @@ export default function Stage() {
               </button>
             );
           })}
-
-          {!openWater && line.below > 0 && (
-            <p className="wl-more-below">{line.below} more drifting below your line</p>
-          )}
         </div>
       </div>
 
       {/* Non-punishing ~1.5s Dredge catch timing ring */}
       {ring && (
-        <div className="wl-ring-veil" role="dialog" aria-label={`Catching ${ring.job.title}`}>
+        <div className="wl-ring-veil" role="dialog" aria-label="Fishing line">
           <div className="wl-ring-box">
             <svg className="wl-ring-svg" viewBox="0 0 110 110" width="132" height="132" aria-hidden="true">
               <circle cx={55} cy={55} r={40} className="wl-ring-track" />
@@ -1343,6 +1400,9 @@ export default function Stage() {
             </svg>
             <button type="button" className="wl-ring-tap" onClick={strikeRing}>
               {ring.state === 'hit' ? 'Caught!' : ring.state === 'miss' ? 'Try again' : 'Tap to catch'}
+            </button>
+            <button type="button" className="wl-ring-cancel" onClick={openJobs}>
+              Jobs
             </button>
             <button type="button" className="wl-ring-cancel" onClick={cancelRing}>
               Hang back
@@ -1399,6 +1459,8 @@ export default function Stage() {
 
       <Chart
         open={chart}
+        autoCast={autoCast}
+        onAutoCast={still ? undefined : setAutoCast}
         onClose={() => setChart(false)}
         here={herePlace}
         accent={shell.accent}
@@ -1479,6 +1541,10 @@ export default function Stage() {
       <Logbook
         open={logbook.open}
         at={logbook.at}
+        openings={logbook.jobs ? line.eligible : undefined}
+        emptyMessage={
+          jobs.isPending ? 'Loading jobs…' : jobs.isError ? 'Could not load jobs.' : 'No openings right now.'
+        }
         entries={entries}
         jobs={all}
         onClose={() => {

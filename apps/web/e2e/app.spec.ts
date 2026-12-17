@@ -65,6 +65,24 @@ test.describe('The Boat', () => {
     expect(await axeViolations(page)).toEqual([]);
   });
 
+  test('Pulse reveals town names and activity without gating fishing or Jobs', async ({ page }) => {
+    await page.goto('/');
+    await settle(page);
+    const pulse = page.getByRole('button', { name: 'Pulse the bay' });
+    const label = page.locator('.wl-harbour-tag span').first();
+    await expect(label).toHaveCSS('opacity', '0');
+    await expect(page.locator('.wl-jobs')).toBeVisible();
+    await expect(page.locator('.wl-fish-spot .wl-fin').first()).toBeVisible();
+    await expect(page.locator('.wl-fish-spot svg').first()).toHaveCSS('animation-name', 'none');
+    await pulse.click();
+    await expect(pulse).toHaveAttribute('aria-pressed', 'true');
+    await expect(label).toHaveCSS('opacity', '1');
+    await expect(page.locator('.w-head .w-title')).toBeVisible();
+    expect(await axeViolations(page)).toEqual([]);
+    await pulse.click();
+    await expect(label).toHaveCSS('opacity', '0');
+  });
+
   test('the poster covers the screen with the scene’s part of the frame and the art stays hidden from assistive tech', async ({
     page,
   }) => {
@@ -131,16 +149,35 @@ test.describe('The Boat', () => {
     await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
   });
 
-  test('fishing floats carry no scores and cast into the wet note, which turns straight into the logbook job page', async ({
+  test('Jobs opens the Logbook by keyboard without a cast', async ({ page }) => {
+    await page.goto('/');
+    const jobs = page.getByRole('button', { name: 'Jobs', exact: true });
+    await expect(jobs).toBeVisible({ timeout: 20_000 });
+    await expect(jobs).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await jobs.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Jobs' });
+    await dialog.locator('.w-page-line').first().press('Enter');
+    await dialog.getByRole('button', { name: 'Back to Jobs' }).click();
+    await dialog.getByRole('button', { name: 'Close Jobs' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
     page,
   }) => {
     await page.goto('/');
     await settle(page);
 
-    const floatBtn = page.getByRole('button', { name: /Platform Engineer/ });
-    await expect(floatBtn).toBeVisible();
-    await expect(floatBtn).not.toContainText(/\b91\b/);
-    await floatBtn.click();
+    await expect(page.locator('.wl-buoy-tag')).toHaveCount(0);
+    await expect(page.locator('.wl-more-below')).toHaveCount(0);
+    await expect(page.locator('.wl-bottle-tag:visible')).toHaveCount(0);
+    await expect(page.locator('main.wl')).not.toContainText(/Platform Engineer|Example Cloud|\b91\b/);
+
+    const spotBtn = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
+    await expect(spotBtn).toBeVisible();
+    await expect(spotBtn).toHaveClass(/wl-fish-spot/);
+    await expect(spotBtn).not.toContainText(/\b91\b/);
+    await spotBtn.click();
 
     const noteDialog = page.getByRole('dialog');
     await expect(noteDialog.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
@@ -302,14 +339,21 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-stats')).not.toContainText('GPU lost');
   });
 
-  test('tapping a buoy opens the Dredge catch ring', async ({ page }) => {
+  test('tapping a fishing spot opens the Dredge catch ring', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
     if (!(await settle(page))) return;
 
-    const buoy = page.locator('.wl-buoy-tag').first();
-    await buoy.click({ force: true });
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    const assist = page.getByRole('button', { name: /Auto-cast near fishing spots/ });
+    await expect(assist).toHaveAttribute('aria-pressed', 'false');
+    await assist.click();
+    await expect(assist).toHaveAttribute('aria-pressed', 'true');
+    await assist.click();
+    await page.keyboard.press('Escape');
+    const spot = page.locator('.wl-fish-spot').first();
+    await spot.click({ force: true });
     await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
@@ -328,6 +372,8 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   await chartDialog.getByRole('button', { name: /Open water/ }).click();
 
   await expect(page.locator('.w-place')).toHaveText('Open water');
+  await expect(page.locator('.wl-xfade')).toHaveCSS('transition-duration', '0s');
+  await expect(page.locator('.wl-stage')).toHaveCSS('transition-property', 'opacity');
   const dueBottle = page.locator('.wl-bottle-tag[data-due="true"]').first();
   const edgeBottle = page.locator('.wl-bottle-tag[data-edge="true"]').first();
   await expect(dueBottle).toBeVisible();

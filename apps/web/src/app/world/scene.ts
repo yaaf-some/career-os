@@ -145,9 +145,15 @@ const byScore = (a: Job, b: Job) =>
 const MAX_FLOATS = 4;
 
 /** The Surface: openings waiting on you at or over the line, best first. Four float; the rest drift below. */
-export function lineJobs(jobs: readonly Job[]): { floats: Job[]; below: number; total: number } {
+export function lineJobs(jobs: readonly Job[]): {
+  eligible: Job[];
+  floats: Job[];
+  below: number;
+  total: number;
+} {
   const all = jobs.filter((j) => open(j) && (j.matchScore ?? 0) >= LINE).sort(byScore);
   return {
+    eligible: all,
     floats: all.slice(0, MAX_FLOATS),
     below: Math.max(0, all.length - MAX_FLOATS),
     total: all.length,

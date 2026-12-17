@@ -111,19 +111,38 @@
   position: absolute;
   left: max(16px, env(safe-area-inset-left, 0px));
   top: calc(env(safe-area-inset-top, 0px) + 14px);
-  right: 112px;
+  max-width: calc(100% - 174px);
+  background: oklch(0.23 0.03 235);
+  --w-hud: oklch(0.98 0.02 85);
+  --w-hudsoft: oklch(0.88 0.03 185);
+  padding: 6px 10px;
+  border-radius: 5px;
   pointer-events: none;
 }
 .app .wl .w-place { font: italic 600 16px/1.2 var(--w-serif); color: var(--w-hudsoft); }
-.app .wl .w-title { font: 700 26px/1.08 var(--w-serif); margin-top: 2px; letter-spacing: -0.012em; text-wrap: balance; color: var(--w-hud); }
+.app .wl .w-title { font: 700 18px/1.12 var(--w-serif); margin-top: 2px; color: var(--w-hud); }
 .app .wl .w-sub { font-size: 14px; line-height: 1.35; margin-top: 2px; color: var(--w-hudsoft); }
 
+.app .wl-jobs {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  right: calc(max(14px, env(safe-area-inset-right, 0px)) + 70px);
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--w-paper);
+  color: var(--w-text);
+  font: 700 16px/1.2 var(--w-serif);
+  cursor: pointer;
+  z-index: 4;
+}
 .app .wl .w-corner {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
   right: max(14px, env(safe-area-inset-right, 0px));
-  width: 60px;
-  height: 60px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -189,68 +208,100 @@
   position: absolute;
   left: 0;
   top: 0;
-  min-width: 72px;
+  min-width: 46px;
   min-height: 46px;
-  padding: 6px 12px;
-  border: 1.5px solid color-mix(in oklch, var(--w-ink) 32%, transparent);
-  border-radius: 8px 14px 8px 10px;
-  background: color-mix(in oklch, var(--w-paper) 94%, transparent);
-  color: var(--w-text);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: oklch(0.98 0.02 85);
   font: 700 13px/1.1 var(--w-serif);
   cursor: pointer;
   z-index: 2;
 }
+.app [data-bearings="true"] .wl-harbour-tag,
+.app .wl-harbour-tag:focus-visible {
+  --lamp-x: var(--shore-x, 0px);
+  --lamp-y: var(--shore-y, 0px);
+}
+.app [data-bearings="false"] .wl-harbour-tag:not(:focus-visible) {
+  translate: var(--shore-x, 0px) var(--shore-y, 0px);
+}
+.app .wl-harbour-tag::before,
+.app .wl-harbour-tag::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + var(--lamp-x, 0px));
+  top: calc(50% + var(--lamp-y, 0px));
+  translate: -50% -50%;
+  width: 5px;
+  height: 7px;
+  border-radius: 50%;
+  background: oklch(0.99 0.08 95);
+  box-shadow: 0 0 5px 2px oklch(0.85 0.16 70), 0 0 14px 5px oklch(0.8 0.15 55 / 0.55);
+}
+.app .wl-harbour-tag::after {
+  width: 11px;
+  height: 2px;
+  margin-top: 10px;
+  box-shadow: -3px 4px 1px oklch(0.94 0.12 85 / 0.8), 2px 9px 1px oklch(0.94 0.12 85 / 0.55);
+}
+.app .wl-harbour-tag span {
+  position: absolute;
+  bottom: 80%;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: oklch(0.23 0.03 235);
+  opacity: 0;
+  pointer-events: none;
+}
+.app [data-bearings="true"] .wl-harbour-tag span { opacity: 1; pointer-events: auto; }
+.app .wl-harbour-tag:is(:focus-visible, :hover, :active) span { opacity: 1; }
 
-.app .wl-buoy-tag[hidden] { display: none; }
-.app .wl-buoy-tag {
+.app .wl-fish-spot[hidden] { display: none; }
+.app .wl-fish-spot {
   position: absolute;
   left: 0;
   top: 0;
-  width: 142px;
-  min-height: 48px;
-  display: grid;
-  gap: 1px;
-  text-align: left;
-  padding: 7px 10px 6px;
-  border: 1px solid color-mix(in oklch, var(--w-ink) 28%, transparent);
-  border-radius: 4px 14px 5px 8px;
-  background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 20%, transparent), transparent 72%), var(--w-paper);
-  color: var(--w-text);
-  box-shadow: inset 0 -3px 0 color-mix(in oklch, var(--w-ink) 18%, transparent);
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: oklch(0.95 0.03 185);
   cursor: pointer;
   z-index: 3;
+  touch-action: manipulation;
 }
-.app .wl-buoy-fish {
-  position: absolute;
-  right: 8px;
-  top: 6px;
-  fill: var(--w-textsoft);
-  pointer-events: none;
+.app .wl-fish-spot svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1px oklch(0.22 0.04 220));
 }
-.app .wl .w-float-role {
-  font: 700 13px/1.15 var(--w-serif);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  padding-right: 16px;
+.app .wl-fish-spot[data-hot="true"] { color: oklch(0.96 0.11 90); }
+.app .wl-fin { fill: oklch(0.31 0.06 210); stroke-width: 0.8; }
+.app .wl[data-motion="moving"] .wl-fish-spot svg {
+  animation: wl-rise 5.6s ease-out infinite;
+  animation-delay: inherit;
 }
-.app .wl .w-float-org { font: 700 12px/1.2 var(--w-serif); color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app .wl .w-float-meta { font: 400 12px/1.2 var(--w-serif); color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.app .wl-more-below {
-  position: absolute;
-  left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  translate: -50% 0;
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--w-sky) 88%, transparent);
-  color: var(--w-hud);
-  font-size: 12px;
-  pointer-events: none;
+.app .wl[data-motion="moving"] .wl-harbour-tag::after {
+  animation: wl-glint 3.8s ease-in-out infinite alternate;
+}
+.app .wl[data-motion="moving"] .wl-harbour-tag + .wl-harbour-tag::after { animation-direction: alternate-reverse; }
+@keyframes wl-rise {
+  0%, 100% { scale: 0.72; opacity: 0.55; }
+  18% { scale: 0.95; opacity: 1; }
+  65% { scale: 1.14; opacity: 0.42; }
+}
+@keyframes wl-glint {
+  from { scale: 0.65 1; opacity: 0.45; }
+  to { scale: 1.15 1; opacity: 0.95; }
 }
 
 /* Dredge Catch Timing Ring dialog */
@@ -401,8 +452,12 @@
   gap: 6px;
   margin: 0;
   font: 600 16px/1 var(--w-hand);
-  color: var(--w-hudlight);
-  opacity: 0.78;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: oklch(0.98 0.02 85);
+  background: oklch(0.23 0.03 235);
   pointer-events: none;
 }
 .app .wl .w-note-way svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -591,8 +646,9 @@
 
 /* Reduce Motion: still frames and pure-opacity crossfades (~1s), never slides, bobs or bounces. */
 @media (prefers-reduced-motion: reduce) {
-  .app .wl .wl-xfade { transition: opacity 0.48s ease-in-out; }
-  .app .wl[data-xfade="out"] .wl-xfade { opacity: 0; }
+  /* Fade the scenery alone. Jobs and other controls stay readable throughout navigation. */
+  .app .wl .wl-stage { transition: opacity 0.48s ease-in-out; }
+  .app .wl[data-xfade="out"] .wl-stage { opacity: 0; }
   .app .wl-poster { transition: none; }
   .app .wl :is(.w-note-veil, .w-note, .w-page, .w-drip),
   .app .wl .w-ghost[data-gesture="note"] {
