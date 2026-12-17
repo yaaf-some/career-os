@@ -33,7 +33,7 @@ Check at pickup or resume, before expensive work (large reads, generation, deleg
 
 Default to one agent. For independent work, use the [task and model guide](.agents/CONTEXT.md#choose-the-workflow). After two failed corrections, revisit the failing evidence and change approach. Escalate when a decision is needed.
 
-From the repo root, run `bash .agents/workflows/03_verify/check.sh core` for the four standard gates. Use `web` for web changes or `world` for stage changes. Each mode includes the earlier gates. Inspect the PNGs for world changes.
+From the repo root, run `bash .agents/workflows/03_verify/check.sh core` for the four standard gates. Use `web` for web changes, `world` for stage changes or `hud` for controls over the scene. Each mode includes the earlier gates. Inspect all captured PNGs.
 
 ## Hard Rules
 

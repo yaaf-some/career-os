@@ -3,8 +3,8 @@
 set -euo pipefail
 
 case "${1:-}" in
-  core|web|world) mode=$1 ;;
-  *) echo 'Usage: bash .agents/workflows/03_verify/check.sh core|web|world' >&2; exit 2 ;;
+  core|web|world|hud) mode=$1 ;;
+  *) echo 'Usage: bash .agents/workflows/03_verify/check.sh core|web|world|hud' >&2; exit 2 ;;
 esac
 
 git status --short --branch --untracked-files=no
@@ -30,10 +30,14 @@ check pnpm typecheck
 check pnpm test
 # Vite builds and preview servers share project locks. Keep these sequential.
 check pnpm build
-if [[ "$mode" == world ]]; then
+if [[ "$mode" == world || "$mode" == hud ]]; then
   shots=$(mktemp -d "${TMPDIR:-/tmp}/waterline.XXXXXXXX")
   printf 'Inspect all six PNGs in %s\n' "$shots"
   check pnpm lookdev:snap --out "$shots"
+  if [[ "$mode" == hud ]]; then
+    printf 'Compare controls against clean frames in %s/hud\n' "$shots"
+    check pnpm lookdev:snap --hud --out "$shots/hud"
+  fi
 fi
 if [[ "$mode" != core ]]; then
   check pnpm e2e
