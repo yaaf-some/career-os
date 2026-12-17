@@ -9,6 +9,8 @@ Single-user job-search OS on Cloudflare Workers Free Tier (`apps/worker/` Hono +
 | Live state & current priorities | `docs/status.md` | `.agents/runs/2026-12-overhaul/PLAN.md` |
 | Frontend (`apps/web/`) | `apps/web/CONTEXT.md` | `docs/ui-contract.md`, `docs/design/waterline-spec.md` |
 | WaterLine world (`apps/web/src/app/world/`) | `apps/web/src/app/world/CONTEXT.md` | `docs/design/waterline-spec.md` |
+| WaterLine visual feel, art direction, or vibes (open-ended) | `.agents/skills/waterline-director/SKILL.md` | `apps/web/src/app/world/CONTEXT.md` |
+| Backend, Cloudflare, CI/CD, or agentic workflow upgrades (open-ended) | `.agents/skills/career-os-architect/SKILL.md` | `apps/worker/CONTEXT.md`, `.github/CONTEXT.md`, `.agents/CONTEXT.md` |
 | API & Crons (`apps/worker/`) | `apps/worker/CONTEXT.md` | `docs/architecture.md`, `docs/trust.md`, `docs/costs.md` |
 | iOS Widget (`widget/`) | `widget/CONTEXT.md` | `docs/runbooks/widget.md` |
 | CI/CD & gates (`.github/`) | `.github/CONTEXT.md` | `docs/runbooks/change-control.md`, `docs/runbooks/deploy.md` |
