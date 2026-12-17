@@ -111,13 +111,27 @@
   position: absolute;
   left: max(16px, env(safe-area-inset-left, 0px));
   top: calc(env(safe-area-inset-top, 0px) + 14px);
-  right: 112px;
+  right: 150px;
   pointer-events: none;
 }
 .app .wl .w-place { font: italic 600 16px/1.2 var(--w-serif); color: var(--w-hudsoft); }
 .app .wl .w-title { font: 700 26px/1.08 var(--w-serif); margin-top: 2px; letter-spacing: -0.012em; text-wrap: balance; color: var(--w-hud); }
 .app .wl .w-sub { font-size: 14px; line-height: 1.35; margin-top: 2px; color: var(--w-hudsoft); }
 
+.app .wl-jobs {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  right: calc(max(14px, env(safe-area-inset-right, 0px)) + 70px);
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--w-paper);
+  color: var(--w-text);
+  font: 700 16px/1.2 var(--w-serif);
+  cursor: pointer;
+  z-index: 4;
+}
 .app .wl .w-corner {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
@@ -201,6 +215,7 @@
   z-index: 2;
 }
 
+.app .wl-fish-spot[hidden] { display: none; }
 .app .wl-fish-spot {
   position: absolute;
   left: 0;
@@ -684,7 +699,7 @@
   pointer-events: auto;
 }
 .app .wl-tech {
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 84px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }

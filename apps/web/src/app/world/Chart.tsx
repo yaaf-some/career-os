@@ -30,6 +30,8 @@ interface ChartProps {
   onAccent?: (id: AccentId) => void;
   light?: Light;
   onLight?: (l: Light) => void;
+  autoCast?: boolean;
+  onAutoCast?: (enabled: boolean) => void;
   onAdd: () => void;
 }
 
@@ -41,7 +43,18 @@ export function Chart(props: ChartProps) {
   return props.open ? <ChartDialog {...props} /> : null;
 }
 
-function ChartDialog({ onClose, here, onGo, accent, onAccent, light, onLight, onAdd }: ChartProps) {
+function ChartDialog({
+  onClose,
+  here,
+  onGo,
+  accent,
+  onAccent,
+  light,
+  onLight,
+  autoCast,
+  onAutoCast,
+  onAdd,
+}: ChartProps) {
   const shell = useShell();
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -131,6 +144,16 @@ function ChartDialog({ onClose, here, onGo, accent, onAccent, light, onLight, on
           </>
         )}
 
+        {onAutoCast && (
+          <button
+            type="button"
+            className="w-page-act"
+            aria-pressed={autoCast}
+            onClick={() => onAutoCast(!autoCast)}
+          >
+            Auto-cast near fishing spots · {autoCast ? 'On' : 'Off'}
+          </button>
+        )}
         <div className="w-log-links">
           <button type="button" className="w-page-act" onClick={onAdd}>
             Add a job you found

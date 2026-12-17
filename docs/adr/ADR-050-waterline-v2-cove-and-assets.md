@@ -1,5 +1,7 @@
 # ADR-050: WaterLine v2 Enclosed Cove, Modern 3D Craft & Look-Dev Workflow
 
+Before WaterLine work, read the [owner-approved A/B/C hybrid](../design/art-style.md), inspect the [relevant boards](../design/art-references/README.md) and check the [roadmap](../design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
+
 - **Status:** accepted 2026-12-16; amends `ADR-048` and supersedes `ADR-049` (zero-`.glb` constraint) (`docs/design/waterline-grill.md`, round 16)
 - **Builds on:** `ADR-044`, `ADR-048`, `ADR-049`, `apps/worker/src/csp.ts`, `apps/web/scripts/budget.mjs`
 
@@ -20,7 +22,7 @@ Owner review of the W7 build (`1d94e7e`) identified two gaps:
 - **Larger enclosed cliff cove (~50–60 unit radius):** Expand the playable bay 3–4× into a cove ringed by cliffs, defined by an inverted/ringed analytical 2D Cove SDF shared between CPU boat physics and TSL water shaders.
 - **Two visitable towns:** Replace the single Harbour headland with two distinct cove towns — **Settings Town** (boards, AI allowance, keys, app preferences) and **Content Town** (facts, CV/cover-letter templates, profile/logbook materials).
 - **Surface-only depth progression (`Shallow → Deep → Abyss`):** Represent depth across the water surface via a continuous cove bathymetry field (sheltered translucent shallows near shores/towns → deeper slate-teal mid-cove → dark abyssal outer water). **Retire `Below` and `Seabed` completely** (`underwater.ts`, `SunkLog`, dive camera/buttons).
-- **Zero default cards — fishing-only retrieval:** Render no floating job cards or pills on the water by default; jobs are surfaced exclusively through simple, tactile fishing minigames at water spots.
+- **Direct Jobs access (#553, supersedes fishing-only retrieval)** Keep default water free of job cards. Jobs opens every eligible opening in the same Logbook immediately, including during renderer failure. Fishing reveals the same jobs. Proximity casting is opt-in.
 - **Heavier, slower feel:** Tune boat kinematics in `stage/engine/worldConfig.ts` (`topSpeed`, `accel`, `drag`, `turnRate`) for deliberate momentum and longer coasting glide.
 
 ### 2. Modern Browser 3D Rendering Standards (Featherweight Silhouettes + Frontier TSL)

@@ -91,6 +91,16 @@ import './stage/stage.css';
 const TechInspector = lazy(() => import('./TechInspector'));
 const A2HS_KEY = 'career-os-a2hs-dismissed';
 
+function townLabelPositions(settings: number, content: number, width: number) {
+  const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
+  const west = clamp(settings);
+  const east = clamp(content);
+  if (Math.abs(east - west) >= 128) return { west, east };
+  const mid = Math.max(128, Math.min(width - 128, (east + west) / 2));
+  const offset = settings <= content ? 64 : -64;
+  return { west: mid - offset, east: mid + offset };
+}
+
 function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
   if (stats || debug || typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const ios = /(iPhone|iPad|iPod)/i.test(navigator.userAgent);
@@ -335,13 +345,19 @@ export default function Stage() {
   const bottleBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const buildingBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const [logbook, setLogbook] = useState<{ open: boolean; at: string | null }>({ open: false, at: null });
+  const [logbook, setLogbook] = useState<{ open: boolean; at: string | null; jobs?: boolean }>({
+    open: false,
+    at: null,
+  });
+  const [autoCast, setAutoCast] = useState(false);
+  const assistRef = useRef(false);
   const sealedRef = useRef(false);
   const [chart, setChart] = useState(false);
 
   // A job shared to the app (share sheet or iPhone Shortcut, docs/runbooks/add-a-job.md) opens AddJobSheet.
   const shared = useShared();
   const [adding, setAdding] = useState(shared !== null);
+  assistRef.current = autoCast && !still && !logbook.open && !chart && !adding && !activeBuilding;
 
   // Split-screen joystick & upper camera orbit gesture tracking.
   const [joyVisual, setJoyVisual] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
@@ -414,15 +430,17 @@ export default function Stage() {
       x: Math.max(40, Math.min(size.w - 40, cabinP.x)),
       y: Math.max(110, Math.min(size.h - 48, cabinP.y)),
     };
+    // At long range the two projections converge. Keep both touch targets reachable.
+    const townX = townLabelPositions(settingsP.x, contentP.x, size.w);
     const settingsAnchor = {
       id: 'settingsTown',
-      x: Math.max(64, Math.min(size.w - 64, settingsP.x)),
-      y: Math.max(106, Math.min(size.h - 60, settingsP.y)),
+      x: townX.west,
+      y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, settingsP.y)),
     };
     const contentAnchor = {
       id: 'contentTown',
-      x: Math.max(64, Math.min(size.w - 64, contentP.x)),
-      y: Math.max(106, Math.min(size.h - 60, contentP.y)),
+      x: townX.east,
+      y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, contentP.y)),
     };
     const anchors = townZone !== null ? [cabinAnchor] : [cabinAnchor, settingsAnchor, contentAnchor];
     const visiblePills = [...rawBuoyList, ...rawBottleList, ...rawBuildingList]
@@ -469,12 +487,13 @@ export default function Stage() {
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'cabin', x: cx, y: cy });
       }
+      const townX = townLabelPositions(spots.settingsTown.x, spots.contentTown.x, w);
       const settingsEl = settingsBtnRef.current;
       if (settingsEl) {
         if (inTown === null && spots.settingsTown.visible) {
           settingsEl.hidden = false;
-          const sx = Math.max(64, Math.min(w - 64, spots.settingsTown.x));
-          const sy = Math.max(104, Math.min(h - 48, spots.settingsTown.y));
+          const sx = townX.west;
+          const sy = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.settingsTown.y));
           settingsEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
           anchors.push({ id: 'settingsTown', x: sx, y: sy });
         } else {
@@ -485,8 +504,8 @@ export default function Stage() {
       if (contentEl) {
         if (inTown === null && spots.contentTown.visible) {
           contentEl.hidden = false;
-          const tx = Math.max(64, Math.min(w - 64, spots.contentTown.x));
-          const ty = Math.max(104, Math.min(h - 48, spots.contentTown.y));
+          const tx = townX.east;
+          const ty = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.contentTown.y));
           contentEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
           anchors.push({ id: 'contentTown', x: tx, y: ty });
         } else {
@@ -536,7 +555,7 @@ export default function Stage() {
         }
       }
     },
-    [size.w, size.h],
+    [size.w, size.h, openWater],
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
@@ -708,7 +727,16 @@ export default function Stage() {
               pendingCastRef.current = null;
               scene.setAutoTarget(null);
               startCatchRingFor(pending);
-            } else if (nextTown === null && !ringRef.current && !caughtRef.current && !pending) {
+            } else if (
+              assistRef.current &&
+              nextTown === null &&
+              !ringRef.current &&
+              !caughtRef.current &&
+              !pending &&
+              !pendingBottleRef.current &&
+              !pendingBuildingRef.current &&
+              !document.hidden
+            ) {
               const lastCancelled = lastCancelledBuoyRef.current;
               if (lastCancelled) {
                 const prevBuoy = buoysRef.current.find((b) => b.id === lastCancelled);
@@ -878,6 +906,15 @@ export default function Stage() {
     sceneRef.current?.setCastLine(null);
     setRing(null);
   }, []);
+
+  function openJobs() {
+    pendingCastRef.current = null;
+    pendingBottleRef.current = null;
+    pendingBuildingRef.current = null;
+    sceneRef.current?.setAutoTarget(null);
+    if (ringRef.current) cancelRing();
+    setLogbook({ open: true, at: null, jobs: true });
+  }
 
   const releaseCatch = useCallback(() => {
     if (caught) {
@@ -1136,6 +1173,11 @@ export default function Stage() {
         </div>
 
         <div className="wl-hud">
+          {!ring && (
+            <button type="button" className="wl-jobs" onClick={openJobs}>
+              Jobs
+            </button>
+          )}
           <header className="w-head" aria-live="polite">
             <p className="w-place">
               {townZone === 'settings'
@@ -1348,6 +1390,9 @@ export default function Stage() {
             <button type="button" className="wl-ring-tap" onClick={strikeRing}>
               {ring.state === 'hit' ? 'Caught!' : ring.state === 'miss' ? 'Try again' : 'Tap to catch'}
             </button>
+            <button type="button" className="wl-ring-cancel" onClick={openJobs}>
+              Jobs
+            </button>
             <button type="button" className="wl-ring-cancel" onClick={cancelRing}>
               Hang back
             </button>
@@ -1403,6 +1448,8 @@ export default function Stage() {
 
       <Chart
         open={chart}
+        autoCast={autoCast}
+        onAutoCast={still ? undefined : setAutoCast}
         onClose={() => setChart(false)}
         here={herePlace}
         accent={shell.accent}
@@ -1483,6 +1530,10 @@ export default function Stage() {
       <Logbook
         open={logbook.open}
         at={logbook.at}
+        openings={logbook.jobs ? line.eligible : undefined}
+        emptyMessage={
+          jobs.isPending ? 'Loading jobs…' : jobs.isError ? 'Could not load jobs.' : 'No openings right now.'
+        }
         entries={entries}
         jobs={all}
         onClose={() => {

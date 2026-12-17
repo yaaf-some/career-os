@@ -131,6 +131,17 @@ test.describe('The Boat', () => {
     await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
   });
 
+  test('Jobs opens the Logbook by keyboard without a cast', async ({ page }) => {
+    await page.goto('/');
+    const jobs = page.getByRole('button', { name: 'Jobs', exact: true });
+    await jobs.press('Enter', { timeout: 20_000 });
+    const dialog = page.getByRole('dialog', { name: 'Jobs' });
+    await dialog.locator('.w-page-line').first().press('Enter');
+    await dialog.getByRole('button', { name: 'Back to Jobs' }).click();
+    await dialog.getByRole('button', { name: 'Close Jobs' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
   test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
     page,
   }) => {
@@ -314,6 +325,13 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
     if (!(await settle(page))) return;
 
+    await page.getByRole('button', { name: 'Open your chart' }).click();
+    const assist = page.getByRole('button', { name: /Auto-cast near fishing spots/ });
+    await expect(assist).toHaveAttribute('aria-pressed', 'false');
+    await assist.click();
+    await expect(assist).toHaveAttribute('aria-pressed', 'true');
+    await assist.click();
+    await page.keyboard.press('Escape');
     const spot = page.locator('.wl-fish-spot').first();
     await spot.click({ force: true });
     await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });

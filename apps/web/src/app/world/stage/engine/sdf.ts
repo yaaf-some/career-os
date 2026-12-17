@@ -8,23 +8,38 @@
 export const COVE_WALL_RADIUS = 52;
 
 export const SETTINGS_TOWN = {
-  x: -13.5,
-  z: -10.5,
-  dockX: -9.8,
-  dockZ: -7.4,
+  x: -8.6,
+  z: -26,
+  dockX: -4.9,
+  dockZ: -22.9,
   radius: 3.6,
 } as const;
 
 export const CONTENT_TOWN = {
-  x: 13.5,
-  z: -10.5,
-  dockX: 9.8,
-  dockZ: -7.4,
+  x: 8.6,
+  z: -26,
+  dockX: 4.9,
+  dockZ: -22.9,
   radius: 3.6,
 } as const;
 
 /** @deprecated Alias kept for transitional compatibility; points to Settings Town headland. */
 export const HARBOUR = SETTINGS_TOWN;
+
+// Sailing range controls the colour bands. The independent shore SDF still
+// shelters waves and supplies contact foam, even against the far abyss wall.
+export const WATER_BANDS = { shelf: 6, deep: 24, drop: 32, abyss: 46 } as const;
+
+export function waterDepth(x: number, z: number) {
+  const range = Math.min(
+    Math.hypot(x - SETTINGS_TOWN.dockX, z - SETTINGS_TOWN.dockZ),
+    Math.hypot(x - CONTENT_TOWN.dockX, z - CONTENT_TOWN.dockZ),
+  );
+  return {
+    deep: smoothstep(WATER_BANDS.shelf, WATER_BANDS.deep, range),
+    abyss: smoothstep(WATER_BANDS.drop, WATER_BANDS.abyss, range),
+  };
+}
 
 export const SDF_SMOOTH_K = 0.85;
 
@@ -43,12 +58,26 @@ export type IslandDisk = {
  */
 export const BAY_ISLANDS: readonly IslandDisk[] = [
   { id: 'settings-main', kind: 'settings', x: SETTINGS_TOWN.x, z: SETTINGS_TOWN.z, radius: 3.1, height: 2.2 },
-  { id: 'settings-spur', kind: 'settings', x: -15.4, z: -9.0, radius: 2.1, height: 1.5 },
-  { id: 'content-main', kind: 'content', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 3.1, height: 2.2 },
-  { id: 'content-spur', kind: 'content', x: 15.4, z: -9.0, radius: 2.1, height: 1.5 },
+  {
+    id: 'settings-spur',
+    kind: 'settings',
+    x: SETTINGS_TOWN.x - 1.9,
+    z: SETTINGS_TOWN.z + 1.5,
+    radius: 2.1,
+    height: 1.5,
+  },
+  { id: 'content-main', kind: 'content', x: CONTENT_TOWN.x, z: CONTENT_TOWN.z, radius: 3.1, height: 1.1 },
+  {
+    id: 'content-spur',
+    kind: 'content',
+    x: CONTENT_TOWN.x + 1.9,
+    z: CONTENT_TOWN.z + 1.5,
+    radius: 2.1,
+    height: 1.1,
+  },
   { id: 'stack-nw', kind: 'stack', x: -26.0, z: 6.0, radius: 2.8, height: 3.8 },
   { id: 'stack-sw', kind: 'stack', x: -18.0, z: 26.0, radius: 2.6, height: 3.2 },
-  { id: 'stack-n', kind: 'stack', x: 0.0, z: -28.0, radius: 3.2, height: 4.5 },
+  { id: 'stack-n', kind: 'stack', x: -17, z: -34, radius: 3.2, height: 6.5 },
   { id: 'stack-e', kind: 'stack', x: 28.0, z: 8.0, radius: 2.9, height: 3.6 },
   { id: 'stack-se', kind: 'stack', x: 19.0, z: 25.0, radius: 2.5, height: 3.0 },
 ] as const;

@@ -215,9 +215,18 @@ export const api = {
   version: (): Promise<InferResponseType<typeof rpc.version.$get>> =>
     demo() ? Promise.resolve({ commit: 'demo', environment: 'demo' }) : json(rpc.version.$get()),
   tracker: (): Promise<Tracker> => (demo() ? Promise.resolve(DEMO_TRACKER) : json(rpc.tracker.$get())),
-  /** Every job in one read (the Worker allows up to 500 a page). */
-  jobs: (): Promise<JobList> =>
-    demo() ? Promise.resolve(DEMO_JOBS) : json(rpc.jobs.$get({ query: { limit: '500' } })),
+  async jobs(): Promise<JobList> {
+    if (demo()) return DEMO_JOBS;
+    const byId = new Map<string, Job>();
+    let offset = 0;
+    let page: JobList;
+    do {
+      page = await json(rpc.jobs.$get({ query: { limit: '500', offset: String(offset) } }));
+      for (const job of page.jobs) byId.set(job.id, job);
+      offset += page.jobs.length;
+    } while (page.jobs.length && offset < page.total);
+    return { jobs: [...byId.values()], total: page.total };
+  },
   job: (id: string): Promise<JobDetail> =>
     demo()
       ? Promise.resolve(demoJob(id))

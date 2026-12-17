@@ -79,6 +79,8 @@ export function Logbook({
   at,
   entries,
   jobs,
+  openings,
+  emptyMessage,
   onClose,
   onSealed,
 }: {
@@ -87,6 +89,8 @@ export function Logbook({
   at: string | null;
   entries: readonly Application[];
   jobs: readonly Job[];
+  openings?: readonly Job[];
+  emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
 }) {
@@ -96,6 +100,8 @@ export function Logbook({
       at={at}
       entries={entries}
       jobs={jobs}
+      openings={openings}
+      emptyMessage={emptyMessage}
       onClose={onClose}
       onSealed={onSealed}
     />
@@ -129,12 +135,16 @@ function LogbookDialog({
   at,
   entries,
   jobs,
+  openings,
+  emptyMessage,
   onClose,
   onSealed,
 }: {
   at: string | null;
   entries: readonly Application[];
   jobs: readonly Job[];
+  openings?: readonly Job[];
+  emptyMessage?: string;
   onClose: () => void;
   onSealed: () => void;
 }) {
@@ -192,7 +202,7 @@ function LogbookDialog({
     <dialog
       ref={dialog}
       className="w-note-veil"
-      aria-label="Your logbook"
+      aria-label={openings ? 'Jobs' : 'Your logbook'}
       onCancel={(e) => {
         e.preventDefault();
         if (view.at === 'letter') setView({ at: 'job', jobId: view.jobId });
@@ -215,7 +225,33 @@ function LogbookDialog({
           page.current?.style.removeProperty('transform');
         }}
       >
-        {view.at === 'index' && (
+        {view.at === 'index' && openings && (
+          <>
+            <h2 className="w-page-title" tabIndex={-1}>
+              Jobs
+            </h2>
+            <button type="button" className="w-page-back" onClick={onClose}>
+              Close Jobs
+            </button>
+            {openings.length === 0 && <p className="w-page-empty">{emptyMessage}</p>}
+            <ul className="w-page-lines">
+              {openings.map((opening) => (
+                <li key={opening.id}>
+                  <button
+                    type="button"
+                    className="w-page-line"
+                    onClick={() => setView({ at: 'job', jobId: opening.id })}
+                  >
+                    <span className="w-page-markbox" />
+                    <span className="w-page-role">{opening.title}</span>
+                    <span className="w-page-org">{opening.company}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {view.at === 'index' && !openings && (
           <IndexPage
             entries={entries}
             byJob={byJob}
@@ -229,7 +265,7 @@ function LogbookDialog({
             job={job}
             app={app}
             onBack={at ? onClose : () => setView({ at: 'index' })}
-            backWord={at ? 'Close the logbook' : 'Back to the index'}
+            backWord={at ? 'Close the logbook' : openings ? 'Back to Jobs' : 'Back to the index'}
             onLetter={() => setView({ at: 'letter', jobId: view.jobId })}
           />
         )}

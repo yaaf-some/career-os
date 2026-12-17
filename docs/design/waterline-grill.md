@@ -1,5 +1,7 @@
 # WaterLine grill: feel, motion, atmosphere, pieces
 
+Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs. Depth changes with distance sailed on the surface.
+
 A running log of the owner grill sessions on how WaterLine should feel. Each answer is a decision the
 build follows; open questions stay at the bottom until answered. `waterline-spec.md` says what each
 place does; this file says how it should feel.
@@ -438,8 +440,8 @@ sessions. Where this round differs from rounds 13–15, this round wins:
 - **Real ocean intensity:** Ocean chop, swell height, and mood vary dynamically with both **weather
   patterns** and **distance from shore** (calm sheltered cove water near cliffs/towns building into
   heavier ocean swells further out).
-- **Zero default cards — fishing-only retrieval:** Keep the viewport clear of floating job cards/tags
-  by default; jobs are surfaced solely through simple, tactile fishing minigames on the water.
+- **Card-free fishing (amended by #553):** Keep the water clear of job labels. Jobs opens the
+  complete eligible list directly. Fishing reveals the same openings, with optional auto-cast.
 - **Local + cloud look-dev contract:** Share a single pure-TS config (`stage/engine/worldConfig.ts`)
   and deterministic `?lookdev=<preset>&t=<sec>` camera/clock freeze across local iPhone live tuning
   (`?debug` sliders + Copy Preset JSON) and headless cloud snapshots (`pnpm lookdev:snap`).

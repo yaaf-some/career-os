@@ -10,6 +10,24 @@ import { Logbook } from '@/app/world/Logbook';
 import Stage from '@/app/world/Stage';
 import { application, detail, job, mount, openApp } from './harness';
 
+it.each([0, 1, 7])('opens all %i eligible jobs from the poster without casting', async (count) => {
+  const openings = Array.from({ length: count }, (_, i) =>
+    job({ id: 'role-' + i, title: 'Role ' + i, matchScore: 70 + i }),
+  );
+  const jobs = [...openings, job({ id: 'hidden', title: 'Excluded', matchScore: 58 })];
+  await openApp('/', { jobs: { jobs, total: jobs.length } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Jobs' }));
+  if (!count) await screen.findByText('No openings right now.');
+  else await screen.findByText('Role 0');
+  expect(screen.queryByText('Excluded')).toBeNull();
+  const rows = screen.queryAllByRole('button', { name: /^Role / });
+  expect(rows.map((row) => row.querySelector('.w-page-role')?.textContent)).toEqual(
+    openings.reverse().map((opening) => opening.title),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Close Jobs' }));
+  expect(screen.queryByRole('dialog', { name: 'Jobs' })).toBeNull();
+});
+
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal('matchMedia', (q: string) => ({

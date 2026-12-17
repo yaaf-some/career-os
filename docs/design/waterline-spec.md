@@ -1,6 +1,8 @@
 # WaterLine Specification
 
-Single source of truth for the Career OS interface (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
+Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs. Depth changes with distance sailed on the surface.
+
+Historical nine-place interface specification (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
 
 ## 1. The Sea (`/` — `apps/web/src/app/world/`)
 
