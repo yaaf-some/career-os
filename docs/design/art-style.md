@@ -1,32 +1,51 @@
-# WaterLine visual benchmark — Bay at Dusk
+# WaterLine art direction · The A/B/C hybrid
 
-**Owner approved 2026-12-16 · [WaterLine #547](https://github.com/yaaf-some/career-os/issues/547).**
-Open the [full-size PNG](art-references/bay-at-dusk.png) before designing, building or reviewing the game.
-This board governs art direction wherever earlier studies, briefs or prompts disagree.
-It is concept art for a living 3D scene. Keep it out of the runtime bundle.
+**Owner decision · 2026-12-17** · [Roadmap](waterline-roadmap.md) · [GitHub #547](https://github.com/yaaf-some/career-os/issues/547)
 
-![Portrait sailing view on the left. On the right, the hillside bell lighthouse, working shipyard and red trawler at sunset.](art-references/bay-at-dusk.png)
+Start with **Bell Marsh**. From a low, heavy trawler, you should see a clear route between a hillside bell tower and a working shipyard. Warm windows pick out both shores through layers of spray and cloud. Near the hull, rocks show through green water. Farther out, the reflections disappear into ink.
 
-## What to preserve
+![C · Bell Marsh. A fogbound bay with overhanging cliffs, bell tower, wheeled shipyard and stout trawler](art-references/C-bell-marsh.png)
 
-- **Left panel · sailing.** A heavy boat low in the portrait frame, a curved wake, clear water ahead and two distinct destinations. Tall, moss-capped basalt cliffs enclose one large bay. Match collision to visible rock. Waterfalls and mist separate the planes.
-- **Water.** Sail farther from shelter to move from translucent green shallows through deep blue to an ink-dark abyss. Stay on the surface throughout. A reflection fading or a single ripple is enough to suggest unease. No dive, reel-depth control or overt monster reveal.
-- **Upper right · Settings Town.** A tall timber beacon with an exposed bronze bell, narrow hillside stairs, pitched roofs and a lit landing. Its vertical silhouette should guide the player home.
-- **Middle right · Content Town.** A low waterfront of oxblood sheds, exposed boat ribs, a crane and a red waterwheel. Keep the working pier readable from offshore.
-- **Lower right · trawler.** A stout red hull with a charcoal belly, ochre rail, ivory wheelhouse, curved copper-green roof, striped stack, stern winch and amber lamp. Preserve its weight and recognisable silhouette even when small.
-- **Light and form.** Moderately faceted planes and restrained detail. At dusk, coral light reflects across cool water and violet cliffs. At other hours and in rain, preserve the contrast between welcoming lamps and uncertain water. Keep the solar cycle.
+## Which board decides what?
 
-## Review a change
+This table supersedes the single-board decision of 2026-12-16 and older flat-art studies. Use the same geography, boat and architecture through every change in weather. The left panel shows sailing. Read the right panels from top to bottom for Settings Town, Content Town and the trawler.
 
-For stage changes follow AGENTS.md and [ADR-050](../adr/ADR-050-waterline-v2-cove-and-assets.md).
-Compare `cove-dusk` with the left panel, `harbour` with the two towns and `boat-closeup` with the trawler.
-Inspect day, night and storm too. At phone size, can you pick out the bow, the way home and the transition to deep water?
-Include relevant before/after frames and explain deviations in the PR. A clean console alone cannot establish visual quality.
-Keep touch, reduced motion and rendering budgets intact. Ask the owner before replacing this benchmark.
+| Element | Direction | What should read at play size |
+| --- | --- | --- |
+| Bay geography | **C** | Waterfalls descend behind mossy overhangs. Mist separates near rock from distant walls. Keep open water between the towns. |
+| Geological shapes | **A** | Angular basalt columns break into uneven ledges, shadowed clefts and irregular pine crowns. Avoid a uniform ring of terraces. |
+| Lighthouse town | **C + A** | C’s exposed bronze bell under a timber lantern gallery rises above A’s hillside houses. Lit stairs lead down to the Signal shed and landing. |
+| Working town | **C + A** | C’s waterwheel, crane and machinery sit beside A’s fishing sheds, slipways and exposed boat ribs. Keep a low, broad skyline. |
+| Boat | **C + A** | C’s broad hull, high bow, curved cabin and low work deck carry A’s winch, ropes, fenders and gear. Preserve the amber windows, stack and curved wake at a distance. |
+| Water | **A + B** | B’s luminous translucent shallows give way to A’s deep blue and an almost unreflective abyss. A faint ripple can suggest movement. |
+| Sunsets | **B** | A low coral sun casts a broken gold path across cool violet water. Use Bay at Dusk for framing. |
+| Rain and storms | **A** | Blue-grey rain, dark headlands, wind-driven wakes and a legible beam. Both towns still offer a bearing home. |
+| Morning fog | **C** | Low cloud threads through ledges and spray. Amber lamps and their reflections survive the haze. Use this also for overcast mornings. |
+
+## Light, material and scale
+
+![A · Last Watch. Rain, angular basalt and a fishing fleet’s working waterfront](art-references/A-last-watch.png)
+
+Use broad, moderately faceted planes for silhouettes. Put the finest detail where the camera comes close. Wet basalt catches a narrow highlight, moss hangs from ledges, oxidised copper breaks up roofs, and worn timber and rope show how the boat is used. Keep the shapes readable when those details fade.
+
+![B · Sunken Sun. Bright shallow shelves under a coral sunset](art-references/B-sunken-sun.png)
+
+Borrow B’s light and shallow-water colour. Retain the northern working coast, conifers and timber buildings through sunset. Let the solar cycle change the light continuously. Keep wake, reflection, spray and chimney smoke responsive to motion and weather.
+
+![Bay at Dusk. Portrait framing with a curved wake, open central passage and two destinations](art-references/bay-at-dusk.png)
+
+Bay at Dusk remains the sunset **composition** reference. Its boat colours and simplified architecture are secondary to the C/A designs. Match the low foreground hull, breathing room ahead and warm route between cool headlands. Keep the voyage entirely on the surface. Rock contact must line up with the visible waterline.
+
+## Review visual changes
+
+1. Open the relevant full-size [reference PNGs](art-references/README.md). Name the board and panel in the PR. Keep concept art out of the runtime bundle.
+2. Pair live before and after frames at matched camera, clock, weather and viewport. Compare `cove-dusk` with B and Bay at Dusk, `storm` with A, `harbour` and `boat-closeup` with C and A. Inspect `cove-day` and `cove-night` for contrast. Capture morning fog separately until a dedicated preset exists.
+3. At phone size with labels hidden, identify the bow, both destinations and a fishing cue. Check both tablet orientations. Show a moving turn for motion changes. Report differences and untested devices.
+4. Follow [ADR-050](../adr/ADR-050-waterline-v2-cove-and-assets.md) and the [roadmap](waterline-roadmap.md) for renderer and device checks. Preserve touch, Reduce Motion, silent cues and direct job access. Get owner approval before changing the hybrid.
 
 ## Historical studies
 
-The remaining notes record earlier decisions and prompts. Use the board above for new work.
+The remaining notes record earlier decisions and prompts. Use the hybrid table above for new work.
 
 ### Earlier direction
 

@@ -1,6 +1,6 @@
 # ADR-050: WaterLine v2 Enclosed Cove, Modern 3D Craft & Look-Dev Workflow
 
-**WaterLine · [Bay at Dusk](../design/art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](../design/art-references/bay-at-dusk.png) before game work.
+Before WaterLine work, read the [owner-approved A/B/C hybrid](../design/art-style.md), inspect the [relevant boards](../design/art-references/README.md) and check the [roadmap](../design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
 
 - **Status:** accepted 2026-12-16; amends `ADR-048` and supersedes `ADR-049` (zero-`.glb` constraint) (`docs/design/waterline-grill.md`, round 16)
 - **Builds on:** `ADR-044`, `ADR-048`, `ADR-049`, `apps/worker/src/csp.ts`, `apps/web/scripts/budget.mjs`

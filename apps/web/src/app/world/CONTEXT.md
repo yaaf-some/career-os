@@ -1,11 +1,11 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
-**Before any game work**, open [Bay at Dusk](../../../../../docs/design/art-references/bay-at-dusk.png) and the [art guide](../../../../../docs/design/art-style.md). Compare changes to the relevant panels. Earlier visual studies are historical.
+Before WaterLine work, read the [owner-approved A/B/C hybrid](../../../../../docs/design/art-style.md), inspect the [relevant boards](../../../../../docs/design/art-references/README.md) and check the [roadmap](../../../../../docs/design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
 
 ## Job
 Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU` with WebGL 2 fallback). The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D enclosed cliff cove (`Settings Town`, `Content Town`, `Boat`, `Open water`).
 
-## Bay at Dusk projection and sailing (#549, #558)
+## Bay projection and sailing (#549, #558)
 
 Both berths look out across one 52-unit-radius bay. The collision field and visible cliff foot share the same boundary. The camera lifts near the perimeter and behind stacks. `bay.ts` defines dock approaches and screen projections. Keep live and fallback label separation in sync in `Stage.tsx`.
 
