@@ -8,7 +8,7 @@ Single-user job-search OS on Cloudflare Workers Free Tier (`apps/worker/` Hono +
 |---|---|---|
 | Live state & current priorities | `docs/status.md` | GitHub issues #547 (game), #548 (engine) |
 | Frontend (`apps/web/`) | `apps/web/CONTEXT.md` | `docs/ui-contract.md` |
-| WaterLine world (`apps/web/src/app/world/`) | `apps/web/src/app/world/CONTEXT.md` and [Bay at Dusk](docs/design/art-references/bay-at-dusk.png) | `docs/design/art-style.md` |
+| WaterLine world (`apps/web/src/app/world/`) | `apps/web/src/app/world/CONTEXT.md` and the [A/B/C hybrid art guide](docs/design/art-style.md) | [Reference boards](docs/design/art-references/README.md), [WaterLine roadmap](docs/design/waterline-roadmap.md) |
 | API & Crons (`apps/worker/`) | `apps/worker/CONTEXT.md` | `docs/architecture.md`, `docs/trust.md`, `docs/costs.md` |
 | iOS Widget (`widget/`) | `widget/CONTEXT.md` | `docs/runbooks/widget.md` |
 | CI/CD & gates (`.github/`) | `.github/CONTEXT.md` | `docs/runbooks/change-control.md`, `docs/runbooks/deploy.md` |

@@ -228,7 +228,8 @@ export function createSkyAndBeam(
       uCloudColor.value.setRGB(cR, cG, cB);
 
       sunMesh.visible = d > 0.14;
-      sunMesh.position.set(-24 + d * 48, 6.5 + Math.sin(d * Math.PI) * 24, -68);
+      sunMesh.position.set(-10 + d * 32, 14 + d * 22, -68);
+      sunMat.color.setRGB(1.6, 0.95 - tw * 0.55, 0.72 - tw * 0.62);
       moonMesh.visible = d < 0.72;
     },
     geos,

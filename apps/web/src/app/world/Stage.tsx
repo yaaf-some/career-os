@@ -92,6 +92,16 @@ import './stage/stage.css';
 const TechInspector = lazy(() => import('./TechInspector'));
 const A2HS_KEY = 'career-os-a2hs-dismissed';
 
+function townLabelPositions(settings: number, content: number, width: number) {
+  const clamp = (x: number) => Math.max(64, Math.min(width - 64, x));
+  const west = clamp(settings);
+  const east = clamp(content);
+  if (Math.abs(east - west) >= 128) return { west, east };
+  const mid = Math.max(128, Math.min(width - 128, (east + west) / 2));
+  const offset = settings <= content ? 64 : -64;
+  return { west: mid - offset, east: mid + offset };
+}
+
 function shouldShowA2hs(stats: boolean, debug: boolean): boolean {
   if (stats || debug || typeof window === 'undefined' || typeof navigator === 'undefined') return false;
   const ios = /(iPhone|iPad|iPod)/i.test(navigator.userAgent);
@@ -404,15 +414,17 @@ export default function Stage() {
       x: Math.max(40, Math.min(size.w - 40, cabinP.x)),
       y: Math.max(110, Math.min(size.h - 48, cabinP.y)),
     };
+    // At long range the two projections converge. Keep both touch targets reachable.
+    const townX = townLabelPositions(settingsP.x, contentP.x, size.w);
     const settingsAnchor = {
       id: 'settingsTown',
-      x: Math.max(64, Math.min(size.w - 64, settingsP.x)),
-      y: Math.max(106, Math.min(size.h - 60, settingsP.y)),
+      x: townX.west,
+      y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, settingsP.y)),
     };
     const contentAnchor = {
       id: 'contentTown',
-      x: Math.max(64, Math.min(size.w - 64, contentP.x)),
-      y: Math.max(106, Math.min(size.h - 60, contentP.y)),
+      x: townX.east,
+      y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, contentP.y)),
     };
     const anchors = townZone !== null ? [cabinAnchor] : [cabinAnchor, settingsAnchor, contentAnchor];
     const visiblePills = [...rawBuoyList, ...rawBottleList, ...rawBuildingList]
@@ -458,12 +470,13 @@ export default function Stage() {
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
         anchors.push({ id: 'cabin', x: cx, y: cy });
       }
+      const townX = townLabelPositions(spots.settingsTown.x, spots.contentTown.x, w);
       const settingsEl = settingsBtnRef.current;
       if (settingsEl) {
         if (inTown === null && spots.settingsTown.visible) {
           settingsEl.hidden = false;
-          const sx = Math.max(64, Math.min(w - 64, spots.settingsTown.x));
-          const sy = Math.max(104, Math.min(h - 48, spots.settingsTown.y));
+          const sx = townX.west;
+          const sy = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.settingsTown.y));
           settingsEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
           anchors.push({ id: 'settingsTown', x: sx, y: sy });
         } else {
@@ -474,8 +487,8 @@ export default function Stage() {
       if (contentEl) {
         if (inTown === null && spots.contentTown.visible) {
           contentEl.hidden = false;
-          const tx = Math.max(64, Math.min(w - 64, spots.contentTown.x));
-          const ty = Math.max(104, Math.min(h - 48, spots.contentTown.y));
+          const tx = townX.east;
+          const ty = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.contentTown.y));
           contentEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%)`;
           anchors.push({ id: 'contentTown', x: tx, y: ty });
         } else {
@@ -521,7 +534,7 @@ export default function Stage() {
         }
       }
     },
-    [size.w, size.h],
+    [size.w, size.h, openWater],
   );
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;

@@ -1,6 +1,6 @@
 # Redesign plan (2026-12-15)
 
-**WaterLine · [Bay at Dusk](art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](art-references/bay-at-dusk.png) before game work. Earlier plans for underwater travel are retired. Depth changes as the boat sails across the surface.
+Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs. Depth changes with distance sailed on the surface.
 
 The outcome of grill rounds 7 to 12 (`waterline-grill.md`). **Filed as GitHub issues on 2026-12-15:**
 E1 to E9 are #437 to #445, W1 to W12 are #446 to #457, and P1 to P5 are #458 to #462; the frames for

@@ -7,6 +7,8 @@
  * Pure TypeScript — zero `three` imports.
  */
 
+import { SETTINGS_TOWN } from './sdf';
+
 export type BoatTuning = {
   /** Maximum cruising speed in world units/sec. */
   topSpeed: number;
@@ -76,8 +78,8 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 0.3,
     boatZ: 1.5,
     boatYaw: -0.35,
-    orbitYaw: -0.22,
-    orbitPitch: 0.49,
+    orbitYaw: 0,
+    orbitPitch: 0.22,
     dayMix: 0,
     swell: 0.15,
     starry: true,
@@ -89,8 +91,8 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 0.3,
     boatZ: 1.5,
     boatYaw: -0.35,
-    orbitYaw: -0.22,
-    orbitPitch: 0.49,
+    orbitYaw: 0,
+    orbitPitch: 0.22,
     dayMix: 1,
     swell: 0.1,
     starry: false,
@@ -102,8 +104,8 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     boatX: 0.6,
     boatZ: 2.1,
     boatYaw: -0.45,
-    orbitYaw: -0.18,
-    orbitPitch: 0.46,
+    orbitYaw: 0,
+    orbitPitch: 0.22,
     dayMix: 0.34,
     swell: 0.28,
     starry: false,
@@ -112,8 +114,8 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
   {
     id: 'harbour',
     label: 'Settings Town',
-    boatX: -8.6,
-    boatZ: -6.4,
+    boatX: SETTINGS_TOWN.dockX,
+    boatZ: SETTINGS_TOWN.dockZ + 2,
     boatYaw: 0.72,
     orbitYaw: -0.28,
     orbitPitch: 0.44,

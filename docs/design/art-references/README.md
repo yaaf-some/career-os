@@ -1,7 +1,14 @@
 # Art style references
 
-**Current benchmark · [Bay at Dusk](bay-at-dusk.png)**, approved 2026-12-16.
-Original ChatGPT concept board, 1536 × 1024. See the [art guide](../art-style.md) for panel details and review criteria.
+**Owner-approved hybrid · 2026-12-17**. The [art guide](../art-style.md) assigns each element to a board. A, B and C refer to the PNGs here, never to letters in the historical JPEG filenames.
+
+| Board | Use it for |
+| --- | --- |
+| [C · Bell Marsh](C-bell-marsh.png) | Bay scale, waterfalls, overhangs, bell, machinery, boat proportions, morning fog |
+| [A · Last Watch](A-last-watch.png) | Basalt, hillside settlement, fishing industry, practical gear, depth and storms |
+| [B · Sunken Sun](B-sunken-sun.png) | Luminous shallows and sunset light |
+| [Bay at Dusk](bay-at-dusk.png) | Sunset composition and phone framing |
+These are concept references. Keep the originals here and out of the runtime bundle.
 
 ## Historical JPEG studies
 
@@ -20,4 +27,4 @@ The verdicts below apply to the earlier flat-art phase. These studies were made 
 
 Historically, W2 cropped the five study 2 night layers (sources in the owner's
 Drive) and the night frame as a poster into `apps/web/src/app/world/art/boat-night-*.webp`. They are
-retired as scene layers. Keep the approved PNG here for review only.
+retired as scene layers. Keep these studies for historical review only.

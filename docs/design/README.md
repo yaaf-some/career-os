@@ -1,6 +1,6 @@
 # Design Brief
 
-**WaterLine · [Bay at Dusk](art-style.md)** is the owner-approved visual benchmark. Inspect the [concept board](art-references/bay-at-dusk.png) before game work.
+Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
 
 See [UI rules](../ui-contract.md), [current status](../status.md) and [the game roadmap](https://github.com/yaaf-some/career-os/issues/547). The [grill](waterline-grill.md), [redesign plan](redesign-plan.md) and [nine-place specification](waterline-spec.md) record earlier decisions.
 
