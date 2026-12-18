@@ -4,25 +4,23 @@ Roadmap Track 1, item 8. In a cloud session the GitHub proxy rejects GraphQL, so
 
 Set once: `REPO=yaaf-some/career-os` (the repository path, never an email).
 
-## Open a PR
-Branch off `main`, push, write the description to `pr.md` with Write, then have the agent App open the PR (ADR-030, ADR-040). It opens ready (not draft) and arms squash auto-merge, so it lands when `CI Gate` is green, and, on a CODEOWNERS path, once the owner approves:
+## Publish an approved candidate
+
+Start only after the owner explicitly authorizes the remote action on the exact candidate SHA. Before asking, state the head/base, verification gaps, public visibility, whether the PR will be draft or ready, and any automatic merge or deployment consequences. Recheck `HEAD` against the approved SHA before pushing. If the candidate changes, verify it again and obtain approval before publishing the new SHA.
+
+After approval for the branch push and draft PR, push the branch off `main` and write `pr.md` with the editor file tool. Follow `.github/pull_request_template.md` (including `Made by`). Dispatch explicitly as draft:
 ```sh
 gh api -X POST repos/$REPO/actions/workflows/agent-pr.yml/dispatches -f ref=main \
-  -f 'inputs[head]=branch-name' -f 'inputs[title]=…' -F 'inputs[body]=@pr.md'
+  -f 'inputs[head]=branch-name' -f 'inputs[title]=…' -F 'inputs[body]=@pr.md' \
+  -f 'inputs[draft]=true'
 ```
-Add `-f 'inputs[draft]=true'` only for work in progress (no auto-merge until it is marked ready). There are no stacked PRs: every PR branches off `main`; if a step needs the one before it, wait for that PR to merge, then branch again. The dispatch returns nothing; find the PR a few seconds later:
+Use `-f 'inputs[draft]=false'` only if the owner explicitly approved opening ready on that SHA. Ready is the release decision: the agent App can arm squash auto-merge. There are no stacked PRs: every PR branches off `main`; if a step needs the one before it, wait for that PR to merge, then branch again. The dispatch returns nothing; confirm the PR's author, head SHA, draft status, and auto-merge state:
 ```sh
-gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | "\(.number) \(.user.login)"'
+gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:branch-name" --jq '.[0] | {number, author: .user.login, head: .head.sha, draft, auto_merge}'
 ```
 The author should be `career-os-agent-ys[bot]`. If no PR appears, read the Agent PR run (`gh api "repos/$REPO/actions/workflows/agent-pr.yml/runs?per_page=1"`, then its jobs, as under "Read a failed CI log").
 
-**Before the App exists** the run fails with "The agent App is not set up yet". Then open the PR directly and say so in its body. Write `pr.json` with Write:
-```json
-{ "title": "…", "head": "branch-name", "base": "main", "draft": false, "body": "…" }
-```
-```sh
-gh api repos/$REPO/pulls --input pr.json --jq '.number'
-```
+If the App is unavailable or the observed PR does not match the approval, stop and report the actual state. Do not fall back to a direct PR or dispatch again before checking what happened.
 
 ## Read CI (the `CI Gate` check)
 ```sh
@@ -32,13 +30,13 @@ gh api repos/$REPO/commits/$sha/check-runs --jq '.check_runs[] | "\(.name): \(.s
 Wait for it by polling that call every 10 to 15 seconds until `CI Gate` is `completed`; do not sleep for long fixed times.
 
 ## Merging is not a session's job
-A session never merges and never turns auto-merge on or off; the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). Agent PR arms squash auto-merge when it opens the PR, the Auto-merge workflow re-arms any agent PR where that failed (every 15 minutes and after each CI run, ADR-036), and GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green and, on a CODEOWNERS path, the owner has approved. Nothing is left to do after the dispatch. If a PR sits open, read why:
+A session never merges and never turns auto-merge on or off; the guard refuses `gh pr merge`, `pulls/N/merge` and `ccr/auto_merge` (ADR-041). For ready agent PRs, Agent PR arms squash auto-merge on creation and the Auto-merge workflow re-arms it where that failed (every 15 minutes and after each CI run, ADR-036). GitHub merges when the `main` ruleset is satisfied: `CI Gate` is green and, on a CODEOWNERS path, the owner has approved. Check and report those states; do not bypass a blocker. If a PR sits open, read why:
 ```sh
 gh api repos/$REPO/pulls/$N --jq '{state: .mergeable_state, auto: (.auto_merge != null)}'
 ```
 `blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes unless `ruleset.sh ready` fails.
 
-A draft cannot be merged: GitHub answers `405 Pull Request is still a draft`. **REST has no "ready for review" call.** Marking ready needs GraphQL (`gh pr ready`, which works from a desktop session) or the GitHub connector's update-pull-request tool with `draft: false`; or re-dispatch Agent PR without `inputs[draft]`.
+A draft stays draft until the owner explicitly approves making that exact head ready. Recheck the PR head before changing its status. An approved transition can use `gh pr ready` from a desktop session or the GitHub connector if it supports that transition; REST does not have a ready-for-review operation. Verify the resulting status and report CI, any pending CODEOWNERS review, and Release separately.
 
 ## Read a failed CI log
 ```sh
