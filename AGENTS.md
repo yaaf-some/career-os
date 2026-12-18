@@ -6,14 +6,34 @@ Single-user job-search OS on Cloudflare Workers Free Tier (`apps/worker/` Hono +
 
 | Entering… | Read first | Deep references (Level 3, on demand) |
 |---|---|---|
-| Live state & current priorities | `docs/status.md` | `.agents/runs/2026-12-overhaul/PLAN.md` |
-| Frontend (`apps/web/`) | `apps/web/CONTEXT.md` | `docs/ui-contract.md`, `docs/design/waterline-spec.md` |
-| WaterLine world (`apps/web/src/app/world/`) | `apps/web/src/app/world/CONTEXT.md` | `docs/design/waterline-spec.md` |
+| Live state & current priorities | `docs/status.md` | GitHub issues #547 (game), #548 (engine) |
+| Frontend (`apps/web/`) | `apps/web/CONTEXT.md` | `docs/ui-contract.md` |
+| WaterLine world (`apps/web/src/app/world/`) | `apps/web/src/app/world/CONTEXT.md` and the [A/B/C hybrid art guide](docs/design/art-style.md) | [Reference boards](docs/design/art-references/README.md), [WaterLine roadmap](docs/design/waterline-roadmap.md) |
 | API & Crons (`apps/worker/`) | `apps/worker/CONTEXT.md` | `docs/architecture.md`, `docs/trust.md`, `docs/costs.md` |
 | iOS Widget (`widget/`) | `widget/CONTEXT.md` | `docs/runbooks/widget.md` |
 | CI/CD & gates (`.github/`) | `.github/CONTEXT.md` | `docs/runbooks/change-control.md`, `docs/runbooks/deploy.md` |
 | Agent workflows (`.agents/`) | `.agents/CONTEXT.md` | `docs/runbooks/cloud-sessions.md` |
 | Architecture & ADRs (`docs/`) | `docs/CONTEXT.md` | `docs/charter.md`, `docs/adr/` (active: `017`–`050`) |
+
+## Usage and context
+
+Check at pickup or resume, before expensive work (large reads, generation, delegation, long test runs), at milestones and on limit or compaction warnings. Reuse a recent reading if little has changed. Avoid continuous polling.
+
+- In Codex, use the read-only `get_usage_limits` tool when available. Prefer `rateLimitsByLimitId` for the active allowance. For each applicable short and weekly window compute `100 − usedPercent`, clamped to 0–100. Use the **lowest remaining percentage** and note its reset time privately. Never publish account details or use a paid fallback automatically.
+- Check conversation context separately. Use the tighter band if remaining context is shown as a percentage. If a meter is missing, use known limits, mark the rest unknown and work in small steps. Never infer headroom from elapsed time or assume a fixed context size.
+
+| Remaining | Action |
+|---|---|
+| Over 50% | Work normally. Reuse existing evidence. |
+| 25–50% | Prioritize bounded work. Prefer a lighter model when it saves total usage. |
+| 10% to under 25% | Finish the active slice and essential checks. Defer exploration and new delegations. Prepare a handoff if work remains. |
+| Under 10% | Stop new work. Secure current state, record verification gaps, hand off unfinished work and end the session. |
+
+**Stop earlier** if the next step would crowd out verification and a handoff, or a handoff hook fires. Follow [the handoff skill](.agents/skills/handoff/SKILL.md). An incomplete gate stays pending. A new chat restores context only. Recheck shared allowance before resuming.
+
+Default to one agent. For independent work, use the [task and model guide](.agents/CONTEXT.md#choose-the-workflow). After two failed corrections, revisit the failing evidence and change approach. Escalate when a decision is needed.
+
+From the repo root, run `bash .agents/workflows/03_verify/check.sh core` for the four standard gates. Use `web` for web changes, `world` for stage changes or `hud` for controls over the scene. Each mode includes the earlier gates. Inspect all captured PNGs.
 
 ## Hard Rules
 
@@ -28,16 +48,6 @@ Single-user job-search OS on Cloudflare Workers Free Tier (`apps/worker/` Hono +
 9. **Edit with file tools.** Never use heredocs (`<<EOF`) or inline file-writing scripts. Commit messages and PR bodies go in scratch files (`git commit -F`, `gh api … -F body=@file`).
 10. **Keep docs true.** Update the local `CONTEXT.md`, `docs/status.md`, matching runbook, or ADR in the same PR when behavior or operations change.
 
-## Agent skills
+## Agent references
 
-### Issue tracker
-
-GitHub Issues on this repo (public). External PRs are not a request surface. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five default labels, alongside `agent-brief` and `waterline`. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `docs/glossary.md` and `docs/adr/`. See `docs/agents/domain.md`.
+Use public [GitHub Issues](docs/agents/issue-tracker.md) for requests. External PRs are not a request surface. See [triage labels](docs/agents/triage-labels.md) and [domain guidance](docs/agents/domain.md) as needed.
