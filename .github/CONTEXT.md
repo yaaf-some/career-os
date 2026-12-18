@@ -1,5 +1,7 @@
 # CI/CD & Change Control (`.github/`)
 
+**Architect Gate:** If the owner asks to audit, modernize, or improve backend, Cloudflare, CI/CD, or agentic workflows without an `# Architecture Brief:` or explicit technical spec, stop before editing, run `.agents/skills/career-os-architect/SKILL.md`, and get sign-off first. Bypass automatically for isolated bug fixes, routine bumps, prompts with `# Architecture Brief:`, or when the owner says "skip grill" / "just build it".
+
 ## Job
 Automated verification (`CI Gate`), review by CODEOWNERS only, enforced by the `main` ruleset (`ADR-041`), Agent App PR + instant auto-merge, runtime-scoped release, and production Deploy.
 

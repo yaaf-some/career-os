@@ -1,5 +1,7 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
+**Director Gate:** If the owner gives subjective visual, mood, silhouette, or game-feel feedback without a `# Director Brief:` or explicit technical parameters, stop before editing, run `.agents/skills/waterline-director/SKILL.md`, and get sign-off first. Bypass automatically for bug fixes, perf/test work, prompts with `# Director Brief:`, or when the owner says "skip grill" / "just build it".
+
 Before WaterLine work, read the [owner-approved A/B/C hybrid](../../../../../docs/design/art-style.md), inspect the [relevant boards](../../../../../docs/design/art-references/README.md) and check the [roadmap](../../../../../docs/design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
 
 ## Job

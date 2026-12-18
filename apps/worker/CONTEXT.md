@@ -1,5 +1,7 @@
 # Worker API & Crons (`apps/worker/`)
 
+**Architect Gate:** If the owner asks to audit, modernize, or improve backend, Cloudflare, CI/CD, or agentic workflows without an `# Architecture Brief:` or explicit technical spec, stop before editing, run `.agents/skills/career-os-architect/SKILL.md`, and get sign-off first. Bypass automatically for isolated bug fixes, routine bumps, prompts with `# Architecture Brief:`, or when the owner says "skip grill" / "just build it".
+
 ## Job
 Cloudflare Worker (Hono 5 + D1 + Workers AI) serving the authenticated API, static SPA assets, discovery/extraction Crons, deterministic scoring, and verbatim tailoring.
 
