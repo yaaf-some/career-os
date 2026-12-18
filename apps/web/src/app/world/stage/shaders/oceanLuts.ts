@@ -221,6 +221,46 @@ export function buildVoronoiLutData(size = VORONOI_LUT_SIZE, cells = VORONOI_CEL
   return data;
 }
 
+// A single patch spans the pool. Scatter pinpoints along curling filaments
+// with broad dim halos, leaving pockets of clear water between colonies.
+export function planktonPatch() {
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  let seed = 731;
+  const random = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  function dab(x: number, y: number, radius: number, light: number, channel: number) {
+    for (let j = Math.max(0, Math.floor(y - radius)); j <= Math.min(size - 1, y + radius); j++) {
+      for (let i = Math.max(0, Math.floor(x - radius)); i <= Math.min(size - 1, x + radius); i++) {
+        const falloff = Math.max(0, 1 - ((i - x) ** 2 + (j - y) ** 2) / (radius * radius));
+        const idx = (j * size + i) * 4 + channel;
+        data[idx] = Math.min(255, data[idx] + light * falloff * falloff);
+      }
+    }
+  }
+  for (let k = 0; k < 24; k++) {
+    let x = 42 + random() * 172,
+      y = 42 + random() * 172;
+    let angle = random() * Math.PI * 2;
+    const turn = (random() - 0.5) * 0.22;
+    for (let j = 0; j < 44; j++) {
+      x += Math.cos(angle) * 1.7;
+      y += Math.sin(angle) * 1.7;
+      angle += turn + (random() - 0.5) * 0.13;
+      dab(x, y, 5 + random() * 7, 8, 1);
+      dab(x + (random() - 0.5) * 12, y + (random() - 0.5) * 12, 1 + random() * 1.65, 55 + random() * 200, 0);
+    }
+  }
+  const tex = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 /** Creates the boot-baked seamless `256x256` cellular Voronoi `DataTexture`. */
 export function createVoronoiLut(size = VORONOI_LUT_SIZE, cells = VORONOI_CELLS): DataTexture {
   const data = buildVoronoiLutData(size, cells);

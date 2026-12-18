@@ -168,7 +168,7 @@ export function createStylizedMaterial(opts: StylizedMaterialOptions): MeshStand
   const nW = normalize(normalWorld);
   const ndotl = dot(nW, normalize(opts.uSunDir));
   const keyWarm = smoothstep(float(-0.15), float(0.65), ndotl);
-  const shadowCool = smoothstep(float(0.18), float(-0.75), ndotl);
+  const shadowCool = float(1).sub(smoothstep(float(-0.75), float(0.18), ndotl));
   const splitTint = mix(vec3(1.0, 1.0, 1.0), vec3(1.08, 1.03, 0.94), keyWarm.mul(0.75)).mul(
     mix(vec3(1.0, 1.0, 1.0), vec3(0.72, 0.84, 0.96), shadowCool.mul(0.7)),
   );

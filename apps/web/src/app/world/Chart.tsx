@@ -29,7 +29,11 @@ interface ChartProps {
   bearings: boolean;
   sightings: Sighting[];
   onPulse: () => void;
-  onExplore: (destination: 'shoal' | 'trench' | 'passage') => void;
+  onExplore: (destination: 'shoal' | 'trench' | 'passage' | 'pool' | 'drift') => void;
+  demo?: boolean;
+  sound?: boolean;
+  onSound?: () => void;
+  soundError?: boolean;
   here: Place;
   onGo: (p: Place) => void;
   accent?: AccentId;
@@ -55,6 +59,10 @@ function ChartDialog({
   sightings,
   onPulse,
   onExplore,
+  demo,
+  sound,
+  onSound,
+  soundError,
   here,
   onGo,
   accent,
@@ -71,6 +79,9 @@ function ChartDialog({
   const activeAccent = accent ?? shell.accent;
   const pickAccent = onAccent ?? shell.setAccent;
   const cells = SURFACE_CELLS;
+  const entries = (Object.keys(SIGHTINGS) as Sighting[]).filter(
+    (id) => demo || (id !== 'pool' && id !== 'rain' && id !== 'eye' && id !== 'jellies'),
+  );
 
   useEffect(() => {
     const el = dialog.current;
@@ -128,17 +139,38 @@ function ChartDialog({
           <button type="button" className="w-chip" aria-pressed={bearings} onClick={onPulse}>
             Pulse the bay
           </button>
+          {onSound && (
+            <button type="button" className="w-chip" onClick={onSound} aria-pressed={sound}>
+              Harbour sound
+            </button>
+          )}
+          {soundError && <p role="status">Sound unavailable. Tap again to retry.</p>}
         </div>
         <h3 className="w-page-h">
-          Sightings this voyage · {sightings.length}/{Object.keys(SIGHTINGS).length}
+          Sightings this voyage · {sightings.length}/{entries.length}
         </h3>
         <p className="wl-guide">
           A gilded fish joins the shoal at twilight. Watch the deep trench for the leviathan.
+          {demo && ' In Showcase, sail through a shower or stir the lantern pool after dark.'}
         </p>
         <ul className="wl-sightings">
-          {(Object.keys(SIGHTINGS) as Sighting[]).map((id) => (
+          {entries.map((id) => (
             <li key={id}>
               {sightings.includes(id) ? '✓ Seen' : '○ Unseen'} · {SIGHTINGS[id]}
+              {id === 'jellies' && (
+                <p className="wl-guide">
+                  {sightings.includes(id)
+                    ? 'Violet bells brighten beside the hull. Four pale petals float inside each one.'
+                    : 'At night in Showcase, follow the western drift south of the lantern pool.'}
+                </p>
+              )}
+              {id === 'eye' && (
+                <p className="wl-guide">
+                  {sightings.includes(id)
+                    ? 'The foam turns in two silver arms. The water at the centre stays dark.'
+                    : 'At dawn or dusk, sail south in Showcase. Look for turning foam before the breakers.'}
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -152,6 +184,16 @@ function ChartDialog({
           <button type="button" className="w-chip" onClick={() => onExplore('passage')}>
             Sail south
           </button>
+          {demo && (
+            <>
+              <button type="button" className="w-chip" onClick={() => onExplore('pool')}>
+                Visit lantern pool
+              </button>
+              <button type="button" className="w-chip" onClick={() => onExplore('drift')}>
+                Follow the western drift
+              </button>
+            </>
+          )}
         </div>
         <h3 className="w-page-h">Lamp colour</h3>
         <div className="w-chips" role="group" aria-label="Lamp colour">

@@ -4,6 +4,30 @@ import { buildSculptedIslandGeometry } from '../app/world/stage/shaders/archipel
 import { buildCoveSdfLutData } from '../app/world/stage/shaders/oceanLuts';
 import { BEACON, buildWaterfront, buildWaterwheel, WHEEL } from '../app/world/stage/shaders/waterfront';
 
+import { bellwatchHeights, deckGear, millhavenSlip } from '../app/world/stage/shaders/workingHarbour';
+
+it('keeps showcase fittings batched, finite and clear of the turning wheel', () => {
+  const yard = millhavenSlip();
+  const gear = deckGear();
+  const heights = bellwatchHeights();
+  for (const g of [yard, gear, heights.wood, heights.lights]) {
+    const p = g.getAttribute('position');
+    expect(p.array.every(Number.isFinite)).toBe(true);
+    expect(g.getAttribute('aPaint').count).toBe(p.count);
+    expect(g.groups).toHaveLength(0);
+    if (g === yard) {
+      for (let i = 0; i < p.count; i++) {
+        if (
+          Math.abs(p.getZ(i) - WHEEL[2]) < 0.24 &&
+          Math.hypot(p.getX(i) - WHEEL[0], p.getY(i) - WHEEL[1]) < 1.04
+        )
+          throw new Error('Slipway intrudes into wheel');
+      }
+    }
+    g.dispose();
+  }
+});
+
 it('batches each street separately from its two independent lighting circuits', () => {
   for (const west of [true, false]) {
     const street = buildWaterfront(west);

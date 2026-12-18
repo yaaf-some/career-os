@@ -28,6 +28,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type MeshStandardNodeMaterial,
   OctahedronGeometry,
   PlaneGeometry,
   Quaternion,
@@ -35,6 +36,7 @@ import {
   type Texture,
   Vector3,
 } from 'three/webgpu';
+import { EAST_LANDING, WEST_LANDING } from '../engine/landings';
 import {
   BAY_ISLANDS,
   CONTENT_TOWN,
@@ -166,13 +168,20 @@ export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
       const crag = ridgedMultifractal2(ca * 2.1 + isl.x * 0.3, sa * 2.1 + isl.z * 0.3, 2);
 
       // Town headlands taper into stepped rock platforms for buildings; sea stacks form jagged spires
-      const rScale = slopeTaper * (0.86 + ridge * 0.28 + crag * 0.12 - terrace * 0.06 + ledgeLip);
+      // Keep the collision footprint while splitting the upper silhouette into
+      // leaning buttresses. The same fractures run through adjacent strata.
+      const relief = isTown ? 0 : Math.max(0, ((yTop - yBase) * t + yBase) / yTop);
+      const joint = Math.sin(theta * 5 + isl.x) + 0.58 * Math.cos(theta * 3 + isl.z);
+      const rScale =
+        slopeTaper * (0.86 + ridge * 0.28 + crag * 0.12 - terrace * 0.06 + ledgeLip) +
+        relief * (0.145 * joint - 0.12);
       const rx = ca * isl.radius * Math.max(0.18, rScale);
       const rz = sa * isl.radius * Math.max(0.18, rScale);
       const worldY =
         yBase +
         (yTop - yBase) * t +
-        (isTown ? (t > 0.85 ? 0 : (ridge - 0.45) * 0.35) : (ridge - 0.35) * 0.75 * t);
+        (isTown ? (t > 0.85 ? 0 : (ridge - 0.45) * 0.35) : (ridge - 0.35) * 0.75 * t) +
+        relief * yTop * (0.14 * joint + 0.14 * ca - 0.13);
 
       // Bake local AO: lower at waterline, strata overhangs, and recessed gullies (low crag)
       const waterAo = worldY < 0.75 ? 0.52 + 0.48 * Math.max(0, (worldY + 0.8) / 1.55) : 1.0;
@@ -208,7 +217,7 @@ export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
     ? { x: isl.x, y: yTop + 0.08, z: isl.z, ao: 0.96 }
     : {
         x: isl.x + Math.cos(isl.x) * isl.radius * 0.22,
-        y: yTop + 0.65 + ridgedMultifractal2(isl.x * 0.5, isl.z * 0.5, 2) * 1.15,
+        y: yTop + 0.12,
         z: isl.z + Math.sin(isl.z) * isl.radius * 0.22,
         ao: 1.0,
       };
@@ -516,6 +525,7 @@ function buildDockGeometry(): BufferGeometry {
 }
 
 export type ArchipelagoRig = {
+  waterfrontMat: MeshStandardNodeMaterial;
   wheel: Mesh;
   updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
   settingsGroup: Group;
@@ -571,7 +581,7 @@ export function createArchipelago(
   const wetLine = float(0.62)
     .add(sin(positionWorld.x.mul(0.45).add(positionWorld.z.mul(0.38)).add(uTime.mul(1.35))).mul(0.08))
     .add(uSwell.mul(0.22));
-  const wetBand = smoothstep(wetLine, wetLine.sub(0.5), wy);
+  const wetBand = float(1).sub(smoothstep(wetLine.sub(0.5), wetLine, wy));
   // Mineral streaks follow the vertical fractures. Interpolate the baked turf
   // coverage down individual faces so moss hangs over the lip in broken tufts.
   const x = positionWorld.x;
@@ -588,22 +598,24 @@ export function createArchipelago(
 
   // Wind carries fine spray east. Both plumes and their broken ribbons live
   // in the opaque rock pass, bounded to the near side of the north ridge.
-  const north = smoothstep(-47, -51, z)
-    .mul(smoothstep(76, 66, radius))
-    .mul(smoothstep(16, 12, wy));
+  const north = float(1)
+    .sub(smoothstep(-51, -47, z))
+    .mul(float(1).sub(smoothstep(66, 76, radius)))
+    .mul(float(1).sub(smoothstep(12, 16, wy)));
   const drift = sin(uTime.mul(0.74).add(wy.mul(1.3))).mul(0.16);
   const wallX = x.add(sin(wy.mul(0.36)).mul(0.18)).add(grain.mul(0.9));
-  const fan = smoothstep(4.5, 0.2, wy);
+  const fan = float(1).sub(smoothstep(0.2, 4.5, wy));
   const width = fan.mul(0.85).add(1.45);
-  const streams = smoothstep(width, 0.08, abs(wallX.add(6.7))).add(
-    smoothstep(width.mul(0.48), 0.04, abs(wallX.sub(10.8))),
-  );
+  const streams = float(1)
+    .sub(smoothstep(0.08, width, abs(wallX.add(6.7))))
+    .add(float(1).sub(smoothstep(0.04, width.mul(0.48), abs(wallX.sub(10.8)))));
   const streak = sin(wallX.mul(17).add(wy.mul(0.85)).add(uTime.mul(3)));
   const flow = streams.mul(streak.mul(0.22).add(0.75)).mul(smoothstep(0, 1.1, wy));
   const sprayX = x.sub(fan.mul(0.55)).add(drift);
   const billows = grain.mul(3).add(drift).add(0.72);
-  const spray = smoothstep(4.6, 0, abs(sprayX.add(6.7)))
-    .add(smoothstep(2.7, 0, abs(sprayX.sub(10.8))))
+  const spray = float(1)
+    .sub(smoothstep(0, 4.6, abs(sprayX.add(6.7))))
+    .add(float(1).sub(smoothstep(0, 2.7, abs(sprayX.sub(10.8)))))
     .mul(fan)
     .mul(billows);
   const cascade = clamp(flow.add(spray), 0, 1).mul(north);
@@ -612,9 +624,14 @@ export function createArchipelago(
   // Paint low banks of spray on opaque rock, avoiding transparent fog planes.
   const range = length(cameraPosition.sub(positionWorld));
   const bank = wy.sub(sin(x.mul(0.34).add(z.mul(0.28))).mul(1.3));
-  const veil = smoothstep(6.5, 0.4, bank)
+  const veil = float(1)
+    .sub(smoothstep(0.4, 6.5, bank))
     .mul(0.56)
-    .add(smoothstep(2.1, 0, abs(bank.sub(6.5))).mul(0.19))
+    .add(
+      float(1)
+        .sub(smoothstep(0, 2.1, abs(bank.sub(6.5))))
+        .mul(0.19),
+    )
     .add(smoothstep(58, 88, radius).mul(0.73));
   const mist = clamp(veil.mul(smoothstep(4, 36, range)), 0, 0.9);
   const cliffColorNode = mix(falls, uSkyHor.rgb.mul(vec3(0.64, 0.77, 0.93)), mist);
@@ -672,8 +689,10 @@ export function createArchipelago(
     [CONTENT_TOWN.x + 1.45, 1.12, CONTENT_TOWN.z + 0.55, 1.08],
     [CONTENT_TOWN.x + 0.8, 1.12, CONTENT_TOWN.z + 1.35, 0.92],
     [CONTENT_TOWN.x - 1.05, 1.12, CONTENT_TOWN.z - 1.15, 1.02],
-    [-26.1, 3.65, 5.9, 1.28],
-    [-18.0, 3.1, 26.0, 1.12],
+    [-26.1, 3.42, 5.9, 1.64],
+    [-25.55, 3.38, 6.28, 1.03],
+    [-18.0, 2.82, 26.0, 1.45],
+    [-17.53, 2.78, 26.2, 0.89],
     [-17, 6.4, -32, 1.36],
     [-12.6, 3.18, -29, 1.3],
     [-13.6, 3.17, -29.3, 1.1],
@@ -757,18 +776,14 @@ export function createArchipelago(
   const sDockOffX = SETTINGS_TOWN.dockX - SETTINGS_TOWN.x;
   const sDockOffZ = SETTINGS_TOWN.dockZ - SETTINGS_TOWN.z;
   const sDock = new Mesh(dockGeo, dockMat);
-  sDock.position.set(sDockOffX - 0.84, 0.18, sDockOffZ - 0.7);
-  sDock.rotation.y = Math.atan2(sDockOffX, sDockOffZ);
+  sDock.position.set(WEST_LANDING.pier.x, 0.18, WEST_LANDING.pier.z);
+  sDock.rotation.y = WEST_LANDING.pier.yaw;
   sDock.castShadow = true;
   sDock.receiveShadow = true;
   settingsGroup.add(sDock);
 
   const sPosts = new InstancedMesh(postGeo, dockMat, 3);
-  [
-    [-0.32, 0.12],
-    [0.06, -0.36],
-    [-1.4, -0.8],
-  ].forEach(([ox, oz], i) => {
+  WEST_LANDING.posts.forEach(([ox, oz], i) => {
     pos.set(sDockOffX + ox, 0.24, sDockOffZ + oz);
     quat.identity();
     scl.set(1, 1, 1);
@@ -808,18 +823,14 @@ export function createArchipelago(
   const cDockOffX = CONTENT_TOWN.dockX - CONTENT_TOWN.x;
   const cDockOffZ = CONTENT_TOWN.dockZ - CONTENT_TOWN.z;
   const cDock = new Mesh(dockGeo, dockMat);
-  cDock.position.set(cDockOffX + 0.84, 0.18, cDockOffZ - 0.7);
-  cDock.rotation.y = Math.atan2(cDockOffX, cDockOffZ);
+  cDock.position.set(EAST_LANDING.pier.x, 0.18, EAST_LANDING.pier.z);
+  cDock.rotation.y = EAST_LANDING.pier.yaw;
   cDock.castShadow = true;
   cDock.receiveShadow = true;
   contentGroup.add(cDock);
 
   const cPosts = new InstancedMesh(postGeo, dockMat, 3);
-  [
-    [0.32, 0.12],
-    [-0.06, -0.36],
-    [1.4, -0.8],
-  ].forEach(([ox, oz], i) => {
+  EAST_LANDING.posts.forEach(([ox, oz], i) => {
     pos.set(cDockOffX + ox, 0.24, cDockOffZ + oz);
     quat.identity();
     scl.set(1, 1, 1);
@@ -844,7 +855,7 @@ export function createArchipelago(
     [10.8, 0.16, -50],
   ] as const;
   const puffMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
-  const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
+  const softEdge = float(1).sub(smoothstep(0.04, 0.49, length(uv().sub(0.5))));
   puffMat.opacityNode = softEdge.mul(softEdge).mul(0.28);
   puffMat.colorNode = mix(uSkyHor.rgb, vec3(0.72, 0.8, 0.82), uDay.mul(0.45).add(0.25));
   const count = 10;
@@ -913,6 +924,7 @@ export function createArchipelago(
   contentGroup.add(dockPennant);
 
   return {
+    waterfrontMat,
     wheel,
     updatePlumes,
     settingsGroup,

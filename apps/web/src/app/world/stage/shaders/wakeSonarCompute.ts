@@ -1,6 +1,7 @@
 import {
   abs,
   clamp,
+  dot,
   exp,
   Fn,
   float,
@@ -31,7 +32,7 @@ import {
 import type { BoatState } from '../engine/boatController';
 import type { Backend } from '../engine/bridge';
 import type { SonarState } from '../engine/sonar';
-import { CpuWakeField, WAKE_WORLD_SIZE } from '../engine/wakeField';
+import { BowTrail, CpuWakeField, CREST_RADIUS, PARTING, WAKE_WORLD_SIZE } from '../engine/wakeField';
 
 /**
  * 128x128 30 Hz Boat-Centered Wake & Sonar Interaction Field (`ADR-049`, `exp/ocean-lut-gpu-opt`):
@@ -40,7 +41,7 @@ import { CpuWakeField, WAKE_WORLD_SIZE } from '../engine/wakeField';
  *   2D L1 cache locality on the 5-tap Laplacian)
  * - WebGL 2 fallback: lightweight `CpuWakeField` (`64x64` `DataTexture`, >= 4x4 block-aligned)
  *
- * Channel R = hull V-wake & prop wash (`0..1`)
+ * Channel R = persistent prop wash, B = instantaneous bow waves (`0..1`)
  * Channel G = expanding bioluminescent sonar shockwave (`0..1`)
  */
 
@@ -81,6 +82,7 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
         const stepDt = Math.min(0.1, accum - (accum % STEP_HZ));
         accum %= STEP_HZ;
         cpu.step(boat, sonar, stepDt);
+        dataTex.image.data = cpu.data;
         uOrigin.value.set(cpu.originX, cpu.originZ);
         dataTex.needsUpdate = true;
       },
@@ -102,6 +104,12 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
   const uSonarRadius = uniform(0);
   const uSonarIntensity = uniform(0);
   const uStepDt = uniform(STEP_HZ);
+  const trail = new BowTrail();
+  const crests = trail.crests.map(() => ({
+    port: uniform(new Vector2()),
+    starboard: uniform(new Vector2()),
+    strength: uniform(0),
+  }));
 
   const cellSize = WAKE_WORLD_SIZE / GPU_RES;
   let originX = Math.round(initX / cellSize) * cellSize;
@@ -119,6 +127,7 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
 
       const rVal = float(0).toVar();
       const gVal = float(0).toVar();
+      const parting = float(0).toVar();
 
       const inBounds = sx
         .greaterThanEqual(int(1))
@@ -134,10 +143,18 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
         const cU = textureLoad(srcTex, ivec2(sx, sy.add(1)));
         const lapR = cL.x.add(cR.x).add(cD.x).add(cU.x).mul(0.25);
 
-        const decayR = exp(uStepDt.mul(-1.45));
+        const decayR = exp(uStepDt.mul(-0.69));
         const decayG = exp(uStepDt.mul(-4.2));
-        rVal.assign(c.x.mul(0.65).add(lapR.mul(0.35)).mul(decayR));
-        gVal.assign(c.y.mul(decayG));
+        // Round down like the byte CPU field so dim traces cannot stick at one code value.
+        rVal.assign(
+          c.x
+            .mul(0.88)
+            .add(lapR.mul(0.12))
+            .mul(decayR)
+            .sub(0.5 / 255),
+        );
+        gVal.assign(c.y.mul(decayG).sub(0.5 / 255));
+        parting.assign(c.w.mul(exp(uStepDt.mul(-PARTING.recovery))).sub(0.5 / 255));
       });
 
       // World XZ position for this texel
@@ -151,28 +168,34 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
       const wakeAmp = clamp(uBoatSpeed.div(3.8), 0, 1);
       const stern = uBoat.sub(uBoatHeading.mul(0.65));
       const dStern = length(wPos.sub(stern));
-      const sternPulse = smoothstep(float(0.88), float(0.05), dStern).mul(0.92).mul(wakeAmp);
+      const sternPulse = float(1)
+        .sub(smoothstep(float(0.05), float(0.88), dStern))
+        .mul(0.92)
+        .mul(wakeAmp);
 
       const rel = wPos.sub(uBoat);
-      const along = rel.x.mul(uBoatHeading.x).add(rel.y.mul(uBoatHeading.y));
-      const side = abs(rel.x.mul(uBoatHeading.y.negate()).add(rel.y.mul(uBoatHeading.x)));
-      const inWakeLen = smoothstep(float(0.22), float(-0.15), along).mul(
-        smoothstep(float(-2.5), float(-0.3), along),
-      );
-      const vTarget = float(0.32).add(abs(along).mul(0.42));
-      const vBand = smoothstep(float(0.38), float(0.02), abs(side.sub(vTarget)))
-        .mul(inWakeLen)
-        .mul(wakeAmp);
-      rVal.assign(max(rVal, max(sternPulse, vBand.mul(0.85))));
+      const vBand = float(0).toVar();
+      for (const c of crests) {
+        for (const point of [c.port, c.starboard]) {
+          const delta = wPos.sub(point);
+          const weight = float(1).sub(dot(delta, delta).div(CREST_RADIUS ** 2));
+          vBand.assign(max(vBand, weight.mul(c.strength)));
+        }
+      }
+      rVal.assign(max(rVal, sternPulse));
 
       // Stamp expanding bioluminescent sonar shockwave into channel G
       const dSonar = length(wPos.sub(uSonarOrigin));
-      const sonarRing = smoothstep(float(0.95), float(0.05), abs(dSonar.sub(uSonarRadius))).mul(
-        uSonarIntensity,
-      );
+      const sonarRing = float(1)
+        .sub(smoothstep(float(0.05), float(0.95), abs(dSonar.sub(uSonarRadius))))
+        .mul(uSonarIntensity);
       gVal.assign(max(gVal, sonarRing));
 
-      textureStore(dstTex, dstCoord, vec4(clamp(rVal, 0, 1), clamp(gVal, 0, 1), float(0), float(1)));
+      const bow = rel.sub(uBoatHeading.mul(PARTING.lead));
+      const d2 = bow.x.mul(bow.x).add(bow.y.mul(bow.y));
+      const pressure = max(0, float(1).sub(d2.div(PARTING.radius ** 2)));
+      const split = pressure.mul(pressure).mul(clamp(wakeAmp.mul(2.7), 0, 1));
+      textureStore(dstTex, dstCoord, vec4(clamp(rVal, 0, 1), clamp(gVal, 0, 1), vBand, max(parting, split)));
     })().computeKernel([WORKGROUP_2D, WORKGROUP_2D, 1]);
 
   const stepAtoB = makeStepKernel(texA, texB);
@@ -213,6 +236,13 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
       uSonarRadius.value = sonar.active ? sonar.radius : -99;
       uSonarIntensity.value = sonar.active ? sonar.intensity : 0;
       uStepDt.value = stepDt;
+      trail.step(boat, stepDt);
+      for (let i = 0; i < crests.length; i++) {
+        const c = trail.crests[i];
+        crests[i].port.value.set(c.x + c.dx, c.z + c.dz);
+        crests[i].starboard.value.set(c.x - c.dx, c.z - c.dz);
+        crests[i].strength.value = c.strength;
+      }
 
       // Single zero-copy ping-pong dispatch (2D 16x16 grid of 8x8 tiles)
       if (readFromA) {

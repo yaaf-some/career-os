@@ -9,14 +9,101 @@ import {
   DEFAULT_ORBIT,
   HULL_RADIUS,
   islandSdf,
+  PASSAGE,
   projectWorldPoint,
   SETTINGS_ANCHOR,
   stepBoat,
   TOWN_BUILDINGS,
 } from '../app/world/stage/bay';
+import { EAST_LANDING, WEST_LANDING } from '../app/world/stage/engine/landings';
 import { BAY_ISLANDS, waterDepth } from '../app/world/stage/engine/sdf';
 
+import {
+  DRIFT_APPROACH,
+  seesMoonJellies,
+  seesTideEye,
+  surfacing,
+  workCycle,
+} from '../app/world/stage/engine/voyageLife';
+
+it('keeps the moon jellies in open water south of the pool after dark', () => {
+  const { x, z } = DRIFT_APPROACH;
+  expect(islandSdf(x, z)).toBeGreaterThan(4);
+  expect(seesMoonJellies(x, z, 0)).toBe(true);
+  expect(seesMoonJellies(x, z, 0.32)).toBe(false);
+  expect(seesMoonJellies(-11, 12, 0)).toBe(false);
+});
+
+it('reveals the eye at the southern stop only in twilight', () => {
+  for (const light of [0.32, 0.45]) {
+    expect(seesTideEye(PASSAGE.x, PASSAGE.z, light)).toBe(true);
+    expect(seesTideEye(0, 25, light)).toBe(false);
+  }
+  for (const light of [0, 1]) expect(seesTideEye(PASSAGE.x, PASSAGE.z, light)).toBe(false);
+});
+
+it('leads the spine with a disturbance and shadow, then lets the trench settle', () => {
+  const start = surfacing(12, -Infinity, true, false).started;
+  expect(surfacing(13, start, true, false)).toMatchObject({ ripple: 1, shadow: 0, rise: 0 });
+  expect(surfacing(14, start, true, false).shadow).toBeGreaterThan(0);
+  expect(surfacing(17, start, true, false).rise).toBe(1);
+  expect(surfacing(40, start, true, false)).toMatchObject({ started: start, ripple: 0, shadow: 0, rise: 0 });
+  expect(surfacing(90, start, true, false).started).toBe(90);
+  expect(surfacing(0, -Infinity, false, false).rise).toBe(0);
+});
+
+it('keeps keeper pulls and paired hammer blows in time', () => {
+  expect(workCycle(19).pull).toBeCloseTo(1);
+  for (const time of [0.65, 1.45, 4.25]) expect(workCycle(time).stroke).toBeCloseTo(1);
+});
+
 describe('Bay at Dusk', () => {
+  it.each([SETTINGS_ANCHOR, CONTENT_ANCHOR])(
+    'keeps the hull clear of the landing at $x and lets it leave',
+    (dock) => {
+      const { town, boxes } = dock.x < 0 ? WEST_LANDING : EAST_LANDING;
+      // Sample the actual bow, rail, tyre and stern corners independently of the solver's discs.
+      const outline = [
+        [1.08, 0],
+        [0.54, 0.31],
+        [0.08, 0.48],
+        [-0.45, 0.47],
+        [-0.82, 0.3],
+      ];
+      for (const target of boxes) {
+        let boat: BoatState = { ...createBoatState(), ...dock, yaw: Math.PI / 2 };
+        let gap = Infinity;
+        for (let i = 0; i < 240; i++) {
+          const angle = Math.atan2(town.z + target.z - boat.z, town.x + target.x - boat.x);
+          boat = stepBoat(
+            boat,
+            { active: true, dx: Math.cos(angle), dy: Math.sin(angle) },
+            null,
+            0,
+            1 / 60,
+            i / 60,
+            0,
+          );
+          const c = Math.cos(boat.yaw),
+            s = Math.sin(boat.yaw);
+          for (const [along, width] of outline)
+            for (const across of [-width, width]) {
+              const x = boat.x - town.x + c * along + s * across;
+              const z = boat.z - town.z - s * along + c * across;
+              for (const b of boxes) {
+                const u = (x - b.x) * b.c - (z - b.z) * b.s;
+                const v = (x - b.x) * b.s + (z - b.z) * b.c;
+                gap = Math.min(gap, Math.max(Math.abs(u) - b.w, Math.abs(v) - b.h));
+              }
+            }
+        }
+        expect(gap).toBeGreaterThan(0);
+        for (let i = 0; i < 120; i++)
+          boat = stepBoat(boat, { active: true, dx: 0, dy: 1 }, null, 0, 1 / 60, i / 60, 0);
+        expect(boat.z).toBeGreaterThan(dock.z + 1);
+      }
+    },
+  );
   it.each([SETTINGS_ANCHOR, CONTENT_ANCHOR])('sails out and back from $x without a false shelf', (dock) => {
     let boat: BoatState = { ...createBoatState(), ...dock };
     let previous = 0;

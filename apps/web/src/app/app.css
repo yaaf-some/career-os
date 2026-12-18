@@ -114,7 +114,23 @@ dialog { padding: 0; }
 
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .world-wait { position: fixed; inset: 0; background: var(--w-wait); }
+  .world-wait {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.85rem;
+    background: linear-gradient(var(--w-wait), oklch(0.19 0.03 225));
+    color: var(--white);
+    font: 400 1.125rem/1.4 var(--font-body);
+  }
+  .world-wait::before {
+    content: "";
+    width: 5rem;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--c-tallow), transparent);
+  }
   .where { color: var(--soft); font-size: 0.9375rem; }
   .read { margin-top: 1rem; font-size: 0.9375rem; color: var(--soft); }
   .post { margin-top: 1rem; font-size: 0.9375rem; display: grid; gap: 0.6rem; overflow-wrap: anywhere; }

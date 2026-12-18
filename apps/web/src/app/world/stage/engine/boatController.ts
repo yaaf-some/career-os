@@ -1,3 +1,4 @@
+import { nearLanding, slidePastLanding } from './landings';
 import { BREAKER_Z, COVE_WALL_RADIUS, islandGradient, islandSdf, MOUTH_WIDTH } from './sdf';
 import { waveHeight } from './swells';
 import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
@@ -165,6 +166,12 @@ export function stepBoat(
       vx -= vn * nx;
       vz -= vn * nz;
     }
+  }
+
+  if (nearLanding(x, z)) {
+    const contact = { x, z, vx, vz, yaw };
+    slidePastLanding(contact);
+    ({ x, z, vx, vz } = contact);
   }
 
   // 3-point visual slope-tracking (zero vertical spring lag, smoothly damped tilt).

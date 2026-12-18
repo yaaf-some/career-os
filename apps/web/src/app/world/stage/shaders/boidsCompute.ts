@@ -80,7 +80,7 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
     posInit[i * 4] = center.x + Math.cos(ang) * orbitR;
     posInit[i * 4 + 1] = depth;
     posInit[i * 4 + 2] = center.z + Math.sin(ang) * orbitR;
-    posInit[i * 4 + 3] = -ang + (speed > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+    posInit[i * 4 + 3] = -ang - Math.sign(speed) * Math.PI * 0.5;
 
     anchorInit[i * 4] = center.x;
     anchorInit[i * 4 + 1] = center.z;
@@ -145,7 +145,7 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
   const bYaw = boidData.w;
 
   // Vertex tail wiggle + Y rotation + world translation
-  const tailMask = smoothstep(float(0.02), float(-0.14), positionLocal.x);
+  const tailMask = float(1).sub(smoothstep(float(-0.14), float(0.02), positionLocal.x));
   const wiggle = sin(uTime.mul(11.0).add(bYaw.mul(4.0)))
     .mul(0.032)
     .mul(tailMask);
@@ -162,7 +162,9 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
 
   // Bioluminescent glow + dramatic sonar ping flare (bloomed via MRT emissive target)
   const dSonar = length(vec2(bPos.x, bPos.z).sub(uSonarOrigin));
-  const sonarHit = smoothstep(float(1.45), float(0.1), abs(dSonar.sub(uSonarRadius))).mul(uSonarIntensity);
+  const sonarHit = float(1)
+    .sub(smoothstep(float(0.1), float(1.45), abs(dSonar.sub(uSonarRadius))))
+    .mul(uSonarIntensity);
   const baseBio = vec3(0.08, 0.36, 0.38).mul(float(0.28));
   const flareColor = vec3(0.32, 0.96, 0.88).mul(sonarHit.mul(2.4));
   material.emissiveNode = baseBio.add(flareColor);
@@ -223,9 +225,10 @@ export function createBoidsSystem(backend: Backend): BoidsSystem {
       uSonarRadius.value = sonar.active ? sonar.radius : -99;
       uSonarIntensity.value = sonar.active ? sonar.intensity : 0;
 
+      if (dt <= 0) return;
       if (computeBoids) {
         renderer.compute(computeBoids);
-      } else if (dt > 0) {
+      } else {
         cpuStep(boatX, boatZ, elapsedSec, Math.min(0.05, dt));
       }
     },

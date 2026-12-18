@@ -7,6 +7,7 @@ import {
   CylinderGeometry,
   TorusGeometry,
 } from 'three/webgpu';
+import { BOATHOUSE, SIGNAL_SHED, WHEEL } from '../engine/landings';
 
 // Local metres about each headland. Bake the paint into the vertices so a
 // whole street can share one material and keep its windows independently lit.
@@ -17,7 +18,7 @@ const tar = 0x302833;
 const rust = 0xa44728;
 const brass = 0xc38c39;
 
-class Batch {
+export class Batch {
   private pieces: BufferGeometry[] = [];
 
   add(g: BufferGeometry, paint: number, x: number, y: number, z: number) {
@@ -41,7 +42,7 @@ class Batch {
 }
 
 export const BEACON = [-0.5, 5.55, -0.5] as const;
-export const WHEEL = [0.69, 0.99, 4.12] as const;
+export { WHEEL };
 export const CHIMNEYS = [
   [-1.92, 3.54, 0.74],
   [0.69, 3.31, 0.06],
@@ -90,7 +91,7 @@ export function buildWaterfront(west: boolean) {
     house(-1.34, 2.21, -1.33, 1.16, 0.98, 1.1, 0x8f7255);
     house(0.98, 2.2, -0.6, 1.08, 0.88, 1.16, 0x883c2d);
     house(0.14, 2.19, 1.02, 1.04, 0.83, 0.88, 0x846149);
-    house(2.7, 0.36, 2.29, 1.04, 0.75, 0.88, 0x496065, landing);
+    house(...SIGNAL_SHED, 0x496065, landing);
 
     // A stepped walk links the signal landing to the upper gallery.
     for (let i = 0; i < 13; i++) {
@@ -122,7 +123,7 @@ export function buildWaterfront(west: boolean) {
     house(-0.87, 1.11, 1.08, 1.25, 0.95, 1.26, 0x8c432e);
     house(0.34, 1.11, 0.46, 1.62, 1.29, 1.73, 0x773526);
     house(2.15, 1.12, 0.96, 1.32, 0.95, 1.46, 0x536971);
-    house(-2.35, 0.34, 2.35, 1.03, 0.78, 0.97, 0x416162, landing);
+    house(...BOATHOUSE, 0x416162, landing);
     town.box(timber, 0.66, 1.05, 2.12, 4.6, 0.18, 0.67);
     const axleStart = 2;
     town.box(tar, WHEEL[0], WHEEL[1], (axleStart + WHEEL[2]) / 2, 0.24, 0.24, WHEEL[2] - axleStart);

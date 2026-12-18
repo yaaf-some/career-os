@@ -5,6 +5,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -75,7 +76,6 @@ import {
   placeBottles,
   placeBuoys,
   projectWorldPoint,
-  type ScreenPill,
   SETTINGS_ANCHOR,
   SETTINGS_TOWN,
   SHOAL,
@@ -87,6 +87,8 @@ import {
   waveHeight,
 } from './stage/bay';
 import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
+import { DRIFT_APPROACH, LANTERN_POOL, seesMoonJellies, seesTideEye } from './stage/engine/voyageLife';
+import { harbourSound } from './stage/harbourSound';
 import './stage/stage.css';
 
 const TechInspector = lazy(() => import('./TechInspector'));
@@ -108,7 +110,7 @@ function placeHarbour(button: HTMLButtonElement, shore: { x: number; y: number }
   button.style.setProperty('--shore-y', `${(shore.y - y).toFixed(1)}px`);
 }
 
-type Shown = 'fallback' | 'live';
+type Shown = 'loading' | 'fallback' | 'live';
 type Fate = 'deck' | 'hold' | 'back';
 
 /** True when the browser offers WebGPU or WebGL 2; without either the fallback stays. */
@@ -143,7 +145,7 @@ function arcPath(cx: number, cy: number, r: number, start: number, span: number)
 export default function Stage() {
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoatScene | null>(null);
-  const [shown, setShown] = useState<Shown>('fallback');
+  const [shown, setShown] = useState<Shown>('loading');
   const [backend, setBackend] = useState<Backend | 'none'>('none');
   const [fps, setFps] = useState(0);
   const [losses, setLosses] = useState(0);
@@ -154,6 +156,10 @@ export default function Stage() {
 
   const params = new URLSearchParams(window.location.search);
   const forceWebGL = params.get('renderer') === 'webgl';
+  const preview = import.meta.env.VITE_DEMO_MODE === 'true';
+  const [showcase, setShowcase] = useState(preview && params.get('graphics') !== 'current');
+  const showcaseRef = useRef(showcase);
+  showcaseRef.current = showcase;
   const stats = params.has('stats');
   const debug = params.has('debug');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
@@ -252,12 +258,15 @@ export default function Stage() {
   );
 
   // Solar light progression (usePlace -> clock -> optional Chart light pin).
-  const [lightChoice, setLightChoice] = useState<Light>(() => readLight());
+  const [lightChoice, setLightChoice] = useState<Light>(() => (preview ? 'auto' : readLight()));
   const sun = useMemo(
-    () => (place.data?.place ? sunAt(now, place.data.place) : sunFromClock(now)),
+    () => (!preview && place.data?.place ? sunAt(now, place.data.place) : sunFromClock(now)),
     [place.data, now],
   );
   const activeTime = lightChoice === 'auto' ? timeOf(sun) : lightChoice;
+  const dawn = activeTime === 'dawn';
+  const dawnRef = useRef(dawn);
+  dawnRef.current = dawn;
   const dayMix = useMemo(() => {
     if (lightChoice !== 'auto') {
       return lightChoice === 'day' ? 1 : lightChoice === 'dawn' ? 0.45 : lightChoice === 'dusk' ? 0.32 : 0;
@@ -281,6 +290,40 @@ export default function Stage() {
   );
   const [openWater, setOpenWater] = useState(false);
   const [sightings, setSightings] = useState<Sighting[]>([]);
+  const soundRef = useRef<ReturnType<typeof harbourSound> | null>(null);
+  const [sound, setSound] = useState(false);
+  const [soundError, setSoundError] = useState(false);
+  useEffect(
+    () => () => {
+      soundRef.current?.close();
+      soundRef.current = null;
+    },
+    [],
+  );
+  const toggleSound = () => {
+    setSoundError(false);
+    if (soundRef.current) {
+      soundRef.current.close();
+      soundRef.current = null;
+      setSound(false);
+      return;
+    }
+    try {
+      const context = new AudioContext();
+      const audio = harbourSound(context);
+      soundRef.current = audio;
+      setSound(true);
+      void context.resume().catch(() => {
+        if (soundRef.current !== audio) return;
+        audio.close();
+        soundRef.current = null;
+        setSound(false);
+        setSoundError(true);
+      });
+    } catch {
+      setSoundError(true);
+    }
+  };
   const [showBearings, setShowBearings] = useState(false);
   const openWaterRef = useRef(openWater);
   openWaterRef.current = openWater;
@@ -327,6 +370,30 @@ export default function Stage() {
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
   const boatPosRef = useRef<BoatState>(createBoatState());
+  const localSightings = useRef(new Set<Sighting>());
+  const checkWater = useCallback(({ x, z }: BoatState, daylight: number) => {
+    if (!showcaseRef.current) return;
+    const seen = localSightings.current;
+    if (!seen.has('eye') && seesTideEye(x, z, daylight)) {
+      seen.add('eye');
+      setSightings((old) => [...old, 'eye']);
+    }
+    if (!seen.has('jellies') && seesMoonJellies(x, z, daylight)) {
+      seen.add('jellies');
+      setSightings((old) => [...old, 'jellies']);
+    }
+  }, []);
+  useEffect(() => {
+    if (showcase && shown === 'live') checkWater(boatPosRef.current, dayMix);
+  }, [showcase, shown, dayMix, checkWater]);
+  useEffect(() => {
+    if (!sound || !still) return;
+    const timer = window.setInterval(() => {
+      const { x, z } = boatPosRef.current;
+      soundRef.current?.update(performance.now() / 1000, x, z, 0, 0);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [sound, still]);
   const pendingCastRef = useRef<BayBuoy | null>(null);
   const lastCancelledBuoyRef = useRef<string | null>(null);
   const pendingBottleRef = useRef<BayBottle | null>(null);
@@ -344,15 +411,24 @@ export default function Stage() {
   const [autoCast, setAutoCast] = useState(false);
   const assistRef = useRef(false);
   const sealedRef = useRef(false);
+  const [nearby, setNearby] = useState<string[]>([]);
+  const picker = useRef<HTMLDialogElement>(null);
   const [chart, setChart] = useState(false);
 
   // A job shared to the app (share sheet or iPhone Shortcut, docs/runbooks/add-a-job.md) opens AddJobSheet.
   const shared = useShared();
   const [adding, setAdding] = useState(shared !== null);
-  assistRef.current = autoCast && !still && !logbook.open && !chart && !adding && !activeBuilding;
+  assistRef.current =
+    autoCast && !still && !logbook.open && !chart && !nearby.length && !adding && !activeBuilding;
 
   // Split-screen joystick & upper camera orbit gesture tracking.
   const [joyVisual, setJoyVisual] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef(0);
+  const span = () => {
+    const [a, b] = fingers.current.values();
+    return Math.max(8, Math.hypot(a.x - b.x, a.y - b.y));
+  };
   const gestureRef = useRef<
     | { kind: 'joy'; id: number; ox: number; oy: number }
     | { kind: 'orbit'; id: number; lx: number; ly: number }
@@ -424,9 +500,7 @@ export default function Stage() {
       y: openWater ? 148 : Math.max(106, Math.min(size.h - 60, contentP.y)),
     };
     const anchors = townZone !== null ? [cabinAnchor] : [cabinAnchor, settingsAnchor, contentAnchor];
-    const visiblePills = [...rawBuoyList, ...rawBottleList]
-      .filter((p) => p.visible)
-      .map(({ id, x, y }) => ({ id, x, y }));
+    const visiblePills = rawBuoyList.filter((p) => p.visible).map(({ id, x, y }) => ({ id, x, y }));
     const resolved = deconflictPills(visiblePills, size.w, size.h, 144, 54, anchors);
     const resolvedMap = new Map(resolved.map((p) => [p.id, p]));
     return {
@@ -439,12 +513,7 @@ export default function Stage() {
           return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
         }),
       ),
-      bottles: Object.fromEntries(
-        rawBottleList.map((b) => {
-          const placed = resolvedMap.get(b.id);
-          return [b.rawId, { x: placed?.x ?? b.x, y: placed?.y ?? b.y, visible: b.visible }];
-        }),
-      ),
+      bottles: Object.fromEntries(rawBottleList.map((b) => [b.rawId, b])),
     };
   }, [buoys, bayBottles, size.w, size.h, openWater, townZone, shown, swell]);
 
@@ -454,13 +523,11 @@ export default function Stage() {
       const h = size.h;
       const inTown = townZoneRef.current;
       const inSea = openWaterRef.current;
-      const anchors: ScreenPill[] = [];
       const cabinEl = cabinBtnRef.current;
       if (cabinEl && spots.cabin.visible) {
         const cx = Math.max(36, Math.min(w - 36, spots.cabin.x));
         const cy = Math.max(104, Math.min(h - 40, spots.cabin.y));
         cabinEl.style.transform = `translate3d(${cx.toFixed(1)}px, ${cy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        anchors.push({ id: 'cabin', x: cx, y: cy });
       }
       const townX = townLabelPositions(spots.settingsTown.x, spots.contentTown.x, w);
       const settingsEl = settingsBtnRef.current;
@@ -470,7 +537,6 @@ export default function Stage() {
           const sx = townX.west;
           const sy = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.settingsTown.y));
           placeHarbour(settingsEl, spots.settingsTown, sx, sy);
-          anchors.push({ id: 'settingsTown', x: sx, y: sy });
         } else {
           settingsEl.hidden = true;
         }
@@ -482,12 +548,10 @@ export default function Stage() {
           const tx = townX.east;
           const ty = openWater ? 148 : Math.max(104, Math.min(h - 48, spots.contentTown.y));
           placeHarbour(contentEl, spots.contentTown, tx, ty);
-          anchors.push({ id: 'contentTown', x: tx, y: ty });
         } else {
           contentEl.hidden = true;
         }
       }
-      const rawPills: ScreenPill[] = [];
       for (const [id, p] of Object.entries(spots.buoys)) {
         const btn = buoyBtnRefs.current[id];
         if (!btn) continue;
@@ -502,23 +566,18 @@ export default function Stage() {
       }
       for (const [id, p] of Object.entries(spots.bottles)) {
         const btn = bottleBtnRefs.current[id];
-        if (inTown === null && inSea && p.visible) {
-          rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
-        } else if (btn) {
-          btn.hidden = true;
-        }
-      }
-      const placed = deconflictPills(rawPills, w, h, 144, 54, anchors);
-      for (const p of placed) {
-        const btn = bottleBtnRefs.current[p.id.slice(7)];
-        if (btn) {
-          btn.hidden = false;
+        if (!btn) continue;
+        btn.hidden = inTown !== null || !inSea || !p.visible || p.x < 0 || p.x > w || p.y < 0 || p.y > h;
+        if (!btn.hidden)
           btn.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
-        }
       }
     },
     [size.w, size.h, openWater],
   );
+  const lastSpots = useRef<HudScreenSpots | null>(null);
+  useLayoutEffect(() => {
+    if (shown === 'live' && lastSpots.current) applyHudSpots(lastSpots.current);
+  }, [shown, applyHudSpots]);
   const applyHudRef = useRef(applyHudSpots);
   applyHudRef.current = applyHudSpots;
 
@@ -586,8 +645,8 @@ export default function Stage() {
     sceneRef.current?.setLamp(lamp.glow);
   }, [lamp]);
   useEffect(() => {
-    sceneRef.current?.setSolar(dayMix, swell, weather.starry);
-  }, [dayMix, swell, weather.starry]);
+    sceneRef.current?.setSolar(dayMix, swell, weather.starry, dawn);
+  }, [dayMix, swell, weather.starry, dawn]);
   useEffect(() => {
     sceneRef.current?.setSolarOverride(dayOverride, swellOverride);
   }, [dayOverride, swellOverride]);
@@ -644,7 +703,13 @@ export default function Stage() {
   // Boot lazy `three/webgpu` scene.
   useEffect(() => {
     const el = stageRef.current;
-    if (!el || !canDraw()) return;
+    if (!el || !canDraw()) {
+      setShown('fallback');
+      return;
+    }
+    setShown('loading');
+    // A stalled module download or GPU startup must not lock the user out of Jobs.
+    const deadline = window.setTimeout(() => setShown('fallback'), 15000);
     let live: BoatScene | null = null;
     let unwatch: (() => void) | null = null;
     let gone = false;
@@ -657,6 +722,8 @@ export default function Stage() {
         const snap = initRef.current;
         const scene = await startBoatScene(el, {
           still: lookdev ? false : still,
+          showcase: showcaseRef.current,
+          dawn: dawnRef.current,
           forceWebGL,
           lookdev,
           tuning: snap.tuning,
@@ -671,12 +738,23 @@ export default function Stage() {
           buoys: snap.buoys,
           bottles: snap.bottles,
           onSighting: (kind) => setSightings((old) => (old.includes(kind) ? old : [...old, kind])),
-          onShown: () => setShown('live'),
+          onAmbience: still
+            ? undefined
+            : (seconds, x, z, speed, rain) => soundRef.current?.update(seconds, x, z, speed, rain),
+          onShown: () => {
+            if (gone) return;
+            window.clearTimeout(deadline);
+            setShown('live');
+          },
           onFps: setFps,
           onTelemetry: setTelemetry,
-          onHudUpdate: (spots) => applyHudRef.current(spots),
+          onHudUpdate: (spots) => {
+            lastSpots.current = spots;
+            applyHudRef.current(spots);
+          },
           onBoatUpdate: (bState) => {
             boatPosRef.current = bState;
+            checkWater(bState, initRef.current.dayMix);
             const inSea = bState.x >= OPEN_WATER_THRESHOLD_X && bState.z >= 3.0;
             const nextTown: 'settings' | 'content' | null = isInSettingsTown(bState.x, bState.z)
               ? 'settings'
@@ -736,6 +814,8 @@ export default function Stage() {
             }
           },
           onLost: () => {
+            if (gone) return;
+            window.clearTimeout(deadline);
             setShown('fallback');
             setLosses((n) => n + 1);
             live?.dispose();
@@ -753,21 +833,26 @@ export default function Stage() {
         }
         live = scene;
         sceneRef.current = scene;
+        scene.setShowcase(showcaseRef.current);
         setBackend(scene.backend);
         unwatch?.();
         unwatch = watchSize(el, () => live?.resize(el.clientWidth, el.clientHeight));
       } catch (e) {
+        if (gone) return;
+        window.clearTimeout(deadline);
+        setShown('fallback');
         console.warn('The Boat stays a still picture:', e);
       }
     };
     begin();
     return () => {
       gone = true;
+      window.clearTimeout(deadline);
       unwatch?.();
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, startCatchRingFor]);
+  }, [forceWebGL, still, lookdev, startCatchRingFor, checkWater]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
@@ -825,6 +910,7 @@ export default function Stage() {
 
   const onBottleClick = useCallback(
     (b: BayBottle) => {
+      pendingBottleRef.current = null;
       pendingCastRef.current = null;
       if (still) {
         sceneRef.current?.setAutoTarget({ x: b.x, z: b.z });
@@ -842,6 +928,24 @@ export default function Stage() {
     },
     [still],
   );
+
+  function pickBottle(b: BayBottle) {
+    const origin = bottleBtnRefs.current[b.id]?.getBoundingClientRect();
+    if (!origin?.width) return onBottleClick(b);
+    // Measure at tap time, so picking follows orbit, pinch and the moving tide.
+    const group = bayBottles.filter((item) => {
+      const node = bottleBtnRefs.current[item.id];
+      if (!node || node.hidden) return false;
+      const box = node.getBoundingClientRect();
+      return Math.hypot(box.x - origin.x, box.y - origin.y) <= 64;
+    });
+    if (group.length < 2) return onBottleClick(b);
+    pendingBottleRef.current = null;
+    pendingCastRef.current = null;
+    sceneRef.current?.setAutoTarget(null);
+    setNearby(group.map((item) => item.id));
+    picker.current?.showModal();
+  }
 
   const strikeRing = useCallback(() => {
     const cur = ringRef.current;
@@ -904,6 +1008,14 @@ export default function Stage() {
     const rect = e.currentTarget.getBoundingClientRect();
     const yRel = e.clientY - rect.top;
     e.currentTarget.setPointerCapture(e.pointerId);
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size >= 2) {
+      gestureRef.current = null;
+      setJoyVisual(null);
+      sceneRef.current?.setJoystick({ active: false, dx: 0, dy: 0 });
+      pinch.current = span();
+      return;
+    }
     if (yRel >= rect.height * 0.66) {
       pendingCastRef.current = null;
       pendingBottleRef.current = null;
@@ -916,6 +1028,14 @@ export default function Stage() {
   };
 
   const onTouchMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!fingers.current.has(e.pointerId)) return;
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size >= 2) {
+      const distance = span();
+      sceneRef.current?.zoomBy(pinch.current / distance);
+      pinch.current = distance;
+      return;
+    }
     const g = gestureRef.current;
     if (!g || g.id !== e.pointerId) return;
     if (g.kind === 'joy') {
@@ -939,6 +1059,8 @@ export default function Stage() {
   };
 
   const onTouchEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    fingers.current.delete(e.pointerId);
+    if (fingers.current.size >= 2) pinch.current = span();
     const g = gestureRef.current;
     if (!g || g.id !== e.pointerId) return;
     if (g.kind === 'joy') {
@@ -1044,6 +1166,7 @@ export default function Stage() {
   return (
     <main
       className="wl"
+      data-graphics={showcase ? 'showcase' : 'current'}
       data-shown={shown}
       data-backend={backend}
       data-motion={still ? 'still' : 'moving'}
@@ -1059,7 +1182,12 @@ export default function Stage() {
       style={mainStyle}
     >
       {/* Hidden place list for keyboard and VoiceOver: first on screen. */}
-      <nav aria-label="Places" className="vh">
+      {shown === 'loading' && (
+        <div className="world-wait" role="status">
+          Loading the bay…
+        </div>
+      )}
+      <nav aria-label="Places" className="vh" inert={shown === 'loading'}>
         <ul>
           <li>
             <button
@@ -1103,7 +1231,7 @@ export default function Stage() {
         </ul>
       </nav>
 
-      <div className="wl-xfade">
+      <div className="wl-xfade" inert={shown === 'loading'}>
         <div className="wl-stage" ref={stageRef} aria-hidden="true" />
 
         {/* Full-screen split touch controller (bottom 1/3 floating joystick, upper 2/3 camera orbit). */}
@@ -1114,6 +1242,7 @@ export default function Stage() {
           onPointerMove={onTouchMove}
           onPointerUp={onTouchEnd}
           onPointerCancel={onTouchEnd}
+          onLostPointerCapture={onTouchEnd}
         >
           {joyVisual && (
             <div className="wl-joy" style={{ left: joyVisual.x, top: joyVisual.y }}>
@@ -1126,6 +1255,21 @@ export default function Stage() {
         </div>
 
         <div className="wl-hud" data-bearings={showBearings}>
+          {preview && !debug && !ring && (
+            <button
+              type="button"
+              className="wl-compare"
+              aria-label="Showcase graphics"
+              aria-pressed={showcase}
+              onClick={() => {
+                sceneRef.current?.setShowcase(!showcase);
+                setShowcase(!showcase);
+              }}
+            >
+              <span aria-hidden="true" />
+              {showcase ? 'Showcase' : 'Current'}
+            </button>
+          )}
           <div className="wl-tools">
             {!ring && (
               <button type="button" className="wl-jobs" aria-label="Jobs" title="Jobs" onClick={openJobs}>
@@ -1220,7 +1364,7 @@ export default function Stage() {
             aria-label={hold > 0 ? `Open your logbook, ${hold} kept` : 'Open your logbook'}
             onClick={() => setLogbook({ open: true, at: null })}
           >
-            {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
+            {shown === 'fallback' && hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
           </button>
 
           {/* Card-free tactile 3D fishing spots on the water (zero job cards at rest, ADR-050 #538). */}
@@ -1279,18 +1423,37 @@ export default function Stage() {
                 style={{
                   transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
                 }}
-                onClick={() => onBottleClick(b)}
-              >
-                <span className="wl-bottle-dot" aria-hidden="true" />
-                <span className="w-tag-body">
-                  <span className="w-tag-co">{b.drift.app.company}</span>
-                  <span className="w-tag-role">{urgency}</span>
-                </span>
-              </button>
+                aria-label={`${b.drift.app.company}, ${urgency}`}
+                onClick={() => pickBottle(b)}
+              />
             );
           })}
         </div>
       </div>
+
+      <dialog ref={picker} className="wl-picker" aria-label="Nearby bottles" onClose={() => setNearby([])}>
+        <div>
+          <strong>Nearby bottles</strong>
+          <button type="button" onClick={() => picker.current?.close()}>
+            Close
+          </button>
+        </div>
+        {bayBottles
+          .filter((b) => nearby.includes(b.id))
+          .map((b) => (
+            <button
+              type="button"
+              key={b.id}
+              onClick={() => {
+                picker.current?.close();
+                onBottleClick(b);
+              }}
+            >
+              <strong>{b.drift.app.company}</strong>
+              <span>{b.kind === 'edge' ? 'Keep or let go?' : b.due ? 'Nudge ready' : 'Waiting'}</span>
+            </button>
+          ))}
+      </dialog>
 
       {/* Non-punishing ~1.5s Dredge catch timing ring */}
       {ring && (
@@ -1324,7 +1487,7 @@ export default function Stage() {
         </div>
       )}
 
-      {stats && (
+      {stats && shown !== 'loading' && (
         <p className="wl-stats" aria-live="off">
           {backend === 'none' ? 'still picture' : backend === 'webgpu' ? 'WebGPU' : 'WebGL 2'} · {fps} fps ·{' '}
           {uptime} · DPR {telemetry.dpr.toFixed(2)}
@@ -1332,7 +1495,7 @@ export default function Stage() {
         </p>
       )}
 
-      {debug && (
+      {debug && shown !== 'loading' && (
         <Suspense fallback={null}>
           <TechInspector
             telemetry={telemetry}
@@ -1353,6 +1516,10 @@ export default function Stage() {
         open={chart}
         bearings={showBearings}
         sightings={sightings}
+        demo={preview}
+        sound={sound}
+        onSound={preview ? toggleSound : undefined}
+        soundError={soundError}
         onPulse={() => {
           setChart(false);
           setShowBearings((shown) => !shown);
@@ -1360,7 +1527,13 @@ export default function Stage() {
         }}
         onExplore={(destination) => {
           setChart(false);
-          const target = { shoal: SHOAL, trench: TRENCH, passage: PASSAGE }[destination];
+          const target = {
+            shoal: SHOAL,
+            trench: TRENCH,
+            passage: PASSAGE,
+            pool: LANTERN_POOL,
+            drift: DRIFT_APPROACH,
+          }[destination];
           sceneRef.current?.faceDirection(destination !== 'shoal');
           goSurfaceSpot(target, false);
         }}
@@ -1372,7 +1545,7 @@ export default function Stage() {
         onAccent={shell.setAccent}
         light={lightChoice}
         onLight={(next) => {
-          saveLight(next);
+          if (!preview) saveLight(next);
           setLightChoice(next);
         }}
         onGo={(to) => {
@@ -1412,7 +1585,7 @@ export default function Stage() {
         onAccent={shell.setAccent}
         light={lightChoice}
         onLight={(next) => {
-          saveLight(next);
+          if (!preview) saveLight(next);
           setLightChoice(next);
         }}
         unread={tide.mist}

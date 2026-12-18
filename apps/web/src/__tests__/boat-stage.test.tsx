@@ -276,11 +276,11 @@ describe('Open water navigation, bottles, and 28-day edge drawer (#449 W4)', () 
       expect(await screen.findByText('Open water', { selector: '.w-place' })).toBeTruthy();
 
       const dueBottle = await screen.findByRole('button', { name: /Mock Networks/i });
-      expect(dueBottle.textContent).toContain('Nudge ready');
+      expect(dueBottle.getAttribute('aria-label')).toContain('Nudge ready');
       expect(dueBottle.textContent).not.toMatch(/\d/);
 
       const edgeBottle = await screen.findByRole('button', { name: /Placeholder Labs/i });
-      expect(edgeBottle.textContent).toContain('Keep or let go?');
+      expect(edgeBottle.getAttribute('aria-label')).toContain('Keep or let go?');
       expect(edgeBottle.textContent).not.toMatch(/\d/);
 
       fireEvent.click(edgeBottle);

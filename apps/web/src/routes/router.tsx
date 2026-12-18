@@ -11,7 +11,13 @@ const World = lazy(() => import('@/app/world/Stage'));
 
 function WorldPage() {
   return (
-    <Suspense fallback={<div className="world-wait" role="status" aria-label="Loading the sea" />}>
+    <Suspense
+      fallback={
+        <div className="world-wait" role="status">
+          Loading the bay…
+        </div>
+      }
+    >
       <World />
     </Suspense>
   );

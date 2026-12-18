@@ -41,6 +41,43 @@ async function fps(page: Page) {
 }
 
 test.describe('The Boat', () => {
+  test('keeps projected controls hidden until the first scene frame', async ({ page }) => {
+    if (!(await canDraw(page))) return;
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/assets/boatScene-*.js', async (route) => {
+      await pending;
+      await route.continue();
+    });
+    try {
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'loading');
+      await expect(page.getByRole('status').filter({ hasText: 'Loading the bay' })).toBeVisible();
+      await expect(page.locator('.wl-hud')).toBeHidden();
+      await expect(page.locator('.wl-bay-touch')).toBeHidden();
+      await expect(page.getByRole('button', { name: 'Open your chart' })).toHaveCount(0);
+    } finally {
+      release();
+    }
+    await settle(page);
+    await expect(page.locator('.world-wait')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Open your chart' })).toBeVisible();
+  });
+
+  test('keeps Jobs available when the browser has no 3D renderer', async ({ page }) => {
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(Navigator.prototype, 'gpu');
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await page.goto('/');
+    await expect(page.locator('main.wl')).toHaveAttribute('data-shown', 'fallback');
+    await expect(page.locator('.world-wait')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Jobs', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Jobs' })).toBeVisible();
+  });
+
   test('opens on the Boat with floats, hidden place list and passes axe', async ({ page }) => {
     await page.goto('/');
     await settle(page);
@@ -81,6 +118,21 @@ test.describe('The Boat', () => {
     await page.getByRole('button', { name: 'Sail south' }).click();
     await chart.click();
     await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · South breakers');
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Eye of the tide');
+    await page.getByRole('button', { name: 'Follow the western drift' }).click();
+    await chart.click();
+    await expect(page.locator('.wl-sightings')).toContainText('○ Unseen · Moon jellies');
+    await page.getByRole('button', { name: 'Night', exact: true }).click();
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Moon jellies');
+    await page.getByRole('button', { name: 'Visit lantern pool' }).click();
+    await chart.click();
+    await expect(page.locator('.wl-sightings')).toContainText('✓ Seen · Lantern plankton');
+    const sound = page.getByRole('button', { name: 'Harbour sound' });
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await sound.click();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: 'Close the chart' }).click();
     await page.getByRole('button', { name: 'Jobs', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Jobs' })).toBeVisible();
@@ -137,16 +189,14 @@ test.describe('The Boat', () => {
   });
 
   test('the browser bar takes the solar sky’s colour (night & day)', async ({ page }) => {
-    await page.addInitScript(() => {
-      if (!localStorage.getItem('career-os-world-light')) {
-        localStorage.setItem('career-os-world-light', 'night');
-      }
-    });
+    // Demo launches follow the device clock even if a previous visit pinned the opposite light.
+    await page.addInitScript(() => localStorage.setItem('career-os-world-light', 'day'));
+    await page.clock.setFixedTime(new Date(2026, 5, 1, 0));
     await page.goto('/');
     await settle(page);
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b2026');
 
-    await page.evaluate(() => localStorage.setItem('career-os-world-light', 'day'));
+    await page.clock.setFixedTime(new Date(2026, 5, 1, 12));
     await page.reload();
     await settle(page);
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#cfe0db');
@@ -391,6 +441,20 @@ test.describe('The Boat with motion allowed', () => {
   });
 });
 
+test('Showcase changes graphics in place without replacing the bay', async ({ page }) => {
+  await page.goto('/');
+  const bay = page.locator('main.wl[data-shown="live"]');
+  await expect(bay).toHaveAttribute('data-graphics', 'showcase', { timeout: 15000 });
+  const canvas = bay.locator('canvas').first();
+  await canvas.evaluate((node) => node.setAttribute('data-initial', 'yes'));
+  const toggle = page.getByRole('button', { name: 'Showcase graphics' });
+  for (const mode of ['current', 'showcase']) {
+    await toggle.click();
+    await expect(bay).toHaveAttribute('data-graphics', mode);
+    await expect(canvas).toHaveAttribute('data-initial', 'yes');
+  }
+});
+
 test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({
   page,
 }) => {
@@ -413,7 +477,7 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   const tags = await page.locator('.wl-bottle-tag:visible').allInnerTexts();
   expect(tags.length).toBeGreaterThanOrEqual(2);
   for (const label of tags) {
-    expect(label).not.toMatch(/\d/);
+    expect(label).toBe('');
   }
 
   expect(await smallTargets(page)).toEqual([]);
@@ -421,6 +485,10 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   expect(await axeViolations(page)).toEqual([]);
 
   await dueBottle.click({ force: true });
+  const dueGroup = page.getByRole('dialog', { name: 'Nearby bottles' });
+  if (await dueGroup.isVisible()) {
+    await dueGroup.getByRole('button', { name: /Mock Networks/ }).click();
+  }
   const logbook = page.getByRole('dialog', { name: 'Your logbook' });
   await expect(logbook).toBeVisible();
   await expect(logbook.getByRole('heading', { name: 'Site Reliability Engineer' })).toBeVisible();
@@ -429,6 +497,10 @@ test('Open water surfaces drifting & 28-day edge bottles without numbers and han
   await expect(logbook).toBeHidden();
 
   await edgeBottle.click({ force: true });
+  const edgeGroup = page.getByRole('dialog', { name: 'Nearby bottles' });
+  if (await edgeGroup.isVisible()) {
+    await edgeGroup.getByRole('button', { name: /Placeholder Labs/ }).click();
+  }
   await expect(logbook).toBeVisible();
   await expect(logbook.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
   await expect(logbook.getByText(/Keep waiting two more weeks, or let it go\?/)).toBeVisible();

@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { createBoatState } from '@/app/world/stage/engine/boatController';
 import { CONTENT_TOWN, islandSdf, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
 import { createSonarState } from '@/app/world/stage/engine/sonar';
+import { waveHeight } from '@/app/world/stage/engine/swells';
+import { CpuWakeField, WAKE_WORLD_SIZE } from '@/app/world/stage/engine/wakeField';
+import { gildedFish, swimPath } from '@/app/world/stage/shaders/gildedFish';
 import {
   BATHY_RANGE_MAX,
   buildCoveSdfLutData,
@@ -34,6 +37,92 @@ it('dispatches one tiled step per tick and binds the last written texture at 100
   expect(compute.mock.calls[0][1]).toEqual([16, 16, 1]);
   expect(compute.mock.calls[0][0]).toBe(compute.mock.calls[2][0]);
   wake.dispose();
+});
+
+it('binds each CPU wake buffer and leaves two fading arms astern', () => {
+  const wake = createWakeSonarSystem('webgl2', 0, 0);
+  const renderer = {} as Parameters<typeof wake.update>[0];
+  const boat = { ...createBoatState(), x: 0, z: 0, yaw: 0, speed: 3.6 };
+  const sonar = createSonarState();
+  const texture = () => wake.texture.image as { data: Uint8Array; width: number };
+  const initial = texture().data;
+  wake.update(renderer, boat, sonar, 1 / 30);
+  expect(texture().data).not.toBe(initial);
+  const sample = (x: number, z: number) => {
+    const { data, width } = texture();
+    const cell = (v: number) => Math.floor((0.5 + v / 32) * width);
+    return data[(cell(z) * width + cell(x)) * 4 + 2];
+  };
+  // A single tick cannot paint a full-length V into untouched water.
+  expect(sample(-3.25, 1.25)).toBe(0);
+  wake.update(renderer, boat, sonar, 1 / 30);
+  expect(texture().data).toBe(initial);
+  for (let i = 1; i <= 30; i++) {
+    boat.x = i * 0.12;
+    wake.update(renderer, boat, sonar, 1 / 30);
+  }
+  for (const side of [-1.25, 1.25]) expect(sample(-3.25, side)).toBeGreaterThan(45);
+  expect(sample(-3.25, 0)).toBe(0);
+  boat.yaw = Math.PI / 2;
+  wake.update(renderer, boat, sonar, 1 / 30);
+  expect(sample(-3.25, 1.25)).toBeGreaterThan(45);
+  expect(sample(1.25, 3.25)).toBe(0);
+  boat.speed = 0;
+  wake.update(renderer, boat, sonar, 1 / 30);
+  expect(sample(-3.25, 1.25)).toBeGreaterThan(0);
+  const stern = () => texture().data[(32 * 64 + 30) * 4];
+  expect(stern()).toBeGreaterThan(0);
+  for (let i = 0; i < 150; i++) wake.update(renderer, boat, sonar, 1 / 30);
+  expect(stern()).toBe(0);
+  expect(sample(-3.25, 1.25)).toBe(0);
+  wake.dispose();
+});
+
+it('parts the pool ahead of the bow and lets the old track refill after a turn', () => {
+  const field = new CpuWakeField();
+  const boat = { ...createBoatState(), x: 0, z: 0, yaw: 0, speed: 3.6 };
+  const sonar = createSonarState();
+  const pressure = (x: number, z: number) => {
+    const cell = (v: number) => Math.floor((0.5 + v / WAKE_WORLD_SIZE) * field.size);
+    return field.data[(cell(z - field.originZ) * field.size + cell(x - field.originX)) * 4 + 3];
+  };
+  field.step(boat, sonar, 1 / 30);
+  const crest = pressure(0.75, 0.25);
+  expect(crest).toBeGreaterThan(220);
+  expect(pressure(0.75, 1.25)).toBeLessThan(crest);
+  expect(pressure(0.75, 3)).toBe(0);
+  boat.x = 3;
+  boat.yaw = -Math.PI / 2;
+  field.step(boat, sonar, 1 / 30);
+  expect(pressure(3.25, 0.75)).toBeGreaterThan(220);
+  expect(pressure(0.75, 0.25)).toBeGreaterThan(190);
+  expect(pressure(0.75, 0.25)).toBeLessThan(crest);
+  boat.speed = 0;
+  for (let i = 0; i < 100; i++) field.step(boat, sonar, 1 / 30);
+  expect(pressure(0.75, 0.25)).toBe(0);
+  expect(pressure(3.25, 0.75)).toBe(0);
+});
+
+it('keeps the gilded fish at the local waterline and dives away from the hull', () => {
+  const origin = { x: 0, z: 0 };
+  const clear = swimPath(3, origin, { x: 40, z: 40 }, 0.8);
+  expect(Math.abs(clear.y - waveHeight(clear.x, clear.z, 3, 0.8))).toBeLessThan(0.08);
+  const near = swimPath(3, origin, { x: clear.x - 0.4, z: clear.z }, 0.8);
+  expect(near.x).toBeGreaterThan(clear.x);
+  expect(near.depth).toBeLessThan(-0.3);
+  const fish = gildedFish();
+  const points = fish.geometry.getAttribute('position');
+  fish.swim(0);
+  const rest = points.array.slice();
+  fish.swim(0.15);
+  let tailMotion = 0;
+  for (let i = 0; i < points.count; i++) {
+    const delta = Math.abs(points.getZ(i) - rest[i * 3 + 2]);
+    if (points.getX(i) > 0.28) expect(delta).toBeLessThan(0.01);
+    if (points.getX(i) < -0.5) tailMotion = Math.max(tailMotion, delta);
+  }
+  expect(tailMotion).toBeGreaterThan(0.1);
+  fish.geometry.dispose();
 });
 
 it('uses only supported sample counts on WebGPU', () => {

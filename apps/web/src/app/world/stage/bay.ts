@@ -92,12 +92,16 @@ export const OPEN_WATER_ANCHOR = { x: 14.5, z: 10.5 } as const;
 
 export const SHOAL = { x: -4, z: -14 } as const;
 export const PASSAGE = { x: 0, z: 38 } as const;
-export const TRENCH = { x: 10, z: 22 } as const;
+export const TRENCH = { x: 10, z: 19.5 } as const;
 export const SIGHTINGS = {
   silver: 'Silver shoal',
   gold: 'Gilded fish',
   leviathan: 'Leviathan',
   breakers: 'South breakers',
+  pool: 'Lantern plankton',
+  rain: 'Passing squall',
+  eye: 'Eye of the tide',
+  jellies: 'Moon jellies',
 } as const;
 export type Sighting = keyof typeof SIGHTINGS;
 

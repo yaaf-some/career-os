@@ -43,7 +43,6 @@ import {
   PlaneGeometry,
   PMREMGenerator,
   PointLight,
-  RingGeometry,
   Scene,
   SphereGeometry,
   Vector2,
@@ -73,6 +72,7 @@ import {
 import { bootRenderer } from './engine/boot';
 import { type Backend, createTelemetryBridge, type SceneTelemetry } from './engine/bridge';
 import { createSonarState } from './engine/sonar';
+import { LANTERN_POOL, surfacing, workCycle } from './engine/voyageLife';
 import {
   BoatTrait,
   createBayWorld,
@@ -89,12 +89,15 @@ import {
 import { createArchipelago } from './shaders/archipelago';
 import { createBoidsSystem } from './shaders/boidsCompute';
 import { buildDryHullMask } from './shaders/dryHullMask';
+import { gildedFish, swimPath } from './shaders/gildedFish';
+import { worker } from './shaders/harbourLife';
 import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
+import { bellwatchHeights, deckGear, millhavenSlip } from './shaders/workingHarbour';
 
 export type { Backend, SceneTelemetry };
 
@@ -130,12 +133,15 @@ export type SceneOptions = {
   harbourLit?: HarbourLitState;
   buoys?: readonly BayBuoy[];
   bottles?: readonly BayBottle[];
+  showcase?: boolean;
+  dawn?: boolean;
   onShown: () => void;
   onLost: () => void;
   onFps?: (fps: number) => void;
   onTelemetry?: (telemetry: SceneTelemetry) => void;
   onHudUpdate?: (spots: HudScreenSpots) => void;
   onSighting?: (kind: Sighting) => void;
+  onAmbience?: (seconds: number, x: number, z: number, speed: number, rain: number) => void;
   onBoatUpdate?: (boat: BoatState) => void;
 };
 
@@ -143,7 +149,9 @@ export type BoatScene = {
   backend: Backend;
   resize: (width: number, height: number) => void;
   setLamp: (rgb: readonly [number, number, number]) => void;
-  setSolar: (dayMix: number, swell: number, starry?: boolean) => void;
+  setSolar: (dayMix: number, swell: number, starry?: boolean, dawn?: boolean) => void;
+  setShowcase: (enabled: boolean) => void;
+  zoomBy: (ratio: number) => void;
   setSolarOverride: (dayMix: number | null, swell: number | null) => void;
   setTuning: (tuning: WorldTuning) => void;
   applyLookdevPreset: (presetId: LookdevPresetId, timeSec?: number) => void;
@@ -281,6 +289,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   };
 
   const uTime = uniform(0);
+  const uShowcase = uniform(opts.showcase ? 1 : 0);
+  const uRain = uniform(new Vector2());
+  const uPassing = uniform(new Vector2());
+  const uHeading = uniform(new Vector2(1, 0));
+  const uDisturbance = uniform(new Vector2());
+  let surfacedAt = -Infinity;
+  let dawn = opts.dawn ?? false;
   const uSwell = uniform(swell);
   const uDay = uniform(dayMix);
   const uLampColor = uniform(new Color(initLamp[0], initLamp[1], initLamp[2]));
@@ -336,6 +351,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const skyRig = createSkyAndBeam(
     scene,
     arch.lighthouseBeamPivot,
+    uShowcase,
+    uTime,
+    uRain,
     uSkyTop,
     uSkyHor,
     uStarAlpha,
@@ -349,8 +367,17 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const initBoat = bayWorld.boatEntity.get(BoatTrait)!;
   const wakeSonar = createWakeSonarSystem(backend, initBoat.x, initBoat.z);
 
+  const uFish = uniform(new Vector3());
+  const uFishDir = uniform(new Vector2());
   const oceanRig = createOceanMesh({
+    uFish,
+    uFishDir,
+    uPassing,
+    uHeading,
+    uDisturbance,
     uTime,
+    uShowcase,
+    uRain,
     uSwell,
     uDay,
     uBoatPos,
@@ -385,6 +412,41 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const { boatGroup, lanternPivot, pennant, rodTipLocal } = trawler;
   geos.push(...trawler.geos);
   mats.push(...trawler.mats);
+  const craft: Mesh[] = [];
+  const workers: { body: Mesh; arm: Mesh; keeper: boolean }[] = [];
+  if (import.meta.env.VITE_DEMO_MODE === 'true') {
+    const heights = bellwatchHeights();
+    for (const keeper of [true, false]) {
+      const parts = worker(keeper);
+      const body = new Mesh(trackGeo(parts.body), arch.waterfrontMat);
+      const arm = new Mesh(trackGeo(parts.arm), arch.waterfrontMat);
+      arm.position.set(0.108, 0.358, 0);
+      body.add(arm);
+      body.scale.setScalar(keeper ? 0.86 : 0.89);
+      if (keeper) {
+        body.position.set(0.09, 3.44, 0.107);
+        body.rotation.y = Math.PI;
+        arch.settingsGroup.add(body);
+      } else {
+        body.position.set(2.36, 1.13, 4.03);
+        body.rotation.y = Math.PI - 0.55;
+        arch.contentGroup.add(body);
+      }
+      workers.push({ body, arm, keeper });
+    }
+    for (const [parent, geometry, material] of [
+      [boatGroup, deckGear(), arch.waterfrontMat],
+      [arch.settingsGroup, heights.wood, arch.waterfrontMat],
+      [arch.settingsGroup, heights.lights, arch.winMat],
+      [arch.contentGroup, millhavenSlip(), arch.waterfrontMat],
+    ] as const) {
+      const part = new Mesh(trackGeo(geometry), material);
+      part.visible = !!opts.showcase;
+      part.castShadow = part.receiveShadow = material !== arch.winMat;
+      parent.add(part);
+      craft.push(part);
+    }
+  }
   scene.add(boatGroup);
 
   const dryMask = buildDryHullMask();
@@ -397,6 +459,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const uLeviathanGlow = uniform(new Color(0x000000));
   const leviathanSegCount = 10;
   const leviathanSegs: Mesh[] = [];
+  const spineGeo = trackGeo(new CylinderGeometry(0.025, 0.32, 0.84, 5));
   const leviathanMat = trackMat(
     new MeshStandardNodeMaterial({ color: 0x072129, roughness: 0.75, transparent: true }),
   );
@@ -407,6 +470,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     const m = new Mesh(segGeo, leviathanMat);
     m.renderOrder = 0;
     scene.add(m);
+    if (i > 0 && i < 8 && import.meta.env.VITE_DEMO_MODE === 'true') {
+      const fin = new Mesh(spineGeo, leviathanMat);
+      fin.position.set(-0.06, 1.2, 0);
+      fin.rotation.z = 0.43;
+      fin.scale.set(0.62, 1.6, 0.43);
+      m.add(fin);
+    }
     leviathanSegs.push(m);
   }
 
@@ -424,8 +494,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   school.position.set(SHOAL.x, 0, SHOAL.z);
   school.frustumCulled = false;
   scene.add(school);
-  const gilded = new Mesh(fishGeo, trackMat(new MeshBasicNodeMaterial({ color: 0xffb239 })));
-  gilded.scale.set(2.6, 3, 2);
+  const gold = gildedFish();
+  const gilded = new Mesh(
+    trackGeo(gold.geometry),
+    trackMat(new MeshBasicNodeMaterial({ vertexColors: true, side: DoubleSide })),
+  );
   scene.add(gilded);
   const fishMatrix = new Matrix4();
   const seen = new Set<Sighting>();
@@ -487,8 +560,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   const bottleGeo = trackGeo(buildBottleGeometry());
   const noteRollGeo = trackGeo(new CylinderGeometry(0.034, 0.034, 0.14, 8));
   const bottleCorkGeo = trackGeo(new CylinderGeometry(0.032, 0.026, 0.065, 8));
-  const bottleRingGeo = trackGeo(new RingGeometry(0.22, 0.34, 18));
-  bottleRingGeo.rotateX(-Math.PI / 2);
+  const glintGeo = trackGeo(new OctahedronGeometry(0.042, 0));
 
   const glassCalmMat = trackMat(
     new MeshStandardNodeMaterial({
@@ -511,18 +583,16 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   glassUrgentMat.emissiveNode = uLampColor.mul(uUrgentPulse.mul(0.85));
 
   const paperRollMat = trackMat(new MeshStandardNodeMaterial({ color: 0xead8ae, roughness: 0.85 }));
-  const bottleHaloMat = trackMat(
-    new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }),
-  );
-  bottleHaloMat.colorNode = uLampColor;
-  bottleHaloMat.opacityNode = uUrgentPulse.mul(0.55);
-  bottleHaloMat.mrtNode = mrt({ emissive: uLampColor.mul(uUrgentPulse.mul(0.9)) });
+  const glintMat = trackMat(new MeshBasicNodeMaterial({ color: 0xe2fffa }));
+  glintMat.mrtNode = mrt({ emissive: vec3(0.58, 0.85, 0.8).mul(uUrgentPulse) });
+  const edgeGlass = trackMat(new MeshStandardNodeMaterial({ color: 0xbb6254, roughness: 0.2 }));
+  edgeGlass.emissiveNode = vec3(0.8, 0.12, 0.04).mul(uUrgentPulse);
 
   type BottleVisual = {
     group: Group;
     tiltGroup: Group;
     glass: Mesh;
-    halo: Mesh;
+    glint: Mesh;
     data: BayBottle | null;
   };
   const bottlePool: BottleVisual[] = [];
@@ -538,15 +608,15 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     cork.position.y = 0.21;
     tiltGroup.add(noteRoll, glass, cork);
 
-    const halo = new Mesh(bottleRingGeo, bottleHaloMat);
-    halo.position.y = 0.03;
-    halo.visible = false;
-
-    group.add(tiltGroup, halo);
+    const glint = new Mesh(glintGeo, glintMat);
+    glint.position.set(-0.05, 0.14, 0.05);
+    tiltGroup.add(glint);
+    tiltGroup.scale.setScalar(1.45);
+    group.add(tiltGroup);
     group.visible = false;
     group.renderOrder = 3;
     scene.add(group);
-    bottlePool.push({ group, tiltGroup, glass, halo, data: null });
+    bottlePool.push({ group, tiltGroup, glass, glint, data: null });
   }
 
   function applyBottles(list: readonly BayBottle[]) {
@@ -556,9 +626,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       slot.data = item;
       slot.group.visible = item !== null;
       if (item) {
-        const urgent = item.due || item.kind === 'edge';
-        slot.glass.material = urgent ? glassUrgentMat : glassCalmMat;
-        slot.halo.visible = urgent;
+        slot.glass.material = item.kind === 'edge' ? edgeGlass : item.due ? glassUrgentMat : glassCalmMat;
       }
     }
   }
@@ -609,7 +677,6 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   let castBuoyId: string | null = null;
   let flareLeft = 0;
   let shown = false;
-  let simTime = 0;
   let accum = 0;
   let currentFps = 0;
   let lastFrameMs = 16.6;
@@ -693,6 +760,34 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     sunLight.intensity = lerp(0.68, 1.32, d);
     hemi.intensity = lerp(0.58, 1.05, d);
     scene.environmentIntensity = lerp(0.3, 0.68, d);
+    if (uShowcase.value) {
+      // Use the same clock and solar elevation across modes. Dawn is cool,
+      // with a warm horizon, while the dusk palette reaches into the water.
+      const morning = dawn && !lookdev ? twilight : 0;
+      const amber = twilight * (1 - morning);
+      const cloud = clamp01(
+        1 - Math.hypot(uRain.value.x - uBoatPos.value.x, uRain.value.y - uBoatPos.value.y) / 17,
+      );
+      uSkyTop.value.setRGB(
+        0.009 + d * 0.13 + amber * 0.19,
+        0.026 + d * 0.27,
+        0.074 + d * 0.31 + amber * 0.06,
+      );
+      uSkyHor.value.setRGB(
+        0.11 + d * 0.67 + amber * 0.84 + morning * 0.17,
+        0.21 + d * 0.64 + amber * 0.08,
+        0.29 + d * 0.54 - amber * 0.11,
+      );
+      uFogColor.value.setRGB(0.055 + d * 0.47 + amber * 0.34, 0.13 + d * 0.5, 0.19 + d * 0.43 - amber * 0.07);
+      uFogDensity.value = (0.018 + morning * 0.014 + sw * 0.01 + cloud * 0.009) * activeTuning.ocean.fogScale;
+      uHeightFogDensity.value = uFogDensity.value / 6;
+      uWaterShallow.value.setRGB(0.016 + d * 0.017, 0.17 + d * 0.32, 0.18 + d * 0.22);
+      uWaterDeep.value.setRGB(0.006 + d * 0.01, 0.04 + d * 0.092, 0.065 + d * 0.09);
+      uWaterAbyss.value.setRGB(0.003, 0.013 + d * 0.02, 0.03 + d * 0.043);
+      hemi.intensity = 0.46 + d * 0.41;
+      sunLight.intensity *= 1.23 - cloud * 0.65;
+      scene.environmentIntensity *= 0.8;
+    }
     return twilight;
   };
 
@@ -713,19 +808,22 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     dayMix += (targetDayMix - dayMix) * (dt > 0 ? Math.min(1, dt * 3) : 1);
     swell += (targetSwell - swell) * (dt > 0 ? Math.min(1, dt * 2.5) : 1);
 
+    const waveSwell = clamp01(swell * activeTuning.ocean.waveScale);
     const curEnv = bayWorld.boatEntity.get(EnvironmentTrait);
     if (curEnv) {
       bayWorld.boatEntity.set(EnvironmentTrait, {
         ...curEnv,
         dayMix,
-        swell,
+        swell: waveSwell,
         holdCount,
         sentCount,
       });
     }
 
     uTime.value = s;
-    uSwell.value = clamp01(swell * activeTuning.ocean.waveScale);
+    // One world-space front crosses both sailing routes, even while hidden.
+    uRain.value.set(30 * Math.sin(s * 0.047 - 0.8), -6 + 13 * Math.sin(s * 0.031));
+    uSwell.value = waveSwell;
     uDay.value = dayMix;
     const twilightMix = applySolarColors(dayMix, swell, baseStarry);
     skyRig.update(s, frozen ? 0 : dt, dayMix, twilightMix, swell);
@@ -744,9 +842,9 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       accum += dt;
       let steps = 0;
       while (accum >= FIXED_DT && steps < 3) {
-        simTime += FIXED_DT;
-        boat = stepBayWorld(bayWorld, FIXED_DT, simTime);
         accum -= FIXED_DT;
+        // Sample the rendered wave clock even after a long frame caps physics catch-up.
+        boat = stepBayWorld(bayWorld, FIXED_DT, s - accum);
         steps++;
       }
       if (steps > 0) {
@@ -755,10 +853,24 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     }
 
     const sonar = bayWorld.boatEntity.get(SonarTrait) ?? createSonarState();
-    const boatY = boatWaterHeight(boat, s, swell);
+    const boatY = boatWaterHeight(boat, s, waveSwell);
     boatGroup.position.set(boat.x, boatY, boat.z);
     boatGroup.rotation.set(boat.roll, boat.yaw, boat.pitch, 'YXZ');
     uBoatPos.value.set(boat.x, boat.z);
+    const showcase = !!uShowcase.value;
+    const rainDistance = Math.hypot(boat.x - uRain.value.x, boat.z - uRain.value.y);
+    const shower = showcase ? clamp01((15 - rainDistance) / 10) : 0;
+    if (shower > 0.72) sight('rain');
+    if (showcase && dayMix < 0.36 && Math.hypot(boat.x - LANTERN_POOL.x, boat.z - LANTERN_POOL.z) < 5)
+      sight('pool');
+    opts.onAmbience?.(s, boat.x, boat.z, boat.speed, shower);
+    const { pull, stroke } = workCycle(s);
+    for (const { keeper, body, arm } of workers) {
+      const town = keeper ? SETTINGS_TOWN : CONTENT_TOWN;
+      body.visible = showcase && Math.hypot(boat.x - town.x, boat.z - town.z) < 22;
+      body.rotation.x = keeper ? -0.12 * pull : 0.17 * stroke;
+      arm.rotation.x = keeper ? -0.67 + pull * 1.17 : -1.08 + stroke * 1.13;
+    }
 
     // Quantized boat-following ocean grid snap & compute passes
     oceanRig.snapToBoat(boat.x, boat.z);
@@ -797,28 +909,44 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     // Articulated abyssal Leviathan patrol + eerie sonar silhouette response
     const lSegs = leviathanPose(s, swell, leviathanSegCount);
     const proximity = Math.hypot(boat.x - lSegs[0].x, boat.z - lSegs[0].z);
-    const breach = Math.max(0, Math.min(1, (12 - proximity) / 5));
-    if (proximity < 7) sight('leviathan');
+    const event = surfacing(s, surfacedAt, proximity < 10 && boat.z > 15, frozen);
+    surfacedAt = event.started;
+    const breach = showcase ? event.rise : clamp01((12 - proximity) / 5);
+    const mid = lSegs[3];
+    uPassing.value.set(mid.x, mid.z);
+    uHeading.value.set(Math.cos(mid.yaw), -Math.sin(mid.yaw));
+    uDisturbance.value.set(showcase ? event.ripple : 0, showcase ? event.shadow : 0);
+    if (showcase ? breach > 0.48 && Math.hypot(boat.x - mid.x, boat.z - mid.z) < 13 : proximity < 7)
+      sight('leviathan');
     if (boat.z >= 37 && Math.abs(boat.x) < 16) sight('breakers');
     // A single gilded fish joins the school only during twilight.
     gilded.visible = twilightMix > 0.72;
-    const arc = s * 1.15;
-    gilded.position.set(
-      SHOAL.x + Math.cos(arc) * 2.6,
-      0.12 + 0.65 * Math.max(0, Math.sin(arc * 3)),
-      SHOAL.z - 1.5 + Math.sin(arc) * 1.25,
-    );
-    gilded.rotation.y = Math.atan2(-1.25 * Math.cos(arc), -2.6 * Math.sin(arc));
+    if (gilded.visible) {
+      const p = swimPath(s, SHOAL, boat, uSwell.value);
+      const next = swimPath(s + 0.04, SHOAL, boat, uSwell.value);
+      const dx = next.x - p.x,
+        dz = next.z - p.z;
+      gilded.position.set(p.x, p.y, p.z);
+      const pitch = Math.atan2(next.y - p.y, Math.max(0.05, Math.hypot(dx, dz)));
+      gilded.rotation.set(0, Math.atan2(-dz, dx), pitch, 'YXZ');
+      gold.swim(s);
+      uFish.value.set(p.x, p.z, clamp01((p.depth + 0.14) * 5) * clamp01(Math.hypot(dx, dz) * 12));
+      uFishDir.value.set(dx, dz).normalize();
+    } else uFish.value.z = 0;
     if (Math.hypot(boat.x - SHOAL.x, boat.z - SHOAL.z) < 4) {
       sight('silver');
       if (gilded.visible) sight('gold');
     }
     for (let i = 0; i < school.count; i++) {
-      const phase = s * 0.95 + i * 0.41;
+      const phase = s * 0.83 + i * 0.41 + Math.sin(i + s) * 0.22;
       const radius = 1.5 + (i % 4) * 0.32;
-      const leap = Math.max(0, Math.sin(phase * 3 + i * 1.4));
-      fishMatrix.makeRotationY(-phase - Math.PI / 2);
-      fishMatrix.setPosition(Math.cos(phase) * radius, leap * 0.58 - 0.13, Math.sin(phase) * radius);
+      const x = Math.cos(phase) * radius;
+      const z = Math.sin(phase) * radius * 0.68 - 1;
+      const surface = waveHeight(x + SHOAL.x, z + SHOAL.z, s, uSwell.value);
+      fishMatrix.makeRotationY(
+        Math.atan2(-0.68 * Math.cos(phase), -Math.sin(phase)) + Math.sin(s * 10 + i) * 0.18,
+      );
+      fishMatrix.setPosition(x, surface + Math.sin(phase * 3 + i) * 0.067 - 0.03, z);
       school.setMatrixAt(i, fishMatrix);
     }
     school.instanceMatrix.needsUpdate = true;
@@ -833,12 +961,17 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     for (let i = 0; i < lSegs.length; i++) {
       const seg = lSegs[i];
       const mesh = leviathanSegs[i];
+      // Dive under a crossing hull, including the trailing fins.
+      const lift = showcase
+        ? breach * clamp01((Math.hypot(boat.x - seg.x, boat.z - seg.z) - 1.55) / 1.65)
+        : breach;
       mesh.position.set(
         seg.x,
-        seg.y * (1 - breach) + breach * (0.08 + Math.sin(s * 1.3 - i * 0.65) * 0.23),
+        seg.y * (1 - lift) + lift * (0.08 + Math.sin(s * 1.3 - i * 0.65) * 0.23),
         seg.z,
       );
       mesh.rotation.y = seg.yaw;
+      if (mesh.children[0]) mesh.children[0].visible = showcase && lift > 0.15;
       mesh.scale.set(seg.radius * 3.25, seg.radius * 1.2, seg.radius * 1.55);
       mesh.visible = true;
     }
@@ -847,7 +980,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     let activeCastBuoy: BuoyVisual | null = null;
     for (const slot of buoyPool) {
       if (!slot.data) continue;
-      const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+      const by = waveHeight(slot.data.x, slot.data.z, s, waveSwell);
       slot.group.position.set(slot.data.x, by, slot.data.z);
       slot.group.rotation.z = Math.sin(s * 1.8 + slot.data.slotIndex) * 0.09;
       for (let f = 0; f < slot.fish.length; f++) {
@@ -856,7 +989,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         const ang = s * (1.35 + f * 0.22) + f * 1.55 + slot.data.slotIndex;
         const rad = slot.data.highFit ? 0.48 : 0.62;
         fm.position.set(Math.cos(ang) * rad, -0.55 + Math.sin(s * 2 + f) * 0.06, Math.sin(ang) * rad);
-        fm.rotation.y = -ang;
+        fm.rotation.y = -ang - Math.PI / 2 + Math.sin(s * 10 + f) * 0.15;
       }
       if (slot.data.id === castBuoyId) activeCastBuoy = slot;
     }
@@ -866,14 +999,12 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     for (const slot of bottlePool) {
       if (!slot.data) continue;
       const b = slot.data;
-      const by = waveHeight(b.x, b.z, s, swell);
-      slot.group.position.set(b.x, by, b.z);
+      const by = waveHeight(b.x, b.z, s, waveSwell);
+      slot.group.position.set(b.x, by + 0.075, b.z);
       slot.group.rotation.y = b.slotIndex * 1.1 + s * 0.14;
       slot.tiltGroup.rotation.z = 0.72 + Math.sin(s * 1.45 + b.slotIndex) * 0.14;
-      if (slot.halo.visible) {
-        const hs = 1 + 0.16 * Math.sin(s * 2.8 + b.slotIndex);
-        slot.halo.scale.set(hs, 1, hs);
-      }
+      const sparkle = 0.45 + Math.max(0, Math.sin(2.4 * s + b.slotIndex * 2)) ** 8;
+      slot.glint.scale.set(sparkle, sparkle * 1.8, sparkle);
     }
 
     // Arcing 3D fishing line to active catch buoy
@@ -882,7 +1013,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const tipWorld = rodTipLocal.clone().applyMatrix4(boatGroup.matrixWorld);
       const endX = activeCastBuoy.data.x;
       const endZ = activeCastBuoy.data.z;
-      const endY = waveHeight(endX, endZ, s, swell) + 0.14;
+      const endY = waveHeight(endX, endZ, s, waveSwell) + 0.14;
       const arr = (castLineGeo.getAttribute('position') as BufferAttribute).array as Float32Array;
       for (let i = 0; i < 12; i++) {
         const u = i / 11;
@@ -908,6 +1039,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.fov = pose.fov;
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
+    skyRig.updateBanks(pose.yaw);
     arch.updatePlumes(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -939,13 +1071,13 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       const buoysOut: Record<string, { x: number; y: number; visible: boolean }> = {};
       for (const slot of buoyPool) {
         if (!slot.data) continue;
-        const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+        const by = waveHeight(slot.data.x, slot.data.z, s, waveSwell);
         buoysOut[slot.data.id] = projectSpot(slot.data.x, by + 0.35, slot.data.z);
       }
       const bottlesOut: Record<string, { x: number; y: number; visible: boolean }> = {};
       for (const slot of bottlePool) {
         if (!slot.data) continue;
-        const by = waveHeight(slot.data.x, slot.data.z, s, swell);
+        const by = waveHeight(slot.data.x, slot.data.z, s, waveSwell);
         projVec.set(slot.data.x, by + 0.28, slot.data.z).project(camera);
         const bx = (projVec.x * 0.5 + 0.5) * width;
         const byPx = (0.5 - projVec.y * 0.5) * height;
@@ -991,6 +1123,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     );
   });
 
+  let settleFrame = 0;
   if (frozen) {
     draw(frozenTime, 0);
   } else {
@@ -1031,7 +1164,17 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       uLampColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
       if (frozen) draw(frozenTime, 0);
     },
-    setSolar: (d, sw, st = false) => {
+    setShowcase: (enabled) => {
+      uShowcase.value = enabled ? 1 : 0;
+      for (const part of craft) part.visible = enabled;
+      if (frozen) draw(frozenTime, 0);
+    },
+    zoomBy: (ratio) => {
+      activeCamDistScale = Math.max(0.32, Math.min(1.5, activeCamDistScale * ratio));
+      if (frozen) draw(frozenTime, 0);
+    },
+    setSolar: (d, sw, st = false, morning = false) => {
+      dawn = morning;
       baseDayMix = clamp01(d);
       baseSwell = clamp01(sw);
       baseStarry = st;
@@ -1128,6 +1271,11 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
           opts.onBoatUpdate?.(snapped);
         }
         draw(0, 0);
+        // Present the final pose after the chart and camera changes have painted.
+        cancelAnimationFrame(settleFrame);
+        settleFrame = requestAnimationFrame(() => {
+          settleFrame = requestAnimationFrame(() => draw(0, 0));
+        });
       }
     },
     faceDirection: (south) => {
@@ -1158,6 +1306,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       pulseBaySonar(bayWorld, true);
     },
     dispose: () => {
+      cancelAnimationFrame(settleFrame);
       unsubVis();
       telemetryBridge.reset();
       school.dispose();
