@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO="yaaf-some/career-os"
+cf() { pnpm --dir apps/web exec cf "$@"; }
+
+# 1. Verify GitHub & Cloudflare CLI auth (run `cf auth login` once if needed)
+gh auth status >/dev/null
+cf auth whoami >/dev/null 2>&1 || cf auth login
+
+# 2. Resolve IDs dynamically
+CF_ACCOUNT_ID="$(cf -q accounts list | jq -r '(if type == "object" then (.result // .) else . end) | first | .id // empty')"
+[ -n "$CF_ACCOUNT_ID" ] || { echo "Could not resolve Cloudflare account ID" >&2; exit 1; }
+export CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID"
+
+DEPLOY_TOKEN_ID="$(cf -q accounts tokens list | jq -r '(if type == "object" then (.result // .) else . end) | map(select(.name == "career-os-deploy")) | first | .id // empty')"
+HEALTH_TOKEN_UUID="$(cf -q zero-trust access service-tokens list | jq -r '(if type == "object" then (.result // .) else . end) | map(select(.name == "career-os-deploy-token")) | first | .id // empty')"
+[ -n "$DEPLOY_TOKEN_ID" ] || { echo "career-os-deploy token not found" >&2; exit 1; }
+[ -n "$HEALTH_TOKEN_UUID" ] || { echo "career-os-deploy-token not found" >&2; exit 1; }
+
+umask 077
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# 3. Roll career-os-deploy and set CLOUDFLARE_API_TOKEN (never printed)
+cf -q accounts tokens roll "$DEPLOY_TOKEN_ID" --force \
+  | jq -r 'if type == "object" then (.result // .value) else . end' \
+  | tr -d '[:space:]' > "$tmp/cf_token"
+[ -s "$tmp/cf_token" ] || { echo "Empty token from roll" >&2; exit 1; }
+gh secret set CLOUDFLARE_API_TOKEN --repo "$REPO" --env production < "$tmp/cf_token"
+
+# 4. Rotate career-os-deploy-token and set HEALTH_CHECK_CLIENT_ID / SECRET
+cf -q zero-trust access service-tokens rotate "$HEALTH_TOKEN_UUID" > "$tmp/health.json"
+jq -r '(if type == "object" then (.result // .) else . end) | .client_id // empty' "$tmp/health.json" | tr -d '[:space:]' > "$tmp/health_id"
+jq -r '(if type == "object" then (.result // .) else . end) | .client_secret // empty' "$tmp/health.json" | tr -d '[:space:]' > "$tmp/health_secret"
+[ -s "$tmp/health_id" ] && [ -s "$tmp/health_secret" ] || { echo "Missing fields from rotate" >&2; exit 1; }
+gh secret set HEALTH_CHECK_CLIENT_ID --repo "$REPO" --env production < "$tmp/health_id"
+gh secret set HEALTH_CHECK_CLIENT_SECRET --repo "$REPO" --env production < "$tmp/health_secret"
+
+# 5. Set CF_ACCOUNT_ID and prompt interactively for ALLOWED_EMAIL
+printf '%s' "$CF_ACCOUNT_ID" | gh secret set CF_ACCOUNT_ID --repo "$REPO" --env production
+echo ">>> Enter ALLOWED_EMAIL (your Access login email):"
+gh secret set ALLOWED_EMAIL --repo "$REPO" --env production
+
+# 6. Delete retired repository-level secrets & environments
+for s in ACCESS_SERVICE_CLIENTS ACCESS_SERVICE_TOKEN_IDS ALLOWED_EMAIL CF_ACCOUNT_ID CF_ZONE_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY TOFU_STATE_PASSPHRASE; do
+  gh secret delete "$s" --repo "$REPO" 2>/dev/null || true
+done
+for e in infra-plan infra-apply rulesets-apply; do
+  gh api -X DELETE "repos/$REPO/environments/$e" >/dev/null 2>&1 || true
+done
+
+# 7. Trigger Deploy (approve production-approval in GitHub Actions when prompted)
+gh workflow run deploy.yml --repo "$REPO" --ref main
+echo "Done. Approve the pending production-approval gate in GitHub Actions."

@@ -1,0 +1,12 @@
+Kenney 3D Assets (Watercraft Kit, Pirate Kit, Hexagon Kit)
+Author: Kenney (https://kenney.nl)
+Source mirror: https://github.com/shorepine/kenney
+License: CC0 1.0 Universal (Public Domain Dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Assets included (stripped of embedded textures for procedural TSL shading per ADR-050):
+- trawler.glb (from watercraft/boat-fishing-small.glb)
+- lighthouse.glb (from pirate/tower-complete-small.glb)
+- signal-shed.glb (from hexagon/building-cabin.glb)
+- boathouse.glb (from hexagon/building-port.glb)
+- harbour-office.glb (from hexagon/building-house.glb)

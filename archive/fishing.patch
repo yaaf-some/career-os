@@ -1,0 +1,469 @@
+diff --git a/apps/web/e2e/app.spec.ts b/apps/web/e2e/app.spec.ts
+index 37f7de0f9481f1f5fe0de5c0fed20540d0bb52dc..382587342992c9c4bfd03d740f4cf4053b1a7df4 100644
+--- a/apps/web/e2e/app.spec.ts
++++ b/apps/web/e2e/app.spec.ts
+@@ -131,16 +131,22 @@ test.describe('The Boat', () => {
+     await expect(page.locator('.w-place')).toHaveText('Boat', { timeout: 15_000 });
+   });
+
+-  test('fishing floats carry no scores and cast into the wet note, which turns straight into the logbook job page', async ({
++  test('fishing spots carry zero job cards on the water and cast into the wet note, which turns straight into the logbook job page', async ({
+     page,
+   }) => {
+     await page.goto('/');
+     await settle(page);
+
+-    const floatBtn = page.getByRole('button', { name: /Platform Engineer/ });
+-    await expect(floatBtn).toBeVisible();
+-    await expect(floatBtn).not.toContainText(/\b91\b/);
+-    await floatBtn.click();
++    await expect(page.locator('.wl-buoy-tag')).toHaveCount(0);
++    await expect(page.locator('.wl-more-below')).toHaveCount(0);
++    await expect(page.locator('.wl-bottle-tag:visible')).toHaveCount(0);
++    await expect(page.locator('main.wl')).not.toContainText(/Platform Engineer|Example Cloud|\b91\b/);
++
++    const spotBtn = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
++    await expect(spotBtn).toBeVisible();
++    await expect(spotBtn).toHaveClass(/wl-fish-spot/);
++    await expect(spotBtn).not.toContainText(/\b91\b/);
++    await spotBtn.click();
+
+     const noteDialog = page.getByRole('dialog');
+     await expect(noteDialog.getByRole('heading', { name: 'Platform Engineer' })).toBeVisible();
+@@ -302,14 +308,14 @@ test.describe('The Boat with motion allowed', () => {
+     await expect(page.locator('.wl-stats')).not.toContainText('GPU lost');
+   });
+
+-  test('tapping a buoy opens the Dredge catch ring', async ({ page }) => {
++  test('tapping a fishing spot opens the Dredge catch ring', async ({ page }) => {
+     test.setTimeout(60_000);
+     await page.goto('/');
+     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
+     if (!(await settle(page))) return;
+
+-    const buoy = page.locator('.wl-buoy-tag').first();
+-    await buoy.click({ force: true });
++    const spot = page.locator('.wl-fish-spot').first();
++    await spot.click({ force: true });
+     await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });
+     await page.getByRole('button', { name: 'Hang back' }).click();
+     await expect(page.locator('.wl-ring-veil')).toBeHidden();
+diff --git a/apps/web/src/__tests__/boat-stage.test.tsx b/apps/web/src/__tests__/boat-stage.test.tsx
+index 7c3d840423910776034557e10857f498905be211..1e43549421c9351ad7405f3fa34e37a26b7d541f 100644
+--- a/apps/web/src/__tests__/boat-stage.test.tsx
++++ b/apps/web/src/__tests__/boat-stage.test.tsx
+@@ -55,7 +55,7 @@ describe('Reduce Motion crossfade', () => {
+ });
+
+ describe('W3 Boat on /', () => {
+-  it('shows floats without score numbers, casts into WetNote, and turns into Logbook (no RowSheet)', async () => {
++  it('shows card-free fishing spots without titles or scores, casts into WetNote, and turns into Logbook (no RowSheet)', async () => {
+     const j1 = job({ id: 'j-1', title: 'Platform Engineer', company: 'Example Cloud', matchScore: 91 });
+     const j2 = job({ id: 'j-2', title: 'Systems Engineer', company: 'Fixture Labs', matchScore: 76 });
+     const shallow = job({ id: 'j-3', title: 'Near Miss', company: 'Demo Co', matchScore: 58 });
+@@ -99,17 +99,26 @@ describe('W3 Boat on /', () => {
+         }) as JobFit,
+     });
+
+-    // Floats appear without score numbers; living cues and hidden place list agree.
+-    const floatBtn = await screen.findByRole('button', { name: /Platform Engineer/ });
+-    expect(floatBtn.textContent).not.toMatch(/91/);
++    // Card-free fishing spots appear without job titles, companies, or score numbers;
++    // bottle tags stay hidden outside Open water; living cues and hidden place list agree.
++    expect(
++      screen.queryByText(/Platform Engineer|Example Cloud|Systems Engineer|Fixture Labs|\b91\b|\b76\b/),
++    ).toBeNull();
++    expect(document.querySelectorAll('.wl-buoy-tag')).toHaveLength(0);
++    expect(document.querySelectorAll('.wl-more-below')).toHaveLength(0);
++    expect(document.querySelectorAll('.wl-bottle-tag:not([hidden])')).toHaveLength(0);
++
++    const spotBtn = await screen.findByRole('button', { name: 'Cast at ripples with fish' });
++    expect(spotBtn.className).toContain('wl-fish-spot');
++    expect(spotBtn.textContent).toBe('');
+     const nav = screen.getByRole('navigation', { name: 'Places' });
+     expect(nav.textContent).toContain('Boat, you are here');
+     expect(nav.textContent).toContain('Open water');
+     expect(nav.textContent).toContain('Settings Town');
+     expect(nav.textContent).toContain('Content Town');
+
+-    // Tap float -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
+-    fireEvent.click(floatBtn);
++    // Tap fishing spot -> WetNote opens -> Read the posting opens Logbook directly (no RowSheet).
++    fireEvent.click(spotBtn);
+     expect(await screen.findByRole('heading', { name: 'Platform Engineer' })).toBeTruthy();
+     expect(screen.getByText('a strong match')).toBeTruthy();
+     fireEvent.click(screen.getByRole('button', { name: 'Read the posting' }));
+diff --git a/apps/web/src/__tests__/stage.test.ts b/apps/web/src/__tests__/stage.test.ts
+index 3b81d47c234a6e6eb920200833af14bb09a0da55..335b162baacaf6af22698b66b4c8141308719ef3 100644
+--- a/apps/web/src/__tests__/stage.test.ts
++++ b/apps/web/src/__tests__/stage.test.ts
+@@ -1,4 +1,4 @@
+-import { readdirSync, readFileSync, statSync } from 'node:fs';
++import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+ import { join, relative, resolve } from 'node:path';
+ import { describe, expect, it } from 'vitest';
+ import type { Job } from '@/api/api';
+@@ -660,3 +660,26 @@ describe('Look-dev presets and live world tuning contract', () => {
+     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
+   });
+ });
++
++describe('WaterLine v2 Phase 4 zero default cards & fishing-only (#538)', () => {
++  it('retires TagText and .wl-buoy-tag/.wl-more-below in favor of card-free .wl-fish-spot targets', () => {
++    const worldDir = join(SRC, 'app/world');
++    expect(existsSync(join(worldDir, 'TagText.tsx'))).toBe(false);
++
++    const stageTsx = readFileSync(join(worldDir, 'Stage.tsx'), 'utf8');
++    const stageCss = readFileSync(join(STAGE, 'stage.css'), 'utf8');
++    expect(stageTsx).not.toContain('wl-buoy-tag');
++    expect(stageTsx).not.toContain('wl-more-below');
++    expect(stageTsx).not.toContain('TagText');
++    expect(stageTsx).toContain('wl-fish-spot');
++    expect(stageTsx).toContain('openWater');
++    expect(stageCss).not.toContain('wl-buoy-tag');
++    expect(stageCss).not.toContain('wl-more-below');
++    expect(stageCss).toContain('.wl-fish-spot');
++
++    for (const p of listTsFiles(SRC)) {
++      if (p === __filename) continue;
++      expect(readFileSync(p, 'utf8')).not.toMatch(/TagText/);
++    }
++  });
++});
+diff --git a/apps/web/src/app/world/CONTEXT.md b/apps/web/src/app/world/CONTEXT.md
+index 909de08bd759e79912c180381e5f40f9f0df026f..ef92b157be440f02ddac0825678803134c995541 100644
+--- a/apps/web/src/app/world/CONTEXT.md
++++ b/apps/web/src/app/world/CONTEXT.md
+@@ -12,7 +12,7 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU`
+ - **Modular ECS simulation & analytical 2D SDF (`stage/engine/`):** `sdf.ts` defines the smooth-min 2D Enclosed Cliff Cove SDF (`COVE_WALL_RADIUS = 52`, `SETTINGS_TOWN`, `CONTENT_TOWN`, `BAY_ISLANDS`, `islandSdf`, `islandGradient`, `coveShelter`) shared 1:1 with TSL; `swells.ts` holds the 5-wave directional Gerstner spectrum (`steepness`); `boatController.ts` runs 60 Hz 2D planar sailing (`BAY_RADIUS = 50`) + SDF shoreline sliding + 3-point visual wave slope tracking; `sonar.ts` & `wakeField.ts` drive expanding bay pulses and the `64×64` WebGL 2 wake/sonar fallback; `world.ts` manages `koota` ECS traits (`BoatTrait`, `InputTrait`, `EnvironmentTrait`, `TelemetryTrait`, `SonarTrait`, `BuoyEntityTrait`); `drs.ts` runs 30-frame rolling Thermal DRS (`1.5 → 1.25 → 1.0`); `bridge.ts` throttles telemetry (~15 Hz) to React; `boot.ts` probes `navigator.gpu?.requestAdapter()`, disables 4× MSAA (`antialias: false`), connects `THREE.Timer`, and pauses `renderer.setAnimationLoop(null)` on `document.hidden`. `bay.ts` re-exports simulation helpers alongside surface camera framing (`computeCameraPose` framing `Settings Town` and `Content Town`), buoy/bottle placement, catch timing ring, and the surface-visible 10-segment deep Leviathan patrol (`leviathanPose`).
+ - **Modular TSL shaders, GPU compute & MRT bloom (`stage/shaders/`):** `oceanMaterial.ts` builds a quantized boat-following `128×128` grid (`OCEAN_SIZE = 124`) sampling `wakeSonarCompute.ts` (`128×128` 30 Hz ping-pong `StorageTexture` compute on WebGPU, `64×64` `DataTexture` fallback on WebGL 2) with 5-wave Gerstner XZ/normal displacement (`weather × shore-distance`), `Shallow → Deep → Abyss` bathymetry, dual-scrolling micro-ripples, Schlick Fresnel reflections, Beer-Lambert depth murk, SDF shoreline foam, warm lantern pools, live `uSunDir`/`uSunColor` specular highlights, `screenUV` dithering, and selective sonar MRT glow; `boidsCompute.ts` simulates `320` bioluminescent fish in 1 `InstancedMesh` draw call (`instancedArray` GPU compute on WebGPU, CPU buffer update on WebGL 2); `renderPipeline.ts` runs single-pass `RenderPipeline` with `mrt({ output, emissive })`, half-res 4-mip selective HDR bloom (`resolutionScale = 0.5`), TSL `fxaa()`, dread vignette, `screenUV` OLED dithering, `ACESFilmicToneMapping`, and `1024×1024` `PCFShadowMap`; `dryHullMask.ts` masks the trawler deck; `archipelago.ts` batches height/slope-shaded cliffs (wet tide line, slate strata, grassy crown around the 52u cove ring), coastal pines, and pilings via `InstancedMesh`, alongside **Settings Town** (`Lighthouse`, `Signal shed`) and **Content Town** (`Boathouse`, `Harbour office`); `skyAndBeams.ts` sets an explicit opaque `scene.background`, analytic sky dome (`108u` radius) with 4-octave FBM clouds (1 draw call), stars, moon, sun, and Fresnel-faded additive lighthouse beam; `boatScene.ts` bakes a 1-time procedural sky `PMREMGenerator` IBL (`scene.environment`) and drives height-aware TSL sea mist (`scene.fogNode`).
+ - **Renderer, iOS PWA polish, bay pulse & `?debug` inspector:** `main.wl` carries `data-shown` (`poster`/`live`), `data-backend`, `data-motion`, `data-xfade`, `data-time`, `data-weather`, and `data-lamp`. Solar tokens from `light.ts` drive sky, fog, water depth, and `meta[name="theme-color"]` continuously (restoring `#040d14` matching `manifest.webmanifest` and `index.html`). Includes `overscroll-behavior: none`, Screen Wake Lock, a dismissible non-standalone iOS A2HS hint, a quiet bottom-right `44×44` bay pulse button (`.wl-pulse-btn`) + automatic pulses on arrival, cast, and letter seal, and a CSP-safe lazy `TechInspector.tsx` (`?debug`).
+-- **Touch steering, buoys, Dredge catch ring & Logbook:** split-screen touch (`Stage.tsx` `.wl-bay-touch`) uses the bottom 1/3 for a floating joystick and the upper 2/3 for bounded camera orbit; projected `.wl-buoy-tag` pills anchor to floating buoys with orbiting fish (`HIGH_FIT`) and auto-approach into a non-punishing ~1.5s *Dredge* catch timing ring (skipped directly to `WetNote` under Reduce Motion) → unified `Logbook` (`Logbook.tsx`, zero `RowSheet`). `Chart` (`places="four"`), `<nav aria-label="Places">`, and `Cues.tsx` (`gull` and `flotsam`) navigate across `Harbour`, `Boat`, and `Open water`.
++- **Touch steering, card-free fishing spots, Dredge catch ring & Logbook (`#538`):** split-screen touch (`Stage.tsx` `.wl-bay-touch`) uses the bottom 1/3 for a floating joystick and the upper 2/3 for bounded camera orbit; projected `46×46` `.wl-fish-spot` circular water-ripple hit targets anchor to floating buoys with orbiting fish (`HIGH_FIT`) with zero default job cards, titles, companies, scores, or `.wl-more-below` text on the water, and sail-over proximity auto-cast (`dist <= 1.45`, guarded until `> 2.2` after cancel) or tap opens a non-punishing ~1.5s *Dredge* catch timing ring (skipped directly to `WetNote` under Reduce Motion) → unified `Logbook` (`Logbook.tsx`, zero `RowSheet`). `Chart` (`places="four"`), `<nav aria-label="Places">`, and `Cues.tsx` (`gull` and `flotsam`) navigate across `Harbour`, `Boat`, and `Open water`.
+ - **Look-dev presets & live feel tuning (`stage/engine/worldConfig.ts`, `scripts/lookdev-snap.mjs`):** `worldConfig.ts` defines pure-TS `WorldTuning` (`boat` topSpeed/accel/drag/turnRate, `ocean` waveScale/fogScale) and deterministic `LOOKDEV_PRESETS` (`cove-night`, `cove-day`, `cove-dusk`, `harbour`, `storm`) parsed from `?lookdev=<preset>&t=<sec>&hud=1`. `Stage.tsx` sets `data-lookdev` / `data-lookdev-clean` (hiding HUD/touch overlays for clean captures) and wires `TechInspector.tsx` (`?debug`) to 1-tap preset jumps, live tuning sliders, and **Copy Preset JSON**. Run `pnpm lookdev:snap` to capture all presets headlessly at `393×852` DPR `2` into `/tmp/career-os-lookdev/` with `manifest.json`.
+
+ ## Invariants
+@@ -35,7 +35,7 @@ pnpm lookdev:snap
+
+ ## W4: Open water (`#449`)
+ - Seaward bottles (`placeBottles`, `BOTTLE_SLOTS`, `EDGE_BOTTLE_SLOT` in `stage/bay.ts`; 3D glass lathe bottles & MRT selective emissive halos in `stage/boatScene.ts`) place up to 4 active drifting applications plus the oldest 28-day quiet edge bottle beyond `OPEN_WATER_THRESHOLD_X`.
+-- `Stage.tsx` projects `.wl-bottle-tag` micro-tags when visible in the viewport with visual urgency (`data-due`, `data-edge`, pulsing `.wl-bottle-dot`) and zero numbers (`"Waiting"`, `"Nudge ready"`, `"Keep or let go?"`).
++- `Stage.tsx` projects `.wl-bottle-tag` micro-tags only while in `Open water` (`openWater`) when visible in the viewport with visual urgency (`data-due`, `data-edge`, pulsing `.wl-bottle-dot`) and zero numbers (`"Waiting"`, `"Nudge ready"`, `"Keep or let go?"`).
+ - Selecting `Open water` in `Chart` or `<nav aria-label="Places">` sails to `OPEN_WATER_ANCHOR`; tapping a bottle sails within reach and opens the unified `Logbook` (`Logbook.tsx`) on that application (`EdgeCheck` offers 14-day `Keep waiting until ...` or `Let it go` with `Undo`, above `Nudge`).
+
+ ## W5: Harbour — Lighthouse, Boathouse, Harbour office (`#450`)
+diff --git a/apps/web/src/app/world/Stage.tsx b/apps/web/src/app/world/Stage.tsx
+index 1aaa8ed3ee6df43b88ad3a8a1c2b00f5a1f71ff3..09c1899f5557cf8481485784e205483cf6fbb5f9 100644
+--- a/apps/web/src/app/world/Stage.tsx
++++ b/apps/web/src/app/world/Stage.tsx
+@@ -86,7 +86,6 @@ import {
+   waveHeight,
+ } from './stage/bay';
+ import type { Backend, BoatScene, HudScreenSpots, SceneTelemetry } from './stage/boatScene';
+-import { TagText } from './TagText';
+ import './stage/stage.css';
+
+ const TechInspector = lazy(() => import('./TechInspector'));
+@@ -122,8 +121,6 @@ function canDraw(): boolean {
+ const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+-const FISH_ICON = 'M0 0 C5 -4 14 -4 19 0 C14 4 5 4 0 0 Z M18 0 L24 -4 L22 0 L24 4 Z';
+-
+ /** Describe a circle SVG arc from angle `start` spanning `span` radians on radius `r` centered at `(cx, cy)`. */
+ function arcPath(cx: number, cy: number, r: number, start: number, span: number): string {
+   const x1 = cx + Math.cos(start) * r;
+@@ -281,6 +278,8 @@ export default function Stage() {
+     [replyUnread, sea.due, line.floats.length, edge.total],
+   );
+   const [openWater, setOpenWater] = useState(false);
++  const openWaterRef = useRef(openWater);
++  openWaterRef.current = openWater;
+   const [townZone, setTownZone] = useState<'settings' | 'content' | null>(() =>
+     stepUpLanded() !== null ? 'settings' : null,
+   );
+@@ -313,8 +312,12 @@ export default function Stage() {
+     [line.floats, fates],
+   );
+   const buoys = useMemo(() => placeBuoys(visibleFloats), [visibleFloats]);
++  const buoysRef = useRef(buoys);
++  buoysRef.current = buoys;
+   const bayBottles = useMemo(() => placeBottles(sea.bottles, edge.edge), [sea.bottles, edge.edge]);
+   const [caught, setCaught] = useState<Job | null>(null);
++  const caughtRef = useRef<Job | null>(null);
++  caughtRef.current = caught;
+   const [ring, setRing] = useState<CatchRing | null>(null);
+   const ringRef = useRef<CatchRing | null>(null);
+   ringRef.current = ring;
+@@ -322,6 +325,7 @@ export default function Stage() {
+
+   const boatPosRef = useRef<BoatState>(createBoatState());
+   const pendingCastRef = useRef<BayBuoy | null>(null);
++  const lastCancelledBuoyRef = useRef<string | null>(null);
+   const pendingBottleRef = useRef<BayBottle | null>(null);
+   const pendingBuildingRef = useRef<TownBuildingId | null>(null);
+   const cabinBtnRef = useRef<HTMLButtonElement>(null);
+@@ -385,7 +389,13 @@ export default function Stage() {
+     const rawBottleList = bayBottles.map((b) => {
+       const p = projectWorldPoint(b.x, waveHeight(b.x, b.z, 0, swell) + 0.28, b.z, cam, size.w, size.h);
+       const visible =
+-        townZone === null && p.visible && p.x >= -12 && p.x <= size.w + 12 && p.y >= 40 && p.y <= size.h + 12;
++        townZone === null &&
++        openWater &&
++        p.visible &&
++        p.x >= -12 &&
++        p.x <= size.w + 12 &&
++        p.y >= 40 &&
++        p.y <= size.h + 12;
+       return { id: `bottle:${b.id}`, rawId: b.id, x: p.x, y: p.y, visible };
+     });
+     const rawBuildingList = TOWN_BUILDINGS.map((b) => {
+@@ -450,6 +460,7 @@ export default function Stage() {
+       const w = size.w;
+       const h = size.h;
+       const inTown = townZoneRef.current;
++      const inSea = openWaterRef.current;
+       const anchors: ScreenPill[] = [];
+       const cabinEl = cabinBtnRef.current;
+       if (cabinEl && spots.cabin.visible) {
+@@ -485,15 +496,19 @@ export default function Stage() {
+       const rawPills: ScreenPill[] = [];
+       for (const [id, p] of Object.entries(spots.buoys)) {
+         const btn = buoyBtnRefs.current[id];
++        if (!btn) continue;
+         if (inTown === null && p.visible) {
+-          rawPills.push({ id: `buoy:${id}`, x: p.x, y: p.y });
+-        } else if (btn) {
++          btn.hidden = false;
++          const bx = Math.max(28, Math.min(w - 28, p.x));
++          const by = Math.max(96, Math.min(h - 32, p.y));
++          btn.style.transform = `translate3d(${bx.toFixed(1)}px, ${by.toFixed(1)}px, 0) translate(-50%, -50%)`;
++        } else {
+           btn.hidden = true;
+         }
+       }
+       for (const [id, p] of Object.entries(spots.bottles)) {
+         const btn = bottleBtnRefs.current[id];
+-        if (inTown === null && p.visible) {
++        if (inTown === null && inSea && p.visible) {
+           rawPills.push({ id: `bottle:${id}`, x: p.x, y: p.y });
+         } else if (btn) {
+           btn.hidden = true;
+@@ -693,6 +708,22 @@ export default function Stage() {
+               pendingCastRef.current = null;
+               scene.setAutoTarget(null);
+               startCatchRingFor(pending);
++            } else if (nextTown === null && !ringRef.current && !caughtRef.current && !pending) {
++              const lastCancelled = lastCancelledBuoyRef.current;
++              if (lastCancelled) {
++                const prevBuoy = buoysRef.current.find((b) => b.id === lastCancelled);
++                if (!prevBuoy || Math.hypot(bState.x - prevBuoy.x, bState.z - prevBuoy.z) > 2.2) {
++                  lastCancelledBuoyRef.current = null;
++                }
++              }
++              const nearSpot = buoysRef.current.find(
++                (b) =>
++                  b.id !== lastCancelledBuoyRef.current && Math.hypot(bState.x - b.x, bState.z - b.z) <= 1.45,
++              );
++              if (nearSpot) {
++                scene.setAutoTarget(null);
++                startCatchRingFor(nearSpot);
++              }
+             }
+             const pendingBottle = pendingBottleRef.current;
+             if (
+@@ -838,6 +869,7 @@ export default function Stage() {
+   const cancelRing = useCallback(() => {
+     const cur = ringRef.current;
+     if (cur) {
++      lastCancelledBuoyRef.current = cur.job.id;
+       setFates((f) => {
+         const { [cur.job.id]: _gone, ...rest } = f;
+         return rest;
+@@ -850,6 +882,7 @@ export default function Stage() {
+   const releaseCatch = useCallback(() => {
+     if (caught) {
+       const id = caught.id;
++      lastCancelledBuoyRef.current = id;
+       setFates((f) => {
+         if (f[id] !== 'deck') return f;
+         const { [id]: _gone, ...rest } = f;
+@@ -1231,7 +1264,7 @@ export default function Stage() {
+             {hold > 0 && <span className="wl-cabin-warm" aria-hidden="true" />}
+           </button>
+
+-          {/* Projected diegetic 3D Buoy tags in the bay (no bottom overlay shelf!) */}
++          {/* Card-free tactile 3D fishing spots on the water (zero job cards at rest, ADR-050 #538). */}
+           {buoys.map((b) => {
+             const fb = fallbackSpots.buoys[b.id] ?? {
+               x: size.w / 2,
+@@ -1245,27 +1278,15 @@ export default function Stage() {
+                   buoyBtnRefs.current[b.id] = el;
+                 }}
+                 type="button"
+-                className="wl-buoy-tag"
++                className="wl-fish-spot"
+                 data-hot={b.highFit ? 'true' : undefined}
++                aria-label={b.highFit ? 'Cast at ripples with fish' : 'Cast at fishing float'}
+                 hidden={!fb.visible}
+                 style={{
+                   transform: `translate3d(${fb.x.toFixed(1)}px, ${fb.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+                 }}
+                 onClick={() => onBuoyClick(b)}
+-              >
+-                {b.highFit && (
+-                  <svg
+-                    className="wl-buoy-fish"
+-                    viewBox="-2 -6 28 12"
+-                    width="18"
+-                    height="8"
+-                    aria-hidden="true"
+-                  >
+-                    <path d={FISH_ICON} />
+-                  </svg>
+-                )}
+-                <TagText job={b.job} />
+-              </button>
++              />
+             );
+           })}
+
+@@ -1302,16 +1323,12 @@ export default function Stage() {
+               </button>
+             );
+           })}
+-
+-          {!openWater && line.below > 0 && (
+-            <p className="wl-more-below">{line.below} more drifting below your line</p>
+-          )}
+         </div>
+       </div>
+
+       {/* Non-punishing ~1.5s Dredge catch timing ring */}
+       {ring && (
+-        <div className="wl-ring-veil" role="dialog" aria-label={`Catching ${ring.job.title}`}>
++        <div className="wl-ring-veil" role="dialog" aria-label="Fishing line">
+           <div className="wl-ring-box">
+             <svg className="wl-ring-svg" viewBox="0 0 110 110" width="132" height="132" aria-hidden="true">
+               <circle cx={55} cy={55} r={40} className="wl-ring-track" />
+diff --git a/apps/web/src/app/world/TagText.tsx b/apps/web/src/app/world/TagText.tsx
+deleted file mode 100644
+index 865c76514bed454e330eab49025da00077dc98d0..0000000000000000000000000000000000000000
+--- a/apps/web/src/app/world/TagText.tsx
++++ /dev/null
+@@ -1,18 +0,0 @@
+-import type { Job } from '@/api/api';
+-import { tagLines } from './scene';
+-
+-/**
+- * What is written on a paper tag: the role, then the company, where it is and when it was found.
+- * The same words are the tag's accessible name, so nothing is repeated for the ear.
+- */
+-export function TagText({ job }: { job: Job }) {
+-  const { company, where, found } = tagLines(job, new Date());
+-  return (
+-    <>
+-      <span className="w-float-role">{job.title}</span>
+-      {company && <span className="w-float-org">{company}</span>}
+-      {where && <span className="w-float-meta">{where}</span>}
+-      {found && <span className="w-float-meta">{found}</span>}
+-    </>
+-  );
+-}
+diff --git a/apps/web/src/app/world/stage/stage.css b/apps/web/src/app/world/stage/stage.css
+index 47d1c0fc13e82dd537faa83fe5d63eb1580cddac..8b118004966993e4d1b99e3c2b353c34136f6aa6 100644
+--- a/apps/web/src/app/world/stage/stage.css
++++ b/apps/web/src/app/world/stage/stage.css
+@@ -201,55 +201,23 @@
+   z-index: 2;
+ }
+
+-.app .wl-buoy-tag {
++.app .wl-fish-spot {
+   position: absolute;
+   left: 0;
+   top: 0;
+-  width: 142px;
+-  min-height: 48px;
+-  display: grid;
+-  gap: 1px;
+-  text-align: left;
+-  padding: 7px 10px 6px;
+-  border: 1px solid color-mix(in oklch, var(--w-ink) 28%, transparent);
+-  border-radius: 4px 14px 5px 8px;
+-  background: linear-gradient(180deg, color-mix(in oklch, var(--w-lamp) 20%, transparent), transparent 72%), var(--w-paper);
+-  color: var(--w-text);
+-  box-shadow: inset 0 -3px 0 color-mix(in oklch, var(--w-ink) 18%, transparent);
++  width: 46px;
++  height: 46px;
++  padding: 0;
++  border-radius: 50%;
++  border: 1.5px solid color-mix(in oklch, var(--w-hud) 34%, transparent);
++  background: radial-gradient(circle, color-mix(in oklch, var(--w-hud) 10%, transparent) 0%, transparent 72%);
+   cursor: pointer;
+   z-index: 3;
++  touch-action: manipulation;
+ }
+-.app .wl-buoy-fish {
+-  position: absolute;
+-  right: 8px;
+-  top: 6px;
+-  fill: var(--w-textsoft);
+-  pointer-events: none;
+-}
+-.app .wl .w-float-role {
+-  font: 700 13px/1.15 var(--w-serif);
+-  display: -webkit-box;
+-  -webkit-box-orient: vertical;
+-  -webkit-line-clamp: 2;
+-  line-clamp: 2;
+-  overflow: hidden;
+-  padding-right: 16px;
+-}
+-.app .wl .w-float-org { font: 700 12px/1.2 var(--w-serif); color: var(--w-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+-.app .wl .w-float-meta { font: 400 12px/1.2 var(--w-serif); color: var(--w-textsoft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+-
+-.app .wl-more-below {
+-  position: absolute;
+-  left: 50%;
+-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+-  translate: -50% 0;
+-  margin: 0;
+-  padding: 4px 10px;
+-  border-radius: 999px;
+-  background: color-mix(in oklch, var(--w-sky) 88%, transparent);
+-  color: var(--w-hud);
+-  font-size: 12px;
+-  pointer-events: none;
++.app .wl-fish-spot[data-hot="true"] {
++  border-color: color-mix(in oklch, var(--w-lamp) 65%, transparent);
++  background: radial-gradient(circle, color-mix(in oklch, var(--w-lamp) 14%, transparent) 0%, transparent 72%);
+ }
+
+ /* Dredge Catch Timing Ring dialog */
+diff --git a/docs/status.md b/docs/status.md
+index 0172dcfbd6a85dba0df0bce2f5e3cd4dfbfb9e33..0d4e8cb398b4b570b7ae8da041797a228eea744c 100644
+--- a/docs/status.md
++++ b/docs/status.md
+@@ -3,14 +3,14 @@
+ Active architectural overhaul roadmap: [Master Overhaul Plan](../.agents/runs/2026-12-overhaul/PLAN.md) (`ADR-037`, `ADR-038`, `ADR-039`).
+
+ - **Built and live (since 2026-12-09):** Phase 1 (Access JWT verification failing closed and accepting up to two owner sign-in addresses per `ADR-045`, D1 baseline schema, Access/WAF/D1/DNSSEC/AI Gateway provisioned in Cloudflare, CI/Deploy pipelines) and Phase 2 (core API for jobs, triage, tracker, sources, settings, Today, sync runs, atomic D1 batches + audit log). Bootstrap is done (`CF_BOOTSTRAPPED=true`), passkey enrollment via the Access App Launcher is complete, and the owner's job data and profile (50 facts, 1 config) are loaded (`docs/runbooks/import.md`).
+-- **Web app (`apps/web/`):** Phone-first React 19 PWA with one screen at `/`. Since W3 (2026-12-15, ADR-044, #448) that screen is the Boat drawn live with three.js (`apps/web/src/app/world/Stage.tsx`), carrying fishing floats, the wet-note catch, the unified logbook (posting, stage, CV, letter, interview prep, and remove on one job page, with no separate sheet), the chart with four warm lamp colours (`amber` default), living cues, the hidden place list, the one-time ghost finger, and the Reduce Motion opacity crossfade (`crossfade.ts`). Until W4–W5, the Harbour's boards, templates, and key check stay out of the main flow (the widget keeps the key check, templates use the API); a job shared to the app still opens `AddJobSheet` over the Boat.
++- **Web app (`apps/web/`):** Phone-first React 19 PWA with one screen at `/`. Since W3 (2026-12-15, ADR-044, #448) that screen is the Boat drawn live with three.js (`apps/web/src/app/world/Stage.tsx`), carrying card-free fishing spots (`#538`, zero floating job cards on the water), the wet-note catch, the unified logbook (posting, stage, CV, letter, interview prep, and remove on one job page, with no separate sheet), the chart with four warm lamp colours (`amber` default), living cues, the hidden place list, the one-time ghost finger, and the Reduce Motion opacity crossfade (`crossfade.ts`). Until W4–W5, the Harbour's boards, templates, and key check stay out of the main flow (the widget keeps the key check, templates use the API); a job shared to the app still opens `AddJobSheet` over the Boat.
+ - **Extraction & Scoring (`apps/worker/src/extract/`, `apps/worker/src/scoring/`):** Frequent Cron (2 postings/tick, technical titles first and newest first, since 2026-12-15; before the batch, a code-only sweep marks up to 50 unread postings whose titles the gates drop, so postings saved before arrival marks do not wait days in the queue) + `POST /api/extract/run` run deterministic signals, role family, and the posting guard (`apps/worker/src/guard/`), then `@cf/openai/gpt-oss-120b` on Workers AI (free allocation, 8,000 Neurons/day cap) with verbatim quote checks, followed immediately by scoring. Every model call goes through the AI Gateway `career-os` (logs and a 30-a-minute rate limit, issue #460). Since prompt `jd-extract@v3` the reader also quotes clearance, degree, years and pay, and code decides each value from the checked quote (`extract/facts.ts`); postings read earlier have none until read again. Scoring engine 5 (issue #442) gates on the kind of work first, treats extra years and a strict degree as stretches rather than drops, gives missing information half credit, and has no culture part; deploying it rescores every job. Golden-set CI offline scoring exists (`docs/runbooks/golden-set.md`, baseline pending); recordings come from the owner's `POST /api/golden/run`, which runs one free-plan model on the Worker's AI binding (issue #440, no Cloudflare token). Named Access tokens exist for `widget` (`/api/today`) and `operator` (`/api/*` read, operator lane writes).
+ - **Discovery (`apps/worker/src/discovery/`):** Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee, and aggregator feeds (Remote OK, Remotive, We Work Remotely, HN "Who is hiring?", Adzuna, USAJOBS) run on Cron/queue (`fetch_tasks`). All 9 non-keyed feeds/boards are enabled; Adzuna and USAJOBS wait on keys. Job-alert email intake was removed on 2026-12-15 (left out by the grill; the `inbound_mail` table stays, unused); with a home set in the profile config, postings clearly outside it (unless remote) are skipped and scored postings under 65 are hidden (`apps/worker/src/lib/visibility.ts`).
+ - **Tailoring & Export (`apps/worker/src/tailor/`, `apps/web/src/app/`):** Verbatim-fact cover note, tailored CV by sections, lazy browser PDF/DOCX export (`ExportButtons.tsx`, ADR-023), and read-only interview prep (`InterviewPrep.tsx`, ADR-028) live inside the unified logbook (`Logbook.tsx`). Templates/banned phrases come from the Worker API until the Harbour screen (`W5`) brings them aboard (`docs/runbooks/tailoring.md`).
+ - **Agent Ops & Governance:** Agent App PR authoring (`ADR-030`), no-bypass `CI Gate` + scoped CODEOWNERS review with instant auto-merge and runtime-scoped release (`ADR-031`, `ADR-040`, `ADR-041`), release provenance that checks commits came from merged PRs, pre-promotion `release` alias health check (`ADR-035`), and always-on auto-merge (`ADR-036`).
+ - **Passkey re-check (ADR-029 part 2, #459):** stage 1 is built: the `career-os-step-up` Access app on the test path `/api/step-up`, and a "Test the passkey check" button in the Port's Usage building. Stage 2 (the owner-change routes ask for the passkey) waits for the owner to see the test pass in the installed iPhone app.
+ - **Not built:** Profile editor, outbound mail, calendar (`404` JSON).
+-- **Overhaul waves (`2026-12-11`):** Waves 1 to 4d are merged (the details are in their PRs and ADRs): the `apps/` monorepo with `CONTEXT.md` routing, pnpm and Biome, the `cf` CLI in place of Wrangler (`ADR-042`), typed Hono RPC for every web call, and the WaterLine world with its cards, signs and serif type. W2 (live three.js Boat), W3 (`#448`), `W3b` (`#526`, `ADR-048`), `W3c` (`#529`, `ADR-049`), `W3d`, `W4` (`#449`), `W5` (`#450`), `W6` (`#451`), and `W7` (`#452`) shipped, followed by the look-dev harness (`#539`, `ADR-050`), WaterLine v2 Phase 1 cleanup (`#535`: deleted legacy 2D SVG world files and retired `Below`/`Seabed`, keeping the surface-visible Leviathan patrol), Phase 2 Atmosphere & Ocean (`#536`: `PMREMGenerator` sky IBL, TSL `fxaa()`, 4-octave FBM sky clouds, height-aware TSL sea mist, and 5-wave Gerstner ocean), and Phase 3 Enclosed Cliff Cove & Two Towns (`#537`: ~52u cliff-ring cove SDF, height/slope-shaded cliffs, `Settings Town` & `Content Town`, and heavier trawler boat tuning). Phase 4 (`#538`) follows next (`ADR-050`, `docs/design/waterline-grill.md`). Worker PR Previews are not planned for now (owner, 2026-12-14).
++- **Overhaul waves (`2026-12-11`):** Waves 1 to 4d are merged (the details are in their PRs and ADRs): the `apps/` monorepo with `CONTEXT.md` routing, pnpm and Biome, the `cf` CLI in place of Wrangler (`ADR-042`), typed Hono RPC for every web call, and the WaterLine world with its cards, signs and serif type. W2 (live three.js Boat), W3 (`#448`), `W3b` (`#526`, `ADR-048`), `W3c` (`#529`, `ADR-049`), `W3d`, `W4` (`#449`), `W5` (`#450`), `W6` (`#451`), and `W7` (`#452`) shipped, followed by the look-dev harness (`#539`, `ADR-050`), WaterLine v2 Phase 1 cleanup (`#535`: deleted legacy 2D SVG world files and retired `Below`/`Seabed`, keeping the surface-visible Leviathan patrol), Phase 2 Atmosphere & Ocean (`#536`: `PMREMGenerator` sky IBL, TSL `fxaa()`, 4-octave FBM sky clouds, height-aware TSL sea mist, and 5-wave Gerstner ocean), Phase 3 Enclosed Cliff Cove & Two Towns (`#537`: ~52u cliff-ring cove SDF, height/slope-shaded cliffs, `Settings Town` & `Content Town`, and heavier trawler boat tuning), and Phase 4 Zero Default Cards + Fishing-Only (`#538`: card-free `.wl-fish-spot` targets, `openWater`-gated `.wl-bottle-tag` pills, and sail-over proximity auto-cast) (`ADR-050`, `docs/design/waterline-grill.md`). Worker PR Previews are not planned for now (owner, 2026-12-14).
+ - **CI/CD & Credentials (`ADR-046`):** OpenTofu (`infra/`) and the custom OIDC broker (`apps/sts/`) were retired on 2026-12-15 to eliminate CI/IaC overhead while keeping the live Cloudflare Access, WAF, D1, DNSSEC, and AI Gateway resources intact. `deploy.yml` uses `career-os-deploy` in the `main`-only `production` environment and resolves `SERVICE_CLIENTS` dynamically from Cloudflare (`service-clients.sh`); feed keys and `CF_ANALYTICS_TOKEN` live only on the `career-os` Worker in Cloudflare (`docs/runbooks/secrets.md`). A key set in the dashboard stops `cf workers versions create` in CI, so the next release goes live with `cf deploy --force` and skips the release-address check once (`docs/runbooks/deploy.md`, found 2026-12-15).
+
+ - **W4 (`#449`) — Open water**: Drifting glass bottles + 28-day edge bottle rendered in the seaward zone of the 3D bay with non-numeric urgency pills, `Chart`/`Places` navigation, and unified `Logbook` nudge + keep-waiting / let-go decisions.
+@@ -19,3 +19,4 @@ Active architectural overhaul roadmap: [Master Overhaul Plan](../.agents/runs/20
+ - **WaterLine v2 Phase 1 (`#535`, `ADR-050`)**: Deleted legacy 2D SVG world files + unit tests and retired the `Below`/`Seabed` underwater dive (`underwater.ts`, `SunkLog`, `'lantern'` cue, `belowMix` dive), keeping the surface-visible Leviathan patrol.
+ - **WaterLine v2 Phase 2 (`#536`, `ADR-050`)**: Added 1-time procedural sky `PMREMGenerator` IBL (`scene.environment`), TSL `fxaa()`, 1-draw-call 4-octave FBM sky clouds (`skyAndBeams.ts`), height-aware TSL sea mist (`scene.fogNode`), and 5-wave directional Gerstner ocean (`weather × shore-distance`, `Shallow → Deep → Abyss`, live `uSunDir`/`uSunColor`, `screenUV` dithering).
+ - **WaterLine v2 Phase 3 (`#537`, `ADR-050`)**: Expanded the analytical 2D SDF (`sdf.ts`, shared 1:1 with `oceanMaterial.ts`) into a ~52-unit enclosed cliff cove with height/slope-shaded instanced cliffs (`archipelago.ts`), split the Harbour into **Settings Town** (`Lighthouse` + `Signal shed`) and **Content Town** (`Boathouse` + `Harbour office`), and tuned `worldConfig.ts` for heavier trawler momentum (`topSpeed: 3.6`, `accel: 2.3`, `drag: 1.05`, `turnRate: 2.75`).
++- **WaterLine v2 Phase 4 (`#538`, `ADR-050`)**: Retired default floating job cards (`TagText.tsx`, `.wl-buoy-tag`, `.wl-more-below`) in favor of card-free `46×46` `.wl-fish-spot` water-ripple targets (`aria-label` carries no title/company/score), gated `.wl-bottle-tag` pills to `Open water`, and added sail-over proximity auto-cast (`dist <= 1.45`, guarded until `> 2.2` after cancel) into the *Dredge* catch ring → `WetNote` → `Logbook`.

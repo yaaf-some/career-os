@@ -1,0 +1,48 @@
+{
+  "capturedAt": "2026-12-16T19:12:36.965Z",
+  "platform": "darwin",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "renderer": "webgl",
+  "timeSec": 12,
+  "results": [
+    {
+      "preset": "cove-night",
+      "backend": "webgl2",
+      "file": "/tmp/career-os-pickup-4d76c2d/cove-night.png",
+      "errors": []
+    },
+    {
+      "preset": "cove-day",
+      "backend": "webgl2",
+      "file": "/tmp/career-os-pickup-4d76c2d/cove-day.png",
+      "errors": []
+    },
+    {
+      "preset": "cove-dusk",
+      "backend": "webgl2",
+      "file": "/tmp/career-os-pickup-4d76c2d/cove-dusk.png",
+      "errors": []
+    },
+    {
+      "preset": "harbour",
+      "backend": "webgl2",
+      "file": "/tmp/career-os-pickup-4d76c2d/harbour.png",
+      "errors": []
+    },
+    {
+      "preset": "storm",
+      "backend": "webgl2",
+      "file": "/tmp/career-os-pickup-4d76c2d/storm.png",
+      "errors": []
+    },
+    {
+      "preset": "boat-closeup",
+      "backend": "webgl2",
+      "file": "/tmp/career-os-pickup-4d76c2d/boat-closeup.png",
+      "errors": []
+    }
+  ]
+}

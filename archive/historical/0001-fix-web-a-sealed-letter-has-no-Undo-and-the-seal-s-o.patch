@@ -1,0 +1,229 @@
+From 366d4e7794f3c21858a0143fd1aa22c3bb8d10a8 Mon Sep 17 00:00:00 2001
+From: yaaf-some <180555943+yaaf-some@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:51:03 +0200
+Subject: [PATCH] fix(web): a sealed letter has no Undo, and the seal's order
+ is tested on the real Worker
+
+Checked against the real routes: after marking a job sent and then putting it
+back to kept, the letter stays frozen, and writing it again or approving it is
+refused (409 DRAFT_SENT). So the Undo on the sealed page left a job marked kept
+with a letter nobody could change. It is removed, and the page says the letter
+is kept as it was sealed.
+
+A new Worker test runs the page's exact sequence on the real routes: write,
+write again from changed words (replaces the unsent letter), write the CV,
+approve both, mark sent, and read back the frozen text, which is the text that
+was written. It also pins that marking sent does not freeze an unapproved
+letter (so the page approves first), the frozen-after-undo behaviour, and that
+moving a nudge's date changes only the date.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JTCLZ6kGFciNoJ7LvRC13u
+---
+ apps/web/src/__tests__/logbook.test.tsx |   6 +-
+ apps/web/src/app/world/CONTEXT.md       |   2 +-
+ apps/web/src/app/world/Logbook.tsx      |  22 +---
+ apps/worker/test/logbook-seal.test.ts   | 134 ++++++++++++++++++++++++
+ 4 files changed, 142 insertions(+), 22 deletions(-)
+ create mode 100644 apps/worker/test/logbook-seal.test.ts
+
+diff --git a/apps/web/src/__tests__/logbook.test.tsx b/apps/web/src/__tests__/logbook.test.tsx
+index 31879d2..ba61d0b 100644
+--- a/apps/web/src/__tests__/logbook.test.tsx
++++ b/apps/web/src/__tests__/logbook.test.tsx
+@@ -264,5 +264,5 @@ describe('sealing', () => {
+     );
+-    // Undo puts it back among the kept.
+-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+-    await waitFor(() => expect(calls.at(-1)).toBe('mark:shortlisted'));
++    // A sealed letter cannot be reopened (the Worker keeps it frozen), so there is no Undo to offer.
++    expect(screen.getByText('The letter is kept as it was sealed.')).toBeTruthy();
++    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+   });
+diff --git a/apps/web/src/app/world/CONTEXT.md b/apps/web/src/app/world/CONTEXT.md
+index f620013..2e123ff 100644
+--- a/apps/web/src/app/world/CONTEXT.md
++++ b/apps/web/src/app/world/CONTEXT.md
+@@ -20,3 +20,3 @@ Lazy-loaded `/` living-sea interface connecting nine navigable places (Sky, Port
+ - **Anything that only exists as a drift needs a resting place:** the Sky's mist pages (`.w-leaf`) start off the left edge and travel across, so with animation off (reduced motion) they would sit opaque and half cut off at the edge. Each has `--rest` (an x offset) and the reduced-motion block lays it soft inside the picture; the e2e "no page of mist sits cut off" checks it. Give any new off-screen-start animation the same.
+-- **The logbook is one dialog with three pages:** the index (`logbookOf`: kept and sent, never closed; each with `markOf`/`MARK_WORD`, read through the same stages as the Shore's `shoreCounts`, and a test keeps them agreeing), a job's page, and the letter. Sealing a letter marks the job sent, so there is no mark between kept and sent. The letter follows ADR-026: the Worker composes it from the template, your facts word for word and your two own paragraphs, and stores and freezes only what it composed, so the one thing edited in place is those two paragraphs (kept per browser in `letter.ts`, because the Worker does not return them) and the letter is written again from them; template and fact lines are read-only, and a refusal (a banned phrase, a changed fact) is shown on the page. Free editing of every line needs a Worker route that stores an edited letter; do not fake it on the client, or the frozen record would not be what was sent. "Fold and seal it" approves the letter and the CV, then marks the job sent (`stage: 'applied'`); the lantern flares when the page shuts (`flareLantern` in `World.tsx`); there is no bell, because there is no sound setting yet. A Sea bottle that is due a nudge opens the logbook on its job (`at`); one that is not still opens `DriftLog`.
++- **The logbook is one dialog with three pages:** the index (`logbookOf`: kept and sent, never closed; each with `markOf`/`MARK_WORD`, read through the same stages as the Shore's `shoreCounts`, and a test keeps them agreeing), a job's page, and the letter. Sealing a letter marks the job sent, so there is no mark between kept and sent. The letter follows ADR-026: the Worker composes it from the template, your facts word for word and your two own paragraphs, and stores and freezes only what it composed, so the one thing edited in place is those two paragraphs (kept per browser in `letter.ts`, because the Worker does not return them) and the letter is written again from them; template and fact lines are read-only, and a refusal (a banned phrase, a changed fact) is shown on the page. Free editing of every line needs a Worker route that stores an edited letter; do not fake it on the client, or the frozen record would not be what was sent. "Fold and seal it" approves the letter and the CV, then marks the job sent (`stage: 'applied'`) with no Undo, because the Worker keeps a sealed letter frozen and refuses to write or approve it again (`DRAFT_SENT`), so an undone stage would leave a letter nobody can change; the lantern flares when the page shuts (`flareLantern` in `World.tsx`); there is no bell, because there is no sound setting yet. A Sea bottle that is due a nudge opens the logbook on its job (`at`); one that is not still opens `DriftLog`.
+ - **No invented data:** Every count, card, stone, weight, bottle, and tide bar comes from `scene.ts` pure projections of API responses.
+diff --git a/apps/web/src/app/world/Logbook.tsx b/apps/web/src/app/world/Logbook.tsx
+index 4395d71..000ddd7 100644
+--- a/apps/web/src/app/world/Logbook.tsx
++++ b/apps/web/src/app/world/Logbook.tsx
+@@ -486,16 +486,2 @@ function LetterPage({
+
+-  async function unseal() {
+-    setBusy(true);
+-    setError(null);
+-    try {
+-      await api.updateApplication({ jobId: job.id, stage: 'shortlisted', nextFollowUpAt: null });
+-      setSealed(false);
+-      await refresh();
+-    } catch (e) {
+-      setError(refusalLine(e));
+-    } finally {
+-      setBusy(false);
+-    }
+-  }
+-
+   const href = safeLink(job.url);
+@@ -606,3 +592,5 @@ function LetterPage({
+           {!note && hasTemplate && <p className="w-page-sub">Write the letter first, then seal it.</p>}
+-          <p className="w-page-sub">Sealing marks it sent. You still apply from the posting's own page.</p>
++          <p className="w-page-sub">
++            Sealing marks it sent and keeps the letter as it is. You still apply from the posting's own page.
++          </p>
+         </div>
+@@ -613,2 +601,3 @@ function LetterPage({
+           <p className="w-note-fit">Sealed. Marked sent; the next follow-up is in a week.</p>
++          <p className="w-page-sub">The letter is kept as it was sealed.</p>
+           {href && (
+@@ -620,5 +609,2 @@ function LetterPage({
+           )}
+-          <button type="button" className="w-page-act" disabled={busy} onClick={() => void unseal()}>
+-            Undo
+-          </button>
+         </div>
+diff --git a/apps/worker/test/logbook-seal.test.ts b/apps/worker/test/logbook-seal.test.ts
+new file mode 100644
+index 0000000..f8818b6
+--- /dev/null
++++ b/apps/worker/test/logbook-seal.test.ts
+@@ -0,0 +1,134 @@
++/**
++ * The web logbook's seal, run against the real routes: write the letter, write it again from changed
++ * words, write the CV, approve both, mark the job sent, read what was kept, then undo. This is the exact
++ * order `apps/web/src/app/world/Logbook.tsx` uses. SYNTHETIC placeholder data only (AGENTS.md rule 1).
++ */
++import { describe, expect, it } from 'vitest';
++import { EXTRACT_ENGINE_VERSION } from '../src/extract/signals';
++import { makeClient } from './api-helpers';
++
++const COVER = 'Dear {{company}} team,\n{{why_company}}\n- {{bullets}}\n{{closing}}\nApplying for {{title}}.';
++const CV = 'Sam Example\nFor {{title}} at {{company}}\nExample Org\n- {{section:recent}}';
++const SERVICES = JSON.stringify({ 'widget-id.access': 'widget', 'operator-id.access': 'operator' });
++
++async function ready() {
++  const c = await makeClient({ serviceClients: SERVICES });
++  for (const [id, statement, kind, tags] of [
++    ['f-linux', 'Ran Linux servers for a staging stack', 'production', ['linux']],
++    ['f-tf', 'Wrote Terraform modules for a staging stack', 'project', ['iac', 'terraform']],
++  ] as const) {
++    await c.db.prepare('INSERT INTO facts (id) VALUES (?)').bind(id).run();
++    await c.db
++      .prepare(
++        `INSERT INTO fact_versions (id, fact_id, version, statement, tags_json, kind, status, allowed_uses_json)
++         VALUES (?, ?, 1, ?, ?, ?, 'verified', ?)`,
++      )
++      .bind(`${id}-v1`, id, statement, JSON.stringify(tags), kind, JSON.stringify(['scoring', 'cover', 'cv']))
++      .run();
++  }
++  expect((await c.put('/api/tailor/templates', { family: 'default', text: COVER })).status).toBe(200);
++  expect((await c.put('/api/tailor/cv/templates', { family: 'default', text: CV })).status).toBe(200);
++  expect(
++    (
++      await c.put('/api/tailor/cv/settings', {
++        sections: [{ key: 'recent', factIds: ['f-tf', 'f-linux'], maxBullets: 2 }],
++      })
++    ).status,
++  ).toBe(200);
++  const { job } = (
++    await c.post('/api/jobs', {
++      url: 'https://example.com/jobs/seal',
++      title: 'Platform Engineer',
++      company: 'Example Co',
++      addAnyway: true,
++    })
++  ).json;
++  await c.post(`/api/triage/${job.id}`, { action: 'shortlist' });
++  for (const [n, level, skill, quote, at] of [
++    [1, 'must', 'Linux', 'Linux administration', 0],
++    [2, 'nice', 'Terraform', 'Terraform', 40],
++  ] as const) {
++    await c.db
++      .prepare(
++        'INSERT INTO job_requirements (id, job_id, engine_version, level, skill, years, quote, char_offset) VALUES (?, ?, ?, ?, ?, NULL, ?, ?)',
++      )
++      .bind(`${job.id}-r${n}`, job.id, EXTRACT_ENGINE_VERSION, level, skill, quote, at)
++      .run();
++  }
++  return { c, jobId: job.id as string };
++}
++
++describe('the logbook seal, against the real Worker', () => {
++  it('writes, writes again from changed words, approves both, marks sent, and keeps what was written', async () => {
++    const { c, jobId } = await ready();
++
++    const first = await c.post(`/api/jobs/${jobId}/draft`, {
++      whyCompany: 'I like the work.',
++      closing: 'Thank you.',
++    });
++    expect(first.status).toBe(200);
++    // Change one paragraph and write again: the new words replace the unsent letter.
++    const second = await c.post(`/api/jobs/${jobId}/draft`, {
++      whyCompany: 'I like the team.',
++      closing: 'Thank you.',
++    });
++    expect(second.status).toBe(200);
++    expect(second.json.text).toContain('I like the team.');
++    expect(second.json.text).not.toContain('I like the work.');
++    const current = await c.get(`/api/jobs/${jobId}/draft`);
++    expect(current.json.id).toBe(second.json.id);
++
++    const cv = await c.post(`/api/jobs/${jobId}/cv`, {});
++    expect(cv.status).toBe(200);
++
++    // The order the page uses.
++    expect((await c.post(`/api/jobs/${jobId}/draft/approve`, {})).json.status).toBe('approved');
++    expect((await c.post(`/api/jobs/${jobId}/cv/approve`, {})).json.status).toBe('approved');
++    const marked = await c.patch('/api/tracker', {
++      jobId,
++      stage: 'applied',
++      nextFollowUpAt: new Date(Date.now() + 7 * 864e5).toISOString(),
++    });
++    expect(marked.status).toBe(200);
++
++    // What was written is what is kept as sent.
++    const keptLetter = (await c.get(`/api/jobs/${jobId}/draft`)).json;
++    const keptCv = (await c.get(`/api/jobs/${jobId}/cv`)).json;
++    expect(keptLetter).toMatchObject({ status: 'frozen', text: second.json.text });
++    expect(keptCv).toMatchObject({ status: 'frozen', text: cv.json.text });
++  });
++
++  it('a letter that was never approved is not frozen by marking sent (the page approves first)', async () => {
++    const { c, jobId } = await ready();
++    await c.post(`/api/jobs/${jobId}/draft`, { whyCompany: 'Words.', closing: 'More.' });
++    await c.patch('/api/tracker', { jobId, stage: 'applied' });
++    expect((await c.get(`/api/jobs/${jobId}/draft`)).json.status).toBe('draft');
++  });
++
++  it('a sealed letter cannot be reopened: undoing the stage leaves it frozen, so the page offers no Undo', async () => {
++    const { c, jobId } = await ready();
++    await c.post(`/api/jobs/${jobId}/draft`, { whyCompany: 'Words.', closing: 'More.' });
++    await c.post(`/api/jobs/${jobId}/draft/approve`, {});
++    await c.patch('/api/tracker', { jobId, stage: 'applied', nextFollowUpAt: new Date().toISOString() });
++    const undo = await c.patch('/api/tracker', { jobId, stage: 'shortlisted', nextFollowUpAt: null });
++    expect(undo.status).toBe(200);
++    expect((await c.get(`/api/jobs/${jobId}/draft`)).json.status).toBe('frozen');
++    const again = await c.post(`/api/jobs/${jobId}/draft`, { whyCompany: 'New.', closing: 'More.' });
++    expect(again).toMatchObject({ status: 409, json: { code: 'DRAFT_SENT' } });
++    const reapprove = await c.post(`/api/jobs/${jobId}/draft/approve`, {});
++    expect(reapprove).toMatchObject({ status: 409, json: { code: 'DRAFT_SENT' } });
++  });
++
++  it('a nudge: moving the next follow-up on a sent job only changes the date', async () => {
++    const { c, jobId } = await ready();
++    await c.patch('/api/tracker', { jobId, stage: 'applied', nextFollowUpAt: '2026-12-10T09:00:00.000Z' });
++    const moved = await c.patch('/api/tracker', { jobId, nextFollowUpAt: '2026-12-21T09:00:00.000Z' });
++    expect(moved.status).toBe(200);
++    const row = moved.json.entries.find((e: { jobId: string }) => e.jobId === jobId);
++    expect(row).toMatchObject({ stage: 'applied', nextFollowUpAt: '2026-12-21T09:00:00.000Z' });
++    const back = await c.patch('/api/tracker', { jobId, nextFollowUpAt: '2026-12-10T09:00:00.000Z' });
++    expect(back.json.entries.find((e: { jobId: string }) => e.jobId === jobId).nextFollowUpAt).toBe(
++      '2026-12-10T09:00:00.000Z',
++    );
++  });
++});

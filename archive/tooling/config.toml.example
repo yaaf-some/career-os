@@ -1,0 +1,71 @@
+[mcp_servers.context7]
+url = "https://mcp.context7.com/mcp"
+
+# career-os only. Comment out an entire matching block to inherit your defaults.
+# Restart Codex after editing. Restore the block when finished.
+# Keep GitHub, Cloudflare core, browser, art, document and PDF review available.
+
+# Local plugins
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = false
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = false
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = false
+
+# Connected apps. For one service, restore both entries together.
+# gmail
+[apps."connector_2128aebfecb84f64a069897515042a44"]
+enabled = false
+[plugins."gmail@openai-curated-remote"]
+enabled = false
+
+# google-calendar
+[apps."connector_947e0d954944416db111db556030eea6"]
+enabled = false
+[plugins."google-calendar@openai-curated-remote"]
+enabled = false
+
+# google-contacts
+[apps."connector_c0f748249d6a42aea4b00fd375570ded"]
+enabled = false
+[plugins."google-contacts@openai-curated-remote"]
+enabled = false
+
+# google-drive
+[apps."connector_5f3c8c41a1e54ad7a76272c89e2554fa"]
+enabled = false
+[plugins."google-drive@openai-curated-remote"]
+enabled = false
+
+# pages
+[apps."connector_openai_pages"]
+enabled = false
+[plugins."pages@openai-curated-remote"]
+enabled = false
+
+# sites
+[apps."connector_20205bf7d4e99a89d7154bb849718324"]
+enabled = false
+[plugins."sites@openai-curated-remote"]
+enabled = false
+
+# work-pets
+[apps."connector_openai_chatgpt_pets"]
+enabled = false
+[plugins."work-pets@openai-curated-remote"]
+enabled = false
+
+# video-tool
+[apps."connector_openai_video_tool"]
+enabled = false
+[plugins."video-tool@openai-curated-remote"]
+enabled = false
+
+# to3D
+[apps."asdk_app_6954f3d85c7881918ea8bc9cb482342b"]
+enabled = false
+[plugins."app-6954f3d85c7881918ea8bc9cb482342b@openai-curated-remote"]
+enabled = false

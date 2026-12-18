@@ -1,0 +1,59 @@
+From 5bdbda730460054cc6614612e63205d4e732a1ce Mon Sep 17 00:00:00 2001
+From: yaaf-some <180555943+yaaf-some@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 13:34:18 +0200
+Subject: [PATCH] docs(design): settle the logbook marks, the letter edit and
+ the first-time hint
+
+Owner's second pass on round 6: index marks are drawn stages, the letter is
+edited in place with the verbatim check flagging a dropped fact, the one-time
+hint is a ghost finger, and "first time" is one flag in the Worker for every
+device. Notes that every ticket waits for the glide and sky PR to merge.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JTCLZ6kGFciNoJ7LvRC13u
+---
+ docs/design/waterline-grill.md | 24 ++++++++++++++++--------
+ 1 file changed, 16 insertions(+), 8 deletions(-)
+
+diff --git a/docs/design/waterline-grill.md b/docs/design/waterline-grill.md
+index 77f2543..ccc7c4d 100644
+--- a/docs/design/waterline-grill.md
++++ b/docs/design/waterline-grill.md
+@@ -204,2 +204,10 @@ A second pass the same day settled what was unclear:
+   Close button; one paper across the whole world.
++- **The logbook's marks are drawn stages.** Each kept job carries a tiny inked mark for where it stands
++  (kept, letter sealed, sent, replied, call, offer), the same stages the Shore counts, read from the
++  same data.
++- **The letter is edited in place.** You tap a line and type, as with a pen. Facts stay verbatim-checked
++  (ADR-026): an edit that drops or changes a quoted fact is flagged on that line, not blocked.
++- **The one-time hint is a ghost finger** tracing the gesture, once, where it applies.
++- **"First time" is once for the owner, on every device,** kept as one flag in the Worker. That needs a
++  small settings API change and a D1 migration, applied only through CI with the owner's approval.
+ - **Assumed, not asked** (the owner can change them in the tickets): the fit words are "a strong
+@@ -214,8 +222,10 @@ Tickets (GitHub issues, `agent-brief` and `waterline` labels; one PR each, each
+ 2. [#406](https://github.com/yaaf-some/career-os/issues/406) The catch: cast, wet note, keep or let go.
+-3. [#407](https://github.com/yaaf-some/career-os/issues/407) The logbook in full. Needs open question 2
+-   answered first.
++3. [#407](https://github.com/yaaf-some/career-os/issues/407) The logbook in full. Builds on #406.
+ 4. [#408](https://github.com/yaaf-some/career-os/issues/408) Port windows and inked pages.
+ 5. [#409](https://github.com/yaaf-some/career-os/issues/409) Stones and weights as objects. Builds on #406.
+-6. [#410](https://github.com/yaaf-some/career-os/issues/410) Living cues and the end of the signboards.
+-   Needs open question 6 answered first.
++6. [#410](https://github.com/yaaf-some/career-os/issues/410) Living cues, the ghost finger and the end
++   of the signboards. Needs a Worker setting and a D1 migration (owner approval).
++
++Every ticket edits files that the glide and sky PR (#404) changed, so each waits for that PR to merge
++and is then branched off `main` (no stacked PRs).
+
+@@ -227,4 +237,3 @@ For the next grill session:
+    and what is scenery. The Sky (tide almanac) and the Shallows (stones) have no interaction decided.
+-2. **The logbook in full**: the marks for where each job stands, margin notes, and how the letter is
+-   adjusted before sealing.
++2. **The logbook in full**: marks and the letter are answered in round 6; margin notes are still open.
+ 3. **Exploring slowly**: whether anything rewards the trip itself (things only seen on the way), given
+@@ -234,4 +243,3 @@ For the next grill session:
+ 5. **Delights**: how rare (once a day, once a week), and which ones.
+-6. **First-time hints**: what form the one-time how-to takes (a gull, a line in the logbook, a ghost
+-   finger) and what "first time" means across devices.
++6. **First-time hints**: answered in round 6 (a ghost finger, once for the owner on every device).
+ 7. **The two-screen Town**: which buildings go where, and what each lit window means.

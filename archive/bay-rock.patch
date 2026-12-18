@@ -1,0 +1,369 @@
+diff --git a/apps/web/src/__tests__/coveCliff.test.ts b/apps/web/src/__tests__/coveCliff.test.ts
+index d398a4ab1cde49ec6ec9c5c67196599547e495d8..12a332cc571689f38703a28c4bd3a7070d2a8fba 100644
+--- a/apps/web/src/__tests__/coveCliff.test.ts
++++ b/apps/web/src/__tests__/coveCliff.test.ts
+@@ -1,7 +1,81 @@
+ import { describe, expect, it } from 'vitest';
+-import { createBoatState, HULL_RADIUS, stepBoat } from '../app/world/stage/engine/boatController';
+-import { COVE_WALL_RADIUS, islandSdf } from '../app/world/stage/engine/sdf';
+-import { buildCoveCliffRingGeometry } from '../app/world/stage/shaders/archipelago';
++import {
++  createBoatState,
++  HULL_OFFSETS,
++  HULL_RADIUS,
++  stepBoat,
++} from '../app/world/stage/engine/boatController';
++import { BAY_ISLANDS, COVE_WALL_RADIUS, islandSdf } from '../app/world/stage/engine/sdf';
++import {
++  buildCoveCliffRingGeometry,
++  buildSculptedIslandGeometry,
++} from '../app/world/stage/shaders/archipelago';
++
++describe('interior rock at the waterline', () => {
++  it.each([
++    [0, 1.04],
++    [Math.PI, 0.82],
++    [Math.PI / 2, 0.44],
++  ])('clears the north stack at yaw %f', (yaw, extent) => {
++    const stack = BAY_ISLANDS.find((island) => island.id === 'stack-n');
++    if (!stack) throw new Error('Missing north stack');
++    const edge = stack.x - stack.radius;
++    const state = { ...createBoatState(), x: edge - 0.4, z: stack.z, yaw };
++    const boat = stepBoat(state, { active: false, dx: 0, dy: 0 }, null, 0, 1 / 60, 0, 0);
++    expect(edge - boat.x).toBeGreaterThanOrEqual(extent);
++    expect(edge - boat.x).toBeLessThan(extent + 0.2);
++  });
++
++  it('matches the exposed collision contour including the smooth joins between town disks', () => {
++    const edges = [];
++    for (const island of BAY_ISLANDS) {
++      const geometry = buildSculptedIslandGeometry(island);
++      const p = geometry.getAttribute('position');
++      for (let i = 0; i < p.count; i += 3) {
++        const shore = [i, i + 1, i + 2].filter((j) => p.getY(j) === 0);
++        if (shore.length !== 2) continue;
++        const [a, b] = shore;
++        const x = p.getX(a);
++        const z = p.getZ(a);
++        const dx = p.getX(b) - x;
++        const dz = p.getZ(b) - z;
++        edges.push({ x, z, dx, dz });
++        // Hidden edges may be inside the neighbouring disk, never out in open water.
++        for (const t of [0, 0.5, 1]) {
++          expect(islandSdf(x + t * dx, z + t * dz)).toBeLessThan(0.02);
++        }
++      }
++      geometry.dispose();
++    }
++    // Sample the field independently of the mesh angles. Every exposed point
++    // must have a visible rock edge, including where the nearest disk changes.
++    for (const island of BAY_ISLANDS) {
++      for (let degree = 0; degree < 360; degree++) {
++        const a = (degree * Math.PI) / 180;
++        const nx = Math.cos(a);
++        const nz = Math.sin(a);
++        let r = island.radius;
++        for (let i = 0; i < 64; i++) {
++          const d = islandSdf(island.x + nx * r, island.z + nz * r);
++          if (Math.abs(d) < 0.0001) break;
++          r -= d;
++        }
++        const x = island.x + nx * r;
++        const z = island.z + nz * r;
++        expect(Math.abs(islandSdf(x, z))).toBeLessThan(0.001);
++        let nearest = Infinity;
++        for (const edge of edges) {
++          const { dx, dz } = edge;
++          const u = x - edge.x;
++          const v = z - edge.z;
++          const t = Math.max(0, Math.min(1, (u * dx + v * dz) / (dx * dx + dz * dz)));
++          nearest = Math.min(nearest, Math.hypot(u - t * dx, v - t * dz));
++        }
++        expect(nearest, island.id).toBeLessThan(0.02);
++      }
++    }
++  });
++});
+
+ describe('enclosing cove cliffs', () => {
+   it('places the inward-facing waterline on the SDF shoreline', () => {
+@@ -36,8 +110,13 @@ describe('enclosing cove cliffs', () => {
+       for (let i = 0; i < 12; i++) {
+         boat = stepBoat(boat, { active: false, dx: 0, dy: 0 }, target, 0, 0.05, i * 0.05, 0);
+       }
+-      expect(islandSdf(boat.x, boat.z)).toBeCloseTo(HULL_RADIUS, 4);
+-      expect(boat.x * boat.vx + boat.z * boat.vz).toBeCloseTo(0, 3);
++      const contacts = HULL_OFFSETS.map((offset) => ({
++        x: boat.x + offset * Math.cos(boat.yaw),
++        z: boat.z - offset * Math.sin(boat.yaw),
++      })).sort((a, b) => islandSdf(a.x, a.z) - islandSdf(b.x, b.z));
++      const contact = contacts[0];
++      expect(islandSdf(contact.x, contact.z)).toBeCloseTo(HULL_RADIUS, 4);
++      expect(contact.x * boat.vx + contact.z * boat.vz).toBeCloseTo(0, 3);
+       expect(-nz * boat.vx + nx * boat.vz).toBeGreaterThan(0.1);
+     },
+   );
+diff --git a/apps/web/src/__tests__/voyage.test.ts b/apps/web/src/__tests__/voyage.test.ts
+index f4f028a383fda43ec7fd438fafbf75c6574fd0f6..51699dcd1391c86ff1925491c3733e103012a15f 100644
+--- a/apps/web/src/__tests__/voyage.test.ts
++++ b/apps/web/src/__tests__/voyage.test.ts
+@@ -1,5 +1,6 @@
+ import { describe, expect, it } from 'vitest';
+ import {
++  BAY_ISLANDS,
+   BAY_RADIUS,
+   BOAT_START,
+   type BoatState,
+@@ -56,6 +57,19 @@ describe('Bay at Dusk', () => {
+     expect(projectWorldPoint(BOAT_START.x, 0.3, BOAT_START.z, pose, w, h).y).toBeGreaterThan(h * 0.55);
+   });
+
++  it.each([
++    [-17.743, -48.181, 0, 1.33, 1],
++    [-21.112, -36.132, 0.32, 0.46, 0.32],
++    [-4.94, -26, -0.55, 0.75, 0.32],
++    [6.108, -32.548, 0.32, 0.46, 0.32],
++  ])('clears rock on low orbits from (%f, %f)', (x, z, yaw, aspect, scale) => {
++    const { eyeX, eyeY, eyeZ } = computeCameraPose(x, z, yaw, 0.16, aspect, scale);
++    for (const island of BAY_ISLANDS) {
++      if (eyeY > island.height + (island.kind === 'stack' ? 1.8 : 0.08)) continue;
++      expect(Math.hypot(eyeX - island.x, eyeZ - island.z)).toBeGreaterThan(island.radius);
++    }
++  });
++
+   it('keeps the orbit inside the rock around the full perimeter', () => {
+     for (let angle = 0; angle < Math.PI * 2; angle += 0.05) {
+       for (const yaw of [-0.85, 0, 0.65]) {
+diff --git a/apps/web/src/app/world/CONTEXT.md b/apps/web/src/app/world/CONTEXT.md
+index e25ab421bae7029b2b38426b6417dbfd01b62463..83665ba64892eba84e2e33f84d3c5752475e185d 100644
+--- a/apps/web/src/app/world/CONTEXT.md
++++ b/apps/web/src/app/world/CONTEXT.md
+@@ -7,7 +7,11 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU`
+
+ ## Bay at Dusk projection and sailing (#549, #558)
+
+-Both berths look out across one 52-unit-radius bay. The collision field and visible cliff foot share the same boundary. The camera lifts near the perimeter and behind stacks. `bay.ts` defines dock approaches and screen projections. Keep live and fallback label separation in sync in `Stage.tsx`.
++Both berths look out across one 52-unit-radius bay. The outer cliff, town headlands and sea stacks follow the collision field at the waterline. In `archipelago.ts`, keep the zero-height ring independent of rock noise and sample the smooth joins between town disks. `coveCliff.test.ts` checks the exposed interior shoreline within 0.02 world units. The camera lifts near the perimeter and behind stacks. `bay.ts` defines dock approaches and screen projections. Keep live and fallback label separation in sync in `Stage.tsx`.
++
++`engine/boatController.ts` checks the bow, center and stern against the shore using three overlapping disks. Keep their offsets and radius in sync with the trawler hull when changing its proportions.
++
++`computeCameraPose` measures clearance from the orbit target. It lifts the eye above nearby rock or keeps it short of the near face when the orbit is too short to clear the summit. Close-ups center on the hull so the town offset cannot pull the pivot into land.
+
+ `engine/sdf.ts` defines the range bands mirrored in `shaders/oceanMaterial.ts`. Distance from the nearer dock controls colour, from the shallow shelf at 6 units through deep at 24 to the abyss transition at 32–46. Distance to rock controls foam and shelter independently. A distant cliff never resets the depth. See `voyage.test.ts` and `coveCliff.test.ts`.
+
+diff --git a/apps/web/src/app/world/stage/bay.ts b/apps/web/src/app/world/stage/bay.ts
+index 868b7a2103b0cc73f4272bc0e778014736851962..be0fae9f5e5c5ad62a7d45a350157fe526ff7c9f 100644
+--- a/apps/web/src/app/world/stage/bay.ts
++++ b/apps/web/src/app/world/stage/bay.ts
+@@ -288,8 +288,9 @@ export function computeCameraPose(
+   const zoom = clamp01((1 - camDistScale) / 0.68);
+   const distance = (11.8 + 1.6 * portrait + town * 1.5) * Math.max(0.2, camDistScale);
+   const fov = 51 + portrait * 18 - zoom * 4;
+-  const targetX = boatX + (content - settings) * 1.65;
+-  const targetZ = boatZ - town * 2.2;
++  // Center close-ups on the hull so a dock framing offset cannot put the pivot in rock.
++  const targetX = boatX + (content - settings) * 1.65 * (1 - zoom);
++  const targetZ = boatZ - town * 2.2 * (1 - zoom);
+   const targetY = (1 - zoom) * (2.45 - town * 1.65) + zoom * 0.38;
+   // Rise to a chart-like view when the chase camera would cross the cliff.
+   const sx = Math.sin(yaw);
+@@ -298,17 +299,25 @@ export function computeCameraPose(
+   const across = targetX * sz - targetZ * sx;
+   const clearance = Math.sqrt(Math.max(0, (COVE_WALL_RADIUS - 0.35) ** 2 - across ** 2)) - along;
+   let pitch = Math.max(0.16, Math.min(0.75, orbitPitch), Math.acos(clamp01(clearance / distance)));
+-  // Lift over a sea stack when it falls between the hull and the camera.
++  // Bound the orbit against the near edge of each crag. At short distances the
++  // eye may never reach the summit, so pull it inside the near edge instead.
+   for (const island of BAY_ISLANDS) {
+-    const dx = island.x - boatX;
+-    const dz = island.z - boatZ;
++    const dx = island.x - targetX;
++    const dz = island.z - targetZ;
+     const behind = dx * sx + dz * sz;
+     const lateral = Math.abs(dx * sz - dz * sx);
+-    const radius = island.radius + 0.6;
+-    if (behind <= 0 || behind > distance + radius || lateral >= radius) continue;
+-    const lift = smoothstep(radius, radius * 0.55, lateral) * smoothstep(distance + radius, distance, behind);
+-    const slope = Math.atan2(island.height + 1.6, Math.max(0.3, behind - island.radius));
+-    pitch = Math.max(pitch, lift * slope);
++    const radius = island.radius + 1;
++    const margin = 1.5;
++    if (behind <= 0 || behind >= distance + radius + margin || lateral >= radius + margin) continue;
++    const near = behind - Math.sqrt(Math.max(0, radius ** 2 - lateral ** 2));
++    const summit = island.height + (island.kind === 'stack' ? 2 : 0.4);
++    const over = Math.atan2(summit - targetY, Math.max(0.2, near));
++    const before = Math.acos(clamp01(near / distance));
++    const lift =
++      smoothstep(radius + margin, radius, lateral) *
++      smoothstep(distance + margin, distance, near) *
++      smoothstep(0, 0.5, behind);
++    pitch = Math.max(pitch, lift * Math.min(over, before));
+   }
+   const horiz = Math.cos(pitch) * distance;
+   const eyeX = targetX + sx * horiz;
+diff --git a/apps/web/src/app/world/stage/engine/boatController.ts b/apps/web/src/app/world/stage/engine/boatController.ts
+index cb2e1bd5f7c7bd6234584a54c6b1122a0acc4c2d..b1c3d0cea350d5c8027e4cb2065ffcb7eec7e823 100644
+--- a/apps/web/src/app/world/stage/engine/boatController.ts
++++ b/apps/web/src/app/world/stage/engine/boatController.ts
+@@ -9,7 +9,11 @@ import { type BoatTuning, DEFAULT_WORLD_TUNING } from './worldConfig';
+  * Pure TypeScript — zero `three` imports.
+  */
+
+-export const HULL_RADIUS = 0.72;
++// Cover the trawler's 0.44 half-beam, 1.04 bow and square stern corners
++// with overlapping disks along its local X axis, including a small tilt margin.
++export const HULL_RADIUS = 0.5;
++export const HULL_OFFSETS = [0, 0.58, -0.48] as const;
++const HULL_REACH = HULL_RADIUS + Math.max(...HULL_OFFSETS.map(Math.abs));
+ /** Maximum radial position of the hull center on the enclosing shoreline. */
+ export const BAY_RADIUS = COVE_WALL_RADIUS - HULL_RADIUS;
+
+@@ -144,17 +148,30 @@ export function stepBoat(
+   x += vx * clampDt;
+   z += vz * clampDt;
+
+-  // Analytical 2D Island SDF collision sliding: push out along gradient & cancel inward velocity only.
+-  const d = islandSdf(x, z);
+-  if (d < HULL_RADIUS) {
+-    const { nx, nz } = islandGradient(x, z);
+-    const push = HULL_RADIUS - d;
+-    x += nx * push;
+-    z += nz * push;
+-    const vn = vx * nx + vz * nz;
+-    if (vn < 0) {
+-      vx -= vn * nx;
+-      vz -= vn * nz;
++  // Only sample the ends close to land. Resolve the deepest contact first so
++  // a glancing blow preserves speed along the actual contact tangent.
++  if (islandSdf(x, z) < HULL_REACH) {
++    const forwardX = Math.cos(yaw);
++    const forwardZ = -Math.sin(yaw);
++    for (let pass = 0; pass < 3; pass++) {
++      let push = 0;
++      let contact = 0;
++      for (const offset of HULL_OFFSETS) {
++        const overlap = HULL_RADIUS - islandSdf(x + offset * forwardX, z + offset * forwardZ);
++        if (overlap > push) {
++          push = overlap;
++          contact = offset;
++        }
++      }
++      if (push < 1e-6) break;
++      const { nx, nz } = islandGradient(x + contact * forwardX, z + contact * forwardZ);
++      x += nx * push;
++      z += nz * push;
++      const vn = vx * nx + vz * nz;
++      if (vn < 0) {
++        vx -= vn * nx;
++        vz -= vn * nz;
++      }
+     }
+   }
+
+diff --git a/apps/web/src/app/world/stage/shaders/archipelago.ts b/apps/web/src/app/world/stage/shaders/archipelago.ts
+index 6ef7b460c93b60f4ef9f1812f0e8a49fec007313..ce33aab51c2091dce492daf47cc6ed0903d6e4eb 100644
+--- a/apps/web/src/app/world/stage/shaders/archipelago.ts
++++ b/apps/web/src/app/world/stage/shaders/archipelago.ts
+@@ -31,7 +31,15 @@ import {
+   Vector2,
+   Vector3,
+ } from 'three/webgpu';
+-import { BAY_ISLANDS, CONTENT_TOWN, COVE_WALL_RADIUS, type IslandDisk, SETTINGS_TOWN } from '../engine/sdf';
++import {
++  BAY_ISLANDS,
++  CONTENT_TOWN,
++  COVE_WALL_RADIUS,
++  type IslandDisk,
++  islandSdf,
++  SDF_SMOOTH_K,
++  SETTINGS_TOWN,
++} from '../engine/sdf';
+ import { createStylizedMaterial } from './stylizedMaterial';
+
+ /**
+@@ -118,19 +126,37 @@ function pushRockQuad(tris: [TriVert, TriVert, TriVert][], a: TriVert, b: TriVer
+   tris.push([a, b, c], [a, c, d]);
+ }
+
+-/**
+- * Sculpted multi-ring faceted basalt headland or craggy sea stack with terraced strata ledges,
+- * non-flat crown peaks on stacks, and baked `aAo` vertex occlusion.
+- */
+-function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
+-  const radialSegs = 24;
++// Where two town disks meet, the smooth minimum expands the nearer disk by
++// at most k/4. Extend the search past that seam so adjacent facets overlap.
++function shorelineRadius(isl: IslandDisk, dx: number, dz: number) {
++  if (isl.kind === 'stack') return isl.radius;
++  let lo = isl.radius;
++  let hi = lo + SDF_SMOOTH_K / 2;
++  for (let i = 0; i < 9; i++) {
++    const mid = (lo + hi) / 2;
++    if (islandSdf(isl.x + dx * mid, isl.z + dz * mid) < 0) lo = mid;
++    else hi = mid;
++  }
++  return lo;
++}
++
++/** Faceted basalt headlands and sea stacks with a shared collision and render shoreline. */
++export function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
++  const radialSegs = 48;
+   const heightSegs = 10;
+   const isTown = isl.kind === 'settings' || isl.kind === 'content';
+   const yBase = -2.5;
+   const yTop = isl.height;
++  const shoreRow = Math.round((-yBase * heightSegs) / (yTop - yBase));
++  const shore = Array.from({ length: radialSegs }, (_, u) => {
++    const theta = (u / radialSegs) * Math.PI * 2;
++    return shorelineRadius(isl, Math.cos(theta), Math.sin(theta));
++  });
+   const ringGrid: TriVert[][] = [];
+
+   for (let v = 0; v <= heightSegs; v++) {
++    // A single submerged strip closes the foot below wave troughs.
++    if (v > 0 && v < shoreRow) continue;
+     const t = v / heightSegs;
+     const ring: TriVert[] = [];
+     // Terraced strata step modulation
+@@ -150,12 +176,20 @@ function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
+
+       // Town headlands taper into stepped rock platforms for buildings; sea stacks form jagged spires
+       const rScale = slopeTaper * (0.86 + ridge * 0.28 + crag * 0.12 - terrace * 0.06 + ledgeLip);
+-      const rx = ca * isl.radius * Math.max(0.18, rScale);
+-      const rz = sa * isl.radius * Math.max(0.18, rScale);
+-      const worldY =
++      const sculptedY =
+         yBase +
+         (yTop - yBase) * t +
+         (isTown ? (t > 0.85 ? 0 : (ridge - 0.45) * 0.35) : (ridge - 0.35) * 0.75 * t);
++      // Keep a vertical wet foot, then taper into the original crags above the hull.
++      const worldY = v === shoreRow ? 0 : sculptedY;
++      const blend = Math.min(1, Math.max(0, (worldY - 0.25) / 0.85));
++      const sculptedRadius = isl.radius * Math.max(0.18, rScale);
++      const radius = Math.min(
++        shore[u] + blend * (sculptedRadius - shore[u]),
++        shore[u] + Math.max(0, worldY - 1),
++      );
++      const rx = ca * radius;
++      const rz = sa * radius;
+
+       // Bake local AO: lower at waterline, strata overhangs, and recessed gullies (low crag)
+       const waterAo = worldY < 0.75 ? 0.52 + 0.48 * Math.max(0, (worldY + 0.8) / 1.55) : 1.0;
+@@ -169,7 +203,7 @@ function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
+   }
+
+   const tris: [TriVert, TriVert, TriVert][] = [];
+-  for (let v = 0; v < heightSegs; v++) {
++  for (let v = 0; v < ringGrid.length - 1; v++) {
+     for (let u = 0; u < radialSegs; u++) {
+       const uNext = (u + 1) % radialSegs;
+       const a = ringGrid[v][u];
+@@ -182,7 +216,7 @@ function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
+   }
+
+   // Crown closure: flat stepped plateau on town headlands, off-center craggy spire peak on sea stacks
+-  const topRing = ringGrid[heightSegs];
++  const topRing = ringGrid[ringGrid.length - 1];
+   const crownCenter: TriVert = isTown
+     ? { x: isl.x, y: yTop + 0.08, z: isl.z, ao: 0.96 }
+     : {

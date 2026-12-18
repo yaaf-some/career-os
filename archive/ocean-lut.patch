@@ -1,0 +1,1059 @@
+diff --git a/apps/web/src/__tests__/oceanLuts.test.ts b/apps/web/src/__tests__/oceanLuts.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..589498155d9f2773205a5e486e8bd6a4abfdc3fc
+--- /dev/null
++++ b/apps/web/src/__tests__/oceanLuts.test.ts
+@@ -0,0 +1,71 @@
++import { describe, expect, it } from 'vitest';
++import { CONTENT_TOWN, islandSdf, SETTINGS_TOWN } from '@/app/world/stage/engine/sdf';
++import {
++  BATHY_RANGE_MAX,
++  buildCoveSdfLutData,
++  buildVoronoiLutData,
++  SDF_LUT_MAX,
++  SDF_LUT_MIN,
++  SDF_LUT_SIZE,
++  sampleCoveSdfLutCpu,
++  VORONOI_LUT_SIZE,
++} from '@/app/world/stage/shaders/oceanLuts';
++
++describe('boot-time ocean LUT bakers (Cove SDF + tileable Voronoi)', () => {
++  it('matches analytical islandSdf and dock bathymetry range across docks, shoreline, and open water', () => {
++    const data = buildCoveSdfLutData(SDF_LUT_SIZE);
++    expect(data.length).toBe(SDF_LUT_SIZE * SDF_LUT_SIZE * 4);
++
++    const probes: readonly [number, number][] = [
++      [SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ],
++      [CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ],
++      [SETTINGS_TOWN.x, SETTINGS_TOWN.z],
++      [CONTENT_TOWN.x, CONTENT_TOWN.z],
++      [0, 0],
++      [14.5, 11.0],
++      [-23.2, 6.0], // near stack-nw shoreline
++      [48.5, 0], // near outer cove cliff wall
++      [51.8, 0], // right on cove cliff waterline
++    ];
++
++    for (const [wx, wz] of probes) {
++      const sampled = sampleCoveSdfLutCpu(data, wx, wz, SDF_LUT_SIZE);
++      const exactSdf = Math.max(SDF_LUT_MIN, Math.min(SDF_LUT_MAX, islandSdf(wx, wz)));
++      expect(Math.abs(sampled.sdf - exactSdf)).toBeLessThan(0.06);
++
++      const exactRange = Math.min(
++        BATHY_RANGE_MAX,
++        Math.min(
++          Math.hypot(wx - SETTINGS_TOWN.dockX, wz - SETTINGS_TOWN.dockZ),
++          Math.hypot(wx - CONTENT_TOWN.dockX, wz - CONTENT_TOWN.dockZ),
++        ),
++      );
++      expect(Math.abs(sampled.range - exactRange)).toBeLessThan(0.35);
++    }
++  });
++
++  it('produces a seamless periodic Voronoi LUT with populated f1, edge, and cellVec channels', () => {
++    const size = VORONOI_LUT_SIZE;
++    const data = buildVoronoiLutData(size);
++    expect(data.length).toBe(size * size * 4);
++
++    let minEdge = 255;
++    let maxEdge = 0;
++    for (let i = 0; i < data.length; i += 4) {
++      const edge = data[i + 1];
++      if (edge < minEdge) minEdge = edge;
++      if (edge > maxEdge) maxEdge = edge;
++    }
++    expect(minEdge).toBeLessThan(5);
++    expect(maxEdge).toBeGreaterThan(120);
++
++    // Adjacent opposite borders should be continuous (seamless RepeatWrapping)
++    let maxSeamDelta = 0;
++    for (let y = 0; y < size; y++) {
++      const leftIdx = (y * size + 0) * 4;
++      const rightIdx = (y * size + (size - 1)) * 4;
++      maxSeamDelta = Math.max(maxSeamDelta, Math.abs(data[leftIdx] - data[rightIdx]));
++    }
++    expect(maxSeamDelta).toBeLessThan(28);
++  });
++});
+diff --git a/apps/web/src/__tests__/stage.test.ts b/apps/web/src/__tests__/stage.test.ts
+index 63d25dd9a7a3571f5c6115d482d7361b5bfe2057..e350a25af3708bc13ac14333424095b9bd0308ff 100644
+--- a/apps/web/src/__tests__/stage.test.ts
++++ b/apps/web/src/__tests__/stage.test.ts
+@@ -674,18 +674,26 @@ describe('Look-dev presets and live world tuning contract', () => {
+     expect(heavyBoat.speed / heavyStart).toBeGreaterThan(fastBoat.speed / fastStart);
+   });
+
+-  it('uses Voronoi ocean (no FBM mush or cos+cos grid), non-stacking MSAA/FXAA + ink contour, sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
++  it('uses boot-baked Voronoi/SDF LUT ocean, zero-copy 2D wake compute, TBDR-friendly MSAA/FXAA pipeline (no RGB ink pass), sculpted cliffs with aAo, narrow lighthouse beam, and stylizedMaterial (#543)', () => {
+     const oceanSrc = readFileSync(join(STAGE, 'shaders/oceanMaterial.ts'), 'utf8');
+-    expect(oceanSrc).toContain('tslVoronoi');
++    expect(oceanSrc).toContain('createCoveSdfLut');
++    expect(oceanSrc).toContain('createVoronoiLut');
++    expect(oceanSrc).toContain('FrontSide');
+     expect(oceanSrc).not.toContain('tslWaterFbm');
++    expect(oceanSrc).not.toContain('tslVoronoi(');
+     expect(oceanSrc).not.toContain('const r1 =');
+     expect(oceanSrc).not.toContain('const hullFoam =');
+
++    const wakeSrc = readFileSync(join(STAGE, 'shaders/wakeSonarCompute.ts'), 'utf8');
++    expect(wakeSrc).toContain('computeKernel');
++    expect(wakeSrc).toContain('globalId');
++    expect(wakeSrc).not.toContain('computeCopy');
++
+     const pipelineSrc = readFileSync(join(STAGE, 'shaders/renderPipeline.ts'), 'utf8');
+     expect(pipelineSrc).toContain('desiredSamples');
+     expect(pipelineSrc).toContain('renderOutput(');
+-    expect(pipelineSrc).toContain('samples === 0 ? (fxaa(');
+-    expect(pipelineSrc).toContain('inkWeight');
++    expect(pipelineSrc).toContain('fxaa(');
++    expect(pipelineSrc).not.toContain('inkWeight');
+     expect(pipelineSrc).toContain('outputColorTransform = false');
+
+     const archSrc = readFileSync(join(STAGE, 'shaders/archipelago.ts'), 'utf8');
+@@ -698,6 +706,7 @@ describe('Look-dev presets and live world tuning contract', () => {
+     expect(skySrc).toContain('normalWorld');
+     expect(skySrc).not.toContain('normalLocal');
+
++    expect(existsSync(join(STAGE, 'shaders/oceanLuts.ts'))).toBe(true);
+     expect(existsSync(join(STAGE, 'shaders/stylizedMaterial.ts'))).toBe(true);
+     expect(existsSync(join(STAGE, 'shaders/trawlerMesh.ts'))).toBe(true);
+   });
+diff --git a/apps/web/src/app/world/stage/boatScene.ts b/apps/web/src/app/world/stage/boatScene.ts
+index 415bcae7e5321813be648d73dbd4b0087899947a..324ebdec7e1ad9828ea632dd96ffe9d08860cf90 100644
+--- a/apps/web/src/app/world/stage/boatScene.ts
++++ b/apps/web/src/app/world/stage/boatScene.ts
+@@ -362,6 +362,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
+     wakeSonarTex: wakeSonar.texture,
+     uWakeOrigin: wakeSonar.uOrigin,
+     uWakeSize: wakeSonar.uWorldSize,
++    onBindWakeNode: wakeSonar.bindTextureNode,
+   });
+   trackGeo(oceanRig.geometry);
+   trackMat(oceanRig.material);
+@@ -1112,6 +1113,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
+       unsubVis();
+       telemetryBridge.reset();
+       renderPipe.dispose();
++      oceanRig.dispose();
+       wakeSonar.dispose();
+       boids.dispose();
+       disposeBayWorld(bayWorld);
+diff --git a/apps/web/src/app/world/stage/shaders/oceanLuts.ts b/apps/web/src/app/world/stage/shaders/oceanLuts.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..84cbf35cc1e67182eed08f3c88f98cfc949c5af3
+--- /dev/null
++++ b/apps/web/src/app/world/stage/shaders/oceanLuts.ts
+@@ -0,0 +1,202 @@
++import {
++  ClampToEdgeWrapping,
++  DataTexture,
++  LinearFilter,
++  LinearMipmapLinearFilter,
++  RepeatWrapping,
++  RGBAFormat,
++  UnsignedByteType,
++} from 'three/webgpu';
++import { CONTENT_TOWN, COVE_WALL_RADIUS, islandSdf, SETTINGS_TOWN } from '../engine/sdf';
++
++/**
++ * Boot-Time Procedural LUT Generators for `oceanMaterial.ts` (`exp/ocean-lut-gpu-opt`):
++ * - `createCoveSdfLut`: bakes static 2D `islandSdf(x, z)` (R) + dock bathymetry range (G) into a
++ *   `512x512` `RGBA8` `DataTexture` (`0.234u` texel spacing, `< 0.05u` SDF precision across the
++ *   `[-1.5, 10.5]` shoreline/shelter window). Replaces the per-fragment `BAY_ISLANDS` SDF loop with
++ *   1 hardware bilinear fetch.
++ * - `createVoronoiLut`: bakes a seamless tileable `256x256` `8x8`-cell Voronoi field
++ *   (`R = f1`, `G = f2 - f1` edge, `B/A = cellVec.xy * 0.5 + 0.5`). Replaces the live 3x3
++ *   per-fragment `tslVoronoi()` (36 `sin()` calls/pixel) with 2 scrolling texture fetches.
++ */
++
++export const SDF_LUT_SIZE = 512;
++export const SDF_LUT_HALF_EXTENT = COVE_WALL_RADIUS + 8; // [-60, 60] => 120u span
++export const SDF_LUT_SPAN_WORLD = SDF_LUT_HALF_EXTENT * 2;
++export const SDF_LUT_MIN = -1.5;
++export const SDF_LUT_MAX = 10.5;
++export const SDF_LUT_RANGE = SDF_LUT_MAX - SDF_LUT_MIN;
++export const BATHY_RANGE_MAX = 56;
++
++export const VORONOI_LUT_SIZE = 256;
++export const VORONOI_CELLS = 8;
++
++function clamp01(v: number): number {
++  return Math.max(0, Math.min(1, v));
++}
++
++/**
++ * Pure CPU baker for the static Cove SDF & dock-distance bathymetry LUT.
++ * Row `iy = 0` maps to `v = 0` (`z = -SDF_LUT_HALF_EXTENT`), matching Three.js `DataTexture`
++ * (`flipY = false`).
++ */
++export function buildCoveSdfLutData(size = SDF_LUT_SIZE): Uint8Array {
++  const data = new Uint8Array(size * size * 4);
++  const invSize = 1 / size;
++
++  for (let iy = 0; iy < size; iy++) {
++    const vz = (iy + 0.5) * invSize;
++    const wz = vz * SDF_LUT_SPAN_WORLD - SDF_LUT_HALF_EXTENT;
++    for (let ix = 0; ix < size; ix++) {
++      const ux = (ix + 0.5) * invSize;
++      const wx = ux * SDF_LUT_SPAN_WORLD - SDF_LUT_HALF_EXTENT;
++
++      const sdf = islandSdf(wx, wz);
++      const sdfNorm = clamp01((sdf - SDF_LUT_MIN) / SDF_LUT_RANGE);
++
++      const dSettings = Math.hypot(wx - SETTINGS_TOWN.dockX, wz - SETTINGS_TOWN.dockZ);
++      const dContent = Math.hypot(wx - CONTENT_TOWN.dockX, wz - CONTENT_TOWN.dockZ);
++      const rangeNorm = clamp01(Math.min(dSettings, dContent) / BATHY_RANGE_MAX);
++
++      const idx = (iy * size + ix) * 4;
++      data[idx] = Math.round(sdfNorm * 255);
++      data[idx + 1] = Math.round(rangeNorm * 255);
++      data[idx + 2] = 0;
++      data[idx + 3] = 255;
++    }
++  }
++  return data;
++}
++
++/** Bilinear CPU sampler matching GPU `LinearFilter` + `ClampToEdgeWrapping` for unit testing. */
++export function sampleCoveSdfLutCpu(
++  data: Uint8Array,
++  wx: number,
++  wz: number,
++  size = SDF_LUT_SIZE,
++): { sdf: number; range: number } {
++  const u = clamp01((wx + SDF_LUT_HALF_EXTENT) / SDF_LUT_SPAN_WORLD);
++  const v = clamp01((wz + SDF_LUT_HALF_EXTENT) / SDF_LUT_SPAN_WORLD);
++  const fx = Math.max(0, Math.min(size - 1, u * size - 0.5));
++  const fy = Math.max(0, Math.min(size - 1, v * size - 0.5));
++  const x0 = Math.floor(fx);
++  const y0 = Math.floor(fy);
++  const x1 = Math.min(size - 1, x0 + 1);
++  const y1 = Math.min(size - 1, y0 + 1);
++  const tx = fx - x0;
++  const ty = fy - y0;
++
++  const sampleChan = (ch: number) => {
++    const i00 = (y0 * size + x0) * 4 + ch;
++    const i10 = (y0 * size + x1) * 4 + ch;
++    const i01 = (y1 * size + x0) * 4 + ch;
++    const i11 = (y1 * size + x1) * 4 + ch;
++    const top = data[i00] * (1 - tx) + data[i10] * tx;
++    const bot = data[i01] * (1 - tx) + data[i11] * tx;
++    return (top * (1 - ty) + bot * ty) / 255;
++  };
++
++  return {
++    sdf: sampleChan(0) * SDF_LUT_RANGE + SDF_LUT_MIN,
++    range: sampleChan(1) * BATHY_RANGE_MAX,
++  };
++}
++
++/** Creates the boot-baked `512x512` Cove SDF + Bathymetry `DataTexture`. */
++export function createCoveSdfLut(size = SDF_LUT_SIZE): DataTexture {
++  const data = buildCoveSdfLutData(size);
++  const tex = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
++  tex.wrapS = ClampToEdgeWrapping;
++  tex.wrapT = ClampToEdgeWrapping;
++  tex.minFilter = LinearFilter;
++  tex.magFilter = LinearFilter;
++  tex.generateMipmaps = false;
++  tex.flipY = false;
++  tex.needsUpdate = true;
++  return tex;
++}
++
++/**
++ * Pure CPU baker for a seamless periodic `cells x cells` cellular Voronoi field.
++ * Encodes `R = f1`, `G = edge (f2 - f1)`, `B = cellVec.x * 0.5 + 0.5`, `A = cellVec.y * 0.5 + 0.5`.
++ */
++export function buildVoronoiLutData(size = VORONOI_LUT_SIZE, cells = VORONOI_CELLS): Uint8Array {
++  const data = new Uint8Array(size * size * 4);
++  const ptsX = new Float32Array(cells * cells);
++  const ptsY = new Float32Array(cells * cells);
++
++  // Deterministic LCG PRNG for reproducible painterly cellular ripples
++  let seed = 0x2f6e2b1;
++  const nextRand = () => {
++    seed = (seed * 1664525 + 1013904223) >>> 0;
++    return seed / 4294967296;
++  };
++
++  for (let cy = 0; cy < cells; cy++) {
++    for (let cx = 0; cx < cells; cx++) {
++      const idx = cy * cells + cx;
++      ptsX[idx] = 0.14 + nextRand() * 0.72;
++      ptsY[idx] = 0.14 + nextRand() * 0.72;
++    }
++  }
++
++  for (let py = 0; py < size; py++) {
++    const gy = ((py + 0.5) / size) * cells;
++    const iy = Math.floor(gy);
++    const fy = gy - iy;
++    for (let px = 0; px < size; px++) {
++      const gx = ((px + 0.5) / size) * cells;
++      const ix = Math.floor(gx);
++      const fx = gx - ix;
++
++      let f1 = 8.0;
++      let f2 = 8.0;
++      let bestRx = 0;
++      let bestRy = 0;
++
++      for (let oy = -1; oy <= 1; oy++) {
++        const ny = (((iy + oy) % cells) + cells) % cells;
++        for (let ox = -1; ox <= 1; ox++) {
++          const nx = (((ix + ox) % cells) + cells) % cells;
++          const cIdx = ny * cells + nx;
++          const rx = ox + ptsX[cIdx] - fx;
++          const ry = oy + ptsY[cIdx] - fy;
++          const d2 = rx * rx + ry * ry;
++          if (d2 < f1) {
++            f2 = f1;
++            f1 = d2;
++            bestRx = rx;
++            bestRy = ry;
++          } else if (d2 < f2) {
++            f2 = d2;
++          }
++        }
++      }
++
++      const d1 = Math.sqrt(f1);
++      const d2 = Math.sqrt(f2);
++      const edge = Math.max(0, d2 - d1);
++
++      const idx = (py * size + px) * 4;
++      data[idx] = Math.round(clamp01(d1) * 255);
++      data[idx + 1] = Math.round(clamp01(edge) * 255);
++      data[idx + 2] = Math.round(clamp01(bestRx * 0.5 + 0.5) * 255);
++      data[idx + 3] = Math.round(clamp01(bestRy * 0.5 + 0.5) * 255);
++    }
++  }
++  return data;
++}
++
++/** Creates the boot-baked seamless `256x256` cellular Voronoi `DataTexture`. */
++export function createVoronoiLut(size = VORONOI_LUT_SIZE, cells = VORONOI_CELLS): DataTexture {
++  const data = buildVoronoiLutData(size, cells);
++  const tex = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
++  tex.wrapS = RepeatWrapping;
++  tex.wrapT = RepeatWrapping;
++  tex.minFilter = LinearMipmapLinearFilter;
++  tex.magFilter = LinearFilter;
++  tex.generateMipmaps = true;
++  tex.flipY = false;
++  tex.needsUpdate = true;
++  return tex;
++}
+diff --git a/apps/web/src/app/world/stage/shaders/oceanMaterial.ts b/apps/web/src/app/world/stage/shaders/oceanMaterial.ts
+index 2ac5d66354d2c0507ee7f33b7ea4ab4e2c1c5b75..ca08c0a0df0ad4f7ad3f8385c74ee9faf67d219b 100644
+--- a/apps/web/src/app/world/stage/shaders/oceanMaterial.ts
++++ b/apps/web/src/app/world/stage/shaders/oceanMaterial.ts
+@@ -6,8 +6,6 @@ import {
+   dot,
+   exp,
+   float,
+-  floor,
+-  fract,
+   length,
+   max,
+   min,
+@@ -17,18 +15,15 @@ import {
+   positionLocal,
+   positionWorld,
+   pow,
+-  screenUV,
+-  select,
+   sin,
+   smoothstep,
+-  sqrt,
+   texture,
+   uniform,
+   vec2,
+   vec3,
+ } from 'three/tsl';
+ import {
+-  DoubleSide,
++  FrontSide,
+   Mesh,
+   MeshBasicNodeMaterial,
+   type Node,
+@@ -36,24 +31,29 @@ import {
+   type Texture,
+   Vector2,
+ } from 'three/webgpu';
+-import {
+-  BAY_ISLANDS,
+-  CONTENT_TOWN,
+-  COVE_WALL_RADIUS,
+-  SDF_SMOOTH_K,
+-  SETTINGS_TOWN,
+-  WATER_BANDS,
+-} from '../engine/sdf';
++import { BAY_ISLANDS, COVE_WALL_RADIUS, SDF_SMOOTH_K, WATER_BANDS } from '../engine/sdf';
+ import { WAVE_COMPONENTS } from '../engine/swells';
++import {
++  BATHY_RANGE_MAX,
++  createCoveSdfLut,
++  createVoronoiLut,
++  SDF_LUT_HALF_EXTENT,
++  SDF_LUT_MIN,
++  SDF_LUT_RANGE,
++  SDF_LUT_SPAN_WORLD,
++  VORONOI_CELLS,
++} from './oceanLuts';
+
+ /**
+- * Crisp Stylized *Dredge* / *Wind Waker* Gerstner TSL Ocean (`ADR-049`, `ADR-050` Round 17):
+- * - Quantized boat-following `128x128` grid snapped to vertex spacing (zero vertex swimming)
++ * Crisp Stylized *Dredge* / *Wind Waker* Gerstner TSL Ocean (`ADR-049`, `ADR-050`, `exp/ocean-lut-gpu-opt`):
++ * - Quantized boat-following `128x128` grid snapped to vertex spacing (zero vertex swimming, `FrontSide`)
+  * - 5-wave directional Gerstner displacement (XZ crest pinching + analytical normals) scaled by
+  *   `weather × shore-distance` bathymetry
++ * - Boot-baked `512x512` Cove SDF + dock-bathymetry LUT (1 bilinear fetch replaces per-fragment island loop)
++ * - Boot-baked seamless `256x256` cellular Voronoi LUT sampled in 2 scrolling layers (0 `sin()` loops/pixel)
+  * - Sharp `Shallow` (emerald/teal) -> `Deep` (Prussian blue) -> `Abyss` (ink navy) ramp
+  * - Stepped cellular Voronoi foam along cliff SDF waterlines, hull collar, V-wake & storm crests
+- * - Crisp live sun/moon specular glints + Schlick Fresnel sky reflections + screen-space dithering
++ * - Crisp live sun/moon specular glints + Schlick Fresnel sky reflections (dithering handled once in post)
+  */
+
+ export const OCEAN_SIZE = 124;
+@@ -70,7 +70,7 @@ function tslSmin(a: FloatNode, b: FloatNode, k: number): FloatNode {
+   return min(a, b).sub(h.mul(h).mul(kf).mul(0.25));
+ }
+
+-/** Analytical 2D Enclosed Cliff Cove SDF in TSL matching `islandSdf(x, z)` 1:1. */
++/** Analytical 2D Enclosed Cliff Cove SDF in TSL matching `islandSdf(x, z)` 1:1 (kept for reference/tools). */
+ export function tslIslandSdf(wxz: Vec2Node): FloatNode {
+   let d: FloatNode = float(COVE_WALL_RADIUS).sub(length(wxz));
+   for (const isl of BAY_ISLANDS) {
+@@ -80,49 +80,6 @@ export function tslIslandSdf(wxz: Vec2Node): FloatNode {
+   return d;
+ }
+
+-function tslHash22(p: Vec2Node): Vec2Node {
+-  const px = dot(p, vec2(127.1, 311.7));
+-  const py = dot(p, vec2(269.5, 183.3));
+-  return fract(sin(vec2(px, py)).mul(43758.5453));
+-}
+-
+-/**
+- * 2D Cellular / Voronoi field returning nearest distance `f1`, cell wall distance `edge` (`f2 - f1`),
+- * and the closest cell-center offset `cellVec` for crisp faceted ripple normals and stepped foam.
+- */
+-function tslVoronoi(
+-  p: Vec2Node,
+-  phaseTime: FloatNode,
+-): {
+-  f1: FloatNode;
+-  edge: FloatNode;
+-  cellVec: Vec2Node;
+-} {
+-  const n = floor(p);
+-  const f = fract(p);
+-  let f1: FloatNode = float(8.0);
+-  let f2: FloatNode = float(8.0);
+-  let cellVec: Vec2Node = vec2(0, 0);
+-
+-  for (let oy = -1; oy <= 1; oy++) {
+-    for (let ox = -1; ox <= 1; ox++) {
+-      const g = vec2(ox, oy);
+-      const h = tslHash22(n.add(g));
+-      const o = vec2(0.5, 0.5).add(sin(phaseTime.add(h.mul(6.2831))).mul(0.36));
+-      const r = g.add(o).sub(f);
+-      const d = dot(r, r);
+-      const isCloser = d.lessThan(f1);
+-      cellVec = select(isCloser, r, cellVec) as unknown as Vec2Node;
+-      f2 = min(f2, max(f1, d));
+-      f1 = min(f1, d);
+-    }
+-  }
+-
+-  const d1 = sqrt(f1);
+-  const d2 = sqrt(f2);
+-  return { f1: d1, edge: d2.sub(d1), cellVec };
+-}
+-
+ export type OceanUniforms = {
+   uTime: ReturnType<typeof uniform<'float'>>;
+   uSwell: ReturnType<typeof uniform<'float'>>;
+@@ -141,6 +98,7 @@ export type OceanUniforms = {
+   wakeSonarTex: Texture;
+   uWakeOrigin: ReturnType<typeof uniform<'vec2'>>;
+   uWakeSize: ReturnType<typeof uniform<'float'>>;
++  onBindWakeNode?: (node: { value: Texture }) => void;
+ };
+
+ export type OceanRig = {
+@@ -149,6 +107,7 @@ export type OceanRig = {
+   material: MeshBasicNodeMaterial;
+   uOceanOrigin: ReturnType<typeof uniform<'vec2'>>;
+   snapToBoat: (boatX: number, boatZ: number) => void;
++  dispose: () => void;
+ };
+
+ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRig {
+@@ -157,15 +116,22 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+
+   const uOceanOrigin = uniform(new Vector2(0, 0));
+
++  // Boot-time procedural LUTs (0 KB network; replaces live per-fragment SDF & 3x3 Voronoi loops)
++  const sdfLut = createCoveSdfLut();
++  const voronoiLut = createVoronoiLut();
++  const invSdfSpan = 1 / SDF_LUT_SPAN_WORLD;
++  const invVorCells = 1 / VORONOI_CELLS;
++
+   const material = new MeshBasicNodeMaterial();
+   material.transparent = true;
+   material.depthTest = true;
+   material.depthWrite = false;
+-  material.side = DoubleSide;
++  material.side = FrontSide;
+
+   // World XZ coordinates for each grid vertex (snapped to vertex spacing to kill swimming).
+   const worldXZ = vec2(positionLocal.x.add(uOceanOrigin.x), positionLocal.z.add(uOceanOrigin.y));
+-  const vertDist = tslIslandSdf(worldXZ);
++  const vertSdfUv = clamp(worldXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
++  const vertDist = texture(sdfLut, vertSdfUv).x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
+   const vertShelter = float(0.12).add(smoothstep(float(0), float(8.5), vertDist).mul(0.88));
+   const waveScale = float(1).add(u.uSwell.mul(1.45)).mul(vertShelter);
+
+@@ -201,9 +167,12 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+   const macroNormal = normalize(vec3(nxSum.negate(), max(float(0.28), float(1).sub(nyDrop)), nzSum.negate()));
+   material.normalNode = macroNormal;
+
+-  // Fragment ocean shading: crisp Voronoi cellular ripples, sharp bathymetry ramp, stepped foam & wake/sonar.
++  // Fragment ocean shading: 1 SDF/bathymetry LUT fetch + 2 scrolling Voronoi LUT fetches + wake/sonar.
+   const fragXZ = positionWorld.xz;
+-  const fragSdf = tslIslandSdf(fragXZ);
++  const fragSdfUv = clamp(fragXZ.add(SDF_LUT_HALF_EXTENT).mul(invSdfSpan), 0, 1);
++  const sdfSample = texture(sdfLut, fragSdfUv);
++  const fragSdf = sdfSample.x.mul(SDF_LUT_RANGE).add(SDF_LUT_MIN);
++  const range = sdfSample.y.mul(BATHY_RANGE_MAX);
+   const dBoat = length(fragXZ.sub(u.uBoatPos));
+
+   // Sample 128x128 boat-centered wake & sonar grid (Channel R = wake, Channel G = sonar pulse)
+@@ -213,34 +182,46 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+     .mul(smoothstep(float(0), float(0.06), wakeUVRaw.y))
+     .mul(smoothstep(float(1), float(0.94), wakeUVRaw.y));
+   const wakeSample = texture(u.wakeSonarTex, clamp(wakeUVRaw, 0, 1));
++  u.onBindWakeNode?.(wakeSample as unknown as { value: Texture });
+   const wakeRaw = wakeSample.x.mul(wakeEdge);
+   const sonarWave = wakeSample.y.mul(wakeEdge);
+
+-  // Single tilted 3x3 cellular Voronoi layer (cuts shader loop count 3x for fast ANGLE compile)
++  // Dual-layer scrolling tileable Voronoi LUT (replaces live 3x3 sin() Voronoi loop).
++  // Scale cells wider than the old 1x lattice and use layer B to break up layer A into organic foam
++  // rather than taking min() of both edge nets (which reads like dense chicken-wire on storm crests).
+   const fragShelter = float(0.32).add(smoothstep(float(0), float(8.5), fragSdf).mul(0.68));
+-  const vorCoord = vec2(
+-    fragXZ.x.mul(2.1).sub(fragXZ.y.mul(1.8)),
+-    fragXZ.x.mul(1.8).add(fragXZ.y.mul(2.1)),
+-  ).add(vec2(u.uTime.mul(0.18), u.uTime.mul(0.22)));
+-  const vor = tslVoronoi(vorCoord, u.uTime.mul(1.0));
+-
+-  // Subtle fine-scale facet normal perturbation for live sun/moon glints
+-  const facetStrength = float(0.026).mul(fragShelter);
+-  const ripX = vor.cellVec.x.mul(facetStrength);
+-  const ripZ = vor.cellVec.y.mul(facetStrength);
++  const vorScaleA = 0.95 * invVorCells;
++  const vorScaleB = 0.58 * invVorCells;
++  const vorUvA = vec2(
++    fragXZ.x.mul(vorScaleA).sub(fragXZ.y.mul(vorScaleA * 0.85)),
++    fragXZ.x.mul(vorScaleA * 0.85).add(fragXZ.y.mul(vorScaleA)),
++  ).add(vec2(u.uTime.mul(0.018), u.uTime.mul(0.022)));
++  const vorUvB = vec2(
++    fragXZ.x.mul(-vorScaleB).add(fragXZ.y.mul(vorScaleB * 1.1)),
++    fragXZ.x.mul(vorScaleB * 1.1).add(fragXZ.y.mul(vorScaleB)),
++  ).add(vec2(u.uTime.mul(-0.014), u.uTime.mul(0.012)));
++
++  const vorA = texture(voronoiLut, vorUvA);
++  const vorB = texture(voronoiLut, vorUvB);
++  const vorF1 = mix(vorA.x, vorB.x, float(0.5));
++  const vorEdge = vorA.y.add(smoothstep(float(0.25), float(0.85), vorB.x).mul(0.16));
++  const cellVecA = vorA.zw.sub(0.5).mul(2);
++  const cellVecB = vorB.zw.sub(0.5).mul(2);
++  const vorCellVec = mix(cellVecA, cellVecB, float(0.5)).mul(0.55);
++
++  // Subtle fine-scale facet normal perturbation for live sun/moon glints (no sharp shard mosaic)
++  const facetStrength = float(0.014).mul(fragShelter);
++  const ripX = vorCellVec.x.mul(facetStrength);
++  const ripZ = vorCellVec.y.mul(facetStrength);
+   const nW = normalize(macroNormal.add(vec3(ripX, float(0), ripZ)));
+
+   // Sharp Shallow -> Deep -> Abyss bathymetry ramp + subtle wave-crest subsurface teal
+-  const range = min(
+-    length(fragXZ.sub(vec2(SETTINGS_TOWN.dockX, SETTINGS_TOWN.dockZ))),
+-    length(fragXZ.sub(vec2(CONTENT_TOWN.dockX, CONTENT_TOWN.dockZ))),
+-  );
+   const shallowToDeep = smoothstep(float(WATER_BANDS.shelf), float(WATER_BANDS.deep), range);
+   const deepToAbyss = smoothstep(float(WATER_BANDS.drop), float(WATER_BANDS.abyss), range);
+   const crestSubsurface = smoothstep(float(0.02), float(0.14), positionWorld.y).mul(
+     mix(float(0.18), float(0.06), deepToAbyss),
+   );
+-  const shallowCaustic = smoothstep(float(0.08), float(0.015), vor.edge)
++  const shallowCaustic = smoothstep(float(0.08), float(0.015), vorEdge)
+     .mul(float(1).sub(shallowToDeep))
+     .mul(0.04);
+   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
+@@ -249,7 +230,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+   );
+
+   // Crisp stepped lacy cellular Voronoi foam bands along cliff SDF, hull & wake
+-  const foamLace = smoothstep(float(0.22), float(0.04), vor.edge).mul(1.05);
++  const foamLace = smoothstep(float(0.22), float(0.04), vorEdge).mul(1.05);
+   const shoreMask = smoothstep(float(1.1), float(0.0), fragSdf).mul(
+     smoothstep(float(-0.2), float(0.08), fragSdf),
+   );
+@@ -268,7 +249,7 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+   // Delicate lacy storm whitecaps strictly on highest outer Gerstner crests
+   const stormCrest = smoothstep(float(0.42), float(0.95), u.uSwell)
+     .mul(smoothstep(float(0.18), float(0.28), positionWorld.y))
+-    .mul(smoothstep(float(0.56), float(0.68), foamLace.mul(vor.f1.add(0.4))));
++    .mul(smoothstep(float(0.56), float(0.68), foamLace.mul(vorF1.add(0.4))));
+
+   const foamAmt = clamp(
+     shoreFoam.mul(0.82).add(hullRing.mul(0.36)).add(wakeStepped.mul(0.88)).add(stormCrest.mul(0.55)),
+@@ -309,16 +290,10 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+   // Bioluminescent sonar glow painted over water & shoreline cliffs
+   const sonarColor = vec3(0.26, 0.92, 0.84).mul(sonarWave.mul(1.35));
+
+-  // Fine screen-space dithering (eliminates banding without world-space checkerboard grid)
+-  const grain = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453))
+-    .sub(0.5)
+-    .mul(0.01);
+-
+   const waterLit = mix(baseWater, skyRefl, fresnel)
+     .add(specLight)
+     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.36)))
+-    .add(sonarColor)
+-    .add(vec3(grain, grain, grain));
++    .add(sonarColor);
+
+   material.colorNode = mix(waterLit, foamColor, foamAmt);
+   // Shallow shores stay translucent emerald/teal while deep & abyssal zones turn rich opaque ink navy
+@@ -347,5 +322,15 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+     uOceanOrigin.value.set(sx, sz);
+   };
+
+-  return { mesh, geometry, material, uOceanOrigin, snapToBoat };
++  return {
++    mesh,
++    geometry,
++    material,
++    uOceanOrigin,
++    snapToBoat,
++    dispose: () => {
++      sdfLut.dispose();
++      voronoiLut.dispose();
++    },
++  };
+ }
+diff --git a/apps/web/src/app/world/stage/shaders/renderPipeline.ts b/apps/web/src/app/world/stage/shaders/renderPipeline.ts
+index 71f6ba62fa7cc182ce80f8dd736abbea5b8f09e7..35ab1e1b5a20f70be7745ab03ec3da7f3948f21e 100644
+--- a/apps/web/src/app/world/stage/shaders/renderPipeline.ts
++++ b/apps/web/src/app/world/stage/shaders/renderPipeline.ts
+@@ -6,13 +6,11 @@ import {
+   float,
+   fract,
+   length,
+-  mix,
+   mrt,
+   output,
+   pass,
+   pow,
+   renderOutput,
+-  screenSize,
+   screenUV,
+   sin,
+   smoothstep,
+@@ -38,26 +36,53 @@ import {
+ import type { Backend } from '../engine/bridge';
+
+ /**
+- * Single-Pass MRT RenderPipeline (`ADR-049`, `ADR-050`):
++ * Single-Pass MRT RenderPipeline (`ADR-049`, `ADR-050`, `exp/ocean-lut-gpu-opt`):
+  * - `mrt({ output, emissive })` renders scene color & isolated emissive glow buffer in 1 pass
+- * - Hardware MSAA (`samples: 4` desktop / `2` mobile, falling back to `0` if unsupported)
++ * - TBDR-friendly MSAA policy: `samples: 4` on desktop, `0` on mobile WebGPU (relying on native
++ *   `2.0x` Retina supersampling to avoid 128-bit `HalfFloatType` MRT tile spills; overridable via
++ *   `?msaa=0|2|4` for direct iPhone 17 A/B profiling)
++ * - Zero full-res RGB neighbor ink taps (silhouettes rely on baked `aAo` + Fresnel rim)
+  * - Half-res 4-mip selective HDR bloom (`resolutionScale = 0.5`) on the `emissive` target only
+- * - Peripheral dread vignette + ACES Filmic + sRGB conversion BEFORE TSL `fxaa()` + OLED dithering
++ * - Peripheral dread vignette + ACES Filmic + sRGB conversion BEFORE fallback-only `fxaa()` + OLED dithering
+  * - `PCFShadowMap` (`1024x1024`).
+  */
+
++export type BayRenderPipelineOptions = {
++  msaa?: 'auto' | 'off' | number;
++};
++
+ export type BayRenderPipeline = {
+   pipeline: RenderPipeline | null;
++  samples: number;
+   render: () => void;
+   setDread: (swell: number) => void;
+   dispose: () => void;
+ };
+
++function resolveDesiredSamples(isMobile: boolean, opts?: BayRenderPipelineOptions): number {
++  if (typeof opts?.msaa === 'number' && Number.isFinite(opts.msaa)) {
++    return Math.max(0, Math.min(4, Math.round(opts.msaa)));
++  }
++  if (opts?.msaa === 'off') return 0;
++
++  if (typeof window !== 'undefined' && window.location?.search) {
++    const param = new URLSearchParams(window.location.search).get('msaa');
++    if (param === '0' || param === 'off') return 0;
++    if (param === '2') return 2;
++    if (param === '4') return 4;
++  }
++
++  // Desktop uses 4x hardware MSAA; mobile defaults to 0x (native 2.0x DPR supersampling avoids
++  // Apple Silicon TBDR 128-bit HalfFloat MRT tile-memory spills while staying sharp without FXAA).
++  return isMobile ? 0 : 4;
++}
++
+ export function createBayRenderPipeline(
+   renderer: WebGPURenderer,
+   scene: Scene,
+   camera: Camera,
+   backend: Backend,
++  opts?: BayRenderPipelineOptions,
+ ): BayRenderPipeline {
+   renderer.shadowMap.enabled = true;
+   renderer.shadowMap.type = PCFShadowMap;
+@@ -72,7 +97,9 @@ export function createBayRenderPipeline(
+     typeof window !== 'undefined' &&
+     (window.matchMedia?.('(pointer: coarse)').matches ||
+       (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)));
+-  const desiredSamples = isMobile ? 2 : 4;
++  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
++  const nativeSupersampled = isMobile && dpr >= 1.5;
++  const desiredSamples = resolveDesiredSamples(isMobile, opts);
+
+   const buildPipeline = (samples: number): RenderPipeline => {
+     const scenePass = pass(scene, camera, { samples, type: targetType });
+@@ -89,33 +116,27 @@ export function createBayRenderPipeline(
+     // Half-resolution selective bloom (75% less fragment work than full-res bloom)
+     const bloomPass = bloom(emissiveColor, 0.72, 0.34, 0.08).setResolutionScale(0.5);
+
+-    // Subtle distance-faded edge-contour ink tint (fades out toward upper horizon so distant cliffs stay atmospheric)
+-    const texel = vec2(1, 1).div(screenSize);
++    // Peripheral dread vignette in linear HDR space (zero full-res RGB neighbor ink fetches)
+     const baseUv = uv();
+-    const cN = sceneColor.sample(baseUv.add(vec2(0, texel.y))).rgb;
+-    const cS = sceneColor.sample(baseUv.sub(vec2(0, texel.y))).rgb;
+-    const cE = sceneColor.sample(baseUv.add(vec2(texel.x, 0))).rgb;
+-    const cW = sceneColor.sample(baseUv.sub(vec2(texel.x, 0))).rgb;
+-    const edgeMag = length(cN.sub(cS)).add(length(cE.sub(cW)));
+-    const horizonFade = smoothstep(float(0.84), float(0.28), baseUv.y);
+-    const inkWeight = smoothstep(float(0.18), float(0.46), edgeMag).mul(horizonFade).mul(0.24);
+-    const inkedRgb = mix(sceneColor.rgb, vec3(0.025, 0.055, 0.08), inkWeight);
+-
+-    // Peripheral dread vignette in linear HDR space
+     const centered = baseUv.sub(0.5);
+     const rad = length(centered);
+     const vigAmount = smoothstep(float(0.38), float(0.88), rad).mul(float(0.22).add(uDread.mul(0.22)));
+     const preAa = vec4(
+-      clamp(inkedRgb.add(bloomPass.rgb).mul(float(1).sub(pow(vigAmount, float(1.15)))), vec3(0), vec3(4)),
++      clamp(
++        sceneColor.rgb.add(bloomPass.rgb).mul(float(1).sub(pow(vigAmount, float(1.15)))),
++        vec3(0),
++        vec3(4),
++      ),
+       sceneColor.a,
+     );
+
+-    // Convert linear HDR -> tone-mapped sRGB; run FXAA strictly on the `samples === 0` fallback
+-    // path so hardware MSAA (`samples: 2`/`4`) stays crisp without FXAA smearing (ADR-050).
++    // Convert linear HDR -> tone-mapped sRGB; run FXAA strictly on non-MSAA low-DPI fallbacks
++    // so hardware MSAA (`samples > 0`) and Retina `2.0x` mobile stay crisp without FXAA smearing.
+     const tonemapped = renderOutput(preAa, ACESFilmicToneMapping, SRGBColorSpace) as unknown as Node<'vec4'>;
+-    const antialiased = samples === 0 ? (fxaa(tonemapped) as unknown as Node<'vec4'>) : tonemapped;
++    const useFxaa = samples === 0 && !nativeSupersampled;
++    const antialiased = useFxaa ? (fxaa(tonemapped) as unknown as Node<'vec4'>) : tonemapped;
+
+-    // Fine 1/255 screen-space OLED dithering applied post-AA
++    // Fine 1/255 screen-space OLED dithering applied once post-AA
+     const ditherHash = fract(sin(dot(screenUV, vec2(12.9898, 78.233))).mul(43758.5453));
+     const dither = ditherHash.sub(0.5).mul(1 / 255);
+
+@@ -145,6 +166,9 @@ export function createBayRenderPipeline(
+     get pipeline() {
+       return activePipeline;
+     },
++    get samples() {
++      return currentSamples;
++    },
+     render: () => {
+       if (!activePipeline) {
+         renderer.render(scene, camera);
+diff --git a/apps/web/src/app/world/stage/shaders/wakeSonarCompute.ts b/apps/web/src/app/world/stage/shaders/wakeSonarCompute.ts
+index 7904706301bf3682af51d3af3caff709ea260016..030057ce9f797149858906054938e5bb90cc6166 100644
+--- a/apps/web/src/app/world/stage/shaders/wakeSonarCompute.ts
++++ b/apps/web/src/app/world/stage/shaders/wakeSonarCompute.ts
+@@ -4,8 +4,8 @@ import {
+   exp,
+   Fn,
+   float,
++  globalId,
+   If,
+-  instanceIndex,
+   int,
+   ivec2,
+   length,
+@@ -13,7 +13,6 @@ import {
+   smoothstep,
+   textureLoad,
+   textureStore,
+-  uint,
+   uniform,
+   uvec2,
+   vec2,
+@@ -35,8 +34,10 @@ import type { SonarState } from '../engine/sonar';
+ import { CpuWakeField, WAKE_WORLD_SIZE } from '../engine/wakeField';
+
+ /**
+- * 128x128 30 Hz Boat-Centered Wake & Sonar Interaction Field (`ADR-049`, `W3d`):
+- * - WebGPU backend: dual `StorageTexture(128, 128)` ping-pong compute passes (`renderer.compute()`)
++ * 128x128 30 Hz Boat-Centered Wake & Sonar Interaction Field (`ADR-049`, `exp/ocean-lut-gpu-opt`):
++ * - WebGPU backend: zero-copy ping-pong `StorageTexture(128, 128)` with 2D `[8, 8, 1]` workgroups
++ *   (`renderer.compute(activeKernel, [16, 16, 1])` — eliminates the redundant copy pass and improves
++ *   2D L1 cache locality on the 5-tap Laplacian)
+  * - WebGL 2 fallback: lightweight `CpuWakeField` (`64x64` `DataTexture`, >= 4x4 block-aligned)
+  *
+  * Channel R = hull V-wake & prop wash (`0..1`)
+@@ -44,12 +45,15 @@ import { CpuWakeField, WAKE_WORLD_SIZE } from '../engine/wakeField';
+  */
+
+ const GPU_RES = 128;
++const WORKGROUP_2D = 8;
++const DISPATCH_2D = [GPU_RES / WORKGROUP_2D, GPU_RES / WORKGROUP_2D, 1];
+ const STEP_HZ = 1 / 30;
+
+ export type WakeSonarSystem = {
+   texture: Texture;
+   uOrigin: ReturnType<typeof uniform<'vec2'>>;
+   uWorldSize: ReturnType<typeof uniform<'float'>>;
++  bindTextureNode: (node: { value: Texture }) => void;
+   update: (renderer: WebGPURenderer, boat: BoatState, sonar: SonarState, dt: number) => void;
+   dispose: () => void;
+ };
+@@ -70,6 +74,7 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
+       texture: dataTex,
+       uOrigin,
+       uWorldSize,
++      bindTextureNode: () => {},
+       update: (_renderer, boat, sonar, dt) => {
+         accum += dt;
+         if (accum < STEP_HZ) return;
+@@ -85,9 +90,9 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
+     };
+   }
+
+-  // --- WebGPU Compute Path (128x128 ping-pong StorageTexture @ 30 Hz) ---
+-  const texOut = new StorageTexture(GPU_RES, GPU_RES);
+-  const texState = new StorageTexture(GPU_RES, GPU_RES);
++  // --- WebGPU Compute Path (128x128 zero-copy ping-pong StorageTexture @ 30 Hz, 2D [8,8,1] tiles) ---
++  const texA = new StorageTexture(GPU_RES, GPU_RES);
++  const texB = new StorageTexture(GPU_RES, GPU_RES);
+
+   const uShift = uniform(new Vector2(0, 0));
+   const uBoat = uniform(new Vector2(initX, initZ));
+@@ -103,85 +108,91 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
+   let originZ = Math.round(initZ / cellSize) * cellSize;
+   uOrigin.value.set(originX, originZ);
+
+-  const computeStep = Fn(() => {
+-    const gx = instanceIndex.mod(uint(GPU_RES));
+-    const gy = instanceIndex.div(uint(GPU_RES));
+-    const dstCoord = uvec2(gx, gy);
+-
+-    const sx = int(gx).add(int(uShift.x));
+-    const sy = int(gy).add(int(uShift.y));
+-
+-    const rVal = float(0).toVar();
+-    const gVal = float(0).toVar();
+-
+-    const inBounds = sx
+-      .greaterThanEqual(int(1))
+-      .and(sx.lessThan(int(GPU_RES - 1)))
+-      .and(sy.greaterThanEqual(int(1)))
+-      .and(sy.lessThan(int(GPU_RES - 1)));
+-
+-    If(inBounds, () => {
+-      const c = textureLoad(texState, ivec2(sx, sy));
+-      const cL = textureLoad(texState, ivec2(sx.sub(1), sy));
+-      const cR = textureLoad(texState, ivec2(sx.add(1), sy));
+-      const cD = textureLoad(texState, ivec2(sx, sy.sub(1)));
+-      const cU = textureLoad(texState, ivec2(sx, sy.add(1)));
+-      const lapR = cL.x.add(cR.x).add(cD.x).add(cU.x).mul(0.25);
+-
+-      const decayR = exp(uStepDt.mul(-1.45));
+-      const decayG = exp(uStepDt.mul(-4.2));
+-      rVal.assign(c.x.mul(0.65).add(lapR.mul(0.35)).mul(decayR));
+-      gVal.assign(c.y.mul(decayG));
+-    });
+-
+-    // World XZ position for this texel
+-    const uNorm = float(gx).add(0.5).div(float(GPU_RES)).sub(0.5);
+-    const vNorm = float(gy).add(0.5).div(float(GPU_RES)).sub(0.5);
+-    const wx = uOrigin.x.add(uNorm.mul(WAKE_WORLD_SIZE));
+-    const wz = uOrigin.y.add(vNorm.mul(WAKE_WORLD_SIZE));
+-    const wPos = vec2(wx, wz);
+-
+-    // Stamp stern prop wash + angled V-wake lobes
+-    const wakeAmp = clamp(uBoatSpeed.div(3.8), 0, 1);
+-    const stern = uBoat.sub(uBoatHeading.mul(0.65));
+-    const dStern = length(wPos.sub(stern));
+-    const sternPulse = smoothstep(float(0.88), float(0.05), dStern).mul(0.92).mul(wakeAmp);
+-
+-    const rel = wPos.sub(uBoat);
+-    const along = rel.x.mul(uBoatHeading.x).add(rel.y.mul(uBoatHeading.y));
+-    const side = abs(rel.x.mul(uBoatHeading.y.negate()).add(rel.y.mul(uBoatHeading.x)));
+-    const inWakeLen = smoothstep(float(0.22), float(-0.15), along).mul(
+-      smoothstep(float(-2.5), float(-0.3), along),
+-    );
+-    const vTarget = float(0.32).add(abs(along).mul(0.42));
+-    const vBand = smoothstep(float(0.38), float(0.02), abs(side.sub(vTarget)))
+-      .mul(inWakeLen)
+-      .mul(wakeAmp);
+-    rVal.assign(max(rVal, max(sternPulse, vBand.mul(0.85))));
+-
+-    // Stamp expanding bioluminescent sonar shockwave into channel G
+-    const dSonar = length(wPos.sub(uSonarOrigin));
+-    const sonarRing = smoothstep(float(0.95), float(0.05), abs(dSonar.sub(uSonarRadius))).mul(
+-      uSonarIntensity,
+-    );
+-    gVal.assign(max(gVal, sonarRing));
+-
+-    textureStore(texOut, dstCoord, vec4(clamp(rVal, 0, 1), clamp(gVal, 0, 1), float(0), float(1)));
+-  })().compute(GPU_RES * GPU_RES);
+-
+-  const computeCopy = Fn(() => {
+-    const gx = instanceIndex.mod(uint(GPU_RES));
+-    const gy = instanceIndex.div(uint(GPU_RES));
+-    const val = textureLoad(texOut, ivec2(int(gx), int(gy)));
+-    textureStore(texState, uvec2(gx, gy), val);
+-  })().compute(GPU_RES * GPU_RES);
+-
++  const makeStepKernel = (srcTex: StorageTexture, dstTex: StorageTexture) =>
++    Fn(() => {
++      const gx = globalId.x;
++      const gy = globalId.y;
++      const dstCoord = uvec2(gx, gy);
++
++      const sx = int(gx).add(int(uShift.x));
++      const sy = int(gy).add(int(uShift.y));
++
++      const rVal = float(0).toVar();
++      const gVal = float(0).toVar();
++
++      const inBounds = sx
++        .greaterThanEqual(int(1))
++        .and(sx.lessThan(int(GPU_RES - 1)))
++        .and(sy.greaterThanEqual(int(1)))
++        .and(sy.lessThan(int(GPU_RES - 1)));
++
++      If(inBounds, () => {
++        const c = textureLoad(srcTex, ivec2(sx, sy));
++        const cL = textureLoad(srcTex, ivec2(sx.sub(1), sy));
++        const cR = textureLoad(srcTex, ivec2(sx.add(1), sy));
++        const cD = textureLoad(srcTex, ivec2(sx, sy.sub(1)));
++        const cU = textureLoad(srcTex, ivec2(sx, sy.add(1)));
++        const lapR = cL.x.add(cR.x).add(cD.x).add(cU.x).mul(0.25);
++
++        const decayR = exp(uStepDt.mul(-1.45));
++        const decayG = exp(uStepDt.mul(-4.2));
++        rVal.assign(c.x.mul(0.65).add(lapR.mul(0.35)).mul(decayR));
++        gVal.assign(c.y.mul(decayG));
++      });
++
++      // World XZ position for this texel
++      const uNorm = float(gx).add(0.5).div(float(GPU_RES)).sub(0.5);
++      const vNorm = float(gy).add(0.5).div(float(GPU_RES)).sub(0.5);
++      const wx = uOrigin.x.add(uNorm.mul(WAKE_WORLD_SIZE));
++      const wz = uOrigin.y.add(vNorm.mul(WAKE_WORLD_SIZE));
++      const wPos = vec2(wx, wz);
++
++      // Stamp stern prop wash + angled V-wake lobes
++      const wakeAmp = clamp(uBoatSpeed.div(3.8), 0, 1);
++      const stern = uBoat.sub(uBoatHeading.mul(0.65));
++      const dStern = length(wPos.sub(stern));
++      const sternPulse = smoothstep(float(0.88), float(0.05), dStern).mul(0.92).mul(wakeAmp);
++
++      const rel = wPos.sub(uBoat);
++      const along = rel.x.mul(uBoatHeading.x).add(rel.y.mul(uBoatHeading.y));
++      const side = abs(rel.x.mul(uBoatHeading.y.negate()).add(rel.y.mul(uBoatHeading.x)));
++      const inWakeLen = smoothstep(float(0.22), float(-0.15), along).mul(
++        smoothstep(float(-2.5), float(-0.3), along),
++      );
++      const vTarget = float(0.32).add(abs(along).mul(0.42));
++      const vBand = smoothstep(float(0.38), float(0.02), abs(side.sub(vTarget)))
++        .mul(inWakeLen)
++        .mul(wakeAmp);
++      rVal.assign(max(rVal, max(sternPulse, vBand.mul(0.85))));
++
++      // Stamp expanding bioluminescent sonar shockwave into channel G
++      const dSonar = length(wPos.sub(uSonarOrigin));
++      const sonarRing = smoothstep(float(0.95), float(0.05), abs(dSonar.sub(uSonarRadius))).mul(
++        uSonarIntensity,
++      );
++      gVal.assign(max(gVal, sonarRing));
++
++      textureStore(dstTex, dstCoord, vec4(clamp(rVal, 0, 1), clamp(gVal, 0, 1), float(0), float(1)));
++    })().computeKernel([WORKGROUP_2D, WORKGROUP_2D, 1]);
++
++  const stepAtoB = makeStepKernel(texA, texB);
++  const stepBtoA = makeStepKernel(texB, texA);
++
++  let activeTex: StorageTexture = texA;
++  let readFromA = true;
++  const boundNodes = new Set<{ value: Texture }>();
+   let accum = 0;
+
+   return {
+-    texture: texOut,
++    get texture() {
++      return activeTex;
++    },
+     uOrigin,
+     uWorldSize,
++    bindTextureNode: (node) => {
++      boundNodes.add(node);
++      node.value = activeTex;
++    },
+     update: (renderer, boat, sonar, dt) => {
+       accum += dt;
+       if (accum < STEP_HZ) return;
+@@ -203,11 +214,23 @@ export function createWakeSonarSystem(backend: Backend, initX: number, initZ: nu
+       uSonarIntensity.value = sonar.active ? sonar.intensity : 0;
+       uStepDt.value = stepDt;
+
+-      renderer.compute([computeStep, computeCopy]);
++      // Single zero-copy ping-pong dispatch (2D 16x16 grid of 8x8 tiles)
++      if (readFromA) {
++        renderer.compute(stepAtoB, DISPATCH_2D);
++        activeTex = texB;
++      } else {
++        renderer.compute(stepBtoA, DISPATCH_2D);
++        activeTex = texA;
++      }
++      readFromA = !readFromA;
++      for (const n of boundNodes) {
++        n.value = activeTex;
++      }
+     },
+     dispose: () => {
+-      texOut.dispose();
+-      texState.dispose();
++      boundNodes.clear();
++      texA.dispose();
++      texB.dispose();
+     },
+   };
+ }

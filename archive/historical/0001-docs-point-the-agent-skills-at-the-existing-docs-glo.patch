@@ -1,0 +1,48 @@
+From d5b1bc24d1173a981869b4642c3d6be03af24482 Mon Sep 17 00:00:00 2001
+From: yaaf-some <180555943+yaaf-some@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 23:21:34 +0200
+Subject: [PATCH] docs: point the agent skills at the existing docs/glossary.md
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JTCLZ7ZiGrjX2bmEJgx3YW
+---
+ AGENTS.md             | 2 +-
+ docs/agents/domain.md | 6 ++----
+ 2 files changed, 3 insertions(+), 5 deletions(-)
+
+diff --git a/AGENTS.md b/AGENTS.md
+index dce9227..219816a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -40,5 +40,5 @@ GitHub Issues on this repo (public). External PRs are not a request surface. See
+ The five default labels, alongside `agent-brief` and `waterline`. See `docs/agents/triage-labels.md`.
+
+ ### Domain docs
+
+-Single-context: `GLOSSARY.md` (created when needed) and `docs/adr/`. See `docs/agents/domain.md`.
++Single-context: `docs/glossary.md` and `docs/adr/`. See `docs/agents/domain.md`.
+diff --git a/docs/agents/domain.md b/docs/agents/domain.md
+index 3b1c10d..1575d9a 100644
+--- a/docs/agents/domain.md
++++ b/docs/agents/domain.md
+@@ -3,18 +3,16 @@
+ How the engineering skills should consume this repo's domain documentation. Layout: single-context.
+
+ ## Before exploring, read these
+
+-- **`GLOSSARY.md`** at the repo root.
++- **`docs/glossary.md`**: this repo's glossary. Where a skill says `GLOSSARY.md`, use this file; do not create a second one at the root.
+ - **`docs/adr/`**: the ADRs that touch the area you are about to work in.
+
+-If a file does not exist, proceed silently. `/domain-modeling` creates `GLOSSARY.md` when terms are actually resolved.
+-
+ The `CONTEXT.md` files are not glossaries: they route work to the right docs (`AGENTS.md`, Context Routing).
+
+ ## Use the glossary's vocabulary
+
+-When your output names a domain concept (issue title, refactor proposal, hypothesis, test name), use the term as `GLOSSARY.md` defines it. If the concept is missing, either you are inventing language the project does not use, or there is a gap to note for `/domain-modeling`.
++When your output names a domain concept (issue title, refactor proposal, hypothesis, test name), use the term as the glossary defines it. If the concept is missing, either you are inventing language the project does not use, or there is a gap to note for `/domain-modeling`.
+
+ ## Flag ADR conflicts
+
+ If your output contradicts an existing ADR, say so instead of silently overriding it:

@@ -1,0 +1,1098 @@
+diff --git a/apps/web/src/__tests__/basalt.test.ts b/apps/web/src/__tests__/basalt.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..23e9e5bdb920151ab39d6382f70c41c7cb13dc6d
+--- /dev/null
++++ b/apps/web/src/__tests__/basalt.test.ts
+@@ -0,0 +1,42 @@
++import { expect, it } from 'vitest';
++import { COVE_WALL_RADIUS } from '../app/world/stage/engine/sdf';
++import { buildCoveCliffRingGeometry } from '../app/world/stage/shaders/archipelago';
++
++it('keeps the layered wall and hanging moss clear of the sailing area', () => {
++  const pines: [number, number, number, number][] = [];
++  const wall = buildCoveCliffRingGeometry(pines);
++  try {
++    const positions = wall.getAttribute('position');
++    const moss = wall.getAttribute('aMoss');
++    expect(moss.count).toBe(positions.count);
++    expect(positions.count / 3).toBeLessThanOrEqual(17000);
++    let nearest = Infinity;
++    let farthest = 0;
++    let mossyVertices = 0;
++    let west = 0;
++    let east = 0;
++    for (let i = 0; i < positions.count; i++) {
++      if (positions.getY(i) <= 0) continue;
++      const radius = Math.hypot(positions.getX(i), positions.getZ(i));
++      // Compare the exposed formations flanking the falls, excluding the
++      // receding cliff and the distant skyline behind them.
++      const bearing = positions.getX(i) / radius;
++      if (positions.getZ(i) < 0 && radius < COVE_WALL_RADIUS + 3) {
++        if (bearing > -0.38 && bearing < -0.18) west = Math.max(west, positions.getY(i));
++        if (bearing > 0.18 && bearing < 0.38) east = Math.max(east, positions.getY(i));
++      }
++      nearest = Math.min(nearest, radius);
++      farthest = Math.max(farthest, radius);
++      if (moss.getX(i) > 0.5) mossyVertices++;
++    }
++    expect(nearest).toBeGreaterThan(COVE_WALL_RADIUS);
++    expect(farthest).toBeGreaterThan(80);
++    expect(mossyVertices).toBeGreaterThan(0);
++    expect(east).toBeGreaterThan(0);
++    expect(west - east).toBeGreaterThan(5);
++    expect(pines.length).toBeGreaterThan(0);
++    expect(pines.length).toBeLessThanOrEqual(500);
++  } finally {
++    wall.dispose();
++  }
++});
+diff --git a/apps/web/src/__tests__/waterfront.test.ts b/apps/web/src/__tests__/waterfront.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..c62a2b4f2ab17f856573e7c4d1c97ffe0fd95047
+--- /dev/null
++++ b/apps/web/src/__tests__/waterfront.test.ts
+@@ -0,0 +1,46 @@
++import { expect, it } from 'vitest';
++import { buildCoveSdfLutData } from '../app/world/stage/shaders/oceanLuts';
++import { BEACON, buildWaterfront, buildWaterwheel, WHEEL } from '../app/world/stage/shaders/waterfront';
++
++it('batches each street separately from its two independent lighting circuits', () => {
++  for (const west of [true, false]) {
++    const street = buildWaterfront(west);
++    try {
++      for (const geometry of Object.values(street)) {
++        expect(geometry.groups).toHaveLength(0);
++        const position = geometry.getAttribute('position');
++        expect(position.count).toBeGreaterThan(0);
++        expect(geometry.getAttribute('aPaint').count).toBe(position.count);
++        expect(position.array.every(Number.isFinite)).toBe(true);
++      }
++      street.windows.computeBoundingBox();
++      const top = street.windows.boundingBox?.max.y ?? 0;
++      if (west) expect(top).toBeGreaterThan(BEACON[1]);
++      else expect(top).toBeLessThan(BEACON[1]);
++    } finally {
++      for (const geometry of Object.values(street)) geometry.dispose();
++    }
++  }
++});
++
++it('centres the wheel on its axle and lets its paddles reach the tide', () => {
++  const wheel = buildWaterwheel();
++  try {
++    wheel.computeBoundingBox();
++    const bounds = wheel.boundingBox;
++    if (!bounds) throw new Error('Missing wheel geometry');
++    expect(bounds.min.y + bounds.max.y).toBeCloseTo(0);
++    expect(WHEEL[1] + bounds.min.y).toBeLessThan(0);
++  } finally {
++    wheel.dispose();
++  }
++});
++
++it('bakes reproducible shallow rocks on both shelves without marking the abyss', () => {
++  const data = buildCoveSdfLutData(128);
++  const rocks = data.filter((_, i) => i % 4 === 2);
++  expect(buildCoveSdfLutData(128).every((v, i) => v === data[i])).toBe(true);
++  expect(rocks.some((v, i) => v > 0 && i % 128 < 64)).toBe(true);
++  expect(rocks.some((v, i) => v > 0 && i % 128 >= 64)).toBe(true);
++  expect(rocks.slice(128 * 64).every((v) => v === 0)).toBe(true);
++});
+diff --git a/apps/web/src/app/world/CONTEXT.md b/apps/web/src/app/world/CONTEXT.md
+index 939ff03f5989148b9d6904c53cd872df4a05df46..f09653412ee9b7df9203a86093a7c65e7029ea56 100644
+--- a/apps/web/src/app/world/CONTEXT.md
++++ b/apps/web/src/app/world/CONTEXT.md
+@@ -7,6 +7,10 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU`
+
+ ## Bay projection and sailing (#549, #558)
+
++The two towns use original geometry in `stage/shaders/waterfront.ts`. Each street batches painted surfaces separately from its two light circuits. Keep the beacon and beam on the same axis and the rotating wheel on its axle. Two chimneys and the falls share a camera-facing particle batch driven by scene time. The ocean distance texture stores shallow rock patterns in blue, leaving the collision and range channels untouched. Landing reflections are approximate and use the mirrored dock positions.
++
++The outer wall groups 240 sectors into 60 broad crowns. The high western overhang and lower eastern outcrops frame two falls. Faceted buttresses, hanging moss and a distant ridge share one opaque mesh. Keep the submerged strip and waterline at the collision radius. The rock material combines baked moss coverage, the brush texture, low mist and animated spray confined to the north channels. The prototype caps the wall at 17,000 triangles and 500 pines sharing the town tree draw. Each wind-shaped pine uses 42 triangles. Compare both backends at matching DPR before increasing either budget.
++
+ The HUD keeps Jobs and the chart directly available. Projected harbour lights and broken ripples mark tappable destinations and fishing spots. Pulse the bay to reveal both town names. Keyboard focus and touch also reveal names. With reduced motion the lights and water marks remain still.
+
+ Both berths look out across one 52-unit-radius bay. The collision field and visible cliff foot share the same boundary. The camera lifts near the perimeter and behind stacks. `bay.ts` defines dock approaches and screen projections. Keep live and fallback label separation in sync in `Stage.tsx`.
+diff --git a/apps/web/src/app/world/stage/boatScene.ts b/apps/web/src/app/world/stage/boatScene.ts
+index 324ebdec7e1ad9828ea632dd96ffe9d08860cf90..69728ebbb2b0adf331d2621ac949719b66ba4f33 100644
+--- a/apps/web/src/app/world/stage/boatScene.ts
++++ b/apps/web/src/app/world/stage/boatScene.ts
+@@ -769,6 +769,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
+     // Lighthouse sweep rotation & independent Two-Town building window glows (#450 W5, #537)
+     const lhPulse = harbourLitState.urgent ? 1.5 + 0.45 * Math.sin(s * 3.4) : 1.35;
+     arch.lighthouseBeamPivot.rotation.y = s * (harbourLitState.lighthouse ? 0.92 : 0.65);
++    arch.wheel.rotation.z = -s * 0.19;
+     arch.setBuildingGlow({
+       lighthouse: harbourLitState.lighthouse ? lhPulse : 0.65,
+       signal: harbourLitState.signal ? 1.35 : 0.55,
+@@ -858,6 +859,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
+     camera.fov = pose.fov;
+     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
+     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
++    arch.updatePlumes(s, swell, camera.quaternion);
+     camera.updateProjectionMatrix();
+     camera.updateMatrixWorld();
+
+diff --git a/apps/web/src/app/world/stage/shaders/archipelago.ts b/apps/web/src/app/world/stage/shaders/archipelago.ts
+index 6ef7b460c93b60f4ef9f1812f0e8a49fec007313..c0079c21e78658751959125f9490959d12e4e8a2 100644
+--- a/apps/web/src/app/world/stage/shaders/archipelago.ts
++++ b/apps/web/src/app/world/stage/shaders/archipelago.ts
+@@ -1,14 +1,20 @@
+ import {
+   abs,
++  attribute,
++  cameraPosition,
+   clamp,
+   float,
++  length,
+   mix,
+   mrt,
+   normalWorld,
+   positionWorld,
+   sin,
+   smoothstep,
++  texture,
+   uniform,
++  uv,
++  vec2,
+   vec3,
+ } from 'three/tsl';
+ import {
+@@ -19,7 +25,6 @@ import {
+   ExtrudeGeometry,
+   Group,
+   InstancedMesh,
+-  LatheGeometry,
+   Matrix4,
+   Mesh,
+   MeshBasicNodeMaterial,
+@@ -28,11 +33,11 @@ import {
+   Quaternion,
+   Shape,
+   type Texture,
+-  Vector2,
+   Vector3,
+ } from 'three/webgpu';
+ import { BAY_ISLANDS, CONTENT_TOWN, COVE_WALL_RADIUS, type IslandDisk, SETTINGS_TOWN } from '../engine/sdf';
+ import { createStylizedMaterial } from './stylizedMaterial';
++import { BEACON, buildWaterfront, buildWaterwheel, CHIMNEYS, WHEEL } from './waterfront';
+
+ /**
+  * Procedural Sculpted Terraced Cliff Cove, 3-Tier Pines & Two Towns (`ADR-049`, `ADR-050`, `#544`):
+@@ -85,11 +90,12 @@ function ridgedMultifractal2(x: number, z: number, octaves = 3): number {
+   return sum;
+ }
+
+-type TriVert = { x: number; y: number; z: number; ao: number };
++type TriVert = { x: number; y: number; z: number; ao: number; moss?: number };
+
+ function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, TriVert])[]): BufferGeometry {
+   const positions = new Float32Array(tris.length * 9);
+   const aos = new Float32Array(tris.length * 3);
++  const moss = new Float32Array(tris.length * 3);
+   for (let i = 0; i < tris.length; i++) {
+     const [a, b, c] = tris[i];
+     const po = i * 9;
+@@ -106,10 +112,14 @@ function createFacetedRockGeometry(tris: readonly (readonly [TriVert, TriVert, T
+     aos[ao] = a.ao;
+     aos[ao + 1] = b.ao;
+     aos[ao + 2] = c.ao;
++    moss[ao] = a.moss ?? 0;
++    moss[ao + 1] = b.moss ?? 0;
++    moss[ao + 2] = c.moss ?? 0;
+   }
+   const geo = new BufferGeometry();
+   geo.setAttribute('position', new BufferAttribute(positions, 3));
+   geo.setAttribute('aAo', new BufferAttribute(aos, 1));
++  geo.setAttribute('aMoss', new BufferAttribute(moss, 1));
+   geo.computeVertexNormals();
+   return geo;
+ }
+@@ -199,53 +209,139 @@ function buildSculptedIslandGeometry(isl: IslandDisk): BufferGeometry {
+   return createFacetedRockGeometry(tris);
+ }
+
+-/**
+- * Continuous subdivided encircling cliff amphitheater around `COVE_WALL_RADIUS = 52`,
+- * with ridged basalt buttresses, horizontal strata ledges, craggy skyline ridges, and baked `aAo`.
+- */
+ type PineSpot = [number, number, number, number];
+
++// Broken hexagonal prisms lean out of the continuous wall. Their narrow feet
++// disappear into the slope. Every tier stays on the land side of the wet ring.
++function addButtress(
++  tris: [TriVert, TriVert, TriVert][],
++  angle: number,
++  seed: number,
++  height: number,
++  width: number,
++  pines?: PineSpot[],
++  overhang = 0,
++) {
++  const ca = Math.cos(angle);
++  const sa = Math.sin(angle);
++  const lean = hash2(seed, 72) * 3.2 - 1.6 + overhang;
++  const toe = COVE_WALL_RADIUS + 0.3 + width + hash2(seed, 53) * 1.6;
++  const joint = overhang > 0 ? 0.6 + hash2(seed, 55) * 0.2 : 0.28 + hash2(seed, 55) * 0.47;
++  const turf = Math.max(hash2(seed, 22), overhang * 0.24);
++  const cap = { x: ca * toe - sa * lean, z: sa * toe + ca * lean, y: height, ao: 1, moss: turf };
++  const rings = [
++    { h: 0.001, depth: 0, scale: 1.08, light: 0.28 },
++    { h: joint, depth: 0.6 + overhang, scale: 0.84, light: 0.34 },
++    { h: joint + 0.07, depth: 0.12, scale: 0.96, light: 0.65 },
++    { h: 1, depth: 0, scale: 1, light: 0.88 },
++  ].map(({ h, depth, scale, light }) =>
++    Array.from({ length: 6 }, (_, i) => {
++      const a = (i * Math.PI) / 3 + hash2(seed, 88) * 0.7;
++      const r = toe + depth + Math.cos(a) * width * scale;
++      const lip = h > joint ? overhang * 0.36 : 0;
++      const side = Math.sin(a) * (width + lip) * scale + lean * h;
++      const grain = hash2(seed, i);
++      return {
++        x: ca * r - sa * side,
++        z: sa * r + ca * side,
++        y: h * (height - grain * (0.85 + overhang * 0.44)),
++        ao: light * (0.55 + grain * 0.45),
++        moss: h === 1 ? turf * (0.7 + grain) : 0,
++      };
++    }),
++  );
++  for (let i = 0; i < 6; i++) {
++    const j = (i + 1) % 6;
++    for (let row = 1; row < rings.length; row++) {
++      const lo = rings[row - 1];
++      const hi = rings[row];
++      pushRockQuad(tris, lo[j], lo[i], hi[i], hi[j]);
++    }
++    tris.push([rings[3][j], rings[3][i], cap]);
++    // The toe is buried inside the continuous bank. Hang split mats of moss
++    // from the sea-facing cap edges, in the same opaque mesh as the stone.
++    if (turf > 0.48 && Math.cos((i * Math.PI) / 3 + 0.8) < 0) {
++      const a = rings[3][i];
++      const b = rings[3][j];
++      const drop = Math.min(height * 0.33, 0.4 + hash2(seed, i + 10) * 2.1);
++      const tip = {
++        x: (a.x + b.x) / 2 - ca * 0.16,
++        z: (a.z + b.z) / 2 - sa * 0.16,
++        y: Math.max(0.2, Math.min(a.y, b.y) - drop),
++        ao: 0.7,
++        moss: 0.85,
++      };
++      tris.push([tip, { ...a, moss: 1 }, { ...b, moss: 1 }]);
++    }
++  }
++  if (turf > 0.46 || (sa < 0 && height > 14)) {
++    pines?.push([cap.x, cap.y - 0.2, cap.z, 0.6 + hash2(seed, 9) * 1.85]);
++    if (turf > 0.68 && width > 1) {
++      for (const i of [1, 4]) {
++        const edge = rings[3][i];
++        pines?.push([edge.x, edge.y - 0.16, edge.z, 0.48 + hash2(seed, i)]);
++      }
++    }
++  }
++}
++
++/** Continuous basalt wall. Only the submerged strip and the shore share a fixed radius. */
+ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometry {
+   const radialSegs = 240;
+-  const grid: TriVert[][] = [];
+-  // Low-angle ledges between steep faces create a terraced profile above the SDF shore.
+-  const profile = [
+-    { height: 0, run: 0 },
+-    { height: 0.24, run: 0.15 },
+-    { height: 0.27, run: 0.32 },
+-    { height: 0.55, run: 0.42 },
+-    { height: 0.59, run: 0.64 },
+-    { height: 0.79, run: 0.72 },
+-    { height: 0.82, run: 0.85 },
+-    { height: 1, run: 1 },
+-  ];
+-
+-  for (const { height, run } of profile) {
+-    const ring: TriVert[] = [];
+-    for (let u = 0; u < radialSegs; u++) {
+-      const theta = (u / radialSegs) * Math.PI * 2;
+-      const ca = Math.cos(theta);
+-      const sa = Math.sin(theta);
++  const grid = Array.from({ length: 8 }, (): TriVert[] => []);
++  const ridges = Array.from({ length: radialSegs / 4 }, (_, column) => {
++    const axis = ((column * 4 + 1) / radialSegs) * Math.PI * 2;
++    return ridgedMultifractal2(Math.cos(axis) * 3.2 + 4.1, Math.sin(axis) * 3.2 - 2.3, 3);
++  });
+
+-      const macroRidge = ridgedMultifractal2(ca * 3.2 + 4.1, sa * 3.2 - 2.3, 3);
+-      const detailRidge = ridgedMultifractal2(ca * 8.4 - 1.7, sa * 8.4 + 5.9, 2);
+-
+-      const skyline = 0.5 + 0.5 * Math.cos(theta * 3 + 0.8);
+-      const flute = Math.sin(theta * 67 + 2 * Math.sin(theta * 13));
+-      const rOut =
+-        COVE_WALL_RADIUS +
+-        run * (4.5 + macroRidge * 6 + detailRidge * 2.8) +
+-        Math.min(1, height * 5) * (1 + flute) * (1.15 + 0.6 * Math.sin(height * 8 + theta * 19));
+-      const peakHeight = 10 + skyline * 8 + macroRidge * 9 + detailRidge * 4 + flute * 0.85;
+-      const worldY = height * peakHeight;
+-      if (height === 1 && (u * 17) % 11 < 6) {
+-        rimPines?.push([ca * rOut, worldY - 0.32, sa * rOut, 0.75 + detailRidge * 1.45]);
++  for (let u = 0; u < radialSegs; u++) {
++    const theta = (u / radialSegs) * Math.PI * 2;
++    const ca = Math.cos(theta);
++    const sa = Math.sin(theta);
++    // Broad crowns share a height sample. The fourth vertex cuts a recessed cleft.
++    const column = Math.floor(u / 4);
++    const seam = u % 4 === 3;
++    const ridge = ridges[column];
++    const fracture = hash2(column, 23);
++    const recess = seam ? 1 + 4 * fracture : 0;
++    const shoulder = valueNoise2(ca * 5, sa * 5);
++    const valley = Math.max(0, -sa) ** 24;
++    // Cut notches along the two north-wall cascades. The crest sits about
++    // ten units behind the wet foot, where the shader projects the streams.
++    const crestX = ca * (COVE_WALL_RADIUS + 10);
++    const streamDistance = Math.min(Math.abs(crestX + 6.7), Math.abs(crestX - 10.8));
++    const channel = sa < 0 ? Math.max(0, 1 - streamDistance / 4) : 0;
++    const peak = Math.max(
++      5,
++      13 + ridge * 8 + shoulder * 10 + fracture * 3 - recess * 0.24 - valley * 10 - channel * 4,
++    );
++    const face = 2 + ridge * 5 + 2 * fracture + recess + channel * 2 + valley ** 4 * 8;
++    const shade = seam ? 0.34 : 0.59 + hash2(u, 6) * 0.29;
++    const add = (row: number, height: number, setback: number, ao: number) => {
++      const r = COVE_WALL_RADIUS + setback;
++      grid[row].push({ x: ca * r, y: height * peak, z: sa * r, ao });
++    };
++    add(0, 0, 0, 0.7);
++    // Stagger ledges and let some disappear into vertical faces. Projecting lips
++    // stay landward of the collision boundary, even at the shallowest recess.
++    for (let tier = 0; tier < 3; tier++) {
++      const shelf = valueNoise2(ca * 9 + tier * 17, sa * 9);
++      const h = 0.12 + tier * 0.27 + shelf * 0.17;
++      const width = Math.max(0, shelf - 0.46) * 7 * hash2(column, tier);
++      const lip = face + tier * 1.55 - width * 0.45;
++      add(1 + tier * 2, h, lip, shade);
++      add(2 + tier * 2, h + 0.024, lip + width, shade + 0.08);
++      if (width > 0.65 && !seam && channel === 0) {
++        const ledge = grid[1 + tier * 2][u];
++        rimPines?.push([ledge.x, ledge.y - 0.16, ledge.z, 0.55 + hash2(u, tier) * 0.65]);
+       }
+-      const ao = height === 0 ? 0.7 : 0.64 - flute * 0.25 + detailRidge * 0.16;
+-
+-      ring.push({ x: ca * rOut, y: worldY, z: sa * rOut, ao });
+     }
+-    grid.push(ring);
++    add(7, 1, face + 5.2, shade);
++    // Seed 3 frames the north valley with groves on both shoulders.
++    if (!seam && channel < 0.35 && (valley > 0.6 || hash2(column, 3) < 0.51)) {
++      const crown = grid[7][u];
++      rimPines?.push([crown.x, crown.y - 0.32, crown.z, 0.65 + hash2(u, 4) * 1.4]);
++    }
+   }
+   // Extend the same shoreline vertically under the waves.
+   grid.unshift(grid[0].map((v) => ({ ...v, y: -2.6, ao: 0.48 })));
+@@ -278,6 +374,38 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
+     pushRockQuad(tris, grid[heightSegs][u], grid[heightSegs][uNext], backRing[uNext], backRing[u]);
+   }
+
++  // The saddle beyond the falls is visible between the nearer promontories.
++  const divide = backRing.map((_, u) => {
++    const theta = (u / radialSegs) * Math.PI * 2;
++    const x = Math.cos(theta);
++    const z = Math.sin(theta);
++    const r = 86 + valueNoise2(x * 7, z * 7) * 9;
++    const y = 10 + valueNoise2(x * 12, z * 12) * 10 + hash2(u, 63) * 2;
++    return { x: x * r, z: z * r, y, ao: 0.82 };
++  });
++  for (let u = 0; u < radialSegs; u++) {
++    const next = (u + 1) % radialSegs;
++    pushRockQuad(tris, backRing[u], backRing[next], divide[next], divide[u]);
++    const theta = ((u + hash2(u, 71) * 0.6) / radialSegs) * Math.PI * 2;
++    const x = Math.cos(theta);
++    const z = Math.sin(theta);
++    const mass = valueNoise2(x * 8, z * 8);
++    // Short, wider outcrops carry groves down to the spray line. Leave
++    // the two north channels clear so the falling water meets the shore.
++    const stream = z < 0 && (Math.abs(x * 54 + 6.7) < 4.2 || Math.abs(x * 54 - 10.8) < 2.6);
++    if (!stream && (u % 3 === 0 || (z < 0 && x > 0 && x < 0.32))) {
++      const height = 1.25 + valueNoise2(x * 16, z * 16) * 1.8 + hash2(u, 68) ** 2 * 4;
++      addButtress(tris, theta, u + radialSegs, height, 1.3 + hash2(u, 7), rimPines);
++    }
++    if (mass < 0.22 || (z < 0 && x > -0.18 && x < 0.25)) continue;
++    // West of the broad fall, undercut a high shelf. Across the channel
++    // the east shore steps down into a fan of much shorter broken teeth.
++    const spur = z < 0 ? Math.max(0, 1 - Math.abs(x + 0.26) * 6) : 0;
++    const east = z < 0 ? Math.max(0, 1 - Math.abs(x - 0.29) * 5) : 0;
++    const height = Math.max(2, 2 + mass * 10 + hash2(u, 44) * 7 + spur * 15 - east * 4);
++    addButtress(tris, theta, u, height, 0.65 + hash2(u, 5) * 1.12, rimPines, spur * 3.7);
++  }
++
+   return createFacetedRockGeometry(tris);
+ }
+
+@@ -293,20 +421,30 @@ function buildPineGeometry(): BufferGeometry {
+     twist: number,
+     aoBase: number,
+   ) => {
+-    const apex: TriVert = { x: 0, y: yTop, z: 0, ao: Math.min(1, aoBase + 0.25) };
++    const apex: TriVert = { x: 0.15 * yTop ** 2, y: yTop, z: 0, ao: Math.min(1, aoBase + 0.25) };
+     const centerBot: TriVert = { x: 0, y: yBot, z: 0, ao: aoBase * 0.75 };
++    // A ragged skirt and a bent leader give the same instanced tree different
++    // silhouettes as it rotates. Share the corners with the underside.
++    const skirt = Array.from({ length: segs }, (_, i) => {
++      const a = twist + (i / segs) * Math.PI * 2;
++      const reach = rad * (0.72 + hash2(i, segs) * 0.52);
++      return {
++        x: Math.cos(a) * reach + 0.1 * yBot ** 2,
++        y: yBot - hash2(i, twist) * rad * 0.4,
++        z: Math.sin(a) * reach,
++        ao: aoBase * (0.54 + hash2(i, 57) * 0.46),
++      };
++    });
+     for (let i = 0; i < segs; i++) {
+-      const a0 = twist + (i / segs) * Math.PI * 2;
+-      const a1 = twist + ((i + 1) / segs) * Math.PI * 2;
+-      const v0: TriVert = { x: Math.cos(a0) * rad, y: yBot, z: Math.sin(a0) * rad, ao: aoBase };
+-      const v1: TriVert = { x: Math.cos(a1) * rad, y: yBot, z: Math.sin(a1) * rad, ao: aoBase };
++      const v0 = skirt[i];
++      const v1 = skirt[(i + 1) % segs];
+       tris.push([v1, v0, apex]);
+       tris.push([v0, v1, centerBot]);
+     }
+   };
+
+   // Tapered trunk base
+-  const trunkSegs = 5;
++  const trunkSegs = 4;
+   for (let i = 0; i < trunkSegs; i++) {
+     const a0 = (i / trunkSegs) * Math.PI * 2;
+     const a1 = ((i + 1) / trunkSegs) * Math.PI * 2;
+@@ -321,25 +459,13 @@ function buildPineGeometry(): BufferGeometry {
+     );
+   }
+
+-  addConeTier(0.22, 0.64, 0.34, 7, 0.0, 0.68);
+-  addConeTier(0.48, 0.9, 0.27, 7, 0.35, 0.82);
+-  addConeTier(0.74, 1.18, 0.19, 6, 0.7, 0.96);
++  addConeTier(0.24, 0.66, 0.36, 6, 0.0, 0.68);
++  addConeTier(0.51, 0.94, 0.29, 6, 0.58, 0.82);
++  addConeTier(0.78, 1.22, 0.2, 5, 0.86, 0.96);
+
+   return createFacetedRockGeometry(tris);
+ }
+
+-function buildLighthouseGeometry(): BufferGeometry {
+-  const pts = [
+-    new Vector2(0.46, 0),
+-    new Vector2(0.39, 0.45),
+-    new Vector2(0.3, 1.55),
+-    new Vector2(0.24, 2.2),
+-    new Vector2(0.33, 2.28),
+-    new Vector2(0.26, 2.38),
+-  ];
+-  return new LatheGeometry(pts, 12);
+-}
+-
+ function buildDockGeometry(): BufferGeometry {
+   const shape = new Shape();
+   shape.moveTo(-0.42, -1.15);
+@@ -359,6 +485,8 @@ function buildDockGeometry(): BufferGeometry {
+ }
+
+ export type ArchipelagoRig = {
++  wheel: Mesh;
++  updatePlumes: (seconds: number, wind: number, facing: Quaternion) => void;
+   settingsGroup: Group;
+   contentGroup: Group;
+   dockMilestone: Group;
+@@ -407,37 +535,52 @@ export function createArchipelago(
+     .add(sin(positionWorld.x.mul(0.45).add(positionWorld.z.mul(0.38)).add(uTime.mul(1.35))).mul(0.08))
+     .add(uSwell.mul(0.22));
+   const wetBand = smoothstep(wetLine, wetLine.sub(0.5), wy);
+-  const strataOsc = sin(wy.mul(4.4).add(positionWorld.x.mul(0.14)).add(positionWorld.z.mul(0.11)))
+-    .mul(0.5)
+-    .add(0.5);
+-  const strataElev = smoothstep(float(1.2), float(6.2), wy);
+-  const mossPatch = sin(positionWorld.x.mul(0.63).add(positionWorld.z.mul(0.39)).add(wy.mul(0.7)));
+-  const mossMask = smoothstep(float(0.54), float(0.84), slopeUp)
+-    .mul(smoothstep(float(0.85), float(1.75), wy))
+-    .mul(smoothstep(float(-0.45), float(0.85), mossPatch));
+-  const cliffBase = mix(vec3(0.06, 0.09, 0.15), vec3(0.14, 0.12, 0.21), strataElev);
+-  const cliffStrata = mix(cliffBase, vec3(0.25, 0.2, 0.24), strataOsc.mul(0.14));
+-  const rockWet = mix(cliffStrata, vec3(0.035, 0.068, 0.09), wetBand);
+-  const rockMoss = mix(rockWet, vec3(0.13, 0.24, 0.16), mossMask);
+-  const submerged = smoothstep(float(-0.05), float(-0.85), wy);
+-  // Two narrow cascades follow the north wall's actual facets. Break the
+-  // ribbons into strands, fading to spray above the waterline.
+-  const wallX = positionWorld.x.add(sin(wy.mul(0.36)).mul(0.18));
+-  const spray = smoothstep(float(0.2), float(3), wy);
+-  const cascade = smoothstep(float(0.98), float(0.15), abs(wallX.add(6.7)))
+-    .add(smoothstep(float(0.48), float(0.05), abs(wallX.sub(10.8))))
+-    .mul(smoothstep(float(-47), float(-51), positionWorld.z))
+-    .mul(spray)
+-    .mul(
+-      sin(wallX.mul(17).add(wy.mul(0.85)).add(uTime.mul(3)))
+-        .mul(0.16)
+-        .add(0.52),
+-    );
+-  const cliffColorNode = mix(
+-    mix(rockMoss, vec3(0.014, 0.046, 0.068), submerged),
+-    vec3(0.6, 0.72, 0.84),
+-    cascade,
++  // Mineral streaks follow the vertical fractures. Interpolate the baked turf
++  // coverage down individual faces so moss hangs over the lip in broken tufts.
++  const x = positionWorld.x;
++  const z = positionWorld.z;
++  const radius = length(positionWorld.xz);
++  const rockUv = positionWorld.xz.mul(0.126).add(vec2(wy.mul(0.013), wy.mul(-0.026)));
++  const grain = texture(brushTex, rockUv).x.sub(0.5);
++  const stone = attribute('aAo', 'float').mul(0.86).add(grain.mul(1.4));
++  const basalt = mix(vec3(0.014, 0.024, 0.044), vec3(0.19, 0.22, 0.25), smoothstep(0.2, 0.88, stone));
++  const turf = attribute('aMoss', 'float').add(slopeUp.mul(0.65)).add(grain.mul(2.5));
++  const moss = smoothstep(0.43, 0.74, turf).mul(smoothstep(0.7, 1.8, wy));
++  const lichen = mix(vec3(0.09, 0.17, 0.035), vec3(0.29, 0.36, 0.09), slopeUp.add(grain));
++  const rock = mix(mix(basalt, lichen, moss), vec3(0.016, 0.043, 0.065), wetBand);
++
++  // Wind carries fine spray east. Both plumes and their broken ribbons live
++  // in the opaque rock pass, bounded to the near side of the north ridge.
++  const north = smoothstep(-47, -51, z)
++    .mul(smoothstep(76, 66, radius))
++    .mul(smoothstep(16, 12, wy));
++  const drift = sin(uTime.mul(0.74).add(wy.mul(1.3))).mul(0.16);
++  const wallX = x.add(sin(wy.mul(0.36)).mul(0.18)).add(grain.mul(0.9));
++  const fan = smoothstep(4.5, 0.2, wy);
++  const width = fan.mul(0.85).add(1.45);
++  const streams = smoothstep(width, 0.08, abs(wallX.add(6.7))).add(
++    smoothstep(width.mul(0.48), 0.04, abs(wallX.sub(10.8))),
+   );
++  const streak = sin(wallX.mul(17).add(wy.mul(0.85)).add(uTime.mul(3)));
++  const flow = streams.mul(streak.mul(0.22).add(0.75)).mul(smoothstep(0, 1.1, wy));
++  const sprayX = x.sub(fan.mul(0.55)).add(drift);
++  const billows = grain.mul(3).add(drift).add(0.72);
++  const spray = smoothstep(4.6, 0, abs(sprayX.add(6.7)))
++    .add(smoothstep(2.7, 0, abs(sprayX.sub(10.8))))
++    .mul(fan)
++    .mul(billows);
++  const cascade = clamp(flow.add(spray), 0, 1).mul(north);
++  const falls = mix(rock, vec3(0.72, 0.84, 0.92), cascade);
++
++  // Paint low banks of spray on opaque rock, avoiding transparent fog planes.
++  const range = length(cameraPosition.sub(positionWorld));
++  const bank = wy.sub(sin(x.mul(0.34).add(z.mul(0.28))).mul(1.3));
++  const veil = smoothstep(6.5, 0.4, bank)
++    .mul(0.56)
++    .add(smoothstep(2.1, 0, abs(bank.sub(6.5))).mul(0.19))
++    .add(smoothstep(58, 88, radius).mul(0.73));
++  const mist = clamp(veil.mul(smoothstep(4, 36, range)), 0, 0.9);
++  const cliffColorNode = mix(falls, uSkyHor.rgb.mul(vec3(0.64, 0.77, 0.93)), mist);
+   const cliffRoughnessNode = mix(float(0.88), float(0.2), wetBand);
+
+   const cliffMat = trackMat(
+@@ -508,7 +651,8 @@ export function createArchipelago(
+   pineSpots.forEach(([px, py, pz, s], i) => {
+     pos.set(px, py, pz);
+     quat.setFromAxisAngle(yAxis, i * 0.7);
+-    scl.set(s, s, s);
++    const spread = 0.6 + 0.52 * hash2(i, 8);
++    scl.set(s * spread, s * (0.9 + hash2(i, 33) * 0.45), s * spread);
+     mat4.compose(pos, quat, scl);
+     pineInstances.setMatrixAt(i, mat4);
+   });
+@@ -527,15 +671,13 @@ export function createArchipelago(
+     rimStrength: 0.22,
+   };
+   const dockMat = trackMat(createStylizedMaterial({ baseColor: 0x5c4734, roughness: 0.88, ...stylizedOpts }));
+-  const woodHouseMat = trackMat(
+-    createStylizedMaterial({ baseColor: 0x415561, roughness: 0.85, ...stylizedOpts }),
+-  );
+-  const officeWallMat = trackMat(
+-    createStylizedMaterial({ baseColor: 0x53666d, roughness: 0.82, ...stylizedOpts }),
+-  );
+-  const roofMat = trackMat(createStylizedMaterial({ baseColor: 0x24343e, roughness: 0.88, ...stylizedOpts }));
+-  const towerMat = trackMat(
+-    createStylizedMaterial({ baseColor: 0xd1c7b2, roughness: 0.82, ...stylizedOpts }),
++  const waterfrontMat = trackMat(
++    createStylizedMaterial({
++      ...stylizedOpts,
++      baseColor: attribute('aPaint', 'vec3'),
++      brushStrength: 0.56,
++      roughness: 0.78,
++    }),
+   );
+
+   const uLighthouseLit = uniform(0.7);
+@@ -595,62 +737,27 @@ export function createArchipelago(
+   sPosts.castShadow = true;
+   settingsGroup.add(sPosts);
+
+-  const lhShaft = new Mesh(trackGeo(buildLighthouseGeometry()), towerMat);
+-  lhShaft.position.set(-0.5, 1.35, -0.5);
+-  lhShaft.castShadow = true;
+-  lhShaft.receiveShadow = true;
+-  settingsGroup.add(lhShaft);
+-
+-  const lhSlit = new Mesh(trackGeo(new PlaneGeometry(0.14, 0.26)), winMat);
+-  lhSlit.position.set(-0.2, 2.6, -0.2);
+-  lhSlit.rotation.y = 0.78;
+-  settingsGroup.add(lhSlit);
+-
+-  const lhLantern = new Mesh(trackGeo(new CylinderGeometry(0.25, 0.25, 0.32, 10)), winMat);
+-  lhLantern.position.set(-0.5, 3.88, -0.5);
+-  settingsGroup.add(lhLantern);
+-
+-  const lhCap = new Mesh(trackGeo(new ConeGeometry(0.32, 0.28, 10)), roofMat);
+-  lhCap.position.set(-0.5, 4.18, -0.5);
+-  lhCap.castShadow = true;
+-  settingsGroup.add(lhCap);
+-
++  function addStreet(
++    group: Group,
++    west: boolean,
++    windows: MeshBasicNodeMaterial,
++    landing: MeshBasicNodeMaterial,
++  ) {
++    const street = buildWaterfront(west);
++    const buildings = new Mesh(trackGeo(street.buildings), waterfrontMat);
++    buildings.castShadow = true;
++    buildings.receiveShadow = true;
++    group.add(
++      buildings,
++      new Mesh(trackGeo(street.windows), windows),
++      new Mesh(trackGeo(street.landing), landing),
++    );
++  }
++  addStreet(settingsGroup, true, winMat, sigWinMat);
+   const lighthouseBeamPivot = new Group();
+-  lighthouseBeamPivot.position.set(-0.5, 3.88, -0.5);
++  lighthouseBeamPivot.position.set(...BEACON);
+   settingsGroup.add(lighthouseBeamPivot);
+
+-  // Signal shed (app preferences: lamp colour & solar light)
+-  const signalShed = new Mesh(trackGeo(new CylinderGeometry(0.46, 0.5, 0.54, 4)), woodHouseMat);
+-  signalShed.rotation.y = Math.PI / 4 + 0.32;
+-  signalShed.position.set(2.45, 0.46, 2.05);
+-  signalShed.castShadow = true;
+-  signalShed.receiveShadow = true;
+-  settingsGroup.add(signalShed);
+-
+-  const signalRoof = new Mesh(trackGeo(new ConeGeometry(0.55, 0.35, 4)), roofMat);
+-  signalRoof.rotation.y = Math.PI / 4 + 0.32;
+-  signalRoof.position.set(2.45, 0.9, 2.05);
+-  signalRoof.castShadow = true;
+-  settingsGroup.add(signalRoof);
+-
+-  const signalWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), sigWinMat);
+-  signalWin.position.set(2.74, 0.5, 2.32);
+-  signalWin.rotation.y = 0.72;
+-  settingsGroup.add(signalWin);
+-
+-  const signalLamp = new Mesh(trackGeo(new OctahedronGeometry(0.1, 0)), sigWinMat);
+-  signalLamp.position.set(2.45, 1.16, 2.05);
+-  settingsGroup.add(signalLamp);
+-
+-  // Raise the beacon above the trees and keep its light and sweep on the same axis.
+-  for (const part of [lhShaft, lhSlit, lhLantern, lhCap, lighthouseBeamPivot]) {
+-    part.position.y += 0.86;
+-  }
+-  for (const part of [signalShed, signalRoof, signalWin, signalLamp]) {
+-    part.position.x += 0.25;
+-    part.position.z += 0.24;
+-  }
+-
+   // --- Town 2: Content Town (East Cove: Boathouse + Harbour Office + Timber Dock + Milestones) ---
+   const contentGroup = new Group();
+   contentGroup.position.set(CONTENT_TOWN.x, 0, CONTENT_TOWN.z);
+@@ -681,61 +788,48 @@ export function createArchipelago(
+   cPosts.castShadow = true;
+   contentGroup.add(cPosts);
+
+-  const boathouse = new Mesh(trackGeo(new CylinderGeometry(0.52, 0.56, 0.6, 4)), woodHouseMat);
+-  boathouse.rotation.y = Math.PI / 4 - 0.35;
+-  boathouse.position.set(-1.5, 0.62, 1.2);
+-  boathouse.castShadow = true;
+-  boathouse.receiveShadow = true;
+-  contentGroup.add(boathouse);
+-
+-  const bhRoof = new Mesh(trackGeo(new ConeGeometry(0.62, 0.4, 4)), roofMat);
+-  bhRoof.rotation.y = Math.PI / 4 - 0.35;
+-  bhRoof.position.set(-1.5, 1.12, 1.2);
+-  bhRoof.castShadow = true;
+-  contentGroup.add(bhRoof);
+-
+-  const bhWin = new Mesh(trackGeo(new PlaneGeometry(0.25, 0.18)), bhWinMat);
+-  bhWin.position.set(-1.82, 0.66, 1.48);
+-  bhWin.rotation.y = -0.72;
+-  contentGroup.add(bhWin);
+-
+-  const officeBase = new Mesh(trackGeo(new CylinderGeometry(0.58, 0.62, 0.4, 4)), dockMat);
+-  officeBase.rotation.y = Math.PI / 4 - 0.52;
+-  officeBase.position.set(-2.35, 0.12, 2.35);
+-  officeBase.receiveShadow = true;
+-  contentGroup.add(officeBase);
+-
+-  const officeBody = new Mesh(trackGeo(new CylinderGeometry(0.46, 0.5, 0.52, 4)), officeWallMat);
+-  officeBody.rotation.y = Math.PI / 4 - 0.52;
+-  officeBody.position.set(-2.35, 0.56, 2.35);
+-  officeBody.castShadow = true;
+-  officeBody.receiveShadow = true;
+-  contentGroup.add(officeBody);
+-
+-  const officeRoof = new Mesh(trackGeo(new ConeGeometry(0.54, 0.36, 4)), roofMat);
+-  officeRoof.rotation.y = Math.PI / 4 - 0.52;
+-  officeRoof.position.set(-2.35, 1.0, 2.35);
+-  officeRoof.castShadow = true;
+-  contentGroup.add(officeRoof);
+-
+-  const officeWin = new Mesh(trackGeo(new PlaneGeometry(0.24, 0.17)), offWinMat);
+-  officeWin.position.set(-2.62, 0.6, 2.6);
+-  officeWin.rotation.y = -0.78;
+-  contentGroup.add(officeWin);
+-
+-  const officeLantern = new Mesh(trackGeo(new OctahedronGeometry(0.09, 0)), offWinMat);
+-  officeLantern.position.set(-2.74, 0.7, 2.2);
+-  contentGroup.add(officeLantern);
+-
+-  // The low eastern terrace carries the boathouse above the tide line.
+-  for (const part of [boathouse, bhRoof, bhWin]) {
+-    part.position.y += 0.86;
+-    part.position.x += 0.7;
+-    part.scale.x *= 1.45;
+-    part.scale.z *= 1.45;
+-  }
+-  bhWin.position.x -= 0.16;
+-  bhWin.position.z += 0.14;
++  addStreet(contentGroup, false, bhWinMat, offWinMat);
++  const wheel = new Mesh(trackGeo(buildWaterwheel()), waterfrontMat);
++  wheel.position.set(...WHEEL);
++  contentGroup.add(wheel);
++
++  // Two hearths and two impact plumes share a single transparent draw.
++  // Absolute scene time keeps still mode and look-dev captures deterministic.
++  const sources = [
++    [SETTINGS_TOWN.x + CHIMNEYS[0][0], CHIMNEYS[0][1], SETTINGS_TOWN.z + CHIMNEYS[0][2]],
++    [CONTENT_TOWN.x + CHIMNEYS[1][0], CHIMNEYS[1][1], CONTENT_TOWN.z + CHIMNEYS[1][2]],
++    [-6.7, 0.16, -51],
++    [10.8, 0.16, -50],
++  ] as const;
++  const puffMat = trackMat(new MeshBasicNodeMaterial({ transparent: true, depthWrite: false }));
++  const softEdge = smoothstep(0.49, 0.04, length(uv().sub(0.5)));
++  puffMat.opacityNode = softEdge.mul(softEdge).mul(0.28);
++  puffMat.colorNode = mix(uSkyHor.rgb, vec3(0.72, 0.8, 0.82), uDay.mul(0.45).add(0.25));
++  const count = 10;
++  const puffs = new InstancedMesh(trackGeo(new PlaneGeometry(1, 1)), puffMat, count * sources.length);
++  puffs.frustumCulled = false;
++  mats.push(puffs);
++  scene.add(puffs);
++  const updatePlumes = (seconds: number, wind: number, facing: Quaternion) => {
++    for (let i = 0; i < sources.length; i++) {
++      const [x, y, z] = sources[i];
++      const spray = i >= 2;
++      for (let j = 0; j < count; j++) {
++        const age = (seconds * (spray ? 0.56 : 0.24) + j / count + i * 0.37) % 1;
++        const sway = Math.sin(j * 17 + seconds * 0.8);
++        const size = Math.sin(age * Math.PI) * (spray ? 2.8 : 0.48 + age * 1.55);
++        const drift = age * (0.65 + wind * 1.9);
++        pos.set(
++          x + drift + sway * (spray ? 1.2 : age * 0.27),
++          y + (spray ? Math.sin(age * Math.PI) * (1 + sway * 0.6) : age * 2.9),
++          z + age * (spray ? 1.25 : 0.4),
++        );
++        scl.set(size * (spray ? 1.4 : 1), size, 1);
++        puffs.setMatrixAt(i * count + j, mat4.compose(pos, facing, scl));
++      }
++    }
++    puffs.instanceMatrix.needsUpdate = true;
++  };
+   // Cozy dock crate milestone group (unlocked purely when sentCount >= 1)
+   const dockMilestone = new Group();
+   dockMilestone.position.set(cDockOffX + 0.1, 0.3, cDockOffZ + 0.1);
+@@ -763,6 +857,8 @@ export function createArchipelago(
+   contentGroup.add(dockPennant);
+
+   return {
++    wheel,
++    updatePlumes,
+     settingsGroup,
+     contentGroup,
+     dockMilestone,
+diff --git a/apps/web/src/app/world/stage/shaders/oceanLuts.ts b/apps/web/src/app/world/stage/shaders/oceanLuts.ts
+index 17944318ddda545adc20ee31ea5d00a9cbd9adee..efa3a5a23abe5a623cefe17302955f1dc1c005a2 100644
+--- a/apps/web/src/app/world/stage/shaders/oceanLuts.ts
++++ b/apps/web/src/app/world/stage/shaders/oceanLuts.ts
+@@ -11,7 +11,7 @@ import { CONTENT_TOWN, COVE_WALL_RADIUS, islandSdf, SETTINGS_TOWN, WATER_BANDS }
+
+ /**
+  * Boot-Time Procedural LUT Generators for `oceanMaterial.ts` (`exp/ocean-lut-gpu-opt`):
+- * - `createCoveSdfLut`: bakes static 2D `islandSdf(x, z)` (R) + dock bathymetry range (G) into a
++ * - `createCoveSdfLut`: bakes static `islandSdf(x, z)` (R), dock range (G) and submerged rock (B) into a
+  *   `512x512` `RGBA8` `DataTexture` (`0.234u` texel spacing, `0.047u` quantization steps across the
+  *   `[-1.5, 10.5]` shoreline/shelter window). Replaces the per-fragment `BAY_ISLANDS` SDF loop with
+  *   1 hardware bilinear fetch.
+@@ -65,6 +65,40 @@ export function buildCoveSdfLutData(size = SDF_LUT_SIZE): Uint8Array {
+       data[idx + 3] = 255;
+     }
+   }
++  // Stamp irregular, tilted slabs in small clusters on the two shallow shelves.
++  // The blue channel travels with the existing distance fetch at no extra bandwidth.
++  let seed = 3719;
++  const random = () => {
++    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
++    return seed / 4294967296;
++  };
++  const scale = size / SDF_LUT_SPAN_WORLD;
++  for (const town of [SETTINGS_TOWN, CONTENT_TOWN]) {
++    for (let cluster = 0; cluster < 40; cluster++) {
++      const x = town.dockX + random() * 23 - 11.5;
++      const z = town.dockZ + random() * 19 - 6;
++      const angle = random() * Math.PI;
++      const c = Math.cos(angle);
++      const s = Math.sin(angle);
++      for (let rock = 0; rock < 7; rock++) {
++        const cx = (x + random() * 3 - 1.5) * scale + size / 2;
++        const cz = (z + random() * 3 - 1.5) * scale + size / 2;
++        const r = (0.35 + random() * 0.95) * scale;
++        const light = 0.42 + random() * 0.58;
++        for (let j = Math.max(0, Math.floor(cz - r)); j < Math.min(size, cz + r); j++) {
++          for (let i = Math.max(0, Math.floor(cx - r)); i < Math.min(size, cx + r); i++) {
++            const dx = (i + 0.5 - cx) / r;
++            const dz = (j + 0.5 - cz) / r;
++            const a = c * dx + s * dz;
++            const b = c * dz - s * dx;
++            if (Math.abs(a) + Math.abs(b) * 0.65 > 1 || Math.abs(b) > 0.57) continue;
++            const idx = (j * size + i) * 4 + 2;
++            data[idx] = Math.max(data[idx], Math.round(255 * light * (0.73 + 0.26 * a)));
++          }
++        }
++      }
++    }
++  }
+   return data;
+ }
+
+diff --git a/apps/web/src/app/world/stage/shaders/oceanMaterial.ts b/apps/web/src/app/world/stage/shaders/oceanMaterial.ts
+index 49e97f89298e55a14ad9e09c2511d5772ee3e93a..e0d3e550652672b8fa26aca774031ee54a243ced 100644
+--- a/apps/web/src/app/world/stage/shaders/oceanMaterial.ts
++++ b/apps/web/src/app/world/stage/shaders/oceanMaterial.ts
+@@ -30,7 +30,7 @@ import {
+   type Texture,
+   Vector2,
+ } from 'three/webgpu';
+-import { COVE_WALL_RADIUS, WATER_BANDS } from '../engine/sdf';
++import { CONTENT_TOWN, COVE_WALL_RADIUS, WATER_BANDS } from '../engine/sdf';
+ import { WAVE_COMPONENTS } from '../engine/swells';
+ import {
+   BATHY_RANGE_MAX,
+@@ -204,11 +204,12 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+   const crestSubsurface = smoothstep(float(0.02), float(0.14), positionWorld.y).mul(
+     mix(float(0.18), float(0.06), deepToAbyss),
+   );
+-  const shallowCaustic = smoothstep(float(0.08), float(0.015), vorEdge)
+-    .mul(float(1).sub(shallowToDeep))
+-    .mul(0.04);
++  const shelf = float(1).sub(shallowToDeep);
++  const stones = smoothstep(0.12, 0.76, sdfSample.z.add(vorCellVec.x.mul(0.13))).mul(shelf);
++  const shallowCaustic = smoothstep(0.075, 0.008, vorEdge).mul(shelf).mul(u.uDay.mul(0.24).add(0.04));
+   const deepMix = mix(u.uWaterShallow, u.uWaterDeep, shallowToDeep);
+-  const baseWater = mix(deepMix, u.uWaterAbyss, deepToAbyss).add(
++  const rockTint = mix(deepMix, vec3(0.009, 0.078, 0.084), stones.mul(0.76));
++  const baseWater = mix(rockTint, u.uWaterAbyss, deepToAbyss).add(
+     u.uWaterShallow.mul(crestSubsurface.add(shallowCaustic)),
+   );
+
+@@ -278,7 +279,19 @@ export function createOceanMesh(u: Omit<OceanUniforms, 'uOceanOrigin'>): OceanRi
+   // Let the wavefront glow while the trailing field fades back to visible water.
+   const sonarColor = vec3(0.16, 0.78, 0.7).mul(sonarWave.mul(sonarWave).mul(0.54));
+
++  // Broken amber reflections from the two landing lights. Project onto
++  // the viewing bearing so the paths turn with the camera.
++  const toDock = fragXZ.y.sub(CONTENT_TOWN.dockZ);
++  const reflectedX = fragXZ.x.mul(viewDir.z).sub(toDock.mul(viewDir.x));
++  const offset = abs(reflectedX).sub(abs(viewDir.z).mul(CONTENT_TOWN.dockX)).add(vorCellVec.y.mul(1.8));
++  const lampPath = smoothstep(0.53, 0.03, abs(offset))
++    .mul(smoothstep(-0.1, 0.65, toDock))
++    .mul(smoothstep(8, 0, range))
++    .mul(smoothstep(0, 0.55, viewDir.z))
++    .mul(float(1).sub(u.uDay))
++    .mul(wind);
+   const waterLit = mix(baseWater, skyRefl, fresnel)
++    .add(u.uLampColor.mul(lampPath.mul(0.72)))
+     .add(specLight)
+     .add(u.uLampColor.mul(lAtten.mul(lWrap).mul(0.36)))
+     .add(sonarColor);
+diff --git a/apps/web/src/app/world/stage/shaders/skyAndBeams.ts b/apps/web/src/app/world/stage/shaders/skyAndBeams.ts
+index 668e31bb317c0d2f00e6dbc52f1b987609b10631..da28d9724de4696a39b26b98ddf41bc7ad005af0 100644
+--- a/apps/web/src/app/world/stage/shaders/skyAndBeams.ts
++++ b/apps/web/src/app/world/stage/shaders/skyAndBeams.ts
+@@ -125,7 +125,7 @@ export function createSkyAndBeam(
+   const cloudPlane = skyDir.xz
+     .div(max(skyDir.y, float(0.16)))
+     .mul(1.18)
+-    .add(vec2(uCloudPhase, uCloudPhase.mul(0.37)));
++    .sub(vec2(uCloudPhase, uCloudPhase.mul(0.37)).mul(skyH.mul(0.55).add(0.75)));
+   const cloudDensity = fbmClouds(cloudPlane);
+   const horizonFade = smoothstep(float(0.03), float(0.24), skyDir.y);
+   const zenithFade = smoothstep(float(0.95), float(0.32), skyDir.y);
+diff --git a/apps/web/src/app/world/stage/shaders/waterfront.ts b/apps/web/src/app/world/stage/shaders/waterfront.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..0174e226c79b1668f3ccd85479da3bee974de068
+--- /dev/null
++++ b/apps/web/src/app/world/stage/shaders/waterfront.ts
+@@ -0,0 +1,161 @@
++import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
++import {
++  BoxGeometry,
++  BufferAttribute,
++  type BufferGeometry,
++  Color,
++  CylinderGeometry,
++  TorusGeometry,
++} from 'three/webgpu';
++
++// Local metres about each headland. Bake the paint into the vertices so a
++// whole street can share one material and keep its windows independently lit.
++const timber = 0x633c2b;
++const trim = 0xbd8750;
++const copper = 0x377676;
++const tar = 0x302833;
++const rust = 0xa44728;
++const brass = 0xc38c39;
++
++class Batch {
++  private pieces: BufferGeometry[] = [];
++
++  add(g: BufferGeometry, paint: number, x: number, y: number, z: number) {
++    const color = new Color(paint);
++    const tint = new Float32Array(g.getAttribute('position').count * 3);
++    for (let i = 0; i < tint.length; i += 3) color.toArray(tint, i);
++    g.setAttribute('aPaint', new BufferAttribute(tint, 3));
++    this.pieces.push(g.translate(x, y, z));
++  }
++
++  box(paint: number, x: number, y: number, z: number, w: number, h: number, d: number, tilt = 0) {
++    this.add(new BoxGeometry(w, h, d).rotateZ(tilt), paint, x, y, z);
++  }
++
++  finish() {
++    const merged = mergeGeometries(this.pieces);
++    for (const g of this.pieces) g.dispose();
++    if (!merged) throw new Error('Mismatched waterfront geometry');
++    return merged;
++  }
++}
++
++export const BEACON = [-0.5, 5.55, -0.5] as const;
++export const WHEEL = [0.69, 0.99, 3.24] as const;
++export const CHIMNEYS = [
++  [-1.92, 3.54, 0.74],
++  [0.69, 3.31, 0.06],
++] as const;
++
++export function buildWaterfront(west: boolean) {
++  const town = new Batch();
++  const lamps = new Batch();
++  const landing = new Batch();
++
++  function house(
++    x: number,
++    y: number,
++    z: number,
++    w: number,
++    h: number,
++    d: number,
++    paint: number,
++    lights = lamps,
++  ) {
++    const ridge = y + h;
++    const front = z + d / 2;
++    town.box(paint, x, y + h / 2, z, w, h, d);
++    town.box(timber, x, y - 0.08, z, w + 0.15, 0.2, d + 0.14);
++    // A square rotated into the gable fills the space between the pitched boards.
++    town.box(paint, x, ridge - 0.12, z, w * 0.69, w * 0.69, d * 0.98, Math.PI / 4);
++    for (const side of [-1, 1]) {
++      const roofX = x + side * w * 0.275;
++      const tilt = (-side * Math.PI) / 4;
++      town.box(west ? copper : rust, roofX, ridge + w * 0.21, z, w * 0.81, 0.1, d + 0.28, tilt);
++      town.box(trim, roofX, ridge + w * 0.21, front + 0.15, w * 0.81, 0.07, 0.06, tilt);
++      const post = x + side * w * 0.46;
++      town.box(timber, post, ridge - h / 2, front, 0.08, h, 0.1);
++      town.box(tar, post, y / 2, front, 0.1, y, 0.1);
++      lights.box(brass, x + side * w * 0.24, y + h * 0.55, front + 0.015, w * 0.24, h * 0.38, 0.04);
++      town.box(timber, x + side * w * 0.24, y + h * 0.55, front + 0.045, 0.033, h * 0.42, 0.03);
++      lights.box(brass, x + side * w * 0.5, y + h * 0.55, z, 0.04, h * 0.37, d * 0.44);
++    }
++    town.box(tar, x, y + h * 0.33, front + 0.02, w * 0.17, h * 0.66, 0.05);
++    town.box(trim, x, ridge - 0.09, front + 0.03, w, 0.06, 0.09);
++    lights.box(brass, x, ridge + w * 0.13, front, w * 0.14, 0.14, 0.05);
++  }
++
++  if (west) {
++    house(-2.28, 1.53, 1.14, 1.38, 1.14, 1.2, 0x93513c);
++    house(-1.34, 2.21, -1.33, 1.16, 0.98, 1.1, 0x8f7255);
++    house(0.98, 2.2, -0.6, 1.08, 0.88, 1.16, 0x883c2d);
++    house(0.14, 2.19, 1.02, 1.04, 0.83, 0.88, 0x846149);
++    house(2.7, 0.36, 2.29, 1.04, 0.75, 0.88, 0x496065, landing);
++
++    // A stepped walk links the signal landing to the upper gallery.
++    for (let i = 0; i < 13; i++) {
++      const x = 2.21 - i * 0.147;
++      const y = 0.36 + i * 0.154;
++      const z = 2.68 + Math.sin((i / 12) * Math.PI) * 0.48;
++      town.box(trim, x, y, z, 0.19, 0.15, 0.54);
++      if (i % 3 === 0) {
++        town.box(timber, x, y / 2 + 0.2, z + 0.23, 0.068, y + 0.4, 0.068);
++        landing.box(brass, x, y + 0.43, z + 0.23, 0.1, 0.11, 0.1);
++      }
++    }
++    const [x, y, z] = BEACON;
++    town.add(new CylinderGeometry(0.56, 0.85, 1.17, 8), 0xc9ad83, x, 2.72, z);
++    for (const side of [-1, 1]) {
++      for (const end of [-1, 1]) {
++        town.box(timber, x + side * 0.51, 4.16, z + end * 0.46, 0.14, 2.03, 0.15, side * 0.13);
++      }
++      town.box(trim, x + side * 0.56, 4.86, z, 0.1, 0.85, 1.25, -side * 0.62);
++    }
++    town.add(new CylinderGeometry(0.21, 0.44, 0.65, 12), brass, x, 4.24, z);
++    town.add(new CylinderGeometry(0.44, 0.55, 0.13, 12), brass, x, 3.86, z);
++    town.add(new CylinderGeometry(0.1, 0.13, 0.32, 8), tar, x, 3.7, z);
++    town.add(new CylinderGeometry(0.57, 0.94, 0.3, 8), copper, x, 5.13, z);
++    lamps.add(new CylinderGeometry(0.38, 0.38, 0.56, 10), brass, x, y, z);
++    town.add(new CylinderGeometry(0.05, 0.61, 0.5, 8), copper, x, 6.06, z);
++    town.box(brass, x, 6.35, z, 0.06, 0.42, 0.06);
++  } else {
++    house(-0.87, 1.11, 1.08, 1.25, 0.95, 1.26, 0x8c432e);
++    house(0.34, 1.11, 0.46, 1.62, 1.29, 1.73, 0x773526);
++    house(2.15, 1.12, 0.96, 1.32, 0.95, 1.46, 0x536971);
++    house(-2.35, 0.34, 2.35, 1.03, 0.78, 0.97, 0x416162, landing);
++    town.box(timber, 0.66, 1.05, 2.12, 4.6, 0.18, 0.67);
++    town.box(tar, WHEEL[0], WHEEL[1], 2.68, 0.24, 0.24, 1.36);
++    // Exposed hull frames on the yard's slip.
++    for (let rib = 0; rib < 5; rib++) {
++      const z = 1.94 + rib * 0.2;
++      for (const side of [-1, 1]) {
++        town.box(trim, 2.16 + side * 0.25, 1.38, z, 0.07, 0.82, 0.065, -side * 0.68);
++      }
++    }
++    for (let i = 0; i < 9; i++) town.box(tar, i * 0.55 - 1.48, 0.5, 2.32, 0.11, 1.23, 0.12);
++    // Dock crane, trussed boom, hanging block and tackle.
++    town.box(timber, -1.71, 1.67, 1.79, 0.19, 3.1, 0.19);
++    town.box(trim, -2.31, 3.33, 1.79, 2.1, 0.14, 0.16, -0.37);
++    town.box(tar, -2.23, 2.86, 1.8, 0.085, 1.67, 0.085, 0.69);
++    town.box(tar, -3.18, 2.89, 1.79, 0.034, 1.52, 0.034);
++    town.box(brass, -3.18, 2.12, 1.79, 0.18, 0.24, 0.17);
++  }
++  const [cx, cy, cz] = CHIMNEYS[west ? 0 : 1];
++  town.box(tar, cx, cy - 0.46, cz, 0.19, 0.92, 0.21);
++  town.box(rust, cx, cy, cz, 0.26, 0.11, 0.28);
++  return { buildings: town.finish(), windows: lamps.finish(), landing: landing.finish() };
++}
++
++export function buildWaterwheel() {
++  const wheel = new Batch();
++  for (const z of [-0.14, 0.14]) {
++    wheel.add(new TorusGeometry(0.94, 0.076, 5, 20), timber, 0, 0, z);
++  }
++  for (let i = 0; i < 12; i++) {
++    const a = (i * Math.PI) / 6;
++    wheel.box(trim, Math.cos(a) * 0.94, Math.sin(a) * 0.94, 0, 0.17, 0.08, 0.45, a);
++    if (i < 6) wheel.box(timber, 0, 0, 0, 1.88, 0.085, 0.09, a);
++  }
++  wheel.add(new CylinderGeometry(0.17, 0.17, 0.55, 8).rotateX(Math.PI / 2), brass, 0, 0, 0);
++  return wheel.finish();
++}

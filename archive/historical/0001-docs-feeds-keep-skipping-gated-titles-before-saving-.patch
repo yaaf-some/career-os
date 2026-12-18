@@ -1,0 +1,47 @@
+From 549e7985b484fb20b12c8f94276f409795046f7e Mon Sep 17 00:00:00 2001
+From: yaaf-some <180555943+yaaf-some@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 09:51:37 +0200
+Subject: [PATCH] docs: feeds keep skipping gated titles before saving (#437)
+
+Record the Owner's decision: round 9's "marked, can be brought back" covers
+what is saved (job boards, discovered intake); feeds stay the exception to keep
+D1 writes low. Update the plan row and the grill record to match.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JTCLZ7ZiGrjX2bmEJgx3YW
+---
+ docs/design/redesign-plan.md   | 2 +-
+ docs/design/waterline-grill.md | 3 +++
+ 2 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/docs/design/redesign-plan.md b/docs/design/redesign-plan.md
+index 71b6f55..d7ac2e2 100644
+--- a/docs/design/redesign-plan.md
++++ b/docs/design/redesign-plan.md
+@@ -25,9 +25,9 @@ form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
+ ### Job engine (first, ahead of the art and three.js work)
+
+ | # | Ticket | Needs | Label | Notes |
+ |---|---|---|---|---|
+-| E1 | Mark senior and excluded titles as they arrive | none | `ready-for-agent` | Every source, not only discovery; can be brought back; complete the senior-title list |
++| E1 | Mark senior and excluded titles as they arrive | none | `ready-for-agent` | Every path that saves a posting marks gated titles; feeds skip them before saving (decided 2026-12-15, to keep D1 writes low); can be brought back; complete the senior-title list |
+ | E2 | Read technical titles first, newest first | E1 | `ready-for-agent` | Other titles when allowance is left (`extract/run.ts` reads oldest first today) |
+ | E3 | The owner's location becomes a per-copy setting | none | `ready-for-agent` | Leaves the current files (`lib/visibility.ts`, the `usajobs` feed, `docs/runbooks/discovery.md`); history keeps it |
+ | E4 | Model test for job reading | E1 | `ready-for-agent` | `gpt-oss-20b`, `gemma-4-26b-a4b-it`, `glm-4.7-flash` against `gpt-oss-120b`; probe on a tiny input first; the golden-set recordings are not there yet |
+ | E5 | Reader pulls clearance, degree, years and pay | E2 | `ready-for-agent` | Each with a verbatim quote; the model only reads |
+diff --git a/docs/design/waterline-grill.md b/docs/design/waterline-grill.md
+index e3989e2..0a8e612 100644
+--- a/docs/design/waterline-grill.md
++++ b/docs/design/waterline-grill.md
+@@ -368,8 +368,11 @@ The Owner's facts and setting values stay outside the repo. What they decided ab
+ - **Remote:** a remote posting limited to a region that excludes the Owner is dropped.
+ - **Role families:** platform and customer-facing rank equally.
+ - **Labels:** roles already applied to count as "yes"; the Owner marks about 20 more instead of 30,
+   mostly to find "no"s.
++- **Feeds keep skipping gated titles before saving** (E1), so round 9's "marked, can be brought back"
++  covers what is saved (job boards, discovered intake) and not feeds. This keeps the 2026-11-30 choice
++  of less volume and no extra D1 writes. A wrongly skipped posting can be added by its link.
+
+ ## Open questions
+
+ Settled by round 7: 1 and 7 are replaced by the four places; 2 (logbook) and 6 (first-time hints) are
