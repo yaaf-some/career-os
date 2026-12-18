@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoatState, HULL_RADIUS, stepBoat } from '../app/world/stage/engine/boatController';
-import { COVE_WALL_RADIUS, islandSdf } from '../app/world/stage/engine/sdf';
+import { BREAKER_Z, COVE_WALL_RADIUS, islandSdf, MOUTH_WIDTH } from '../app/world/stage/engine/sdf';
 import { buildCoveCliffRingGeometry } from '../app/world/stage/shaders/archipelago';
 
 describe('enclosing cove cliffs', () => {
@@ -10,6 +10,8 @@ describe('enclosing cove cliffs', () => {
       const positions = geometry.getAttribute('position');
       const normals = geometry.getAttribute('normal');
       let shoreVertices = 0;
+      let westReach = 0;
+      let eastReach = 0;
       for (let i = 0; i < positions.count; i++) {
         if (positions.getY(i) !== 0) continue;
         const x = positions.getX(i);
@@ -20,10 +22,16 @@ describe('enclosing cove cliffs', () => {
           continue;
         }
         expect(islandSdf(x, z)).toBeCloseTo(0, 4);
+        if (z > COVE_WALL_RADIUS) {
+          expect(Math.abs(x)).toBeCloseTo(MOUTH_WIDTH, 4);
+          if (x < 0) westReach = Math.max(westReach, z);
+          else eastReach = Math.max(eastReach, z);
+        }
         expect(normals.getX(i) * x + normals.getZ(i) * z).toBeLessThan(0);
         shoreVertices++;
       }
       expect(shoreVertices).toBeGreaterThan(0);
+      expect(Math.min(westReach, eastReach)).toBeGreaterThan(BREAKER_Z);
     } finally {
       geometry.dispose();
     }

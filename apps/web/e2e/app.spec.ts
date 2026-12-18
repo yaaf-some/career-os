@@ -420,7 +420,7 @@ test.describe('The Boat with motion allowed', () => {
     await expect(page.locator('.wl-stats')).not.toContainText('GPU lost');
   });
 
-  test('tapping a fishing spot opens the Dredge catch ring', async ({ page }) => {
+  test('the catch needle sweeps past halfway while the scene updates', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/');
     await expect(page.locator('main.wl')).toHaveAttribute('data-motion', 'moving', { timeout: 20_000 });
@@ -436,6 +436,14 @@ test.describe('The Boat with motion allowed', () => {
     const spot = page.locator('.wl-fish-spot').first();
     await spot.click({ force: true });
     await expect(page.locator('.wl-ring-veil')).toBeVisible({ timeout: 10_000 });
+    const needle = page.locator('.wl-ring-needle');
+    // The needle starts on the right. It must reach the upper left to catch.
+    await expect
+      .poll(
+        () => needle.evaluate((n) => Number(n.getAttribute('cx')) < 55 && Number(n.getAttribute('cy')) < 55),
+        { intervals: [50, 100], timeout: 10_000 },
+      )
+      .toBe(true);
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });

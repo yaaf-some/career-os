@@ -1,5 +1,12 @@
-import { BoxGeometry, CylinderGeometry, TorusGeometry } from 'three/webgpu';
-import { Batch } from './waterfront';
+import {
+  BoxGeometry,
+  CatmullRomCurve3,
+  CylinderGeometry,
+  TorusGeometry,
+  TubeGeometry,
+  Vector3,
+} from 'three/webgpu';
+import { Batch, BEACON, WHEEL } from './waterfront';
 
 const oak = 0x78402a;
 const pitch = 0x231f22;
@@ -14,6 +21,30 @@ const slate = 0x345059;
 // pennant and interactive windows free to move or change brightness.
 export function deckGear() {
   const b = new Batch();
+  // Cambered copper roof. Its seams follow the pitch of the wheelhouse.
+  for (let i = -3; i <= 3; i++) {
+    const roll = -i * 0.13;
+    const panel = new BoxGeometry(0.59, 0.034, 0.089).rotateX(-roll).rotateZ(-0.06);
+    b.add(panel, i % 2 ? 0x397075 : 0x326164, -0.22, 0.731 - i * i * 0.005, i * 0.081);
+  }
+  // Split the forward glass and carry a timber sill around both sides.
+  for (const side of [-1, 1]) {
+    b.box(oak, 0.01, 0.51, side * 0.052, 0.019, 0.15, 0.016);
+    b.box(oak, -0.21, 0.435, side * 0.222, 0.42, 0.021, 0.034);
+    for (const x of [-0.401, -0.02]) b.box(oak, x, 0.495, side * 0.218, 0.031, 0.257, 0.024);
+    // Heavy bow line hangs outside the flare and rises to the stem.
+    const line = new CatmullRomCurve3([
+      new Vector3(0.55, 0.46, side * 0.292),
+      new Vector3(0.59, 0.385, side * 0.295),
+      new Vector3(0.78, 0.331, side * 0.173),
+      new Vector3(0.94, 0.405, side * 0.076),
+      new Vector3(1.035, 0.551, side * 0.029),
+    ]);
+    b.add(new TubeGeometry(line, 14, 0.026, 6), hemp, 0, 0, 0);
+  }
+  b.box(oak, 0.011, 0.439, 0, 0.024, 0.019, 0.46);
+  b.add(new CylinderGeometry(0.076, 0.08, 0.103, 10).rotateZ(0.08), vermilion, -0.52, 0.781, -0.1);
+  b.add(new CylinderGeometry(0.085, 0.085, 0.028, 10).rotateZ(0.08), pitch, -0.531, 0.908, -0.1);
   // Weathered deck strips above the sloping foredeck and beside the cabin.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 3; i++) {
@@ -115,11 +146,29 @@ export function bellwatchHeights() {
       }
     }
     b.box(pine, -0.84, 2.82 + run * 0.588, z + 0.235, 2.65, 0.052, 0.063, sign * 0.229);
+    // Stringer and knee braces carry the stairs between the piles.
+    b.box(oak, -0.84, 2.39 + run * 0.588, z + 0.22, 2.65, 0.13, 0.1, sign * 0.229);
+    for (let bay = 0; bay < 3; bay++) {
+      const x = -1.68 + bay * 0.84;
+      const y = 1.98 + run * 0.588 + sign * (bay - 1) * 0.196;
+      b.box(oak, x, y, z + 0.22, 0.088, 1.08, 0.08, -sign * 0.88);
+    }
   }
   // Turn the top step back towards the bell keeper’s gallery.
   b.box(oak, 0.42, 3.37, 1.03, 0.53, 0.12, 1.64);
   b.box(oak, -0.32, 3.37, 0.19, 1.93, 0.12, 0.59);
   for (const x of [-1.06, 0.49]) b.box(pitch, x, 2.77, 0.24, 0.11, 1.18, 0.12);
+  // Open lantern gallery, with an octagonal guard rail around the lens.
+  const [bx, by, bz] = BEACON;
+  b.add(new CylinderGeometry(0.83, 0.78, 0.09, 8), oak, bx, by - 0.25, bz);
+  b.add(new TorusGeometry(0.737, 0.03, 5, 8).rotateX(Math.PI / 2), bronze, bx, by + 0.026, bz);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    const x = Math.cos(a);
+    const z = Math.sin(a);
+    b.box(pitch, bx + x * 0.737, by - 0.1, bz + z * 0.737, 0.038, 0.28, 0.038);
+    b.box(oak, bx + x * 0.399, by + 0.04, bz + z * 0.399, 0.055, 0.54, 0.055);
+  }
   // Bell crown, raised casting bands and a rope down to the gallery.
   for (const [r, y] of [
     [0.31, 4.13],
@@ -134,6 +183,37 @@ export function bellwatchHeights() {
 
 export function millhavenSlip() {
   const b = new Batch();
+  // Bearing and iron shoes under the projecting mill shaft, behind the paddles.
+  const [ax, ay, az] = WHEEL;
+  for (const z of [az - 0.56, az - 1.42]) {
+    b.box(oak, ax, ay / 2, z, 0.24, ay + 0.15, 0.21);
+    b.box(pitch, ax, ay, z, 0.25, 0.37, 0.25);
+    b.box(bronze, ax, ay + 0.19, z, 0.25, 0.053, 0.26);
+  }
+  // Open-ended barrel roof over the shipwright's cradle. Keep the prow,
+  // staging and worker beyond the eaves, inside the existing slip footprint.
+  const centre = 2.54;
+  const spring = 2.25;
+  const radius = 0.73;
+  const arc = Math.PI / 8;
+  const span = 2 * radius * Math.tan(arc / 2);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i + 0.5) * arc;
+    const x = centre + radius * Math.cos(angle);
+    const y = spring + radius * Math.sin(angle);
+    const tilt = angle - Math.PI / 2;
+    b.box([slate, 0x47766e, 0x365957, 0x895439][i % 4], x, y, 2.45, span + 0.01, 0.07, 1.72, tilt);
+    for (const z of [2.18, 3.31]) b.box(oak, x, y, z, span + 0.02, 0.131, 0.09, tilt);
+    b.box(pine, x, y, 3.36, span + 0.01, 0.062, 0.026, tilt);
+  }
+  for (const side of [-1, 1]) {
+    const x = centre + side * radius;
+    b.box(oak, x, spring, 2.45, 0.1, 0.13, 1.86);
+    for (const z of [2.18, 3.31]) {
+      b.box(pitch, x, 1.13, z, 0.1, 2.26, 0.107);
+      b.box(pine, x - side * 0.125, 2.325, z, 0.072, 0.59, 0.091, side * 0.55);
+    }
+  }
   // Skids and sleepers slope seaward underneath a partly planked cutter.
   for (let i = 0; i < 11; i++) {
     const z = 2.14 + i * 0.209;

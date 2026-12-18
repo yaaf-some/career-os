@@ -425,9 +425,14 @@ export function createTrawlerRig(
   crosstree.position.set(-0.18, 1.16, 0);
   boatGroup.add(crosstree);
 
-  const boom = new Mesh(trackGeo(new CylinderGeometry(0.015, 0.018, 0.46, 7)), gunwaleMat);
-  boom.rotation.z = Math.PI / 2 - 0.2;
-  boom.position.set(-0.36, 1.24, 0);
+  // Hang the lamp from the actual tip, even when the spar's rake changes.
+  const boomLength = 0.48;
+  const rake = 0.2;
+  const boom = new Mesh(trackGeo(new CylinderGeometry(0.015, 0.018, boomLength, 7)), gunwaleMat);
+  boom.rotation.z = Math.PI / 2 - rake;
+  const reach = boomLength * Math.cos(rake);
+  const rise = boomLength * Math.sin(rake);
+  boom.position.set(mast.position.x - reach / 2, 1.2 + rise / 2, 0);
   boom.castShadow = true;
   boatGroup.add(boom);
 
@@ -438,7 +443,7 @@ export function createTrawlerRig(
   boatGroup.add(forestay);
 
   const lanternPivot = new Group();
-  lanternPivot.position.set(-0.54, 1.18, 0);
+  lanternPivot.position.set(mast.position.x - reach, 1.2 + rise, 0);
   boatGroup.add(lanternPivot);
 
   const lanternChain = new Mesh(trackGeo(new CylinderGeometry(0.006, 0.006, 0.12, 5)), darkIronMat);

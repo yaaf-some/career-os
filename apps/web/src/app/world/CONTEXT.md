@@ -9,6 +9,10 @@ Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU`
 
 ## Bay projection and sailing (#549, #558)
 
+While fishing, the animation loop advances the live needle and flash timer in `ringRef`. React state records transitions only. Copying it back on every render resets the sweep during scene telemetry updates.
+
+The southern headlands continue past the breaker along the two straight edges of the sailing corridor. Keep the wet faces at `±MOUTH_WIDTH` and recess the clefts above the first exposed band. The trawler’s lantern pivots from the boom tip. In Showcase the cambered roof and bow line, lantern gallery and stair braces, and vaulted slip and mill bearings share the existing four batches. Keep the slip roof inside its landing footprint and the bearings behind the rotating paddles.
+
 The hull, shoal, floats and fishing line sample the same wave clock and tuned swell as the ocean. At twilight, the gilded fish bends towards its tail and dives near the hull. Its surface wake fades with depth. Open-water haze follows the surface, with raised mist sheets confined to the northern backdrop.
 
 Both wake backends keep fading wash in red, sonar in green, spreading bow waves in blue and bow pressure in alpha. Each pair of crests retains its original position and direction as it spreads for 1.8 seconds. The western pool’s plankton follow the pressure gradient and drift back as it fades. WebGL must rebind the CPU field after every swap. WebGPU must rebind all gradient samples with the main wake texture.

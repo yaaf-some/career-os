@@ -248,6 +248,7 @@ function addButtress(
   const toe = COVE_WALL_RADIUS + 0.3 + width + hash2(seed, 53) * 1.6;
   const joint = overhang > 0 ? 0.6 + hash2(seed, 55) * 0.2 : 0.28 + hash2(seed, 55) * 0.47;
   const turf = Math.max(hash2(seed, 22), overhang * 0.24);
+  const split = hash2(seed, 93);
   const cap = { x: ca * toe - sa * lean, z: sa * toe + ca * lean, y: height, ao: 1, moss: turf };
   const rings = [
     { h: 0.001, depth: 0, scale: 1.08, light: 0.28 },
@@ -257,7 +258,10 @@ function addButtress(
   ].map(({ h, depth, scale, light }) =>
     Array.from({ length: 6 }, (_, i) => {
       const a = (i * Math.PI) / 3 + hash2(seed, 88) * 0.7;
-      const r = toe + depth + Math.cos(a) * width * scale;
+      // Flute the upper shafts. Recess the joints under the caps so the
+      // shelf casts a dark broken line even at the distance of the docks.
+      const flute = h === 1 || h === 0.001 ? 0 : (i % 2 ? 0.12 : 0.54) * split;
+      const r = toe + depth + flute + Math.cos(a) * width * scale;
       const lip = h > joint ? overhang * 0.36 : 0;
       const side = Math.sin(a) * (width + lip) * scale + lean * h;
       const grain = hash2(seed, i);
@@ -265,8 +269,8 @@ function addButtress(
         x: ca * r - sa * side,
         z: sa * r + ca * side,
         y: h * (height - grain * (0.85 + overhang * 0.44)),
-        ao: light * (0.55 + grain * 0.45),
-        moss: h === 1 ? turf * (0.7 + grain) : 0,
+        ao: light * (0.42 + grain * 0.58) * (1 - flute * 0.6),
+        moss: h === 1 ? turf * (0.74 + grain) : h > joint ? turf * grain * 0.48 : 0,
       };
     }),
   );
@@ -283,7 +287,7 @@ function addButtress(
     if (turf > 0.48 && Math.cos((i * Math.PI) / 3 + 0.8) < 0) {
       const a = rings[3][i];
       const b = rings[3][j];
-      const drop = Math.min(height * 0.33, 0.4 + hash2(seed, i + 10) * 2.1);
+      const drop = Math.min(height * 0.33, 0.4 + hash2(seed, i + 10) * (2.1 + overhang));
       const tip = {
         x: (a.x + b.x) / 2 - ca * 0.16,
         z: (a.z + b.z) / 2 - sa * 0.16,
@@ -400,17 +404,40 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
     pushRockQuad(tris, grid[heightSegs][u], grid[heightSegs][uNext], backRing[uNext], backRing[u]);
   }
 
-  // Turn the exposed ends seaward so the rock has a solid face from the channel.
+  // Continue both wet feet straight along the SDF corridor. Above the tide
+  // stagger the columns, stepping down towards the offshore end of each cape.
   for (const edge of [east, west]) {
-    const foot = grid[0][edge];
-    const heel = { ...backRing[edge], x: foot.x, y: foot.y, z: foot.z + 23 };
-    for (let row = 0; row < heightSegs; row++) {
-      const a = grid[row][edge];
-      const b = grid[row + 1][edge];
-      tris.push(edge === west ? [a, b, heel] : [b, a, heel]);
+    const side = edge === east ? 1 : -1;
+    const profile = [...grid.map((row) => row[edge]), backRing[edge]];
+    const foot = profile[1];
+    let previous = profile;
+    for (let column = 1; column <= 12; column++) {
+      const cleft = column % 3 === 2;
+      const step = hash2(edge, column);
+      const height = (1 - column / 14) * (0.57 + step * 0.47);
+      const setback = cleft ? 3 + step * 2 : 0.45 + step;
+      const next = profile.map((source, row) => {
+        const z = source.z + column * 2.65;
+        // Keep the first exposed band parallel to the channel. A cleft
+        // starting at the tide can turn a shoreline normal out to sea.
+        if (row <= 2) return { ...source, z, y: row === 2 ? source.y * height : source.y };
+        const ledge = row % 2 === 0 ? 0 : step * 0.65;
+        return {
+          x: foot.x + side * (setback + ledge + Math.abs(source.x - foot.x) * 0.48),
+          y: source.y * height,
+          z,
+          ao: cleft ? 0.25 : 0.45 + step * 0.43,
+          moss: row === heightSegs ? 0.5 + step * 0.45 : 0,
+        };
+      });
+      const [a, b] = side === 1 ? [previous, next] : [next, previous];
+      for (let row = 0; row <= heightSegs; row++) {
+        pushRockQuad(tris, a[row], b[row], b[row + 1], a[row + 1]);
+      }
+      const top = next[heightSegs];
+      if (!cleft) rimPines?.push([top.x, top.y - 0.18, top.z, 0.6 + step * 1.4]);
+      previous = next;
     }
-    const crown = grid[heightSegs][edge];
-    tris.push(edge === west ? [crown, backRing[edge], heel] : [backRing[edge], crown, heel]);
   }
 
   // The saddle beyond the falls is visible between the nearer promontories.
@@ -443,6 +470,11 @@ export function buildCoveCliffRingGeometry(rimPines?: PineSpot[]): BufferGeometr
     const spur = z < 0 ? Math.max(0, 1 - Math.abs(x + 0.26) * 6) : 0;
     const east = z < 0 ? Math.max(0, 1 - Math.abs(x - 0.29) * 5) : 0;
     const height = Math.max(2, 2 + mass * 10 + hash2(u, 44) * 7 + spur * 15 - east * 4);
+    // Split the high western shelf into a grove of uneven leaders.
+    if (spur > 0.48) {
+      const offset = 0.013 + hash2(u, 12) * 0.006;
+      addButtress(tris, theta - offset, u + 2 * radialSegs, height * 0.84, 0.72, rimPines, spur * 2);
+    }
     addButtress(tris, theta, u, height, 0.65 + hash2(u, 5) * 1.12, rimPines, spur * 3.7);
   }
 
