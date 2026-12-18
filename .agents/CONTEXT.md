@@ -13,7 +13,7 @@ Structure agent workflows using Interpretable Context Methodology (ICM) and prog
 - `skills/` -> Cross-agent reusable skills (canonical in `.agents/skills/`, symlinked into `.claude/skills/` for Claude + Antigravity parity)
 - `workflows/01_spec/` -> Scope, risk classification, ADR/design spec before edits
 - `workflows/02_build/` -> Branching, tight scoped changes, local tests
-- `workflows/03_verify/` -> Full verification gate, scratchpad commit/PR files, Agent App PR dispatch, CI check polling
+- `workflows/03_verify/` -> Full verification gate and evidence hand-back; publishing is a separate, owner-approved action
 - `runs/<YYYY-MM>-<slug>/` -> Persistent execution plans, checklists, and handoff notes for multi-PR initiatives
 
 ## Invariants
