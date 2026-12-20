@@ -382,9 +382,9 @@ class ThreeAdapter implements EngineAdapter {
       .mul(0.5);
     const foamNoise: N = step(0.42, n2);
     const foam: N = clamp(s1.add(s2).add(ring).add(hull.add(wake).add(wakeCenter).mul(foamNoise)), 0, 1);
-    // crests catch the light in a band
-    const crest: N = smoothstep(0.35, 0.55, waveAt(xz).add(n1.sub(0.5).mul(0.4)));
-    col = col.add(u.sunColor.mul(crest.mul(0.12)));
+    // crests catch the light as thin painted lines, not patches
+    const crest: N = smoothstep(0.03, 0.0, abs(waveAt(xz).add(n1.sub(0.5).mul(0.2)).sub(0.3)));
+    col = col.add(u.sunColor.mul(crest.mul(0.05)));
     // stylised sun glint: a hard band, not a physical highlight
     const view: N = normalize(cameraPosition.sub(positionWorld));
     const refl: N = vec3(view.x.negate(), view.y, view.z.negate());
