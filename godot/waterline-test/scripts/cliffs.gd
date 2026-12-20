@@ -56,7 +56,7 @@ func _top(a: float) -> float:
 func _radius_at(a: float, y: float, top: float) -> float:
 	# Columns: quantise the angle into facets; ledges: step the face back with height.
 	var col := _noise.get_noise_2d(a * 260.0, 3.0) * 1.6
-	var ledge := floor(y / maxf(top, 1.0) * 4.0)
+	var ledge := floorf(y / maxf(top, 1.0) * 4.0)
 	var overhang := sin(clampf(y / top, 0.0, 1.0) * PI) * 2.5 * (0.5 + 0.5 * _noise.get_noise_1d(a * 90.0 + 5.0))
 	return radius + col - ledge * 1.4 - overhang + _noise.get_noise_2d(a * 30.0, y * 0.1) * 3.0
 
