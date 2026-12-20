@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Empty resolves the latest stable release; the summary records the one used.
-  GODOT_TAG: ""
+  # Latest stable on 2026-12-20. Empty resolves the newest release instead.
+  GODOT_TAG: "4.8-stable"
   PROJECT: godot/waterline-test
 
 jobs:
@@ -51,7 +51,8 @@ jobs:
             -p "Godot_v*-stable_linux.x86_64.zip" \
             -p "Godot_v*-stable_export_templates.tpz" \
             -p "SHA512-SUMS.txt"
-          grep -E 'linux\.x86_64\.zip|export_templates\.tpz' SHA512-SUMS.txt > sums.txt
+          grep -E '  Godot_v[0-9.]+-stable_(linux\.x86_64\.zip|export_templates\.tpz)$' SHA512-SUMS.txt > sums.txt
+          test "$(wc -l < sums.txt)" -eq 2
           sha512sum -c sums.txt
           unzip -q Godot_v*_linux.x86_64.zip
           mv Godot_v*_linux.x86_64 godot
