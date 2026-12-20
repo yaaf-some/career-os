@@ -332,6 +332,10 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     sentCount,
     repliedCount,
     opts.landmarks ?? false,
+    // Frozen frames (still pictures and ?lookdev) never loop: draw once more with the new models.
+    () => {
+      if (frozen) draw(frozenTime, 0);
+    },
   );
   geos.push(...arch.geos);
   mats.push(...arch.mats);
