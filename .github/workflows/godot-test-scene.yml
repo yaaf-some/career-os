@@ -1,0 +1,186 @@
+name: Godot test scene
+
+# Builds the WaterLine Godot test scene (godot/waterline-test/) as a single-threaded
+# WebGL 2 web export, so the owner can compare it with the Three.js bay on an iPhone
+# before deciding on a port. Evaluation only: it holds no secrets, deploys nothing and
+# is not part of CI Gate. Godot comes from the official godotengine/godot release
+# (checked against its SHA512-SUMS.txt) and, for the size-optimised engine, from the
+# release tag's source, built by godot-web-engine.yml and restored from its cache.
+
+on:
+  push:
+    branches: ["waterline/godot-*"]
+    paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
+  pull_request:
+    paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Latest stable on 2026-12-20, its source commit, and the Emscripten version that
+  # Godot's own CI builds that release's web templates with.
+  GODOT_TAG: "4.8-stable"
+  GODOT_COMMIT: "6b1d9928d"
+  EM_VERSION: "6.0.12"
+  PROJECT: godot/waterline-test
+
+jobs:
+  web:
+    name: Export the web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch Godot and its web templates (checksummed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GODOT_TAG"
+          echo "Godot release: $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          gh release download "$tag" --repo godotengine/godot \
+            -p "Godot_v*-stable_linux.x86_64.zip" \
+            -p "Godot_v*-stable_export_templates.tpz" \
+            -p "SHA512-SUMS.txt"
+          grep -E '  Godot_v[0-9.]+-stable_(linux\.x86_64\.zip|export_templates\.tpz)$' SHA512-SUMS.txt > sums.txt
+          test "$(wc -l < sums.txt)" -eq 2
+          sha512sum -c sums.txt
+          unzip -q Godot_v*_linux.x86_64.zip
+          mv Godot_v*_linux.x86_64 godot
+          unzip -q -j Godot_v*_export_templates.tpz \
+            'templates/version.txt' 'templates/web_nothreads_release.zip' 'templates/web_nothreads_debug.zip' \
+            -d templates
+          ver="$(tr -d '[:space:]' < templates/version.txt)"
+          mkdir -p "$HOME/.local/share/godot/export_templates/$ver"
+          cp templates/* "$HOME/.local/share/godot/export_templates/$ver/"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Restore the size-optimised engine
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/engine
+          key: godot-web-small-${{ env.GODOT_TAG }}-${{ env.EM_VERSION }}-${{ hashFiles('godot/waterline-test/tools/web_size.py', 'godot/waterline-test/tools/waterline.gdbuild') }}
+
+      - name: Import, smoke-run the scene and export
+        run: |
+          set -euo pipefail
+          godot --headless --path "$PROJECT" --import 2>&1 | tee import.log
+          # Run the scene headless for a few hundred frames: script errors fail the job.
+          godot --headless --path "$PROJECT" --quit-after 300 2>&1 | tee run.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' import.log run.log; then
+            echo "::error::Godot reported errors (above)."
+            exit 1
+          fi
+          mkdir -p build/stock
+          godot --headless --path "$PROJECT" --export-release "Web" "$PWD/build/stock/index.html" 2>&1 | tee export.log
+          test -s build/stock/index.wasm
+          small="$RUNNER_TEMP/engine/web_small_release.zip"
+          if [ -s "$small" ]; then
+            sed -i "s|^custom_template/release=.*|custom_template/release=\"$small\"|" "$PROJECT/export_presets.cfg"
+            mkdir -p build/small
+            godot --headless --path "$PROJECT" --export-release "Web" "$PWD/build/small/index.html" 2>&1 | tee -a export.log
+            test -s build/small/index.wasm
+            ln -s small build/web
+          else
+            echo "::warning::No size-optimised engine; using the stock template."
+            ln -s stock build/web
+          fi
+
+      - name: Measure the builds
+        run: |
+          set -euo pipefail
+          for b in stock small; do
+            [ -d "build/$b" ] || continue
+            {
+              echo "### $b engine"
+              echo "| File | Raw | gzip -9 | brotli -q 11 |"
+              echo "| --- | ---: | ---: | ---: |"
+              total_raw=0; total_gz=0; total_br=0
+              for f in "build/$b"/*; do
+                raw="$(stat -c %s "$f")"
+                gz="$(gzip -9 -c "$f" | wc -c)"
+                br="$(brotli -q 11 -c "$f" | wc -c)"
+                total_raw=$((total_raw + raw)); total_gz=$((total_gz + gz)); total_br=$((total_br + br))
+                echo "| $(basename "$f") | $raw | $gz | $br |"
+              done
+              echo "| **Total** | $total_raw | $total_gz | $total_br |"
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Render the scene natively (Mesa, software)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          render() {
+            xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --audio-driver Dummy \
+              --path "$PROJECT" "$@" 2>&1 | tee -a native.log
+          }
+          mkdir -p shots/follow-portrait shots/harbour-portrait shots/harbour-landscape
+          render --resolution 393x852 -- --shot-dir="$PWD/shots/follow-portrait" --shot-frames=240
+          render --resolution 393x852 -- --view=harbour --shot-dir="$PWD/shots/harbour-portrait" --shot-frames=120
+          render --resolution 1280x720 -- --view=harbour --shot-dir="$PWD/shots/harbour-landscape" --shot-frames=120
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' native.log; then
+            echo "::error::Godot reported errors while rendering (above)."
+            exit 1
+          fi
+
+      # Playwright comes from the repo's lockfile (apps/web's @playwright/test), not an ad-hoc install.
+      # Same pins as .github/actions/setup-workspace, inlined so the audit's
+      # self-repository allowlist stays as it is.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Install workspace dependencies (frozen lockfile)
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+
+      - name: Render the web build in Chromium and WebKit (software WebGL 2)
+        run: |
+          set -euo pipefail
+          pnpm --filter @career-os/web exec playwright install --with-deps chromium webkit > /dev/null
+          # Run from apps/web so the import resolves to its locked @playwright/test.
+          cp "$PROJECT/tools/shoot.mjs" apps/web/wl-shoot.mjs
+          mkdir -p shots/web
+          python3 -m http.server 8060 --directory build/web > /dev/null 2>&1 &
+          server=$!
+          sleep 1
+          node apps/web/wl-shoot.mjs "http://127.0.0.1:8060/index.html" "$PWD/shots/web" 120
+          kill "$server"
+          rm -f apps/web/wl-shoot.mjs
+
+      # The session that builds this scene cannot download Actions artifacts, so the
+      # pictures go into the log as base64 for it to look at.
+      - name: Print the pictures for review
+        if: always()
+        run: |
+          set -euo pipefail
+          [ -d shots ] || exit 0
+          find shots -name '*.jpg' -print0 | sort -z | while IFS= read -r -d '' f; do
+            echo "WL_B64_BEGIN $f"
+            base64 -w 1000 "$f"
+            echo "WL_B64_END $f"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: waterline-godot-web
+          path: |
+            build/stock
+            build/small
+            shots
+          retention-days: 14
