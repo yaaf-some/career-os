@@ -300,6 +300,7 @@ function applyView() {
   updateZone();
 }
 function updateZone() {
+  updateEdge();
   let near = panned ? 0 : -1;
   if (panned)
     for (let i = 1; i < ZONES.length; i++) {
@@ -504,19 +505,26 @@ function showSheet(kind, label, from) {
   root.classList.add('reading');
   seal.focus({ preventScroll: true });
 }
+let finishClose;
 function closeSheet() {
   if (sheet.hidden || sheet.classList.contains('closing')) return;
   sheet.classList.add('closing');
-  const finish = () => {
+  let timer;
+  function finish() {
+    clearTimeout(timer);
+    finishClose = null;
     sheet.onpointerdown = sheet.onpointerup = null;
     sheet.hidden = scrim.hidden = true;
     sheet.replaceChildren();
     root.classList.remove('reading');
     for (const el of surfaces) el.inert = false;
     openFrom?.focus({ preventScroll: true });
-  };
+  }
   if (reducedMQ.matches) finish();
-  else setTimeout(finish, 260);
+  else {
+    finishClose = finish;
+    timer = setTimeout(finish, 260);
+  }
 }
 scrim.addEventListener('click', closeSheet);
 document.addEventListener('keydown', (e) => {
@@ -895,6 +903,21 @@ for (const [el, kind] of objects) {
     refreshCues();
   });
 }
+let edgeCues = [];
+function updateEdge() {
+  if (!scene) return;
+  if (!panned) return scene.setEdge(null);
+  const half = view.vw / (2 * view.s);
+  const min = cx - half,
+    max = cx + half;
+  let left = objects.some(([, , x]) => x < min) ? 0.25 : 0;
+  let right = objects.some(([, , x]) => x > max) ? 0.25 : 0;
+  for (const { x, weight } of edgeCues) {
+    if (x < min) left += 0.2 * weight;
+    if (x > max) right += 0.2 * weight;
+  }
+  scene.setEdge({ left: Math.min(1, left), right: Math.min(1, right) });
+}
 function refreshCues() {
   const cues = objects.map(([, kind, x, y]) => ({ kind, x, y, weight: seen.has(kind) ? 0 : 1 }));
   const target = (kind) => cues.find((c) => c.kind === kind);
@@ -917,6 +940,8 @@ function refreshCues() {
         ? centre(first)
         : target('lamp'));
   cues.push({ kind: 'guide', x: guide.x, y: guide.y, weight: 1 });
+  edgeCues = cues;
+  updateEdge();
   scene?.setWorld({ cues });
 }
 function panEdge(side, from = cx) {
@@ -936,6 +961,8 @@ root.addEventListener('focusin', (e) => {
 reducedMQ.addEventListener('change', () => {
   if (!reducedMQ.matches) return;
   if (easing) step(0);
+  positionRig(0, 0, 0, true);
+  finishClose?.();
   for (const animation of sheet.getAnimations({ subtree: true })) animation.finish();
 });
 
@@ -1006,14 +1033,17 @@ root.addEventListener(
       e.stopPropagation();
       e.preventDefault();
       moved = false;
-    } else if (
-      panned &&
-      sheet.hidden &&
-      !rig.classList.contains('flat-text') &&
-      !e.target.closest('button,a')
-    ) {
-      const side = e.clientX < 48 ? -1 : e.clientX > view.vw - 48 ? 1 : 0;
-      if (side) panEdge(side);
+    } else if (e.detail && panned && sheet.hidden && !rig.classList.contains('flat-text')) {
+      const side = e.clientX < 64 ? -1 : e.clientX > view.vw - 64 ? 1 : 0;
+      if (!side) return;
+      // The window spans the whole viewport on phones. Reserve its lit margins for panning.
+      const control = e.target.closest('button,a');
+      if (control) {
+        if (control !== win || !scene?.edge[side < 0 ? 'left' : 'right']) return;
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      panEdge(side);
     }
   },
   true,
@@ -1083,15 +1113,28 @@ connectDb();
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get('light') === '1') $('.chip', root)?.click();
   const spot = { board: 250, window: 880, desk: 1385 }[hash.get('look')];
-  if (spot) setTimeout(() => lookAt(spot), 300);
+  if (spot) {
+    if (reducedMQ.matches) lookAt(spot);
+    else setTimeout(() => lookAt(spot), 300);
+  }
   const opener = { chit: '.chit', clip: '.clip', win: '.win', book: '.book' }[hash.get('open')];
-  if (opener) setTimeout(() => $(opener, root)?.click(), 1200);
+  if (opener) {
+    const open = () => $(opener, root)?.click();
+    if (reducedMQ.matches) open();
+    else setTimeout(open, 1200);
+  }
   window.__hut = {
     live,
     view,
     lookAt,
     applyState,
     scene,
+    get motion() {
+      return reducedMQ.matches ? 'reduced' : 'full';
+    },
+    get edge() {
+      return scene?.edge ?? { left: 0, right: 0 };
+    },
     get cx() {
       return cx;
     },

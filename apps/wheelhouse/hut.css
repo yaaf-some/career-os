@@ -50,6 +50,7 @@ button {
   white-space: nowrap;
 }
 .gl {
+  pointer-events: none;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -684,6 +685,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   #hut,
+  .zones,
   .flat-text .chit,
   .seal {
     transition: none;

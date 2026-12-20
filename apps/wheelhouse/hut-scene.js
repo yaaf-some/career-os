@@ -356,6 +356,9 @@ export async function startHarbour(canvas, opts = {}) {
 
   // Effects blend directly into the display buffer. No scene copy or offscreen pass.
   let glass, beam, cones, flame, dust, post, wakes;
+  const edge = new THREE.Vector2();
+  const edgeTarget = new THREE.Vector2();
+  const spill = { value: new THREE.Vector2() };
   const grain = { value: 0 },
     pixels = { value: 1 };
   if (!FLAT) {
@@ -468,7 +471,7 @@ export async function startHarbour(canvas, opts = {}) {
       new THREE.ShaderMaterial({
         ...base,
         premultipliedAlpha: true,
-        uniforms: { day: U.day, grain },
+        uniforms: { day: U.day, grain, spill },
         vertexShader: `
         varying vec2 screen, room;
         void main(){
@@ -482,12 +485,19 @@ export async function startHarbour(canvas, opts = {}) {
         fragmentShader: `
         varying vec2 screen,room;
         uniform float day,grain;
+        uniform vec2 spill;
         float pool(vec2 p){p/=245.0; float f=max(0.0,1.0-dot(p,p));return f*f;}
         void main(){
           float shade=smoothstep(0.24,1.52,dot(screen*screen,vec2(0.66,1.08)))*0.26*(1.0-day*0.5);
           float glow=pool(room-vec2(490,292))+pool(room-vec2(1445,432));
           float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))+abs(grain)))*step(0.0,grain);
-          gl_FragColor=vec4(glow*vec3(0.048,0.024,0.008)+noise*0.009,shade+step(0.0,grain)*0.009);
+          // NDC spans two units. Add the spill before the vignette attenuates it.
+          float side=step(0.0,screen.x);
+          float light=mix(spill.x,spill.y,side)*smoothstep(0.56,1.0,abs(screen.x));
+          light*=1.0-smoothstep(0.18,1.12,abs(screen.y));
+          vec3 tint=mix(vec3(1.0,0.73,0.42),vec3(1.0,0.63,0.27),side);
+          vec3 rgb=0.66*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
+          gl_FragColor=vec4(rgb+noise*0.009,shade+step(0.0,grain)*0.009);
         }`,
       }),
       30,
@@ -515,9 +525,7 @@ export async function startHarbour(canvas, opts = {}) {
   const pulseLevels = new Map();
   let glintStart = -Infinity;
   function drawCues(dt, reduced) {
-    let count = 0,
-      left = 0,
-      right = 0;
+    let count = 0;
     const shine = (x, y, w, h, opacity) => {
       cueGlows[count] ??= glow(15);
       const m = cueGlows[count];
@@ -527,8 +535,6 @@ export async function startHarbour(canvas, opts = {}) {
       m.material.opacity = opacity;
     };
     if (lettering && !opts.rig.classList.contains('flat-text')) {
-      const min = -V.ox / V.s,
-        max = min + V.vw / V.s;
       for (const { kind, x, y, weight } of world.cues) {
         if (kind === 'guide') {
           const pos = plateMat.uniforms.guide.value;
@@ -546,12 +552,10 @@ export async function startHarbour(canvas, opts = {}) {
           }
           continue;
         }
-        const interest = 0.36 + weight * 0.35;
-        left += interest * clamp((min - x) / 70, 0, 1);
-        right += interest * clamp((x - max) / 70, 0, 1);
         if (kind === 'blocker') continue;
         if (kind === 'fresh') {
-          if (!reduced)
+          if (reduced) shine(x, y, 109, 65, 0.14 * weight);
+          else
             for (let i = 0; i < 3; i++) {
               const p = ((t + x * 0.031 + y * 0.05 + i * 0.13) % 11) / 1.6;
               if (p < 1)
@@ -568,7 +572,8 @@ export async function startHarbour(canvas, opts = {}) {
         if (kind === 'bell') {
           if (world.sound) shine(x + (reduced ? 0 : 3 * Math.sin(t * 2)), y + 6, 105, 99, 0.2);
           const p = (t - glintStart) / 0.8;
-          if (p < 1) shine(x - 19 + 38 * p, y + 10 - 6 * p, 17, 34, 0.95 * Math.sin(Math.PI * p));
+          if (reduced && p < 1) shine(x, y + 7, 22, 34, 0.65);
+          else if (p < 1) shine(x - 19 + 38 * p, y + 10 - 6 * p, 17, 34, 0.95 * Math.sin(Math.PI * p));
         }
         const radius = { board: 320, window: 277, clip: 177, book: 208, lamp: 149, bell: 94, sign: 139 }[
           kind
@@ -578,15 +583,6 @@ export async function startHarbour(canvas, opts = {}) {
         const level = reduced ? weight : weight + (previous - weight) * Math.exp(-6 * dt);
         pulseLevels.set(kind, level);
         if (level > 0.005) shine(x, y, radius, radius * 0.82, level * (0.06 + 0.16 * pulse));
-      }
-      const breath = reduced ? 1 : 1 + 0.16 * Math.sin(t * 1.4);
-      if (max - min < PW - 4) {
-        for (const [edge, strength] of [
-          [min, left],
-          [max, right],
-        ]) {
-          if (strength > 0) shine(edge, 595, 155 / V.s, 650, breath * (0.16 + 0.16 * Math.min(1, strength)));
-        }
       }
     }
     for (let i = count; i < cueGlows.length; i++) cueGlows[i].visible = false;
@@ -646,7 +642,7 @@ export async function startHarbour(canvas, opts = {}) {
       top * (1 - Math.cos(angle)) + V.ox * Math.sin(angle),
       0,
     );
-    U.time.value = t;
+    U.time.value = reduced ? 0 : t;
     if (reduced) lookT.set(0, 0);
     U.look.value.lerp(lookT, reduced ? 1 : 0.08);
     const red = world.ci === 'red',
@@ -705,7 +701,7 @@ export async function startHarbour(canvas, opts = {}) {
       light.position.y -= sw * V.s * 0.0715;
       light.scale.setScalar(sw * V.s * 0.21);
       light.material.opacity = a.material.uniforms.fade.value;
-      if (wakes) {
+      if (wakes && !reduced) {
         const width = sw * V.s;
         wakeMatrix.makeScale(width * 0.93, width * 0.042 * a.material.uniforms.fade.value, 1);
         wakeMatrix.setPosition(a.position.x + width * 0.68, a.position.y - width * 0.22, 2);
@@ -753,10 +749,15 @@ export async function startHarbour(canvas, opts = {}) {
       place(cones, 967.5, 522, 1355, 460);
       place(flame, 490, 285, 53, 76);
       flame.material.opacity =
-        (0.44 + 0.08 * Math.sin(t * 5.61 + 1) + 0.045 * Math.sin(t * 12.3) - dip) * (1 - 0.62 * U.day.value);
+        (reduced ? 0.44 : 0.44 + 0.08 * Math.sin(t * 5.61 + 1) + 0.045 * Math.sin(t * 12.3) - dip) *
+        (1 - 0.62 * U.day.value);
+      dust.visible = !reduced;
       place(dust, 0, 0, 1, 1);
       pixels.value = V.s * renderer.getPixelRatio();
       grain.value = reduced ? -1 : Math.random();
+      if (reduced || edge.distanceToSquared(edgeTarget) < 1e-6) edge.copy(edgeTarget);
+      else edge.lerp(edgeTarget, 1 - Math.exp(-10 * dt));
+      spill.value.copy(edge).multiplyScalar(reduced ? 1 : 1 + 0.12 * Math.sin(t * 1.4));
       post.position.copy(plate.position);
       post.scale.copy(plate.scale);
     }
@@ -792,6 +793,15 @@ export async function startHarbour(canvas, opts = {}) {
     setView,
     setText,
     resize,
+    get edge() {
+      return { left: edge.x, right: edge.y };
+    },
+    setEdge(target) {
+      if (FLAT) return;
+      edgeTarget.set(target?.left ?? 0, target?.right ?? 0);
+      if (!target || reducedMQ.matches) edge.copy(edgeTarget);
+      invalidate();
+    },
     setWorld(w) {
       if (w.glint) glintStart = t - (reducedMQ.matches ? 0.4 : 0);
       world = { ...world, ...w };
