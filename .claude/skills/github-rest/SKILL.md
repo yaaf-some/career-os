@@ -7,7 +7,7 @@ description: Open, check, merge and debug pull requests in career-os with REST t
 
 The recipes, with copy-paste commands, are in [`docs/runbooks/cloud-sessions.md`](../../../docs/runbooks/cloud-sessions.md). Read it, then follow it.
 
-Rules that matter (AGENTS.md rules 4, 5 and 9):
+Rules that matter (AGENTS.md rules 4 and 5):
 
 - Never push to `main`, never force-push. Branch off `main`, open a ready PR through Agent PR (it arms auto-merge), wait for **CI Gate**.
 - Write PR bodies, commit messages and merge messages to a file with the Write tool, then pass them with `--input`, `-F body=@file` or `git commit -F`.
