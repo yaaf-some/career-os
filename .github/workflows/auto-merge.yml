@@ -10,7 +10,10 @@ name: Auto-merge
 # When: after every CI run, plus every 15 minutes. workflow_run runs the copy on main,
 # never the PR's. Not pull_request_target: GitHub blocks it by default on public
 # repositories (2026-12-02). Each run sweeps every open PR.
-# Only PRs that the agent App opened, into main, not drafts, and not the throwaway
+# Also Dependabot's grouped minor/patch PRs (heads dependabot/npm_and_yarn/workspace-deps-*
+# and dependabot/github_actions/actions-*; both groups are limited to minor and patch in
+# dependabot.yml). They are still armed as the App, never as Dependabot.
+# Only PRs that the agent App (or Dependabot, above) opened, into main, not drafts, and not the throwaway
 # canaries of Ruleset conformance (those must never merge). It is turned on only if the
 # head is still the commit this run saw. Nothing here checks out or runs the PR's code.
 
@@ -73,7 +76,11 @@ jobs:
           fi
           prs="$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100")"
           todo="$(jq -c --arg agent "$AGENT" '[.[] | select(.state == "open" and .base.ref == "main" and (.draft | not)
-            and .auto_merge == null and .user.login == $agent
+            and .auto_merge == null
+            and (.user.login == $agent
+              or (.user.login == "dependabot[bot]"
+                and (.head.ref | startswith("dependabot/npm_and_yarn/workspace-deps-")
+                  or startswith("dependabot/github_actions/actions-"))))
             and (.head.ref | startswith("chore/ruleset-canary-") | not)) | {number, node_id, sha: .head.sha}]' <<<"$prs")"
           echo "Agent PRs into main without auto-merge: $(jq 'length' <<<"$todo")"
           failed=0

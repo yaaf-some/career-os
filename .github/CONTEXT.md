@@ -12,6 +12,7 @@ Automated verification (`CI Gate`), review by CODEOWNERS only, enforced by the `
 - **No secret leakage on PRs:** Branches never receive write tokens. Only `production` (`CLOUDFLARE_API_TOKEN`, `CF_ACCOUNT_ID`, `ALLOWED_EMAIL`, `HEALTH_CHECK_CLIENT_*`) and `agent-pr` (`AGENT_APP_PR_KEY`) hold secrets, and both admit branch `main` only (`ADR-046`). `.github/scripts/secret-envs.py check` fails CI otherwise.
 - **Caller permissions match:** Any `workflow_call` permission change must satisfy `.github/scripts/called-permissions.test.sh`.
 - **`.github/CODEOWNERS` is the one list of protected paths** (`#! rails` marks the agent-rail paths); the edit hook reads it through `.github/scripts/codeowners.sh`. Never add a second list.
+- **Dependabot auto-merge:** The Auto-merge sweep also arms Dependabot's grouped minor/patch PRs (`dependabot/npm_and_yarn/workspace-deps-*`, `dependabot/github_actions/actions-*`; both groups are limited to minor and patch in `dependabot.yml`). It arms as the agent App, so the merge starts Release. Majors stay manual.
 - **Fail-safe ruleset check:** Agent PR and the Auto-merge sweep arm auto-merge only while `.github/scripts/ruleset.sh ready` passes against the live `main` ruleset.
 
 ## Write Scope
