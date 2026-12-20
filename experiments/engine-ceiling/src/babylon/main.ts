@@ -738,7 +738,11 @@ class BabylonAdapter implements EngineAdapter {
         isStatic,
       );
     m.thinInstanceCount = b.count;
-    m.thinInstanceRefreshBoundingInfo(false);
+    m.thinInstanceRefreshBoundingInfo(true);
+    // Run 9 pictures showed most props (houses, pier decks, near trees) missing while their draws
+    // were counted, which points at CPU frustum culling against stale bounds. A chunk is small, so
+    // skip the CPU test and let the GPU clip.
+    m.alwaysSelectAsActiveMesh = true;
     const kind = this.protoKind.get(b.proto);
     m.receiveShadows = kind !== 'glow';
     if (kind !== 'glow' && (this.protoShadow.get(b.proto) ?? true)) this.shadow?.addShadowCaster(m, false);

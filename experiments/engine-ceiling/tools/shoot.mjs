@@ -152,11 +152,20 @@ for (const run of RUNS) {
       );
       await page.waitForFunction(() => window.wlBench, null, { timeout: 600_000, polling: 1000 });
       log.bench = await page.evaluate(() => window.wlBench);
-      await page.screenshot({
-        path: join(outDir, `${run.name}-${engine}-bench-end.jpg`),
-        type: 'jpeg',
-        quality: 70,
-      });
+      // The bench numbers are in hand; the closing picture is a courtesy. On the software renderer
+      // the end of the scale flight can take several seconds a frame, so a timeout here is logged
+      // as a warning instead of failing the run.
+      try {
+        await page.screenshot({
+          path: join(outDir, `${run.name}-${engine}-bench-end.jpg`),
+          type: 'jpeg',
+          quality: 70,
+        });
+      } catch (e) {
+        console.log(
+          `WL_WARN ${run.name} ${engine}: no bench-end picture (${String(e?.message ?? e).split('\n')[0]})`,
+        );
+      }
       await ctx.close();
     } catch (e) {
       log.error = String(e?.message ?? e).slice(0, 1200);
