@@ -42,59 +42,17 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        # The lane rules live in .github/scripts/ci-lanes.sh, tested by ci-lanes.test.sh in the
+        # rules lane. No paths (not a PR, or the diff failed) runs every lane.
         run: |
           set -euo pipefail
-          emit_all() {
-            local val="$1"
-            for k in lint web worker e2e assets; do
-              echo "${k}=${val}" >> "$GITHUB_OUTPUT"
-            done
-          }
-          if [ "$EVENT_NAME" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
-            emit_all true
-            exit 0
+          changed=""
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_SHA" ]; then
+            changed="$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || true)"
           fi
-          if ! changed="$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null)" || [ -z "$changed" ]; then
-            emit_all true
-            exit 0
-          fi
-          # Markdown never runs a code lane: a CONTEXT.md or runbook edit inside apps/ is docs.
-          code="$(printf '%s\n' "$changed" | grep -Ev '\.md$' || true)"
-          has_match() {
-            [ -n "$code" ] && printf '%s\n' "$code" | grep -Eq "$1"
-          }
-          lint=false
-          web=false
-          worker=false
-          e2e=false
-          assets=false
-          # Biome reads the whole tree, so anything it lints runs the lint lane, engine
-          # experiments included (a Godot-only PR once skipped it and left main red).
-          if has_match '^(apps/|packages/|scripts/|godot/|experiments/|biome\.json$|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
-            lint=true
-          fi
-          if has_match '^(apps/web/|apps/worker/src/csp\.ts$|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
-            web=true
-            e2e=true
-          fi
-          # The web typechecks against the Worker's route types (ADR-039), so a Worker source
-          # change runs the web job too (not its browser tests).
-          if has_match '^apps/worker/src/'; then
-            web=true
-          fi
-          if has_match '^(apps/worker/|apps/web/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
-            worker=true
-          fi
-          # The asset manifest checks the exports and every copy apps use (packages/assets/README.md).
-          if has_match '^(packages/assets/|apps/web/public/models/|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
-            assets=true
-          fi
-          echo "lint=$lint" >> "$GITHUB_OUTPUT"
-          echo "web=$web" >> "$GITHUB_OUTPUT"
-          echo "worker=$worker" >> "$GITHUB_OUTPUT"
-          echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
-          echo "assets=$assets" >> "$GITHUB_OUTPUT"
-          echo "Lanes: rules=always lint=$lint web=$web worker=$worker e2e=$e2e assets=$assets" >> "$GITHUB_STEP_SUMMARY"
+          lanes="$(printf '%s' "$changed" | bash .github/scripts/ci-lanes.sh)"
+          printf '%s\n' "$lanes" >> "$GITHUB_OUTPUT"
+          echo "Lanes: rules=always $(printf '%s' "$lanes" | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: Lint (Biome)
