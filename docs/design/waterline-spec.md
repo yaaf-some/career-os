@@ -1,8 +1,17 @@
 # WaterLine Specification
 
-Before WaterLine work, read the [owner-approved A/B/C hybrid](art-style.md), inspect the [relevant boards](art-references/README.md) and check the [roadmap](waterline-roadmap.md). The hybrid governs conflicts with earlier briefs. Depth changes with distance sailed on the surface.
+## Current product contract
 
-Historical nine-place interface specification (`apps/web/`). Replaces the earlier prototype notes and design logs (in git history). Product principles stay unchanged: evidence before claims, the human decides, nothing is auto-applied, and nothing appears on screen unless the API returned it.
+The owner-approved concept books and private Field Notes govern visual decisions. The [art guide](art-style.md) is supporting reference; the [roadmap](waterline-roadmap.md) governs work order. The active release gate is one short Bellwatch voyage, not a redesign of the whole bay.
+
+- WaterLine is a surface-only 3D voyage linking the Boat, Bellwatch, Millhaven and Open water. Rocks frame Bellwatch rather than support it; the eventual town is on pilings with connected bridges. Use current assets in the first playable slice.
+- Fishing is optional. Physical floats, dock lights and cabin cues belong to the scene rather than an always-on layer of graphics. Maintain accessible controls and fallback. On a fictional fixture prove cast, miss/retry, catch, Wet Note, same role in Logbook, and return. Preserve a direct Jobs entry without requiring a cast, including when the renderer fails.
+- In-world entry, clean editor. A role may have compact notes on fit, strengths, a gap and a draft angle only where the posting and approved evidence support them. Stage 1 uses fiction only, and cannot mutate eligibility, applications or real documents. Evidence precedes claims; a person decides what to keep or send; nothing is auto-applied.
+- The first acceptance run is on physical iPhone Safari, with exact build and renderer. A test build and passing emulation are not sign-off.
+
+## Historical nine-place specification
+
+The remainder describes the superseded 2D prototype, retained for lineage. Its paper tags, screens, routing, Below/Seabed and application interactions are not current requirements; apply the current product contract and roadmap instead.
 
 ## 1. The Sea (`/` — `apps/web/src/app/world/`)
 
