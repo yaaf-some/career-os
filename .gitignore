@@ -39,6 +39,9 @@ e2e/artifacts/
 .dev.vars
 apps/worker/dist/
 
+# Asset pipeline: local R2 mirror and Blender scratch (packages/assets/README.md)
+packages/assets/.work/
+
 # Playwright
 apps/web/dist-demo/
 apps/web/test-results/

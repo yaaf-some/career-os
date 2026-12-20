@@ -25,6 +25,7 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       worker: ${{ steps.filter.outputs.worker }}
       e2e: ${{ steps.filter.outputs.e2e }}
+      assets: ${{ steps.filter.outputs.assets }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -38,7 +39,7 @@ jobs:
           set -euo pipefail
           emit_all() {
             local val="$1"
-            for k in lint web worker e2e; do
+            for k in lint web worker e2e assets; do
               echo "${k}=${val}" >> "$GITHUB_OUTPUT"
             done
           }
@@ -57,6 +58,7 @@ jobs:
           web=false
           worker=false
           e2e=false
+          assets=false
           if has_match '^(apps/|packages/|biome\.json$|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             lint=true
           fi
@@ -72,11 +74,16 @@ jobs:
           if has_match '^(apps/worker/|apps/web/|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             worker=true
           fi
+          # The asset manifest checks the exports and every copy apps use (packages/assets/README.md).
+          if has_match '^(packages/assets/|apps/web/public/models/|apps/wheelhouse/models/|godot/|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
+            assets=true
+          fi
           echo "lint=$lint" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "worker=$worker" >> "$GITHUB_OUTPUT"
           echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
-          echo "Changed-path filter: lint=$lint web=$web worker=$worker e2e=$e2e" >> "$GITHUB_STEP_SUMMARY"
+          echo "assets=$assets" >> "$GITHUB_OUTPUT"
+          echo "Changed-path filter: lint=$lint web=$web worker=$worker e2e=$e2e assets=$assets" >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: Lint (Biome)
@@ -152,6 +159,21 @@ jobs:
       - name: Run the WebKit and Chromium suite against the demo build
         run: pnpm --filter @career-os/web e2e -- --trace off
 
+  assets:
+    name: Assets (manifest, exports, loaders)
+    needs: changes
+    if: needs.changes.outputs.assets == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+      # No credentials: CI only checks. Uploads to R2 run on the machine that built the files.
+      - run: pnpm --filter @career-os/assets verify
+      - run: pnpm --filter @career-os/assets test
+
   security:
     name: Security (secrets, workflow audit)
     runs-on: ubuntu-latest
@@ -189,7 +211,7 @@ jobs:
 
   ci-gate:
     name: CI Gate
-    needs: [changes, lint, worker, web, e2e, security]
+    needs: [changes, lint, worker, web, e2e, assets, security]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
