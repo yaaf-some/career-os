@@ -32,8 +32,6 @@
 /CLAUDE.md @yaaf-some
 /.claude/hooks/ @yaaf-some
 /.claude/settings.json @yaaf-some
-/.agents/hooks.json @yaaf-some
-/.agents/hooks/ @yaaf-some
 /GEMINI.md @yaaf-some
 /REVIEW.md @yaaf-some
 /.claude/agents/ @yaaf-some

@@ -7,7 +7,7 @@ The same hard limits, written once for each agent because each reads a different
 | Claude Code (Mac, Claude Code cloud) | `.claude/settings.json` deny rules, `.claude/hooks/` | Sandbox (below) | CI Gate, CODEOWNERS, `main` ruleset |
 | Duet cloud threads | Nothing from `.claude/` | No | CI Gate, CODEOWNERS, `main` ruleset, the thread's own platform rules |
 | Codex | `.codex/config.toml`, `.codex/rules/waterline.rules`, once the project is trusted | Trust the project once | Same |
-| Antigravity | `AGENTS.md`, `GEMINI.md`, `.agents/hooks.json` | Permissions (below) | Same |
+| Antigravity | `AGENTS.md`, `GEMINI.md` | Permissions (below) | Same |
 
 None of the blocks below is switched on by this repo. Each is the owner's choice for his own machine.
 

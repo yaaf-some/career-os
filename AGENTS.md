@@ -18,7 +18,7 @@ Work comes from [docs/studio/ROADMAP.md](docs/studio/ROADMAP.md) and runs as the
 | API and crons (`apps/worker/`) | `apps/worker/CONTEXT.md` | `docs/architecture.md`, `docs/trust.md`, `docs/costs.md` |
 | iOS widget (`widget/`) | `widget/CONTEXT.md` | `docs/runbooks/widget.md` |
 | CI and gates (`.github/`) | `.github/CONTEXT.md` | `docs/runbooks/change-control.md`, `docs/runbooks/deploy.md` |
-| Agent workflows (`.agents/`) | `.agents/CONTEXT.md` | `docs/runbooks/cloud-sessions.md` |
+| How agents work here | `docs/studio/OPERATING-MODEL.md` | `.agents/skills/`, `docs/runbooks/cloud-sessions.md` |
 | Decisions (`docs/`) | `docs/CONTEXT.md` | `docs/charter.md`, `docs/adr/` |
 
 ## Rules
@@ -40,6 +40,6 @@ For any reviewer (Codex automatic review, a fresh Claude session): follow [REVIE
 
 ## Skills and trackers
 
-- Issues: GitHub Issues on this repo, see `docs/agents/issue-tracker.md`. Labels: `docs/agents/triage-labels.md`.
+- Work comes from `docs/studio/ROADMAP.md`; PR titles carry the row's ID. GitHub Issues hold bug reports and the "Studio status" board.
 - Shared skills live in `.agents/skills/` (linked into `.claude/skills/`): `next-task`, `verify`, `handoff`, `coordinate` (the coordinator's pass after Duet).
 - Vocabulary: `docs/glossary.md` and `docs/adr/`.

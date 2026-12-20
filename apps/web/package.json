@@ -15,8 +15,7 @@
     "typecheck": "pnpm --filter @career-os/worker types && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
-    "lookdev:snap": "node scripts/lookdev-snap.mjs",
-    "verify:shots": "node scripts/verify-shots.mjs"
+    "lookdev:snap": "node scripts/lookdev-snap.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.6",

@@ -21,7 +21,7 @@
 
 <!-- Agents fill this in; a person deletes it or writes "by hand". -->
 
-- Brief: #<!-- the Agent brief issue, if there is one -->
+- Roadmap task: <!-- the row ID from docs/studio/ROADMAP.md, also in the title, e.g. [S1-03] -->
 - Agent: <!-- e.g. Claude Code, cloud session, or by hand -->
 - Model: <!-- the model id the session reported -->
 - Session: <!-- the session link or id, if it has one -->

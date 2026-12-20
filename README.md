@@ -19,7 +19,7 @@ A single-user job-search operating system running entirely on Cloudflare's Free 
 | Identity | Cloudflare Access (passkey + named service tokens) + in-Worker RS256 JWT verification |
 | Edge security | WAF rate limiting, strict no-inline CSP, HSTS, DNSSEC, `workers.dev` disabled |
 | CI/CD | GitHub Actions: Biome lint, path-filtered cached `CI Gate` (`pnpm`, Playwright), `gitleaks`, `zizmor`, staged `Release -> Deploy` |
-| Agent Routing | ICM + 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
+| Agent Routing | 3-level progressive disclosure: [`AGENTS.md`](AGENTS.md) -> domain `CONTEXT.md` -> [`docs/CONTEXT.md`](docs/CONTEXT.md) |
 
 ## Repository layout
 
@@ -28,7 +28,7 @@ AGENTS.md          Level 1 routing catalog & 10 hard rules
 apps/web/          React 19 PWA + WaterLine living sea (`apps/web/CONTEXT.md`)
 apps/worker/       Hono 5 API + D1 migrations + Crons (`apps/worker/CONTEXT.md`)
 widget/            Scriptable iOS widget (`widget/CONTEXT.md`)
-.agents/           ICM workflows & overhaul run logs (`.agents/CONTEXT.md`)
+.agents/           Shared agent skills (`docs/studio/OPERATING-MODEL.md`)
 .github/           CI/CD, code-owner gates, Agent App PR/auto-merge (`.github/CONTEXT.md`)
 docs/              Architecture, ADRs, design specs, runbooks (`docs/CONTEXT.md`)
 ```

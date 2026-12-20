@@ -7,10 +7,10 @@
  *   phone    390 x 844, portrait only, touch, 3x (iPhone Safari is the primary target)
  *   desktop  1440 x 900 and 1920 x 1080
  *
- * Usage (from apps/web):
- *   pnpm verify:shots                                  demo build, the Boat
- *   pnpm verify:shots --paths '/,/?stats' --out /tmp/v
- *   pnpm verify:shots --url http://127.0.0.1:8788 --wait body   any running app, e.g. the wheelhouse
+ * Usage (from the repo root):
+ *   pnpm verify                                          demo build, the Boat
+ *   pnpm verify -- --paths '/,/?stats' --out /tmp/v
+ *   pnpm verify -- --url http://127.0.0.1:8788 --wait body   any running app, e.g. the wheelhouse
  *
  * Writes PNGs and manifest.json to --out. Exits 1 on a console or page error, or when the phone
  * view scrolls sideways.

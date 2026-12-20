@@ -135,9 +135,9 @@ task per fresh session, stops cleanly at a usage-limit message and resumes
 on the next run. Starting it is the owner's call (it spends his Pro
 limits).
 
-Hitting a limit is normal, not a failure. Push the branch, write the
-handoff (`.agents/skills/handoff`), and stop. The next session resumes from
-the branch and the handoff.
+Hitting a limit is normal, not a failure. Push the branch, leave a
+`Handoff` comment on its draft PR (`.agents/skills/handoff`), and stop. The
+next session resumes from the branch and that comment.
 
 ## After Duet
 

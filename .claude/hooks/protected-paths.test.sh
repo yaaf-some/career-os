@@ -32,7 +32,7 @@ expect "a migration"               note  Write "$root/apps/worker/migrations/009
 expect "a workflow"                note  MultiEdit "$root/.github/workflows/ci.yml"
 expect "the hook itself"           ask   Edit  "$root/.claude/hooks/guard.sh"
 expect "agent settings"            ask   Edit  "$root/.claude/settings.json"
-expect "agent factory (auto-merges)" allow Edit  "$root/.agents/CONTEXT.md"
+expect "shared skill (auto-merges)" allow Edit  "$root/.agents/skills/verify/SKILL.md"
 expect "apps/web/CONTEXT.md (auto-merges)" allow Edit  "$root/apps/web/CONTEXT.md"
 expect "AGENTS.md"                 ask   Edit  "$root/AGENTS.md"
 expect "the trust doc"             note  Edit  "$root/docs/trust.md"

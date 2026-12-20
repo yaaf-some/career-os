@@ -1,6 +1,6 @@
 # Working from a cloud session
 
-Roadmap Track 1, item 8. In a cloud session the GitHub proxy rejects GraphQL, so `gh pr create`, `gh pr merge`, `gh pr checks`, `gh pr ready` and `gh issue` fail. Use REST through `gh api`. Bodies go in a file written with the Write tool (AGENTS.md rule 9). The REST calls below were exercised from a desktop session; the cloud proxy itself is **UNVERIFIED** until a cloud session runs them.
+In a cloud session the GitHub proxy rejects GraphQL, so `gh pr create`, `gh pr merge`, `gh pr checks`, `gh pr ready` and `gh issue` fail. Use REST through `gh api`. Bodies go in a file written with the Write tool (AGENTS.md rule 9). The calls below were run from a cloud session on 2026-12-20.
 
 Set once: `REPO=yaaf-some/career-os` (the repository path, never an email).
 
@@ -38,7 +38,7 @@ gh api repos/$REPO/pulls/$N --jq '{state: .mergeable_state, auto: (.auto_merge !
 ```
 `blocked` on a CODEOWNERS path means it waits for the owner; `blocked` elsewhere means `CI Gate` has not passed. If `auto` is false on a ready agent PR, the sweep arms it within 15 minutes unless `ruleset.sh ready` fails.
 
-A draft stays draft until the owner explicitly approves making that exact head ready. Recheck the PR head before changing its status. An approved transition can use `gh pr ready` from a desktop session or the GitHub connector if it supports that transition; REST does not have a ready-for-review operation. Verify the resulting status and report CI, any pending CODEOWNERS review, and Release separately.
+A roadmap task's draft is marked ready once its checks, review and evidence are in (`gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review`). Work outside the roadmap stays draft until the owner approves that exact head. Recheck the PR head before changing its status, then report CI, any pending CODEOWNERS review, and Release separately.
 
 ## Read a failed CI log
 ```sh

@@ -18,9 +18,9 @@ Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent
 - How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
 - The studio plan: `docs/studio/ROADMAP.md`, `docs/studio/OPERATING-MODEL.md`, and the root `package.json` (the scripts CI runs).
-- Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, `.agents/hooks.json`, `.agents/hooks/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
+- Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
 
-Everything else auto-merges on `CI Gate`: `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/runs/` and `skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
+Everything else auto-merges on `CI Gate`: `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
@@ -38,9 +38,9 @@ A merge to `main` runs Release (`release.yml`):
 
 If Deploy refuses a release ("did not come from a merged pull request"), nothing shipped. Start Release by hand from Actions; it then waits in `production-approval`.
 
-### Agent briefs
+### Where work comes from
 
-Work starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/agent-brief.yml`): goal, what done means, what is out of bounds. Add `ready-for-agent` when an agent may pick it up. The PR links it (`Brief: #n`) and fills the template's checklist.
+Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, what done means, the acceptance check. An agent takes the next ready row with `pnpm roadmap next`, and its PR title carries the row's ID (`[S1-03] ...`). See [the operating model](../studio/OPERATING-MODEL.md).
 
 ## Approving a protected-path PR
 
