@@ -25,7 +25,7 @@ function main() {
   const camera = new THREE.OrthographicCamera(-200, 200, 200, -200, -2000, 2000);
   camera.position.z = 1000;
 
-  const U = { time: { value: 0 }, theme: { value: 0 } };
+  const U = { time: { value: 0 }, theme: { value: 0 }, look: { value: new THREE.Vector2(0, 0) } };
   const loader = new THREE.TextureLoader();
   const loadTex = (url) => new Promise((res, rej) => loader.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, rej));
 
@@ -60,18 +60,46 @@ function main() {
         #include <colorspace_fragment>
       }`
   });
-  const midMat = (tex) => new THREE.ShaderMaterial({
-    transparent: true, depthTest: false, depthWrite: false,
-    uniforms: { map: { value: tex }, uTheme: U.theme, time: U.time },
-    vertexShader: VERT,
-    fragmentShader: GRADE + `
-      uniform sampler2D map; uniform float time; varying vec2 vUv;
-      void main(){
-        vec4 c = texture2D(map, vUv);
-        gl_FragColor = vec4(grade(c.rgb), c.a);
-        #include <colorspace_fragment>
-      }`
-  });
+  const FLAT = location.search.includes("flat");        // ?flat=1: plain painted cut-outs, for comparison
+  const loadData = (url) => new Promise((res, rej) => loader.load(url, (t) => { t.colorSpace = THREE.NoColorSpace; res(t); }, undefined, rej));
+  const midMat = (tex, nrm, dep, lampsUv) => {
+    const lit = !!(nrm && !FLAT);
+    return new THREE.ShaderMaterial({
+      transparent: true, depthTest: false, depthWrite: false,
+      defines: { LIT: lit ? 1 : 0 },
+      uniforms: { map: { value: tex }, nrm: { value: nrm }, dep: { value: dep }, uTheme: U.theme, time: U.time, look: U.look, aspect: { value: 1.5 },
+        lamps: { value: Array.from({ length: 6 }, (_, k) => (lampsUv && lampsUv[k] ? new THREE.Vector3(...lampsUv[k], 1) : new THREE.Vector3(0, 0, 0))) } },
+      vertexShader: VERT,
+      fragmentShader: GRADE + `
+        uniform sampler2D map, nrm, dep; uniform float time, aspect; uniform vec2 look; uniform vec3 lamps[6]; varying vec2 vUv;
+        void main(){
+          vec2 uv = vUv;
+          #if LIT
+          // Marigold depth (1 = far): near parts slide more as you look or drag, a gentle Myst-style parallax
+          float near = 1.0 - texture2D(dep, uv).r;
+          uv += vec2(look.x * 0.011, look.y * 0.005) * (near - 0.35);
+          #endif
+          vec4 c = texture2D(map, uv);
+          vec3 col = c.rgb;
+          #if LIT
+          // Marigold normals: lamps warm what faces them, the dusk key rolls with where you look.
+          // Only the change from a flat surface is added, so the painted light stays the painter's.
+          vec3 n = normalize(texture2D(nrm, uv).rgb * 2.0 - 1.0);
+          vec3 key = normalize(vec3(-0.55 - look.x * 0.35, 0.55 + look.y * 0.2, 0.62));
+          float dusk = (dot(n, key) - key.z) * 0.34 * (1.0 - uTheme * 0.6);
+          vec3 warm = vec3(0.0);
+          for (int i = 0; i < 6; i++) {
+            vec3 d = vec3((lamps[i].x - uv.x) * aspect, lamps[i].y - uv.y, 0.07);
+            float r = length(d.xy);
+            warm += vec3(1.0, 0.62, 0.28) * max(dot(n, normalize(d)), 0.0) * lamps[i].z / (1.0 + r * r * 30.0);
+          }
+          col = c.rgb * (1.0 + dusk) + c.rgb * warm * 0.5 * (1.0 - uTheme * 0.5);
+          #endif
+          gl_FragColor = vec4(grade(col), c.a);
+          #include <colorspace_fragment>
+        }`
+    });
+  };
   /* the sky above the plates: the plates' own top-row colour, deepening upward, with a faint drifting haze */
   /* mirrored, rippled, fading copy of the subject under the waterline */
   const reflMat = (tex, fa) => new THREE.ShaderMaterial({
@@ -179,8 +207,13 @@ function main() {
       wcols[i] = samplePlate(bt, 0.9, 1); tcols[i] = samplePlate(bt, 0, 0.04);
       const bm = plane(backMat(bt, st.hy || 0.63), 2);
       if (isNew && i % 2) { bm.material.side = THREE.DoubleSide; bm.userData.flip = -1; }
-      const mm = plane(midMat(mt), 10);
       const bbox = Lm ? Lm.bbox : [0.3, 0.1, 0.87, 0.86];
+      let nrm = null, dep = null;
+      if (!FLAT) { try { [nrm, dep] = await Promise.all([loadData("L/" + st.L + "-nrm.webp"), loadData("L/" + st.L + "-dep.webp")]); } catch (e) { nrm = dep = null; } }
+      /* lamp positions inside the cut-out, in its own uv (v up), for the normal-map lighting */
+      const lampsUv = (st.glow || []).slice(0, 6).map((g) => [(g[0] - bbox[0]) / (bbox[2] - bbox[0]), 1 - (g[1] - bbox[1]) / (bbox[3] - bbox[1])]);
+      const mm = plane(midMat(mt, nrm, dep, lampsUv), 10);
+      mm.userData.lit = !!nrm; mm.userData.stop = i;
       layers.push({ obj: bm, p: 0.55, i, kind: "back" });
       layers.push({ obj: mm, p: 1, i, kind: "mid", bbox });
       if (isNew) {
@@ -300,18 +333,31 @@ function main() {
     { f: "crates", at: 3.5, h: 0.17, flip: -1 },
     { f: "post", at: 6.5, h: 0.28, lamp: [0.13, 0.29], rope: [0.6, 0.55, 0.012] }
   ];
-  const propMat = (tex, rope) => new THREE.ShaderMaterial({
+  const propMat = (tex, rope, nrm, lamp) => new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
-    uniforms: { map: { value: tex }, uTheme: U.theme, time: U.time, rope: { value: new THREE.Vector3(...(rope || [0, 1, 0])) }, ph: { value: 0 } },
+    defines: { LIT: nrm && !FLAT ? 1 : 0 },
+    uniforms: { map: { value: tex }, nrm: { value: nrm }, uTheme: U.theme, time: U.time, look: U.look, aspect: { value: 1 }, flick: { value: 1 },
+      lamp: { value: new THREE.Vector3(...(lamp ? [lamp[0], 1 - lamp[1], 1] : [0, 0, 0])) },
+      rope: { value: new THREE.Vector3(...(rope || [0, 1, 0])) }, ph: { value: 0 } },
     vertexShader: VERT,
     fragmentShader: GRADE + `
-      uniform sampler2D map; uniform float time; uniform vec3 rope; uniform float ph; varying vec2 vUv;
+      uniform sampler2D map, nrm; uniform float time, aspect, flick; uniform vec2 look; uniform vec3 rope, lamp; uniform float ph; varying vec2 vUv;
       void main(){
         vec2 uv = vUv;
         float h = clamp((rope.y - uv.y) / rope.y, 0.0, 1.0) * step(rope.x, uv.x);   // hangs from rope.y, free below it
         uv.x += (sin(time * 1.3 + ph + uv.y * 4.0) * 0.6 + sin(time * 2.7 + ph * 2.0) * 0.4) * rope.z * h * h;
         vec4 c = texture2D(map, uv);
-        gl_FragColor = vec4(grade(c.rgb), c.a);
+        vec3 col = c.rgb;
+        #if LIT
+        vec3 n = normalize(texture2D(nrm, uv).rgb * 2.0 - 1.0);
+        vec3 key = normalize(vec3(-0.55 - look.x * 0.35, 0.55 + look.y * 0.2, 0.62));
+        float dusk = (dot(n, key) - key.z) * 0.36 * (1.0 - uTheme * 0.6);
+        vec3 d = vec3((lamp.x - uv.x) * aspect, lamp.y - uv.y, 0.07);
+        float r = length(d.xy);
+        vec3 warm = vec3(1.0, 0.62, 0.28) * max(dot(n, normalize(d)), 0.0) * lamp.z * flick / (1.0 + r * r * 24.0);
+        col = c.rgb * (1.0 + dusk) + c.rgb * warm * 0.55 * (1.0 - uTheme * 0.5);
+        #endif
+        gl_FragColor = vec4(grade(col), c.a);
         #include <colorspace_fragment>
       }`
   });
@@ -320,10 +366,14 @@ function main() {
     try {
       const pm = await (await fetch("L/props.json")).json();
       const tex = {};
-      for (const f of new Set(PROPS.map((p) => p.f))) tex[f] = await loadTex("L/" + f + ".webp");
+      const nrmT = {};
+      for (const f of new Set(PROPS.map((p) => p.f))) {
+        tex[f] = await loadTex("L/" + f + ".webp");
+        if (!FLAT) { try { nrmT[f] = await loadData("L/" + f + "-nrm.webp"); } catch (e) { nrmT[f] = null; } }
+      }
       PROPS.forEach((p, k) => {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), propMat(tex[p.f], p.rope));
-        m.renderOrder = 16; m.frustumCulled = false; m.material.uniforms.ph.value = k * 1.9; group.add(m);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), propMat(tex[p.f], p.rope, nrmT[p.f], p.lamp));
+        m.material.side = THREE.DoubleSide; m.renderOrder = 16; m.frustumCulled = false; m.material.uniforms.ph.value = k * 1.9; group.add(m);
         const refl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), reflMat(tex[p.f], 0.97));
         refl.renderOrder = 15; refl.frustumCulled = false; group.add(refl);
         const o = { ...p, m, refl, ar: pm[p.f][0] / pm[p.f][1], k };
@@ -359,6 +409,7 @@ function main() {
       } else {
         const [x0, y0, x1, y1] = L.bbox;
         L.obj.scale.set((x1 - x0) * r.Wp, (y1 - y0) * r.Hp, 1);
+        if (L.obj.material.uniforms.aspect) L.obj.material.uniforms.aspect.value = L.obj.scale.x / L.obj.scale.y;
         L.dx = ((x0 + x1) / 2 - 0.5) * r.Wp + r.off; L.cy = r.top + ((y0 + y1) / 2) * r.Hp;
       }
     });
@@ -376,7 +427,7 @@ function main() {
       u.lamps.forEach((l) => { l.scale.setScalar(u.W * 0.11 * l.userData.size); l.position.set((l.userData.fx - 0.5) * u.W, (TWL.wl - l.userData.fy) * u.H, 0); });
       u.foam.forEach((f) => { f.userData.w = u.W * 0.5; f.scale.set(f.userData.w, u.H * 0.07, 1); f.position.set((f.userData.fx - 0.5) * u.W, -u.H * 0.01, 0); });
     }
-    props.forEach((o) => { o.H = vh * o.h * (geo.wide ? 1.25 : 1); o.W = o.H * o.ar; o.m.scale.set(o.W * o.flip || o.W, o.H, 1); o.refl.scale.set(o.W * o.flip || o.W, o.refl.material.uniforms.span.value * o.H, 1); if (o.glow) o.glow.scale.setScalar(o.H * 0.55); });
+    props.forEach((o) => { o.H = vh * o.h * (geo.wide ? 1.25 : 1); o.W = o.H * o.ar; o.m.scale.set(o.W * o.flip || o.W, o.H, 1); o.m.material.uniforms.aspect.value = o.ar; o.refl.scale.set(o.W * o.flip || o.W, o.refl.material.uniforms.span.value * o.H, 1); if (o.glow) o.glow.scale.setScalar(o.H * 0.55); });
     glows.forEach((g) => { const r = R(g.i); g.r = r; g.s.scale.setScalar(r.Wp * 0.13 * g.size); });
     puffs.forEach((q) => { q.r = R(q.i); });
   }
@@ -384,7 +435,9 @@ function main() {
   /* ---------- frame ---------- */
   const SX = (x) => x - vw / 2;           // screen px -> world x
   const SY = (y) => vh / 2 - y;           // screen px -> world y (up)
-  let lastT = performance.now(), tAcc = 0, lastCam = -1, lastDraw = 0, moving = 0;
+  let lastT = performance.now(), tAcc = 0, lastCam = -1, lastDraw = 0, moving = 0, prevCam = 0, lookSettled = true;
+  const ptr = { x: 0, y: 0 };
+  window.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") { ptr.x = (e.clientX / vw - 0.5) * 2; ptr.y = -(e.clientY / vh - 0.5) * 2; moving = 12; } });
   function frame(now) {
     requestAnimationFrame(frame);
     if (!geo || !sky || document.hidden) return;
@@ -392,7 +445,7 @@ function main() {
     const cam = wl.cam || 0, S = geo.S;
     const reduced = reducedMQ.matches;
     if (cam !== lastCam) { moving = 12; lastCam = cam; }
-    const idle = moving <= 0; if (moving > 0) moving--;
+    const idle = moving <= 0 && lookSettled; if (moving > 0) moving--;
     if (reduced && idle && lastDraw) return;             // a still image unless the walk moves it
     if (!reduced && idle && now - lastDraw < 33) return; // 30 fps while standing still
     lastDraw = now;
@@ -407,7 +460,15 @@ function main() {
     const c0 = wcols[i0] || tmpC, c1 = wcols[i1] || c0;
     const su = sky.material.uniforms; su.cA.value.copy(tcols[i0] || tmpC); su.cB.value.copy(tcols[i1] || tcols[i0] || tmpC); su.mixv.value = fr; su.cam.value = cam;
     const bu = base.material.uniforms; bu.cA.value.copy(c0); bu.cB.value.copy(c1); bu.mixv.value = fr; bu.cam.value = cam;
+    /* where you are looking: dragging the walk and (on desktop) moving the mouse lean the view; eased, and still when reduced motion is on */
+    const camV = dt > 0 ? (cam - prevCam) / Math.max(dt, 0.008) : 0; prevCam = cam;
+    const lx = reduced ? 0 : clamp(-camV / 1100 + ptr.x * 0.9, -1, 1), ly = reduced ? 0 : clamp(ptr.y * 0.9, -1, 1);
+    U.look.value.x += (lx - U.look.value.x) * 0.07; U.look.value.y += (ly - U.look.value.y) * 0.07; lookSettled = Math.abs(lx - U.look.value.x) + Math.abs(ly - U.look.value.y) < 0.01;
     layers.forEach((L) => {
+      if (L.kind === "mid" && L.obj.userData.lit) {
+        const lu = L.obj.material.uniforms.lamps.value, st = G.stops[ids[L.i]];
+        lu.forEach((v, k) => { if (v.z > 0 || k < (st.glow || []).length) v.z = reduced ? 1 : 0.84 + 0.1 * Math.sin(t * 5.3 + L.i * 1.7 + k * 2.3) + 0.06 * Math.sin(t * 13.1 + (L.i * 1.7 + k * 2.3) * 2.1); });
+      }
       const sx = vw / 2 + L.p * (L.i * S - cam) + L.dx;
       const bob = reduced || L.kind !== "back" ? 0 : Math.sin(t * 0.7 + L.i) * 1.2;
       L.obj.position.set(SX(sx), SY(L.cy + bob), 0);
@@ -440,6 +501,7 @@ function main() {
         const fl = reduced ? 1 : 0.82 + 0.12 * Math.sin(t * 5.7 + o.k * 2) + 0.06 * Math.sin(t * 13.3 + o.k);
         o.glow.position.set(SX(sx + (o.lamp[0] - 0.5) * o.W), SY(foot - o.H * (1 - o.lamp[1])), 0);
         o.glow.material.opacity = 0.75 * fl * (1 - 0.6 * U.theme.value);
+        o.m.material.uniforms.flick.value = fl;
       }
     });
     if (trawler) {
