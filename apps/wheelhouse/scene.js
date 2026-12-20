@@ -232,6 +232,34 @@ function main() {
         #include <colorspace_fragment>
       }`
   });
+  /* Normal-lit trawler: a Marigold normal map (prs-eth/marigold-normals-v1-1) lets the three lamps and the dusk light
+     shade the painted hull as it rocks. The painting already carries its own light, so only the change from a flat
+     surface is added: lamps warm what faces them, the dusk key rolls across the cabin with the swell. */
+  const litMat = (tex, nrm) => new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false,
+    uniforms: { map: { value: tex }, nrm: { value: nrm }, uTheme: U.theme, time: U.time, aspect: { value: 1.5 }, rock: { value: 0 },
+      lamps: { value: TWL.glow.map(([fx, fy]) => new THREE.Vector3(fx, 1 - fy, 1)) } },
+    vertexShader: VERT,
+    fragmentShader: GRADE + `
+      uniform sampler2D map, nrm; uniform float time, aspect, rock; uniform vec3 lamps[3]; varying vec2 vUv;
+      void main(){
+        vec2 uv = vUv; float h = clamp((uv.y - 0.3) / 0.7, 0.0, 1.0);
+        uv.x += sin(time * 1.1 + uv.y * 3.0) * 0.0035 * h * h + sin(time * 2.3) * 0.0015 * h;
+        vec4 c = texture2D(map, uv);
+        vec3 n = normalize(texture2D(nrm, uv).rgb * 2.0 - 1.0);
+        vec3 key = normalize(vec3(-0.55 - rock * 9.0, 0.55, 0.62));          // dusk key from upper left, swings with the rock
+        float dusk = (dot(n, key) - key.z) * 0.32 * (1.0 - uTheme * 0.6);
+        vec3 warm = vec3(0.0);
+        for (int i = 0; i < 3; i++) {
+          vec3 d = vec3((lamps[i].x - uv.x) * aspect, lamps[i].y - uv.y, 0.07);
+          float r = length(d.xy);
+          warm += vec3(1.0, 0.62, 0.28) * max(dot(n, normalize(d)), 0.0) * lamps[i].z / (1.0 + r * r * 38.0);
+        }
+        vec3 col = c.rgb * (1.0 + dusk) + c.rgb * warm * 0.55 * (1.0 - uTheme * 0.5);
+        gl_FragColor = vec4(grade(col), c.a);
+        #include <colorspace_fragment>
+      }`
+  });
   const foamTex = (() => {
     const c = document.createElement("canvas"); c.width = 256; c.height = 32; const x = c.getContext("2d");
     for (let i = 0; i < 38; i++) { const cx = 20 + ((i * 53.7) % 216), cy = 16 + Math.sin(i * 1.7) * 6, r = 6 + ((i * 7) % 10); const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, "rgba(235,245,250,.55)"); g.addColorStop(1, "rgba(235,245,250,0)"); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
@@ -242,7 +270,9 @@ function main() {
       const tex = await loadTex("L/trawler-mid.webp");
       const g = new THREE.Group();                       // origin: the waterline, centre of the hull
       const mk = (mat, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.renderOrder = order; m.frustumCulled = false; g.add(m); return m; };
-      const refl = mk(reflMat(tex, TWL.wl), 5), body = mk(swayMat(tex), 6);
+      let nrm = null;
+      try { nrm = await loadTex("L/trawler-nrm.webp"); nrm.colorSpace = THREE.NoColorSpace; } catch (e) { nrm = null; }
+      const refl = mk(reflMat(tex, TWL.wl), 5), body = mk(nrm && !location.search.includes("flat") ? litMat(tex, nrm) : swayMat(tex), 6);
       const lamps = TWL.glow.map(([fx, fy, size]) => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true }));
         s.renderOrder = 7; s.userData = { fx, fy, size }; g.add(s); return s;
@@ -413,6 +443,11 @@ function main() {
       const bob = reduced ? 0 : Math.sin(t * 1.1) * 1.6 + Math.sin(t * 0.43 + 1.3) * 0.9;
       trawler.position.set(SX(sx), SY(u.cy + bob), 0);
       trawler.rotation.z = reduced ? 0 : Math.sin(t * 0.8) * 0.018 + Math.sin(t * 0.31 + 0.6) * 0.012;
+      const bu2 = u.body.material.uniforms;
+      if (bu2.rock) {
+        bu2.rock.value = trawler.rotation.z; bu2.aspect.value = W / H;
+        u.lamps.forEach((l, k) => { bu2.lamps.value[k].z = (l.material.opacity / 0.7) * (1 - 0.6 * U.theme.value); });
+      }
       u.lamps.forEach((l, k) => { l.material.opacity = 0.7 * (reduced ? 1 : 0.82 + 0.12 * Math.sin(t * 6.1 + k * 2.1) + 0.06 * Math.sin(t * 14.3 + k)) * (1 - 0.6 * U.theme.value); });
       u.foam.forEach((f, k) => { f.material.opacity = (reduced ? 0.35 : 0.3 + 0.12 * Math.sin(t * 1.3 + k * 2)) * (1 - 0.3 * U.theme.value); f.scale.x = f.userData.w * (reduced ? 1 : 1 + 0.04 * Math.sin(t * 0.9 + k)); });
       steam.forEach((q) => {
