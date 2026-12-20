@@ -389,6 +389,52 @@ test.describe('The Boat with motion allowed', () => {
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
+
+  test('a live catch advances through a miss, retry, Wet Note and Logbook', async ({ page }) => {
+    test.setTimeout(50_000);
+    await page.goto('/?renderer=webgl');
+    test.skip(!(await settle(page)), 'Requires live rendering and its telemetry updates');
+    const spot = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
+    await spot.click();
+    const ring = page.getByRole('dialog', { name: 'Fishing line' });
+    await expect(ring).toBeVisible({ timeout: 12_000 });
+
+    // Synchronize activation with the rendered needle, not fixed sleeps. The clock
+    // must reach the gold arc even while renderer telemetry re-renders the UI.
+    async function pressAt(start: number, end: number) {
+      await page.waitForFunction(
+        ({ start, end }) => {
+          const needle = document.querySelector('.wl-ring-needle');
+          const button = document.querySelector<HTMLButtonElement>('.wl-ring-tap');
+          if (
+            !needle ||
+            !button ||
+            document.querySelector('.wl-ring-arc')?.getAttribute('data-state') !== 'active'
+          ) {
+            return false;
+          }
+          const deltaX = Number(needle.getAttribute('cx')) - 55;
+          const deltaY = Number(needle.getAttribute('cy')) - 55;
+          const angle = (Math.atan2(deltaY, deltaX) + 2 * Math.PI) % (2 * Math.PI);
+          if (angle < start || angle > end) return false;
+          button.click();
+          return true;
+        },
+        { start, end },
+        { timeout: 8_000 },
+      );
+    }
+
+    await pressAt(0, 0.75);
+    await expect(ring.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 2_000 });
+    await expect(ring.getByRole('button', { name: 'Tap to catch' })).toBeVisible({ timeout: 3_000 });
+    await pressAt(3.65, 4.2);
+    await expect(ring).toBeHidden();
+    const note = page.getByRole('button', { name: 'Read the posting' });
+    await expect(note).toBeVisible();
+    await note.click();
+    await expect(page.getByRole('dialog', { name: 'Your logbook' })).toBeVisible();
+  });
 });
 
 test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({

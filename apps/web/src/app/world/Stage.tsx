@@ -322,8 +322,9 @@ export default function Stage() {
   const caughtRef = useRef<Job | null>(null);
   caughtRef.current = caught;
   const [ring, setRing] = useState<CatchRing | null>(null);
+  // The animation owns the live angle and countdown. React only paints the
+  // transitions; renderer telemetry must not rewind the sweep or flash.
   const ringRef = useRef<CatchRing | null>(null);
-  ringRef.current = ring;
   const ringNeedleRef = useRef<SVGCircleElement>(null);
 
   const boatPosRef = useRef<BoatState>(createBoatState());
@@ -638,7 +639,9 @@ export default function Stage() {
     setFates((f) => ({ ...f, [b.id]: 'deck' }));
     sceneRef.current?.setCastLine(b.id);
     sceneRef.current?.triggerPulse(true);
-    setRing(createCatchRing(b.job, b.highFit));
+    const nextRing = createCatchRing(b.job, b.highFit);
+    ringRef.current = nextRing;
+    setRing(nextRing);
   }, []);
 
   // Boot lazy `three/webgpu` scene.
@@ -791,6 +794,7 @@ export default function Stage() {
       if (next.state !== cur.state || (cur.state === 'hit' && next.flashLeft === 0)) {
         if (cur.state === 'hit' && next.flashLeft === 0) {
           sceneRef.current?.setCastLine(null);
+          ringRef.current = null;
           setRing(null);
           setCaught(cur.job);
           return;
@@ -867,6 +871,7 @@ export default function Stage() {
       });
     }
     sceneRef.current?.setCastLine(null);
+    ringRef.current = null;
     setRing(null);
   }, []);
 
