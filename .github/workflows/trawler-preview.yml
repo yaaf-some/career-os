@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           pnpm --filter @career-os/web exec playwright install --with-deps chromium webkit > /dev/null
           cd apps/web
-          node scripts/trawler-shots.mjs --out "$RUNNER_TEMP/trawler-shots"
+          node scripts/trawler-shots.mjs --out "$RUNNER_TEMP/trawler-shots" --log-jpeg
           {
             echo "### Draw calls (whole scene, from ?stats)"
             echo

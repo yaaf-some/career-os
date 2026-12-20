@@ -7,7 +7,9 @@
  *
  *   node scripts/trawler-shots.mjs [--out /tmp/trawler-shots] [--presets boat-closeup,cove-dusk]
  *
- * Writes PNGs and results.json. Evaluation only; removed once the owner picks the model.
+ * Writes PNGs and results.json. With --log-jpeg it also prints each shot as base64 JPEG lines
+ * (`SHOT <file> <part> <data>`), so a session that can read job logs but not artifact storage
+ * can rebuild the pictures. Evaluation only; removed once the owner picks the model.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -39,10 +41,15 @@ const SIZES = [
 ];
 
 function parseArgs(argv) {
-  const opts = { out: '/tmp/trawler-shots', presets: ['boat-closeup', 'cove-dusk', 'cove-night'] };
+  const opts = {
+    out: '/tmp/trawler-shots',
+    presets: ['boat-closeup', 'cove-dusk', 'cove-night'],
+    logJpeg: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--out' && argv[i + 1]) opts.out = resolve(argv[++i]);
     else if (argv[i] === '--presets' && argv[i + 1]) opts.presets = argv[++i].split(',').filter(Boolean);
+    else if (argv[i] === '--log-jpeg') opts.logJpeg = true;
   }
   return opts;
 }
@@ -108,7 +115,8 @@ async function main() {
           const qs = new URLSearchParams({ lookdev: preset, t: '12', renderer: 'webgl' });
           if (variant === 'new') qs.set('trawler', 'v2');
 
-          qs.set('stats', '1');
+          // The `?debug` inspector shows the renderer's draw calls.
+          qs.set('debug', '1');
           await open(page, qs, variant);
           const draws = await page
             .evaluate(() => {
@@ -119,10 +127,16 @@ async function main() {
               return null;
             })
             .catch(() => null);
-          qs.delete('stats');
+          qs.delete('debug');
           await open(page, qs, variant);
           const file = join(opts.out, `${size.name}-${preset}-${variant}.png`);
           await page.screenshot({ path: file });
+          if (opts.logJpeg) {
+            const jpeg = (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64');
+            const name = `${size.name}-${preset}-${variant}.jpg`;
+            for (let at = 0, part = 0; at < jpeg.length; at += 8000, part++)
+              console.log(`SHOT ${name} ${part} ${jpeg.slice(at, at + 8000)}`);
+          }
           const trawler = await page
             .$eval('[data-trawler]', (el) => el.getAttribute('data-trawler'))
             .catch(() => null);
@@ -130,6 +144,7 @@ async function main() {
           console.log(
             `${size.name} ${preset} ${variant}: draws ${draws}, trawler ${trawler ?? 'procedural'}${errors.length ? `, ${errors.length} errors` : ''}`,
           );
+          for (const e of errors) console.log(`  error: ${e.slice(0, 300)}`);
           await page.close();
         }
       }
