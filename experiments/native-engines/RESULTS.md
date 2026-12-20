@@ -7,7 +7,8 @@ Scene: see `SCENE.md`. Hardware: M2 Mac, Xcode 27.3, iPhone 18 Pro simulator (iO
 | Scene built | Yes (adapted from the earlier test scene, real trawler) | Yes (new, ~320 lines Rust + 60 line WGSL) | **Not started** |
 | Runs on Mac | Yes, ~1.4 ms GPU/frame in movie mode (not a vsync run) | Yes, locked 60 fps, p50 15.5 ms, p95 20.6 ms | n/a |
 | iOS simulator | **Blocked**: official 4.8 iOS template ships an x86_64-only simulator slice; the arm64 simulator link fails (`_main` undefined) | Installs and launches, **renders black, no frames** (see below) | n/a |
-| iOS device build | Compiles unsigned for arm64 (Release, 82 MB .app); signing needs his Apple ID | Not tried (same winit issue would apply) | n/a |
+| iOS device build | **Signed with a free personal team, installed and running on a real iPhone (iOS 27.3)**, Release, 82 MB .app | Not tried on device (same winit/UIScene blocker as the simulator; a device build also needs a hand-made Xcode project for signing) | n/a |
+| Real iPhone, portrait | **120 fps, p50 8.3 ms, p95 8.3 ms**, first frame 0.5 s, 106 draws, 95k tris, 65 MB heap, 375 MB video memory (Godot's own counters). The built-in resolution scaler settled at 3D scale 0.73 (`shots/godot-iphone.png`) | – | – |
 | Look vs reference | Good: dusk sky, cliffs, two towns, Bellwatch, trawler + smoke (`shots/godot-mac.png`) | Very good: sunset, tower on stilts, lamps, glitter, trawler (`shots/bevy-mac.png`) | n/a |
 | Install size on disk | engine 127 MB + templates 2.0 GB (can prune to iOS+web ~0.3 GB) | Rust toolchain 750 MB + crates 200 MB + target dirs several GB | Hub + editor ~10+ GB expected |
 | Mac binary / app size | iOS app 82 MB (Release, unstripped) | Mac binary 111 MB; iOS sim app 158 MB unstripped | n/a |

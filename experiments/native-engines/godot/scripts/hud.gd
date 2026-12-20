@@ -103,13 +103,18 @@ func _publish() -> void:
 	var mem_mb := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 	var vmem_mb := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
 	var lines := PackedStringArray([
-		"Godot %s · Compatibility (WebGL2)" % Engine.get_version_info().string,
+		"Godot %s · %s" % [Engine.get_version_info().string, RenderingServer.get_current_rendering_method()],
 		"first frame %.1f s · %d fps" % [_first_frame_ms / 1000.0, Engine.get_frames_per_second()],
 		"frame p50 %.1f ms · p95 %.1f ms · 3D scale %.2f" % [_p50, _p95, _scale],
 		"%d draws · %dk tris · %.0f MB heap · %.0f MB video" % [draws, prims / 1000, mem_mb, vmem_mb],
 		"Stand-in models: no GLBs in the repo yet",
 	])
 	_label.text = "\n".join(lines)
+	print("WL_DEV fps=%d p50=%.1f p95=%.1f draws=%d tris=%d heapMB=%.0f vramMB=%.0f scale=%.2f t=%.0f" % [
+		Engine.get_frames_per_second(), _p50, _p95, draws, prims, mem_mb, vmem_mb, _scale,
+		Time.get_ticks_msec() / 1000.0])
+	if _shot_dir == "" and not _web and Time.get_ticks_msec() > 12000 and not FileAccess.file_exists("user://dev_shot.png"):
+		get_viewport().get_texture().get_image().save_png("user://dev_shot.png")
 	if _web:
 		var stats := {
 			"engine": Engine.get_version_info().string,
