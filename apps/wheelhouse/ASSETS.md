@@ -19,3 +19,10 @@ Each is a small shader or sprite rule driven by one time value.
 - **Foam wake:** two wide thin sprites at the hull's waterline, alpha pulsing 0.18 to 0.42.
 - **Fog:** two tiled soft-noise bands (behind and in front) drifting at different speeds and parallax.
 - **Parallax:** back plates move at 0.55 of the walk, subjects at 1.0, front fog at 1.35.
+
+## Walk props (v1)
+- Sprites: `L/crates.webp`, `L/post.webp`, `L/nets.webp` (RGBA, 640 px long side, sizes in `L/props.json`). Prompts: `source/gen/prompts/props-common.txt` + `prop-*.txt`, runner `source/gen/props.sh`, cutter `source/prop_cut.py`. Full-size masters stay in the private tools folder (not in git).
+- Painted with Codex image generation from the approved plates as style references; labelled with the other new art as unapproved.
+- Placed between stops (`PROPS` in `scene.js`), standing in the water like the piles in the plates, 1.12x parallax, each with a reflection.
+- Life: crate raft bobs and rocks (`sin(0.9t)*2.2 px`, `sin(0.7t)*0.012 rad`); net and rope ends sway in the shader (`x += (0.6 sin(1.3t + ph + 4y) + 0.4 sin(2.7t + 2ph)) * amp * h^2`, `h` = distance below the hang point, amp 0.011 to 0.012); lantern glow flickers like the plate lamps.
+- Tried and dropped: Comfy Tatami (needs a 20.5 GB int8 Qwen-Image-Edit checkpoint; this Mac has 16 GB, and it makes flat tileable maps, not maps for painted scenes).

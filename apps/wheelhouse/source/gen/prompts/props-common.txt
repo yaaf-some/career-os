@@ -1,0 +1,7 @@
+Use your native image generation tool to paint ONE single prop for a cozy fishing-harbour game called WaterLine, in exactly the hand-painted digital concept-art style of the attached reference images (warm lamplight against blue-violet dusk, weathered wood, visible brushwork, painterly texture, lived-in wear: salt stains, moss, chipped paint, rope fibre).
+
+The prop stands alone on a perfectly flat, plain, pale-grey (#d8d8d8) background with no shadow on the ground, no floor, no horizon, nothing else in frame, so it can be cut out cleanly. Lit from the left by dusk light, with a warm lamp glow where the prop has a lamp. The whole prop is fully inside the frame with a margin on every side. No text, no people, no UI, no logos.
+
+Square-ish 1254x1254 or similar. Save the final image to the path named at the end of the prop description, in the current directory.
+
+The prop:

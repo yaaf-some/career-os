@@ -209,6 +209,7 @@ function main() {
       fogs.push({ tiles, p, mat, k, a });
     });
     await loadTrawler();
+    await loadProps();
     place();
     document.documentElement.classList.add("gl-ready");
   }
@@ -259,6 +260,52 @@ function main() {
     } catch (e) { console.warn("trawler", e); trawler = null; }
   }
 
+  /* Walk props: painted sprites (Codex painting, rembg cut) standing in the gaps between stops, nearer than the
+     subjects so they slide past a little faster. Life: nets and rope ends sway in the shader, lantern flickers,
+     the bell swings. Positions are in stop units (i + 0.5 = halfway between stops). */
+  const PROPS = [
+    { f: "crates", at: 0.5, h: 0.2, flip: 1 },
+    { f: "post", at: 1.5, h: 0.3, lamp: [0.13, 0.29], rope: [0.6, 0.55, 0.012] },
+    { f: "nets", at: 4.5, h: 0.3, rope: [0.2, 0.85, 0.011] },
+    { f: "crates", at: 3.5, h: 0.17, flip: -1 },
+    { f: "post", at: 6.5, h: 0.28, lamp: [0.13, 0.29], rope: [0.6, 0.55, 0.012] }
+  ];
+  const propMat = (tex, rope) => new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false,
+    uniforms: { map: { value: tex }, uTheme: U.theme, time: U.time, rope: { value: new THREE.Vector3(...(rope || [0, 1, 0])) }, ph: { value: 0 } },
+    vertexShader: VERT,
+    fragmentShader: GRADE + `
+      uniform sampler2D map; uniform float time; uniform vec3 rope; uniform float ph; varying vec2 vUv;
+      void main(){
+        vec2 uv = vUv;
+        float h = clamp((rope.y - uv.y) / rope.y, 0.0, 1.0) * step(rope.x, uv.x);   // hangs from rope.y, free below it
+        uv.x += (sin(time * 1.3 + ph + uv.y * 4.0) * 0.6 + sin(time * 2.7 + ph * 2.0) * 0.4) * rope.z * h * h;
+        vec4 c = texture2D(map, uv);
+        gl_FragColor = vec4(grade(c.rgb), c.a);
+        #include <colorspace_fragment>
+      }`
+  });
+  const props = [];
+  async function loadProps() {
+    try {
+      const pm = await (await fetch("L/props.json")).json();
+      const tex = {};
+      for (const f of new Set(PROPS.map((p) => p.f))) tex[f] = await loadTex("L/" + f + ".webp");
+      PROPS.forEach((p, k) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), propMat(tex[p.f], p.rope));
+        m.renderOrder = 16; m.frustumCulled = false; m.material.uniforms.ph.value = k * 1.9; group.add(m);
+        const refl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), reflMat(tex[p.f], 0.97));
+        refl.renderOrder = 15; refl.frustumCulled = false; group.add(refl);
+        const o = { ...p, m, refl, ar: pm[p.f][0] / pm[p.f][1], k };
+        if (p.lamp) {
+          o.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true }));
+          o.glow.renderOrder = 17; group.add(o.glow);
+        }
+        props.push(o);
+      });
+    } catch (e) { console.warn("props", e); }
+  }
+
   /* ---------- placement (runs on resize) ---------- */
   function place() {
     vw = window.innerWidth; vh = window.innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -295,6 +342,7 @@ function main() {
       u.lamps.forEach((l) => { l.scale.setScalar(u.W * 0.11 * l.userData.size); l.position.set((l.userData.fx - 0.5) * u.W, (TWL.wl - l.userData.fy) * u.H, 0); });
       u.foam.forEach((f) => { f.userData.w = u.W * 0.5; f.scale.set(f.userData.w, u.H * 0.07, 1); f.position.set((f.userData.fx - 0.5) * u.W, -u.H * 0.01, 0); });
     }
+    props.forEach((o) => { o.H = vh * o.h; o.W = o.H * o.ar; o.m.scale.set(o.W * o.flip || o.W, o.H, 1); o.refl.scale.set(o.W * o.flip || o.W, o.refl.material.uniforms.span.value * o.H, 1); if (o.glow) o.glow.scale.setScalar(o.H * 0.55); });
     glows.forEach((g) => { const r = R(g.i); g.r = r; g.s.scale.setScalar(r.Wp * 0.13 * g.size); });
     puffs.forEach((q) => { q.r = R(q.i); });
   }
@@ -347,6 +395,18 @@ function main() {
       const o = (((-fg.p * cam + t * (fg.k ? 5 : 3)) % fg.tw) + fg.tw) % fg.tw;
       fg.tiles.forEach((m, k) => m.position.set(SX(o + (k - 1) * fg.tw + fg.tw / 2), SY(fg.cy), 0));
       fg.mat.opacity = fg.a * (1 - 0.35 * U.theme.value);
+    });
+    props.forEach((o) => {
+      const sx = vw / 2 + 1.12 * (o.at * S - cam);
+      const foot = geo.bottom + vh * 0.03 + (reduced || o.f !== "crates" ? 0 : Math.sin(t * 0.9 + o.k) * 2.2);   // the crate raft bobs
+      o.m.position.set(SX(sx), SY(foot - o.H / 2), 0);
+      o.m.rotation.z = reduced || o.f !== "crates" ? 0 : Math.sin(t * 0.7 + o.k * 1.3) * 0.012;
+      o.refl.position.set(SX(sx), SY(foot + o.refl.scale.y / 2 - 0.03 * o.H), 0);
+      if (o.glow) {
+        const fl = reduced ? 1 : 0.82 + 0.12 * Math.sin(t * 5.7 + o.k * 2) + 0.06 * Math.sin(t * 13.3 + o.k);
+        o.glow.position.set(SX(sx + (o.lamp[0] - 0.5) * o.W), SY(foot - o.H * (1 - o.lamp[1])), 0);
+        o.glow.material.opacity = 0.75 * fl * (1 - 0.6 * U.theme.value);
+      }
     });
     if (trawler) {
       const u = trawler.userData, sx = vw / 2 + 0.8 * (u.X * S - cam), W = u.W, H = u.H;
