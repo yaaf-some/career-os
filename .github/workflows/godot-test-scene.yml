@@ -1,0 +1,110 @@
+name: Godot test scene
+
+# Builds the WaterLine Godot test scene (godot/waterline-test/) as a single-threaded
+# WebGL 2 web export, so the owner can compare it with the Three.js bay on an iPhone
+# before deciding on a port. Evaluation only: it holds no secrets, deploys nothing and
+# is not part of CI Gate. Godot comes from the official godotengine/godot release and is
+# checked against that release's SHA512-SUMS.txt.
+
+on:
+  push:
+    branches: ["waterline/godot-*"]
+    paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
+  pull_request:
+    paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Empty resolves the latest stable release; the summary records the one used.
+  GODOT_TAG: ""
+  PROJECT: godot/waterline-test
+
+jobs:
+  web:
+    name: Export the web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch Godot and its web templates (checksummed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GODOT_TAG"
+          if [ -z "$tag" ]; then
+            tag="$(gh api repos/godotengine/godot/releases/latest --jq .tag_name)"
+          fi
+          echo "Godot release: $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          gh release download "$tag" --repo godotengine/godot \
+            -p "Godot_v*-stable_linux.x86_64.zip" \
+            -p "Godot_v*-stable_export_templates.tpz" \
+            -p "SHA512-SUMS.txt"
+          grep -E 'linux\.x86_64\.zip|export_templates\.tpz' SHA512-SUMS.txt > sums.txt
+          sha512sum -c sums.txt
+          unzip -q Godot_v*_linux.x86_64.zip
+          mv Godot_v*_linux.x86_64 godot
+          unzip -q -j Godot_v*_export_templates.tpz \
+            'templates/version.txt' 'templates/web_nothreads_release.zip' 'templates/web_nothreads_debug.zip' \
+            -d templates
+          ver="$(tr -d '[:space:]' < templates/version.txt)"
+          mkdir -p "$HOME/.local/share/godot/export_templates/$ver"
+          cp templates/* "$HOME/.local/share/godot/export_templates/$ver/"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/toolchain"
+          cp godot "$RUNNER_TEMP/toolchain/godot"
+          cp templates/* "$RUNNER_TEMP/toolchain/"
+
+      - name: Import, smoke-run the scene and export
+        run: |
+          set -euo pipefail
+          godot --headless --path "$PROJECT" --import 2>&1 | tee import.log
+          # Run the scene headless for a few hundred frames: script errors fail the job.
+          godot --headless --path "$PROJECT" --quit-after 300 2>&1 | tee run.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' import.log run.log; then
+            echo "::error::Godot reported errors (above)."
+            exit 1
+          fi
+          mkdir -p build/web
+          godot --headless --path "$PROJECT" --export-release "Web" "$PWD/build/web/index.html" 2>&1 | tee export.log
+          test -s build/web/index.wasm
+
+      - name: Measure the build
+        run: |
+          set -euo pipefail
+          {
+            echo "| File | Raw | gzip -9 | brotli -q 11 |"
+            echo "| --- | ---: | ---: | ---: |"
+            total_raw=0; total_gz=0; total_br=0
+            for f in build/web/*; do
+              raw="$(stat -c %s "$f")"
+              gz="$(gzip -9 -c "$f" | wc -c)"
+              br="$(brotli -q 11 -c "$f" | wc -c)"
+              total_raw=$((total_raw + raw)); total_gz=$((total_gz + gz)); total_br=$((total_br + br))
+              echo "| $(basename "$f") | $raw | $gz | $br |"
+            done
+            echo "| **Total** | $total_raw | $total_gz | $total_br |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: waterline-godot-web
+          path: build/web
+          retention-days: 14
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: godot-toolchain
+          path: ${{ runner.temp }}/toolchain
+          retention-days: 3
