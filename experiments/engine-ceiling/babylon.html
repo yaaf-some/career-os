@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>WaterLine ceiling · Babylon.js</title>
+    <link rel="stylesheet" href="./src/shared/page.css" />
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <canvas id="hud" width="300" height="112"></canvas>
+    <div id="ui">
+      <button data-act="walk">Walk</button>
+      <button data-act="scale">Scale flight</button>
+      <button data-act="bench">Bench</button>
+      <button data-act="tier" data-tier="low">Low</button>
+      <button data-act="tier" data-tier="mid">Mid</button>
+      <button data-act="tier" data-tier="high">High</button>
+      <button data-act="tier" data-tier="ultra">Ultra</button>
+      <a href="./index.html">Back</a>
+    </div>
+    <pre id="out"></pre>
+    <script type="module" src="./src/babylon/main.ts"></script>
+  </body>
+</html>

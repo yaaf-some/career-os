@@ -1,0 +1,24 @@
+{
+  "name": "waterline-engine-ceiling",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "size": "node tools/size.mjs dist --md",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.40.0",
+    "@babylonjs/loaders": "9.40.0",
+    "meshoptimizer": "1.1.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  }
+}

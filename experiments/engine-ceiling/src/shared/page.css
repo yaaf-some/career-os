@@ -1,0 +1,64 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #1d2327;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+#c {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+#hud {
+  position: fixed;
+  left: 8px;
+  top: calc(8px + env(safe-area-inset-top));
+  width: 300px;
+  height: 112px;
+  pointer-events: none;
+  border-radius: 6px;
+}
+#ui {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(8px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font: 13px ui-sans-serif, system-ui, sans-serif;
+}
+#ui button,
+#ui a {
+  background: rgba(20, 24, 26, 0.72);
+  color: #f0e6d2;
+  border: 1px solid rgba(240, 200, 140, 0.35);
+  border-radius: 6px;
+  padding: 7px 10px;
+  text-decoration: none;
+}
+#ui[data-mode='walk'] button[data-act='walk'] {
+  background: rgba(160, 100, 40, 0.8);
+}
+#out {
+  position: fixed;
+  right: 8px;
+  top: calc(8px + env(safe-area-inset-top));
+  max-width: min(420px, 60vw);
+  max-height: 60vh;
+  overflow: auto;
+  margin: 0;
+  font: 11px ui-monospace, monospace;
+  color: #e8e2d4;
+  background: rgba(15, 18, 20, 0.7);
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+#out:empty {
+  display: none;
+}

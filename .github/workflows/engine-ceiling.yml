@@ -1,0 +1,117 @@
+name: Engine ceiling test
+
+# Builds the WaterLine engine ceiling experiment (experiments/engine-ceiling/): the same
+# Bellwatch harbour in Three.js r187 and Babylon.js 9, renders both in Chromium (WebGPU and
+# WebGL 2 on SwiftShader) and WebKit, runs each page's ?bench=1 flythroughs and reports sizes.
+# Evaluation only: it holds no secrets, deploys nothing and is not part of CI Gate. Frame
+# times here are software rendering on a CI runner, not phone or Mac numbers.
+
+on:
+  push:
+    branches: ["waterline/engine-*"]
+    paths: ["experiments/engine-ceiling/**", ".github/workflows/engine-ceiling.yml"]
+  pull_request:
+    paths: ["experiments/engine-ceiling/**", ".github/workflows/engine-ceiling.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-ceiling-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DIR: experiments/engine-ceiling
+
+jobs:
+  ceiling:
+    name: Build, measure and render both engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same pins as .github/actions/setup-workspace, inlined so the audit's
+      # self-repository allowlist stays as it is.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: experiments/engine-ceiling/pnpm-lock.yaml
+
+      - name: Install the experiment's dependencies (its own frozen lockfile)
+        working-directory: ${{ env.DIR }}
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --ignore-workspace
+
+      - name: Type-check and build
+        working-directory: ${{ env.DIR }}
+        run: |
+          set -euo pipefail
+          pnpm run typecheck
+          pnpm run build
+
+      - name: Measure the builds
+        working-directory: ${{ env.DIR }}
+        run: |
+          set -euo pipefail
+          { echo "### Sizes (built output)"; node tools/size.mjs dist --md; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Render and bench in Chromium and WebKit (software)
+        working-directory: ${{ env.DIR }}
+        run: |
+          set -euo pipefail
+          pnpm exec playwright install --with-deps chromium webkit > /dev/null
+          pnpm exec vite preview --port 4173 --strictPort > preview.log 2>&1 &
+          server=$!
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:4173/three.html > /dev/null && break; sleep 1; done
+          status=0
+          node tools/shoot.mjs http://127.0.0.1:4173 shots mid bay,walk,scale || status=$?
+          kill "$server"
+          {
+            echo "### Sizes fetched in a real run"
+            node tools/size.mjs dist --md --fetched shots/results.json
+            echo
+            echo "### Bench (software rendering on a CI runner, mid tier, 1280x720)"
+            echo '```'
+            node -e '
+              const r = JSON.parse(require("fs").readFileSync("shots/results.json", "utf8"));
+              for (const x of r) {
+                const b = x.bench;
+                if (!b) { console.log(`${x.run} ${x.engine}: no bench (${x.error ?? "?"})`); continue; }
+                const l = b.load;
+                console.log(`${x.run} ${x.engine} ${b.backend} first frame ${l.timeToFirstFrameMs} ms, warm-up ${l.shaderWarmupMs} ms`);
+                for (const [k, p] of Object.entries(b.phases))
+                  console.log(`  ${k}: p50 ${p.frameMs.p50} p95 ${p.frameMs.p95} p99 ${p.frameMs.p99} ms, stutters ${p.stutters}, draws ${p.drawCallsMax}, tris ${p.trianglesMax}`);
+              }'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # The session that builds this experiment cannot download Actions artifacts, so the
+      # pictures go into the log as base64 for it to look at.
+      - name: Print the pictures for review
+        if: always()
+        working-directory: ${{ env.DIR }}
+        run: |
+          set -euo pipefail
+          [ -d shots ] || exit 0
+          find shots -name '*.jpg' -print0 | sort -z | while IFS= read -r -d '' f; do
+            echo "WL_B64_BEGIN $f"
+            base64 -w 1000 "$f"
+            echo "WL_B64_END $f"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: waterline-engine-ceiling
+          path: |
+            experiments/engine-ceiling/dist
+            experiments/engine-ceiling/shots
+          retention-days: 14
