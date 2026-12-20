@@ -107,6 +107,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font: 600 13px/1 var(--disp); letter-spacing: .02em; color: #fff0cf; background: rgba(14, 10, 6, .86); border: 1px solid rgba(255, 200, 120, .5); padding: 7px 10px; border-radius: 99px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
 .hot.lit .lbl, .hot:focus-visible .lbl, .stop.cur .hot:not(.seen) .lbl { opacity: 1; transform: translate(-50%, 0); }
 .hot:hover .lbl { opacity: 1; transform: translate(-50%, 0); }
+/* decluttered labels (app.js): one flips below its spot, and may be nudged sideways */
+.hot .lbl { margin-left: var(--lx, 0px); }
+.hot.dn .lbl { bottom: auto; top: calc(100% - 4px); }
 .stop.cur .hot:not(.seen):not(.lit) .lbl { opacity: .0; }
 .stop.cur .hot:not(.seen):not(.lit):hover .lbl { opacity: 1; }
 
@@ -150,7 +153,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .notice b { display: block; margin-top: 2px; color: #7a1e12; font-size: 7.5px; letter-spacing: .06em; text-transform: uppercase; }
 .notice.torn { transform: translate(-50%, 160%) rotate(calc(var(--r, 0deg) * 9)); opacity: 0; pointer-events: none; }
 .notice.lit { box-shadow: 0 0 12px rgba(255, 200, 110, .9), 1px 3px 5px rgba(0, 0, 0, .5); }
-.torn-count { position: absolute; left: 50%; bottom: -2%; transform: translateX(-50%); font: 700 13px/1 var(--chalk); font-size: 17px; color: #efe9d6; background: rgba(10, 8, 6, .6); padding: 4px 12px; border-radius: 99px; white-space: nowrap; pointer-events: none; }
+.torn-count { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); font: 700 13px/1 var(--chalk); font-size: 17px; color: #efe9d6; background: rgba(10, 8, 6, .6); padding: 4px 12px; border-radius: 99px; white-space: nowrap; pointer-events: none; }
 
 /* ---- bunting + foreground ---- */
 .bunt { position: absolute; top: calc(var(--vh) * 6.5); height: 54px; pointer-events: none; }

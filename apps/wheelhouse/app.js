@@ -200,7 +200,32 @@
       el.style.left = stopX(i) - r.Wp / 2 + r.off + "px"; el.style.top = r.top + "px"; el.style.width = r.Wp + "px"; el.style.height = r.Hp + "px";
     });
     target = clamp(target, 0, maxCam()); cam = clamp(cam, 0, maxCam());
+    declutter();
     apply(true);
+  }
+
+  /* Hot-spot labels that would overlap: put one above its spot and one below, then nudge sideways if they still touch. */
+  function declutter() {
+    stopEls.forEach((el) => {
+      const hs = [...el.querySelectorAll(".hot:not(.ltag):not(.notice)")].filter((b) => b.querySelector(".lbl"));
+      hs.forEach((b) => { b.classList.remove("dn"); b.style.setProperty("--lx", "0px"); });
+      if (hs.length < 2) return;
+      hs.sort((a, b) => a.offsetLeft - b.offsetLeft);
+      /* a hot spot is centred on its left/top (translate -50%), so its centre is offsetLeft/offsetTop */
+      const box = (b) => { const l = b.querySelector(".lbl"), x = b.offsetLeft + (parseFloat(b.style.getPropertyValue("--lx")) || 0), w = l.offsetWidth, hgt = l.offsetHeight;
+        const top = b.classList.contains("dn") ? b.offsetTop + b.offsetHeight / 2 - 4 : b.offsetTop - b.offsetHeight / 2 - hgt + 4;
+        return { l: x - w / 2, r: x + w / 2, t: top, b: top + hgt }; };
+      const hit = (p, q) => p.l < q.r + 6 && q.l < p.r + 6 && p.t < q.b + 4 && q.t < p.b + 4;
+      const placed = [];
+      hs.forEach((b) => {
+        if (placed.some((q) => hit(box(b), q))) {
+          b.classList.add("dn");
+          let tries = 0;
+          while (placed.some((q) => hit(box(b), q)) && tries < 8) { b.style.setProperty("--lx", (++tries * 24) + "px"); }
+        }
+        placed.push(box(b));
+      });
+    });
   }
 
   /* ---------- camera ---------- */

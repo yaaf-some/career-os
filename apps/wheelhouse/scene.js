@@ -40,10 +40,10 @@ function main() {
     }`;
   const backMat = (tex, hy) => new THREE.ShaderMaterial({
     transparent: true, depthTest: false, depthWrite: false,
-    uniforms: { map: { value: tex }, time: U.time, uTheme: U.theme, opacity: { value: 1 }, hy: { value: hy } },
+    uniforms: { map: { value: tex }, time: U.time, uTheme: U.theme, opacity: { value: 1 }, hy: { value: hy }, side: { value: 0.07 } },
     vertexShader: VERT,
     fragmentShader: GRADE + `
-      uniform sampler2D map; uniform float time, opacity, hy; varying vec2 vUv;
+      uniform sampler2D map; uniform float time, opacity, hy, side; varying vec2 vUv;
       void main(){
         vec2 uv = vUv; float v = 1.0 - uv.y;
         float w = smoothstep(hy - 0.005, hy + 0.04, v);
@@ -55,7 +55,7 @@ function main() {
         float sp = pow(max(0.0, sin(uv.x * 420.0 + time * 2.0 + sin(v * 230.0)) * sin(v * 520.0 - time * 1.6)), 14.0);
         c.rgb += w * sp * 0.30 * vec3(1.0, 0.72, 0.38) * smoothstep(0.1, 0.6, c.r + c.g * 0.4);
         // let the water base show through at the bottom edge, fade the top into the shared sky, soften the sides
-        float a = smoothstep(0.0, 0.16, v) * (1.0 - smoothstep(0.94, 1.0, v)) * smoothstep(0.0, 0.07, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x));
+        float a = smoothstep(0.0, 0.16, v) * (1.0 - smoothstep(0.94, 1.0, v)) * smoothstep(0.0, side, vUv.x) * (1.0 - smoothstep(1.0 - side, 1.0, vUv.x));
         gl_FragColor = vec4(grade(c.rgb), c.a * a * opacity);
         #include <colorspace_fragment>
       }`
@@ -214,7 +214,9 @@ function main() {
       const lampsUv = (st.glow || []).slice(0, 6).map((g) => [(g[0] - bbox[0]) / (bbox[2] - bbox[0]), 1 - (g[1] - bbox[1]) / (bbox[3] - bbox[1])]);
       const mm = plane(midMat(mt, nrm, dep, lampsUv), 10);
       mm.userData.lit = !!nrm; mm.userData.stop = i;
-      layers.push({ obj: bm, p: 0.55, i, kind: "back" });
+      /* approved plates keep their town and shore in the back layer (a clean backdrop would erase them), so back and
+         subject move together: the blur-filled hole behind the cut-out is never exposed between stops */
+      layers.push({ obj: bm, p: isNew ? 0.55 : 1, i, kind: "back" });
       layers.push({ obj: mm, p: 1, i, kind: "mid", bbox });
       if (isNew) {
         /* the pier's reflection, mirrored about its waterline and rippled */
@@ -401,7 +403,7 @@ function main() {
     base.scale.set(vw + 40, vh - top + 20, 1); base.userData = { cy: top + (vh - top + 20) / 2 };
     layers.forEach((L) => {
       const r = R(L.i);
-      if (L.kind === "back") { L.obj.scale.set(r.Wp * (L.obj.userData.flip || 1), r.Hp, 1); L.dx = L.obj.userData.flip ? 0 : r.off; L.cy = r.top + r.Hp / 2; }
+      if (L.kind === "back") { L.obj.material.uniforms.side.value = geo.wide ? 0.012 : 0.07; L.obj.scale.set(r.Wp * (L.obj.userData.flip || 1), r.Hp, 1); L.dx = L.obj.userData.flip ? 0 : r.off; L.cy = r.top + r.Hp / 2; }
       else if (L.kind === "refl") {
         const [x0, y0, x1, y1] = L.bbox, Hm = (y1 - y0) * r.Hp, span = L.obj.material.uniforms.span.value;
         L.obj.scale.set((x1 - x0) * r.Wp, span * Hm, 1);
@@ -472,7 +474,13 @@ function main() {
       const sx = vw / 2 + L.p * (L.i * S - cam) + L.dx;
       const bob = reduced || L.kind !== "back" ? 0 : Math.sin(t * 0.7 + L.i) * 1.2;
       L.obj.position.set(SX(sx), SY(L.cy + bob), 0);
-      if (L.kind === "back") { const d = Math.abs(ti - L.i), k = clamp((0.95 - d) / 0.6, 0, 1); L.obj.material.uniforms.opacity.value = k * k * (3 - 2 * k); }
+      if (L.kind === "back") {
+        /* cross-fade: the farther of the two neighbouring backs stays whole underneath, the nearer one is drawn on top and
+           fades in as you approach (50/50 halfway), so the middle of a transition never shows a back with its subject missing */
+        const d = Math.abs(ti - L.i), k = clamp((0.85 - d) / 0.7, 0, 1);
+        L.obj.material.uniforms.opacity.value = d < 0.5 ? k * k * (3 - 2 * k) : d < 1 ? 1 : 0;
+        L.obj.renderOrder = 2 + (1 - Math.min(d, 1));
+      }
     });
     glows.forEach((g) => {
       const sx = vw / 2 + (g.i * S - cam) + (g.fx - 0.5) * g.r.Wp + g.r.off, sy = g.r.top + g.fy * g.r.Hp;
