@@ -1,0 +1,9 @@
+Use your native image generation tool to paint ONE new concept-art asset for a cozy fishing-harbour game called WaterLine: the working steam trawler, as a standalone cut-out subject.
+
+Match the attached references exactly in style: the first reference (trawler-aft.webp) is the APPROVED design of this trawler, keep its character (rounded wooden hull with a green-grey painted wheelhouse, a tall brick-red funnel with a brass rim, a mast with rigging, a derrick boom, coiled rope, crates, tyre fenders, warm amber lamps). The second reference (boiler.png) shows the painting style, palette and brushwork to match: hand-painted digital illustration, blue-hour dusk, weathered timber, verdigris copper, rust, salt stains, wet dark waterline, warm lamplight in the wheelhouse windows and on a hanging lantern, rich painterly texture. It must look hand-made and worn, with slightly irregular planking and patched paint, not CG and not clean.
+
+View: straight-on side view at eye level from the water, the bow pointing to the RIGHT, the whole boat fully visible and uncropped (bow, stern, funnel, mast tip), floating with its hull sitting in the water line cut flat at the waterline (no water drawn, no wake, no reflection, no smoke).
+
+Background: one flat, perfectly uniform pale grey-blue (#c9d3dc) with nothing else in it, so it can be cut out cleanly. No text, no people, no logos, no UI.
+
+Wide composition about 1672x941 with the boat filling roughly 80% of the width. Save the final image as ./out/trawler.png in the current directory.

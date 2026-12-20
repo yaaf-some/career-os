@@ -1,9 +1,8 @@
 /* WaterLine Wheelhouse — the WebGL world.
    Painted plates cut into depth layers (sky / back / subject), a rippling water shader, lamp glows,
-   steam, fog, and a Blender-built 3D trawler. All text and interaction stays in HTML (app.js).
+   steam, fog, and a hand-painted trawler. All text and interaction stays in HTML (app.js).
    Camera: orthographic, 1 world unit = 1 CSS pixel, so DOM hotspots on the subject layer line up exactly. */
 import * as THREE from "./vendor/three.module.js";
-import { GLTFLoader } from "./vendor/GLTFLoader.js";
 
 const WL = window.WL, G = window.WLG;
 const ids = WL.stops.map((s) => s.id);
@@ -214,20 +213,45 @@ function main() {
     document.documentElement.classList.add("gl-ready");
   }
 
+  /* The trawler is a hand-painted cut-out (Codex painting, rembg cut), not a CG model: it holds up beside the plates.
+     It rocks about its waterline, its rigging sways in the shader, lamps flicker, steam leaves the funnel,
+     a foam wake runs along the hull and its reflection ripples underneath. */
+  const TWL = { glow: [[0.954, 0.607, 1.3], [0.794, 0.647, 1.2], [0.66, 0.658, 0.9]], funnel: [0.57, 0.438], wl: 0.969 };
+  const swayMat = (tex) => new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false,
+    uniforms: { map: { value: tex }, uTheme: U.theme, time: U.time },
+    vertexShader: VERT,
+    fragmentShader: GRADE + `
+      uniform sampler2D map; uniform float time; varying vec2 vUv;
+      void main(){
+        vec2 uv = vUv; float h = clamp((uv.y - 0.3) / 0.7, 0.0, 1.0);   // 0 at the rail, 1 at the mast head
+        uv.x += sin(time * 1.1 + uv.y * 3.0) * 0.0035 * h * h + sin(time * 2.3) * 0.0015 * h;
+        vec4 c = texture2D(map, uv);
+        gl_FragColor = vec4(grade(c.rgb), c.a);
+        #include <colorspace_fragment>
+      }`
+  });
+  const foamTex = (() => {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 32; const x = c.getContext("2d");
+    for (let i = 0; i < 38; i++) { const cx = 20 + ((i * 53.7) % 216), cy = 16 + Math.sin(i * 1.7) * 6, r = 6 + ((i * 7) % 10); const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, "rgba(235,245,250,.55)"); g.addColorStop(1, "rgba(235,245,250,0)"); x.fillStyle = g; x.fillRect(cx - r, cy - r, r * 2, r * 2); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
   async function loadTrawler() {
     try {
-      /* the artifact host can't serve .glb, so the same file ships as base64 in a module */
-      const b64 = (await import("./models/trawler-glb.js")).default, bin = atob(b64), buf = new Uint8Array(bin.length);
-      for (let k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
-      const gltf = await new GLTFLoader().parseAsync(buf.buffer, "");
-      const g = gltf.scene; const box = new THREE.Box3().setFromObject(g); const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
-      const holder = new THREE.Group(); g.position.sub(ctr); holder.add(g);
-      holder.userData.len = Math.max(size.x, size.z); holder.userData.h = size.y;
-      g.traverse((o) => { if (o.isMesh) { o.renderOrder = 6; o.material.transparent = true; o.material.depthTest = true; o.material.depthWrite = true; o.frustumCulled = false; } });
-      holder.add(new THREE.HemisphereLight(0xb4c6e8, 0x1d2c2a, 1.5));
-      const key = new THREE.DirectionalLight(0xffb36a, 2.2); key.position.set(-300, 220, 300); holder.add(key);
-      const rim = new THREE.DirectionalLight(0x7fa6ff, 0.9); rim.position.set(300, 120, -200); holder.add(rim);
-      group.add(holder); trawler = holder;
+      const tex = await loadTex("L/trawler-mid.webp");
+      const g = new THREE.Group();                       // origin: the waterline, centre of the hull
+      const mk = (mat, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.renderOrder = order; m.frustumCulled = false; g.add(m); return m; };
+      const refl = mk(reflMat(tex, TWL.wl), 5), body = mk(swayMat(tex), 6);
+      const lamps = TWL.glow.map(([fx, fy, size]) => {
+        const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true }));
+        s.renderOrder = 7; s.userData = { fx, fy, size }; g.add(s); return s;
+      });
+      const foam = [0.2, 0.8].map((fx) => {
+        const f = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.3 }));
+        f.renderOrder = 8; f.userData = { fx, w: 100 }; f.frustumCulled = false; g.add(f); return f;
+      });
+      g.userData = { body, refl, lamps, foam };
+      group.add(g); trawler = g;
       for (let n = 0; n < 8; n++) {
         const mat = new THREE.SpriteMaterial({ map: puffTex, depthTest: false, depthWrite: false, transparent: true, opacity: 0 });
         const s = new THREE.Sprite(mat); s.renderOrder = 26; group.add(s); steam.push({ s, ph: n / 8 });
@@ -263,9 +287,13 @@ function main() {
     });
     fogs.forEach((f) => { const h = vh * 0.32; f.tw = 1024 * (h / 256); f.tiles.forEach((t) => t.scale.set(f.tw, h, 1)); f.cy = f.k ? geo.bottom - R(0).Hp * 0.18 : R(0).top + R(0).Hp * 0.6; });
     if (trawler) {
-      const len = clamp(vw * 0.5, 170, 300), k = len / trawler.userData.len;
-      trawler.scale.setScalar(k); trawler.userData.k = k;
-      trawler.userData.X = 2.55; trawler.userData.cy = R(2).top + R(2).Hp * 0.7;
+      const u = trawler.userData, bb = meta.trawler.bbox;
+      u.W = clamp(vw * 0.66, 240, 520); u.H = (u.W * (bb[3] - bb[1]) * 941) / ((bb[2] - bb[0]) * 1672);
+      u.X = 2.55; u.cy = R(2).top + R(2).Hp * 0.7;
+      u.body.scale.set(u.W, u.H, 1); u.body.position.y = (TWL.wl - 0.5) * u.H;
+      u.refl.scale.set(u.W, u.refl.material.uniforms.span.value * u.H, 1); u.refl.position.y = -(u.refl.material.uniforms.span.value * u.H) / 2;
+      u.lamps.forEach((l) => { l.scale.setScalar(u.W * 0.11 * l.userData.size); l.position.set((l.userData.fx - 0.5) * u.W, (TWL.wl - l.userData.fy) * u.H, 0); });
+      u.foam.forEach((f) => { f.userData.w = u.W * 0.5; f.scale.set(f.userData.w, u.H * 0.07, 1); f.position.set((f.userData.fx - 0.5) * u.W, -u.H * 0.01, 0); });
     }
     glows.forEach((g) => { const r = R(g.i); g.r = r; g.s.scale.setScalar(r.Wp * 0.13 * g.size); });
     puffs.forEach((q) => { q.r = R(q.i); });
@@ -321,13 +349,16 @@ function main() {
       fg.mat.opacity = fg.a * (1 - 0.35 * U.theme.value);
     });
     if (trawler) {
-      const u = trawler.userData, sx = vw / 2 + 0.8 * (u.X * S - cam);
-      trawler.position.set(SX(sx), SY(u.cy + (reduced ? 0 : Math.sin(t * 1.1) * 1.8)), 0);
-      trawler.rotation.set(0.05 + (reduced ? 0 : Math.sin(t * 0.8) * 0.02), -0.95 + (reduced ? 0 : Math.sin(t * 0.35) * 0.04), reduced ? 0 : Math.sin(t * 0.9) * 0.025);
+      const u = trawler.userData, sx = vw / 2 + 0.8 * (u.X * S - cam), W = u.W, H = u.H;
+      const bob = reduced ? 0 : Math.sin(t * 1.1) * 1.6 + Math.sin(t * 0.43 + 1.3) * 0.9;
+      trawler.position.set(SX(sx), SY(u.cy + bob), 0);
+      trawler.rotation.z = reduced ? 0 : Math.sin(t * 0.8) * 0.018 + Math.sin(t * 0.31 + 0.6) * 0.012;
+      u.lamps.forEach((l, k) => { l.material.opacity = 0.7 * (reduced ? 1 : 0.82 + 0.12 * Math.sin(t * 6.1 + k * 2.1) + 0.06 * Math.sin(t * 14.3 + k)) * (1 - 0.6 * U.theme.value); });
+      u.foam.forEach((f, k) => { f.material.opacity = (reduced ? 0.35 : 0.3 + 0.12 * Math.sin(t * 1.3 + k * 2)) * (1 - 0.3 * U.theme.value); f.scale.x = f.userData.w * (reduced ? 1 : 1 + 0.04 * Math.sin(t * 0.9 + k)); });
       steam.forEach((q) => {
         const life = reduced ? 0.3 : ((t * 0.1 + q.ph) % 1);
-        q.s.position.set(SX(sx + 8 + life * 40), SY(u.cy - u.k * u.h * 1.15 - life * 70), 0);
-        q.s.scale.setScalar(14 + life * 42); q.s.material.opacity = Math.sin(life * Math.PI) * 0.42;
+        q.s.position.set(SX(sx + (TWL.funnel[0] - 0.5) * W + life * W * 0.22 + Math.sin(life * 5 + q.ph * 9) * W * 0.012), SY(u.cy - (TWL.wl - TWL.funnel[1]) * H - life * H * 0.55 + bob), 0);
+        q.s.scale.setScalar(W * (0.05 + life * 0.14)); q.s.material.opacity = Math.sin(life * Math.PI) * 0.5;
       });
     }
     renderer.render(scene, camera);

@@ -1,0 +1,21 @@
+# Wheelhouse assets and effects
+
+## Where things sit
+- Runtime art: `L/*.webp` (depth layers, 200 KB or smaller each) and `p/*.webp` (Field Notes plates).
+- Sources, one folder per asset with a version: `source/<asset>/v<N>/`.
+  - `source/trawler/v1/`: `trawler-painting.png` (full-size master), `prompt.txt`, and the first-pass Blender model (`blender_trawler*.py/.glb`, **unused**: it did not hold up beside the plates).
+  - `source/gen/`: prompts and runner for the generated plates; `source/cut.py`: rembg depth cutter (`NOFILL=1` keeps open gaps such as rigging).
+- Painted assets are generated with Codex image generation, using the approved plates as style references, then cut with rembg.
+- Labelled in-scene as "New concept art · unapproved" except the Bellwatch and Millhaven plates.
+
+## Effects, described so they can be rebuilt in any engine
+Each is a small shader or sprite rule driven by one time value.
+- **Water ripple (back plates):** below the horizon, offset the texture x by `sin(v*150 + t*1.25 + x*26) * (0.0014 + depth*0.0045)` and y by `sin(v*95 - t*0.85 + x*21) * 0.0016`; add warm glints where `sin*sin` peaks, only on bright pixels.
+- **Reflection:** a copy of the subject mirrored about its waterline, 30% of its height, ripple `sin(q*70 - t*1.3)` growing with distance, alpha fading as `(1-q)^1.6`, tinted cool.
+- **Sway (trawler rigging):** shift x by `sin(t*1.1 + y*3) * 0.0035 * h^2` where `h` is height above the rail.
+- **Rock and bob (trawler):** rotate about the waterline by `sin(0.8t)*0.018 + sin(0.31t)*0.012`, bob `sin(1.1t)*1.6 + sin(0.43t)*0.9` px.
+- **Lamp flicker:** additive soft sprite, opacity `0.82 + 0.12 sin(6t) + 0.06 sin(14t)` per lamp with its own phase.
+- **Steam and smoke:** 7-8 soft sprites per source, life = `(t*0.08*rate + phase) % 1`; rise, drift right, grow, alpha `sin(life*pi)*0.5`.
+- **Foam wake:** two wide thin sprites at the hull's waterline, alpha pulsing 0.18 to 0.42.
+- **Fog:** two tiled soft-noise bands (behind and in front) drifting at different speeds and parallax.
+- **Parallax:** back plates move at 0.55 of the walk, subjects at 1.0, front fog at 1.35.
