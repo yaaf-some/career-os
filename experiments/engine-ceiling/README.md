@@ -67,15 +67,16 @@ so the WebGPU run is a smoke check and WebGPU timings come from real hardware.
 Weighted the way Yaaf asked: frame-time consistency, smoothness, look and ceiling first, size as a
 tiebreaker unless it hurts load time on a phone.
 
-- **Smoothness.** In WebKit (Safari's engine, the iPhone target) both engines held the same frame
-  pacing on the same scene: p95 within 3 ms of each other in the bay and on the walk, no stutters
-  for either. On the scale flight Three.js was faster (p50 57 ms vs 79 ms software) because it
-  draws the streamed world in about half the draw calls. In Chromium, Babylon compiled shaders and
-  fetched shader chunks the first time each material came into view, which showed as multi-second
-  hitches on the walk and the scale flight until those were cached. Three.js compiles up front.
+- **Smoothness.** In WebKit (Safari's engine, the iPhone target) neither engine stuttered, but
+  Three.js was faster on every phase of the same scene: p95 139 vs 180 ms in the bay, 145 vs
+  152 ms on the walk and 136 vs 155 ms on the scale flight (software rendering). It draws the
+  streamed world in about half the draw calls. In Chromium, Babylon compiled shaders and fetched
+  shader chunks the first time each material came into view, which showed as multi-second hitches
+  in earlier runs until those were cached. Three.js compiles up front.
 - **Look.** Both reach the same Dredge look from the same shaders: banded toon light, painted
-  water with foam lines, height fog with lamps glowing through it, bloom. Neither engine limits the
-  look; the art direction does. Babylon's built-in tools (node material editor, inspector) make the
+  water with foam lines, height fog with lamps glowing through it, bloom. Babylon's frames read a
+  little warmer and foggier at the same settings (its post chain and tone mapping differ), which is
+  a tuning difference, not a ceiling. Neither engine limits the look; the art direction does. Babylon's built-in tools (node material editor, inspector) make the
   look faster to tune by hand; Three.js r187 has TSL nodes in code and no editor.
 - **Ceiling.** Babylon 9 ships volumetric lighting, clustered lights, a frame graph and Havok in
   the box, and its WebGPU path is the more mature one today. Three.js r187 has clustered lighting,
@@ -113,19 +114,23 @@ phone frame rates.
 
 | Browser | Engine | Phase | p50 | p95 | p99 | Stutters | Draws | First frame |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| WebKit | Three.js | bay flythrough | 79 ms | 96 ms | 109 ms | 0 | 201 | 1242 ms |
-| WebKit | Babylon | bay flythrough | 85 ms | 99 ms | 105 ms | 0 | 356 | 967 ms |
-| WebKit | Three.js | deck walk | 86 ms | 100 ms | 106 ms | 0 | 191 | |
-| WebKit | Babylon | deck walk | 84 ms | 96 ms | 105 ms | 0 | 341 | |
-| WebKit | Three.js | scale flight | 57 ms | 92 ms | 99 ms | 1 | 195 | |
-| WebKit | Babylon | scale flight | 79 ms | 98 ms | 107 ms | 0 | 371 | |
-| Chromium WebGL2 | Three.js | bay flythrough | 350 ms | 400 ms | 717 ms | 2 | 201 | 632 ms |
-| Chromium WebGL2 | Babylon | bay flythrough | 917 ms | 967 ms | 1817 ms | 0 | 358 | 632 ms |
-| Chromium WebGL2 | Three.js | scale flight | 300 ms | 517 ms | 950 ms | 5 | 121 | |
-| Chromium WebGL2 | Babylon | scale flight | 933 ms | 2000 ms | 2583 ms | 4 | 273 | |
+| WebKit | Three.js | bay flythrough | 116 ms | 139 ms | 149 ms | 0 | 201 | 1663 ms |
+| WebKit | Babylon | bay flythrough | 138 ms | 180 ms | 192 ms | 0 | 356 | 1385 ms |
+| WebKit | Three.js | deck walk | 131 ms | 145 ms | 150 ms | 0 | 191 | |
+| WebKit | Babylon | deck walk | 142 ms | 152 ms | 173 ms | 0 | 341 | |
+| WebKit | Three.js | scale flight | 87 ms | 136 ms | 148 ms | 0 | 125 | |
+| WebKit | Babylon | scale flight | 128 ms | 155 ms | 166 ms | 0 | 277 | |
+| Chromium WebGL2 | Three.js | bay flythrough | 633 ms | 1267 ms | 1483 ms | 1 | 201 | 892 ms |
+| Chromium WebGL2 | Babylon | bay flythrough | 733 ms | 1450 ms | 1483 ms | 1 | 356 | 896 ms |
+| Chromium WebGL2 | Three.js | scale flight | 667 ms | 933 ms | 1400 ms | 1 | 121 | |
+| Chromium WebGL2 | Babylon | scale flight | 783 ms | 883 ms | 1683 ms | 2 | 273 | |
 
-Babylon's draw count includes its extra depth pass for the fog. Triangle counts are not counted the
-same way by the two engines, so they are left out. Chunk builds stayed under 12 ms for both.
+From the eleventh CI run (Dec 20), the first in which both pages draw the same scene. Earlier runs
+had a Babylon bug that dropped most houses, decks and trees, so their Babylon numbers flattered it.
+Hosted runners vary by 20 to 40 percent between runs, so only compare rows from the same run.
+Babylon's draw count includes its extra depth pass for the fog, and it reports about 1.8 times the
+triangles because it counts its shadow and depth passes; the scene geometry is the same. Chunk
+builds stayed under 16 ms for both.
 
 ### World size
 
