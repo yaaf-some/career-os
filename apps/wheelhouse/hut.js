@@ -1,8 +1,23 @@
 /* The foreman's hut: one painted interior, everything within reach.
    A chalk task board, a log book, a clipboard with today's shipment, and a window onto the harbour.
-   Everything the page says is real HTML text over the painting (never baked into it). The db doc board/state is only ever READ. */
+   The db doc board/state is read only. */
+
 import { createAudio } from './hut-audio.js';
+import { loadHandFonts, renderInk } from './hut-ink.js';
 import { startHarbour } from './hut-scene.js';
+import {
+  BLOCKERS,
+  BOATS,
+  blockerWords,
+  COPY,
+  dayLine,
+  jobWords,
+  logBullets,
+  STAGES,
+  shorten,
+  sillLine,
+  WEATHER,
+} from './hut-words.js';
 
 const WL = window.WL;
 const PW = 1672,
@@ -71,7 +86,7 @@ function applyState(d) {
     if (a.length) live.landed = a;
   }
   const dk = str(d.dock, 240);
-  if (dk) live.dock = dk;
+  if (dk) live.dock = shorten(dk);
   for (const k of ['nOpen', 'nMerged']) {
     const n = Number(d[k]);
     if (d[k] != null && Number.isFinite(n)) live[k] = clamp(Math.round(n), 0, 99);
@@ -125,44 +140,40 @@ async function connectDb() {
 /* ---------- derived: the board, the shipment, the harbour ---------- */
 const isDone = (c) =>
   c.done != null ? c.done : c.mark === '✓' || /decided|local result|merged/i.test(c.state || '');
-const jobs = () =>
-  live.jobs || WL.chits.map((c) => ({ ...c, done: isDone(c), body: c.body || (c.b ? [c.b] : []) }));
-const dayOf = () => DAY_FROM.exec(live.stamp || '')?.[1] || 'Today';
-const stageNow = () => {
-  const st = live.stage ? WL.stages.find((s) => s.n === live.stage) : WL.stages.find((s) => s.cur);
-  return st || WL.stages[0];
-};
-const blockers = () => live.blocked || WL.unproven.slice(0, 3).map((u) => u.t);
-const boatsIn = () => (live.boats != null ? live.boats : clamp(live.nOpen, 0, 3));
-const WX = {
-  green: ['Clear', 'CI is green'],
-  amber: ['Hazy', 'CI is still running'],
-  red: ['Storm', 'CI is red'],
-};
-const boatsText = (n) => (n === 0 ? 'no boats in' : n === 1 ? 'one boat in' : `${n} boats in`);
+const jobs = () => (live.jobs || WL.chits).map((j) => ({ id: j.id, done: isDone(j), ...jobWords(j) }));
+const dayOf = () => DAY_FROM.exec(live.stamp)?.[1] || COPY.today;
+const stageNow = () =>
+  STAGES.find((s) => s.n === (live.stage || WL.stages.find((x) => x.cur)?.n)) || {
+    n: live.stage,
+    name: shorten(live.dock, 3),
+    note: '',
+  };
+const blockers = () =>
+  live.blocked ? live.blocked.slice(0, 3).map((t) => blockerWords(t, WL.unproven)) : BLOCKERS.slice(0, 3);
+const boatsIn = () => live.boats ?? clamp(live.nOpen, 0, 3);
 
 /* ---------- build the room ---------- */
 const root = $('#hut');
 root.innerHTML = '';
 const canvas = h('canvas', 'gl', '', { 'aria-hidden': 'true' });
 const rig = h('div', 'rig');
-const board = h('section', 'board', '', { 'aria-label': 'Task board' });
-const clip = h('button', 'clip', '', { type: 'button', 'aria-label': 'Clipboard: today’s shipment' });
-const book = h('button', 'book', '', { type: 'button', 'aria-label': 'Log book' });
+const board = h('section', 'board', '', { 'aria-label': COPY.task });
+const clip = h('button', 'clip', '', { type: 'button', 'aria-label': COPY.clip });
+const book = h('button', 'book', '', { type: 'button', 'aria-label': COPY.book });
 const win = h('button', 'win', '', {
   type: 'button',
-  'aria-label': 'Window onto the harbour: weather and boats',
+  'aria-label': COPY.window,
 });
 const sill = h('p', 'sill');
 rig.append(win, board, clip, book, sill);
 const hud = h('header', 'hud');
 const plaque = h('div', 'plaque');
-const walkLink = h('a', 'walklink', 'the older walk', { href: '?walk=1' });
-plaque.append(h('p', 'eyebrow', 'WaterLine · the foreman’s hut'), h('p', 'stampline', ''), walkLink);
+const walkLink = h('a', 'walklink', COPY.walk, { href: '?walk=1' });
+plaque.append(h('p', 'eyebrow', COPY.hut), h('p', 'stampline', ''), walkLink);
 const hudR = h('div', 'hud-r');
 const themeBtn = h('button', 'chip', '', {
   type: 'button',
-  'aria-label': 'Switch between blue hour and first light',
+  'aria-label': COPY.theme,
 });
 themeBtn.append(h('span', '', '◐', { 'aria-hidden': 'true' }));
 const audio = createAudio();
@@ -172,10 +183,10 @@ hudR.append(themeBtn, soundBtn);
 function syncSound() {
   const on = audio.isOn();
   soundBtn.setAttribute('aria-pressed', String(on));
-  soundBtn.setAttribute('aria-label', on ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on');
-  soundBtn.title = on ? 'Turn sound off' : 'Turn sound on';
+  soundBtn.setAttribute('aria-label', on ? COPY.soundOn : COPY.soundOff);
+  soundBtn.title = on ? COPY.mute : COPY.enable;
   try {
-    if (!on && localStorage.getItem('wl-hut-sound') === 'on') soundBtn.title = 'Tap to resume sound';
+    if (!on && localStorage.getItem('wl-hut-sound') === 'on') soundBtn.title = COPY.resume;
   } catch {
     /* Storage may be disabled. */
   }
@@ -192,11 +203,11 @@ soundBtn.addEventListener('click', async () => {
 document.addEventListener('visibilitychange', syncSound);
 syncSound();
 hud.append(plaque, hudR);
-const zones = h('nav', 'zones', '', { 'aria-label': 'Look around the hut' });
+const zones = h('nav', 'zones', '', { 'aria-label': COPY.look });
 const ZONES = [
-  ['Board', 250],
-  ['Window', 880],
-  ['Desk', 1385],
+  [COPY.zones[0], 250],
+  [COPY.zones[1], 880],
+  [COPY.zones[2], 1385],
 ];
 const zoneBtns = ZONES.map(([name, cx]) => {
   const b = h('button', 'zone', name, { type: 'button' });
@@ -204,7 +215,7 @@ const zoneBtns = ZONES.map(([name, cx]) => {
   zones.appendChild(b);
   return b;
 });
-const hint = h('p', 'hint', 'Tap a chit, the book, the clipboard or the window');
+const hint = h('p', 'hint', COPY.hint);
 const sr = h('div', 'sr', '', { 'aria-live': 'polite', role: 'status' });
 const scrim = h('div', 'scrim');
 scrim.hidden = true;
@@ -338,7 +349,7 @@ function layoutBoard(animate) {
       el.classList.toggle('done', ci === 1);
       $('.tag', el).textContent = j.tag;
       $('.ttl', el).textContent = j.title;
-      el.setAttribute('aria-label', `${j.tag} ${j.title}, ${ci === 1 ? 'done' : 'open'}. ${j.state || ''}`);
+      el.setAttribute('aria-label', `${j.tag} ${j.title}, ${ci === 1 ? COPY.done : COPY.open}`);
       const col = i % 2,
         row = Math.floor(i / 2);
       const x = 12 + ci * 184 + col * (CHIT.w + CHIT.gap),
@@ -368,8 +379,8 @@ function buildBoard() {
     h('div', 'divider', '', { 'aria-hidden': 'true' }),
   );
   for (const [sel, label] of [
-    ['.hd-open', 'On the board'],
-    ['.hd-done', 'Done'],
+    ['.hd-open', COPY.board],
+    ['.hd-done', COPY.finished],
   ]) {
     const e = $(sel, board);
     e.append(h('span', '', label), h('b', ''));
@@ -380,251 +391,314 @@ function buildBoard() {
 function renderClip() {
   const st = stageNow();
   clip.replaceChildren(
-    h('span', 'k', 'Today’s shipment'),
-    h('span', 'n', `Stage ${st.n}`),
+    h('span', 'n', `${COPY.stage} ${st.n}`),
     h('span', 'nm', st.name),
-    h('span', 'ok', 'not accepted yet'),
-    h('span', 'bk', 'Blocked by'),
-    h('span', 'bl', blockers()[0] || 'nothing'),
+    h('span', 'bl', blockers()[0]?.label),
   );
 }
 
 /* ---------- the log book ---------- */
-const PER_PAGE = 99; /* one handwritten day per page (a long day scrolls inside its page) */
 function logPages() {
-  const pages = [];
-  const day = dayOf();
-  const entries = live.log;
-  const byDay = new Map();
-  for (const e of entries) {
-    const d = e[2] || day;
-    if (!byDay.has(d)) byDay.set(d, []);
-    byDay.get(d).push(e);
+  const days = new Map();
+  for (const e of live.log) {
+    const d = e[2] || dayOf();
+    if (!days.has(d)) days.set(d, []);
+    days.get(d).push(e);
   }
-  for (const [d, list] of byDay) {
-    for (let i = 0; i < list.length; i += PER_PAGE) {
-      const part = list.slice(i, i + PER_PAGE);
-      pages.push({
-        title: d,
-        sub:
-          list.length > PER_PAGE
-            ? `log · ${Math.floor(i / PER_PAGE) + 1} of ${Math.ceil(list.length / PER_PAGE)}`
-            : 'log',
-        rows: part.map(([t, x]) => ({ t, x })),
-      });
-    }
-  }
-  pages.push({ title: 'Landed', sub: 'what shipped', rows: live.landed.map((x) => ({ t: '✓', x })) });
-  pages.push({
-    title: 'Not yet proven',
-    sub: 'still open',
-    rows: WL.unproven.slice(0, 4).map((u) => ({ t: '○', x: `${u.t}. ${u.b}` })),
-  });
-  pages.push({
-    title: 'Signed off when',
-    sub: 'the rule',
-    rows: WL.signedOff.map(([a, b]) => ({ t: '◇', x: `${a}: ${b}` })),
-  });
-  return pages;
+  return [
+    ...Array.from(days, ([day, list]) => ({
+      title: shorten(day, 3),
+      summary: dayLine(list),
+      rows: logBullets(list),
+    })),
+    { title: COPY.landed, rows: live.landed.slice(0, 3).map((x) => ({ note: shorten(x) })) },
+    { title: COPY.pending, rows: blockers() },
+  ];
 }
 function renderBook() {
-  const pg = logPages();
-  const first = pg[0];
-  const left = h('span', 'pgl'),
-    right = h('span', 'pgr');
-  left.append(
-    h('span', 'dt', first.title),
-    ...first.rows.slice(0, 3).map((r) => h('span', 'ln', `${r.t}  ${r.x}`)),
+  const pages = logPages();
+  const spread = (title, line) => {
+    const side = h('span', title === COPY.landed ? 'pgr' : 'pgl');
+    side.append(h('span', 'dt', title), h('span', 'ln', line));
+    return side;
+  };
+  book.replaceChildren(
+    spread(pages[0].title, pages[0].summary),
+    spread(COPY.landed, pages.at(-2).rows[0]?.note),
   );
-  const landed = pg.find((p) => p.title === 'Landed');
-  right.append(
-    h('span', 'dt', 'Landed'),
-    ...(landed ? landed.rows.slice(0, 3) : []).map((r) => h('span', 'ln', r.x)),
-  );
-  book.replaceChildren(left, right);
 }
 
-/* ---------- sheets (notes, the reader, the clipboard, the harbour) ---------- */
+/* Paper and lettering are independent of the painted room. */
+const fonts = loadHandFonts();
+const surfaces = [rig, hud, zones];
 let openFrom = null;
-function showSheet(kind, build, from) {
-  if (kind !== 'reader') audio.tap();
-  openFrom = from || document.activeElement;
+function paper(el, kind) {
+  const img = new Image();
+  img.onload = () => el.style.setProperty('--paper-art', `url("${img.src}")`);
+  img.src = `H/paper-${kind}.webp`;
+}
+function showSheet(kind, label, from) {
+  if (kind !== 'ledger') audio.tap();
+  openFrom = from;
   sheet.className = `sheet ${kind}`;
-  sheet.replaceChildren();
-  const x = h('button', 'sh-x', '✕', { type: 'button', 'aria-label': 'Close' });
-  x.addEventListener('click', closeSheet);
-  sheet.append(x);
-  const label = build(sheet);
-  if (label) sheet.setAttribute('aria-label', label);
-  scrim.hidden = false;
-  sheet.hidden = false;
-  requestAnimationFrame(() => {
-    root.classList.add('reading');
-    sheet.classList.add('in');
-    x.focus({ preventScroll: true });
-  });
+  sheet.setAttribute('aria-label', label);
+  const seal = h('button', 'seal', '', { type: 'button', 'aria-label': COPY.close });
+  paper(seal, 'seal');
+  seal.addEventListener('click', closeSheet);
+  sheet.replaceChildren(seal);
+  scrim.hidden = sheet.hidden = false;
+  for (const el of surfaces) el.inert = true;
+  root.classList.add('reading');
+  seal.focus({ preventScroll: true });
 }
 function closeSheet() {
-  if (sheet.hidden) return;
-  sheet.classList.remove('in');
-  root.classList.remove('reading');
-  const done = () => {
-    sheet.hidden = true;
-    scrim.hidden = true;
+  if (sheet.hidden || sheet.classList.contains('closing')) return;
+  sheet.classList.add('closing');
+  const finish = () => {
+    sheet.onpointerdown = sheet.onpointerup = null;
+    sheet.hidden = scrim.hidden = true;
     sheet.replaceChildren();
-    openFrom?.focus?.({ preventScroll: true });
+    root.classList.remove('reading');
+    for (const el of surfaces) el.inert = false;
+    openFrom?.focus({ preventScroll: true });
   };
-  if (reducedMQ.matches) done();
-  else setTimeout(done, 200);
+  if (reducedMQ.matches) finish();
+  else setTimeout(finish, 260);
 }
 scrim.addEventListener('click', closeSheet);
 document.addEventListener('keydown', (e) => {
+  if (sheet.hidden) return;
   if (e.key === 'Escape') closeSheet();
-  if (!sheet.hidden && sheet.classList.contains('reader')) {
-    if (e.key === 'ArrowRight') $('.pg-next', sheet)?.click();
-    if (e.key === 'ArrowLeft') $('.pg-prev', sheet)?.click();
+  if (e.key === 'Tab') {
+    const keys = [...sheet.querySelectorAll('button:enabled')];
+    const i = keys.indexOf(document.activeElement);
+    e.preventDefault();
+    keys[(i + keys.length + (e.shiftKey ? -1 : 1)) % keys.length].focus();
   }
+  if (e.key === 'ArrowRight') $('.pg-next', sheet)?.click();
+  if (e.key === 'ArrowLeft') $('.pg-prev', sheet)?.click();
 });
 
+const line = (text, size, x, y, maxWidth, medium = 'ink', weight) => ({
+  text,
+  size,
+  x,
+  y,
+  maxWidth,
+  medium,
+  weight,
+});
+const typed = (text, x, y) => line(text, 15, x, y, 250, 'typed');
+const dash = (note, y) => line(`–  ${note}`, 23, 36, y, 289);
+function page(heading, items, lines, decorate) {
+  const el = h('article', 'paper');
+  paper(el, sheet.classList[1]);
+  const copy = h('div', 'sr');
+  const list = h('ul');
+  for (const item of items) list.append(h('li', '', item));
+  copy.append(h('h2', '', heading), list);
+  el.append(copy);
+  sheet.append(el);
+  const height = sheet.matches('.ledger,.carbon') ? 480 : 240;
+  const draw = () => {
+    if (!el.isConnected) return;
+    const ink = renderInk({
+      lines,
+      width: 360,
+      height,
+      dpr: (window.devicePixelRatio * sheet.clientWidth) / 360,
+      seed: heading,
+    });
+    ink.style.width = ink.style.height = '100%';
+    decorate?.(ink.getContext('2d'));
+    $('canvas', el)?.remove();
+    el.append(ink);
+  };
+  fonts.then(() => {
+    if (!el.isConnected) return;
+    draw();
+    const observer = new ResizeObserver(() => {
+      if (el.isConnected) draw();
+      else observer.disconnect();
+    });
+    observer.observe(el);
+  });
+  return el;
+}
 function openChit(id, from) {
   const j = jobs().find((x) => x.id === id);
   if (!j) return;
-  showSheet(
-    'note',
-    (s) => {
-      s.append(
-        h('p', 'kick', `${j.tag} · ${j.done ? 'done' : 'open'}`),
-        h('h2', 'ttl', j.title),
-        h('p', 'state', j.state),
-        ...(j.body || []).map((p) => h('p', 'para', p)),
-      );
-      return `${j.tag} ${j.title}`;
+  const title = [j.tag, j.title, j.done ? COPY.done : COPY.open].join(' ');
+  showSheet('slip', title, from);
+  const el = page(
+    title,
+    j.notes,
+    [
+      typed(j.tag, 37, 51),
+      line(j.title, 36, 35, 92, 239, 'ink', 700),
+      ...j.notes.map((note, i) => dash(note, 130 + i * 33)),
+    ],
+    (ctx) => {
+      if (!j.done) return;
+      ctx.strokeStyle = '#34644c';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 5; i++) {
+        ctx.globalAlpha = 0.44;
+        ctx.lineWidth = 1 + i * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(275, 76 + i);
+        ctx.lineTo(285 + i, 89);
+        ctx.quadraticCurveTo(296, 67, 315, 58 + i);
+        ctx.stroke();
+      }
     },
-    from,
   );
+  el.classList.toggle('finished', j.done);
+  el.append(h('i', 'pin'));
+  for (let i = 0; i < 6; i++) {
+    const dust = h('i', 'dust');
+    dust.style.setProperty('--angle', `${i * 60}deg`);
+    el.append(dust);
+  }
 }
 function openClip() {
-  const st = stageNow();
-  showSheet(
-    'note clipboard',
-    (s) => {
-      s.append(
-        h('p', 'kick', 'Today’s shipment'),
-        h('h2', 'ttl', `Stage ${st.n} · ${st.name}`),
-        h('p', 'para', st.text),
-      );
-      s.append(h('p', 'kick sp', 'What is blocking it'));
-      const ul = h('ul', 'blk');
-      for (const t of blockers()) {
-        const full = WL.unproven.find((u) => u.t === t);
-        const li = h('li');
-        li.append(h('b', '', t));
-        if (full) li.append(h('span', '', ` ${full.b}`));
-        ul.append(li);
+  const st = stageNow(),
+    rows = blockers();
+  const title = `${COPY.stage} ${st.n} · ${st.name}`;
+  showSheet('carbon', `${COPY.shipment} ${title}`, clip);
+  page(
+    [COPY.shipment, title, st.note, COPY.blocked].join(' · '),
+    [...rows.map((r) => `${r.label} ${r.note}`), COPY.stamp],
+    [
+      typed(COPY.shipment, 42, 56),
+      line(title, 34, 40, 99, 275, 'ink', 700),
+      line(st.note, 21, 42, 129, 275),
+      typed(COPY.blocked, 42, 174),
+      ...rows.flatMap(({ label, note }, i) => [
+        line(label, 24, 43, 210 + i * 63, 270, 'ink', 700),
+        line(note, 21, 54, 235 + i * 63, 265),
+      ]),
+    ],
+    (ctx) => {
+      ctx.translate(147, 406);
+      ctx.rotate(-0.105);
+      ctx.strokeStyle = ctx.fillStyle = '#932c21';
+      ctx.font = '18px "Special Elite",monospace';
+      ctx.lineWidth = 2;
+      for (const alpha of [0.78, 0.24, 0.12]) {
+        ctx.globalAlpha = alpha;
+        ctx.strokeRect(0, 0, 164, 32);
+        ctx.fillText(COPY.stamp, 12, 23, 140);
+        ctx.translate(1, 0.6);
       }
-      s.append(ul, h('p', 'kick sp', 'On the dock'), h('p', 'para', live.dock));
-      s.append(h('p', 'kick sp', 'All stages'));
-      const ol = h('ol', 'stages');
-      for (const x of WL.stages) {
-        const li = h('li', x.n === st.n ? 'now' : x.n < st.n ? 'past' : '');
-        li.append(h('span', 'n', x.n < st.n ? '✓' : String(x.n)), h('span', '', x.name));
-        ol.append(li);
-      }
-      s.append(ol);
-      return `Stage ${st.n}, ${st.name}`;
     },
-    clip,
   );
 }
 function openHarbour() {
-  const [wx, why] = WX[live.ci] || WX.green;
-  const n = boatsIn();
-  showSheet(
-    'note harbour',
-    (s) => {
-      s.append(
-        h('p', 'kick', 'Through the window'),
-        h('h2', 'ttl', `${wx} · ${boatsText(n)}`),
-        h(
-          'p',
-          'para',
-          `The weather is the build: ${why}${live.ci === 'green' ? ', so the water is calm and the mist is thin' : live.ci === 'amber' ? ', so it is hazy until it settles' : ', so it is raining until it is fixed'}.`,
-        ),
-        h(
-          'p',
-          'para',
-          `Boats are new work: one rides in for each open pull request (up to three). ${n === 0 ? 'None are waiting, so only the trawler is moored.' : 'They sit on the far water until they are merged.'}`,
-        ),
-        h('p', 'para', live.dock),
-      );
-      return 'The harbour';
+  const wx = WEATHER[live.ci],
+    n = boatsIn();
+  const count = COPY.boats + n,
+    notes = [...wx.notes, BOATS[n]];
+  showSheet('notice', COPY.notice, win);
+  page(
+    [COPY.notice, wx.title, count].join(' · '),
+    notes,
+    [
+      { ...typed(COPY.notice, 40, 49), color: '#f3ead2' },
+      line(wx.title, 38, 38, 92, 135, 'ink', 700),
+      line(count, 24, 185, 89, 128),
+      ...notes.map((note, i) => dash(note, 128 + i * 31)),
+    ],
+    (ctx) => {
+      ctx.strokeStyle = '#365772';
+      ctx.beginPath();
+      for (let x = 0; x < 270; x++) ctx.lineTo(42 + x, 209 + Math.sin(x / 16) * 4);
+      ctx.stroke();
     },
-    win,
   );
 }
 function openBook() {
-  const pg = logPages();
-  let i = 0;
-  showSheet(
-    'reader',
-    (s) => {
-      const wrap = h('div', 'bk');
-      const pageEl = h('article', 'page');
-      const bar = h('div', 'pg-bar');
-      const prev = h('button', 'pg-prev', '‹ earlier', { type: 'button' });
-      const next = h('button', 'pg-next', 'later ›', { type: 'button' });
-      const ct = h('span', 'pg-n');
-      bar.append(prev, ct, next);
-      const draw = () => {
-        audio.paper();
-        const p = pg[i];
-        pageEl.replaceChildren(h('p', 'sub', p.sub), h('h2', 'ttl', p.title));
-        const ul = h('ul', 'rows');
-        for (const r of p.rows) {
-          const li = h('li');
-          li.append(h('span', 't', r.t), h('span', 'x', r.x));
-          ul.append(li);
-        }
-        pageEl.append(ul);
-        ct.textContent = `page ${i + 1} of ${pg.length}`;
-        prev.disabled = i === 0;
-        next.disabled = i === pg.length - 1;
-        pageEl.scrollTop = 0;
+  const pages = logPages();
+  showSheet('ledger', COPY.book, book);
+  const bar = h('div', 'pg-bar');
+  function tab(cls, text) {
+    const b = h('button', cls, text, { type: 'button' });
+    b.append(h('span', 'sr', ` ${COPY.page}`));
+    bar.append(b);
+    return b;
+  }
+  const prev = tab('pg-prev', COPY.earlier),
+    next = tab('pg-next', COPY.later);
+  sheet.append(bar);
+  let current,
+    index = 0,
+    turning = false;
+  function draw(i) {
+    if (turning || !pages[i]) return;
+    audio.paper();
+    const { title, rows } = pages[i];
+    const style = getComputedStyle(sheet);
+    const rule = Number(style.getPropertyValue('--rule'));
+    const start = Number(style.getPropertyValue('--first-rule'));
+    const incoming = page(
+      title,
+      rows.map((r) => [r.time, r.label, r.note].filter(Boolean).join(' ')),
+      [
+        line(title, 36, 91, start - rule * 2, 210, 'ink', 700),
+        ...rows.flatMap(({ time, label, note }, k) => {
+          const y = start + k * rule * 3;
+          const split = !label && note.length > 24 ? note.lastIndexOf(' ', 24) : -1;
+          const main = split > 0 ? note.slice(0, split) : note;
+          const extra = label ? note : split > 0 ? note.slice(split + 1) : '';
+          return [
+            line(time || '', 21, 34, y, 48, 'pencil'),
+            line(label || main, 23, 91, y, 235, 'ink', label ? 700 : 500),
+            ...(extra ? [line(extra, 21, 91, y + rule, 235)] : []),
+          ];
+        }),
+      ],
+    );
+    const old = current;
+    current = incoming;
+    const forward = i > index;
+    index = i;
+    prev.disabled = i === 0;
+    next.disabled = i === pages.length - 1;
+    if (document.activeElement === document.body || document.activeElement?.disabled)
+      (forward ? prev : next).focus();
+    sheet.setAttribute('aria-label', `${COPY.book} · ${title}`);
+    if (old) sr.textContent = title;
+    if (!old) return;
+    old.setAttribute('aria-hidden', 'true');
+    if (reducedMQ.matches) {
+      old.remove();
+      return;
+    }
+    turning = true;
+    const leaf = forward ? old : incoming;
+    leaf.style.zIndex = 2;
+    const frames = [
+      { transform: 'rotateY(0deg)', filter: 'brightness(1)' },
+      { transform: 'rotateY(-60deg)', filter: 'brightness(.8) drop-shadow(30px 6px 14px #26140077)' },
+      { transform: 'rotateY(-100deg)', filter: 'brightness(1.2)' },
+    ];
+    leaf.animate(forward ? frames : frames.reverse(), { duration: 510, easing: 'ease-in-out' }).onfinish =
+      () => {
+        old.remove();
+        leaf.style.zIndex = '';
+        turning = false;
       };
-      const turn = (d) => {
-        const to = clamp(i + d, 0, pg.length - 1);
-        if (to === i) return;
-        if (reducedMQ.matches) {
-          i = to;
-          draw();
-          return;
-        }
-        pageEl.classList.add(d > 0 ? 'out-l' : 'out-r');
-        setTimeout(() => {
-          i = to;
-          draw();
-          pageEl.classList.remove('out-l', 'out-r');
-          pageEl.classList.add(d > 0 ? 'in-r' : 'in-l');
-          requestAnimationFrame(() => requestAnimationFrame(() => pageEl.classList.remove('in-r', 'in-l')));
-        }, 150);
-      };
-      prev.addEventListener('click', () => turn(-1));
-      next.addEventListener('click', () => turn(1));
-      let sx = null;
-      wrap.addEventListener('pointerdown', (e) => {
-        sx = e.clientX;
-      });
-      wrap.addEventListener('pointerup', (e) => {
-        if (sx != null && Math.abs(e.clientX - sx) > 50) turn(e.clientX < sx ? 1 : -1);
-        sx = null;
-      });
-      wrap.append(pageEl, bar);
-      s.append(wrap);
-      draw();
-      return 'Log book';
-    },
-    book,
-  );
+  }
+  prev.onclick = () => draw(index - 1);
+  next.onclick = () => draw(index + 1);
+  let startX;
+  sheet.onpointerdown = (e) => {
+    startX = e.clientX;
+  };
+  sheet.onpointerup = (e) => {
+    if (Math.abs(e.clientX - startX) > 42) draw(index + (e.clientX < startX ? 1 : -1));
+  };
+  draw(0);
 }
 clip.addEventListener('click', openClip);
 win.addEventListener('click', openHarbour);
@@ -660,12 +734,11 @@ setTheme(saved || (mqLight.matches ? 'light' : 'dark'));
 /* ---------- render everything that depends on live state ---------- */
 let first = true;
 function render() {
-  $('.stampline', plaque).textContent = live.stamp;
+  $('.stampline', plaque).textContent = shorten(live.stamp);
   layoutBoard(!first);
   renderClip();
   renderBook();
-  const [wx, why] = WX[live.ci] || WX.green;
-  sill.textContent = `${wx.toLowerCase()} · ${why.replace('CI is ', 'CI ')} · ${boatsText(boatsIn())}`;
+  sill.textContent = sillLine(live.ci, boatsIn());
   audio.setWeather(live.ci);
   audio.setBoats(boatsIn());
   scene?.setWorld({ boats: boatsIn(), ci: live.ci });
