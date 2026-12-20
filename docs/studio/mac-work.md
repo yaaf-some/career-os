@@ -1,5 +1,7 @@
 # Work on the owner's Mac
 
+<!-- Throwaway change to check that a docs-only PR skips CI's code lanes. Not for merging. -->
+
 Some tasks need the Mac: the real GPU and Safari, the iPhone over the cable, image generation, Blender, Xcode. Those rows carry pool `mac` in [ROADMAP.md](ROADMAP.md). Everything else runs in the cloud.
 
 ## The problem
