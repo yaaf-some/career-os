@@ -3,6 +3,7 @@
 Before WaterLine work, read the [owner-approved A/B/C hybrid](../design/art-style.md), inspect the [relevant boards](../design/art-references/README.md) and check the [roadmap](../design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
 
 - **Status:** accepted 2026-12-16; amends `ADR-048` and supersedes `ADR-049` (zero-`.glb` constraint) (`docs/design/waterline-grill.md`, round 16)
+- **Amended by:** `ADR-051` (2026-12-20): `script-src` adds `'wasm-unsafe-eval'` for the meshopt decoder; models come from `packages/assets`
 - **Builds on:** `ADR-044`, `ADR-048`, `ADR-049`, `apps/worker/src/csp.ts`, `apps/web/scripts/budget.mjs`
 
 ## Context

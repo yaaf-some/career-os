@@ -1,0 +1,30 @@
+{
+  "name": "@career-os/assets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WaterLine asset pipeline: Blender sources, one optimized glTF export per model, R2 storage.",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    "./manifest.json": "./manifest.json"
+  },
+  "scripts": {
+    "verify": "node scripts/assets.mjs verify",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0"
+  },
+  "devDependencies": {
+    "cf": "1.1.0",
+    "three": "0.187.0"
+  },
+  "optionalDependencies": {
+    "sharp": "^0.35.6"
+  }
+}
