@@ -7,7 +7,7 @@
  * Pure TypeScript — zero `three` imports.
  */
 
-import { SETTINGS_TOWN } from './sdf';
+import { CONTENT_TOWN, SETTINGS_TOWN } from './sdf';
 
 export type BoatTuning = {
   /** Maximum cruising speed in world units/sec. */
@@ -54,7 +54,15 @@ export const DEFAULT_WORLD_TUNING: WorldTuning = {
   },
 };
 
-export type LookdevPresetId = 'cove-night' | 'cove-day' | 'cove-dusk' | 'harbour' | 'storm' | 'boat-closeup';
+export type LookdevPresetId =
+  | 'cove-night'
+  | 'cove-day'
+  | 'cove-dusk'
+  | 'harbour'
+  | 'bellwatch-dusk'
+  | 'millhaven-day'
+  | 'storm'
+  | 'boat-closeup';
 
 export type LookdevPreset = {
   id: LookdevPresetId;
@@ -125,6 +133,32 @@ export const LOOKDEV_PRESETS: readonly LookdevPreset[] = [
     defaultTimeSec: 12,
   },
   {
+    id: 'bellwatch-dusk',
+    label: 'Bellwatch Dusk',
+    boatX: SETTINGS_TOWN.dockX,
+    boatZ: SETTINGS_TOWN.dockZ + 2,
+    boatYaw: 0.72,
+    orbitYaw: -0.28,
+    orbitPitch: 0.36,
+    dayMix: 0.34,
+    swell: 0.12,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
+    id: 'millhaven-day',
+    label: 'Millhaven Day',
+    boatX: CONTENT_TOWN.dockX,
+    boatZ: CONTENT_TOWN.dockZ + 2,
+    boatYaw: -0.72,
+    orbitYaw: 0.28,
+    orbitPitch: 0.36,
+    dayMix: 0.72,
+    swell: 0.1,
+    starry: false,
+    defaultTimeSec: 12,
+  },
+  {
     id: 'storm',
     label: 'Storm',
     boatX: 14.5,
@@ -181,6 +215,15 @@ export function parseLookdevParams(search: string): LookdevConfig | null {
   const timeSec = Number.isFinite(parsedT) && parsedT >= 0 ? parsedT : preset.defaultTimeSec;
   const hideHud = params.get('hud') !== '1';
   return { preset, timeSec, hideHud };
+}
+
+/**
+ * `?landmarks=1` previews the painted Blender towns (Bellwatch, Millhaven) in place of the
+ * procedural ones. Off by default until the owner approves the look.
+ */
+export function landmarksRequested(search: string): boolean {
+  const v = new URLSearchParams(search).get('landmarks');
+  return v !== null && v !== '0' && v !== 'off';
 }
 
 export type WorldTuningPatch = {

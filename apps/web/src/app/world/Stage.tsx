@@ -68,6 +68,7 @@ import {
   isCatchSweetSpot,
   isInContentTown,
   isInSettingsTown,
+  landmarksRequested,
   OPEN_WATER_ANCHOR,
   OPEN_WATER_THRESHOLD_X,
   PASSAGE,
@@ -157,6 +158,7 @@ export default function Stage() {
   const stats = params.has('stats');
   const debug = params.has('debug');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
+  const landmarks = useMemo(() => landmarksRequested(window.location.search), []);
   const [still] = useState(reduceMotion);
   const { phase: xfadePhase, transition: xfade } = usePlaceCrossfade(still);
   const shell = useShell();
@@ -662,6 +664,7 @@ export default function Stage() {
           still: lookdev ? false : still,
           forceWebGL,
           lookdev,
+          landmarks,
           tuning: snap.tuning,
           lamp: snap.lamp,
           dayMix: snap.dayMix,
@@ -770,7 +773,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, startCatchRingFor]);
+  }, [forceWebGL, still, lookdev, landmarks, startCatchRingFor]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
