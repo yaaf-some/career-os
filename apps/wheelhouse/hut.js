@@ -28,6 +28,11 @@ const PW = 1672,
 const $ = (s, r = document) => r.querySelector(s);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const reducedMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+/* the edge light is only a first-glance hint: it fades after a few seconds or once the player has panned
+   (#edge=hold keeps it for screenshots) */
+let edgeHint = 1;
+const edgeHold = new URLSearchParams(location.hash.slice(1)).get('edge') === 'hold';
+const edgeStart = performance.now();
 const h = (tag, cls, text, attrs) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -340,6 +345,7 @@ function step(dt) {
   updateZone();
 }
 function lookAt(x, speed = 0) {
+  if (performance.now() - edgeStart > 1500) fadeEdgeHint();
   cancelAnimationFrame(fallbackFrame);
   const half = view.vw / (2 * view.s);
   cxTarget = panned ? clamp(x, half, PW - half) : PW / 2;
@@ -916,8 +922,14 @@ function updateEdge() {
     if (x < min) left += 0.2 * weight;
     if (x > max) right += 0.2 * weight;
   }
-  scene.setEdge({ left: Math.min(1, left), right: Math.min(1, right) });
+  scene.setEdge({ left: Math.min(1, left) * edgeHint, right: Math.min(1, right) * edgeHint });
 }
+function fadeEdgeHint() {
+  if (edgeHold || !edgeHint) return;
+  edgeHint = 0;
+  updateEdge();
+}
+if (!edgeHold) setTimeout(fadeEdgeHint, 7000);
 function refreshCues() {
   const cues = objects.map(([, kind, x, y]) => ({ kind, x, y, weight: seen.has(kind) ? 0 : 1 }));
   const target = (kind) => cues.find((c) => c.kind === kind);

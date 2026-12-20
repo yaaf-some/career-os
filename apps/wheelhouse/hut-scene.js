@@ -493,10 +493,10 @@ export async function startHarbour(canvas, opts = {}) {
           float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))+abs(grain)))*step(0.0,grain);
           // NDC spans two units. Add the spill before the vignette attenuates it.
           float side=step(0.0,screen.x);
-          float light=mix(spill.x,spill.y,side)*smoothstep(0.56,1.0,abs(screen.x));
+          float light=mix(spill.x,spill.y,side)*pow(smoothstep(0.76,1.0,abs(screen.x)),1.7);
           light*=1.0-smoothstep(0.18,1.12,abs(screen.y));
           vec3 tint=mix(vec3(1.0,0.73,0.42),vec3(1.0,0.63,0.27),side);
-          vec3 rgb=0.66*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
+          vec3 rgb=0.19*light*tint*(1.0-shade)+glow*vec3(0.048,0.024,0.008);
           gl_FragColor=vec4(rgb+noise*0.009,shade+step(0.0,grain)*0.009);
         }`,
       }),
@@ -756,7 +756,7 @@ export async function startHarbour(canvas, opts = {}) {
       pixels.value = V.s * renderer.getPixelRatio();
       grain.value = reduced ? -1 : Math.random();
       if (reduced || edge.distanceToSquared(edgeTarget) < 1e-6) edge.copy(edgeTarget);
-      else edge.lerp(edgeTarget, 1 - Math.exp(-10 * dt));
+      else edge.lerp(edgeTarget, 1 - Math.exp(-2.2 * dt));
       spill.value.copy(edge).multiplyScalar(reduced ? 1 : 1 + 0.12 * Math.sin(t * 1.4));
       post.position.copy(plate.position);
       post.scale.copy(plate.scale);
