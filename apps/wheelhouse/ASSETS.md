@@ -1,9 +1,18 @@
 # Wheelhouse assets and effects
 
 ## The foreman's hut (default mode)
-- `H/foreman.webp` (188 KB, 1672x941 RGBA): the interior, painted with Codex image generation (`source/gen/foreman.sh`, prompt `source/gen/prompts/foreman.txt`) from the approved Bellwatch and Millhaven plates plus the hut plate as style references. The window panes were painted flat chroma green; `source/foreman_prep.py` keys them to transparent (with despill) so the live harbour shows through. Everything that carries text (chalkboard, log book pages, clipboard paper) was painted blank: the words are HTML (`hut.css`), never in the art.
+- `H/foreman.webp` (188 KB, 1672x941 RGBA): the interior, painted with Codex image generation (`source/gen/foreman.sh`, prompt `source/gen/prompts/foreman.txt`) from the approved Bellwatch and Millhaven plates plus the hut plate as style references. The window panes were painted flat chroma green; `source/foreman_prep.py` keys them to transparent (with despill) so the live harbour shows through. The blank surfaces take canvas lettering from `hut-surfaces.js`. Each mesh samples the plate's depth and lamp shader before the glow and grain passes. Each page uses its own inverse homography.
 - `H/foreman-nrm.webp` (42 KB) and `H/foreman-dep.webp` (5 KB, half size): Marigold normals and depth of the interior (same script; the panes are filled with a dusk grey for the model). The room shader adds warm light from the two lamps where a surface faces them (only the change from flat, so the painted light stays) and shifts near and far things differently as you look (mouse on desktop, drag on phone). `?flat=1` turns normals and depth off.
-- Overlay positions are in painting pixels (the `.rig` is the painting size and is scaled): board surface x 55-425, y 178-540; window panes x 612-1087, y 122-530; clipboard paper x 1228-1380, y 198-438; open log book x 1175-1545, y 570-690; lamps (490, 292) and (1445, 432).
+- The window spans (612,122) to (1087,530). Lamps sit at (490,292) and (1445,432). The rig carries transparent buttons and searchable fallback text.
+
+| Painting pixels | Top left | Top right | Bottom left | Bottom right |
+| --- | --- | --- | --- | --- |
+| Slate | 55,178 | 425,178 | 55,540 | 425,540 |
+| Clipboard | 1228,198 | 1380,198 | 1228,438 | 1380,438 |
+| Left page | 1210,578 | 1348,575 | 1200,672 | 1345,672 |
+| Right page | 1355,570 | 1500,585 | 1348,672 | 1525,672 |
+| Sill | 745,590 | 1057,590 | 745,635 | 1057,635 |
+
 - Layout: narrow screens show the painting at full height and you look between Board, Window and Desk (tap the pills, drag, or arrow keys); wide screens show the whole painting (top and bottom edges fade into the room if the screen is taller).
 - The harbour (`hut-scene.js`): the approved Bellwatch plate behind the window with the water rippled by a shader, lamp glows, the moored trawler (`L/trawler-mid.webp`) bobbing, up to three boats sliding in along the far water (one per open pull request, same sprite, smaller and dimmed), drifting fog, and rain when CI is red. First light crossfades to the first-light bay plate. `ci` green: thin mist; amber: hazy with light rain; red: storm with rain.
 - Weights for Marigold are 4.7 GB: set `HF_HOME` to a folder outside the repo before running the scripts in `source/`.

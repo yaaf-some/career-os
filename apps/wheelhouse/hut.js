@@ -1,5 +1,6 @@
 /* The foreman's hut: one painted interior, everything within reach.
    A chalk task board, a log book, a clipboard with today's shipment, and a window onto the harbour.
+   hut-surfaces paints the words in room light. The rig keeps searchable copy, hit targets and flat fallback.
    The db doc board/state is read only. */
 
 import { createAudio } from './hut-audio.js';
@@ -31,11 +32,6 @@ const h = (tag, cls, text, attrs) => {
   if (text != null && text !== '') e.textContent = text;
   if (attrs) for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
-};
-const hash = (s) => {
-  let x = 7;
-  for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) >>> 0;
-  return x / 4294967295;
 };
 
 /* ---------- live state: baked-in defaults, then db board/state on top (read only) ---------- */
@@ -156,7 +152,7 @@ const boatsIn = () => live.boats ?? clamp(live.nOpen, 0, 3);
 const root = $('#hut');
 root.innerHTML = '';
 const canvas = h('canvas', 'gl', '', { 'aria-hidden': 'true' });
-const rig = h('div', 'rig');
+const rig = h('div', 'rig flat-text');
 const board = h('section', 'board', '', { 'aria-label': COPY.task });
 const clip = h('button', 'clip', '', { type: 'button', 'aria-label': COPY.clip });
 const book = h('button', 'book', '', { type: 'button', 'aria-label': COPY.book });
@@ -164,7 +160,8 @@ const win = h('button', 'win', '', {
   type: 'button',
   'aria-label': COPY.window,
 });
-const sill = h('p', 'sill');
+const sill = h('p', 'sill', '', { id: 'sill-copy' });
+win.setAttribute('aria-describedby', 'sill-copy');
 rig.append(win, board, clip, book, sill);
 const hud = h('header', 'hud');
 const plaque = h('div', 'plaque');
@@ -330,8 +327,8 @@ function lookAt(x, speed = 0) {
 
 /* ---------- the chalk task board ---------- */
 const chitEls = new Map();
-const CHIT = { w: 80, h: 60, gap: 4 };
-function layoutBoard(animate) {
+let writing = [];
+function layoutBoard() {
   const all = jobs();
   const cols = [all.filter((j) => !j.done), all.filter((j) => j.done)];
   cols.forEach((list, ci) => {
@@ -339,8 +336,7 @@ function layoutBoard(animate) {
       let el = chitEls.get(j.id);
       if (!el) {
         el = h('button', 'chit', '', { type: 'button' });
-        el.append(h('span', 'pin', '', { 'aria-hidden': 'true' }), h('span', 'tag'), h('span', 'ttl'));
-        el.style.setProperty('--rot', `${((hash(j.id) - 0.5) * 5).toFixed(2)}deg`);
+        el.append(h('span', 'tag'), h('span', 'ttl'));
         el.addEventListener('click', () => openChit(j.id, el));
         board.appendChild(el);
         chitEls.set(j.id, el);
@@ -352,15 +348,21 @@ function layoutBoard(animate) {
       el.setAttribute('aria-label', `${j.tag} ${j.title}, ${ci === 1 ? COPY.done : COPY.open}`);
       const col = i % 2,
         row = Math.floor(i / 2);
-      const x = 12 + ci * 184 + col * (CHIT.w + CHIT.gap),
-        y = 60 + row * (CHIT.h + 6);
-      if (!animate) el.style.transition = 'none';
+      const height = Math.min(68, Math.floor(306 / Math.ceil(list.length / 2)) - 5);
+      const x = 7 + ci * 184 + col * 90,
+        y = 54 + row * (height + 5);
       el.style.left = `${x}px`;
       el.style.top = `${y}px`;
-      if (!animate) {
-        void el.offsetWidth;
-        el.style.transition = '';
-      }
+      el.style.height = `${height}px`;
+      writing.push({
+        ...j,
+        key: `job:${j.id}`,
+        hit: el,
+        x: 55 + x - 5,
+        y: 178 + y - (5 * height) / 68,
+        w: 96,
+        h: (78 * height) / 68,
+      });
     });
   });
   for (const [id, el] of chitEls) {
@@ -369,32 +371,37 @@ function layoutBoard(animate) {
       chitEls.delete(id);
     }
   }
-  $('.hd-open b', board).textContent = String(cols[0].length);
-  $('.hd-done b', board).textContent = String(cols[1].length);
+  const lines = cols.map((list, i) => {
+    const text = `${i ? COPY.finished : COPY.board}  (${list.length})`;
+    $(i ? '.hd-done' : '.hd-open', board).textContent = text;
+    return { ...line(text, 26, 10 + i * 184, 36, 168, 'chalk'), color: '#ffffff' };
+  });
+  writing.push({ key: 'head', x: 55, y: 178, w: 370, h: 52, lines, chalk: true });
 }
 function buildBoard() {
-  board.append(
-    h('div', 'hd hd-open'),
-    h('div', 'hd hd-done'),
-    h('div', 'divider', '', { 'aria-hidden': 'true' }),
-  );
-  for (const [sel, label] of [
-    ['.hd-open', COPY.board],
-    ['.hd-done', COPY.finished],
-  ]) {
-    const e = $(sel, board);
-    e.append(h('span', '', label), h('b', ''));
-  }
+  board.append(h('div', 'hd hd-open'), h('div', 'hd hd-done'));
 }
 
 /* ---------- the clipboard (today's shipment) ---------- */
 function renderClip() {
   const st = stageNow();
-  clip.replaceChildren(
-    h('span', 'n', `${COPY.stage} ${st.n}`),
-    h('span', 'nm', st.name),
-    h('span', 'bl', blockers()[0]?.label),
-  );
+  const stage = `${COPY.stage} ${st.n}`,
+    blocker = blockers()[0]?.label || '';
+  writing.push({
+    key: 'clip',
+    hit: clip,
+    x: 1228,
+    y: 198,
+    w: 152,
+    h: 240,
+    lines: [
+      line(stage, 37, 12, 63, 128, 'ink', 700),
+      line(st.name, 28, 12, 98, 128, 'ink', 700),
+      line(blocker, 28, 13, 156, 126, 'pencil'),
+    ],
+  });
+  clip.setAttribute('aria-description', [stage, st.name, blocker].join(' · '));
+  clip.replaceChildren(h('span', 'n', stage), h('span', 'nm', st.name), h('span', 'bl', blocker));
 }
 
 /* ---------- the log book ---------- */
@@ -417,18 +424,33 @@ function logPages() {
 }
 function renderBook() {
   const pages = logPages();
-  const spread = (title, line) => {
-    const side = h('span', title === COPY.landed ? 'pgr' : 'pgl');
-    side.append(h('span', 'dt', title), h('span', 'ln', line));
+  const spread = (title, note = '', right = false) => {
+    const side = h('span', right ? 'pgr' : 'pgl');
+    side.append(h('span', 'dt', title), h('span', 'ln', note));
+    const geometry = right
+      ? { x: 1355, y: 570, page: [145, 15, -7, 102, 170, 102] }
+      : { x: 1210, y: 578, page: [138, -3, -10, 94, 135, 94] };
+    writing.push({
+      ...geometry,
+      key: side.className,
+      hit: book,
+      w: 156,
+      h: 102,
+      lines: [line(title, 28, 12, 34, 130, 'ink', 700), line(shorten(note, 3), 22, 12, 67, 132)],
+    });
     return side;
   };
+  book.setAttribute(
+    'aria-description',
+    [pages[0].title, pages[0].summary, COPY.landed, pages.at(-2).rows[0]?.note].join(' · '),
+  );
   book.replaceChildren(
     spread(pages[0].title, pages[0].summary),
-    spread(COPY.landed, pages.at(-2).rows[0]?.note),
+    spread(COPY.landed, pages.at(-2).rows[0]?.note, true),
   );
 }
 
-/* Paper and lettering are independent of the painted room. */
+/* Tap cards use the same fonts on separate paper art. */
 const fonts = loadHandFonts();
 const surfaces = [rig, hud, zones];
 let openFrom = null;
@@ -570,13 +592,13 @@ function openClip() {
     [COPY.shipment, title, st.note, COPY.blocked].join(' · '),
     [...rows.map((r) => `${r.label} ${r.note}`), COPY.stamp],
     [
-      typed(COPY.shipment, 42, 56),
-      line(title, 34, 40, 99, 275, 'ink', 700),
-      line(st.note, 21, 42, 129, 275),
-      typed(COPY.blocked, 42, 174),
+      { ...typed(COPY.shipment, 42, 46), color: '#fff2d2' },
+      line(title, 31, 40, 107, 168, 'ink', 700),
+      line(st.note, 21, 42, 141, 275),
+      line(COPY.blocked, 13, 42, 165, 180, 'typed'),
       ...rows.flatMap(({ label, note }, i) => [
-        line(label, 24, 43, 210 + i * 63, 270, 'ink', 700),
-        line(note, 21, 54, 235 + i * 63, 265),
+        line(label, 22, 43, [213, 278, 342][i], 186, 'ink', 700),
+        line(note, 20, 54, [235, 300, 363][i], 175),
       ]),
     ],
     (ctx) => {
@@ -604,10 +626,10 @@ function openHarbour() {
     [COPY.notice, wx.title, count].join(' · '),
     notes,
     [
-      { ...typed(COPY.notice, 40, 49), color: '#f3ead2' },
-      line(wx.title, 38, 38, 92, 135, 'ink', 700),
-      line(count, 24, 185, 89, 128),
-      ...notes.map((note, i) => dash(note, 128 + i * 31)),
+      { ...typed(COPY.notice, 40, 40), color: '#f3ead2' },
+      line(wx.title, 32, 38, 93, 135, 'ink', 700),
+      line(count, 24, 185, 93, 128),
+      ...notes.map((note, i) => line(`–  ${note}`, 21, 36, [133, 154, 174][i], 289)),
     ],
     (ctx) => {
       ctx.strokeStyle = '#365772';
@@ -637,23 +659,26 @@ function openBook() {
     if (turning || !pages[i]) return;
     audio.paper();
     const { title, rows } = pages[i];
-    const style = getComputedStyle(sheet);
-    const rule = Number(style.getPropertyValue('--rule'));
-    const start = Number(style.getPropertyValue('--first-rule'));
+    // Measured rules in the stretched 360 x 480 ledger. The pitch tightens down the page.
+    const rules = [
+      [141.5, 177.5],
+      [246.5, 280.5],
+      [348.5, 382.5],
+    ];
     const incoming = page(
       title,
       rows.map((r) => [r.time, r.label, r.note].filter(Boolean).join(' ')),
       [
-        line(title, 36, 91, start - rule * 2, 210, 'ink', 700),
+        line(title, 36, 91, 71.5, 210, 'ink', 700),
         ...rows.flatMap(({ time, label, note }, k) => {
-          const y = start + k * rule * 3;
+          const [y, continuation] = rules[k];
           const split = !label && note.length > 24 ? note.lastIndexOf(' ', 24) : -1;
           const main = split > 0 ? note.slice(0, split) : note;
           const extra = label ? note : split > 0 ? note.slice(split + 1) : '';
           return [
             line(time || '', 21, 34, y, 48, 'pencil'),
             line(label || main, 23, 91, y, 235, 'ink', label ? 700 : 500),
-            ...(extra ? [line(extra, 21, 91, y + rule, 235)] : []),
+            ...(extra ? [line(extra, 21, 91, continuation, 235)] : []),
           ];
         }),
       ],
@@ -732,17 +757,28 @@ try {
 setTheme(saved || (mqLight.matches ? 'light' : 'dark'));
 
 /* ---------- render everything that depends on live state ---------- */
-let first = true;
+
 function render() {
   $('.stampline', plaque).textContent = shorten(live.stamp);
-  layoutBoard(!first);
+  writing = [];
+  layoutBoard();
   renderClip();
   renderBook();
   sill.textContent = sillLine(live.ci, boatsIn());
   audio.setWeather(live.ci);
   audio.setBoats(boatsIn());
   scene?.setWorld({ boats: boatsIn(), ci: live.ci });
-  first = false;
+  writing.push({
+    key: 'sill',
+    hit: win,
+    x: 745,
+    y: 590,
+    w: 312,
+    h: 45,
+    chalk: true,
+    lines: [{ ...line(sill.textContent, 21, 156, 32, 300, 'chalk'), align: 'center', color: '#e4f1fa' }],
+  });
+  scene?.setText(writing);
 }
 buildBoard();
 
@@ -821,6 +857,7 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('resize', () => {
   applyView();
   scene?.resize();
+  scene?.setText(writing);
 });
 
 /* ---------- go ---------- */
@@ -829,7 +866,8 @@ applyView();
 connectDb();
 (async () => {
   try {
-    scene = await startHarbour(canvas, { onFrame });
+    await fonts;
+    scene = await startHarbour(canvas, { onFrame, rig });
   } catch (e) {
     console.warn('hut scene failed', e);
     scene = null;
@@ -844,7 +882,22 @@ connectDb();
     const room = h('img', 'fb-room', '', { src: 'H/foreman.webp', alt: '', 'aria-hidden': 'true' });
     rig.prepend(bg, room);
   } else {
+    canvas.addEventListener('webglcontextlost', () => rig.classList.add('flat-text'));
+    canvas.addEventListener('webglcontextrestored', () => scene.setText(writing, true));
     scene.setView(view);
+    scene.setText(writing);
+    document.fonts?.ready.then(() => scene.setText(writing, true));
+    for (const event of [
+      'pointerover',
+      'pointerout',
+      'focusin',
+      'focusout',
+      'pointerdown',
+      'pointerup',
+      'pointercancel',
+    ]) {
+      rig.addEventListener(event, scene.invalidate);
+    }
     scene.setWorld({
       boats: boatsIn(),
       ci: live.ci,

@@ -1,7 +1,38 @@
 /* The foreman's hut, in WebGL: the painted interior (lit by its two lamps from Marigold normals, shifting with Marigold
-   depth as you look around) in front of a living harbour seen through the window. All text and touch targets are HTML (hut.js).
+   depth as you look around) in front of a living harbour seen through the window. Lettering shares the plate lighting. HTML keeps the hit targets.
    Camera: orthographic, 1 unit = 1 CSS pixel, y down; every element is placed in the interior painting's own pixels. */
+
+import { createSurfaces } from './hut-surfaces.js';
 import * as THREE from './vendor/three.module.js';
+
+const roomLight = `
+      uniform sampler2D map, nrm, dep; uniform float time, day, trim; uniform vec2 look; uniform vec3 lamps[2]; uniform float flick[2];
+      vec2 plateUV(vec2 uv){
+        #if LIT
+        // Marigold depth (1 = far): near things slide a little more than far ones as you look around
+        float near = 1.0 - texture2D(dep, uv).r;
+        uv += vec2(look.x * 0.010, look.y * 0.005) * (near - 0.35);
+        #endif
+        return uv;
+      }
+      vec3 illuminate(vec3 pigment, vec2 uv){
+        vec3 col = pigment;
+        #if LIT
+        vec3 n = normalize(texture2D(nrm, uv).rgb * 2.0 - 1.0);
+        vec3 key = normalize(vec3(0.5 + look.x * 0.3, 0.45 + look.y * 0.2, 0.62));
+        float dusk = (dot(n, key) - key.z) * 0.30 * (1.0 - day * 0.5);
+        vec3 warm = vec3(0.0);
+        for (int i = 0; i < 2; i++) {
+          vec3 d = vec3((lamps[i].x - uv.x) * 1.777, lamps[i].y - uv.y, 0.09);
+          float r = length(d.xy);
+          warm += vec3(1.0, 0.64, 0.3) * max(dot(n, normalize(d)), 0.0) * lamps[i].z * flick[i] / (1.0 + r * r * 14.0);
+        }
+        col = pigment * (1.0 + dusk) + pigment * warm * 0.55 * (1.0 - day * 0.55);
+        #endif
+        // first light: lift and cool the room a little
+        col = mix(col, col * vec3(1.16, 1.14, 1.08) + vec3(0.02, 0.03, 0.05), day);
+        return col;
+      }`;
 
 const PW = 1672,
   PH = 941;
@@ -220,7 +251,7 @@ export async function startHarbour(canvas, opts = {}) {
   const weather = quad(weatherMat, 5);
 
   /* ---- the interior: painted, keyed at the panes, lit by its own lamps from Marigold normals ---- */
-  const lit = !!nrmTex;
+  const lit = !!(nrmTex && depTex);
   const lampVecs = LAMPS.map(([x, y, s]) => new THREE.Vector3(x / PW, 1 - y / PH, s));
   const plateMat = new THREE.ShaderMaterial({
     ...base,
@@ -238,31 +269,12 @@ export async function startHarbour(canvas, opts = {}) {
     },
     vertexShader: VERT,
     fragmentShader: `
-      uniform sampler2D map, nrm, dep; uniform float time, day, trim; uniform vec2 look; uniform vec3 lamps[2]; uniform float flick[2];
+      ${roomLight}
       varying vec2 vUv;
       void main(){
-        vec2 uv = vUv;
-        #if LIT
-        // Marigold depth (1 = far): near things slide a little more than far ones as you look around
-        float near = 1.0 - texture2D(dep, uv).r;
-        uv += vec2(look.x * 0.010, look.y * 0.005) * (near - 0.35);
-        #endif
+        vec2 uv = plateUV(vUv);
         vec4 c = texture2D(map, uv);
-        vec3 col = c.rgb;
-        #if LIT
-        vec3 n = normalize(texture2D(nrm, uv).rgb * 2.0 - 1.0);
-        vec3 key = normalize(vec3(0.5 + look.x * 0.3, 0.45 + look.y * 0.2, 0.62));
-        float dusk = (dot(n, key) - key.z) * 0.30 * (1.0 - day * 0.5);
-        vec3 warm = vec3(0.0);
-        for (int i = 0; i < 2; i++) {
-          vec3 d = vec3((lamps[i].x - uv.x) * 1.777, lamps[i].y - uv.y, 0.09);
-          float r = length(d.xy);
-          warm += vec3(1.0, 0.64, 0.3) * max(dot(n, normalize(d)), 0.0) * lamps[i].z * flick[i] / (1.0 + r * r * 14.0);
-        }
-        col = c.rgb * (1.0 + dusk) + c.rgb * warm * 0.55 * (1.0 - day * 0.55);
-        #endif
-        // first light: lift and cool the room a little
-        col = mix(col, col * vec3(1.16, 1.14, 1.08) + vec3(0.02, 0.03, 0.05), day);
+        vec3 col = illuminate(c.rgb,uv);
         // on a wide screen the painting can be a little shorter than the window: its top and bottom edges melt into the room
         float edge = smoothstep(0.0, 0.05, vUv.y) * smoothstep(0.0, 0.05, 1.0 - vUv.y);
         gl_FragColor = vec4(col, c.a * mix(1.0, edge, trim));
@@ -270,6 +282,30 @@ export async function startHarbour(canvas, opts = {}) {
       }`,
   });
   const plate = quad(plateMat, 10);
+  let lettering;
+  function flatText(error) {
+    console.warn('Hut lettering unavailable', error);
+    lettering?.dispose();
+    lettering = null;
+    opts.rig.classList.add('flat-text');
+    invalidate();
+  }
+  function setText(data, force = false) {
+    if (!lit || !opts.rig || renderer.getContext().isContextLost()) return;
+    try {
+      if (lettering === undefined) lettering = createSurfaces(scene, plateMat, roomLight, PW, PH);
+      lettering?.update(data, force);
+      if (lettering) opts.rig.classList.remove('flat-text');
+      invalidate();
+    } catch (error) {
+      flatText(error);
+    }
+  }
+  let shaderFailed = false;
+  renderer.debug.onShaderError = (_gl, _program, vs, fs) => {
+    console.warn(_gl.getShaderInfoLog(vs), _gl.getShaderInfoLog(fs));
+    shaderFailed = true;
+  };
   /* warm lamp pools: soft additive glows over the two lamps inside */
   const innerGlows = LAMPS.map(([x, y, s]) => {
     const m = quad(
@@ -590,7 +626,14 @@ export async function startHarbour(canvas, opts = {}) {
       post.position.copy(plate.position);
       post.scale.copy(plate.scale);
     }
-    renderer.render(scene, camera);
+    try {
+      lettering?.frame(place, dt, reduced);
+      renderer.render(scene, camera);
+      if (shaderFailed && lettering) flatText('Shader compilation failed');
+    } catch (error) {
+      if (!lettering) throw error;
+      flatText(error);
+    }
   }
   invalidate();
   reducedMQ.addEventListener('change', invalidate);
@@ -607,6 +650,7 @@ export async function startHarbour(canvas, opts = {}) {
   return {
     invalidate,
     setView,
+    setText,
     resize,
     setWorld(w) {
       world = { ...world, ...w };

@@ -40,6 +40,7 @@ button {
 #hut.ready {
   opacity: 1;
 }
+.rig:not(.flat-text) :is(.hd, .sill, button > span),
 .sr {
   position: absolute;
   width: 1px;
@@ -85,9 +86,6 @@ button {
 .rig > * {
   position: absolute;
 }
-.rig button {
-  cursor: pointer;
-}
 
 /* ---- the chalk task board (slate surface: x 55-425, y 178-540) ---- */
 .board {
@@ -98,199 +96,106 @@ button {
   color: var(--chalk);
   font-family: var(--hand);
 }
-.board .hd {
-  position: absolute;
-  top: 6px;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-weight: 700;
-  font-size: 27px;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  text-shadow: 0 0 2px rgba(255, 250, 235, 0.35);
-}
-.board .hd-open {
-  left: 14px;
-}
-.board .hd-done {
-  left: 198px;
-}
-.board .hd::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: -6px;
-  bottom: -8px;
-  border-bottom: 2px solid rgba(241, 234, 214, 0.55);
-  border-radius: 2px;
-  transform: rotate(-0.4deg);
-}
-.board .hd b {
-  font-size: 22px;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 5px;
-  text-align: center;
-  border: 2px solid rgba(241, 234, 214, 0.7);
-  border-radius: 50%;
-  opacity: 0.9;
-}
-.board .divider {
-  left: 188px;
-  top: 14px;
-  height: 338px;
-  border-left: 2px dashed rgba(241, 234, 214, 0.3);
+.rig button {
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--ink);
 }
 .chit {
   position: absolute;
-  width: 80px;
-  height: 66px;
-  padding: 9px 5px 4px;
-  border: 0;
-  text-align: left;
-  color: var(--ink);
-  background: linear-gradient(#f0e6c9, #e2d5b0);
-  border-radius: 2px;
-  box-shadow:
-    0 3px 5px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(120, 90, 40, 0.18);
-  transform: rotate(var(--rot, 0deg));
-  transition:
-    left 0.75s cubic-bezier(0.3, 0.8, 0.25, 1),
-    top 0.75s cubic-bezier(0.3, 0.8, 0.25, 1),
-    background 0.4s,
-    opacity 0.4s;
+  width: 86px;
 }
-.chit:hover {
-  transform: rotate(var(--rot, 0deg)) translateY(-2px);
-}
-.chit .pin {
-  position: absolute;
-  left: 50%;
-  top: -3px;
-  width: 9px;
-  height: 9px;
-  margin-left: -4.5px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #e9a58b, #9c3a28 60%, #5a1d14);
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.5);
-}
-.chit .tag {
-  display: block;
-  font: 400 10.5px / 1 var(--type);
-  letter-spacing: 0.04em;
-  color: #7a4f24;
-  margin-bottom: 2px;
-}
-.chit .ttl {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-  font: 700 16px / 0.92 var(--hand);
-}
-.chit.done {
-  background: linear-gradient(#bdb8a6, #aaa592);
-  color: #3a3d36;
-  opacity: 0.88;
-}
-.chit.done::after {
-  content: "✓";
-  position: absolute;
-  right: 4px;
-  bottom: 0;
-  font: 700 22px / 1 var(--hand);
-  color: #2f6b4d;
-}
-
-/* ---- the clipboard (paper: x 1228-1380, y 198-438) ---- */
 .clip {
-  left: 1226px;
-  top: 196px;
-  width: 156px;
-  height: 244px;
-  padding: 26px 11px 8px;
-  border: 0;
-  background: none;
-  text-align: left;
-  color: var(--ink);
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  left: 1228px;
+  top: 198px;
+  width: 152px;
+  height: 240px;
 }
-.clip .n {
-  font: 700 35px / 0.95 var(--hand);
-  margin-top: 4px;
-}
-.clip .nm {
-  font: 700 22px / 0.9 var(--hand);
-}
-.clip .bl {
-  font: 600 20px / 0.92 var(--hand);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow: hidden;
-  color: #3a2230;
-}
-
-/* ---- the log book (open pages: x 1175-1545, y 570-690) ---- */
 .book {
   left: 1184px;
-  top: 574px;
+  top: 570px;
   width: 366px;
-  height: 112px;
-  padding: 6px 12px 6px 16px;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 30px;
-  text-align: left;
-  transform: skewY(-0.4deg) rotate(0.2deg);
+  height: 116px;
 }
-.book .pgl,
-.book .pgr {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.book .dt {
-  font: 700 22px / 1 var(--hand);
-}
-.book .ln {
-  font: 500 15px / 1.05 var(--hand);
-  overflow-wrap: anywhere;
-}
-
-/* ---- the window (panes: x 612-1087, y 122-530) ---- */
 .win {
   left: 612px;
   top: 122px;
   width: 475px;
   height: 408px;
-  border: 0;
-  background: none;
-  border-radius: 4px;
 }
-.sill {
+/* The accessible copy doubles as the flat renderer. */
+.flat-text .hd {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  font: 700 25px var(--hand);
+}
+.flat-text .hd-done {
+  left: 193px;
+}
+.flat-text .chit {
+  padding: 4px;
+  overflow: hidden;
+  background: linear-gradient(#f0e6c9, #e2d5b0);
+  box-shadow: 1px 3px 5px #0009;
+  font: 700 17px / 0.94 var(--hand);
+  transition:
+    left 0.65s ease-out,
+    top 0.65s ease-out;
+}
+.flat-text .tag {
+  display: block;
+  font: 13px var(--type);
+}
+.flat-text .done {
+  background: #bdb8a6;
+  opacity: 0.88;
+}
+.flat-text .done::after {
+  content: "✓";
+  position: absolute;
+  right: 5px;
+  top: 3px;
+  color: #305345;
+}
+.flat-text .clip {
+  display: flex;
+  flex-direction: column;
+  padding: 26px 11px;
+  gap: 6px;
+  font: 700 22px / 1 var(--hand);
+}
+.flat-text .n {
+  font-size: 35px;
+}
+.flat-text .book {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px;
+  padding: 12px 26px;
+  font: 500 16px / 1 var(--hand);
+}
+.flat-text .dt {
+  display: block;
+  font-size: 23px;
+  font-weight: 700;
+}
+.flat-text .sill {
   left: 745px;
-  top: 598px;
+  top: 596px;
   width: 312px;
-  height: 34px;
   margin: 0;
   text-align: center;
-  font: 700 23px / 34px var(--hand);
-  letter-spacing: 0.01em;
-  color: #f1e3bd;
-  text-shadow:
-    0 1px 0 rgba(0, 0, 0, 0.7),
-    0 0 8px rgba(0, 0, 0, 0.4);
-  transform: rotate(-0.15deg);
-  pointer-events: none;
+  font: 700 22px / 34px var(--hand);
+  color: var(--chalk);
   white-space: nowrap;
+  pointer-events: none;
+}
+:where(.flat-text button:hover) {
+  transform: translateY(-2px);
 }
 
 /* ---- HUD ---- */
@@ -564,10 +469,7 @@ button {
 .seal:active {
   transform: scale(0.91);
 }
-.ledger {
-  --first-rule: 146;
-  --rule: 32;
-}
+
 .ledger .paper {
   transform-origin: left center;
 }
@@ -706,7 +608,9 @@ button {
 .seal:focus-visible {
   outline: none;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px rgba(255, 196, 110, 0.85), 0 0 18px 4px rgba(255, 170, 80, 0.55);
+  box-shadow:
+    0 0 0 3px rgba(255, 196, 110, 0.85),
+    0 0 18px 4px rgba(255, 170, 80, 0.55);
 }
 
 /* ---- first light ---- */
@@ -731,7 +635,7 @@ button {
 
 @media (prefers-reduced-motion: reduce) {
   #hut,
-  .chit,
+  .flat-text .chit,
   .seal {
     transition: none;
   }

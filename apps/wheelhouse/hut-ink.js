@@ -16,7 +16,7 @@ export async function loadHandFonts() {
     document.fonts.load('700 32px Caveat'),
   ]);
 }
-function mulberry32(seed) {
+export function mulberry32(seed) {
   let a = 2166136261;
   for (const c of String(seed)) a = Math.imul(a ^ c.charCodeAt(0), 16777619);
   return () => {
@@ -36,6 +36,8 @@ export function renderInk({
   seed = 0,
   color,
   align = 'left',
+  background,
+  solid = false,
 }) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * dpr);
@@ -45,6 +47,7 @@ export function renderInk({
   canvas.setAttribute('aria-hidden', 'true');
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
+  background?.(ctx);
   const rand = mulberry32(seed);
   const wobble = () => rand() * 2 - 1;
   let baseline = 0;
@@ -71,7 +74,11 @@ export function renderInk({
     const x = line.x ?? width * anchor;
     ctx.translate(x, baseline);
     ctx.rotate((rotate * Math.PI) / 180);
-    ctx.scale(Math.min(1, (line.maxWidth ?? (anchor ? width : width - x)) / (length || 1)), 1);
+    const ascent = line.xHeight && ctx.measureText('x').actualBoundingBoxAscent;
+    ctx.scale(
+      Math.min(1, (line.maxWidth ?? (anchor ? width : width - x)) / (length || 1)),
+      ascent ? line.xHeight / ascent : 1,
+    );
     ctx.translate(-length * anchor, 0);
     let offset = 0;
     for (const [c, advance] of glyphs) {
@@ -81,7 +88,7 @@ export function renderInk({
       const scale = 1 + wobble() * (hand ? 0.03 : 0.012);
       ctx.scale(scale, scale);
       const strike = (alpha, dx = 0, dy = 0) => {
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = solid ? 1 : alpha;
         ctx.fillText(c, dx, dy);
       };
       if (chalk) {
@@ -95,10 +102,10 @@ export function renderInk({
         ctx.globalAlpha = 0.21;
         ctx.strokeText(c, 0, 0);
         strike(0.86 + rand() * 0.12);
-        if (!offset && rand() < 0.4) strike(0.62, 0.25);
+        if (!solid && !offset && rand() < 0.4) strike(0.62, 0.25);
       } else if (pencil) strike(0.85);
       else {
-        strike(0.22, 0.7, 0.4);
+        if (!solid) strike(0.22, 0.7, 0.4);
         strike(0.72 + 0.27 * rand());
       }
       ctx.restore();
