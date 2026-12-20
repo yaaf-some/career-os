@@ -1,22 +1,22 @@
 # WaterLine art direction · The A/B/C hybrid
 
-**Owner decision · 2026-12-17** · [Roadmap](waterline-roadmap.md) · [GitHub #547](https://github.com/yaaf-some/career-os/issues/547)
+**Supporting A/B/C studies · updated December 20, 2026** · [Roadmap](waterline-roadmap.md) · [GitHub #547](https://github.com/yaaf-some/career-os/issues/547)
 
-Start with **Bell Marsh**. From a low, heavy trawler, you should see a clear route between a hillside bell tower and a working shipyard. Warm windows pick out both shores through layers of spray and cloud. Near the hull, rocks show through green water. Farther out, the reflections disappear into ink.
+The owner-approved concept books in private Field Notes take priority over this guide where they conflict. Start with **Bell Marsh** for mood. From a low, heavy trawler, the player should see a clear route between Bellwatch's stilt village and Millhaven’s working shore. Warm windows pick out both shores through layers of spray and cloud. Near the hull, rocks show through green water. Farther out, the reflections disappear into ink.
 
 ![C · Bell Marsh. A fogbound bay with overhanging cliffs, bell tower, wheeled shipyard and stout trawler](art-references/C-bell-marsh.png)
 
 ## Which board decides what?
 
-This table supersedes the single-board decision of 2026-12-16 and older flat-art studies. Use the same geography, boat and architecture through every change in weather. The left panel shows sailing. Read the right panels from top to bottom for Settings Town, Content Town and the trawler.
+Use these original boards for palette, weather and geology alongside the approved concept books. Do not reproduce an old composition where the books changed the layout. Use the same geography, boat and architecture through every change in weather. The left panel shows sailing. Read the right panels from top to bottom for Settings Town, Content Town and the trawler.
 
 | Element | Direction | What should read at play size |
 | --- | --- | --- |
 | Bay geography | **C** | Waterfalls descend behind mossy overhangs. Mist separates near rock from distant walls. Keep open water between the towns. |
 | Geological shapes | **A** | Angular basalt columns break into uneven ledges, shadowed clefts and irregular pine crowns. Avoid a uniform ring of terraces. |
-| Lighthouse town | **C + A** | C’s exposed bronze bell under a timber lantern gallery rises above A’s hillside houses. Lit stairs lead down to the Signal shed and landing. |
-| Working town | **C + A** | C’s waterwheel, crane and machinery sit beside A’s fishing sheds, slipways and exposed boat ribs. Keep a low, broad skyline. |
-| Boat | **C + A** | C’s broad hull, high bow, curved cabin and low work deck carry A’s winch, ropes, fenders and gear. Preserve the amber windows, stack and curved wake at a distance. |
+| Lighthouse town | **C + A** | A compact, inhabited town entirely on pilings over tidal water. The bell gallery stands above connected bridges and a low lit berth. Cliffs are separate background, never a foundation. |
+| Working town | **C + A** | Millhaven is considerably larger, with a long working shore, connected docks and sheds, a wheel dipping into the water, a crane and a distinct public berth. |
+| Boat | **C + A** | C’s broad hull, high bow, curved cabin and low work deck carry A’s winch, ropes, fenders and gear. Preserve the amber windows and approved small steam chimney; wake remains along the boat’s path. |
 | Water | **A + B** | B’s luminous translucent shallows give way to A’s deep blue and an almost unreflective abyss. A faint ripple can suggest movement. |
 | Sunsets | **B** | A low coral sun casts a broken gold path across cool violet water. Use Bay at Dusk for framing. |
 | Rain and storms | **A** | Blue-grey rain, dark headlands, wind-driven wakes and a legible beam. Both towns still offer a bearing home. |
@@ -34,18 +34,18 @@ Borrow B’s light and shallow-water colour. Retain the northern working coast, 
 
 ![Bay at Dusk. Portrait framing with a curved wake, open central passage and two destinations](art-references/bay-at-dusk.png)
 
-Bay at Dusk remains the sunset **composition** reference. Its boat colours and simplified architecture are secondary to the C/A designs. Match the low foreground hull, breathing room ahead and warm route between cool headlands. Keep the voyage entirely on the surface. Rock contact must line up with the visible waterline.
+Bay at Dusk remains the sunset **composition** reference. Its boat colours and simplified architecture are secondary to the approved concept books. Match the low foreground hull, breathing room ahead and warm route between cool headlands. Keep the voyage entirely on the surface. Rock contact must line up with the visible waterline.
 
 ## Review visual changes
 
-1. Open the relevant full-size [reference PNGs](art-references/README.md). Name the board and panel in the PR. Keep concept art out of the runtime bundle.
+1. Open the corresponding approved Field Notes concept and full-size [reference PNGs](art-references/README.md) as needed. Name the concept and reference in the PR without publishing the private material. Keep concept art out of the runtime bundle.
 2. Pair live before and after frames at matched camera, clock, weather and viewport. Compare `cove-dusk` with B and Bay at Dusk, `storm` with A, `harbour` and `boat-closeup` with C and A. Inspect `cove-day` and `cove-night` for contrast. Capture morning fog separately until a dedicated preset exists.
 3. At phone size with labels hidden, identify the bow, both destinations and a fishing cue. Check both tablet orientations. Show a moving turn for motion changes. Report differences and untested devices.
 4. Follow [ADR-050](../adr/ADR-050-waterline-v2-cove-and-assets.md) and the [roadmap](waterline-roadmap.md) for renderer and device checks. Preserve touch, Reduce Motion, silent cues and direct job access. Get owner approval before changing the hybrid.
 
 ## Historical studies
 
-The remaining notes record earlier decisions and prompts. Use the hybrid table above for new work.
+The remaining notes record earlier decisions and prompts. Use the approved concepts and current guidance above for new work.
 
 ### Earlier direction
 

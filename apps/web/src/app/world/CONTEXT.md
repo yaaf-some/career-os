@@ -1,6 +1,6 @@
 # WaterLine World (`apps/web/src/app/world/`)
 
-Before WaterLine work, read the [owner-approved A/B/C hybrid](../../../../../docs/design/art-style.md), inspect the [relevant boards](../../../../../docs/design/art-references/README.md) and check the [roadmap](../../../../../docs/design/waterline-roadmap.md). The hybrid governs conflicts with earlier briefs.
+Before WaterLine edits, read the [current roadmap](../../../../../docs/design/waterline-roadmap.md) and [art guide](../../../../../docs/design/art-style.md). The owner-approved private Field Notes and concept books govern visual direction. Stage 1 is one physical-iPhone Bellwatch voyage (#547); asset and map expansion wait for that gate. The notes below describe runtime context, not accepted designs or permission to expand scope.
 
 ## Job
 Lazy-loaded `/` (`Stage.tsx`, `stage/`), drawn live with Three.js r187 (`WebGPU` with WebGL 2 fallback). The legacy 2D SVG world and the `Below`/`Seabed` underwater dive were retired in WaterLine v2 Phase 1 (`#535`, `ADR-050`), leaving the 3D open bay (`Bellwatch`, `Millhaven`, `Boat`, `Open water`).
