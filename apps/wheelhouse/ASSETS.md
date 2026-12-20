@@ -1,5 +1,14 @@
 # Wheelhouse assets and effects
 
+## The foreman's hut (default mode)
+- `H/foreman.webp` (188 KB, 1672x941 RGBA): the interior, painted with Codex image generation (`source/gen/foreman.sh`, prompt `source/gen/prompts/foreman.txt`) from the approved Bellwatch and Millhaven plates plus the hut plate as style references. The window panes were painted flat chroma green; `source/foreman_prep.py` keys them to transparent (with despill) so the live harbour shows through. Everything that carries text (chalkboard, log book pages, clipboard paper) was painted blank: the words are HTML (`hut.css`), never in the art.
+- `H/foreman-nrm.webp` (42 KB) and `H/foreman-dep.webp` (5 KB, half size): Marigold normals and depth of the interior (same script; the panes are filled with a dusk grey for the model). The room shader adds warm light from the two lamps where a surface faces them (only the change from flat, so the painted light stays) and shifts near and far things differently as you look (mouse on desktop, drag on phone). `?flat=1` turns normals and depth off.
+- Overlay positions are in painting pixels (the `.rig` is the painting size and is scaled): board surface x 55-425, y 178-540; window panes x 612-1087, y 122-530; clipboard paper x 1228-1380, y 198-438; open log book x 1175-1545, y 570-690; lamps (490, 292) and (1445, 432).
+- Layout: narrow screens show the painting at full height and you look between Board, Window and Desk (tap the pills, drag, or arrow keys); wide screens show the whole painting (top and bottom edges fade into the room if the screen is taller).
+- The harbour (`hut-scene.js`): the approved Bellwatch plate behind the window with the water rippled by a shader, lamp glows, the moored trawler (`L/trawler-mid.webp`) bobbing, up to three boats sliding in along the far water (one per open pull request, same sprite, smaller and dimmed), drifting fog, and rain when CI is red. First light crossfades to the first-light bay plate. `ci` green: thin mist; amber: hazy with light rain; red: storm with rain.
+- Weights for Marigold are 4.7 GB: set `HF_HOME` to a folder outside the repo before running the scripts in `source/`.
+- Not done yet: the harbour has one boat sprite (the trawler), so arrivals look alike; the log book on the desk shows only the first lines (tap for the real pages); no sound.
+
 ## Where things sit
 - Runtime art: `L/*.webp` (depth layers, 200 KB or smaller each) and `p/*.webp` (Field Notes plates).
 - Sources, one folder per asset with a version: `source/<asset>/v<N>/`.

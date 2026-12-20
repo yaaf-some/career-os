@@ -1,11 +1,12 @@
 """Marigold normals + depth for every walk cut-out, cropped to the cut-out's bounding box.
 usage: walk.py WHEELHOUSE_DIR PLATE_DIR GEN_OUT_DIR
 Writes L/<name>-nrm.webp (RGB normal map) and L/<name>-dep.webp (grey, 255 = far) for each stop,
-and L/<prop>-nrm.webp for the three props. Weights are cached in ../hf-cache (never in the repo).
+and L/<prop>-nrm.webp for the three props. Weights are cached in HF_HOME, a folder outside the repo (never in it).
 """
 import json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["HF_HOME"] = os.path.join(HERE, "..", "hf-cache")
+if not os.environ.get("HF_HOME"):  # the Marigold weights are ~4.7 GB: keep them OUTSIDE the repo
+    sys.exit("set HF_HOME to a cache folder outside the repo before running this")
 import numpy as np, torch, diffusers
 from PIL import Image
 

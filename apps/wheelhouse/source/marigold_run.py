@@ -1,10 +1,11 @@
 """Marigold normals (and depth) on a few wheelhouse images, on MPS. Prints model load and seconds per image.
 usage: run.py OUT_DIR NAME=PATH[@x0,y0,x1,y1] ...
-Weights are cached in ../hf-cache (kept out of the repo).
+Weights are cached in HF_HOME, which must be a folder outside the repo.
 """
 import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["HF_HOME"] = os.path.join(HERE, "..", "hf-cache")
+if not os.environ.get("HF_HOME"):  # the Marigold weights are ~4.7 GB: keep them OUTSIDE the repo
+    sys.exit("set HF_HOME to a cache folder outside the repo before running this")
 import torch, diffusers
 from PIL import Image
 

@@ -1,0 +1,13 @@
+Use your native image generation tool to paint ONE interior concept-art plate for a cozy fishing-harbour game called WaterLine. Match the attached reference paintings exactly in style: hand-painted digital illustration, blue-hour dusk outside, warm amber lamplight inside, weathered timber, verdigris copper, salt stains, chipped paint, visible brushwork, painterly texture, lived-in wear. No people, no text anywhere, no UI, no logos, no letters or numbers.
+
+Subject: the inside of the dock foreman's little timber hut, seen straight-on from eye level, one calm composition where everything is within arm's reach. Wide 16:9, 1536x864 or similar. Three zones from left to right:
+
+LEFT THIRD: a big wall-mounted slate chalkboard in a thick weathered wooden frame, its surface completely EMPTY and clean dark green-black (a few faint old chalk smudges are fine, but no writing, no lines, no drawings), a wooden chalk tray under it with two or three chalk stubs and a rag. A hanging brass oil lantern beside it glows warm.
+
+CENTRE: a large wide window of four rectangular panes in a heavy timber frame with a deep sill (a coil of rope and a brass bell on the sill). IMPORTANT: every window pane must be filled with one perfectly flat, uniform, pure chroma-key green (#00ff00) colour, with no reflection, no view, no gradient, no highlights, no mist, so it can be keyed out later. The timber mullions between the panes stay painted normally.
+
+RIGHT THIRD: a sturdy worn desk against the wall with a lit brass desk lamp casting a warm pool of light, an OPEN hardback log book lying flat on the desk with completely blank cream ruled pages (no writing), an inkwell, a pencil, a mug. On the wall above the desk, a wooden clipboard hanging from a nail by its ring, its paper sheet blank and clean.
+
+Warm lamplight inside, cool blue dusk spill from the window onto the sill and floor. Plank walls and floor, a few hooks with coiled rope and a oilskin coat in the dark corners. Leave all writing surfaces (chalkboard, log book pages, clipboard paper) flat, empty and facing the viewer so text can be added later.
+
+Save the final image as ./out/foreman.png in the current directory.
