@@ -216,7 +216,10 @@ function main() {
 
   async function loadTrawler() {
     try {
-      const gltf = await new GLTFLoader().loadAsync("models/trawler.glb");
+      /* the artifact host can't serve .glb, so the same file ships as base64 in a module */
+      const b64 = (await import("./models/trawler-glb.js")).default, bin = atob(b64), buf = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
+      const gltf = await new GLTFLoader().parseAsync(buf.buffer, "");
       const g = gltf.scene; const box = new THREE.Box3().setFromObject(g); const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
       const holder = new THREE.Group(); g.position.sub(ctr); holder.add(g);
       holder.userData.len = Math.max(size.x, size.z); holder.userData.h = size.y;
