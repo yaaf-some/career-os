@@ -264,7 +264,15 @@ function vertexData(m: MeshData, gammaColors: boolean): VertexData {
   vd.positions = m.positions;
   vd.normals = m.normals;
   vd.uvs = m.uvs;
-  vd.indices = m.indices;
+  // the shared meshes wind counter-clockwise for Three; this right-handed Babylon scene culls
+  // them as back faces, so flip each triangle (the glTF loader does the same for the hero)
+  const idx = new Uint32Array(m.indices.length);
+  for (let i = 0; i < idx.length; i += 3) {
+    idx[i] = m.indices[i];
+    idx[i + 1] = m.indices[i + 2];
+    idx[i + 2] = m.indices[i + 1];
+  }
+  vd.indices = idx;
   const n = m.colors.length / 3;
   const c = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
