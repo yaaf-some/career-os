@@ -26,4 +26,19 @@ The hut also understands optional fields `ci` (`green`/`amber`/`red`), `boats` (
 Plates marked "new" were generated for this scene and are **new, unapproved concept art**. Only the Bellwatch,
 Millhaven and trawler-aft boards are approved art.
 
+## Inside the hut
+
+Tap the brass desk lamp for first light or blue hour, the sill bell for sound, and the hanging
+wooden tag for the older walk. The pennant and chalk slate report CI. A change catches the bell
+with a glint. Tap a chit, clipboard, book or window to read it. On narrow screens tap the light
+at the edge, swipe or use the arrow keys to pan. Tab reaches the controls and zone shortcuts.
+
+Untried objects glow. New or changed chits catch chalk dust until opened. The guide light favours
+those slips, a blocked shipment, today's log and open work. Reduced motion keeps lighting still,
+stops the flag and page movement, and makes navigation immediate. The flat fallback keeps plain controls.
+
+Local storage holds `wl-hut-theme`, `wl-hut-sound`, `wl-hut-seen` (used objects),
+`wl-hut-chits` (last opened states by ID) and `wl-hut-ci` (last reported colour).
+With storage disabled these choices last for the session.
+
 Serve locally with any static server (the page needs HTTP, not `file://`). No secrets or personal data live here.

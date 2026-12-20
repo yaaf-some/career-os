@@ -101,9 +101,65 @@ function drawPin(ctx, done) {
   }
 }
 
+function tagBacking(ctx, { key, w, h }, dpr) {
+  const wood = key === 'sign';
+  if (!wood && key !== 'sill') return;
+  const top = wood ? 62 : 6;
+  const rand = mulberry32(key);
+  ctx.save();
+  ctx.shadowColor = '#100904cc';
+  ctx.shadowBlur = 3 * dpr;
+  ctx.shadowOffsetY = 3 * dpr;
+  if (wood) {
+    ctx.beginPath();
+    ctx.moveTo(24, top + 7);
+    ctx.lineTo(w / 2, 6);
+    ctx.lineTo(w - 24, top + 7);
+    for (const [width, color] of [
+      [4, '#392312'],
+      [2, '#c99458'],
+    ]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#422714';
+    ctx.beginPath();
+    ctx.arc(w / 2, 6, 5, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.fillStyle = '#ebbc79';
+    ctx.fillRect(w / 2 - 2, 3, 3, 2);
+  }
+  const wash = ctx.createLinearGradient(0, top, 10, h);
+  wash.addColorStop(0, wood ? '#dda55c' : '#414644');
+  wash.addColorStop(1, wood ? '#965329' : '#1c272a');
+  ctx.beginPath();
+  ctx.roundRect(6, top, w - 12, h - top - 7, 4);
+  ctx.fillStyle = wash;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = wood ? '#62351b' : '#946440';
+  ctx.stroke();
+  ctx.clip();
+  for (let i = 0; i < 160; i++) {
+    ctx.fillStyle = rand() < 0.5 ? '#321a0b30' : '#ffdc991c';
+    ctx.fillRect(rand() * w, top + rand() * (h - top), rand() * (wood ? 55 : 6), rand() * 1.6);
+  }
+  if (wood)
+    for (const x of [24, w - 24]) {
+      ctx.fillStyle = '#482615';
+      ctx.beginPath();
+      ctx.arc(x, top + 7, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  ctx.restore();
+}
+
 export function createSurfaces(scene, plate, light, pw, ph) {
   const items = new Map();
   const geometry = new THREE.PlaneGeometry(1, 1);
+  const paperGrid = new THREE.PlaneGeometry(1, 1, 8, 8);
   const fragmentShader = `
     ${light}
     uniform sampler2D marks;
@@ -128,11 +184,12 @@ export function createSurfaces(scene, plate, light, pw, ph) {
           vec2 d=(lamps[i].xy-uv)*vec2(1.777,1.);
           lightLevel+=vec3(0.48,0.28,0.09)*lamps[i].z*flick[i]*(1.-0.55*day)/(1.+24.*dot(d,d));
         }
-        col=paint.rgb*max(vec3(0.75),lightLevel*(1.+0.12*feedback));
+        col=paint.rgb*max(vec3(0.75),lightLevel*(1.+0.12*feedback))+guidePool(uv);
       } else {
         vec3 base=texture2D(map,uv).rgb;
         vec3 pigment=kind==0 ? paint.rgb*(base*0.8+0.38)
                              : base+paint.rgb*(0.50+0.12*texture2D(nrm,uv).g);
+        if(kind==3) pigment=paint.rgb;
         col=illuminate(pigment,uv)*(1.+0.22*feedback);
       }
       gl_FragColor=vec4(col,paint.a);
@@ -144,7 +201,16 @@ export function createSurfaces(scene, plate, light, pw, ph) {
       depthTest: false,
       depthWrite: false,
       defines: plate.defines,
-      vertexShader: plate.vertexShader,
+      vertexShader: `
+        varying vec2 vUv;
+        uniform float breeze;
+        void main(){
+          vUv=uv;
+          vec3 p=position;
+          float curl=breeze*pow(1.-uv.y,2.)*(0.35+abs(p.x));
+          p.xy+=vec2(curl*0.007,curl*0.018);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
       fragmentShader,
       uniforms: {
         ...plate.uniforms,
@@ -154,10 +220,11 @@ export function createSurfaces(scene, plate, light, pw, ph) {
         extent: { value: new THREE.Vector2() },
         inversePage: { value: null },
         feedback: { value: 0 },
-        kind: { value: s.tag != null ? 2 : s.chalk ? 1 : 0 },
+        breeze: { value: 0 },
+        kind: { value: s.tag != null ? 2 : s.chalk ? 1 : ['sign', 'sill', 'beam'].includes(s.key) ? 3 : 0 },
       },
     });
-    const mesh = new THREE.Mesh(geometry, material);
+    const mesh = new THREE.Mesh(s.key === 'clip' ? paperGrid : geometry, material);
     mesh.renderOrder = 10.5;
     mesh.frustumCulled = false;
     scene.add(mesh);
@@ -189,7 +256,14 @@ export function createSurfaces(scene, plate, light, pw, ph) {
       const canvas =
         s.tag != null
           ? slip(s, dpr)
-          : renderInk({ lines: s.lines, width: s.w, height: s.h, dpr, seed: s.key });
+          : renderInk({
+              lines: s.lines,
+              width: s.w,
+              height: s.h,
+              dpr,
+              seed: s.key,
+              background: (ctx) => tagBacking(ctx, s, dpr),
+            });
       u.marks.value?.dispose();
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -197,7 +271,7 @@ export function createSurfaces(scene, plate, light, pw, ph) {
       item.signature = signature;
     }
   }
-  function frame(place, dt, reduced) {
+  function frame(place, dt, reduced, blocked) {
     for (const { mesh, spec: s, u } of items.values()) {
       const pos = u.origin.value;
       const active = s.hit?.matches(':active') ? -1 : s.hit?.matches(':hover,:focus-visible') ? 1 : 0;
@@ -212,7 +286,14 @@ export function createSurfaces(scene, plate, light, pw, ph) {
         if (s.hit.style.transform !== transform) s.hit.style.transform = transform;
       }
       const size = u.extent.value;
+      u.breeze.value =
+        blocked && !reduced && s.key === 'clip' ? 0.5 + 0.5 * Math.sin(u.time.value * 1.55) : 0;
       place(mesh, pos.x + u.centre.value.x, pos.y + u.centre.value.y, size.x, size.y);
+      if (s.key === 'sign') {
+        const angle = reduced ? 0 : (s.y - pos.y) * 0.016 * Math.sin(u.time.value * 3.2);
+        mesh.rotation.z = angle;
+        mesh.position.x += Math.sin(angle) * mesh.scale.y * 0.4;
+      }
     }
   }
   return {
@@ -221,6 +302,7 @@ export function createSurfaces(scene, plate, light, pw, ph) {
     dispose() {
       for (const [key, item] of items) remove(key, item);
       geometry.dispose();
+      paperGrid.dispose();
     },
   };
 }

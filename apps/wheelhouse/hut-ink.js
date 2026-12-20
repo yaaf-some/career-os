@@ -98,6 +98,13 @@ export function renderInk({
         ctx.shadowBlur = 0;
         for (let i = 0; i < 3; i++) strike(0.55 + 0.35 * rand(), wobble() * 0.5, wobble() * 0.6);
       } else if (hand) {
+        if (line.burn) {
+          ctx.shadowColor = '#ffba69';
+          ctx.shadowBlur = 2.4 * dpr;
+          ctx.shadowOffsetY = 0.85 * dpr;
+          strike(0.95, 0, 0);
+          ctx.shadowColor = 'transparent';
+        }
         ctx.lineWidth = size * 0.055;
         ctx.globalAlpha = 0.21;
         ctx.strokeText(c, 0, 0);

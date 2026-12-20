@@ -1,5 +1,5 @@
 /* A single mono noise buffer feeds the room and short paper/chalk sounds.
-   Only the HUD click calls enable. Returning from the background needs another tap. */
+   Only the bell control calls enable. Returning from the background needs another tap. */
 export function createAudio() {
   let ctx, master, buffer, rain, creakTimer, suspendTimer;
   let enabled = false,

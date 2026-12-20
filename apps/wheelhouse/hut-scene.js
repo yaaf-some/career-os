@@ -6,6 +6,11 @@ import { createSurfaces } from './hut-surfaces.js';
 import * as THREE from './vendor/three.module.js';
 
 const roomLight = `
+      uniform vec2 guide;
+      vec3 guidePool(vec2 uv){
+        vec2 d=(uv-guide)*vec2(1.777,1.);
+        return vec3(.082,.043,.014)/(1.+55.*dot(d,d));
+      }
       uniform sampler2D map, nrm, dep; uniform float time, day, trim; uniform vec2 look; uniform vec3 lamps[2]; uniform float flick[2];
       vec2 plateUV(vec2 uv){
         #if LIT
@@ -31,7 +36,7 @@ const roomLight = `
         #endif
         // first light: lift and cool the room a little
         col = mix(col, col * vec3(1.16, 1.14, 1.08) + vec3(0.02, 0.03, 0.05), day);
-        return col;
+        return col+guidePool(uv);
       }`;
 
 const PW = 1672,
@@ -40,7 +45,7 @@ const PW = 1672,
 const WIN = { x0: 612, y0: 122, x1: 1087, y1: 530 };
 /* the harbour painting seen through the window: which part of it fills the window, and how big it is */
 const HARBOUR = {
-  src: 'p/bellwatch-inbound.webp',
+  src: 'p/bellwatch-2.webp',
   dayStar: 'p/bay-first-light.webp',
   fx: 0.62,
   fy: 0.5,
@@ -198,6 +203,32 @@ export async function startHarbour(canvas, opts = {}) {
         }`,
     });
   const trawler = quad(spriteMat(trawlerTex), 3);
+  const flagColor = { value: new THREE.Color() };
+  const pennant = quad(
+    new THREE.ShaderMaterial({
+      ...base,
+      vertexShader: VERT,
+      uniforms: { time: U.time, tint: flagColor },
+      fragmentShader: `
+      varying vec2 vUv;
+      uniform vec3 tint;
+      uniform float time;
+      void main(){
+        float x=vUv.x;
+        float fold=sin(x*7.-time*3.1);
+        float hem=abs(vUv.y-.5-x*(.09*fold-.10))-.34*(1.-x);
+        float a=1.-smoothstep(-.025,.025,hem);
+        vec3 cloth=tint*(.84+.16*fold);
+        gl_FragColor=vec4(mix(cloth,vec3(.17,.084,.026),smoothstep(-.06,0.,hem)),a);
+        #include <colorspace_fragment>
+      }`,
+    }),
+    4,
+  );
+  const glow = (order) =>
+    quad(new THREE.MeshBasicMaterial({ ...base, map: glowTex, blending: THREE.AdditiveBlending }), order);
+  const lantern = glow(6);
+  const arrivalLights = [glow(4), glow(4), glow(4)];
   const arrivals = [0, 1, 2].map((i) => {
     const m = quad(spriteMat(trawlerTex), 2);
     m.userData.i = i;
@@ -265,6 +296,7 @@ export async function startHarbour(canvas, opts = {}) {
       trim: { value: 0 },
       look: U.look,
       lamps: { value: lampVecs },
+      guide: { value: new THREE.Vector2(1445 / PW, 1 - 432 / PH) },
       flick: { value: [1, 1] },
     },
     vertexShader: VERT,
@@ -477,7 +509,88 @@ export async function startHarbour(canvas, opts = {}) {
 
   /* ---- placement ---- */
   let V = { s: 1, ox: 0, oy: 0, vw: 400, vh: 400 };
-  let world = { boats: 0, ci: 'green', day: 0 };
+  let world = { boats: 0, ci: 'green', day: 0, cues: [], sound: false };
+  const guideSpeed = new THREE.Vector2();
+  const cueGlows = [];
+  const pulseLevels = new Map();
+  let glintStart = -Infinity;
+  function drawCues(dt, reduced) {
+    let count = 0,
+      left = 0,
+      right = 0;
+    const shine = (x, y, w, h, opacity) => {
+      cueGlows[count] ??= glow(15);
+      const m = cueGlows[count];
+      count++;
+      place(m, x, y, w, h);
+      m.visible = true;
+      m.material.opacity = opacity;
+    };
+    if (lettering && !opts.rig.classList.contains('flat-text')) {
+      const min = -V.ox / V.s,
+        max = min + V.vw / V.s;
+      for (const { kind, x, y, weight } of world.cues) {
+        if (kind === 'guide') {
+          const pos = plateMat.uniforms.guide.value;
+          const target = new THREE.Vector2(x / PW, 1 - y / PH);
+          if (reduced) {
+            pos.copy(target);
+            guideSpeed.set(0, 0);
+          } else {
+            // Critically damped spring, 98% settled after 1.67 seconds.
+            const offset = pos.clone().sub(target),
+              decay = Math.exp(-3.5 * dt);
+            const c = guideSpeed.clone().addScaledVector(offset, 3.5);
+            pos.copy(target).addScaledVector(offset.addScaledVector(c, dt), decay);
+            guideSpeed.addScaledVector(c, -3.5 * dt).multiplyScalar(decay);
+          }
+          continue;
+        }
+        const interest = 0.36 + weight * 0.35;
+        left += interest * clamp((min - x) / 70, 0, 1);
+        right += interest * clamp((x - max) / 70, 0, 1);
+        if (kind === 'blocker') continue;
+        if (kind === 'fresh') {
+          if (!reduced)
+            for (let i = 0; i < 3; i++) {
+              const p = ((t + x * 0.031 + y * 0.05 + i * 0.13) % 11) / 1.6;
+              if (p < 1)
+                shine(
+                  x - 34 + p * 68,
+                  y - 5 + 5 * Math.sin(p * 4 + i * 2),
+                  6 + i,
+                  9,
+                  0.8 * Math.sin(Math.PI * p),
+                );
+            }
+          continue;
+        }
+        if (kind === 'bell') {
+          if (world.sound) shine(x + (reduced ? 0 : 3 * Math.sin(t * 2)), y + 6, 105, 99, 0.2);
+          const p = (t - glintStart) / 0.8;
+          if (p < 1) shine(x - 19 + 38 * p, y + 10 - 6 * p, 17, 34, 0.95 * Math.sin(Math.PI * p));
+        }
+        const radius = { board: 320, window: 277, clip: 177, book: 208, lamp: 149, bell: 94, sign: 139 }[
+          kind
+        ];
+        const pulse = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.3 + x);
+        const previous = pulseLevels.get(kind) ?? weight;
+        const level = reduced ? weight : weight + (previous - weight) * Math.exp(-6 * dt);
+        pulseLevels.set(kind, level);
+        if (level > 0.005) shine(x, y, radius, radius * 0.82, level * (0.06 + 0.16 * pulse));
+      }
+      const breath = reduced ? 1 : 1 + 0.16 * Math.sin(t * 1.4);
+      if (max - min < PW - 4) {
+        for (const [edge, strength] of [
+          [min, left],
+          [max, right],
+        ]) {
+          if (strength > 0) shine(edge, 595, 155 / V.s, 650, breath * (0.16 + 0.16 * Math.min(1, strength)));
+        }
+      }
+    }
+    for (let i = count; i < cueGlows.length; i++) cueGlows[i].visible = false;
+  }
   const place = (m, cxp, cyp, wp, hp) => {
     m.position.set(V.ox + cxp * V.s, V.vh - V.oy - cyp * V.s, m.renderOrder);
     m.scale.set(wp * V.s, hp * V.s, 1);
@@ -534,6 +647,7 @@ export async function startHarbour(canvas, opts = {}) {
       0,
     );
     U.time.value = t;
+    if (reduced) lookT.set(0, 0);
     U.look.value.lerp(lookT, reduced ? 1 : 0.08);
     const red = world.ci === 'red',
       amber = world.ci === 'amber',
@@ -553,14 +667,28 @@ export async function startHarbour(canvas, opts = {}) {
     trawler.rotation.y = FLAT || reduced ? 0 : 0.105 * Math.sin(t * 0.39);
     trawler.rotation.z = reduced ? 0 : Math.sin(t * 0.65) * 0.012;
     trawler.material.uniforms.dim.value = 1 - U.storm.value * 0.25;
+    // Mast finial (575,15) and bow light (1282,539) in the 1343 x 886 cutout.
+    const point = (x, y) =>
+      new THREE.Vector3((x - 671.5) / 1343, (443 - y) / 1343, 0)
+        .applyQuaternion(trawler.quaternion)
+        .multiplyScalar(tw);
+    const mast = point(575, 15),
+      bow = point(1282, 539);
+    flagColor.value.setHex(red ? 0xe44432 : amber ? 0xffaf22 : 0x44ba68);
+    place(pennant, hx(0.5) + mast.x + 19, hy(0.82) + bob - mast.y + 10, 38, 24);
+    lantern.visible = world.boats > 0;
+    place(lantern, hx(0.5) + bow.x, hy(0.82) + bob - bow.y, 36, 40);
+    lantern.material.opacity = 0.94;
     // boats arriving: one per open job, sliding in along the far water
     if (wakes) wakes.count = 0;
     for (let j = 0; j < arrivals.length; j++) {
       const a = arrivals[j];
       const i = a.userData.i;
       a.visible = i < world.boats;
+      const light = arrivalLights[j];
+      light.visible = a.visible;
       if (!a.visible) continue;
-      const p = reduced ? 0.55 : (t * 0.011 + i * 0.37) % 1;
+      const p = reduced ? 0.34 + i * 0.15 : (t * 0.011 + i * 0.37 + 0.36) % 1;
       const fx = 1.05 - p * 0.95,
         sw = 0.15 * hw * (1 - i * 0.12);
       place(
@@ -572,6 +700,11 @@ export async function startHarbour(canvas, opts = {}) {
       );
       a.material.uniforms.fade.value = Math.min(1, p * 8, (1 - p) * 8) * 0.95;
       a.material.uniforms.dim.value = 0.62;
+      light.position.copy(a.position);
+      light.position.x += sw * V.s * 0.455;
+      light.position.y -= sw * V.s * 0.0715;
+      light.scale.setScalar(sw * V.s * 0.21);
+      light.material.opacity = a.material.uniforms.fade.value;
       if (wakes) {
         const width = sw * V.s;
         wakeMatrix.makeScale(width * 0.93, width * 0.042 * a.material.uniforms.fade.value, 1);
@@ -606,11 +739,12 @@ export async function startHarbour(canvas, opts = {}) {
         : 0.97 +
           0.026 * Math.sin(t * 0.93 + 2) -
           0.55 * Math.max(0, Math.sin(t * 0.47 + 1) * Math.cos(t * 2.1) - 0.89);
+    lampVecs[1].z = LAMPS[1][2] * (1 + 1.6 * U.day.value);
     for (let k = 0; k < innerGlows.length; k++) {
       const g = innerGlows[k],
         d = g.userData;
       place(g, d.x, d.y, 360 * d.s, 360 * d.s);
-      g.material.opacity = 0.34 * fl[k] * (1 - 0.8 * U.day.value);
+      g.material.opacity = 0.34 * fl[k] * (1 + (k === 1 ? 0.42 : -0.8) * U.day.value);
     }
     if (!FLAT) {
       glass.position.copy(weather.position);
@@ -627,7 +761,13 @@ export async function startHarbour(canvas, opts = {}) {
       post.scale.copy(plate.scale);
     }
     try {
-      lettering?.frame(place, dt, reduced);
+      drawCues(dt, reduced);
+      lettering?.frame(
+        place,
+        dt,
+        reduced,
+        world.cues.some((c) => c.kind === 'blocker'),
+      );
       renderer.render(scene, camera);
       if (shaderFailed && lettering) flatText('Shader compilation failed');
     } catch (error) {
@@ -653,6 +793,7 @@ export async function startHarbour(canvas, opts = {}) {
     setText,
     resize,
     setWorld(w) {
+      if (w.glint) glintStart = t - (reducedMQ.matches ? 0.4 : 0);
       world = { ...world, ...w };
       invalidate();
     },

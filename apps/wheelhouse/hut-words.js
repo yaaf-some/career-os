@@ -124,8 +124,14 @@ export function blockerWords(text, source) {
 const newest = (entries) =>
   [...entries].sort(([a], [b]) => String(b).padStart(5, '0').localeCompare(String(a).padStart(5, '0')));
 export function dayLine(entries) {
-  const rows = newest(entries);
-  return shorten((rows.find(([, x]) => /\b(merged|deployed)\b/i.test(x)) || rows[0])?.[1], 9);
+  return shorten(newest(entries)[0]?.[1], 3);
+}
+export function landedRows(items, left) {
+  const clean = (s) => s.toLowerCase().replace(/[.…]+$/, '');
+  const rows = items
+    .map((item) => shorten(item, 2))
+    .filter((note) => note && clean(note) !== clean(shorten(left, 2)));
+  return (rows.length ? rows.slice(0, 3) : [`${items.length} landed`]).map((note) => ({ note }));
 }
 export function logBullets(entries, max = 3) {
   return newest(entries)
@@ -137,7 +143,7 @@ export const COPY = {
   task: 'Task board',
   clip: 'Clipboard: today’s shipment',
   window: 'Window onto the harbour: weather and boats',
-  theme: 'Switch between blue hour and first light',
+  theme: 'Lamp: switch between blue hour and first light',
   soundOn: 'Sound on. Turn sound off',
   soundOff: 'Sound off. Turn sound on',
   mute: 'Turn sound off',
@@ -164,5 +170,4 @@ export const COPY = {
   walk: 'the older walk',
   hut: 'WaterLine · the foreman’s hut',
   zones: ['Board', 'Window', 'Desk'],
-  hint: 'Tap a chit, book, clipboard or window',
 };

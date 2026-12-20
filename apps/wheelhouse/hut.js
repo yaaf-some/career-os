@@ -1,6 +1,7 @@
 /* The foreman's hut: one painted interior, everything within reach.
    A chalk task board, a log book, a clipboard with today's shipment, and a window onto the harbour.
-   hut-surfaces paints the words in room light. The rig keeps searchable copy, hit targets and flat fallback.
+   The beam, walk tag and sill carry the lettering. Lamp and bell control light and sound.
+   Cue targets drive discovery, edge spill and the guide light. HTML doubles as the flat fallback.
    The db doc board/state is read only. */
 
 import { createAudio } from './hut-audio.js';
@@ -13,6 +14,7 @@ import {
   COPY,
   dayLine,
   jobWords,
+  landedRows,
   logBullets,
   STAGES,
   shorten,
@@ -79,7 +81,7 @@ function applyState(d) {
       .filter((x) => typeof x === 'string')
       .map((x) => x.slice(0, 200))
       .slice(0, 12);
-    if (a.length) live.landed = a;
+    live.landed = a;
   }
   const dk = str(d.dock, 240);
   if (dk) live.dock = shorten(dk);
@@ -87,7 +89,12 @@ function applyState(d) {
     const n = Number(d[k]);
     if (d[k] != null && Number.isFinite(n)) live[k] = clamp(Math.round(n), 0, 99);
   }
-  if (['green', 'amber', 'red'].includes(d.ci)) live.ci = d.ci;
+  if (['green', 'amber', 'red'].includes(d.ci)) {
+    // Compare the first snapshot with the last real report, never the temporary defaults.
+    if (d.ci !== lastCI) pendingGlint = true;
+    live.ci = lastCI = d.ci;
+    remember('wl-hut-ci', lastCI);
+  }
   if (d.boats != null && Number.isFinite(Number(d.boats)))
     live.boats = clamp(Math.round(Number(d.boats)), 0, 3);
   /* optional: the db can carry the board itself, [{id, tag, title, state, done, body[]}] */
@@ -114,7 +121,7 @@ function applyState(d) {
       .map((x) => str(x, 200))
       .filter(Boolean)
       .slice(0, 5);
-    if (b.length) live.blocked = b;
+    live.blocked = b;
   }
   render();
 }
@@ -136,7 +143,13 @@ async function connectDb() {
 /* ---------- derived: the board, the shipment, the harbour ---------- */
 const isDone = (c) =>
   c.done != null ? c.done : c.mark === '✓' || /decided|local result|merged/i.test(c.state || '');
-const jobs = () => (live.jobs || WL.chits).map((j) => ({ id: j.id, done: isDone(j), ...jobWords(j) }));
+const jobs = () =>
+  (live.jobs || WL.chits).map((j) => ({
+    id: j.id,
+    done: isDone(j),
+    state: JSON.stringify([j.state, isDone(j)]),
+    ...jobWords(j),
+  }));
 const dayOf = () => DAY_FROM.exec(live.stamp)?.[1] || COPY.today;
 const stageNow = () =>
   STAGES.find((s) => s.n === (live.stage || WL.stages.find((x) => x.cur)?.n)) || {
@@ -165,7 +178,10 @@ win.setAttribute('aria-describedby', 'sill-copy');
 rig.append(win, board, clip, book, sill);
 const hud = h('header', 'hud');
 const plaque = h('div', 'plaque');
-const walkLink = h('a', 'walklink', COPY.walk, { href: '?walk=1' });
+const walkLink = h('a', 'walklink', COPY.walk, { href: '?walk=1', 'aria-label': 'Open the older walk' });
+const beamTitle = "WATERLINE · FOREMAN'S HUT";
+const roomCopy = h('p', 'sr');
+rig.append(roomCopy);
 plaque.append(h('p', 'eyebrow', COPY.hut), h('p', 'stampline', ''), walkLink);
 const hudR = h('div', 'hud-r');
 const themeBtn = h('button', 'chip', '', {
@@ -180,16 +196,22 @@ hudR.append(themeBtn, soundBtn);
 function syncSound() {
   const on = audio.isOn();
   soundBtn.setAttribute('aria-pressed', String(on));
-  soundBtn.setAttribute('aria-label', on ? COPY.soundOn : COPY.soundOff);
-  soundBtn.title = on ? COPY.mute : COPY.enable;
+  soundBtn.setAttribute('aria-label', `Bell: ${on ? COPY.soundOn : COPY.soundOff}`);
+  scene?.setWorld({ sound: on });
+  let help = on ? COPY.mute : COPY.enable;
   try {
-    if (!on && localStorage.getItem('wl-hut-sound') === 'on') soundBtn.title = COPY.resume;
+    if (!on && localStorage.getItem('wl-hut-sound') === 'on') help = COPY.resume;
   } catch {
     /* Storage may be disabled. */
   }
+  soundBtn.setAttribute('aria-description', help);
+  if (rig.classList.contains('flat-text')) soundBtn.title = help;
+  else soundBtn.removeAttribute('title');
 }
 soundBtn.addEventListener('click', async () => {
+  if (audio.isOn()) audio.bell();
   await audio.enable(!audio.isOn());
+  if (audio.isOn()) audio.bell();
   try {
     localStorage.setItem('wl-hut-sound', audio.isOn() ? 'on' : 'off');
   } catch {
@@ -198,7 +220,6 @@ soundBtn.addEventListener('click', async () => {
   syncSound();
 });
 document.addEventListener('visibilitychange', syncSound);
-syncSound();
 hud.append(plaque, hudR);
 const zones = h('nav', 'zones', '', { 'aria-label': COPY.look });
 const ZONES = [
@@ -207,18 +228,20 @@ const ZONES = [
   [COPY.zones[2], 1385],
 ];
 const zoneBtns = ZONES.map(([name, cx]) => {
-  const b = h('button', 'zone', name, { type: 'button' });
+  const b = h('button', 'zone', name, { type: 'button', 'aria-label': name });
   b.addEventListener('click', () => lookAt(cx));
+  b.addEventListener('focus', () => {
+    if (b.matches(':focus-visible')) lookAt(cx);
+  });
   zones.appendChild(b);
   return b;
 });
-const hint = h('p', 'hint', COPY.hint);
 const sr = h('div', 'sr', '', { 'aria-live': 'polite', role: 'status' });
 const scrim = h('div', 'scrim');
 scrim.hidden = true;
 const sheet = h('section', 'sheet', '', { role: 'dialog', 'aria-modal': 'true' });
 sheet.hidden = true;
-root.append(canvas, rig, hud, zones, hint, scrim, sheet, sr);
+root.append(canvas, rig, hud, zones, scrim, sheet, sr);
 
 /* ---------- layout: one painting, covered; on a narrow screen you look left and right between three spots ---------- */
 const view = { s: 1, ox: 0, oy: 0, vw: window.innerWidth, vh: window.innerHeight };
@@ -228,7 +251,7 @@ let cx = 850,
 let currentZone = -1;
 function positionRig(dx = 0, dy = 0, angle = 0, force = false) {
   const x = view.vw / 2 - cx * view.s + dx,
-    y = (view.vh - PH * view.s) / 2 + dy;
+    y = Math.max((view.vh - PH * view.s) / 2, Math.min(-20 * view.s, view.vh - 710 * view.s)) + dy;
   if (
     !force &&
     Math.abs(x - view.ox) <= 0.05 &&
@@ -239,7 +262,9 @@ function positionRig(dx = 0, dy = 0, angle = 0, force = false) {
   view.ox = x;
   view.oy = y;
   view.angle = angle;
-  rig.style.transform = `translate(${x}px,${y}px) rotate(${angle}rad) scale(${view.s})`;
+  const transform = `translate(${x}px,${y}px) rotate(${angle}rad) scale(${view.s})`;
+  rig.style.transform = transform;
+  hud.style.setProperty('--pose', transform);
   scene?.invalidate();
 }
 function onFrame(dt, t, still) {
@@ -412,13 +437,15 @@ function logPages() {
     if (!days.has(d)) days.set(d, []);
     days.get(d).push(e);
   }
+  const daily = Array.from(days, ([day, list]) => ({
+    title: shorten(day, 3),
+    summary: dayLine(list),
+    rows: logBullets(list),
+  }));
+  daily.sort((a, b) => Number(b.title === dayOf()) - Number(a.title === dayOf()));
   return [
-    ...Array.from(days, ([day, list]) => ({
-      title: shorten(day, 3),
-      summary: dayLine(list),
-      rows: logBullets(list),
-    })),
-    { title: COPY.landed, rows: live.landed.slice(0, 3).map((x) => ({ note: shorten(x) })) },
+    ...daily,
+    { title: COPY.landed, rows: landedRows(live.landed, daily[0].summary) },
     { title: COPY.pending, rows: blockers() },
   ];
 }
@@ -436,7 +463,11 @@ function renderBook() {
       hit: book,
       w: 156,
       h: 102,
-      lines: [line(title, 28, 12, 34, 130, 'ink', 700), line(shorten(note, 3), 22, 12, 67, 132)],
+      lines: [
+        line(title, 28, 12, 34, 130, 'ink', 700),
+        line(note, 22, 12, 67, 132),
+        ...(!right ? [line(shorten(live.stamp), 16, 12, 87, 130, 'pencil')] : []),
+      ],
     });
     return side;
   };
@@ -550,6 +581,9 @@ function page(heading, items, lines, decorate) {
 function openChit(id, from) {
   const j = jobs().find((x) => x.id === id);
   if (!j) return;
+  opened.set(id, j.state);
+  remember('wl-hut-chits', Object.fromEntries(opened));
+  refreshCues();
   const title = [j.tag, j.title, j.done ? COPY.done : COPY.open].join(' ');
   showSheet('slip', title, from);
   const el = page(
@@ -732,7 +766,10 @@ book.addEventListener('click', openBook);
 /* ---------- theme ---------- */
 const mqLight = window.matchMedia('(prefers-color-scheme: light)');
 let scene = null;
+syncSound();
 function setTheme(t, persist) {
+  themeBtn.setAttribute('aria-pressed', String(t === 'light'));
+  if (persist) audio.tap();
   document.documentElement.dataset.theme = t;
   scene?.setWorld({ day: t === 'light' ? 1 : 0 });
   const m = document.querySelector('meta[name="theme-color"]');
@@ -765,22 +802,142 @@ function render() {
   renderClip();
   renderBook();
   sill.textContent = sillLine(live.ci, boatsIn());
+  roomCopy.textContent = `${beamTitle}. ${shorten(live.stamp)}. The old walk. Pennant and slate: ${WEATHER[live.ci].notes[0]}.`;
   audio.setWeather(live.ci);
   audio.setBoats(boatsIn());
-  scene?.setWorld({ boats: boatsIn(), ci: live.ci });
-  writing.push({
-    key: 'sill',
-    hit: win,
-    x: 745,
-    y: 590,
-    w: 312,
-    h: 45,
-    chalk: true,
-    lines: [{ ...line(sill.textContent, 21, 156, 32, 300, 'chalk'), align: 'center', color: '#e4f1fa' }],
-  });
+  sendReport();
+  writing.push(
+    {
+      key: 'beam',
+      x: 615,
+      y: 28,
+      w: 466,
+      h: 52,
+      lines: [
+        {
+          ...line("FOREMAN'S HUT", 38, 233, 37, 450, 'ink', 700),
+          align: 'center',
+          color: '#210f06',
+          burn: true,
+        },
+      ],
+    },
+    {
+      key: 'sign',
+      hit: walkLink,
+      x: 1497,
+      y: 154,
+      w: 138,
+      h: 130,
+      lines: [
+        {
+          ...line('the old walk', 27, 69, 104, 112, 'ink', 700),
+          align: 'center',
+          color: '#311607',
+          burn: true,
+        },
+      ],
+    },
+    {
+      key: 'sill',
+      hit: win,
+      x: 774,
+      y: 528,
+      w: 150,
+      h: 62,
+      page: [148, -4, 4, 61, 150, 57],
+      lines: [{ ...line(WEATHER[live.ci].notes[0], 24, 75, 41, 120, 'chalk'), align: 'center' }],
+    },
+  );
   scene?.setText(writing);
+  refreshCues();
 }
 buildBoard();
+
+function recall(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function remember(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* Session only. */
+  }
+}
+let lastCI = recall('wl-hut-ci', live.ci),
+  pendingGlint = false;
+function sendReport() {
+  if (!scene) return;
+  scene.setWorld({ boats: boatsIn(), ci: live.ci, glint: pendingGlint });
+  pendingGlint = false;
+}
+const prior = recall('wl-hut-seen', []);
+const seen = new Set(Array.isArray(prior) ? prior : []);
+const opened = new Map(Object.entries(recall('wl-hut-chits', {})));
+const objects = [
+  [board, 'board', 222, 331],
+  [win, 'window', 850, 395],
+  [clip, 'clip', 1304, 358],
+  [book, 'book', 1280, 626],
+  [themeBtn, 'lamp', 1445, 432],
+  [soundBtn, 'bell', 1056, 548],
+  [walkLink, 'sign', 1566, 249],
+];
+for (const [el, kind] of objects) {
+  el.addEventListener('click', (e) => {
+    if (el === board && !e.target.closest('.chit')) return;
+    seen.add(kind);
+    remember('wl-hut-seen', [...seen]);
+    refreshCues();
+  });
+}
+function refreshCues() {
+  const cues = objects.map(([, kind, x, y]) => ({ kind, x, y, weight: seen.has(kind) ? 0 : 1 }));
+  const target = (kind) => cues.find((c) => c.kind === kind);
+  const slips = writing.filter((s) => s.key.startsWith('job:'));
+  const centre = (s) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
+  for (const s of slips) {
+    const fresh = opened.get(s.id) !== s.state;
+    s.hit.setAttribute('aria-description', fresh ? 'New or changed' : 'Previously opened');
+    if (fresh) cues.push({ kind: 'fresh', ...centre(s), weight: 1 });
+  }
+  const blocked = blockers().length > 0 || /not accepted/i.test(live.dock);
+  if (blocked) cues.push({ ...target('clip'), kind: 'blocker', weight: 1 });
+  const first = slips.find((s) => !s.done);
+  const guide =
+    target('fresh') ??
+    (!seen.has('clip') ? target('blocker') : null) ??
+    (live.log.some((e) => (e[2] || dayOf()) === dayOf()) && !seen.has('book')
+      ? target('book')
+      : first && !seen.has('board')
+        ? centre(first)
+        : target('lamp'));
+  cues.push({ kind: 'guide', x: guide.x, y: guide.y, weight: 1 });
+  scene?.setWorld({ cues });
+}
+function panEdge(side, from = cx) {
+  const half = view.vw / (2 * view.s);
+  // The initial window centre is 30px left of the window's snap point.
+  const options = ZONES.map(([, x]) => clamp(x, half, PW - half)).filter((x) => side * (x - from) > 40);
+  lookAt((side < 0 ? options.at(-1) : options[0]) ?? (side < 0 ? half : PW - half));
+}
+root.addEventListener('focusin', (e) => {
+  if (!sheet.hidden || !e.target.matches(':focus-visible') || !e.target.closest('.rig,.hud')) return;
+  // Avoid native scrolling of the clipped painting when tabbing across the room.
+  root.scrollLeft = root.scrollTop = 0;
+  const rect = e.target.getBoundingClientRect();
+  if (panned && (rect.left < 0 || rect.right > view.vw))
+    lookAt((rect.left + rect.width / 2 - view.ox) / view.s);
+});
+reducedMQ.addEventListener('change', () => {
+  if (!reducedMQ.matches) return;
+  if (easing) step(0);
+  for (const animation of sheet.getAnimations({ subtree: true })) animation.finish();
+});
 
 /* ---------- looking around: drag (touch) or move the mouse ---------- */
 let drag = null,
@@ -823,7 +980,15 @@ root.addEventListener('pointermove', (e) => {
 const endDrag = () => {
   if (drag && moved && panned) {
     const nearest = ZONES.reduce((a, z) => (Math.abs(z[1] - cx) < Math.abs(a - cx) ? z[1] : a), ZONES[0][1]);
-    lookAt(nearest, performance.now() - drag.t < 85 ? drag.speed : 0);
+    const travel = cx - drag.cx;
+    // A phone swipe can end before reaching the midpoint between two stations.
+    if (
+      !rig.classList.contains('flat-text') &&
+      Math.abs(travel) * view.s > 55 &&
+      Math.abs(nearest - drag.cx) < 90
+    ) {
+      panEdge(Math.sign(travel), drag.cx);
+    } else lookAt(nearest, performance.now() - drag.t < 85 ? drag.speed : 0);
   }
   scene?.setLook(0, 0);
   drag = null;
@@ -837,10 +1002,18 @@ root.addEventListener('pointerleave', (e) => {
 root.addEventListener(
   'click',
   (e) => {
-    if (moved) {
+    if (moved && e.detail) {
       e.stopPropagation();
       e.preventDefault();
       moved = false;
+    } else if (
+      panned &&
+      sheet.hidden &&
+      !rig.classList.contains('flat-text') &&
+      !e.target.closest('button,a')
+    ) {
+      const side = e.clientX < 48 ? -1 : e.clientX > view.vw - 48 ? 1 : 0;
+      if (side) panEdge(side);
     }
   },
   true,
@@ -886,6 +1059,8 @@ connectDb();
     canvas.addEventListener('webglcontextrestored', () => scene.setText(writing, true));
     scene.setView(view);
     scene.setText(writing);
+    refreshCues();
+    syncSound();
     document.fonts?.ready.then(() => scene.setText(writing, true));
     for (const event of [
       'pointerover',
@@ -896,11 +1071,10 @@ connectDb();
       'pointerup',
       'pointercancel',
     ]) {
-      rig.addEventListener(event, scene.invalidate);
+      root.addEventListener(event, scene.invalidate);
     }
+    sendReport();
     scene.setWorld({
-      boats: boatsIn(),
-      ci: live.ci,
       day: document.documentElement.dataset.theme === 'light' ? 1 : 0,
     });
   }
