@@ -3,9 +3,12 @@
 # (docs/studio/OPERATING-MODEL.md, docs/studio/mac-work.md). The owner starts it; nothing else does.
 #
 #   scripts/loop.sh                          Claude, pool "mac", up to 5 tasks or 8 hours
-#   scripts/loop.sh --pool cloud --max 3     take cloud tasks too (e.g. overnight)
+#   scripts/loop.sh --pool mac,cloud --max 8   the whole roadmap from the Mac (after Duet)
 #   scripts/loop.sh --agent codex --pool codex   Codex builds, a short Claude session publishes
+#   scripts/loop.sh --coordinate-only        one coordinator pass, no tasks
 #
+# Before each task it runs one pass of the coordinate skill on a cheap model (owner's answers on
+# the Studio status issue become roadmap PRs; stuck PRs move on). --no-coordinate skips it.
 # Stops cleanly when nothing is ready, a usage limit is hit, two tasks in a row fail, or the time
 # or task budget runs out. Logs go to ~/.career-os-loop/, outside the repo.
 set -euo pipefail
@@ -14,13 +17,16 @@ agent=claude
 pool=mac
 max=5
 hours=8
+coordinate=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --agent) agent="$2"; shift 2 ;;
     --pool) pool="$2"; shift 2 ;;
     --max) max="$2"; shift 2 ;;
     --hours) hours="$2"; shift 2 ;;
-    -h | --help) sed -n '2,9p' "$0"; exit 0 ;;
+    --no-coordinate) coordinate=0; shift ;;
+    --coordinate-only) coordinate=1; max=0; shift ;;
+    -h | --help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "loop: unknown option $1" >&2; exit 2 ;;
   esac
 done
@@ -39,6 +45,22 @@ say() { echo "loop $(date '+%H:%M'): $*"; }
 
 hit_limit() { grep -Eiq "$limit_re" "$1"; }
 
+# One coordinator pass (.agents/skills/coordinate). Always Claude: Codex runs without network
+# here (.codex/config.toml), so it can't read GitHub. Returns 1 if a usage limit was hit.
+coordinate_pass() {
+  local log
+  log="$logs/$(date '+%Y%m%d-%H%M')-coordinate.log"
+  say "coordinator pass (log: $log)"
+  git fetch -q origin main
+  git switch -q --detach origin/main
+  set +e
+  claude -p "The owner started this loop himself. Run one pass of the coordinate skill, then stop. Never merge." \
+    --model "${LOOP_COORD_MODEL:-haiku}" --permission-mode "${LOOP_PERMISSION_MODE:-auto}" > "$log" 2>&1
+  set -e
+  if hit_limit "$log"; then say "Claude reached a usage limit in the coordinator pass"; return 1; fi
+  return 0
+}
+
 if [ -n "$(git status --porcelain)" ]; then
   say "the checkout has uncommitted changes; commit or move them first"
   exit 1
@@ -46,7 +68,12 @@ fi
 
 done_count=0
 failures=0
+if [ "$max" -eq 0 ]; then
+  coordinate_pass || true
+  exit 0
+fi
 while [ "$done_count" -lt "$max" ] && [ "$(date +%s)" -lt "$deadline" ]; do
+  if [ "$coordinate" -eq 1 ] && ! coordinate_pass && [ "$agent" = claude ]; then break; fi
   git fetch -q origin main
   git switch -q --detach origin/main
   prs="$(mktemp)"

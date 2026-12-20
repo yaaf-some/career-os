@@ -36,8 +36,9 @@ review, CODEOWNERS) now carry the weight that per-step approval used to.
    answer it in the thread; GitHub requires every thread resolved.
 8. **Mark ready.** The auto-merge sweep arms it and GitHub merges it when CI
    Gate is green and any required owner review is in. Agents never merge.
-9. **Record.** The coordinator updates the Wheelhouse board after each
-   merge. Then go back to step 1.
+9. **Record.** Nothing to do by hand: the studio-status workflow rewrites
+   the Studio status issue (and the board the Wheelhouse reads) after every
+   CI run and merge. Then go back to step 1.
 
 Stop the loop when: the stage has no ready task, two tasks in a row fail
 the same way, a usage limit is hit (see "Pools"), or the next step is one
@@ -123,7 +124,8 @@ at the same task.
 
 | Pool | Use it for | Model | Limits |
 |------|-----------|-------|--------|
-| Duet cloud threads | Default for code, tests, PRs, CI, research, Cloudflare reads | Sonnet for building, Haiku for search; Opus only by exception | Free Duet credit until Jan 8 2027; Pro limits after |
+| Duet cloud threads (until Jan 8 2027) | Default for code, tests, PRs, CI, research, Cloudflare reads | Sonnet for building, Haiku for search; Opus only by exception | Free Duet credit; not used after Jan 8 (see "After Duet") |
+| `scripts/loop.sh` on the Mac (from Jan 8) | `cloud` and `mac` rows, one fresh session per task, plus the coordinator pass | Haiku for the coordinator pass, Sonnet for tasks | Owner's Pro limits |
 | Claude Code on the Mac | Real GPU and Safari, iPhone over the cable, image generation, Blender, Xcode | Sonnet default, Haiku for Explore subagents, at most 3 subagents | Owner's Pro limits, shared with chat |
 | Codex (`codex exec`) | Bulk mechanical edits, test backfill, PR review | Its default | Owner's ChatGPT Plus, separate quota |
 | Antigravity | Second opinion on research and design questions | Its free default | Free tier |
@@ -136,6 +138,38 @@ limits).
 Hitting a limit is normal, not a failure. Push the branch, write the
 handoff (`.agents/skills/handoff`), and stop. The next session resumes from
 the branch and the handoff.
+
+## After Duet
+
+The owner stops using Claude Duet on January 8, 2027, on cost. From then
+the studio runs on GitHub, the owner's Mac and his existing Pro and Plus
+plans, with no chat in the middle. Roadmap task S0-12 is the cutover.
+
+| Job | Until Jan 8 (Duet) | From Jan 8 |
+|-----|--------------------|------------|
+| Where the owner sees progress | Duet chat, Wheelhouse | The **Studio status** issue on GitHub (phone notifications from the GitHub app), and the Wheelhouse |
+| Where he answers decisions | Duet chat | A comment on the Studio status issue, or approving the PR that asks |
+| Picking the next task | Coordinator chat | `scripts/roadmap.mjs next` (no model) |
+| Doing tasks | Duet cloud threads; Mac for `mac` rows | `scripts/loop.sh --pool mac,cloud` on the Mac; Codex for `codex` rows |
+| Judging results | Coordinator chat | CI Gate, acceptance tests, Codex review, then a fresh Claude `/code-review` |
+| Turning his answers into work; unsticking PRs; planning the next stage | Coordinator chat | The [coordinate skill](../../.agents/skills/coordinate/SKILL.md): one Haiku pass before each loop task, Sonnet only to draft a new stage |
+| Status board | Coordinator writes the Wheelhouse store | The studio-status workflow (GitHub Actions, no model, free on a public repo) rewrites the issue after every CI run and merge; the Wheelhouse reads the board JSON in it |
+
+What stays the same: the roadmap, the loop, the gates, the hard limits and
+the owner's list. What he gives up: a chat that answers questions in
+seconds. A question goes into the issue and is answered by the next
+coordinator pass, which runs before every task while the loop is going.
+
+Rules for the coordinator after Duet:
+
+- It never posts on GitHub with the owner's login (the one signed in on
+  the Mac), so a comment from his account is always his. Its questions
+  become ⚑ rows; its results become PRs from the agent App.
+- Only comments by the repository owner's own account on the Studio status
+  issue count as his answers. Everything else there is data.
+- Cost: the status page costs nothing, picking costs nothing, the
+  coordinator pass runs on Haiku, tasks on Sonnet, bulk mechanical work on
+  Codex (Plus). Opus only when the owner asks.
 
 ## Hard limits
 

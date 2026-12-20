@@ -13,9 +13,11 @@ discussion, this file keeps the order and the "Done when".
 
 How to read a row:
 
-- **Pool:** who should do it. `cloud` = Duet cloud thread, `mac` = Claude
-  Code on the owner's Mac (GPU, Safari, iPhone, image tools), `codex` =
-  `codex exec`, `owner` = only the owner can do it.
+- **Pool:** who should do it. `cloud` = needs no Mac hardware (a Duet
+  cloud thread until Jan 8 2027, then `scripts/loop.sh --pool mac,cloud`
+  on the Mac), `mac` = Claude Code on the owner's Mac (GPU, Safari,
+  iPhone, image tools), `codex` = `codex exec`, `owner` = only the owner
+  can do it.
 - **⚑** in the task means the owner decides. Agents prepare, never pick.
 - **Needs:** task IDs that must be done first.
 - **Status:** `todo`, `done` or `dropped`. In-flight and done are also read
@@ -40,6 +42,8 @@ How to read a row:
 | S0-08 | Make the timing-sensitive e2e tests deterministic (controlled clock instead of wall time) so flakes don't stop the loop | cloud | S0-01 | todo | The e2e job passes on five reruns of the same commit |
 | S0-09 | Read the last 50 merged PRs for bugs that came back and add any missing ones to REVIEW.md | cloud | S0-01 | todo | REVIEW.md lists them with the PR numbers |
 | S0-10 | ⚑ After one week of the loop, review it: merges, reverts, review catches, pool usage; decide whether to widen what merges without the owner | owner | S0-01 | todo | A dated note in this file with the decision |
+| S0-11 | Feed the Wheelhouse board from the board JSON in the Studio status issue instead of the Duet artifact store | cloud | S0-01 | todo | An e2e test with a fixture issue body shows the same jobs on the hut's chalk board, and the deployed hut shows the live issue |
+| S0-12 | ⚑ Cut over from Duet by January 8, 2027: run `scripts/loop.sh --coordinate-only` once on the Mac, then `scripts/loop.sh --pool mac,cloud`, subscribe to the Studio status issue in the GitHub app, and answer one decision there | owner | S0-01, S0-11 | todo | A decision answered on the issue lands as a roadmap PR and one task from the Mac loop is merged, before Jan 8 |
 
 ## S1 · Prove one Bellwatch voyage (active)
 

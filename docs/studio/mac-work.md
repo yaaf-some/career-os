@@ -23,3 +23,7 @@ What this deliberately doesn't do: teach Mac sessions to accept work from peer m
 - Consider the Claude sandbox block in [agent-limits.md](agent-limits.md#claude-code-sandbox-owners-claudesettingsjson).
 - `scripts/loop.sh` passes `--permission-mode auto` to `claude -p`; set `LOOP_PERMISSION_MODE` if the installed Claude Code names that mode differently.
 - The run uses the owner's Pro limits, which the Duet credit doesn't cover; the loop stops at the first usage-limit message and resumes on the next run from the pushed branch.
+
+## From January 8, 2027
+
+Duet stops, so the Mac runs the whole roadmap: `scripts/loop.sh --pool mac,cloud` takes both kinds of row, and a Haiku coordinator pass before each task turns the owner's comments on the Studio status issue into roadmap PRs ([OPERATING-MODEL.md](OPERATING-MODEL.md#after-duet)). The owner starts it when he sits down or before bed; nothing starts it for him.

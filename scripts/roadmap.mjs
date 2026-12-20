@@ -1,8 +1,9 @@
 // Reads docs/studio/ROADMAP.md, the owner-approved list of stages and tasks that agents work through.
 //
 //   node scripts/roadmap.mjs check                 validate the file (CI runs this)
-//   node scripts/roadmap.mjs next [--pool cloud]   print the next ready task; PR list JSON on stdin
+//   node scripts/roadmap.mjs next [--pool mac,cloud]   print the next ready task; PR list JSON on stdin
 //   node scripts/roadmap.mjs board                 print Wheelhouse board JSON; PR list JSON on stdin
+//   node scripts/roadmap.mjs status                print the "Studio status" issue body; PR list on stdin
 //
 // The PR list is what `gh api 'repos/OWNER/REPO/pulls?state=all&per_page=100'` returns. A PR whose
 // title carries `[S1-03]` puts that task in flight while open and finishes it once merged, so nobody
@@ -129,11 +130,12 @@ export function resolveTasks(stages, pulls) {
   });
 }
 
-/** The next task an agent in `pool` should pick, or null. Respects the in-flight cap. */
+/** The next task for `pool` (one pool, or several as "mac,cloud"), or null. Respects the in-flight cap. */
 export function next(stages, pulls, pool) {
   const tasks = resolveTasks(stages, pulls);
   if (tasks.filter((t) => t.state === 'in-flight').length >= MAX_IN_FLIGHT) return null;
-  return tasks.find((t) => t.state === 'ready' && (!pool || t.pool === pool)) ?? null;
+  const pools = pool ? pool.split(',').map((p) => p.trim()) : null;
+  return tasks.find((t) => t.state === 'ready' && (!pools || pools.includes(t.pool))) ?? null;
 }
 
 /** Board fields the Wheelhouse hut reads: stage, blocked and jobs. */
@@ -154,6 +156,38 @@ export function board(stages, pulls) {
       body: [`Done when: ${t.doneWhen}`],
     })),
   };
+}
+
+/**
+ * The body of the "Studio status" GitHub issue, which the studio-status workflow keeps current.
+ * The owner reads it on his phone; the Wheelhouse reads the board JSON at the end.
+ */
+export function statusMarkdown(stages, pulls, updatedAt = new Date().toISOString()) {
+  const b = board(stages, pulls);
+  const jobs = (state) => b.jobs.filter((j) => j.state === state);
+  const line = (j) => `- **${j.id}** ${j.title} (${j.tag})`;
+  const section = (heading, list, empty) =>
+    [`### ${heading}`, '', ...(list.length ? list.map(line) : [empty]), ''].join('\n');
+  const done = b.jobs.filter((j) => j.done).length;
+  return [
+    `## ${b.stage || 'No active stage'}`,
+    '',
+    `${done} of ${b.jobs.length} tasks done. Updated ${updatedAt.slice(0, 16).replace('T', ' ')} UTC.`,
+    '',
+    section('Waiting on you', jobs('owner'), 'Nothing.'),
+    'Answer a decision with a comment here, or by approving its PR.',
+    '',
+    section('In flight', jobs('in-flight'), 'No open PRs.'),
+    section('Ready next', jobs('ready').slice(0, 5), 'Nothing ready.'),
+    '<details><summary>Board data (read by the Wheelhouse)</summary>',
+    '',
+    '```json',
+    JSON.stringify(b),
+    '```',
+    '',
+    '</details>',
+    '',
+  ].join('\n');
 }
 
 function readStdinJson() {
@@ -198,7 +232,13 @@ function main(argv) {
     process.stdout.write(`${JSON.stringify(board(stages, readStdinJson()), null, 2)}\n`);
     return 0;
   }
-  process.stderr.write('usage: node scripts/roadmap.mjs check | next [--pool P] | board  [--file F]\n');
+  if (cmd === 'status') {
+    process.stdout.write(statusMarkdown(stages, readStdinJson()));
+    return 0;
+  }
+  process.stderr.write(
+    'usage: node scripts/roadmap.mjs check | next [--pool P[,P]] | board | status [--file F]\n',
+  );
   return 2;
 }
 

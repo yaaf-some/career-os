@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { board, check, next, parse, prStates, resolveTasks } from './roadmap.mjs';
+import { board, check, next, parse, prStates, resolveTasks, statusMarkdown } from './roadmap.mjs';
 
 const SAMPLE = `# Roadmap
 
@@ -94,6 +94,21 @@ test('board lists the active stages and what waits on the owner', () => {
   assert.deepEqual(b.blocked, ['S0-01 Approve the loop']);
   assert.equal(b.jobs.length, 5);
   assert.equal(b.jobs[0].title, 'Approve the loop');
+});
+
+test('next takes several pools, so one Mac runner can work cloud and mac rows', () => {
+  const stages = parse(SAMPLE);
+  assert.equal(next(stages, [], 'mac,cloud').id, 'S0-03');
+  assert.equal(next(stages, [pr('[S0-03] b')], 'mac, cloud').id, 'S1-01');
+});
+
+test('status shows what waits on the owner, what is in flight and the board data', () => {
+  const body = statusMarkdown(parse(SAMPLE), [pr('[S1-01] Jobs')], '2027-01-02T09:30:00Z');
+  assert.match(body, /### Waiting on you\n\n- \*\*S0-01\*\* Approve the loop \(owner\)/);
+  assert.match(body, /### In flight\n\n- \*\*S1-01\*\* Jobs one tap away/);
+  assert.match(body, /Updated 2027-01-02 09:30 UTC/);
+  const json = body.match(/```json\n(.+)\n```/)[1];
+  assert.equal(JSON.parse(json).jobs.length, 5);
 });
 
 test('the real roadmap is valid', () => {

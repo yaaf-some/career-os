@@ -41,5 +41,5 @@ For any reviewer (Codex automatic review, a fresh Claude session): follow [REVIE
 ## Skills and trackers
 
 - Issues: GitHub Issues on this repo, see `docs/agents/issue-tracker.md`. Labels: `docs/agents/triage-labels.md`.
-- Shared skills live in `.agents/skills/` (linked into `.claude/skills/`): `next-task`, `verify`, `handoff`.
+- Shared skills live in `.agents/skills/` (linked into `.claude/skills/`): `next-task`, `verify`, `handoff`, `coordinate` (the coordinator's pass after Duet).
 - Vocabulary: `docs/glossary.md` and `docs/adr/`.
