@@ -389,6 +389,135 @@ test.describe('The Boat with motion allowed', () => {
     await page.getByRole('button', { name: 'Hang back' }).click();
     await expect(page.locator('.wl-ring-veil')).toBeHidden();
   });
+
+  test('a live catch advances through a miss, retry, Wet Note and Logbook', async ({ page }) => {
+    test.setTimeout(90_000);
+    // The catch ring runs on game time: one step per animation frame, capped at 0.05 s.
+    // A slow software renderer therefore stretches every wall-clock wait. Once the ring
+    // is up this test takes over the animation clock and hands out frames itself, so
+    // each step is a fixed 48 ms of game time however slowly the page draws. The scene
+    // keeps emitting real telemetry, which re-renders the Stage between the steps.
+    const STEP_MS = 48;
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __take: () => void;
+        __queued: () => number;
+        __step: (ms: number) => { angle: number | null; label: string | null };
+        __commits: number;
+      };
+      let manual = false;
+      let now = 0;
+      const queue = new Map<number, FrameRequestCallback>();
+      let nextId = 1_000_000;
+      const nativeRaf = window.requestAnimationFrame.bind(window);
+      const nativeCancel = window.cancelAnimationFrame.bind(window);
+      const nativeNow = performance.now.bind(performance);
+      window.requestAnimationFrame = (cb) => {
+        if (!manual) return nativeRaf(cb);
+        const id = nextId++;
+        queue.set(id, cb);
+        return id;
+      };
+      window.cancelAnimationFrame = (id) => {
+        queue.delete(id);
+        nativeCancel(id);
+      };
+      performance.now = () => (manual ? now : nativeNow());
+      w.__take = () => {
+        manual = true;
+        now = nativeNow();
+      };
+      w.__queued = () => queue.size;
+      w.__step = (ms) => {
+        now += ms;
+        const due = [...queue.values()];
+        queue.clear();
+        for (const cb of due) cb(now);
+        const needle = document.querySelector('.wl-ring-needle');
+        const angle = needle
+          ? (Math.atan2(Number(needle.getAttribute('cy')) - 55, Number(needle.getAttribute('cx')) - 55) +
+              2 * Math.PI) %
+            (2 * Math.PI)
+          : null;
+        return { angle, label: document.querySelector('.wl-ring-tap')?.textContent ?? null };
+      };
+      // A stub DevTools hook counts React commits: each telemetry update from the
+      // scene commits a re-render of the Stage.
+      w.__commits = 0;
+      Object.defineProperty(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
+        configurable: true,
+        value: {
+          supportsFiber: true,
+          isDisabled: false,
+          renderers: new Map(),
+          inject: () => 1,
+          checkDCE: () => {},
+          onScheduleFiberRoot: () => {},
+          onCommitFiberUnmount: () => {},
+          onCommitFiberRoot: () => {
+            w.__commits += 1;
+          },
+        },
+      });
+    });
+    await page.goto('/?renderer=webgl');
+    test.skip(!(await settle(page)), 'Requires live rendering and its telemetry updates');
+    const spot = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
+    await expect(spot).toBeVisible();
+    // A moving, projected target never settles enough for Playwright's pointer
+    // click stability check on software rendering. Use its keyboard action.
+    await spot.press('Enter');
+    const ring = page.getByRole('dialog', { name: 'Fishing line' });
+    await expect(ring).toBeVisible({ timeout: 12_000 });
+
+    // Take over the clock, then wait for the frame already in flight to land in our
+    // queue (it holds the ring's next step) so that no step is spent on nothing.
+    type Snap = { angle: number | null; label: string | null };
+    await page.evaluate(() => (window as unknown as { __take: () => void }).__take());
+    await page.waitForFunction(() => (window as unknown as { __queued: () => number }).__queued() > 0, null, {
+      polling: 50,
+      timeout: 20_000,
+    });
+    const commits = () => page.evaluate(() => (window as unknown as { __commits: number }).__commits);
+    /** One frame of game time; returns the needle angle and the tap button's label after it. */
+    const step = () =>
+      page.evaluate((ms) => (window as unknown as { __step: (ms: number) => Snap }).__step(ms), STEP_MS);
+    /** Steps frames until `done` holds; a stuck ring fails here after `max` frames. */
+    async function framesUntil(done: (s: Snap) => boolean, max: number, what: string) {
+      for (let i = 0; i < max; i++) {
+        if (done(await step())) return;
+      }
+      throw new Error(`${what} did not happen within ${max} frames`);
+    }
+    /** Steps frames until the needle sits in [start, end] rad, then taps. */
+    async function tapAt(start: number, end: number) {
+      await framesUntil(
+        (s) => s.angle !== null && s.angle >= start && s.angle <= end,
+        60,
+        `the needle reaching ${start}..${end} rad`,
+      );
+      await page.evaluate(() => document.querySelector<HTMLButtonElement>('.wl-ring-tap')?.click());
+    }
+
+    // Tap in the sweep's first half, well short of the gold arc (3.52 rad on): a miss.
+    await tapAt(0.2, 3.2);
+    await expect(ring.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // The flash lasts 0.34 s of game time (8 steps), then the ring starts over from 0.
+    // Allow three times that while telemetry keeps re-rendering the Stage.
+    const before = await commits();
+    await framesUntil((s) => s.label === 'Tap to catch', 24, 'the retry after a miss');
+    expect(await commits(), 'telemetry kept re-rendering the Stage').toBeGreaterThan(before + 2);
+
+    // The needle reaches the gold arc about 0.9 s later. A hit flashes "Caught!" for
+    // 0.24 s, then the Wet Note replaces the ring.
+    await tapAt(3.7, 4.4);
+    await expect(ring.getByRole('button', { name: 'Caught!' })).toBeVisible();
+    await framesUntil((s) => s.label === null, 15, 'the catch to finish');
+    const note = page.getByRole('button', { name: 'Read the posting' });
+    await expect(note).toBeVisible();
+    await note.click();
+    await expect(page.getByRole('dialog', { name: 'Your logbook' })).toBeVisible();
+  });
 });
 
 test('Open water surfaces drifting & 28-day edge bottles without numbers and handles nudge + let-go in Logbook', async ({
