@@ -107,8 +107,12 @@ async function main() {
         for (const variant of ['old', 'new']) {
           const page = await context.newPage();
           const errors = [];
+          // Playwright's WebKit screenshot injects a <style> that the app's CSP refuses; that console
+          // error belongs to the harness, so errors are only counted outside the screenshot calls.
+          let shooting = false;
           page.on('pageerror', (e) => errors.push(e.message));
           page.on('console', (m) => {
+            if (shooting) return;
             if (m.type() === 'error' || (m.type() === 'warning' && /trawler/i.test(m.text())))
               errors.push(m.text());
           });
@@ -130,9 +134,13 @@ async function main() {
           qs.delete('debug');
           await open(page, qs, variant);
           const file = join(opts.out, `${size.name}-${preset}-${variant}.png`);
+          shooting = true;
           await page.screenshot({ path: file });
+          shooting = false;
           if (opts.logJpeg) {
+            shooting = true;
             const jpeg = (await page.screenshot({ type: 'jpeg', quality: 72 })).toString('base64');
+            shooting = false;
             const name = `${size.name}-${preset}-${variant}.jpg`;
             for (let at = 0, part = 0; at < jpeg.length; at += 8000, part++)
               console.log(`SHOT ${name} ${part} ${jpeg.slice(at, at + 8000)}`);

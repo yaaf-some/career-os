@@ -412,7 +412,8 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
         }
         glbTrawler = glb;
         host.dataset.trawler = 'v2';
-        if (opts.still) draw(0, 0);
+        // Frozen frames (still pictures and ?lookdev) never loop, so draw once more with the new boat.
+        if (frozen) draw(frozenTime, 0);
       })
       .catch((err: unknown) => {
         console.warn('trawler GLB failed to load, keeping the procedural boat', err);
