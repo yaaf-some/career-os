@@ -726,6 +726,10 @@ class BabylonAdapter implements EngineAdapter {
     const proto = this.protos.get(b.proto);
     if (!proto) throw new Error(`unknown proto ${b.proto}`);
     const m = proto.clone(name, null, true) as Mesh;
+    // Thin-instance buffers live on the geometry, and clones share their source's geometry, so
+    // every chunk of a prop overwrote the others' matrices (WebKit: "vertex buffer is not big
+    // enough"; Chromium: props stretched across the sky). Give each batch its own copy.
+    m.makeGeometryUnique();
     m.setEnabled(true);
     const mats = new Float32Array(capacity * 16);
     mats.set(b.matrices.subarray(0, b.count * 16));
@@ -738,11 +742,7 @@ class BabylonAdapter implements EngineAdapter {
         isStatic,
       );
     m.thinInstanceCount = b.count;
-    m.thinInstanceRefreshBoundingInfo(true);
-    // Run 9 pictures showed most props (houses, pier decks, near trees) missing while their draws
-    // were counted, which points at CPU frustum culling against stale bounds. A chunk is small, so
-    // skip the CPU test and let the GPU clip.
-    m.alwaysSelectAsActiveMesh = true;
+    m.thinInstanceRefreshBoundingInfo(false);
     const kind = this.protoKind.get(b.proto);
     m.receiveShadows = kind !== 'glow';
     if (kind !== 'glow' && (this.protoShadow.get(b.proto) ?? true)) this.shadow?.addShadowCaster(m, false);
