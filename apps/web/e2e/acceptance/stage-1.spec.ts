@@ -36,7 +36,7 @@ test.describe('Stage 1 gate', () => {
     await jobs.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Jobs' });
     await dialog.locator('.w-page-line').first().press('Enter');
-    await expect(dialog.getByRole('button', { name: 'Back to Jobs' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Back to Jobs' }).click();
     await dialog.getByRole('button', { name: 'Close Jobs' }).click();
     await expect(dialog).toBeHidden();
   });
