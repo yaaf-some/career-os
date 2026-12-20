@@ -1,5 +1,5 @@
 # SCons options for a size-optimised, single-threaded Godot web export template for the
-# WaterLine test scene: `scons profile=<this file>`. It keeps the Compatibility (WebGL 2)
+# WaterLine test scene, read by SCons as custom.py (see godot-web-engine.yml). It keeps the Compatibility (WebGL 2)
 # renderer, 3D, particles, noise textures, fonts and Basis Universal/KTX2 textures, and
 # drops what the scene never uses at runtime (physics, navigation, XR, networking, video,
 # extra image codecs, editor-only importers). Unknown options are ignored by SCons, so a

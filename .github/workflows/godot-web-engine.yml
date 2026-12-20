@@ -8,7 +8,7 @@ name: Godot web engine
 on:
   push:
     branches: ["waterline/godot-*"]
-    paths: ["godot/waterline-test/tools/web_size.py", ".github/workflows/godot-web-engine.yml"]
+    paths: ["godot/waterline-test/tools/web_size.py", "godot/waterline-test/tools/make_build_profile.gd", ".github/workflows/godot-web-engine.yml"]
   workflow_dispatch:
 
 permissions:
@@ -40,7 +40,27 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/engine
-          key: godot-web-small-${{ env.GODOT_TAG }}-${{ env.EM_VERSION }}-${{ hashFiles('godot/waterline-test/tools/web_size.py') }}
+          key: godot-web-small-${{ env.GODOT_TAG }}-${{ env.EM_VERSION }}-${{ hashFiles('godot/waterline-test/tools/web_size.py', 'godot/waterline-test/tools/make_build_profile.gd') }}
+
+      - name: Write the class build profile (checksummed Godot editor)
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          gh release download "$GODOT_TAG" --repo godotengine/godot \
+            -p "Godot_v*-stable_linux.x86_64.zip" -p "SHA512-SUMS.txt"
+          grep -E '  Godot_v[0-9.]+-stable_linux\.x86_64\.zip$' SHA512-SUMS.txt > sums.txt
+          test "$(wc -l < sums.txt)" -eq 1
+          sha512sum -c sums.txt
+          unzip -q Godot_v*_linux.x86_64.zip
+          cd "$GITHUB_WORKSPACE"
+          # Best effort: without a profile the build still runs, just a little larger.
+          "$RUNNER_TEMP"/godot/Godot_v*_linux.x86_64 --headless --path "$PROJECT" \
+            --script "$PWD/$PROJECT/tools/make_build_profile.gd" -- "$RUNNER_TEMP/waterline.gdbuild" 2>&1 \
+            | grep -E 'WL_PROFILE|ERROR' || echo "::warning::No build profile; building without one."
+          head -c 600 "$RUNNER_TEMP/waterline.gdbuild" 2>/dev/null || true
 
       - name: Build the web template from source
         if: steps.cache.outputs.cache-hit != 'true'
@@ -56,9 +76,18 @@ jobs:
           # shellcheck disable=SC1091
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh" > /dev/null 2>&1
           python3 -m pip install --quiet scons
-          cp "$PROJECT/tools/web_size.py" "$src/web_size.py"
+          # SConstruct always reads custom.py, so the options load without relying on profile=.
+          cp "$PROJECT/tools/web_size.py" "$src/custom.py"
+          extra=()
+          if [ -s "$RUNNER_TEMP/waterline.gdbuild" ]; then
+            cp "$RUNNER_TEMP/waterline.gdbuild" "$src/waterline.gdbuild"
+            extra+=("build_profile=waterline.gdbuild")
+          fi
           cd "$src"
-          scons profile=web_size.py -j"$(nproc)" > "$RUNNER_TEMP/scons.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/scons.log"; exit 1; }
+          scons platform=web target=template_release threads=no production=yes \
+            optimize=size_extra lto=full "${extra[@]}" -j"$(nproc)" \
+            > "$RUNNER_TEMP/scons.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/scons.log"; exit 1; }
+          grep -m 5 -iE 'build_profile|custom\.py' "$RUNNER_TEMP/scons.log" || true
           tail -n 15 "$RUNNER_TEMP/scons.log"
           mkdir -p "$RUNNER_TEMP/engine"
           cp bin/godot.web.template_release.wasm32.nothreads.zip "$RUNNER_TEMP/engine/web_small_release.zip"
