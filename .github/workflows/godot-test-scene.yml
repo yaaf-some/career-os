@@ -135,18 +135,22 @@ jobs:
             exit 1
           fi
 
+      # Playwright comes from the repo's lockfile (apps/web's @playwright/test), not an ad-hoc install.
+      - uses: ./.github/actions/setup-workspace
+
       - name: Render the web build in Chromium and WebKit (software WebGL 2)
         run: |
           set -euo pipefail
-          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.66.0 > /dev/null
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium webkit > /dev/null
-          cp "$PROJECT/tools/shoot.mjs" "$RUNNER_TEMP/pw/shoot.mjs"
+          pnpm --filter @career-os/web exec playwright install --with-deps chromium webkit > /dev/null
+          # Run from apps/web so the import resolves to its locked @playwright/test.
+          cp "$PROJECT/tools/shoot.mjs" apps/web/wl-shoot.mjs
           mkdir -p shots/web
           python3 -m http.server 8060 --directory build/web > /dev/null 2>&1 &
           server=$!
           sleep 1
-          node "$RUNNER_TEMP/pw/shoot.mjs" "http://127.0.0.1:8060/index.html" "$PWD/shots/web" 120
+          node apps/web/wl-shoot.mjs "http://127.0.0.1:8060/index.html" "$PWD/shots/web" 120
           kill "$server"
+          rm -f apps/web/wl-shoot.mjs
 
       # The session that builds this scene cannot download Actions artifacts, so the
       # pictures go into the log as base64 for it to look at.

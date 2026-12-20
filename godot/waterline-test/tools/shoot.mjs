@@ -3,7 +3,7 @@
 // window.wlStats plus any console errors. CI only: software rendering says whether the
 // build runs and how it looks, not how fast it is on a phone.
 // Usage: node shoot.mjs <url> <out-dir> <frames>
-import { chromium, webkit } from "playwright";
+import { chromium, webkit } from "@playwright/test";
 
 const [, , url, outDir, framesArg] = process.argv;
 const frames = Number(framesArg || 300);
