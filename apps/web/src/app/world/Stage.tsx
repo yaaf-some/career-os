@@ -154,6 +154,7 @@ export default function Stage() {
 
   const params = new URLSearchParams(window.location.search);
   const forceWebGL = params.get('renderer') === 'webgl';
+  const seaProps = params.get('props') === 'sea';
   const stats = params.has('stats');
   const debug = params.has('debug');
   const lookdev = useMemo(() => parseLookdevParams(window.location.search), []);
@@ -673,6 +674,7 @@ export default function Stage() {
           harbourLit: snap.harbourLit,
           buoys: snap.buoys,
           bottles: snap.bottles,
+          seaProps,
           onSighting: (kind) => setSightings((old) => (old.includes(kind) ? old : [...old, kind])),
           onShown: () => setShown('live'),
           onFps: setFps,
@@ -770,7 +772,7 @@ export default function Stage() {
       sceneRef.current = null;
       live?.dispose();
     };
-  }, [forceWebGL, still, lookdev, startCatchRingFor]);
+  }, [forceWebGL, seaProps, still, lookdev, startCatchRingFor]);
 
   // Animate active Dredge catch timing ring smoothly via RAF.
   const ringJobId = ring?.job.id ?? null;
@@ -1051,6 +1053,7 @@ export default function Stage() {
       className="wl"
       data-shown={shown}
       data-backend={backend}
+      data-sea-props={seaProps ? 'on' : undefined}
       data-motion={still ? 'still' : 'moving'}
       data-xfade={xfadePhase}
       data-time={activeTime}

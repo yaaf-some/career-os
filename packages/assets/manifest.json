@@ -3,6 +3,36 @@
   "bucket": "waterline-assets",
   "repoMaxBytes": 1048576,
   "assets": {
+    "seaprops": {
+      "title": "Sea props kit: buoys, nets, rocks and markers (painted atlas, one material)",
+      "version": 3,
+      "source": {
+        "file": "src/seaprops/seaprops.py",
+        "sha256": "677bee0af3da7e9c3aec966a654529c4c77edcf59f40bf6494913f3fb265bb66"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "Blender 5.3.1",
+        "rawSha256": "932fc1d1b683150680b3e0a9a5b56760dc4bb7bb07ec089af74b5455c4aad375"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/seaprops/seaprops.244644623362.glb",
+        "sha256": "244644623362b3ef6ad9fccf9e5b37a9f6ce052c9be86978043aafed849ebce8",
+        "bytes": 112132,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 10,
+        "primitives": 13,
+        "textures": 1
+      }
+    },
     "trawler": {
       "title": "Working steam trawler (approved aft painting and proportion study)",
       "version": 1,

@@ -130,6 +130,8 @@ export type SceneOptions = {
   harbourLit?: HarbourLitState;
   buoys?: readonly BayBuoy[];
   bottles?: readonly BayBottle[];
+  /** Preview of the sea props kit (`?props=sea`): buoys, nets, rocks and markers in one draw. */
+  seaProps?: boolean;
   onShown: () => void;
   onLost: () => void;
   onFps?: (fps: number) => void;
@@ -386,6 +388,26 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   geos.push(...trawler.geos);
   mats.push(...trawler.mats);
   scene.add(boatGroup);
+
+  // --- 4b. Sea props kit preview (`?props=sea`), loaded before the first frame so captures are stable ---
+  let seaProps: { dispose: () => void } | null = null;
+  if (opts.seaProps) {
+    try {
+      const { createSeaProps, SEA_PROPS_URL } = await import('./shaders/seaProps');
+      seaProps = await createSeaProps(scene, SEA_PROPS_URL, {
+        uTime,
+        uSwell,
+        uDay,
+        uLampColor,
+        uSunDir,
+        uSkyHor,
+        brushTex,
+      });
+    } catch (err) {
+      // The preview is optional: the bay still runs without it.
+      console.warn('sea props preview did not load', err);
+    }
+  }
 
   const dryMask = buildDryHullMask();
   trackGeo(dryMask.geometry);
@@ -1169,6 +1191,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       envTarget.dispose();
       brushTex.dispose();
       booted.dispose();
+      seaProps?.dispose();
       for (const g of geos) g.dispose();
       for (const m of mats) m.dispose();
     },

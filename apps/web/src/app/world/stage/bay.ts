@@ -174,7 +174,7 @@ export const TOWN_BUILDINGS: readonly TownBuildingAnchor[] = [
 export const HARBOUR_BUILDINGS = TOWN_BUILDINGS;
 
 /** Well-spaced mid-cove fishing anchors (`>= 3.2` world units apart, clear of both towns & sea stacks). */
-const BUOY_SLOTS: readonly { x: number; z: number }[] = [
+export const BUOY_SLOTS: readonly { x: number; z: number }[] = [
   { x: -2.1, z: 3.0 },
   { x: 4.8, z: 3.8 },
   { x: -0.8, z: -4.6 },
@@ -184,7 +184,7 @@ const BUOY_SLOTS: readonly { x: number; z: number }[] = [
 ];
 
 /** Deep open-cove bottle anchors (4 drifting bottles + 1 furthest 28-day edge bottle). */
-const BOTTLE_SLOTS: readonly { x: number; z: number }[] = [
+export const BOTTLE_SLOTS: readonly { x: number; z: number }[] = [
   { x: 13.6, z: 9.2 },
   { x: 15.2, z: 7.4 },
   { x: 16.1, z: 10.2 },

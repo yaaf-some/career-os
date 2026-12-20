@@ -4,14 +4,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { Box3 } from 'three';
+import { Box3, Texture } from 'three';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { loadManifest, PKG_DIR, sha256 } from '../scripts/manifest.mjs';
 import { optimize, requiredExtensions } from '../scripts/optimize.mjs';
 
+// Node has no image decoder, so an embedded texture (WebP) loads as an empty Texture here; the
+// geometry, materials and extensions are still parsed for real. Image decoding is the browser's job.
+const noImages = (parser) => {
+  parser.loadImageSource = () => Promise.resolve(new Texture());
+  return { name: 'node-no-image-decode' };
+};
+
 async function load(glb) {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(noImages);
   const gltf = await loader.parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
   let meshes = 0;
   let triangles = 0;
@@ -42,9 +49,10 @@ for (const [id, asset] of Object.entries(manifest.assets)) {
       assert.ok(shape.meshes > 0 && shape.triangles > 0);
     });
 
-    it('uses meshopt and quantization, as recorded in the manifest', async () => {
+    it('uses meshopt and quantization (and WebP when textured), as recorded in the manifest', async () => {
       const required = await requiredExtensions(glb);
-      assert.deepEqual([...required].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
+      const geometry = required.filter((e) => e !== 'EXT_texture_webp');
+      assert.deepEqual([...geometry].sort(), ['EXT_meshopt_compression', 'KHR_mesh_quantization']);
       assert.deepEqual(required, asset.export.extensionsRequired);
     });
 
