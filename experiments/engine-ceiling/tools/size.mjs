@@ -45,7 +45,7 @@ const closure = (entry) => {
 };
 
 const rows = [];
-for (const page of ['three', 'babylon']) {
+for (const page of ['three', 'babylon', 'lite']) {
   const html = readFileSync(join(dir, `${page}.html`), 'utf8');
   const entry = html.match(/assets\/([^"']+\.js)/)?.[1];
   if (!entry) continue;
@@ -78,7 +78,7 @@ for (const f of readdirSync(assets)) {
 const fi = process.argv.indexOf('--fetched');
 if (fi > 0) {
   const res = JSON.parse(readFileSync(process.argv[fi + 1], 'utf8'));
-  for (const page of ['three', 'babylon']) {
+  for (const page of ['three', 'babylon', 'lite']) {
     const files = new Set(res.filter((r) => r.engine === page).flatMap((r) => r.fetched ?? []));
     let s = zero;
     for (const f of files) {

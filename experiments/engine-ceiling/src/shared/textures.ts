@@ -44,6 +44,17 @@ export function brushTexture(size = 256): TexData {
   return { width: size, height: size, data };
 }
 
+/** The brush grain pressed flatter for walls, decks and roofs, so surfaces read as painted, not marbled. */
+export function surfaceGrain(size = 256, strength = 0.35): TexData {
+  const src = brushTexture(size);
+  const data = src.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const v = Math.round(128 + (data[i] - 128) * strength);
+    data[i] = data[i + 1] = data[i + 2] = v;
+  }
+  return src;
+}
+
 export interface DepthMap {
   tex: TexData;
   originX: number;

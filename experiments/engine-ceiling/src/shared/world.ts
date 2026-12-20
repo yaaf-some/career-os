@@ -13,7 +13,7 @@ type RGB = [number, number, number];
 export const PAL = {
   wood: [0.32, 0.22, 0.15] as RGB,
   woodDark: [0.17, 0.12, 0.09] as RGB,
-  deck: [0.42, 0.31, 0.21] as RGB,
+  deck: [0.33, 0.26, 0.19] as RGB,
   stone: [0.3, 0.31, 0.33] as RGB,
   white: [0.86, 0.84, 0.78] as RGB,
   walls: [
@@ -69,9 +69,10 @@ export function envAt(tod: number, storm: number): Env {
     Math.sin(elev),
     Math.cos(az) * Math.cos(elev),
   ];
-  let fog = mix3([0.5, 0.55, 0.58], [0.3, 0.33, 0.4], t);
-  let horizon = mix3([0.72, 0.72, 0.7], [0.86, 0.52, 0.36], t);
-  let zenith = mix3([0.36, 0.44, 0.52], [0.09, 0.12, 0.22], t);
+  // Dredge reads as cold green-grey murk with a low warm band at the horizon, never a pale sky.
+  let fog = mix3([0.4, 0.46, 0.46], [0.2, 0.25, 0.28], t);
+  let horizon = mix3([0.58, 0.6, 0.56], [0.62, 0.4, 0.3], t);
+  let zenith = mix3([0.28, 0.35, 0.4], [0.06, 0.09, 0.15], t);
   fog = mix3(fog, [0.16, 0.19, 0.21], storm * 0.8);
   horizon = mix3(horizon, [0.24, 0.27, 0.29], storm * 0.85);
   zenith = mix3(zenith, [0.1, 0.12, 0.14], storm * 0.8);
@@ -81,11 +82,11 @@ export function envAt(tod: number, storm: number): Env {
     skyZenith: zenith,
     skyHorizon: horizon,
     fogColor: fog,
-    fogDensity: 0.012 + 0.018 * storm,
-    fogHeight: 6 + 8 * storm,
-    ambient: mix3([0.42, 0.46, 0.5], [0.2, 0.22, 0.3], t),
-    waterShallow: mix3([0.2, 0.46, 0.44], [0.12, 0.3, 0.32], t),
-    waterDeep: mix3([0.04, 0.15, 0.2], [0.02, 0.06, 0.1], t),
+    fogDensity: 0.022 + 0.02 * storm,
+    fogHeight: 9 + 8 * storm,
+    ambient: mix3([0.38, 0.42, 0.44], [0.17, 0.2, 0.26], t),
+    waterShallow: mix3([0.16, 0.38, 0.36], [0.09, 0.24, 0.25], t),
+    waterDeep: mix3([0.03, 0.11, 0.14], [0.015, 0.045, 0.07], t),
     storm,
   };
 }

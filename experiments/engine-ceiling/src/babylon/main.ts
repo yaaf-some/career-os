@@ -38,6 +38,9 @@ import { VolumetricLightScatteringPostProcess } from '@babylonjs/core/PostProces
 import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation';
+// GPU timer queries (captureGPUFrameTime) for both backends; deep imports leave them out otherwise.
+import '@babylonjs/core/Engines/Extensions/engine.query';
+import '@babylonjs/core/Engines/WebGPU/Extensions/engine.query';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -49,7 +52,7 @@ import trawlerUrl from '../../../../packages/assets/exports/trawler/trawler.a4c8
 import type { MeshData } from '../shared/geo';
 import type { Config, EngineAdapter, EngineStats, HeroPose, V3 } from '../shared/harness';
 import { runHarness } from '../shared/harness';
-import { BAY_MAP, brushTexture, depthMap, type TexData, WORLD_MAP } from '../shared/textures';
+import { BAY_MAP, brushTexture, depthMap, surfaceGrain, type TexData, WORLD_MAP } from '../shared/textures';
 import {
   type ChunkContent,
   type Env,
@@ -158,11 +161,11 @@ const WATER_FRAGMENT = `
   F shore = depth + (n2 - 0.5) * 0.05;
   F s1 = smoothstep(0.012, 0.0, abs(shore - 0.035 - sin(U.time * 0.8) * 0.01));
   F s2 = smoothstep(0.01, 0.0, abs(shore - 0.1 - sin(U.time * 0.6 + 1.7) * 0.012)) * 0.6;
-  F ring = smoothstep(0.35, 0.6, pileFoam + (n2 - 0.5) * 0.4);
+  F ring = smoothstep(0.05, 0.0, abs(pileFoam + (n2 - 0.5) * 0.2 - 0.45));
   V2 rel = xz - U.heroPos.xz;
   F along = dot(rel, U.heroDir.xz);
   F side = abs(rel.x * U.heroDir.z - rel.y * U.heroDir.x);
-  F hull = smoothstep(4.6, 3.6, length(rel * 0.75)) * smoothstep(2.2, 3.4, length(rel));
+  F hull = smoothstep(3.9, 3.4, length(rel * 0.75)) * smoothstep(2.6, 3.4, length(rel)) * 0.7;
   F behind = clamp(-along, 0.0, 60.0);
   F wake = smoothstep(1.4, 0.2, abs(side - behind * 0.32 - 1.0)) * step(0.5, behind) * smoothstep(60.0, 10.0, behind);
   F wakeC = smoothstep(1.2, 0.0, side) * step(1.0, behind) * smoothstep(30.0, 4.0, behind) * 0.5;
@@ -183,10 +186,10 @@ const WATER_FRAGMENT = `
     V2 toCam = normalize(U.camPos.xz - lp.xz);
     F a = dot(d, toCam);
     F s = abs(d.x * toCam.y - d.y * toCam.x);
-    F streak = smoothstep(0.9, 0.0, s + n2 * 0.4) * smoothstep(14.0, 0.0, abs(a)) * step(0.0, a);
-    col = col + U.fogCol[i].rgb * (streak * 0.08);
+    F streak = smoothstep(0.6, 0.0, s + n2 * 0.4) * smoothstep(8.0, 0.0, abs(a)) * step(0.0, a);
+    col = col + U.fogCol[i].rgb * (streak * 0.045);
   }
-  V3 foamCol = vec3(0.92, 0.94, 0.9) * (U.ambient * 1.6 + U.sunColor * 0.4);
+  V3 foamCol = vec3(0.8, 0.84, 0.8) * (U.ambient * 1.5 + U.sunColor * 0.4);
   col = mix(col, foamCol, foam);
   OUT(vec4(col, 1.0));
 `;
@@ -346,7 +349,14 @@ class BabylonAdapter implements EngineAdapter {
     this.cfg = cfg;
     const tier = cfg.tier;
     if (!cfg.forceWebGL && (await WebGPUEngine.IsSupportedAsync)) {
-      const e = new WebGPUEngine(canvas, { antialias: false, adaptToDeviceRatio: false, stencil: true });
+      // Upload raw textures with queue.writeTexture: the staging-buffer path maps a buffer at
+      // creation, which SwiftShader (CI) refuses for our 256 KB maps.
+      const e = new WebGPUEngine(canvas, {
+        antialias: false,
+        adaptToDeviceRatio: false,
+        stencil: true,
+        maxWriteTextureUploadSize: 1 << 26,
+      });
       await e.initAsync();
       this.eng = e;
       this.backend = 'webgpu';
@@ -383,7 +393,7 @@ class BabylonAdapter implements EngineAdapter {
     registerBuiltInLoaders();
 
     // materials
-    const brush = rawTexture(brushTexture(256), scene, true);
+    const brush = rawTexture(surfaceGrain(256), scene, true);
     brush.uScale = brush.vScale = 0.6;
     brush.level = 2;
     const toon = (name: string, tint = 1) => {

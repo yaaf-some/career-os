@@ -88,7 +88,7 @@ import trawlerUrl from '../../../../packages/assets/exports/trawler/trawler.a4c8
 import type { MeshData } from '../shared/geo';
 import type { Config, EngineAdapter, EngineStats, HeroPose, V3 } from '../shared/harness';
 import { runHarness } from '../shared/harness';
-import { BAY_MAP, brushTexture, depthMap, type TexData, WORLD_MAP } from '../shared/textures';
+import { BAY_MAP, brushTexture, depthMap, surfaceGrain, type TexData, WORLD_MAP } from '../shared/textures';
 import {
   type ChunkContent,
   type Env,
@@ -204,7 +204,8 @@ class ThreeAdapter implements EngineAdapter {
 
     // painted brush texture shared by every surface
     const brush = dataTexture(brushTexture(256), false);
-    const brushN: N = texture(brush, uv().mul(0.6)).r.mul(2.0);
+    const grain = dataTexture(surfaceGrain(256), false);
+    const brushN: N = texture(grain, uv().mul(0.6)).r.mul(2.0);
     const gradient = new DataTexture(
       new Uint8Array([60, 60, 60, 255, 150, 150, 150, 255, 255, 255, 255, 255]),
       3,
@@ -363,14 +364,14 @@ class ThreeAdapter implements EngineAdapter {
     const s2: N = smoothstep(0.01, 0.0, abs(shore.sub(0.1).sub(sin(time.mul(0.6).add(1.7)).mul(0.012)))).mul(
       0.6,
     );
-    const ring: N = smoothstep(0.35, 0.6, pileFoam.add(n2.sub(0.5).mul(0.4)));
+    const ring: N = smoothstep(0.05, 0.0, abs(pileFoam.add(n2.sub(0.5).mul(0.2)).sub(0.45)));
     // hull foam ring and V wake behind the hero trawler
     const rel: N = xz.sub(u.heroPos.xz);
     const along: N = dot(rel, u.heroDir.xz);
     const side: N = abs(rel.x.mul(u.heroDir.z).sub(rel.y.mul(u.heroDir.x)));
-    const hull: N = smoothstep(4.6, 3.6, length(rel.mul(vec2(0.75, 0.75)))).mul(
-      smoothstep(2.2, 3.4, length(rel)),
-    );
+    const hull: N = smoothstep(3.9, 3.4, length(rel.mul(vec2(0.75, 0.75))))
+      .mul(smoothstep(2.6, 3.4, length(rel)))
+      .mul(0.7);
     const behind: N = clamp(along.negate(), 0, 60);
     const wake: N = smoothstep(1.4, 0.2, abs(side.sub(behind.mul(0.32)).sub(1.0)))
       .mul(step(0.5, behind))
@@ -399,13 +400,13 @@ class ThreeAdapter implements EngineAdapter {
       const toCam: N = normalize(cameraPosition.xz.sub(lp.xz));
       const a: N = dot(d, toCam);
       const s: N = abs(d.x.mul(toCam.y).sub(d.y.mul(toCam.x)));
-      const streak: N = smoothstep(0.9, 0.0, s.add(n2.mul(0.4)))
-        .mul(smoothstep(14, 0, abs(a)))
+      const streak: N = smoothstep(0.6, 0.0, s.add(n2.mul(0.4)))
+        .mul(smoothstep(8, 0, abs(a)))
         .mul(step(0, a));
-      lampRefl.addAssign(u.fogCol.element(i).mul(streak).mul(0.08));
+      lampRefl.addAssign(u.fogCol.element(i).mul(streak).mul(0.045));
     });
     col = col.add(lampRefl);
-    col = mix(col, vec3(0.92, 0.94, 0.9).mul(u.ambient.mul(1.6).add(u.sunColor.mul(0.4))), foam);
+    col = mix(col, vec3(0.8, 0.84, 0.8).mul(u.ambient.mul(1.5).add(u.sunColor.mul(0.4))), foam);
     mat.colorNode = vec4(col, 1);
     this.water = new Mesh(geo, mat);
     this.water.frustumCulled = false;
@@ -703,9 +704,14 @@ class ThreeAdapter implements EngineAdapter {
     this.pipeline.render();
     this.frame++;
     if (this.frame % 30 === 0 && this.renderer.hasFeature('timestamp-query')) {
-      this.renderer.resolveTimestampsAsync('render').then((v) => {
-        if (typeof v === 'number' && v > 0) this.gpuMs = v;
-      });
+      this.renderer
+        .resolveTimestampsAsync('render')
+        .then((v) => {
+          if (typeof v === 'number' && v > 0) this.gpuMs = v;
+        })
+        .catch(() => {
+          // A failed GPU timing read leaves the last value; frame times still come from the CPU clock.
+        });
     }
   }
 

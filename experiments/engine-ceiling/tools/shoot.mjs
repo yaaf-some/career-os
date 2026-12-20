@@ -15,23 +15,31 @@ if (!base || !outDir) {
 mkdirSync(outDir, { recursive: true });
 const baseHost = new URL(base).host;
 
-const SWIFTSHADER = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const COMMON = ['--ignore-gpu-blocklist', '--enable-precise-memory-info'];
+const SWIFTSHADER = [...COMMON, '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const RUNS = [
   {
+    // Full Chromium in new headless mode, Vulkan on SwiftShader, so a WebGPU canvas reaches the
+    // screenshot (the headless shell leaves it white).
     name: 'chromium-webgpu',
     type: chromium,
+    channel: 'chromium',
     args: [
-      ...SWIFTSHADER,
+      ...COMMON,
       '--enable-unsafe-webgpu',
+      '--enable-unsafe-swiftshader',
       '--enable-features=Vulkan',
+      '--use-angle=vulkan',
+      '--use-vulkan=swiftshader',
       '--use-webgpu-adapter=swiftshader',
+      '--disable-vulkan-surface',
     ],
     query: '',
   },
   { name: 'chromium-webgl2', type: chromium, args: SWIFTSHADER, query: '&webgl=1' },
   { name: 'webkit', type: webkit, args: [], query: '' },
 ];
-const ENGINES = ['three', 'babylon'];
+const ENGINES = ['three', 'babylon', 'lite'];
 const VIEWS = [
   { name: 'phone', width: 393, height: 852, scale: 1 },
   { name: 'desktop', width: 1280, height: 720, scale: 1 },
@@ -46,6 +54,16 @@ async function open(browser, url, viewport, log) {
     deviceScaleFactor: viewport.scale,
   });
   const page = await ctx.newPage();
+  // Errors with an empty message (GPU validation, rejected promises) still say what they are.
+  await page.addInitScript(() => {
+    const describe = (x) => {
+      if (!x) return String(x);
+      const parts = [x.name, x.message, x.constructor?.name, x.stack].filter(Boolean);
+      return parts.length ? parts.join(' | ') : JSON.stringify(x);
+    };
+    addEventListener('error', (e) => console.error('WL_UNCAUGHT', describe(e.error) || e.message));
+    addEventListener('unhandledrejection', (e) => console.error('WL_REJECTION', describe(e.reason)));
+  });
   page.on('console', (m) => {
     const t = m.text();
     if (m.type() === 'error' || m.type() === 'warning' || t.startsWith('WL_'))
@@ -77,7 +95,9 @@ async function open(browser, url, viewport, log) {
 for (const run of RUNS) {
   let browser;
   try {
-    browser = await run.type.launch({ args: run.args });
+    browser = await run.type.launch(
+      run.channel ? { channel: run.channel, args: run.args } : { args: run.args },
+    );
   } catch (e) {
     console.log(`WL_SKIP ${run.name}: ${e.message.split('\n')[0]}`);
     continue;
@@ -94,6 +114,21 @@ for (const run of RUNS) {
       error: null,
     };
     try {
+      if (engine === 'lite') {
+        // Size probe only: one picture, no bench, and only where WebGPU exists.
+        if (run.name !== 'chromium-webgpu') continue;
+        const { ctx, page } = await open(browser, `${base}/lite.html`, VIEWS[1], log);
+        await page.waitForTimeout(4000);
+        const file = join(outDir, `${run.name}-lite-desktop-orbit.jpg`);
+        await page.screenshot({ path: file, type: 'jpeg', quality: 78 });
+        log.shots.push(file);
+        log.load = await page.evaluate(() => window.wlLoad);
+        await ctx.close();
+        results.push({ ...log, fetched: [...log.fetched].sort() });
+        console.log(`WL_RESULT ${run.name} lite backend=${log.load?.backend} ready=${log.readyMs}ms`);
+        for (const line of log.console.slice(0, 40)) console.log(`  ${line}`);
+        continue;
+      }
       for (const view of VIEWS) {
         for (const start of ['orbit', 'walk']) {
           const url = `${base}/${engine}.html?tier=${tier}&adaptive=0&start=${start}${run.query}`;

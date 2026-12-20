@@ -17,6 +17,7 @@ export default defineConfig({
         index: resolve(__dirname, 'index.html'),
         three: resolve(__dirname, 'three.html'),
         babylon: resolve(__dirname, 'babylon.html'),
+        lite: resolve(__dirname, 'lite.html'),
       },
     },
   },

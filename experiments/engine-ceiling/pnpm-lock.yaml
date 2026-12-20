@@ -11,6 +11,9 @@ importers:
       '@babylonjs/core':
         specifier: 9.40.0
         version: 9.40.0
+      '@babylonjs/lite':
+        specifier: 1.48.0
+        version: 1.48.0
       '@babylonjs/loaders':
         specifier: 9.40.0
         version: 9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)
@@ -38,6 +41,17 @@ packages:
 
   '@babylonjs/core@9.40.0':
     resolution: {integrity: sha512-XWjjp31lrA7Oer6OmMdgoQ8Fs1Zwd9NJFhz8m4J/BX84oJ+gmzPaMQbjl2n5bQR0zwk11CFEyAleBonMw8GF3w==}
+
+  '@babylonjs/lite@1.48.0':
+    resolution: {integrity: sha512-8LHvObFEtEZW5N2+Hi6zAzXHY1Ir9pGTB6FropShn4W8rc4AQvgCnmAD9ly8i37rPdc7wAFjHi4KpL/1l37G3g==}
+    peerDependencies:
+      '@babylonjs/havok': ^1.3.0
+      '@webgpu/types': ^0.1.52
+    peerDependenciesMeta:
+      '@babylonjs/havok':
+        optional: true
+      '@webgpu/types':
+        optional: true
 
   '@babylonjs/loaders@9.40.0':
     resolution: {integrity: sha512-Tp91AhdU7nPq1kX+UASKxr4i3kx/SflDSWe6BxhL6YmfTCPKtHJeHW2XRL9wxx5TqLEVitkmbptkbZKxZ3e1aw==}
@@ -482,6 +496,10 @@ packages:
 snapshots:
 
   '@babylonjs/core@9.40.0': {}
+
+  '@babylonjs/lite@1.48.0':
+    dependencies:
+      '@types/webxr': 0.5.24
 
   '@babylonjs/loaders@9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)':
     dependencies:
