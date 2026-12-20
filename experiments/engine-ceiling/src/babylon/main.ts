@@ -39,8 +39,11 @@ import '@babylonjs/core/Rendering/depthRendererSceneComponent';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { EngineInstrumentation } from '@babylonjs/core/Instrumentation/engineInstrumentation';
 // GPU timer queries (captureGPUFrameTime) for both backends; deep imports leave them out otherwise.
+import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.query';
+// GPUParticleSystem runs on compute shaders under WebGPU and needs this class registered.
+import '@babylonjs/core/Particles/computeShaderParticleSystem';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';

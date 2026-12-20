@@ -21,6 +21,7 @@ import {
   registerScene,
   startEngine,
 } from '@babylonjs/lite';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import trawlerUrl from '../../../../packages/assets/exports/trawler/trawler.a4c8c9465cec.glb?url';
 
 type Any = never;
@@ -29,6 +30,8 @@ async function main(): Promise<void> {
   const out = document.getElementById('out') as HTMLElement;
   const canvas = document.getElementById('c') as HTMLCanvasElement;
   const t0 = performance.now();
+  // Lite looks for a global decoder before it injects its CDN script; ship the bundled one instead.
+  (globalThis as unknown as { MeshoptDecoder: typeof MeshoptDecoder }).MeshoptDecoder = MeshoptDecoder;
   if (!('gpu' in navigator)) {
     out.textContent = 'Babylon Lite needs WebGPU; this browser has none.';
     (window as unknown as { wlLoad: unknown }).wlLoad = { backend: 'none', timeToFirstFrameMs: null };
