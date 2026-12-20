@@ -11,9 +11,9 @@ extends Node3D
 @export var radius := 92.0
 @export var gap_degrees := 70.0
 
-const BASALT := Color(0.20, 0.18, 0.22, MeshKit.SMOOTH)
-const BASALT_LIT := Color(0.33, 0.27, 0.30, MeshKit.SMOOTH)
-const MOSS := Color(0.20, 0.29, 0.13, MeshKit.WOOD)
+const BASALT := Color(0.11, 0.10, 0.14, MeshKit.SMOOTH)
+const BASALT_LIT := Color(0.22, 0.17, 0.21, MeshKit.SMOOTH)
+const MOSS := Color(0.13, 0.19, 0.10, MeshKit.WOOD)
 const PINE := Color(0.07, 0.13, 0.10, MeshKit.WOOD)
 const SHED_RED := Color(0.45, 0.17, 0.12, MeshKit.PAINT)
 const SHED_ROOF := Color(0.26, 0.24, 0.27, MeshKit.PAINT)
@@ -51,6 +51,14 @@ func _top(a: float) -> float:
 	var sun := WorldClock.sun_dir
 	var d := absf(wrapf(a - atan2(sun.z, sun.x), -PI, PI))
 	return lerpf(h, 5.0 + n * 2.0, smoothstep(0.30, 0.10, d))
+
+
+func _ridge(a: float) -> float:
+	# Far hills: low, and open where the sun sets so the saddle shows sky.
+	var sun := WorldClock.sun_dir
+	var d := absf(wrapf(a - atan2(sun.z, sun.x), -PI, PI))
+	var h := 26.0 + _noise.get_noise_1d(a * 25.0 + 40.0) * 12.0
+	return lerpf(h, -1.0, smoothstep(0.40, 0.15, d))
 
 
 func _radius_at(a: float, y: float, top: float) -> float:
@@ -105,9 +113,9 @@ func _build_wall(kit: MeshKit) -> void:
 		var aa := lerpf(a0 - 0.2, a1 + 0.2, float(i) / 60)
 		var ab := lerpf(a0 - 0.2, a1 + 0.2, float(i + 1) / 60)
 		var rr := radius * 1.75
-		var ha := 48.0 + _noise.get_noise_1d(aa * 25.0 + 40.0) * 18.0
-		var hb := 48.0 + _noise.get_noise_1d(ab * 25.0 + 40.0) * 18.0
-		var col := Color(0.25, 0.20, 0.30, MeshKit.SMOOTH)
+		var ha := _ridge(aa)
+		var hb := _ridge(ab)
+		var col := Color(0.16, 0.13, 0.21, MeshKit.SMOOTH)
 		kit.quad(Vector3(cos(aa) * rr, -2, sin(aa) * rr), Vector3(cos(ab) * rr, -2, sin(ab) * rr), Vector3(cos(ab) * rr, hb, sin(ab) * rr), Vector3(cos(aa) * rr, ha, sin(aa) * rr), col)
 
 

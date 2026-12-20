@@ -20,6 +20,6 @@ vec3 dusk_sky(vec3 d) {
 	float sd = max(dot(d, wl_sun_dir), 0.0);
 	float low = 1.0 - smoothstep(0.0, 0.5, h) * 0.6;
 	c += sun_col * (pow(sd, 6.0) * 0.45 + pow(sd, 48.0) * 0.9) * low;
-	c = mix(c, horizon * 0.55, smoothstep(0.0, -0.2, h));
+	c = mix(c, horizon * 0.55, 1.0 - smoothstep(-0.2, 0.0, h));
 	return c;
 }

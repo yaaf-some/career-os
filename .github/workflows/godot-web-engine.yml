@@ -1,0 +1,65 @@
+name: Godot web engine
+
+# Builds a size-optimised, single-threaded Godot web export template from the official
+# release tag (commit checked) with the options in godot/waterline-test/tools/web_size.py,
+# and caches it. "Godot test scene" exports with it when the cache has it. Kept apart
+# from that workflow so a new push there never cancels this long build.
+
+on:
+  push:
+    branches: ["waterline/godot-*"]
+    paths: ["godot/waterline-test/tools/web_size.py", ".github/workflows/godot-web-engine.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-engine-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Keep in step with godot-test-scene.yml.
+  GODOT_TAG: "4.8-stable"
+  GODOT_COMMIT: "6b1d9928d"
+  EM_VERSION: "6.0.12"
+  PROJECT: godot/waterline-test
+
+jobs:
+  engine:
+    name: Build the size-optimised web engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Restore the engine from cache
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/engine
+          key: godot-web-small-${{ env.GODOT_TAG }}-${{ env.EM_VERSION }}-${{ hashFiles('godot/waterline-test/tools/web_size.py') }}
+
+      - name: Build the web template from source
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/godot-src"
+          git clone --quiet --depth 1 --branch "$GODOT_TAG" https://github.com/godotengine/godot.git "$src"
+          head="$(git -C "$src" rev-parse HEAD)"
+          case "$head" in "$GODOT_COMMIT"*) ;; *) echo "::error::$GODOT_TAG is $head, expected $GODOT_COMMIT"; exit 1 ;; esac
+          git clone --quiet --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EM_VERSION" > /dev/null
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EM_VERSION" > /dev/null
+          # shellcheck disable=SC1091
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh" > /dev/null 2>&1
+          python3 -m pip install --quiet scons
+          cp "$PROJECT/tools/web_size.py" "$src/web_size.py"
+          cd "$src"
+          scons profile=web_size.py -j"$(nproc)" > "$RUNNER_TEMP/scons.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/scons.log"; exit 1; }
+          tail -n 15 "$RUNNER_TEMP/scons.log"
+          mkdir -p "$RUNNER_TEMP/engine"
+          cp bin/godot.web.template_release.wasm32.nothreads.zip "$RUNNER_TEMP/engine/web_small_release.zip"
+          ls -l "$RUNNER_TEMP/engine"

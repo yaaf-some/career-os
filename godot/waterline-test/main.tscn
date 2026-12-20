@@ -37,7 +37,7 @@ width = 256
 height = 256
 seamless = true
 as_normal_map = true
-bump_strength = 6.0
+bump_strength = 3.0
 noise = SubResource("n_ripple")
 
 [sub_resource type="FastNoiseLite" id="n_foam"]
@@ -100,7 +100,7 @@ radiance_size = 1
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
-ambient_light_energy = 0.55
+ambient_light_energy = 0.32
 reflected_light_source = 1
 tonemap_mode = 4
 tonemap_exposure = 1.05
@@ -110,8 +110,8 @@ glow_bloom = 0.04
 glow_blend_mode = 1
 glow_hdr_threshold = 1.1
 fog_enabled = true
-fog_light_color = Color(0.78, 0.52, 0.55, 1)
-fog_density = 0.003
+fog_light_color = Color(0.58, 0.40, 0.50, 1)
+fog_density = 0.0016
 fog_sky_affect = 0.0
 
 [sub_resource type="ShaderMaterial" id="m_ocean"]

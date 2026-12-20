@@ -10,6 +10,7 @@ extends Camera3D
 @export var dist := 13.0
 
 var _target: Node3D
+var _harbour := false  # fixed wide view from the bay mouth, toward the sunset
 var _touches := {}
 var _pinch := 0.0
 var _idle := 0.0
@@ -17,6 +18,7 @@ var _idle := 0.0
 
 func _ready() -> void:
 	_target = get_node_or_null(target_path) as Node3D
+	_harbour = OS.get_cmdline_user_args().has("--view=harbour")
 	_frame(1.0)
 
 
@@ -59,6 +61,11 @@ func _frame(k: float) -> void:
 	else:
 		keep_aspect = KEEP_HEIGHT
 		fov = 48.0
+	if _harbour:
+		var eye := Vector3(-6.0, 5.5, 30.0)
+		var at := eye + WorldClock.sun_dir * Vector3(1.0, 0.0, 1.0) * 60.0 + Vector3(0.0, 4.5, 0.0)
+		global_transform = Transform3D(Basis(), eye).looking_at(at, Vector3.UP)
+		return
 	var boat := _target.global_position if _target else Vector3.ZERO
 	var away := boat - focus
 	away.y = 0.0

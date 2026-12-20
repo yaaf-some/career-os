@@ -18,7 +18,7 @@ uniform vec4 rock_color : source_color = vec4(0.05, 0.19, 0.16, 1.0);
 uniform vec4 shelf_a = vec4(-3.0, -29.0, 17.0, 1.0);
 uniform vec4 shelf_b = vec4(30.0, -46.0, 14.0, 0.8);
 uniform float cliff_radius = 92.0;
-uniform float ripple_strength = 0.55;
+uniform float ripple_strength = 0.22;
 
 varying vec3 world_pos;
 varying float crest;
@@ -71,7 +71,7 @@ void fragment() {
 
 	// Crest foam, broken up by noise; faint, a calm evening.
 	float f_n = texture(foam_noise, p * 0.21 + vec2(wl_time * 0.02, 0.0)).r;
-	float foam = smoothstep(0.24, 0.42, crest + f_n * 0.18) * smoothstep(0.45, 0.75, f_n);
+	float foam = smoothstep(0.30, 0.46, crest + f_n * 0.12) * smoothstep(0.55, 0.8, f_n) * 0.6;
 
 	// Light that scatters through thin crests toward the sun.
 	float toward_sun = pow(max(dot(view_dir, wl_sun_dir * vec3(1.0, 0.0, 1.0)), 0.0), 3.0);
