@@ -55,6 +55,8 @@ async function open(browser, url, viewport, log) {
     deviceScaleFactor: viewport.scale,
   });
   const page = await ctx.newPage();
+  // Software rendering can take seconds per frame, and a screenshot waits for one.
+  page.setDefaultTimeout(120_000);
   // Errors with an empty message (GPU validation, rejected promises) still say what they are.
   await page.addInitScript(() => {
     const describe = (x) => {

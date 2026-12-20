@@ -217,7 +217,8 @@ const FOG: ShaderSpec = {
   varyings: [['vUV', 'v2']],
   body: `
   V4 base = TEX(textureSampler, IN.vUV);
-  F z = TEX(depthSampler, IN.vUV).r;
+  // camera-space z, negative in the right-handed scene; the clear value 0 marks the sky
+  F z = abs(TEX(depthSampler, IN.vUV).r);
   V4 farW = U.invViewProj * vec4(IN.vUV.x * 2.0 - 1.0, IN.vUV.y * 2.0 - 1.0, 1.0, 1.0);
   V3 rd = normalize(farW.xyz / farW.w - U.camPos);
   F isSky = 1.0 - step(0.0001, z);
@@ -890,8 +891,12 @@ class BabylonAdapter implements EngineAdapter {
   }
 
   stats(): EngineStats {
+    // The engine adds to this counter without ever starting a new frame, so read it and reset it
+    // here; the harness asks once per frame.
     // biome-ignore lint/suspicious/noExplicitAny: draw-call counter is internal
-    const draws = (this.eng as any)._drawCalls?.current ?? 0;
+    const counter = (this.eng as any)._drawCalls;
+    const draws = counter?.current ?? 0;
+    counter?.fetchNewFrame?.();
     const gpu = this.instr.gpuFrameTimeCounter.lastSecAverage;
     return {
       drawCalls: draws,
