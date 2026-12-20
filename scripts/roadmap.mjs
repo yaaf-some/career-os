@@ -41,7 +41,10 @@ export function parse(text) {
       continue;
     }
     if (!stage || !line.startsWith('|')) continue;
-    const cells = line.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    const cells = line
+      .replace(/^\||\|$/g, '')
+      .split('|')
+      .map((c) => c.trim());
     if (!header) {
       header = cells.map((c) => c.toLowerCase());
       continue;
