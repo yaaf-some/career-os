@@ -31,8 +31,7 @@ Work comes from [docs/studio/ROADMAP.md](docs/studio/ROADMAP.md) and runs as the
 6. **Live Cloudflare is read-only for agents.** Changes go through PRs and the deploy pipeline.
 7. **Fail closed.** Missing auth config returns `503`; every route and asset verifies the Access JWT; writes require `X-CareerOS-Client: web`. This is the app's only defense, so a change that weakens it is a P0.
 8. **Stay portable.** Standard Web APIs, plain SQL, thin adapters around Cloudflare bindings, so the core can leave Cloudflare.
-9. **Edit with file tools, not heredocs or inline scripts.** Commit messages and PR bodies go in scratch files (`git commit -F`, `gh api … -F body=@file`). Heredocs hide what changed and have broken quoting here before.
-10. **Keep docs true.** Update the local `CONTEXT.md`, `docs/status.md`, runbook or ADR in the same PR when behavior changes.
+9. **Keep docs true.** Update the local `CONTEXT.md`, `docs/status.md`, runbook or ADR in the same PR when behavior changes.
 
 ## Code Review Rules
 
