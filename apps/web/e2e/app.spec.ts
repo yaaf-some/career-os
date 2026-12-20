@@ -395,7 +395,10 @@ test.describe('The Boat with motion allowed', () => {
     await page.goto('/?renderer=webgl');
     test.skip(!(await settle(page)), 'Requires live rendering and its telemetry updates');
     const spot = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
-    await spot.click();
+    await expect(spot).toBeVisible();
+    // A moving, projected target never settles enough for Playwright's pointer
+    // click stability check on software rendering. Use its keyboard action.
+    await spot.press('Enter');
     const ring = page.getByRole('dialog', { name: 'Fishing line' });
     await expect(ring).toBeVisible({ timeout: 12_000 });
 
