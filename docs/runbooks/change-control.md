@@ -11,15 +11,16 @@ Every PR branches off `main` and merges alone (squash, no stacks). Two GitHub-na
 1. **`CI Gate`** (`.github/workflows/ci.yml`) is the only required status check. It always reports, and passes when every job that ran passed.
 2. **Code-owner review.** `.github/CODEOWNERS` lists the protected paths. A PR that touches one shows GitHub's "Review required from code owner" and merges the moment the owner approves. A PR that touches none needs no review.
 
-Agent PR (`.github/workflows/agent-pr.yml`) opens the PR ready (not draft) as the `career-os-agent-ys[bot]` App and arms squash auto-merge in the same step. So a non-protected PR merges itself when `CI Gate` turns green, and a protected one merges itself when the owner approves. Sessions never merge and never switch auto-merge; the guard refuses it (ADR-041).
+Agent PR (`.github/workflows/agent-pr.yml`) opens the PR as the `career-os-agent-ys[bot]` App. Opened ready, it arms squash auto-merge in the same step; opened as a draft (the studio loop's default, `docs/studio/OPERATING-MODEL.md`), the auto-merge sweep arms it once the session marks it ready. So a non-protected PR merges itself when `CI Gate` turns green, and a protected one merges itself when the owner approves. Sessions never merge and never switch auto-merge; the guard refuses it (ADR-041).
 
 ### What needs the owner (`.github/CODEOWNERS`, the one list)
 
 - How code reaches production: `.github/`.
 - Trust boundaries: `apps/worker/src/{access,env,security,csrf,app}.ts`, `apps/worker/src/guard/`, `apps/worker/migrations/`, `apps/web/cloudflare.config.ts`, `docs/trust.md`.
-- Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/`, `.agents/hooks.json`, `.agents/hooks/`.
+- The studio plan: `docs/studio/ROADMAP.md`, `docs/studio/OPERATING-MODEL.md`, and the root `package.json` (the scripts CI runs).
+- Agent safety rails (the `#! rails` section): `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `REVIEW.md`, `.claude/settings.json`, `.claude/hooks/`, `.claude/agents/`, `.codex/`, and the gates agents must pass: `scripts/check.sh` and `apps/web/e2e/acceptance/`.
 
-Everything else auto-merges on `CI Gate`: `apps/web/`, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/runs/` and `skills/`, `.claude/skills/`, tests, `biome.json`, `pnpm-workspace.yaml`, and `package.json` / `pnpm-lock.yaml`.
+Everything else auto-merges on `CI Gate`: `apps/web/` outside the acceptance tests, Worker routes and domain modules, `widget/`, `docs/`, every `CONTEXT.md`, `.agents/skills/`, `.claude/skills/`, other tests, `biome.json`, `pnpm-workspace.yaml`, app `package.json` files and `pnpm-lock.yaml`.
 
 The edit hook (`.claude/hooks/protected-paths.sh`) reads this file through `.github/scripts/codeowners.sh`: the hook asks before an agent edits a rail, and notes the owner review for any other listed path. There is no second list to keep in step.
 
@@ -37,9 +38,9 @@ A merge to `main` runs Release (`release.yml`):
 
 If Deploy refuses a release ("did not come from a merged pull request"), nothing shipped. Start Release by hand from Actions; it then waits in `production-approval`.
 
-### Agent briefs
+### Where work comes from
 
-Work starts as an issue from the **Agent brief** form (`.github/ISSUE_TEMPLATE/agent-brief.yml`): goal, what done means, what is out of bounds. Add `ready-for-agent` when an agent may pick it up. The PR links it (`Brief: #n`) and fills the template's checklist.
+Work starts as a row in [`docs/studio/ROADMAP.md`](../studio/ROADMAP.md): goal, what done means, the acceptance check. An agent takes the next ready row with `pnpm roadmap next`, and its PR title carries the row's ID (`[S1-03] ...`). See [the operating model](../studio/OPERATING-MODEL.md).
 
 ## Approving a protected-path PR
 

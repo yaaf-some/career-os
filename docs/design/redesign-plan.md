@@ -27,9 +27,8 @@ minutes. Each person runs their own copy (a direction, not work to schedule now)
 
 ## Tickets
 
-One PR each, off `main`. "Needs" lists what must merge or happen first. Labels are those in
-`docs/agents/triage-labels.md`; world tickets also get `waterline`. Issue bodies follow the Agent brief
-form (`.github/ISSUE_TEMPLATE/agent-brief.yml`) and carry `agent-brief`.
+One PR each, off `main`. "Needs" lists what must merge or happen first. New work is scheduled as rows
+in `docs/studio/ROADMAP.md`; the labels below are the issues' labels as they were filed.
 
 ### Job engine (first, ahead of the art and three.js work)
 

@@ -1,0 +1,70 @@
+# Commands Codex must never run in career-os, whatever it reads. Same limits as the
+# Claude deny rules in .claude/settings.json; CI and the main ruleset back them up.
+# Test a command: codex execpolicy check --pretty --rules .codex/rules/waterline.rules -- git push -f
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+    justification = "History on shared branches is never rewritten here.",
+    match = [["git", "push", "--force"], ["git", "push", "-f", "origin", "x"]],
+)
+
+prefix_rule(
+    pattern = ["git", "push", "origin", ["main", "HEAD:main"]],
+    decision = "forbidden",
+    justification = "main only changes through a merged PR.",
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "Throws away work that can't be recovered.",
+)
+
+prefix_rule(
+    pattern = ["git", ["clean", "restore"]],
+    decision = "forbidden",
+    justification = "Deletes uncommitted work.",
+)
+
+prefix_rule(
+    pattern = ["git", "checkout", "--"],
+    decision = "forbidden",
+    justification = "Discards uncommitted edits.",
+)
+
+prefix_rule(
+    pattern = ["git", "stash", ["drop", "clear"]],
+    decision = "forbidden",
+    justification = "Deletes stashed work.",
+)
+
+prefix_rule(
+    pattern = ["gh", "pr", "merge"],
+    decision = "forbidden",
+    justification = "GitHub merges once CI Gate and required reviews pass; agents never merge.",
+)
+
+prefix_rule(
+    pattern = ["gh", ["secret", "ruleset"]],
+    decision = "forbidden",
+    justification = "Secrets and rulesets are the owner's.",
+)
+
+prefix_rule(
+    pattern = ["wrangler", ["deploy", "secret"]],
+    decision = "forbidden",
+    justification = "Deploys go through the Release workflow only.",
+)
+
+prefix_rule(
+    pattern = ["cf", "deploy"],
+    decision = "forbidden",
+    justification = "Deploys go through the Release workflow only.",
+)
+
+prefix_rule(
+    pattern = ["npx", "wrangler", ["deploy", "secret"]],
+    decision = "forbidden",
+    justification = "Deploys and secrets go through the Release workflow and the owner.",
+)

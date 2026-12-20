@@ -1,0 +1,61 @@
+name: Studio status
+
+# Keeps one GitHub issue, "Studio status", current with where the roadmap stands: what waits on
+# the owner, what is in flight, what is ready next, and the board JSON the Wheelhouse reads
+# (docs/studio/OPERATING-MODEL.md, "After Duet"). It is where the owner sees progress and
+# answers decisions without a Claude Duet chat. No model runs here; it costs nothing.
+#
+# When: after every CI run (a PR opened, pushed or merged), every push to main, and by hand.
+# workflow_run runs the copy on main and checks out main, never the PR's code. Posts as
+# github-actions[bot], so the owner's own comments on the issue stay distinguishable.
+
+on:  # zizmor: ignore[dangerous-triggers] -- reviewed above: no PR code is checked out or run
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: studio-status
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update the Studio status issue
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Render the status from the roadmap and the PR list
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/pulls?state=all&per_page=100" > "$RUNNER_TEMP/prs.json"
+          node scripts/roadmap.mjs status < "$RUNNER_TEMP/prs.json" > "$RUNNER_TEMP/status.md"
+      - name: Write it to the Studio status issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          number="$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '[.[] | select(.title == "Studio status")][0].number // empty')"
+          if [ -n "$number" ]; then
+            gh api -X PATCH "repos/$REPO/issues/$number" -F "body=@$RUNNER_TEMP/status.md" > /dev/null
+          else
+            gh api "repos/$REPO/issues" -f title="Studio status" -F "body=@$RUNNER_TEMP/status.md" > /dev/null
+          fi

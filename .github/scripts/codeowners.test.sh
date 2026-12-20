@@ -35,6 +35,18 @@ expect "rails: a hook"                ".claude/hooks/guard.sh"          ".claude
 expect "rails: settings"              ".claude/settings.json"           ".claude/settings.json" rails
 expect "rails: AGENTS.md"             "AGENTS.md"                       "AGENTS.md" rails
 expect "rails: not a workflow"        ""                                ".github/workflows/ci.yml" rails
+expect "roadmap is protected"         "docs/studio/ROADMAP.md"          "docs/studio/ROADMAP.md"
+expect "roadmap is not a rail"        ""                                "docs/studio/ROADMAP.md" rails
+expect "other studio docs are not"    ""                                "docs/studio/mac-work.md"
+expect "root package.json"            "package.json"                    "package.json"
+expect "app package.json is not"      ""                                "apps/web/package.json"
+expect "rails: check script"          "scripts/check.sh"                "scripts/check.sh" rails
+expect "rails: roadmap script is not" ""                                "scripts/roadmap.mjs" rails
+expect "rails: acceptance test"       "apps/web/e2e/acceptance/stage-1.spec.ts" "apps/web/e2e/acceptance/stage-1.spec.ts" rails
+expect "other e2e tests are not"      ""                                "apps/web/e2e/app.spec.ts"
+expect "rails: Codex rules"           ".codex/rules/waterline.rules"    ".codex/rules/waterline.rules" rails
+expect "rails: review rules"          "REVIEW.md"                       "REVIEW.md" rails
+expect "rails: GEMINI.md"             "GEMINI.md"                       "GEMINI.md" rails
 
 tmp="$(mktemp)"
 printf '# c\n/a/ @o\n*.sql @o\n#! rails\n/b.md @o\n' > "$tmp"

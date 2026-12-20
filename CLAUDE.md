@@ -1,3 +1,3 @@
 @AGENTS.md
 
-Note: Keep `AGENTS.md` as the single source of truth for agent instructions across Claude Code and Antigravity. Do not duplicate project rules here.
+`AGENTS.md` is the single set of rules for Claude Code, Codex and Antigravity, so nothing project-specific goes here. Claude-only settings (deny rules, hooks, model) live in `.claude/settings.json`.
