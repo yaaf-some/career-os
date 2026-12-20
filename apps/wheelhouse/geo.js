@@ -30,15 +30,18 @@
 
   /* geometry for a viewport: every stop shares the plate baseline; S is the spacing between stops. */
   function layout(vw, vh, ids) {
-    const bottom = Math.round(vh * 0.84);
+    /* wide screens: plates must cover the full width (so no bare bars at the sides or bottom), landing lower on the screen */
+    const wide = vw / vh > 1.2;
+    const bottom = Math.round(vh * (wide ? 0.97 : 0.84));
+    const coverFor = (cx) => (wide ? (vw * 1.04) / (1 - 2 * Math.abs(cx - 0.5)) : 0);   // just wide enough that the shifted plate still spans the screen
     const S = clamp(Math.min((vw * 1.3) / 0.575, vh * 0.95 * A) * 0.78, 480, 1700);
     const rects = ids.map((id) => {
       const s = stops[id];
-      const Wp = clamp((vw * 1.22) / s.fw, 500, vh * 0.95 * A);
+      const Wp = clamp((vw * 1.22) / s.fw, 500, Math.max(vh * 0.95 * A, coverFor(s.cx)));
       const Hp = Wp / A;
       return { id, Wp, Hp, top: bottom - Hp, off: -(s.cx - 0.5) * Wp };
     });
-    return { S, bottom, rects, x: (i) => vw / 2 + i * S };
+    return { S, bottom, wide, rects, x: (i) => vw / 2 + i * S };
   }
 
   window.WLG = { stops, layout, A };

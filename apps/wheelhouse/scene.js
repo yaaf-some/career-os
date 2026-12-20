@@ -367,12 +367,16 @@ function main() {
       const u = trawler.userData, bb = meta.trawler.bbox;
       u.W = clamp(vw * 0.66, 240, 520); u.H = (u.W * (bb[3] - bb[1]) * 941) / ((bb[2] - bb[0]) * 1672);
       u.X = 2.55; u.cy = R(2).top + R(2).Hp * 0.7;
+      /* wide screens: the buildings grow, so the boat comes forward as a moored boat in the foreground water */
+      if (geo.wide) { u.W = clamp(vw * 0.34, 400, 760); u.H = (u.W * (bb[3] - bb[1]) * 941) / ((bb[2] - bb[0]) * 1672); u.cy = geo.bottom - vh * 0.1; }
+      const o = geo.wide ? [11, 12, 13, 13] : [5, 6, 7, 8];
+      u.refl.renderOrder = o[0]; u.body.renderOrder = o[1]; u.lamps.forEach((l) => { l.renderOrder = o[2]; }); u.foam.forEach((f) => { f.renderOrder = o[3]; });
       u.body.scale.set(u.W, u.H, 1); u.body.position.y = (TWL.wl - 0.5) * u.H;
       u.refl.scale.set(u.W, u.refl.material.uniforms.span.value * u.H, 1); u.refl.position.y = -(u.refl.material.uniforms.span.value * u.H) / 2;
       u.lamps.forEach((l) => { l.scale.setScalar(u.W * 0.11 * l.userData.size); l.position.set((l.userData.fx - 0.5) * u.W, (TWL.wl - l.userData.fy) * u.H, 0); });
       u.foam.forEach((f) => { f.userData.w = u.W * 0.5; f.scale.set(f.userData.w, u.H * 0.07, 1); f.position.set((f.userData.fx - 0.5) * u.W, -u.H * 0.01, 0); });
     }
-    props.forEach((o) => { o.H = vh * o.h; o.W = o.H * o.ar; o.m.scale.set(o.W * o.flip || o.W, o.H, 1); o.refl.scale.set(o.W * o.flip || o.W, o.refl.material.uniforms.span.value * o.H, 1); if (o.glow) o.glow.scale.setScalar(o.H * 0.55); });
+    props.forEach((o) => { o.H = vh * o.h * (geo.wide ? 1.25 : 1); o.W = o.H * o.ar; o.m.scale.set(o.W * o.flip || o.W, o.H, 1); o.refl.scale.set(o.W * o.flip || o.W, o.refl.material.uniforms.span.value * o.H, 1); if (o.glow) o.glow.scale.setScalar(o.H * 0.55); });
     glows.forEach((g) => { const r = R(g.i); g.r = r; g.s.scale.setScalar(r.Wp * 0.13 * g.size); });
     puffs.forEach((q) => { q.r = R(q.i); });
   }
@@ -428,7 +432,7 @@ function main() {
     });
     props.forEach((o) => {
       const sx = vw / 2 + 1.12 * (o.at * S - cam);
-      const foot = geo.bottom + vh * 0.03 + (reduced || o.f !== "crates" ? 0 : Math.sin(t * 0.9 + o.k) * 2.2);   // the crate raft bobs
+      const foot = geo.bottom + vh * (geo.wide ? -0.1 : 0.03) + (reduced || o.f !== "crates" ? 0 : Math.sin(t * 0.9 + o.k) * 2.2);   // the crate raft bobs
       o.m.position.set(SX(sx), SY(foot - o.H / 2), 0);
       o.m.rotation.z = reduced || o.f !== "crates" ? 0 : Math.sin(t * 0.7 + o.k * 1.3) * 0.012;
       o.refl.position.set(SX(sx), SY(foot + o.refl.scale.y / 2 - 0.03 * o.H), 0);

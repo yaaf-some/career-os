@@ -20,6 +20,9 @@ Each is a small shader or sprite rule driven by one time value.
 - **Fog:** two tiled soft-noise bands (behind and in front) drifting at different speeds and parallax.
 - **Parallax:** back plates move at 0.55 of the walk, subjects at 1.0, front fog at 1.35.
 
+## Desktop layout (checked at 1920x1080 and 1440x900 as well as phone sizes)
+- `geo.js` marks screens wider than 1.2:1 as `wide`: plates are sized to span the full width (allowing for each plate's off-centre shift), the baseline drops to 97% of the height so water fills to the bottom edge, props are 1.25x, and the trawler comes forward as a moored foreground boat (rendered in front of the buildings). Portrait sizes are unchanged.
+
 ## Walk props (v1)
 - Sprites: `L/crates.webp`, `L/post.webp`, `L/nets.webp` (RGBA, 640 px long side, sizes in `L/props.json`). Prompts: `source/gen/prompts/props-common.txt` + `prop-*.txt`, runner `source/gen/props.sh`, cutter `source/prop_cut.py`. Full-size masters stay in the private tools folder (not in git).
 - Painted with Codex image generation from the approved plates as style references; labelled with the other new art as unapproved.
