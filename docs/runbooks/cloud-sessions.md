@@ -6,7 +6,9 @@ Set once: `REPO=yaaf-some/career-os` (the repository path, never an email).
 
 ## Publish an approved candidate
 
-Start only after the owner explicitly authorizes the remote action on the exact candidate SHA. Before asking, state the head/base, verification gaps, public visibility, whether the PR will be draft or ready, and any automatic merge or deployment consequences. Recheck `HEAD` against the approved SHA before pushing. If the candidate changes, verify it again and obtain approval before publishing the new SHA.
+A task in an active stage of [the studio roadmap](../studio/ROADMAP.md) is already authorized: the owner's approval of the stage covers pushing its branch, opening it as a draft, and marking it ready once `scripts/check.sh`, the fresh review and the evidence are in ([operating model](../studio/OPERATING-MODEL.md)). Put the task ID in the title (`[S1-02] …`). Mark it ready with `gh api -X POST repos/$REPO/pulls/N/ccr/ready_for_review` in a cloud session, or `gh pr ready N` on the Mac.
+
+For anything outside the roadmap, start only after the owner explicitly authorizes the remote action on the exact candidate SHA. Before asking, state the head/base, verification gaps, public visibility, whether the PR will be draft or ready, and any automatic merge or deployment consequences. Recheck `HEAD` against the approved SHA before pushing. If the candidate changes, verify it again and obtain approval before publishing the new SHA.
 
 After approval for the branch push and draft PR, push the branch off `main` and write `pr.md` with the editor file tool. Follow `.github/pull_request_template.md` (including `Made by`). Dispatch explicitly as draft:
 ```sh

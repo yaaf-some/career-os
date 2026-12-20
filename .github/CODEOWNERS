@@ -19,6 +19,13 @@
 /apps/web/cloudflare.config.ts @yaaf-some
 /docs/trust.md @yaaf-some
 
+# The studio plan and its rules: an approved stage is the owner's standing approval, so only
+# the owner changes what is in it (docs/studio/OPERATING-MODEL.md). Root package.json holds
+# the scripts CI runs.
+/docs/studio/ROADMAP.md @yaaf-some
+/docs/studio/OPERATING-MODEL.md @yaaf-some
+/package.json @yaaf-some
+
 # Agent safety rails (instructions & lifecycle hooks — skills, runs, and CONTEXT.md are auto-mergeable)
 #! rails
 /AGENTS.md @yaaf-some
@@ -27,3 +34,10 @@
 /.claude/settings.json @yaaf-some
 /.agents/hooks.json @yaaf-some
 /.agents/hooks/ @yaaf-some
+/GEMINI.md @yaaf-some
+/REVIEW.md @yaaf-some
+/.claude/agents/ @yaaf-some
+/.codex/ @yaaf-some
+# The gates an agent must pass, so an agent can't lower them to get a green run
+/scripts/check.sh @yaaf-some
+/apps/web/e2e/acceptance/ @yaaf-some

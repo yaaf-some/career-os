@@ -1,0 +1,23 @@
+# Codex settings for career-os. Codex reads this only after the owner marks the project
+# trusted (`codex` asks on first run in the repo). Rules for every agent are in AGENTS.md;
+# this file only holds the limits Codex enforces itself. Hard limits for commands are in
+# .codex/rules/waterline.rules. See docs/studio/agent-limits.md.
+
+# Write inside the checkout only, no network from commands: Codex does bulk edits and tests;
+# pushing and PRs go through the Claude loop or the owner.
+sandbox_mode = "workspace-write"
+
+# Unattended runs (`codex exec` from scripts/loop.sh) can't stop to ask, so anything the
+# sandbox or the rules refuse simply fails and is reported in the run's output.
+approval_policy = "never"
+
+# AGENTS.md is about 5 KB; leave room for nested AGENTS.md files.
+project_doc_max_bytes = 32768
+
+[sandbox_workspace_write]
+network_access = false
+
+[shell_environment_policy]
+# Don't hand Cloudflare, GitHub or OpenAI tokens to commands Codex runs.
+inherit = "core"
+exclude = ["*TOKEN*", "*SECRET*", "*KEY*", "CLOUDFLARE_*", "GH_*", "GITHUB_*"]

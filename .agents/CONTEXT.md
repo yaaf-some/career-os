@@ -13,7 +13,8 @@ Structure agent workflows using Interpretable Context Methodology (ICM) and prog
 - `skills/` -> Cross-agent reusable skills (canonical in `.agents/skills/`, symlinked into `.claude/skills/` for Claude + Antigravity parity)
 - `workflows/01_spec/` -> Scope, risk classification, ADR/design spec before edits
 - `workflows/02_build/` -> Branching, tight scoped changes, local tests
-- `workflows/03_verify/` -> Full verification gate and evidence hand-back; publishing is a separate, owner-approved action
+- `workflows/03_verify/` -> Full verification gate and evidence hand-back; for a task in an active roadmap stage, publishing follows the loop (`docs/studio/OPERATING-MODEL.md`), otherwise it is a separate, owner-approved action
+- `skills/next-task/` and `skills/verify/` -> The studio loop: pick a roadmap task and carry it to a ready PR; screenshot a visible change at 390, 1440 and 1920
 - `runs/<YYYY-MM>-<slug>/` -> Persistent execution plans, checklists, and handoff notes for multi-PR initiatives
 
 ## Invariants

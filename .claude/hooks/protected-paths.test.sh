@@ -39,6 +39,11 @@ expect "the trust doc"             note  Edit  "$root/docs/trust.md"
 expect "a lockfile (auto-merges)" allow Write "$root/apps/worker/package-lock.json"
 expect "dot-dot back in"           note  Edit  "$root/apps/web/../worker/src/csrf.ts"
 expect "other tools pass"          allow Read  "$root/apps/worker/src/access.ts"
+expect "the check script"          ask   Edit  "$root/scripts/check.sh"
+expect "a stage acceptance test"   ask   Write "$root/apps/web/e2e/acceptance/stage-1.spec.ts"
+expect "an ordinary e2e test"      allow Edit  "$root/apps/web/e2e/app.spec.ts"
+expect "the roadmap (owner reviews)" note Edit "$root/docs/studio/ROADMAP.md"
+expect "Codex limits"              ask   Edit  "$root/.codex/config.toml"
 
 # A missing list asks for everything inside the repo.
 empty="$(mktemp -d)"
