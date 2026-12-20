@@ -241,8 +241,8 @@ const FOG: ShaderSpec = {
   F optical = U.fogDensity * dist * clamp(heightTerm, 0.02, 1.0) * roll;
   F fogAmt = 1.0 - exp(-optical);
   F sunScatter = pow(sunDot, 5.0);
-  V3 fogCol = U.fogColor + U.sunColor * (sunScatter * 0.45);
-  V3 col = mix(scene, fogCol, fogAmt);
+  V3 fogTint = U.fogColor + U.sunColor * (sunScatter * 0.45);
+  V3 col = mix(scene, fogTint, fogAmt);
   V3 glow = vec3(0.0);
   LOOP(i, ${MAX_FOG_LIGHTS}) {
     if (FLT(i) >= U.fogCount) { break; }
@@ -539,6 +539,8 @@ class BabylonAdapter implements EngineAdapter {
       if (!node.parent) node.parent = this.hero;
       const m = node as Mesh;
       if (!m.getTotalVertices || m.getTotalVertices() === 0) continue;
+      // glTF node reuse loads as instances, which take their source mesh's material.
+      if (m.getClassName() === 'InstancedMesh') continue;
       // biome-ignore lint/suspicious/noExplicitAny: glTF materials are PBR materials
       const src = m.material as any;
       const name: string = src?.name ?? '';
