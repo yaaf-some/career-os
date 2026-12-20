@@ -392,6 +392,33 @@ test.describe('The Boat with motion allowed', () => {
 
   test('a live catch advances through a miss, retry, Wet Note and Logbook', async ({ page }) => {
     test.setTimeout(50_000);
+    // The catch ring runs on game time (one capped step per animation frame), so a
+    // slow software renderer would stretch every wait. Drive frames from a fake
+    // clock instead: each `runFor(FRAME_MS)` is one animation frame, and the scene's
+    // own loop still emits real telemetry that re-renders the Stage while it runs.
+    const FRAME_MS = 16;
+    await page.clock.install();
+    // A stub DevTools hook lets the test count React commits: each telemetry
+    // update from the scene commits a re-render of the Stage.
+    await page.addInitScript(() => {
+      const w = window as unknown as { __commits: number };
+      w.__commits = 0;
+      Object.defineProperty(window, '__REACT_DEVTOOLS_GLOBAL_HOOK__', {
+        configurable: true,
+        value: {
+          supportsFiber: true,
+          isDisabled: false,
+          renderers: new Map(),
+          inject: () => 1,
+          checkDCE: () => {},
+          onScheduleFiberRoot: () => {},
+          onCommitFiberUnmount: () => {},
+          onCommitFiberRoot: () => {
+            w.__commits += 1;
+          },
+        },
+      });
+    });
     await page.goto('/?renderer=webgl');
     test.skip(!(await settle(page)), 'Requires live rendering and its telemetry updates');
     const spot = page.getByRole('button', { name: 'Cast at ripples with fish' }).first();
@@ -401,38 +428,54 @@ test.describe('The Boat with motion allowed', () => {
     await spot.press('Enter');
     const ring = page.getByRole('dialog', { name: 'Fishing line' });
     await expect(ring).toBeVisible({ timeout: 12_000 });
+    await page.clock.pauseAt(Date.now() + 5_000);
 
-    // Synchronize activation with the rendered needle, not fixed sleeps. The clock
-    // must reach the gold arc even while renderer telemetry re-renders the UI.
-    async function pressAt(start: number, end: number) {
-      await page.waitForFunction(
-        ({ start, end }) => {
-          const needle = document.querySelector('.wl-ring-needle');
-          const button = document.querySelector<HTMLButtonElement>('.wl-ring-tap');
-          if (
-            !needle ||
-            !button ||
-            document.querySelector('.wl-ring-arc')?.getAttribute('data-state') !== 'active'
-          ) {
-            return false;
-          }
-          const deltaX = Number(needle.getAttribute('cx')) - 55;
-          const deltaY = Number(needle.getAttribute('cy')) - 55;
-          const angle = (Math.atan2(deltaY, deltaX) + 2 * Math.PI) % (2 * Math.PI);
-          if (angle < start || angle > end) return false;
-          button.click();
-          return true;
-        },
-        { start, end },
-        { timeout: 8_000 },
-      );
+    const commits = () => page.evaluate(() => (window as unknown as { __commits: number }).__commits);
+
+    const frame = () => page.clock.runFor(FRAME_MS);
+    const needleAngle = () =>
+      page.evaluate(() => {
+        const needle = document.querySelector('.wl-ring-needle');
+        if (!needle) return null;
+        const x = Number(needle.getAttribute('cx')) - 55;
+        const y = Number(needle.getAttribute('cy')) - 55;
+        return (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI);
+      });
+    /** Steps frames until the needle sits in [start, end] rad, then taps (at most ~2 sweeps). */
+    async function tapAt(start: number, end: number) {
+      for (let i = 0; i < 200; i++) {
+        const angle = await needleAngle();
+        if (angle !== null && angle >= start && angle <= end) {
+          await page.evaluate(() => document.querySelector<HTMLButtonElement>('.wl-ring-tap')?.click());
+          return;
+        }
+        await frame();
+      }
+      throw new Error(`the needle never reached ${start}..${end} rad`);
     }
+    /** Steps frames until `done` holds; a stuck ring fails here after `max` frames. */
+    async function framesUntil(done: () => Promise<boolean>, max: number, what: string) {
+      for (let i = 0; i < max; i++) {
+        if (await done()) return;
+        await frame();
+      }
+      throw new Error(`${what} did not happen within ${max} frames`);
+    }
+    const tapLabel = (name: string) => async () => (await ring.getByRole('button', { name }).count()) > 0;
 
-    await pressAt(0, 0.75);
-    await expect(ring.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 2_000 });
-    await expect(ring.getByRole('button', { name: 'Tap to catch' })).toBeVisible({ timeout: 3_000 });
-    await pressAt(3.65, 4.2);
-    await expect(ring).toBeHidden();
+    // A miss flashes "Try again" for 0.34 s of game time (about 22 frames), then
+    // the ring starts over. Allow 3x that, while telemetry keeps repainting.
+    await tapAt(0, 0.75);
+    await expect(ring.getByRole('button', { name: 'Try again' })).toBeVisible();
+    const before = await commits();
+    await framesUntil(tapLabel('Tap to catch'), 66, 'the retry after a miss');
+    expect(await commits(), 'telemetry kept re-rendering the Stage').toBeGreaterThan(before + 2);
+
+    // A hit flashes "Caught!" for 0.24 s, then the Wet Note replaces the ring.
+    await tapAt(3.65, 4.2);
+    await expect(ring.getByRole('button', { name: 'Caught!' })).toBeVisible();
+    await framesUntil(async () => (await ring.count()) === 0, 48, 'the catch to finish');
+    await page.clock.resume();
     const note = page.getByRole('button', { name: 'Read the posting' });
     await expect(note).toBeVisible();
     await note.click();
