@@ -1,0 +1,7 @@
+Use your native image generation tool to paint ONE new concept-art plate for a cozy fishing-harbour game called WaterLine. Match the attached reference paintings exactly in style, palette and camera: hand-painted digital illustration, blue-hour dusk, damp teal-green water, warm amber lamplight in windows, weathered timber on mossy piles, verdigris copper roofs, light mist over green cliffs, rich painterly brushwork. No text or lettering anywhere, no UI, no people, no logos. The first reference (hut.png) is the newest plate in this set: keep the same pier planking, pile style, water colour, sky and mist so the new plate sits right beside it in a continuous waterfront.
+
+Composition rules: wide 16:9, straight-on eye-level view from the water, the main subject standing on the pier in the centre-right third, with open clear space left and right so it can be cut into depth layers; the horizon and waterline at about 63% of the image height; nothing important cropped at the edges.
+
+Save the final image as ./out/NAME.png in the current directory (replace NAME with the name given below).
+
+NAME and subject:

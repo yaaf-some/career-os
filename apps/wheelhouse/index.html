@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WaterLine Wheelhouse</title>
+<meta name="claude:search" content="An interactive first-person walk along a painted working waterfront at blue hour, from Bellwatch to Millhaven, in the game world of WaterLine. You drag or swipe to walk the pier, and every stop (radio hut, tally shed, boiler gauge, chart drawer, net loft, lamp post, pier end) holds one part of the project to examine by touching it. Painterly, lamplit, with light and dark modes. Also a project dashboard or status board disguised as a point-and-click scene.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b1a2a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- shared SVG defs: textures, gradients, props -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .9 -.34"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="wood" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".02 .5" numOctaves="3" seed="9" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.1 -.42"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="paint" x="-3%" y="-3%" width="106%" height="106%">
+      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="2" result="w"/>
+      <feDisplacementMap in="SourceGraphic" in2="w" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <linearGradient id="gTm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--tm1)"/><stop offset="1" style="stop-color:var(--tm2)"/></linearGradient>
+    <linearGradient id="gTmS" x1="0" y1="0" x2="1" y2="0"><stop offset="0" style="stop-color:var(--tm2)"/><stop offset=".5" style="stop-color:var(--tm1)"/><stop offset="1" style="stop-color:var(--tm2)"/></linearGradient>
+    <linearGradient id="gRf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--rf1)"/><stop offset="1" style="stop-color:var(--rf2)"/></linearGradient>
+    <linearGradient id="gIr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--ir1)"/><stop offset="1" style="stop-color:var(--ir2)"/></linearGradient>
+    <linearGradient id="gBr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:#f1cf86"/><stop offset=".5" style="stop-color:#b8863a"/><stop offset="1" style="stop-color:#6e4a1c"/></linearGradient>
+    <linearGradient id="gBk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--bk1)"/><stop offset="1" style="stop-color:var(--bk2)"/></linearGradient>
+    <linearGradient id="gSl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:#34413f"/><stop offset="1" style="stop-color:#1b2524"/></linearGradient>
+    <radialGradient id="gWin" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".55" stop-color="#ffb04d"/><stop offset="1" stop-color="#c9682a"/></radialGradient>
+    <radialGradient id="gFire" cx=".5" cy=".6" r=".7"><stop offset="0" stop-color="#fff2b8"/><stop offset=".4" stop-color="#ff9a3c"/><stop offset="1" stop-color="#7d2a10"/></radialGradient>
+    <pattern id="pPlk" width="22" height="46" patternUnits="userSpaceOnUse"><rect width="22" height="46" fill="url(#gTm)"/><path d="M21.4 0V46" stroke="#000" stroke-opacity=".5" stroke-width="1.4"/><path d="M4 9h9M9 31h10" stroke="#000" stroke-opacity=".18"/><path d="M0 .4H22" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <pattern id="pShg" width="20" height="13" patternUnits="userSpaceOnUse"><rect width="20" height="13" fill="url(#gRf)"/><path d="M0 12.5Q5 7 10 12.5T20 12.5" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="1.3"/><path d="M-10 6Q-5 1 0 6T10 6T20 6T30 6" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="1"/></pattern>
+    <pattern id="pBrk" width="20" height="10" patternUnits="userSpaceOnUse"><rect width="20" height="10" fill="url(#gBk)"/><path d="M0 .5H20M0 5.5H20M10 0V5M0 5V10M20 5V10" stroke="#000" stroke-opacity=".4"/></pattern>
+    <pattern id="pNet" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 8L8 0L16 8L8 16Z" fill="none" stroke="var(--rope)" stroke-width="1.5" stroke-opacity=".85"/></pattern>
+    <g id="bollard"><path d="M-9 0v-22q0-5 4-5h-4v-4h18v4h-4q4 0 4 5v22z" fill="url(#gIr)"/><rect x="-11" y="-32" width="22" height="4" rx="2" fill="#000" fill-opacity=".25"/></g>
+    <g id="crate"><rect width="44" height="34" fill="url(#pPlk)"/><rect width="44" height="34" fill="#000" filter="url(#wood)"/><path d="M2 2H42V32H2Z M2 2L42 32M42 2L2 32" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2"/></g>
+    <g id="barrel"><path d="M0 4Q-4 20 0 36H30Q34 20 30 4Z" fill="url(#gTmS)"/><path d="M-1 12H31M-2 28H32" stroke="#1b1612" stroke-width="3"/><ellipse cx="15" cy="4" rx="15" ry="4" fill="#000" fill-opacity=".3"/></g>
+    <g id="rope"><ellipse cx="0" cy="0" rx="22" ry="7" fill="none" stroke="var(--rope)" stroke-width="5"/><ellipse cx="0" cy="-5" rx="18" ry="5.5" fill="none" stroke="var(--rope)" stroke-width="5"/><ellipse cx="0" cy="-10" rx="14" ry="4.5" fill="none" stroke="var(--rope)" stroke-width="5"/></g>
+    <g id="float"><circle r="9" fill="var(--glass)"/><circle cx="-3" cy="-3" r="3" fill="#fff" fill-opacity=".35"/><circle r="9" fill="none" stroke="#0004"/></g>
+  </defs>
+</svg>
+
+<div id="app">
+
+  <div id="stage" tabindex="0" role="application" aria-roledescription="walk along the pier" aria-label="The waterfront. Drag or swipe sideways, or use the left and right arrow keys, to walk between stops.">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="layer" id="gulls" aria-hidden="true"></div>
+    <div class="layer world" id="pier"></div>
+    <div id="dim" aria-hidden="true"></div>
+    <div id="glow" aria-hidden="true"></div>
+    <div id="grainov" aria-hidden="true"></div>
+  </div>
+
+  <header id="hud">
+    <div class="hud-l">
+      <p class="eyebrow">WaterLine · the walk</p>
+      <p class="where" id="where" aria-live="polite">Bellwatch landing</p>
+      <p class="plate-note" id="plate-note"></p>
+    </div>
+    <div class="hud-r">
+      <button class="chip" id="btn-sound" type="button" aria-pressed="false" aria-label="Sound off. Turn sound on"><span aria-hidden="true">♪</span></button>
+      <button class="chip" id="btn-theme" type="button" aria-label="Switch between blue hour and first light"><span aria-hidden="true">◐</span></button>
+    </div>
+  </header>
+
+  <p id="hint" role="note"><span class="hand"></span><span id="hint-t">Drag to walk · touch to raise the lantern</span></p>
+
+  <nav id="walk" aria-label="Stops along the pier"></nav>
+  <button class="arrow arrow-l" id="prev" type="button" aria-label="Walk back"><span aria-hidden="true">‹</span></button>
+  <button class="arrow arrow-r" id="next" type="button" aria-label="Walk on"><span aria-hidden="true">›</span></button>
+
+  <div id="scrim" hidden></div>
+  <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <header class="sh-head">
+      <h2 id="sheet-title"></h2>
+      <button class="sh-x" id="sheet-x" type="button" aria-label="Close and keep walking"><span aria-hidden="true">✕</span></button>
+    </header>
+    <div class="sh-body" id="sheet-body"></div>
+  </section>
+  <div class="sr" id="live" aria-live="polite" role="status"></div>
+</div>
+
+<script src="content.js"></script>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+<script type="module" src="scene.js"></script>
+</body>
+</html>

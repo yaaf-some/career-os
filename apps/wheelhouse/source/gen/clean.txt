@@ -1,0 +1,7 @@
+Use your native image generation tool to paint ONE new concept-art plate for a cozy fishing-harbour game called WaterLine. It is the EMPTY BACKDROP of the first attached reference (hut.png).
+
+Paint exactly the same view as hut.png: the same dusk sky with pink-orange cloud streaks and a deep blue-violet upper sky, the same snow-tipped mountains on the horizon, the same green forested cliffs and waterfall on the left fading into mist, the same forested hills on the right, the same teal-green water with soft ripples and gentle warm sky reflections, the same hand-painted digital illustration style, palette and brushwork. The horizon and shoreline stay at about 63% of the image height.
+
+REMOVE the pier, the hut, the posts, the radio mast, the chimney, the lantern, the barrel and every wooden or built structure. Nothing man-made at all: only open calm water in the foreground and middle ground, the misty cliffs and hills, and the sky. No boats, no people, no birds, no text, no UI, no logos. Keep the water clean and continuous all the way to the bottom edge with no objects floating in it.
+
+Wide 16:9 composition at 1672x941 or similar. Save the final image as ./out/clean.png in the current directory.
