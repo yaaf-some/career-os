@@ -69,7 +69,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ${{ runner.temp }}/engine
-          key: godot-web-small-${{ env.GODOT_TAG }}-${{ env.EM_VERSION }}-${{ hashFiles('godot/waterline-test/tools/web_size.py', 'godot/waterline-test/tools/make_build_profile.gd') }}
+          key: godot-web-small-${{ env.GODOT_TAG }}-${{ env.EM_VERSION }}-${{ hashFiles('godot/waterline-test/tools/web_size.py', 'godot/waterline-test/tools/waterline.gdbuild') }}
 
       - name: Import, smoke-run the scene and export
         run: |
