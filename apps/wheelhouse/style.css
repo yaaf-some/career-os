@@ -298,7 +298,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chit .f::before, .chit .b::before { content: ""; position: absolute; left: 50%; top: 7px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: #1b1612; }
 .chit .f small { font: 600 10px/1.2 var(--type); margin-top: 6px; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
 .chit .b { transform: rotateY(180deg); background: #26352f; color: #efe9d6; font: 700 15px/1.15 var(--chalk); }
-.chit .b em { font-style: normal; font: 700 34px/1 var(--chalk); display: block; margin-top: 8px; }
+.chit .b em { font: normal 700 34px/1 var(--chalk); display: block; margin-top: 8px; }
 .chit .b small { font: 500 12px/1.15 var(--chalk); margin-top: 2px; opacity: .85; }
 .chit.sel .b { outline: 2.5px solid var(--amber); }
 .slate-detail { border-radius: 8px; padding: 14px 16px 16px; background: rgba(0, 0, 0, .22); border: 1.5px dashed rgba(239, 233, 214, .35); min-height: 150px; font-family: var(--chalk); font-size: 22px; line-height: 1.3; }

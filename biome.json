@@ -17,6 +17,7 @@
       "!**/test-results",
       "!**/test/fixtures",
       "!infra",
+      "!apps/wheelhouse/vendor",
       "!widget",
       "!.github",
       "!.claude",
