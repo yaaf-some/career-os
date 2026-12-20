@@ -93,6 +93,7 @@ import { createOceanMesh } from './shaders/oceanMaterial';
 import { createBayRenderPipeline } from './shaders/renderPipeline';
 import { createSkyAndBeam } from './shaders/skyAndBeams';
 import { createBrushstrokeTexture } from './shaders/stylizedMaterial';
+import { type GlbTrawler, swapInGlbTrawler, wantsGlbTrawler } from './shaders/trawlerGlb';
 import { createTrawlerRig } from './shaders/trawlerMesh';
 import { createWakeSonarSystem } from './shaders/wakeSonarCompute';
 
@@ -391,6 +392,33 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
   trackGeo(dryMask.geometry);
   trackMat(dryMask.material);
   boatGroup.add(dryMask.mesh);
+
+  // Approved steam trawler GLB (S2-02, #554) behind `?trawler=v2`. The procedural rig above stays
+  // the default and the fallback: if the file fails to load, the boat is left as it was.
+  let glbTrawler: GlbTrawler | null = null;
+  let sceneDisposed = false;
+  if (wantsGlbTrawler(globalThis.location?.search ?? '')) {
+    host.dataset.trawler = 'loading';
+    swapInGlbTrawler(trawler, scene, { uLampColor, uLampPower, uDay, uSunDir, uSkyHor, brushTex }, [
+      dryMask.mesh,
+    ])
+      .then((glb) => {
+        geos.push(...glb.geos);
+        mats.push(...glb.mats);
+        if (sceneDisposed) {
+          for (const g of glb.geos) g.dispose();
+          for (const m of glb.mats) m.dispose();
+          return;
+        }
+        glbTrawler = glb;
+        host.dataset.trawler = 'v2';
+        if (opts.still) draw(0, 0);
+      })
+      .catch((err: unknown) => {
+        console.warn('trawler GLB failed to load, keeping the procedural boat', err);
+        host.dataset.trawler = 'fallback';
+      });
+  }
 
   // --- 5. Articulated Deep Abyssal Leviathan Patrol ---
   // Articulated 10-segment deep abyssal Leviathan (`leviathanPose`) with sonar silhouette shimmer
@@ -909,6 +937,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
     camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
     camera.lookAt(pose.targetX, pose.targetY, pose.targetZ);
     arch.updatePlumes(s, swell, camera.quaternion);
+    glbTrawler?.update(s, swell, camera.quaternion);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
 
@@ -1158,6 +1187,7 @@ export async function startBoatScene(host: HTMLElement, opts: SceneOptions): Pro
       pulseBaySonar(bayWorld, true);
     },
     dispose: () => {
+      sceneDisposed = true;
       unsubVis();
       telemetryBridge.reset();
       school.dispose();

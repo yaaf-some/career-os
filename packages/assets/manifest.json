@@ -5,10 +5,10 @@
   "assets": {
     "trawler": {
       "title": "Working steam trawler (approved aft painting and proportion study)",
-      "version": 1,
+      "version": 2,
       "source": {
         "file": "src/trawler/trawler.py",
-        "sha256": "89f268fedbe70cc3a182a8195ff5f5ebd9bca1c0d5b75fe3e3de170b5f87de95"
+        "sha256": "2ca04c179d57cbe1a3d6a32b43745685cdfdbc29fcd55704e569c4af5bf5ddbe"
       },
       "masters": [],
       "consumers": [
@@ -16,19 +16,19 @@
       ],
       "built": {
         "with": "imported raw GLB",
-        "rawSha256": "f2d73fe142e5db59c4aa518e5482126a688c81bbef37d35ec74d644b8adb00a8"
+        "rawSha256": "7c6972a9619e5bb4ee54ff86bac4549250f3e7faa10168e4143d377474067817"
       },
       "export": {
         "store": "repo",
-        "file": "exports/trawler/trawler.a4c8c9465cec.glb",
-        "sha256": "a4c8c9465cec39e11d8002bac8572380ac9c053143d9ff4c2abad820dffcf510",
-        "bytes": 53516,
+        "file": "exports/trawler/trawler.0b6c6d8f0c17.glb",
+        "sha256": "0b6c6d8f0c17226a838356884e8b7dfdf52836bea6c75b4b12cbf2eb70a932e4",
+        "bytes": 66988,
         "extensionsRequired": [
           "EXT_meshopt_compression",
           "KHR_mesh_quantization"
         ],
-        "meshes": 32,
-        "primitives": 32,
+        "meshes": 4,
+        "primitives": 4,
         "textures": 0
       }
     }

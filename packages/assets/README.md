@@ -50,7 +50,27 @@ verify in one go; `docs/studio/asset-pipeline.md` has the tool table and measure
 
 One file per model, built for the Three.js game: deduplicated, welded, pruned, reordered, quantized
 (`KHR_mesh_quantization`) and meshopt-compressed (`EXT_meshopt_compression`). Textures, when a model has
-them, become WebP at up to 2048 px. The trawler goes from 252 KB raw to 52 KB.
+them, become WebP at up to 2048 px. Named empties survive pruning (`keepLeaves`): they are the
+attachment points the game reads. The trawler (v2) goes from 234 KB raw to 65 KB (42 KB brotli).
+
+### Trawler v2 (S2-02, #554)
+
+`src/trawler/trawler.py` models the approved steam trawler painting
+(`apps/wheelhouse/source/trawler/v1/trawler-painting.png`) in code, for a painted look rather than CG:
+
+- Flat-shaded low poly with one chunky bevel on light-catching edges; no metal, no gloss, no textures.
+- Per-face colour (`COLOR_0`) from the painting's palette: plank tones, weathered top strakes, moss at
+  the waterline, a painted top light, then Cycles ambient occlusion baked into the colour. Colours are
+  flattened per face and no normals ship, so faces share vertices and the file compresses well; the
+  game rebuilds flat normals on load.
+- Four meshes: `body` and `lantern_frame` (material `paint`), `windows` and `lantern_glass` (`glow`).
+- Empties: `lantern` (swing pivot, the lantern meshes are its children), `smoke` (chimney mouth),
+  `pennant` (mast top), `line_tip` (derrick end, where the fishing line starts).
+- About 6,700 triangles. `--preview look.png` renders side, three-quarter, bow and stern Cycles views.
+
+It runs with headless Blender or the `bpy` wheel from PyPI (Blender 5.3 as a Python module), which is
+what cloud sessions use where the Blender download is blocked:
+`python trawler.py -- raw.glb [--preview look.png]`, then `pnpm assets build trawler --raw raw.glb`.
 
 If another engine is ever chosen, it gets a one-off decompress step then; the raw Blender export stays
 plain glTF.
@@ -80,7 +100,8 @@ Each stage uses the best free or open-source tool we found in the December 2026 
 
 | Stage | Tool | Why |
 | --- | --- | --- |
-| Author and export | Blender, headless (`blender -b -P`) | Reference glTF exporter, scriptable, free. On the Mac, Baku drives it for agents. |
+| Author and export | Blender, headless (`blender -b -P`, or the `bpy` 5.3 wheel) | Reference glTF exporter, scriptable, free. On the Mac, Baku drives it for agents. |
+| Look | Cycles CPU ambient-occlusion bake into vertex colours | Painted, texture-free shading that costs nothing at runtime. |
 | Optimize | glTF Transform 4 | The standard glTF processing library; every step is a plain function we can test. |
 | Mesh compression | meshoptimizer (`EXT_meshopt_compression`) + quantization | Smaller than Draco after gzip, decodes faster, and its decoder ships with Three.js. |
 | Textures | WebP via sharp | Small, and the browser decodes it with no extra code. |
