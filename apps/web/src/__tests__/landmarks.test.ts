@@ -1,0 +1,62 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import manifest from '@career-os/assets/manifest.json';
+import { describe, expect, it } from 'vitest';
+import { landmarksRequested } from '@/app/world/stage/bay';
+import { buildLandmarks, MILLHAVEN_LAYOUT } from '@/app/world/stage/shaders/landmarks';
+
+// The painted Bellwatch and Millhaven models behind `?landmarks=1` (docs/design/model-style.md).
+const MODELS = resolve(__dirname, '../../public/models');
+const glb = (id: 'bellwatch' | 'millhaven') =>
+  new Uint8Array(readFileSync(resolve(MODELS, manifest.assets[id].export.file.split('/').pop() as string)));
+
+describe('landmark models', () => {
+  it('reads the preview flag', () => {
+    expect(landmarksRequested('')).toBe(false);
+    expect(landmarksRequested('?landmarks=1')).toBe(true);
+    expect(landmarksRequested('?landmarks')).toBe(true);
+    expect(landmarksRequested('?landmarks=0')).toBe(false);
+  });
+
+  it('builds both towns from the exports the asset manifest names', async () => {
+    const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
+
+    // Budgets from the style note: one draw per material, a landmark town about 15k triangles.
+    expect(m.bellwatch.triangles).toBeGreaterThan(4000);
+    expect(m.bellwatch.triangles).toBeLessThanOrEqual(15_000);
+    expect(m.millhaven.triangles).toBeGreaterThan(4000);
+    expect(m.millhaven.triangles).toBeLessThanOrEqual(16_000);
+    expect(m.bytes).toBeLessThan(450_000);
+
+    for (const g of [m.bellwatch.paint, m.millhaven.paint, m.millhaven.wheel]) {
+      for (const name of ['position', 'normal', 'aPaint', 'aAo']) expect(g.getAttribute(name)).toBeDefined();
+      const ao = g.getAttribute('aAo').array as Float32Array;
+      expect(Math.min(...ao)).toBeGreaterThanOrEqual(0.2);
+      expect(Math.max(...ao)).toBeLessThanOrEqual(1.001);
+    }
+    expect(m.bellwatch.glow).not.toBeNull();
+    expect(m.millhaven.glow).not.toBeNull();
+
+    // The game moves the lighthouse beam, the hearth smoke and the mill stack smoke to these.
+    const bw = m.bellwatch.anchors.map((a) => a.key);
+    expect(bw).toEqual(expect.arrayContaining(['beacon', 'chimney_0']));
+    const beacon = m.bellwatch.anchors.find((a) => a.key === 'beacon')?.at ?? [0, 0, 0];
+    expect(beacon[1]).toBeGreaterThan(3);
+    expect(m.millhaven.anchors.map((a) => a.key)).toContain('stack:stack_smoke');
+  });
+
+  it('keeps every Millhaven layout piece in the kit and near the town', async () => {
+    const m = await buildLandmarks(glb('bellwatch'), glb('millhaven'));
+    m.millhaven.paint.computeBoundingBox();
+    const box = m.millhaven.paint.boundingBox;
+    expect(box).not.toBeNull();
+    if (!box) return;
+    // CONTENT_TOWN-relative; the yard runs onto the mill-grove plateau behind it.
+    expect(box.min.x).toBeGreaterThan(-6);
+    expect(box.max.x).toBeLessThan(7);
+    expect(box.min.z).toBeGreaterThan(-7);
+    expect(box.max.z).toBeLessThan(6);
+    expect(box.min.y).toBeGreaterThan(-0.6);
+    expect(new Set(MILLHAVEN_LAYOUT.map((e) => e.piece)).size).toBeGreaterThanOrEqual(12);
+  });
+});

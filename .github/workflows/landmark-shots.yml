@@ -1,0 +1,94 @@
+name: Landmark shots
+
+# Screenshots of the painted Bellwatch and Millhaven models (`?landmarks=1`) next to the
+# procedural towns they would replace, at iPhone portrait (390, 3x), 1440 and 1920, so the
+# owner can judge the look. Evaluation only: it holds no secrets, deploys nothing and is not
+# part of CI Gate. It runs on pushes to feat/waterline-landmarks* or by hand, never on other
+# PRs. Headless Chromium draws with a software GPU (SwiftShader), so the pictures show the
+# look and the draw calls, not frame rates.
+
+on:
+  push:
+    branches: ["feat/waterline-landmarks*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: landmark-shots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shots:
+    name: Old and new towns at three sizes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same pins as .github/actions/setup-workspace, inlined so the audit's
+      # self-repository allowlist stays as it is.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Install workspace dependencies (frozen lockfile)
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm --filter @career-os/web exec playwright install --with-deps chromium > /dev/null
+
+      - name: Town close-ups, old and new
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          presets="bellwatch-dusk,millhaven-day,harbour"
+          build=""
+          for vp in 390x844@3 1440x900@1 1920x1080@1; do
+            node scripts/lookdev-snap.mjs $build --presets "$presets" --viewport "$vp" --format jpeg \
+              --out "$GITHUB_WORKSPACE/shots/$vp/old"
+            build="--no-build"
+            node scripts/lookdev-snap.mjs --no-build --landmarks --presets "$presets" --viewport "$vp" --format jpeg \
+              --out "$GITHUB_WORKSPACE/shots/$vp/new"
+          done
+          {
+            echo "| size | view | old draws | new draws | landmark tris |"
+            echo "| --- | --- | --- | --- | --- |"
+            for vp in 390x844@3 1440x900@1 1920x1080@1; do
+              node -e '
+                const [vp, o, n] = process.argv.slice(1).map((p, i) => i ? require(p) : p);
+                for (const r of n.results) {
+                  const old = o.results.find((x) => x.preset === r.preset);
+                  console.log(`| ${vp} | ${r.preset} | ${old?.drawCalls ?? "?"} | ${r.drawCalls} | ${r.landmarkTris} |`);
+                }' "$vp" "$GITHUB_WORKSPACE/shots/$vp/old/manifest.json" "$GITHUB_WORKSPACE/shots/$vp/new/manifest.json"
+            done
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Player view with the preview on (verify skill sizes)
+        run: |
+          set -euo pipefail
+          pnpm verify -- --paths '/,/?landmarks=1' --settle 6000 --out "$GITHUB_WORKSPACE/shots/verify"
+
+      # The session that builds these models cannot download Actions artifacts, so the
+      # pictures go into the log as base64 for it to look at.
+      - name: Print the pictures for review
+        if: always()
+        run: |
+          set -euo pipefail
+          [ -d shots ] || exit 0
+          find shots -name '*.jpg' -print0 | sort -z | while IFS= read -r -d '' f; do
+            echo "WL_B64_BEGIN $f"
+            base64 -w 1000 "$f"
+            echo "WL_B64_END $f"
+          done
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: waterline-landmark-shots
+          path: shots
+          retention-days: 14

@@ -43,7 +43,9 @@ export async function optimize(rawGlb) {
   const doc = await nodeIO.readBinary(rawGlb);
   doc.getRoot().getAsset().generator = 'career-os assets (glTF Transform)';
 
-  const steps = [dedup(), weld(), prune()];
+  // keepExtras: named anchor empties (a lamp, a chimney top, a wheel axle) carry extras so the
+  // game can find them; plain prune() drops empty leaf nodes.
+  const steps = [dedup(), weld(), prune({ keepExtras: true })];
   if (doc.getRoot().listTextures().length > 0) {
     steps.push(
       textureCompress({
