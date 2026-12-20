@@ -41,6 +41,11 @@ Run from the repo root, on a machine with Blender (`brew install --cask blender`
 `pnpm assets list` shows versions and sizes. `pnpm assets fetch <id>` pulls masters back from R2 on a
 new machine. `--raw file.glb` skips Blender when a raw export already exists.
 
+A `.kiln` source (Kiln model, atlas bake and AO in one script, `examples/seaprops.kiln`) builds the same way
+with `--kiln <path>` (or `KILN=`): after the bake, `scripts/split-emissive.mjs` moves lamp glass onto
+`<id>_lamp` and drops the maps the game never samples. `scripts/assets/build.sh <id>` runs build, sync and
+verify in one go; `docs/studio/asset-pipeline.md` has the tool table and measurements.
+
 ## The export
 
 One file per model, built for the Three.js game: deduplicated, welded, pruned, reordered, quantized

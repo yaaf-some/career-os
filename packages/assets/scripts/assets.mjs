@@ -22,17 +22,19 @@ import {
 } from './manifest.mjs';
 import { optimize, requiredExtensions } from './optimize.mjs';
 import { getObject, putObject } from './r2.mjs';
+import { splitEmissive } from './split-emissive.mjs';
 import { verifyManifest } from './verify.mjs';
 
 const HELP = `usage: pnpm assets <command>
 
   list                              assets, versions and export size
   add <id> --source <file> [--title <t>]
-                                    register an asset; a builder .py is copied into src/<id>/,
+                                    register an asset; a builder .py or .kiln is copied into src/<id>/,
                                     a .blend (or other binary) is staged for R2 as its source master
   add-master <id> <file>            stage another master (texture painting, sculpt) for R2
-  build <id> [--raw <file.glb>] [--blender <path>] [--save-blend]
-                                    Blender -> raw GLB -> optimized export, manifest updated
+  build <id> [--raw <file.glb>] [--blender <path>] [--kiln <path>] [--res <px>] [--save-blend]
+                                    Blender (.py source) or Kiln (.kiln source, atlas bake) -> raw GLB
+                                    -> optimized export, manifest updated
   upload [<id>]                     push staged masters and big exports to R2 (needs \`cf login\`)
   fetch <id>                        pull an asset's masters from R2 into .work/r2/
   sync                              copy repo exports to the apps that load them
@@ -95,7 +97,7 @@ function cmdAdd(manifest, id, values) {
     masters: [],
     consumers: ['apps/web/public/models/[name]'],
   };
-  if (src.endsWith('.py')) {
+  if (src.endsWith('.py') || src.endsWith('.kiln')) {
     const rel = `src/${id}/${basename(src)}`;
     mkdirSync(join(PKG_DIR, 'src', id), { recursive: true });
     copyFileSync(src, join(PKG_DIR, rel));
@@ -120,6 +122,35 @@ function findBlender(flag) {
     if (res.status === 0) return { bin: c, version: /Blender (\S+)/.exec(res.stdout)?.[1] ?? 'unknown' };
   }
   return die('Blender not found: install it (brew install --cask blender) or pass --blender <path>');
+}
+
+function findKiln(flag) {
+  for (const c of [flag, process.env.KILN, 'kiln'].filter(Boolean)) {
+    const res = spawnSync(c, ['--version'], { encoding: 'utf8' });
+    if (res.status === 0) return { bin: c, version: res.stdout.trim().split(/\s+/).pop() || 'unknown' };
+  }
+  return die(
+    'Kiln not found: download kiln-macos-arm64 from github.com/tonis2/kiln/releases, check its sha256, then pass --kiln <path> or set KILN',
+  );
+}
+
+/** A .kiln source: model, auto-UV atlas, procedural PBR bake and AO in one pass, then lamp glass onto `<id>_lamp`. */
+async function buildWithKiln(source, rawPath, work, id, values) {
+  const kiln = findKiln(values.kiln);
+  const baked = join(work, 'baked.glb');
+  const std = join(dirname(resolve(kiln.bin)), 'std');
+  const env = {
+    ...process.env,
+    ...(existsSync(std) && !process.env.KILN_STD_DIR ? { KILN_STD_DIR: std } : {}),
+  };
+  rmSync(baked, { force: true });
+  const args = ['bake', source, '--res', values.res ?? '1024', '--atlas', '--quantize', '--out', baked];
+  const res = spawnSync(kiln.bin, args, { stdio: 'inherit', env });
+  if (res.status !== 0 || !existsSync(baked)) die(`Kiln bake failed for ${id}`);
+  const { glb, moved, total } = await splitEmissive(new Uint8Array(readFileSync(baked)), { name: id });
+  writeFileSync(rawPath, glb);
+  say(`${id}: Kiln atlas, ${moved} of ${total} triangles on ${id}_lamp`);
+  return `Kiln ${kiln.version} + split-emissive`;
 }
 
 function resolveSource(manifest, id, asset) {
@@ -148,7 +179,10 @@ async function cmdBuild(manifest, id, values) {
 
   let rawPath = values.raw ? resolve(values.raw) : join(work, 'raw.glb');
   let builtWith = 'imported raw GLB';
-  if (!values.raw) {
+  if (!values.raw && source.endsWith('.kiln')) {
+    rawPath = join(work, 'raw.glb');
+    builtWith = await buildWithKiln(source, rawPath, work, id, values);
+  } else if (!values.raw) {
     const blender = findBlender(values.blender);
     const blendOut = values['save-blend'] ? join(work, `${id}.blend`) : null;
     const args = ['-b', '--factory-startup', '-P', join(PKG_DIR, 'blender/export_gltf.py'), '--'];
@@ -233,6 +267,8 @@ const { positionals, values } = parseArgs({
     title: { type: 'string' },
     raw: { type: 'string' },
     blender: { type: 'string' },
+    kiln: { type: 'string' },
+    res: { type: 'string' },
     'save-blend': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
