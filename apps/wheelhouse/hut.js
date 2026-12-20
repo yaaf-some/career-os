@@ -905,6 +905,13 @@ connectDb();
     });
   }
   root.classList.add('ready');
+  /* test hook: #look=board|window|desk &open=chit|clip|win|book &light=1 (lets a simulator reach every state without taps) */
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get('light') === '1') $('.chip', root)?.click();
+  const spot = { board: 250, window: 880, desk: 1385 }[hash.get('look')];
+  if (spot) setTimeout(() => lookAt(spot), 300);
+  const opener = { chit: '.chit', clip: '.clip', win: '.win', book: '.book' }[hash.get('open')];
+  if (opener) setTimeout(() => $(opener, root)?.click(), 1200);
   window.__hut = {
     live,
     view,
