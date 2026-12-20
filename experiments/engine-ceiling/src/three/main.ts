@@ -356,7 +356,7 @@ class ThreeAdapter implements EngineAdapter {
     const n1: N = texture(brush, xz.mul(0.035).add(vec2(time.mul(0.012), time.mul(0.007)))).r;
     const n2: N = texture(brush, xz.mul(0.11).sub(vec2(time.mul(0.02), 0))).r;
     // banded depth tint (four painted bands)
-    const dq: N = floor(clamp(depth.mul(1.4).add(n1.sub(0.5).mul(0.25)), 0, 0.999).mul(4)).div(3);
+    const dq: N = floor(clamp(depth.mul(1.4).add(n1.sub(0.5).mul(0.1)), 0, 0.999).mul(4)).div(3);
     let col: N = mix(u.shallow, u.deep, dq);
     // painted shore foam: two thin stripes that breathe with time
     const shore: N = depth.add(n2.sub(0.5).mul(0.05));
@@ -388,8 +388,8 @@ class ThreeAdapter implements EngineAdapter {
     // stylised sun glint: a hard band, not a physical highlight
     const view: N = normalize(cameraPosition.sub(positionWorld));
     const refl: N = vec3(view.x.negate(), view.y, view.z.negate());
-    const glint: N = step(0.985, dot(refl, u.sunDir).add(n2.sub(0.5).mul(0.03)));
-    col = col.add(u.sunColor.mul(glint.mul(0.9)));
+    const glint: N = step(0.996, dot(refl, u.sunDir).add(n2.sub(0.5).mul(0.01)));
+    col = col.add(u.sunColor.mul(glint.mul(0.35)));
     const fres: N = pow(float(1).sub(clamp(view.y, 0, 1)), 4).mul(0.45);
     col = mix(col, u.horizon, fres);
     // lamp reflections: soft vertical streaks toward the viewer

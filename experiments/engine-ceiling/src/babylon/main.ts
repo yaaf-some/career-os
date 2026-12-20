@@ -44,6 +44,7 @@ import '@babylonjs/core/Engines/Extensions/engine.query';
 import '@babylonjs/core/Engines/WebGPU/Extensions/engine.query';
 // GPUParticleSystem runs on compute shaders under WebGPU and needs this class registered.
 import '@babylonjs/core/Particles/computeShaderParticleSystem';
+import '@babylonjs/core/Particles/webgl2ParticleSystem';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -159,7 +160,7 @@ const WATER_FRAGMENT = `
   F pileFoam = bayS.g * inBay;
   F n1 = TEX(brush, xz * 0.035 + vec2(U.time * 0.012, U.time * 0.007)).r;
   F n2 = TEX(brush, xz * 0.11 - vec2(U.time * 0.02, 0.0)).r;
-  F dq = floor(clamp(depth * 1.4 + (n1 - 0.5) * 0.25, 0.0, 0.999) * 4.0) / 3.0;
+  F dq = floor(clamp(depth * 1.4 + (n1 - 0.5) * 0.1, 0.0, 0.999) * 4.0) / 3.0;
   V3 col = mix(U.shallow, U.deep, dq);
   F shore = depth + (n2 - 0.5) * 0.05;
   F s1 = smoothstep(0.012, 0.0, abs(shore - 0.035 - sin(U.time * 0.8) * 0.01));
@@ -178,8 +179,8 @@ const WATER_FRAGMENT = `
   col = col + U.sunColor * (crest * 0.12);
   V3 view = normalize(U.camPos - IN.vWorld);
   V3 refl = vec3(-view.x, view.y, -view.z);
-  F glint = step(0.985, dot(refl, U.sunDir) + (n2 - 0.5) * 0.03);
-  col = col + U.sunColor * (glint * 0.9);
+  F glint = step(0.996, dot(refl, U.sunDir) + (n2 - 0.5) * 0.01);
+  col = col + U.sunColor * (glint * 0.35);
   F fres = pow(1.0 - clamp(view.y, 0.0, 1.0), 4.0) * 0.45;
   col = mix(col, U.horizon, fres);
   LOOP(i, ${MAX_FOG_LIGHTS}) {
