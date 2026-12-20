@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "bucket": "waterline-assets",
+  "repoMaxBytes": 1048576,
+  "assets": {
+    "trawler": {
+      "title": "Working steam trawler (approved aft painting and proportion study)",
+      "version": 1,
+      "source": {
+        "file": "src/trawler/trawler.py",
+        "sha256": "89f268fedbe70cc3a182a8195ff5f5ebd9bca1c0d5b75fe3e3de170b5f87de95"
+      },
+      "masters": [],
+      "consumers": [
+        "apps/web/public/models/[name]"
+      ],
+      "built": {
+        "with": "imported raw GLB",
+        "rawSha256": "f2d73fe142e5db59c4aa518e5482126a688c81bbef37d35ec74d644b8adb00a8"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/trawler/trawler.a4c8c9465cec.glb",
+        "sha256": "a4c8c9465cec39e11d8002bac8572380ac9c053143d9ff4c2abad820dffcf510",
+        "bytes": 53516,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 32,
+        "primitives": 32,
+        "textures": 0
+      }
+    }
+  }
+}

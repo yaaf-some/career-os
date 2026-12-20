@@ -10,7 +10,10 @@
  */
 export const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // `'wasm-unsafe-eval'` lets three's MeshoptDecoder compile its WebAssembly on the main
+  // thread (meshopt-compressed models, ADR-051). It permits Wasm compilation only, never
+  // JavaScript `eval`; `'unsafe-eval'` stays out.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   // `blob:` is required for `GLTFLoader` embedded `.glb` texture decoding (ADR-050).
   "img-src 'self' data: blob:",

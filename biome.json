@@ -23,6 +23,7 @@
       "!.claude",
       "!.agents",
       "!pnpm-lock.yaml",
+      "!packages/assets/manifest.json",
       "!**/*.md",
       "!**/*.yml",
       "!**/*.yaml",

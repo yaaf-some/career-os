@@ -155,8 +155,10 @@ describe('worker app', () => {
     const { authed } = await setup();
     const csp = (await authed('/')).headers.get('content-security-policy') ?? '';
     expect(csp).not.toContain('unsafe-inline');
-    expect(csp).not.toContain('unsafe-eval');
+    // `'wasm-unsafe-eval'` (Wasm compilation only, ADR-051) is allowed; `'unsafe-eval'` never.
+    expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).toContain("style-src 'self'");
-    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+    expect(csp).toContain("worker-src 'none'");
   });
 });
