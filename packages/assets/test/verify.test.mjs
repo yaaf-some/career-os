@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { syncConsumers } from '../scripts/consumers.mjs';
 import {
@@ -92,7 +92,7 @@ describe('verify catches drift', () => {
     syncConsumers(f.manifest, dirs, quiet);
     assert.deepEqual(verifyManifest(f.manifest, dirs), []);
 
-    const copy = join(f.root, 'apps/web/public/models', 'trawler.a4c8c9465cec.glb');
+    const copy = join(f.root, 'apps/web/public/models', basename(f.manifest.assets.trawler.export.file));
     writeFileSync(copy, 'old');
     assert.ok(verifyManifest(f.manifest, dirs).some((p) => p.includes('differs from the export')));
   });

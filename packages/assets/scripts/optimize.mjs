@@ -43,7 +43,8 @@ export async function optimize(rawGlb) {
   const doc = await nodeIO.readBinary(rawGlb);
   doc.getRoot().getAsset().generator = 'career-os assets (glTF Transform)';
 
-  const steps = [dedup(), weld(), prune()];
+  // keepLeaves: named empties are attachment points the game reads (lantern pivot, smoke, line tip).
+  const steps = [dedup(), weld(), prune({ keepLeaves: true })];
   if (doc.getRoot().listTextures().length > 0) {
     steps.push(
       textureCompress({

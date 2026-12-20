@@ -54,5 +54,18 @@ for (const [id, asset] of Object.entries(manifest.assets)) {
       assert.equal(sha256(a.glb), sha256(b.glb));
       assert.deepEqual(await load(a.glb), await load(glb));
     });
+
+    if (id === 'trawler') {
+      it('keeps the attachment points the game reads', async () => {
+        const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+        const gltf = await loader.parseAsync(
+          glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength),
+          '',
+        );
+        for (const name of ['lantern', 'smoke', 'pennant', 'line_tip']) {
+          assert.ok(gltf.scene.getObjectByName(name), `${name} node is missing`);
+        }
+      });
+    }
   });
 }
