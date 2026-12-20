@@ -40,6 +40,25 @@ Lights, smoke, foam and the wake stay in code, so they keep working with real mo
 checks it against the release's SHA-512 sums, smoke-runs the scene, exports `Web`,
 measures the files and renders pictures natively and in Chromium and WebKit.
 
+`.github/workflows/godot-web-engine.yml` builds a smaller web engine from the 4.8
+release source with Emscripten 6.0.12: `tools/web_size.py` (read as `custom.py`:
+`optimize=size_extra`, full LTO, physics, navigation, XR, networking and unused codecs
+off) and `tools/waterline.gdbuild` (unused 2D, 3D and GUI node classes stripped). The
+scene workflow exports with it when its cache holds it.
+
+## Download size (Dec 20, 2026)
+
+| Build | `.wasm` raw | Whole download, brotli |
+| --- | ---: | ---: |
+| Stock 4.8 web template | 30.5 MiB | 6.83 MB |
+| Size options only | 15.6 MiB | 3.88 MB |
+| Size options and class profile | 14.7 MiB | 3.68 MB |
+| Three.js bay today (`apps/web`, gzip) | n/a | about 0.33 MB |
+
+The bar for a port was about 3 MB compressed, so the bay stays on Three.js. The slim
+`.wasm` fits Cloudflare's 25 MiB per-file limit; the stock one does not. Frame times
+from CI are software rendering (llvmpipe, SwiftShader) and say nothing about a phone.
+
 ## Native iPhone later
 
 The project carries an `iOS` export preset with a placeholder bundle id. Building it
