@@ -551,6 +551,8 @@ export function createArchipelago(
   sentCount: number,
   repliedCount = 0,
   landmarks = false,
+  /** Called once the painted models are in, so a frozen frame can draw again with them. */
+  onLandmarksReady?: () => void,
 ): ArchipelagoRig {
   const geos: BufferGeometry[] = [];
   const mats: { dispose: () => void }[] = [];
@@ -997,6 +999,7 @@ export function createArchipelago(
         const stack = mh.get('stack:stack_smoke');
         if (stack) sources[1] = [CONTENT_TOWN.x + stack[0], stack[1], CONTENT_TOWN.z + stack[2]];
 
+        onLandmarksReady?.();
         document.documentElement.dataset.landmarks = 'ready';
         document.documentElement.dataset.landmarksTris = String(
           models.bellwatch.triangles + models.millhaven.triangles,
