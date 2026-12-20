@@ -2,9 +2,8 @@
 // @career-os/assets verify`) and needs no network or credentials.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { consumerApp, consumerTarget, encodeEsmBase64, staleSiblings } from './consumers.mjs';
+import { consumerApp, consumerTarget, staleSiblings } from './consumers.mjs';
 import { HASH_LEN, ID_RE, sha256 } from './manifest.mjs';
-import { PROFILES } from './profiles.mjs';
 
 /**
  * @param {object} manifest
@@ -55,50 +54,35 @@ export function verifyManifest(manifest, { pkgDir, repoRoot }) {
         fail(`${at}: source master ${src.master} is not listed`);
     } else fail(`${at}: source needs "file" (in repo) or "master" (R2 key)`);
 
-    const profiles = Object.keys(asset.profiles ?? {});
-    if (profiles.length === 0) fail(`${at}: no profiles`);
-    for (const p of profiles) {
-      if (!PROFILES[p]) fail(`${at}: unknown profile ${p}`);
-      const e = asset.exports?.[p];
-      if (!e) {
-        fail(`${at}: profile ${p} has no export (run: pnpm assets build ${id})`);
-        continue;
-      }
-      const name = e.store === 'repo' ? e.file : e.key;
-      if (!name?.includes(`.${e.sha256?.slice(0, HASH_LEN)}.`))
-        fail(`${at}: ${p} export name is not content-hashed`);
-      if (e.store === 'repo') {
-        checkRepoFile(`${at} ${p} export`, e.file, e);
-        if (e.bytes > manifest.repoMaxBytes)
-          fail(`${at}: ${p} export is over repoMaxBytes, it belongs in R2`);
-      } else if (e.store === 'r2') {
-        if (!e.key?.startsWith(`exports/${id}/`)) fail(`${at}: ${p} export key is outside exports/${id}/`);
-        if (e.uploaded !== true)
-          fail(`${at}: ${p} export is not uploaded to R2 yet (run: pnpm assets upload)`);
-      } else fail(`${at}: ${p} export store must be "repo" or "r2"`);
+    const e = asset.export;
+    if (!e) {
+      fail(`${at}: no export (run: pnpm assets build ${id})`);
+      continue;
     }
+    const name = e.store === 'repo' ? e.file : e.key;
+    if (!name?.endsWith(`/${id}.${e.sha256?.slice(0, HASH_LEN)}.glb`))
+      fail(`${at}: export name is not content-hashed`);
+    if (e.store === 'repo') {
+      checkRepoFile(`${at} export`, e.file, e);
+      if (e.bytes > manifest.repoMaxBytes) fail(`${at}: export is over repoMaxBytes, it belongs in R2`);
+    } else if (e.store === 'r2') {
+      if (!e.key?.startsWith(`exports/${id}/`)) fail(`${at}: export key is outside exports/${id}/`);
+      if (e.uploaded !== true) fail(`${at}: export is not uploaded to R2 yet (run: pnpm assets upload)`);
+    } else fail(`${at}: export store must be "repo" or "r2"`);
 
     for (const c of asset.consumers ?? []) {
-      const e = asset.exports?.[c.profile];
-      if (!e) {
-        fail(`${at}: consumer ${c.to} uses missing profile ${c.profile}`);
-        continue;
-      }
+      if (!c.includes('[name]')) fail(`${at}: consumer ${c} must end in [name]`);
       if (!existsSync(join(repoRoot, consumerApp(c)))) continue; // that app is not on this branch yet
       if (e.store !== 'repo') continue; // R2 exports are fetched by key, not copied in
       const rel = consumerTarget(c, e);
-      const target = join(repoRoot, rel);
-      for (const old of staleSiblings(repoRoot, id, c, rel)) {
+      for (const old of staleSiblings(repoRoot, id, rel)) {
         fail(`${at}: ${relative(repoRoot, old)} is an old export copy (run: pnpm assets sync)`);
       }
+      const target = join(repoRoot, rel);
       if (!existsSync(target)) {
         fail(`${at}: ${rel} is missing (run: pnpm assets sync)`);
-        continue;
-      }
-      const expected = readFileSync(join(pkgDir, e.file));
-      const want = c.format === 'esm-base64' ? Buffer.from(encodeEsmBase64(expected)) : expected;
-      if (!want.equals(readFileSync(target))) {
-        fail(`${at}: ${rel} differs from the ${c.profile} export (run: pnpm assets sync)`);
+      } else if (!readFileSync(join(pkgDir, e.file)).equals(readFileSync(target))) {
+        fail(`${at}: ${rel} differs from the export (run: pnpm assets sync)`);
       }
     }
   }

@@ -1,6 +1,5 @@
 // The asset manifest (packages/assets/manifest.json): what each asset is, which version,
-// where its source lives, and which game-ready files it exports. Shared by the CLI, CI
-// and the apps (`import { exportUrl } from '@career-os/assets'`).
+// where its source lives, and the one game-ready file it exports. Shared by the CLI and CI.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -41,9 +40,9 @@ export function contentType(name) {
   return CONTENT_TYPES[ext] ?? 'application/octet-stream';
 }
 
-/** Content-hashed export name: trawler.web.0123456789ab.glb — immutable, safe to cache forever. */
-export function exportName(id, profile, hash, ext = 'glb') {
-  return `${id}.${profile}.${hash.slice(0, HASH_LEN)}.${ext}`;
+/** Content-hashed export name: trawler.0123456789ab.glb — immutable, safe to cache forever. */
+export function exportName(id, hash) {
+  return `${id}.${hash.slice(0, HASH_LEN)}.glb`;
 }
 
 /** R2 key for a source master. Versioned, never overwritten. */
@@ -74,9 +73,9 @@ function sortAssets(manifest) {
  * Where an app finds an export. Repo exports resolve to a path inside the repo; R2
  * exports resolve to their bucket key (serve them through a Worker R2 binding).
  */
-export function exportLocation(manifest, id, profile) {
-  const entry = manifest.assets[id]?.exports?.[profile];
-  if (!entry) throw new Error(`no ${profile} export for asset "${id}"`);
+export function exportLocation(manifest, id) {
+  const entry = manifest.assets[id]?.export;
+  if (!entry) throw new Error(`no export for asset "${id}"`);
   return entry.store === 'repo'
     ? { store: 'repo', path: `packages/assets/${entry.file}`, sha256: entry.sha256 }
     : { store: 'r2', bucket: manifest.bucket, key: entry.key, sha256: entry.sha256 };

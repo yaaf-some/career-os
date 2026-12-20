@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { encodeEsmBase64, syncConsumers } from '../scripts/consumers.mjs';
+import { syncConsumers } from '../scripts/consumers.mjs';
 import {
   exportName,
   loadManifest,
@@ -40,7 +40,7 @@ describe('manifest', () => {
   });
 
   it('names exports by content and masters by version', () => {
-    assert.equal(exportName('trawler', 'web', 'a4c8c9465cec0000'), 'trawler.web.a4c8c9465cec.glb');
+    assert.equal(exportName('trawler', 'a4c8c9465cec0000'), 'trawler.a4c8c9465cec.glb');
     assert.equal(masterKey('trawler', 3, 'trawler.blend'), 'sources/trawler/v3/trawler.blend');
   });
 });
@@ -49,7 +49,7 @@ describe('verify catches drift', () => {
   it('flags an export edited by hand', () => {
     const f = fixture();
     made.push(f.root);
-    const file = join(f.pkgDir, f.manifest.assets.trawler.exports.web.file);
+    const file = join(f.pkgDir, f.manifest.assets.trawler.export.file);
     writeFileSync(file, 'not a model');
     const problems = verifyManifest(f.manifest, { pkgDir: f.pkgDir, repoRoot: f.root });
     assert.ok(problems.some((p) => p.includes('changed since the manifest was written')));
@@ -86,14 +86,15 @@ describe('verify catches drift', () => {
     // No apps at all in the fixture: every consumer is skipped.
     assert.deepEqual(verifyManifest(f.manifest, dirs), []);
 
-    mkdirSync(join(f.root, 'apps/wheelhouse/models'), { recursive: true });
-    assert.ok(verifyManifest(f.manifest, dirs).some((p) => p.includes('trawler-glb.js is missing')));
+    mkdirSync(join(f.root, 'apps/web'), { recursive: true });
+    assert.ok(verifyManifest(f.manifest, dirs).some((p) => p.includes('is missing (run: pnpm assets sync)')));
 
     syncConsumers(f.manifest, dirs, quiet);
     assert.deepEqual(verifyManifest(f.manifest, dirs), []);
 
-    writeFileSync(join(f.root, 'apps/wheelhouse/models/trawler-glb.js'), encodeEsmBase64(Buffer.from('old')));
-    assert.ok(verifyManifest(f.manifest, dirs).some((p) => p.includes('differs from the embed export')));
+    const copy = join(f.root, 'apps/web/public/models', 'trawler.a4c8c9465cec.glb');
+    writeFileSync(copy, 'old');
+    assert.ok(verifyManifest(f.manifest, dirs).some((p) => p.includes('differs from the export')));
   });
 
   it('replaces an older hashed copy in a [name] folder', () => {
@@ -102,7 +103,7 @@ describe('verify catches drift', () => {
     const dirs = { pkgDir: f.pkgDir, repoRoot: f.root };
     const models = join(f.root, 'apps/web/public/models');
     mkdirSync(models, { recursive: true });
-    writeFileSync(join(models, 'trawler.web.000000000000.glb'), 'old');
+    writeFileSync(join(models, 'trawler.000000000000.glb'), 'old');
     assert.ok(verifyManifest(f.manifest, dirs).some((p) => p.includes('old export copy')));
     syncConsumers(f.manifest, dirs, quiet);
     assert.deepEqual(verifyManifest(f.manifest, dirs), []);

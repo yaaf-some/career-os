@@ -1,7 +1,7 @@
 """Headless Blender stage of the WaterLine asset pipeline (packages/assets).
 
 Turns one asset source into a raw, uncompressed GLB master. Everything after this
-(quantizing, texture formats, engine profiles) happens in Node with glTF Transform,
+(quantizing, meshopt compression, texture formats) happens in Node with glTF Transform,
 so this file stays small and works on any Blender 4.2 LTS or newer.
 
     blender -b --factory-startup -P export_gltf.py -- --source SRC --out RAW.glb [--blend OUT.blend]
@@ -38,8 +38,8 @@ def parse_args(argv):
 
 
 def export_scene(out):
-    # One setting set for every asset, so both engines get the same raw master.
-    # Compression is left to the Node stage (no Draco here: Godot cannot read it).
+    # One setting set for every asset. Compression is left to the Node stage (meshopt,
+    # not Draco), so the raw master stays plain and any engine can read it.
     bpy.ops.export_scene.gltf(
         filepath=out,
         export_format="GLB",

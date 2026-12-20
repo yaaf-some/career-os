@@ -1,18 +1,16 @@
-// glTF Transform stage: raw Blender GLB -> one game-ready GLB per profile.
+// glTF Transform stage: raw Blender GLB -> the one game-ready GLB the Three.js game ships.
+//
+// Geometry is quantized (KHR_mesh_quantization) and meshopt-compressed (EXT_meshopt_compression).
+// three's MeshoptDecoder compiles its Wasm on the main thread, which the site CSP allows through
+// 'wasm-unsafe-eval' (ADR-051); never call useWorkers(), since worker-src stays 'none'.
+// Textures, when an asset has them, become WebP (max 2048 px), which the browser decodes itself.
+// KTX2 is held: it needs a worker-src change and pays off only past about 30 MB of textures.
 import { Logger, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import {
-  dedup,
-  flatten,
-  join,
-  meshopt,
-  prune,
-  quantize,
-  reorder,
-  textureCompress,
-  weld,
-} from '@gltf-transform/functions';
+import { dedup, meshopt, prune, quantize, reorder, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+
+const MAX_TEXTURE = 2048;
 
 let io;
 async function getIO() {
@@ -37,33 +35,29 @@ async function loadSharp() {
 }
 
 /**
- * @param {Uint8Array} rawGlb raw master from Blender
- * @param {ReturnType<import('./profiles.mjs').profileFor>} profile
+ * @param {Uint8Array} rawGlb raw export from Blender
  * @returns {Promise<{ glb: Uint8Array, stats: { meshes: number, primitives: number, textures: number } }>}
  */
-export async function optimize(rawGlb, profile) {
+export async function optimize(rawGlb) {
   const nodeIO = await getIO();
   const doc = await nodeIO.readBinary(rawGlb);
   doc.getRoot().getAsset().generator = 'career-os assets (glTF Transform)';
 
-  const steps = [dedup(), weld()];
-  if (profile.join) steps.push(flatten(), join());
-  steps.push(prune());
-
-  const textures = doc.getRoot().listTextures();
-  if (textures.length > 0 && profile.textures !== 'keep') {
+  const steps = [dedup(), weld(), prune()];
+  if (doc.getRoot().listTextures().length > 0) {
     steps.push(
       textureCompress({
         encoder: await loadSharp(),
-        targetFormat: profile.textures,
-        resize: [profile.maxTextureSize, profile.maxTextureSize],
+        targetFormat: 'webp',
+        resize: [MAX_TEXTURE, MAX_TEXTURE],
       }),
     );
   }
-  if (profile.reorder) steps.push(reorder({ encoder: MeshoptEncoder, target: 'size' }));
-  if (profile.quantize) steps.push(quantize());
-  if (profile.meshopt) steps.push(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
-
+  steps.push(
+    reorder({ encoder: MeshoptEncoder, target: 'size' }),
+    quantize(),
+    meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
+  );
   await doc.transform(...steps);
 
   const root = doc.getRoot();
@@ -78,9 +72,8 @@ export async function optimize(rawGlb, profile) {
   };
 }
 
-/** Extensions a GLB declares as used / required, for checks and the README table. */
-export async function inspect(glb) {
+/** Extensions a GLB declares as required, recorded in the manifest. */
+export async function requiredExtensions(glb) {
   const nodeIO = await getIO();
-  const json = (await nodeIO.binaryToJSON(glb)).json;
-  return { used: json.extensionsUsed ?? [], required: json.extensionsRequired ?? [] };
+  return (await nodeIO.binaryToJSON(glb)).json.extensionsRequired ?? [];
 }

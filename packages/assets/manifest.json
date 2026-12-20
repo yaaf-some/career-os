@@ -11,70 +11,25 @@
         "sha256": "89f268fedbe70cc3a182a8195ff5f5ebd9bca1c0d5b75fe3e3de170b5f87de95"
       },
       "masters": [],
-      "profiles": {
-        "web": {},
-        "embed": {},
-        "godot": {}
-      },
-      "exports": {
-        "web": {
-          "store": "repo",
-          "file": "exports/trawler/trawler.web.a4c8c9465cec.glb",
-          "sha256": "a4c8c9465cec39e11d8002bac8572380ac9c053143d9ff4c2abad820dffcf510",
-          "bytes": 53516,
-          "extensionsRequired": [
-            "EXT_meshopt_compression",
-            "KHR_mesh_quantization"
-          ],
-          "meshes": 32,
-          "primitives": 32,
-          "textures": 0
-        },
-        "embed": {
-          "store": "repo",
-          "file": "exports/trawler/trawler.embed.b9925e90e9ca.glb",
-          "sha256": "b9925e90e9ca59a5dc25c9097147443eef46776fa0e69c0279a544af404d1483",
-          "bytes": 71520,
-          "extensionsRequired": [
-            "KHR_mesh_quantization"
-          ],
-          "meshes": 32,
-          "primitives": 32,
-          "textures": 0
-        },
-        "godot": {
-          "store": "repo",
-          "file": "exports/trawler/trawler.godot.8416e2de636f.glb",
-          "sha256": "8416e2de636f56e94a22439f479324cdb8387bfcde442af68e5776a2ac0ae387",
-          "bytes": 138904,
-          "extensionsRequired": [],
-          "meshes": 32,
-          "primitives": 32,
-          "textures": 0
-        }
-      },
       "consumers": [
-        {
-          "profile": "web",
-          "to": "apps/web/public/models/[name]"
-        },
-        {
-          "profile": "embed",
-          "to": "apps/wheelhouse/models/trawler.glb"
-        },
-        {
-          "profile": "embed",
-          "to": "apps/wheelhouse/models/trawler-glb.js",
-          "format": "esm-base64"
-        },
-        {
-          "profile": "godot",
-          "to": "godot/waterline-test/assets/models/trawler.glb"
-        }
+        "apps/web/public/models/[name]"
       ],
       "built": {
         "with": "imported raw GLB",
         "rawSha256": "f2d73fe142e5db59c4aa518e5482126a688c81bbef37d35ec74d644b8adb00a8"
+      },
+      "export": {
+        "store": "repo",
+        "file": "exports/trawler/trawler.a4c8c9465cec.glb",
+        "sha256": "a4c8c9465cec39e11d8002bac8572380ac9c053143d9ff4c2abad820dffcf510",
+        "bytes": 53516,
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "KHR_mesh_quantization"
+        ],
+        "meshes": 32,
+        "primitives": 32,
+        "textures": 0
       }
     }
   }

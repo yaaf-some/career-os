@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "WaterLine asset pipeline: Blender sources, glTF exports for Three.js and Godot, R2 storage.",
+  "description": "WaterLine asset pipeline: Blender sources, one optimized glTF export per model, R2 storage.",
   "engines": {
     "node": ">=22"
   },

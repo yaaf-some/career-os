@@ -20,20 +20,19 @@ import {
   sha256,
   WORK_DIR,
 } from './manifest.mjs';
-import { inspect, optimize } from './optimize.mjs';
-import { profileFor } from './profiles.mjs';
+import { optimize, requiredExtensions } from './optimize.mjs';
 import { getObject, putObject } from './r2.mjs';
 import { verifyManifest } from './verify.mjs';
 
 const HELP = `usage: pnpm assets <command>
 
-  list                              assets, versions and export sizes
+  list                              assets, versions and export size
   add <id> --source <file> [--title <t>]
                                     register an asset; a builder .py is copied into src/<id>/,
                                     a .blend (or other binary) is staged for R2 as its source master
   add-master <id> <file>            stage another master (texture painting, sculpt) for R2
   build <id> [--raw <file.glb>] [--blender <path>] [--save-blend]
-                                    Blender -> raw GLB -> one export per profile, manifest updated
+                                    Blender -> raw GLB -> optimized export, manifest updated
   upload [<id>]                     push staged masters and big exports to R2 (needs \`cf login\`)
   fetch <id>                        pull an asset's masters from R2 into .work/r2/
   sync                              copy repo exports to the apps that load them
@@ -79,10 +78,8 @@ function stageMaster(manifest, id, file) {
 
 function cmdList(manifest) {
   for (const [id, a] of Object.entries(manifest.assets)) {
-    const ex = Object.entries(a.exports ?? {})
-      .map(([p, e]) => `${p} ${kb(e.bytes)} (${e.store})`)
-      .join(', ');
-    say(`${id} v${a.version}  ${a.title ?? ''}\n  ${ex || 'not built'}`);
+    const e = a.export;
+    say(`${id} v${a.version}  ${a.title ?? ''}\n  ${e ? `${kb(e.bytes)} (${e.store})` : 'not built'}`);
   }
 }
 
@@ -96,9 +93,7 @@ function cmdAdd(manifest, id, values) {
     version: 1,
     source: {},
     masters: [],
-    profiles: { web: {}, godot: {} },
-    exports: {},
-    consumers: [],
+    consumers: ['apps/web/public/models/[name]'],
   };
   if (src.endsWith('.py')) {
     const rel = `src/${id}/${basename(src)}`;
@@ -168,37 +163,32 @@ async function cmdBuild(manifest, id, values) {
   const raw = new Uint8Array(readFileSync(rawPath));
   asset.built = { with: builtWith, rawSha256: sha256(raw) };
 
-  for (const [profile, overrides] of Object.entries(asset.profiles)) {
-    const { glb, stats } = await optimize(raw, profileFor(profile, overrides));
-    const hash = sha256(glb);
-    const name = exportName(id, profile, hash);
-    const { required } = await inspect(glb);
-    const old = asset.exports[profile];
-    if (old?.store === 'repo' && old.sha256 !== hash) rmSync(join(PKG_DIR, old.file), { force: true });
+  const { glb, stats } = await optimize(raw);
+  const hash = sha256(glb);
+  const name = exportName(id, hash);
+  const old = asset.export;
+  if (old?.store === 'repo' && old.sha256 !== hash) rmSync(join(PKG_DIR, old.file), { force: true });
 
-    let entry;
-    if (glb.length <= manifest.repoMaxBytes) {
-      const file = `exports/${id}/${name}`;
-      mkdirSync(join(PKG_DIR, 'exports', id), { recursive: true });
-      writeFileSync(join(PKG_DIR, file), glb);
-      entry = { store: 'repo', file };
-    } else {
-      const key = exportKey(id, name);
-      mkdirSync(dirname(mirrorPath(key)), { recursive: true });
-      writeFileSync(mirrorPath(key), glb);
-      entry = { store: 'r2', key, uploaded: old?.sha256 === hash ? old.uploaded : false };
-    }
-    asset.exports[profile] = {
-      ...entry,
-      sha256: hash,
-      bytes: glb.length,
-      extensionsRequired: required,
-      ...stats,
-    };
-    say(
-      `${id} ${profile}: ${kb(raw.length)} -> ${kb(glb.length)} (${entry.store}) ${required.join(' ') || ''}`,
-    );
+  let entry;
+  if (glb.length <= manifest.repoMaxBytes) {
+    const file = `exports/${id}/${name}`;
+    mkdirSync(join(PKG_DIR, 'exports', id), { recursive: true });
+    writeFileSync(join(PKG_DIR, file), glb);
+    entry = { store: 'repo', file };
+  } else {
+    const key = exportKey(id, name);
+    mkdirSync(dirname(mirrorPath(key)), { recursive: true });
+    writeFileSync(mirrorPath(key), glb);
+    entry = { store: 'r2', key, uploaded: old?.sha256 === hash ? old.uploaded : false };
   }
+  asset.export = {
+    ...entry,
+    sha256: hash,
+    bytes: glb.length,
+    extensionsRequired: await requiredExtensions(glb),
+    ...stats,
+  };
+  say(`${id}: ${kb(raw.length)} -> ${kb(glb.length)} (${entry.store})`);
   saveManifest(manifest);
   const n = syncConsumers(manifest, dirs, say);
   say(`manifest updated${n ? `, ${n} consumer file(s) synced` : ''}`);
@@ -210,7 +200,7 @@ function cmdUpload(manifest, only) {
     if (only && id !== only) continue;
     const pending = [
       ...(asset.masters ?? []).filter((m) => !m.uploaded),
-      ...Object.values(asset.exports ?? {}).filter((e) => e.store === 'r2' && !e.uploaded),
+      ...[asset.export].filter((e) => e?.store === 'r2' && !e.uploaded),
     ];
     for (const item of pending) {
       const local = mirrorPath(item.key);

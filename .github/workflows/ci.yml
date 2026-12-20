@@ -75,7 +75,7 @@ jobs:
             worker=true
           fi
           # The asset manifest checks the exports and every copy apps use (packages/assets/README.md).
-          if has_match '^(packages/assets/|apps/web/public/models/|apps/wheelhouse/models/|godot/|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
+          if has_match '^(packages/assets/|apps/web/public/models/|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             assets=true
           fi
           echo "lint=$lint" >> "$GITHUB_OUTPUT"
