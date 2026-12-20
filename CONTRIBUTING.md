@@ -11,15 +11,19 @@ Agents take work from [`docs/studio/ROADMAP.md`](docs/studio/ROADMAP.md) as the 
 
 ## What CI runs
 
-| Job | Checks |
-|---|---|
-| Lint | Biome |
-| Web | `pnpm audit`, typecheck, tests, build |
-| Worker | `pnpm audit`, typecheck, tests, bundle dry run |
-| Web (WebKit on iPhone sizes) | Playwright end-to-end tests, including the owner-locked acceptance tests |
-| Assets | manifest, exports, loaders |
-| Security | gitleaks, zizmor (workflow audit), secret-env check |
-| Check | `scripts/check.sh`: repo scripts, hooks, roadmap |
+CI runs in lanes picked from the PR's paths; a lane that doesn't apply is skipped and counts as passed. A PR that only touches agent rules or docs runs the first two lanes, with no install.
+
+| Lane | Runs when | Checks |
+|---|---|---|
+| Security | always | gitleaks, zizmor (workflow audit), secret-env check |
+| Rules | always | `scripts/check.sh --rules`: agent rails tests, shellcheck, studio scripts, roadmap, no new skipped tests |
+| Lint | code Biome reads changed | Biome |
+| Web | game code changed | `pnpm audit`, typecheck, tests, build |
+| Web (WebKit on iPhone sizes) | game code changed | Playwright end-to-end tests, including the owner-locked acceptance tests |
+| Worker | API or shared code changed | `pnpm audit`, typecheck, tests, bundle dry run |
+| Assets | 3D assets changed | manifest, exports, loaders |
+
+Markdown never starts a code lane. Godot engine experiments build only on `waterline/godot-*` branches or by hand.
 
 Actions are pinned by commit SHA; Dependabot keeps npm and Actions current.
 

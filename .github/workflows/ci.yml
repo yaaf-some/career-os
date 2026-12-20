@@ -1,7 +1,14 @@
 name: CI
 
-# The only required check is "CI Gate". Path-filtered jobs run on PRs (and all jobs run
-# in merge_group / workflow_dispatch); nothing deploys from here (see deploy.yml).
+# The only required check is "CI Gate". The pipeline runs in lanes by kind of work:
+#   rules   every PR: secrets and workflow audit, agent rails, roadmap, no new skipped tests
+#   lint    anything Biome reads
+#   web     the game's code: typecheck, unit tests, build; e2e adds WebKit and phone sizes
+#   worker  the API and Cloudflare bundle; assets the 3D asset manifest
+# "Detect changed domains" picks the lanes from the PR's paths (Markdown never starts a code
+# lane); a skipped lane counts as passed. merge_group and workflow_dispatch run every lane.
+# Native engine experiments (godot/) build only on their own branches or by hand
+# (godot-test-scene.yml). Nothing deploys from here (see deploy.yml).
 
 on:
   pull_request:
@@ -51,15 +58,19 @@ jobs:
             emit_all true
             exit 0
           fi
+          # Markdown never runs a code lane: a CONTEXT.md or runbook edit inside apps/ is docs.
+          code="$(printf '%s\n' "$changed" | grep -Ev '\.md$' || true)"
           has_match() {
-            printf '%s\n' "$changed" | grep -Eq "$1"
+            [ -n "$code" ] && printf '%s\n' "$code" | grep -Eq "$1"
           }
           lint=false
           web=false
           worker=false
           e2e=false
           assets=false
-          if has_match '^(apps/|packages/|biome\.json$|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
+          # Biome reads the whole tree, so anything it lints runs the lint lane, engine
+          # experiments included (a Godot-only PR once skipped it and left main red).
+          if has_match '^(apps/|packages/|scripts/|godot/|experiments/|biome\.json$|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
             lint=true
           fi
           if has_match '^(apps/web/|apps/worker/src/csp\.ts$|packages/|package\.json$|pnpm-workspace\.yaml$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$|\.github/actions/setup-workspace/)'; then
@@ -83,7 +94,7 @@ jobs:
           echo "worker=$worker" >> "$GITHUB_OUTPUT"
           echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
           echo "assets=$assets" >> "$GITHUB_OUTPUT"
-          echo "Changed-path filter: lint=$lint web=$web worker=$worker e2e=$e2e assets=$assets" >> "$GITHUB_STEP_SUMMARY"
+          echo "Lanes: rules=always lint=$lint web=$web worker=$worker e2e=$e2e assets=$assets" >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: Lint (Biome)
@@ -149,13 +160,22 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('apps/web/package.json', 'pnpm-lock.yaml') }}
+          # The browsers follow the Playwright version, which the lockfile pins; a script
+          # edit in apps/web/package.json shouldn't throw them away.
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Playwright system dependencies (cached browsers)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @career-os/web exec playwright install-deps webkit chromium
       - name: Install Playwright browsers and dependencies
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @career-os/web exec playwright install --with-deps webkit chromium
+      # ensure-demo-build.mjs rebuilds only when these inputs change, so a test-only PR
+      # reuses the last demo build.
+      - name: Cache the demo build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: apps/web/dist-demo
+          key: demo-build-${{ runner.os }}-${{ hashFiles('apps/web/src/**', 'apps/web/public/**', 'apps/web/index.html', 'apps/web/vite.config.ts', 'apps/web/package.json', 'apps/worker/src/csp.ts', 'pnpm-lock.yaml') }}
       - name: Run the WebKit and Chromium suite against the demo build
         run: pnpm --filter @career-os/web e2e -- --trace off
 
@@ -196,26 +216,17 @@ jobs:
           inputs: .github/workflows
           advanced-security: false
           annotations: true
-      - name: Change-control and guard tests (made-up inputs, no secrets)
-        run: |
-          set -euo pipefail
-          for t in .github/scripts/*.test.sh .claude/hooks/*.test.sh; do
-            [ -e "$t" ] || continue
-            echo "== $t"
-            bash "$t"
-          done
       - name: Every job that reads a secret runs in a main-only environment (ADR-046)
         run: python3 .github/scripts/secret-envs.py check
-      - name: Shellcheck the change-control scripts, agent hooks and studio scripts
-        run: shellcheck .github/scripts/*.sh .claude/hooks/*.sh scripts/*.sh
 
-  # The same command agents run before they stop (docs/studio/OPERATING-MODEL.md). It runs on
-  # every PR, whatever changed, because cloud agent sessions don't load the repo's .claude
-  # hooks: this is where their limits are enforced.
+  # The rules lane: the cheap half of the command agents run before they stop
+  # (docs/studio/OPERATING-MODEL.md), with no install. It runs on every PR, whatever changed,
+  # because cloud agent sessions don't load the repo's .claude hooks: this is where their
+  # limits are enforced. Lint, types and tests run in their own lanes when their code changed.
   check:
-    name: Check (scripts/check.sh)
+    name: Rules (agent rails, roadmap, scripts)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -223,9 +234,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: ./.github/actions/setup-workspace
-      - name: Run scripts/check.sh
-        run: bash scripts/check.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "22"
+      - name: Run scripts/check.sh --rules
+        env:
+          CHECK_BASE: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/check.sh --rules
 
   ci-gate:
     name: CI Gate
@@ -245,7 +260,7 @@ jobs:
           echo "changes=$CHANGES_RESULT security=$SECURITY_RESULT check=$CHECK_RESULT results=$RESULTS"
           [ "$CHANGES_RESULT" = "success" ] || { echo "changes job did not succeed"; exit 1; }
           [ "$SECURITY_RESULT" = "success" ] || { echo "security job did not succeed"; exit 1; }
-          [ "$CHECK_RESULT" = "success" ] || { echo "scripts/check.sh did not succeed"; exit 1; }
+          [ "$CHECK_RESULT" = "success" ] || { echo "the rules lane (scripts/check.sh --rules) did not succeed"; exit 1; }
           for r in $RESULTS; do
             case "$r" in
               success|skipped) ;;

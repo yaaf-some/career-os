@@ -6,12 +6,12 @@ name: Godot test scene
 # is not part of CI Gate. Godot comes from the official godotengine/godot release
 # (checked against its SHA512-SUMS.txt) and, for the size-optimised engine, from the
 # release tag's source, built by godot-web-engine.yml and restored from its cache.
+# It runs on pushes to waterline/godot-* branches or by hand, never on other PRs: a lint
+# fix under godot/ shouldn't spend a 40-minute export.
 
 on:
   push:
     branches: ["waterline/godot-*"]
-    paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
-  pull_request:
     paths: ["godot/**", ".github/workflows/godot-test-scene.yml"]
   workflow_dispatch:
 

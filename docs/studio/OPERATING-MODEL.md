@@ -72,7 +72,7 @@ The tier comes from the paths a PR touches, never from who wrote it.
 | Tier | Paths | Gate before merge |
 |------|-------|-------------------|
 | 0 | Docs, copy, roadmap status, research notes | CI Gate and automated review. No human. |
-| 1 | App, worker, wheelhouse code, tests, assets | CI Gate (lint, types, unit, e2e, `scripts/check.sh`), the task's checks, fresh review, verify screenshots in the PR. No human. |
+| 1 | App, worker, wheelhouse code, tests, assets | CI Gate (the lanes the change touches: lint, types, unit, e2e, plus the rules lane on every PR), the task's checks, fresh review, verify screenshots in the PR. No human. |
 | 2 | Anything in CODEOWNERS: `.github/`, `.claude/`, `.codex/`, hooks, `AGENTS.md`, `REVIEW.md`, `scripts/check.sh`, `apps/web/e2e/acceptance/`, `package.json`, trust-boundary worker files, `docs/studio/ROADMAP.md` and this page | Everything in Tier 1 plus the owner's review, enforced by the `main` ruleset. |
 
 Agents cannot lower a tier: CODEOWNERS and the ruleset are themselves

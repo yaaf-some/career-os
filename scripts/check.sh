@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# The one command that says a change is ready: what CI's "Check" job runs, and what the Stop hook
+# The one command that says a change is ready: what CI's lanes run together, and what the Stop hook
 # runs before a cloud session may finish (docs/studio/OPERATING-MODEL.md).
 #
 #   bash scripts/check.sh          lint, types, unit tests, agent rails, roadmap, no new skipped tests
 #   bash scripts/check.sh --full   also the production build and the Playwright e2e suite
+#   bash scripts/check.sh --rules  only agent rails, shellcheck, studio scripts, roadmap and skips:
+#                                  no install. CI's "Rules" lane runs this on every PR; its code
+#                                  lanes run lint, types and tests only when that code changed.
 #
 # Runs every step even after a failure so one run shows everything to fix; exits 1 if any failed.
+# CHECK_BASE overrides the commit the skipped-test scan compares against (CI passes the PR base).
 # Owner-reviewed (CODEOWNERS) so a session can't weaken it to get a green run.
 set -euo pipefail
 
@@ -13,10 +17,12 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
 full=0
+rules=0
 for arg in "$@"; do
   case "$arg" in
     --full) full=1 ;;
-    -h | --help) sed -n '2,9p' "$0"; exit 0 ;;
+    --rules) rules=1 ;;
+    -h | --help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "check: unknown option $arg" >&2; exit 2 ;;
   esac
 done
@@ -56,7 +62,7 @@ shell_lint() {
 # A change must not pass by switching tests off. Compares added lines against the branch point.
 no_new_skips() {
   local base added
-  base="$(git merge-base HEAD origin/main 2> /dev/null || true)"
+  base="${CHECK_BASE:-$(git merge-base HEAD origin/main 2> /dev/null || true)}"
   if [ -z "$base" ]; then
     echo "check: origin/main not fetched; skipped-test scan needs it" >&2
     return 0
@@ -70,13 +76,19 @@ no_new_skips() {
   fi
 }
 
-if [ ! -d node_modules ]; then
-  step "install (frozen lockfile)" pnpm install --frozen-lockfile
+if [ "$rules" = 1 ] && [ "$full" = 1 ]; then
+  echo "check: --rules and --full don't go together" >&2
+  exit 2
 fi
 
-step "lint" pnpm lint
-step "typecheck" pnpm typecheck
-step "unit tests" pnpm test
+if [ "$rules" = 0 ]; then
+  if [ ! -d node_modules ]; then
+    step "install (frozen lockfile)" pnpm install --frozen-lockfile
+  fi
+  step "lint" pnpm lint
+  step "typecheck" pnpm typecheck
+  step "unit tests" pnpm test
+fi
 step "agent rails tests" rails
 step "shellcheck" shell_lint
 step "studio scripts tests" node --test 'scripts/*.test.mjs'
