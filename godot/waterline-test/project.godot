@@ -17,15 +17,24 @@ config/icon="res://icon.svg"
 
 window/size/viewport_width=393
 window/size/viewport_height=852
-window/stretch/mode="disabled"
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/handheld/orientation=1
 window/energy_saving/keep_screen_on=true
+
+[autoload]
+
+WorldClock="*res://scripts/world_clock.gd"
 
 [shader_globals]
 
 wl_time={
 "type": "float",
 "value": 0.0
+}
+wl_sun_dir={
+"type": "vec3",
+"value": Vector3(0.24, 0.1, -0.96)
 }
 
 [input_devices]

@@ -30,7 +30,7 @@ jobs:
   web:
     name: Export the web build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -98,14 +98,51 @@ jobs:
             echo "| **Total** | $total_raw | $total_gz | $total_br |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
-        with:
-          name: waterline-godot-web
-          path: build/web
-          retention-days: 14
+      - name: Render the scene natively (Mesa, software)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          mkdir -p shots/native-portrait shots/native-landscape
+          xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --path "$PROJECT" \
+            --resolution 393x852 -- --shot-dir="$PWD/shots/native-portrait" --shot-frames=60,240 2>&1 | tee native.log
+          xvfb-run -a -s "-screen 0 1920x1080x24" godot --rendering-driver opengl3 --path "$PROJECT" \
+            --resolution 1280x720 -- --shot-dir="$PWD/shots/native-landscape" --shot-frames=240 2>&1 | tee -a native.log
+          if grep -E 'SCRIPT ERROR|Parse Error|ERROR:' native.log; then
+            echo "::error::Godot reported errors while rendering (above)."
+            exit 1
+          fi
+
+      - name: Render the web build in Chromium and WebKit (software WebGL 2)
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/pw" playwright@1.66.0 > /dev/null
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium webkit > /dev/null
+          cp "$PROJECT/tools/shoot.mjs" "$RUNNER_TEMP/pw/shoot.mjs"
+          mkdir -p shots/web
+          python3 -m http.server 8060 --directory build/web > /dev/null 2>&1 &
+          server=$!
+          sleep 1
+          node "$RUNNER_TEMP/pw/shoot.mjs" "http://127.0.0.1:8060/index.html" "$PWD/shots/web" 240
+          kill "$server"
+
+      # The session that builds this scene cannot download Actions artifacts, so the
+      # pictures go into the log as base64 for it to look at.
+      - name: Print the pictures for review
+        if: always()
+        run: |
+          set -euo pipefail
+          find shots -name '*.jpg' -print0 | sort -z | while IFS= read -r -d '' f; do
+            echo "WL_B64_BEGIN $f"
+            base64 -w 1000 "$f"
+            echo "WL_B64_END $f"
+          done
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
         with:
-          name: godot-toolchain
-          path: ${{ runner.temp }}/toolchain
-          retention-days: 3
+          name: waterline-godot-web
+          path: |
+            build/web
+            shots
+          retention-days: 14
