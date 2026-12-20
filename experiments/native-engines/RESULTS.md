@@ -21,6 +21,19 @@ Scene: see `SCENE.md`. Hardware: M2 Mac, Xcode 27.3, iPhone 18 Pro simulator (iO
 - **Unity**: not attempted. Unity Hub needs a Unity ID sign-in and license activation for Personal, which only the owner can do. Nothing was installed or created.
 - Real-device frame time, memory on device, and thermal behaviour are all still unmeasured.
 
+## Bevy: where it hurt (owner asked to push Bevy's look and note friction honestly)
+
+Look pass (second iteration, `shots/bevy-mac.png`): layered dusk sky with cloud bands, sun-tinted fog, bloom, lamp halos, vignette, pines, lit shore houses, animated waterfalls, foam and wake. Mac frame time stays at or under 10 ms (vsync-limited at 100 to 170 fps), 363 lines of Rust.
+
+- **Solari ray tracing**: not usable on iPhone (needs hardware ray tracing through wgpu); skipped. The mobile pipeline used instead: forward PBR, bloom, fog, custom water shader, no SSR/SSAO.
+- **Volumetric light/fog**: skipped (needs shadows, costly on mobile).
+- **No built-in film grain**: done in the shader instead.
+- **iOS 27 launch**: winit 0.30.13 (what Bevy 0.20.1 uses) has no UIScene support, so a UIKit app built with the iOS 27 SDK only launches with a hand-written scene manifest and then never draws. A fix needs a newer winit or a patched fork.
+- **No Xcode project**: Bevy ships none; the CLI shell in `bevy/ios/` was hand-written (link flags, ad-hoc signing).
+- **Build friction**: first release build ~6 min, iOS static lib 1.0 GB, simulator app 158 MB unstripped, 2 min per rebuild; no hot reload.
+- **API drift**: Codex had to read crate sources (for example `WorldAssetRoot` replaced `SceneRoot`, `MessageWriter` replaced `EventWriter`); training-data knowledge of Bevy was stale.
+- **Positive**: everything is text; one agent pass produced a strong look with no editor.
+
 ## Ranked verdict (provisional)
 
 1. **Godot 4**: closest to a shippable iOS path (device build compiles; only the simulator slice and signing are missing), agent-friendly, look achievable.
