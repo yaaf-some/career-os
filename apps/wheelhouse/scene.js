@@ -116,6 +116,7 @@ function main() {
         uTheme: U.theme,
         time: U.time,
         look: U.look,
+        fade: { value: 1 },
         aspect: { value: 1.5 },
         lamps: {
           value: Array.from({ length: 6 }, (_, k) =>
@@ -125,7 +126,7 @@ function main() {
       },
       vertexShader: VERT,
       fragmentShader: `${GRADE}
-        uniform sampler2D map, nrm, dep; uniform float time, aspect; uniform vec2 look; uniform vec3 lamps[6]; varying vec2 vUv;
+        uniform sampler2D map, nrm, dep; uniform float time, aspect, fade; uniform vec2 look; uniform vec3 lamps[6]; varying vec2 vUv;
         void main(){
           vec2 uv = vUv;
           #if LIT
@@ -149,7 +150,7 @@ function main() {
           }
           col = c.rgb * (1.0 + dusk) + c.rgb * warm * 0.5 * (1.0 - uTheme * 0.5);
           #endif
-          gl_FragColor = vec4(grade(col), c.a);
+          gl_FragColor = vec4(grade(col), c.a * fade);
           #include <colorspace_fragment>
         }`,
     });
@@ -899,6 +900,12 @@ function main() {
           k = clamp((0.85 - d) / 0.7, 0, 1);
         L.obj.material.uniforms.opacity.value = d < 0.5 ? k * k * (3 - 2 * k) : d < 1 ? 1 : 0;
         L.obj.renderOrder = 2 + (1 - Math.min(d, 1));
+        /* once a plate has slid off its stop its side edge is on screen: widen the soft edge so it never shows as a seam */
+        L.obj.material.uniforms.side.value = (geo.wide ? 0.012 : 0.07) + 0.2 * clamp(d * 4, 0, 1);
+      } else if (L.kind === 'mid') {
+        /* a stop's subject leaves with its back: gone by the halfway point, so it never floats over the next stop's back */
+        const d = Math.abs(ti - L.i);
+        L.obj.material.uniforms.fade.value = 1 - clamp((d - 0.3) / 0.25, 0, 1);
       }
     });
     glows.forEach((g) => {

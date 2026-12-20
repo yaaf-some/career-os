@@ -428,7 +428,30 @@
     if (idx !== curIdx || force) {
       enterStop(idx);
     }
+    /* painted-on decoration (the chalkboard) leaves with its stop, matching how the scene fades each stop's subject */
+    const pos = cam / S;
+    stopEls.forEach((e, i) => {
+      e.style.setProperty('--vis', (1 - clamp((Math.abs(pos - i) - 0.3) / 0.25, 0, 1)).toFixed(3));
+    });
     if (litDirty) updateLit();
+  }
+  /* once the walk has settled on a stop, slide any label that reaches under the nav arrows or off the edge back inside */
+  let edgeTimer = 0;
+  function keepLabelsOnScreen() {
+    const el = stopEls[curIdx];
+    if (!el) return;
+    const pad = 50;
+    for (const b of el.querySelectorAll('.hot')) {
+      const l = b.querySelector('.lbl');
+      if (!l) continue;
+      b.style.setProperty('--cx', '0px');
+      const q = l.getBoundingClientRect();
+      if (q.width === 0) continue;
+      let dx = 0;
+      if (q.left < pad) dx = pad - q.left;
+      else if (q.right > innerWidth - pad) dx = innerWidth - pad - q.right;
+      if (dx) b.style.setProperty('--cx', `${Math.round(dx)}px`);
+    }
   }
   function enterStop(idx) {
     const first = curIdx === -1;
@@ -436,6 +459,8 @@
     stopEls.forEach((e, i) => {
       e.classList.toggle('cur', i === idx);
     });
+    clearTimeout(edgeTimer);
+    edgeTimer = setTimeout(keepLabelsOnScreen, 900);
     where.textContent = stops[idx].name;
     live_.textContent = stops[idx].name;
     app.dataset.stop = stops[idx].id;

@@ -108,7 +108,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hot.lit .lbl, .hot:focus-visible .lbl, .stop.cur .hot:not(.seen) .lbl { opacity: 1; transform: translate(-50%, 0); }
 .hot:hover .lbl { opacity: 1; transform: translate(-50%, 0); }
 /* decluttered labels (app.js): one flips below its spot, and may be nudged sideways */
-.hot .lbl { margin-left: var(--lx, 0px); }
+.chalkboard { opacity: var(--vis, 0); }
+.hot .lbl { margin-left: calc(var(--lx, 0px) + var(--cx, 0px)); }
 .hot.dn .lbl { bottom: auto; top: calc(100% - 4px); }
 .stop.cur .hot:not(.seen):not(.lit) .lbl { opacity: .0; }
 .stop.cur .hot:not(.seen):not(.lit):hover .lbl { opacity: 1; }
