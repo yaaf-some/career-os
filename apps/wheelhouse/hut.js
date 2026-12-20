@@ -1,6 +1,7 @@
 /* The foreman's hut: one painted interior, everything within reach.
    A chalk task board, a log book, a clipboard with today's shipment, and a window onto the harbour.
    Everything the page says is real HTML text over the painting (never baked into it). The db doc board/state is only ever READ. */
+import { createAudio } from './hut-audio.js';
 import { startHarbour } from './hut-scene.js';
 
 const WL = window.WL;
@@ -164,7 +165,32 @@ const themeBtn = h('button', 'chip', '', {
   'aria-label': 'Switch between blue hour and first light',
 });
 themeBtn.append(h('span', '', '◐', { 'aria-hidden': 'true' }));
-hudR.append(themeBtn);
+const audio = createAudio();
+const soundBtn = h('button', 'chip', '', { type: 'button' });
+soundBtn.append(h('span', '', '♪', { 'aria-hidden': 'true' }));
+hudR.append(themeBtn, soundBtn);
+function syncSound() {
+  const on = audio.isOn();
+  soundBtn.setAttribute('aria-pressed', String(on));
+  soundBtn.setAttribute('aria-label', on ? 'Sound on. Turn sound off' : 'Sound off. Turn sound on');
+  soundBtn.title = on ? 'Turn sound off' : 'Turn sound on';
+  try {
+    if (!on && localStorage.getItem('wl-hut-sound') === 'on') soundBtn.title = 'Tap to resume sound';
+  } catch {
+    /* Storage may be disabled. */
+  }
+}
+soundBtn.addEventListener('click', async () => {
+  await audio.enable(!audio.isOn());
+  try {
+    localStorage.setItem('wl-hut-sound', audio.isOn() ? 'on' : 'off');
+  } catch {
+    /* Session only. */
+  }
+  syncSound();
+});
+document.addEventListener('visibilitychange', syncSound);
+syncSound();
 hud.append(plaque, hudR);
 const zones = h('nav', 'zones', '', { 'aria-label': 'Look around the hut' });
 const ZONES = [
@@ -191,6 +217,39 @@ const view = { s: 1, ox: 0, oy: 0, vw: window.innerWidth, vh: window.innerHeight
 let cx = 850,
   cxTarget = 850,
   panned = false;
+let currentZone = -1;
+function positionRig(dx = 0, dy = 0, angle = 0, force = false) {
+  const x = view.vw / 2 - cx * view.s + dx,
+    y = (view.vh - PH * view.s) / 2 + dy;
+  if (
+    !force &&
+    Math.abs(x - view.ox) <= 0.05 &&
+    Math.abs(y - view.oy) <= 0.05 &&
+    Math.abs(angle - view.angle) * PW * view.s <= 0.05
+  )
+    return;
+  view.ox = x;
+  view.oy = y;
+  view.angle = angle;
+  rig.style.transform = `translate(${x}px,${y}px) rotate(${angle}rad) scale(${view.s})`;
+  scene?.invalidate();
+}
+function onFrame(dt, t, still) {
+  if (easing) {
+    step(dt);
+    return;
+  }
+  if (still || drag || !sheet.hidden) {
+    positionRig();
+    return;
+  }
+  const angle = 0.0006 * Math.sin(t * 0.46);
+  positionRig(
+    1.45 * Math.sin(t * 0.39) + (angle * view.vh) / 2,
+    1.1 * Math.sin(t * 0.57) - angle * cx * view.s,
+    angle,
+  );
+}
 function applyView() {
   const vw = window.innerWidth,
     vh = window.innerHeight;
@@ -202,31 +261,60 @@ function applyView() {
   const visW = vw / view.s;
   panned = visW < PW - 4;
   cx = panned ? clamp(cx, visW / 2, PW - visW / 2) : PW / 2;
-  view.ox = vw / 2 - cx * view.s;
-  view.oy = vh / 2 - (PH * view.s) / 2;
-  rig.style.transform = `translate(${view.ox.toFixed(2)}px,${view.oy.toFixed(2)}px) scale(${view.s.toFixed(4)})`;
+  cxTarget = panned ? clamp(cxTarget, visW / 2, PW - visW / 2) : cx;
+  positionRig(0, 0, 0, true);
   root.classList.toggle('panned', panned);
-  const near = ZONES.reduce((a, z, i) => (Math.abs(z[1] - cx) < Math.abs(ZONES[a][1] - cx) ? i : a), 0);
+  updateZone();
+}
+function updateZone() {
+  let near = panned ? 0 : -1;
+  if (panned)
+    for (let i = 1; i < ZONES.length; i++) {
+      if (Math.abs(ZONES[i][1] - cx) < Math.abs(ZONES[near][1] - cx)) near = i;
+    }
+  if (near === currentZone) return;
+  currentZone = near;
   zoneBtns.forEach((b, i) => {
-    b.setAttribute('aria-current', panned && i === near ? 'true' : 'false');
+    b.setAttribute('aria-current', String(i === near));
   });
 }
-let easing = 0;
-function lookAt(x) {
-  cxTarget = x;
-  if (reducedMQ.matches) {
-    cx = x;
-    applyView();
-    return;
+let easing = false,
+  fallbackFrame = 0,
+  velocity = 0,
+  previous = 0;
+const omega = 16;
+function fallbackStep(now) {
+  fallbackFrame = 0;
+  if (scene || !easing) return;
+  step(clamp((now - previous) / 1000, 0, 0.1));
+  previous = now;
+  if (easing) fallbackFrame = requestAnimationFrame(fallbackStep);
+}
+function step(dt) {
+  const offset = cx - cxTarget;
+  // Exact critically damped solution. Clamp incoming speed so the target cannot be crossed.
+  const c = velocity + omega * offset;
+  const decay = Math.exp(-omega * dt);
+  const half = view.vw / (2 * view.s);
+  cx = clamp(cxTarget + (offset + c * dt) * decay, half, PW - half);
+  velocity = (velocity - omega * c * dt) * decay;
+  if (reducedMQ.matches || !panned || (Math.abs(cxTarget - cx) * view.s < 0.05 && Math.abs(velocity) < 1)) {
+    cx = cxTarget;
+    easing = false;
   }
-  cancelAnimationFrame(easing);
-  const step = () => {
-    cx += (cxTarget - cx) * 0.16;
-    if (Math.abs(cxTarget - cx) < 0.5) cx = cxTarget;
-    applyView();
-    if (cx !== cxTarget) easing = requestAnimationFrame(step);
-  };
-  step();
+  positionRig();
+  updateZone();
+}
+function lookAt(x, speed = 0) {
+  cancelAnimationFrame(fallbackFrame);
+  const half = view.vw / (2 * view.s);
+  cxTarget = panned ? clamp(x, half, PW - half) : PW / 2;
+  const limit = omega * Math.abs(cxTarget - cx);
+  velocity = clamp(speed, -limit, limit);
+  previous = performance.now();
+  easing = true;
+  step(0);
+  if (easing && !scene) fallbackFrame = requestAnimationFrame(fallbackStep);
 }
 
 /* ---------- the chalk task board ---------- */
@@ -359,6 +447,7 @@ function renderBook() {
 /* ---------- sheets (notes, the reader, the clipboard, the harbour) ---------- */
 let openFrom = null;
 function showSheet(kind, build, from) {
+  if (kind !== 'reader') audio.tap();
   openFrom = from || document.activeElement;
   sheet.className = `sheet ${kind}`;
   sheet.replaceChildren();
@@ -487,6 +576,7 @@ function openBook() {
       const ct = h('span', 'pg-n');
       bar.append(prev, ct, next);
       const draw = () => {
+        audio.paper();
         const p = pg[i];
         pageEl.replaceChildren(h('p', 'sub', p.sub), h('h2', 'ttl', p.title));
         const ul = h('ul', 'rows');
@@ -576,6 +666,8 @@ function render() {
   renderBook();
   const [wx, why] = WX[live.ci] || WX.green;
   sill.textContent = `${wx.toLowerCase()} · ${why.replace('CI is ', 'CI ')} · ${boatsText(boatsIn())}`;
+  audio.setWeather(live.ci);
+  audio.setBoats(boatsIn());
   scene?.setWorld({ boats: boatsIn(), ci: live.ci });
   first = false;
 }
@@ -586,7 +678,9 @@ let drag = null,
   moved = false;
 root.addEventListener('pointerdown', (e) => {
   if (!sheet.hidden || e.button > 0) return;
-  drag = { x: e.clientX, cx, id: e.pointerId, t: performance.now(), lx: e.clientX };
+  cancelAnimationFrame(fallbackFrame);
+  easing = false;
+  drag = { speed: 0, x: e.clientX, cx, id: e.pointerId, t: performance.now(), lx: e.clientX };
   moved = false;
 });
 root.addEventListener('pointermove', (e) => {
@@ -605,11 +699,14 @@ root.addEventListener('pointermove', (e) => {
     }
   }
   if (moved && panned) {
-    cancelAnimationFrame(easing);
+    const now = performance.now();
+    drag.speed = ((drag.lx - e.clientX) * 1000) / (view.s * Math.max(8, now - drag.t));
+    drag.t = now;
     const visW = view.vw / view.s;
     cx = clamp(drag.cx - dx / view.s, visW / 2, PW - visW / 2);
     cxTarget = cx;
-    applyView();
+    positionRig();
+    updateZone();
     scene?.setLook(clamp(-(e.clientX - drag.lx) / 14, -1, 1), 0);
     drag.lx = e.clientX;
   }
@@ -617,7 +714,7 @@ root.addEventListener('pointermove', (e) => {
 const endDrag = () => {
   if (drag && moved && panned) {
     const nearest = ZONES.reduce((a, z) => (Math.abs(z[1] - cx) < Math.abs(a - cx) ? z[1] : a), ZONES[0][1]);
-    lookAt(nearest);
+    lookAt(nearest, performance.now() - drag.t < 85 ? drag.speed : 0);
   }
   scene?.setLook(0, 0);
   drag = null;
@@ -659,7 +756,7 @@ applyView();
 connectDb();
 (async () => {
   try {
-    scene = await startHarbour(canvas);
+    scene = await startHarbour(canvas, { onFrame });
   } catch (e) {
     console.warn('hut scene failed', e);
     scene = null;

@@ -110,9 +110,11 @@ export async function startHarbour(canvas, opts = {}) {
 
   /* ---- the harbour through the window: dusk painting rippled in the water, first-light painting crossfades in by day ---- */
   const harbourMat = new THREE.ShaderMaterial({
+    defines: { RIPPLE: FLAT ? 0 : 1 },
     ...base,
     uniforms: {
       map: { value: harbourTex },
+
       map2: { value: dayTex },
       time: U.time,
       day: U.day,
@@ -127,11 +129,19 @@ export async function startHarbour(canvas, opts = {}) {
         float d = max(v - 0.62, 0.0);
         uv.x += w * (0.0012 + d * 0.004) * sin(v * 150.0 + time * 1.25 + uv.x * 26.0);
         uv.y += w * 0.0014 * sin(v * 95.0 - time * 0.85 + uv.x * 21.0);
+        #if RIPPLE
+        float swell = sin(v*62.0 + uv.x*13.0 - time*0.43);
+        uv += w * vec2(0.0016,-0.0011)*swell;
+        #endif
         vec4 a = texture2D(map, uv);
         vec4 b = texture2D(map2, uv);
         vec3 c = mix(a.rgb, b.rgb, day);
         float sp = pow(max(0.0, sin(uv.x * 420.0 + time * 2.0 + sin(v * 230.0)) * sin(v * 520.0 - time * 1.6)), 14.0);
         c += w * sp * 0.28 * vec3(1.0, 0.72, 0.38) * smoothstep(0.1, 0.6, a.r + a.g * 0.4) * (1.0 - day);
+        #if RIPPLE
+        float band = 1.0-smoothstep(0.0,0.068,abs(v-0.783-0.018*swell-0.032*sin(time*0.32)));
+        c += vec3(0.034,0.032,0.027)*band*(0.55+0.45*sin(v*327.0+time+swell*3.0));
+        #endif
         // a storm greys and darkens the whole view
         float g = dot(c, vec3(0.3, 0.55, 0.15));
         c = mix(c, vec3(g) * vec3(0.78, 0.86, 0.95) * 0.82, storm * 0.7);
@@ -276,13 +286,164 @@ export async function startHarbour(canvas, opts = {}) {
     return m;
   });
 
+  // Effects blend directly into the display buffer. No scene copy or offscreen pass.
+  let glass, beam, cones, flame, dust, post, wakes;
+  const grain = { value: 0 },
+    pixels = { value: 1 };
+  if (!FLAT) {
+    const additive = { ...base, blending: THREE.AdditiveBlending };
+    const effect = (order, fragmentShader, extra = additive) =>
+      quad(
+        new THREE.ShaderMaterial({
+          ...extra,
+          uniforms: U,
+          vertexShader: VERT,
+          fragmentShader: `varying vec2 vUv; uniform float time, day, storm, rain;
+        ${fragmentShader}`,
+        }),
+        order,
+      );
+
+    glass = effect(
+      6,
+      `
+      void main(){
+        vec2 p = vUv;
+        vec2 edge = min(p, 1.0-p);
+        float mist = (1.0-smoothstep(0.01,0.14,min(edge.x,edge.y))) * (0.14+storm*0.06);
+        float x = p.x - p.y*0.42;
+        float shine = (0.048*(1.0-smoothstep(0.0,0.065,abs(x+0.09)))
+                     + 0.026*(1.0-smoothstep(0.0,0.016,abs(x+0.18)))
+                     + 0.034*(1.0-smoothstep(0.0,0.09,abs(x-0.61))))*(1.0-day*0.6);
+        float drop = 0.0;
+        if(rain > 0.001){
+          float id = floor(p.x*21.0);
+          float seed = fract(id*0.618+0.37);
+          float fall = time*(0.086+seed*0.13)+id*3.71;
+          vec2 d = vec2((fract(p.x*21.0)-0.23-seed*0.54)*10.0,
+            (fract(p.y+fall+0.055*sin(fall*13.0))-0.5)*87.0);
+          drop = (1.0-smoothstep(0.25,1.0,length(d))) * rain * step(0.45,seed)*0.26;
+        }
+        gl_FragColor = vec4(vec3(1.0,0.71,0.4)*shine + vec3(0.8,0.91,1.0)*drop, mist+shine+drop);
+      }`,
+      { ...base, premultipliedAlpha: true },
+    );
+
+    beam = effect(
+      12,
+      `
+      void main(){
+        float y = 1.0-vUv.y;
+        float x = vUv.x - 0.315 - y*0.38;
+        float shaft = (1.0-smoothstep(0.115,0.28+y*0.03,abs(x)))
+          * smoothstep(0.0,0.35,y)*(1.0-smoothstep(0.47,1.0,y));
+        shaft *= 0.72+0.28*smoothstep(0.005,0.06,abs(x));
+        gl_FragColor = vec4(mix(vec3(0.46,0.69,0.91),vec3(1.0,0.92,0.76),day),
+          shaft*(0.064+day*0.055)*(1.0-0.72*storm)*(1.0+0.06*sin(time*0.57)));
+      }`,
+    );
+    // Both cones share a single quad across the lower wall.
+    cones = effect(
+      12,
+      `
+      float cone(vec2 d){
+        return smoothstep(0.0,32.0,d.y)*(1.0-smoothstep(30.0,320.0,d.y))
+          *(1.0-smoothstep(0.0,46.0+max(d.y,0.0)*0.44,abs(d.x)));
+      }
+      void main(){
+        vec2 p = vec2(vUv.x,1.0-vUv.y)*vec2(1355.0,460.0);
+        float light = cone(p-vec2(200,0))+cone(p-vec2(1155,140));
+        gl_FragColor = vec4(1.0,0.58+day*0.05,0.32-day*0.08,
+          light*(0.062+day*0.012)*(1.0-0.4*storm)*(1.0+0.06*sin(time*0.83)));
+      }`,
+    );
+    flame = quad(new THREE.MeshBasicMaterial({ ...additive, map: glowTex }), 13);
+    const soft = softTex([
+      [0, 'white'],
+      [0.35, 'rgba(255,255,255,.6)'],
+      [1, 'rgba(255,255,255,0)'],
+    ]);
+    const seeds = new Float32Array(140 * 3);
+    for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
+    dust = new THREE.Points(
+      geometry,
+      new THREE.ShaderMaterial({
+        ...additive,
+        uniforms: { ...U, pixels, spot: { value: soft } },
+        vertexShader: `
+        uniform float time,pixels,day,storm;
+        varying vec3 tint;
+        void main(){
+          float z=position.z, phase=z*83.0;
+          vec2 size=vec2(1672,941);
+          vec2 p=mod(position.xy*size+time*vec2(3.0*z-1.0,-3.0-5.0*z)
+            +vec2(12.0*sin(time*0.32+phase),5.0*cos(time*0.51+phase)),size);
+          float warm=1.0-smoothstep(20.0,260.0,min(distance(p,vec2(490,292)),distance(p,vec2(1445,432))));
+          float cool=(1.0-smoothstep(90.0,250.0,abs(p.x-780.0-p.y*0.4)))
+            *smoothstep(120.0,350.0,p.y)*(1.0-smoothstep(525.0,880.0,p.y));
+          tint=(vec3(0.017)+warm*vec3(1.0,0.69,0.34)+cool*vec3(0.62,0.81,1.0)*(0.64+day*0.36)*(1.0-storm*0.6))
+              *(0.48+0.23*sin(time*(0.7+z)+phase));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,-p.y,0.0,1.0);
+          gl_PointSize=max(1.0,pixels*(1.6+4.6*z*z));
+        }`,
+        fragmentShader: `uniform sampler2D spot; varying vec3 tint;
+        void main(){ gl_FragColor=vec4(tint,texture2D(spot,gl_PointCoord).a); }`,
+      }),
+    );
+    dust.renderOrder = 14;
+    dust.frustumCulled = false;
+    scene.add(dust);
+
+    post = quad(
+      new THREE.ShaderMaterial({
+        ...base,
+        premultipliedAlpha: true,
+        uniforms: { day: U.day, grain },
+        vertexShader: `
+        varying vec2 screen, room;
+        void main(){
+          screen=position.xy*2.0;
+          gl_Position=vec4(screen,0.0,1.0);
+          // Invert the plate's orthogonal transform at the four corners only.
+          vec2 d=(screen-projectionMatrix[3].xy)/vec2(projectionMatrix[0].x,projectionMatrix[1].y)-modelViewMatrix[3].xy;
+          vec2 x=modelViewMatrix[0].xy,y=modelViewMatrix[1].xy;
+          room=vec2(836,470.5)+vec2(1672,-941)*vec2(dot(d,x)/dot(x,x),dot(d,y)/dot(y,y));
+        }`,
+        fragmentShader: `
+        varying vec2 screen,room;
+        uniform float day,grain;
+        float pool(vec2 p){p/=245.0; float f=max(0.0,1.0-dot(p,p));return f*f;}
+        void main(){
+          float shade=smoothstep(0.24,1.52,dot(screen*screen,vec2(0.66,1.08)))*0.26*(1.0-day*0.5);
+          float glow=pool(room-vec2(490,292))+pool(room-vec2(1445,432));
+          float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(0.06711,0.00584))+abs(grain)))*step(0.0,grain);
+          gl_FragColor=vec4(glow*vec3(0.048,0.024,0.008)+noise*0.009,shade+step(0.0,grain)*0.009);
+        }`,
+      }),
+      30,
+    );
+    wakes = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(),
+      new THREE.MeshBasicMaterial({
+        ...additive,
+        map: soft,
+        color: 0xc2e3ea,
+        opacity: 0.23,
+      }),
+      3,
+    );
+    wakes.renderOrder = 2;
+    wakes.frustumCulled = false;
+    scene.add(wakes);
+  }
+
   /* ---- placement ---- */
   let V = { s: 1, ox: 0, oy: 0, vw: 400, vh: 400 };
   let world = { boats: 0, ci: 'green', day: 0 };
-  const P = (px, py) => [V.ox + px * V.s, V.oy + py * V.s]; // painting px -> screen
   const place = (m, cxp, cyp, wp, hp) => {
-    const [x, y] = P(cxp, cyp);
-    m.position.set(x, V.vh - y, m.renderOrder);
+    m.position.set(V.ox + cxp * V.s, V.vh - V.oy - cyp * V.s, m.renderOrder);
     m.scale.set(wp * V.s, hp * V.s, 1);
   };
   /* harbour painting: size and where it sits behind the window, in painting px */
@@ -304,46 +465,62 @@ export async function startHarbour(canvas, opts = {}) {
     camera.right = V.vw;
     camera.top = V.vh;
     camera.updateProjectionMatrix();
+    invalidate();
   }
   const dpr = () => Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(dpr());
 
-  let dirty = true,
-    last = performance.now(),
+  let last = performance.now(),
     t = 0,
-    raf = 0,
-    still = false;
-  const lookT = new THREE.Vector2(0, 0);
+    raf = 0;
+  const lookT = new THREE.Vector2();
+  const wakeMatrix = new THREE.Matrix4();
+  function invalidate() {
+    if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
+  }
   function frame(now) {
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - last) / 1000);
+    raf = 0;
+    const dt = clamp((now - last) / 1000, 0, 0.1);
     last = now;
     const reduced = reducedMQ.matches;
-    if (!reduced) t += dt;
+    if (!reduced) {
+      t += dt;
+      invalidate();
+    }
+    opts.onFrame?.(dt, t, reduced || FLAT);
+    const angle = V.angle || 0;
+    // CSS rotates about the painting origin, WebGL uses a y-up viewport.
+    const top = V.vh - V.oy;
+    scene.rotation.z = -angle;
+    scene.position.set(
+      V.ox * (1 - Math.cos(angle)) - top * Math.sin(angle),
+      top * (1 - Math.cos(angle)) + V.ox * Math.sin(angle),
+      0,
+    );
     U.time.value = t;
-    U.look.value.x += (lookT.x - U.look.value.x) * 0.08;
-    U.look.value.y += (lookT.y - U.look.value.y) * 0.08;
-    // weather from CI health
-    const target =
-      world.ci === 'red'
-        ? { fog: 0.55, rain: 1, storm: 1 }
-        : world.ci === 'amber'
-          ? { fog: 0.4, rain: 0.35, storm: 0.3 }
-          : { fog: 0.16, rain: 0, storm: 0 };
-    U.fog.value += (target.fog - U.fog.value) * 0.03;
-    U.rain.value += (target.rain - U.rain.value) * 0.03;
-    U.storm.value += (target.storm - U.storm.value) * 0.03;
-    U.day.value += (world.day - U.day.value) * 0.06;
+    U.look.value.lerp(lookT, reduced ? 1 : 0.08);
+    const red = world.ci === 'red',
+      amber = world.ci === 'amber',
+      rate = reduced ? 1 : 0.03;
+    U.fog.value += ((red ? 0.55 : amber ? 0.4 : 0.16) - U.fog.value) * rate;
+    U.rain.value += ((red ? 1 : amber ? 0.35 : 0) - U.rain.value) * rate;
+    U.storm.value += ((red ? 1 : amber ? 0.3 : 0) - U.storm.value) * rate;
+    U.day.value += (world.day - U.day.value) * (reduced ? 1 : 0.06);
 
     place(harbour, hcx, hcy, hw, hh);
     // moored trawler, bobbing
-    const bob = reduced ? 0 : Math.sin(t * 0.8) * 2.2 * 1;
+    const bob = reduced
+      ? 0
+      : Math.sin(t * 0.8) * (FLAT ? 2.2 : 1.7) + (FLAT ? 0 : 0.8 * Math.sin(t * Math.SQRT2));
     const tw = 0.33 * hw;
     place(trawler, hx(0.5), hy(0.82) + bob, tw, tw * (886 / 1343));
+    trawler.rotation.y = FLAT || reduced ? 0 : 0.105 * Math.sin(t * 0.39);
     trawler.rotation.z = reduced ? 0 : Math.sin(t * 0.65) * 0.012;
     trawler.material.uniforms.dim.value = 1 - U.storm.value * 0.25;
     // boats arriving: one per open job, sliding in along the far water
-    for (const a of arrivals) {
+    if (wakes) wakes.count = 0;
+    for (let j = 0; j < arrivals.length; j++) {
+      const a = arrivals[j];
       const i = a.userData.i;
       a.visible = i < world.boats;
       if (!a.visible) continue;
@@ -359,8 +536,16 @@ export async function startHarbour(canvas, opts = {}) {
       );
       a.material.uniforms.fade.value = Math.min(1, p * 8, (1 - p) * 8) * 0.95;
       a.material.uniforms.dim.value = 0.62;
+      if (wakes) {
+        const width = sw * V.s;
+        wakeMatrix.makeScale(width * 0.93, width * 0.042 * a.material.uniforms.fade.value, 1);
+        wakeMatrix.setPosition(a.position.x + width * 0.68, a.position.y - width * 0.22, 2);
+        wakes.setMatrixAt(wakes.count++, wakeMatrix);
+      }
     }
-    for (const g of glows) {
+    if (wakes) wakes.instanceMatrix.needsUpdate = true;
+    for (let j = 0; j < glows.length; j++) {
+      const g = glows[j];
       const d = g.userData;
       const fl = reduced ? 1 : 0.84 + 0.1 * Math.sin(t * 5.3 + d.ph) + 0.06 * Math.sin(t * 13.1 + d.ph * 2.1);
       place(g, hx(d.fx), hy(d.fy), hw * 0.085 * d.size, hw * 0.085 * d.size);
@@ -371,39 +556,64 @@ export async function startHarbour(canvas, opts = {}) {
     // the room
     place(plate, PW / 2, PH / 2, PW, PH);
     plateMat.uniforms.trim.value = V.s * PH < V.vh - 2 ? 1 : 0;
-    const fl = reduced
-      ? [1, 1]
-      : [0.9 + 0.07 * Math.sin(t * 4.1) + 0.03 * Math.sin(t * 11.3), 0.96 + 0.03 * Math.sin(t * 2.3)];
-    plateMat.uniforms.flick.value = fl;
-    innerGlows.forEach((g, k) => {
-      const d = g.userData;
+    const fl = plateMat.uniforms.flick.value;
+    const dip = Math.max(0, Math.sin(t * 0.61) * Math.cos(t * 1.79) - 0.88);
+    fl[0] = reduced
+      ? 1
+      : FLAT
+        ? 0.9 + 0.07 * Math.sin(t * 4.1) + 0.03 * Math.sin(t * 11.3)
+        : 0.94 + 0.048 * Math.sin(t * 1.37) + 0.021 * Math.sin(t * 7.31) - dip;
+    fl[1] = reduced
+      ? 1
+      : FLAT
+        ? 0.96 + 0.03 * Math.sin(t * 2.3)
+        : 0.97 +
+          0.026 * Math.sin(t * 0.93 + 2) -
+          0.55 * Math.max(0, Math.sin(t * 0.47 + 1) * Math.cos(t * 2.1) - 0.89);
+    for (let k = 0; k < innerGlows.length; k++) {
+      const g = innerGlows[k],
+        d = g.userData;
       place(g, d.x, d.y, 360 * d.s, 360 * d.s);
-      g.material.opacity =
-        (0.34 + (k === 0 ? 0.04 : 0.02) * Math.sin(t * 4.1 + k)) * fl[k] * (1 - 0.8 * U.day.value);
-    });
+      g.material.opacity = 0.34 * fl[k] * (1 - 0.8 * U.day.value);
+    }
+    if (!FLAT) {
+      glass.position.copy(weather.position);
+      glass.scale.copy(weather.scale);
+      place(beam, 1000, 496, 850, 748);
+      place(cones, 967.5, 522, 1355, 460);
+      place(flame, 490, 285, 53, 76);
+      flame.material.opacity =
+        (0.44 + 0.08 * Math.sin(t * 5.61 + 1) + 0.045 * Math.sin(t * 12.3) - dip) * (1 - 0.62 * U.day.value);
+      place(dust, 0, 0, 1, 1);
+      pixels.value = V.s * renderer.getPixelRatio();
+      grain.value = reduced ? -1 : Math.random();
+      post.position.copy(plate.position);
+      post.scale.copy(plate.scale);
+    }
     renderer.render(scene, camera);
-    opts.onFrame?.(dt);
   }
-  raf = requestAnimationFrame(frame);
+  invalidate();
+  reducedMQ.addEventListener('change', invalidate);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       cancelAnimationFrame(raf);
       raf = 0;
-    } else if (!raf) {
+    } else {
       last = performance.now();
-      raf = requestAnimationFrame(frame);
+      invalidate();
     }
   });
-  void dirty;
-  void still;
 
   return {
+    invalidate,
     setView,
     resize,
     setWorld(w) {
       world = { ...world, ...w };
+      invalidate();
     },
     setLook(x, y) {
+      if (reducedMQ.matches) return;
       lookT.set(clamp(x, -1, 1), clamp(y, -1, 1));
     },
     lit,

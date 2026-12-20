@@ -24,7 +24,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .rig { position: absolute; left: 0; top: 0; width: 1672px; height: 941px; transform-origin: 0 0; will-change: transform; }
 .rig > * { position: absolute; }
 .rig button { cursor: pointer; }
-.rig button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
 /* ---- the chalk task board (slate surface: x 55-425, y 178-540) ---- */
 .board { left: 55px; top: 178px; width: 370px; height: 362px; color: var(--chalk); font-family: var(--hand); }
@@ -67,9 +66,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .plaque .eyebrow { margin: 0; font: 400 11px/1.1 var(--type); letter-spacing: .12em; text-transform: uppercase; color: var(--amber); }
 .plaque .stampline { margin: 3px 0 0; font: 400 11px/1.2 var(--type); opacity: .8; }
 .plaque .walklink { display: inline-block; margin-top: 4px; font: 400 11px/1 var(--type); color: var(--chalk); opacity: .7; text-decoration: underline; text-underline-offset: 2px; padding: 8px 0 2px; }
-.hud-r { pointer-events: auto; display: flex; gap: 8px; }
+.hud-r { flex-shrink: 0; pointer-events: auto; display: flex; gap: 8px; }
+.chip[aria-pressed="false"] span { opacity: .65; }
+.hud-r .chip[aria-pressed="true"] { background: var(--amber); color: #2a1a08; }
 .chip { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(240, 166, 74, .3); background: rgba(14, 20, 22, .66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: var(--chalk); font-size: 20px; display: grid; place-items: center; cursor: pointer; }
-.chip:focus-visible, .zone:focus-visible, .walklink:focus-visible, .sh-x:focus-visible, .pg-bar button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 .zones { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: none; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(14, 20, 22, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(240, 166, 74, .25); z-index: 5; transition: opacity .2s; }
 .panned .zones { display: flex; }
 .zone { min-width: 82px; height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--chalk); font: 700 22px/1 var(--hand); cursor: pointer; }
@@ -118,6 +118,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
   .sheet.reader { width: min(100vw - 48px, 720px); }
 }
 @media (max-width: 899px) { .plaque .stampline { display: none; } }
+
+.rig button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+.chip:focus-visible, .zone:focus-visible, .walklink:focus-visible, .sh-x:focus-visible, .pg-bar button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
 
 /* ---- first light ---- */
 [data-theme="light"] .plaque, [data-theme="light"] .chip, [data-theme="light"] .zones, [data-theme="light"] .hint { background: rgba(236, 244, 246, .78); color: #1d2a2e; border-color: rgba(40, 60, 70, .2); }
